@@ -1,0 +1,387 @@
+# The Elder kit's effect recipes (ELDER-KIT.md 1 and 2), beat by beat, as the primitives of fx.rs and the first
+# two kits' conventions (SORCERESS-KIT.md 0.5, SOLDIER-KIT.md 0.2): a coder writes the interpreter; every look is
+# decided here. A8, team Abilities, designer seat, 2026-12-25. Written by make_recipes.py from one table.
+#
+# Each [[beat]] is what one beat draws from its tick for its span; its layers are drawn in order (later over
+# earlier). Per layer: what, prim, at (an anchor of ELDER-KIT.md 0.4), n, size (units), ink (ink.tone, linear for
+# the vertex: identity_kit.toml), alpha, over, tris (one of it at its largest), area (u^2 of one at its largest),
+# face (floor or face). fx_budget.py sums n x tris and the screen covered from them.
+
+[[beat]]
+ability = "wand"
+beat = "cast"
+span = "CAST: 8 ticks at 64 Hz, 3 at 20 Hz"
+layers = [
+  { what = "halo", prim = "glint", at = "TIP", n = 1, size = "r 4 -> 8 in", ink = "blunt.M", alpha = "0.30 -> 0.50", over = "grows with u", tris = 4, area = 128, face = "face" },
+  { what = "core", prim = "glint", at = "TIP", n = 1, size = "r 1.5 -> 3 in", ink = "blunt.C", alpha = "1.0", over = "grows with u", tris = 4, area = 18, face = "face" },
+]
+
+[[beat]]
+ability = "wand"
+beat = "release"
+span = "0.10 s from the release tick"
+layers = [
+  { what = "flash", prim = "glint", at = "TIP", n = 1, size = "r 10", ink = "blunt.C", alpha = "0.9 -> 0 out over 0.08 s", over = "", tris = 4, area = 200, face = "face" },
+  { what = "ring", prim = "streak", at = "round TIP, facing the eye", n = 8, size = "r 3 -> 10 out over 0.10 s, length 3, half-width 0.8", ink = "blunt.C", alpha = "0.8 -> 0", over = "spreading", tris = 2, area = 4.8, face = "face" },
+]
+
+[[beat]]
+ability = "wand"
+beat = "travel"
+span = "the bolt's flight (2,000 u/s)"
+layers = [
+  { what = "halo", prim = "glint", at = "the bolt", n = 1, size = "r 15 (radius x 5)", ink = "blunt.M", alpha = "0.30", over = "", tris = 4, area = 450, face = "face" },
+  { what = "head", prim = "glint", at = "the bolt", n = 1, size = "r 7.2 (x 2.4)", ink = "blunt.C", alpha = "1.0", over = "", tris = 4, area = 103.7, face = "face" },
+  { what = "streak", prim = "streak", at = "back along its way, never behind TIP", n = 1, size = "length min(64, flown), half-width 3", ink = "blunt.M at 0 -> blunt.C at 0.85", alpha = "", over = "today's bolt() with blunt's inks", tris = 2, area = 384, face = "face" },
+]
+
+[[beat]]
+ability = "wand"
+beat = "impact, a body"
+span = "0.20 s from the drawn end"
+layers = [
+  { what = "ring", prim = "streak", at = "a ring facing the eye about HIT", n = 12, size = "r 4 -> 18 out over 0.15 s", ink = "blunt.C", alpha = "0.85 -> 0 lin", over = "", tris = 2, area = 19, face = "face" },
+  { what = "dome", prim = "glint", at = "HIT", n = 1, size = "r 10", ink = "blunt.C", alpha = "0.8 -> 0 over 0.08 s", over = "", tris = 4, area = 200, face = "face" },
+]
+
+[[beat]]
+ability = "wand"
+beat = "impact, the world"
+span = "0.40 s"
+layers = [
+  { what = "ring", prim = "streak", at = "a ring facing the eye about IMPACT", n = 8, size = "r 3 -> 12 out over 0.12 s", ink = "blunt.C", alpha = "0.7 -> 0", over = "", tris = 2, area = 13, face = "face" },
+  { what = "dust", prim = "streak", at = "IMPACT, radial", n = 4, size = "3 -> 10 out, length 4", ink = "blunt.M", alpha = "0.6 -> 0 over 0.40 s", over = "", tris = 2, area = 8, face = "face" },
+  { what = "flash", prim = "glint", at = "IMPACT", n = 1, size = "r 8", ink = "blunt.C", alpha = "0.7 -> 0 over 0.08 s", over = "", tris = 4, area = 128, face = "face" },
+]
+
+[[beat]]
+ability = "mend"
+beat = "cast"
+span = "CAST: 10 ticks at 64 Hz, 3 at 20 Hz"
+layers = [
+  { what = "halo", prim = "glint", at = "TIP", n = 1, size = "r 4 -> 9 in", ink = "grass.M", alpha = "0.35 -> 0.55", over = "grows with u", tris = 4, area = 162, face = "face" },
+  { what = "core", prim = "glint", at = "TIP", n = 1, size = "r 1.5 -> 3 in", ink = "grass.C", alpha = "1.0", over = "grows with u", tris = 4, area = 18, face = "face" },
+  { what = "a leaf pair unfurling", prim = "leaf pair", at = "TIP, the stem along the wand", n = 1, size = "l 2 -> 5 out", ink = "grass.M -> grass.C", alpha = "0.9", over = "opens with u, sway 5 deg", tris = 4, area = 11.2, face = "face" },
+  { what = "the book's glow", prim = "glint", at = "BOOK", n = 1, size = "r 4 -> 7 in", ink = "grass.C", alpha = "0.30 -> 0.45", over = "grows with u", tris = 4, area = 98, face = "face" },
+]
+
+[[beat]]
+ability = "mend"
+beat = "release"
+span = "0.12 s"
+layers = [
+  { what = "flash", prim = "glint", at = "TIP", n = 1, size = "r 8", ink = "grass.C", alpha = "0.85 -> 0 out over 0.10 s", over = "", tris = 4, area = 128, face = "face" },
+  { what = "leaves", prim = "leaf", at = "TIP, flung forward at -25, 0, +25 deg", n = 3, size = "l 4, 60 u/s", ink = "grass.M -> grass.C", alpha = "0.9 -> 0", over = "", tris = 2, area = 3.6, face = "face" },
+]
+
+[[beat]]
+ability = "mend"
+beat = "travel"
+span = "the dart's flight (1,600 u/s)"
+layers = [
+  { what = "halo", prim = "glint", at = "the dart", n = 1, size = "r 18 (radius 6 x 3)", ink = "grass.M", alpha = "0.35", over = "", tris = 4, area = 648, face = "face" },
+  { what = "head", prim = "glint", at = "the dart", n = 1, size = "r 8", ink = "grass.C", alpha = "1.0", over = "", tris = 4, area = 128, face = "face" },
+  { what = "streak", prim = "streak", at = "back along its way, never behind TIP", n = 1, size = "length min(80, flown), half-width 4", ink = "grass.M at 0 -> grass.C at 0.8", alpha = "", over = "", tris = 2, area = 640, face = "face" },
+  { what = "leaves", prim = "leaf", at = "orbiting the head at r 7, a turn in 0.25 s, opposite", n = 2, size = "l 5", ink = "grass.M -> grass.C", alpha = "0.9", over = "", tris = 2, area = 5.6, face = "face" },
+  { what = "motes", prim = "glint", at = "its places 0.04, 0.08, 0.12 s ago, risen 10 u/s since", n = 3, size = "r 1.5", ink = "grass.C", alpha = "0.8 -> 0 with age", over = "", tris = 4, area = 4.5, face = "face" },
+]
+
+[[beat]]
+ability = "mend"
+beat = "impact, a body: the bloom"
+span = "0.50 s from the drawn end (2.1)"
+layers = [
+  { what = "flash", prim = "glint", at = "HIT", n = 1, size = "r 12", ink = "grass.C", alpha = "0.8 -> 0 out over 0.10 s", over = "", tris = 4, area = 288, face = "face" },
+  { what = "leaves opening", prim = "leaf", at = "stems at HIT, facing the eye, every 72 deg", n = 5, size = "tips r 3 -> 12 out over 0.25 s, l 3 -> 9", ink = "grass.M -> grass.C", alpha = "1 -> 0 over the last 0.15 s", over = "", tris = 2, area = 18.2, face = "face" },
+  { what = "the rising ring", prim = "wall", at = "BODY: its feet", n = 1, size = "r its radius + 2 (15 for her, 16 for a striker), 4 tall; its foot z 0 -> 40 out over 0.40 s", ink = "grass.C", alpha = "0.55 at its foot -> 0 at its top; out over the last 0.10 s", over = "rises", tris = 48, area = 402.1, face = "face" },
+  { what = "motes", prim = "glint", at = "round BODY at r 10, every 60 deg", n = 6, size = "r 1.6; z 0 -> 36 out over 0.50 s", ink = "grass.C", alpha = "0.9 -> 0", over = "rise", tris = 4, area = 5.1, face = "face" },
+]
+
+[[beat]]
+ability = "mend"
+beat = "impact, the world (a miss)"
+span = "0.40 s"
+layers = [
+  { what = "leaves", prim = "leaf", at = "IMPACT, flung 40 u/s, falling 120 u/s^2", n = 4, size = "l 4", ink = "grass.M", alpha = "0.9 -> 0", over = "tumbling", tris = 2, area = 3.6, face = "face" },
+  { what = "puff", prim = "glint", at = "IMPACT", n = 1, size = "r 8", ink = "grass.C", alpha = "0.6 -> 0 over 0.15 s", over = "", tris = 4, area = 128, face = "face" },
+]
+
+[[beat]]
+ability = "status/regen"
+beat = "mark, while it holds"
+span = "from the bit appearing to its going"
+layers = [
+  { what = "motes", prim = "glint", at = "BODY at r 9, bearings k x 120 + 15 x sway", n = 3, size = "r 2.4; z 2 -> 34 lin on a 1.2 s loop each, a third apart", ink = "grass.C", alpha = "0 -> 0.85 over the loop's first 0.2 s, -> 0 over its last 0.3 s", over = "rise without end", tris = 4, area = 11.5, face = "face" },
+  { what = "far (beyond 1,200 u): in place of the motes", prim = "glint", at = "CHEST", n = 1, size = "r 6", ink = "grass.M", alpha = "0.5 + 0.1 x sway", over = "", tris = 4, area = 72, face = "face" },
+]
+
+[[beat]]
+ability = "status/regen"
+beat = "pulse: the zone's word Healed"
+span = "0.30 s from the word shown"
+layers = [
+  { what = "the pulse ring", prim = "wall", at = "BODY: its feet", n = 1, size = "r its radius + 3, 3 tall; its foot z 0 -> 20 out over 0.30 s", ink = "grass.C", alpha = "0.5 -> 0", over = "rises to the hips", tris = 48, area = 320.4, face = "face" },
+  { what = "a leaf pair", prim = "leaf pair", at = "CHEST, 6 u toward the eye", n = 1, size = "l 2 -> 6 out over 0.20 s", ink = "grass.M -> grass.C", alpha = "0.9 -> 0", over = "opens", tris = 4, area = 16.2, face = "face" },
+  { what = "the motes brighten", prim = "(the mark's)", at = "BODY", n = 0, size = "r x 1.3 over 0.15 s", ink = "grass.C", alpha = "x 1.8, at most 1", over = "", tris = 0, area = 0, face = "face" },
+]
+
+[[beat]]
+ability = "status/cleanse"
+beat = "the wash on a body a cleanse reached"
+span = "0.30 s from the pulse's tick (2.2)"
+layers = [
+  { what = "the wash", prim = "wall", at = "BODY: its feet", n = 1, size = "r its radius + 2, 5 tall; its foot z 0 -> 56 in over 0.30 s", ink = "grass.C", alpha = "0.85 at its foot -> 0.20 at its top", over = "sweeps up the body and off", tris = 48, area = 502.7, face = "face" },
+  { what = "the crown", prim = "glint", at = "BODY, z 54", n = 1, size = "r 10, from 0.25 s", ink = "grass.C", alpha = "0.9 -> 0 out over 0.12 s", over = "", tris = 4, area = 200, face = "face" },
+]
+
+[[beat]]
+ability = "status/cleanse"
+beat = "a status lifted (each)"
+span = "0.45 s, with the wash"
+layers = [
+  { what = "flakes", prim = "streak", at = "CHEST, flung out 70 u/s and up 60 u/s, slowing (out)", n = 8, size = "length 3, half-width 1", ink = "the status's M (identity_kit.toml [status_ink])", alpha = "1 -> 0 over 0.45 s", over = "thrown off", tris = 2, area = 6, face = "face" },
+  { what = "its mark", prim = "(the status's own)", at = "BODY", n = 0, size = "ends at once, without its own end look or sound", ink = "", alpha = "", over = "", tris = 0, area = 0, face = "face" },
+]
+
+[[beat]]
+ability = "purify"
+beat = "cast"
+span = "CAST: 13 ticks at 64 Hz, 4 at 20 Hz"
+layers = [
+  { what = "the book's glow", prim = "glint", at = "BOOK", n = 1, size = "r 6 -> 12 in", ink = "grass.C", alpha = "0.45 -> 0.65", over = "grows with u", tris = 4, area = 288, face = "face" },
+  { what = "its core", prim = "glint", at = "BOOK", n = 1, size = "r 2 -> 4 in", ink = "grass.C", alpha = "1.0", over = "", tris = 4, area = 32, face = "face" },
+  { what = "the tip", prim = "glint", at = "TIP", n = 1, size = "r 3", ink = "grass.C", alpha = "0.6", over = "", tris = 4, area = 18, face = "face" },
+]
+
+[[beat]]
+ability = "purify"
+beat = "cast: the circle at her feet"
+span = "CAST (her feet as drawn: it follows her)"
+layers = [
+  { what = "faint fill", prim = "sector", at = "FEET", n = 1, size = "a disc r 160, 0.6 u over the floor, step 15", ink = "grass.C", alpha = "0.10", over = "whole from the first tick", tris = 48, area = 80424.8, face = "floor" },
+  { what = "filled part", prim = "sector", at = "FEET", n = 1, size = "the disc out to u x 160", ink = "grass.C", alpha = "0.20", over = "with u", tris = 48, area = 80424.8, face = "floor" },
+  { what = "the front", prim = "sector", at = "FEET", n = 1, size = "a ring 4 u wide at u x 160 (running out from her feet)", ink = "grass.C", alpha = "0.85", over = "reaches its end on the release", tris = 48, area = 4021.2, face = "floor" },
+  { what = "rim, own", prim = "band", at = "FEET", n = 1, size = "a band on r 160, z 0 -> 8, step 15", ink = "grass.M at its foot -> grass.C at its top", alpha = "0.80 -> 0.90", over = "whole from the first tick", tris = 48, area = 8042.5, face = "face" },
+  { what = "rim, a foe's", prim = "band + teeth", at = "FEET", n = 1, size = "the lower stripe z 0 -> 4 and 62 teeth 16 wide, 8 tall", ink = "grass.M at its foot -> grass.C at its top", alpha = "0.80 -> 0.90", over = "in place of the own rim", tris = 110, area = 7989.2, face = "face" },
+  { what = "rim, an ally's", prim = "band", at = "FEET", n = 1, size = "the own rim in 15 dashes, 40 u on, 24 off", ink = "grass.M at its foot -> grass.C at its top", alpha = "0.80 -> 0.90", over = "in place of the own rim", tris = 90, area = 5026.5, face = "face" },
+]
+
+[[beat]]
+ability = "purify"
+beat = "release: the wash spreads"
+span = "0.35 s from the release tick"
+layers = [
+  { what = "ring wave", prim = "sector", at = "FEET", n = 1, size = "a ring 6 u wide, r 0 -> 160 out over 0.20 s, step 15", ink = "grass.C", alpha = "0.85 -> 0.30", over = "", tris = 48, area = 6031.9, face = "floor" },
+  { what = "the walls rising", prim = "wall", at = "FEET", n = 1, size = "r 160, its top z 0 -> 96 out over 0.30 s", ink = "grass.C", alpha = "0.45 at its foot -> 0 at its top; out over the last 0.05 s", over = "the cylinder the zone tests, shown once", tris = 48, area = 96509.7, face = "face" },
+  { what = "the fills", prim = "(the circle's)", at = "FEET", n = 0, size = "", ink = "", alpha = "out over 0.10 s", over = "", tris = 0, area = 0, face = "face" },
+]
+
+[[beat]]
+ability = "briar"
+beat = "cast"
+span = "CAST: 20 ticks at 64 Hz, 6 at 20 Hz"
+layers = [
+  { what = "halo", prim = "glint", at = "TIP", n = 1, size = "r 4 -> 10 in", ink = "grass.E", alpha = "0.55 -> 0.75", over = "grows with u (a dark glow)", tris = 4, area = 200, face = "face" },
+  { what = "core", prim = "glint", at = "TIP", n = 1, size = "r 1.5 -> 3.5 in", ink = "grass.M", alpha = "1.0", over = "", tris = 4, area = 24.5, face = "face" },
+  { what = "thorns", prim = "thorn", at = "TIP, pointing out every 120 deg facing the eye", n = 3, size = "length 3 -> 7 in, half-width 0.9 at the base", ink = "grass.E at the base -> grass.M at the tip", alpha = "1.0", over = "grow with u", tris = 1, area = 3, face = "face" },
+]
+
+[[beat]]
+ability = "briar"
+beat = "cast: the circle at the aim"
+span = "CAST"
+layers = [
+  { what = "faint fill", prim = "sector", at = "AIM", n = 1, size = "a disc r 140, 0.6 u over the floor, step 15", ink = "grass.E", alpha = "0.22", over = "whole from the first tick", tris = 48, area = 61575.2, face = "floor" },
+  { what = "filled part", prim = "sector", at = "AIM", n = 1, size = "the disc out to u x 140", ink = "grass.E", alpha = "0.36", over = "with u", tris = 48, area = 61575.2, face = "floor" },
+  { what = "the front", prim = "sector", at = "AIM", n = 1, size = "a ring 4 u wide at u x 140 (running out from the centre)", ink = "grass.M", alpha = "0.85", over = "reaches its end on the release", tris = 48, area = 3518.6, face = "floor" },
+  { what = "rim, own", prim = "band", at = "AIM", n = 1, size = "a band on r 140, z 0 -> 8, step 15, in two stripes: z 0 -> 4 and z 4 -> 8", ink = "z 0 -> 4 grass.E -> grass.M; z 4 -> 8 grass.M -> grass.C", alpha = "0.85 -> 0.90", over = "whole from the first tick", tris = 96, area = 7037.2, face = "face" },
+  { what = "rim, a foe's", prim = "band + teeth", at = "AIM", n = 1, size = "the lower stripe z 0 -> 4 and 54 teeth 16 wide, 8 tall", ink = "z 0 -> 4 grass.E -> grass.M; z 4 -> 8 grass.M -> grass.C", alpha = "0.85 -> 0.90", over = "in place of the own rim", tris = 102, area = 6974.6, face = "face" },
+  { what = "rim, an ally's", prim = "band", at = "AIM", n = 1, size = "the own rim in 13 dashes, 40 u on, 24 off", ink = "z 0 -> 4 grass.E -> grass.M; z 4 -> 8 grass.M -> grass.C", alpha = "0.85 -> 0.90", over = "in place of the own rim", tris = 78, area = 4398.2, face = "face" },
+]
+
+[[beat]]
+ability = "briar"
+beat = "strike: the thorns burst"
+span = "0.30 s from the release tick (another's: the area's tick)"
+layers = [
+  { what = "thorns", prim = "thorn + its light edge", at = "16 clusters of 3 inside the circle: r = 140 sqrt((k + 0.5) / 16), bearing 137.5 k deg", n = 48, size = "height 0 -> 6..10 (by cluster) out over 0.12 s, half-width 1.4 at the base, leaning out 15 +- 10 deg", ink = "grass.E at the base -> grass.M at the tip; the edge grass.C", alpha = "1.0; the edge 0.5 -> 0.7", over = "burst up", tris = 2, area = 8, face = "face" },
+  { what = "the walls come down", prim = "wall", at = "AIM", n = 1, size = "r 140, height 96 -> 0 in over 0.25 s", ink = "grass.E", alpha = "0.55 at its foot -> 0 at its top", over = "the cylinder the zone tests, shown once, falling", tris = 48, area = 84446.0, face = "face" },
+  { what = "ring wave", prim = "sector", at = "AIM", n = 1, size = "a ring 6 u wide, r 0 -> 140 out over 0.15 s", ink = "grass.M", alpha = "0.8 -> 0", over = "", tris = 48, area = 5277.9, face = "floor" },
+]
+
+[[beat]]
+ability = "briar"
+beat = "the field, 10 s"
+span = "from the strike to the removal"
+layers = [
+  { what = "fill", prim = "sector", at = "AIM", n = 1, size = "a disc r 140, step 15", ink = "grass.E", alpha = "0.18", over = "darkens the floor", tris = 48, area = 61575.2, face = "floor" },
+  { what = "rim", prim = "band", at = "AIM", n = 1, size = "r 140, two stripes z 0 -> 4 and 4 -> 8 (the side's pattern on it, as the cast's)", ink = "z 0 -> 4 grass.E -> grass.M; z 4 -> 8 grass.M -> grass.C", alpha = "0.80 -> 0.90", over = "its dark lower stripe says harm", tris = 96, area = 7037.2, face = "face" },
+  { what = "thorns", prim = "thorn + its light edge", at = "the strike's 48", n = 48, size = "height 6..10, sway +-3 deg", ink = "as the strike's", alpha = "1.0", over = "still; jab at a pulse", tris = 2, area = 8, face = "face" },
+]
+
+[[beat]]
+ability = "briar"
+beat = "pulse (each of 11)"
+span = "0.30 s from the pulse's tick"
+layers = [
+  { what = "the thorns jab", prim = "(the field's)", at = "AIM", n = 0, size = "height x 1.6 over 0.06 s, back out over 0.20 s", ink = "", alpha = "", over = "", tris = 0, area = 0, face = "face" },
+  { what = "the fill darkens", prim = "(the field's)", at = "AIM", n = 0, size = "", ink = "grass.E", alpha = "0.18 -> 0.34 -> 0.18 flare over 0.25 s", over = "", tris = 0, area = 0, face = "face" },
+]
+
+[[beat]]
+ability = "briar"
+beat = "a body hurt at a pulse"
+span = "0.25 s from the word shown"
+layers = [
+  { what = "pricks", prim = "streak", at = "under HIT, at its feet, pointing up into its shins", n = 3, size = "length 4 -> 10 out over 0.10 s, half-width 0.8", ink = "grass.E -> grass.M", alpha = "1 -> 0", over = "", tris = 2, area = 16, face = "face" },
+  { what = "a dark glint", prim = "glint", at = "HIT", n = 1, size = "r 6", ink = "grass.E", alpha = "0.7 -> 0 over 0.15 s", over = "", tris = 4, area = 72, face = "face" },
+]
+
+[[beat]]
+ability = "briar"
+beat = "the end coming, and the end"
+span = "the last 2 s (from the 9th pulse), then 0.40 s from the removal"
+layers = [
+  { what = "the rim sinks", prim = "(the field's)", at = "AIM", n = 0, size = "height 8 -> 3 lin over the last 2 s; -> 0 over 0.25 s at the removal", ink = "", alpha = "", over = "", tris = 0, area = 0, face = "face" },
+  { what = "the fill fades", prim = "(the field's)", at = "AIM", n = 0, size = "", ink = "", alpha = "x (1 -> 0.5) lin over the last 2 s; -> 0 over 0.40 s", over = "", tris = 0, area = 0, face = "face" },
+  { what = "the thorns wither", prim = "(the field's)", at = "AIM", n = 0, size = "sway at 0.5 Hz over the last 2 s; height -> 0 in over 0.40 s", ink = "the tips M -> E", alpha = "1 -> 0 over the last 0.15 s", over = "into the ground", tris = 0, area = 0, face = "face" },
+]
+
+[[beat]]
+ability = "sanctuary"
+beat = "cast"
+span = "CAST: 20 ticks at 64 Hz, 6 at 20 Hz"
+layers = [
+  { what = "halo", prim = "glint", at = "TIP", n = 1, size = "r 4 -> 10 in", ink = "grass.M", alpha = "0.40 -> 0.60", over = "grows with u", tris = 4, area = 200, face = "face" },
+  { what = "core", prim = "glint", at = "TIP", n = 1, size = "r 1.5 -> 3.5 in", ink = "grass.C", alpha = "1.0", over = "", tris = 4, area = 24.5, face = "face" },
+  { what = "motes", prim = "glint", at = "rising from TIP, 0 -> 10 u on 0.30 s loops, a third apart", n = 3, size = "r 1.2", ink = "grass.C", alpha = "0.9 -> 0", over = "rise", tris = 4, area = 2.9, face = "face" },
+  { what = "the book's glow", prim = "glint", at = "BOOK", n = 1, size = "r 4 -> 8 in", ink = "grass.C", alpha = "0.35", over = "", tris = 4, area = 128, face = "face" },
+]
+
+[[beat]]
+ability = "sanctuary"
+beat = "cast: the circle at the aim"
+span = "CAST"
+layers = [
+  { what = "faint fill", prim = "sector", at = "AIM", n = 1, size = "a disc r 160, 0.6 u over the floor, step 15", ink = "grass.C", alpha = "0.10", over = "whole from the first tick", tris = 48, area = 80424.8, face = "floor" },
+  { what = "filled part", prim = "sector", at = "AIM", n = 1, size = "the ring outside the front, (1 - u) x 160 to 160", ink = "grass.C", alpha = "0.22", over = "with u", tris = 48, area = 80424.8, face = "floor" },
+  { what = "the front", prim = "sector", at = "AIM", n = 1, size = "a ring 4 u wide at (1 - u) x 160 (closing on the centre)", ink = "grass.C", alpha = "0.85", over = "reaches its end on the release", tris = 48, area = 4021.2, face = "floor" },
+  { what = "rim, own", prim = "band", at = "AIM", n = 1, size = "a band on r 160, z 0 -> 8, step 15", ink = "grass.M at its foot -> grass.C at its top", alpha = "0.80 -> 0.90", over = "whole from the first tick", tris = 48, area = 8042.5, face = "face" },
+  { what = "rim, a foe's", prim = "band + teeth", at = "AIM", n = 1, size = "the lower stripe z 0 -> 4 and 62 teeth 16 wide, 8 tall", ink = "grass.M at its foot -> grass.C at its top", alpha = "0.80 -> 0.90", over = "in place of the own rim", tris = 110, area = 7989.2, face = "face" },
+  { what = "rim, an ally's", prim = "band", at = "AIM", n = 1, size = "the own rim in 15 dashes, 40 u on, 24 off", ink = "grass.M at its foot -> grass.C at its top", alpha = "0.80 -> 0.90", over = "in place of the own rim", tris = 90, area = 5026.5, face = "face" },
+]
+
+[[beat]]
+ability = "sanctuary"
+beat = "strike: the spring wells up"
+span = "0.80 s from the release tick (another's: the area's tick)"
+layers = [
+  { what = "the well", prim = "glint", at = "AIM, flung up 120 u/s and out 40 u/s every 30 deg, falling 120 u/s^2", n = 12, size = "r 2", ink = "grass.C", alpha = "1 -> 0 over 0.8 s", over = "a fountain", tris = 4, area = 8, face = "face" },
+  { what = "ring wave", prim = "sector", at = "AIM", n = 1, size = "a ring 6 u wide, r 0 -> 160 out over 0.30 s", ink = "grass.C", alpha = "0.85 -> 0.30", over = "", tris = 48, area = 6031.9, face = "floor" },
+  { what = "the walls rising", prim = "wall", at = "AIM", n = 1, size = "r 160, its top z 0 -> 96 out over 0.30 s, then out over 0.20 s", ink = "grass.C", alpha = "0.45 at its foot -> 0 at its top", over = "the cylinder, shown once, rising", tris = 48, area = 96509.7, face = "face" },
+]
+
+[[beat]]
+ability = "sanctuary"
+beat = "the field, 10 s"
+span = "from the strike to the removal"
+layers = [
+  { what = "fill", prim = "sector", at = "AIM", n = 1, size = "a disc r 160, step 15", ink = "grass.C", alpha = "0.12", over = "lightens the floor", tris = 48, area = 80424.8, face = "floor" },
+  { what = "rim", prim = "band", at = "AIM", n = 1, size = "r 160, z 0 -> 8 (the side's pattern on it)", ink = "grass.M -> grass.C", alpha = "0.80", over = "", tris = 48, area = 8042.5, face = "face" },
+  { what = "motes", prim = "glint", at = "12 places: r = 160 sqrt((k + 0.5) / 12), bearing 137.5 k deg", n = 12, size = "r 1.6; z 0 -> 30 lin on 1.6 s loops, k x 0.13 s apart", ink = "grass.C", alpha = "0 -> 0.8 -> 0", over = "rise without end", tris = 4, area = 5.1, face = "face" },
+  { what = "the centre", prim = "glint", at = "AIM, 2 u up", n = 1, size = "r 12", ink = "grass.C", alpha = "0.35", over = "", tris = 4, area = 288, face = "face" },
+]
+
+[[beat]]
+ability = "sanctuary"
+beat = "pulse (each of 11)"
+span = "0.60 s from the pulse's tick"
+layers = [
+  { what = "a ripple", prim = "sector", at = "AIM", n = 1, size = "a ring 4 u wide, r 8 -> 160 out over 0.60 s", ink = "grass.C", alpha = "0.70 -> 0.15", over = "spreads to the rim", tris = 48, area = 4021.2, face = "floor" },
+  { what = "the centre flares", prim = "(the field's)", at = "AIM", n = 0, size = "", ink = "grass.C", alpha = "0.35 -> 0.8 -> 0.35 flare over 0.30 s", over = "", tris = 0, area = 0, face = "face" },
+]
+
+[[beat]]
+ability = "sanctuary"
+beat = "the end coming, and the end"
+span = "the last 2 s, then 0.40 s from the removal"
+layers = [
+  { what = "the rim sinks, the fill fades", prim = "(the field's)", at = "AIM", n = 0, size = "as Briar Patch's", ink = "", alpha = "", over = "", tris = 0, area = 0, face = "face" },
+  { what = "the motes slow", prim = "(the field's)", at = "AIM", n = 0, size = "their rise x 0.5 over the last 2 s; at the removal none begins", ink = "", alpha = "", over = "", tris = 0, area = 0, face = "face" },
+  { what = "the last ripple, inward", prim = "sector", at = "AIM", n = 1, size = "a ring 4 u wide, r 160 -> 0 in over 0.40 s", ink = "grass.C", alpha = "0.6 -> 0", over = "gathers in", tris = 48, area = 4021.2, face = "floor" },
+]
+
+[[beat]]
+ability = "grass_blow"
+beat = "cast"
+span = "CAST: 7 ticks at 64 Hz, 2 at 20 Hz"
+layers = [
+  { what = "glow", prim = "glint", at = "PALM_R", n = 1, size = "r 2 -> 4 in", ink = "grass.M", alpha = "0.5", over = "grows with u", tris = 4, area = 32, face = "face" },
+  { what = "core", prim = "glint", at = "PALM_R", n = 1, size = "r 1 -> 2 in", ink = "grass.C", alpha = "1.0", over = "", tris = 4, area = 8, face = "face" },
+  { what = "a thorn", prim = "thorn", at = "PALM_R, pointing along her facing", n = 1, size = "length 2 -> 5 in", ink = "grass.E -> grass.M", alpha = "1.0", over = "", tris = 1, area = 2, face = "face" },
+]
+
+[[beat]]
+ability = "grass_blow"
+beat = "release"
+span = "0.08 s"
+layers = [
+  { what = "flash", prim = "glint", at = "PALM_R", n = 1, size = "r 6", ink = "grass.C", alpha = "0.8 -> 0 out over 0.06 s", over = "", tris = 4, area = 72, face = "face" },
+]
+
+[[beat]]
+ability = "grass_blow"
+beat = "travel"
+span = "the bolt's flight (1,800 u/s)"
+layers = [
+  { what = "the thorn", prim = "thorn + its light edge", at = "the bolt, pointing along its flight", n = 1, size = "length 7, half-width 1.6 at its base", ink = "grass.E at the base -> grass.M at the point; the edge grass.C", alpha = "1.0", over = "", tris = 2, area = 11, face = "face" },
+  { what = "glow", prim = "glint", at = "the bolt", n = 1, size = "r 4", ink = "grass.C", alpha = "0.7", over = "", tris = 4, area = 32, face = "face" },
+  { what = "streak", prim = "streak", at = "back along its way", n = 1, size = "length min(48, flown), half-width 1.5", ink = "grass.M at 0 -> grass.C at 0.8", alpha = "", over = "", tris = 2, area = 144, face = "face" },
+]
+
+[[beat]]
+ability = "grass_blow"
+beat = "impact, a body"
+span = "0.25 s"
+layers = [
+  { what = "shards", prim = "streak", at = "HIT, flung out 80 u/s", n = 4, size = "length 3 -> 8, half-width 0.8", ink = "grass.M -> grass.C", alpha = "1 -> 0", over = "", tris = 2, area = 13, face = "face" },
+  { what = "dark puff", prim = "glint", at = "HIT", n = 1, size = "r 6", ink = "grass.E", alpha = "0.6 -> 0 over 0.15 s", over = "", tris = 4, area = 72, face = "face" },
+  { what = "flash", prim = "glint", at = "HIT", n = 1, size = "r 6", ink = "grass.C", alpha = "0.8 -> 0 over 0.06 s", over = "", tris = 4, area = 72, face = "face" },
+]
+
+[[beat]]
+ability = "grass_blow"
+beat = "impact, the world"
+span = "0.30 s"
+layers = [
+  { what = "shards", prim = "streak", at = "IMPACT", n = 3, size = "length 3 -> 6", ink = "grass.M", alpha = "0.9 -> 0", over = "", tris = 2, area = 10, face = "face" },
+  { what = "puff", prim = "glint", at = "IMPACT", n = 1, size = "r 5", ink = "grass.E", alpha = "0.5 -> 0", over = "", tris = 4, area = 50, face = "face" },
+]
+
+[[beat]]
+ability = "brace"
+beat = "guard held"
+span = "GUARD: rises over 0.06 s from its first frame, sinks over 0.10 s at its end"
+layers = [
+  { what = "the guard band", prim = "band", at = "FEET, her drawn yaw +-60 deg", n = 1, size = "r 24, z 0 -> 7 (16 segments)", ink = "parry.E at its foot -> parry.M at its top", alpha = "0.75 -> 0.60", over = "the side's pattern on it: own whole, an ally's dashed, a foe's teeth 8 wide 5 tall", tris = 32, area = 351.9, face = "face" },
+  { what = "its ends", prim = "straight band", at = "at +-60 deg", n = 2, size = "3 u wide, z 0 -> 12", ink = "parry.C", alpha = "0.85", over = "", tris = 2, area = 36, face = "face" },
+]
+
+[[beat]]
+ability = "brace"
+beat = "a blow blocked"
+span = "0.40 s from the word shown (absorbed over 0)"
+layers = [
+  { what = "the guard's flash", prim = "band", at = "the band over 30 deg about the blow's bearing", n = 1, size = "1.5 x its height", ink = "parry.C", alpha = "0.95 -> 0 over 0.15 s", over = "", tris = 8, area = 131.9, face = "face" },
+  { what = "at the book", prim = "glint", at = "BOOK", n = 1, size = "r 10", ink = "parry.C", alpha = "1 -> 0 over 0.08 s", over = "", tris = 4, area = 200, face = "face" },
+  { what = "page flecks", prim = "streak", at = "BOOK_TOP, +-50 deg off the blow's way, 70 u/s slowing, falling 40 u/s^2", n = 4, size = "length 2.5, half-width 0.8, turning (sway +-25 deg at 4 Hz)", ink = "page.C -> page.M", alpha = "1 -> 0 over 0.40 s", over = "flutter down", tris = 2, area = 4, face = "face" },
+]
+
+[[beat]]
+ability = "brace"
+beat = "the guard broken"
+span = "0.35 s"
+layers = [
+  { what = "the band shatters", prim = "band", at = "its 16 segments", n = 16, size = "flung outward 60 u/s, tumbling", ink = "parry.M", alpha = "0.8 -> 0 over 0.35 s", over = "", tris = 2, area = 21, face = "face" },
+  { what = "page flecks", prim = "streak", at = "BOOK_TOP, all round", n = 8, size = "as a block's", ink = "page.C -> page.M", alpha = "1 -> 0 over 0.45 s", over = "", tris = 2, area = 4, face = "face" },
+]

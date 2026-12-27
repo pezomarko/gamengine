@@ -1,0 +1,167 @@
+# W10: the words rows Monastery Valley's areas, signs, goals and people name (proposals for assets/words/en.toml;
+# docs/WORDS.md: a place's name at most 20 characters and two words, Title Case, ASCII; a line of at most 80 that says
+# what the place is like and invents no history, peoples or events; a person's hello at most 90). Every row is W6's
+# (W6-valley-design.md 2.2, 3, 4.3, 4.4), carried over as W6 wrote it; W10 adds none. Rows that exist in en.toml today
+# and are re-sited keep their key: town, gateway, yard, range, yard_ring, smithy, market, dungeon_road, well, arrival, rack,
+# shrine. The land's zone is keyed monastery_valley (W5's proposed row, test-pair/words-proposed.toml); W6 D8 keeps the
+# served map's key town and renames its row: both rows are below. place.quarry_hills (W5) and place.lake_country (W5) are
+# used by the watch posts' signs as they stand.
+
+[place.town]
+name = "Monastery Valley"
+the = "Monastery Valley"
+line = "A closed valley with a monastery. You arrive here, train and set out."
+
+[place.gateway]
+name = "Gateway"
+the = "the Gateway"
+line = "Where new arrivals come in."
+
+[place.yard]
+name = "Training Yard"
+the = "the Yard"
+line = "Dummies, a weapon rack, a range and the Sparring Master. Try anything here."
+
+[place.range]
+name = "Range"
+the = "the Range"
+line = "Targets at a distance, for arrows, bolts and shot."
+
+[place.yard_ring]
+name = "Sparring Ring"
+the = "the Ring"
+line = "Three rings of sand north of the Yard, a Sparring Master in each."
+
+[place.green]
+name = "The Green"
+the = "the Green"
+line = "The middle of the valley's houses: the well, the smithy and the market."
+
+[place.smithy]
+name = "Smithy"
+the = "the Smithy"
+line = "The smith sells parts and forges them."
+
+[place.market]
+name = "Market"
+the = "the Market"
+line = "Stalls for weapons, armour and supplies. Players sell here too."
+
+[place.dungeon_road]
+name = "Dungeon Road"
+the = "the Dungeon Road"
+line = "The road from the Green to the Dungeon's door in the Old Quarry."
+
+[place.old_quarry]
+name = "Old Quarry"
+the = "the Old Quarry"
+line = "A stone pit under the western ridge. The Dungeon's door is in its face."
+
+[place.monastery]
+name = "Monastery"
+the = "the Monastery"
+line = "Walled, on the slope above the valley. Its church holds an altar."
+
+[place.church]
+name = "Church"
+the = "the church"
+line = "The Rite is performed at its altar."
+
+[place.cloister]
+name = "Cloister"
+the = "the cloister"
+line = "Covered walks round a garden court."
+
+[place.mill]
+name = "Mill"
+the = "the mill"
+line = "A water mill on the stream, by the bridge to the farms."
+
+[place.upper_farm]
+name = "Upper Farm"
+the = "the Upper Farm"
+line = "A farm under the eastern slope, beside the orchard."
+
+[place.lower_farm]
+name = "Lower Farm"
+the = "the Lower Farm"
+line = "A farm by the small fields south of the mill."
+
+[place.terraces]
+name = "Terraces"
+the = "the terraces"
+line = "Fields cut into the eastern slope in steps."
+
+[place.orchard]
+name = "Orchard"
+the = "the orchard"
+line = "Rows of fruit trees between the farms."
+
+[place.orchard_wood]
+name = "Orchard Wood"
+the = "Orchard Wood"
+line = "The wood past the orchard. An armed camp stands in it."
+
+[place.ridge_wood]
+name = "Ridge Wood"
+the = "Ridge Wood"
+line = "The wood under the western ridge. An armed camp stands in it."
+
+[place.spring]
+name = "Spring"
+the = "the Spring"
+line = "Where the stream comes out of the mountain. The Captain holds it."
+
+[place.west_pass]
+name = "West Pass"
+the = "the West Pass"
+line = "The way over the western ridge to Quarry Hills."
+
+[place.narrows]
+name = "The Narrows"
+the = "the Narrows"
+line = "The stream's gorge down to Lake Country."
+
+[place.well]
+name = "Well"
+the = "the well"
+line = "The middle of the Green."
+
+[person.watchman]
+name = "Watchman"
+a = "the watchman"
+line = "Keeps the gate of a watch post."
+prompt = "Talk to the watchman"
+hello_shut = "Nobody goes through until the gate opens for them."
+hello_open = "The road is open. Mind yourself out there."
+
+[person.miller]
+name = "Miller"
+a = "the miller"
+line = "Grinds the valley's grain at the mill."
+prompt = "Talk to the miller"
+hello = "The path over the bridge goes to both farms and the orchard."
+
+[person.farmer]
+name = "Farmer"
+a = "the farmer"
+line = "Works the Upper Farm."
+prompt = "Talk to the farmer"
+hello = "Armed men camp in the wood past the orchard. They come no nearer."
+
+[person.porter]
+name = "Porter"
+a = "the porter"
+line = "Keeps the monastery's gate."
+prompt = "Talk to the porter"
+hello = "The church is at the top of the court. The altar is at its far end."
+
+[creature.captain]
+name = "The Captain"
+a = "the Captain"
+line = "A head taller than his men, behind a tower shield. He shoots those who hang back."
+tip = "His shield faces you. Go round it, or open it with your Second move."
+
+[said]
+gate_narrows = "The Narrows open when you are bound. Perform the Rite at the monastery's altar."
+gate_pass = "The West Pass opens when the Captain is dead. Kill him at the Spring."

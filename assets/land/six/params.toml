@@ -1,0 +1,465 @@
+# W8: every constant of the generator for the six outer zones, the world's edge, the four ways out that are W8's
+# and the City's East, South and West Gates (team World, designer seat, 2026-12-24). The rules are in
+# ../W8-six-zones-spec.md; this file holds their numbers so that the generator in gm-tools reads them and decides
+# none. Quarry Hills and the City keep ../test-pair/params.toml (W5), which this file does not repeat; where W8
+# changes one of the pair's rules it says so here, under [pair_changes].
+# Units: 32 to a metre (u); heights marked _m are metres above the sea; a yaw is degrees counter-clockwise from
+# east (docs/VOCABULARY.md 2); s_m is a distance along a line of plan/world-curves.json, from its first sample.
+# Every line is the polyline of its 'u' samples in world-curves.json (W5 1.1). The reference in reference/ reads
+# this file: a constant missing here fails there.
+
+[frame]
+units_per_metre = 32
+window_tiles = { columns = [-19, 18], rows = [-20, 18] }   # the whole sheet: 1,482 tiles, x -4864..4864 m, y -5120..4864 m
+tile_side_u = 8192
+cell_u = 128
+height_unit = "quarter units on a tile that rises at most 512 m over its lowest corner, half units on one that rises more (the architect's answer to W5, 2026-12-24)"
+arithmetic = "as W5: f64 + - * / and sqrt; floor, round, min, max; integer noise; rounded once, at the end"
+
+[pair_changes]                    # where W8 changes what W5 specified for the pair (W8 section 1.3)
+test_edge = "gone: the field wall, its two shut gates and the stretches of test-edge.csv are not built"
+closed_gates = "gone: the East, South and West Gates are the pieces of W8 section 13, not the 12 boxes of wall.csv"
+roads = "road.qhW is formed on into High Moor to its end; road.qhE on into the valley to s_m 1905 (the West Pass watch post's gate, W6)"
+relief = "W5's relief, times min(1, d / 24 m) within 24 m of the coast, the lake's and the tarn's outlines and the gorge line, none on their water side, and times clamp((natural - 0.3 m) / 2 m, 0, 1) on low ground, so that it never sinks land under the sea"
+
+# ------------------------------------------------------------------------------------------------ water
+[relief_low]                      # W8 2.2: on low ground the relief fades, so that no hollow of the flats lies under the sea
+from_m = 0.3                      # factor clamp((natural - from) / over, 0, 1)
+over_m = 2.0
+
+[low_ground]                      # W8 2.12: no inland ground of the six zones under the sea (raise only, after the shore)
+min_m = 0.3
+inland_of_coast_m = 40            # farther than this from the coast line; not in a channel or a pan
+
+[hollows]                         # W8 2.13: no pocket a fallen body cannot leave
+fill_to_under_spill_m = 1.0       # every hollow deeper than this under its spill point is filled to this under it (a jump clears 1.43 m)
+where = "every node outside Quarry Hills, the City and Monastery Valley (the pair's and the valley's own specifications decide there)"
+outlets = "the sea (ground under 0 m), the lake's and the tarn's outlines, the channels (river, stream, brook) within their half widths, the salt pans, the quarry pits and the notches, the sheet's border, and the nodes of the three zones left out"
+connectivity = "8 neighbours; spill level = the highest ground on the lowest path to an outlet"
+
+[water]
+waist_u = 30                      # a body wades in water up to 30 u (0.94 m) over the ground under it; deeper carries it back. 30, not 28: the pair's river is 0.9 m deep and waded (the architect's answer to W5)
+sea = { level_m = 0.0, rule = "one level over the whole sheet: wherever the ground is below it, it is sea" }
+lake = { line = "lake", level_m = 30.0, beach_m = 30, shelf_m = 10 }
+tarn = { line = "tarn", level_m = 290.0, beach_m = 20, shelf_m = 6 }
+strand = { kind = "bo_beckbed", width_m = 8, over_level_m = 1.2, note = "G16 (2026-12-27): the lake had no shore, the grass ran straight into the water (the country look's item 13; the audit's L04, Lake Country's arrival). A cell outside the lake's or the tarn's outline, within width_m of it and under its level + over_level_m, wears the pale gravel of the dry beck (no new kind, no new tile), in front of the reed beds too (they stand behind it: from the arrival the near shore is a reed bed). Kinds only" }
+shores = "W8 2.7: outside the outline, z = max(z, level + 0.3 + d / 20) within beach_m; inside, a wading shelf from the level to waist depth over shelf_m, then 1 in 2 down to 3 m deep (cut only; the natural bed wins where deeper)"
+drop_to_m = 3.0
+carry_back = "deep water returns a body to the last place where it stood on ground not under deep water (W8 11.5)"
+
+[water.river_outside]             # river.lower outside the City's wall (W5 2.7 holds inside it, 0.9 m deep)
+city_reaches = "W13: the City's reaches (17.25 to 8.25 m, river control points 3 to 10) stay 0.9 m deep where they run outside the wall, to their weirs (11.1 m upstream of the east water gate, 6.2 m downstream of the south one, the pair's [river] weir_moved): the depth changes at a weir, never at the wall's line under a grille"
+depth_m = 2.5                     # bed = reach level - 2.5: deep, crossed at the bridges
+half_width_m = 20
+bank_top_over_design_m = 1.5      # W5's quay height rule, as the bank top
+bank_run_per_rise = 1.5
+reaches = "W5's: levels 28.25, 24.25, 20.0 between points 0..3, 6.5, 4.5, 2.5, 0.75 between points 10..14"
+
+[water.stream]                    # river.upper from the Narrows' border (s_m 2830) to the lake: Lake Country's part
+from_s_m = 2830
+half_width_m = 3
+depth_m = 0.4
+bank_top_over_reach_m = 0.5
+bank_run_per_rise = 1.5
+fall_per_reach_m = 3.0            # a weir (a fall across the channel) wherever the designed surface has fallen 3 m since the last
+design = "the concept's water at river.upper's control points, carried by length (RIVER_UPPER of elevation.mjs)"
+
+[water.brook]                     # Forest Brook, its whole length
+half_width_m = 4
+depth_m = 0.6
+bank_top_over_reach_m = 0.4
+bank_run_per_rise = 1.5
+fall_per_reach_m = 1.0
+design_m = [92, 52, 30, 14, 7, 3.5, 1.5, 0]
+
+[shore]                           # the sea's edge where it is a beach: coast s_m 575.4 (the gorge's corner) to 7147.5 (the cliffs)
+line = "coast"
+from_s_m = 575.4
+to_s_m = 7147.5
+beach_m = 0.3                     # the ground at the coast line
+beach_run_per_rise = 40           # landward up (raise only, to 40 m) and seaward down (cut only): the dry beach and the wading strip
+shelf_run_per_rise = 4            # past waist depth the bed drops at 1 in 4 ...
+shelf_to_m = -4.0                 # ... to 4 m under the sea
+beyond_run_per_rise = 40          # and on at 1 in 40 (cut only: the concept's sea floor wins where deeper)
+
+[gorge]                           # everything west of edge.gorge (and of its last point's meridian south of it)
+line = "edge.gorge"
+face_rise_per_run = 3.0           # the rim is the line; the ground falls at 3 in 1 (71.6 deg) from the rim's height
+floor_north_m = -20.0             # the floor at y 4150 m ...
+floor_south_m = -60.0             # ... to y -2300 m, straight by y: the sea fills it its whole length
+floor_y_m = [-2300, 4150]
+far_wall = { from_m = 470, to_m = 620, over_rim_m = 260, beyond_m = 60, beyond_over_m = 200 }
+rim = "the concept's natural ground (bicubic, no relief) at the line's nearest point"
+crags = { from_s_m = 0, to_s_m = 2728.5, every_m = 40, seed = 0x4352414b, length_m = [4, 10], width_m = [2, 4], height_m = [3, 8], inside_m = [1, 6], yaw_jitter_deg = 20, colour = "bo_rock" }
+far_wall_relief = { gully_m = 45, spacing_m = 110, warp = 0.9, warp_period_m = 400, along = 3.0, vary = 0.4, vary_period_m = 500, seed = 0x47313647, ledge_m = 36, ledge = 0.75, top_m = 50, top_period_m = 520, foot_fade_m = 40, end_fade_m = 200, note = "G16 (2026-12-27): the far wall was one smooth ramp, a curtain across the view from the Broken Bridge and the rim (the country look's item 5). A node of it (d m west of the line, s along it) takes the plain wall's height at d - back: back = gully_m x (1 - 4 f (1 - f)) x (1 - vary + vary m), f = frac(y / spacing + warp n), n = ValueNoise::new(seed).fractal(x_u / along, y_u, warp_period_u, 2) / 65536 (gullies about 110 m apart cut back into the wall down its fall line, nothing on the buttresses between, fading out over the wall's upper part from 55 to 90 % of its rise so that the top's line is its own noise and not a row of notches), m the noise of seed ^ 0x56415259 at vary_period; then ledges: the rise from the floor in bands of ledge_m, z = floor + ledge_m (k + t - ledge sin(2 pi t) / 2 pi) of h = k + t bands (each band's foot gentler, its face steeper); then the top broken by top_m x the noise of seed ^ 0x544f5021 at top_period over the wall's upper half. All times smoothstep((d - from) / foot_fade) (nothing at the foot: the floor, the water and the Broken Bridge's piers keep theirs) and smoothstep over end_fade at both ends of the line. Outside every zone, beyond deep water: no body comes to it" }
+
+[cliffs]
+line = "cliffs"
+top_m = [18, 55, 90, 110, 140, 125, 96]   # at the line's seven control points, carried by length (the concept's CLIFF_TOP)
+lip_flat_m = 24                   # landward the ground is raised to the top for 24 m ...
+lip_run_per_rise = 4              # ... then falls at 1 in 4 until it meets the ground (raise only)
+face_rise_per_run = 6.0           # seaward: z = min(z, top - 6 e): 80.5 deg, down to the sea floor
+end_fade_m = 60                   # both rules fade to nothing over the line's first and last 60 m
+
+[cove]                            # the one way down to the sea in Sea Cliffs: a gap in the cliffs and a beach (W8 9.1)
+cliffs_s_m = 260                  # where the gap's floor crosses the cliffs line
+inland_m = 230                    # the floor's line runs inland square to the cliffs line, this far
+floor_width_m = 24
+side_run_per_rise = 1.5           # the gap's sides (cut only)
+beach_m = 0.8                     # the gap's floor at the cliffs line; a level beach from there to the coast line
+beach_half_width_m = 30           # along the cliffs line either side of the gap's middle: the face is not cut there
+
+[mountains]                       # G16 (2026-12-27): the world's-edge mountains beyond edge.mountains outside the valley's stretch were smooth plaster (the country look's item 9): the valley's rule of G13 (its [mountains], docs/WORLD.md 16) with its numbers, on two stretches of the line, each fading to nothing over its ends; last of the country's rules, after the valley's. Nothing a body may come to moves (docs/WORLD.md 17)
+line = "edge.mountains"
+stretches = [
+  { name = "east", ends_m = [[4335.7, -2588.8], [4200, 1275]] },     # 600 m up the line from its start by the sea (the chalk cliffs' corner keeps its faces and kinds) to the corner of the valley with Lake Country, where the valley's stretch begins
+  { name = "north-west", ends_m = [[1470, 4140], [-4980, 4155]] },    # the corner of the valley with Quarry Hills, where the valley's stretch ends, to the line's end over the gorge (High Moor)
+]
+end_fade_m = 300
+reach_m = 1100
+keep = { rise_per_run = 1.43, margin_m = 12, fade_m = 60 }
+skyline = { amplitude_m = 90, period_m = 360, octaves = 2, seed = 0x47313353, ridge = 0.5, round = 0.15, from_m = 550, full_m = 950 }
+relief = { amplitude_m = 80, spacing_m = 200, warp = 0.5, warp_period_m = 500, along = 3.0, vary = 0.3, vary_period_m = 700, seed = 0x47313352, foot_rise_m = 350, reach_m = 380, reach_fade_m = 120, keep_fade_m = 30, crest_from_rise_per_run = 0.62, crest_full_rise_per_run = 1.28 }
+strip_m = 60                      # outside every zone within this of a zone's node the rule moves nothing, and beyond it a node by at most strip_rise_per_run times its distance from it: W8 15.1's 48 m where a body may stand under the edge's faces, and three nodes round what it reaches
+strip_rise_per_run = 1.0
+cap = { rise_m = 511.0, rise_per_run = 2.0 }   # a tile holding a zone's ground that the rule would turn to half units (over 512 m of rise over its lowest node, edges included: every node of it rounded anew, the walked ones too) has the rule's raise capped under its lowest node + 511 m, the ceiling rising at 2 in 1 away from the tile (no step at its edge)
+
+# ------------------------------------------------------------------------------------------------ roads
+[roads]
+template = "W5 2.3: a formation level across, the profile at the plan's control points carried by length; banks 1 in 2 fill, 1 in 1.5 cut; at a junction the nearest road wins"
+joins = "join_start_m: the road's line begins with a straight piece from that point (on its parent road's centre line) to its first drawn point; the profile there is its first control point's (W8 2.5)"
+ends = "at a dead end a road's template stops square (no bank wraps round it); a node beyond it takes the nearest road whose end it is not beyond. Elsewhere W5's rule (the template wraps round an end where another way joins)"
+dead_ends = ["road.tunnelE end", "road.west end", "road.seaB end", "road.southW end"]   # the East Tunnel's notch, the Broken Bridge, the Sea Bridge, the Old Causeway
+main = { width_m = 8, shoulder_m = 2 }        # East Road, South Road, West Road (as W5's North Road)
+country = { width_m = 6, shoulder_m = 1.5 }   # every other road (as W5's forks)
+path = { width_m = 3, shoulder_m = 0.5 }      # the lake path
+area_edge_rule = "where a road's centre line meets a level area (a gate's pad, the harbour), that point becomes a control point at the area's level and the control points beyond it are dropped (W5 2.5)"
+"road.east"    = { kind = "main", profile_m = [26, 30, 33, 32] }
+"road.south"   = { kind = "main", profile_m = [12, 10, 8, 5, 3] }
+"road.west"    = { kind = "main", profile_m = [24, 40, 72, 88, 100, 106, 110] }
+"road.eastN"   = { kind = "country", profile_m = [33, 46, 84, 138, 180, 188, 196, 200], built_to_s_m = 1720 }
+"road.eastS"   = { kind = "country", profile_m = [33, 31, 38, 62, 78, 104, 128, 140] }
+"road.tunnelE" = { kind = "country", profile_m = [31.5, 38, 44] }       # 44, not the concept's 46: the ground at the mountain's foot
+"road.southW"  = { kind = "country", profile_m = [9, 5.5, 5, 3.5, 3, 2.6, 2.2, 1.6, 1.2], join_start_m = [37.1, -2174.8] }   # drawn 7.1 m short of the South Road
+"road.southE"  = { kind = "country", profile_m = [8, 16, 38, 72, 104] }
+"road.seaB"    = { kind = "country", profile_m = [3, 2.5, 2] }
+"road.westN"   = { kind = "country", profile_m = [56, 96, 158, 228, 278, 296], join_start_m = [-2247.3, 30.4] }   # drawn 15.7 m short of the West Road
+"road.westS"   = { kind = "country", profile_m = [72, 40, 13, 3] }
+"road.qhW"     = { kind = "pair", profile_m = [118, 148, 170, 232, 296] }                       # W5's, now formed to its end
+"road.qhE"     = { kind = "pair", profile_m = [118, 166, 214, 242, 236, 222, 210, 203], built_to_s_m = 1905 }
+
+[roads.lake_path]                 # decision 2: round the lake's south end from the Beacon road to the East Tunnel's road (2.33 km)
+kind = "path"
+points_m = [[2196, -820], [2420, -1010], [2700, -1110], [3000, -1150], [3300, -1120], [3560, -930], [3690, -640], [3680, -380], [3585, -180]]
+curve = "a uniform Catmull-Rom spline through the points (the plan's own rule, world-plan.md 0), sampled every 6 m; open: the end points repeated"
+formed = false                    # a ground kind 3 m wide on the natural ground, as W5's lanes (its ground rises 32 to 42 m, gently)
+
+[verge]                           # G16 (2026-12-27): a road's shoulders (its formation beyond its width) wear the verge only where the ground they cross is one of these
+on = ["bo_grass", "bo_field"]     # the open grass and the fields' edges; on any other ground (the heather, the rough, the forest floor, the clearing, the marsh, the flats, the downs) a shoulder wears that ground. The verge is the valley's meadow: a shoulder falls on a 4 m cell's corner node here and there, so through the heather and the marsh it came out as bright green blobs along every road (the look of 2026-12-26, item 4). Kinds only: no height moves; the road's own cells stay road
+
+[open_land]                       # G16 (2026-12-27): each zone's open land (outside its drawn moor, woods, fields, marsh and flats). Lake Country, Salt Marsh's dry land and River Mouth all wore the valley's meadow, so the borders between them did not read (the country look's item 6); a zone not named here keeps bo_grass
+lake_country = "bo_lakegrass"     # lusher by the lake (assets/content/wear.toml: the meadow tinted deeper)
+salt_marsh = "bo_saltgrass"       # grey-green, salt-bitten (the meadow tinted greyer)
+
+[bridges]                         # decision 1: a plain bridge wherever a road is drawn across the river or Forest Brook
+deck_thickness_m = 1.2
+parapet = { thickness_m = 0.6, height_m = 1.1 }
+side_margin_m = 1.0               # deck width = the road's width + 2 m
+overlap_m = 4                     # the deck runs 4 m onto the road's formation at each end
+clearance_m = { river = 2.5, brook = 1.5 }   # deck top at least this over the reach's level
+ramp_run_per_rise = 20            # where the deck stands higher than the road's profile, the road climbs to it at 1 in 20
+pier = { width_m = 2.5, every_m = 14 }       # piers across the deck, the first 7 m from the middle each way, inside the channel
+colour = "bo_curtain"
+crossings = [
+  { road = "road.eastS",  water = "river.lower", at_m = [2209.487, -477.897] },
+  { road = "road.southW", water = "river.lower", at_m = [-440.869, -2278.583] },
+  { road = "road.southW", water = "brook",       at_m = [-1270.334, -2363.423] },
+  { road = "road.west",   water = "brook",       at_m = [-2598.647, 56.406] },
+  { road = "road.westS",  water = "brook",       at_m = [-2560.763, -36.151] },
+]
+
+# ------------------------------------------------------------------------------------------------ level areas and cuts
+[levels]                          # level areas (W5 2.3's template: inside the footprint the level, outside the banks)
+harbour = { outline = "harbour", level_m = 2.5 }
+ferry_pad = { at_m = [2534, -100], size_m = [48, 52], level_m = 31.0 }     # takes in the East Road's end (2520, -75), the house and the mast
+salt_yard = { at_m = [-3150, -2512], size_m = [52, 36], level_m = 2.8 }
+lighthouse_pad = { at_m = [645, -3502.5], size_m = [22, 22], level_m = 9.0 }
+beacon_pad = { at_m = [3600, -3480], size_m = [20, 20], level_m = 140.0 }
+stones_ring = "none: the Standing Stones stand on the moor's natural ground"
+
+[quay]                            # the harbour's quay on the bay: coast s_m 5470 to 5650
+line = "coast"
+from_s_m = 5470
+to_s_m = 5650
+level_m = 2.5                     # the quay's top, the harbour's level
+landward_m = 14                   # level to the quay's top this far landward (then the template's banks)
+berth_m = -4.0                    # the bed in front of it, cut to this ...
+berth_reach_m = 16                # ... this far out, then 1 in 4 up to the shore's own bed
+wall = { thickness_m = 1.5, from_m = -4.5, to_m = 2.7, chord_m = 12, colour = "bo_curtain" }
+
+[pans]                            # the six salt pans as drawn: cut into the flats, brine in them
+floor_m = 0.2
+brine_m = 0.45                    # water 0.25 m deep: waded
+size_m = [105, 67.5]
+side_run_per_rise = 1.5
+
+[peat_cuts]                       # High Moor: one cluster of six strips beside road.westN, the label's place (W8 4.1)
+first_m = [-2640, 2200]           # the first strip's middle; strips 64 x 12 m, long side north-south
+strip_m = [12, 64]
+pitch_m = [22, 80]                # 3 strips east-west, 2 rows north-south
+grid = [3, 2]
+depth_m = 1.2                     # under the natural ground at the strip's middle; edges as W5's toe (1 in 1.5): walked
+colour = "bo_peat"
+
+[beck]                            # decision 8: a dry stony bed along border.hm_qh
+line = "border.hm_qh"
+from_s_m = 60
+to_s_m = 2958                     # 30 m short of the corner tower
+width_m = 6
+depth_m = 0.5                     # cut under the lowest ground across it; sides 1 in 1.5
+colour = "bo_beckbed"
+
+[ditch]                           # decision 9: a ditch with a low bank, border.sm_rm from the corner tower to the brook
+line = "border.sm_rm"
+from_s_m = 20
+to_s_m = 638.4
+bed_width_m = 1.5
+depth_m = 1.2
+side_run_per_rise = 1.5
+bank = { offset_m = 4.5, crest_width_m = 2, height_m = 1.0, side_run_per_rise = 2, side = "River Mouth" }
+colour = { bed = "bo_mud", bank = "bo_grass" }
+
+[clearing]                        # decision 12: the Charcoal Clearing, opened from the West Road to the Dead Oak
+centre_m = [-3555, 55]
+semi_axes_m = [85, 225]           # an ellipse, long axis north-south: y -170..280
+no_trees = true
+hearths = [ { at_m = [-3600, -125], radius_m = 7 }, { at_m = [-3548, -150], radius_m = 6 } ]
+mound = { height_m = 2.5, top_radius_m = 1.5, side_run_per_rise = 2 }      # a charcoal mound on each hearth (raise only)
+colour = { clearing = "bo_clearing", hearth = "bo_charcoal" }
+
+[ridge]                           # the wooded rise: border.lc_sc raised into a low ridge (raise only)
+line = "border.lc_sc"
+height_m = 4.0                    # over the natural ground at the line
+crest_half_width_m = 6
+side_run_per_rise = 4
+
+[scarp]                           # the downs' edge: border.rm_sc, a bank rising from River Mouth onto the downs (raise only)
+line = "border.rm_sc"
+to_s_m = 2150                     # not at its last 115 m, where the line comes down to the beach and the cliffs begin
+height_m = 2.5                    # the crest on the line, this over the natural ground there
+side = "Sea Cliffs"               # on the downs' side the crest holds for 12 m, then eases down at 1 in 8
+crest_m = 12
+ease_run_per_rise = 8
+side_run_per_rise = 2             # on River Mouth's side the bank falls at 1 in 2
+
+[east_tunnel_notch]               # its floor level (cut and fill) inside the rectangle, its faces cut only, as W5's North Tunnel's
+x_m = [4256, 4320]
+y_m = [-95, -79]
+floor_m = 44.0
+faces = "its sides as a pit's (W5 2.3): a 3 m toe at 1 in 1.5, then 3 in 1; its back face, behind the portal, 3 in 1 from the floor with no toe (so nothing walkable stands behind the rockfall)"
+
+# ------------------------------------------------------------------------------------------------ landmarks (W8 4 to 9)
+# Every part: a box (or the named convex solid) at a place, a size and a yaw, its foot 32 u under the lowest ground
+# under it unless it says "from", its top over the ground at its middle unless it says "to" a height above the sea.
+
+[standing_stones]                 # High Moor's landmark: a ring of twelve uprights on the highest rise
+centre_m = [-3000, 3450]
+ring_radius_m = 30                # 60 m across: the concept holds the rise flat 60 m round its top, and that brow hid a smaller ring from the junction below
+count = 12
+seed = 0x53544f4e
+stone_m = [2.6, 1.4]              # along the ring, across it
+height_m = [9.0, 11.0]            # 9 + 2 d1 over the ground at the stone's middle: 5 to 6 px at 1.1 to 1.6 km (7 m stones made 3 px)
+angle_jitter_deg = 6
+yaw_jitter_deg = 12
+colour = "bo_bone"
+
+[dead_oak]                        # Old Forest's landmark (decision 12): a dead tree of 45 m, boxes only
+at_m = [-3525, 240]
+colour = "bo_bone"
+parts = [
+  { part = "trunk",       off_m = [0, 0],     size_m = [3.2, 3.2], yaw = 0,   from_m = "foot", to_over_ground_m = 30 },
+  { part = "upper trunk", off_m = [0.3, 0.2], size_m = [2.0, 2.0], yaw = 8,   from_over_ground_m = 29, to_over_ground_m = 45 },
+  { part = "limb",        off_m = [4.2, 2.4], size_m = [9.0, 1.3], yaw = 30,  from_over_ground_m = 17.5, to_over_ground_m = 18.8 },
+  { part = "limb",        off_m = [-4.6, 1.7],size_m = [10.0, 1.3],yaw = 160, from_over_ground_m = 23.0, to_over_ground_m = 24.3 },
+  { part = "limb",        off_m = [-0.6,-3.8],size_m = [8.0, 1.2], yaw = 262, from_over_ground_m = 28.0, to_over_ground_m = 29.2 },
+  { part = "branch",      off_m = [8.0, 4.6], size_m = [1.1, 1.1], yaw = 30,  from_over_ground_m = 18.0, to_over_ground_m = 34 },
+  { part = "branch",      off_m = [-9.2, 3.4],size_m = [1.1, 1.1], yaw = 160, from_over_ground_m = 23.5, to_over_ground_m = 39 },
+  { part = "branch",      off_m = [-1.2,-7.6],size_m = [1.0, 1.0], yaw = 262, from_over_ground_m = 28.5, to_over_ground_m = 41 },
+]
+
+[ferry_house]                     # Lake Country's landmark: the house, its signal mast and its flag; the jetties (decision 2)
+house = { at_m = [2532, -104], size_m = [14, 10], yaw = 90, eaves_over_ground_m = 6, roof_rise_m = 4, walls = "bo_wall", roof = "bo_slate" }
+mast = { at_m = [2551, -122], size_m = [0.6, 0.6], to_over_ground_m = 24, colour = "bo_timber" }
+yard = { off_m = [0, 0], size_m = [6.0, 0.3], yaw = 90, from_over_ground_m = 21.0, to_over_ground_m = 21.3, colour = "bo_timber" }
+flag = { off_m = [0, 1.7], size_m = [0.1, 3.0], yaw = 90, from_over_ground_m = 21.4, to_over_ground_m = 23.4, colour = "bo_flag" }
+jetties = [ { shore_near_m = [2603, -112], width_m = 3, out_m = 26, in_m = 6, top_m = 30.6, colour = "bo_timber" }, { shore_near_m = [3482, -222], width_m = 3, out_m = 26, in_m = 6, top_m = 30.6, colour = "bo_timber" } ]
+jetty_rule = "a deck from in_m inland of the lake's outline at its point nearest shore_near_m to out_m out over the water, square to the outline there; two posts under its far end"
+boat = { size_m = [7, 2.5], from_m = 29.6, to_m = 30.5, colour = "bo_timber", note = "a box at each jetty's end, its long side along the jetty, 2 m to the south of it" }
+
+[salt_works]                      # Salt Marsh's landmark (decision 15): the boiling house and its chimney of 25 m
+house = { at_m = [-3150, -2512], size_m = [30, 16], yaw = 0, eaves_over_ground_m = 5, roof_rise_m = 4, walls = "bo_timber", roof = "bo_slate" }
+chimney = { at_m = [-3131, -2512], size_m = [3, 3], to_over_ground_m = 25, colour = "bo_brick" }
+
+[lighthouse]                      # River Mouth's landmark: 30 m on the coast's point
+at_m = [645, -3502.5]
+parts = [
+  { part = "tower",   solid = "prism8", across_m = 7.0, from = "foot", to_over_pad_m = 23, colour = "bo_white" },
+  { part = "gallery", solid = "prism8", across_m = 9.0, from_over_pad_m = 23, to_over_pad_m = 24, colour = "bo_stone" },
+  { part = "lantern", solid = "prism8", across_m = 4.5, from_over_pad_m = 24, to_over_pad_m = 27, colour = "bo_lamp" },
+  { part = "cap",     solid = "pyramid", across_m = 5.0, from_over_pad_m = 27, to_over_pad_m = 30, colour = "bo_slate" },
+]
+
+[beacon]                          # Sea Cliffs' landmark (decision 13): the fire on a beacon tower of 25 m
+at_m = [3600, -3480]
+tower = { size_m = [6, 6], to_over_pad_m = 21, colour = "bo_stone" }
+parapet = { thickness_m = 0.6, from_over_pad_m = 21, to_over_pad_m = 22, colour = "bo_stone" }
+brazier = { size_m = [3, 3], from_over_pad_m = 22, to_over_pad_m = 24, colour = "bo_iron" }
+flame = { over_pad_m = 24.2, size = 4, light = 400, colour = "255 170 90" }
+
+# ------------------------------------------------------------------------------------------------ the four ways out (W8 12)
+[east_tunnel]                     # Lake Country: as W5's North Tunnel, its mouth facing west; at the back of its notch
+mouth_m = [4320, -87]
+floor_m = 44.0
+piers = { across_m = 6.5, size_m = [3, 3], to_m = 9 }      # either side of the axis, from 32 u under the floor to 9 m over it
+lintel = { size_m = [3, 16], from_m = 7, to_m = 9 }
+rockfall = [ { size_m = [2, 10], to_m = 3 }, { size_m = [2, 8], from_m = 3, to_m = 5, yaw = 4 }, { size_m = [2, 6], from_m = 5, to_m = 6.5, yaw = -6 } ]
+dark = { size_m = [0.5, 10], from_m = 6.5, to_m = 7 }
+colours = { piers = "bo_stone", rockfall = "bo_rock", dark = "bo_dark" }
+
+[ways_out_decks]
+overlap_m = 4                     # each deck begins 4 m back on its road (over the road's last formation), as the road bridges overlap theirs
+
+[broken_bridge]                   # Old Forest: a bridge over the gorge, broken: its deck ends over the water
+from_m = [-4260, 0]               # the West Road's end, on the rim
+to_m = [-4692, 0]                 # the drawn deck's end (432 m)
+deck_top_m = 110.0                # the road's end
+deck = { width_m = 10, thickness_m = 2.0, span_m = 48 }
+parapet = { thickness_m = 0.6, height_m = 1.1 }
+piers = { first_m = 40, every_m = 48, size_m = [6, 12] }    # along, across; from 32 u under the gorge's floor to the deck
+break = { deck_ends_m = 60, stub = { width_m = 5, to_m = 66 }, south_parapet_ends_m = 62, north_parapet_ends_m = 54, gone_pier_m = 88, stumps_lowered_u = [256, 576, 160, 448, 736, 320] }   # G15 2026-12-27: broken at its second span so that the break reads from the rim; W8's deck ran to 432 m, its last pier at 376 (the stumps stand to there)
+colour = "bo_curtain"
+
+[sea_bridge]                      # River Mouth: a bridge out over the sea from the harbour's road, its last span fallen
+from_m = [465, -3555]
+to_m = [561, -4299]               # 750 m, yaw -82.65
+deck_top_m = 4.0                  # road.seaB climbs to it at 1 in 20 from 2 m
+deck = { width_m = 8, thickness_m = 1.2, span_m = 30 }
+parapet = { thickness_m = 0.6, height_m = 1.1 }
+piers = { first_m = 30, every_m = 30, size_m = [3, 9] }
+break = { deck_ends_m = 42, stub = { width_m = 4, to_m = 48 }, parapets_end_m = [46, 40], gone_pier_m = 60, stumps_lowered_u = [24, 56, 8, 40, 72, 16, 48, 32], fallen = { at_m = 742, size_m = [14, 8], from_m = -2.2, to_m = -1.0 } }   # the fallen span lies with its top 1.0 m under the sea (deeper than the waist): a slab above the water 1 m off the deck's end would catch a body that walks off the end, deep water all round it and no way back up 3.4 m (W8 12.3); G15 2026-12-27: broken at its second span, W8's deck ran to 734 m, its last pier at 720 (the stumps stand to there)
+colour = "bo_curtain"
+
+[old_causeway]                    # Salt Marsh: a causeway out across the inlet's mouth, its deck broken over the water (decision 3)
+from_m = [-4395, -2385]
+to_m = [-4755, -2277]             # 376 m, yaw 163.3
+deck_top_m = 3.0                  # road.southW climbs to it at 1 in 20 from 1.2 m
+deck = { width_m = 7, thickness_m = 1.0, span_m = 24 }
+parapet = { thickness_m = 0.5, height_m = 0.9 }
+piers = { first_m = 12, every_m = 24, size_m = [2.5, 8] }
+break = { deck_ends_m = 26, stub = { width_m = 3.5, to_m = 30 }, parapets_end_m = [28, 22], gone_pier_m = 36, stumps_lowered_u = [16, 40, 8, 32, 48, 24] }   # G15 2026-12-27: broken at its second span; W8's deck ran to 362 m, its last pier at 348 (the stumps stand to there)
+colour = "bo_stone"
+
+# ------------------------------------------------------------------------------------------------ the City's gates (W8 13)
+[gates]
+design = "the North Gate piece of W5 section 5 (test-pair/north-gate.csv), its brushes turned so that its outer face looks along 'outward'; the stubs refitted to the drawn wall line through the piece"
+origin_rule = "the drawn gate point, moved along the piece's axis and across it by the least whole units (outward first on a tie) that put the piece's bounds (along the wall -1024..1024, across -448..576 outward) on the land's 128 u grid"
+pad = { along_u = 1536, inward_u = 384, outward_u = 256, note = "beyond the piece's bounds, as the North Gate's (W5 5.3)" }
+"east"  = { point_m = [1515, -60],  outward = "east",  sill_m = 26.0, street = "street.east",  road = "road.east" }
+"south" = { point_m = [15, -1500],  outward = "south", sill_m = 12.0, street = "street.south", road = "road.south" }
+"west"  = { point_m = [-1515, 0],   outward = "west",  sill_m = 24.0, street = "street.west",  road = "road.west" }
+
+# ------------------------------------------------------------------------------------------------ growth by rule (W8 4 to 9)
+# Jittered grids in the land frame (metres), cell (i, j); key and draw as W5 [scatter]: h = SplitMix64 finaliser of
+# (seed ^ key), key = (i as u32 as u64) << 32 | (j as u32 as u64); d0..d3 = the four 16-bit parts of h from the top, over 65,536.
+# Every tree keeps 6 m off a road's formation (3 m off the lake path), off water (its water's outline and 4 m), off a
+# level area, a cut, a bridge, a landmark's footprint and 8 m, and off a cell steeper than 35 deg.
+[scatter]
+old_forest = { seed = 0x4f4c4446, inside = "wood.00 and the Old Forest", cell_m = 12, at = "(12 i + 1.5 + 9 d0, 12 j + 1.5 + 9 d1)", scale = "1.3 + 0.4 d2", yaw = "360 d3", model = "bo_tree", keep_out = "the Charcoal Clearing; 14 m off the West Road's formation" }
+forest_fringe = { seed = 0x46524e47, inside = "wood.00 in High Moor and in Salt Marsh", cell_m = 16, chance = "d2 < 0.6", at = "(16 i + 2 + 12 d0, 16 j + 2 + 12 d1)", scale = "1.0 + 0.4 d3", yaw = "360 (d0 + d1) mod 1", model = "bo_tree" }
+woods = { seed = 0x574f4f44, inside = "wood.09, wood.10 (Lake Country), wood.11 (River Mouth), wood.12 (Sea Cliffs)", cell_m = 11, at = "(11 i + 1.5 + 8 d0, 11 j + 1.5 + 8 d1)", scale = "1.0 + 0.4 d2", yaw = "360 d3", model = "bo_tree" }
+rise_belt = { seed = 0x52495345, inside = "within 30 m of border.lc_sc", cell_m = 10, chance = "d2 < 0.75", at = "(10 i + 1 + 8 d0, 10 j + 1 + 8 d1)", scale = "1.0 + 0.3 d3", yaw = "360 (d0 + d2) mod 1", model = "bo_tree" }
+crags = "as [gorge] crags: boxes, not scenery"
+none = "High Moor's open moor (nothing grows taller than heather), the marsh, the downs, the fields: ground kinds only"
+
+# ------------------------------------------------------------------------------------------------ the air (W4 5.3; W8 4 to 10)
+[air.high_moor]
+gm_sky_zenith = "92 112 140"
+gm_sky_horizon = "196 196 192"
+gm_sun_color = "250 240 220"
+gm_fog_density = 0.000016
+gm_fog_color = "164 164 160"
+gm_ambience = "wind"
+[air.old_forest]
+gm_sky_zenith = "48 92 150"
+gm_sky_horizon = "186 204 170"
+gm_sun_color = "255 236 200"
+gm_fog_density = 0.000012
+gm_fog_color = "118 134 104"
+gm_ambience = "wind"
+[air.lake_country]
+gm_sky_zenith = "64 118 196"
+gm_sky_horizon = "210 220 228"
+gm_sun_color = "255 238 210"
+gm_fog_density = 0.000011
+gm_fog_color = "176 186 194"
+gm_ambience = "wind"
+gm_music = "lake"                 # its piece (MUSIC.md 17); a zone of these six without this line has none, the air alone
+gm_danger = "danger-6 F2 C2 D2"   # the round of its fights: its piece is in six, on these three notes; without this line danger-8 on D2 A2 C2
+[air.salt_marsh]
+gm_sky_zenith = "120 150 180"
+gm_sky_horizon = "230 230 222"
+gm_sun_color = "255 244 225"
+gm_fog_density = 0.000016
+gm_fog_color = "190 192 186"
+gm_ambience = "wind"
+[air.river_mouth]
+gm_sky_zenith = "56 120 206"
+gm_sky_horizon = "226 230 232"
+gm_sun_color = "255 240 215"
+gm_fog_density = 0.000010
+gm_fog_color = "190 194 196"
+gm_ambience = "wind"
+[air.sea_cliffs]
+gm_sky_zenith = "46 112 210"
+gm_sky_horizon = "220 228 236"
+gm_sun_color = "255 242 220"
+gm_fog_density = 0.000008
+gm_fog_color = "184 192 198"
+gm_ambience = "wind"
+[air.wanted_sounds]               # loops that do not exist yet (HANDOVER.md 3: patches are made in code by team Abilities)
+leaves = "the Old Forest, under the trees: wind in leaves, a soft broadband rustle"
+surf = "within 300 m of the coast: waves on a beach (River Mouth, Salt Marsh) or under cliffs (Sea Cliffs)"
+reeds = "the marsh and the lake's reed beds: a dry hiss in the wind"
+[air.bake]
+note = "one sun for the whole country: W5 [air.bake], unchanged"
+
+[air.lines]                       # every line between two outer zones (W8 10)
+blend_band_m = 400                # the eye's air: each zone weighted clamp(0.5 + d / 400 m, 0, 1), d its signed distance inside that zone's outline, normalised
+wall_band_m = 256                 # across the City's wall, W5's
+name_banner = "place.<zone>.name for 3 s when the feet are 64 u past the line (W5 7)"
+
+# ------------------------------------------------------------------------------------------------ arrival points (W8 4 to 9)
+[arrivals]                        # each zone's arrival: four gm_spawn (team 0) on a square 3 m apart about the point, 40 u over the ground, facing yaw
+spawns_each = 4
+spawn_pitch_m = 3
+high_moor = { at_m = [-2886.5, 3276.7], yaw = 123.2, where = "road.qhW, 45 m short of its end by the Standing Stones, facing the stones" }
+old_forest = { at_m = [-3557.3, -19.8], yaw = 82.9, where = "the West Road where it crosses the Charcoal Clearing, facing the Dead Oak" }
+lake_country = { at_m = [2548, -90], yaw = 320.0, where = "the Ferry House's pad between the house and the water, facing the jetty and the lake (the mast at the right)" }
+salt_marsh = { at_m = [-3260, -2480], yaw = 300.0, where = "the marsh road 110 m west of the Salt Works, facing south-east: the chimney at the left, the pans at the right" }
+river_mouth = { at_m = [387.5, -3316.5], yaw = 324.1, where = "the harbour road 60 m past the harbour's last buildings, facing the Lighthouse (the Sea Bridge ahead at the right)" }
+sea_cliffs = { at_m = [2876.5, -2730.0], yaw = 314.0, where = "the Beacon road on the downs, 40 m past the downs road's junction, facing the Beacon" }
+for_the_checks = { quarry_hills = [-75, 2550], city = [0, 40], monastery_valley = [2430, 2131] }    # the fork (W5's spawns stand beside it), W5's square spawns, the plan's Gateway
+
+# ------------------------------------------------------------------------------------------------ W13 (2026-12-25)
+[barrier]                                     # W13: the architect's rule of 2026-12-24 23:26 (TW2's finding 1), for every barrier of every zone
+over_u = 96                                   # a barrier's top over the highest walkable ground within reach_m of it
+reach_m = 12                                  # on the zone's side and along it: past the stretch's ends and its joints
+walkable = "a floor of the final ground (a triangle of the 4 m cells whose normal's z is 0.7 or more: gm-core's floor), not under the barrier itself; and the top of any solid a body gets onto (within a crouch-jump, 59.6 u, of such a floor beside it)"
+jump = { run_u_s = 320, from_m = 40, rule = "W13's, beyond the architect's: no running jump from a floor within 40 m arrives over the top: z + 14 + 270 t - 400 t^2 < top, with t = (d - 16) / 320 s and d the distance in units from the floor to the barrier's footprint (270 u/s up, gravity 800, the tuck's 14 u)" }
+top = "the highest of: the barrier's own rule (its table's height over the ground under it), the rule's (the highest walkable ground within 12 m + 96 u, rounded up to a whole unit), and every running jump's arrival + 1 u"
+joints = "no step at a joint a body can use: every stretch meets the rule over the ground beyond its ends, so no top is reached from the ground; neighbouring stretches are mitred (no gap between them)"
+gates = "a gate's leaves (and a shut gateway's block) by the same rule against the road as formed; a gate's posts 16 u over its leaves"
+grille = { under_bed_u = 32, rule = "a grille reaches 32 u under the lowest bed below it (sampled every 0.5 m over its footprint); no weir stands under a grille or within 4 m of it along the water; its top meets what closes above it (an arch, the wall's top)" }
+body = { half_u = 16, standing_u = 56, crouched_u = 28, step_u = 18, jump_u = 45.6, crouch_tuck_u = 14, crouch_jump_u = 59.6, why = "gm-core at 673404b5: jump_velocity 270 u/s, gravity 800; CROUCH_TUCK = (32 - 4) / 2: the feet reach 59.6 u over the launch at 64 ticks a second (TW2)" }
+falls = "the gorge's rim, the cliffs' lip and the decks' ends are falls, not walls: a running jump off them lands in deep water (carried back) or on ground the zones reach (W13's jump check, W13-tables-corrected.md 1)"
+check = "drafts/world/corrected/reference/barrier13.mjs pair|A|B: every stretch of every barrier against the rule and the jump, every joint, every grille against its bed, every spawn against every solid"

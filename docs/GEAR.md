@@ -398,6 +398,13 @@ plays every one before the next.
 - **Step 6 (the shop) is skipped** by the director's word the same evening: "we skip
   step 8 for now, good economy will come at later stage, this is provisional only"
   (section 8's asks). The bots' asks stay the test fixtures they are.
+  **The later stage came on 2026-12-25** (ECONOMY.md 12.2, the price ladder, at the scale
+  the owner set the day before: "20 silver should be a lot in game ... 100g should be buy
+  everything few times over"): section 8's shape is built (a seller asks by make, the
+  starter's make and the plain in front, loose parts at the smith by what they add) at
+  numbers a tenth to a third of section 8's: tin and oak 1, bronze, yew and quartz 5, iron
+  and ash 15, a stone 30, steel, ironwood and garnet 50, opal 100, dragonbone and
+  whalebone 150; a plain thing 18, the fine make under 5 gold.
 - **2026-10-16, step 7** (measured). The arena test gained a match in worn gear
   (`play_worn`: `Zone::set_worn` after the join, the class read from the sheet) and an
   **open hands' table** (`open_hands`, ignored by default: each odd thing the open hands

@@ -163,6 +163,11 @@ Max speed feeds `MoveVars.max_speed`; jump velocity and acceleration are not att
 them; the primary costs nothing, every other skill costs MP, and ST is the guard's (a block's
 `stamina_per_hit`, a parry). CON buys HP and DEF (the armour) both.
 
+The table's 25 is not a cap (section 2). The fastest body there is has all thirty points in
+AGI: the Whelp, AGI 39, `358 · 1.06` = 379 u/s. Of the bodies with the Leap it is the Hunter
+and the Huntress, AGI 38, 356 u/s. `gm-tools land check` runs its bodies at these two speeds
+(`land/probe.rs`), and a test holds them to the content's bodies.
+
 Evasion is positional and readable: it applies only while the defender is **evading**, i.e.
 inside a `MoveSelf` (dash, leap, charge, blink) or for 2 ticks after one ends. Running or
 strafing is not evading; a standing target has no evasion. Packets with `bypass EVASION`
@@ -251,6 +256,7 @@ The initial set of VOCABULARY.md 5.4 with resolved semantics. `m` is the magnitu
 | Knockdown | on the ground (MODES.md 4.5): interrupts; no activation, guard or movement; hits land in full | Refresh |
 | Launched | as Knockdown, with a lift of `m` u/s straight up when it lands | Refresh |
 | Taunt | the body is turned to the slot's source (who applied it) and held there, tick by tick, while the source is on its wire; the view turns with the body on the client; a mind under it fights the source (gm-ai, gm-bot). Lands on enemies only (an ally in the roar is untouched). v5, section 16 | Refresh |
+| Venom | m Grass damage per second and stack (bypass ARMOR), 1 pulse/s. It **lingers** (`Status::lingers`): the row's time is ten minutes, no lent or hired companion's cleanse takes it off, and it goes at a shrine, by a person's own cleanse, or with the body (START.md 5, the Antechamber). 2026-12-25; until then the venomers' thorn was a Bleed of 12 s, which a screen called "Bleeding" | Refresh, stacks to 2 |
 
 **Diminishing returns on controls** (MODES.md 4.5, `gm_core::sim::CONTROL_WINDOW_MS`):
 Knockdown, Launched, an explicit Root and Taunt are controls, each its own kind. The second of a kind within ten
@@ -880,7 +886,8 @@ The plan is docs/SKILLS.md; each step adds its numbers here.
   Silence 8 s in 128 u; 35 s, MP), Healing Spring (wand: Regen 4 and a cleanse a pulse for
   10 s; 40 s, MP). A rearm keeps the cooldown of whatever stays in the kit.
 - **Step 5, the ladder.** The sparring master: 30 HP, a 1-point Drill after a 700 ms
-  windup. The dungeon's steps: the shield-bearer (160 HP; mace, Shield Bash, Shield wall),
+  windup (until 2026-12-25: he teaches in three rounds since and has no health to beat,
+  START.md 5). The dungeon's steps: the shield-bearer (160 HP; mace, Shield Bash, Shield wall),
   three cutthroats (60 HP; dagger, Throwing Knife, Dash; leashed at 400, so the pack holds
   its hall: at 800 a body that walked back down the passage never left the fight), two
   venomers (50 HP; Venom Thorn: 2 and a bleed of 1 a second for 12 s, three deep). The
@@ -1137,3 +1144,31 @@ Tests: `gm-hub/tests/starter.rs` (`the_hands_follow_the_style_there_and_back`,
 
 Open: a gun taken off and put on again by hand is still loaded by that (25.1). The
 client's prediction of cooldowns at `BuildApplied` is still by slot (the build screen's).
+
+## 26. Sparing one's own side: no friendly fire, a player's switch (2026-12-27)
+
+Josip: "In menu,settings should be possible to disable friendly fire".
+
+A blow hurts whom it meets, one's own side too: a bolt takes the first body in its line,
+an area everybody in it. That stays the rule. What is new is a switch of the player's own:
+
+- **The switch.** A box on the Settings page, "No friendly fire" (`Settings::spare`, off
+  to begin with, none under fingers), in the last row beside the window's and the homing
+  upgrade's. The client tells its zone (`FromClient::Spare`, PROTOCOL.md 61, on arrival
+  and when it changes) and the zone keeps it on the body (`Player::spares`).
+- **What it does.** While it is on, that body's blows, bolts, areas' pulses and harmful
+  statuses do nothing to a body that is no enemy of its (the same team, and in the wild
+  the same party): no damage, no status, no word of a hit (`Zone::spared`, asked in
+  `apply_damage` and `apply_status`). A boon still reaches a friend, and an enemy is hurt
+  as before.
+- **What it does not do.** A bolt still stops at the friend it meets (it is spent on
+  him and hurts nobody); what others' blows do to this body is their switch, not this
+  one's; a body's harm to itself (a fireball at its own feet) is not spared.
+
+It is each player's choice and costs nothing, so everybody may switch it on: whether
+friendly fire should rather be a zone's rule (off in the dungeon, on in the arena) is the
+owner's to say.
+
+Test (`gm-core`): a friend struck and slowed without the switch; spared of both with it,
+and still hasted; an enemy struck and slowed with it.
+

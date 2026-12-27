@@ -114,8 +114,12 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 hovered_at = cell;
             }
             if self.input.pressed && over {
+                let here = Some((id.clone(), i));
+                if self.input.double && self.state.last_row == here {
+                    event = ListEvent::Activated;
+                }
                 *selected = Some(thing.id);
-                self.state.last_row = Some((id.clone(), i));
+                self.state.last_row = here;
                 self.row_pressed = true;
                 self.state.focus = Some(id.clone());
                 if !thing.fixed {
@@ -349,14 +353,41 @@ impl<'a, C: Canvas> Ui<'a, C> {
         &mut self,
         id: Id,
         r: Rect,
-        (name, ghost): (&str, &str),
+        named: (&str, &str),
         thing: Option<&SlotThing>,
         tooltip: &dyn Fn(&SlotThing) -> TipLines,
     ) -> Option<(String, i64)> {
+        self.slot(id, r, named, thing, None, tooltip).1
+    }
+
+    pub fn pick_slot(
+        &mut self,
+        id: Id,
+        r: Rect,
+        name: &str,
+        thing: Option<&SlotThing>,
+        on: bool,
+        tooltip: &dyn Fn(&SlotThing) -> TipLines,
+    ) -> (bool, Option<(String, i64)>) {
+        self.slot(id, r, (name, name), thing, Some(on), tooltip)
+    }
+
+    fn slot(
+        &mut self,
+        id: Id,
+        r: Rect,
+        (name, ghost): (&str, &str),
+        thing: Option<&SlotThing>,
+        pick: Option<bool>,
+        tooltip: &dyn Fn(&SlotThing) -> TipLines,
+    ) -> (bool, Option<(String, i64)>) {
         self.claim(&id);
         let focused = self.focusable(id.as_str());
         let s = self.scale;
         let over = self.over(r);
+        let pressed =
+            pick.is_some() && ((self.input.pressed && over) || (focused && self.key(Key::Enter)));
+        let on = pressed || pick == Some(true);
         let dragging = self.state.drag.as_ref().is_some_and(|d| d.live);
         // A press on what is in the slot may become a drag out of it (a worn thing dragged
         // into the grid comes off; Gemini's review).
@@ -376,6 +407,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
         }
         let piece = if over && dragging {
             "slot_hot"
+        } else if on {
+            "slot_picked"
         } else if thing.is_some() {
             "slot_worn"
         } else {
@@ -383,7 +416,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
         };
         self.canvas.layer(LAYER_PLATES);
         if !self.canvas.frame(r.x, r.y, r.w, r.h, piece, s, [1.0; 4]) {
-            self.canvas.rect(r.x, r.y, r.w, r.h, WELL);
+            let fill = if on { PICKED } else { WELL };
+            self.canvas.rect(r.x, r.y, r.w, r.h, fill);
             self.outline(r, if over && dragging { FOCUS } else { EDGE });
         }
         self.canvas.layer(LAYER_INK);
@@ -416,11 +450,12 @@ impl<'a, C: Canvas> Ui<'a, C> {
                     &format!("{name}: {}", t.name),
                     r,
                     false,
-                    false,
+                    on,
                 );
                 if over {
                     let key = id.as_str().to_string();
                     let since = match &self.state.hover {
+                        _ if pressed => f32::INFINITY,
                         Some((k, t)) if *k == key => *t,
                         _ => self.input.time,
                     };
@@ -469,7 +504,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                     &format!("{name}: nothing"),
                     r,
                     false,
-                    false,
+                    on,
                 );
             }
         }
@@ -481,11 +516,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 self.tip_for(r, Side::Right, tooltip(t));
             }
         }
-        let d = self.state.drag_ended.as_ref()?;
-        if d.live && over {
-            Some((d.grid.clone(), d.id))
-        } else {
-            None
-        }
+        let dropped = self.state.drag_ended.as_ref();
+        let dropped = dropped.filter(|d| d.live && over);
+        (pressed, dropped.map(|d| (d.grid.clone(), d.id)))
     }
 }

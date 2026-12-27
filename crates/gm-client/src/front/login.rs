@@ -58,6 +58,15 @@ impl Front {
         Action::None
     }
 
+    /// The field a form is begun at: the account's name, or the password where the name is
+    /// there already.
+    fn first_field(&self) -> Id {
+        match self.email.is_empty() {
+            true => id!("login.account"),
+            false => id!("login.password"),
+        }
+    }
+
     /// The two tabs and the form of the one open, from the top of `r` down.
     fn login_form<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, r: Rect) -> bool {
         let s = ui.scale;
@@ -71,12 +80,10 @@ impl Front {
         if ui.tabs(&id!("login.tab"), col.take(22.0 * s), &tabs, &mut self.tab) {
             self.again.clear();
             self.notice.clear();
+            // The keyboard goes with the hand: into the form it opened, not on the tab.
+            ui.focus(&self.first_field());
         }
-        ui.focus_default(&if self.email.is_empty() {
-            id!("login.account")
-        } else {
-            id!("login.password")
-        });
+        ui.focus_default(&self.first_field());
         let account = Field {
             no_spaces: true,
             ..Field::text(254)
@@ -107,6 +114,14 @@ impl Front {
             secret,
         );
         if new {
+            let at = col.take(ui.line_of(Style::Small));
+            ui.text(
+                Style::Small,
+                Ink::Dim,
+                at.x,
+                at.y,
+                w(W::UiLoginPasswordHint),
+            );
             ui.text_field(
                 id!("login.password_again"),
                 col.take(ui.field_height()),

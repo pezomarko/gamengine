@@ -30,13 +30,15 @@ const RATES: [f32; 2] = [1.0 / 64.0, 1.0 / 20.0];
 
 /// Each committed map: the FNV-1a 64 of its `.bsp`, and of every tick of its walks.
 const PINS: [(&str, u64, u64); 6] = [
-    ("arena", 0x181e_1286_8971_3fdb, 0xaf2d_3921_c95d_cc5c),
-    ("dungeon", 0xf566_efdf_d316_fd41, 0x3e22_982e_34cb_826f),
+    // The arena, the dungeon and the town were rebuilt on 2026-12-26 with their music's and
+    // their air's keys (the entity lump alone): the maps' pins moved, the walks' did not.
+    ("arena", 0xfd70_a7c4_160d_80c9, 0xaf2d_3921_c95d_cc5c),
+    ("dungeon", 0x01b5_26f6_00ac_9e7d, 0x3e22_982e_34cb_826f),
     // The walks among bodies were pinned again on 2026-12-25: gm-core's `sweep_bodies` now
     // lets a body go that starts a hair inside another (it was a start in a solid).
     ("test_room", 0xb74c_ed8d_a694_f0c8, 0xaacc_ba4b_e876_2c32),
     ("title", 0x758f_e4d9_137b_bbb5, 0x2f73_eb8c_0b49_9cbd),
-    ("town", 0xc0fe_ac34_feec_57a6, 0x7cde_a3a8_c8f6_c0f0),
+    ("town", 0x8196_69e8_31b3_b983, 0x7cde_a3a8_c8f6_c0f0),
     ("vocab", 0x77a2_d979_3242_65bd, 0x4327_b7d8_6de6_cb0b),
 ];
 

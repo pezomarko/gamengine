@@ -1,0 +1,163 @@
+# The Elder's reel in Classic, her own style (ELDER-KIT.md 5): her kit on the town's practice ground for a
+# person to watch, in the reel tool's language (CLIENT.md 9.1; T4's scripts in captures/elder-before/scripts/
+# ran these lines on her) with the two lines AP13 adds: `dump` prints each body's health where the client knows
+# it, and `wait status WHO NAME gone [SECS]` waits for a status's bit to clear. Run on a stage slot with the sound
+# dumped and traced, never played (COMMON.md 1):
+#   scripts/dev/stage.sh run --slot S --script reel.ui --out DIR --name reel -- --sound-dump DIR/reel.wav --sound-trace DIR/reel.trace.tsv
+# after reel.conf's part 10: ElderClassic at -192,-1452,40 facing 90 (140 u south of the middle dummy), Mirko (a
+# bot of her side, the blade preset, behaviour hold) at -192,-1532,40, 80 u south of her. Not run.
+#
+# Keys in Classic (T4 calibration): 1 Wand, 2 Mend, Shift Block, 3 Purify, 4 Briar Patch, 5 Healing Spring.
+# Focus 13: Mend 1, Briar Patch 4, Healing Spring 60 % (8) fit in one go; she sits (Z) before the placed field.
+# A press while seated only stands her up (T4 12 item 7): stand, then wait 40 frames, before a cast.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 2
+look 0 30
+pointer 4 4
+wait frames 3
+dump
+shot 00-before
+
+# The Wand at the middle dummy: the glow from the press, the release at the tip, the orb, blunt's ring (1.1).
+step Wand
+key Tab
+expect #hud.target says "Training Dummy"
+wait stance me idle 10
+press 1 0
+shots 40 10-wand
+dump
+
+# Mirko hurt by two wand bolts (the zone's damage has no team test in the wild town: T4 3), then Mend on him:
+# the book raised, the dart, the bloom; then his Regen's pulses, each with its number (`dump` gives his health:
+# the wire carries a target's).
+step Mend on Mirko
+pointer 1185 690
+wait frames 3
+press Mouse1 0
+wait frames 5
+pointer 4 4
+expect #hud.target says "Mirko"
+repeat 2
+wait stance me idle 10
+press 1 0
+shots 20 11-hurt-{i}
+sleep 0.8
+end
+dump
+wait stance me idle 10
+press 2 0
+shots 90 12-mend
+dump
+repeat 3
+sleep 0.9
+shots 3 12-mend-pulse-{i}
+dump
+end
+
+# Briar Patch under the dummies (she stands on its rim: pricked each second, seen from inside): the dark
+# circle from the press, its front running out; the thorns' burst with the first pulse; a frame burst on each
+# second; the end coming (the band sinking) and the thorns withering (1.5, 2.3).
+step Briar Patch
+key Tab
+expect #hud.target says "Training Dummy"
+wait stance me idle 10
+press 4 0
+shots 90 20-briar
+dump
+repeat 9
+sleep 0.7
+shots 4 20-briar-t{i}
+dump
+end
+sleep 0.2
+shots 60 20-briar-end
+dump
+
+# Healing Spring under Mirko, hurt again first: the light circle closing on the centre; the spring welling up;
+# the ripples; Mirko's heals with their numbers; the end (1.6, 2.3).
+step Healing Spring
+pointer 1185 690
+wait frames 3
+press Mouse1 0
+wait frames 5
+pointer 4 4
+expect #hud.target says "Mirko"
+repeat 2
+wait stance me idle 10
+press 1 0
+sleep 0.8
+end
+dump
+wait stance me idle 10
+press 5 0
+shots 90 30-spring
+dump
+repeat 9
+sleep 0.7
+shots 4 30-spring-t{i}
+dump
+end
+sleep 0.2
+shots 60 30-spring-end
+dump
+
+# Classic's placed field (2.5): no target; the key waits for a click and the true circle follows the pointer on
+# the floor; over Mirko it stands under him; then a click on the ground, her walk, the cast where it was placed.
+step the placed field
+press Z 0
+expect #hud.mp says "13 / 13"
+press Z 0
+wait frames 40
+key Escape
+wait frames 3
+wait stance me idle 10
+press 4 0
+pointer 900 700
+wait frames 3
+shot 40-place-a
+pointer 1100 640
+wait frames 3
+shot 40-place-b
+pointer 1185 690
+wait frames 3
+shot 40-place-over-mirko
+pointer 860 720
+wait frames 3
+press Mouse1 0
+wait stance me cast 6
+shots 60 40-place-cast
+pointer 4 4
+dump
+
+# Thorn Flick: the wand taken off (the book kept in her left hand), at the middle dummy, and put back (1.7).
+step Thorn Flick
+key I
+wait screen inventory
+click Wand
+expect #bag.wear says "Take off"
+click #bag.wear
+key Escape
+wait screen game
+key Tab
+wait stance me idle 10
+press 1 0
+shots 30 50-flick
+key I
+wait screen inventory
+click Wand
+click #bag.wear
+key Escape
+wait screen game
+dump
+quit

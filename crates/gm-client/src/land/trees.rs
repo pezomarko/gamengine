@@ -19,8 +19,6 @@
 //! - **Lit as a solid is**: by the land's sun and dome on each corner's own normal, over
 //!   the model's atlas; no shadow under it yet.
 
-use std::path::Path;
-
 use glam::{DVec3, DVec4};
 use gm_model::Model;
 
@@ -92,14 +90,39 @@ pub struct Instance {
     turn: [i16; 2],
 }
 
+impl Instance {
+    /// A thing grown by the client (`cover`): its foot in the land's frame, units, its
+    /// scale and its yaw, radians.
+    pub fn grown(foot: [f32; 3], scale: f32, yaw: f32) -> Instance {
+        let (sin, cos) = yaw.sin_cos();
+        Instance {
+            at: [foot[0], foot[1], foot[2], scale],
+            turn: [
+                (cos * 32767.0).round() as i16,
+                (sin * 32767.0).round() as i16,
+            ],
+        }
+    }
+
+    /// Its scale.
+    #[cfg(test)]
+    pub fn scale(&self) -> f32 {
+        self.at[3]
+    }
+}
+
 const INSTANCE_BYTES: u64 = std::mem::size_of::<Instance>() as u64;
 
-/// A run of a tile's instances: those of one model that stand in one block.
+/// A run of a tile's instances: those of one model and one reach that stand in one block.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Block {
     pub model: u8,
     pub first: u32,
     pub count: u32,
+    /// How far from the eye they are drawn, units, as their whole models and no further
+    /// (the tile's `near`: a building's model, ground cover, a strewn rock); 0 by their
+    /// model's own bands.
+    reach: f32,
     /// What their feet reach, the land's frame, and their largest and smallest scale.
     low: [f32; 3],
     high: [f32; 3],
@@ -115,8 +138,14 @@ pub struct Grove {
 }
 
 impl Grove {
-    /// The instances of a tile's file whose corner is `corner` and side `side`.
-    pub fn of(corner: [i64; 2], side: u32, placed: &[gm_land::file::Instance]) -> Grove {
+    /// The instances of a tile's file whose corner is `corner` and side `side`, with their
+    /// reaches in metres (`TileData::within_m`: none, or one each; 0 their model's bands).
+    pub fn of(
+        corner: [i64; 2],
+        side: u32,
+        placed: &[gm_land::file::Instance],
+        within_m: &[u16],
+    ) -> Grove {
         let across = (side / BLOCK).max(1) as i64;
         let block_of = |i: &gm_land::file::Instance| {
             let cell = |a: usize| {
@@ -127,21 +156,26 @@ impl Grove {
             };
             (cell(1) * across + cell(0)) as u32
         };
-        let mut order: Vec<(u8, u32, &gm_land::file::Instance)> =
-            placed.iter().map(|i| (i.model, block_of(i), i)).collect();
-        order.sort_by_key(|&(model, block, i)| (model, block, *i));
+        let reach_of = |k: usize| within_m.get(k).copied().unwrap_or(0);
+        let mut order: Vec<(u8, u32, u16, &gm_land::file::Instance)> = placed
+            .iter()
+            .enumerate()
+            .map(|(k, i)| (i.model, block_of(i), reach_of(k), i))
+            .collect();
+        order.sort_by_key(|&(model, block, reach, i)| (model, block, reach, *i));
         let mut grove = Grove::default();
         let mut last = None;
-        for (model, block, i) in order {
+        for (model, block, reach, i) in order {
             let at = i.at.map(|q| q as f32 * 0.25);
             let scale = f32::from(i.scale) * 0.001;
             let (sin, cos) = (f32::from(i.yaw) * 0.1).to_radians().sin_cos();
-            if last != Some((model, block)) {
-                last = Some((model, block));
+            if last != Some((model, block, reach)) {
+                last = Some((model, block, reach));
                 grove.blocks.push(Block {
                     model,
                     first: grove.instances.len() as u32,
                     count: 0,
+                    reach: f32::from(reach) * gm_content::wear::UNITS_PER_METRE,
                     low: at,
                     high: at,
                     scale,
@@ -263,9 +297,15 @@ struct Run {
 pub struct Trees {
     /// By whether the atlas is cut out (1) and whether both sides show (2).
     pipelines: [Option<wgpu::RenderPipeline>; 4],
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    maker: Maker,
+    /// The models not drawn whatever comes (`hide`).
+    hidden: Vec<bool>,
     /// A model of the land's list each; `None` where the pack has no such model.
     kinds: Vec<Option<Kind>>,
     shapes: Vec<Option<Shape>>,
+    /// The models' keys, in the land's list.
+    keys: Vec<String>,
     pub bands: Bands,
     instances: wgpu::Buffer,
     capacity: usize,
@@ -330,6 +370,28 @@ fn pick(
             continue;
         }
         let farthest = reach(eye, feet_low, feet_high);
+        let run = &grove.instances[block.first as usize..(block.first + block.count) as usize];
+        let of_model = &mut taken[block.model as usize];
+        // A reach of its own (WORLD.md 14, "Drawn near, drawn far"): its whole model within
+        // it, nothing past it (and no further than the crown band's end, which is an
+        // adapter's, a CPU's 96 m).
+        if block.reach > 0.0 {
+            let within = block.reach.min(crown_end as f32) as f64;
+            if nearest > within {
+                continue;
+            }
+            if farthest <= within {
+                of_model[0].extend_from_slice(run);
+                continue;
+            }
+            looked_at += run.len() as u32;
+            for i in run {
+                if foot([i.at[0], i.at[1], i.at[2]]).distance(eye) <= within {
+                    of_model[0].push(*i);
+                }
+            }
+            continue;
+        }
         // Where its trees change from the model to the crown: no nearer than the smallest
         // of them does, no farther than the largest, the scatter with both.
         let change = |scale: f32| bands.model.min(shape.change * scale) as f64;
@@ -337,8 +399,6 @@ fn pick(
             !shape.has_crown || farthest <= change(block.least) * (1.0 - SCATTER as f64 / 2.0);
         let all_crowns =
             shape.has_crown && nearest > change(block.scale) * (1.0 + SCATTER as f64 / 2.0);
-        let run = &grove.instances[block.first as usize..(block.first + block.count) as usize];
-        let of_model = &mut taken[block.model as usize];
         if farthest <= crown_end && (all_models || all_crowns) {
             of_model[all_crowns as usize].extend_from_slice(run);
             continue;
@@ -357,16 +417,191 @@ fn pick(
     looked_at
 }
 
+/// What putting a model of the list on the GPU needs, kept for models that come later (a
+/// browser's, fetched behind the frames: WORLD.md 8, "The land in a browser").
+struct Maker {
+    layout: wgpu::PipelineLayout,
+    growth_layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    shader: wgpu::ShaderModule,
+    color_format: wgpu::TextureFormat,
+}
+
+impl Maker {
+    /// The pipeline of a model whose atlas is cut out or not, whose both sides show or not.
+    fn pipeline(
+        &self,
+        device: &wgpu::Device,
+        cutout: bool,
+        two_sided: bool,
+    ) -> wgpu::RenderPipeline {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("land trees"),
+            layout: Some(&self.layout),
+            vertex: wgpu::VertexState {
+                module: &self.shader,
+                entry_point: Some("vs_tree"),
+                compilation_options: Default::default(),
+                buffers: &[
+                    // A .gmm vertex; its bones (the last eight bytes) are not read.
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<gm_model::format::Vertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![
+                            0 => Snorm16x4, 1 => Snorm8x4, 2 => Unorm16x2
+                        ],
+                    }),
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: INSTANCE_BYTES,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &wgpu::vertex_attr_array![3 => Float32x4, 4 => Snorm16x2],
+                    }),
+                ],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                front_face: wgpu::FrontFace::Ccw,
+                cull_mode: (!two_sided).then_some(wgpu::Face::Back),
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(Depth::of_world().nearer()),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &self.shader,
+                entry_point: Some(if cutout { "fs_tree_cut" } else { "fs_tree" }),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: self.color_format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+    }
+
+    /// A model's vertices and atlas on the GPU, its pipeline made where it is the first.
+    fn put(
+        &self,
+        gpu: &Gpu,
+        pipelines: &mut [Option<wgpu::RenderPipeline>; 4],
+        model: &Model,
+    ) -> Drawable {
+        let which = model.cutout() as usize | (model.two_sided() as usize) << 1;
+        if pipelines[which].is_none() {
+            pipelines[which] = Some(self.pipeline(&gpu.device, model.cutout(), model.two_sided()));
+        }
+        let levels: Vec<(u32, u32, &[u8])> = model.mips().collect();
+        let texture =
+            Characters::upload_chain(gpu, model.tex_w, model.tex_h, &levels, model.texture_format);
+        let growth = Growth {
+            scale: [model.scale[0], model.scale[1], model.scale[2], 0.0],
+        };
+        let block = gpu.buffer(
+            "land tree",
+            wgpu::BufferUsages::UNIFORM,
+            bytemuck::bytes_of(&growth),
+        );
+        let bind = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("land tree"),
+            layout: &self.growth_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(
+                        &texture.create_view(&wgpu::TextureViewDescriptor::default()),
+                    ),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: block.as_entire_binding(),
+                },
+            ],
+        });
+        Drawable {
+            vertices: gpu.buffer(
+                "land tree vertices",
+                wgpu::BufferUsages::VERTEX,
+                bytemuck::cast_slice(&model.vertices),
+            ),
+            indices: gpu.buffer(
+                "land tree indices",
+                wgpu::BufferUsages::INDEX,
+                bytemuck::cast_slice(&model.indices),
+            ),
+            index_count: model.indices.len() as u32,
+            bind,
+            pipeline: which,
+            triangles: model.triangles() as u32,
+        }
+    }
+}
+
+/// A model of the list and its crown on the GPU, and what choosing a frame's trees needs of
+/// them.
+fn shaped(
+    maker: &Maker,
+    gpu: &Gpu,
+    pipelines: &mut [Option<wgpu::RenderPipeline>; 4],
+    bands: &Bands,
+    tree: &Model,
+    crown: Option<&Model>,
+) -> (Kind, Shape) {
+    let extent = Extent::of(tree);
+    let shape = Shape {
+        extent: crown.map_or(extent, |c| extent.with(Extent::of(c))),
+        change: bands.heights * extent.up,
+        has_crown: crown.is_some(),
+    };
+    let kind = Kind {
+        near: maker.put(gpu, pipelines, tree),
+        crown: crown.map(|c| maker.put(gpu, pipelines, c)),
+    };
+    (kind, shape)
+}
+
+/// A scenery model from its file's bytes, checked to be scenery (said where it is not).
+fn scenery_model(key: &str, bytes: &[u8]) -> Option<Model> {
+    match Model::decode(bytes) {
+        Ok(model) if model.is_scenery() => Some(model),
+        Ok(_) => {
+            log::warn!("land tree `{key}`: the file is not a scenery model");
+            None
+        }
+        Err(e) => {
+            log::warn!("land tree `{key}`: {e}");
+            None
+        }
+    }
+}
+
 impl Trees {
-    /// The models `keys` (the manifest's list) read from the pack's scenery in `pack`
-    /// and put on the GPU, each with its crown where the pack has one.
+    /// Whether each model of the land's list is drawn (the pack has it).
+    pub fn drawable(&self) -> Vec<bool> {
+        self.shapes.iter().map(Option::is_some).collect()
+    }
+
+    /// The models `keys` (the manifest's list) read from the pack's scenery (`file` gives
+    /// a file of it by its name, `oak.gmm`) and put on the GPU, each with its crown where
+    /// the pack has one. In a browser none is read here: each comes later (`came`).
     pub fn new(
         gpu: &Gpu,
         color_format: wgpu::TextureFormat,
         shader: &wgpu::ShaderModule,
         block_layout: &wgpu::BindGroupLayout,
         keys: &[String],
-        pack: &Path,
+        file: &dyn Fn(&str) -> Option<Vec<u8>>,
         bands: Bands,
     ) -> Trees {
         let device = &gpu.device;
@@ -420,162 +655,36 @@ impl Trees {
             anisotropy_clamp: 1,
             border_color: None,
         });
-        let depth = Depth::of_world();
-        let pipeline = |cutout: bool, two_sided: bool| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("land trees"),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: shader,
-                    entry_point: Some("vs_tree"),
-                    compilation_options: Default::default(),
-                    buffers: &[
-                        // A .gmm vertex; its bones (the last eight bytes) are not read.
-                        Some(wgpu::VertexBufferLayout {
-                            array_stride: std::mem::size_of::<gm_model::format::Vertex>() as u64,
-                            step_mode: wgpu::VertexStepMode::Vertex,
-                            attributes: &wgpu::vertex_attr_array![
-                                0 => Snorm16x4, 1 => Snorm8x4, 2 => Unorm16x2
-                            ],
-                        }),
-                        Some(wgpu::VertexBufferLayout {
-                            array_stride: INSTANCE_BYTES,
-                            step_mode: wgpu::VertexStepMode::Instance,
-                            attributes: &wgpu::vertex_attr_array![3 => Float32x4, 4 => Snorm16x2],
-                        }),
-                    ],
-                },
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    front_face: wgpu::FrontFace::Ccw,
-                    cull_mode: (!two_sided).then_some(wgpu::Face::Back),
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(depth.nearer()),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: shader,
-                    entry_point: Some(if cutout { "fs_tree_cut" } else { "fs_tree" }),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: color_format,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
+        let maker = Maker {
+            layout,
+            growth_layout,
+            sampler,
+            shader: shader.clone(),
+            color_format,
         };
         let mut pipelines: [Option<wgpu::RenderPipeline>; 4] = [None, None, None, None];
         // A model of the pack by its key: read and checked to be scenery.
         let etc = gpu.wanted == gm_model::format::TextureFormat::Etc2Srgb;
         let read = |key: &str| -> Option<Model> {
             let bytes = etc
-                .then(|| format!("{key}.etc.gmm"))
-                .and_then(|f| std::fs::read(pack.join(f)).ok())
-                .or_else(|| std::fs::read(pack.join(format!("{key}.gmm"))).ok())?;
-            match Model::decode(&bytes) {
-                Ok(model) if model.is_scenery() => Some(model),
-                Ok(_) => {
-                    log::warn!("land tree `{key}`: the file is not a scenery model");
-                    None
-                }
-                Err(e) => {
-                    log::warn!("land tree `{key}`: {e}");
-                    None
-                }
-            }
-        };
-        // Its vertices and its atlas on the GPU.
-        let mut put = |model: &Model| -> Drawable {
-            let which = model.cutout() as usize | (model.two_sided() as usize) << 1;
-            if pipelines[which].is_none() {
-                pipelines[which] = Some(pipeline(model.cutout(), model.two_sided()));
-            }
-            let levels: Vec<(u32, u32, &[u8])> = model.mips().collect();
-            let texture = Characters::upload_chain(
-                gpu,
-                model.tex_w,
-                model.tex_h,
-                &levels,
-                model.texture_format,
-            );
-            let growth = Growth {
-                scale: [model.scale[0], model.scale[1], model.scale[2], 0.0],
-            };
-            let block = gpu.buffer(
-                "land tree",
-                wgpu::BufferUsages::UNIFORM,
-                bytemuck::bytes_of(&growth),
-            );
-            let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("land tree"),
-                layout: &growth_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(
-                            &texture.create_view(&wgpu::TextureViewDescriptor::default()),
-                        ),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: block.as_entire_binding(),
-                    },
-                ],
-            });
-            Drawable {
-                vertices: gpu.buffer(
-                    "land tree vertices",
-                    wgpu::BufferUsages::VERTEX,
-                    bytemuck::cast_slice(&model.vertices),
-                ),
-                indices: gpu.buffer(
-                    "land tree indices",
-                    wgpu::BufferUsages::INDEX,
-                    bytemuck::cast_slice(&model.indices),
-                ),
-                index_count: model.indices.len() as u32,
-                bind,
-                pipeline: which,
-                triangles: model.triangles() as u32,
-            }
+                .then(|| file(&format!("{key}.etc.gmm")))
+                .flatten()
+                .or_else(|| file(&format!("{key}.gmm")))?;
+            scenery_model(key, &bytes)
         };
         let (kinds, shapes): (Vec<Option<Kind>>, Vec<Option<Shape>>) = keys
             .iter()
             .map(|key| {
                 let Some(tree) = read(key) else {
-                    log::warn!(
-                        "land tree `{key}`: not in the pack ({}); its trees are not drawn",
-                        pack.display()
-                    );
+                    if !cfg!(target_arch = "wasm32") {
+                        log::warn!("land tree `{key}`: not in the pack; its trees are not drawn");
+                    }
                     return (None, None);
                 };
                 // Its crown is the pack's `<key>_crown`; a model without one is its own.
                 let crown = read(&format!("{key}_crown"));
-                let extent = Extent::of(&tree);
-                let shape = Shape {
-                    extent: crown
-                        .as_ref()
-                        .map_or(extent, |c| extent.with(Extent::of(c))),
-                    change: bands.heights * extent.up,
-                    has_crown: crown.is_some(),
-                };
-                let kind = Kind {
-                    near: put(&tree),
-                    crown: crown.map(|c| put(&c)),
-                };
+                let (kind, shape) =
+                    shaped(&maker, gpu, &mut pipelines, &bands, &tree, crown.as_ref());
                 (Some(kind), Some(shape))
             })
             .unzip();
@@ -590,10 +699,13 @@ impl Trees {
         );
         let capacity = 1024;
         Trees {
+            hidden: vec![false; keys.len()],
+            maker,
             pipelines,
             taken: kinds.iter().map(|_| Default::default()).collect(),
             kinds,
             shapes,
+            keys: keys.to_vec(),
             bands,
             instances: instance_buffer(device, capacity),
             capacity,
@@ -622,6 +734,72 @@ impl Trees {
             (anchor, eye, planes),
             &mut self.taken,
         );
+    }
+
+    /// A run of grown things (`cover::Grown`) this frame draws as their whole model,
+    /// where its box is in view: `anchor`, `eye` and `planes` as `take`'s.
+    pub fn take_grown(&mut self, run: &super::cover::Grown, anchor: [f64; 2], planes: &[DVec4; 6]) {
+        let Some(Some(shape)) = self.shapes.get(run.model as usize) else {
+            return;
+        };
+        let e = shape.extent;
+        let (aside, down, up) = (e.aside as f64 * 1.5, e.down as f64 * 1.5, e.up as f64 * 1.5);
+        let low = DVec3::new(
+            run.low[0] as f64 - anchor[0] - aside,
+            run.low[1] as f64 - anchor[1] - aside,
+            run.low[2] as f64 + down,
+        );
+        let high = DVec3::new(
+            run.high[0] as f64 - anchor[0] + aside,
+            run.high[1] as f64 - anchor[1] + aside,
+            run.high[2] as f64 + up,
+        );
+        if in_view(planes, low, high) {
+            self.taken[run.model as usize][0].extend_from_slice(&run.things);
+        }
+    }
+
+    /// The models `keys` are not drawn from the land's instances: the client grows them.
+    pub fn hide(&mut self, keys: &[String]) {
+        for (k, kind) in self.kinds.iter_mut().enumerate() {
+            if keys.iter().any(|key| self.keys.get(k) == Some(key)) {
+                *kind = None;
+                self.shapes[k] = None;
+                self.hidden[k] = true;
+            }
+        }
+    }
+
+    /// The models of the list, by their keys.
+    #[cfg(target_arch = "wasm32")]
+    pub fn keys(&self) -> &[String] {
+        &self.keys
+    }
+
+    /// A model of the list that came later (in a browser, fetched behind the frames), and
+    /// its crown where the pack has one: drawn from the next frame on.
+    #[cfg(target_arch = "wasm32")]
+    pub fn came(&mut self, gpu: &Gpu, key: &str, tree: &[u8], crown: Option<&[u8]>) {
+        let Some(k) = self.keys.iter().position(|kk| kk == key) else {
+            return;
+        };
+        if self.hidden[k] || self.kinds[k].is_some() {
+            return;
+        }
+        let Some(tree) = scenery_model(key, tree) else {
+            return;
+        };
+        let crown = crown.and_then(|c| scenery_model(&format!("{key}_crown"), c));
+        let (kind, shape) = shaped(
+            &self.maker,
+            gpu,
+            &mut self.pipelines,
+            &self.bands,
+            &tree,
+            crown.as_ref(),
+        );
+        self.kinds[k] = Some(kind);
+        self.shapes[k] = Some(shape);
     }
 
     /// The frame's instances written to their buffer, a run a draw.
@@ -750,7 +928,7 @@ mod tests {
                 scale: 2000,
             },
         ];
-        let grove = Grove::of(corner, side, &placed);
+        let grove = Grove::of(corner, side, &placed, &[]);
         assert_eq!(grove.instances.len(), 4);
         // The pines' two blocks, then the broadleaf's: each a run of the instances.
         assert_eq!(
@@ -776,8 +954,8 @@ mod tests {
         // The same trees given in another order are the same grove.
         let mut turned = placed;
         turned.reverse();
-        assert_eq!(Grove::of(corner, side, &turned), grove);
-        assert!(Grove::of(corner, side, &[]).is_empty());
+        assert_eq!(Grove::of(corner, side, &turned, &[]), grove);
+        assert!(Grove::of(corner, side, &[], &[]).is_empty());
         // A tile smaller than a block is one block.
         let small = Grove::of(
             [0, 0],
@@ -788,6 +966,7 @@ mod tests {
                 yaw: 0,
                 scale: 1000,
             }],
+            &[],
         );
         assert_eq!(small.blocks.len(), 1);
     }
@@ -803,7 +982,7 @@ mod tests {
                 scale: 2000,
             })
             .collect();
-        Grove::of([0, 0], 32_768, &placed)
+        Grove::of([0, 0], 32_768, &placed, &[])
     }
 
     /// An eye 100 units over the row's start, looking along `towards`.
@@ -915,5 +1094,82 @@ mod tests {
             reach(DVec3::new(50.0, 50.0, 5.0), low, high),
             DVec3::new(50.0, 50.0, 5.0).length()
         );
+    }
+
+    /// WORLD.md 14, "Drawn near, drawn far": an instance with a reach of 100 m is drawn as
+    /// its whole model within it and not at all past it, its crown never; one without
+    /// keeps its model's bands.
+    #[test]
+    fn an_instance_with_a_reach_is_drawn_within_it_as_its_model_and_not_past_it() {
+        // Two trees on the row's line, one 50 m from the eye and one 150 m, both with a
+        // reach of 100 m, and a third at 150 m without one.
+        let placed = [50, 150, 150].map(|m| Placed {
+            model: 0,
+            at: [m * 32 * 4, 500 * 4, 0],
+            yaw: 0,
+            scale: 2000,
+        });
+        let grove = Grove::of([0, 0], 32_768, &placed, &[100, 100, 0]);
+        let (eye, planes) = view(glam::Vec3::X);
+        let mut taken = [[Vec::new(), Vec::new()]];
+        pick(
+            &grove,
+            &[Some(pine(true))],
+            &BANDS,
+            ([0.0, 0.0], eye, &planes),
+            &mut taken,
+        );
+        let feet = |k: usize| taken[0][k].iter().map(|i| i.at[0]).collect::<Vec<_>>();
+        // The near one as its model; of those at 150 m only the one without a reach, and
+        // as its crown (past seven of its heights).
+        assert_eq!(feet(0), [50.0 * 32.0]);
+        assert_eq!(feet(1), [150.0 * 32.0]);
+    }
+
+    /// Review RV4, finding 1: a house as WORLD.md 14 has it, its model an instance with a
+    /// reach of 256 m and its box a solid drawn only past 256 m at the same foot, is drawn
+    /// at every distance as one of the two, on a GPU and on an adapter that is a CPU
+    /// (whose model is cut to its crown band's 96 m: the box shows from there).
+    #[test]
+    fn a_house_is_drawn_at_every_distance_whatever_the_adapter() {
+        use super::super::{FarSolid, shown_runs};
+        let metres = 32.0;
+        for (bands, adapter) in [(Bands::GPU, "a GPU"), (Bands::CPU, "a CPU")] {
+            for m in [50.0f32, 90.0, 100.0, 150.0, 250.0, 260.0, 400.0] {
+                let x = m * metres;
+                let placed = [Placed {
+                    model: 0,
+                    at: [(x as i32) * 4, 500 * 4, 100 * 4],
+                    yaw: 0,
+                    scale: 1000,
+                }];
+                let grove = Grove::of([0, 0], 32_768, &placed, &[256]);
+                let (eye, planes) = view(glam::Vec3::X);
+                let mut taken = [[Vec::new(), Vec::new()]];
+                pick(
+                    &grove,
+                    &[Some(pine(false))],
+                    &bands,
+                    ([0.0, 0.0], eye, &planes),
+                    &mut taken,
+                );
+                let model = taken[0][0].len() + taken[0][1].len();
+                let far = [FarSolid {
+                    first: 0,
+                    count: 36,
+                    at: [x, 500.0, 100.0],
+                    beyond: 256.0 * metres,
+                    model: Some(0),
+                }];
+                let boxes = shown_runs(0, &far, eye, |_| bands.crown).len();
+                assert_eq!(
+                    model + boxes,
+                    1,
+                    "on {adapter}, {m} m off: the model {model} times, the box {boxes} times"
+                );
+                // With no model drawn (no trees, a model the pack lacks), the box always.
+                assert_eq!(shown_runs(0, &far, eye, |_| 0.0).len(), 1);
+            }
+        }
     }
 }

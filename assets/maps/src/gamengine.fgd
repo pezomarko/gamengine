@@ -116,6 +116,17 @@
 
 @PointClass size(-24 -24 0, 24 24 40) color(240 240 255) = gm_altar : "Altar (START.md 3.2): where the rite is performed (E). The stone is a brush." []
 
+@PointClass size(-16 -16 0, 16 16 32) color(230 190 90) = gm_fixture : "A thing with a state and parts that move (START.md 5, Doors): a door or a chest. What it is, is its kind (assets/content/fixtures.toml); the map says where. A door: the origin is the middle of its sill on the plane it shuts, the angle the way on. A chest: the middle of its footprint, the angle its front. No brush stands for one." [
+    key(string) : "Its name (unique in the map)" : ""
+    kind(string) : "Fixture kind (a row of the content)" : ""
+    angle(integer) : "Door: the way on. Chest: its front" : 0
+    scale(float) : "Uniform scale" : "1"
+    room(string) : "The gm_area its party stands in" : ""
+    encounter(string) : "Chest: the encounter that guards it" : ""
+    opens(string) : "Chest: the key of the door its key is for" : ""
+    marks(string) : "The set of a scene's marks this place has room for (empty: the scene's own)" : ""
+]
+
 @PointClass size(-32 -8 0, 32 8 56) color(160 110 60) = gm_rack : "Weapon rack: where a practising body takes a weapon to try (E)." [
     family(string) : "Only this weapon family (empty: any)" : ""
 ]

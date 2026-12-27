@@ -11,21 +11,28 @@
 //! made fewer and aimed, and stopped when they are decided.
 
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use glam::Vec3;
+use gm_core::matrix::{Attributes, Derived};
 use gm_core::movement::{MoveInput, MoveVars, categorize_position, player_move};
 use gm_core::sim::{CROUCH_TUCK, Mover, crouch_step};
 use gm_core::trace::{CollisionWorld, Contents, Hull};
+use gm_core::vocab::ArchetypeFrame;
 use gm_land::LandWorld;
 use gm_land::regions::Zone;
 
 use super::check::Flood;
 use super::geom::{P, crossings};
 
-/// The fastest body's ground speed (docs/BODIES.md: (280 + 2 agility) times mobility, 290
-/// to 330 units a second).
-pub const FAST: f32 = 330.0;
+/// The ground speeds the checks run at (docs/MATRIX.md 6): the fastest body's, 379 units a
+/// second, and for the Leap's shots the fastest's of the bodies that have it, 356. Each is an
+/// agility and a frame, the body's floor with every free point on it.
+const FASTEST: (u8, ArchetypeFrame) = (39, ArchetypeFrame::Infiltrator);
+const LEAPER: (u8, ArchetypeFrame) = (38, ArchetypeFrame::Striker);
+static FAST: LazyLock<f32> = LazyLock::new(|| top_speed(FASTEST));
+static LEAP_FAST: LazyLock<f32> = LazyLock::new(|| top_speed(LEAPER));
 /// The tick rates a body moves at: the client's and the zone's.
 pub const RATES: [u32; 2] = [64, 20];
 /// A body's feet under its origin, and where a body is set: its feet a 32nd over the ground.
@@ -47,6 +54,63 @@ const LINE_U: f64 = 400.0;
 pub const REACH_U: f64 = 12.0 * 32.0;
 /// A barrier's top over that ground, by the rule.
 pub const CLEAR_U: f64 = 96.0;
+/// The Leap, a body skill from the first second (the Huntress's, the Hunter's): its speed
+/// forward and up, which gm-core's mover adds to the body's speed (`MoveKind::Leap`;
+/// `assets/content/abilities.toml` leap, held to it by a test). G19 (review RV13): a jump
+/// and the Leap in the next frame carried a body over the walls by both gates.
+pub const LEAP_FORWARD: f32 = 400.0;
+pub const LEAP_UP: f32 = 320.0;
+/// The zone a body is shot with the Leap from: the valley's, at every side that faces it.
+/// The pair's test edge and the City's walls keep the run-up and the jump.
+const VALLEY: &str = "monastery_valley";
+
+fn top_speed((agi, frame): (u8, ArchetypeFrame)) -> f32 {
+    let attributes = Attributes {
+        agi,
+        ..Attributes::flat(Attributes::MIN)
+    };
+    Derived::compute(attributes, frame).max_speed
+}
+
+/// The fastest body's ground speed (units a second), the speed the checks run at; the
+/// valley's barrier rule counts its moves from it (`valley::things::Rule`, G24).
+pub fn fastest() -> f32 {
+    *FAST
+}
+
+/// The fastest's ground speed of the bodies that have the Leap (units a second).
+pub fn fastest_leaper() -> f32 {
+    *LEAP_FAST
+}
+
+/// The content's fastest body and fastest with the Leap, each with every free point in
+/// agility, by gm-core's own build (units a second): what the checks' speeds and the valley's
+/// barrier rule are held to.
+#[cfg(test)]
+pub(crate) fn content_top_speeds() -> (f32, f32) {
+    use gm_core::build::Build;
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content");
+    let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT).expect("content");
+    let leap = pack.find("leap").expect("the content's leap");
+    let (mut fast, mut leaps) = (0.0f32, 0.0f32);
+    for (k, body) in pack.bodies.iter().enumerate() {
+        let mut attributes = body.floors;
+        attributes.agi += Attributes::FREE_POINTS as u8;
+        let mode = gm_core::vocab::Mode::Action;
+        let aspects = body.element.map_or(
+            gm_core::matrix::Aspects::NONE,
+            gm_core::matrix::Aspects::one,
+        );
+        let build = Build::of_body(&pack, k as u16, mode, attributes, aspects, Vec::new()).unwrap();
+        build.validate(&pack).expect(&body.key);
+        let speed = build.derived_in(&pack).max_speed;
+        fast = fast.max(speed);
+        if body.skill == leap {
+            leaps = leaps.max(speed);
+        }
+    }
+    (fast, leaps)
+}
 
 /// The keys of a body for a tick.
 #[derive(Clone, Copy, Default)]
@@ -59,12 +123,16 @@ pub struct Keys {
 
 /// One tick of a body that has nothing but its keys, as `step_mover` runs it.
 pub fn tick<W: CollisionWorld>(w: &W, m: &mut Mover, k: Keys, dt: f32) {
+    tick_at(w, m, k, dt, *FAST);
+}
+
+fn tick_at<W: CollisionWorld>(w: &W, m: &mut Mover, k: Keys, dt: f32, max_speed: f32) {
     m.yaw = k.yaw;
     let jumps = k.jump && !m.mv.jump_held && m.dash.is_none();
     crouch_step(w, m, k.crouch, jumps, dt);
     let scale = if m.crouched { 0.5 } else { 1.0 };
     let vars = MoveVars {
-        max_speed: FAST,
+        max_speed,
         ..MoveVars::QUAKE
     };
     let input = MoveInput {
@@ -279,7 +347,10 @@ pub fn descend(w: &LandWorld, flood: &Flood, round: u8) -> Descents {
     for (ci, cj, up) in flood.of_round(round) {
         let mid = flood.middle(ci, cj, up);
         for (ni, nj, nup) in flood.neighbours(ci, cj, up) {
-            if !flood.on_land(ni, nj) || flood.walkable(ni, nj, nup) || flood.seen(ni, nj, nup) {
+            if !flood.on_land(ni, nj)
+                || flood.walkable_ground(ni, nj, nup)
+                || flood.seen(ni, nj, nup)
+            {
                 continue;
             }
             let there = flood.middle(ni, nj, nup);
@@ -377,6 +448,10 @@ pub struct Face {
     pub zone: usize,
     pub top: f64,
     pub over: f64,
+    /// Whether it is shot with a jump and the Leap too: a side that faces the valley, so a
+    /// body in the valley is shot at it (G19: the valley's closing barriers hold a newcomer
+    /// in until its gates open).
+    pub leap: bool,
 }
 
 /// A solid's footprint corners (units), base and top of its walls (units).
@@ -429,6 +504,7 @@ pub fn faces(w: &LandWorld, lines: &Lines, flood: &Flood) -> Vec<Face> {
                 continue;
             }
             let ground = flood.highest_near(a, b, n, REACH_U);
+            let valley = w.zones().iter().position(|z| z.key == VALLEY);
             out.push(Face {
                 solid: k,
                 a,
@@ -437,6 +513,7 @@ pub fn faces(w: &LandWorld, lines: &Lines, flood: &Flood) -> Vec<Face> {
                 zone,
                 top,
                 over: ground.map_or(f64::INFINITY, |g| top - f64::from(g)),
+                leap: valley == Some(zone),
             });
         }
     }
@@ -445,13 +522,15 @@ pub fn faces(w: &LandWorld, lines: &Lines, flood: &Flood) -> Vec<Face> {
 
 /// A shot at a face: where along it it aims (0 to 1), its approach turned from the face's
 /// normal (degrees), how far from the face the jump is pressed (beyond the body's half
-/// width; none: a walk), and how many ticks in the air before the crouch (none: none).
+/// width; none: a walk), how many ticks in the air before the crouch (none: none), and
+/// whether the Leap is pressed in the jump's next frame.
 #[derive(Clone, Copy, Debug)]
 pub struct Shot {
     pub t: f64,
     pub angle: f64,
     pub launch: Option<f64>,
     pub crouch: Option<u32>,
+    pub leap: bool,
 }
 
 /// How a shot ended.
@@ -470,16 +549,59 @@ pub enum End {
 }
 
 /// What a shot needs to know of the land.
+/// In a build of the country (docs/WORLD.md 17) a barrier closes the City and the valley's
+/// passes; the outer zones meet each other over open borders. So a shot that ends in another
+/// zone is a crossing only into or out of the City (deeper than 12 m: the river by a water
+/// gate's grille is the City's line's, as the flood's by-the-line), or into or out of the
+/// valley away from its south-west tip (decision 11).
+#[derive(Clone, Copy, Debug)]
+pub struct Crossings {
+    pub city: usize,
+    pub valley: usize,
+    pub tip: [f64; 2],
+    pub tip_u: f64,
+}
+
+impl Crossings {
+    /// How far past the line a body that went from zone `a` into zone `b` may stand at `q`.
+    pub fn allowed(&self, a: usize, b: usize, q: Vec3) -> f64 {
+        if a == self.city || b == self.city {
+            REACH_U
+        } else if (a == self.valley || b == self.valley)
+            && (f64::from(q.x) - self.tip[0]).hypot(f64::from(q.y) - self.tip[1]) > self.tip_u
+        {
+            OTHER_U
+        } else {
+            f64::INFINITY
+        }
+    }
+}
+
 pub struct Ground<'a> {
     pub w: &'a LandWorld,
     pub lines: &'a Lines<'a>,
     pub flood: &'a Flood<'a>,
+    /// Open gateways (units: west, east, south, north): a body crosses between two zones
+    /// there by design.
+    pub gates: &'a [[f64; 4]],
 }
 
 impl Ground<'_> {
     /// Whether a point lies within 256 units of a piece's bounds: crossing between the
     /// zones there is the gate's.
     fn by_a_piece(&self, p: Vec3) -> bool {
+        // An open gateway: a body walks through it and on for the shot's three seconds, so
+        // within that way and 9 m of it (40 m at 330 units a second) a body in the other zone
+        // came through.
+        let (x, y) = (f64::from(p.x), f64::from(p.y));
+        let near = f64::from(*FAST) * 3.0 + 290.0;
+        if self
+            .gates
+            .iter()
+            .any(|b| x >= b[0] - near && x <= b[1] + near && y >= b[2] - near && y <= b[3] + near)
+        {
+            return true;
+        }
         self.w.pieces().iter().any(|q| {
             let (lo, hi) = q.bounds();
             p.x >= lo[0] - 256.0
@@ -530,7 +652,8 @@ pub fn shoot(g: &Ground, f: &Face, s: &Shot, rate: u32) -> End {
         return End::Unfair;
     }
     let along = Vec3::new(-nr[0] as f32, -nr[1] as f32, 0.0);
-    m.mv.velocity = along * FAST;
+    let fast = if s.leap { *LEAP_FAST } else { *FAST };
+    m.mv.velocity = along * fast;
     let dt = 1.0 / rate as f32;
     let mut keys = Keys {
         yaw,
@@ -539,7 +662,7 @@ pub fn shoot(g: &Ground, f: &Face, s: &Shot, rate: u32) -> End {
         ..Keys::default()
     };
     let (mut jumped, mut air, mut after) = (s.launch.is_none(), 0u32, 0u32);
-    let run_up = (back / f64::from(FAST) * f64::from(rate)).ceil() as u32;
+    let run_up = (back / f64::from(fast) * f64::from(rate)).ceil() as u32;
     // The walk away: its ticks left, and the farthest past the line it got; whether the body
     // stood on a solid's top (its feet over the ground under it).
     let mut away: Option<(u32, f64, Vec3)> = None;
@@ -564,10 +687,15 @@ pub fn shoot(g: &Ground, f: &Face, s: &Shot, rate: u32) -> End {
             }
             if jumped && !m.mv.on_ground {
                 air += 1;
+                // The Leap in the jump's next frame: its speed added to the body's.
+                if s.leap && air == 1 {
+                    m.mv.velocity += along * LEAP_FORWARD + Vec3::new(0.0, 0.0, LEAP_UP);
+                    m.mv.on_ground = false;
+                }
             }
             keys.crouch = s.crouch.is_some_and(|k| jumped && air > k);
         }
-        tick(w, &mut m, keys, dt);
+        tick_at(w, &mut m, keys, dt, fast);
         let q = m.mv.origin;
         // On a solid's top: its feet over the highest ground under its box (on a slope the box
         // rests on the ground's highest point under it, not under its middle).
@@ -580,6 +708,11 @@ pub fn shoot(g: &Ground, f: &Face, s: &Shot, rate: u32) -> End {
             on_top = true;
         }
         match stand(g.lines, g.flood, q) {
+            // Deep water carries a body back (W8 2.4): a fall into it is no way out. In a build
+            // of the country a body past the world's edge falls on (the gorge's and the cliffs'
+            // faces are falls, not walls: W13) until it stands; out only where it stands dry.
+            Stand::Out(_) if g.flood.is_deep(q.x, q.y) => return End::Held,
+            Stand::Out(_) if g.flood.crossings.is_some() && !m.mv.on_ground => {}
             Stand::Out(by) => return End::Out(by, q),
             Stand::Past(by) => match away.as_mut() {
                 None => {
@@ -596,7 +729,11 @@ pub fn shoot(g: &Ground, f: &Face, s: &Shot, rate: u32) -> End {
             },
             Stand::In(z) if z != f.zone && !g.by_a_piece(q) => {
                 let by = g.lines.distance(f64::from(q.x), f64::from(q.y));
-                if by > OTHER_U {
+                let allowed = g
+                    .flood
+                    .crossings
+                    .map_or(OTHER_U, |c| c.allowed(f.zone, z, q));
+                if by > allowed {
                     return End::Other(by, q);
                 }
             }
@@ -652,7 +789,23 @@ pub fn shots(f: &Face, rate: u32) -> Vec<Shot> {
                         angle,
                         launch: Some(l),
                         crouch,
+                        leap: false,
                     });
+                }
+            }
+            // A jump and the Leap (G19): from near the face, from where the flight is at its
+            // top at the face, and from beyond.
+            if f.leap && angle.abs() <= 30.0 {
+                for l in [80.0, 240.0, 400.0] {
+                    for crouch in [None, Some(0)] {
+                        out.push(Shot {
+                            t,
+                            angle,
+                            launch: Some(l),
+                            crouch,
+                            leap: true,
+                        });
+                    }
                 }
             }
         }
@@ -667,6 +820,7 @@ pub fn shots(f: &Face, rate: u32) -> Vec<Shot> {
                     angle,
                     launch: None,
                     crouch,
+                    leap: false,
                 });
             }
         }
@@ -705,4 +859,40 @@ pub fn jump_height(rate: u32) -> f32 {
     }
     debug_assert!(top > CROUCH_TUCK);
     top
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_checks_run_as_fast_as_the_content_s_fastest_bodies() {
+        assert_eq!((*FAST, *LEAP_FAST), content_top_speeds());
+    }
+
+    #[test]
+    fn the_probe_s_leap_is_the_content_s() {
+        // G19: the Leap's shots add what the content's Leap adds (abilities.toml, gm-core's
+        // `MoveKind::Leap`).
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content");
+        let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT).expect("content");
+        let leap = pack
+            .abilities
+            .iter()
+            .find(|a| a.key == "leap")
+            .expect("the content's leap");
+        let moves: Vec<(f32, f32)> = leap
+            .ability
+            .steps
+            .iter()
+            .filter_map(|s| match &s.verb {
+                gm_core::vocab::Verb::MoveSelf(m) => match m.kind {
+                    gm_core::vocab::MoveKind::Leap { forward, up } => Some((forward, up)),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        assert_eq!(moves, vec![(LEAP_FORWARD, LEAP_UP)]);
+    }
 }

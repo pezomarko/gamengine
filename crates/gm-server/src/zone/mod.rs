@@ -4,7 +4,9 @@ mod arrivals;
 mod build;
 mod conduct;
 mod events;
+mod fixtures;
 mod gear;
+mod lend;
 #[cfg(test)]
 mod look_tests;
 mod market;
@@ -13,14 +15,18 @@ mod order;
 mod outcomes;
 mod practice;
 mod press;
+mod raid;
+mod rest;
 mod rite;
 mod run;
+mod scenes;
 mod shrine;
 mod smithy;
 mod snapshot;
 mod social;
 mod step;
 mod travel;
+mod water;
 pub mod words;
 use words::{W, w};
 
@@ -58,7 +64,7 @@ use crate::recorder::{Recorder, RecorderConfig, Written};
 use crate::session::{PvsCache, Session, TickTable};
 use gm_hub_proto::protocol::{
     CharacterId, CharacterState, GearReading, ModelId, ModelRef, PartyNews, PartyReading,
-    PartyReply, SayTo, StackReading, StallSummary, ZonePartyOp, ZoneTicket, now_secs,
+    PartyReply, PartyState, SayTo, StackReading, StallSummary, ZonePartyOp, ZoneTicket, now_secs,
 };
 use gm_net::input::InputDatagram;
 use gm_net::link::Link;
@@ -96,10 +102,32 @@ pub struct ZoneConfig {
     /// A wild zone (COMPANIONS.md 3.1): every human is team 1 and the map's creatures stand
     /// on their posts. Otherwise a team zone, as the arena.
     pub wild: bool,
+    /// Peace for the unbound in a wild zone that is a map (`--peace-for-unbound`, WORLD.md
+    /// 16): the Dungeon on the land's journey stack. On land a wild zone keeps it anyway.
+    pub peace_for_unbound: bool,
+    /// The whole zone is friendly ground (SKILLS.md 2.2): a town. A place of any zone can
+    /// be, by its map (`gm_area` with `friendly`, a land's zone with `gm_friendly`).
+    pub friendly: bool,
     /// Companions come along with their commanders (COMPANIONS.md 3.2).
     pub squads: bool,
     /// Preset builds the zone lends to fill squad slots hires left empty (tutorial zones).
     pub recruits: Vec<String>,
+    /// On land, the zones of the land (by key) inside which the recruits are lent, and let go
+    /// past `LEND_MARGIN` (`zone/lend.rs`) outside every one of them (COMPANIONS.md 3.4).
+    /// None on a map, which lends everywhere.
+    pub lend_in: Vec<String>,
+    /// With `lend_in`: the trials a commander's journey has passed before it is lent there
+    /// (`rite`, a bound character, on the journey's stack: COMPANIONS.md 3.4). A body the
+    /// zone has no reading of (no hub) is lent.
+    pub lend_after: Vec<String>,
+    /// With `lend_in`: the most squads lent there at once (`--lend-most`, COMPANIONS.md 3.4,
+    /// 2026-12-27); a bound character who comes while that many are out waits, in the order
+    /// it came, and is told so once. None: no bound.
+    pub lend_most: Option<usize>,
+    /// With `lend_most`: how long a commander's player does nothing (no frame that differs
+    /// from the one before it) before its lent recruits go to one who waits (`--lend-idle`,
+    /// seconds; three minutes).
+    pub lend_idle: Duration,
     /// Every arrival starts at the map's spawns; a saved position is not resumed. For
     /// dungeons: nobody logs out past the gate and comes back at the boss's feet.
     pub arrive_at_entry: bool,
@@ -129,6 +157,10 @@ pub struct ZoneConfig {
     /// Where the game masters' tuning is read from at the start and written after every
     /// change (GM.md 3); none: a tuning lives as long as the zone.
     pub tuning_file: Option<std::path::PathBuf>,
+    /// How long a lost raider's place is kept, in seconds, in place of what the raid's row
+    /// says (START.md 5, "Doors"; `--raid-empty-secs`): 0, a dungeon whose last raider's
+    /// line dropped is new at once.
+    pub raid_empty: Option<u16>,
     /// How long the zone waits for the hub's answer to a change of build before it tells
     /// the player that the answer is late (`HUB_PATIENCE`, as for a buy or a wear; a test
     /// does not wait ten seconds).
@@ -160,8 +192,14 @@ impl Default for ZoneConfig {
             default_build: "blade".into(),
             hub: None,
             wild: false,
+            peace_for_unbound: false,
+            friendly: false,
             squads: false,
             recruits: Vec::new(),
+            lend_in: Vec::new(),
+            lend_after: Vec::new(),
+            lend_most: None,
+            lend_idle: Duration::from_secs(180),
             arrive_at_entry: false,
             arrive_at: Vec::new(),
             sky: Default::default(),
@@ -171,6 +209,7 @@ impl Default for ZoneConfig {
             keeper_looks: Vec::new(),
             gm_names: Vec::new(),
             tuning_file: None,
+            raid_empty: None,
             build_patience: HUB_PATIENCE,
         }
     }
@@ -354,6 +393,7 @@ fn consume_stack(
 
 fn look_of(
     looks: &gm_content::looks::Looks,
+    pack: &ContentPack,
     zone: &Zone,
     hub_slots: &std::collections::BTreeMap<u32, HubSlot>,
     sheaths: &HashMap<EntityId, bool>,
@@ -367,13 +407,16 @@ fn look_of(
             .mover
             .in_hand(&p.sheet.kit)
             .and_then(|slot| p.sheet.kit.abilities.get(slot as usize))
-            .map(|a| a.id.0.saturating_sub(1) as usize);
+            .map(|a| a.id.0.saturating_sub(1));
+        let dressed = hub_slots.get(&body).map_or(Look::EMPTY, |slot| Look {
+            off: gm_content::worn::left_beside(looks, pack, in_hand, &slot.templates()[1]),
+            body: slot.look,
+            ..worn_look(looks, slot.templates(), false)
+        });
         return Look {
-            held: looks.held(None, in_hand),
-            worn: [Look::NONE; gm_net::control::BODY_PLACES],
-            off: Look::NONE,
+            held: looks.held(None, in_hand.map(usize::from)),
             sheathed: false,
-            body: Look::NONE,
+            ..dressed
         };
     }
     // Out of a fight the weapon rests on the back (LOOK.md 6.7): the sheath pass of the
@@ -553,6 +596,9 @@ fn squad_entries(director: &Director, zone: &Zone, commander: EntityId) -> Vec<S
                 gm_ai::Doing::Fight(id) => control::Doing::Fight(id),
                 gm_ai::Doing::Heal(id) => control::Doing::Heal(id),
                 gm_ai::Doing::Wait(id) => control::Doing::Wait(id),
+                gm_ai::Doing::Holds(id) => control::Doing::Holds(id),
+                gm_ai::Doing::Spent => control::Doing::Spent,
+                gm_ai::Doing::Rests => control::Doing::Rests,
             },
         })
         .collect()
@@ -753,8 +799,11 @@ fn character_state(
     link: &HubLink,
     id: EntityId,
     slot: &HubSlot,
+    fell_rest: &HashMap<EntityId, (Vec3, f32)>,
+    wading: &water::Wading,
 ) -> Option<CharacterState> {
     let p = zone.player(id)?;
+    let (position, yaw) = rest::saved_place(p, fell_rest, wading);
     // The build the character chose (MATRIX.md 9.1): in a team zone one it asked for is
     // worn at the next respawn, and is what it wears when it next enters anywhere.
     let build = p
@@ -764,8 +813,8 @@ fn character_state(
     Some(CharacterState {
         build,
         zone: Some(link.zone.clone()),
-        position: p.mover.mv.origin.into(),
-        yaw: p.mover.yaw,
+        position: position.into(),
+        yaw,
         viewport: 0,
         play_seconds: slot.play_seconds_before + slot.joined.elapsed().as_secs() as u32,
     })
@@ -796,6 +845,10 @@ pub struct ZoneReport {
     pub sky_cut_mean: f64,
     /// Records the datagram's cap carried forward stale or left out, a client a second.
     pub cap_drops_per_s: f64,
+    /// Other bodies sent within the full-rate band, a snapshot, and of them those listed at
+    /// the half band's interval by the full band by rank (`OpenSky::full`; 0 without it).
+    pub full_band_mean: f64,
+    pub full_halved_mean: f64,
     pub sky_hidden_share: f64,
     pub sky_probed: u64,
     /// Ticks longer than the period by the wall; the most of its own thread's time a tick
@@ -843,6 +896,28 @@ pub struct ZoneReport {
     /// per tick over the window (COMPANIONS.md 14).
     pub minds: usize,
     pub minds_us_mean: f64,
+    /// On land (docs/WORLD.md 7, "Minds on land"): the tiles the minds' grid holds now and
+    /// their bytes, the most bytes it held at once, the tiles built since the start, the
+    /// tiles a mind's search asked for that nobody held yet (read as without a floor), and
+    /// the longest renewal of the holds, milliseconds.
+    pub tiles_held: usize,
+    pub tiles_bytes: usize,
+    pub tiles_peak_bytes: usize,
+    pub tiles_built: usize,
+    pub tiles_unheld: usize,
+    pub tiles_renew_max_ms: f64,
+    /// On land, the renewals that waited for the tiles' worker since the start, and the
+    /// longest wait, milliseconds (docs/WORLD.md 7, "As built: tiles built off the tick's
+    /// thread").
+    pub tiles_waits: u64,
+    pub tiles_wait_max_ms: f64,
+    /// On land, the minds' searches since the start, and those that gave up at what was left
+    /// of the tick's budget (`gm_ai::director::MIND_EXPANSIONS`).
+    pub mind_searches: u64,
+    pub mind_searches_gave_up: u64,
+    /// Searches not made: nothing was left of the tick's budget, or one for the same goal
+    /// from near there gave up lately (review RV6, 7).
+    pub mind_searches_held_back: u64,
     /// Encounters, totals since start.
     pub encounters_engaged: u64,
     pub encounters_reset: u64,
@@ -987,6 +1062,8 @@ fn fill_report(
         seen.new += i.new;
         seen.cut += i.cut;
         seen.dropped += i.dropped;
+        seen.full += i.full;
+        seen.halved += i.halved;
         let st = s.conn.stats();
         tx += st.udp_tx.bytes.saturating_sub(s.last_udp_tx);
         rx += st.udp_rx.bytes.saturating_sub(s.last_udp_rx);
@@ -1020,6 +1097,8 @@ fn fill_report(
     report.others_new_per_s = seen.new as f64 / n / secs;
     report.sky_cut_mean = seen.cut as f64 / snaps;
     report.cap_drops_per_s = seen.dropped as f64 / n / secs;
+    report.full_band_mean = seen.full as f64 / snaps;
+    report.full_halved_mean = seen.halved as f64 / snaps;
     report.tick_max_us = sm.max_us;
     report.late_max_us = sm.late_max_us;
     report.overruns = sm.overruns;

@@ -134,14 +134,6 @@ pub(super) fn visible_from(bsp: &Bsp, leaves: &[usize]) -> Vec<u32> {
     out
 }
 
-/// What a map says its air is (SOUND.md 3): the worldspawn's `gm_ambience`, when it has one.
-pub(super) fn ambience_of(bsp: &Bsp) -> Option<&str> {
-    bsp.entities
-        .iter()
-        .find(|e| e.classname() == "worldspawn")
-        .and_then(|e| e.get("gm_ambience"))
-}
-
 /// A map's name as a zone may send it: letters, digits, `_` and `-`, at most 64. It is joined
 /// to a directory natively and put into a URL in a browser.
 pub(super) fn valid_map_name(name: &str) -> bool {
@@ -166,20 +158,34 @@ pub(super) const SCRIPT_AREA_REACH: f32 = 150.0;
 /// the run (the WebGL fight on a software GPU, 2026-10-16: no damage either way in 40 s).
 /// Every `SCRIPT_STUCK_TICKS` the eye is compared with where it was: under
 /// `SCRIPT_STUCK_MOVE` units on, the body side-steps for `SCRIPT_SIDESTEP_TICKS`, the
-/// other way than last time, with a jump at the start, and slides along the wall.
+/// other way than last time, and slides along the wall.
+///
+/// A step that led only back to the wall is followed by one twice as long, and that by one
+/// four times as long. All of one length they went to and fro before a wall longer than two
+/// of them: the base's own in the arena, 544 long, an enemy due east of it, and nobody met
+/// in 40 s (the nightly web gate, 2026-12-26).
 pub(super) const SCRIPT_STUCK_TICKS: u32 = 32;
 
 pub(super) const SCRIPT_STUCK_MOVE: f32 = 24.0;
 
 pub(super) const SCRIPT_SIDESTEP_TICKS: u32 = 48;
 
+/// How often a side-step doubles, at most, and how near to where the last one began the body
+/// has to stand for it to have led back.
+pub(super) const SCRIPT_SIDESTEP_DOUBLES: u32 = 2;
+
+pub(super) const SCRIPT_STUCK_BACK: f32 = 200.0;
+
 /// The script's memory of its walk: where the eye was at the last check and the tick of
-/// it, the tick a side-step lasts until, and which way it goes.
+/// it, the tick a side-step lasts until, which way it goes, where it began, and how many
+/// before it led back there.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct ScriptStuck {
     checked: Option<(Vec3, u32)>,
     until: u32,
     side: f32,
+    began: Option<Vec3>,
+    again: u32,
 }
 
 /// `--script fight` (WEB.md 8): face the nearest enemy and walk at it; in reach strike and
@@ -252,14 +258,21 @@ pub(super) fn fight_input(
     if input.forward > 0.0 {
         if tick < stuck.until {
             input.side = stuck.side;
-            if tick + SCRIPT_SIDESTEP_TICKS == stuck.until {
-                input.buttons |= buttons::JUMP;
+            // (Along the wall alone: its enemy behind it draws him back as he gets further.)
+            if stuck.again > 0 {
+                input.forward = 0.0;
             }
         } else if let Some((was, then)) = stuck.checked {
             if tick.wrapping_sub(then) >= SCRIPT_STUCK_TICKS {
                 if (eye - was).length() < SCRIPT_STUCK_MOVE {
                     stuck.side = if stuck.side > 0.0 { -1.0 } else { 1.0 };
-                    stuck.until = tick + SCRIPT_SIDESTEP_TICKS;
+                    let back = |at: Vec3| (eye - at).length() < SCRIPT_STUCK_BACK;
+                    stuck.again = match stuck.began.is_some_and(back) {
+                        true => (stuck.again + 1).min(SCRIPT_SIDESTEP_DOUBLES),
+                        false => 0,
+                    };
+                    stuck.began = Some(eye);
+                    stuck.until = tick + (SCRIPT_SIDESTEP_TICKS << stuck.again);
                 }
                 stuck.checked = Some((eye, tick));
             }
@@ -299,21 +312,18 @@ pub(crate) fn swing_of(ability: &gm_core::vocab::Ability, dt: f32) -> Option<cra
     }
 }
 
-/// The colour of what deals a damage: its element's (the aspects' colours), or steel's
-/// for a blow.
-pub(crate) fn damage_ink(damage: &gm_core::vocab::DamagePacket) -> [f32; 4] {
-    match damage.dtype.element() {
-        Some(e) => {
-            let c = crate::avatars::ASPECT_COLOURS[e as usize];
-            [c[0], c[1], c[2], 1.0]
-        }
-        None => [0.92, 0.94, 1.0, 1.0],
+/// How long an ability's cast lasts, in seconds, for what its `cast` draws (LOOK.md 13.14):
+/// its script's ticks; 0 for a blow, which winds up instead.
+pub(crate) fn cast_of(ability: &gm_core::vocab::Ability, dt: f32) -> f32 {
+    match ability.steps.first().map(|s| &s.verb) {
+        None | Some(gm_core::vocab::Verb::MeleeArc(_)) => 0.0,
+        Some(_) => gm_core::build::script_duration(ability) as f32 * dt,
     }
 }
 
 /// The other bodies as the RPG mode reads them (MODES.md 5): where they stand now, their
-/// frame, and whether they are enemies (another team; in the wild, everyone).
-pub(super) fn rpg_bodies_of(c: &ClientState, my_team: u8) -> Vec<crate::rpg::Body> {
+/// frame, and whether they are enemies (`Company::is_enemy`).
+pub(super) fn rpg_bodies_of(c: &ClientState) -> Vec<crate::rpg::Body> {
     c.others_at(c.render_tick(0.0))
         .iter()
         .filter(|e| e.kind == EntityKind::Player && e.alive())
@@ -323,9 +333,48 @@ pub(super) fn rpg_bodies_of(c: &ClientState, my_team: u8) -> Vec<crate::rpg::Bod
                 origin: e.pos,
                 frame: crate::rpg::frame_of(frame),
                 crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
-                enemy: team != my_team || team == gm_core::sim::TEAM_WILD,
+                enemy: c.is_enemy(e.id, team),
+                unhurt: c.is_unhurt(e.id),
             }),
             _ => None,
+        })
+        .collect()
+}
+
+/// Who is nobody to fight: what the fight that goes on by itself must know of the bodies
+/// (MODES.md 5.7).
+pub(super) fn rpg_others_of(o: &Online) -> Vec<u32> {
+    let mut others = Vec::new();
+    let Some(c) = &o.client else {
+        return others;
+    };
+    for e in c.others_at(c.render_tick(0.0)) {
+        let SpawnInfo::Player { team, .. } = e.spawn else {
+            continue;
+        };
+        if side_of(o, e.id, team) != BodySide::Foe {
+            others.push(e.id);
+        }
+    }
+    others
+}
+
+pub(super) fn own_side_of(o: &mut Online) -> Vec<(u32, f32)> {
+    let Some(c) = &o.client else {
+        return Vec::new();
+    };
+    let mut ours = c.others_at(c.render_tick(0.0));
+    ours.retain(|e| {
+        e.kind == EntityKind::Player && e.alive() && side_of(o, e.id, e.team()) == BodySide::Friend
+    });
+    ours.iter()
+        .filter_map(|e| {
+            let health = e.health?;
+            let squad = o.squad.iter().find(|m| m.id == e.id);
+            let most = o.most_health.entry(e.id).or_default();
+            *most = health.max(*most);
+            let whole = squad.map_or(*most, |m| m.max_health);
+            Some((e.id, health as f32 / whole.max(1) as f32))
         })
         .collect()
 }
@@ -340,12 +389,8 @@ pub(crate) fn dodge_slot(
     kit.actives.iter().enumerate().find_map(|(i, slot)| {
         let slot = (*slot)? as usize;
         let ab = kit.abilities.get(slot)?;
-        let dash = matches!(
-            ab.steps.first().map(|s| &s.verb),
-            Some(gm_core::vocab::Verb::MoveSelf(ms))
-                if matches!(ms.kind, gm_core::vocab::MoveKind::Dash { .. }) && ms.iframes > 0
-        );
-        (dash && gm_core::sim::tick_delta(now, mover.cooldowns[slot]) >= 0).then_some(i as u8 + 1)
+        (crate::keys::dodges(ab) && gm_core::sim::tick_delta(now, mover.cooldowns[slot]) >= 0)
+            .then_some(i as u8 + 1)
     })
 }
 
@@ -353,6 +398,38 @@ pub(crate) fn dodge_slot(
 mod tests {
     use super::*;
     use gm_core::collide::BoxWorld;
+
+    /// The web gate's fighter behind its own base's wall in the arena (x -1056 to -1024,
+    /// y -704 to -160), its enemy due east of it: with side-steps of one length it went to
+    /// and fro there until its time was over.
+    #[test]
+    fn the_fight_script_finds_its_way_round_the_wall_of_its_own_base() {
+        use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets/maps/built/arena.bsp");
+        let bsp = Bsp::load(&path).unwrap();
+        for y in [-640.0, -432.0, -351.0, -224.0, 224.0, 432.0] {
+            let enemy = Vec3::new(-700.0, y, 46.0);
+            let mut st = PlayerState::new(Vec3::new(-1100.0, y, 24.0));
+            let mut sim = Sim::at(&bsp, None);
+            let mut stuck = ScriptStuck::default();
+            // (It takes 3 to 7 s; the gate gives it forty.)
+            let there = (1000..1000 + 10 * 64).find(|&tick| {
+                let eye = st.origin + Vec3::Z * 22.0;
+                let target = Some((enemy, Vec3::ZERO));
+                let input = fight_input(eye, target, &mut sim, &mut stuck, tick);
+                let held = MoveInput {
+                    yaw: input.yaw,
+                    forward: input.forward,
+                    side: input.side,
+                    jump: input.buttons & buttons::JUMP != 0,
+                };
+                player_move(&bsp, &MoveVars::QUAKE, &mut st, &held, 1.0 / 64.0);
+                (enemy - eye).length() < SCRIPT_MELEE_REACH
+            });
+            assert!(there.is_some(), "from y {y} it stood at {:?}", st.origin);
+        }
+    }
 
     #[test]
     fn the_first_view_is_the_way_the_body_was_placed_whatever_the_view_was() {
@@ -362,7 +439,8 @@ mod tests {
         assert_eq!(first_look(Mode::Fps, 90.0, -40.0), (90.0, 0.0));
         assert_eq!(first_look(Mode::Fps, 360.0, 0.0), (0.0, 0.0));
         // The orbit starts tilted, and keeps the tilt a player gave it.
-        assert_eq!(first_look(Mode::Rpg, 90.0, 0.0), (90.0, 20.0));
+        let start = crate::rpg::PITCH_START;
+        assert_eq!(first_look(Mode::Rpg, 90.0, 0.0), (90.0, start));
         assert_eq!(first_look(Mode::Rpg, 90.0, 25.0), (90.0, 25.0));
     }
 

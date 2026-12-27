@@ -6,7 +6,7 @@ use std::net::SocketAddr;
 use bitcode::{Decode, Encode};
 use gm_core::build::Build;
 use gm_core::matrix::Gear;
-pub use gm_net::control::{BodyChoice, BuildChoice, Journey, RiteCard, RiteForm};
+pub use gm_net::control::{BodyChoice, BuildChoice, Journey, RiteCard, RiteForm, RiteOther};
 
 pub type AccountId = i64;
 pub type CharacterId = i64;
@@ -490,6 +490,10 @@ pub enum HubRequest {
     Heartbeat {
         players: u32,
         tick_mean_us: f32,
+        /// A raid is over in this zone and everybody is taken out of it in so many
+        /// milliseconds (START.md 5, "Doors"): nobody is sent there meanwhile
+        /// (`HubError::Closing`). Said at once when it changes. v37.
+        closing: Option<u32>,
     },
     Claim {
         token: SessionToken,
@@ -618,6 +622,19 @@ pub enum HubRequest {
         session: SessionId,
         name: String,
     },
+    /// Whoever plays this character of the session's account now, in another window or on
+    /// another device, is sent away: its zone is told to drop it (`HubNotice::Kick`), saves
+    /// it and lets it go, as at a `Logout`; an `Enter` is let in as soon as it has (`Busy`
+    /// until then). Answered `Ok`, also when nobody played it. v36.
+    PlayHere {
+        session: SessionId,
+        character: CharacterId,
+    },
+    /// The zone stands behind a door (HUB.md 3.5, 2026-12-27; the Dungeon and the Arena on
+    /// the land's journey stack): from now on, for as long as its connection lives, `Enter`
+    /// gives it by name only to a character whose saved place is in it. Said once, after
+    /// `ZoneHello`; answered `Ok`. v39.
+    ZoneBehindADoor,
 }
 
 /// The answer to `NameFree`: the name may be taken by a new character, another character
@@ -780,6 +797,9 @@ pub enum ZoneEconOp {
     /// one only per `reference`, so the zone may repeat it until it is answered. A
     /// recipient who is no longer playing in the zone gets no coin, and its components lie
     /// on the zone's ground. Answered `Ids`, or `Done` when the kill was paid before.
+    /// Since v35 a `components` entry may name a stack's template in place of a material
+    /// (a kit: what the kill gives everybody it pays, ECONOMY.md 12.2): one more onto the
+    /// stack carried, nothing at its cap or for one who has gone, and no id answered.
     GrantKill {
         reference: i64,
         components: Vec<(CharacterId, String)>,
@@ -840,6 +860,10 @@ pub enum ZoneEconOp {
         item: ItemId,
         quantity: u32,
     },
+    /// A character playing in this zone died and got up at the dungeon's door (START.md 5):
+    /// the bandages it used are given back while it is unbound, up to what it started with;
+    /// answered `Gear`, the reading after. v34.
+    Risen { character: CharacterId },
     /// Two characters playing in this zone, standing together, both asked to trade with
     /// each other (PARTY.md 6): the zone vouches for that, and the hub opens the trade
     /// (calling off any trade either still had open). Answered `Id`.
@@ -1047,10 +1071,6 @@ pub struct GearReading {
     pub build_seq: u64,
 }
 
-/// What the smith takes to move an Essence into another weapon of its form, in silver
-/// (SKILLS.md 4): a plain sword's forging.
-pub const ESSENCE_FEE: i64 = 20;
-
 /// The Essence: the form it took at the rite, and whether the weapon in hand holds it.
 #[derive(Clone, Debug, PartialEq, Eq, Encode, Decode)]
 pub struct Essence {
@@ -1072,6 +1092,14 @@ pub struct StackReading {
 pub const TRADE_OPEN: u8 = 0;
 pub const TRADE_COMMITTED: u8 = 1;
 pub const TRADE_CANCELLED: u8 = 2;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum TradeFault {
+    Coin,
+    Room,
+    Gone,
+    Limit,
+}
 
 /// The most characters in a party of people (PARTY.md 2).
 pub const PARTY_MAX: usize = 5;
@@ -1195,14 +1223,15 @@ pub enum EconReply {
     },
     /// A trade as one of its two sees it (PARTY.md 6): whether it is still open
     /// (`TRADE_*`), the version an accept must name, the milliseconds until an accept
-    /// is taken, who the other is and whether both still play in one zone, and the two
-    /// offers.
+    /// is taken, who the other is and whether both still play in one zone, why the last
+    /// swap of these same offers was not done, and the two offers.
     TradeView {
         state: u8,
         version: i32,
         wait_ms: u32,
         with: String,
         together: bool,
+        failed: Option<TradeFault>,
         mine: TradeOffer,
         theirs: TradeOffer,
     },
@@ -1237,7 +1266,7 @@ pub enum EconReply {
     },
     /// The rite's card (START.md 3.2), and the number of the build it shows
     /// (`characters.build_seq`, MATRIX.md 25.2): what a `Bind` names. v25; the number
-    /// since v32.
+    /// since v32, what the weapons it does not carry would wake (`others`) since v33.
     Rite {
         card: RiteCard,
         build_seq: u64,
@@ -1278,6 +1307,11 @@ pub enum HubError {
     },
     /// The character's build was fixed at the rite (MATRIX.md 25). v25.
     Bound,
+    /// A raid has just ended in the zone (START.md 5, "Doors"): it is made new in so many
+    /// seconds at the latest, and nobody is sent there until then. v37.
+    Closing {
+        secs: u32,
+    },
 }
 
 impl std::fmt::Display for HubError {
@@ -1300,6 +1334,9 @@ impl std::fmt::Display for HubError {
             }
             HubError::Bound => {
                 write!(f, "your build was bound at the rite and cannot change")
+            }
+            HubError::Closing { secs } => {
+                write!(f, "a raid has ended there: it opens new in {secs} s")
             }
         }
     }
@@ -1499,7 +1536,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 32;
+pub const HUB_VERSION: u8 = 39;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

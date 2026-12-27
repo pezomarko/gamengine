@@ -1,0 +1,45 @@
+# T2: a new account and a Sorceress in one style (from scripts/dev/journey/10-arrive.ui of
+# main 01c8fb99, the same lines; ap9-rpg@stage.test a stage password FxClassic rpg are filled by sed).
+step the login
+wait screen login
+wait frames 3
+
+step a new account
+click #login.tab.new_account
+expect #login.password_again
+field #login.account
+type ap9-rpg@stage.test
+field #login.password
+type a stage password
+field #login.password_again
+type a stage password
+click #login.submit
+
+step creation: who are you?
+wait screen create body
+expect #create.next on
+click #create.body.sorceress
+expect #create.body.sorceress picked
+expect "Sorceress"
+click #create.next
+
+step creation: how do you play?
+wait screen create style
+click #create.style.rpg
+expect #create.style.rpg picked
+click #create.next
+
+step creation: your name
+wait screen create name
+field #create.name
+type FxClassic
+expect "FxClassic is free."
+click #create.begin
+
+step the first frame in the town
+wait screen game
+expect #game.zone says "Town"
+sleep 2
+pointer 4 4
+shot c-00-first-frame
+quit

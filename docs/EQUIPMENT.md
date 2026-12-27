@@ -125,6 +125,32 @@ two-handed holds are "a later phase". Proposed, the fifth value and the rule for
   posed to it) is Phase 17's animation work (CONTENT.md 3.1 said so); until then a
   two-hander is drawn in the right fist and the left hand is empty. The rule can come
   first: it is a hub rule, a `held` value and a ghosted slot.
+  **Built 2026-12-27** (LOOK.md 6.3): each prop held in two has a **second point** on its
+  haft in its row of `grips.toml` (`second`: units along the haft from the first hand's
+  palm, towards the head for an axe, a hammer, a scythe, a maul, a spear and a staff,
+  towards the pommel for a greatsword and a claymore, under the fore-end for a musket and
+  a crossbow; `radius2` the haft's radius there), and the other arm is bent onto it **on
+  each body by its own reach, in every frame**: after the clip's pose and after the fade
+  between two stances (`gm_model::grip::second_hand`, called by the player,
+  `Animator::advance_motion`). The hand is turned about the haft so that it runs on from
+  its forearm, and holds over the haft or under it (its thumb to the business end or to
+  the butt), whichever lays its palm on the arm's own side; the haft lies on that palm by
+  its seat (`hand::Hands::seat`). A point out of reach is first slid towards the first
+  hand (down to four tenths of the way: a broad body with short arms holds its hands
+  nearer together); then the shoulders are turned under the weapon, which stays where
+  the clip has it (the trunk turned step by step, the head left looking where it looked,
+  the first arm bent again); and what is out of reach even so draws the weapon in,
+  towards a place before the other shoulder and not through it. In a hold's stance of
+  two hands the trunk is turned first, the other shoulder brought forward, until the hand
+  reaches. The hand is on the haft in the stance where the hold's row
+  says `two` and in the states its `two` list names (the wind-up, the blow, the recovery,
+  the guard, the stagger), comes to it and leaves it over a fade's length, and is the
+  clip's own otherwise: a hand that casts beside a great weapon, a staff's free palm. The
+  **spear**'s thrust is one hand's (its clip is a punch: the second hand is on the shaft
+  in its stance and its guard). The
+  **bow** has no second point: it is the left hand's, and the right draws a string that
+  does not bend. A test holds the palm within 3 cm of the haft on every body of the
+  bundle in every frame of every such clip and under every stride.
 
 Which rows become two-handed, if the director takes it: staff, musket (the gun mode's
 hand still draws it as it does), crossbow, and the new claymore, maul, double axe, spear
@@ -245,7 +271,7 @@ Since 2026-10-22 Ctrl crouches in every mode and the action mode's guard is `X` 
 > 20, the legs 5, the head 3, the accessory half. The rest of this section stands as the
 > proposal it was.
 
-Grounded in: the rig (MODELS.md 2: 24 bones, `covers` masks name them), the overlay
+Grounded in: the rig (MODELS.md 2: the body's 24 bones, `covers` masks name them; a finger goes with its hand), the overlay
 budgets (CONTENT.md 4: 1,500 triangles, 2,500 since 2026-12-23, 512², 262,144 bytes **per overlay per frame**),
 the gear term (ITEMS.md 3.1: one cap of 250 per damage type over every place), and the
 models we have or can have (7). Twelve places, in three groups; the director picks the

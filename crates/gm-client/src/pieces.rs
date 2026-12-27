@@ -86,6 +86,8 @@ pub struct Studio<'a> {
     pub renderer: &'a mut Renderer,
     pub avatars: &'a mut Avatars,
     pub bsp: &'a Bsp,
+    /// The content, which a frame's end may ask for a body's pictures.
+    pub content: &'a mut crate::content::Content,
     pub target: &'a wgpu::Texture,
     /// The feet and the yaw of the body at the start.
     pub at: (Vec3, f32),
@@ -183,7 +185,7 @@ fn draw(
     let vp = view_proj(camera, yaw, pitch, w as f32 / h as f32);
     s.renderer.hud.begin((w, h));
     s.renderer.render(s.gpu, view, vp, &boxes, &s.avatars.draws);
-    s.avatars.end_frame(s.gpu, &mut s.renderer.characters);
+    s.avatars.end_frame(s.gpu, &mut s.renderer.characters, s.content);
 }
 
 #[cfg(test)]

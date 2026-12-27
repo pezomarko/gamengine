@@ -39,7 +39,7 @@ hair_share = 900
 atlas = 1024
 overlay_atlas = 512
 # Decimation of what every person has (the Blender step's names).
-ratios = { skin = 0.7, eyes = 0.3, brows = 0.15, beard = 0.4, hair = 0.6 }
+ratios = { skin = 0.7, fingers = 0.3, eyes = 0.3, brows = 0.15, beard = 0.4, hair = 0.6 }
 
 # The cast (a row with `cast = true`): the people the zone drives, the Yard's and the
 # town's and the Warden's. They are met at fighting distance and never on the creation
@@ -49,7 +49,7 @@ ratios = { skin = 0.7, eyes = 0.3, brows = 0.15, beard = 0.4, hair = 0.6 }
 # layout of [atlas] at half the scale). Their models are written to models/creatures/, and
 # who is drawn as one is a `model =` of creatures.toml or builds.toml (CONTENT.md 3.2).
 [cast]
-triangles = 6000
+triangles = 6600      # 6,000 until 2026-12-27: their gloves are cut off, and the fingers out of them are 760 of these
 hair_share = 500
 atlas = 512
 parts = 0.55          # every part's ratio times this: the clothes give way, the face and the hands do not
@@ -612,7 +612,7 @@ clothes = ["shirt", "long_sleeves", "legs", "boots"]
 cloth = "P2"
 cloth_tint = [0.80, 0.95, 1.40]
 markers = ["bracers", "short_cape"]
-ratios = {}
+ratios = { boots = 0.14 }    # the triangles of the fingers out of the gloves
 armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
 holds = ""
 
@@ -631,7 +631,7 @@ clothes = ["shirt", "long_sleeves", "legs", "boots"]
 cloth = "P1"
 cloth_tint = [0.60, 0.85, 0.55]
 markers = ["bracers", "quiver"]
-ratios = {}
+ratios = { boots = 0.14 }    # the triangles of the fingers out of the gloves
 armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
 holds = ""
 
@@ -711,6 +711,87 @@ ratios = {}
 armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
 holds = ""
 
+# The men of the four bodies that were women only (BODIES.md 6.10, 2026-12-27): the same
+# body (bodies.toml `man_of`), so the same frame, the same colours and the same marker as
+# the woman's row above, on the man's base. Each is as tall as hers where the man's base
+# lets it be (his head pivot is at 1.60 m, hers at 1.55).
+
+[[person]]
+key = "hunter"            # the huntress's man: lean, auburn hair and beard, forest green, bracers, a quiver on his back
+frame = "striker"
+base = "man"
+skin = "light"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_SimpleParted"    # (the pack's long hair is cut for the woman's head: on the man's his crown stands bare over it)
+beard = true
+hair_tint = [0.45, 0.20, 0.10]
+scale = [0.93, 0.97, 0.93]
+clothes = ["shirt", "long_sleeves", "legs", "boots"]
+cloth = "P1"
+cloth_tint = [0.60, 0.85, 0.55]
+markers = ["bracers", "quiver"]
+ratios = { boots = 0.14 }    # the triangles of the fingers out of the gloves
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "sorcerer"          # the sorceress's man: tall and thin, dark skin, black hair and beard, violet, a mantle to the knee, shoes
+frame = "caster"
+base = "man"
+skin = "dark"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_SimpleParted"
+beard = true
+hair_tint = [0.10, 0.08, 0.08]
+scale = [0.92, 0.99, 0.92]
+clothes = ["shirt", "sleeves", "legs", "shoes"]
+cloth = "P2"
+cloth_tint = [0.88, 0.70, 1.80]     # (hers is [0.62, 0.50, 1.0]: the man's shirt is the dark of the colourway, hers the light)
+markers = ["mantle"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "elderman"         # the elder's man: a small old man, white hair cropped close and a white beard, dun wool, a shawl
+frame = "caster"
+base = "man"
+skin = "light"
+skin_grey = 0.25
+head = 1.0
+hair = "Hair_Buzzed"
+beard = true
+hair_tint = [0.82, 0.82, 0.80]
+scale = [0.88, 0.90, 0.88]
+clothes = ["shirt", "sleeves", "legs", "shoes"]
+cloth = "P2"
+cloth_tint = [1.28, 1.26, 1.14]     # (hers is [0.85, 0.80, 0.75], for the same reason)
+markers = ["shawl"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
+[[person]]
+key = "thiefman"         # the thief's man: a small quick young man, dark skin, buzzed black hair, charcoal, two belts for knives
+frame = "infiltrator"
+base = "man"
+skin = "dark"
+skin_grey = 0.0
+head = 1.0
+hair = "Hair_Buzzed"
+beard = false
+hair_tint = [0.10, 0.08, 0.08]
+scale = [0.88, 0.90, 0.88]
+clothes = ["shirt", "long_sleeves", "legs", "boots"]
+cloth = "P2"
+cloth_tint = [0.45, 0.45, 0.55]
+markers = ["belts"]
+ratios = {}
+armour = ["cuirass", "hood", "trousers", "robe", "helm", "barbute", "great_helm"]
+holds = ""
+
 # ---------------------------------------------------------------------------------------
 # The cast (CONTENT.md 3.2; START.md 6). The Warden's people hide their faces and wear
 # black iron and rust; friends show theirs.
@@ -773,7 +854,7 @@ clothes = ["shirt", "sleeves", "legs", "shoes"]
 cloth = "P1"
 cloth_tint = [1.0, 0.72, 0.50]
 markers = ["apron_shawl"]
-ratios = {}
+ratios = { sleeves = 0.18 }    # they are gloves too: at 0.11 a finger had no middle
 armour = []
 holds = ""
 
@@ -816,7 +897,7 @@ clothes = ["shirt", "sleeves", "legs", "boots"]
 cloth = "P1"
 cloth_tint = [0.80, 0.84, 0.94]
 markers = ["pauldron", "bracers", "belt"]
-ratios = {}
+ratios = { sleeves = 0.18 }    # they are gloves too: at 0.11 a finger had no middle
 armour = []
 holds = ""
 greys = { MI_Ranger = 0.88, MI_Peasant = 0.75 }

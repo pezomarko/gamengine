@@ -4,6 +4,7 @@
 //! zone's word (`Journey`): the same two things the HUD's tracker reads.
 
 use gm_core::build::StageDef;
+use gm_words::order::stage_gone;
 use gm_words::{Arg, W, find, num, say, w};
 
 use super::window::{MyCharacter, SheetAction, SheetView};
@@ -39,21 +40,25 @@ impl MyCharacter {
         let stages = &v.pack.stages;
         let walk = v.walk();
         let now = walk.now();
-        let mut col = Column::new(inner, 0.0);
-        head(ui, col.take(ui.line_of(Style::Text) + 5.0 * s), v);
-        let foot = col.take_bottom(ui.button_height() + ui.line_of(Style::Small) + 10.0 * s);
-        let list = col.rest();
         let mut picked = self
             .stage
             .or(now)
             .unwrap_or(0)
             .min(stages.len().saturating_sub(1));
+        let mut col = Column::new(inner, 0.0);
+        head(ui, col.take(ui.line_of(Style::Text) + 5.0 * s), v, picked);
+        let foot = col.take_bottom(ui.button_height() + ui.line_of(Style::Small) + 10.0 * s);
+        let list = col.rest();
         let id = id!("sheet.stage");
         let (rows, event) = ui.rows(&id, list, stages.len(), ROW * s, &mut picked);
         if event != ListEvent::None {
             self.stage = Some(picked);
         }
         for (i, at) in rows {
+            // A rule where a part begins (START.md 5, "Stages in parts").
+            if i > 0 && stages[i].part != stages[i - 1].part {
+                ui.rule(Rect::new(at.x, at.y, at.w, s));
+            }
             row(ui, at, &stages[i], walk.state(i), v);
         }
         match stages.get(picked) {
@@ -87,10 +92,14 @@ impl MyCharacter {
         let cut = |r: Rect| v.dock.is_some_and(|x| r.x < x && r.x + r.w > x);
         if keys::screen_key(Action::OpenJourney).is_some() {
             let words = w(W::UiMeMap);
-            let cap = keys::cap(Action::OpenJourney, style, platform);
+            // (Under a finger the map is behind the objective's paper: that is no key's name.)
+            let cap = match platform {
+                keys::Platform::Touch => "",
+                _ => keys::cap(Action::OpenJourney, style, platform),
+            };
             let cap_w = match cap.is_empty() {
                 true => 0.0,
-                false => (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s) + 6.0 * s,
+                false => ui.cap_width(cap) + 6.0 * s,
             };
             let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s + cap_w);
             let r = r.centre_in(r.w, ui.button_height());
@@ -107,16 +116,19 @@ impl MyCharacter {
                 action = SheetAction::ShowWay(stage.key.clone());
             }
         }
-        // What makes it one's own, in words: what the trial asks is no number of the
-        // player's (START.md 5).
+        // What makes it one's own (START.md 5).
         let said = match walk.now() {
-            None => w(W::JourneyNothingLeft),
-            Some(_) => walk.part_rule(stage).unwrap_or(""),
+            None => w(W::JourneyNothingLeft).to_string(),
+            Some(_) => walk.part_rule(stage).unwrap_or_default(),
         };
         // What the picked stage asks, with the place when it is elsewhere, and under it
         // how it is won.
         let rest = row.rest();
-        let task = crate::words::objective(&stage.key, &stage.zone, v.zone);
+        let lost = v.lost.get(index).copied().flatten();
+        let task = match lost {
+            Some(why) => Some(stage_gone(&stage.key, why)),
+            None => crate::words::objective(&stage.key, &stage.zone, v.zone),
+        };
         let task = task.as_deref().unwrap_or(&stage.task);
         let y = rest.y + 3.0 * s;
         let ink = if walk.passed(stage) {
@@ -130,30 +142,39 @@ impl MyCharacter {
             Ink::Dim,
             rest.x,
             y + ui.line_of(Style::Small),
-            said,
+            &said,
         );
         action
     }
 }
 
-/// The tab's head: its name, and how many of the stages are done, in a number and a bar.
-fn head<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>) {
+/// The tab's head: the name of the picked stage's part (the journey's, or another's:
+/// START.md 5, "Stages in parts"), and how many of its stages are done, in a number and a
+/// bar.
+fn head<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>, picked: usize) {
     let s = ui.scale;
-    ui.text(Style::Text, Ink::Gold, at.x, at.y, w(W::JourneyTitle));
     let stages = &v.pack.stages;
-    if stages.is_empty() {
+    let part = stages.get(picked).map_or("", |st| st.part.as_str());
+    let title = match part {
+        "" => W::JourneyTitle,
+        _ => W::JourneyPartValley,
+    };
+    ui.text(Style::Text, Ink::Gold, at.x, at.y, w(title));
+    let walk = v.walk();
+    let of_it: Vec<&StageDef> = stages.iter().filter(|st| st.part == part).collect();
+    if of_it.is_empty() {
         return;
     }
-    let done = v.walk().done();
+    let done = of_it.iter().filter(|st| walk.passed(st)).count();
     let said = say(
         W::UiMeJourneyDone,
         &[
             ("n", Arg::Int(done as i64)),
-            ("max", Arg::Int(stages.len() as i64)),
+            ("max", Arg::Int(of_it.len() as i64)),
         ],
     );
     let bar = Rect::new(at.x + at.w - 110.0 * s, at.y + s, 110.0 * s, 12.0 * s);
-    let part = done as f32 / stages.len() as f32;
+    let part = done as f32 / of_it.len() as f32;
     ui.meter(bar, "", part, "", ui::palette::GOOD, None);
     let x = bar.x - 8.0 * s - ui.measure(Style::Text, &said);
     ui.text(Style::Text, Ink::Bone, x, at.y, &said);
@@ -202,13 +223,15 @@ fn row<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, stage: &StageDef, state: State, 
     let task = find("stage", &stage.key, "do").unwrap_or(&stage.task);
     ui.text(Style::Small, ink, x, top + head, task);
     let gives = v.walk().gives(stage);
-    ui.text(
-        Style::Small,
-        ink,
-        at.x + (at.w * 0.52).round(),
-        mid(small),
-        &gives,
-    );
+    let gives_x = at.x + (at.w * 0.52).round();
+    // (Under fingers the longest task reaches under this column: it is beside the name then.)
+    let clear = x + ui.measure(Style::Small, task) + 6.0 * s <= gives_x;
+    let gives_y = if clear {
+        mid(small)
+    } else {
+        top + ((head - small) * 0.5).round()
+    };
+    ui.text(Style::Small, ink, gives_x, gives_y, &gives);
     let said = match state {
         State::Done => (w(W::JourneyStateDone).to_string(), Ink::Good),
         State::Later => (w(W::JourneyStateLocked).to_string(), Ink::Off),

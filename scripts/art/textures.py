@@ -17,10 +17,11 @@ Run it through scripts/art/build.py textures, which gives it the pinned Pillow.
 """
 import argparse
 import hashlib
+import math
 import os
 import sys
 
-from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps, ImageStat
 
 SIDE = 512
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -552,12 +553,45 @@ def flowers(im, seed, kinds):
     return im
 
 
+def short_blades(base, seed, layers, lean, reach, width, place=None):
+    """As `blades`, for blades a few texels wide: each blade's ink runs a texel and a half
+    past both of its ends, so that the softened mask never reaches past the ink (on a blade
+    of `blades`' widths that showed as a dark speck at every tip); `place(r)` says where a
+    blade stands (anywhere by default)."""
+    r = rng(seed)
+    for tone, count in layers:
+        layer = Image.new("RGB", (SIDE, SIDE), (0, 0, 0))
+        mask = Image.new("L", (SIDE, SIDE), 0)
+        inks, marks = ImageDraw.Draw(layer), ImageDraw.Draw(mask)
+        for _ in range(count):
+            x, y = place(r) if place else (r() * SIDE, r() * SIDE)
+            dx, dy = (r() - 0.5) * lean, -(reach[0] + r() * reach[1])
+            shade = 0.85 + 0.3 * r()
+            ink = tuple(min(255, int(c * shade)) for c in tone)
+            n = math.hypot(dx, dy)
+            ex, ey = 1.5 * dx / n, 1.5 * dy / n
+            for ox in (-SIDE, 0, SIDE):
+                for oy in (-SIDE, 0, SIDE):
+                    inks.line([(x - ex + ox, y - ey + oy), (x + dx + ex + ox, y + dy + ey + oy)],
+                              fill=ink, width=width[0])
+                    marks.line([(x + ox, y + oy), (x + dx + ox, y + dy + oy)], fill=255, width=width[1])
+        base = Image.composite(layer, base, blur(mask.convert("RGB"), 0.8).convert("L"))
+    return base
+
+
 def meadow():
     """Pasture: `grass` in fresher tones over a greener ground, lighter, with clover and
-    buttercups here and there."""
+    buttercups here and there. Its blades are short and fine (G10, 2026-12-27): 9 to 24 cm
+    long and 3 to 6 cm wide at the meadow's 8 m a repeat, where they were 12 to 34 cm and
+    8 cm, which at a body's feet read as a field of yellow matchsticks; the palest tone is
+    fewer and less yellow. The whole is graded back to the old tile's mean, which the far
+    ground and every tint of the meadow are measured against."""
     base = overlay(Image.new("RGB", (SIDE, SIDE), (98, 118, 60)), speckle(83, cell=64), 0.35)
-    out = blades(base, 84, (((88, 114, 52), 1500), ((116, 146, 64), 1900), ((152, 168, 84), 800)))
-    return flowers(out, 85, (((236, 232, 214), 60, 2), ((232, 200, 52), 40, 2)))
+    out = short_blades(base, 84, (((88, 114, 52), 3000), ((116, 146, 64), 3800), ((144, 162, 80), 1120)),
+                       lean=15.4, reach=(5.6, 9.8), width=(5, 2))
+    out = flowers(out, 85, (((236, 232, 214), 60, 1), ((232, 200, 52), 40, 1)))
+    mean = ImageStat.Stat(out).mean
+    return grade(out, mul=tuple(w / m for w, m in zip((103.6, 125.6, 59.0), mean)))
 
 
 def field_soil():
@@ -720,6 +754,184 @@ def leaves():
     return flatten(out, 24, keep=0.2)
 
 
+def snow():
+    """Snow lying on a mountain: a cool white ground in soft drifts at three sizes, each
+    drift's hollow shaded blue-grey on the side away from the light and its crest lit, a
+    fine grain; its lowest frequencies partly taken out, so that a slope of it is one field."""
+    out = Image.new("RGB", (SIDE, SIDE), (232, 237, 244))
+    for seed, cell, depth, off in ((141, 128, 1.0, 14), (142, 64, 0.8, 8), (143, 32, 0.5, 4)):
+        drift = speckle(seed, cell=cell).point(lambda v: max(0, min(255, (v - 120) * 6)))
+        drift = blur(drift.convert("RGB"), cell / 12).convert("L")
+        moved = ImageChops.offset(drift, off, off)
+        hollow = ImageChops.subtract(moved, drift).point(lambda v, d=depth: min(255, int(v * 2.0 * d)))
+        crest = ImageChops.subtract(drift, moved).point(lambda v, d=depth: min(255, int(v * 1.5 * d)))
+        out = Image.composite(grade(out, (0.84, 0.89, 0.97)), out, blur(hollow.convert("RGB"), 1.5).convert("L"))
+        out = Image.composite(grade(out, bright=1.05), out, blur(crest.convert("RGB"), 1.5).convert("L"))
+    out = overlay(out, speckle(144, cell=4), 0.06)
+    return flatten(out, 160, keep=0.6)
+
+
+def water():
+    """A stream's surface, opaque: teal water with darker drifts, soft ripples drawn along x
+    (the flow) in a dark and a light tone, a few pale glints on their crests."""
+    base = Image.new("RGB", (SIDE, SIDE), (66, 104, 116))
+    deep = Image.new("RGB", (SIDE, SIDE), (50, 84, 100))
+    out = Image.composite(deep, base, blur(speckle(151, cell=128).convert("RGB"), 16).convert("L"))
+    for seed, tone, amount in ((152, (40, 68, 82), 0.6), (153, (104, 142, 150), 0.5)):
+        lines = bands(24, 4, seed, wobble=7.0, soft=3.0, at=seed % 11)
+        out = Image.composite(Image.new("RGB", (SIDE, SIDE), tone), out, lines.point(lambda v, a=amount: int(v * a)))
+    r = rng(154)
+    ink = ImageDraw.Draw(out)
+    for _ in range(64):
+        x, y = r() * SIDE, r() * SIDE
+        dx, dy = 20 + r() * 40, (r() - 0.5) * 3
+        for ox in (-SIDE, 0, SIDE):
+            for oy in (-SIDE, 0, SIDE):
+                ink.line([(x + ox, y + oy), (x + dx + ox, y + dy + oy)], fill=(140, 170, 172), width=2)
+    return flatten(blur(out, 1.4), 64, keep=0.4)
+
+
+# --- the country (the six outer zones' grounds, LOOK.md 15.6) -------------------------------
+
+def inside(mask, r, tries=12):
+    """A place where `mask` is set, found by trying (the last try if none is)."""
+    px = mask.load()
+    for _ in range(tries):
+        x, y = r() * SIDE, r() * SIDE
+        if px[int(x) % SIDE, int(y) % SIDE] > 127:
+            return x, y
+    return x, y
+
+
+def meander(seed, at, amp, width, soft=1.2):
+    """A creek across the picture along x from `at`: a smooth wander of about `amp` texels
+    (four sines that come back to themselves across the tile), `width` wide, as a grey mask."""
+    r = rng(seed)
+    waves = [(k, r() * 2 * math.pi, amp / (k * 0.9)) for k in (1, 2, 3, 5)]
+    mask = Image.new("L", (SIDE, SIDE), 0)
+    d = ImageDraw.Draw(mask)
+    pts = [(x, at + sum(a * math.sin(2 * math.pi * k * x / SIDE + p) for k, p, a in waves)) for x in range(0, SIDE + 4, 4)]
+    for oy in (-SIDE, 0, SIDE):
+        d.line([(x, y + oy) for x, y in pts], fill=255, width=width)
+    return blur(mask.convert("RGB"), soft).convert("L")
+
+
+def turf():
+    """Downland turf: grass grazed short, pale and grey-green, close set and low in contrast
+    (blades 4 to 10 texels, 5 to 12 cm at 6 m a repeat), lighter and darker in soft drifts
+    of 128 texels, with thyme, bird's-foot and eyebright dotted small and the chalk showing
+    through in a few pale specks."""
+    base = overlay(Image.new("RGB", (SIDE, SIDE), (140, 152, 100)), speckle(171, cell=128), 0.3)
+    out = short_blades(base, 172, (((124, 138, 88), 3600), ((150, 162, 106), 4200), ((174, 182, 128), 1400)),
+                       lean=12, reach=(4, 6), width=(4, 2))
+    out = flowers(out, 173, (((228, 226, 214), 70, 1), ((176, 138, 186), 60, 1), ((224, 200, 84), 40, 1),
+                             ((238, 238, 232), 50, 1)))
+    return flatten(out, 96, keep=0.6)
+
+
+def worn_turf():
+    """Ground a camp has trampled: dull olive turf grazed short (blades 3 to 9 texels) in
+    patches over bare brown earth that shows between them, about two fifths of the ground in
+    patches of 40 texels, the earth mottled and dotted with grit; no flowers."""
+    base = overlay(Image.new("RGB", (SIDE, SIDE), (118, 98, 72)), speckle(181, cell=32), 0.45)
+    base = flowers(base, 182, (((92, 80, 64), 160, 1), ((150, 136, 112), 120, 1)))
+    grass = blur(speckle(183, cell=40).point(lambda v: 255 if v > 116 else 0).convert("RGB"), 4).convert("L")
+    out = short_blades(base, 184, (((98, 104, 64), 4200), ((122, 124, 78), 4600), ((144, 142, 94), 1300)),
+                       lean=12, reach=(3, 6), width=(4, 2), place=lambda r: inside(grass, r))
+    return flatten(out, 96, keep=0.6)
+
+
+def heather():
+    """Heather moor: low bushes of fine foliage, olive to rust, close set over dark peat that
+    shows between them, purple bloom in drifts over half of them."""
+    base = overlay(Image.new("RGB", (SIDE, SIDE), (74, 58, 52)), speckle(161, cell=16), 0.4)
+    bush = speckle(162, cell=12).point(lambda v: 255 if v > 70 else 0)
+    bush = blur(bush.convert("RGB"), 2).convert("L")
+    bloom = blur(speckle(163, cell=128).point(lambda v: 255 if v > 100 else 0).convert("RGB"), 14).convert("L")
+    out = blades(base, 164, (((90, 74, 56), 5200), ((124, 106, 76), 5600), ((154, 136, 96), 3600), ((132, 134, 98), 1400)),
+                 lean=10, reach=(2, 4), width=(4, 2), place=lambda r: inside(bush, r))
+    tips = blades(out, 165, (((142, 96, 134), 5200), ((174, 122, 164), 3800), ((204, 154, 190), 1400)),
+                  lean=8, reach=(1, 3), width=(3, 2), place=lambda r: inside(bush, r))
+    out = Image.composite(tips, out, bloom.point(lambda v: v * 4 // 5))
+    return flatten(out, 96, keep=0.5)
+
+
+def marsh():
+    """Salt marsh: low grey-green mats (silver purslane, olive cord grass) over Poly Haven's
+    brown mud made grey, two thin winding creeks with dark banks and a sheen of water, a few
+    pans of standing water, sea lavender here and there."""
+    mud = grade(earth("brown_mud", (0.86, 0.92, 0.98), 1.2, 0.2, 0.25, 0.8), sat=0.5)
+    mats = speckle(171, cell=40).point(lambda v: 255 if v > 80 else 0)
+    creeks = ImageChops.lighter(meander(172, 120, 34, 4), meander(173, 330, 46, 3))
+    mats = ImageChops.subtract(mats, creeks.point(lambda v: 255 if v > 20 else 0).filter(ImageFilter.MaxFilter(9)))
+    mats = blur(mats.convert("RGB"), 1.5).convert("L")
+    out = blades(mud, 175, (((92, 108, 82), 4200), ((122, 138, 106), 5200), ((154, 166, 136), 2600), ((136, 134, 86), 1200)),
+                 lean=12, reach=(3, 5), width=(4, 2), place=lambda r: inside(mats, r, 16))
+    banks = blur(creeks.filter(ImageFilter.MaxFilter(5)).convert("RGB"), 1.5).convert("L")
+    out = Image.composite(grade(mud, (0.9, 0.93, 0.96), 0.85), out, banks.point(lambda v: v * 3 // 4))
+    pans = speckle(176, cell=64).point(lambda v: 255 if v > 212 else 0)
+    water = blur(ImageChops.lighter(pans, creeks.filter(ImageFilter.MinFilter(3))).convert("RGB"), 1.0).convert("L")
+    sheen = overlay(Image.new("RGB", (SIDE, SIDE), (118, 130, 136)), speckle(177, cell=32), 0.25)
+    out = Image.composite(sheen, out, water.point(lambda v: v * 3 // 5))
+    out = flowers(out, 178, (((150, 120, 168), 90, 1),))
+    return flatten(out, 96, keep=0.5)
+
+
+def reeds():
+    """A reed bed: dense tall stems bowed up the picture by one wind, straw and green in
+    drifts of 128 texels, feathery brown heads among them, dark water and mud deep in it."""
+    base = overlay(Image.new("RGB", (SIDE, SIDE), (52, 56, 38)), speckle(181, cell=32), 0.4)
+    green = blur(speckle(184, cell=128).convert("RGB"), 12).convert("L")
+    gold = blades(base, 182, (((92, 88, 50), 5000), ((150, 140, 84), 5200), ((188, 176, 112), 3200), ((214, 200, 140), 900)),
+                  lean=26, reach=(14, 22), width=(3, 2))
+    grn = blades(base, 182, (((70, 84, 44), 5000), ((112, 128, 66), 5200), ((150, 160, 92), 3200), ((176, 184, 120), 900)),
+                 lean=26, reach=(14, 22), width=(3, 2))
+    out = Image.composite(grn, gold, green)
+    out = flowers(out, 183, (((116, 86, 60), 420, 2), ((146, 110, 76), 220, 2)))
+    return flatten(out, 96, keep=0.5)
+
+
+def chalk():
+    """A chalk cliff's face: Poly Haven's rock face, painted, its cracks kept, made a soft
+    cream white; bedding laid level on the face (along x) every 40 to 90 texels, a line of
+    small grey flints along every other bed, grey-green stains run down."""
+    rock = earth("rock_face", (1.0, 1.0, 1.0), 1.85, 0.04, 0.15, 0.85, radius=14, stones=True)
+    lo = ImageOps.grayscale(rock).point(lambda v: int(170 + (v - 128) * 0.75))
+    out = ImageOps.colorize(lo, (128, 126, 118), (244, 242, 232), (210, 206, 194), blackpoint=70, whitepoint=250, midpoint=170)
+    r = rng(191)
+    beds, y = [], 10.0
+    while y < SIDE - 30:
+        beds.append(y)
+        y += 40 + r() * 50
+    flint = Image.new("L", (SIDE, SIDE), 0)
+    d = ImageDraw.Draw(flint)
+    for i, y0 in enumerate(beds):
+        line = bands(SIDE, 2, 193 + i, wobble=4.0, soft=1.5, at=y0)
+        out = Image.composite(grade(out, bright=0.84), out, line.point(lambda v: v * 2 // 5))
+        if i % 2:
+            continue
+        off = knots(r, 8, 4.0)
+        x = r() * 20
+        while x < SIDE:
+            w, h = 3 + r() * 6, 2 + r() * 3
+            yy = y0 + 8 + off[int(x) % SIDE] + (r() - 0.5) * 5
+            for ox in (-SIDE, 0, SIDE):
+                d.ellipse([x + ox - w / 2, yy - h / 2, x + ox + w / 2, yy + h / 2], fill=200)
+            x += w + 6 + r() * 34
+    flint = blur(flint.convert("RGB"), 1.0).convert("L")
+    out = Image.composite(Image.new("RGB", (SIDE, SIDE), (92, 94, 98)), out, flint)
+    stain = Image.new("L", (SIDE, SIDE), 0)
+    d = ImageDraw.Draw(stain)
+    for _ in range(22):
+        x, y, ln = r() * SIDE, r() * SIDE, 40 + r() * 160
+        for ox in (-SIDE, 0, SIDE):
+            for oy in (-SIDE, 0, SIDE):
+                d.line([(x + ox, y + oy), (x + ox + (r() - 0.5) * 6, y + oy + ln)], fill=120, width=int(3 + r() * 6))
+    stain = blur(stain.convert("RGB"), 6).convert("L")
+    out = Image.composite(grade(out, (0.86, 0.9, 0.86), 0.9), out, stain)
+    return flatten(out, 120, keep=0.6)
+
+
 # name, span, source key, what of the source, recipe
 TILES = [
     ("cobble", 128, "village", "T_UnevenBrick", cobble),
@@ -769,6 +981,14 @@ TILES = [
     ("thatch", 192, "props", "T_Trim_Props, the straw strip, in courses, straws drawn", thatch),
     ("bark", 128, "nature", "Bark_NormalTree, a notch duller", bark),
     ("leaves", 256, "nature", "Leaves_NormalTree_C, clusters packed opaque", leaves),
+    ("snow", 256, "ours", "drawn by the script", snow),
+    ("water", 128, "ours", "drawn by the script", water),
+    ("heather", 256, "ours", "drawn by the script", heather),
+    ("marsh", 256, "ph_mud", "brown_mud, painted, greyed, mats, creeks and pans drawn", marsh),
+    ("reeds", 256, "ours", "drawn by the script", reeds),
+    ("chalk", 256, "ph_rock", "rock_face, painted, made cream white, beds and flints drawn", chalk),
+    ("turf", 192, "ours", "drawn by the script", turf),
+    ("worn_turf", 192, "ours", "drawn by the script", worn_turf),
 ]
 
 # The names the maps used before there were tiles, and what each wears now. The stand-in

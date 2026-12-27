@@ -9,6 +9,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 BOTS="${BOTS:-200}"
 SECS="${SECS:-20}"
 budget() { awk -v sec="[$1]" -v key="$2" '/^\[/{s=$1} s==sec && $1==key {print $3; exit}' budgets.toml; }
@@ -20,7 +22,7 @@ MAX_BPS="$(budget net max_bytes_per_player_s)"
 [[ "${SKIP_BUILD:-}" == 1 ]] || cargo build --release -p gm-server -p gm-bot --locked -q
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"; kill $SERVER_PID 2>/dev/null || true' EXIT
-port=$((20000 + RANDOM % 20000))
+draw_ports port
 ticks=$(( (SECS + 8) * 64 ))
 # REPLAY=1: with the recorder and the aim analysis on (ANTICHEAT.md 10).
 replay=(); [[ "${REPLAY:-}" == 1 ]] && replay=(--replay-dir "$tmp/replays")

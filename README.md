@@ -42,7 +42,8 @@ assets/built/content  the bundle the client loads (manifest.gmc, ui*.gma, props/
 web/                the browser client's page and loader (index.html, boot.js)
 docs/               VOCABULARY.md, PROTOCOL.md, MATRIX.md, HUB.md, ECONOMY.md, MODELS.md, COMPANIONS.md, WEB.md,
                     ANTICHEAT.md, CLIENT.md, ITEMS.md, PARTY.md, SOUND.md, CONTENT.md, LOOK.md, BUILDING.md,
-                    WORDS.md, START.md (the start phase: from the title screen to the rite)
+                    WORDS.md, START.md (the start phase: from the title screen to the rite),
+                    SCENES.md (a staged moment the zone plays: the table, the runner, the wire)
 ci/baselines        binary-size baseline for the regression gate
 scripts/            CI gates and tool fetching
 budgets.toml        every number CI enforces

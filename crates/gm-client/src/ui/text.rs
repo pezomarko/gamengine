@@ -114,7 +114,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
                 whole.push(' ');
                 at += space;
             }
-            let piece = if text.ends_with(" g") {
+            let piece = if *color == palette::GOLD {
                 "coin_gold"
             } else {
                 "coin_silver"
@@ -270,7 +270,20 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// A line of text in a style and an ink, the top of its line at `(x, y)`: what a new
     /// screen writes with, instead of a face and a colour. Returns its width.
     pub fn text(&mut self, style: Style, ink: Ink, x: f32, y: f32, text: &str) -> f32 {
+        self.text_by(1.0, (style, ink), (x, y), text)
+    }
+
+    /// The same, `by` times the style's own size: for a word that is a picture (the name in
+    /// the rite, `crate::act`). The faces are made for one size, and a larger one is softer.
+    pub fn text_by(
+        &mut self,
+        by: f32,
+        (style, ink): (Style, Ink),
+        (x, y): (f32, f32),
+        text: &str,
+    ) -> f32 {
         let (face, scale) = self.face_of(style);
+        let scale = scale * by;
         let color = theme::ink_of(ink, self.ground);
         self.canvas.layer(LAYER_INK);
         self.canvas.text_in(face, x, y, scale, color, text);

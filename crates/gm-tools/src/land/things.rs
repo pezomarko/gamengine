@@ -32,6 +32,9 @@ pub struct Placed {
     pub solid: Solid,
     pub look: Look,
     pub kind: &'static str,
+    /// The distance in metres beyond which alone it is drawn (`TileData::beyond_m`): 0 at
+    /// every distance; a box a building's model stands over, the model's reach.
+    pub beyond_m: u16,
 }
 
 /// What stands on the land.
@@ -39,8 +42,12 @@ pub struct Placed {
 pub struct Things {
     pub solids: Vec<Placed>,
     pub instances: Vec<Instance>,
+    /// Each instance's reach in metres (`TileData::within_m`): none, or one an instance.
+    pub within_m: Vec<u16>,
     /// The models the instances index.
     pub models: Vec<String>,
+    /// What the builder measured, to be said (the first build's barriers).
+    pub notes: Vec<String>,
 }
 
 /// A barrier's rule (the architect's, 2026-12-24; docs/WORLD.md 15): its top at least 96
@@ -50,6 +57,18 @@ pub struct Things {
 /// second), ground rising away from the wall, and the next stretch's ground where it climbs.
 const BARRIER_CLEAR_U: f64 = 96.0;
 const BARRIER_REACH_M: f64 = 12.0;
+
+/// The test edge's gates by a running jump with its climb (2026-12-26, package K4; the tester's
+/// finding TW4: at the West Pass gate a body running up the hump before it carries about 99
+/// u/s of climb into its jump and its feet came within 5.9 units of the leaves' top). A gate's
+/// posts and leaves, and the stretches beside it, stand a body's worth, 32 units, over the
+/// highest feet of a jump at a run (320 u/s, 270 up, gravity 800, the tuck's 14) from any floor
+/// within 40 m, the climb of the floor towards the gate (its slope times the run) added to the
+/// jump.
+const GATE_BODY_U: f64 = 32.0;
+const GATE_JUMP_FROM_M: f64 = 40.0;
+const GATE_NEAR_M: f64 = 12.0 + 4.25;
+const RUN_U_S: f64 = 320.0;
 
 /// The paint the colliders of models are given: a solid painted so is not drawn, its model
 /// is (a trunk under its tree, a sign post, a portcullis's bay).
@@ -86,27 +105,40 @@ impl Paints {
 }
 
 /// One row of a designer's table, by its columns.
-struct Row(BTreeMap<String, String>);
+#[derive(Clone)]
+pub struct Row(BTreeMap<String, String>);
 
 impl Row {
-    fn get(&self, k: &str) -> Result<&str> {
+    pub fn get(&self, k: &str) -> Result<&str> {
         self.0
             .get(k)
             .map(String::as_str)
             .ok_or_else(|| anyhow!("no column {k}"))
     }
 
-    fn num(&self, k: &str) -> Result<f64> {
+    pub fn num(&self, k: &str) -> Result<f64> {
         self.get(k)?
             .trim()
             .parse::<f64>()
             .with_context(|| format!("column {k}"))
     }
+
+    /// The row with a cell set (the open Narrows' leaves, made from its shut gate's row).
+    pub fn with(&self, k: &str, v: String) -> Row {
+        let mut r = self.0.clone();
+        r.insert(k.to_string(), v);
+        Row(r)
+    }
 }
 
 /// A table of the designer's: comma-separated, a header row, no quoted commas.
 fn table(inp: &Inputs, name: &str) -> Result<Vec<Row>> {
-    let path = inp.dir.join(name);
+    table_in(&inp.dir, name)
+}
+
+/// A table of the designer's in a directory.
+pub fn table_in(dir: &std::path::Path, name: &str) -> Result<Vec<Row>> {
+    let path = dir.join(name);
     let text =
         std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
     let mut lines = text.lines();
@@ -183,6 +215,10 @@ fn to_units(p: &[P]) -> Vec<[f64; 2]> {
 
 /// The builder: the inputs, the ground and the paints.
 pub struct Builder<'a> {
+    /// Whether the City's East, South and West Gates stand as their pieces (the six zones'
+    /// builds, W8 13): their shut boxes go and the wall runs into their towers as the North
+    /// Gate's.
+    pub gates_pieced: bool,
     pub inp: &'a Inputs,
     pub g: &'a Ground,
     pub surf: Surface<'a>,
@@ -191,9 +227,14 @@ pub struct Builder<'a> {
 }
 
 impl Builder<'_> {
-    fn put(&mut self, kind: &'static str, solid: Solid, walls: &str, roof: &str) -> Result<()> {
+    pub fn put(&mut self, kind: &'static str, solid: Solid, walls: &str, roof: &str) -> Result<()> {
         let look = self.paints.look(walls, roof)?;
-        self.out.solids.push(Placed { solid, look, kind });
+        self.out.solids.push(Placed {
+            solid,
+            look,
+            kind,
+            beyond_m: 0,
+        });
         Ok(())
     }
 
@@ -266,7 +307,7 @@ impl Builder<'_> {
             )?[0];
             // 2 m inside the tower: the North Gate's (the piece's) reaches 16 m from the
             // middle, a shut gate's 18 m (12 m out, 12 m long).
-            let into = if g["name"] == "North Gate" {
+            let into = if g["name"] == "North Gate" || self.gates_pieced {
                 16.0 - 2.0
             } else {
                 12.0 + 6.0 - 2.0
@@ -392,6 +433,7 @@ impl Builder<'_> {
             let kind = match r.get("kind")? {
                 "wall" | "parapet" => continue,
                 "tower" | "corner tower" => "tower",
+                "gate tower" | "gate block" | "gate panel" if self.gates_pieced => continue,
                 "gate tower" | "gate block" | "gate panel" => "shut gate",
                 "water gate tower" | "water gate arch" => "water gate",
                 other => bail!("wall.csv: a box of kind {other}"),
@@ -440,6 +482,68 @@ impl Builder<'_> {
             .map_or(f64::NEG_INFINITY, |h| h.ceil() + BARRIER_CLEAR_U)
     }
 
+    /// The highest feet a running jump with its climb brings over the segment from `a` to `b`
+    /// (metres), from any floor within `GATE_JUMP_FROM_M`, a body's worth over them (units).
+    fn gate_top(&self, a: P, b: P) -> f64 {
+        let s = self.surf.sheet;
+        let r = GATE_JUMP_FROM_M;
+        let (i0, i1) = (
+            ((a[0].min(b[0]) - r - s.x0) / s.step).floor().max(0.0) as usize,
+            ((a[0].max(b[0]) + r - s.x0) / s.step).ceil().max(0.0) as usize,
+        );
+        let (j0, j1) = (
+            ((a[1].min(b[1]) - r - s.y0) / s.step).floor().max(0.0) as usize,
+            ((a[1].max(b[1]) + r - s.y0) / s.step).ceil().max(0.0) as usize,
+        );
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let l2 = (d[0] * d[0] + d[1] * d[1]).max(1e-12);
+        let per = 4.0 * s.step * 32.0;
+        let mut best = f64::NEG_INFINITY;
+        for j in j0..j1.min(s.h - 1) {
+            for i in i0..i1.min(s.w - 1) {
+                let n = s.idx(i, j);
+                let h = |k: usize| f64::from(self.surf.q[k]);
+                let (h00, h10, h01, h11) = (h(n), h(n + 1), h(n + s.w), h(n + s.w + 1));
+                for upper in [false, true] {
+                    let (gx, gy, (u, v), top) = if upper {
+                        (
+                            (h11 - h01) / per,
+                            (h01 - h00) / per,
+                            (1.0 / 3.0, 2.0 / 3.0),
+                            h00.max(h11).max(h01),
+                        )
+                    } else {
+                        (
+                            (h10 - h00) / per,
+                            (h11 - h10) / per,
+                            (2.0 / 3.0, 1.0 / 3.0),
+                            h00.max(h11).max(h10),
+                        )
+                    };
+                    if 1.0 / (1.0 + gx * gx + gy * gy).sqrt() < 0.7 {
+                        continue;
+                    }
+                    let m = [s.x(i) + u * s.step, s.y(j) + v * s.step];
+                    let t = (((m[0] - a[0]) * d[0] + (m[1] - a[1]) * d[1]) / l2).clamp(0.0, 1.0);
+                    let q = [a[0] + d[0] * t, a[1] + d[1] * t];
+                    let dm = dist(m, q);
+                    if dm > r {
+                        continue;
+                    }
+                    let climb = if dm > 1e-9 {
+                        RUN_U_S * (gx * (q[0] - m[0]) + gy * (q[1] - m[1])).max(0.0) / dm
+                    } else {
+                        0.0
+                    };
+                    let time = (dm * 32.0 - 16.0).max(0.0) / RUN_U_S;
+                    let feet = top / 4.0 + 14.0 + (270.0 + climb) * time - 400.0 * time * time;
+                    best = best.max(feet);
+                }
+            }
+        }
+        (best + GATE_BODY_U).ceil()
+    }
+
     /// The houses (W5 4.5): every row of the plan's, its parts as drawn on one lattice, a
     /// gable on each along its longer side, the eaves its storeys over the ground at its
     /// middle, the foot 32 u under the lowest ground under it.
@@ -458,6 +562,7 @@ impl Builder<'_> {
             }
         };
         let storey = inp.f64(&["city", "houses", "storey_u"])?;
+        let rh = RowHouses::read(inp, storey)?;
         let rows = inp.plan["city"]["houses"]["rows"]
             .as_array()
             .ok_or_else(|| anyhow!("the plan has no houses"))?;
@@ -474,19 +579,13 @@ impl Builder<'_> {
             };
             let (n, size) = (num(0)? as u64, txt(1)?);
             let (x, y, w, dep, yaw) = (num(2)?, num(3)?, num(4)?, num(5)?, num(6)?);
-            let (fp, roof) = (txt(11)?, txt(12)?);
+            let fp = txt(11)?;
             let base = inp.f64(&["city", "houses", "storeys", size])?;
             let extra = if unit(SEED, n) < chance(x.hypot(y)) {
                 1.0
             } else {
                 0.0
             };
-            let rise = inp.f64(&["city", "houses", "roof_rise_u", size])?;
-            let roof_paint = inp
-                .param(&["city", "houses", "colours", roof])?
-                .as_str()
-                .ok_or_else(|| anyhow!("a roof's colour"))?
-                .to_string();
             let parts: &[[f64; 4]] = match fp {
                 "rect" => &[[-0.5, 0.5, -0.5, 0.5]],
                 "L" => &[[-0.5, 0.5, -0.5, 0.05], [-0.5, -0.08, 0.05, 0.5]],
@@ -498,22 +597,86 @@ impl Builder<'_> {
                 ],
                 other => bail!("house {n}: a footprint {other}"),
             };
-            let gc = self.surf.quarters(x, y);
             let (lo, _) = self.surf.under(x, y, w, dep, yaw.to_radians());
-            let eaves = js_round(gc / 4.0) + (base + extra) * storey;
             let foot = (lo / 4.0).floor() - 32.0;
             let lattice = Lattice::new([x * 32.0, y * 32.0], w * 32.0, dep * 32.0, yaw);
-            for p in parts {
-                let ridge = if (p[1] - p[0]) * w >= (p[3] - p[2]) * dep {
-                    Ridge::Along
-                } else {
-                    Ridge::Across
-                };
-                let solid = lattice
-                    .part([p[0], p[1]], [p[2], p[3]], foot, eaves, Some((rise, ridge)))
-                    .with_context(|| format!("house {n}"))?;
-                self.put("house", solid, "bo_wall", &roof_paint)?;
+            for (part, p) in parts.iter().enumerate() {
+                self.row_houses(
+                    &rh,
+                    &lattice,
+                    (n, part as u64),
+                    *p,
+                    [w, dep],
+                    base + extra,
+                    foot,
+                )
+                .with_context(|| format!("house {n}"))?;
             }
+        }
+        Ok(())
+    }
+
+    /// A drawn part of a house (fractions of its frame) cut into its row houses
+    /// (`[city.houses] row_houses`, G16): equal widths along the part's longer side, each
+    /// with its own storeys, eaves, gable and roof, the gables to the street.
+    #[allow(clippy::too_many_arguments)]
+    fn row_houses(
+        &mut self,
+        rh: &RowHouses,
+        lattice: &Lattice,
+        (house, part): (u64, u64),
+        p: [f64; 4],
+        size_m: [f64; 2],
+        storeys: f64,
+        foot: f64,
+    ) -> Result<()> {
+        let (ext_a, ext_b) = ((p[1] - p[0]) * size_m[0], (p[3] - p[2]) * size_m[1]);
+        let along = ext_a >= ext_b;
+        let long = ext_a.max(ext_b);
+        let count = (long / (rh.width_m[0] + rh.width_m[1] * unit(rh.width_seed, house)))
+            .round()
+            .max(1.0) as usize;
+        let (f0, f1) = if along { (p[0], p[1]) } else { (p[2], p[3]) };
+        let cut = |k: usize| {
+            if k == count {
+                f1
+            } else {
+                f0 + (f1 - f0) * k as f64 / count as f64
+            }
+        };
+        let width_u = long * 32.0 / count as f64;
+        let rise = (rh.rise_of_width * width_u).min(rh.rise_most_u).round();
+        let ridge = if along { Ridge::Across } else { Ridge::Along };
+        for k in 0..count {
+            // One hash of the house, its part and the row house (review RV13 finding 5: with
+            // `seed + k` the roof's draw was the next row house's storeys', and house h's row
+            // k drew what house h ^ k's row 0 drew).
+            let key = super::surface::mix(house ^ super::surface::mix(part << 32 | k as u64));
+            let q = unit(rh.storey_seed, key);
+            let st = (storeys
+                + if q < rh.fewer_under {
+                    -1.0
+                } else if q > rh.more_over {
+                    1.0
+                } else {
+                    0.0
+                })
+            .clamp(rh.storeys[0], rh.storeys[1]);
+            let (a, b) = if along {
+                ([cut(k), cut(k + 1)], [p[2], p[3]])
+            } else {
+                ([p[0], p[1]], [cut(k), cut(k + 1)])
+            };
+            let mid = [0, 1].map(|i| {
+                lattice.centre[i]
+                    + (a[0] + a[1]) / 2.0 * lattice.along[i]
+                    + (b[0] + b[1]) / 2.0 * lattice.across[i]
+            });
+            let eaves =
+                js_round(self.surf.quarters(mid[0] / 32.0, mid[1] / 32.0) / 4.0) + st * rh.storey_u;
+            let roof = &rh.roofs[((unit(rh.roof_seed, key) * 3.0) as usize).min(2)];
+            let solid = lattice.part(a, b, foot, eaves, Some((rise, ridge)))?;
+            self.put("house", solid, "bo_wall", roof)?;
         }
         Ok(())
     }
@@ -806,8 +969,13 @@ impl Builder<'_> {
 
     /// The test's edge (W5 1.3): a field wall in stretches of at most 16 m along the border
     /// stretches a body can reach, 32 u thick, from 32 u under the lowest ground to 80 u
-    /// over the highest under each, mitred; and two shut gates where roads meet it.
-    pub fn test_edge(&mut self) -> Result<()> {
+    /// over the highest under each, mitred; and two shut gates where roads meet it. A
+    /// stretch or a gate on `skip`'s line within its lengths is left out (in the first build
+    /// the valley's West Pass wall and gateway stand in place of W5's: W10 1.2, 4.5).
+    pub fn test_edge(&mut self, skip: Option<(&str, f64, f64)>) -> Result<()> {
+        let skipped = |line: &str, a: f64, b: f64| {
+            skip.is_some_and(|(l, from, to)| l == line && a >= from && b <= to)
+        };
         let inp = self.inp;
         let chord = inp.f64(&["test_edge", "chord_m"])?;
         let half = inp.f64(&["test_edge", "thickness_u"])? / 2.0;
@@ -828,12 +996,32 @@ impl Builder<'_> {
                 .and_then(|x| x.as_float().or_else(|| x.as_integer().map(|i| i as f64)))
                 .ok_or_else(|| anyhow!("test_edge: no {k}"))
         };
+        // The gates' middles, for the stretches beside them.
+        let gate_at: Vec<P> = gates
+            .iter()
+            .filter_map(|g| {
+                let a = g.get("at_m")?.as_array()?;
+                let f = |v: &toml::Value| v.as_float().or_else(|| v.as_integer().map(|i| i as f64));
+                Some([f(a.first()?)?, f(a.get(1)?)?])
+            })
+            .collect();
+        let near_gate = |pa: P, pb: P| {
+            gate_at.iter().any(|g| {
+                let d = [pb[0] - pa[0], pb[1] - pa[1]];
+                let l2 = (d[0] * d[0] + d[1] * d[1]).max(1e-12);
+                let t = (((g[0] - pa[0]) * d[0] + (g[1] - pa[1]) * d[1]) / l2).clamp(0.0, 1.0);
+                dist(*g, [pa[0] + d[0] * t, pa[1] + d[1] * t]) <= GATE_NEAR_M
+            })
+        };
         for st in &stretches {
             let id = st
                 .get("line")
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| anyhow!("a stretch's line"))?;
             let (s0, s1) = (num(st, "from_m")?, num(st, "to_m")?);
+            if skipped(id, s0, s1) {
+                continue;
+            }
             // The road gates on this stretch cut it, the gap's width either side.
             let mut cuts: Vec<f64> = gates
                 .iter()
@@ -878,6 +1066,11 @@ impl Builder<'_> {
                             Some(side),
                             half / 32.0,
                         ));
+                        let top = if near_gate(pa, pb) {
+                            top.max(self.gate_top(pa, pb))
+                        } else {
+                            top
+                        };
                         ((lo / 4.0).floor() - 32.0, top)
                     })
                     .collect();
@@ -901,6 +1094,9 @@ impl Builder<'_> {
                 .and_then(|a| Some([f(a.first()?)?, f(a.get(1)?)?]))
                 .ok_or_else(|| anyhow!("a gate's at_m"))?;
             let sv = num(g, "line_s_m")?;
+            if skipped(id, sv, sv) {
+                continue;
+            }
             let pl = inp.pts(id)?;
             let ss = arcs(&pl);
             let (pa, pb) = (point_at(&pl, &ss, sv - gap), point_at(&pl, &ss, sv + gap));
@@ -911,7 +1107,20 @@ impl Builder<'_> {
             // By the barrier's rule against the road as it is formed: the posts' and the
             // leaves' tops over the ground a body walks within 12 m of the gate, the leaves'
             // feet 32 units under the ground under them.
-            let rule = self.barrier_top_from(pa, pb, None, 0.5);
+            let (by_ground, by_jump) = (
+                self.barrier_top_from(pa, pb, None, 0.5),
+                self.gate_top(pa, pb),
+            );
+            let rule = by_ground.max(by_jump);
+            self.out.notes.push(format!(
+                "the test edge's gate on {id} at ({:.0}, {:.0} m): the rule's {by_ground:.0} u, a \
+                 running jump with its climb {:.0} u (its feet) and a body's worth: posts and \
+                 leaves to {:.0} u at the least",
+                at[0],
+                at[1],
+                by_jump - GATE_BODY_U,
+                (gz + 96.0).max(rule)
+            ));
             for side in [-1.0, 1.0] {
                 let post = [at[0] + side * 4.25 * c, at[1] + side * 4.25 * s];
                 let solid = make::block(
@@ -944,21 +1153,8 @@ impl Builder<'_> {
     /// solid from the model's box.
     pub fn trees(&mut self, table: &scenery::Table) -> Result<()> {
         let inp = self.inp;
-        let trunk = |key: &str| -> Result<scenery::Brush> {
-            let row = table.model.iter().find(|r| r.key == key).ok_or_else(|| {
-                anyhow!(
-                    "the scenery table has no model {key} (pull request 201's rows): the \
-                         trees' trunks are its boxes"
-                )
-            })?;
-            row.boxes
-                .iter()
-                .find(|b| b.solid.blocks())
-                .cloned()
-                .ok_or_else(|| anyhow!("{key} has no box that stops a body"))
-        };
-        let pine = trunk("bo_pine")?;
-        let broad = trunk("bo_tree")?;
+        let pine = Self::trunk_of(table, "bo_pine")?;
+        let broad = Self::trunk_of(table, "bo_tree")?;
         self.out.models = vec!["bo_pine".into(), "bo_tree".into()];
         let roads = self.road_index();
         let rims = self.rims()?;
@@ -1068,7 +1264,38 @@ impl Builder<'_> {
         }
         for (model, at, scale, yaw) in trees {
             let b = if model == 0 { &pine } else { &broad };
-            // Placed at twice the rule's scale: the models are stored at half size.
+            self.stand_tree(b, model, at, scale, yaw)?;
+        }
+        Ok(())
+    }
+
+    /// A placeholder tree's box in the scenery table (its trunk).
+    pub fn trunk_of(table: &scenery::Table, key: &str) -> Result<scenery::Brush> {
+        let row = table.model.iter().find(|r| r.key == key).ok_or_else(|| {
+            anyhow!(
+                "the scenery table has no model {key} (pull request 201's rows): the trees' \
+                 trunks are its boxes"
+            )
+        })?;
+        row.boxes
+            .iter()
+            .find(|b| b.solid.blocks())
+            .cloned()
+            .ok_or_else(|| anyhow!("{key} has no box that stops a body"))
+    }
+
+    /// A tree of a rule as the land stands it: an instance of `model` at twice the rule's
+    /// scale (the models are stored at half size), its origin at the lowest ground under its
+    /// trunk, and its trunk's box a solid, unseen.
+    pub fn stand_tree(
+        &mut self,
+        b: &scenery::Brush,
+        model: u8,
+        at: P,
+        scale: f64,
+        yaw: f64,
+    ) -> Result<()> {
+        {
             let k = 2.0 * scale;
             let (sx, sy) = (
                 f64::from(b.maxs[0] - b.mins[0]) * k / 32.0,
@@ -1113,8 +1340,20 @@ impl Builder<'_> {
     /// The colliders of the places' props (docs/BUILDING.md "Props"): each box of the model's
     /// row that stops a body, scaled, turned and stood as the prop is (as `Map::collider`),
     /// a land solid, clip where the box is clip; painted unseen, the model is what is drawn.
+    /// A gate's leaves (a `when` that names a `gm_gate`) make none: they are drawn open or
+    /// shut for the character who looks, and the gate's bar is the collider for whom it is
+    /// shut (docs/WORLD.md 16, "A gate that opens by the journey"; review RV13).
     pub fn props(&mut self, places: &[Entity], table: &scenery::Table) -> Result<()> {
-        for e in places.iter().filter(|e| e.classname() == "gm_prop") {
+        let gates = gm_land::gate::gates_in(places);
+        let of_a_gate = |e: &&Entity| {
+            let when = e.get("when").and_then(gm_bsp::When::parse);
+            let Some(gm_bsp::When::Open(key) | gm_bsp::When::Locked(key)) = when else {
+                return false;
+            };
+            gates.iter().any(|g| g.key == key)
+        };
+        let props = places.iter().filter(|e| e.classname() == "gm_prop");
+        for e in props.filter(|e| !of_a_gate(e)) {
             let model = e
                 .get("model")
                 .ok_or_else(|| anyhow!("a gm_prop without a model"))?;
@@ -1192,5 +1431,70 @@ fn landmark(thing: &str) -> &'static str {
         "Great Crane" => "crane",
         "North Tunnel" => "tunnel",
         _ => "civic",
+    }
+}
+
+/// The row houses' numbers (`[city.houses] row_houses`, G16).
+struct RowHouses {
+    width_m: [f64; 2],
+    width_seed: u64,
+    storey_seed: u64,
+    roof_seed: u64,
+    fewer_under: f64,
+    more_over: f64,
+    storeys: [f64; 2],
+    storey_u: f64,
+    rise_of_width: f64,
+    rise_most_u: f64,
+    roofs: Vec<String>,
+}
+
+impl RowHouses {
+    fn read(inp: &Inputs, storey_u: f64) -> Result<RowHouses> {
+        fn k(name: &str) -> [&str; 4] {
+            ["city", "houses", "row_houses", name]
+        }
+        let pair = |name: &str| -> Result<[f64; 2]> {
+            let v = inp.f64s(&k(name))?;
+            match v.as_slice() {
+                [a, b] => Ok([*a, *b]),
+                _ => bail!("[city.houses] row_houses {name} is not two numbers"),
+            }
+        };
+        let seed = |name: &str| -> Result<u64> {
+            inp.param(&k(name))?
+                .as_integer()
+                .map(|v| v as u64)
+                .ok_or_else(|| anyhow!("[city.houses] row_houses {name} is not a whole number"))
+        };
+        let roofs = inp
+            .param(&k("roofs"))?
+            .as_array()
+            .ok_or_else(|| anyhow!("[city.houses] row_houses roofs is not a list"))?
+            .iter()
+            .map(|r| {
+                let key = r.as_str().ok_or_else(|| anyhow!("a roof is not a name"))?;
+                inp.param(&["city", "houses", "colours", key])?
+                    .as_str()
+                    .map(str::to_string)
+                    .ok_or_else(|| anyhow!("a roof's colour"))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        if roofs.len() != 3 {
+            bail!("[city.houses] row_houses names three roofs");
+        }
+        Ok(RowHouses {
+            width_m: pair("width_m")?,
+            width_seed: seed("width_seed")?,
+            storey_seed: seed("storey_seed")?,
+            roof_seed: seed("roof_seed")?,
+            fewer_under: inp.f64(&k("fewer_under"))?,
+            more_over: inp.f64(&k("more_over"))?,
+            storeys: pair("storeys")?,
+            storey_u,
+            rise_of_width: inp.f64(&k("rise_of_width"))?,
+            rise_most_u: inp.f64(&k("rise_most_u"))?,
+            roofs,
+        })
     }
 }

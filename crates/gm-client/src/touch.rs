@@ -291,6 +291,11 @@ impl Fingers {
             .any(|f| matches!(f.zone, Zone::World | Zone::Look) && f.dragged && !f.pinching)
     }
 
+    /// Whether a finger is on the screen, whatever it is there for.
+    pub fn down(&self) -> bool {
+        !self.fingers.is_empty()
+    }
+
     /// Whether a button is held by a finger.
     pub fn holds(&self, button: Button) -> bool {
         self.fingers.iter().any(|f| f.zone == Zone::Button(button))

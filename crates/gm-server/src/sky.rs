@@ -11,7 +11,7 @@
 use glam::Vec3;
 use gm_core::vocab::EntityId;
 
-use crate::session::{TOUCH_DIST, TableEntry};
+use crate::session::{FULL_RATE_DIST, HALF_RATE_DIST, TOUCH_DIST, TableEntry};
 
 /// The open sky's numbers (WORLD.md 6), which a zone may be given other values of
 /// (`gm-server --sky-k N --sky-far UNITS`) to measure what each costs.
@@ -23,11 +23,47 @@ pub struct OpenSky {
     /// Nothing farther than this from the eye is sent, in units (192 m; the client's far
     /// plane is 8,192).
     pub far: f32,
+    /// Of the bodies sent within the full-rate band (`FULL_RATE_DIST`), only the nearest this
+    /// many are listed every tick, the others at the half band's interval: the densest
+    /// place's bytes (WORLD.md 6, 11). 0: by distance alone, as on a map. A measurement's
+    /// switch (`gm-server --sky-full N`): a client reads a record carried forward by the
+    /// distance bands (gm-net's client), and would take a body listed by rank for one that
+    /// stands still.
+    pub full: usize,
 }
 
 impl Default for OpenSky {
     fn default() -> OpenSky {
-        OpenSky { k: 96, far: 6144.0 }
+        OpenSky {
+            k: 96,
+            far: 6144.0,
+            full: 0,
+        }
+    }
+}
+
+/// How near a sent body must be to be listed every tick when only the nearest `full` of the
+/// full-rate band are (`OpenSky::full`): the `full`th nearest of `dists` within
+/// `FULL_RATE_DIST`, or the band's own edge when it holds no more than `full` (and when `full`
+/// is 0: by distance alone).
+pub fn full_within(dists: impl Iterator<Item = f32>, full: usize) -> f32 {
+    if full == 0 {
+        return FULL_RATE_DIST;
+    }
+    let mut near: Vec<f32> = dists.filter(|d| *d <= FULL_RATE_DIST).collect();
+    if near.len() <= full {
+        return FULL_RATE_DIST;
+    }
+    *near.select_nth_unstable_by(full - 1, f32::total_cmp).1
+}
+
+/// The distance a body's band is reckoned at: its own, but past `full_within` the full-rate
+/// band's bodies are the half band's.
+pub fn band_distance(dist: f32, full_within: f32) -> f32 {
+    if dist > full_within && dist <= FULL_RATE_DIST {
+        HALF_RATE_DIST
+    } else {
+        dist
     }
 }
 
@@ -178,7 +214,11 @@ mod tests {
         let want: Vec<EntityId> = std::iter::once(1).chain(2..98).collect();
         assert_eq!(got, want);
         // Fewer than k within the far radius: all of them, and nobody beyond it.
-        let small = OpenSky { k: 96, far: 1000.0 };
+        let small = OpenSky {
+            k: 96,
+            far: 1000.0,
+            ..OpenSky::default()
+        };
         let got = sent(&me(&[], 0), &crowd(30), &small);
         // (From the eye, 46 units up: 200 + 50 k under 999 is k up to 15.)
         let within: Vec<EntityId> = std::iter::once(1).chain(2..18).collect();
@@ -212,7 +252,11 @@ mod tests {
 
     #[test]
     fn its_companions_and_whoever_can_block_it_are_sent_besides_the_k() {
-        let sky = OpenSky { k: 4, far: 6144.0 };
+        let sky = OpenSky {
+            k: 4,
+            far: 6144.0,
+            ..OpenSky::default()
+        };
         let mut entries = crowd(20);
         // Two within touch (128 u from the eye, 46 units up), and a companion of its own
         // 9,000 units away.
@@ -241,7 +285,11 @@ mod tests {
     #[test]
     fn the_same_crowd_is_the_same_choice_whatever_the_ties() {
         // Twelve bodies on a ring, all at one distance, k = 5: the lowest ids, every time.
-        let sky = OpenSky { k: 5, far: 6144.0 };
+        let sky = OpenSky {
+            k: 5,
+            far: 6144.0,
+            ..OpenSky::default()
+        };
         let mut entries = vec![body(1, 0.0, 0.0, 1, 0)];
         for k in 0..12u32 {
             let a = k as f32 * std::f32::consts::TAU / 12.0;
@@ -254,7 +302,35 @@ mod tests {
         }
         let got = sent(&me(&[], 0), &entries, &sky);
         assert_eq!(got, [1, 2, 3, 4, 5, 6]);
-        let none = OpenSky { k: 0, far: 6144.0 };
+        let none = OpenSky {
+            k: 0,
+            far: 6144.0,
+            ..OpenSky::default()
+        };
         assert_eq!(sent(&me(&[], 0), &entries, &none), [1]);
+    }
+
+    #[test]
+    fn the_full_band_by_rank_keeps_the_nearest_full_and_halves_the_rest() {
+        // Forty bodies within the full-rate band (10 to 400 units) and two beyond it.
+        let dists: Vec<f32> = (1..=40)
+            .map(|i| i as f32 * 10.0)
+            .chain([700.0, 2000.0])
+            .collect();
+        let within = full_within(dists.iter().copied(), 32);
+        assert_eq!(within, 320.0, "the 32nd nearest");
+        let full = dists
+            .iter()
+            .filter(|d| band_distance(**d, within) <= FULL_RATE_DIST)
+            .count();
+        assert_eq!(full, 32);
+        // The ones past it are the half band's; beyond the band nothing changes.
+        assert_eq!(band_distance(330.0, within), HALF_RATE_DIST);
+        assert_eq!(band_distance(700.0, within), 700.0);
+        assert_eq!(band_distance(2000.0, within), 2000.0);
+        // No more than `full` in the band, or `full` 0: by distance alone, as on a map.
+        assert_eq!(full_within(dists[..20].iter().copied(), 32), FULL_RATE_DIST);
+        assert_eq!(full_within(dists.iter().copied(), 0), FULL_RATE_DIST);
+        assert_eq!(band_distance(330.0, FULL_RATE_DIST), 330.0);
     }
 }

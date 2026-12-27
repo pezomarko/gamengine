@@ -327,7 +327,9 @@ async function main() {
       if (pending === null) return;
       const ms = pending;
       pending = null;
-      const [x, y] = [n[0] / phone.dpr, n[1] / phone.dpr];
+      // (The picture is moved up over a keyboard, docs/WEB.md 3.6.)
+      const [left, top0] = JSON.parse(await evaluate(`(() => { const r = document.getElementById("gm-canvas").getBoundingClientRect(); return JSON.stringify([r.left, r.top]); })()`));
+      const [x, y] = [n[0] / phone.dpr + left, n[1] / phone.dpr + top0];
       // (What the game draws there may lie under something of the page's.)
       const top = await evaluate(`document.elementFromPoint(${x}, ${y})?.id || ""`);
       if (top !== "gm-canvas") console.log(`web-run: over ${rest.slice(2).join(" ")} at ${Math.round(x)} ${Math.round(y)} lies the page's #${top}`);

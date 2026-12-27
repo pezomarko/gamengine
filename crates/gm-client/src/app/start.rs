@@ -44,26 +44,42 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
     };
     let touch = opts.touch;
     let now = Instant::now();
-    let sound = crate::sound::Sound::new(
+    #[allow(unused_mut)]
+    let mut sound = crate::sound::Sound::new(
         start.settings.volume,
         start.settings.mute,
         opts.sound_dump.clone(),
     );
+    // The music's bank and streams, from the installation (MUSIC.md 4.3), unless "no music";
+    // in a browser fetched behind the first session's files (WEB.md 4).
+    #[cfg(not(target_arch = "wasm32"))]
+    sound.music.start(
+        crate::install_root().join(&opts.assets),
+        start.settings.music,
+        start.settings.no_music,
+    );
+    #[cfg(target_arch = "wasm32")]
+    sound
+        .music
+        .start(&opts.assets, start.settings.music, start.settings.no_music);
     App {
         content: start.content,
         screens: Screens {
             front_up: start.front.is_some() && start.online.is_none(),
             title: None,
+            walk: None,
             front: start.front,
             menu: None,
             chat: Chat::default(),
             notices: Default::default(),
+            tally: Default::default(),
             cards: Default::default(),
             moments: Default::default(),
             lessons: Default::default(),
             bag: None,
             smithy: None,
             forge: None,
+            rack: None,
             people: None,
             #[cfg(not(target_arch = "wasm32"))]
             gm_page: None,
@@ -99,6 +115,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             mesh: Some(mesh),
             palette,
             pending_map: None,
+            pending_land: None,
             faces_total,
             map_hash: start.map_hash,
         },
@@ -106,26 +123,33 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         web: Web {
             pending_gpu: Default::default(),
             pending_fetch: Default::default(),
+            land_wait: None,
+            land_placed: false,
+            land_at: None,
+            land_wanted: None,
             pending_title: Default::default(),
             first_frame_ms: 0.0,
             was_locked: false,
             told: String::new(),
             told_field: None,
             told_fields: Vec::new(),
+            asks_to_save: false,
         },
         opts,
         window: None,
         backdrop: Backdrop::of(&bsp),
         forges: bsp.forge_posts(),
         shrines: bsp.points("gm_shrine"),
+        waters: super::shrine::Shrines::of(&bsp),
         campfires: bsp.points("gm_campfire"),
+        doors: Default::default(),
+        racks: rack_view::racks_of(&bsp),
         altars: bsp.points("gm_altar"),
         hud_kept: HudKept {
             marks: HudMarks::of(&bsp),
             ..HudKept::default()
         },
         bsp,
-        #[cfg(not(target_arch = "wasm32"))]
         land: None,
         active: None,
         view: View {
@@ -140,12 +164,17 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             lift: 0.0,
             rig: crate::camera::Rig::default(),
             own_drawn: 1.0,
+            pitch: 0.0,
+            tilt_to: None,
+            lock: Default::default(),
+            thinned: HashMap::new(),
             zoom: 1.0,
             bench_yaw0: sim.yaw,
             last_vp: None,
             facings: HashMap::new(),
             wish: Vec3::ZERO,
             course: Default::default(),
+            edge: Default::default(),
         },
         sim,
         online: start.online,
@@ -177,6 +206,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             squad_view: Vec::new(),
             target_view: None,
             party_view: Vec::new(),
+            falls_short: false,
             script_target: None,
             script_stuck: ScriptStuck::default(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -571,8 +601,8 @@ pub(super) async fn fetch_map(
     name: &str,
     wanted: Option<u64>,
 ) -> Result<(Bsp, u64), String> {
-    /// A map that has not arrived in this long is not coming (the zone waits 60 s for a
-    /// client's first input).
+    /// A map that has not arrived in this long is not coming (the zone waits 120 s for a
+    /// client's first input, `FIRST_INPUT_SECS`).
     const FETCH_MS: u32 = 45_000;
     let stamp = wanted.map_or(String::new(), |h| format!("?v={h:016x}"));
     let fetch = async {
@@ -664,6 +694,30 @@ fn page_options(page: &crate::web::PageOptions) -> Result<Options, String> {
     if let Some(mb) = page.number("vram-mb") {
         opts.vram_mb = mb as u64;
     }
+    // A land in place of a map (WORLD.md 8, "The land in a browser"): its name, where the
+    // body starts (as `--start`) and how far it is drawn (`--land-far`).
+    if let Some(start) = page.string("start") {
+        let n: Vec<f32> = start
+            .split(',')
+            .map(|p| p.trim().parse::<f32>())
+            .collect::<Result<_, _>>()
+            .map_err(|e| format!("start: {e}"))?;
+        opts.start = Some(<[f32; 4]>::try_from(n).map_err(|_| "start expects X,Y,Z,YAW")?);
+    }
+    opts.land = page.string("land").map(std::path::PathBuf::from);
+    if let Some(route) = page.string("route") {
+        for place in route.split_whitespace() {
+            let n: Vec<f32> = place
+                .split(',')
+                .map(|p| p.parse::<f32>())
+                .collect::<Result<_, _>>()
+                .map_err(|e| format!("route: {e}"))?;
+            opts.route
+                .push(<[f32; 2]>::try_from(n).map_err(|_| "route expects X,Y X,Y ...")?);
+        }
+    }
+    opts.land_far = page.number("land-far").map(|v| v as f32);
+    opts.grown_cover = page.flag("grown-cover");
     Ok(opts)
 }
 
@@ -744,12 +798,15 @@ pub async fn run_web() -> Result<(), String> {
 
     let page = PageOptions::read();
     let mut opts = page_options(&page)?;
-    // As natively (`run`): a person's screens stand in front of the title scene.
+    // As natively (`run`): a person's screens stand in front of the title scene, and who walks
+    // around offline walks there.
+    let measured = opts.report || opts.script.is_some() || opts.seconds > 0.0;
+    let walks = opts.hub_web.is_none() && opts.connect_web.is_none() && !measured;
     opts.title_scene = page.string("map").is_none()
         && opts.hub_web.is_some()
         && opts.connect_web.is_none()
         && opts.seconds == 0.0;
-    let default = if opts.title_scene {
+    let default = if opts.title_scene || walks {
         TITLE_MAP
     } else {
         "test_room"
@@ -758,17 +815,46 @@ pub async fn run_web() -> Result<(), String> {
     if !valid_map_name(&map) {
         return Err(format!("not a map name: {map:?}"));
     }
+    let land_name = opts.land.as_ref().map(|p| p.to_string_lossy().into_owned());
+    if let Some(name) = land_name.as_deref().filter(|n| !valid_map_name(n)) {
+        return Err(format!("not a land's name: {name:?}"));
+    }
 
     crate::marks::mark("wasm");
     tell_page("status", w(W::UiWebLoading));
-    let (bsp, map_hash) = fetch_map(&opts.assets, &map, None).await?;
+    // A land in place of a map: a map of nothing with the land's places stands where the
+    // client expects a map (as natively, `run`).
+    // The land is opened before the GPU is known: `land-cpu` says it is a CPU (a software
+    // page), and the land is held and drawn as near as on one natively.
+    let land = match &land_name {
+        Some(name) => Some(
+            crate::land::Land::open_fetched(
+                name,
+                None,
+                &crate::land::LandOpts::of(&opts),
+                page.flag("land-cpu"),
+                true,
+            )
+            .await
+            .map_err(|e| e.to_string())?,
+        ),
+        None => None,
+    };
+    let (bsp, map_hash) = match &land {
+        Some(land) => (land.bare_map(), land.hash),
+        None => fetch_map(&opts.assets, &map, None).await?,
+    };
     crate::marks::mark("map");
     let palette = world::palette_from_bytes(
         crate::web::fetch_bytes(&format!("{}/textures/palette.lmp", opts.assets))
             .await?
             .as_deref(),
     );
-    let sim = Sim::at(&bsp, opts.start);
+    let mut sim = Sim::at(&bsp, opts.start);
+    if let Some(land) = &land {
+        sim.curr.origin = land.free_start(sim.curr.origin);
+        sim.prev = sim.curr;
+    }
     let settings = Settings::load();
     let ui_script = opts.ui_script.as_deref().map(UiScript::parse).transpose()?;
     let content = Content::fetch(&opts.assets).await;
@@ -777,6 +863,9 @@ pub async fn run_web() -> Result<(), String> {
     let event_loop = EventLoop::new().map_err(|e| e.to_string())?;
     // Frames come from `requestAnimationFrame`: each redraw asks for the next.
     event_loop.set_control_flow(ControlFlow::Wait);
-    event_loop.spawn_app(app(opts, bsp, palette, sim, start));
+    let mut app = app(opts, bsp, palette, sim, start);
+    app.screens.walk = walks.then_some(crate::menu::Walk(None));
+    app.land = land;
+    event_loop.spawn_app(app);
     Ok(())
 }

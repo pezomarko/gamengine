@@ -18,6 +18,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 BROWSER=0; SOFTWARE=0
 for a in "$@"; do
   case "$a" in
@@ -85,7 +87,12 @@ Xvfb -displayfd 3 -screen 0 1280x720x24 -nolisten tcp 3> "$tmp/display" > "$tmp/
 xvfb=$!; pids+=("$xvfb")
 for _ in $(seq 1 100); do [[ -s "$tmp/display" ]] && break; kill -0 $xvfb 2>/dev/null || break; sleep 0.1; done
 [[ -s "$tmp/display" ]] || { tail -5 "$tmp/xvfb.log"; echo "FAIL: Xvfb did not start"; exit 1; }
-client=(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET "DISPLAY=:$(head -1 "$tmp/display")" target/release/gm-client --software --report)
+# The gate's dumps are of the cues: without the air (a dump's own rule) and without the music,
+# by a settings file of the gate's own (since 2026-12-26). The own body's death plays the
+# music's sting, which the trace's check below cannot render again: the gate failed on a run
+# in which its own body died (MUSIC.md 13.5).
+printf 'no_music = true\n' > "$tmp/settings.toml"
+client=(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET "DISPLAY=:$(head -1 "$tmp/display")" target/release/gm-client --software --report --settings "$tmp/settings.toml")
 
 # 2a. The walk: a second standing, five running, a second standing, by the WAV's clock. (Two
 #     seconds more on the wall's: a slow machine's first frames stall, and the WAV leaves the
@@ -95,7 +102,12 @@ client=(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET "DISPLAY=:$(head -1 "$tmp/displ
 #     down the north side of the Arena Road, 2,190 units clear where five seconds take 1,600
 #     (gm-ai/tests/maps.rs holds the line clear). The map's start looks at the well, and the
 #     walk ran into it after six steps (2026-12-23).
-if ! timeout 120 "${client[@]}" --offline --map assets/maps/built/town.bsp --start -480,180,40,0 --script walk --seconds 9 \
+#     LAND=1 (the switch-over's form, K19, 2026-12-27): on the first build's land, between the
+#     well's two lanterns north up the Green onto the Dungeon Road (the land must be built:
+#     target/land/town, as land-stack.sh --journey makes it).
+walk_world=(--map assets/maps/built/town.bsp --start -480,180,40,0)
+[[ "${LAND:-0}" == 1 ]] && walk_world=(--land target/land/town --start 77760,74880,6520,90)
+if ! timeout 120 "${client[@]}" --offline "${walk_world[@]}" --script walk --seconds 9 \
      --sound-dump "$tmp/walk.wav" > "$tmp/walk.log" 2>&1; then
   tail -10 "$tmp/walk.log"; echo "FAIL: the offline walk did not run"; status=1
 fi
@@ -115,7 +127,7 @@ fi
 native_hash="$(f "$walk" patches)"
 
 # 2b. The fight: the arena with fifteen bots, the client by script.
-port=$((20000 + RANDOM % 20000))
+draw_ports port
 target/release/gm-server --map assets/maps/built/arena.bsp --listen 127.0.0.1:$port --cert-out "$tmp/cert.der" \
   --report-secs 5 > "$tmp/zone.log" 2>&1 &
 pids+=("$!")
@@ -137,8 +149,11 @@ else
   # By beat, not by patch: a row's set chooses the patch (SOUND.md 2.1; review RA1, M3).
   check_min "$(f "$fight" b_strike)" 1 "strikes heard in the fight"
   check_min "$(( $(f "$fight" staggers) + $(f "$fight" b_hit) + $(f "$fight" b_caught) + $(f "$fight" hurts) ))" 1 "blows heard landing in the fight (staggers + hits + caught + hurts)"
-  check_min "$(f "$fight" b_release)" 1 "bolts and areas heard let go in the fight"
+  # (Not `b_release`: a dash's `release` is one too. Review RA3's edge of M3.)
+  check_min "$(f "$fight" let_go)" 1 "bolts and areas heard let go in the fight"
   check_max "$(f "$fight" dropped)" 0 "cues dropped in the fight"
+  # Counted, not bounded (SOUND.md 3; review T5): what the frame's cap of 8 cut.
+  check_min "$(f "$fight" capped)" 0 "cues the frame's cap of 8 cut in the fight (counted)"
   check_max "$(f "$fight" block_us_mean)" "$(budget sound max_block_us)" "microseconds per 512-frame block in the fight"
   check_max "$(below "$tmp/fight.wav" 0 "$SECS")" "$(budget sound max_steps_db)" "dB under full scale of the loudest window of the fight"
   # The trace rendered again is the dump, to the bit (CLIENT.md 9.1, FEEL.md 8; review RA1, R4).
@@ -146,6 +161,12 @@ else
     --ignored the_trace_renders_its_dump_again 2>&1 | /usr/bin/grep -a '^trace check:' | tail -1 || true)"
   if [[ "$traced" =~ \ 0\ differ$ ]]; then echo "OK: $traced"
   else echo "FAIL: the fight's trace does not render its dump again: '${traced:-no check ran}'"; status=1; fi
+  # The ceiling (SOUND.md 7; review T5, the architect's answer 2): at full gain no momentary
+  # loudness over -10 LUFS and no true peak over -1 dBTP (BS.1770-4, the dump measured).
+  ceiling="$(GM_CEILING_WAV="$tmp/fight.wav" cargo test -q -p gm-client --locked -- \
+    --ignored the_dump_holds_the_ceiling 2>&1 | /usr/bin/grep -a '^ceiling:\|^test result' || true)"
+  if [[ "$ceiling" == *"test result: ok. 1 passed"* ]]; then echo "OK: the fight's $(echo "$ceiling" | head -1)"
+  else echo "FAIL: the fight's loudness is over the ceiling: '${ceiling:-no check ran}'"; status=1; fi
 fi
 
 # 2c. What the phase added to the native binary: Phase 13's acceptance measurement (128,560
@@ -163,14 +184,14 @@ command -v node >/dev/null || { echo "check-sound: --browser needs node"; exit 1
   || { tail -30 target/web-build.log; echo "FAIL: the web build"; exit 1; }
 echo "note: WebGPU wasm $(( $(stat -c %s target/web/gm-client-webgpu_bg.wasm) - $(budget sound webgpu_wasm_bytes_before) )) bytes over the Phase 12 baseline (the sound itself added 32,223; the wasm's own cap is [web])"
 echo "note: WebGPU wasm $(stat -c %s target/web/gm-client-webgpu_bg.wasm) bytes of $(budget web max_webgpu_wasm_bytes); WebGL2 $(stat -c %s target/web/gm-client-webgl_bg.wasm)"
-http=$((20000 + RANDOM % 20000))
+draw_ports http
 mkdir -p "$tmp/web"; rm -f "$tmp/web"/*
 ln -s "$ROOT"/target/web/* "$tmp/web/"; rm -f "$tmp/web/config.json"
 echo '{"hub": null, "hub_cert_sha256": null, "dev": true}' > "$tmp/web/config.json"
 (cd "$tmp/web" && exec python3 -m http.server "$http" --bind 127.0.0.1 >/dev/null 2>&1) &
 pids+=("$!")
 run() { # build name, query flag
-  local build="$1" extra="$2" port=$((20000 + RANDOM % 20000)) server bots
+  local build="$1" extra="$2" port server bots; draw_ports port 2
   target/release/gm-server --map assets/maps/built/arena.bsp --listen 127.0.0.1:$port --cert-out "$tmp/cert-$build.der" \
     --web-listen 127.0.0.1:$((port + 1)) --web-info-out "$tmp/web-$build.json" --report-secs 5 > "$tmp/zone-$build.log" 2>&1 &
   server=$!

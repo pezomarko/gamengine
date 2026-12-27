@@ -13,7 +13,9 @@ gm-model = { workspace = true }
 gm-words = { workspace = true }
 serde = { workspace = true }
 toml = { workspace = true }
+# The land's wear table as the native client takes it in, with no TOML reader (wear.rs).
+bitcode = { workspace = true }
 thiserror = { workspace = true }
+glam = { workspace = true }
 
 [dev-dependencies]
-glam = { workspace = true }

@@ -10,6 +10,7 @@ enum Does {
     Keys,
     Fullscreen,
     Leave,
+    Title,
     Quit,
 }
 
@@ -22,7 +23,7 @@ type Entry = Option<(Id, W, Option<keys::Action>, Does)>;
 const ROW: f32 = 21.0;
 /// The same under fingers (WEB.md 3.5), where the menu stands in two columns.
 const FINGER_ROW: f32 = 40.0;
-const WINDOW: (f32, f32) = (24.0, 52.0);
+pub(super) const WINDOW: (f32, f32) = (24.0, 52.0);
 
 /// The menu's rows, grouped as mockup 16 groups them: back to the game; the character's
 /// windows and the ways out; the settings; leaving. What is not offered is not there.
@@ -65,6 +66,16 @@ fn entries(offers: Offers) -> Vec<Entry> {
             Does::Open(action),
         )));
     }
+    // (A keyboard opens the line with a key, which the corner of the frame names.)
+    if offers.people && offers.platform == keys::Platform::Touch {
+        let action = A::Chat;
+        group.push(Some((
+            id!("menu.chat"),
+            W::UiMenuChat,
+            None,
+            Does::Open(action),
+        )));
+    }
     if offers.travel {
         group.push(Some((
             id!("menu.travel"),
@@ -92,6 +103,10 @@ fn entries(offers: Offers) -> Vec<Entry> {
             Does::Leave,
         )));
     }
+    if offers.title {
+        let words = W::UiMenuToTitle;
+        last.push(Some((id!("menu.title"), words, None, Does::Title)));
+    }
     if offers.quit {
         last.push(Some((id!("menu.quit"), W::UiMenuQuit, None, Does::Quit)));
     }
@@ -102,7 +117,12 @@ fn entries(offers: Offers) -> Vec<Entry> {
             None,
             Does::Settings,
         )),
-        Some((id!("menu.keys"), W::UiMenuKeys, None, Does::Keys)),
+        Some((
+            id!("menu.keys"),
+            W::UiMenuKeys,
+            Some(A::Controls),
+            Does::Keys,
+        )),
     ];
     if let Some(on) = offers.page_fullscreen {
         let words = if on {
@@ -160,10 +180,15 @@ fn menu_body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, offers: Offers) -> Optio
             let halves = ui::Row::new(area, gap).split(2);
             [halves[0], halves[1]].map(|r| Column::new(r, 6.0 * s))
         };
+        // (Six at the right are a frame's height: a game master's row goes to the left.)
+        let mut room = 6;
         for (id, words, cap, what) in entries(offers).into_iter().flatten() {
-            let col = match what {
-                Does::Open(_) | Does::Travel => &mut right,
-                _ => &mut left,
+            let window = matches!(what, Does::Open(_) | Does::Travel);
+            let col = if window && room > 0 {
+                room -= 1;
+                &mut right
+            } else {
+                &mut left
             };
             if menu_row(ui, col.take(FINGER_ROW * s), (id, words, cap), offers) {
                 does = Some(what);
@@ -280,6 +305,7 @@ impl GameMenu {
             }
             Some(Does::Fullscreen) => MenuAction::PageFullscreen,
             Some(Does::Leave) => MenuAction::Leave,
+            Some(Does::Title) => MenuAction::PageTitle,
             Some(Does::Quit) => MenuAction::Quit,
             None => MenuAction::None,
         }
@@ -366,11 +392,15 @@ fn settings_body<C: Canvas>(
     let gap = if ui.touch { 4.0 } else { 5.0 };
     let mut col = Column::new(area, gap * s);
     let mut changed = false;
+    // The sound's volume and the music's own (MUSIC.md 10.2) share a row, and their two boxes
+    // the row below it: the music adds no height to the page, which under fingers is as high
+    // as it may be (2026-12-26).
+    let halves = ui::Row::new(col.take(h), 8.0 * s).split(2);
     let volume = settings.volume.min(100) as i32;
     let said = say(W::UiSettingsVolumeValue, &[("n", volume.into())]);
     let step = number_row(
         ui,
-        col.take(h),
+        halves[0],
         &id!("settings.volume"),
         W::UiSettingsVolume,
         &said,
@@ -386,11 +416,37 @@ fn settings_body<C: Canvas>(
         settings.volume = next.clamp(0, 100) as u8;
         changed = true;
     }
+    let music = settings.music.min(100) as i32;
+    let said = say(W::UiSettingsVolumeValue, &[("n", music.into())]);
+    let step = number_row(
+        ui,
+        halves[1],
+        &id!("settings.music"),
+        W::UiSettingsMusic,
+        &said,
+        (music == 0, music == 100),
+    );
+    if step != 0 {
+        let next = if step > 0 {
+            (music / 10 + 1) * 10
+        } else {
+            (music + 9) / 10 * 10 - 10
+        };
+        settings.music = next.clamp(0, 100) as u8;
+        changed = true;
+    }
+    let boxes = ui::Row::new(col.take(h), 8.0 * s).split(2);
     changed |= ui.checkbox(
         id!("settings.no_sound"),
-        col.take(h),
+        boxes[0],
         w(W::UiSettingsMute),
         &mut settings.mute,
+    );
+    changed |= ui.checkbox(
+        id!("settings.no_music"),
+        boxes[1],
+        w(W::UiSettingsNoMusic),
+        &mut settings.no_music,
     );
     rule(ui, col.take(5.0 * s));
     let speed = speed_of(settings.sensitivity);
@@ -411,9 +467,27 @@ fn settings_body<C: Canvas>(
         settings.sensitivity = sensitivity_of(speed + step);
         changed = true;
     }
+    // The Classic style has a box of its own; the page is as high as it may be (under a
+    // mouse since the keyboard alone has a box too, MODES.md 13.1), so two that stand under
+    // each other elsewhere share a row for it.
+    let classic = offers.style == keys::Style::Rpg;
+    let half = |r: Rect, k: f32| {
+        Rect::new(
+            r.x + (r.w + 8.0 * s) * 0.5 * k,
+            r.y,
+            (r.w - 8.0 * s) * 0.5,
+            r.h,
+        )
+    };
+    let row = col.take(h);
+    let (invert, jolt) = if classic {
+        (half(row, 0.0), half(row, 1.0))
+    } else {
+        (row, col.take(h))
+    };
     changed |= ui.checkbox(
         id!("settings.invert_mouse"),
-        col.take(h),
+        invert,
         w(if ui.touch {
             W::UiSettingsInvertLook
         } else {
@@ -424,10 +498,38 @@ fn settings_body<C: Canvas>(
     // The camera's jolt for heavy blows (FEEL.md 3.6): on unless turned off here.
     changed |= ui.checkbox(
         id!("settings.jolt"),
-        col.take(h),
+        jolt,
         w(W::UiSettingsJolt),
         &mut settings.jolt,
     );
+    // The Classic style's own (MODES.md 5.7), for who plays it: off unless turned on here.
+    if classic {
+        changed |= ui.checkbox(
+            id!("settings.keep_striking"),
+            col.take(h),
+            w(W::UiSettingsKeepStriking),
+            &mut settings.keep_striking,
+        );
+    }
+    // The keyboard alone (MODES.md 13.1), for who has no mouse: off unless turned on here.
+    // A finger has no keyboard to be alone.
+    // The count of what the own hand dealt and healed (CLIENT.md 4.7) stands beside it: the
+    // HUD has its plate where a mouse plays, and the page no row to spare.
+    if !ui.touch {
+        let halves = ui::Row::new(col.take(h), 8.0 * s).split(2);
+        changed |= ui.checkbox(
+            id!("settings.keyboard_only"),
+            halves[0],
+            w(W::UiSettingsKeyboardOnly),
+            &mut settings.keyboard_only,
+        );
+        changed |= ui.checkbox(
+            id!("settings.meter"),
+            halves[1],
+            w(W::UiSettingsMeter),
+            &mut settings.meter,
+        );
+    }
     rule(ui, col.take(5.0 * s));
     // The size of everything drawn here: what the window gives, or one of three (a file
     // that says 4 is the largest of them).
@@ -452,6 +554,7 @@ fn settings_body<C: Canvas>(
     }
     // How fine the world's surfaces are drawn (CONTENT.md 15.2): the device's, or the
     // player's word, from the next place entered.
+    col.take(3.0 * s);
     let label = col.take(ui.line_of(Style::Text));
     ui.text(
         Style::Text,
@@ -470,14 +573,44 @@ fn settings_body<C: Canvas>(
         settings.world_detail = detail as u8;
         changed = true;
     }
-    if offers.fullscreen {
+    // The window's box and the homing upgrade's switch (MODES.md 17) share the last row: the
+    // page has none to spare. A finger has no lock and no sight to let a bolt go by: no
+    // switch there.
+    // So does "no friendly fire" (MATRIX.md 26): three in the row where a window has its
+    // box, two in a browser.
+    let homing = !ui.touch;
+    if offers.fullscreen || homing {
         rule(ui, col.take(5.0 * s));
-        changed |= ui.checkbox(
-            id!("settings.fullscreen"),
-            col.take(h),
-            w(W::UiSettingsFullscreen),
-            &mut settings.fullscreen,
-        );
+        let row = col.take(h);
+        let parts = if offers.fullscreen && homing { 3 } else { 2 };
+        let cells = ui::Row::new(row, 8.0 * s).split(parts);
+        let (window, switch, spare) = match (offers.fullscreen, homing) {
+            (true, true) => (cells[0], cells[1], cells[2]),
+            (false, true) => (row, cells[0], cells[1]),
+            _ => (row, row, row),
+        };
+        if offers.fullscreen {
+            changed |= ui.checkbox(
+                id!("settings.fullscreen"),
+                window,
+                w(W::UiSettingsFullscreen),
+                &mut settings.fullscreen,
+            );
+        }
+        if homing {
+            changed |= ui.checkbox(
+                id!("settings.homing"),
+                switch,
+                w(W::UiSettingsHoming),
+                &mut settings.homing,
+            );
+            changed |= ui.checkbox(
+                id!("settings.spare"),
+                spare,
+                w(W::UiSettingsSpare),
+                &mut settings.spare,
+            );
+        }
     }
     changed
 }
@@ -510,11 +643,14 @@ mod tests {
                         gm: false,
                         travel: true,
                         leave: true,
+                        title: false,
                         fullscreen: true,
                         page_fullscreen: None,
                         quit: true,
                         style: keys::Style::Action,
                         platform: keys::Platform::Native,
+                        dash: false,
+                        restyle: None,
                     };
                     menu.settings(&mut ui, offers, &mut settings);
                     ui.end();

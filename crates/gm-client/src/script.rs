@@ -29,6 +29,9 @@
 //! wait gone "entering"          until nothing on the screen says it
 //! pointer 4 4                   the pointer there, in pixels (off whatever it lit up)
 //! look 270 10                   the view turned there: yaw, and pitch (0 when left out)
+//! go to gm_fixture:door_hall 60  a walk straight at a thing of the map, till it is this near
+//! look at gm_fixture:door_hall  the view turned to it
+//! fixture chest_gate ready      a door or a chest put into a state (a game master's word)
 //! hold W 1.5                    a key of the game held so long: W A S D Space Shift Ctrl X R Z
 //!                               0-9, and the mouse's buttons Mouse1 Mouse2 (at the pointer)
 //! step the creation screens     a name for what follows: a failure says it
@@ -92,6 +95,9 @@ pub enum Event {
     /// A key or a button of the game goes down (`true`) or is let go.
     #[cfg(not(target_arch = "wasm32"))]
     Hold(stage::Held, bool),
+    /// A door or a chest of the map goes to a state, by its key: a game master's word.
+    #[cfg(not(target_arch = "wasm32"))]
+    Fixture(String, String),
     /// The frame drawn now is kept as a picture of this name (`--shots DIR`); the script
     /// is not stepped again until it was (`App::run_script`).
     #[cfg(not(target_arch = "wasm32"))]

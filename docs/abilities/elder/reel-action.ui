@@ -1,0 +1,40 @@
+# The Elder's reel, part 30 (ELDER-KIT.md 5): Purify as Action casts it, on a status laid on her, in the arena
+# (64 Hz), where the frostweaver bot Vesna (a duelist: T4's t4-arena-bot.sh, BEHAVIOUR=duelist) Chills her with
+# Ice Shard within 15 s (T4 4). After reel.conf's part 30. Keys in Action: 1 Purify, 2 Briar Patch, the right
+# button Mend. `wait status me chill gone` (AP13) catches the frame the lift clears the bit. Not run.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+look 90 4
+pointer 4 4
+wait frames 3
+dump
+shot 80-before
+
+step Purify on Chill
+wait status me chill 30
+dump
+press 1 0
+shots 40 80-purify
+wait status me chill gone 1
+shot 80-purify-lifted
+dump
+sleep 1.2
+shots 3 80-purify-regen
+dump
+
+# Briar Patch at the crosshair, under Vesna (a foe: she is pricked; her own Regen nothing): Action's aim (4.3).
+step Briar Patch at the crosshair
+wait stance me idle 10
+press 2 0
+shots 60 81-briar
+dump
+quit

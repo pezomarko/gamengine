@@ -5,6 +5,8 @@
 //! the game. A player's own bindings are not built: they would be rows laid over `TABLE`
 //! behind `binds`, which every question here goes through.
 
+use std::cell::Cell;
+
 use gm_core::vocab::Mode;
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
@@ -74,6 +76,8 @@ pub enum Action {
     Reload,
     /// The next enemy in sight (MODES.md 5.2).
     NextTarget,
+    /// The action style's lock on the enemy in front, and off it again (MODES.md 16).
+    Lock,
     /// The thing in reach: a stall, the smith, the forge, a shrine.
     Use,
     /// "My character" (leads/ui.md Q4): who I am and my build.
@@ -91,6 +95,8 @@ pub enum Action {
     #[cfg(not(target_arch = "wasm32"))]
     OpenGm,
     Menu,
+    /// The menu's page of the keys: where a player looks for help.
+    Controls,
     Chat,
     /// Report the player looked at (ANTICHEAT.md 5).
     Report,
@@ -98,7 +104,8 @@ pub enum Action {
     StallClose,
     /// A developer's: travel to the zone named on the command line.
     Travel,
-    /// A developer's: respec to the pack's build 1 to 4.
+    /// The arena's: one of the pack's builds, 1 to 4, worn at the next respawn there and for
+    /// that visit; nowhere else (`App::respec_hotkeys`).
     Preset(u8),
     /// A developer's: the other viewport, outside a zone.
     Viewport,
@@ -268,6 +275,7 @@ pub const TABLE: &[Bind] = &[
     key(Action::QuickSkill, A, B, KeyCode::ControlRight),
     key(Action::Reload, A | F, KB, KeyCode::KeyR),
     key(Action::NextTarget, R, KB, KeyCode::Tab),
+    key(Action::Lock, A, KB, KeyCode::Tab),
     key(Action::Item(1), ALL, KB, KeyCode::KeyF),
     key(Action::Item(2), ALL, KB, KeyCode::Digit8),
     key(Action::Item(3), ALL, KB, KeyCode::Digit9),
@@ -290,6 +298,7 @@ pub const TABLE: &[Bind] = &[
     key(Action::OpenGm, ALL, N, KeyCode::KeyG),
     key(Action::Menu, ALL, KB, KeyCode::Escape),
     bind(Action::Menu, ALL, T, Input::Button(Button::Menu)),
+    key(Action::Controls, ALL, KB, KeyCode::F1),
     // People.
     key(Action::Chat, ALL, KB, KeyCode::Enter),
     key(Action::Chat, ALL, KB, KeyCode::NumpadEnter),
@@ -298,7 +307,8 @@ pub const TABLE: &[Bind] = &[
     key(Action::StallClose, ALL, KB, KeyCode::KeyN),
     // A developer's.
     key(Action::Travel, ALL, KB, KeyCode::KeyT),
-    key(Action::Preset(1), ALL, KB, KeyCode::F1),
+    // (The first was F1's until 2026-12-25: F1 is the controls everywhere.)
+    key(Action::Preset(1), ALL, KB, KeyCode::F5),
     key(Action::Preset(2), ALL, KB, KeyCode::F2),
     key(Action::Preset(3), ALL, KB, KeyCode::F3),
     key(Action::Preset(4), ALL, KB, KeyCode::F4),
@@ -310,9 +320,77 @@ pub const TABLE: &[Bind] = &[
 /// place.
 pub fn binds(style: Style, platform: Platform) -> impl Iterator<Item = &'static Bind> {
     let (s, p) = (style_bit(style), platform_bit(platform));
+    let alone = keyboard_only() && platform != Platform::Touch;
+    let here = move |b: &&'static Bind| b.styles & s != 0 && b.platforms & p != 0;
     TABLE
         .iter()
-        .filter(move |b| b.styles & s != 0 && b.platforms & p != 0)
+        .filter(here)
+        .filter(move |b| !alone || !gives_way(b, s))
+        .chain(ALONE.iter().filter(move |_| alone).filter(here))
+}
+
+thread_local! {
+    /// The player's switch (`Settings::keyboard_only`): the keyboard is alone.
+    static IS_ALONE: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Tells the table whether the keyboard is alone: the frame says it from the settings.
+pub fn set_keyboard_only(on: bool) {
+    IS_ALONE.set(on);
+}
+
+pub fn keyboard_only() -> bool {
+    IS_ALONE.get()
+}
+
+/// The keyboard alone (MODES.md 13.1), for who has no mouse: the rows that take the place
+/// of the mouse's. The arrows turn the view and walk nowhere; 1 and 2 are the mouse's two
+/// buttons, and what stood on those digits moves up past them. First person has more on
+/// its digits than there are digits, so two of its items go to letters.
+pub const ALONE: &[Bind] = &[
+    key(Action::Look, ALL, KB, KeyCode::ArrowLeft),
+    key(Action::Look, ALL, KB, KeyCode::ArrowRight),
+    key(Action::Look, ALL, KB, KeyCode::ArrowUp),
+    key(Action::Look, ALL, KB, KeyCode::ArrowDown),
+    key(Action::Attack, A | F, KB, KeyCode::Digit1),
+    key(Action::Second, A, KB, KeyCode::Digit2),
+    key(Action::Scope, F, KB, KeyCode::Digit2),
+    key(Action::Skill(1), A, KB, KeyCode::Digit3),
+    key(Action::Skill(2), A, KB, KeyCode::Digit4),
+    key(Action::Skill(3), A, KB, KeyCode::Digit5),
+    key(Action::Skill(4), A, KB, KeyCode::Digit6),
+    key(Action::Weapon(1), F, KB, KeyCode::Digit3),
+    key(Action::Weapon(2), F, KB, KeyCode::Digit4),
+    key(Action::Weapon(3), F, KB, KeyCode::Digit5),
+    key(Action::Skill(1), F, KB, KeyCode::Digit6),
+    key(Action::Skill(2), F, KB, KeyCode::Digit7),
+    key(Action::Skill(3), F, KB, KeyCode::Digit8),
+    key(Action::Skill(4), F, KB, KeyCode::Digit9),
+    key(Action::Item(2), F, KB, KeyCode::Digit0),
+    key(Action::Item(3), F, KB, KeyCode::KeyH),
+    key(Action::Item(4), F, KB, KeyCode::KeyL),
+];
+
+/// Whether a row of `TABLE` gives way when the keyboard is alone: a mouse's row, an arrow
+/// that walks, and every row of an action that `ALONE` binds anew in this style.
+fn gives_way(b: &Bind, styles: u8) -> bool {
+    let mouse = matches!(
+        b.input,
+        Input::Mouse(_) | Input::Move | Input::Drag(_) | Input::Wheel
+    );
+    mouse
+        || is_arrow(b.input)
+        || ALONE
+            .iter()
+            .any(|a| a.action == b.action && a.styles & styles != 0)
+}
+
+fn is_arrow(input: Input) -> bool {
+    use KeyCode::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp};
+    matches!(
+        input,
+        Input::Key(ArrowUp | ArrowDown | ArrowLeft | ArrowRight)
+    )
 }
 
 /// The controls that do `action`, the one a key cap shows first.
@@ -341,9 +419,39 @@ pub fn does(input: Input, action: Action, style: Style, platform: Platform) -> b
 }
 
 /// The short label a key cap shows for `action` ("Shift", "LMB", "F"); empty where
-/// nothing does it.
+/// nothing does it, and **under fingers always**: a phone has no keys, and `bar` or `second`
+/// drawn as one is a word that says nothing (PLAY-C, C-22, C-26). What a finger does is a
+/// sentence's to say (`ui.fingers`, a row's `text_touch`).
 pub fn cap(action: Action, style: Style, platform: Platform) -> &'static str {
-    first(action, style, platform).map_or("", |input| cap_in(input, style))
+    match platform {
+        Platform::Touch => "",
+        _ => caps(action, style, platform).next().unwrap_or(""),
+    }
+}
+
+/// The labels of the controls that do `action`, in the table's order: the four arrows are one,
+/// said four times, where all of them do it.
+pub fn caps(
+    action: Action,
+    style: Style,
+    platform: Platform,
+) -> impl Iterator<Item = &'static str> {
+    let arrows = inputs(action, style, platform).filter(|i| is_arrow(*i));
+    let all = arrows.count() == 4;
+    inputs(action, style, platform).map(move |input| match all && is_arrow(input) {
+        true => gm_words::w(gm_words::W::UiControlsArrows),
+        false => cap_in(input, style),
+    })
+}
+
+/// Whether a move is a dodge, which the action style has on the jump's key while it is ready
+/// (`Action::Dodge`): a dash one cannot be hit in (MODES.md 4.4).
+pub fn dodges(ability: &gm_core::vocab::Ability) -> bool {
+    use gm_core::vocab::{MoveKind, Verb};
+    matches!(
+        ability.steps.first().map(|s| &s.verb),
+        Some(Verb::MoveSelf(m)) if matches!(m.kind, MoveKind::Dash { .. }) && m.iframes > 0
+    )
 }
 
 /// The label of one control in a style: the second button on the glass is the sights of
@@ -355,8 +463,9 @@ pub fn cap_in(input: Input, style: Style) -> &'static str {
     }
 }
 
-/// The label of one control. Every cap the game prints is in this one table.
-pub const fn cap_of(input: Input) -> &'static str {
+/// The label of one control. Every cap the game prints is in this one table; the names of a
+/// finger's controls are the log's and docs/MODES.md 13's, never a screen's (`cap`).
+pub fn cap_of(input: Input) -> &'static str {
     match input {
         Input::Key(code) => key_cap(code),
         Input::Mouse(MouseButton::Left) => "LMB",
@@ -383,7 +492,57 @@ pub const fn cap_of(input: Input) -> &'static str {
     }
 }
 
-const fn key_cap(code: KeyCode) -> &'static str {
+const LETTERS: [KeyCode; 26] = [
+    KeyCode::KeyA,
+    KeyCode::KeyB,
+    KeyCode::KeyC,
+    KeyCode::KeyD,
+    KeyCode::KeyE,
+    KeyCode::KeyF,
+    KeyCode::KeyG,
+    KeyCode::KeyH,
+    KeyCode::KeyI,
+    KeyCode::KeyJ,
+    KeyCode::KeyK,
+    KeyCode::KeyL,
+    KeyCode::KeyM,
+    KeyCode::KeyN,
+    KeyCode::KeyO,
+    KeyCode::KeyP,
+    KeyCode::KeyQ,
+    KeyCode::KeyR,
+    KeyCode::KeyS,
+    KeyCode::KeyT,
+    KeyCode::KeyU,
+    KeyCode::KeyV,
+    KeyCode::KeyW,
+    KeyCode::KeyX,
+    KeyCode::KeyY,
+    KeyCode::KeyZ,
+];
+
+thread_local! {
+    static LAYOUT: Cell<[Option<&'static str>; 26]> = const { Cell::new([None; 26]) };
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+pub fn set_layout(letters: &str) {
+    const PRINTED: &str = "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`{|}~";
+    let mut layout = [None; 26];
+    for (place, c) in layout.iter_mut().zip(letters.chars()) {
+        *place = PRINTED
+            .find(c.to_ascii_uppercase())
+            .map(|i| &PRINTED[i..i + 1]);
+    }
+    LAYOUT.set(layout);
+}
+
+fn key_cap(code: KeyCode) -> &'static str {
+    let place = LETTERS.iter().position(|c| *c == code);
+    place.and_then(|i| LAYOUT.get()[i]).unwrap_or(us_cap(code))
+}
+
+const fn us_cap(code: KeyCode) -> &'static str {
     match code {
         KeyCode::KeyA => "A",
         KeyCode::KeyB => "B",
@@ -419,6 +578,7 @@ const fn key_cap(code: KeyCode) -> &'static str {
         KeyCode::F2 => "F2",
         KeyCode::F3 => "F3",
         KeyCode::F4 => "F4",
+        KeyCode::F5 => "F5",
         KeyCode::F9 => "F9",
         KeyCode::ShiftLeft | KeyCode::ShiftRight => "Shift",
         KeyCode::ControlLeft | KeyCode::ControlRight => "Ctrl",
@@ -435,11 +595,34 @@ const fn key_cap(code: KeyCode) -> &'static str {
     }
 }
 
+/// The caps of the two keys every screen answers to: the screens' own, not the game's.
+pub const ENTER: &str = us_cap(KeyCode::Enter);
+pub const ESCAPE: &str = us_cap(KeyCode::Escape);
+
+/// The name on the cap of a key a hand pressed: the letter or digit it types, where it types
+/// one (what is printed on it, whatever the layout: a German keyboard's Z is the Y's place
+/// here), else by its place. `None` for Shift and Ctrl alone, which are held for another key,
+/// and for a key no cap of the game names.
+pub fn pressed_cap(code: Option<KeyCode>, typed: Option<&str>) -> Option<String> {
+    let mut typed = typed.unwrap_or_default().chars();
+    if let (Some(c), None) = (typed.next(), typed.next())
+        && c.is_ascii_alphanumeric()
+    {
+        return Some(c.to_ascii_uppercase().to_string());
+    }
+    match code? {
+        KeyCode::ShiftLeft | KeyCode::ShiftRight => None,
+        KeyCode::ControlLeft | KeyCode::ControlRight => None,
+        code => Some(key_cap(code).to_string()).filter(|cap| cap != "?"),
+    }
+}
+
 /// The key of the screens (`ui::Key`) an action presses when its key is pressed in the
 /// game: what it opens.
 pub const fn screen_key(action: Action) -> Option<Key> {
     match action {
         Action::Menu => Some(Key::Escape),
+        Action::Controls => Some(Key::Controls),
         Action::Chat => Some(Key::Enter),
         Action::Use => Some(Key::Use),
         Action::NextTarget => Some(Key::Tab),
@@ -490,6 +673,7 @@ pub const ACTIONS: &[(Action, &str)] = &[
     (Action::Weapon(3), "weapon3"),
     (Action::Reload, "reload"),
     (Action::NextTarget, "next_target"),
+    (Action::Lock, "lock"),
     (Action::Use, "use"),
     (Action::OpenCharacter, "character"),
     (Action::OpenGear, "gear"),
@@ -500,6 +684,7 @@ pub const ACTIONS: &[(Action, &str)] = &[
     #[cfg(not(target_arch = "wasm32"))]
     (Action::OpenGm, "gm"),
     (Action::Menu, "menu"),
+    (Action::Controls, "controls"),
     (Action::Chat, "chat"),
     (Action::Report, "report"),
     (Action::StallOpen, "stall_open"),
@@ -579,13 +764,14 @@ pub const PAGE: &[Row] = &[
     row(Group::Move, A | F, &[Action::Look], "look and aim"),
     row(Group::Move, R, &[Action::Look], "turn the camera"),
     row(Group::Move, R, &[Action::Zoom], "camera nearer or farther"),
-    row(Group::Move, ALL, &[Action::Jump], "jump"),
+    // (One key is one line: what the action style's Space does is the body's to say.)
     row(
         Group::Move,
         A,
-        &[Action::Dodge],
-        "dodge, with the dash ready",
+        &[Action::Jump, Action::Dodge],
+        "jump, or dodge with the dash ready",
     ),
+    row(Group::Move, R | F, &[Action::Jump], "jump"),
     row(
         Group::Move,
         ALL,
@@ -641,6 +827,12 @@ pub const PAGE: &[Row] = &[
     ),
     row(
         Group::Fight,
+        A,
+        &[Action::Lock],
+        "lock on the enemy in front, where switched on",
+    ),
+    row(
+        Group::Fight,
         ALL,
         &[
             Action::Item(1),
@@ -685,6 +877,7 @@ pub const PAGE: &[Row] = &[
         "the game master's page",
     ),
     row(Group::Windows, ALL, &[Action::Menu], "this menu"),
+    row(Group::Windows, ALL, &[Action::Controls], "this page"),
     row(Group::People, ALL, &[Action::Chat], "say something"),
     row(
         Group::People,
@@ -732,8 +925,7 @@ pub fn page(style: Style, platform: Platform, gm: bool) -> Vec<Line> {
         let mut caps: Vec<&'static str> = Vec::new();
         for action in row.actions {
             let take = if several { 1 } else { usize::MAX };
-            for input in inputs(*action, style, platform).take(take) {
-                let cap = cap_in(input, style);
+            for cap in self::caps(*action, style, platform).take(take) {
                 if !caps.contains(&cap) {
                     caps.push(cap);
                 }

@@ -32,6 +32,7 @@ pub const FAMILIES: &[&str] = &[
     "companion",
     "creature",
     "element",
+    "fixture",
     "item",
     "layer",
     "material",

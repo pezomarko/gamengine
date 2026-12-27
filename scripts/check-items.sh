@@ -34,6 +34,13 @@ cd "$ROOT"
 # The way through the creation screens, one for every gate that makes a character.
 # shellcheck source=scripts/creation-steps.sh
 . scripts/creation-steps.sh
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
+# shellcheck source=scripts/words.sh
+. scripts/words.sh
+# (A key the table does not have ends the gate here, `set -e`: an empty sentence would be found
+# in every log.)
+NO_ROOM="$(words_of said.forge_no_layer.text layer="Element Stone" item=Jerkin)"
 DESKTOP=0; BROWSER=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -114,7 +121,7 @@ stamp() { # log, text, pid
   return 1
 }
 since() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.1f", b - a }'; }
-hp=$((20000 + RANDOM % 20000))
+draw_ports hp 4 # the hub, its page, the town, its page
 hub=(target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL")
 "${hub[@]}" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
   --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 --start-zone town \
@@ -124,7 +131,19 @@ for _ in $(seq 1 150); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && b
 [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] || { show "$tmp/hub.log"; echo "FAIL: the hub did not come up"; exit 1; }
 sleep 0.5
 link=(--hub 127.0.0.1:$hp --hub-cert "$tmp/hub.der")
-target/release/gm-server --map assets/maps/built/town.bsp --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
+# LAND=1: the switch-over's form (K19, 2026-12-27): the zone `town` on the first build's land
+# (target/land/town, a link to target/land/first, built when missing), its bots on the land and
+# the valley's spots (the switch-over's PEOPLE-AND-COORDINATES); the default is the Town.
+town_world=(--map assets/maps/built/town.bsp); bot_world=(--maps-dir assets/maps/built)
+if [[ "${LAND:-0}" == 1 ]]; then
+  if [[ ! -s target/land/town/land.gmlm ]]; then
+    [[ -s target/land/first/land.gmlm ]] || target/release/gm-tools land build first --out target/land/first > "$tmp/land-build.log" 2>&1 \
+      || { tail -5 "$tmp/land-build.log"; echo "FAIL: the first build's land was not built"; exit 1; }
+    ln -sfn first target/land/town
+  fi
+  town_world=(--land target/land/town); bot_world=(--land target/land/town)
+fi
+target/release/gm-server "${town_world[@]}" --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
   "${link[@]}" --zone-id town --zone-secret "$tmp" --hz 20 --report-secs 5 \
   --web-listen 127.0.0.1:$((hp + 3)) > "$tmp/town.log" 2>&1 &
 town_pid=$!; pids+=("$town_pid")
@@ -148,7 +167,7 @@ number "$START_PURSE" || { echo "FAIL: journey.toml names no starter purse"; exi
 GM_BOT_PASSWORD=keeper-password "${hub[@]}" --bot-accounts keeper@bots.test > "$tmp/mark.log" 2>&1 \
   || { show "$tmp/mark.log"; echo "FAIL: the keeper's account was not made"; exit 1; }
 target/release/gm-bot "${link[@]}" --user keeper@bots.test --password keeper-password --character Keeper \
-  --zone town --bots 1 --stalls 1 --sell-at $PRICE --secs 900 --behaviour stroll --maps-dir assets/maps/built \
+  --zone town --bots 1 --stalls 1 --sell-at $PRICE --secs 900 --behaviour stroll "${bot_world[@]}" \
   > "$tmp/keeper.log" 2>&1 &
 keeper_pid=$!; pids+=("$keeper_pid")
 stamp "$tmp/keeper.log" "stall stands" $keeper_pid > /dev/null || { show "$tmp/keeper.log"; echo "FAIL: the keeper opened no stall"; exit 1; }
@@ -166,7 +185,7 @@ for _ in 1 2 3; do
 done
 if "${hub[@]}" --grant-item Keeper cuirass core/iron,frame/oak,catalyst/ember > "$tmp/grant.log" 2>&1; then
   fail "a cuirass was granted with a catalyst it has no room for"
-elif /usr/bin/grep -aq "No Element Stone fits into Jerkin." < <(plain "$tmp/grant.log"); then
+elif /usr/bin/grep -aqF "$NO_ROOM" < <(plain "$tmp/grant.log"); then
   ok "the operator's hand obeys the content: $(plain "$tmp/grant.log" | tail -1 | sed 's/^Error: //')"
 else
   show "$tmp/grant.log"; fail "the grant of a cuirass with a catalyst failed for another reason"
@@ -464,7 +483,7 @@ browser() {
   command -v node >/dev/null || { fail "--browser needs node"; return; }
   [[ "${SKIP_BUILD:-}" == 1 && -f target/web/gm-client-webgpu_bg.wasm ]] || scripts/build-web.sh > target/web-build.log 2>&1 \
     || { tail -30 target/web-build.log; fail "the web build"; return; }
-  local http=$((20000 + RANDOM % 20000)) hub_url hub_hash
+  local http hub_url hub_hash; draw_ports http
   mkdir -p "$tmp/web"; rm -f "${tmp:?}/web"/*
   ln -s "$ROOT"/target/web/* "$tmp/web/"; rm -f "${tmp:?}/web/config.json"
   hub_url="$(sed -n 's/.*"url": "\([^"]*\)".*/\1/p' "$tmp/hub-web.json")"

@@ -13,6 +13,7 @@ use gm_hub::economy::{
     EconError, Economy, HIRE_BURN_PER_CENT, INVENTORY_SLOTS, Outcome, STALL_SLOTS, STORAGE_SLOTS,
     TradeState, TradeStatus, salvage_indices,
 };
+use gm_hub::protocol::TradeFault;
 use gm_words::{W, w};
 use sqlx::Row;
 
@@ -198,6 +199,23 @@ async fn trade_swap_scam_is_refused_by_the_mutation_lock() {
     sound(&econ).await;
 }
 
+async fn same_offers_a_version_on(
+    econ: &Economy,
+    trade: i64,
+    who: i64,
+    accepted: i32,
+    mine: (&[i64], i64),
+    theirs: (&[i64], i64),
+) {
+    let seen = econ.trade_view(trade, who).await.unwrap();
+    assert_eq!(seen.version, accepted + 1);
+    for ((coin, accepted, items), (ids, silver)) in [(&seen.mine, mine), (&seen.theirs, theirs)] {
+        assert!(!accepted);
+        assert_eq!(*coin, silver);
+        assert_eq!(items.iter().map(|i| i.id).collect::<Vec<_>>(), ids);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn trade_commit_verifies_everything_again() {
     let Some(econ) = setup().await else { return };
@@ -231,6 +249,7 @@ async fn trade_commit_verifies_everything_again() {
         Err(EconError::State(_))
     ));
     assert!(has(&econ, b, item).await && !has(&econ, c, item).await);
+    same_offers_a_version_on(&econ, t2, c, v2, (&[], 0), (&[item], 0)).await;
 
     // Coin promised but spent before the commit: nothing moves.
     let t3 = econ.trade_open(a, b).await.unwrap();
@@ -255,6 +274,7 @@ async fn trade_commit_verifies_everything_again() {
     );
     assert!(has(&econ, b, item).await);
     assert_eq!(coin(&econ, a).await, 40);
+    same_offers_a_version_on(&econ, t3, a, v3, (&[], 100), (&[item], 0)).await;
 
     // An item destroyed while on offer leaves the trade and clears the accepts.
     let core = component(&econ, a, "core/iron").await;
@@ -270,6 +290,69 @@ async fn trade_commit_verifies_everything_again() {
         Err(EconError::State(_))
     ));
     assert!(econ.trade_version(t5).await.unwrap() > v5);
+    sound(&econ).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn why_a_swap_was_not_done_is_told_to_both_until_an_offer_changes() {
+    let Some(econ) = stacked().await else { return };
+    for why in [
+        TradeFault::Coin,
+        TradeFault::Room,
+        TradeFault::Gone,
+        TradeFault::Limit,
+    ] {
+        for b_first in [false, true] {
+            let a = player(&econ, 5).await;
+            let b = player(&econ, 5).await;
+            let c = player(&econ, 5).await;
+            let item = component(&econ, a, "frame/ash").await;
+            let t = econ.trade_open(a, b).await.unwrap();
+            econ.trade_offer_item(t, a, item).await.unwrap();
+            match why {
+                TradeFault::Coin => econ.trade_set_coin(t, b, 6).await.unwrap(),
+                TradeFault::Room => {
+                    for _ in 0..INVENTORY_SLOTS {
+                        component(&econ, b, "gem/quartz").await;
+                    }
+                }
+                TradeFault::Gone => {
+                    let away = econ.trade_open(a, c).await.unwrap();
+                    econ.trade_offer_item(away, a, item).await.unwrap();
+                    cooldown(&econ, away).await;
+                    let v = econ.trade_version(away).await.unwrap();
+                    econ.trade_accept(away, a, v).await.unwrap();
+                    econ.trade_accept(away, c, v).await.unwrap();
+                }
+                TradeFault::Limit => {
+                    let kits = econ.grant_stack(a, "kit", 3).await.unwrap();
+                    econ.trade_offer_item(t, a, kits).await.unwrap();
+                    econ.grant_stack(b, "kit", 3).await.unwrap();
+                }
+            }
+            let failed = async || {
+                let seen = econ.trade_view(t, a).await.unwrap().failed;
+                assert_eq!(seen, econ.trade_view(t, b).await.unwrap().failed);
+                seen
+            };
+            let (first, last) = if b_first { (b, a) } else { (a, b) };
+            for _ in 0..2 {
+                cooldown(&econ, t).await;
+                let v = econ.trade_version(t).await.unwrap();
+                let before = failed().await;
+                assert_eq!(
+                    econ.trade_accept(t, first, v).await,
+                    Ok(TradeStatus::Waiting)
+                );
+                assert_eq!(failed().await, before);
+                assert!(econ.trade_accept(t, last, v).await.is_err());
+                assert_eq!(econ.trade_version(t).await.unwrap(), v + 1);
+                assert_eq!(failed().await, Some(why), "{why:?} {b_first}");
+            }
+            econ.trade_set_coin(t, a, 1).await.unwrap();
+            assert_eq!(failed().await, None, "{why:?} {b_first}");
+        }
+    }
     sound(&econ).await;
 }
 
@@ -303,6 +386,7 @@ async fn trade_respects_capacity_as_a_net_change() {
     econ.trade_accept(t, a, v).await.unwrap();
     assert_eq!(econ.trade_accept(t, b, v).await, Err(EconError::Full));
     assert!(has(&econ, b, gift).await);
+    same_offers_a_version_on(&econ, t, b, v, (&[gift, extra], 0), (&[], 0)).await;
     sound(&econ).await;
 }
 
@@ -1480,20 +1564,25 @@ async fn the_smith_sells_and_the_forge_charges() {
         "/../../assets/content"
     )))
     .expect("items");
+    // The smith's prices are the content's (ECONOMY.md 12.2, the price ladder): iron,
+    // the standard, 15 silver; oak, the starter's mount, 1.
+    let asks = |part: &str| items.wares().find(|(m, _)| *m == part).expect("sold").1;
+    let (iron_costs, oak_costs) = (asks("core/iron"), asks("frame/oak"));
+    assert_eq!((iron_costs, oak_costs), (15, 1));
     let p = player(&econ, 1000).await;
-    let iron = econ.smith_buy(p, "core/iron", 15).await.unwrap();
-    let oak = econ.smith_buy(p, "frame/oak", 5).await.unwrap();
-    assert_eq!(coin(&econ, p).await, 980);
+    let iron = econ.smith_buy(p, "core/iron", iron_costs).await.unwrap();
+    let oak = econ.smith_buy(p, "frame/oak", oak_costs).await.unwrap();
+    assert_eq!(coin(&econ, p).await, 1000 - iron_costs - oak_costs);
     assert!(has(&econ, p, iron).await && has(&econ, p, oak).await);
     assert!(matches!(
         econ.smith_buy(p, "nothing", 5).await,
         Err(EconError::Malformed(_))
     ));
-    // Without the coin nothing is made. (One silver: under the cheapest part and under
-    // the forge's fee, which is two at the owner's scale of 2026-12-24, ECONOMY.md 12.)
+    // Without the coin nothing is made. (One silver: under the standard's core and under
+    // its forging, which is two, ECONOMY.md 12.)
     let poor = player(&econ, 1).await;
     assert_eq!(
-        econ.smith_buy(poor, "core/iron", 15).await,
+        econ.smith_buy(poor, "core/iron", iron_costs).await,
         Err(EconError::Insufficient)
     );
     assert!(econ.inventory(poor).await.unwrap().1.is_empty());
@@ -1530,7 +1619,7 @@ async fn the_smith_sells_and_the_forge_charges() {
         .unwrap();
     assert!(has(&econ, p, sword).await);
     assert!(!has(&econ, p, iron).await);
-    assert_eq!(coin(&econ, p).await, 978);
+    assert_eq!(coin(&econ, p).await, 1000 - iron_costs - oak_costs - fee);
     // Without the coin for the fee the parts stay parts.
     let c = component(&econ, poor, "core/iron").await;
     let f = component(&econ, poor, "frame/oak").await;
@@ -1575,7 +1664,6 @@ async fn essence(econ: &Economy, character: i64) -> Option<(String, bool)> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_essence_wakes_once_and_the_smith_moves_it_within_its_form() {
-    use gm_hub::protocol::ESSENCE_FEE;
     let Some(econ) = setup().await else { return };
     let me = player(&econ, 100).await;
     let parts = ["core/iron".to_string(), "frame/oak".to_string()];
@@ -1586,6 +1674,10 @@ async fn the_essence_wakes_once_and_the_smith_moves_it_within_its_form() {
     // It binds a build: this character is given a Soldier's, and a zone to stand in (the
     // build's first write makes its number 1).
     let (_, pack) = tables();
+    // The fee is the content's (journey.toml, `[essence] fee`; ECONOMY.md 12.2): what a
+    // plain sword's forging costs, a run of the dungeon's coin.
+    let fee = i64::from(pack.essence_fee);
+    assert_eq!(fee, 2, "the Essence's move, as shipped");
     let (soldier, body) = pack
         .bodies
         .iter()
@@ -1632,21 +1724,21 @@ async fn the_essence_wakes_once_and_the_smith_moves_it_within_its_form() {
         Some(("break_armor".into(), false))
     );
     assert!(matches!(
-        econ.infuse(me, ESSENCE_FEE + 1, form_of).await,
+        econ.infuse(me, fee + 1, fee, form_of).await,
         Err(EconError::Invalid(_))
     ));
-    econ.infuse(me, ESSENCE_FEE, form_of).await.unwrap();
+    econ.infuse(me, fee, fee, form_of).await.unwrap();
     assert_eq!(essence(&econ, me).await, Some(("break_armor".into(), true)));
-    assert_eq!(coin(&econ, me).await, 100 - ESSENCE_FEE);
+    assert_eq!(coin(&econ, me).await, 100 - fee);
     assert!(matches!(
-        econ.infuse(me, ESSENCE_FEE, form_of).await,
+        econ.infuse(me, fee, fee, form_of).await,
         Err(EconError::State(_))
     ));
     // A weapon of another form does not take it.
     let hammer = econ.grant_item(me, "hammer", &parts, None).await.unwrap();
     hold(&econ, me, hammer).await;
     assert!(matches!(
-        econ.infuse(me, ESSENCE_FEE, form_of).await,
+        econ.infuse(me, fee, fee, form_of).await,
         Err(EconError::State(_))
     ));
     sound(&econ).await;
@@ -2079,10 +2171,59 @@ async fn two_stacks_of_one_kind_cross() {
     let one = econ.grant_stack(a, "kit", 1).await.unwrap();
     assert_eq!(
         give(one).await,
-        Err(EconError::Invalid(gm_hub::economy::at_the_cap("kit", 5)))
+        Err(EconError::State(w(W::SaidTradeLimitText).into()))
     );
     assert_eq!(carries(&econ, a, "kit").await, (1, 1));
     assert_eq!(carries(&econ, b, "kit").await, (5, 1));
+    sound(&econ).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn past_the_limit_of_a_stack_both_are_told_and_a_stack_for_a_stack_mends_it() {
+    let Some(econ) = stacked().await else { return };
+    for (a_gives, a_first) in [(true, true), (true, false), (false, true), (false, false)] {
+        let (a, b) = (player(&econ, 0).await, player(&econ, 9).await);
+        let of_a = econ.grant_stack(a, "kit", 3).await.unwrap();
+        let of_b = econ.grant_stack(b, "kit", 3).await.unwrap();
+        let t = econ.trade_open(a, b).await.unwrap();
+        let both = async || {
+            cooldown(&econ, t).await;
+            let v = econ.trade_version(t).await.unwrap();
+            let (first, last) = if a_first { (a, b) } else { (b, a) };
+            let waits = econ.trade_accept(t, first, v).await;
+            assert_eq!(waits, Ok(TradeStatus::Waiting));
+            econ.trade_accept(t, last, v).await
+        };
+        let failed = async || {
+            let seen = econ.trade_view(t, a).await.unwrap();
+            assert_eq!(seen.failed, econ.trade_view(t, b).await.unwrap().failed);
+            assert!(!seen.mine.1 && !seen.theirs.1);
+            seen.failed
+        };
+        let ((giver, gives), (other, answers)) = if a_gives {
+            ((a, of_a), (b, of_b))
+        } else {
+            ((b, of_b), (a, of_a))
+        };
+        econ.trade_offer_item(t, giver, gives).await.unwrap();
+        econ.trade_set_coin(t, b, 4).await.unwrap();
+        let limit = Err(EconError::State(w(W::SaidTradeLimitText).into()));
+        assert_eq!(both().await, limit, "{a_gives} {a_first}");
+        assert_eq!(failed().await, Some(TradeFault::Limit));
+        for who in [a, b] {
+            assert_eq!(carries(&econ, who, "kit").await, (3, 1));
+        }
+        assert_eq!((coin(&econ, a).await, coin(&econ, b).await), (0, 9));
+
+        econ.trade_offer_item(t, other, answers).await.unwrap();
+        assert_eq!(failed().await, None);
+        assert_eq!(both().await, Ok(TradeStatus::Committed));
+        for who in [a, b] {
+            assert_eq!(carries(&econ, who, "kit").await, (3, 1));
+        }
+        assert!(has(&econ, a, of_b).await && has(&econ, b, of_a).await);
+        assert_eq!((coin(&econ, a).await, coin(&econ, b).await), (4, 5));
+    }
     sound(&econ).await;
 }
 

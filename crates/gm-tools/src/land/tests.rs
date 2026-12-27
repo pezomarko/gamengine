@@ -443,10 +443,14 @@ fn the_wall_s_stretches_keep_the_chord_rule_and_close_every_gate() {
 }
 
 #[test]
-fn the_houses_are_the_designer_s_parts() {
-    // W5 4.5 and houses.csv: 1,552 parts of 1,364 houses; each part's middle and sides within
-    // a unit and a half of the table's (the table's are whole units), its foot and eaves
-    // within a unit, its roof's rise the table's.
+fn the_houses_are_the_designer_s_parts_cut_in_rows() {
+    // W5 4.5 and houses.csv: 1,552 parts of 1,364 houses, each cut along its longer side into
+    // row houses (G16, `[city.houses] row_houses`; W13 6.1's alternative B): in each part's
+    // frame the row houses lie side by side, their widths summing to its longer side and each
+    // as deep as its shorter one (within a unit and a half: the table's are whole units), at
+    // most 13.5 m wide; each stands on the part's foot (within a unit) and its gable rises 0.6
+    // of its width, at most 7 m. G8's table of them (houses-B.csv, made by the same rule from
+    // the table's whole units) has 8,652 rows: two parts lie on a half where the cut rounds.
     let b = pair();
     let table = rows("houses.csv");
     let houses: Vec<&things::Placed> = b
@@ -455,30 +459,61 @@ fn the_houses_are_the_designer_s_parts() {
         .iter()
         .filter(|p| p.kind == "house")
         .collect();
-    assert_eq!((table.len(), houses.len()), (1552, 1552));
-    let (mut worst, mut worst_z) = (0.0f64, 0.0f64);
-    for ((r, _), p) in table.iter().zip(&houses) {
-        let s = shape(&p.solid);
-        let mut sides = [s.len, s.wid];
-        sides.sort_by(f64::total_cmp);
-        let mut want = [r["len"], r["wid"]];
-        want.sort_by(f64::total_cmp);
-        worst = worst
-            .max(geom::dist(s.mid, [r["cx"], r["cy"]]))
-            .max((sides[0] - want[0]).abs())
-            .max((sides[1] - want[1]).abs());
-        worst_z = worst_z
-            .max((s.z0 - r["z0"]).abs())
-            .max((s.z1 - r["z1"]).abs());
-        let rise = match p.solid.roof {
-            gm_land::Roof::Gable { rise, .. } => f64::from(rise) / 4.0,
-            _ => 0.0,
-        };
-        assert_eq!(rise, r["roof_rise"], "house {}", r["n"]);
+    assert_eq!(table.len(), 1552);
+    let (mut next, mut worst, mut worst_z) = (0usize, 0.0f64, 0.0f64);
+    for (r, _) in &table {
+        let (sin, cos) = r["yaw"].to_radians().sin_cos();
+        let (long, short) = (r["len"].max(r["wid"]), r["len"].min(r["wid"]));
+        let (mut sum, mut count) = (0.0, 0);
+        while let Some(p) = houses.get(next) {
+            let s = shape(&p.solid);
+            let (dx, dy) = (s.mid[0] - r["cx"], s.mid[1] - r["cy"]);
+            let (u, v) = (dx * cos + dy * sin, -dx * sin + dy * cos);
+            if u.abs() > r["len"] / 2.0 + 1.5 || v.abs() > r["wid"] / 2.0 + 1.5 {
+                break;
+            }
+            // a row house is cut across the part: one side the part's shorter, the other
+            // the cut's width
+            let (lo, hi) = (s.len.min(s.wid), s.len.max(s.wid));
+            let (width, depth) = if (hi - short).abs() <= 1.5 {
+                (lo, hi)
+            } else {
+                (hi, lo)
+            };
+            worst = worst.max((depth - short).abs());
+            assert!(
+                width <= 13.5 * 32.0,
+                "house {}: a row house {width} u wide",
+                r["n"]
+            );
+            worst_z = worst_z.max((s.z0 - r["z0"]).abs());
+            let rise = match p.solid.roof {
+                gm_land::Roof::Gable { rise, .. } => f64::from(rise) / 4.0,
+                _ => 0.0,
+            };
+            let want = (0.6 * width).min(224.0);
+            assert!(
+                (rise - want).abs() <= 1.5,
+                "house {}: rise {rise} of {want}",
+                r["n"]
+            );
+            sum += width;
+            count += 1;
+            next += 1;
+        }
+        assert!(count >= 1, "house {}: no row house in its part", r["n"]);
+        assert!(
+            (sum - long).abs() <= 1.5 * count as f64,
+            "house {}: its row houses span {sum} u of {long}",
+            r["n"]
+        );
     }
+    assert_eq!(next, houses.len(), "every row house in a part");
     println!(
-        "houses: 1,552 parts, middles and sides within {worst:.2} u, heights within {worst_z} u"
+        "houses: 1,552 parts cut into {} row houses, depths within {worst:.2} u, feet within {worst_z} u",
+        houses.len()
     );
+    assert_eq!(houses.len(), 8654);
     assert!(worst < 1.5 && worst_z <= 1.0, "{worst} {worst_z}");
 }
 
@@ -632,13 +667,13 @@ fn the_pair_is_written_and_read_back_as_one_world_with_its_places() {
     assert_eq!(instances, 14_085);
     let places = w.places();
     let count = |c: &str| places.iter().filter(|e| e.classname() == c).count();
-    assert_eq!(count("gm_spawn"), 31);
+    assert_eq!(count("gm_spawn"), 115);
     assert!(gm_bsp::player_start_in(places).is_some());
-    assert_eq!(gm_bsp::areas::areas_in(places).len(), 19);
-    assert_eq!(gm_bsp::areas::goals_in(places).len(), 3);
-    assert_eq!(gm_bsp::marks::signs_in(places).len(), 13);
+    assert_eq!(gm_bsp::areas::areas_in(places).len(), 20);
+    assert_eq!(gm_bsp::areas::goals_in(places).len(), 5);
+    assert_eq!(gm_bsp::marks::signs_in(places).len(), 51);
     assert_eq!(gm_bsp::stall_grids_in(places).len(), 1);
-    assert_eq!(gm_bsp::scenery::props_in(places).len(), 66);
+    assert_eq!(gm_bsp::scenery::props_in(places).len(), 115);
     assert_eq!(w.zones().len(), 2);
     assert_eq!(w.waters().len(), 15);
     assert_eq!(w.pieces().len(), 1);
@@ -834,7 +869,7 @@ fn a_land_with_a_planted_fault_of_each_kind_fails_its_checks() {
         "is refused",
         "seams:",
         "not of the step that holds it",
-        "counts: 2694 solids",
+        "counts: 9809 solids",
     ] {
         assert!(
             faults.iter().any(|f| f.contains(want)),
@@ -1450,4 +1485,48 @@ fn land_nav_walks_the_pair_s_301_tiles_and_w5_s_route() {
     let route = super::nav::walk_route(&pair().inputs).unwrap();
     let metres: f64 = route.windows(2).map(|w| geom::dist(w[0], w[1])).sum();
     assert!((metres - 4254.0).abs() < 1.0, "{metres} m");
+}
+
+/// docs/WORLD.md 16, "A gate that opens by the journey" (review RV13): the land check faults
+/// a solid of the land that stands in a gate's bar, which would shut the road to everybody,
+/// and passes a bar the land leaves clear.
+#[test]
+fn a_solid_in_a_gate_s_bar_is_a_fault_of_the_land() {
+    let places = gm_bsp::entity::parse_entities(
+        r#"{ "classname" "gm_gate" "key" "pass" "origin" "300 0 72" "size" "16 512 144" }"#,
+    )
+    .unwrap();
+    let land = |solids: Vec<gm_land::Solid>| {
+        let tiles = (-1..=0)
+            .flat_map(|x| (-1..=0).map(move |y| [x, y]))
+            .map(|at| {
+                let data = gm_land::file::TileData {
+                    solids: if at == [0, -1] {
+                        solids.clone()
+                    } else {
+                        Vec::new()
+                    },
+                    ..Default::default()
+                };
+                (gm_land::Tile::flat(at, 8192, 128, 0).unwrap(), data)
+            })
+            .collect();
+        let parts = gm_land::Parts {
+            tiles,
+            places: places.clone(),
+            ..Default::default()
+        };
+        gm_land::LandWorld::from_parts(parts).unwrap()
+    };
+    let leaf = gm_land::make::block([300.0, -100.0], [4.0, 64.0], 0.0, 0.0, 144.0).unwrap();
+    let mut shut = check::Report::default();
+    check::gate_bars(&land(vec![leaf]), &mut shut);
+    assert!(
+        shut.faults.iter().any(|f| f.contains("gate pass")),
+        "{:?}",
+        shut.faults
+    );
+    let mut clear = check::Report::default();
+    check::gate_bars(&land(Vec::new()), &mut clear);
+    assert!(clear.faults.is_empty(), "{:?}", clear.faults);
 }

@@ -73,8 +73,13 @@ pub mod flags {
     /// In the RPG mode (MODES.md 5.1, v15): the body does not turn with its camera, so a
     /// client draws it standing the way it last went or was turned, not the frame's yaw.
     pub const RPG: u16 = 1 << 9;
+    /// Put somewhere else by the zone (docs/SCENES.md 4.4, v51): a parity, which flips at
+    /// every put. Between two samples whose bits differ a client does not glide the body.
+    pub const PLACED: u16 = 1 << 10;
+    /// In a scene (docs/SCENES.md 4.3, v51): held by the zone, unhurt, no target.
+    pub const STAGED: u16 = 1 << 11;
     /// How many bits of flags the wire carries.
-    pub const BITS: u32 = 10;
+    pub const BITS: u32 = 12;
 }
 
 mod mask {
@@ -117,6 +122,13 @@ pub struct EntityState {
 /// The width of an entity's status mask on the wire (PROTOCOL.md 5): room for the
 /// seventeen statuses of MATRIX.md 8 and a few more.
 pub const STATUS_BITS: u32 = 24;
+
+/// The status mask's last bit is no status (PROTOCOL.md 5, 2026-12-27): set on a body the
+/// receiving client's own body walks through for peace (docs/WORLD.md 16; gm-core's
+/// `Zone::passes_through`), so that its prediction does what the zone's movement does.
+/// Free: the statuses fill bits 0 to 20 of the 24 the wire carries, and they grow from
+/// the bottom.
+pub const PASSES: u32 = 1 << (STATUS_BITS - 1);
 
 /// One of the own entity's statuses (PROTOCOL.md 5, own block).
 #[derive(Clone, Copy, Debug, PartialEq)]

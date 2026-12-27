@@ -1,0 +1,169 @@
+# The Sorceress kit's sound sets in the format of `assets/content/sounds.toml` (docs/SOUND.md
+# 2.1, AP5, 2026-12-24): sound_sets.toml (A4, the designer's words) written line by line as
+# the table will hold them when her rows name them (`sound = "firebolt"`, ...). Not in the
+# repository: nine of the patches named here are hers (patches.toml) and do not exist yet
+# (A1 10.2 P7a). Read by the content check itself:
+#   GM_SOUNDS_CHECK=<this file> cargo test -p gm-content -- --ignored a_kit_s_table_reads
+# (every problem printed; only "is none of the synthesiser's" for her nine patches allowed).
+#
+# How her fields are carried:
+#   patch   as it is.
+#   pitch   a number as it is; "charge: 1.674 at 64 Hz (13 ticks), 1.700 at 20 Hz (4)" and
+#           the Seal's "0.300 s / the cast's seconds" are `pitch = "charge"`: the client
+#           works out the patch's length over the cast's from the row's own ticks (the same
+#           numbers: fire_charge's 7,497 samples are 0.340 s, Firebolt's 13 ticks 0.203 s).
+#           "1.20 x (0.95 to 1.05 by the body's key)" is `pitch = 1.20, vary = 0.05`.
+#   gain    as it is.
+#   at      her anchor's name (head, spawn, feet, palm_r, impact, hit, aim, contact, or
+#           "the body", "the listener"); "(own: the listener)" is the client's rule for the
+#           own body's beats, not a field. Today every beat is heard where its rule puts it
+#           (SOUND.md 3); the pose's points come with P8.
+#   start   is the beat itself: each beat's name says when it starts (SOUND.md 2.1), and her
+#           own/others words are what SOUND.md 3's rules say (where they do not yet, below).
+#   stop    "runs out" is no field (the default); "Stop at the release" is
+#           `stop = ["release"]`, and "Stop and fire_out (1.30, 0.50) if the cast is cut" is
+#           `"cut"` among them plus the set's own `cut` line (the patch a cut plays).
+#   layer   as it is: one second patch, its pitch and gain.
+#   note    "at most three, the nearest" is `most = 3`; the rest are comments here.
+#
+# Every line is carried but two, and one is carried with a difference:
+#   - Quickening's gesture "else Quickened's bit appearing" (heard from the status bit when
+#     the one-tick CAST was not sampled) is a rule of the cue that hears it, not a line: P6.
+#   - Quickened's end and Silenced's end, and the Seal's "a cast refused while Silenced",
+#     are carried in the statuses' sets (`status/haste`, `status/silence`), not in the
+#     abilities': a client knows a status ending (and a press refused by it) by the status,
+#     never by the ability that laid it. Nothing of them is lost; where they live moves.
+#   - "by the body's key": `vary` spreads by whose a cue is and how many have started (the
+#     rule of today's steps and blows, SOUND.md 3.1), so a body caught twice sounds at two
+#     pitches; "by the body's key" alone would give it one. A `vary_by` would make it exact.
+#
+# Rules her lines rely on that the client does not keep yet (they are P6's, not the format's):
+#   - the own body's cast heard from its first tick (her `cast` lines, own): today the own
+#     body's Fire and Area are its `cast` beat, heard at the release, so until P6 an own
+#     Firebolt would play its charge at the release; P6 makes them the `release`;
+#   - another's area heard at the area's tick as the release (Flame Burst, the Seal) or as
+#     the bolt's impact (the Fireball): kept today (SOUND.md 3); for the Fireball another's
+#     bolt's end and its burst are both `impact` (heard twice, P6 to hear it by its area);
+#   - another's parry met by the parry's set: the wire carries no `acting` with PARRY, so
+#     another's met parry is heard by the guard's set; the own one is the parry's (the
+#     kit's guard);
+#   - the riposte's word heard by the parry's set: no stance carries the riposte, so its
+#     word is heard by the parrier's last acted ability;
+#   - `caught`, `pulse`, `ends`, `cut`, `refused`, `open`, `whiff`, `travel`: no cue makes
+#     them yet (P6; the Burn's pulse told by its tick, P12).
+
+# ---- Firebolt (SORCERESS-KIT.md 1.1) ----
+[[set]]
+key = "firebolt"
+# the CAST's first tick (own: the press, P6); stopped at the release, or cut with its snuff.
+cast = { patch = "fire_charge", pitch = "charge", gain = 0.70, at = "head", stop = ["release", "cut"] }
+cut = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "head" }
+# the release tick: the own predicted Fire; another's bolt's first sample, at its owner.
+release = { patch = "fire_release", pitch = 1.15, gain = 0.80, at = "spawn" }
+# the drawn impact on a body: it is the hit's sound, so the set has no `hit` (the word adds none).
+impact_body = { patch = "fire_impact", pitch = 1.10, gain = 0.85, at = "impact" }
+impact = { patch = "fire_impact", pitch = 1.25, gain = 0.55, at = "impact" }
+
+# ---- Flame Burst (1.2) ----
+[[set]]
+key = "flame_burst"
+# its loudest moment (290 ms into the patch) falls on the release, which cuts its last 32 ms.
+cast = { patch = "fire_charge", pitch = 1.45, gain = 0.65, at = "head", stop = ["release", "cut"] }
+cut = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "head" }
+# the release tick (another's: the area's tick); the cone's rush under it.
+release = { patch = "fire_release", pitch = 0.90, gain = 1.00, at = "feet", layer = { patch = "dash", pitch = 0.80, gain = 0.45 } }
+# each hit's word, shown at its tick; the nearest three.
+caught = { patch = "fire_impact", pitch = 1.20, vary = 0.05, gain = 0.60, at = "hit", most = 3 }
+
+# ---- Parry (1.3) ----
+[[set]]
+key = "parry"
+# the press (another's: the PARRY stance's first sample).
+open = { patch = "blunt_swing", pitch = 1.60, gain = 0.30, at = "feet" }
+# own: the zone's Moment::Parried at its tick; another's: the window closing within 0.25 s.
+# The riposte's swish under the clang (today's swing until the slash family exists).
+parried = { patch = "parry", pitch = 1.00, gain = 1.00, at = "contact", layer = { patch = "swing", pitch = 1.20, gain = 0.60 } }
+# the riposte lands: the zone's word of its hit (today's hit until the slash family's).
+hit = { patch = "hit", pitch = 1.00, gain = 0.80, at = "hit" }
+# the window closing on nothing (its last tick).
+whiff = { patch = "blunt_swing", pitch = 0.80, gain = 0.25, at = "feet" }
+
+# ---- Quickening (1.4) ----
+[[set]]
+key = "haste"
+# the gesture: S (own: the press; another's: the one-tick CAST if sampled; the fallback to
+# Quickened's bit appearing is a rule, not a line: above). The upward rush under the chime.
+cast = { patch = "boon_land", pitch = 1.20, gain = 0.80, at = "feet", layer = { patch = "dash", pitch = 1.35, gain = 0.35 } }
+
+[[set]]
+key = "status/haste"
+# Quickened ends: the bit cleared.
+ends = { patch = "boon_end", pitch = 1.20, gain = 0.50, at = "body" }
+
+# ---- Fireball (1.5) ----
+[[set]]
+key = "fireball"
+cast = { patch = "fire_charge", pitch = "charge", gain = 0.90, at = "head", stop = ["release", "cut"] }
+cut = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "head" }
+# the release, with a crackle over it.
+release = { patch = "fire_release", pitch = 0.75, gain = 1.00, at = "spawn", layer = { patch = "fire_impact", pitch = 1.60, gain = 0.30 } }
+# the roar in flight, from where it was let go (a voice does not follow its source today),
+# stopped at the burst or run out (0.62 s).
+travel = { patch = "fire_charge", pitch = 0.55, gain = 0.45, at = "spawn", stop = ["impact", "impact_body"] }
+# the burst (own: the drawn bolt's end; another's: the area's tick), with today's low thump
+# under it; on a body the same burst (the area lands where the bolt met it).
+impact = { patch = "fire_impact", pitch = 0.80, gain = 1.00, at = "impact", layer = { patch = "burst", pitch = 1.00, gain = 0.60 } }
+impact_body = { patch = "fire_impact", pitch = 0.80, gain = 1.00, at = "impact", layer = { patch = "burst", pitch = 1.00, gain = 0.60 } }
+# each hit's word; the nearest three.
+caught = { patch = "fire_impact", pitch = 1.25, vary = 0.05, gain = 0.50, at = "hit", most = 3 }
+
+# ---- Seal of Silence (1.6) ----
+[[set]]
+key = "seal_of_silence"
+# today's cast tone, pitched to the cast (0.300 s over the cast's seconds), kept low.
+cast = { patch = "cast", pitch = "charge", gain = 0.35, at = "head", stop = ["release", "cut"] }
+cut = { patch = "silence_land", pitch = 1.60, gain = 0.25, at = "head" }
+# her "strike": the release tick (another's: the area's tick), where she aimed. A spell's
+# landing is its `release`; `strike` is a blow's swing.
+release = { patch = "silence_land", pitch = 1.00, gain = 1.00, at = "aim" }
+# each hit's word (its 5 blunt); the nearest three.
+caught = { patch = "blunt_hit", pitch = 0.80, gain = 0.50, at = "hit", most = 3 }
+
+[[set]]
+key = "status/silence"
+# Silenced ends: the bit cleared; the voice back.
+ends = { patch = "boon_land", pitch = 1.50, gain = 0.45, at = "body" }
+# a cast the own body presses while Silenced and the prediction refuses: its fizzle.
+refused = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "listener" }
+
+# ---- Ember Flick (1.7) ----
+[[set]]
+key = "fire_blow"
+cast = { patch = "fire_charge", pitch = "charge", gain = 0.35, at = "palm_r", stop = ["release", "cut"] }
+cut = { patch = "fire_out", pitch = 1.30, gain = 0.40, at = "palm_r" }
+release = { patch = "fire_release", pitch = 1.50, gain = 0.45, at = "palm_r" }
+impact_body = { patch = "fire_impact", pitch = 1.60, gain = 0.45, at = "impact" }
+impact = { patch = "fire_impact", pitch = 1.75, gain = 0.30, at = "impact" }
+
+# ---- The staff's plain blow (1.8) ----
+[[set]]
+key = "staff"
+# the strike tick (own: the predicted active_from; another's: the swing sample).
+strike = { patch = "blunt_swing", pitch = 1.15, gain = 0.70, at = "feet" }
+# the zone's word of the hit, on the drawn strike, where the wire carries the body's health.
+hit = { patch = "blunt_hit", pitch = 1.10, gain = 0.90, at = "hit" }
+
+# ---- Burning (1.9) ----
+[[set]]
+key = "status/burn"
+# Burning lands: nothing of its own (the impact that brings it is heard): no `mark` line.
+# A pulse: a word of a hit on a Burning body stamped on a pulse tick; every Burning body
+# pulses on the same zone tick, so at most two in a frame, the nearest.
+pulse = { patch = "fire_impact", pitch = 1.70, gain = 0.25, at = "hit", most = 2 }
+ends = { patch = "fire_out", pitch = 1.20, gain = 0.40, at = "body" }
+
+# ---- The Kick (First Person's key 2) ----
+[[set]]
+key = "kick"
+strike = { patch = "blunt_swing", pitch = 0.95, gain = 0.60, at = "listener" }
+hit = { patch = "blunt_hit", pitch = 0.95, gain = 0.85, at = "hit" }

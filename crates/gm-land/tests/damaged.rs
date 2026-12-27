@@ -209,6 +209,7 @@ fn rich_tile() -> Vec<u8> {
                 scale: 1,
             },
         ],
+        ..TileData::default()
     };
     file::write_with(&tile, &data).unwrap()
 }

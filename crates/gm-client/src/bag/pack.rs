@@ -159,7 +159,7 @@ impl Detail {
             let under = r.y + side - small;
             let said = ui.text(Style::Small, Ink::Dim, x, under, &self.sub);
             if !self.cap.is_empty() {
-                ui.keycap(x + said + 4.0 * s, r.y + side - 16.0 * s, self.cap);
+                ui.keycap_told(x + said + 4.0 * s, r.y + side - 16.0 * s, self.cap);
             }
             y += side + 2.0 * s;
         }
@@ -315,8 +315,31 @@ pub(super) fn docked<C: Canvas, B: Body>(
     title: (Style, &str),
     body: &B,
 ) -> (Rect, bool, B::Out) {
+    let right = ui.size().0 - DOCK * ui.scale;
+    docked_at(ui, id, face, title, body, right)
+}
+
+/// How far a window that stands beside a docked one keeps from it, in dots.
+pub(super) const BESIDE_GAP: f32 = 6.0;
+
+/// Whether a window of the inventory's breadth has room left of one that stands at `at`.
+pub(super) fn room_beside<C: Canvas>(ui: &Ui<'_, C>, at: Rect) -> Option<f32> {
     let s = ui.scale;
-    let (fw, fh) = ui.size();
+    let right = at.x - BESIDE_GAP * s;
+    (right - PACK_W * s >= DOCK * s).then_some(right)
+}
+
+/// As `docked`, its right edge at `right`: the inventory beside a stall (ITEMS.md 6).
+pub(super) fn docked_at<C: Canvas, B: Body>(
+    ui: &mut Ui<'_, C>,
+    id: &Id,
+    face: Option<&str>,
+    title: (Style, &str),
+    body: &B,
+    right: f32,
+) -> (Rect, bool, B::Out) {
+    let s = ui.scale;
+    let fh = ui.size().1;
     let w = PACK_W * s;
     let gap = ROW_GAP * s;
     let heights = body.rows(ui);
@@ -328,7 +351,7 @@ pub(super) fn docked<C: Canvas, B: Body>(
         inner = ui.window(id, far, title, &[], &mut 0).inner;
     });
     let h = (inner.y + inside + inner.x).min(fh);
-    let rect = Rect::new(fw - w - DOCK * s, ((fh - h) * 0.5).round(), w, h);
+    let rect = Rect::new(right - w, ((fh - h) * 0.5).round(), w, h);
     let win = ui.window_of(id, rect, face, title, &[], &mut 0);
     let mut col = Column::new(win.inner, gap);
     let rows: Vec<Rect> = heights.iter().map(|h| col.take(*h)).collect();
@@ -339,8 +362,19 @@ pub(super) fn docked<C: Canvas, B: Body>(
 impl Pack<'_> {
     /// The window where it stands, with the purse in its bar.
     pub fn frame<C: Canvas>(&self, ui: &mut Ui<'_, C>, coin: Option<i64>) -> (Rect, PackEvents) {
+        let right = ui.size().0 - DOCK * ui.scale;
+        self.frame_at(ui, coin, right)
+    }
+
+    /// The window with its right edge at `right`.
+    pub fn frame_at<C: Canvas>(
+        &self,
+        ui: &mut Ui<'_, C>,
+        coin: Option<i64>,
+        right: f32,
+    ) -> (Rect, PackEvents) {
         let title = (Style::Title, w(W::UiInventoryTitle));
-        let (rect, closed, mut events) = docked(ui, &id!("bag"), None, title, self);
+        let (rect, closed, mut events) = docked_at(ui, &id!("bag"), None, title, self, right);
         bar_coin(ui, rect, title, coin);
         events.closed = closed;
         (rect, events)
@@ -453,10 +487,15 @@ impl Pack<'_> {
                 ui.text(Style::Small, Ink::Bone, x.round(), y.round(), &said);
             }
             // Each key's cap over its cell, clear of the picture in it (a cap's plate
-            // would lie under the picture).
+            // would lie under the picture). In here the key picks what is on the cell.
             if self.hands.platform != Platform::Touch {
                 let action = Action::Item(cell as u8 + 1);
-                ui.keycap_for(at.x, r.y, action, self.hands.style, self.hands.platform);
+                let cap = keys::cap(action, self.hands.style, self.hands.platform);
+                let (_, pressed) = ui.keycap_on(&Id::of("bag.quick", key), at.x, r.y, cap);
+                let on = self.quick.get(cell).and_then(Option::as_ref);
+                if let Some(on) = on.filter(|_| pressed) {
+                    events.sel = Some(on.id);
+                }
             }
         }
         // Two on top of each other; under fingers, whose buttons are higher, as high as
@@ -467,23 +506,13 @@ impl Pack<'_> {
         let cap = keys::cap(Action::OpenGear, self.hands.style, self.hands.platform);
         let cap_w = match cap.is_empty() {
             true => 0.0,
-            false => (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s) + 3.0 * s,
+            false => ui.cap_width(cap) + 5.0 * s,
         };
         let wide = button_width(ui, storage).max(button_width(ui, gear) + cap_w);
         let x = r.x + r.w - wide;
         let upper = Rect::new(x, r.y + r.h - 2.0 * h - 3.0 * s, wide, h);
         events.storage = ui.button(id!("bag.storage"), upper, storage);
-        let lower = Rect::new(x, r.y + r.h - h, wide - cap_w, h);
-        events.gear = ui.button(id!("bag.gear"), lower, gear);
-        if cap_w > 0.0 {
-            let y = (lower.y + (h - 16.0 * s) * 0.5).round();
-            ui.keycap_for(
-                lower.x + lower.w + 3.0 * s,
-                y,
-                Action::OpenGear,
-                self.hands.style,
-                self.hands.platform,
-            );
-        }
+        let lower = Rect::new(x, r.y + r.h - h, wide, h);
+        events.gear = ui.button_key(&id!("bag.gear"), lower, gear, cap, None);
     }
 }

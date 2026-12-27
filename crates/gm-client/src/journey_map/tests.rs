@@ -7,11 +7,23 @@ use crate::ui::{SeenKind, UiInput, UiState};
 use gm_core::build::AfterDef;
 use gm_net::control::Journey;
 
-/// The frames the map is held to: every screen's, and the two of the owner's side of the
-/// table that are not among them (2560 by 1440 is 853 by 480 dots).
+/// The frames the map is held to: every screen's.
 fn sizes() -> impl Iterator<Item = (f32, f32)> {
-    SIZES.into_iter().chain([(2560.0, 1440.0)])
+    SIZES.into_iter().chain(MORE)
 }
+
+const MORE: [(f32, f32); 10] = [
+    (960.0, 540.0),
+    (1600.0, 880.0),
+    (1600.0, 900.0),
+    (1600.0, 1000.0),
+    (1600.0, 1200.0),
+    (1680.0, 940.0),
+    (1680.0, 1050.0),
+    (1706.0, 1000.0),
+    (1920.0, 900.0),
+    (1920.0, 940.0),
+];
 
 /// The bundle's manifest, for the faces.
 fn manifest() -> Manifest {
@@ -40,6 +52,7 @@ struct Bench {
     map: JourneyMap,
     scene: Scene,
     ways: Vec<Option<Way>>,
+    lost: Vec<Option<Lost>>,
     washing: Option<&'static str>,
     zone: &'static str,
     manifest: Manifest,
@@ -86,6 +99,7 @@ impl Bench {
             map: JourneyMap::on(None),
             scene,
             ways,
+            lost: Vec::new(),
             washing: None,
             zone: "town",
             manifest: manifest(),
@@ -114,6 +128,7 @@ impl Bench {
             hands,
             zone: self.zone,
             ways: &self.ways,
+            lost: &self.lost,
             washing: self.washing,
             manifest: Some(&self.manifest),
         };
@@ -199,6 +214,79 @@ fn the_map_is_whole_at_every_size() {
             }
         }
     }
+}
+
+const LONGEST_NAME: &str = "hammer_sweep";
+
+#[test]
+fn the_picked_one_s_box_covers_no_other_stage_s_words() {
+    for size in sizes() {
+        for passed in 0..=7 {
+            for pick in 0..7 {
+                let mut b = Bench::new("soldier", passed);
+                b.size = size;
+                b.map.picked = Some(pick);
+                for def in &mut b.scene.pack.abilities {
+                    def.key = LONGEST_NAME.into();
+                }
+                let mut canvas = canvas(size);
+                b.frame_on(&mut canvas, &UiInput::default(), false);
+                let covered = covered(&b, &canvas, pick);
+                assert!(
+                    covered.is_empty(),
+                    "{passed} passed, {pick} picked at {size:?}: the box lies on {covered:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn nothing_is_written_under_the_portrait() {
+    for size in sizes() {
+        for passed in 0..=7 {
+            for pick in 0..7 {
+                let mut b = Bench::new("soldier", passed);
+                b.size = size;
+                b.map.picked = Some(pick);
+                let mut canvas = canvas(size);
+                b.frame_on(&mut canvas, &UiInput::default(), size == (1560.0, 720.0));
+                let what = format!("{passed} passed, {pick} picked at {size:?}");
+                let picture = b.st.find_id("journey.portrait").expect("the portrait").rect;
+                let words = b.st.seen.iter().filter(|s| s.kind == SeenKind::Label);
+                for s in words.filter(|s| s.id.is_none()) {
+                    let under = s.rect.meet(picture).filter(|r| r.w > 1.0 && r.h > 1.0);
+                    assert!(under.is_none(), "{what}: {:?} is under it", s.text);
+                }
+            }
+        }
+    }
+}
+
+fn covered(b: &Bench, canvas: &Recorder, pick: usize) -> Vec<String> {
+    let id = stage_id(&b.scene.pack.stages[pick]);
+    let place = b.st.find_id(id.as_str()).expect("the place").rect;
+    let mine = |r: Rect| (r.centre().0 - place.centre().0).abs() <= 2.0;
+    let boxes: Vec<Rect> = canvas
+        .rects
+        .iter()
+        .filter(|(r, color)| *color == palette::PAPER_SHADE && mine(*r))
+        .filter(|(r, _)| r.y >= place.y && r.y + r.h <= place.y + place.h)
+        .map(|(r, _)| *r)
+        .collect();
+    assert!(!boxes.is_empty(), "no box round {pick}");
+    let tags = [W::UiTravelHere, W::UiTravelNext].map(w);
+    b.st.seen
+        .iter()
+        .filter(|s| s.kind == SeenKind::Label && s.id.is_none() && !mine(s.rect))
+        .filter(|s| !tags.contains(&s.text.as_str()))
+        .filter(|s| {
+            boxes
+                .iter()
+                .any(|r| r.meet(s.rect).is_some_and(|m| m.w > 1.0 && m.h > 1.0))
+        })
+        .map(|s| s.text.clone())
+        .collect()
 }
 
 /// No two texts of the frame lie on each other, and all of them are on the card.
@@ -386,12 +474,12 @@ fn the_keyboard_walks_it() {
 fn the_way_is_to_the_stage_that_comes_next() {
     let mut b = Bench::new("elder", 2);
     assert_eq!(b.click("journey.way"), MapAction::ShowWay("gate".into()));
-    // A shut one: what opens it is the stage one stands at.
+    // A shut one: what opens it is the stage before it.
     b.click("journey.stage.warden");
     b.look();
     assert!(b.st.shows("#journey.way off"), "{}", b.st.dump());
-    assert!(b.st.shows("#journey.way says \"Opens after the Gate.\""));
-    assert!(b.st.shows("Stage 6 of 7 \u{b7} Opens after the Gate."));
+    assert!(b.st.shows("#journey.way says \"Opens after the Antechamber.\""));
+    assert!(b.st.shows("Stage 6 of 7 \u{b7} Opens after the Antechamber."));
     // A done one.
     b.click("journey.stage.yard");
     b.look();
@@ -444,6 +532,74 @@ fn where_a_stage_is_is_the_map_s_word() {
     b.zone = "dungeon";
     b.look();
     assert!(b.st.shows("#journey.way says \"No marker leads there yet.\""));
+}
+
+#[test]
+fn a_stage_this_raid_cannot_give_does_not_say_how_it_is_earned() {
+    let hall = 3;
+    for gone in [false, true] {
+        let mut b = Bench::new("soldier", hall);
+        b.zone = "dungeon";
+        for trial in &mut b.scene.pack.trials {
+            trial.own = 50;
+        }
+        let rule = Walk {
+            pack: &b.scene.pack,
+            journey: None,
+            struck: false,
+            build: &b.scene.build,
+            worn: &b.scene.worn,
+        }
+        .part_rule(&b.scene.pack.stages[hall])
+        .expect("its rule");
+        b.lost = vec![None; 7];
+        b.lost[hall] = gone.then(|| Lost {
+            why: Gone::BeforeHeCame,
+            out: "Town".into(),
+        });
+        b.look();
+        let head = rule.split(' ').take(4).collect::<Vec<_>>().join(" ");
+        assert_eq!(b.st.shows(&head), !gone, "{head:?}: {}", b.st.dump());
+    }
+}
+
+#[test]
+fn a_stage_this_raid_cannot_give_is_told_and_leads_out() {
+    let hall = 3;
+    for size in sizes() {
+        for why in [Gone::WithoutHim, Gone::BeforeHeCame] {
+            for touch in [false, true] {
+                let mut b = Bench::new("soldier", hall);
+                b.size = size;
+                b.zone = "dungeon";
+                b.ways[hall] = Some(Way {
+                    in_map: false,
+                    far: Some(2304.0),
+                });
+                b.lost = vec![None; 7];
+                b.lost[hall] = Some(Lost {
+                    why,
+                    out: "Town".into(),
+                });
+                let mut canvas = canvas(size);
+                b.frame_on(&mut canvas, &UiInput::default(), touch);
+                let what = format!("{why:?} at {size:?}, touch {touch}");
+                let said = |words: &str| {
+                    let text: Vec<_> = b.st.seen.iter().map(|s| s.text.as_str()).collect();
+                    text.join(" ").contains(words)
+                };
+                assert!(said(&order::stage_gone("hall", why)), "{what}");
+                assert!(said("Town \u{b7} 72 m"), "{what}: {}", b.st.dump());
+                assert!(said(order::new_when()), "{what}: {}", b.st.dump());
+                assert!(!said("Kill the cutthroats"), "{what}");
+                assert!(!said("The Hall \u{b7}"), "{what}");
+                tidy_in(&canvas, &b.st, NEED.0, true);
+                assert!(b.st.clipped.is_empty(), "{what}: cut {:?}", b.st.clipped);
+                apart(&b.st, &what);
+                assert_eq!(b.click("journey.way"), MapAction::ShowWay("hall".into()));
+            }
+        }
+    }
 }
 
 /// What a stage gives is these hands' own; what comes after is lit once bound, and leads

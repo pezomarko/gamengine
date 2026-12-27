@@ -14,8 +14,10 @@
 {
 "classname" "gm_area"
 "key" "tavern"
-"origin" "-7104 -6720 1095"
-"size" "3712 3072 1394"
+"origin" "-6592 -2496 861"
+"size" "448 768 280"
+"ambience" "hall"
+"ambience_band" "192"
 }
 {
 "classname" "gm_area"
@@ -28,6 +30,12 @@
 "key" "forge"
 "origin" "-14304 6528 1212"
 "size" "3648 3200 1319"
+}
+{
+"classname" "gm_area"
+"key" "arena_gate"
+"origin" "23744 9600 1433"
+"size" "1280 1152 1314"
 }
 {
 "classname" "gm_area"
@@ -55,9 +63,9 @@
 }
 {
 "classname" "gm_area"
-"key" "arena"
-"origin" "29760 9600 1484"
-"size" "10752 8064 1579"
+"key" "arena_ground"
+"origin" "29040 9600 1486"
+"size" "13920 8960 1616"
 }
 {
 "classname" "gm_area"
@@ -86,8 +94,8 @@
 {
 "classname" "gm_area"
 "key" "market_quarter"
-"origin" "-29760 -30720 861"
-"size" "16000 16000 1502"
+"origin" "-23680 -22560 886"
+"size" "28160 32320 1708"
 }
 {
 "classname" "gm_area"
@@ -163,6 +171,12 @@
 }
 {
 "classname" "gm_sign"
+"text" "place.gardens.name"
+"origin" "914 24645 1035"
+"angle" "358.8"
+}
+{
+"classname" "gm_sign"
 "text" "place.quarry_hills.name"
 "origin" "-1920 -2688 808"
 "angle" "77.3"
@@ -192,6 +206,228 @@
 "angle" "214.5"
 }
 {
+"classname" "gm_sign"
+"text" "place.arena.name"
+"origin" "1920 2688 808"
+"angle" "37.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.castle_hill.name"
+"origin" "1920 2688 820"
+"angle" "37.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.smiths_quarter.name"
+"origin" "1920 2688 832"
+"angle" "162.8"
+}
+{
+"classname" "gm_sign"
+"text" "place.river_quays.name"
+"origin" "1920 2688 844"
+"angle" "294.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.tavern.name"
+"origin" "1920 2688 856"
+"angle" "212"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_square.name"
+"origin" "312 46060 1118"
+"angle" "255.6"
+}
+{
+"classname" "gm_sign"
+"text" "place.quarry_hills.name"
+"origin" "312 46060 1130"
+"angle" "102.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_square.name"
+"origin" "47140 -1280 886"
+"angle" "179.6"
+}
+{
+"classname" "gm_sign"
+"text" "place.lake_country.name"
+"origin" "47140 -1280 898"
+"angle" "334.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_square.name"
+"origin" "931 -46582 428"
+"angle" "98"
+}
+{
+"classname" "gm_sign"
+"text" "place.river_mouth.name"
+"origin" "931 -46582 440"
+"angle" "252.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_square.name"
+"origin" "-47009 263 811"
+"angle" "343.4"
+}
+{
+"classname" "gm_sign"
+"text" "place.old_forest.name"
+"origin" "-47009 263 823"
+"angle" "190.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "445 49097 1242"
+"angle" "254.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.main_quarry.name"
+"origin" "445 49097 1254"
+"angle" "96.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.monastery_valley.name"
+"origin" "445 49097 1266"
+"angle" "96.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.high_moor.name"
+"origin" "445 49097 1278"
+"angle" "96.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_square.name"
+"origin" "25305 71 879"
+"angle" "197.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.east_gate.name"
+"origin" "25305 71 891"
+"angle" "354.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.arena.name"
+"origin" "25305 71 903"
+"angle" "119.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.river_quays.name"
+"origin" "25305 71 915"
+"angle" "237.9"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_square.name"
+"origin" "40 -20795 602"
+"angle" "107.8"
+}
+{
+"classname" "gm_sign"
+"text" "place.south_gate.name"
+"origin" "40 -20795 614"
+"angle" "264.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_market.name"
+"origin" "40 -20795 626"
+"angle" "190.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.river_quays.name"
+"origin" "40 -20795 638"
+"angle" "350"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_square.name"
+"origin" "-25322 664 816"
+"angle" "357.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.west_gate.name"
+"origin" "-25322 664 828"
+"angle" "206.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.smiths_quarter.name"
+"origin" "-25322 664 840"
+"angle" "73.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.green_city.name"
+"origin" "-25322 664 852"
+"angle" "73.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_market.name"
+"origin" "-25322 664 864"
+"angle" "282.8"
+}
+{
+"classname" "gm_sign"
+"text" "place.arena.name"
+"origin" "33408 928 919"
+"angle" "143.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.castle_hill.name"
+"origin" "33408 928 931"
+"angle" "143.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_square.name"
+"origin" "33408 928 943"
+"angle" "195.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.east_gate.name"
+"origin" "33408 928 955"
+"angle" "344.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.green_city.name"
+"origin" "-35236 -517 807"
+"angle" "89.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.great_square.name"
+"origin" "-35236 -517 819"
+"angle" "344.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.west_gate.name"
+"origin" "-35236 -517 831"
+"angle" "189.7"
+}
+{
 "classname" "gm_goal"
 "key" "great_crane"
 "origin" "-4800 104160 5448"
@@ -207,13 +443,25 @@
 "origin" "0 288 792"
 }
 {
+"classname" "gm_goal"
+"key" "to:arena"
+"origin" "24160 9600 1072"
+}
+{
+"classname" "gm_goal"
+"key" "hire"
+"origin" "-6592 -2496 785"
+}
+{
 "classname" "gm_stall_grid"
-"origin" "-18278 -13853 608"
-"cols" "8"
-"rows" "5"
-"pitch" "160"
+"origin" "-20000 -16000 608"
+"cols" "16"
+"rows" "16"
+"pitch" "320"
 "tile" "128"
-"angle" "90"
+"angle" "0"
+"base_x" "0"
+"base_y" "0"
 }
 {
 "classname" "info_player_start"
@@ -289,122 +537,730 @@
 {
 "classname" "gm_spawn"
 "origin" "-192 46976 1128"
-"angle" "90"
+"angle" "270"
 "team" "0"
+"rest" "city_north_gate"
 }
 {
 "classname" "gm_spawn"
 "origin" "192 46976 1128"
-"angle" "90"
+"angle" "270"
 "team" "0"
+"rest" "city_north_gate"
 }
 {
 "classname" "gm_spawn"
 "origin" "-192 46720 1128"
-"angle" "90"
+"angle" "270"
 "team" "0"
+"rest" "city_north_gate"
 }
 {
 "classname" "gm_spawn"
 "origin" "192 46720 1128"
-"angle" "90"
+"angle" "270"
 "team" "0"
+"rest" "city_north_gate"
 }
 {
 "classname" "gm_spawn"
 "origin" "1280 0 808"
 "angle" "180"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "1183 490 808"
 "angle" "203"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "905 905 808"
 "angle" "225"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "490 1183 808"
 "angle" "248"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "0 1280 808"
 "angle" "270"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "-490 1183 808"
 "angle" "293"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "-905 905 808"
 "angle" "315"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "-1183 490 808"
 "angle" "338"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "-1280 0 808"
 "angle" "0"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "-1183 -490 808"
 "angle" "23"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "-905 -905 808"
 "angle" "45"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "-490 -1183 808"
 "angle" "68"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "0 -1280 808"
 "angle" "90"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "490 -1183 808"
 "angle" "113"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "905 -905 808"
 "angle" "135"
 "team" "0"
+"rest" "city_square"
 }
 {
 "classname" "gm_spawn"
 "origin" "1183 -490 808"
 "angle" "158"
 "team" "0"
+"rest" "city_square"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_east_gate"
+"origin" "46075 -1514 876"
+"angle" "178.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_east_gate"
+"origin" "46171 -1514 876"
+"angle" "178.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_east_gate"
+"origin" "46075 -1418 876"
+"angle" "178.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_east_gate"
+"origin" "46171 -1418 876"
+"angle" "178.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_south_gate"
+"origin" "553 -45651 432"
+"angle" "90.8"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_south_gate"
+"origin" "649 -45651 432"
+"angle" "90.8"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_south_gate"
+"origin" "553 -45555 432"
+"angle" "90.8"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_south_gate"
+"origin" "649 -45555 432"
+"angle" "90.8"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_west_gate"
+"origin" "-46137 -258 808"
+"angle" "0.3"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_west_gate"
+"origin" "-46041 -258 808"
+"angle" "0.3"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_west_gate"
+"origin" "-46137 -162 808"
+"angle" "0.3"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_west_gate"
+"origin" "-46041 -162 808"
+"angle" "0.3"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_market"
+"origin" "-14128 -10288 648"
+"angle" "36"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_market"
+"origin" "-14032 -10288 648"
+"angle" "36"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_market"
+"origin" "-14128 -10192 648"
+"angle" "36"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_market"
+"origin" "-14032 -10192 648"
+"angle" "36"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_common"
+"origin" "-26608 28112 1195"
+"angle" "313.3"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_common"
+"origin" "-26512 28112 1194"
+"angle" "313.3"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_common"
+"origin" "-26608 28208 1197"
+"angle" "313.3"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_common"
+"origin" "-26512 28208 1196"
+"angle" "313.3"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_gardens"
+"origin" "13392 28752 1374"
+"angle" "245"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_gardens"
+"origin" "13488 28752 1377"
+"angle" "245"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_gardens"
+"origin" "13392 28848 1375"
+"angle" "245"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_gardens"
+"origin" "13488 28848 1378"
+"angle" "245"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_quays"
+"origin" "20432 -28848 520"
+"angle" "125.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_quays"
+"origin" "20528 -28848 520"
+"angle" "125.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_quays"
+"origin" "20432 -28752 520"
+"angle" "125.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_quays"
+"origin" "20528 -28752 520"
+"angle" "125.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_arena"
+"origin" "22352 7952 1041"
+"angle" "199.7"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_arena"
+"origin" "22448 7952 1042"
+"angle" "199.7"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_arena"
+"origin" "22352 8048 1044"
+"angle" "199.7"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_arena"
+"origin" "22448 8048 1044"
+"angle" "199.7"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_smiths"
+"origin" "-13848 5194 853"
+"angle" "339.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_smiths"
+"origin" "-13752 5194 853"
+"angle" "339.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_smiths"
+"origin" "-13848 5290 853"
+"angle" "339.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_smiths"
+"origin" "-13752 5290 853"
+"angle" "339.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_ring_north"
+"origin" "-3248 24272 993"
+"angle" "277.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_ring_north"
+"origin" "-3152 24272 992"
+"angle" "277.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_ring_north"
+"origin" "-3248 24368 993"
+"angle" "277.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_ring_north"
+"origin" "-3152 24368 993"
+"angle" "277.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_ring_east"
+"origin" "24272 -1328 853"
+"angle" "177"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_ring_east"
+"origin" "24368 -1328 853"
+"angle" "177"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_ring_east"
+"origin" "24272 -1232 854"
+"angle" "177"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_ring_east"
+"origin" "24368 -1232 855"
+"angle" "177"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_ring_south"
+"origin" "-48 -20528 603"
+"angle" "90"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_ring_south"
+"origin" "48 -20528 603"
+"angle" "90"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_ring_south"
+"origin" "-48 -20432 604"
+"angle" "90"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_ring_south"
+"origin" "48 -20432 604"
+"angle" "90"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_south_west"
+"origin" "-35248 -34608 520"
+"angle" "44.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_south_west"
+"origin" "-35152 -34608 520"
+"angle" "44.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_south_west"
+"origin" "-35248 -34512 521"
+"angle" "44.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_south_west"
+"origin" "-35152 -34512 521"
+"angle" "44.5"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_south_east"
+"origin" "36752 -36848 548"
+"angle" "135"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_south_east"
+"origin" "36848 -36848 549"
+"angle" "135"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_south_east"
+"origin" "36752 -36752 549"
+"angle" "135"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_south_east"
+"origin" "36848 -36752 549"
+"angle" "135"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_east"
+"origin" "36112 -19248 603"
+"angle" "152"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_east"
+"origin" "36208 -19248 604"
+"angle" "152"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_east"
+"origin" "36112 -19152 603"
+"angle" "152"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_east"
+"origin" "36208 -19152 603"
+"angle" "152"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_north_west"
+"origin" "-33008 11152 958"
+"angle" "341.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_north_west"
+"origin" "-32912 11152 958"
+"angle" "341.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_north_west"
+"origin" "-33008 11248 960"
+"angle" "341.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_north_west"
+"origin" "-32912 11248 960"
+"angle" "341.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_north"
+"origin" "-15408 37712 1244"
+"angle" "292.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_north"
+"origin" "-15312 37712 1243"
+"angle" "292.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_north"
+"origin" "-15408 37808 1246"
+"angle" "292.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_north"
+"origin" "-15312 37808 1245"
+"angle" "292.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_north_east"
+"origin" "15952 41232 1405"
+"angle" "248.8"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_north_east"
+"origin" "16048 41232 1408"
+"angle" "248.8"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_north_east"
+"origin" "15952 41328 1402"
+"angle" "248.8"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_north_east"
+"origin" "16048 41328 1405"
+"angle" "248.8"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_river_east"
+"origin" "12112 -11248 696"
+"angle" "137.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_river_east"
+"origin" "12208 -11248 696"
+"angle" "137.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_river_east"
+"origin" "12112 -11152 698"
+"angle" "137.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_river_east"
+"origin" "12208 -11152 698"
+"angle" "137.4"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_river_west"
+"origin" "-22448 -27568 517"
+"angle" "50.9"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_river_west"
+"origin" "-22352 -27568 516"
+"angle" "50.9"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_river_west"
+"origin" "-22448 -27472 518"
+"angle" "50.9"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "city_river_west"
+"origin" "-22352 -27472 518"
+"angle" "50.9"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:arena"
+"origin" "23928 9552 1087"
+"angle" "201.8"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:arena"
+"origin" "23928 9648 1090"
+"angle" "202"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:arena"
+"origin" "23832 9552 1087"
+"angle" "201.8"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"rest" "from:arena"
+"origin" "23832 9648 1090"
+"angle" "202"
 }
 {
 "classname" "gm_prop"
@@ -465,6 +1321,12 @@
 "model" "sign_arm"
 "origin" "914 24645 1023"
 "angle" "181.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "914 24645 1035"
+"angle" "358.8"
 }
 {
 "classname" "gm_prop"
@@ -810,4 +1672,314 @@
 "origin" "24376 9696 1188"
 "angle" "180"
 "when" "open:arena"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "1920 2688 768"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "1920 2688 808"
+"angle" "37.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "1920 2688 820"
+"angle" "37.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "1920 2688 832"
+"angle" "162.8"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "1920 2688 844"
+"angle" "294.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "1920 2688 856"
+"angle" "212"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "312 46060 1078"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "312 46060 1118"
+"angle" "255.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "312 46060 1130"
+"angle" "102.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "47140 -1280 846"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "47140 -1280 886"
+"angle" "179.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "47140 -1280 898"
+"angle" "334.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "931 -46582 388"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "931 -46582 428"
+"angle" "98"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "931 -46582 440"
+"angle" "252.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "-47009 263 771"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-47009 263 811"
+"angle" "343.4"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-47009 263 823"
+"angle" "190.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "445 49097 1202"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "445 49097 1242"
+"angle" "254.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "445 49097 1254"
+"angle" "96.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "445 49097 1266"
+"angle" "96.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "445 49097 1278"
+"angle" "96.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "25305 71 839"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "25305 71 879"
+"angle" "197.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "25305 71 891"
+"angle" "354.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "25305 71 903"
+"angle" "119.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "25305 71 915"
+"angle" "237.9"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "40 -20795 562"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "40 -20795 602"
+"angle" "107.8"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "40 -20795 614"
+"angle" "264.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "40 -20795 626"
+"angle" "190.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "40 -20795 638"
+"angle" "350"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "-25322 664 776"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-25322 664 816"
+"angle" "357.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-25322 664 828"
+"angle" "206.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-25322 664 840"
+"angle" "73.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-25322 664 852"
+"angle" "73.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-25322 664 864"
+"angle" "282.8"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "33408 928 879"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "33408 928 919"
+"angle" "143.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "33408 928 931"
+"angle" "143.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "33408 928 943"
+"angle" "195.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "33408 928 955"
+"angle" "344.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "-35236 -517 767"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-35236 -517 807"
+"angle" "89.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-35236 -517 819"
+"angle" "344.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-35236 -517 831"
+"angle" "189.7"
+}
+{
+"classname" "gm_forge"
+"origin" "-13352 5505 823"
+"angle" "278"
+}
+{
+"classname" "gm_rack"
+"origin" "-13550 5535 815"
+}
+{
+"classname" "gm_creature"
+"creature" "smith"
+"encounter" "smith#2"
+"origin" "-13340 5419 854"
+"angle" "278"
+}
+{
+"classname" "gm_travel"
+"origin" "24224 9600 1072"
+"to" "arena"
+"radius" "96"
 }

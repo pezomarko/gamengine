@@ -16,7 +16,7 @@ use gm_hub_proto::player::{
 };
 use gm_hub_proto::protocol::{
     CharacterId, HubError, ItemSummary, SessionId, TRADE_CANCELLED, TRADE_COMMITTED, TRADE_OPEN,
-    TradeOffer,
+    TradeFault, TradeOffer,
 };
 use gm_net::control::FromClient;
 use gm_words::{P, W, count, num, say, w};
@@ -139,6 +139,7 @@ struct Shown {
     version: i32,
     wait_ms: u32,
     together: bool,
+    failed: Option<TradeFault>,
     mine: TradeOffer,
     theirs: TradeOffer,
 }

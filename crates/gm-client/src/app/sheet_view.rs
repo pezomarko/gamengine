@@ -27,11 +27,14 @@ pub(super) fn sheet_frame<C: ui::Canvas>(
 ) -> SheetOut {
     let cells = skill_cells(o, facts.manifest, facts.hands);
     // Where the tracker points, and how far: said on the stage's row past "here".
-    let way = hud_view::way_now(o, facts.marks)
-        .and_then(|(stage, far)| Some((stage, far.filter(|far| *far > hud_view::HERE_UNITS)?)));
+    let way =
+        hud_view::way_now(o, facts.marks).and_then(|(stage, goal)| Some((stage, goal?.far()?)));
     let (Some(c), Some(pack)) = (&o.client, &o.pack) else {
         return SheetOut::default();
     };
+    let lost: Vec<_> = pack.stages.iter().map(|s| o.stage_gone(pack, s)).collect();
+    let on = |stage: &str| pack.stages.iter().position(|s| s.key == stage);
+    let way = way.filter(|(stage, _)| on(stage).is_some_and(|i| lost[i].is_none()));
     let view = SheetView {
         pack,
         described: match facts.hub_pack {
@@ -48,9 +51,11 @@ pub(super) fn sheet_frame<C: ui::Canvas>(
         costume: o.zone_name == "arena",
         hands: facts.hands,
         cells: &cells,
+        lent: o.practice.state.as_ref().and_then(crate::rack::lent_name),
         gear: facts.gear,
         zone: &o.zone_name,
         goal: way.as_ref().map(|(stage, far)| (stage.as_str(), *far)),
+        lost: &lost,
         ways: true,
         dock: facts.dock,
         now: Instant::now(),
@@ -77,8 +82,8 @@ fn skill_cells(
                     .and_then(|m| m.template(&cell.ability))
                     .and_then(|t| t.icon.clone()),
                 _ => manifest
-                    .and_then(|m| m.ability(&cell.ability))
-                    .and_then(|a| a.icon.clone()),
+                    .and_then(|m| crate::goods::ability_picture(m, &cell.ability))
+                    .map(str::to_string),
             };
             // (A locked cell whose ability is not known yet, the signature before the
             // Rite, has no key of the pack's.)
@@ -137,6 +142,7 @@ impl App {
         self.screens.menu = None;
         self.screens.smithy = None;
         self.screens.forge = None;
+        self.screens.rack = None;
         self.screens.people = None;
         self.screens.journey = None;
         self.screens.close_gm();

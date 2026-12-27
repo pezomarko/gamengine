@@ -89,10 +89,14 @@ pub enum Status {
     Cleanse = 18,
     /// Instant, never stored: removes every dispellable boon.
     Dispel = 19,
+    /// Damage a second, a layer each, that does not pass by itself in any fight's time: a
+    /// shrine washes it off (START.md 5, the Antechamber), and so does a person's cleanse; a
+    /// lent or hired companion's does not.
+    Venom = 20,
 }
 
 impl Status {
-    pub const ALL: [Status; 20] = [
+    pub const ALL: [Status; 21] = [
         Status::Slow,
         Status::Haste,
         Status::Root,
@@ -113,6 +117,7 @@ impl Status {
         Status::Fury,
         Status::Cleanse,
         Status::Dispel,
+        Status::Venom,
     ];
 
     pub const fn from_index(i: u8) -> Option<Status> {
@@ -149,12 +154,19 @@ impl Status {
             Status::Fury => "fury",
             Status::Cleanse => "cleanse",
             Status::Dispel => "dispel",
+            Status::Venom => "venom",
         }
     }
 
-    /// Stagger and Shock durations are not scaled by the defender (MATRIX.md 8).
+    /// Stagger and Shock durations are not scaled by the defender (MATRIX.md 8); venom has
+    /// none to scale: it stays till it is washed off.
     pub const fn fixed_duration(self) -> bool {
-        matches!(self, Status::Stagger | Status::Shock)
+        matches!(self, Status::Stagger | Status::Shock | Status::Venom)
+    }
+
+    /// It has no time of its own: it stays until it is washed off (START.md 5).
+    pub const fn lingers(self) -> bool {
+        matches!(self, Status::Venom)
     }
 
     /// The element whose status this is (GEAR.md 6, MATRIX.md 5): what a catalyst of that
@@ -196,6 +208,7 @@ impl Status {
             "fury" => Status::Fury,
             "cleanse" => Status::Cleanse,
             "dispel" => Status::Dispel,
+            "venom" => Status::Venom,
             _ => return None,
         })
     }
@@ -452,6 +465,15 @@ pub struct Projectile {
     pub count: u8,
     pub on_hit: Vec<Trigger>,
     pub on_expire: Vec<Trigger>,
+}
+
+impl Projectile {
+    /// The bolt as the First Person style lets it go (MODES.md 15.1): from the eye, so that
+    /// what the sight is on is what it meets (and near the eye as thin as the sight:
+    /// [`crate::sim::aim::sight_radius`]). All the rest of it stays its own.
+    pub fn along_the_sight(&mut self) {
+        self.spawn = Origin::SelfEyes;
+    }
 }
 
 /// What a projectile hit or expiry triggers (VOCABULARY.md 5.2): a status on the entity hit

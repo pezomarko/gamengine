@@ -3,13 +3,16 @@
 //! by the shape of its abilities without hitting its friends.
 
 use glam::Vec3;
-use gm_core::geom::closest_point_on_segment;
+use gm_core::collide::Aabb;
+use gm_core::geom::{closest_point_on_segment, segment_segment_distance_sq};
 use gm_core::movement::yaw_vectors;
 use gm_core::rng::Rng;
 use gm_core::sim::{Input, anim, buttons, tick_delta};
 use gm_core::tick::Tick;
-use gm_core::vocab::{EntityId, Status};
+use gm_core::trial::Round;
+use gm_core::vocab::{EntityId, MoveKind, Status, Verb};
 
+use crate::courtesy::Courtesy;
 use crate::kit::{GuardPlan, KitPlan, Use};
 use crate::nav::Navigator;
 use crate::sense::{Body, Senses};
@@ -25,12 +28,32 @@ const THREAT_REACH: f32 = 130.0;
 /// A shield that waits for an opening swings into the target's guard after this long: two
 /// shields face to face would wait for ever.
 const PATIENCE_MS: u32 = 2000;
+/// The room a shot wants beside a friend: how far past its target, how wide at the hand,
+/// and how much wider a unit of the way. (180, 20 and 0.07 until 2026-12-25: with a
+/// commander and a tank at one foe there was no line at all, and a caster did half of what
+/// she did for one who stayed away.)
+const BEYOND: f32 = 100.0;
+const CLEARANCE: f32 = 12.0;
+const SPREADS: f32 = 0.045;
+/// How far from the foe a tank that only holds the line stands: in its reach.
+const LINE: f32 = 48.0;
+/// A companion this near the way between its commander and the foe he faces is on it: half a
+/// body, half his blow's width, and a hand.
+const LANE: f32 = 34.0;
+const BESIDE_A_BLOW: f32 = 8.0;
+const BEFORE_A_BLOW: f32 = 10.0;
+const PACE_IN_A_BLOW: f32 = 0.5;
+const AFTER_A_RUSH: f32 = 24.0;
 
 /// How to fight one target.
 pub struct Engage<'a> {
     pub target: &'a Body,
     /// Fight only within this radius of the point (a `Hold` order, a creature's leash).
     pub tether: Option<(Vec3, f32)>,
+    /// The room it keeps to (a creature of the journey's, COMPANIONS.md 9.4): it goes no
+    /// further than the edge of these boxes, and from outside back to its post. Empty:
+    /// anywhere.
+    pub within: &'a [Aabb],
     /// Work round to the target's back instead of standing in its face.
     pub flank: bool,
     /// The distance to keep when the kit shoots; 0 fights in reach.
@@ -38,6 +61,8 @@ pub struct Engage<'a> {
     /// Whom to put far-reaching areas on instead of the target (a creature's telegraphs go
     /// to the back line as well as to whoever is in its face).
     pub artillery: Option<&'a Body>,
+    /// The commander's line, from him to the foe he faces: no companion comes to rest on it.
+    pub lane: Option<(Vec3, Vec3)>,
     /// Who must not be hit, and who may hit us.
     pub ally: &'a dyn Fn(&Body) -> bool,
     pub hostile: &'a dyn Fn(&Body) -> bool,
@@ -59,6 +84,8 @@ struct Frame {
 const AMBLE_SECS: f32 = 0.12;
 /// And looks where it goes to so many degrees: a way that wanders by less turns nobody.
 const LOOKS_ALONG_DEG: f32 = 4.0;
+/// While it goes at this part of its speed at least (a walk to a place is at 0.3 or more).
+const LOOKS_FROM: f32 = 0.25;
 /// Standing (`stand`), it turns so fast at most, and takes this long over a turn.
 const STAND_TURN_DEG_S: f32 = 240.0;
 const STAND_TURN_SECS: f32 = 0.2;
@@ -90,6 +117,8 @@ pub struct Fighter {
     /// Line of sight to a body, as last looked at.
     los: Option<(EntityId, Tick, bool)>,
     guard_until: Tick,
+    /// How much earlier than it would it presses a parry, in ms: what it was told (`minds`).
+    earlier: i32,
     /// Since when the shield has waited for an opening.
     waiting: Option<Tick>,
     /// The body being walked round, on which side (1 = to its right), and until when that
@@ -99,12 +128,44 @@ pub struct Fighter {
     /// person with a bow does (a player's stand-in: `raider`). A companion or a creature
     /// steps aside at random instead: their fights are balanced as they are.
     pub lanes: bool,
+    pub careful: bool,
     /// The side it is walking to such a place on, and until when that choice stands.
     lane: Option<(f32, Tick)>,
     /// Health, per mille, under which an ally is thrown the mending dart: 800 for a
     /// companion, which has a fight of its own to mind; more for somebody who does nothing
     /// but mend.
     pub mends_below: u16,
+    /// Whom it goes round, and whose picture it keeps out of: a companion's commander.
+    pub courtesy: Courtesy,
+}
+
+/// A creature that keeps to a room stops this short of its edge.
+const EDGE: f32 = 24.0;
+
+/// How deep in one of `rooms` a point is, by their floor plans: how far from the nearest
+/// edge; less than nothing: how far outside.
+pub(crate) fn deep_in(rooms: &[Aabb], at: Vec3) -> f32 {
+    let along = |b: &Aabb, k: usize| (at[k] - b.mins[k]).min(b.maxs[k] - at[k]);
+    let depths = rooms.iter().map(|b| along(b, 0).min(along(b, 1)));
+    depths.fold(f32::NEG_INFINITY, f32::max)
+}
+
+/// The part of `wish` that does not lead a body at `me` out of its rooms: at their edge it
+/// goes along it. `None`: it is outside.
+fn held_in(rooms: &[Aabb], me: Vec3, wish: Vec3) -> Option<Vec3> {
+    let deep = deep_in(rooms, me);
+    if deep < 0.0 {
+        return None;
+    }
+    let keep = |way: Vec3| {
+        let there = deep_in(rooms, me + way.normalize_or_zero() * 8.0);
+        if there >= deep.min(EDGE) {
+            way
+        } else {
+            Vec3::ZERO
+        }
+    };
+    Some(keep(Vec3::X * wish.x) + keep(Vec3::Y * wish.y))
 }
 
 /// Yaw and pitch that look from `eye` at `point` (positive pitch looks down).
@@ -147,11 +208,14 @@ impl Fighter {
             error: (0.0, 0.0),
             los: None,
             guard_until: 0,
+            earlier: 0,
             waiting: None,
             round: None,
             lanes: false,
+            careful: false,
             lane: None,
             mends_below: 800,
+            courtesy: Courtesy::default(),
         }
     }
 
@@ -357,16 +421,28 @@ impl Fighter {
         to: Vec3,
         skip: EntityId,
         ally: &dyn Fn(&Body) -> bool,
+        flies: Option<f32>,
     ) -> bool {
         s.bodies.iter().any(|b| {
             if !b.alive || b.id == skip || b.id == s.id || !ally(b) {
                 return false;
             }
-            // The shot may miss: what stands behind the target counts as in the line too.
-            let beyond = to + (to - from).normalize_or_zero() * 180.0;
+            // The shot may miss: what stands behind the target counts as in the line too, and
+            // the line widens with the way by as much as an aim is off (`AIM_ERROR_DEG`).
+            let beyond = to + (to - from).normalize_or_zero() * BEYOND;
+            if let Some(speed) = flies {
+                let (radius, height) = b.frame.capsule();
+                let tall = Vec3::Z * (height * 0.5 - radius);
+                let along = (b.centre() - from).length();
+                return [0.0, along / speed].into_iter().any(|after| {
+                    let at = b.centre() + b.vel * after;
+                    let gap = segment_segment_distance_sq(from, beyond, at - tall, at + tall);
+                    gap.sqrt() < radius + CLEARANCE + along * SPREADS
+                });
+            }
             let near = closest_point_on_segment(from, beyond, b.centre());
             let along = (near - from).length();
-            (near - b.centre()).length() < b.radius() + 20.0 + along * 0.07
+            (near - b.centre()).length() < b.radius() + CLEARANCE + along * SPREADS
         })
     }
 
@@ -379,7 +455,11 @@ impl Fighter {
         t: &Body,
         ally: &dyn Fn(&Body) -> bool,
     ) -> Option<Vec3> {
-        if !Self::line_blocked(s, s.eye(), t.centre(), t.id, ally) {
+        let flies = match self.plan.shot() {
+            Some((_, Use::Shot { speed, .. })) if self.careful => Some(speed),
+            _ => None,
+        };
+        if !Self::line_blocked(s, s.eye(), t.centre(), t.id, ally, flies) {
             self.lane = None;
             return None;
         }
@@ -393,7 +473,7 @@ impl Fighter {
             (1..=5).map(|k| k as f32 * 14.0).find(|a| {
                 let p = to(side * a);
                 s.nav.walkable_line(s.world, me, p)
-                    && !Self::line_blocked(s, p + (s.eye() - me), t.centre(), t.id, ally)
+                    && !Self::line_blocked(s, p + (s.eye() - me), t.centre(), t.id, ally, flies)
             })
         };
         let kept = self
@@ -414,19 +494,109 @@ impl Fighter {
         Some(way.extend(0.0).normalize_or_zero())
     }
 
+    /// The way off the commander's line (`Engage::lane`), for one who stands on it between him
+    /// and his foe: across it, to the side it is on already, or to the other where that one is
+    /// shut. His blows wound his own (friendly fire is always on), and the mind that minds its
+    /// own line minds his too (B-48).
+    fn off_the_lane(s: &Senses<'_>, (from, to): (Vec3, Vec3)) -> Option<Vec3> {
+        let way = (to - from).truncate();
+        let long = way.length();
+        if long < 2.0 * LANE {
+            return None;
+        }
+        let way = way / long;
+        let me = s.pos();
+        let off = (me - from).truncate();
+        let along = off.dot(way);
+        let across = way.perp();
+        let beside = across.dot(off);
+        if along < LANE * 0.5 || along > long || beside.abs() >= LANE {
+            return None;
+        }
+        let near = if beside < 0.0 { -across } else { across };
+        [near, -near]
+            .into_iter()
+            .map(|out| out.extend(0.0))
+            .find(|out| s.nav.walkable_line(s.world, me, me + *out * (LANE + 8.0)))
+    }
+
+    fn would_cut(
+        s: &Senses<'_>,
+        (from, own): (Vec3, Vec3),
+        way: Vec3,
+        (reach, arc, windup): (f32, f32, Tick),
+        ally: &dyn Fn(&Body) -> bool,
+    ) -> bool {
+        let lands = windup as f32 * s.dt();
+        let way = way.truncate().normalize_or_zero();
+        s.bodies.iter().any(|b| {
+            if !b.alive || b.id == s.id || !ally(b) {
+                return false;
+            }
+            [0.0, lands * 0.5, lands].into_iter().any(|after| {
+                let to = (b.pos + b.vel * after - from - own * after).truncate();
+                let (d, wide) = (to.length(), b.radius() + BESIDE_A_BLOW);
+                if d <= wide {
+                    return true;
+                }
+                let off = way.dot(to / d).clamp(-1.0, 1.0).acos() - (wide / d).asin();
+                d - wide <= reach + BEFORE_A_BLOW && off.to_degrees() <= arc * 0.5
+            })
+        })
+    }
+
+    fn would_run_down(s: &Senses<'_>, slot: u8, t: &Body, ally: &dyn Fn(&Body) -> bool) -> bool {
+        let me = s.pos();
+        let to = (t.pos - me).truncate().extend(0.0);
+        let (mut goes, mut blow) = (to.length(), None);
+        for step in &s.sheet.kit.abilities[slot as usize].steps {
+            match &step.verb {
+                Verb::MoveSelf(m) => {
+                    if let MoveKind::Charge {
+                        speed, duration, ..
+                    } = m.kind
+                    {
+                        goes = goes.min(speed * duration as f32 * s.dt());
+                    }
+                }
+                Verb::MeleeArc(m) => {
+                    blow = Some((m.reach + AFTER_A_RUSH, m.arc_deg, step.at + m.timing.windup));
+                }
+                _ => {}
+            }
+        }
+        let Some(blow) = blow else { return false };
+        let way = to.normalize_or_zero();
+        let ends = me + way * goes;
+        let lands = blow.2 as f32 * s.dt();
+        let met = s.bodies.iter().any(|b| {
+            let met = |after: f32| {
+                let at = b.pos + b.vel * after;
+                let near = closest_point_on_segment(me, ends, at);
+                (near - at).truncate().length() < 2.0 * b.radius() + BESIDE_A_BLOW
+            };
+            b.alive && b.id != s.id && ally(b) && (met(0.0) || met(lands))
+        });
+        met || Self::would_cut(s, (ends, Vec3::ZERO), way, blow, ally)
+    }
+
     /// An ally inside the wedge a swing of `reach` and `arc` would sweep, with a margin for
     /// where it will be when the swing lands.
     fn wedge_blocked(
         &self,
         s: &Senses<'_>,
-        reach: f32,
-        arc: f32,
-        skip: EntityId,
+        (reach, arc, windup): (f32, f32, Tick),
+        t: &Body,
         ally: &dyn Fn(&Body) -> bool,
     ) -> bool {
+        if self.careful {
+            let own = s.me.mv.velocity * PACE_IN_A_BLOW;
+            let way = t.pos - s.pos();
+            return Self::would_cut(s, (s.pos(), own), way, (reach, arc, windup), ally);
+        }
         let (fwd, _) = yaw_vectors(self.yaw);
         s.bodies.iter().any(|b| {
-            if !b.alive || b.id == skip || b.id == s.id || !ally(b) {
+            if !b.alive || b.id == t.id || b.id == s.id || !ally(b) {
                 return false;
             }
             let to = (b.pos - s.pos()).truncate();
@@ -451,13 +621,15 @@ impl Fighter {
             self.yaw = (self.yaw + angle_diff(yaw, self.yaw).clamp(-max, max)).rem_euclid(360.0);
             self.pitch = (self.pitch + (pitch - self.pitch).clamp(-max, max)).clamp(-89.0, 89.0);
         }
+        let rests = f.aim.is_some() && f.wish.length() < 0.6;
+        let wish = self.courtesy.mind(s, f.wish, rests);
         let (fwd, right) = yaw_vectors(self.yaw);
         Input {
             buttons: f.buttons,
             yaw: self.yaw,
             pitch: self.pitch,
-            forward: f.wish.dot(fwd).clamp(-1.0, 1.0),
-            side: f.wish.dot(right).clamp(-1.0, 1.0),
+            forward: wish.dot(fwd).clamp(-1.0, 1.0),
+            side: wish.dot(right).clamp(-1.0, 1.0),
             ability: f.ability,
             held: 0,
             target: 0,
@@ -475,6 +647,41 @@ impl Fighter {
             f.wish = out;
         }
         self.finish(s, f)
+    }
+
+    /// Hold the line against `foe` for `commander` (COMPANIONS.md 9.2): up to it, a little to
+    /// the side of the way between the two, so that he sees it and gets at it; the guard up,
+    /// and no blow.
+    pub fn hold_the_line(&mut self, s: &Senses<'_>, foe: &Body, commander: &Body) -> Input {
+        let me = s.pos();
+        let way = (foe.pos - commander.pos).truncate().normalize_or_zero();
+        let across = Vec3::new(way.y, -way.x, 0.0);
+        let side = if (me - foe.pos).dot(across) < 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
+        let post = foe.pos + across * side * LINE - way.extend(0.0) * LINE * 0.25;
+        let mut input = if (post - me).truncate().length() > 20.0 {
+            self.go(s, post, 10.0).0
+        } else {
+            self.idle(s, Some(foe.centre()))
+        };
+        input.buttons &= !(buttons::PRIMARY | buttons::SECONDARY);
+        input.ability = 0;
+        if s.dist(foe) < LINE * 4.0 {
+            input.buttons |= self.guarding(s);
+        }
+        input
+    }
+
+    /// The guard's button, for one who does nothing but guard: a block is held; a parry is
+    /// pressed, again and again.
+    pub fn guarding(&self, s: &Senses<'_>) -> u16 {
+        match self.plan.guard {
+            GuardPlan::Parry { .. } if s.tick % s.ticks(700).max(1) >= 2 => 0,
+            _ => buttons::GUARD,
+        }
     }
 
     /// Sit, or stay seated (SKILLS.md 2): a standing body presses to sit; a seated one
@@ -591,8 +798,9 @@ impl Fighter {
                 self.gait + (wish - self.gait) * (1.0 - (-s.dt() / AMBLE_SECS).exp())
             }
         };
-        // (On its way round there is a moment without a way to look.)
-        if self.gait.length() > 0.1 {
+        // (On its way round there is a moment without a way to look; and one that hardly creeps
+        // to its place keeps looking where it looked.)
+        if self.gait.length() > LOOKS_FROM {
             let way = self.gait.y.atan2(self.gait.x).to_degrees();
             let off = angle_diff(way, self.yaw);
             let most = TURN_RATE_DEG_S * s.dt();
@@ -727,6 +935,10 @@ impl Fighter {
         {
             f.wish = way;
         }
+        if let Some(out) = e.lane.and_then(|lane| Self::off_the_lane(s, lane)) {
+            // (In reach it keeps in reach: round the foe, and not away from it.)
+            f.wish = (out + dir * 0.2).normalize_or_zero();
+        }
 
         // ---- the tether: a held post or a leash ----
         if let Some((post, radius)) = e.tether {
@@ -736,6 +948,14 @@ impl Fighter {
             } else if out > radius - 24.0 && f.wish.dot((me - post).normalize_or_zero()) > 0.0 {
                 f.wish = Vec3::ZERO;
             }
+        }
+
+        // ---- its room: to the edge and no further ----
+        if !e.within.is_empty() {
+            f.wish = match held_in(e.within, me, f.wish) {
+                Some(wish) => wish,
+                None => self.walk(s, e.tether.map_or(me, |(post, _)| post), 16.0),
+            };
         }
 
         // ---- what is coming ----
@@ -781,7 +1001,8 @@ impl Fighter {
                         .iter()
                         .find(|(id, _)| *id == th.id)
                         .map_or(0, |(_, at)| tick_delta(s.tick, *at));
-                    let due = windup.is_none_or(|w| since + s.ticks(110) as i32 >= w as i32);
+                    let ahead = s.ticks((110 + self.earlier) as u32) as i32;
+                    let due = windup.is_none_or(|w| since + ahead >= w as i32);
                     if due {
                         f.aim = Some(th.centre());
                         f.buttons |= Self::pulse(s, buttons::GUARD);
@@ -825,7 +1046,7 @@ impl Fighter {
                 }) => {
                     let (ey, ep) = self.error;
                     let p = lead(eye, t, speed, gravity);
-                    if Self::line_blocked(s, eye, p, t.id, e.ally) {
+                    if Self::line_blocked(s, eye, p, t.id, e.ally, self.careful.then_some(speed)) {
                         // A friend stepped into the line after the trigger was pulled: the
                         // shot goes over everybody's head instead.
                         f.aim = Some(eye + dir * 64.0 + Vec3::Z * 64.0);
@@ -839,6 +1060,13 @@ impl Fighter {
                 }
                 Some(Use::Aimed { .. }) => {
                     f.aim = Some(e.artillery.unwrap_or(t).feet() + Vec3::Z * 8.0)
+                }
+                Some(Use::Swing { reach, arc, windup }) if self.careful => {
+                    let next = me + f.wish * 24.0;
+                    let blow = (reach, arc, windup);
+                    if Self::would_cut(s, (next, Vec3::ZERO), t.pos - next, blow, e.ally) {
+                        f.wish = Vec3::ZERO;
+                    }
                 }
                 _ => {}
             }
@@ -856,16 +1084,23 @@ impl Fighter {
                 .count()
         };
         let my_id = s.id;
-        let near_allies = |centre: Vec3, radius: f32| {
+        let near = |centre: Vec3, radius: f32, who: &dyn Fn(&Body) -> bool| {
             s.bodies
                 .iter()
                 .filter(|b| {
                     b.alive
                         && b.id != my_id
-                        && (e.ally)(b)
+                        && who(b)
                         && (b.pos - centre).truncate().length() <= radius + b.radius() + 24.0
                 })
                 .count()
+        };
+        let careful = self.careful;
+        let near_allies = |centre: Vec3, radius: f32| near(centre, radius, e.ally);
+        let near_mates = |centre: Vec3, radius: f32| {
+            near(centre, radius, &|b| {
+                (e.ally)(b) && (!careful || b.party == s.party)
+            })
         };
         for (i, slot) in self.plan.actives.into_iter().enumerate().rev() {
             let Some((slot, use_)) = slot else { continue };
@@ -881,7 +1116,7 @@ impl Fighter {
                 Use::Burst {
                     radius,
                     harmful: false,
-                } => seen && d < 500.0 && near_allies(me, radius) >= 1 && !self.buffed(s, slot),
+                } => seen && d < 500.0 && near_mates(me, radius) >= 1 && !self.buffed(s, slot),
                 Use::Placed {
                     ahead,
                     radius,
@@ -916,12 +1151,19 @@ impl Fighter {
                     let p = lead(eye, t, speed, gravity);
                     seen && (140.0..800.0).contains(&d)
                         && self.aimed(eye, p, 5.0)
-                        && !Self::line_blocked(s, eye, p, t.id, e.ally)
+                        && !Self::line_blocked(
+                            s,
+                            eye,
+                            p,
+                            t.id,
+                            e.ally,
+                            self.careful.then_some(speed),
+                        )
                 }
-                Use::Swing { reach, arc, .. } => {
+                Use::Swing { reach, arc, windup } => {
                     d - t.radius() <= reach * 0.9
                         && self.aimed(eye, t.centre(), arc * 0.3)
-                        && !self.wedge_blocked(s, reach, arc, t.id, e.ally)
+                        && !self.wedge_blocked(s, (reach, arc, windup), t, e.ally)
                 }
                 Use::Closer => {
                     if keep_range {
@@ -930,6 +1172,7 @@ impl Fighter {
                     } else {
                         seen && (220.0..520.0).contains(&d)
                             && self.aimed(eye, t.centre(), 15.0)
+                            && !(self.careful && Self::would_run_down(s, slot, t, e.ally))
                             && {
                                 f.wish = dir;
                                 true
@@ -952,11 +1195,11 @@ impl Fighter {
                 return self.finish(s, f);
             }
         }
-        if let Some((slot, Use::Swing { reach, arc, .. })) = self.plan.swing()
+        if let Some((slot, Use::Swing { reach, arc, windup })) = self.plan.swing()
             && s.ready(slot)
             && d - t.radius() <= reach
             && self.aimed(eye, t.centre(), arc * 0.35)
-            && !self.wedge_blocked(s, reach, arc, t.id, e.ally)
+            && !self.wedge_blocked(s, (reach, arc, windup), t, e.ally)
         {
             f.buttons |= Self::pulse(s, KitPlan::button_for(slot));
             return self.finish(s, f);
@@ -970,7 +1213,7 @@ impl Fighter {
             let p = lead(eye, t, speed, gravity);
             f.aim = Some(p);
             if self.aimed(eye, p, 3.0) {
-                if Self::line_blocked(s, eye, p, t.id, e.ally) {
+                if Self::line_blocked(s, eye, p, t.id, e.ally, self.careful.then_some(speed)) {
                     // Step aside for a clear line rather than shoot a friend in the back.
                     f.wish = side * self.strafe;
                 } else {
@@ -985,6 +1228,64 @@ impl Fighter {
         self.finish(s, f)
     }
 
+    /// The Yard's teacher says why its parry did not turn his blow: the next one comes that much
+    /// earlier or later. (What it sees and what it presses are both late by the way to the
+    /// zone: on a slow one its first is too late, as anybody's is.)
+    pub fn minds(&mut self, late: bool) {
+        let more = if late { 60 } else { -60 };
+        self.earlier = (self.earlier + more).clamp(-60, 420);
+    }
+
+    /// One frame with the Yard's teacher (START.md 5), whose round asks for `asks`: a person's
+    /// stand-in does as it is told. It strikes him as anybody, its skill kept for when he asks
+    /// for it; told to turn a blow it stands before him, strikes no more (no guard comes up in
+    /// a swing) and guards, or steps back out of his reach with nothing to guard with; told to
+    /// use its skill it uses it.
+    pub fn learn(&mut self, s: &Senses<'_>, e: &Engage<'_>, asks: Round) -> Input {
+        if asks == Round::Strike {
+            // (Out of the plan, not off the input: a frame that goes to a skill has no blow.)
+            let skills = std::mem::take(&mut self.plan.actives);
+            let input = self.fight(s, e);
+            self.plan.actives = skills;
+            return input;
+        }
+        let before_him = Engage {
+            tether: None,
+            flank: false,
+            range: 0.0,
+            ..*e
+        };
+        let mut input = self.fight(s, &before_him);
+        input.buttons &= !(buttons::PRIMARY | buttons::SECONDARY);
+        input.ability = 0;
+        match asks {
+            Round::Turn if matches!(self.plan.guard, GuardPlan::None) => {
+                let shown = matches!(e.target.anim, anim::WINDUP | anim::SWING);
+                if shown && s.dist(e.target) < THREAT_REACH + 40.0 {
+                    // (With a wall behind it: aside, where there is room.)
+                    let (fwd, right) = yaw_vectors(input.yaw);
+                    let me = s.pos();
+                    let free = |way: Vec3| s.nav.walkable_line(s.world, me, me + way * 96.0);
+                    (input.forward, input.side) = match () {
+                        _ if free(-fwd) => (-1.0, 0.0),
+                        _ if free(right) => (0.0, 1.0),
+                        _ => (0.0, -1.0),
+                    };
+                }
+            }
+            Round::Skill => {
+                let free = s.me.script.is_none() && s.me.guard == gm_core::sim::GuardState::None;
+                // (Pressed again now and then: one that is cooling, or is not paid for yet.)
+                if free && s.tick.is_multiple_of(s.ticks(250)) {
+                    input.buttons &= !buttons::GUARD;
+                    input.ability = 1;
+                }
+            }
+            _ => {}
+        }
+        input
+    }
+
     /// Whether the status a self-buff in `slot` gives is already on the mind.
     fn buffed(&self, s: &Senses<'_>, slot: u8) -> bool {
         use gm_core::vocab::Verb;
@@ -996,6 +1297,23 @@ impl Fighter {
                 Verb::AreaEffect(a) => a.effects.iter().any(|e| s.me.statuses.has(e.status)),
                 _ => false,
             })
+    }
+
+    /// Whether it has the MP for one more mending of any kind.
+    pub fn can_mend(&self, s: &Senses<'_>) -> bool {
+        let mends = |u: &Use| {
+            matches!(
+                u,
+                Use::Shot { mends: true, .. } | Use::Aimed { harmful: false, .. }
+            )
+        };
+        let slots = self.plan.actives.iter().chain([&self.plan.secondary]);
+        let mut costs = slots
+            .flatten()
+            .filter(|(_, u)| mends(u))
+            .filter_map(|(slot, _)| s.sheet.kit.abilities.get(*slot as usize))
+            .map(|ab| gm_core::sim::cost_of(s.sheet, ab).1);
+        costs.any(|focus| s.me.focus >= focus)
     }
 
     /// A healing circle at the mind's own feet, when the kit has one ready: look down, cast.
@@ -1027,6 +1345,15 @@ impl Fighter {
         Some(self.finish(s, f))
     }
 
+    /// Up to `ally` until it stands beside him. (Its commander it goes round otherwise, with
+    /// more room than that: `Courtesy`; for this frame it does not, or it would circle him.)
+    fn up_to(&mut self, s: &Senses<'_>, ally: &Body) -> Vec3 {
+        if self.courtesy.to == Some(ally.id) {
+            self.courtesy.to = None;
+        }
+        self.walk(s, ally.pos, 44.0)
+    }
+
     /// One frame of healing `ally` (COMPANIONS.md 4): keep it in sight and in range, stay out
     /// of the nearest hostile's reach, mend it; a circle when it is badly hurt.
     pub fn mend(&mut self, s: &Senses<'_>, ally: &Body, hostile: &dyn Fn(&Body) -> bool) -> Input {
@@ -1051,7 +1378,13 @@ impl Fighter {
         {
             f.wish = (me - h.pos).truncate().extend(0.0).normalize_or_zero();
         } else if !seen || d > 420.0 {
-            f.wish = self.walk(s, ally.pos, 200.0);
+            // (Behind a pillar at arm's length he is no more in sight than across the room: who
+            // stopped 200 units short of him there stood and "healed" till he walked off, B-12.)
+            f.wish = if seen {
+                self.walk(s, ally.pos, 200.0)
+            } else {
+                self.up_to(s, ally)
+            };
         }
         if let Some(out) = self.flee_areas(s) {
             f.wish = out;
@@ -1124,8 +1457,14 @@ impl Fighter {
                         < b.radius() + 10.0
             });
             if blocked {
-                let dir = (ally.pos - me).truncate().extend(0.0).normalize_or_zero();
-                f.wish = Vec3::new(dir.y, -dir.x, 0.0) * self.strafe;
+                // Round to where the line is clear; with no such place near, up to him.
+                // (A step aside, always to the same side, ended at a wall: the healer stood
+                // there and "healed" for a minute and a half, 2026-12-25.)
+                let anybody = |b: &Body| b.id != s.id;
+                f.wish = match self.walk_clear(s, ally, &anybody) {
+                    Some(way) => way,
+                    None => self.up_to(s, ally),
+                };
             } else if self.aimed(eye, p, 2.5) {
                 f.buttons |= Self::pulse(s, buttons::SECONDARY);
             }

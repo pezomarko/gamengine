@@ -17,12 +17,12 @@ use gm_core::vocab::ArchetypeFrame;
 use crate::protocol::{
     BuildChoice, CharacterId, CharacterSummary, CraftTemplate, EconOp, EconReply, HubError,
     HubRequest, HubResponse, ItemId, ItemSummary, ListingSummary, ModelId, NameAnswer, SessionId,
-    TradeOffer, Ware, ZoneId, ZoneSummary, ZoneTicket,
+    TradeFault, TradeOffer, Ware, ZoneId, ZoneSummary, ZoneTicket,
 };
 
 /// The version of the players' messages; any change to them, or to a type they carry, is
 /// a new one.
-pub const PLAYER_VERSION: u8 = 18;
+pub const PLAYER_VERSION: u8 = 22;
 
 /// What a stream that speaks the players' messages begins with: the empty frame, then
 /// the version in a frame of its own.
@@ -91,6 +91,12 @@ pub enum PlayerRequest {
     NameFree {
         session: SessionId,
         name: String,
+    },
+    /// Play this character here: whoever plays it now is sent away (`HubRequest::PlayHere`).
+    /// Answered `Ok`. v19.
+    PlayHere {
+        session: SessionId,
+        character: CharacterId,
     },
 }
 
@@ -227,6 +233,7 @@ pub enum PlayerEconReply {
         wait_ms: u32,
         with: String,
         together: bool,
+        failed: Option<TradeFault>,
         mine: TradeOffer,
         theirs: TradeOffer,
     },
@@ -354,6 +361,7 @@ impl TryFrom<EconReply> for PlayerEconReply {
                 wait_ms,
                 with,
                 together,
+                failed,
                 mine,
                 theirs,
             } => PlayerEconReply::TradeView {
@@ -362,6 +370,7 @@ impl TryFrom<EconReply> for PlayerEconReply {
                 wait_ms,
                 with,
                 together,
+                failed,
                 mine,
                 theirs,
             },
@@ -473,6 +482,9 @@ impl From<PlayerRequest> for HubRequest {
                 op: op.into(),
             },
             PlayerRequest::NameFree { session, name } => HubRequest::NameFree { session, name },
+            PlayerRequest::PlayHere { session, character } => {
+                HubRequest::PlayHere { session, character }
+            }
         }
     }
 }

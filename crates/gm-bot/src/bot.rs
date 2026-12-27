@@ -23,10 +23,11 @@ use tracing::{debug, info};
 
 use crate::brain::{Behaviour, Brain, View, counter_pick, dominant_enemy_aspects};
 use crate::journey::Newcomer;
+use crate::lure::Lure;
 use crate::raid::{Raid, flood};
 use crate::stroll::Stroll;
 use crate::walk::{Walker, Wanderer, Way};
-use crate::world::World;
+use crate::world::{Grid, World, land_grid};
 
 /// Counter-picking bots look at the enemy every this many seconds (after the first look).
 pub const COUNTER_PICK_PERIOD_S: u32 = 10;
@@ -123,6 +124,11 @@ pub struct BotReport {
     pub stalls_seen: usize,
     /// Ground covered, in world units (a bot that never moves is stuck).
     pub travelled: f32,
+    /// Where the zone put the body down when it came (its first snapshot: the position and
+    /// the yaw the client is placed with), and where it stood and faced when it left, as its
+    /// prediction had it (docs/WORLD.md 5: a return to land stands where it left).
+    pub arrived: Option<([f32; 3], f32)>,
+    pub left: Option<([f32; 3], f32)>,
     /// A raid leader's run (COMPANIONS.md 14): the most companions it commanded at once,
     /// how many of them were hired rather than lent, the orders it gave and the ones the
     /// zone refused, the encounters it was told were cleared (name, seconds) and reset,
@@ -152,6 +158,8 @@ pub struct BotReport {
     /// once; and every word of the zone's about creatures on their way back.
     pub held_at: Vec<String>,
     pub returning: Vec<Option<gm_net::control::Returning>>,
+    /// What one that ran from its fight saw (`Behaviour::Lure`).
+    pub lure: Option<crate::lure::LureReport>,
     pub raid_done: bool,
     /// The zone took this bot's report (ANTICHEAT.md 5).
     pub report_accepted: bool,
@@ -163,6 +171,8 @@ pub struct BotReport {
     /// Bodies the zone announced as creatures, and the most seen with their health.
     pub creatures_announced: usize,
     pub creature_health_seen: usize,
+    /// The state of every door and chest of the map as it left (START.md 5, "Doors").
+    pub fixtures: Vec<u8>,
     /// A newcomer's stages in this zone (`Behaviour::Journey`).
     pub journey: Option<crate::journey::JourneyReport>,
     /// A walk along a way of a land (`Behaviour::Walk`).
@@ -171,6 +181,10 @@ pub struct BotReport {
     /// for somebody in the way.
     pub wander_refused: u32,
     pub wander_stood: u32,
+    /// What the zone handed it or asked of it that a walk across the land never brings: a
+    /// travel ticket, a travel refused, a scene, a kick (scripts/check-world-walk.sh: no
+    /// travel card, no handoff, no prompt), each in a few words, in the order it came.
+    pub asked: Vec<String>,
 }
 
 /// How a walk along a way went (docs/WORLD.md 5).
@@ -194,6 +208,16 @@ pub struct WalkReport {
     /// walked it last (a walk's end; a patrol's turning point).
     pub end: [f32; 3],
     pub to_end: f32,
+    /// The least ground it covered in any five seconds on its first leg (its own steps, a
+    /// correction not counted), units, and how far along the way that stretch began.
+    pub ground_5s: f32,
+    pub ground_5s_along: f32,
+    /// The zone a player would be told he is in (`walk::zone_said`), read every quarter of
+    /// a second of its first leg: each zone it was told, with the second it was told it.
+    pub zones: Vec<(f32, String)>,
+    /// How fast its body runs, units a second (its sheet's: (280 + 2 agility) times its
+    /// frame's mobility, and what it wears): what a stall is measured against.
+    pub run_speed: f32,
 }
 
 impl BotReport {
@@ -324,11 +348,15 @@ struct BotRun {
     say: Option<(String, u32)>,
     current_build: String,
     client: ClientState,
+    /// The zone has said the states of the map's doors and chests.
+    fixtures_told: bool,
     brain: Brain,
     aimer: crate::aim::Aimer,
     reported: bool,
     /// A raid leader thinks with `gm_ai` instead: the nav grid is flooded here, once.
     raid: Option<Raid>,
+    /// One that runs from its fight: beside the raid, from its first word of its journey on.
+    lure: Option<Lure>,
     /// The places of the rooms shut to it, in the order of the prediction's walls; and the
     /// ticks it has stood before one of them on end.
     wards: Vec<String>,
@@ -341,8 +369,9 @@ struct BotRun {
     /// The market's tiles; a vendor walks to its tile, a taken tile sends it to the next.
     tiles: Vec<glam::Vec3>,
     stall_tile: Option<u32>,
-    /// A vendor's way to its tile: it may arrive with houses between (the town's Yard).
-    way: Option<(gm_ai::NavGrid, gm_ai::Navigator)>,
+    /// A vendor's way to its tile: it may arrive with houses between (the town's Yard), by
+    /// a map's grid or a land's tiles.
+    way: Option<(Grid, gm_ai::Navigator)>,
     /// A stroller's legs.
     stroll: Option<Stroll>,
     /// On land: a walker's way (taken at its first place), and a wanderer's legs; the walk's
@@ -350,6 +379,12 @@ struct BotRun {
     walker: Option<(usize, Walker)>,
     walk_trail: Vec<f32>,
     walk_secs: Option<f32>,
+    /// The ground it had covered at each tick of its first leg (beside `walk_trail`); the
+    /// zone it was told it is in, and each one with its second; the tick a leg was done.
+    walk_ground: Vec<f32>,
+    zone_said: String,
+    zone_trail: Vec<(f32, String)>,
+    leg_done_at: Option<u32>,
     wanderer: Option<Wanderer>,
     /// Where the stalls of the market stand, by id (the roster at the join, then each one
     /// opened or closed): a vendor whose stall stands from before walks to it, and one
@@ -408,24 +443,23 @@ impl BotRun {
             other => anyhow::bail!("unexpected handshake message {other:?}"),
         };
         let world: World = load_map(&map_name)?.into();
-        // On land a bot walks, wanders or fights where it stands: what thinks with a map's
-        // posts, market and journey needs a map (docs/WORLD.md 7: minds on land are
-        // navigation's).
+        // On land a bot walks, wanders, strolls, keeps a stall, plays a newcomer's journey or
+        // fights where it stands: what thinks with a map's rooms needs a map (docs/WORLD.md 7:
+        // minds on land are navigation's). A keeper of a stall (`stall_tile`) walks to the
+        // land's market by its tiles as on a map, and does not stroll; a stroller walks legs
+        // about where it arrived by the same tiles; a newcomer plays the land's places and
+        // walks its tiles (docs/WORLD.md 16, "The journey on land").
         let on_map = matches!(world, World::Map(_));
         if !on_map
-            && (cfg.stall_tile.is_some()
-                || matches!(
-                    cfg.behaviour,
-                    Behaviour::Stroll
-                        | Behaviour::Raid
-                        | Behaviour::Yard
-                        | Behaviour::Journey
-                        | Behaviour::Test
-                        | Behaviour::Dash
-                        | Behaviour::First
-                        | Behaviour::Stands
-                        | Behaviour::Sips
-                ))
+            && matches!(
+                cfg.behaviour,
+                Behaviour::Raid
+                    | Behaviour::Dash
+                    | Behaviour::First
+                    | Behaviour::Stands
+                    | Behaviour::Sips
+                    | Behaviour::Lure
+            )
         {
             anyhow::bail!(
                 "{:?} needs a map: on land a bot walks or wanders",
@@ -451,30 +485,46 @@ impl BotRun {
             other => anyhow::bail!("expected Content, got {other:?}"),
         };
         let rate = TickRate::new(hz as u32);
-        let newcomer = matches!(cfg.behaviour, Behaviour::Journey | Behaviour::Test)
-            .then_some(map)
-            .flatten()
-            .map(|map| {
-                let mut n = Newcomer::new(map, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
-                n.tester = (cfg.behaviour == Behaviour::Test).then(Default::default);
-                // (One with nothing left to do here is gone before its first snapshot.)
-                n.report.came_as = crate::tester::word_of(&own);
-                n.report.left_as.clone_from(&n.report.came_as);
-                n
-            });
+        let new = matches!(
+            cfg.behaviour,
+            Behaviour::Journey | Behaviour::Home | Behaviour::Test | Behaviour::Yard
+        );
+        let newcomer = new.then(|| {
+            let mut n = Newcomer::new(&world, &map_name, &pack, worn.locked, cfg.seed, rate.hz());
+            if let Some(to) = &cfg.travel_to {
+                n.walk_to_door(&world, to);
+            }
+            n.tester = (cfg.behaviour == Behaviour::Test).then(Default::default);
+            if cfg.behaviour == Behaviour::Yard {
+                n.pass_the_rack();
+            }
+            n.stays = cfg.behaviour == Behaviour::Home;
+            // (One with nothing left to do here is gone before its first snapshot.)
+            n.report.came_as = crate::tester::word_of(&own);
+            n.report.left_as.clone_from(&n.report.came_as);
+            n
+        });
         info!(name = %cfg.name, entity, hz, team, "bot joined");
         let say = cfg
             .say
             .as_ref()
             .map(|(line, secs)| (line.clone(), ((secs * hz as f32).round() as u32).max(1)));
         let current_build = build_name(&pack, &own);
-        let client = ClientState::new(entity, rate, Sheet::wearing(own, worn.clone(), &pack, team));
+        let mut client =
+            ClientState::new(entity, rate, Sheet::wearing(own, worn.clone(), &pack, team));
+        // The map's doors and chests (START.md 5, "Doors"): the prediction's walls, and the
+        // raider's errands; the zone says their states.
+        if let Some(map) = map {
+            let placed = gm_bsp::fixtures::placed(&map.fixtures(), &pack.fixtures);
+            client.set_fixtures(gm_core::fixture::Fixtures::new(placed, &pack.fixtures));
+        }
         let mut brain = Brain::new(cfg.seed, cfg.behaviour);
         brain.hz = rate.hz();
         let aimer = crate::aim::Aimer::new(cfg.aim, cfg.seed);
         let raid = match (cfg.behaviour, map) {
-            (Behaviour::Raid, Some(map)) => Some(Raid::new(map, cfg.seed)),
-            (Behaviour::Yard, Some(map)) => Some(Raid::of(map, cfg.seed, Some("yard"))),
+            (Behaviour::Raid | Behaviour::Lure, Some(map)) => {
+                Some(Raid::new(map, &pack.fixtures, cfg.seed))
+            }
             (
                 Behaviour::Dash | Behaviour::First | Behaviour::Stands | Behaviour::Sips,
                 Some(map),
@@ -489,7 +539,7 @@ impl BotRun {
                     Behaviour::Dash => fights.next_back(),
                     _ => fights.next(),
                 };
-                let mut raid = Raid::of(map, cfg.seed, one);
+                let mut raid = Raid::of(map, &pack.fixtures, cfg.seed, one);
                 if matches!(cfg.behaviour, Behaviour::Stands | Behaviour::Sips) {
                     // (It orders its squad in: that is no part of a fight, and a squad left
                     // to itself waits for its commander's first blow, COMPANIONS.md 9.2.)
@@ -503,25 +553,44 @@ impl BotRun {
             }
             _ => None,
         };
-        let tiles: Vec<glam::Vec3> = map
-            .map(|m| m.stall_grids())
-            .unwrap_or_default()
+        let tiles: Vec<glam::Vec3> = market_of(&world)
             .iter()
             .flat_map(|g| {
                 (0..g.rows).flat_map(move |row| {
                     (0..g.cols).filter_map(move |col| g.centre(g.base_x + col, g.base_y + row))
                 })
             })
+            // (On a land a tile is where a body standing on its ground is: the City's grid
+            // lies 40 units under the Great Market's paving, out of a way's reach.)
+            .map(|t| match world.land() {
+                Some(land) => land.world.ground_at(t.x, t.y).map_or(t, |g| {
+                    t.with_z(g.height - gm_core::trace::Hull::Player.mins().z)
+                }),
+                None => t,
+            })
             .collect();
-        let stall_tile = cfg.stall_tile.filter(|_| !tiles.is_empty());
+        // (A land's market named by a point is counted from its tile nearest that point.)
+        let from = world
+            .land()
+            .and_then(|land| land.market)
+            .and_then(|at| nearest_tile(&tiles, at))
+            .unwrap_or(0);
+        let stall_tile = cfg
+            .stall_tile
+            .filter(|_| !tiles.is_empty())
+            .map(|t| (from + t) % tiles.len() as u32);
         let strolls = cfg.behaviour == Behaviour::Stroll && stall_tile.is_none();
-        let stroll = strolls
-            .then_some(map)
-            .flatten()
-            .map(|map| Stroll::new(map, &pack, cfg.seed));
-        let way = stall_tile
-            .and(map)
-            .map(|map| (flood(map), Default::default()));
+        let stroll = strolls.then(|| match &world {
+            World::Map(map) => Stroll::new(map, &pack, cfg.seed),
+            World::Land(land) => Stroll::on_land(land, &pack, cfg.seed),
+        });
+        let way = stall_tile.map(|_| {
+            let grid = match &world {
+                World::Map(map) => Grid::Map(flood(map, &pack.fixtures)),
+                World::Land(land) => Grid::Land(Box::new(land_grid(land))),
+            };
+            (grid, Default::default())
+        });
         let wanderer = world
             .land()
             .filter(|_| cfg.behaviour == Behaviour::Wander)
@@ -530,7 +599,9 @@ impl BotRun {
             .get(1)
             .map_or(32.0, |t| (*t - tiles[0]).truncate().length() * 0.5);
         if let Some(t) = stall_tile {
-            brain.goal = Some(tiles[t as usize % tiles.len()]);
+            let tile = tiles[t as usize % tiles.len()];
+            brain.goal = Some(tile);
+            info!(name = %cfg.name, tile = t, x = tile.x, y = tile.y, "keeper's tile");
         }
         let report = BotReport {
             name: cfg.name.clone(),
@@ -554,10 +625,12 @@ impl BotRun {
             say,
             current_build,
             client,
+            fixtures_told: false,
             brain,
             aimer,
             reported: false,
             raid,
+            lure: None,
             wards: Vec::new(),
             held: 0,
             raid_done_at: None,
@@ -569,6 +642,10 @@ impl BotRun {
             walker: None,
             walk_trail: Vec::new(),
             walk_secs: None,
+            walk_ground: Vec::new(),
+            zone_said: String::new(),
+            zone_trail: Vec::new(),
+            leg_done_at: None,
             wanderer,
             stall_spots: Default::default(),
             near,
@@ -626,8 +703,26 @@ impl BotRun {
         if self.cfg.behaviour == Behaviour::Dash && self.held >= 5 * self.rate.hz() {
             return Flow::Stop;
         }
-        if self.newcomer.as_ref().is_some_and(|n| n.done()) {
+        // A leg of the world walk leaves two seconds after its end, its last word in.
+        if self
+            .leg_done_at
+            .is_some_and(|at| self.ticks >= at + 2 * self.rate.hz())
+        {
+            return Flow::Stop;
+        }
+        if self.newcomer.as_ref().is_some_and(Newcomer::leaves) {
             return self.move_on().await;
+        }
+        let arrived = self.ticks >= 3 * self.rate.hz();
+        if self.cfg.behaviour == Behaviour::Lure && self.lure.is_none() && arrived {
+            return Flow::Stop;
+        }
+        // At a door it asks as a player's `E` does; the ticket ends the run here.
+        if let Some(to) = self.lure.as_ref().and_then(Lure::asks)
+            && self.ticks.is_multiple_of(3 * self.rate.hz())
+        {
+            info!(name = %self.cfg.name, %to, "at the door, asking to travel");
+            let _ = control::send(&mut self.send, &FromClient::Travel(to.to_string())).await;
         }
         Flow::Go
     }
@@ -648,8 +743,8 @@ impl BotRun {
     /// What the body does this tick: the raid leader's mind, or the brain's.
     async fn think(&mut self, others: &[RenderEntity]) -> Input {
         if let Some(newcomer) = self.newcomer.as_mut() {
-            let map = self.world.map().expect("a newcomer is on a map");
-            let (input, say) = newcomer.think(&self.client, others, map, &self.pack, self.team);
+            let (input, say) =
+                newcomer.think(&self.client, others, &self.world, &self.pack, self.team);
             for msg in say {
                 self.report.orders += matches!(msg, FromClient::Order { .. }) as u32;
                 let _ = control::send(&mut self.send, &msg).await;
@@ -660,10 +755,18 @@ impl BotRun {
             return input;
         }
         let Some(raid) = self.raid.as_mut() else {
-            if let (Some((nav, navigator)), Some(goal)) = (self.way.as_mut(), self.brain.goal) {
+            if let (Some((grid, navigator)), Some(goal)) = (self.way.as_mut(), self.brain.goal) {
                 let (me, tick) = (self.client.mover.mv.origin, self.client.tick);
                 let hz = self.rate.hz();
-                let steer = navigator.steer(nav, self.world.collision(), me, goal, 12.0, tick, hz);
+                let shut = self.client.fixtures().solids_at(self.client.zone_tick());
+                let walled = gm_core::fixture::FixtureWorld {
+                    base: self.world.collision(),
+                    solids: &shut,
+                };
+                // (A land's tiles are built of the land alone: it has no doors.)
+                let steer = grid.walk(self.world.collision(), |nav, _| {
+                    navigator.steer(nav, &walled, me, goal, 12.0, tick, hz)
+                });
                 self.brain.toward = Some(steer.toward);
             }
             // (Before the first snapshot the body is still at the origin.)
@@ -696,6 +799,17 @@ impl BotRun {
                 .count(),
         );
         let map = self.world.map().expect("a raid is on a map");
+        if self.cfg.behaviour == Behaviour::Lure {
+            // (Where nothing is shut to it, or nothing left to fight, it only stands.)
+            let Some(lure) = self.lure.as_mut() else {
+                return Input::default();
+            };
+            let own = lure.think(&self.client, others, map, raid);
+            self.report.lure = Some(lure.report);
+            if let Some(input) = own {
+                return input;
+            }
+        }
         let (input, order) = raid.think(&self.client, others, map, &self.pack, self.team);
         if let Some(order) = order {
             // (A raid also washes: that is a word to the zone, and no order.)
@@ -741,7 +855,10 @@ impl BotRun {
                             d(&a.1).total_cmp(&d(&b.1))
                         })?;
                     let backward = land.patrol && self.cfg.seed % 2 == 1;
-                    let walker = Walker::new(&way, me, backward, land.patrol, land.lane);
+                    let mut walker = Walker::new(&way, me, backward, land.patrol, land.lane);
+                    if land.leg {
+                        walker.from_its_start();
+                    }
                     self.walker = Some((k, walker));
                 }
                 let near: Vec<glam::Vec3> = others
@@ -751,10 +868,28 @@ impl BotRun {
                     .collect();
                 let (_, walker) = self.walker.as_mut()?;
                 let step = walker.step(me, &near);
+                let hz = self.rate.hz();
                 if walker.ends == 0 {
+                    // What a player walking here would be told, every quarter second.
+                    if self
+                        .walk_trail
+                        .len()
+                        .is_multiple_of((hz as usize / 4).max(1))
+                        && let Some(zone) =
+                            crate::walk::zone_said(land.world.zones(), me.x, me.y, &self.zone_said)
+                        && zone != self.zone_said
+                    {
+                        self.zone_said = zone.to_string();
+                        let secs = self.walk_trail.len() as f32 / hz as f32;
+                        self.zone_trail.push((secs, zone.to_string()));
+                    }
                     self.walk_trail.push(walker.progress().0);
+                    self.walk_ground.push(self.report.travelled);
                 } else if self.walk_secs.is_none() {
-                    self.walk_secs = Some(self.walk_trail.len() as f32 / self.rate.hz() as f32);
+                    self.walk_secs = Some(self.walk_trail.len() as f32 / hz as f32);
+                }
+                if land.leg && walker.done() && self.leg_done_at.is_none() {
+                    self.leg_done_at = Some(self.ticks);
                 }
                 step
             }
@@ -788,6 +923,9 @@ impl BotRun {
             .fold(f32::MAX, f32::min);
         let (progress, length) = walker.progress();
         let end = self.client.mover.mv.origin;
+        let (ground_5s, from) =
+            crate::walk::slowest_window(&self.walk_ground, 5 * self.rate.hz() as usize)
+                .unwrap_or((0.0, 0));
         Some(WalkReport {
             way: *way,
             length,
@@ -799,6 +937,10 @@ impl BotRun {
             off: walker.off,
             end: end.to_array(),
             to_end: end.truncate().distance(walker.end_point()),
+            ground_5s,
+            ground_5s_along: trail.get(from).copied().unwrap_or(0.0),
+            zones: self.zone_trail.clone(),
+            run_speed: self.client.sheet.derived.max_speed,
         })
     }
 
@@ -860,6 +1002,9 @@ impl BotRun {
         } else {
             3 * hz
         };
+        // (Only once it stands: the zone reads where the body is when the ask arrives, and
+        // the ask outruns the steps that brought it there by the input's delay; one asked on
+        // the way in was refused, and sent the keeper on round the City's market.)
         if let Some(goal) = self.brain.goal
             && !self.report.stall_opened
             && self.stall_asked.is_none_or(|t| self.ticks - t > wait)
@@ -869,6 +1014,7 @@ impl BotRun {
                 .abs()
                 .max_element()
                 < 56.0
+            && self.client.mover.mv.velocity.truncate().length() < 24.0
         {
             self.stall_asked = Some(self.ticks);
             self.stall_answered = false;
@@ -950,6 +1096,15 @@ impl BotRun {
                 if let Err(e) = self.client.on_snapshot(self.world.collision(), &bytes) {
                     debug!(name = %self.cfg.name, "snapshot dropped: {e}");
                 }
+                // The way the zone put the body down: at its first snapshot (and at a
+                // respawn, which is not an arrival).
+                if let Some(yaw) = self.client.take_placed_yaw()
+                    && self.report.arrived.is_none()
+                {
+                    let at = self.client.mover.mv.origin.to_array();
+                    info!(name = %self.cfg.name, x = at[0], y = at[1], z = at[2], yaw, "arrived");
+                    self.report.arrived = Some((at, yaw));
+                }
                 Flow::Go
             }
             Err(e) => {
@@ -1005,6 +1160,23 @@ impl BotRun {
             }
             // Where the character stands on its journey (START.md 5): said in the log, so
             // that a stack's log shows the hub's reading reached a client.
+            FromZone::Fixtures(all) => {
+                let all: Vec<gm_core::fixture::Now> = all.iter().map(crate::raid::now).collect();
+                self.client.on_fixtures(&all);
+                self.fixtures_told = true;
+                // (The runner's line is a door: known once the zone has said their states.)
+                if self.cfg.behaviour == Behaviour::Lure
+                    && self.lure.is_none()
+                    && let (Some(raid), Some(map)) = (self.raid.as_mut(), self.world.map())
+                {
+                    let fixtures = self.client.fixtures();
+                    self.lure = Lure::new(map, &self.map_name, &self.pack, raid, fixtures);
+                }
+            }
+            FromZone::Fixture { index, now } => {
+                self.client
+                    .on_fixture(index as usize, crate::raid::now(&now));
+            }
             FromZone::Journey(journey) => {
                 info!(
                     entity = self.entity,
@@ -1023,6 +1195,15 @@ impl BotRun {
                 self.wards = order.wards.iter().map(|(_, place)| place.clone()).collect();
                 if let Some(raid) = self.raid_mut() {
                     raid.order = order;
+                }
+                if self.cfg.behaviour == Behaviour::Lure
+                    && self.lure.is_none()
+                    && let (Some(raid), Some(map)) = (self.raid.as_mut(), self.world.map())
+                {
+                    let fixtures = self.client.fixtures();
+                    if fixtures.is_empty() || self.fixtures_told {
+                        self.lure = Lure::new(map, &self.map_name, &self.pack, raid, fixtures);
+                    }
                 }
             }
             FromZone::Returning(news) => {
@@ -1064,12 +1245,24 @@ impl BotRun {
                 cert_der,
                 token,
                 web,
-            } => return self.on_travel_ticket(zone, addr, cert_der, token, web),
+            } => {
+                self.report.asked.push(format!("a travel ticket to {zone}"));
+                return self.on_travel_ticket(zone, addr, cert_der, token, web);
+            }
             FromZone::TravelRefused(reason) => {
                 info!(name = %self.cfg.name, "travel refused: {reason}");
+                self.report.asked.push(format!("travel refused: {reason}"));
+                // (Who stood at a door has its answer.)
+                if self.lure.is_some() {
+                    self.raid_done_at.get_or_insert(self.ticks);
+                }
+                if self.report.heard.len() < 32 {
+                    self.report.heard.push((0, reason));
+                }
             }
             FromZone::Kick(reason) => {
                 info!(name = %self.cfg.name, "kicked: {reason}");
+                self.report.asked.push(format!("kicked: {reason}"));
                 self.report.kicked = Some(reason);
                 return Flow::Stop;
             }
@@ -1085,6 +1278,16 @@ impl BotRun {
             FromZone::Party(names) => {
                 info!(name = %self.cfg.name, party = %names.join(","), "party");
                 self.report.party = names;
+            }
+            // A scene (docs/SCENES.md 4.6): a bot does not watch. It leaves the watching at
+            // once, so that a scene with nobody but bots in it is over the next tick and a
+            // gate's raid is not a scene longer for every chest and door. While one that
+            // others watch holds its body, its prediction holds too (the own record's flag).
+            FromZone::Scene(start) => {
+                info!(name = %self.cfg.name, scene = start.id, "a scene: left at once");
+                self.report.asked.push(format!("a scene {}", start.id));
+                let leave = FromClient::SceneLeave { id: start.id };
+                let _ = control::send(&mut self.send, &leave).await;
             }
             FromZone::Invited { from } => {
                 info!(name = %self.cfg.name, %from, "invited");
@@ -1160,6 +1363,9 @@ impl BotRun {
                 info!(name = %self.cfg.name, encounter = %name, ?state, "encounter");
                 if let Some(raid) = self.raid_mut() {
                     raid.news(&name, state);
+                }
+                if let (Some(lure), EncounterState::Engaged) = (self.lure.as_mut(), state) {
+                    lure.engaged(&name, self.client.tick);
                 }
                 match state {
                     EncounterState::Cleared { secs } => self.report.cleared.push((name, secs)),
@@ -1386,10 +1592,16 @@ impl BotRun {
         self.report.snapshots_arrived = stats.frame_rx.datagram;
         self.report.rtt_ms = self.conn.rtt().as_secs_f64() * 1000.0;
         self.report.final_health = self.client.own_health;
+        let fixtures = self.client.fixtures().now().iter();
+        self.report.fixtures = fixtures.map(|f| f.state).collect();
         self.report.final_build = self.current_build;
         self.report.stalls_seen = self.stalls_seen.len();
         self.report.own_model = self.own_model;
         self.report.journey = self.newcomer.take().map(Newcomer::finish);
+        if self.client.synced() {
+            let m = &self.client.mover;
+            self.report.left = Some((m.mv.origin.to_array(), m.yaw));
+        }
         let _ = control::send(&mut self.send, &FromClient::Bye).await;
         self.conn.close(0, b"done");
         // Give the Bye a moment to leave before the endpoint is dropped.
@@ -1404,6 +1616,47 @@ fn build_name(pack: &gm_core::build::ContentPack, b: &gm_core::build::Build) -> 
         .iter()
         .find(|nb| &nb.build == b)
         .map_or_else(|| "custom".to_string(), |nb| nb.name.clone())
+}
+
+/// The market a keeper of a stall walks to: every stall grid of a map; on land the one grid
+/// nearest to the point the land names for it (`--market X,Y`: the City's Great Market for
+/// the Fine Goods seller), else nearest to where newcomers arrive (its first `first` spawn,
+/// else its first spawn), so that a keeper of the first build keeps its stall on the
+/// valley's Green and not 3 km off in the City (docs/WORLD.md 16, "The journey on land").
+fn market_of(world: &World) -> Vec<gm_bsp::StallGrid> {
+    let land = match world {
+        World::Map(map) => return map.stall_grids(),
+        World::Land(land) => land,
+    };
+    let places = land.world.places();
+    let grids = gm_bsp::stall_grids_in(places);
+    let spawns = || {
+        places
+            .iter()
+            .filter(|e| matches!(e.classname(), "gm_spawn" | "info_player_start"))
+    };
+    let arrive = spawns()
+        .find(|e| e.f32("first").unwrap_or(0.0) != 0.0)
+        .or_else(|| spawns().next())
+        .and_then(|e| e.origin())
+        .map(|at| at.truncate());
+    let Some(at) = land.market.or(arrive) else {
+        return grids;
+    };
+    let far = |g: &gm_bsp::StallGrid| (g.origin.truncate() - at).length();
+    grids
+        .into_iter()
+        .min_by(|a, b| far(a).total_cmp(&far(b)))
+        .into_iter()
+        .collect()
+}
+
+/// The index of the tile of `tiles` nearest to `at`, on the floor.
+fn nearest_tile(tiles: &[glam::Vec3], at: glam::Vec2) -> Option<u32> {
+    let far = |t: &glam::Vec3| (t.truncate() - at).length();
+    (0..tiles.len())
+        .min_by(|a, b| far(&tiles[*a]).total_cmp(&far(&tiles[*b])))
+        .map(|k| k as u32)
 }
 
 /// The first tile from `from` on (round the market) that no stall of `spots` stands on,
@@ -1423,4 +1676,49 @@ fn free_tile(
                 .any(|s| (*s - tiles[k]).truncate().length() < near)
         })
         .map(|k| k as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::court;
+    use glam::Vec2;
+    use std::sync::Arc;
+
+    /// On a land of two markets (the court's beside the Green, and another far from where
+    /// newcomers arrive, as the City's Great Market is from the valley's Gateway): a keeper
+    /// keeps its stall in the one nearest the first spawns, or in the one the land names
+    /// (`--market X,Y`), from the tile nearest that point on.
+    #[test]
+    fn a_keeper_keeps_its_stall_in_the_market_its_land_names() {
+        let far = Vec2::new(400.0, 3800.0);
+        let mut source = court::source();
+        source.places += &format!(
+            "{{\n\"classname\" \"gm_stall_grid\"\n\"origin\" \"{} {} 100\"\n\"cols\" \"4\"\n\"rows\" \"4\"\n\"pitch\" \"64\"\n\"tile\" \"32\"\n\"angle\" \"0\"\n\"base_x\" \"0\"\n\"base_y\" \"0\"\n}}\n",
+            far.x, far.y
+        );
+        let dir = court::scratch("markets");
+        source.write(&dir).expect("the court of two markets");
+        let world = gm_land::LandDir::open(&dir).unwrap().world().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut land = crate::world::Land::new(world);
+        let first = market_of(&World::Land(Arc::new(crate::world::Land::new(
+            land.world.clone(),
+        ))));
+        assert_eq!(first.len(), 1);
+        assert!((first[0].origin.truncate() - court::STALLS).length() < 1.0);
+        let at = far + Vec2::new(64.0, 128.0);
+        land.market = Some(at);
+        let named = market_of(&World::Land(Arc::new(land)));
+        assert_eq!(named.len(), 1);
+        assert!((named[0].origin.truncate() - far).length() < 1.0);
+        let g = &named[0];
+        let tiles: Vec<glam::Vec3> = (0..g.rows)
+            .flat_map(|row| {
+                (0..g.cols).filter_map(move |col| g.centre(g.base_x + col, g.base_y + row))
+            })
+            .collect();
+        // Row 2, column 1: the tile under the point named.
+        assert_eq!(nearest_tile(&tiles, at), Some(9));
+    }
 }

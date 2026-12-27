@@ -1,0 +1,81 @@
+# The Soldier's reel in Classic (SOLDIER-KIT.md 4.2, 5): what differs from Action: the blows at a
+# target (Tab), the walk to range, the wedges and the crescents' floor ribbons from above, the Shield
+# Wall turned with the camera, Illusion Slash led at the target. After reel.conf's part 20
+# (`place SolClassic town -192,-1520,40 90`, station A: the middle dummy 208 u ahead); {EMAIL}
+# {PASSWORD} are SolClassic's. Run as reel.ui is. Not run.
+#
+# Keys in Classic: the Attack 1, the second move 2, the guard Shift, the body skill 3, the weapon
+# skill 4, the Signature 5.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 1.5
+
+# Classic's camera, 30 deg down (its default is 20; from 30 the wedges are seen nearer face on).
+step the dummies from above
+look 90 30
+pointer 4 4
+key Tab
+expect #hud.target says "Training Dummy"
+wait frames 3
+shot 30-before
+
+# The Sword at the target from 208 u: he walks until it is within 95 % of his reach, then presses.
+step the walk and the Sword
+press 1 0
+wait stance me windup 6
+shots 48 31-sword
+sleep 16
+
+# The chain by key 1 at the same target, each stage a burst from its own press (reel.ui's way). In
+# Classic a key pressed during a blow is held until the blow's script is over (the tester's run,
+# captures/soldier-before/BEFORE.md 3): the Backcut begins at the end of the Sword's recovery, the
+# burst from the press holds it. 16 s between blows, as reel.ui: the dummy's reset.
+step the Backcut
+press 1 0
+wait stance me recover 2
+press 1 0
+shots 60 32-backcut
+sleep 16
+
+step the Downcut
+press 1 0
+wait stance me recover 2
+press 1 0
+wait stance me windup 2
+wait stance me recover 2
+press 1 0
+shots 100 32-downcut
+sleep 16
+
+# The Shield Wall with the camera turned 90 deg to his left: the guard faces the camera's yaw, the
+# band shows it shut toward the camera's way and open toward the dummy.
+step the Shield Wall turned with the camera
+look 180 40
+wait frames 3
+press Shift 2
+wait frames 8
+shot 33-guard-turned
+sleep 1.5
+look 90 30
+wait frames 3
+
+# Illusion Slash at the target: back to 208 u (he walked in for the Sword), the lane led at the dummy.
+step Illusion Slash at the target
+hold S 0.5
+wait frames 10
+look 90 30
+wait frames 3
+press 4 0
+shots 64 34-illusion
+sleep 1
+quit

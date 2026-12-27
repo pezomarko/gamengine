@@ -9,8 +9,10 @@
 //! nothing here touches the GPU or the network.
 #![forbid(unsafe_code)]
 
+pub mod air;
 pub mod areas;
 pub mod entity;
+pub mod fixtures;
 mod forges;
 pub mod format;
 mod lightmap;
@@ -22,15 +24,18 @@ mod trace;
 // The map vocabulary the client and the tools read (docs/BUILDING.md, "Maps").
 pub mod atmosphere;
 pub mod marks;
+pub mod music;
 pub mod scenery;
 
 use std::path::Path;
 
 use glam::Vec3;
 
+pub use air::{AirArea, MapAir};
 pub use areas::{Area, Goal, Rack};
 pub use atmosphere::{Atmosphere, RoomFog};
 pub use entity::Entity;
+pub use fixtures::{FixturePost, MAX_FIXTURE_POSTS, fixture_posts_in};
 pub use forges::{ForgePost, MAX_FORGE_POSTS, forge_posts_in};
 pub use format::{
     BspError, Header, LUMP_CLIPNODES, LUMP_EDGES, LUMP_ENTITIES, LUMP_FACES, LUMP_LEAVES,
@@ -39,6 +44,7 @@ pub use format::{
 };
 pub use lightmap::{FaceLightmap, LightmapStats};
 pub use marks::{Camera, Flame, Sign, Stage, Travel};
+pub use music::{HolyPlace, MapMusic};
 pub use posts::{CreaturePost, MAX_CREATURE_POSTS, creature_posts_in, points_in};
 pub use rooms::{Room, needed_room, shut_rooms};
 pub use scenery::{PropPost, When};

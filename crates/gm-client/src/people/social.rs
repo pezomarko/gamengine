@@ -1,5 +1,8 @@
 use super::*;
 
+const TRADE_LINE: &str = "trade.";
+const INVITE_LINE: &str = "invited.";
+
 /// Names are told apart as the hub tells them apart.
 pub(super) fn same(a: &str, b: &str) -> bool {
     gm_hub_proto::names::skeleton(a) == gm_hub_proto::names::skeleton(b)
@@ -49,6 +52,21 @@ impl Social {
             };
             now.saturating_duration_since(a.at) < life
         });
+    }
+
+    pub fn line_of(from: &str, trade: bool) -> String {
+        let what = if trade { TRADE_LINE } else { INVITE_LINE };
+        format!("{what}{from}")
+    }
+
+    pub fn is_over(&self, line: &str) -> bool {
+        [(TRADE_LINE, true), (INVITE_LINE, false)]
+            .into_iter()
+            .filter_map(|(what, trade)| Some((line.strip_prefix(what)?, trade)))
+            .any(|(who, trade)| {
+                let waits = |a: &Ask| a.trade.is_some() == trade && same(&a.from, who);
+                !self.asks.iter().any(waits)
+            })
     }
 
     pub(super) fn answered(&mut self, from: &str, trade: bool) {

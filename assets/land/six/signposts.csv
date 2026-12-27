@@ -1,0 +1,12 @@
+zone,junction_x_m,junction_y_m,post_x_m,post_y_m,ground_u,arms (words key and angle)
+hm,-2925,3300,-2936.22,3295.75,9395,"place.quarry_hills 329.1; place.old_forest 284.9; place.standing_stones 116.6"
+of,-2247.3,30.4,-2245.22,42.22,1853,"place.city 349.8; place.broken_bridge 170.2; place.high_moor 101"
+of,-2550,60,-2550.47,71.99,2207,"place.city 1; place.broken_bridge 183.5; place.salt_marsh 264.2"
+sm,-2550,-2460,-2549.37,-2471.98,96,"place.old_forest 89.8; place.salt_works 182.9; place.river_mouth 3.1"
+rm,37.1,-2174.8,49.09,-2174.41,282,"place.city 91.7; place.harbour 272; place.salt_marsh 190.2"
+rm,60,-2475,48.14,-2476.84,282,"place.city 98.1; place.harbour 279.5; place.sea_cliffs 347.2"
+rm,240,-3090,229.38,-3095.59,80,"place.city 112.4; place.sea_bridge 303.1; place.lighthouse 314.5"
+sc,2850,-2700,2859.11,-2692.19,3317,"place.river_mouth 188.4; place.lake_country 130; place.beacon 311.2"
+lc,2280,15,2273.90,25.33,1057,"place.city 174.2; place.ferry_house 349.8; place.monastery_valley 66.9; place.sea_cliffs 260.5"
+lc,2196,-820,2184.00,-820.04,1182,"place.city 89.7; place.sea_cliffs 270.7; place.east_tunnel 317.6"
+lc,3585,-180,3574.12,-174.94,988,"place.east_tunnel 11.5; place.city 298.6"

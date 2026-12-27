@@ -32,6 +32,99 @@ pub struct Land {
     /// How far right of a way's line its walkers keep (48 units: a body and a half), so
     /// that two who meet on it pass each other.
     pub lane: f32,
+    /// The ground's kinds (its palette's indices) that are a road's
+    /// (`gm_nav::tiles::ROAD_KINDS`): a newcomer's ways pay less along them, as the minds'.
+    pub road_kinds: Vec<u8>,
+    /// A walker walks its way from the way's first point (not from the point nearest to
+    /// where it was put), and leaves two seconds after it reached the end: a leg of the
+    /// world walk (scripts/check-world-walk.sh).
+    pub leg: bool,
+    /// The market a keeper of a stall walks to (`gm-bot --market X,Y`): the stall grid
+    /// nearest this point, from its tile nearest it on; `None`, the grid nearest where
+    /// newcomers arrive (`bot.rs`, `market_of`).
+    pub market: Option<Vec2>,
+}
+
+/// The grid a bot walks by (docs/WORLD.md 7): a map's, flooded whole, or a land's tiles, built
+/// as a way asks for them (`land_grid`).
+pub enum Grid {
+    Map(gm_ai::NavGrid),
+    Land(Box<gm_ai::LandGrid>),
+}
+
+/// The height of a land's ground at a point, where it has ground.
+pub type GroundAt<'a> = &'a dyn Fn(f32, f32) -> Option<f32>;
+
+impl Grid {
+    /// `f` on the grid as the minds walk it in `world` (a land's tiles at the land's cost of
+    /// an edge, `EDGE_COST`), and on a land its ground's height.
+    pub fn walk<R>(
+        &self,
+        world: &dyn CollisionWorld,
+        f: impl FnOnce(&dyn gm_ai::nav::Nav, Option<GroundAt<'_>>) -> R,
+    ) -> R {
+        match self {
+            Grid::Map(grid) => f(grid, None),
+            Grid::Land(land) => {
+                let tiled = gm_ai::nav::tiles::TiledNav {
+                    tiles: land.tiles(),
+                    land: land.land(world),
+                    edges: gm_ai::nav::tiles::EDGE_COST,
+                };
+                f(&tiled, Some(tiled.land.ground))
+            }
+        }
+    }
+}
+
+/// The grid a bot walks on a land as the zone's minds walk it (docs/WORLD.md 7): the land's
+/// tiles, built when a way first asks for them, seeded at its spawns and posts, cheaper along
+/// its roads. A bot builds its own: a tile takes a fifth of a second, and the bot stands while
+/// a way is planned (`journey.rs`).
+pub fn land_grid(land: &Arc<Land>) -> gm_ai::LandGrid {
+    let places: Vec<glam::Vec3> = land
+        .world
+        .places()
+        .iter()
+        .filter(|e| {
+            matches!(
+                e.classname(),
+                "gm_spawn" | "info_player_start" | "gm_creature"
+            )
+        })
+        .filter_map(|e| e.origin())
+        .collect();
+    let on = Arc::clone(land);
+    let ground = move |x: f32, y: f32| on.world.ground_at(x, y).map(|g| g.height);
+    let grid = gm_ai::LandGrid::new(land.world.ground().side(), places, Box::new(ground))
+        .expect("a land's tiles are a grid's: the zone refuses a land whose are not");
+    if land.road_kinds.is_empty() {
+        return grid;
+    }
+    let on = Arc::clone(land);
+    grid.with_roads(Box::new(move |x: f32, y: f32| {
+        on.world
+            .ground_at(x, y)
+            .and_then(|g| g.kind)
+            .is_some_and(|k| on.road_kinds.contains(&k))
+    }))
+}
+
+/// What a bot was told to do on the land; its world is too large to print.
+impl std::fmt::Debug for Land {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Land")
+            .field("ways", &self.ways.len())
+            .field("patrol", &self.patrol)
+            .field("leash", &self.leash)
+            .field("pace", &self.pace)
+            .field("walk_gap", &self.walk_gap)
+            .field("lane", &self.lane)
+            .field("road_kinds", &self.road_kinds)
+            .field("leg", &self.leg)
+            .field("market", &self.market)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Land {
@@ -45,6 +138,9 @@ impl Land {
             pace: 1.0,
             walk_gap: 0.0,
             lane: 48.0,
+            road_kinds: Vec::new(),
+            leg: false,
+            market: None,
         }
     }
 }

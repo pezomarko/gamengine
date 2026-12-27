@@ -74,6 +74,10 @@ pub struct Loot {
     pub top: Vec<String>,
     /// Silver, split among the recipients.
     pub coin: u32,
+    /// What each recipient is given beside its share, one of each (ECONOMY.md 12.2: a
+    /// run pays its coin and a healing kit): stacks of `items.toml`, by template. The
+    /// hub puts one onto the stack carried, up to its cap, and makes nothing beyond it.
+    pub each: Vec<String>,
 }
 
 /// A creature (COMPANIONS.md 8.1): a build without a budget, with its health set by content.
@@ -113,6 +117,9 @@ pub struct CreatureDef {
     /// What its blows and spells are multiplied by beyond its attributes (1 = a player's
     /// numbers): a creature's health is set apart from the bands, and so is its damage.
     pub might: f32,
+    /// The share of a body's whole health its blows always leave (0..=1; 0: they kill): a
+    /// teacher's (`TrialDef::rounds`, START.md 5).
+    pub spares: f32,
 }
 
 /// A character build (MATRIX.md 9). Ability references are indices into the content pack.
@@ -262,6 +269,12 @@ pub struct BodyDef {
     pub mode: Mode,
     /// What a new character of this body owns and wears.
     pub start: BodyStart,
+    /// The body this one is the man of (BODIES.md 6.10, 2026-12-27): an index into the
+    /// pack's `bodies`, of a body that was a woman only. The two are one body in
+    /// everything but who is seen and what is said of them (the key, the name, the
+    /// blurb), and the creation screen shows one face for both and lets the player
+    /// pick. `None` for every other body.
+    pub man_of: Option<u16>,
 }
 
 /// Thirty points laid along a body's floors (BODIES.md 6.7; the creation screen's
@@ -350,6 +363,8 @@ pub struct StageDef {
     /// What its pass opens, bits of `opens`.
     pub opens: u8,
     pub reward: Reward,
+    /// The part it is of (START.md 5, "Stages in parts": `valley`); empty: the journey's own.
+    pub part: String,
 }
 
 /// What the world offers once the rite is done (START.md 5): a pointer on the journey's
@@ -487,6 +502,19 @@ pub struct ContentPack {
     pub stages: Vec<StageDef>,
     pub after: Vec<AfterDef>,
     pub start: StartDef,
+    /// What the smith takes to move an Essence into another weapon of its form, in silver,
+    /// burned (SKILLS.md 4; `journey.toml`, `[essence] fee`). The client shows it and the
+    /// hub asks for it: both read this row.
+    pub essence_fee: u32,
+    /// The scenes (docs/SCENES.md 3): the rows the zone's runner plays and its clients
+    /// draw. Empty for a pack without a `scenes.toml`.
+    pub scenes: Vec<crate::scene::SceneDef>,
+    /// The kinds of fixtures a map may place (START.md 5, "Doors"; `fixtures.toml`): what a
+    /// door or a chest is, how it looks in each state and what of it is solid. The zone and
+    /// the client read one table.
+    pub fixtures: Vec<crate::fixture::FixtureKind>,
+    /// A raid's numbers, a row a map (`raid.toml`).
+    pub raids: Vec<crate::fixture::RaidDef>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -943,6 +971,20 @@ impl ContentPack {
             .map(|i| i as u16)
     }
 
+    /// The man of a body that has one (BODIES.md 6.10).
+    pub fn man(&self, body: u16) -> Option<u16> {
+        self.bodies
+            .iter()
+            .position(|b| b.man_of == Some(body))
+            .map(|i| i as u16)
+    }
+
+    /// The woman and the man of the body `body` is a form of, when it has the two.
+    pub fn forms(&self, body: u16) -> Option<(u16, u16)> {
+        let woman = self.bodies.get(body as usize)?.man_of.unwrap_or(body);
+        Some((woman, self.man(woman)?))
+    }
+
     /// What a body of `group` with `aspects` plays in nothing in `mode` (BODIES.md 7):
     /// the fists (melee), the bolt of the first element it holds or of force (magic),
     /// the knife (ranged); the kick; the parry (none in FPS). A pack without them (a
@@ -1099,6 +1141,30 @@ impl ContentPack {
             if b.name.is_empty() {
                 return Err(err("a body has a name".into()));
             }
+            // A man is his woman's body (BODIES.md 6.10): she stands before him and is
+            // nobody's man, has no other, and he differs from her in who he is alone.
+            if let Some(w) = b.man_of {
+                let woman = self.bodies[..i]
+                    .get(w as usize)
+                    .filter(|o| o.man_of.is_none())
+                    .ok_or_else(|| err("is the man of no body before it".into()))?;
+                if self.bodies[..i].iter().any(|o| o.man_of == Some(w)) {
+                    return Err(err(format!("{} has a man already", woman.key)));
+                }
+                let as_hers = BodyDef {
+                    key: woman.key.clone(),
+                    name: woman.name.clone(),
+                    blurb: woman.blurb.clone(),
+                    man_of: None,
+                    ..b.clone()
+                };
+                if as_hers != *woman {
+                    return Err(err(format!(
+                        "is the man of {} and differs from her in more than key, name and blurb",
+                        woman.key
+                    )));
+                }
+            }
             // Every body makes a build of every mode: the bare hands exist and the body
             // validates with its floors and nothing bought.
             for mode in [Mode::Action, Mode::Rpg, Mode::Fps] {
@@ -1124,9 +1190,13 @@ impl ContentPack {
             if c.health == 0 || c.health > MAX_CREATURE_HEALTH {
                 return Err(err(format!("health must be 1..={MAX_CREATURE_HEALTH}")));
             }
-            // One that stands still has no sight and no leash to speak of.
-            if !c.still && !(c.sight > 0.0 && c.leash > 0.0) {
-                return Err(err("sight and leash must be positive".into()));
+            // One that stands still has no sight and no leash to speak of; one with a mind and
+            // no sight (0) strikes nobody first.
+            if !c.still && !(c.sight >= 0.0 && c.leash > 0.0) {
+                return Err(err("sight is 0 or more, and leash is positive".into()));
+            }
+            if !(0.0..=1.0).contains(&c.spares) {
+                return Err(err("what its blows spare is a share (0..=1)".into()));
             }
             if c.scale != 1.0 && !c.boss {
                 return Err(err("only a boss is larger than its frame (scale)".into()));
@@ -1156,6 +1226,16 @@ impl ContentPack {
             }
             if t.own > 1000 {
                 return Err(err("the own share is per mille (0..=1000)"));
+            }
+            if t.rounds.contains(&crate::trial::Round::Strike) && t.blows == 0 {
+                return Err(err("a round of striking asks for a number of blows"));
+            }
+            // (A teacher's fight is whoever he is: the rule reads his posts by his kind.)
+            if !t.rounds.is_empty() && t.creature.is_empty() {
+                return Err(err("a trial of rounds names its creature"));
+            }
+            if !t.creature.is_empty() && !self.creatures.iter().any(|c| c.key == t.creature) {
+                return Err(err("a trial's creature is one of the pack's"));
             }
             let l = &t.lens;
             if [l.damage, l.tank, l.healing, l.command]
@@ -1254,13 +1334,26 @@ impl ContentPack {
     }
 
     /// What stands between a character that has passed `passed` and the stage at `at`
-    /// (START.md 5, "In order"): the first fought stage before it that it has not passed.
-    /// `None`: the stage is open to it.
+    /// (START.md 5, "In order"): the first fought stage of the journey's own before it that
+    /// it has not passed. `None`: the stage is open to it; a stage of another part always
+    /// is ("Stages in parts").
     pub fn shut_by(&self, at: usize, passed: &[String]) -> Option<&StageDef> {
+        if self.stages.get(at).is_some_and(|s| !s.part.is_empty()) {
+            return None;
+        }
         self.stages
             .iter()
             .take(at)
-            .find(|s| self.fought(s) && !passed.contains(&s.trial))
+            .find(|s| s.part.is_empty() && self.fought(s) && !passed.contains(&s.trial))
+    }
+
+    /// Which stage of its part the one at `at` is, from one, and how many the part has
+    /// (START.md 5, "Stages in parts"): what the tracker and the journey's tab count.
+    pub fn in_part(&self, at: usize) -> (usize, usize) {
+        let part = self.stages.get(at).map_or("", |s| &s.part);
+        let of = |s: &&StageDef| s.part == part;
+        let before = self.stages.iter().take(at).filter(of).count();
+        (before + 1, self.stages.iter().filter(of).count())
     }
 
     /// A creature definition and its index (what `Roster` entries name).
@@ -1390,6 +1483,15 @@ impl Kit {
         {
             kit.knife = Some(kit.push(def.ability.clone(), def.aspect.is_some()));
         }
+        // What the sight shows is what is hit (MODES.md 3.3): whoever reads the kit, the
+        // zone, the client's prediction, a mind, a bot, reads the bolt as it is tested.
+        if build.mode == Mode::Fps {
+            for step in kit.abilities.iter_mut().flat_map(|a| &mut a.steps) {
+                if let crate::vocab::Verb::Projectile(bolt) = &mut step.verb {
+                    bolt.along_the_sight();
+                }
+            }
+        }
         kit
     }
 
@@ -1517,6 +1619,15 @@ impl Sheet {
         sheet.derived.physical_mult *= def.might;
         sheet.derived.elemental_mult *= def.might;
         sheet.derived.scale = def.scale;
+        if def.still {
+            // What stands and does nothing takes a blow as the post it is, a colossus's way,
+            // however narrow its hull (the dummy's is its picture's: MODES.md 15.1).
+            let post = Derived::compute(def.build.attributes, ArchetypeFrame::Colossus);
+            sheet.derived.armour = post.armour;
+            sheet.derived.ward = post.ward;
+            sheet.derived.evasion = post.evasion;
+            sheet.derived.knockback_taken = post.knockback_taken;
+        }
         sheet
     }
 }
@@ -1552,6 +1663,91 @@ mod journey_tests {
 mod tests {
     use super::*;
     use crate::sim::test_content;
+
+    /// BODIES.md 6.10: four bodies have a man, who is his woman's body in everything but
+    /// the key, the name and the blurb; the men of before have no other form; and a pack
+    /// whose man differs from her, has no woman before him or is a second man is refused.
+    #[test]
+    fn a_man_is_his_woman_s_body_and_nothing_else() {
+        let rate = TickRate::COMBAT;
+        let pack = test_content::pack(rate);
+        pack.validate(rate).expect("the fixture is valid");
+        let body = |key: &str| pack.body(key).unwrap_or_else(|| panic!("no {key}"));
+        for (woman, man) in [
+            ("huntress", "hunter"),
+            ("sorceress", "sorcerer"),
+            ("elder", "elderman"),
+            ("thief", "thiefman"),
+        ] {
+            let (w, m) = (body(woman), body(man));
+            assert_eq!(pack.man(w), Some(m), "{woman}");
+            assert_eq!(pack.forms(w), Some((w, m)), "{woman}");
+            assert_eq!(pack.forms(m), Some((w, m)), "{man}");
+            let (hers, his) = (&pack.bodies[w as usize], &pack.bodies[m as usize]);
+            assert_eq!(
+                (hers.frame, hers.floors, hers.skill, hers.stamina),
+                (his.frame, his.floors, his.skill, his.stamina)
+            );
+            assert_ne!(hers.blurb, his.blurb);
+        }
+        for only in ["brute", "veteran", "soldier", "whelp"] {
+            assert_eq!(pack.forms(body(only)), None, "{only}");
+        }
+        let hunter = body("hunter") as usize;
+        let refused = |change: &dyn Fn(&mut ContentPack)| {
+            let mut pack = pack.clone();
+            change(&mut pack);
+            pack.validate(rate).expect_err("refused").reason
+        };
+        let stronger = refused(&|p| p.bodies[hunter].floors = Attributes::new(6, 7, 5, 3, 4));
+        assert!(stronger.contains("differs from her"), "{stronger}");
+        let lone = refused(&|p| p.bodies[hunter].man_of = Some(hunter as u16));
+        assert!(lone.contains("no body before it"), "{lone}");
+        let second = refused(&|p| {
+            let again = BodyDef {
+                key: "hunter_too".into(),
+                ..p.bodies[hunter].clone()
+            };
+            p.bodies.push(again);
+        });
+        assert!(second.contains("has a man already"), "{second}");
+        // A man of a man is nobody's.
+        let thiefman = body("thiefman") as usize;
+        let chained = refused(&|p| {
+            p.bodies[thiefman].man_of = Some(hunter as u16);
+        });
+        assert!(chained.contains("no body before it"), "{chained}");
+    }
+
+    /// MODES.md 15.1: an FPS kit's bolts are let go from the eyes; what a bolt is otherwise,
+    /// its speed, its drop and its thickness, is the pack's, and in the other two styles all of
+    /// it.
+    #[test]
+    fn an_fps_kit_s_bolts_go_along_the_sight() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let bow = pack.find("bow").expect("bow");
+        let bolt = |a: &Ability| match &a.steps[0].verb {
+            Verb::Projectile(p) => p.clone(),
+            other => panic!("a bow shoots: {other:?}"),
+        };
+        let row = bolt(&pack.abilities[bow as usize].ability);
+        assert!(matches!(row.spawn, crate::vocab::Origin::Weapon { .. }));
+        for mode in Mode::ALL {
+            let mut build = pack.build("musketeer").expect("musketeer").clone();
+            (build.mode, build.primary) = (mode, bow);
+            let kit = Kit::from_build(&build, &Worn::NONE, &pack);
+            let shot = bolt(&kit.abilities[kit.primary.unwrap() as usize]);
+            if mode == Mode::Fps {
+                let along = crate::vocab::Projectile {
+                    spawn: crate::vocab::Origin::SelfEyes,
+                    ..row.clone()
+                };
+                assert_eq!(shot, along);
+            } else {
+                assert_eq!(shot, row, "{mode:?}");
+            }
+        }
+    }
 
     /// GEAR.md 5.1: an FPS build's hands take what shoots, a firearm or a bow, and the
     /// body's own melee; an action or RPG build's take anything but a firearm.

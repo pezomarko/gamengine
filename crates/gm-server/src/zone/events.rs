@@ -7,6 +7,7 @@ use super::*;
 impl Run {
     /// One event of the network, the hub or an earlier task of this zone.
     pub(super) fn handle_event(&mut self, ev: ClientEvent) {
+        self.raid_heard(&ev);
         match ev {
             ClientEvent::Join {
                 name,
@@ -78,6 +79,12 @@ impl Run {
             } => self.on_smith_bought(id, material, result),
             ClientEvent::Infuse { id, fee } => self.on_infuse(id, fee),
             ClientEvent::Shrine { id } => self.on_shrine(id),
+            ClientEvent::Use { id, fixture } => self.on_use(id, fixture),
+            ClientEvent::KillAnswered { reference } => self.on_kill_answered(reference),
+            ClientEvent::SceneLeave { id, scene } => self.scene_leave(id, scene),
+            // (A player's own switch until a quest or a craft gives it: MODES.md 17.)
+            ClientEvent::Homing { id, on } => self.zone.set_homing(id, on),
+            ClientEvent::Spare { id, on } => self.zone.set_spares(id, on),
             ClientEvent::Practice { id, ask } => self.on_practice(id, ask),
             ClientEvent::Altar { id } => self.on_altar(id),
             ClientEvent::Bind { id, item } => self.on_bind(id, item),
@@ -166,9 +173,11 @@ impl Run {
             return;
         };
         let visible = |target: EntityId| session.sees(target);
+        // (On land a `MoveTo` is asked of the held tiles: docs/WORLD.md 7, "Orders on land".)
+        let world = fixtures::walled(&self.world, &self.fixed);
         match self
             .director
-            .order(&self.zone, id, slots, ai_order(order), &visible)
+            .order_on(&self.zone, &world, id, slots, ai_order(order), &visible)
         {
             Ok(()) => self.report.orders += 1,
             Err(why) => {
@@ -199,6 +208,7 @@ impl Run {
             s.had_input = true;
             s.on_ack(datagram.ack_tick);
             for (t, frame) in datagram.frames() {
+                s.plays(&frame);
                 self.zone
                     .queue_input(id, t, frame.to_sim(), datagram.view_tick);
             }

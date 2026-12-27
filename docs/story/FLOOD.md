@@ -3,7 +3,8 @@
 The first age of the world, before every other chapter. Section 1 is Josip's; the rest is
 the director's reading of it, and says where it chooses.
 
-Status (2026-12-24): v0. Canon by Josip's word; nothing built.
+Status (2026-12-24): v0. Canon by Josip's word; nothing built. 2026-12-26: section 3 has
+what the first age knew, by his note of 2026-12-25 (`ENEMY.md` 1).
 
 ## 1. What Josip set down (2026-12-24)
 
@@ -59,6 +60,11 @@ And later the same day:
   say of an oath-breaker is the opposite: the earth will not take him (COSMOLOGY.md 3).
 - **A hundred.** A captain is a *satnik*, the head of a hundred. The old joke is that he is
   the one who is left.
+- **What they knew** (Josip, 2026-12-25; `ENEMY.md`). The Giants and the men of that age had
+  a vast knowledge: magic, astronomy, astrology, mathematics, physics, telekinesis and much
+  else. The mud took its keepers and not all of it. The pope's master holds the whole and
+  hides it. A piece may still lie in an artifact or at a place of the Giants, and whoever
+  finds one finds it by God's leave.
 
 ## 4. How the world tells it
 

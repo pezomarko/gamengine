@@ -133,7 +133,9 @@ impl Sight {
                     }
                 },
                 human: is_human,
-                alive: p.alive && !p.ghost,
+                // (A body a scene holds looks where the zone turned it: no view of a
+                // man's, and nothing to react to. docs/SCENES.md 4.4.)
+                alive: p.alive && !p.ghost && p.staged.is_none(),
                 team: p.team(),
                 party: p.party,
             });

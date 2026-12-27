@@ -7,21 +7,23 @@ use std::collections::{HashMap, HashSet};
 use glam::{Mat4, Vec3};
 use gm_bsp::Bsp;
 use gm_core::sim::anim;
-#[cfg(not(target_arch = "wasm32"))]
-use gm_core::trace::CollisionWorld;
-use gm_core::trace::Hull;
+use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::Status;
 use gm_model::Model;
-use gm_model::anim::{Act, Animator, Motion};
+use gm_model::anim::{Act, Animator, Held, Motion};
 use gm_model::clips::{ClipSet, hold};
 use gm_model::format::TextureFormat;
+use gm_model::grip::{Grip, Rig};
+use gm_model::hand::{self, HandShape, Shapes};
 use gm_model::mannequin::{self, MANNEQUIN_TEXTURE_SIZE, MANNEQUIN_TINT, Shape};
+use gm_model::rest::{self, Fit, Ground, Rest};
 use gm_model::{ModelId, Patch, Pose, patch, rig};
 
 use crate::cache::{CacheStats, ModelCache};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::cache::{DirSource, ModelSource, default_cache_dir};
-use crate::characters::{CharacterDraw, Characters, Veil};
+use crate::characters::{CharacterDraw, Characters, ModelInfo, Veil};
+use crate::content::Content;
 use crate::render::{EntityDraw, Gpu};
 use crate::{Error, Options};
 use gm_net::control::BODY_PLACES;
@@ -33,7 +35,8 @@ pub const OWN: u32 = u32::MAX;
 /// Bodies not seen for this many frames lose their animation state.
 const FORGET_AFTER_FRAMES: u64 = 120;
 /// A dressed body's composite (LOOK.md 6.6) nobody has worn for this many frames leaves
-/// the GPU; its patches and its body's atlas stay, so it is a few milliseconds away.
+/// the GPU; its patches stay. A body's atlas nothing was composed from for as long leaves the
+/// CPU, and is read again for the next outfit.
 const COMPOSITE_FORGET_FRAMES: u64 = 900;
 /// The lightmap is stored at half brightness (`Renderer::lightmap_scale`).
 const LIGHT_SCALE: f32 = 2.0;
@@ -126,11 +129,203 @@ struct Track {
     animator: Animator,
     last: Vec3,
     seen: u64,
+    /// Its way down to the ground and up again (LOOK.md 13.15), and the ground it found there.
+    rest: Rest,
+    ground: Option<Found>,
+    /// As it was last drawn: what the points of its pose are read from (`points`).
+    posed: Option<Posed>,
+    /// How its hands are closed (MODELS.md 9.2).
+    hands: Shapes,
 }
 
-/// An official avatar's atlas kept on the CPU for the composites (`keep_body`).
-struct BodyAtlas {
+/// A body as it was drawn: in which frame, with what model, posed how and where in the world,
+/// the grips' rows of what its right hand and its off hand hold, and whether that rests on
+/// its back (`on_back`).
+#[derive(Clone, Copy)]
+struct Posed {
+    frame: u64,
+    slot: usize,
+    pose: Pose,
+    world: Mat4,
+    on_back: bool,
+    grips: [Option<Grip>; 2],
+}
+
+/// A body as the grips are solved on it (LOOK.md 6.3): its own joints, hull and hands.
+fn rig_of(info: &ModelInfo) -> Rig<'_> {
+    Rig {
+        pivots: &info.pivots,
+        mask: info.mask,
+        hull: info.hull,
+        hands: info.hands,
+    }
+}
+
+/// Where what a hand holds is drawn out of the sheath, over the pose `skin` (LOOK.md 6.3): by
+/// its grip's row, in the hand the row gives it (`off`: what is worn in the off hand), seated
+/// on that palm (`Grip::attach`); by the plain grip without a row.
+fn in_hand(info: &ModelInfo, skin: &[Mat4; rig::BONES], grip: Option<Grip>, off: bool) -> Mat4 {
+    let grip = grip.unwrap_or_default();
+    grip.attach(grip.hand(off), &rig_of(info), skin)
+}
+
+/// A sheathed prop's own turn on the back (LOOK.md 6.7): nothing without a row.
+fn back_turn(grip: Option<Grip>) -> Mat4 {
+    grip.map_or(Mat4::IDENTITY, |g| g.on_back())
+}
+
+/// What each hand of a body has in it this frame, the right one's first: the haft it is closed
+/// round, by its radius, or a thing on the arm, or nothing.
+#[derive(Clone, Copy, PartialEq)]
+enum InHand {
+    Nothing,
+    Haft(f32),
+    OnArm,
+}
+
+impl InHand {
+    /// THE place that says how thick what is held is: its row of the grips' table (LOOK.md
+    /// 6.3), the default's 2 cm for a prop without one.
+    fn of(prop: Option<usize>, on_arm: bool, grip: Option<Grip>) -> InHand {
+        match prop {
+            None => InHand::Nothing,
+            Some(_) if on_arm => InHand::OnArm,
+            Some(_) => InHand::Haft(grip.map_or(hand::HAFT, |g| g.radius)),
+        }
+    }
+
+    /// What the two hands have in them, the right one's first: the right hand's prop and
+    /// the off hand's as `of` has them, but a weapon whose own hand is the left (a bow) is
+    /// in the left, and the second hand of what is held in two is round the haft at its
+    /// point while it is on it (`second`: the player has it there).
+    fn both(held: [InHand; 2], grip: Option<Grip>, second: bool) -> [InHand; 2] {
+        let [main, off] = held;
+        let other = match grip.and_then(|g| g.second) {
+            Some(point) if second && main != InHand::Nothing => InHand::Haft(point.radius),
+            _ => off,
+        };
+        match grip.is_some_and(|g| g.left) {
+            true => [other, main],
+            false => [main, other],
+        }
+    }
+
+    /// How the hand is held: an empty one's shape is `empty`.
+    fn shape(self, empty: HandShape) -> HandShape {
+        match self {
+            InHand::Nothing => empty,
+            InHand::Haft(radius) => HandShape::Round { radius },
+            // (By a grip or a strap behind it.)
+            InHand::OnArm => HandShape::Round { radius: hand::HAFT },
+        }
+    }
+}
+
+/// The floor under a resting body, and where it was looked for: the place, the yaw, the side.
+#[derive(Clone, Copy)]
+struct Found {
+    at: (Vec3, f32, bool),
+    ground: Ground,
+}
+
+/// A floor further than this under or over the one a body sits on is no floor for its hand or
+/// its heel: a ledge it sits at, a wall at its back.
+const REST_STEP: f32 = 16.0;
+
+/// The floor under the four things of a resting body that touch it, where it sits at `feet`
+/// turned to `yaw`, drawn `size` times its model.
+fn ground_under(
+    bsp: &Bsp,
+    fit: &Fit,
+    (feet, yaw, mirrored): (Vec3, f32, bool),
+    size: f32,
+) -> Ground {
+    let turn = glam::Quat::from_rotation_z(yaw.to_radians());
+    let mut ground = Ground::LEVEL;
+    for (over, mark) in ground.over.iter_mut().zip(fit.marks(mirrored)) {
+        let at = feet + turn * mark * size;
+        let (from, to) = (at + Vec3::Z * REST_STEP, at - Vec3::Z * REST_STEP);
+        let hit = bsp.trace(Hull::Point, from, to);
+        if !hit.start_solid && hit.fraction < 1.0 {
+            *over = (hit.end.z - feet.z) / size;
+        }
+    }
+    let seat = feet + turn * fit.marks(mirrored)[0] * size;
+    let under = bsp.trace(
+        Hull::Point,
+        seat + Vec3::Z * REST_STEP,
+        seat - Vec3::Z * REST_STEP,
+    );
+    if under.plane_normal.z > 0.5 {
+        ground.normal = turn.inverse() * under.plane_normal;
+    }
+    ground
+}
+
+struct Official {
     key: String,
+    atlas: Option<BodyAtlas>,
+    asked: bool,
+    used: u64,
+}
+
+#[derive(Default)]
+struct Officials {
+    by_slot: HashMap<usize, Official>,
+}
+
+impl Officials {
+    fn know(&mut self, slot: usize, key: &str) {
+        let body = Official {
+            key: key.to_string(),
+            atlas: None,
+            asked: false,
+            used: 0,
+        };
+        self.by_slot.insert(slot, body);
+    }
+
+    fn keep(&mut self, key: &str, atlas: BodyAtlas, frame: u64) {
+        for body in self.by_slot.values_mut().filter(|b| b.key == key) {
+            (body.atlas, body.used) = (Some(atlas.clone()), frame);
+        }
+    }
+
+    fn ask_for(&mut self, wanted: &[Outfit]) -> Option<String> {
+        let slot = wanted.iter().map(|(slot, _)| slot).find(|slot| {
+            let body = self.by_slot.get(slot);
+            body.is_some_and(|b| b.atlas.is_none() && !b.asked)
+        })?;
+        let body = self.by_slot.get_mut(slot)?;
+        body.asked = true;
+        Some(body.key.clone())
+    }
+
+    fn next(&self, wanted: Vec<Outfit>, frame: u64) -> Option<Outfit> {
+        wanted.into_iter().rev().find(|(slot, _)| {
+            let body = self.by_slot.get(slot);
+            body.is_some_and(|b| b.atlas.is_some() && b.used < frame)
+        })
+    }
+
+    fn atlas(&mut self, slot: usize, frame: u64) -> Option<&BodyAtlas> {
+        let body = self.by_slot.get_mut(&slot)?;
+        body.used = frame;
+        body.atlas.as_ref()
+    }
+
+    fn forget(&mut self, frame: u64) {
+        for body in self.by_slot.values_mut().filter(|b| b.atlas.is_some()) {
+            if frame - body.used >= COMPOSITE_FORGET_FRAMES {
+                (body.atlas, body.asked) = (None, false);
+            }
+        }
+    }
+}
+
+/// An official avatar's atlas on the CPU for the composites (`keep_atlas`).
+#[derive(Clone)]
+struct BodyAtlas {
     tex_w: u16,
     tex_h: u16,
     texture: Vec<u8>,
@@ -171,6 +366,9 @@ pub struct Avatars {
     /// How the own body and the others give way to a near eye this frame (MODES.md 14.3):
     /// whole in the first person.
     pub veils: (Veil, Veil),
+    /// The other bodies that stand before the own one, by key: the share of each that is
+    /// drawn (MODES.md 14.3).
+    pub thinned: HashMap<u32, f32>,
     /// The feet of every body pushed this frame: where the frame lays their shadows
     /// (LOOK.md 14).
     pub shadows: Vec<(Vec3, f32)>,
@@ -206,6 +404,8 @@ pub struct Avatars {
     /// The props that hang flat on the back when sheathed (LOOK.md 6.7): the shields,
     /// marked by whoever puts a prop in a slot (the app, from the manifest's kind).
     pub flat: HashSet<usize>,
+    /// The hands' shapes solved so far (MODELS.md 9.2).
+    closed: hand::Solved,
     /// What stands in for each frame (CONTENT.md 3.2, `Manifest::stand_in`), once loaded:
     /// a body that names no look (a creature, a stall's keeper) wears it, and is the
     /// mannequin only until then.
@@ -213,9 +413,10 @@ pub struct Avatars {
     /// And by body (BODIES.md 3.1, an index into the pack's bodies): a body of one wears
     /// its own before its frame's.
     body_officials: HashMap<u16, usize>,
-    /// Their atlases on the CPU, by slot (`keep_body`): what the composites start from.
-    bodies: HashMap<usize, BodyAtlas>,
-    /// The slots of the looks that are things (`keep_rigid`).
+    /// The official avatars on the GPU, by slot (`add_body`).
+    bodies: Officials,
+    /// The slots of the looks that are things (a creature's `rigid`): the animator leaves
+    /// them standing as they were made (MODELS.md 9.1).
     rigid: std::collections::HashSet<usize>,
     /// The cloth patches the content has loaded (`add_patch`), by id.
     patches: Vec<Patch>,
@@ -257,8 +458,11 @@ pub struct Avatars {
     pub fx_reported: crate::fx::Tally,
     /// On land (WORLD.md 8) a body is lit by the sun and the dome on level ground, where
     /// a map gives it the lightmap under its feet.
-    #[cfg(not(target_arch = "wasm32"))]
     pub land_light: Option<[f32; 3]>,
+    /// The share of a body that is drawn this frame, by its key, where it is not all of
+    /// it: one that has just come into what a zone on land sends, or has just gone out of
+    /// it, dissolves (`land::Edge`). Whoever stages the frame says.
+    pub shown: HashMap<u32, f32>,
 }
 
 /// The ambient light at a body's feet.
@@ -270,12 +474,14 @@ pub fn light_at(bsp: &Bsp, origin: Vec3) -> [f32; 3] {
 }
 
 impl Avatars {
-    /// Build the mannequins, open the cache and place the crowd.
+    /// Build the mannequins, open the cache and place the crowd: on the map, or on `land`
+    /// where the client stands on one (its ground; the map is then the land's bare one).
     pub fn new(
         gpu: &Gpu,
         characters: &mut Characters,
         opts: &Options,
         bsp: &Bsp,
+        land: Option<&dyn CollisionWorld>,
         source: Option<Source>,
     ) -> Result<Avatars, Error> {
         let texture = mannequin::mannequin_texture();
@@ -352,13 +558,23 @@ impl Avatars {
         });
         // (Only the crowd stands on the map here, and a browser has none.)
         #[cfg(target_arch = "wasm32")]
-        let _ = bsp;
+        let _ = (bsp, land);
+        // On a land the crowd stands on its ground, before `--crowd-at` or the body's start
+        // (`--start`): a land's bare map has no floor (WORLD.md 8, 2026-12-27).
+        #[cfg(not(target_arch = "wasm32"))]
+        let (ground, start): (&dyn CollisionWorld, _) = match land {
+            Some(land) => {
+                let at = opts.start.map(|[x, y, z, yaw]| (Vec3::new(x, y, z), yaw));
+                (land, opts.crowd_at.or(at).or_else(|| bsp.player_start()))
+            }
+            None => (bsp, opts.crowd_at.or_else(|| bsp.player_start())),
+        };
         #[cfg(not(target_arch = "wasm32"))]
         let crowd = place_crowd(
-            bsp,
+            ground,
             opts.crowd,
             opts.crowd_turn,
-            opts.crowd_at,
+            start,
             opts.crowd_only,
             &crowd_ids,
             // A crowd with somebody drawn larger stands as much farther apart.
@@ -383,6 +599,7 @@ impl Avatars {
             pinned: None,
             draws: Vec::new(),
             veils: (Veil::NONE, Veil::NONE),
+            thinned: HashMap::new(),
             shadows: Vec::new(),
             scales: HashMap::new(),
             with_model: 0,
@@ -401,9 +618,10 @@ impl Avatars {
             #[cfg(not(target_arch = "wasm32"))]
             crowd_sheathed: false,
             flat: HashSet::new(),
+            closed: hand::Solved::default(),
             officials: [None; 4],
             body_officials: HashMap::new(),
-            bodies: HashMap::new(),
+            bodies: Officials::default(),
             rigid: Default::default(),
             patches: Vec::new(),
             composites: HashMap::new(),
@@ -415,14 +633,32 @@ impl Avatars {
             acts: HashMap::new(),
             crowd_act: opts.crowd_act.clone(),
             crowd_show: opts.crowd_state.clone(),
+            // The crowd's fight draws by the bundle's recipes, as an online frame does
+            // (LOOK.md 13.6, 13.14): the manifest is read here, the fight being the offline
+            // client's own.
             #[cfg(not(target_arch = "wasm32"))]
-            fight: opts.crowd_fx.map(crate::fx::crowd::CrowdFight::new),
+            fight: opts.crowd_fx.clone().map(|kinds| {
+                let dir = crate::install_root()
+                    .join(&opts.assets)
+                    .join(crate::content::DIR);
+                let manifest = std::fs::read(dir.join("manifest.gmc"))
+                    .ok()
+                    .and_then(|bytes| gm_model::manifest::Manifest::decode(&bytes).ok());
+                if manifest.is_none() {
+                    log::warn!(
+                        "--crowd-fx: no manifest in {}: no recipe, no effect",
+                        dir.display()
+                    );
+                }
+                let book = crate::fx::recipes::Book::new(manifest.as_ref(), None);
+                crate::fx::crowd::CrowdFight::new(kinds, book)
+            }),
             #[cfg(not(target_arch = "wasm32"))]
             made_at: Vec::new(),
             fx_drawn: Default::default(),
             fx_reported: Default::default(),
-            #[cfg(not(target_arch = "wasm32"))]
             land_light: None,
+            shown: HashMap::new(),
         })
     }
 
@@ -465,6 +701,41 @@ impl Avatars {
             .map_or_else(|| "off".to_string(), |f| f.kinds.names())
     }
 
+    /// The points of the pose the body `key` is drawn in this frame (LOOK.md 13.14): for each
+    /// of `defs` (which hand's prop it is of, and where in the prop's own space; the first
+    /// two are the palms: the `prop_l` and `prop_r` pivots themselves) its place in the
+    /// world. None for a body not drawn this frame, or drawn as a mannequin of segments.
+    pub fn points(
+        &self,
+        key: u32,
+        characters: &Characters,
+        defs: &[(bool, Vec3)],
+    ) -> Option<Vec<Vec3>> {
+        let posed = self.tracks.get(&key)?.posed?;
+        let info = characters.info(posed.slot);
+        let info = info.filter(|_| posed.frame == self.frame)?;
+        let (world, sheathed, grips) = (posed.world, posed.on_back, posed.grips);
+        let skin = gm_model::skin_matrices(&info.pivots, info.mask, &posed.pose);
+        let hand = |left: bool| match (left, sheathed) {
+            (left, false) => in_hand(info, &skin, grips[left as usize], left),
+            (false, true) => {
+                gm_model::pose::prop_attach_back(&info.pivots, &skin) * back_turn(grips[0])
+            }
+            (true, true) => {
+                gm_model::pose::prop_attach_back_left(&info.pivots, &skin) * back_turn(grips[1])
+            }
+        };
+        let palm = |bone: usize| world * skin[bone] * Mat4::from_translation(info.pivots[bone]);
+        let (right, left) = (world * hand(false), world * hand(true));
+        let points = defs.iter().enumerate().map(|(i, (of_left, at))| match i {
+            0 => palm(rig::bone::PROP_L).transform_point3(Vec3::ZERO),
+            1 => palm(rig::bone::PROP_R).transform_point3(Vec3::ZERO),
+            _ if *of_left => left.transform_point3(*at),
+            _ => right.transform_point3(*at),
+        });
+        Some(points.collect())
+    }
+
     /// What a body's right hand holds, as motion reads it (MODELS.md 9.1): nothing when
     /// the hand is empty or the weapon rests on the back.
     fn hold_of(&self, prop: Option<usize>, sheathed: bool) -> u8 {
@@ -476,6 +747,13 @@ impl Avatars {
             (Some(_), false, None) => hold::OTHER,
             _ => hold::EMPTY,
         }
+    }
+
+    /// The grip's row of what a hand holds (LOOK.md 6.3): none for an empty hand, a prop
+    /// of no hold, or a set without the table.
+    fn grip_of(&self, prop: Option<usize>) -> Option<Grip> {
+        let key = self.prop_keys.get(&prop?)?;
+        self.clips.as_ref()?.grip_of(key).copied()
     }
 
     /// A body is drawn `by` times its model's size this frame (a boss's `scale`).
@@ -507,25 +785,31 @@ impl Avatars {
         }
     }
 
-    /// An official avatar's atlas, kept on the CPU under its slot (LOOK.md 6.6): the
-    /// patches baked for `key` are laid into a copy of it when a body wears them.
-    /// The look in a slot is a thing and no person (a creature's `rigid`): the animator
-    /// leaves it standing as it was made (MODELS.md 9.1).
-    pub fn keep_rigid(&mut self, slot: usize) {
-        self.rigid.insert(slot);
+    pub fn add_body(
+        &mut self,
+        gpu: &Gpu,
+        characters: &mut Characters,
+        (key, rigid): (&str, bool),
+        model: &Model,
+    ) -> usize {
+        let slot = characters.add_model(gpu, model);
+        self.bodies.know(slot, key);
+        if rigid {
+            self.rigid.insert(slot);
+        }
+        slot
     }
 
-    pub fn keep_body(&mut self, slot: usize, key: &str, model: &Model) {
-        self.bodies.insert(
-            slot,
-            BodyAtlas {
-                key: key.to_string(),
-                tex_w: model.tex_w,
-                tex_h: model.tex_h,
-                texture: model.texture.clone(),
-                format: model.texture_format,
-            },
-        );
+    /// An official avatar's atlas, kept on the CPU (LOOK.md 6.6): the patches baked for
+    /// `key` are laid into a copy of it when a body wears them.
+    pub fn keep_atlas(&mut self, key: &str, model: &Model) {
+        let atlas = BodyAtlas {
+            tex_w: model.tex_w,
+            tex_h: model.tex_h,
+            texture: model.texture.clone(),
+            format: model.texture_format,
+        };
+        self.bodies.keep(key, atlas, self.frame);
     }
 
     /// A cloth patch the content loaded: its id in the registry (`Body.patches`).
@@ -534,11 +818,11 @@ impl Avatars {
         self.patches.len() - 1
     }
 
-    /// The slot to draw a body in: its own, or, dressed in patches it has a kept atlas
-    /// for, the composite of the two when it is on the GPU (asked for otherwise, and made
-    /// at the end of a frame; the body stands in its plain atlas until then).
+    /// The slot to draw a body in: its own, or, dressed in patches baked for it, the
+    /// composite of the two when it is on the GPU (asked for otherwise, and made at the end
+    /// of a frame; the body stands in its plain atlas until then).
     fn dressed(&mut self, slot: usize, patches: &[Option<usize>; BODY_PLACES]) -> usize {
-        let Some(body) = self.bodies.get(&slot) else {
+        let Some(body) = self.bodies.by_slot.get(&slot) else {
             return slot;
         };
         let mut outfit = [None; BODY_PLACES];
@@ -563,15 +847,12 @@ impl Avatars {
     /// with the outfit's patches laid in, the legs first and the chest last so that the
     /// jerkin's hem lies over the waistband, on the GPU as a slot of its own.
     fn make_composite(&mut self, gpu: &Gpu, characters: &mut Characters) {
-        let Some(key) = self.wanted.pop() else {
+        let wanted = std::mem::take(&mut self.wanted);
+        let Some(key) = self.bodies.next(wanted, self.frame) else {
             return;
         };
-        self.wanted.clear();
-        if self.composites.contains_key(&key) {
-            return;
-        }
         let (slot, outfit) = key;
-        let Some(body) = self.bodies.get(&slot) else {
+        let Some(body) = self.bodies.atlas(slot, self.frame) else {
             return;
         };
         let start = web_time::Instant::now();
@@ -635,6 +916,7 @@ impl Avatars {
         self.draws.clear();
         self.shadows.clear();
         self.veils = (Veil::NONE, Veil::NONE);
+        self.thinned.clear();
         self.with_model = 0;
     }
 
@@ -683,7 +965,8 @@ impl Avatars {
             tint = tint.map(|c| c + (2.2 - c) * body.lit.min(1.0));
         }
         let hips_z = characters.info(slot).map_or(29.0, |i| i.hips_z());
-        let motion = Motion {
+        let grips = [self.grip_of(body.prop), self.grip_of(body.off)];
+        let mut motion = Motion {
             clips: self.clips.as_ref(),
             hold: self.hold_of(body.prop, body.sheathed),
             off: self.hold_of(body.off, body.sheathed),
@@ -693,7 +976,7 @@ impl Avatars {
             // crowd's (`--crowd-looks`).
             look: body
                 .named
-                .and_then(|slot| self.bodies.get(&slot))
+                .and_then(|slot| self.bodies.by_slot.get(&slot))
                 .map(|b| b.key.as_str())
                 .or_else(|| {
                     self.crowd_looks
@@ -702,11 +985,21 @@ impl Avatars {
                         .filter(|k| !k.is_empty())
                 }),
             rigid: body.named.is_some_and(|slot| self.rigid.contains(&slot)),
+            // What the hands hold is held as its rows say, on this body's own arms.
+            held: characters.info(slot).map(|i| Held {
+                rig: rig_of(i),
+                right: grips[0].as_ref(),
+                off: grips[1].as_ref(),
+            }),
         };
         let track = self.tracks.entry(body.key).or_insert_with(|| Track {
             animator: Animator::new(body.anim),
             last: body.origin,
             seen: 0,
+            rest: Rest::first(body.anim),
+            ground: None,
+            posed: None,
+            hands: Shapes::default(),
         });
         // A jump of more than a few metres is a respawn or a teleport, not a stride.
         let mut moved = body.origin - track.last;
@@ -715,9 +1008,23 @@ impl Avatars {
         }
         track.last = body.origin;
         track.seen = self.frame;
-        let pose = track.animator.advance_motion(
-            body.anim,
-            body.crouched,
+        // The resting pose is solved for the body it is drawn on (LOOK.md 13.15); a clip the
+        // set has for the stance goes before it, as before every procedural pose.
+        let clip = motion
+            .clips
+            .and_then(|set| set.play(anim::SIT, motion.hold, None, motion.look, None));
+        let fit = characters
+            .info(slot)
+            .and_then(|i| i.fit)
+            .filter(|_| track.rest.drawn(body.anim) && !motion.rigid)
+            .filter(|_| clip.is_none());
+        let stance = fit.map_or(body.anim, |_| Rest::under(body.anim));
+        // (On the ground the hands are the resting pose's, and what they held is on the back;
+        // out of a fight it is there too.)
+        motion.held = motion.held.filter(|_| fit.is_none() && !body.sheathed);
+        let mut pose = track.animator.advance_motion(
+            stance,
+            body.crouched && !anim::sits(body.anim),
             dt,
             moved,
             body.pitch,
@@ -730,17 +1037,84 @@ impl Avatars {
         // A boss is drawn larger about its feet (CONTENT.md 3.2): the body, what it wears
         // and what it holds, and its shadow.
         let size = self.scales.get(&body.key).copied().unwrap_or(1.0);
+        // A shield stays on the left arm (below): that arm lies on the knee, as everybody's
+        // does, and the free right hand is the one leaned on (what it held is on the back).
+        let on_arm = body.off.is_some_and(|s| self.flat.contains(&s));
+        let sits = fit.map(|fit| {
+            let at = (feet, body.yaw, false);
+            let found = track.ground.filter(|f| {
+                let turned = (f.at.1 - at.1 + 180.0).rem_euclid(360.0) - 180.0;
+                (f.at.0 - at.0).length() < 0.5 && turned.abs() < 1.0 && f.at.2 == at.2
+            });
+            let found = found.unwrap_or_else(|| Found {
+                at,
+                ground: ground_under(bsp, &fit, at, size),
+            });
+            track.ground = Some(found);
+            // Each breathes in its own time, by its place among the entities.
+            let seed = (body.key % 97) as f32 * 7.3;
+            let nod =
+                glam::Quat::from_rotation_y((body.pitch * 0.3).clamp(-15.0, 15.0).to_radians());
+            track.rest.lay(body.anim, dt, &mut pose, |u, t| {
+                let way = rest::Way::with_shield(on_arm);
+                let mut p = fit.resting(u, t, seed, way, &found.ground);
+                p.rot[rig::bone::HEAD] = nod * p.rot[rig::bone::HEAD];
+                p
+            });
+            found.ground
+        });
+        // (The kneel holds its weapon as a standing body does.)
+        let sits = sits.filter(|_| body.anim != anim::KNEEL);
         let world = Mat4::from_translation(feet)
             * Mat4::from_rotation_z(body.yaw.to_radians())
             * Mat4::from_scale(Vec3::splat(size));
         let light = light_at(bsp, body.origin);
-        #[cfg(not(target_arch = "wasm32"))]
         let light = self.land_light.unwrap_or(light);
         let veil = if body.key == OWN {
             self.veils.0
         } else {
-            self.veils.1
+            let thinned = self.thinned.get(&body.key).copied().unwrap_or(1.0);
+            Veil {
+                drawn: self.veils.1.drawn.min(thinned),
+                ..self.veils.1
+            }
         };
+        let veil = match self.shown.get(&body.key) {
+            Some(&share) => Veil {
+                drawn: veil.drawn * share,
+                ..veil
+            },
+            None => veil,
+        };
+        // (What it holds rests on its back while it sits, too: the hands are the pose's.)
+        let on_back = body.sheathed || (sits.is_some() && track.rest.down());
+        // How its hands are closed (MODELS.md 9.2), over whatever made the pose: round what
+        // they hold; flat on the ground and the knee; a fist where an empty hand strikes.
+        let in_hands = [
+            InHand::of(body.prop.filter(|_| !on_back), false, grips[0]),
+            InHand::of(body.off.filter(|_| !on_back || on_arm), on_arm, grips[1]),
+        ];
+        let second = motion.held.is_some() && track.animator.second_on();
+        let in_hands = InHand::both(in_hands, grips[0], second);
+        let empty = match body.anim {
+            _ if on_back && sits.is_some() => HandShape::Open,
+            anim::WINDUP | anim::SWING | anim::RECOVER if motion.hold == hold::EMPTY => {
+                HandShape::Fist
+            }
+            _ => HandShape::Relaxed,
+        };
+        if let Some(hands) = characters.info(slot).and_then(|i| i.hands.as_ref()) {
+            let shapes = in_hands.map(|h| h.shape(empty));
+            (track.hands).lay(&mut self.closed, hands, shapes, dt, &mut pose);
+        }
+        track.posed = Some(Posed {
+            frame: self.frame,
+            slot,
+            pose,
+            world,
+            on_back,
+            grips,
+        });
         self.shadows.push((feet, size));
         // What it holds, in its right hand: the prop's own draw, placed by the wearer's
         // skinning matrix of `prop_r` at that bone's pivot (LOOK.md 6.3); out of a fight
@@ -749,21 +1123,42 @@ impl Avatars {
             && (body.prop.is_some() || body.off.is_some())
         {
             let skin = gm_model::skin_matrices(&info.pivots, info.mask, &pose);
-            let right = if body.sheathed {
+            let reach = |slot: Option<usize>| {
+                let held = slot.and_then(|s| characters.info(s));
+                held.map_or((Vec3::ZERO, Vec3::ZERO), |i| i.reach)
+            };
+            // (A gunman's is never sheathed, a fighter's not for ten seconds: on the ground
+            // the hands are the pose's.)
+            let sheathed = body.sheathed || (sits.is_some() && track.rest.down());
+            let right = if sheathed && let Some(ground) = &sits {
+                rest::attach_back(&info.pivots, &skin, reach(body.prop), false, ground)
+            } else if sheathed {
                 gm_model::pose::prop_attach_back(&info.pivots, &skin)
             } else {
-                gm_model::pose::prop_attach(&info.pivots, &skin)
+                in_hand(info, &skin, grips[0], false)
+            };
+            let right = match sheathed {
+                true => right * back_turn(grips[0]),
+                false => right,
             };
             // And the off hand's (LOOK.md 6.5): a shield on `prop_l` with the left grip;
             // sheathed, over the left shoulder crossing the right hand's. A shield and a
             // focus (`flat`) stay on the arm, which hangs at the side out of a fight
             // (LOOK.md 6.7, 2026-12-24: flat on the back a shield was all the camera
             // behind a Soldier saw of him).
-            let on_arm = body.off.is_some_and(|s| self.flat.contains(&s));
-            let left = if body.sheathed && !on_arm {
+            let left = if sheathed
+                && !on_arm
+                && let Some(ground) = &sits
+            {
+                rest::attach_back(&info.pivots, &skin, reach(body.off), true, ground)
+            } else if sheathed && !on_arm {
                 gm_model::pose::prop_attach_back_left(&info.pivots, &skin)
             } else {
-                gm_model::pose::prop_attach_left(&info.pivots, &skin)
+                in_hand(info, &skin, grips[1], true)
+            };
+            let left = match sheathed && !on_arm {
+                true => left * back_turn(grips[1]),
+                false => left,
             };
             for (held, attach) in [(body.prop, right), (body.off, left)] {
                 let Some(held) = held else { continue };
@@ -1021,17 +1416,21 @@ impl Avatars {
     }
 
     /// Load what was asked for, upload what arrived, forget who left.
-    pub fn end_frame(&mut self, gpu: &Gpu, characters: &mut Characters) {
+    pub fn end_frame(&mut self, gpu: &Gpu, characters: &mut Characters, content: &mut Content) {
         if let Some(cache) = &mut self.cache {
             cache.pump(gpu, characters);
         }
+        if let Some(key) = self.bodies.ask_for(&self.wanted) {
+            content.atlas(&key, self);
+        }
         self.make_composite(gpu, characters);
+        self.bodies.forget(self.frame);
         self.acts.clear();
         self.scales.clear();
         let frame = self.frame;
         self.tracks
             .retain(|_, t| frame - t.seen < FORGET_AFTER_FRAMES);
-        let bodies = &self.bodies;
+        let bodies = &self.bodies.by_slot;
         self.composites.retain(|(base, _), c| {
             let keep = frame - c.seen < COMPOSITE_FORGET_FRAMES && bodies.contains_key(base);
             if !keep {
@@ -1095,7 +1494,11 @@ fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
         "air" => (anim::AIR, 0.0, None),
         "guard" => (anim::GUARD, 0.0, None),
         "parry" => (anim::PARRY, 0.0, None),
+        // (`sit-rise`: down for three seconds, and up again.)
         "sit" => (anim::SIT, 0.0, None),
+        "sit-rise" if t < 3.0 => (anim::SIT, 0.0, None),
+        "sit-rise" if t < 3.0 + rest::UP_SECS => (anim::RISE, 0.0, None),
+        "kneel" => (anim::KNEEL, 0.0, None),
         "dead" => (anim::DEAD, 0.0, None),
         "hit" if t < 0.6 => (anim::STAGGER, 0.0, None),
         "blow" | "blow-running" => {
@@ -1188,6 +1591,48 @@ fn crowd_stance(
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_body_s_atlas_is_read_for_an_outfit_and_let_go_after_the_last() {
+        let atlas = || BodyAtlas {
+            tex_w: 4,
+            tex_h: 4,
+            texture: vec![0; 8],
+            format: TextureFormat::Bc1Srgb,
+        };
+        let jerkin = |slot| (slot, [Some(0), None, None]);
+        let held = |bodies: &Officials| {
+            let held = bodies.by_slot.values().filter(|b| b.atlas.is_some());
+            held.count()
+        };
+        let mut bodies = Officials::default();
+        for (slot, key) in [(3, "soldier"), (5, "sorceress"), (7, "smith")] {
+            bodies.know(slot, key);
+        }
+        assert_eq!(bodies.ask_for(&[]), None, "nobody wears a patch");
+        let wanted = [jerkin(3), jerkin(5)];
+        assert_eq!(bodies.ask_for(&wanted).as_deref(), Some("soldier"));
+        assert_eq!(bodies.ask_for(&wanted).as_deref(), Some("sorceress"));
+        assert_eq!(bodies.ask_for(&wanted), None, "each is asked for once");
+        assert_eq!(bodies.next(wanted.to_vec(), 9), None, "neither is here");
+        bodies.keep("soldier", atlas(), 10);
+        let next = bodies.next(wanted.to_vec(), 10);
+        assert_eq!(next, None, "reading it was enough for one frame");
+        let next = bodies.next(wanted.to_vec(), 11);
+        assert_eq!(
+            next,
+            Some(jerkin(3)),
+            "one that never comes holds nobody up"
+        );
+        assert!(bodies.atlas(3, 20).is_some());
+        assert_eq!(held(&bodies), 1);
+        bodies.forget(20 + COMPOSITE_FORGET_FRAMES - 1);
+        assert_eq!(held(&bodies), 1);
+        bodies.forget(20 + COMPOSITE_FORGET_FRAMES);
+        assert_eq!(held(&bodies), 0);
+        let again = bodies.ask_for(&[jerkin(3)]);
+        assert_eq!(again.as_deref(), Some("soldier"), "read again for the next");
+    }
+
     /// LOOK.md 13.6: without `--crowd-fx` the offline crowd plays what it played before the
     /// flag: its round of six stances by the clock, three seconds each, running on the spot
     /// (or what `--crowd-state` shows). Fighting, it stands, and its stance is its fight's
@@ -1254,11 +1699,12 @@ fn held(list: &[Option<Option<usize>>], i: usize, all: Option<usize>) -> Option<
     list.get(i).copied().flatten().unwrap_or(all)
 }
 
-/// Rows of ten, three body widths apart, in front of the map's start (or `at`), standing on whatever
-/// is under them, facing the start and then turned `turn` degrees (180: their backs).
+/// Rows of ten, three body widths apart, in front of `at` (the map's start, `--crowd-at`, on a
+/// land the body's start), standing on whatever is under them in `world`, facing the start and
+/// then turned `turn` degrees (180: their backs).
 #[cfg(not(target_arch = "wasm32"))]
 fn place_crowd(
-    bsp: &Bsp,
+    world: &dyn CollisionWorld,
     count: u32,
     turn: f32,
     at: Option<(Vec3, f32)>,
@@ -1269,9 +1715,7 @@ fn place_crowd(
     if count == 0 {
         return Vec::new();
     }
-    let (start, yaw) = at
-        .or_else(|| bsp.player_start())
-        .unwrap_or((Vec3::new(0.0, 0.0, 64.0), 0.0));
+    let (start, yaw) = at.unwrap_or((Vec3::new(0.0, 0.0, 64.0), 0.0));
     let (sin, cos) = yaw.to_radians().sin_cos();
     let (forward, right) = (Vec3::new(cos, sin, 0.0), Vec3::new(sin, -cos, 0.0));
     let mut out = Vec::new();
@@ -1291,7 +1735,7 @@ fn place_crowd(
             + right * ((col as f32 - 4.5) * gap)
             + Vec3::Z * 32.0;
         // Drop the hull to the floor; skip a spot inside a wall or over a pit.
-        let tr = bsp.trace(Hull::Player, p, p - Vec3::Z * 512.0);
+        let tr = world.trace(Hull::Player, p, p - Vec3::Z * 512.0);
         if tr.start_solid || tr.fraction >= 1.0 {
             continue;
         }

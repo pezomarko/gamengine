@@ -82,6 +82,8 @@ pub(super) fn words(step: Step, e: &RpcError) -> String {
         (Step::Enter, HubError::Full) => w(W::UiLoginErrorNoPlaceOpen).into(),
         (Step::Create, HubError::Full) => w(W::UiCharactersRoom).into(),
         (Step::Enter, HubError::Locked(trials)) => locked(trials),
+        // (A dungeon asked for by name: who was in its raid is let in.)
+        (Step::Enter, HubError::Closing { .. }) => w(W::UiLoginErrorNoPlaceOpen).into(),
         (_, HubError::Unauthorized) => w(W::UiLoginErrorSessionOver).into(),
         (_, HubError::Invalid(what)) => what.clone(),
         _ => w(W::UiLoginErrorServerTrouble).into(),

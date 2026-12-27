@@ -1,0 +1,935 @@
+// W8: the six zones' and the three gates' entities for the land manifest (docs/BUILDING.md "The vocabulary"). Units; z from the reference ground. W5's (test-pair/entities.map.txt) stand beside them; the three gates' torches, banners and portcullis bays are in their pieces (east-gate.csv, south-gate.csv, west-gate.csv).
+{
+"classname" "gm_area"
+"key" "east_gate"
+"origin" "48448 -1920 1216"
+"size" "1664 3072 1280"
+}
+{
+"classname" "gm_area"
+"key" "south_gate"
+"origin" "512 -48064 768"
+"size" "3072 1664 1280"
+}
+{
+"classname" "gm_area"
+"key" "west_gate"
+"origin" "-48448 0 1152"
+"size" "1664 3072 1280"
+}
+{
+"classname" "gm_area"
+"key" "beacon"
+"origin" "115200 -111360 4784"
+"size" "2560 2560 1440"
+}
+{
+"classname" "gm_area"
+"key" "lighthouse"
+"origin" "20640 -112080 591"
+"size" "2560 2720 1444"
+}
+{
+"classname" "gm_area"
+"key" "east_tunnel"
+"origin" "136320 -2800 3705"
+"size" "5120 2720 5196"
+}
+{
+"classname" "gm_area"
+"key" "ferry_house"
+"origin" "82080 -3200 1276"
+"size" "4800 3200 1528"
+}
+{
+"classname" "gm_area"
+"key" "standing_stones"
+"origin" "-96000 110400 10896"
+"size" "3840 3840 2019"
+}
+{
+"classname" "gm_area"
+"key" "cove"
+"origin" "57280 -109120 960"
+"size" "3200 9600 3319"
+}
+{
+"classname" "gm_area"
+"key" "peat_cuts"
+"origin" "-83680 71680 7641"
+"size" "3520 5760 1951"
+}
+{
+"classname" "gm_area"
+"key" "tarn"
+"origin" "-109920 83840 9532"
+"size" "11200 8960 1686"
+}
+{
+"classname" "gm_area"
+"key" "old_causeway"
+"origin" "-137600 -76672 300"
+"size" "8320 2880 1200"
+}
+{
+"classname" "gm_area"
+"key" "broken_bridge"
+"origin" "-137120 0 3520"
+"size" "3840 640 1600"
+}
+{
+"classname" "gm_area"
+"key" "sea_bridge"
+"origin" "14890 -113888 128"
+"size" "768 2688 1024"
+}
+{
+"classname" "gm_area"
+"key" "charcoal_clearing"
+"origin" "-113760 1760 3480"
+"size" "5440 14400 1883"
+}
+{
+"classname" "gm_area"
+"key" "salt_pans"
+"origin" "-107568 -85760 408"
+"size" "11744 5248 1315"
+}
+{
+"classname" "gm_area"
+"key" "salt_works"
+"origin" "-106560 -83360 444"
+"size" "14720 10560 1388"
+}
+{
+"classname" "gm_area"
+"key" "harbour"
+"origin" "10080 -98480 408"
+"size" "13120 12640 1651"
+}
+{
+"classname" "gm_area"
+"key" "narrows"
+"origin" "85280 36560 6625"
+"size" "8000 24480 11498"
+}
+{
+"classname" "gm_area"
+"key" "lake_shore"
+"origin" "80000 -9920 1288"
+"size" "7680 16000 1573"
+}
+{
+"classname" "gm_area"
+"key" "the_downs"
+"origin" "91200 -83200 3448"
+"size" "35200 25600 2727"
+}
+{
+"classname" "gm_sign"
+"text" "place.quarry_hills.name"
+"origin" "-93959 105464 9435"
+"angle" "329.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.old_forest.name"
+"origin" "-93959 105464 9447"
+"angle" "284.9"
+}
+{
+"classname" "gm_sign"
+"text" "place.standing_stones.name"
+"origin" "-93959 105464 9459"
+"angle" "116.6"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "-71847 1351 1893"
+"angle" "349.8"
+}
+{
+"classname" "gm_sign"
+"text" "place.broken_bridge.name"
+"origin" "-71847 1351 1905"
+"angle" "170.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.high_moor.name"
+"origin" "-71847 1351 1917"
+"angle" "101"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "-81615 2304 2247"
+"angle" "1"
+}
+{
+"classname" "gm_sign"
+"text" "place.broken_bridge.name"
+"origin" "-81615 2304 2259"
+"angle" "183.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.salt_marsh.name"
+"origin" "-81615 2304 2271"
+"angle" "264.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.old_forest.name"
+"origin" "-81580 -79103 136"
+"angle" "89.8"
+}
+{
+"classname" "gm_sign"
+"text" "place.salt_works.name"
+"origin" "-81580 -79103 148"
+"angle" "182.9"
+}
+{
+"classname" "gm_sign"
+"text" "place.river_mouth.name"
+"origin" "-81580 -79103 160"
+"angle" "3.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "1571 -69581 322"
+"angle" "91.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.harbour.name"
+"origin" "1571 -69581 334"
+"angle" "272"
+}
+{
+"classname" "gm_sign"
+"text" "place.salt_marsh.name"
+"origin" "1571 -69581 346"
+"angle" "190.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "1541 -79259 322"
+"angle" "98.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.harbour.name"
+"origin" "1541 -79259 334"
+"angle" "279.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.sea_cliffs.name"
+"origin" "1541 -79259 346"
+"angle" "347.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "7340 -99059 120"
+"angle" "112.4"
+}
+{
+"classname" "gm_sign"
+"text" "place.sea_bridge.name"
+"origin" "7340 -99059 132"
+"angle" "303.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.lighthouse.name"
+"origin" "7340 -99059 144"
+"angle" "314.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.river_mouth.name"
+"origin" "91492 -86150 3357"
+"angle" "188.4"
+}
+{
+"classname" "gm_sign"
+"text" "place.lake_country.name"
+"origin" "91492 -86150 3369"
+"angle" "130"
+}
+{
+"classname" "gm_sign"
+"text" "place.beacon.name"
+"origin" "91492 -86150 3381"
+"angle" "311.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "72765 811 1097"
+"angle" "174.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.ferry_house.name"
+"origin" "72765 811 1109"
+"angle" "349.8"
+}
+{
+"classname" "gm_sign"
+"text" "place.monastery_valley.name"
+"origin" "72765 811 1121"
+"angle" "66.9"
+}
+{
+"classname" "gm_sign"
+"text" "place.sea_cliffs.name"
+"origin" "72765 811 1133"
+"angle" "260.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "69888 -26241 1222"
+"angle" "89.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.sea_cliffs.name"
+"origin" "69888 -26241 1234"
+"angle" "270.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.east_tunnel.name"
+"origin" "69888 -26241 1246"
+"angle" "317.6"
+}
+{
+"classname" "gm_sign"
+"text" "place.east_tunnel.name"
+"origin" "114372 -5598 1028"
+"angle" "11.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "114372 -5598 1040"
+"angle" "298.6"
+}
+{
+"classname" "gm_goal"
+"key" "standing_stones"
+"origin" "-96000 110400 10868"
+}
+{
+"classname" "gm_goal"
+"key" "dead_oak"
+"origin" "-112800 7680 3143"
+}
+{
+"classname" "gm_goal"
+"key" "ferry_house"
+"origin" "81024 -3328 1016"
+}
+{
+"classname" "gm_goal"
+"key" "salt_works"
+"origin" "-100800 -80384 114"
+}
+{
+"classname" "gm_goal"
+"key" "lighthouse"
+"origin" "20640 -112080 312"
+}
+{
+"classname" "gm_goal"
+"key" "beacon"
+"origin" "115200 -111360 4504"
+}
+{
+"classname" "gm_goal"
+"key" "east_tunnel"
+"origin" "137600 -2784 1432"
+}
+{
+"classname" "gm_goal"
+"key" "broken_bridge"
+"origin" "-135890 -38 3544"
+}
+{
+"classname" "gm_goal"
+"key" "sea_bridge"
+"origin" "14798 -113339 152"
+}
+{
+"classname" "gm_goal"
+"key" "old_causeway"
+"origin" "-136012 -77878 120"
+}
+{
+"classname" "gm_goal"
+"key" "east_gate"
+"origin" "48448 -1920 856"
+}
+{
+"classname" "gm_goal"
+"key" "south_gate"
+"origin" "512 -48064 408"
+}
+{
+"classname" "gm_goal"
+"key" "west_gate"
+"origin" "-48448 0 792"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "-92416 104806 9361"
+"angle" "123.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "-92320 104806 9352"
+"angle" "123.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "-92416 104902 9367"
+"angle" "123.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "-92320 104902 9358"
+"angle" "123.2"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "-113882 -682 3131"
+"angle" "82.9"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "-113786 -682 3129"
+"angle" "82.9"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "-113882 -586 3131"
+"angle" "82.9"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "-113786 -586 3129"
+"angle" "82.9"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "81488 -2928 1032"
+"angle" "320"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "81584 -2928 1032"
+"angle" "320"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "81488 -2832 1032"
+"angle" "320"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "81584 -2832 1032"
+"angle" "320"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "-104368 -79408 119"
+"angle" "300"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "-104272 -79408 119"
+"angle" "300"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "-104368 -79312 125"
+"angle" "300"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "-104272 -79312 124"
+"angle" "300"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "12352 -106176 124"
+"angle" "324.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "12448 -106176 120"
+"angle" "324.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "12352 -106080 120"
+"angle" "324.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "12448 -106080 126"
+"angle" "324.1"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "92000 -87408 3406"
+"angle" "314"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "92096 -87408 3409"
+"angle" "314"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "92000 -87312 3404"
+"angle" "314"
+}
+{
+"classname" "gm_spawn"
+"team" "0"
+"origin" "92096 -87312 3406"
+"angle" "314"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "-93959 105464 9395"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-93959 105464 9435"
+"angle" "329.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-93959 105464 9447"
+"angle" "284.9"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-93959 105464 9459"
+"angle" "116.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "-71847 1351 1853"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-71847 1351 1893"
+"angle" "349.8"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-71847 1351 1905"
+"angle" "170.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-71847 1351 1917"
+"angle" "101"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "-81615 2304 2207"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-81615 2304 2247"
+"angle" "1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-81615 2304 2259"
+"angle" "183.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-81615 2304 2271"
+"angle" "264.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "-81580 -79103 96"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-81580 -79103 136"
+"angle" "89.8"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-81580 -79103 148"
+"angle" "182.9"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-81580 -79103 160"
+"angle" "3.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "1571 -69581 282"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "1571 -69581 322"
+"angle" "91.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "1571 -69581 334"
+"angle" "272"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "1571 -69581 346"
+"angle" "190.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "1541 -79259 282"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "1541 -79259 322"
+"angle" "98.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "1541 -79259 334"
+"angle" "279.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "1541 -79259 346"
+"angle" "347.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "7340 -99059 80"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "7340 -99059 120"
+"angle" "112.4"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "7340 -99059 132"
+"angle" "303.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "7340 -99059 144"
+"angle" "314.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "91492 -86150 3317"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "91492 -86150 3357"
+"angle" "188.4"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "91492 -86150 3369"
+"angle" "130"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "91492 -86150 3381"
+"angle" "311.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "72765 811 1057"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "72765 811 1097"
+"angle" "174.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "72765 811 1109"
+"angle" "349.8"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "72765 811 1121"
+"angle" "66.9"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "72765 811 1133"
+"angle" "260.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "69888 -26241 1182"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "69888 -26241 1222"
+"angle" "89.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "69888 -26241 1234"
+"angle" "270.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "69888 -26241 1246"
+"angle" "317.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "114372 -5598 988"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "114372 -5598 1028"
+"angle" "11.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "114372 -5598 1040"
+"angle" "298.6"
+}
+{
+"classname" "gm_flame"
+"size" "4"
+"origin" "115200 -111360 5550"
+}
+{
+"classname" "light"
+"light" "400"
+"_color" "255 170 90"
+"origin" "115200 -111360 5566"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "50021 -1404 889"
+"angle" "198.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.ferry_house.name"
+"origin" "50021 -1404 901"
+"angle" "0.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.monastery_valley.name"
+"origin" "50021 -1404 913"
+"angle" "0.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "241 -49608 424"
+"angle" "81.5"
+}
+{
+"classname" "gm_sign"
+"text" "place.harbour.name"
+"origin" "241 -49608 436"
+"angle" "280.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.lighthouse.name"
+"origin" "241 -49608 448"
+"angle" "280.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.city.name"
+"origin" "-50056 -384 854"
+"angle" "13.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.charcoal_clearing.name"
+"origin" "-50056 -384 866"
+"angle" "175.6"
+}
+{
+"classname" "gm_sign"
+"text" "place.broken_bridge.name"
+"origin" "-50056 -384 878"
+"angle" "175.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "50021 -1404 849"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "50021 -1404 889"
+"angle" "198.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "50021 -1404 901"
+"angle" "0.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "50021 -1404 913"
+"angle" "0.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "241 -49608 384"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "241 -49608 424"
+"angle" "81.5"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "241 -49608 436"
+"angle" "280.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "241 -49608 448"
+"angle" "280.2"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "-50056 -384 814"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-50056 -384 854"
+"angle" "13.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-50056 -384 866"
+"angle" "175.6"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "-50056 -384 878"
+"angle" "175.6"
+}

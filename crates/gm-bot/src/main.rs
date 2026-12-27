@@ -33,6 +33,12 @@ struct Args {
     leash: f32,
     pace: f32,
     walk_gap: f32,
+    /// A walker walks its way from its first point and leaves at its end (a leg of
+    /// scripts/check-world-walk.sh).
+    leg: bool,
+    /// The point of the land whose nearest stall grid a keeper keeps its stall in, from the
+    /// tile nearest it on (`--market X,Y`; none: the grid nearest where newcomers arrive).
+    market: Option<glam::Vec2>,
     bots: usize,
     secs: u64,
     /// How each bot plays, cycled like the builds (empty: wander).
@@ -70,8 +76,11 @@ struct Args {
     stalls: usize,
     list_for_hire: Option<i64>,
     hire: usize,
-    /// Keepers of a stall put what they carry up for sale at this price.
-    sell_at: Option<i64>,
+    /// Keepers of a stall put what they carry up for sale at this price, or each thing
+    /// at what the content says it is worth (`ladder`).
+    sell_at: Option<Price>,
+    /// The content the ladder is read from (items.toml).
+    content: PathBuf,
     /// The first bot invites the character of this name into a party, and asks again
     /// until it is in one with it (PARTY.md 9).
     invite: Option<String>,
@@ -79,13 +88,50 @@ struct Args {
     /// whisper.
     sociable: bool,
     /// In a trade: offer one thing it carries and accept when the other offers at least
-    /// this much coin.
-    trade_for: Option<i64>,
+    /// this much coin, or what the content says the thing is worth (`ladder`).
+    trade_for: Option<Price>,
     /// Characters that do not exist yet are made of these bodies, as the creation screen
     /// makes them (START.md 3), cycled over the bots; empty: of `builds`.
     bodies: Vec<String>,
     /// Their control style (none: what each body is offered first).
     mode: Option<gm_core::vocab::Mode>,
+}
+
+/// A price as it is said on the command line: silver, or the word `ladder`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Price {
+    Silver(i64),
+    Ladder,
+}
+
+impl Price {
+    fn parse(flag: &str, word: &str) -> Result<Price, String> {
+        if word == "ladder" {
+            return Ok(Price::Ladder);
+        }
+        match word.parse::<i64>() {
+            Ok(silver) if silver > 0 => Ok(Price::Silver(silver)),
+            Ok(_) => Err(format!("{flag}: a price is more than nothing")),
+            Err(e) => Err(format!("{flag}: silver, or the word ladder: {e}")),
+        }
+    }
+
+    /// The ask a bot goes by; the ladder is the content's (`items`, read once).
+    fn ask(
+        self,
+        items: &mut Option<std::sync::Arc<gm_content::items::ItemContent>>,
+        dir: &std::path::Path,
+    ) -> anyhow::Result<gm_bot::hub_flow::Ask> {
+        Ok(match self {
+            Price::Silver(silver) => gm_bot::hub_flow::Ask::Silver(silver),
+            Price::Ladder => {
+                if items.is_none() {
+                    *items = Some(std::sync::Arc::new(gm_content::items::load_items(dir)?));
+                }
+                gm_bot::hub_flow::Ask::Ladder(items.clone().expect("just loaded"))
+            }
+        })
+    }
 }
 
 /// The character of bot `i` of a swarm: its name of the list, else the template with the
@@ -97,16 +143,16 @@ fn character_of(names: &[String], template: &str, i: usize) -> String {
     }
 }
 
-const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH | --land DIR [--ways FILE,FILE,...] [--patrol] [--walk-gap SECS] [--leash UNITS] [--pace 0..1]] [--bots N] [--secs N] \
-[--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey|test|dash|first|stands|sips|walk,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
+const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH | --land DIR [--ways FILE,FILE,...] [--patrol | --leg: from the way's first point, leaving at its end] [--walk-gap SECS] [--leash UNITS] [--pace 0..1] [--market X,Y: a keeper's stall in the grid nearest this point, from its tile nearest it]] [--bots N] [--secs N] \
+[--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey|home|test|dash|first|stands|sips|lure|walk,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
        gm-bot --hub ADDR --hub-cert PATH --user EMAIL --password PW (or GM_BOT_PASSWORD in the environment) [--register] --character NAME --zone ID \
 [--travel-to ZONE --travel-after SECS] [--maps-dir DIR] [--secs N] [--behaviour ...] \
 [--bots N: one account each, {i} in --user and --character is the bot's number] [--names A,B,...: the bots' characters by name, in order; --character names the rest] [--stalls N: the first N open a stall] \
 [--list-for-hire SILVER: list the character in the tavern; with --secs 0 it then stays offline] \
 [--hire N: hire up to N avatars from the tavern before entering] \
-[--sell-at SILVER: a bot that keeps a stall lists whatever it carries that can be worn, and every stack, at this price] \
+[--sell-at SILVER|ladder: a bot that keeps a stall lists whatever it carries that can be worn, and every stack, at this price; ladder: each at what the content says it is worth, the cheapest first] [--content DIR: the content the ladder is read from (assets/content)] \
 [--invite NAME: the first bot asks that character into a party] [--sociable: join whoever invites, trade with whoever asks, answer lines] \
-[--trade-for SILVER: in a trade, offer one thing carried and accept for that much coin] \
+[--trade-for SILVER|ladder: in a trade, offer one thing carried and accept for that much coin; ladder: for what the thing is worth] \
 [--body KEY,...: a new character is a player's, of this body with what the content suggests for it, instead of a preset of --builds] [--mode action|rpg|fps: its control style] \
 (--behaviour journey: in the town the first blow, the rack and a sparring master, then --travel-to when that is done, --travel-after being the most it may take; in a dungeon the posts and the altar; one line a stage at the end)";
 
@@ -123,6 +169,8 @@ fn parse_args() -> Result<Args, String> {
         leash: 1500.0,
         pace: 1.0,
         walk_gap: 0.0,
+        leg: false,
+        market: None,
         bots: 16,
         secs: 30,
         behaviours: Vec::new(),
@@ -149,6 +197,7 @@ fn parse_args() -> Result<Args, String> {
         list_for_hire: None,
         hire: 0,
         sell_at: None,
+        content: PathBuf::from("assets/content"),
         invite: None,
         sociable: false,
         trade_for: None,
@@ -178,6 +227,7 @@ fn parse_args() -> Result<Args, String> {
                     .collect()
             }
             "--patrol" => a.patrol = true,
+            "--leg" => a.leg = true,
             "--pace" => {
                 a.pace = value("--pace")?
                     .parse()
@@ -187,6 +237,18 @@ fn parse_args() -> Result<Args, String> {
                 a.walk_gap = value("--walk-gap")?
                     .parse()
                     .map_err(|e| format!("--walk-gap: {e}"))?
+            }
+            "--market" => {
+                let v = value("--market")?;
+                let xy: Vec<f32> = v
+                    .split(',')
+                    .map(|n| n.trim().parse::<f32>())
+                    .collect::<Result<_, _>>()
+                    .map_err(|e| format!("--market X,Y: {e}"))?;
+                let [x, y] = xy[..] else {
+                    return Err(format!("--market X,Y: {v}"));
+                };
+                a.market = Some(glam::Vec2::new(x, y));
             }
             "--leash" => {
                 a.leash = value("--leash")?
@@ -297,23 +359,12 @@ fn parse_args() -> Result<Args, String> {
                     .parse()
                     .map_err(|e| format!("--hire: {e}"))?
             }
-            "--sell-at" => {
-                let price: i64 = value("--sell-at")?
-                    .parse()
-                    .map_err(|e| format!("--sell-at: {e}"))?;
-                if price <= 0 {
-                    return Err("--sell-at: a price is more than nothing".into());
-                }
-                a.sell_at = Some(price);
-            }
+            "--sell-at" => a.sell_at = Some(Price::parse("--sell-at", &value("--sell-at")?)?),
+            "--content" => a.content = PathBuf::from(value("--content")?),
             "--invite" => a.invite = Some(value("--invite")?),
             "--sociable" => a.sociable = true,
             "--trade-for" => {
-                a.trade_for = Some(
-                    value("--trade-for")?
-                        .parse()
-                        .map_err(|e| format!("--trade-for: {e}"))?,
-                )
+                a.trade_for = Some(Price::parse("--trade-for", &value("--trade-for")?)?)
             }
             "--teams" => {
                 a.teams = value("--teams")?
@@ -327,6 +378,9 @@ fn parse_args() -> Result<Args, String> {
             }
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
+    }
+    if a.market.is_some() && a.land.is_none() {
+        return Err("--market names a point of a land: it needs --land".into());
     }
     Ok(a)
 }
@@ -390,6 +444,35 @@ async fn main() -> anyhow::Result<()> {
             std::process::exit(2);
         }
     };
+    // A land, read once: what the bots stand on (docs/WORLD.md 5), directly or in the zone
+    // a hub sends them to that runs on it.
+    let land: Option<Arc<Land>> = match &args.land {
+        None => None,
+        Some(dir) => {
+            let fail =
+                |e: gm_land::LandError| anyhow::anyhow!("the land in {}: {e}", dir.display());
+            let found = gm_land::LandDir::open(dir).map_err(fail)?;
+            let mut land = Land::new(found.world().map_err(fail)?);
+            // (Its roads, by their kinds' keys, as the zone reads them for its minds.)
+            land.road_kinds = (0..)
+                .zip(&found.manifest.palette)
+                .filter(|(_, p)| gm_ai::nav::tiles::ROAD_KINDS.contains(&p.key.as_str()))
+                .map(|(k, _)| k)
+                .collect();
+            land.ways = args
+                .ways
+                .iter()
+                .map(|path| read_way(path))
+                .collect::<anyhow::Result<_>>()?;
+            land.patrol = args.patrol;
+            land.leash = args.leash;
+            land.pace = args.pace;
+            land.walk_gap = args.walk_gap;
+            land.leg = args.leg;
+            land.market = args.market;
+            Some(Arc::new(land))
+        }
+    };
     if let Some(hub) = args.hub {
         if args.user.is_empty() || args.password.is_empty() || args.character.is_empty() {
             anyhow::bail!("--hub needs --user, --password (or GM_BOT_PASSWORD) and --character");
@@ -398,6 +481,16 @@ async fn main() -> anyhow::Result<()> {
         let swarm = args.user.contains("{i}");
         let count = if swarm { args.bots } else { 1 };
         let hub_cert_der = std::fs::read(&args.hub_cert)?;
+        // What the bots ask for their things: a number, or the content's ladder.
+        let mut ladder = None;
+        let sell_at = match args.sell_at {
+            Some(price) => Some(price.ask(&mut ladder, &args.content)?),
+            None => None,
+        };
+        let trade_for = match args.trade_for {
+            Some(price) => Some(price.ask(&mut ladder, &args.content)?),
+            None => None,
+        };
         let mut set = tokio::task::JoinSet::new();
         for i in 0..count {
             let number = format!("{i:03}");
@@ -418,12 +511,17 @@ async fn main() -> anyhow::Result<()> {
                     .travel_to
                     .as_ref()
                     .and_then(|_| match behaviour_of(&args.behaviours, i) {
-                        Behaviour::Journey => args.travel_after,
+                        Behaviour::Journey | Behaviour::Home => args.travel_after,
                         _ => args.travel_after.or(Some(10)),
                     })
                     .map(Duration::from_secs),
                 travel_to: args.travel_to.clone(),
                 maps_dir: args.maps_dir.clone(),
+                // (A zone names its land by its directory's name: WORLD.md 5.)
+                land: land.clone().zip(args.land.as_ref()).map(|(land, dir)| {
+                    let name = dir.file_name().map(|n| n.to_string_lossy().into_owned());
+                    (name.unwrap_or_default(), land)
+                }),
                 bot: BotConfig {
                     name: String::new(),
                     seed: args.seed * 1000 + i as u64,
@@ -452,8 +550,8 @@ async fn main() -> anyhow::Result<()> {
                 },
                 play: Duration::from_secs(args.secs),
                 list_for_hire: args.list_for_hire,
-                sell_at: args.sell_at,
-                trade_for: args.trade_for,
+                sell_at: sell_at.clone(),
+                trade_for: trade_for.clone(),
                 hire: args.hire,
             };
             let newborn = (!args.bodies.is_empty()).then(|| gm_bot::Newborn {
@@ -498,9 +596,59 @@ async fn main() -> anyhow::Result<()> {
             );
         }
         print_heard(&reports);
+        // Where each was put down and where it left (a return to land: WORLD.md 5).
+        let xyz = |p: &Option<([f32; 3], f32)>| match p {
+            Some((at, yaw)) => format!("{:.2},{:.2},{:.2} yaw={yaw:.2}", at[0], at[1], at[2]),
+            None => "- yaw=-".into(),
+        };
+        for rep in reports.iter().filter(|_| args.land.is_some()) {
+            println!(
+                "place {}: arrived={} left={} travelled={:.0}",
+                rep.name,
+                xyz(&rep.arrived),
+                xyz(&rep.left),
+                rep.travelled
+            );
+        }
+        // A walk's leg through the hub, as scripts/check-world-walk.sh reads it.
+        for (f, rep) in flows
+            .iter()
+            .flat_map(|f| f.reports.iter().map(move |r| (f, r)))
+        {
+            let Some(w) = &rep.walk else { continue };
+            let zones: Vec<String> = w
+                .zones
+                .iter()
+                .map(|(secs, key)| format!("{key}@{secs:.1}"))
+                .collect();
+            println!(
+                "walked {}: done={} secs={:.1} run={:.1} along={:.0} of={:.0} travelled={:.0} ground_5s={:.0} ground_5s_along={:.0} corrections={} unexplained={} max_correction={:.1} max_gap_ticks={} snapshots={} zones={} sessions={} asked=[{}]",
+                rep.name,
+                w.done as u8,
+                w.secs,
+                w.run_speed,
+                w.progress,
+                w.length,
+                rep.travelled,
+                w.ground_5s,
+                w.ground_5s_along,
+                rep.client.corrections,
+                rep.client.corrections_unexplained,
+                rep.client.max_correction,
+                rep.client.max_gap,
+                rep.client.snapshots,
+                zones.join(","),
+                f.zones.join(","),
+                rep.asked.join("; ")
+            );
+        }
         for rep in &reports {
             for line in rep.journey.iter().flat_map(|j| j.lines(&rep.name)) {
                 println!("{line}");
+            }
+            if !rep.fixtures.is_empty() {
+                let states: Vec<String> = rep.fixtures.iter().map(u8::to_string).collect();
+                println!("doors {}: {}", rep.name, states.join(","));
             }
         }
         for rep in reports
@@ -508,6 +656,19 @@ async fn main() -> anyhow::Result<()> {
             .filter(|r| r.squad_max > 0 || !r.cleared.is_empty())
         {
             println!("{}", raid_line(rep));
+        }
+        for (rep, l) in reports.iter().filter_map(|r| r.lure.map(|l| (r, l))) {
+            println!(
+                "lure {}: held_at=[{}] stood={:.1} came={:.0} out={:.0} over={:.0} at_the_door={} deaths={}",
+                rep.name,
+                rep.held_at.join(","),
+                l.stood,
+                l.came,
+                l.out,
+                l.over,
+                l.at_the_door,
+                rep.own_deaths
+            );
         }
         for f in flows.iter().filter(|_| !swarm || args.hire > 0) {
             println!(
@@ -571,24 +732,9 @@ async fn main() -> anyhow::Result<()> {
         Some(_) => None,
         None => Some(CertificateDer::from(std::fs::read(&args.cert)?)),
     };
-    let world: World = match &args.land {
+    let world: World = match land {
         None => World::Map(Arc::new(Bsp::load(&args.map)?)),
-        Some(dir) => {
-            let fail =
-                |e: gm_land::LandError| anyhow::anyhow!("the land in {}: {e}", dir.display());
-            let land = gm_land::LandDir::open(dir).map_err(fail)?;
-            let mut land = Land::new(land.world().map_err(fail)?);
-            land.ways = args
-                .ways
-                .iter()
-                .map(|path| read_way(path))
-                .collect::<anyhow::Result<_>>()?;
-            land.patrol = args.patrol;
-            land.leash = args.leash;
-            land.pace = args.pace;
-            land.walk_gap = args.walk_gap;
-            World::Land(Arc::new(land))
-        }
+        Some(land) => World::Land(land),
     };
     let bind: SocketAddr = if args.connect.is_ipv4() {
         "0.0.0.0:0".parse().unwrap()

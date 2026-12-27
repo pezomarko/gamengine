@@ -111,7 +111,16 @@ start_pg() {
 
 # A bot through the hub. The first argument is the name of its log. `spawn` backgrounds the
 # program itself (not a shell function: that would record a subshell's pid and hold the caller's pipe).
-BOT=("$B/gm-bot" --hub "$HUB" --hub-cert "$D/hub.der" --maps-dir "$R/assets/maps/built")
+BOT=("$B/gm-bot" --hub "$HUB" --hub-cert "$D/hub.der" --maps-dir "$R/assets/maps/built" --content "$R/assets/content")
+# What the stack's own people ask (docs/ECONOMY.md 12.2, the one price ladder). Its sellers
+# ask what the content says each thing is worth (`--sell-at ladder`: a stack its lot's
+# price, a made thing its parts at the smith and its forging), so a stall, the smith and
+# the forge never disagree; the trading partner the same for the thing he offers. The two
+# numbers that are this script's own, at the owner's scale ("20 silver should be a lot"):
+HIRE=10        # a recruit for twelve hours, in silver (3 of it burn): half a lot
+GIVE=10000     # `give NAME`: the owner's own sentence as a purse ("100g should be buy everything few times over")
+# One lot of a stack, as the ladder has it (items.toml, `lot`): what the supplier lists in a slot.
+lot() { awk -v id="\"$1\"" '$1 == "id" { t = $3 } t == id && $1 == "lot" { print $3; exit }' "$R/assets/content/items.toml"; }
 # The accounts a bot command plays (its --user, `{i}` being the number of each of its --bots,
 # three digits) are made and marked as bots' by the operator's hand, by these exact names and
 # before the hub is asked anything (HUB.md 2.1): only such an account is made a preset, and
@@ -303,7 +312,7 @@ people() {
   local walkers=${GM_PLAY_WALKERS:-4} duelists=${GM_PLAY_DUELISTS:-8}
   names
   brings owners && bot owners --bots 3 --user 'owner-{i}@bots.test' --register --character 'Avatar{i}' "${OWNERS[@]}" \
-    --builds $HIRES --zone town --list-for-hire 150 --secs 0
+    --builds $HIRES --zone town --list-for-hire $HIRE --secs 0
   # The arena asks for the rite (SKILLS.md 5): the duelists register first, and `bot`
   # gives whoever it registers the whole journey.
   brings duelists && bot duelists-reg --bots "$duelists" --user 'duelist-{i}@bots.test' --register --character 'Duelist{i}' "${DUELISTS[@]}" \
@@ -317,7 +326,7 @@ people() {
     in_the_square Bojan 120,-200,40 180
   fi
   brings bojan && spawn bojan --bots 1 --user bojan@bots.test --register --character Bojan --builds blade --zone town \
-    --secs $BOT_SECS --behaviour hold --sociable --trade-for 300
+    --secs $BOT_SECS --behaviour hold --sociable --trade-for ladder
   # Four strollers on the square, and eight duelists keeping the arena warm.
   if brings walkers; then
     local spots=("-220,120,40 0" "200,220,40 180" "-160,-300,40 90" "300,-160,40 90") names=() i
@@ -360,14 +369,17 @@ seller_arrives() { # LOG CHARACTER X,Y,Z
 
 keeper() {
   # A stall keeper: walks to the first market tile, opens its stall, and lists whatever an
-  # operator hands it at 1 s 20 c: the six weapons the presets hold (the crossbow is
+  # operator hands it at what it is worth (the ladder: a plain one of iron on oak 18 silver,
+  # the staff on ash 33, the fine make 3 gold 35 to 4 gold 70; all of it was 1 gold 20 until
+  # 2026-12-25): the six weapons the presets hold (the crossbow is
   # nobody's since MATRIX.md 15; the hammer is the shaman's again, MATRIX.md 17), one plain
-  # and one fine of each, twelve for the stall's twelve slots. Handed once: a keeper that still carries
+  # and one fine of each, twelve for the stall's twelve slots, the plain in front (a stall
+  # shows its cheapest first). Handed once: a keeper that still carries
   # anything (its stall is open, or the stall closed and its stock came back) is not handed
   # more (--fresh forgets everything).
   seller_arrives keeper "$KEEPER" 384,32,40
   spawn keeper --bots 1 --user keeper@bots.test --register --character "$KEEPER" --builds ironclad --zone town \
-    --stalls 1 --sell-at 120 --secs $BOT_SECS --behaviour stroll
+    --stalls 1 --sell-at ladder --secs $BOT_SECS --behaviour stroll
   for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/keeper.log" 2>/dev/null && break; sleep 0.2; done
   if [[ "$(psql "$URL" -Atc "select count(*) from items i join holders h on h.id = i.holder_id join characters c on c.id = h.character_id \
       or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = '$KEEPER'" 2>/dev/null || echo 0)" == 0 ]]; then
@@ -384,11 +396,12 @@ keeper() {
 }
 
 quartermaster() {
-  # The quartermaster (MODES.md 11.4): a second stall on the square, stocked with stacks
-  # of rounds and kits at 10 silver each (100 until 2026-12-24, lowered when the Yard paid 30
-  # so that it bought a newcomer a stack or two; the Yard pays 1 since the owner's scale of
-  # the same day, ECONOMY.md 12.1, where a stack would be a silver: the owner's to decide,
-  # the stalls being his proof of concept), three stacks of each kind for its twelve slots. The
+  # The quartermaster (MODES.md 11.4): a second stall on the square, stocked with kits and
+  # rounds, a lot a slot at the ladder's silver a lot (ECONOMY.md 12.2; items.toml `lot`,
+  # `price`: one bandage, ten balls, sixteen pistol rounds, thirty carbine rounds. The owner,
+  # 2026-12-25: "for 5s player should be able to buy some rounds". It was 10 silver a lot
+  # until then, and a gold before 2026-12-24), three lots of each kind for its twelve
+  # slots, the bandages first. The
   # buyer's stack takes them up to its cap (30 balls, 64 pistol rounds, 90 carbine rounds,
   # 5 kits); past the cap the buy is refused in words. Handed again whenever it carries
   # nothing (sold out, or the stall closed and its stock came back and went). Handed in
@@ -396,7 +409,7 @@ quartermaster() {
   # stacks of one kind in one inventory merge into one (the cap is the buyer's too).
   seller_arrives quartermaster "$QUARTERMASTER" 384,96,40
   spawn quartermaster --bots 1 --user quartermaster@bots.test --register --character "$QUARTERMASTER" \
-    --builds ironclad --zone town --stalls 1 --sell-at 10 --secs $BOT_SECS --behaviour stroll
+    --builds ironclad --zone town --stalls 1 --sell-at ladder --secs $BOT_SECS --behaviour stroll
   for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/quartermaster.log" 2>/dev/null && break; sleep 0.2; done
   local qm_items="select count(*) from items i join holders h on h.id = i.holder_id join characters c on c.id = h.character_id \
       or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = '$QUARTERMASTER'"
@@ -404,7 +417,7 @@ quartermaster() {
       where h.kind = 'character' and c.name = '$QUARTERMASTER'"
   if [[ "$(psql "$URL" -Atc "$qm_items" 2>/dev/null || echo 0)" == 0 ]]; then
     for _ in 1 2 3; do
-      for stack in "ball 10" "pistol_round 16" "carbine_round 30" "kit 1"; do
+      for stack in "kit $(lot kit)" "ball $(lot ball)" "pistol_round $(lot pistol_round)" "carbine_round $(lot carbine_round)"; do
         # shellcheck disable=SC2086
         hubctl --grant-item "$QUARTERMASTER" $stack >>"$D/log/grants.log" 2>&1
       done
@@ -415,22 +428,30 @@ quartermaster() {
 
 # The sellers of the equipment (EQUIPMENT.md 10.7 and 10.8; 2026-10-14, the director:
 # "sellers for those so I can buy and test"): three more stalls on the square, each with
-# the twelve of its trade at 1 s 20 c. The armourer: every body place, the shields, the
-# focus and the cape (they fit everyone, ITEMS.md 2), plain; the weaponsmith: the twelve
-# weapons the keeper does not sell, plain (the hands rule says whose they are on the
+# the twelve of its trade at what each is worth (the ladder; 1 gold 20 for anything until
+# 2026-12-25). The armourer: every body place, the shields, the
+# focus and the cape (they fit everyone, ITEMS.md 2); the weaponsmith: the twelve
+# weapons the keeper does not sell (the hands rule says whose they are on the
 # stall; a custom build that slots the ability wears them); the outfitter: the ring and
-# the fine make. A seller is handed what it lacks **by template** (one line a template:
+# the fine make. **What a newcomer can afford is in front** (ECONOMY.md 12.2): the first
+# five of the armourer's and the first six of the weaponsmith's are the starter's make,
+# tin on oak, 3 silver each (a piece of armour for an empty place, a second weapon to
+# try, out of the Hall's coin); the rest is iron on oak at 18. Every template is still
+# sold once; the make a stall does not carry is made at the smith's for the same silver.
+# A seller is handed what it lacks **by template** (one line a template:
 # a seller holding a plain sword is not handed a fine one), so a list that changes
 # reaches a stall that stands, and a stall that sold out is filled again by `people`.
 # `play.sh sellers` puts them on a running stack (a seller whose bot is alive is left
 # alone, and is handed what it lacks).
-ARMOURER_STOCK=("cuirass core/iron,frame/oak" "robe core/iron,frame/oak" "hood core/iron,frame/oak"
-  "helm core/iron,frame/oak" "barbute core/iron,frame/oak" "great_helm core/iron,frame/oak"
-  "trousers core/iron,frame/oak" "shield core/iron,frame/oak" "buckler core/iron,frame/oak"
-  "tower_shield core/iron,frame/oak" "focus core/iron,frame/oak" "cape catalyst/rime,gem/quartz")
-WEAPONSMITH_STOCK=("axe core/iron,frame/oak" "spear core/iron,frame/oak" "bow core/iron,frame/oak" "wand core/iron,frame/oak"
-  "crossbow core/iron,frame/oak" "pistol core/iron,frame/oak" "mace core/iron,frame/oak" "katana core/iron,frame/oak"
-  "claymore core/iron,frame/oak" "greataxe core/iron,frame/oak" "warhammer core/iron,frame/oak" "scythe core/iron,frame/oak")
+ARMOURER_STOCK=("cuirass core/tin,frame/oak" "hood core/tin,frame/oak" "helm core/tin,frame/oak"
+  "trousers core/tin,frame/oak" "buckler core/tin,frame/oak"
+  "robe core/iron,frame/oak" "barbute core/iron,frame/oak" "great_helm core/iron,frame/oak"
+  "shield core/iron,frame/oak" "tower_shield core/iron,frame/oak" "focus core/iron,frame/oak"
+  "cape catalyst/rime,gem/quartz")
+WEAPONSMITH_STOCK=("axe core/tin,frame/oak" "mace core/tin,frame/oak" "spear core/tin,frame/oak" "bow core/tin,frame/oak"
+  "wand core/tin,frame/oak" "crossbow core/tin,frame/oak"
+  "pistol core/iron,frame/oak" "katana core/iron,frame/oak" "claymore core/iron,frame/oak"
+  "greataxe core/iron,frame/oak" "warhammer core/iron,frame/oak" "scythe core/iron,frame/oak")
 # The outfitter: the ring, and the fine make of what the others sell plain (one of each
 # template, since a seller is handed what it lacks by template).
 OUTFITTER_STOCK=("ring catalyst/ember,gem/quartz" "cuirass core/dragonbone,frame/whalebone,gem/opal"
@@ -445,7 +466,7 @@ seller() { # NAME LOG STOCK...
   if pgrep -f -- "--hub $HUB .*--character $name " >/dev/null; then echo "$name is in the town already"; else
   seller_arrives "$log" "$name" 384,160,40
   spawn "$log" --bots 1 --user "$log@bots.test" --register --character "$name" --builds ironclad --zone town \
-    --stalls 1 --sell-at 120 --secs $BOT_SECS --behaviour stroll
+    --stalls 1 --sell-at ladder --secs $BOT_SECS --behaviour stroll
   for _ in $(seq 1 100); do /usr/bin/grep -aq "stall stands" "$D/log/$log.log" 2>/dev/null && break; sleep 0.2; done
   fi
   local item template
@@ -538,7 +559,7 @@ status() {
 
 give() {
   local who=${1:?the name of a character}
-  hubctl --grant-coin "$who" 12345 && hubctl --grant-item "$who" sword core/iron,frame/oak \
+  hubctl --grant-coin "$who" "$GIVE" && hubctl --grant-item "$who" sword core/iron,frame/oak \
     && hubctl --grant-item "$who" cuirass core/iron,frame/oak && hubctl --grant-item "$who" dagger core/iron,frame/oak
 }
 

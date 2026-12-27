@@ -1,5 +1,5 @@
 //! What the datagram's cap leaves of the open sky's choice (docs/WORLD.md 6; review RW2's tests
-//! of its findings F1 and F4).
+//! of its findings F1 and F4), and the full band by rank.
 //! No network and no clock: a zone on a small land with a standing crowd, one session, its
 //! snapshots built, decoded as its client decodes them and acknowledged at once.
 
@@ -382,5 +382,85 @@ async fn a_party_member_who_comes_into_sight_across_a_melee_is_sent() {
         "its one party member, chosen first by the open sky, was first known at {first_known:?} \
          and at worst {worst:.0} units from where it was"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The full band by rank (`OpenSky::full`, `gm-server --sky-full N`; WORLD.md 6): of 60
+/// walking bodies, all within the full-rate band, the nearest 32 are listed every tick and the
+/// other 28 every second tick; by distance alone, all 60 every tick.
+#[tokio::test]
+async fn the_full_band_by_rank_lists_the_nearest_every_tick_and_the_rest_every_second() {
+    let dir = scratch("sky-full");
+    small_land(&dir);
+    let (world, _) = ZoneWorld::load_land(&dir).unwrap();
+    let (link, _endpoints, _ours) = a_link().await;
+    let (control, _rx) = tokio::sync::mpsc::channel(8);
+    let mut bytes_a_snapshot = Vec::new();
+    for full in [0usize, 32] {
+        let (mut zone, me, ids) = crowd(&world, 60, 200);
+        let mut session = Session::new(me, "ranked".into(), link.clone(), control.clone());
+        let sky = OpenSky {
+            full,
+            ..OpenSky::default()
+        };
+        let eye = zone.player(me).unwrap().mover.eye();
+        let mut by_distance = ids.clone();
+        by_distance.sort_by(|a, b| {
+            let d = |id: &EntityId| (zone.player(*id).unwrap().mover.mv.origin - eye).length();
+            d(a).total_cmp(&d(b))
+        });
+        let mut table = TickTable::default();
+        let pvs = PvsCache::default();
+        let mut client: Vec<Snapshot> = Vec::new();
+        // How many of the last 64 snapshots listed each body (a walking body's record changes
+        // every tick, so a record unlike its baseline's was listed), and their bytes.
+        let mut listed: std::collections::HashMap<EntityId, u32> = Default::default();
+        let mut bytes_sum = 0;
+        for tick in 1..=128u32 {
+            let step = if tick % 2 == 0 { 1.0 } else { -1.0 };
+            for &id in &ids {
+                let p = zone.player_mut(id).unwrap();
+                p.mover.mv.origin.x += step;
+                p.mover.yaw = (p.mover.yaw + 3.0).rem_euclid(360.0);
+            }
+            table.rebuild(&zone, &world, &|_| BodyKind::Human);
+            let bytes = session
+                .build_snapshot(&zone, &world, &table, &pvs, tick, (&sky, &[]))
+                .expect("a snapshot");
+            let snap = Snapshot::decode(&bytes, |t| client.iter().find(|s| s.server_tick == t))
+                .expect("the client reads it");
+            if tick > 64 {
+                let base = client
+                    .iter()
+                    .find(|s| s.server_tick == snap.baseline_tick)
+                    .expect("its baseline");
+                for e in snap.entities.iter().filter(|e| e.id != me) {
+                    if base.find(e.id) != Some(e) {
+                        *listed.entry(e.id).or_default() += 1;
+                    }
+                }
+                bytes_sum += bytes.len();
+            }
+            client.push(snap);
+            session.on_ack(tick);
+        }
+        let every: Vec<u32> = by_distance
+            .iter()
+            .map(|id| listed.get(id).copied().unwrap_or(0))
+            .collect();
+        println!(
+            "full band by rank {full}: of 60 bodies by distance, listed in the last 64 \
+             snapshots: {every:?}; {} bytes a snapshot",
+            bytes_sum / 64
+        );
+        let (near, rest) = every.split_at(if full == 0 { 60 } else { full });
+        assert!(near.iter().all(|n| *n == 64), "the nearest every tick");
+        assert!(
+            rest.iter().all(|n| *n == 32),
+            "the others every second tick"
+        );
+        bytes_a_snapshot.push(bytes_sum / 64);
+    }
+    assert!(bytes_a_snapshot[1] < bytes_a_snapshot[0]);
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -12,6 +12,10 @@
 #   hand     set when no script can fetch the file from `url`: how a person gets it, in a
 #            line the script prints. The file is put in the cache by hand, once; the script
 #            says where and checks it
+#   mirror   the same file as an asset of this repository's release `art-sources-N`, for a pack
+#            whose origin has no stable link: tried before `url`, checked like any download.
+#            Only a CC0 file is mirrored, unchanged, as `<key>` and its own extension
+#            (CONTENT.md 7.2: how one is added, and the licence that must be read again)
 #   file     the archive's name
 #   bytes, sha256   what the file must be
 #   licence  SPDX id; the full credit is the row in assets/content/LICENSES.md
@@ -127,6 +131,7 @@ key = "quaternius-base-characters"
 name = "Universal Base Characters (Standard), by Quaternius"
 url = "https://quaternius.itch.io/universal-base-characters"
 itch = 15861669
+mirror = "https://github.com/pezomarko/gamengine/releases/download/art-sources-1/quaternius-base-characters.zip"
 file = "Universal Base Characters[Standard].zip"
 bytes = 128968391
 sha256 = "fdbf1804c90dfc1ea03e992bff7da2dfd1a79318e13270a660180f9308455f40"
@@ -137,13 +142,13 @@ unpack = "zip"
 # was cut from. The publisher replaced it on 2026-12-13 (upload 21360543, 268,858,174 bytes,
 # sha256 d7d1196601ddeadedfb7288f8e5624c35ad1a7287fc68de97c223b6e8ce2b926: new meshes, a
 # repainted T_Peasant_BaseColor.png, the old meshes kept under Legacy/ without their
-# textures), so the page no longer gives this file: it is put in the cache by hand from a
-# copy (CONTENT.md 7.2), until the archive has a mirror whose address becomes `url`.
+# textures), so the page no longer gives this file: the mirror does.
 [[source]]
 key = "quaternius-fantasy-outfits"
 name = "Modular Character Outfits - Fantasy (Standard), by Quaternius"
 url = "https://quaternius.itch.io/modular-character-outfits-fantasy"
 hand = "the page gives a newer file since 2026-12-13: copy this one from a machine that has it (docs/CONTENT.md 7.2)"
+mirror = "https://github.com/pezomarko/gamengine/releases/download/art-sources-1/quaternius-fantasy-outfits.zip"
 file = "Modular Character Outfits - Fantasy[Standard].zip"
 bytes = 294347394
 sha256 = "c3468b18871cc8c8f05ab14df7712baf22cb9f389cbd870babf130e595187f70"
@@ -166,6 +171,7 @@ key = "quaternius-knight"
 name = "LowPoly Animated Knight, by Quaternius"
 url = "https://quaternius.itch.io/lowpoly-animated-knight"
 itch = 1126141
+mirror = "https://github.com/pezomarko/gamengine/releases/download/art-sources-1/quaternius-knight.zip"
 file = "Knight Character Animated by Quaternius.zip"
 bytes = 8491964
 sha256 = "94ff0550d0a593aaf2f2d102ec90d4b63a1c0c1da77fcef892b72c8af81dc38d"
@@ -188,6 +194,7 @@ key = "quaternius-medieval-weapons"
 name = "LowPoly Medieval Weapons, by Quaternius"
 url = "https://quaternius.itch.io/lowpoly-medieval-weapons"
 itch = 1126108
+mirror = "https://github.com/pezomarko/gamengine/releases/download/art-sources-1/quaternius-medieval-weapons.zip"
 file = "Medieval Weapons Pack by Quaternius.zip"
 bytes = 3734480
 sha256 = "546d6e168d71cc3ea0c5d388a7834658619ac2ace8be960050e5fb1dbd344a2a"
@@ -221,6 +228,7 @@ key = "quaternius-ual"
 name = "Universal Animation Library (Standard) 3.0, by Quaternius"
 url = "https://quaternius.itch.io/universal-animation-library"
 itch = 17958403
+mirror = "https://github.com/pezomarko/gamengine/releases/download/art-sources-1/quaternius-ual.zip"
 file = "Universal Animation Library[Standard].zip"
 bytes = 15904933
 sha256 = "cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724"
@@ -232,6 +240,7 @@ key = "quaternius-ual2"
 name = "Universal Animation Library 2 (Standard), by Quaternius"
 url = "https://quaternius.itch.io/universal-animation-library-2"
 itch = 17958478
+mirror = "https://github.com/pezomarko/gamengine/releases/download/art-sources-1/quaternius-ual2.zip"
 file = "Universal Animation Library 2[Standard].zip"
 bytes = 18735003
 sha256 = "4008ea208a604773a2b2177d965f0f5d3195498b5bf838c3f5785d68e95f2a68"

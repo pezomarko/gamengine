@@ -282,7 +282,7 @@ span = 256
 source = "Drawn by scripts/art/textures.py, by the game's authors"
 from = "drawn by the script"
 licence = "CC0-1.0"
-pixels_sha256 = "f6ebb81f4268f0a28679d1ec6015110284c9cd70ab2e1480240adc97acfbc188"
+pixels_sha256 = "2facffd936bd2238382e26feb5058745bc311d0864d707f72deec94a87805ac5"
 
 [[tile]]
 name = "field_soil"
@@ -379,6 +379,70 @@ source = "Stylized Nature MegaKit (Standard), by Quaternius"
 from = "Leaves_NormalTree_C, clusters packed opaque"
 licence = "CC0-1.0"
 pixels_sha256 = "2cab4395160adc3430d0e0007fe2ab0b10ef19ae6e60c3c3f19e0844d507a69d"
+
+[[tile]]
+name = "snow"
+span = 256
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "e41819190326e3f030ac2324ab0c002f3fb50a30cc12a0c94450babf2a7077ea"
+
+[[tile]]
+name = "water"
+span = 128
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "e51cdfe58860f4f710ce3c650f6d3d49ed35485ca34eb0ef8ef115736d6e7390"
+
+[[tile]]
+name = "heather"
+span = 256
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "cbc17867bce47aa6ff51460e30c24c1baaedade0422dd443d3cb049be085a1f0"
+
+[[tile]]
+name = "marsh"
+span = 256
+source = "Brown Mud, by Rob Tuytel (Poly Haven)"
+from = "brown_mud, painted, greyed, mats, creeks and pans drawn"
+licence = "CC0-1.0"
+pixels_sha256 = "7378c4cbfc298fdfc2804a4d923c6a13e32fad5666a4e8e1c14bc16012c525c6"
+
+[[tile]]
+name = "reeds"
+span = 256
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "578328de57bd01add2b9b744852f84fc5483fa5e104703753d3c43ee09f5a8e7"
+
+[[tile]]
+name = "chalk"
+span = 256
+source = "Rock Face, by Greg Zaal and Dario Barresi (Poly Haven)"
+from = "rock_face, painted, made cream white, beds and flints drawn"
+licence = "CC0-1.0"
+pixels_sha256 = "71ecaa809d65bf66270cd9ce683fbe4f35e4a34d25791fa91aa675e163743869"
+
+[[tile]]
+name = "turf"
+span = 192
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "e01201ca22f14e97cb855c04e01f177cd9d6432145c960408ccbacaf9acd9729"
+
+[[tile]]
+name = "worn_turf"
+span = 192
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "694258ef1583f1abe8f6ccdebdbc734aa3ac46668172bcbe9900e4a9d90a4f77"
 
 # Names maps used before there were tiles, and the tile each wears.
 [[alias]]

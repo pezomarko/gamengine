@@ -4,10 +4,12 @@
 use glam::Vec3;
 
 use crate::build::Sheet;
-use crate::collide::Aabb;
+use crate::collide::{Aabb, sweep_box};
 use crate::geom::Capsule;
 use crate::matrix::EVADING_GRACE_TICKS;
-use crate::movement::{MoveInput, MoveVars, PlayerState, player_move, yaw_vectors};
+use crate::movement::{
+    MoveInput, MoveVars, PlayerState, categorize_position, player_move, yaw_vectors,
+};
 use crate::sim::{
     BAR_CELLS, COMMAND_EXIT_MS, KIT_USE_MS, MAX_ABILITIES, REGEN_PAUSE_MS, REST_MS, STAND_MS,
     tick_delta,
@@ -67,6 +69,17 @@ pub mod anim {
     pub const USE: u8 = 15;
     /// Sitting (SKILLS.md 2).
     pub const SIT: u8 = 16;
+    /// Getting up from it, for the `STAND_MS` that takes: still seated in every rule
+    /// ([`sits`]), and seen to rise by everybody.
+    pub const RISE: u8 = 17;
+    /// On the knees before an altar (LOOK.md 13.14). No zone says it yet: a client draws
+    /// whoever sits before an altar so, and a scene may name it.
+    pub const KNEEL: u8 = 18;
+
+    /// A body the rules hold to be seated: down, or not yet up.
+    pub fn sits(state: u8) -> bool {
+        matches!(state, SIT | RISE | KNEEL)
+    }
 
     /// The stances of a running script: the ones a body's `acting` ability goes with.
     pub fn acts(state: u8) -> bool {
@@ -103,19 +116,26 @@ pub struct Input {
 pub struct Nearby {
     pub id: u32,
     pub centre: Vec3,
+    pub bounds: Aabb,
     pub velocity: Vec3,
     pub team: u8,
     pub party: u32,
+    pub unhurt: bool,
+}
+
+pub fn other_side(mine: (u8, u32), its: (u8, u32)) -> bool {
+    its.0 != mine.0 || (its.0 == crate::sim::TEAM_WILD && its.1 != mine.1)
 }
 
 /// What the mover sees of the others this tick: the living bodies, and the mover's own
 /// team and party to tell an enemy from a friend (an enemy is on another team, or, in the
-/// wild where everybody is on one, in another party).
+/// wild where everybody is on one, in another party; one that nothing hurts is nobody's).
 #[derive(Clone, Copy, Debug)]
 pub struct Company<'a> {
     pub bodies: &'a [Nearby],
     pub team: u8,
     pub party: u32,
+    pub camera_frames: bool,
 }
 
 impl Company<'_> {
@@ -123,10 +143,11 @@ impl Company<'_> {
         bodies: &[],
         team: 0,
         party: 0,
+        camera_frames: false,
     };
 
     pub fn is_enemy(&self, b: &Nearby) -> bool {
-        b.team != self.team || (b.team == crate::sim::TEAM_WILD && b.party != self.party)
+        !b.unhurt && other_side((self.team, self.party), (b.team, b.party))
     }
 
     pub fn find(&self, id: u32) -> Option<&Nearby> {
@@ -459,10 +480,18 @@ impl Mover {
     }
 
     pub fn reset_actions(&mut self) {
+        self.let_go();
+        self.statuses.clear();
+        self.seat = Seat::Up;
+    }
+
+    /// Whatever the body is in the middle of ends: a move, a guard, a dash and the moment it
+    /// cannot be touched in, a reload, a kit's use. What was done to it stays, and one that
+    /// sits goes on sitting.
+    pub fn let_go(&mut self) {
         self.script = None;
         self.dash = None;
         self.guard = GuardState::None;
-        self.statuses.clear();
         self.evade_until = 0;
         self.iframes_until = 0;
         self.command_until = 0;
@@ -473,7 +502,6 @@ impl Mover {
             g.spray = 0;
         }
         self.use_until = None;
-        self.seat = Seat::Up;
     }
 }
 
@@ -581,6 +609,100 @@ const DASH_VARS: MoveVars = MoveVars {
     air_accelerate: 0.0,
     ..MoveVars::QUAKE
 };
+
+/// A floor's least normal z (gm-core's movement: a surface steeper than this is a wall).
+const FLOOR_Z: f32 = 0.7;
+
+/// The speed across the ground above which the ground's clip can lift a body off a floor
+/// (docs/SKILLS.md 3.1): on the steepest floor (45 degrees) the clip turns half of it into
+/// vertical speed, and at 180 u/s gm-core's movement lets a body leave the ground. No body
+/// runs that fast (a walker turning at 330 reaches 348); a held move does, and what it
+/// leaves, until friction has taken it.
+const LIFT_SPEED: f32 = 360.0;
+
+/// How far past its own run a body's speed goes by turning (a walker at 330 u/s reaches 348):
+/// a body faster than its run by more than this is carried by something else. Since main's
+/// 7a47b676 the fastest runs at 379.5 u/s (474 hasted), over [`LIFT_SPEED`]: the rule takes the
+/// larger of the two (docs/SKILLS.md 3.1, 2026-12-27).
+const TURN_OVERSHOOT: f32 = 1.1;
+
+/// Whether the cure of docs/SKILLS.md 3.1 holds in `world`: a land's world says so by
+/// asking for the slide's step (`CollisionWorld::slide_steps_off`, docs/WORLD.md 4), and
+/// every world that wraps it (the zone's, the client's prediction) answers as it does; no
+/// map asks, so on a map every move is what it was, to the bit.
+fn holds_to_ground<W: CollisionWorld + ?Sized>(world: &W) -> bool {
+    world.slide_steps_off()
+}
+
+/// The world every move is swept through on a land (a held move's since K18, every frame's
+/// since 2026-12-27): a face steeper than a floor that a sweep runs into, and that would turn
+/// it upward, meets it as a wall (its normal laid level), so the body slides along the face
+/// and does not climb it.
+struct Held<'a, W: ?Sized>(&'a W);
+
+impl<W: CollisionWorld + ?Sized> CollisionWorld for Held<'_, W> {
+    fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> crate::trace::Trace {
+        let mut t = self.0.trace(hull, start, end);
+        let n = t.plane_normal;
+        let d = end - start;
+        if n.z > 0.0 && n.z < FLOOR_Z && d.x * n.x + d.y * n.y < 0.0 {
+            // What the slide's clip would leave of the sweep: upward, it would climb.
+            let clipped_z = d.z - n.z * d.dot(n);
+            if clipped_z > d.z.max(0.0) {
+                t.plane_normal = Vec3::new(n.x, n.y, 0.0).normalize();
+            }
+        }
+        t
+    }
+
+    fn point_contents(&self, hull: Hull, point: Vec3) -> crate::trace::Contents {
+        self.0.point_contents(hull, point)
+    }
+
+    fn slide_steps_off(&self) -> bool {
+        self.0.slide_steps_off()
+    }
+
+    fn fixture_boxes(&self) -> &[Aabb] {
+        self.0.fixture_boxes()
+    }
+}
+
+/// One frame of gm-core's movement in which no clip lifts the body (docs/SKILLS.md 3.1):
+/// the vertical speed a clip gives beyond what the frame gives without one (gravity, a
+/// jump) is taken off again, and a body with a floor under it then stands on it. `held`: a
+/// held move's frame, swept through [`Held`].
+fn move_unlifted<W: CollisionWorld + ?Sized>(
+    world: &W,
+    vars: &MoveVars,
+    mv: &mut PlayerState,
+    mi: &MoveInput,
+    dt: f32,
+    held: bool,
+) {
+    // Where the frame starts, as `player_move`'s own first look finds it.
+    let mut first = *mv;
+    categorize_position(&world, &mut first);
+    let jumps = mi.jump && first.on_ground && !first.jump_held;
+    let free = if jumps {
+        first.velocity.z + vars.jump_velocity - vars.gravity * dt
+    } else if first.on_ground {
+        0.0
+    } else {
+        first.velocity.z - vars.gravity * dt
+    };
+    if held {
+        player_move(&Held(world), vars, mv, mi, dt);
+    } else {
+        player_move(&world, vars, mv, mi, dt);
+    }
+    // A clip may take speed away (a landing) but give none upward.
+    let most = free.max(0.0);
+    if mv.velocity.z > most {
+        mv.velocity.z = most;
+        categorize_position(&world, mv);
+    }
+}
 
 /// Advance one mover by one tick: statuses, guard, ability activation, script steps, movement,
 /// regeneration. `now` is the **client tick of the frame** on both sides (the server passes the
@@ -805,7 +927,11 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
                 side: 0.0,
                 jump: false,
             };
-            player_move(&world, &DASH_VARS, &mut m.mv, &mi, dt);
+            if holds_to_ground(world) {
+                move_unlifted(world, &DASH_VARS, &mut m.mv, &mi, dt, true);
+            } else {
+                player_move(&world, &DASH_VARS, &mut m.mv, &mi, dt);
+            }
             if dsh.stop_on_hit && m.mv.velocity.truncate().length() < dsh.speed * 0.5 {
                 m.dash = None;
             }
@@ -818,7 +944,18 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
                 side: input.side.clamp(-1.0, 1.0) * scale,
                 jump,
             };
-            player_move(&world, &vars, &mut m.mv, &mi, dt);
+            // What a held move leaves is spent along the ground, not up it.
+            let lift = LIFT_SPEED.max(vars.max_speed * TURN_OVERSHOOT);
+            if holds_to_ground(world) && m.mv.velocity.truncate().length() > lift {
+                move_unlifted(world, &vars, &mut m.mv, &mi, dt, false);
+            } else if holds_to_ground(world) {
+                // On a land no face steeper than a floor turns a sweep upward, on foot or in
+                // the air (docs/WORLD.md 4, 2026-12-27): the air control clipped into such a
+                // face climbed it at 64 frames a second.
+                player_move(&Held(world), &vars, &mut m.mv, &mi, dt);
+            } else {
+                player_move(&world, &vars, &mut m.mv, &mi, dt);
+            }
         }
     }
 
@@ -833,6 +970,45 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
     }
     if resting {
         m.focus = (m.focus + d.rest_focus * dt).min(d.focus);
+    }
+    guard_faces_enemy(world, kit.mode, m, input.target, now, company);
+}
+
+fn guard_faces_enemy<W: CollisionWorld + ?Sized>(
+    world: &W,
+    mode: Mode,
+    m: &mut Mover,
+    target: u32,
+    now: Tick,
+    company: Company<'_>,
+) {
+    if mode != Mode::Rpg
+        || !company.camera_frames
+        || m.guard == GuardState::None
+        || m.lock_yaw.is_some()
+    {
+        return;
+    }
+    let (at, eye) = (m.mv.origin, m.eye());
+    let in_sight = |b: &Nearby| sees(world, eye, b.centre, &b.bounds);
+    let always_sent = |b: &Nearby| (b.centre - at).length() <= ALWAYS_SENT_WITHIN;
+    let picked = company
+        .find(target)
+        .filter(|b| company.is_enemy(b) && (always_sent(b) || in_sight(b)));
+    let nearest_seen = || {
+        let mut nearest: Option<(&Nearby, f32)> = None;
+        for b in company.bodies.iter().filter(|b| company.is_enemy(b)) {
+            let far = (b.centre - at).truncate().length_squared();
+            if nearest.is_none_or(|(_, least)| far < least) && in_sight(b) {
+                nearest = Some((b, far));
+            }
+        }
+        nearest.map(|(b, _)| b)
+    };
+    if let Some(b) = picked.or_else(nearest_seen) {
+        let yaw = yaw_toward(at, b.centre);
+        m.lock_yaw = Some((yaw, now.wrapping_add(1)));
+        m.yaw = yaw;
     }
 }
 
@@ -1205,21 +1381,17 @@ pub fn crouch_step<W: CollisionWorld + ?Sized>(
 const DUCK_DONE: f32 = 1e-3;
 
 /// Line of sight from `eye` to a body's `centre` through the mover's world, which holds
-/// the other bodies as solids: the trace stops a little short of the body, so the body
-/// itself is not in its own way.
-pub fn sees<W: CollisionWorld + ?Sized>(world: &W, eye: Vec3, centre: Vec3) -> bool {
-    let to = centre - eye;
-    let len = to.length();
-    if len <= BODY_CLEARANCE {
-        return true;
-    }
-    let end = eye + to * ((len - BODY_CLEARANCE) / len);
-    world.trace(Hull::Point, eye, end).fraction >= 1.0
+/// the other bodies as solids: the trace stops a unit before the body's own `bounds`,
+/// wherever the line meets them, so the body itself is not in its own way.
+pub fn sees<W: CollisionWorld + ?Sized>(world: &W, eye: Vec3, centre: Vec3, bounds: &Aabb) -> bool {
+    let skin = Vec3::splat(OWN_BOX_SKIN);
+    let own = Aabb::new(bounds.mins - skin, bounds.maxs + skin);
+    let line = sweep_box(Hull::Point, eye, centre, &own);
+    line.start_solid || world.trace(Hull::Point, eye, line.end).fraction >= 1.0
 }
 
-/// How far short of a body's centre a sight line stops: past the player hull's half
-/// width, within a frame's reach.
-const BODY_CLEARANCE: f32 = 20.0;
+const OWN_BOX_SKIN: f32 = 1.0;
+const ALWAYS_SENT_WITHIN: f32 = 128.0;
 
 /// The yaw from `from` to `to`, in degrees, as the mover's yaw is.
 pub fn yaw_toward(from: Vec3, to: Vec3) -> f32 {
@@ -1236,6 +1408,71 @@ fn turn_between(a: f32, b: f32) -> f32 {
         d += 360.0;
     }
     d
+}
+
+/// What a press of a slot would come to on a frame (`press_now`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Press {
+    /// The ability begins.
+    Begins,
+    /// Its cooldown runs.
+    Cooling,
+    /// The purse it is paid from has too little in it.
+    NoStamina,
+    NoFocus,
+    /// The hands are at something else, or the body can do nothing now.
+    Busy,
+}
+
+/// What a press of `slot` would come to on the frame `now`: `step_mover`'s own answer, tried
+/// on a copy, for whoever presses in a player's place (MODES.md 5.3, the order to fight). An
+/// open chain's next stage is what the press plays.
+pub fn press_now<W: CollisionWorld + ?Sized>(
+    world: &W,
+    sheet: &Sheet,
+    m: &Mover,
+    slot: u8,
+    now: Tick,
+    dt: f32,
+) -> Press {
+    let kit = &sheet.kit;
+    let next = m
+        .chain
+        .filter(|(from, _, until)| *from == slot && tick_delta(now, *until) < 0);
+    let plays = next.map_or(slot, |(_, next, _)| next) as usize;
+    let Some(ab) = kit.abilities.get(plays).filter(|_| plays < MAX_ABILITIES) else {
+        return Press::Busy;
+    };
+    let helpless = m.statuses.staggered() || m.statuses.downed();
+    let free = !helpless && m.using_item(now).is_none() && !m.commanding(now) && !m.seated();
+    let mut tried = *m;
+    let input = Input::default();
+    if free
+        && try_activate(
+            world,
+            sheet,
+            &mut tried,
+            slot as usize,
+            now,
+            dt,
+            &input,
+            Company::NONE,
+        )
+    {
+        return Press::Begins;
+    }
+    let (stamina, focus) = cost_of(sheet, ab);
+    if tick_delta(now, m.cooldowns[plays]) < 0 {
+        Press::Cooling
+    } else if !free || m.script.is_some() {
+        Press::Busy
+    } else if m.stamina < stamina {
+        Press::NoStamina
+    } else if m.focus < focus {
+        Press::NoFocus
+    } else {
+        Press::Busy
+    }
 }
 
 /// Start the pressed slot's ability, or what its chain or its target make of it.
@@ -1373,7 +1610,7 @@ fn try_activate<W: CollisionWorld + ?Sized>(
     if input.target != 0
         && ab.range > 0.0
         && let Some(b) = company.find(input.target)
-        && sees(world, m.eye(), b.centre)
+        && sees(world, m.eye(), b.centre, &b.bounds)
     {
         let yaw = yaw_toward(m.mv.origin, b.centre);
         m.lock_yaw = Some((yaw, ends));
@@ -1408,7 +1645,9 @@ fn resolve_step<W: CollisionWorld + ?Sized>(
                     .iter()
                     .filter(|b| company.is_enemy(b))
                     .map(|b| (b, (b.centre - m.mv.origin).truncate().length()))
-                    .filter(|(b, dist)| *dist <= arc.reach * 1.5 && sees(world, eye, b.centre))
+                    .filter(|(b, dist)| {
+                        *dist <= arc.reach * 1.5 && sees(world, eye, b.centre, &b.bounds)
+                    })
                     .min_by(|a, b| a.1.total_cmp(&b.1));
                 if let Some((b, _)) = near {
                     let want = yaw_toward(m.mv.origin, b.centre);

@@ -624,12 +624,54 @@ async fn the_economy_over_the_wire() {
         Err(HubError::Invalid(_))
     ));
 
-    // Every silver is accounted for: 900 and the two purses of the kill created, nothing
-    // burned, all of it in circulation.
+    // Who was in the zone last (he is on his way out of it, or his line dropped) is paid
+    // as one who plays there: a chest that held his share gives it as he goes (START.md 5,
+    // "Doors"). Until 2026-12-26 his coin was not made and his part lay on the ground.
+    let (_leaver_conn, _leaver_s, leaver) = player(addr, &cert, &town, "town", "Leaver").await;
+    // (A character's holder is made with the first thing it holds.)
+    let purse = "select coalesce((select h.coin from holders h \
+                 where h.kind = 'character' and h.character_id = $1), 0)";
+    let coin_of = || async {
+        let coin = sqlx::query_scalar::<_, i64>(purse).bind(leaver);
+        coin.fetch_one(db.pool()).await.unwrap()
+    };
+    let before = coin_of().await;
+    let gone = "update characters set location_kind = 'offline', location_zone = null, \
+                pos_zone = 'town' where id = $1";
+    let left = sqlx::query(gone).bind(leaver);
+    left.execute(db.pool()).await.unwrap();
+    let late = |zone_kill: i64| ZoneEconOp::GrantKill {
+        reference: zone_kill,
+        components: vec![(leaver, "core/iron".to_string())],
+        coin: vec![(leaver, 3)],
+    };
+    let Ok(EconReply::Ids(parts)) = zone_econ(&town, late(79)).await else {
+        panic!("the kill of one who left was not paid")
+    };
+    assert_eq!(parts.len(), 1);
+    assert_eq!(coin_of().await, before + 3);
+    let his = "select count(*) from items i join holders h on h.id = i.holder_id \
+               where h.kind = 'character' and h.character_id = $1 and i.id = $2";
+    let held = sqlx::query_scalar::<_, i64>(his)
+        .bind(leaver)
+        .bind(parts[0]);
+    assert_eq!(
+        held.fetch_one(db.pool()).await.unwrap(),
+        1,
+        "his part is his"
+    );
+    // Another zone's report for him is still nobody's to pay.
+    let Ok(EconReply::Ids(parts)) = zone_econ(&other_zone, late(80)).await else {
+        panic!("the kill of a zone he was never in")
+    };
+    assert_eq!((parts.len(), coin_of().await), (1, before + 3));
+
+    // Every silver is accounted for: 900, the two purses of the kill and the three of one
+    // who had left created, nothing burned, all of it in circulation.
     let e = Economy::new(db.pool().clone());
     assert_eq!(e.audit().await.unwrap(), 0);
     let s = e.supply().await.unwrap();
-    assert_eq!((s.created, s.burned, s.circulating), (920, 0, 920));
+    assert_eq!((s.created, s.burned, s.circulating), (923, 0, 923));
 
     // A stranger guessing the zone secret (HUB.md 2): five wrong ones are told so, and
     // then its address is not answered, even with the right one. (This hub listens on

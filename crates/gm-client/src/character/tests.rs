@@ -2,13 +2,14 @@ use super::link::Choice;
 use super::*;
 use crate::bag::Hands;
 use crate::ui::tests::{Recorder, SIZES, tidy};
-use crate::ui::{Canvas, Key, Ui, UiInput, UiState};
+use crate::ui::{Canvas, Key, SeenKind, Ui, UiInput, UiState};
 use gm_core::build::{Build, ContentPack, Slot, StageDef, Worn, locked, opens};
 use gm_core::matrix::Aspects;
 use gm_core::sim::test_content;
 use gm_core::tick::TickRate;
 use gm_core::vocab::Mode;
 use gm_net::control::Journey;
+use gm_words::order::Gone;
 use gm_words::{W, w};
 use web_time::{Duration, Instant};
 
@@ -20,10 +21,12 @@ pub(crate) struct Scene {
     pub worn: Worn,
     pub journey: Option<Journey>,
     pub cells: Vec<SkillCell>,
+    pub lent: Option<String>,
     pub alive: bool,
     pub costume: bool,
     pub hands: Hands,
     pub now: Instant,
+    pub lost: Vec<Option<Gone>>,
 }
 
 fn stage(key: &str, zone: &str, opens: u8) -> StageDef {
@@ -85,10 +88,12 @@ impl Scene {
             worn,
             journey: Some(Journey::default()),
             cells,
+            lent: None,
             alive: true,
             costume: false,
             hands,
             now: Instant::now(),
+            lost: Vec::new(),
         }
     }
 
@@ -118,9 +123,11 @@ impl Scene {
             costume: self.costume,
             hands: self.hands,
             cells: &self.cells,
+            lent: self.lent.clone(),
             gear,
             zone: "town",
             goal: Some(("arrival", 4480.0)),
+            lost: &self.lost,
             ways: true,
             dock,
             now: self.now,
@@ -325,6 +332,25 @@ impl Bench {
     }
 }
 
+/// The words of an element end over the control style, and that one's over the pools
+/// (2026-12-25: on a phone both ran into what is under them).
+fn right_column_apart(st: &UiState, scale: f32, what: &str) {
+    let top = |words: W| {
+        let mut seen = st.seen.iter();
+        let seen = seen.find(|s| s.text == w(words)).expect("a heading");
+        (seen.rect.x, seen.rect.y)
+    };
+    let ((x, style), (_, pools)) = (top(W::UiMeStyle), top(W::UiMePools));
+    for s in st.seen.iter().filter(|s| s.kind == SeenKind::Label) {
+        let (from, to) = (s.rect.y, s.rect.y + s.rect.h);
+        if s.rect.x < x || from >= pools {
+            continue;
+        }
+        let next = if from < style { style } else { pools };
+        assert!(to <= next - scale, "{what}: {:?} at {:?}", s.text, s.rect);
+    }
+}
+
 /// Every tab, for two bodies, unbound, in a fight and bound, alone and beside the
 /// inventory's window, at every size: everything inside the window, nothing cut, no id
 /// twice, the words' net, every text 4.5 to 1 on its ground (`tidy` on the bundle), and
@@ -359,6 +385,9 @@ fn every_tab_is_whole_at_every_size() {
                     tidy(&canvas, &bench.st, WIDE);
                     if size == (1560.0, 720.0) {
                         crate::ui::tests::words_apart(&bench.st, &what);
+                    }
+                    if tab == Tab::Me {
+                        right_column_apart(&bench.st, scale, &what);
                     }
                     assert!(
                         bench.st.clipped.is_empty(),
@@ -586,6 +615,19 @@ fn the_window_turns_and_closes() {
     assert!(bench.st.shows(w(W::UiMeCostume)));
 }
 
+/// With a thing of the practice ground's rack in hand the bar is that thing's, and the gear
+/// says whose moves these are: what is worn there brings others.
+#[test]
+fn the_moves_of_a_lent_weapon_are_said_to_be_its() {
+    let mut bench = Bench::new(Scene::of("elder"), Tab::Gear);
+    bench.look();
+    assert!(bench.st.shows(w(W::UiGearBrings)), "{}", bench.st.dump());
+    bench.scene.lent = Some("Bow".to_string());
+    bench.look();
+    assert!(!bench.st.shows(w(W::UiGearBrings)));
+    assert!(bench.st.shows("What the rack's Bow brings"));
+}
+
 /// The skills' tab lists the bar in its order with each cell's own name, says when a
 /// skill is back in the one way a screen does, and where a locked one is earned; the
 /// picked one is said in the table's line and the content's numbers.
@@ -651,7 +693,7 @@ fn the_journey_is_a_record_of_its_stages() {
     assert!(
         bench
             .st
-            .shows("It is yours when you strike, guard or heal in it yourself."),
+            .shows("You earn it with 8 blows struck, 5 taken, 2 heals, or 2% of it."),
         "{}",
         bench.st.dump()
     );
@@ -659,14 +701,15 @@ fn the_journey_is_a_record_of_its_stages() {
         bench.click("sheet.way").action,
         SheetAction::ShowWay("yard".into())
     );
-    // The Hall asks no part: nothing is said of one. A stage that another comes before
+    // The Hall asks no part here: nothing is said of one. A stage that another comes before
     // has no way yet, and says which; one that is done has none any more.
     bench.click("sheet.stage.3");
     bench.look();
-    assert!(!bench.st.shows("It is yours when"));
-    assert!(bench.st.shows("#sheet.way says \"Opens after the Yard.\""));
+    assert!(!bench.st.shows("You earn it with"));
+    assert!(bench.st.shows("#sheet.way says \"Opens after the Gate.\""));
     bench.click("sheet.stage.0");
     bench.look();
+    assert!(!bench.st.shows("You earn it with"));
     assert!(bench.st.shows("#sheet.way off"));
     // The map is a button away.
     assert_eq!(
@@ -681,6 +724,86 @@ fn the_journey_is_a_record_of_its_stages() {
         "{}",
         bench.st.dump()
     );
+}
+
+/// START.md 5, "Stages in parts": the tab's head names the picked stage's part and counts
+/// its stages alone; the journey's own are counted as before.
+#[test]
+fn a_second_part_has_its_heading_and_its_count() {
+    let mut scene = Scene::of("elder");
+    for key in ["orchard", "spring", "ridge"] {
+        scene.pack.stages.push(StageDef {
+            part: "valley".into(),
+            ..stage(key, "town", 0)
+        });
+    }
+    let mut bench = Bench::new(scene, Tab::Journey);
+    let passed = [
+        "arrival",
+        "yard",
+        "gate",
+        "hall",
+        "antechamber",
+        "warden",
+        "rite",
+    ];
+    bench.scene.journey = Some(Journey {
+        passed: passed.iter().map(|s| s.to_string()).collect(),
+        bound: true,
+    });
+    bench.look();
+    assert!(bench.st.shows("Monastery Valley"), "{}", bench.st.dump());
+    assert!(bench.st.shows("0 of 3 done"), "{}", bench.st.dump());
+    assert!(bench.st.shows("#sheet.stage.7 picked"));
+    bench.click("sheet.stage.2");
+    bench.look();
+    assert!(bench.st.shows("Journey") && bench.st.shows("7 of 7 done"));
+}
+
+#[test]
+fn a_stage_this_raid_cannot_give_is_told_in_the_tab_and_fits() {
+    let antechamber = 4;
+    for size in SIZES {
+        for why in [Gone::WithoutHim, Gone::BeforeHeCame] {
+            let mut scene = Scene::of("soldier");
+            let stages = scene.pack.stages.len();
+            let before = scene.pack.stages.iter().take(antechamber);
+            scene.journey = Some(Journey {
+                passed: before.map(|s| s.trial.clone()).collect(),
+                bound: false,
+            });
+            scene.lost = vec![None; stages];
+            scene.lost[antechamber] = Some(why);
+            let mut bench = Bench::new(scene, Tab::Journey);
+            let mut canvas = Recorder::with_bundle(size.0, size.1);
+            let input = UiInput::default();
+            let mut ui = Ui::begin(&mut canvas, &mut bench.st, &input, "character", WIDE);
+            ui.touch = size == (1560.0, 720.0);
+            ui.fit_window(WIDE, HIGH);
+            if ui.touch {
+                bench.scene.hands.platform = crate::keys::Platform::Touch;
+            }
+            let view = bench.scene.view(GearFacts::default(), None);
+            bench.sheet.frame(&mut ui, &view, &mut bench.link);
+            ui.end();
+            tidy(&canvas, &bench.st, WIDE);
+            let what = format!("{why:?} at {size:?}");
+            assert!(
+                bench.st.clipped.is_empty(),
+                "{what}: {:?}",
+                bench.st.clipped
+            );
+            let said = gm_words::order::stage_gone("antechamber", why);
+            let words = bench.st.seen.iter().find(|s| s.text == said);
+            let words = words.unwrap_or_else(|| panic!("{what}: {}", bench.st.dump()));
+            let way = bench.st.find_id("sheet.way").expect("the button");
+            assert!(
+                words.rect.x + words.rect.w <= way.rect.x,
+                "{what}: {words:?}"
+            );
+            assert!(!way.off, "{what}");
+        }
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]

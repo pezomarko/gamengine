@@ -145,6 +145,16 @@ pub enum LandError {
          of them, or for each."
     )]
     Looks { solids: usize, looks: usize },
+    #[error(
+        "The land gives {solids} solids of its own and distances to be drawn beyond for {got}: \
+         for none of them, or for each."
+    )]
+    Away { solids: usize, got: usize },
+    #[error(
+        "The land gives {instances} instances of its own and reaches for {got}: for none of \
+         them, or for each."
+    )]
+    Near { instances: usize, got: usize },
     #[error("The land's tile at column {0}, row {1} is refused. {2}")]
     Tile(i32, i32, FileError),
     #[error(
@@ -861,9 +871,14 @@ pub struct Source {
     pub solids: Vec<Solid>,
     /// Their paints: none, or one a solid. The tiles' own paints must then be given too.
     pub looks: Vec<Look>,
+    /// Each one's distance in metres beyond which alone it is drawn (`TileData::beyond_m`):
+    /// none, or one a solid.
+    pub beyond_m: Vec<u16>,
     /// Scenery placed by rule: each is written into the file of the tile its origin stands on
     /// (`Instance::on`), after that tile's own, and one that stands on none is refused.
     pub instances: Vec<Instance>,
+    /// Each one's reach in metres (`TileData::within_m`): none, or one an instance.
+    pub within_m: Vec<u16>,
     pub pieces: Vec<PieceSource>,
     pub zones: Vec<Zone>,
     pub waters: Vec<Water>,
@@ -895,14 +910,36 @@ impl Source {
                 return Err(LandError::TileGrid(at[0], at[1]));
             }
             let mut data = data.clone();
+            // The distances and reaches of the tile's own things, 0 where it gives none (a
+            // tile may have none of its own: whether to carry them is the land's or the
+            // tile's, not whether the tile's list is empty).
+            let (away, near) = (
+                !self.beyond_m.is_empty() || !data.beyond_m.is_empty(),
+                !self.within_m.is_empty() || !data.within_m.is_empty(),
+            );
+            if away && data.beyond_m.is_empty() {
+                data.beyond_m = vec![0; data.solids.len()];
+            }
+            if near && data.within_m.is_empty() {
+                data.within_m = vec![0; data.instances.len()];
+            }
             for &s in &solid_tiles[k] {
                 data.solids.push(self.solids[s].clone());
                 if let Some(&look) = self.looks.get(s) {
                     data.looks.push(look);
                 }
+                if away {
+                    data.beyond_m
+                        .push(self.beyond_m.get(s).copied().unwrap_or(0));
+                }
             }
-            data.instances
-                .extend(instance_tiles[k].iter().map(|&i| self.instances[i]));
+            for &i in &instance_tiles[k] {
+                data.instances.push(self.instances[i]);
+                if near {
+                    data.within_m
+                        .push(self.within_m.get(i).copied().unwrap_or(0));
+                }
+            }
             // What a reader would refuse is not written.
             check_indices(at, &data, self.palette.len(), self.models.len())?;
             let bytes =
@@ -955,6 +992,18 @@ impl Source {
             return Err(LandError::Looks {
                 solids: self.solids.len(),
                 looks: self.looks.len(),
+            });
+        }
+        if !self.beyond_m.is_empty() && self.beyond_m.len() != self.solids.len() {
+            return Err(LandError::Away {
+                solids: self.solids.len(),
+                got: self.beyond_m.len(),
+            });
+        }
+        if !self.within_m.is_empty() && self.within_m.len() != self.instances.len() {
+            return Err(LandError::Near {
+                instances: self.instances.len(),
+                got: self.within_m.len(),
             });
         }
         let index: std::collections::BTreeMap<[i32; 2], usize> = tiles

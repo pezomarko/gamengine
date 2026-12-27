@@ -31,7 +31,8 @@ numbers the director has not confirmed and the review log.
 Model space is the game's: **+X forward, +Y left, +Z up**, origin on the ground between the
 feet, world units (32 u = 1 m). A model stands in T-pose: arms along ±Y, legs along −Z.
 
-24 bones, fixed indices, fixed parents:
+54 bones, fixed indices, fixed parents: the body's 24, and since 2026-12-27 the fingers' 30
+(below the table; what shapes them is 9.2):
 
 | # | Bone | Parent | # | Bone | Parent |
 |---|---|---|---|---|---|
@@ -48,8 +49,19 @@ feet, world units (32 u = 1 m). A model stands in T-pose: arms along ±Y, legs a
 | 10 | `upper_arm_r` | `clavicle_r` | 22 | `prop_l` | `hand_l` |
 | 11 | `forearm_r` | `upper_arm_r` | 23 | `prop_back` | `chest` |
 
+**The fingers** (2026-12-27): 24 to 38 are the left hand's, 39 to 53 the right's, in each
+`thumb`, `index`, `middle`, `ring`, `pinky`, and of each three joints from the knuckle out,
+named `thumb_01_l` to `pinky_03_r`; the first hangs from the hand, each next from the one
+before. *Why all five, and three joints:* the grip's axis (LOOK.md 6.3) lies 26° across the
+line of the knuckles, so across the haft the little finger's knuckle is 2.6 cm from its
+middle and the middle finger's over 5 (measured on the packs' man): fingers that move as one
+cannot all end on it, and with two joints the last bone of a finger is 7 cm of straight stick.
+The price is 1,920 bytes of matrices a body a frame; a vertex costs what it did.
+
 **Required**: `hips`, `spine`, `chest`, `head`, both `upper_arm`, `forearm`, `thigh` and `shin`.
-The rest are optional; a missing optional bone behaves as its parent. `prop_*` are attachment
+The rest are optional; a missing optional bone behaves as its parent (a player's upload
+without fingers keeps the hands it was modelled with; every body of ours has them all, a test
+and the pipeline see to it). `prop_*` are attachment
 points that follow their parent today: `prop_r` and `prop_l` the hands' (LOOK.md 6.3, 6.5),
 `prop_back` the sheathed weapon's, behind the chest (LOOK.md 6.7).
 
@@ -127,14 +139,15 @@ content bundle is reproduced byte for byte by the staged reader (`gm-tools conte
 What the hub stores, what clients fetch, hash and cache. Little-endian.
 
 ```
-magic "GMM1" | flags u16 (bit 0 cutout, bit 1 two-sided) | frame u8 | texture format u8 (1 = BC1 sRGB, 2 = ETC2 RGB8 sRGB)
+magic "GMM1" | flags u16 (bit 0 cutout, bit 1 two-sided, bit 5 fingers) | frame u8 | texture format u8 (1 = BC1 sRGB, 2 = ETC2 RGB8 sRGB)
 raw_len u32                      length of the payload after inflation
 base    32 B                     ETC2 only (5.2): the id of the BC1 file this is the variant of
 payload                          one zlib stream to the end of the file:
   scale        3 × f32           position = i16 / 32767 × scale
   average      4 × u8            mean opaque texel (sRGB): the colour of the stand-in
-  bone_mask    u32               a bit per standard bone present
+  bone_mask    u32               a bit per standard bone of the body present
   pivots       24 × 3 × f32      rest position per bone (an absent bone holds its parent's)
+  fingers      u32, 30 × 3 × f32 only with flag bit 5: the same of the fingers' bones (2)
   vertex_count u32, index_count u32, tex_w u16, tex_h u16, mip_count u8, 3 zero bytes
   vertices     24 B each: position i16 × 3 + 0, normal i8 × 3 + 0, uv u16 × 2 (unorm),
                joints u8 × 4 (standard bone indices), weights u8 × 4 (sum 255)
@@ -142,6 +155,13 @@ payload                          one zlib stream to the end of the file:
   texture      4×4 blocks in the texture format (8 bytes each way), largest mip first,
                down to the level whose smaller side is 4
 ```
+
+**Fingers** (2026-12-27) are flag bit 5 (`FLAG_FINGERS`) and 364 bytes before compression, in
+the files of what has them: the bodies, and an overlay that has sleeves to the fingertips. A
+helm, a prop, a scenery model, the dummy and an upload without fingers are to the byte the
+files they were. (The ingestion leaves out a hand's finger bones that move no vertex: a helm's
+source carries the whole skeleton.) A client of before that day refuses the bit, as any flag it
+does not know.
 
 **A cutout's levels** (2026-12-25, the valley's trees, CONTENT.md 14.6d). The largest level's
 one-bit alpha is the cutoff's; every level below is made in linear light with each texel's
@@ -432,7 +452,7 @@ a 16 MiB cap, never above it, 32–37 of them served from the cache on the next 
 ## 9. Drawing and animation
 
 One draw call per character (PLAN.md 2.6): one vertex buffer, one index buffer, one texture,
-and one block of a shared uniform buffer (24 skinning matrices, the position scale, a tint and
+and one block of a shared uniform buffer (54 skinning matrices, 24 until 2026-12-27, the position scale, a tint and
 the light) selected by a dynamic offset. Alpha is a cutout, never a blend. Shading is the
 texture times a half-lambert term times the ambient light of the place the character stands,
 read from the map's lightmap under its feet.
@@ -457,7 +477,8 @@ body's offset, in exactly the terms of a pose (section 2): a rotation per bone i
 relative to the T-pose, about the bone's pivot, relative to its parent's posed frame. So a
 clip drives any model on the rig and every mannequin, whatever its proportions; the offset
 is stored in hips' heights and a body multiplies it by its own. The three prop bones follow
-their hands; there are no fingers and no faces.
+their hands, and a clip says nothing of fingers: a hand's shape is a layer over any clip (9.2).
+There are no faces.
 
 **Retargeting is exact** because of that: the library's bind pose is our T-pose (measured
 0.00° apart), so for each frame and bone `G = W_pose · W_tpose⁻¹` (a global delta, read in
@@ -504,17 +525,20 @@ at-ease clips of CH-11 the 35 are 1,556 frames and **92,223 bytes**. With the So
 five of 2026-12-24 (the staff's casts and the empty hand's flick) the 40 are 1,718 frames
 and **99,981 bytes** (92,429 before them, with the play table of that day). With the
 Soldier's sixteen of 2026-12-24 (his blows with sword and shield, the shield's moves, the
-struck body's; `cut` keyed again) the 56 are 2,276 frames and **141,127 bytes**.
+struck body's; `cut` keyed again) the 56 are 2,276 frames and **141,127 bytes**. With
+the Elder's nine of 2026-12-25 (her casts with the wand and the book, her guard with it,
+her idle with both) the 65 are 2,517 frames and **152,626 bytes**.
 
 **What plays what** is data, `assets/content/anims.toml`: `[[clip]]` rows, `[[play]]` rows
 and `[holds]`.
 
 - **A hold** is a name and the props that are it: blade, dagger, heavy, spear, staff, wand,
-  bow, gun, shield. The names are the table's; the code knows only *empty*, *other* (a
+  bow, gun, shield, focus (the Elder's book, 2026-12-25). The names are the table's; the code knows only *empty*, *other* (a
   prop in no list) and *any*. A body's hold is its right hand's prop, or empty when the
   hand is empty or the weapon is sheathed. A guard and a parry go by the **left** hand's
   hold when it holds something (a shield's guard is the shield arm's); a left hand's prop
-  with no row of its own (a focus) keeps the procedural shield arm.
+  with no row of its own keeps the procedural shield arm (a focus's parry; its guard is
+  `ward` since 2026-12-25).
 - **A play row** names a state (`blow` stands for the three stances of a swing), a hold and
   a clip. The hold's own rows win over `any`. A row with `ability = "drill"` is that
   ability's own, whatever is held, and wins over both: the zone names the ability a body
@@ -531,7 +555,20 @@ and `[holds]`.
   procedural stagger reels for as long as the stagger lasts; together they flinch and reel.
 - **`carry = true`**, on an idle row: the arms (clavicles to hands) keep that idle's pose
   while the body strides or is in the air. A two-hander stays in two hands and a crossbow
-  stays levelled on the run; the stride's own torso and legs carry them.
+  stays levelled on the run; the stride's own torso and legs carry them. (No row has it
+  since 2026-12-27; the player still reads it.)
+
+**What a hand holds is not a row's business since 2026-12-27** (LOOK.md 6.3): a hold's
+**stance** of `grips.toml` is laid over the arm that holds, whatever the legs play
+(`Motion.held`, `gm_model::grip::carry`, in `Animator::target` before the fade), in the
+stance's states (standing, striding, in the air, dashing; a gun's also while it is shot;
+the hold's guard in the guard and the parry), unless the row played is a look's own or an
+ability's. So the armed idles and the held
+aim are gone (`idle_blade`, `idle_heavy`, `idle_spear`, `aim`, and their rows): a stride
+that exists or comes later carries every hold. The second hand of what is held in two is
+solved after the fade, on the pose that is drawn (EQUIPMENT.md 5.3). The set's file
+carries the grips (`ClipSet.grips`, one row a prop in the order of `holds`; the set's
+version is 4).
 
 **What a clip is made of** is in its `[[clip]]` row too, for the pipeline
 (`scripts/art/clips.py`, CONTENT.md 7.3): a `source` (a clip of a library, or several one
@@ -543,9 +580,12 @@ times and eased between, written as the procedural poses are, `ry(-82) rx(90)`),
 holds points forward, or where `to` says, turned about itself by `roll`) and `left_hand`
 (the left arm's two bones solved so that the hand reaches a point on the prop in the right
 hand, so many units along it from the grip, on the striker's skeleton: a two-hander held
-in two hands, a bowstring drawn). A prop lies `across` the forearm (a blade, an axe, a
-bow) or `along` it (a spear, a crossbow, a musket: ITEMS' `fit`), and `point` and
-`left_hand` are told which. **What the free library has no clip for is keyed this way on
+in two hands, a bowstring drawn), and last `flip` (left and right exchanged after all of
+it: a clip keyed on the right hand for what the left holds, the bow's draw). A prop lies
+`across` the forearm (every haft, through the fist: LOOK.md 6.3) or `along` it (a gun's
+bore, over the fist that holds its stock), and `point` and `left_hand` are told which.
+(Since 2026-12-27 the second hand of a two-hander is solved on each body when it is drawn,
+EQUIPMENT.md 5.3, which goes over what `left_hand` wrote for the striker's skeleton.) **What the free library has no clip for is keyed this way on
 the library's idle**: the kick, the bow's draw and loose, the armed idles.
 
 **The server owns the time** (`gm_model::anim::Animator::advance_motion`):
@@ -636,7 +676,7 @@ procedural pose for the same moments.
 | `punch` | library | empty hands, the pommel | CH-12 |
 | `cast` | library | a spell with a long raise (the fireball), but with a staff | CH-12; cast with the left hand, so what the right holds stays at the side |
 | `bolt` | `cast`, 0.37 to 0.83 s | every quick spell and body skill, but with a staff or empty hands | the left palm thrust out; reads as a spell where both arms out read as a sleepwalker |
-| `zap` | `bolt` mirrored, wrist pointed | the wand's | the Elder points the wand at what she casts at |
+| `zap` | `bolt` mirrored, wrist pointed | no row since 2026-12-25 (the wand's casts play `wand_zap`) | the Elder points the wand at what she casts at; the free arm swung her book behind her hip |
 | `staff_bolt` | `cast`, 0.37 to 1.47 s, the right arm keyed | a staff's quick spells (Firebolt, Ice Shard, Spark, Stone Throw, Shadow Dart, Thorn) | 2026-12-24, on the Sorceress from the three cameras: the staff tips from upright to point at the target, its head on the bolt's spawn point at the strike (0.3 u) beside the left palm; from her own Action camera that point is beside her head, so there the arm and the staff's foot swinging back carry it; after the strike the library's lowering, back to the idle's hold |
 | `staff_burst` | the same, keyed | the staff's cones (Flame Burst, Frost Breath, Static Shock, Gust) | swept from over the right shoulder to level ahead at chest height: told from the bolt by the sweep and the level end |
 | `staff_cast` | `cast`, the right arm keyed | a staff's long spells (the Fireball, the Seal of Silence) | the staff raised out to the right past her head, high over the shoulder, down to the bolt's strike; the long raise tells it from the bolt, whose strike it shares |
@@ -658,6 +698,15 @@ procedural pose for the same moments.
 | `shield_jolt` | the shield guard, keyed | no row yet (laid over the guard on a block) | the shield jolted 3 u nearer his chest and tipped back, and back again in 0.2 s |
 | `shot_kick` | the aim, keyed | no row yet (a clip played on past the shot's one tick) | the muzzle tipped up 8 deg and the head back, the barrel sliding back through the left hand |
 | `reload_musket` | the aim, keyed, 2.8 s | no row yet (the reload stretched to the gun's reload time, for the musket alone) | the musket upright before him, the left hand to the belt and three strokes on the barrel, levelled again; the draft's strokes at the muzzle are beyond his reach |
+| `idle_focus` | the idle, its upper arms and wrists turned | at ease with a wand (and a book in the other hand) | 2026-12-25, on the Elder from four cameras: everybody's `idle` stood the book's lower corner 1.1 u in her left thigh and the wand's tip in her right; here each upper arm hangs 10 deg less far in and the wrists are turned a little, the library's breath kept, so that the book clears her by 0.9 u and the wand by 1.2 u in every frame. On the move the stride keeps its own arms: in the walk, the jog and the sprint neither prop meets her |
+| `wand_zap` | `zap` with the left arm keyed, the wand pointed a little in and down | the wand's casts (in `zap`'s place since 2026-12-25) | the wand raised out to her right and forward to point at what she casts at, its tip 1.5 u from `zap`'s at the strike (the effects' fallback stands on it); the book held before her left hip, raised a little at the strike (`zap`'s free arm swung it behind her in every frame); the wand's butt clears her wrist (in `zap` it grazed it after the strike). On the seven other bodies it meets nobody in any frame |
+| `mend_lift` | `wand_zap`, the book raised | Mend | the wand's cast, the book brought up before her chest and stood up, its cover to the front, as the wand points: 15 u over its place at ease. From behind, where her body hides the wand, the book at her left shoulder tells it from the Wand |
+| `purify_wash` | the quick cast, both arms keyed | Purify | the hands brought together before her chest by 0.13 s, the wand's tip at the book's top edge, then both arms swept out and down at the strike: the book flat out to her left at her hip, the wand out to her right. The only cast of hers with both arms out, from every camera |
+| `field_plant` | the quick cast, the right arm and the chest keyed | Briar Patch | the wand raised over her right shoulder, its tip 58 u up, then brought down at the strike to point at the ground ahead 35 deg under level, the chest leaning 8 deg in; the book kept at her hip |
+| `field_raise` | the quick cast, both arms and the chest keyed | Healing Spring | the book raised before her face and the wand over it pointing up, then the wand's tip lowered toward the aim at the strike while the book stays high: told from Briar Patch by the book (at her face, not her hip) before either lands |
+| `flick_focus` | `bolt_r` with the left arm keyed | Thorn Flick, every body's bare-handed Grass bolt | the right palm thrust out as in `bolt_r`; the left arm held as the carried idle holds it, so that a book in that hand stays at her hip (`bolt_r`'s free arm swung it behind her); on a body with nothing in that hand, the hand hangs a little off the thigh |
+| `ward` | the idle, both arms and the legs keyed | the guard with a focus (the hold `focus`, 2026-12-25) | from the carried idle the book stood up before her chest, its cover to the front, the wand drawn back low at her right; raised by its strike (0.13 s) and held by drifting, the book rising and sinking 0.8 u; the knees bent and the hips 2 u down with the feet where they stood (the legs solved to them). The procedural shield arm it replaces held the book edge on beside her shoulder |
+| `ward_jolt` | `ward`'s held pose, the left arm keyed | no row yet (laid over the guard on a blocked blow, as `shield_jolt`) | the book knocked 3 u back toward her, the elbow bending, and back in 0.17 s |
 | `smash_two` | the heavy combo's last blow, left hand on the haft | a two-handed swinger's blow; the Warden's maul | the Brute's greataxe goes up over the head and into the ground with the whole body; the strongest change of the package |
 | `smash` | the same, one hand | **the drill**, the hammers' slam (the Soldier's overhead has `mighty`, his third stroke `cut`, since 2026-12-24) | the drill's 0.7 s is a long rise with the blade high over the head before it falls: it reads slow and heavy |
 | `cut` | the library's sword attack, his shield arm keyed (2026-12-24) | the sword's third stroke, the Downcut (the second stroke until 2026-12-24) | a cut down across the body with a step; unlike the first |
@@ -667,13 +716,13 @@ procedural pose for the same moments.
 | `kick` | keyed | the kick: the second move of the greataxe, the spear, the bow and the crossbow | the knee up, the leg out level, the body back; plainly a kick |
 | `bash` | library | no row since 2026-12-24 (the Shield Bash plays `bash_drawn`) | the shield punched forward |
 | `throw` | the overhand throw, to its release | the thrown knife | the arm back and the throw; the library's follow-through bends double to the ground and is cut off |
-| `shoot`, `aim` | the pistol's aim and shot, wrist levelled | what is aimed: the shot, and the idle (carried) | the Veteran stands and runs with the crossbow levelled in both hands, where it was two straight arms |
+| `shoot` | the pistol's shot | what is aimed in two hands: the shot's trunk and legs (the arms are the hold's stance, LOOK.md 6.3) | until 2026-12-27 with `aim`, the held aim: two straight arms before the eyes, the stock ending in open palms |
 | `draw` | keyed | the bow | the body side on, the bow upright on a straight arm, the left hand at the cheek; the string does not bend (the bow is a rigid prop) |
 | `block`, `block_two`, `block_spear` | the library's block from the spine up, on the idle's legs | the guard and the parry of a blade, of a two-hander, of a spear | the weapon across the body where the procedural guard raised an empty forearm; the block's own left arm, thrown out behind for its crouch, is keyed to the side |
 | `shield_up` | library | a shield's guard and parry | the shield before the chest, standing; the procedural one held it edge on beside the head |
 | `hit` | library, laid over | the stagger | a nod of the head over the procedural reel; a small gain |
 | `drink` | library | using an item | the left hand to the mouth, the weapon kept |
-| `idle_blade`, `idle_heavy`, `idle_spear` | keyed | the armed idles (the last two carried) | a sword at the ready; the greataxe across the chest in both hands, and so on the run. Since 2026-12-24 the two-hander's head lies beside the left shoulder and not before the face (it hid the Brute's on the creation screen) |
+| (`idle_blade`, `idle_heavy`, `idle_spear`) | gone 2026-12-27 | were the armed idles | each hold's stance of `grips.toml` stands in their place, under every stride (LOOK.md 6.3) |
 | `arms_folded` | library | at ease: the smith (his hammer in his fist), the supplier, the second weapons' seller, the sparring master and nobody else | arms crossed on the chest, the weight on one leg; the smith's hammer stands over his shoulder out of the fold, which reads as a smith's |
 | `talk` | library | at ease: the weapons' seller and the fine goods' seller | the hands before the body, turning as somebody's who is telling a price; it loops in three seconds and is the same sentence every time |
 | `akimbo` | keyed | at ease: the armour's seller (the lent Ironclad had it for an hour: with his tower shield on that arm it swung across his belly) | the hands on the belt, elbows out and a little back; keyed on the idle, so the body breathes and the arms do not |
@@ -696,7 +745,9 @@ draws (the row's clip on its legs). A blow, a cast and a death pass through lowe
 
 - **The dash and the brute's charge, the leap's take-off, the getting up from a knockdown (its fall is `fall` since 2026-12-24), the reload, the
   command stance, sitting**: the free tiers have a roll, a slide, a dive and a chair, none
-  of which is these.
+  of which is these. **Sitting to rest is solved for each body** since 2026-12-25
+  (`gm_model::rest`, LOOK.md 13.15), and what it was is the kneel before an altar
+  (`anim::KNEEL`); both are seen with `gm-tools content pose sit|kneel --out F.png`.
 - **A guard with empty hands, a bow or something aimed**: the block is a weapon's.
 - **Strafing and walking backwards**: the stride's legs are the forward loops whichever
   way the body moves (the free tiers have no strafe); under a blow they are those too.
@@ -740,6 +791,55 @@ the feet** (the armour class was in the gait, the heavier the longer the stride,
 a frame's own gait) in the element colours
 (two halves for a dual aspect), and the side is the colour of the name over the head (a
 pip until the director asked what it was: LOOK.md 13.4).
+
+### 9.2 The hands (2026-12-27)
+
+**Why.** Every weapon seemed to float beside four straight fingers: the packs have finger
+bones and the ingestion folded them into the hand. The director: "rebuilding everything from
+scratch is not a problem, that's what properly means, something reusable, must work
+perfectly, fit all bodies, fit different weapons". *Rejected:* fingers bent in each mesh (a
+fist for ever, of one width); finger keys in the clips (each clip again for each weapon).
+
+**A hand's shape** (`gm_model::hand`) is laid over the pose after everything that makes one:
+the clip, the procedural stance, the rest. `Open` is the hand as modelled (a palm on the
+ground, on the knee); `Relaxed` an empty hand's; `Fist` an empty hand's that strikes;
+`Round { radius }` is closed round a haft of that radius. It goes from one to another in
+0.12 s, and is solved only when the shape or the body changes.
+
+**Nothing in it is a number of a body or of a weapon.** `Hands` is measured once, when a model
+is read, on its own mesh: where the finger's joints and tip are, how far the skin of the pad
+stands from each bone at six places, the palm's outline across the haft. From these:
+
+- **The seat** (`Hands::seat(side, radius)`), the one place that knows the palm's depth: the
+  palm's pivot (`prop_r`, `prop_l`) is *inside* the hand, 1.5 to 2.4 cm under its skin, and
+  the back of the hand is 1.8 to 2.1 cm away: what was centred on it was buried, and a staff
+  (3.2 cm) came out of the back of the hand. A haft lies on the palm: its middle is out by the
+  palm's depth and its own radius. Everything that draws a thing in a hand goes by
+  `Hands::attach`, which is the grip (LOOK.md 6.3) moved by the seat: the world, the screens
+  before it, the effects' points, `content look`. A thing on the arm (a shield, a book) has no
+  haft and stays at the pivot. The first person's view model (LOOK.md 6.4) shows no hand and is
+  placed by its own numbers.
+- **The fingers** bend joint by joint, each until its skin touches the haft, and the first two
+  let go again as far as lays the last bone's pad on it. The **thumb** goes round the other way,
+  beside the forefinger on the business end's side; round a thin haft, for which it is too
+  long, it lies further along it.
+
+**What is asked of a new body, or a new weapon: nothing here.** `blender-body.py` refuses a base
+without finger bones and says what to do; `crates/gm-model/tests/hands.rs` closes both hands of
+every body of the bundle round 1, 2 and 4 cm and holds every fingertip to within 8 mm of the
+haft's skin (the thumb's may lie on the forefinger round the thinnest) and every finger to no
+more than 3 mm inside it. What a hand holds is said in one place of the client
+(`avatars::InHand`): each weapon's radius is its row's of the grips' table (LOOK.md 6.3,
+since the same day), 2 cm for a prop without one; the second hand of what is held in two
+closes round the haft at its own point while it is on it, and a bow is in the left hand.
+
+**The gloves.** The ranger's are cut off at the first joint, and the pipeline had thrown the
+fingers out of them away as specks of bare skin: twelve bodies had stumps or shards for
+fingers. Now a finger is kept from a little inside the end of its glove; the man's gloves,
+cut for another hand (their thumb stood 24.5 mm beside his), are moved onto the fingers in them
+and weighed as they are; and the fingers are decimated by themselves, to `fingers` of
+people.toml's `[build] ratios`, so that the budget does not make shards of them. The cast's
+6,000 triangles became 6,600 for them (CONTENT.md 7.3).
 
 ## 10. Moderation and takedown (PLAN.md 7)
 

@@ -1,8 +1,10 @@
-# The own death (CLIENT.md 4.8): one blow at the sparring master, then the hands are kept
-# still until he has won. The card waits for the zone's timer; then one is up again.
-# No part of the journey: he takes two minutes over a thief of 74 health, four over a
-# soldier. Put the character there first (`stage.sh place`, `spot.py`) and fill in the
-# placeholders as the journey does: `stage.sh run --timeout 400`.
+# The own death (CLIENT.md 4.8): a walk up to the dungeon's Shield-bearer, then the hands are
+# kept still until he has won. The card waits for the zone's timer; then one is up again.
+# No part of the journey: it takes minutes. (Until 2026-12-25 it was the sparring master's to
+# do; he kills nobody since then, START.md 5. Rewritten that day and NOT RUN since.) The
+# character has the Yard behind it (`stage.sh play pass NAME yard`) and was last in the dungeon
+# (`stage.sh place NAME dungeon ...`: the zone puts it at its entry); fill in the placeholders
+# as the journey does: `stage.sh run --timeout 400`.
 
 step log in
 wait screen login
@@ -14,19 +16,11 @@ click #login.submit
 wait screen characters
 click #roster.play
 wait screen game
-expect #game.zone says "Town"
+expect #game.zone says "Dungeon"
 sleep 1
 
-step strike once and stand still
-@rpg key Tab
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
-@action hold Mouse1 0.12
-@fps hold Mouse1 0.12
-@rpg hold 1 0.12
-sleep 0.35
+step go to him and stand still
+hold W 3
 # (A wait of a script's own gives up after thirty seconds.)
 sleep 110
 

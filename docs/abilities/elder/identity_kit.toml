@@ -1,0 +1,42 @@
+# The Elder kit's inks (ELDER-KIT.md 0.6), sRGB 0-255, three tones each: C core (light), M main, E edge (dark).
+# Converted once to linear light before a vertex (render.rs `linear`; the A4 answer 1). A8, 2026-12-25.
+# grass, blunt, parry, slash: IDENTITY.md 2 / identity.toml as the first two kits use them, unchanged.
+# The status inks are those a lifted status is drawn in (2.2): IDENTITY.md 5 and the two kits' marks.
+
+[ink.grass]        # Briar Patch, Thorn Flick (the row's aspect); and every heal of hers, in its light half (2.1)
+core = [200, 255, 190]
+main = [60, 205, 115]
+edge = [15, 80, 40]
+
+[ink.blunt]        # the Wand's bolt of force (the row's damage type: blunt, no aspect)
+core = [235, 228, 215]
+main = [158, 144, 130]
+edge = [60, 52, 45]
+
+[ink.slash]        # the knife (First Person)
+core = [255, 255, 255]
+main = [235, 242, 250]
+edge = [80, 95, 125]
+
+[ink.parry]        # the Block with the focus: its band, its flash (the guard's family: SOLDIER-KIT.md 0.6)
+core = [255, 255, 255]
+main = [255, 246, 220]
+edge = [120, 96, 60]
+
+[ink.page]         # the book's paper flecks on a block (new: the parry ink's warm white made dimmer, no element)
+core = [250, 242, 222]
+main = [214, 198, 160]
+edge = [96, 78, 52]
+
+# The inks a lifted status is thrown off in (its own main ink; IDENTITY.md 5, the kits' marks)
+[status_ink]
+slow    = [145, 100, 45]   # ground M (SOLDIER-KIT.md 1.15)
+root    = [60, 205, 115]   # grass M
+bleed   = [150, 15, 20]    # blood
+burn    = [240, 105, 25]   # fire M (SORCERESS-KIT.md 1.9)
+chill   = [70, 145, 250]   # water M
+shock   = [250, 230, 60]   # electric M
+silence = [125, 110, 170]  # silence M (SORCERESS-KIT.md 1.9)
+weaken  = [60, 205, 115]   # grass M (SOLDIER-KIT.md 1.15)
+expose  = [190, 185, 245]  # air M (SOLDIER-KIT.md 1.15)
+taunt   = [200, 40, 30]    # taunt's red flush (avatars.rs today)

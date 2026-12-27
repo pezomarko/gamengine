@@ -19,6 +19,7 @@ impl People {
                         wait_ms,
                         with,
                         together,
+                        failed,
                         mine,
                         theirs,
                     })),
@@ -28,6 +29,7 @@ impl People {
                         version,
                         wait_ms,
                         together,
+                        failed,
                         mine,
                         theirs,
                     };
@@ -133,7 +135,8 @@ impl People {
         // own change, which made this version.
         if t.version_since.is_none_or(|(v, _)| v != shown.version) {
             t.version_since = Some((shown.version, now));
-            if t.shown.is_some() && !std::mem::take(&mut t.own_word) {
+            let own_word = std::mem::take(&mut t.own_word);
+            if t.shown.is_some() && !own_word {
                 self.notice.clear();
             }
         }

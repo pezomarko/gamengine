@@ -1,5 +1,5 @@
-//! The native mixer (SOUND.md 4): thirty-two voices over the rendered patches, two loop
-//! slots for the air, a master gain and a soft clip, rendered into stereo blocks by
+//! The native mixer (SOUND.md 4): thirty-two voices over the rendered patches, sixteen air
+//! voices for the air's loops (`air.rs`), a master gain and a soft clip, rendered into stereo blocks by
 //! whoever asks (the device's callback, or the frame clock into a file). Commands come
 //! from the frame thread through a queue the renderer only tries to take: the frame
 //! thread never waits for the device, and the device never waits for the frame.
@@ -41,9 +41,6 @@ pub fn unheld(s: i16) -> f32 {
 }
 
 pub const VOICES: usize = 32;
-pub const LOOP_SLOTS: usize = 2;
-/// A loop's gain moves toward its target at this rate (per second): the fade.
-const LOOP_FADE_PER_SEC: f32 = 1.0;
 
 /// What the frame thread tells the mixer.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -60,17 +57,54 @@ pub enum Command {
     /// Fade the voice `id` started out over `STOP_SECS` and end it (a cast's charge at its
     /// release, SOUND.md 4); nothing when no voice of that id plays.
     Stop { id: u32 },
-    /// Put a loop in a slot (`None`: fade the slot out), at a gain.
-    Loop {
-        slot: u8,
-        cue: Option<Cue>,
-        gain: f32,
+    /// An air voice told (SOUND.md 4; `air.rs`): in place of v1's two loop slots.
+    Air(super::air::Told),
+    /// An air one-shot (SOUND.md 3.3): a cue that yields, never taking a voice and the first
+    /// a cue takes.
+    AirCue {
+        cue: Cue,
+        left: f32,
+        right: f32,
+        pitch: f32,
     },
     /// The master gain.
     Master(f32),
-    /// Stop every voice and loop at once (a zone left).
+    /// Every voice and air voice out over `STOP_SECS` (a zone left): none of them sounds
+    /// after it.
     Quiet,
+    /// The music's own (MUSIC.md 7 to 11: `music.rs`).
+    Music(super::music::Order),
 }
+
+impl Command {
+    /// Whether every number of the command is one (SOUND.md 4). A pitch or a gain that is
+    /// no number is dropped where it enters, natively (`Mixer::apply`) and in a browser
+    /// (`web::Audio::apply`): `clamp` lets one through, a voice whose step is none never
+    /// ends, and every sample of the sum is none from then on (review RV3's F6). (The
+    /// music's own gain is held by its `max`.)
+    pub fn finite(&self) -> bool {
+        match *self {
+            Command::Cue {
+                left, right, pitch, ..
+            }
+            | Command::AirCue {
+                left, right, pitch, ..
+            } => left.is_finite() && right.is_finite() && pitch.is_finite(),
+            Command::Air(t) => {
+                t.pitch.is_finite()
+                    && t.left.is_finite()
+                    && t.right.is_finite()
+                    && t.phase.is_finite()
+            }
+            Command::Master(g) => g.is_finite(),
+            Command::Stop { .. } | Command::Quiet | Command::Music(_) => true,
+        }
+    }
+}
+
+/// The most commands the queue holds, and how many the renderer takes at a time.
+const QUEUE_MOST: usize = 1024;
+const TAKEN: usize = 64;
 
 /// The queue between the frame thread and the renderer.
 #[derive(Clone, Default)]
@@ -83,34 +117,49 @@ impl Queue {
         if let Ok(mut q) = self.0.lock() {
             // A renderer that never comes (no device) must not let the queue grow for
             // ever: what nobody takes is dropped from the front.
-            if q.len() >= 1024 {
+            if q.len() >= QUEUE_MOST {
                 q.pop_front();
             }
             q.push_back(c);
         }
     }
 
-    /// The renderer's side: whatever is there now (up to a block's worth), or nothing if
-    /// the frame thread holds the lock at this instant (the commands wait one block). The
-    /// lock is let go of before anything is rendered.
+    /// The commands waiting now: what the frame thread sent and no block took.
+    #[cfg(test)]
+    pub fn waiting(&self) -> usize {
+        self.0.lock().map_or(0, |q| q.len())
+    }
+
+    /// The renderer's side: everything that waits now, sixty-four at a time into a fixed
+    /// array until none waits (at most the queue's 1,024 a block; since 2026-12-26, review
+    /// RV3: one sixty-four a block fell behind the air's words on a device with a long block,
+    /// and what the full queue then dropped was lost for good), or nothing if the frame thread
+    /// holds the lock at this instant (the commands wait one block). The lock is let go of
+    /// between the sixty-fours and before anything is rendered: the frame thread never waits
+    /// long.
     fn take_into(&self, mixer: &mut Mixer) {
-        let mut taken: [Option<Command>; 64] = [None; 64];
-        let mut n = 0;
-        match self.0.try_lock() {
-            Ok(mut q) => {
-                while n < taken.len()
-                    && let Some(c) = q.pop_front()
-                {
-                    taken[n] = Some(c);
-                    n += 1;
+        for _ in 0..QUEUE_MOST / TAKEN {
+            let mut taken: [Option<Command>; TAKEN] = [None; TAKEN];
+            let mut n = 0;
+            match self.0.try_lock() {
+                Ok(mut q) => {
+                    while n < taken.len()
+                        && let Some(c) = q.pop_front()
+                    {
+                        taken[n] = Some(c);
+                        n += 1;
+                    }
                 }
+                // (A sender that panicked holding the lock: the queue is dead; the mixer
+                // plays what it has.)
+                Err(_) => return,
             }
-            // (A sender that panicked holding the lock: the queue is dead; the mixer
-            // plays what it has.)
-            Err(_) => return,
-        }
-        for c in taken.iter().take(n).flatten() {
-            mixer.apply(*c);
+            for c in taken.iter().take(n).flatten() {
+                mixer.apply(*c);
+            }
+            if n < taken.len() {
+                return;
+            }
         }
     }
 }
@@ -131,6 +180,8 @@ struct Voice {
     /// What a stolen voice was putting out as it was taken, carried on and dying away
     /// in half a millisecond, so that the take-over is no step in the waveform (a click).
     declick: (f32, f32),
+    /// An air one-shot: taken before any other.
+    air: bool,
 }
 
 const SILENT: Voice = Voice {
@@ -143,6 +194,7 @@ const SILENT: Voice = Voice {
     fade: 1.0,
     fall: 0.0,
     declick: (0.0, 0.0),
+    air: false,
 };
 
 /// The time constant of the declick, seconds.
@@ -150,31 +202,22 @@ const DECLICK_SECS: f32 = 0.0005;
 /// How long a stopped voice takes to fall silent (SOUND.md 4): a stop is no click.
 pub const STOP_SECS: f32 = 0.008;
 
-#[derive(Clone, Copy)]
-struct LoopSlot {
-    cue: Option<Cue>,
-    cursor: f32,
-    gain: f32,
-    target: f32,
-}
-
-const EMPTY: LoopSlot = LoopSlot {
-    cue: None,
-    cursor: 0.0,
-    gain: 0.0,
-    target: 0.0,
-};
-
 pub struct Mixer {
     patches: Arc<Vec<Vec<i16>>>,
     voices: [Voice; VOICES],
-    loops: [LoopSlot; LOOP_SLOTS],
+    /// The air's sixteen voices (SOUND.md 4), beside the 32.
+    pub air: super::air::Voices,
+    /// The master now, and what it moves to over `MASTER_SECS` (review T5: a change of the
+    /// volume or the mute was a step, a click on the speakers), a step a sample.
     master: f32,
+    master_to: f32,
     /// The output rate: a patch's sample is this many output samples long.
     step: f32,
     out_rate: f32,
     /// What a declick is multiplied by each output sample.
     declick_fall: f32,
+    /// The music: its own voices and gain, mixed before the master (MUSIC.md 10.2).
+    pub music: super::music::Player,
 }
 
 /// A voice's sample now, interpolated between two held samples and converted back (at a
@@ -195,15 +238,20 @@ impl Mixer {
         Mixer {
             patches,
             voices: [SILENT; VOICES],
-            loops: [EMPTY; LOOP_SLOTS],
+            air: super::air::Voices::new(out_rate),
             master: 1.0,
+            master_to: 1.0,
             step: RATE as f32 / out_rate as f32,
             out_rate: out_rate as f32,
             declick_fall: (-1.0 / (DECLICK_SECS * out_rate as f32)).exp(),
+            music: super::music::Player::new(out_rate),
         }
     }
 
     pub fn apply(&mut self, c: Command) {
+        if !c.finite() {
+            return;
+        }
         match c {
             Command::Cue {
                 cue,
@@ -211,65 +259,14 @@ impl Mixer {
                 right,
                 pitch,
                 id,
-            } => {
-                if cue.is_loop() || self.patches[cue as usize].is_empty() {
-                    return;
-                }
-                let mut voice = Voice {
-                    cue: Some(cue),
-                    cursor: 0.0,
-                    step: self.step * pitch.clamp(0.25, 4.0),
-                    left,
-                    right,
-                    id,
-                    fade: 1.0,
-                    fall: 0.0,
-                    declick: (0.0, 0.0),
-                };
-                // A free voice, or else the quietest, whose last output the new voice
-                // carries on from (every patch begins at nothing: the step would be a
-                // click).
-                let slot = match self.voices.iter().position(|v| v.cue.is_none()) {
-                    Some(i) => i,
-                    None => {
-                        let mut quietest = 0;
-                        for (i, v) in self.voices.iter().enumerate() {
-                            if v.left + v.right
-                                < self.voices[quietest].left + self.voices[quietest].right
-                            {
-                                quietest = i;
-                            }
-                        }
-                        let old = self.voices[quietest];
-                        let s = old
-                            .cue
-                            .and_then(|c| sample_of(&self.patches[c as usize], old.cursor))
-                            .unwrap_or(0.0);
-                        voice.declick = (
-                            s * old.left * old.fade + old.declick.0,
-                            s * old.right * old.fade + old.declick.1,
-                        );
-                        quietest
-                    }
-                };
-                self.voices[slot] = voice;
-            }
-            Command::Loop { slot, cue, gain } => {
-                let Some(l) = self.loops.get_mut(slot as usize) else {
-                    return;
-                };
-                match cue {
-                    Some(cue) if cue.is_loop() && !self.patches[cue as usize].is_empty() => {
-                        if l.cue != Some(cue) {
-                            l.cue = Some(cue);
-                            l.cursor = 0.0;
-                            l.gain = 0.0;
-                        }
-                        l.target = gain.max(0.0);
-                    }
-                    _ => l.target = 0.0,
-                }
-            }
+            } => self.start(cue, left, right, pitch, id, false),
+            Command::AirCue {
+                cue,
+                left,
+                right,
+                pitch,
+            } => self.start(cue, left, right, pitch, 0, true),
+            Command::Air(t) => self.air.apply(t, &self.patches),
             Command::Stop { id } => {
                 let fall = 1.0 / (STOP_SECS * self.out_rate).max(1.0);
                 for v in self.voices.iter_mut() {
@@ -278,12 +275,80 @@ impl Mixer {
                     }
                 }
             }
-            Command::Master(g) => self.master = g.clamp(0.0, 1.0),
-            Command::Quiet => {
-                self.voices = [SILENT; VOICES];
-                self.loops = [EMPTY; LOOP_SLOTS];
+            Command::Master(g) => {
+                self.master_to = g.clamp(0.0, 1.0);
+                // (A step while nothing sounds is no click: at once.)
+                let sounding = self.voices.iter().any(|v| v.cue.is_some())
+                    || self.air.sounding() > 0
+                    || self.music.sounding() > 0;
+                if !sounding {
+                    self.master = self.master_to;
+                }
             }
+            Command::Quiet => {
+                // (Over a `Stop`'s few milliseconds: everything cut at once was a step of
+                // the whole sum, a click at every zone left. Review RV3's F9.)
+                let fall = 1.0 / (STOP_SECS * self.out_rate).max(1.0);
+                for v in self.voices.iter_mut() {
+                    if v.cue.is_some() && v.fall == 0.0 {
+                        v.fall = fall;
+                    }
+                }
+                self.air.quiet((STOP_SECS * self.out_rate) as u32);
+                self.music.apply(super::music::Order::Quiet);
+            }
+            Command::Music(o) => self.music.apply(o),
         }
+    }
+
+    /// A cue into a free voice, or else the quietest, whose last output the new voice carries
+    /// on from (every patch begins at nothing: the step would be a click). An air one-shot is
+    /// taken before any other voice, and takes none itself (SOUND.md 3.3).
+    fn start(&mut self, cue: Cue, left: f32, right: f32, pitch: f32, id: u32, air: bool) {
+        if cue.is_loop() || self.patches[cue as usize].is_empty() {
+            return;
+        }
+        let mut voice = Voice {
+            cue: Some(cue),
+            cursor: 0.0,
+            // (A patch at a lower rate steps as many times slower: SOUND.md 2.2.)
+            step: self.step / f32::from(cue.patch().div) * pitch.clamp(0.25, 4.0),
+            left,
+            right,
+            id,
+            fade: 1.0,
+            fall: 0.0,
+            declick: (0.0, 0.0),
+            air,
+        };
+        let slot = match self.voices.iter().position(|v| v.cue.is_none()) {
+            Some(i) => i,
+            None if air => return,
+            None => {
+                // The air's first, then the quietest.
+                let first = |v: &Voice, than: &Voice| {
+                    (v.air && !than.air)
+                        || (v.air == than.air && v.left + v.right < than.left + than.right)
+                };
+                let mut quietest = 0;
+                for (i, v) in self.voices.iter().enumerate() {
+                    if first(v, &self.voices[quietest]) {
+                        quietest = i;
+                    }
+                }
+                let old = self.voices[quietest];
+                let s = old
+                    .cue
+                    .and_then(|c| sample_of(&self.patches[c as usize], old.cursor))
+                    .unwrap_or(0.0);
+                voice.declick = (
+                    s * old.left * old.fade + old.declick.0,
+                    s * old.right * old.fade + old.declick.1,
+                );
+                quietest
+            }
+        };
+        self.voices[slot] = voice;
     }
 
     /// Render interleaved stereo into `out` (its length a whole number of frames),
@@ -295,9 +360,18 @@ impl Mixer {
 
     /// Render interleaved stereo into `out` from what the mixer holds now.
     pub fn render_block(&mut self, out: &mut [f32]) {
-        let fade = LOOP_FADE_PER_SEC / self.out_rate;
+        // The music first, into `out`, and the air: the cues are added to them, and all of it
+        // goes under the one master and the one soft clip (SOUND.md 3.3, 7; MUSIC.md 10.2).
+        self.music.render(out);
+        self.air.render(&self.patches, out);
+        let master_step = 1.0 / (MASTER_SECS * self.out_rate).max(1.0);
         for frame in out.chunks_exact_mut(2) {
-            let (mut l, mut r) = (0.0_f32, 0.0_f32);
+            if self.master < self.master_to {
+                self.master = (self.master + master_step).min(self.master_to);
+            } else if self.master > self.master_to {
+                self.master = (self.master - master_step).max(self.master_to);
+            }
+            let (mut l, mut r) = (frame[0], frame[1]);
             for v in self.voices.iter_mut() {
                 let Some(cue) = v.cue else { continue };
                 let Some(s) = sample_of(&self.patches[cue as usize], v.cursor) else {
@@ -316,34 +390,10 @@ impl Mixer {
                     }
                 }
             }
-            for slot in self.loops.iter_mut() {
-                let Some(cue) = slot.cue else { continue };
-                // Toward the target, a step a sample; a slot faded out is empty.
-                if slot.gain < slot.target {
-                    slot.gain = (slot.gain + fade).min(slot.target);
-                } else if slot.gain > slot.target {
-                    slot.gain = (slot.gain - fade).max(slot.target);
-                    if slot.gain <= 0.0 && slot.target <= 0.0 {
-                        slot.cue = None;
-                        continue;
-                    }
-                }
-                let p = &self.patches[cue as usize];
-                let n = p.len();
-                let i = slot.cursor as usize % n;
-                let j = (i + 1) % n;
-                let frac = slot.cursor - slot.cursor.floor();
-                let s = (p[i] as f32 * (1.0 - frac) + p[j] as f32 * frac) * UNSTEP;
-                l += s * slot.gain;
-                r += s * slot.gain;
-                slot.cursor += self.step;
-                if slot.cursor >= n as f32 {
-                    slot.cursor -= n as f32;
-                }
-            }
             frame[0] = soft(l * self.master);
             frame[1] = soft(r * self.master);
         }
+        super::air::note_free(self.voices.iter().filter(|v| v.cue.is_none()).count());
     }
 
     /// Voices playing now (not loops).
@@ -352,9 +402,16 @@ impl Mixer {
         self.voices.iter().filter(|v| v.cue.is_some()).count()
     }
 
+    /// Air voices holding a loop now.
     #[cfg(test)]
-    pub fn loop_gains(&self) -> [f32; LOOP_SLOTS] {
-        [self.loops[0].gain, self.loops[1].gain]
+    pub fn air_sounding(&self) -> usize {
+        self.air.sounding()
+    }
+
+    /// Whether voice `i` is an air one-shot.
+    #[cfg(test)]
+    pub fn is_air(&self, i: usize) -> bool {
+        self.voices[i].air && self.voices[i].cue.is_some()
     }
 }
 
@@ -362,14 +419,68 @@ impl Mixer {
 /// bent toward 1 and never over it (a lone sound is not bent at all).
 const KNEE: f32 = 0.7;
 
+/// What the soft clip bends a sum toward and never reaches: -1.3 dBFS (review T5, the
+/// architect's answer 2: SOUND.md 7's ceiling, no true peak over -1 dBTP; at full scale, a
+/// stack of loud cues in the gate's random fight of sixteen read -0.67 dBTP, at this -1.35).
+pub const CLIP: f32 = 0.86;
+
+/// A change of the master (the volume, the mute) is ramped over this long, from silence to
+/// full in it (review T5: a step clicked). The browser's master moves the same way.
+pub const MASTER_SECS: f32 = 0.005;
+
 fn soft(x: f32) -> f32 {
     let a = x.abs();
     if a <= KNEE {
         return x;
     }
-    let over = (a - KNEE) / (1.0 - KNEE);
-    let y = KNEE + (1.0 - KNEE) * over / (1.0 + over);
+    let over = (a - KNEE) / (CLIP - KNEE);
+    let y = KNEE + (CLIP - KNEE) * over / (1.0 + over);
     y.copysign(x)
+}
+
+/// Both ears as the one channel of a device that has one (SOUND.md 4; review RV3's F8): their
+/// sum at 0.707, so that a sound in the middle (each ear at 0.707 of it) is what it was told,
+/// through the soft clip again, so that two ears at the ceiling stay under it. (Until
+/// 2026-12-27 such a device played the left ear alone: what was to the right was 16 dB down
+/// or silent.)
+#[cfg(not(target_arch = "wasm32"))]
+pub fn one_ear(left: f32, right: f32) -> f32 {
+    soft((left + right) * std::f32::consts::FRAC_1_SQRT_2)
+}
+
+/// A pair of ears as a browser's one gain and one pan (SOUND.md 5; AIR.md 9.8). Its panner
+/// spreads a source of one channel by equal power, `(g cos x, g sin x)` with `x = (pan + 1)
+/// pi / 4`, so `g = hypot(left, right)` and `pan = (4 / pi) atan2(right, left) - 1` give
+/// back the two gains the native mixer plays, exactly. (Until 2026-12-26 a cue's gain was
+/// its louder ear's and its pan `(right - left) / (right + left)`, the law said twice: a
+/// cue in the middle was 3.01 dB quieter in a browser than natively. Review RV3's F2.)
+#[cfg(any(target_arch = "wasm32", test))]
+pub fn gain_pan(left: f32, right: f32) -> (f32, f32) {
+    let gain = left.hypot(right);
+    let pan = if gain > 0.0 {
+        (4.0 / std::f32::consts::PI) * right.atan2(left) - 1.0
+    } else {
+        0.0
+    };
+    (gain, pan.clamp(-1.0, 1.0))
+}
+
+/// The soft clip as a browser's `WaveShaperNode` takes it (SOUND.md 5): the node reads its
+/// input over -1 to 1, so the sum is brought into that by `1 / SOFT_SPAN` (a gain before
+/// it) and the curve's points are `soft` of the sums they stand for, `SOFT_POINTS` of them
+/// from `-SOFT_SPAN` to `SOFT_SPAN`. A sum past the span (32 voices at full gain could
+/// reach it; no fight does) is held at the span's point, under `CLIP` like the rest.
+#[cfg(any(target_arch = "wasm32", test))]
+pub const SOFT_SPAN: f32 = 8.0;
+#[cfg(any(target_arch = "wasm32", test))]
+pub const SOFT_POINTS: usize = 8193;
+
+#[cfg(any(target_arch = "wasm32", test))]
+pub fn soft_curve() -> Vec<f32> {
+    let last = (SOFT_POINTS - 1) as f32;
+    (0..SOFT_POINTS)
+        .map(|i| soft(SOFT_SPAN * (2.0 * i as f32 / last - 1.0)))
+        .collect()
 }
 
 /// Write interleaved stereo `f32` samples as a 16-bit WAV.
@@ -415,6 +526,18 @@ mod tests {
 
     fn rms(out: &[f32]) -> f32 {
         (out.iter().map(|v| v * v).sum::<f32>() / out.len().max(1) as f32).sqrt()
+    }
+
+    /// An air voice told to play `cue` at a gain in both ears.
+    fn air(slot: u8, cue: Option<Cue>, gain: f32) -> Command {
+        Command::Air(crate::sound::air::Told {
+            slot,
+            patch: cue,
+            pitch: 1.0,
+            left: gain,
+            right: gain,
+            phase: 0.0,
+        })
     }
 
     #[test]
@@ -465,11 +588,7 @@ mod tests {
     #[test]
     fn the_quietest_voice_is_stolen_and_loops_are_not() {
         let (mut m, q) = mixer(44_100);
-        q.send(Command::Loop {
-            slot: 0,
-            cue: Some(Cue::Wind),
-            gain: 0.5,
-        });
+        q.send(air(0, Some(Cue::Wind), 0.5));
         for i in 0..VOICES {
             q.send(Command::Cue {
                 cue: Cue::Burst,
@@ -493,7 +612,57 @@ mod tests {
         m.render(&q, &mut out);
         assert!(m.playing() >= VOICES - 2, "{}", m.playing());
         assert!((m.voices[0].left - 0.9).abs() < 1e-6);
-        assert!(m.loops[0].cue == Some(Cue::Wind), "the loop stays");
+        assert_eq!(m.air_sounding(), 1, "the air's loop stays");
+    }
+
+    /// SOUND.md 3.3: an air one-shot is the first voice a cue takes, and takes none itself.
+    #[test]
+    fn the_air_s_one_shots_yield() {
+        let (mut m, q) = mixer(44_100);
+        for i in 0..VOICES - 1 {
+            q.send(Command::Cue {
+                cue: Cue::Burst,
+                left: 0.01 + i as f32 * 0.01,
+                right: 0.01 + i as f32 * 0.01,
+                pitch: 1.0,
+                id: 0,
+            });
+        }
+        // The last free voice: an air one-shot, louder than the quietest game voice.
+        q.send(Command::AirCue {
+            cue: Cue::Bell,
+            left: 0.2,
+            right: 0.2,
+            pitch: 1.0,
+        });
+        let mut out = vec![0.0_f32; 2 * 64];
+        m.render(&q, &mut out);
+        assert_eq!(m.playing(), VOICES);
+        let air = (0..VOICES).find(|&i| m.is_air(i)).expect("the bell sounds");
+        // Every voice busy: another air one-shot is not started...
+        q.send(Command::AirCue {
+            cue: Cue::Anvil,
+            left: 0.9,
+            right: 0.9,
+            pitch: 1.0,
+        });
+        m.render(&q, &mut out);
+        assert_eq!(m.voices[air].cue, Some(Cue::Bell));
+        // ...and a game cue takes the air's voice, not the quietest game voice.
+        q.send(Command::Cue {
+            cue: Cue::Hit,
+            left: 0.5,
+            right: 0.5,
+            pitch: 1.0,
+            id: 0,
+        });
+        m.render(&q, &mut out);
+        assert_eq!(m.voices[air].cue, Some(Cue::Hit));
+        assert_eq!(
+            m.voices[0].cue,
+            Some(Cue::Burst),
+            "the quietest game voice stays"
+        );
     }
 
     #[test]
@@ -542,41 +711,32 @@ mod tests {
     }
 
     #[test]
-    fn a_loop_fades_in_and_out_and_a_loop_is_no_cue() {
+    fn a_loop_comes_in_and_goes_out_and_a_loop_is_no_cue() {
         let (mut m, q) = mixer(22_050);
-        q.send(Command::Cue {
-            cue: Cue::Wind,
-            left: 1.0,
-            right: 1.0,
-            pitch: 1.0,
-            id: 0,
-        });
+        for cue in [Cue::Wind, Cue::Leaves] {
+            q.send(Command::Cue {
+                cue,
+                left: 1.0,
+                right: 1.0,
+                pitch: 1.0,
+                id: 0,
+            });
+        }
         let mut out = vec![0.0_f32; 2 * 2205];
         m.render(&q, &mut out);
         assert_eq!(m.playing(), 0, "a loop cannot be cued");
-        q.send(Command::Loop {
-            slot: 1,
-            cue: Some(Cue::Drone),
-            gain: 1.0,
-        });
+        q.send(air(1, Some(Cue::Drone), 1.0));
         m.render(&q, &mut out);
-        let g = m.loop_gains()[1];
-        assert!((0.09..=0.11).contains(&g), "a tenth of a second in: {g}");
-        for _ in 0..10 {
-            m.render(&q, &mut out);
-        }
-        assert_eq!(m.loop_gains()[1], 1.0);
         assert!(rms(&out) > 0.05);
-        q.send(Command::Loop {
-            slot: 1,
-            cue: None,
-            gain: 0.0,
-        });
-        for _ in 0..11 {
-            m.render(&q, &mut out);
-        }
-        assert_eq!(m.loop_gains()[1], 0.0);
-        assert_eq!(m.loops[1].cue, None, "faded out: empty");
+        assert_eq!(m.air_sounding(), 1);
+        q.send(air(1, None, 0.0));
+        m.render(&q, &mut out);
+        assert_eq!(
+            m.air_sounding(),
+            0,
+            "gone out over its tenth of a second: empty"
+        );
+        m.render(&q, &mut out);
         assert_eq!(rms(&out), 0.0);
     }
 
@@ -594,17 +754,232 @@ mod tests {
         }
         let mut out = vec![0.0_f32; 2 * 4410];
         m.render(&q, &mut out);
-        assert!(out.iter().all(|v| v.abs() < 1.0));
+        assert!(out.iter().all(|v| v.abs() < CLIP));
         assert!(rms(&out) > 0.3);
-        // The knee: a lone sound under it is as rendered, a sum over it is bent, not cut.
+        // The knee: a lone sound under it is as rendered, a sum over it is bent, not cut, and
+        // nothing reaches the clip's ceiling (`CLIP`, SOUND.md 7's).
         assert_eq!(soft(0.5), 0.5);
         assert_eq!(soft(-0.7), -0.7);
-        assert!(soft(1.0) > 0.8 && soft(1.0) < 1.0);
-        assert!(soft(10.0) < 1.0 && soft(10.0) > soft(1.0));
+        assert!(soft(1.0) > 0.75 && soft(1.0) < CLIP);
+        assert!(soft(10.0) < CLIP && soft(10.0) > soft(1.0));
+        // (A zone left: out over `STOP_SECS`, and nothing after.)
         q.send(Command::Quiet);
         m.render(&q, &mut out);
         assert_eq!(m.playing(), 0);
+        m.render(&q, &mut out);
         assert_eq!(rms(&out), 0.0);
+    }
+
+    /// SOUND.md 5 against 3.1 and 4: a browser hears a cue's ears as the mixer plays them.
+    /// `web.rs` is not compiled natively; its arithmetic is `gain_pan`, which is, and here
+    /// the browser's panner (the Web Audio API's equal-power law for a source of one
+    /// channel) is said beside it. With the louder ear for a gain and the ears' difference
+    /// over their sum for a pan, a cue at the listener (the own hurt, the own blows, every
+    /// screen's sound) and one straight ahead were 3.01 dB quieter in a browser, one half
+    /// right 0.69 dB (review RV3's F2).
+    #[test]
+    fn a_browser_hears_a_cue_s_ears_as_the_mixer_plays_them() {
+        let panned = |gain: f32, pan: f32| {
+            let x = (pan + 1.0) / 2.0 * std::f32::consts::FRAC_PI_2;
+            (gain * x.cos(), gain * x.sin())
+        };
+        for (name, (l, r)) in [
+            ("at the listener", (1.0_f32, 1.0_f32)),
+            ("ahead, 256 units", (0.353_553, 0.353_553)),
+            ("hard right", (0.0, 0.5)),
+            ("hard left", (0.5, 0.0)),
+            ("half right", (0.191_342, 0.461_940)),
+            ("out of hearing", (0.0, 0.0)),
+        ] {
+            let (gain, pan) = gain_pan(l, r);
+            let (bl, br) = panned(gain, pan);
+            assert!(
+                (bl - l).abs() < 1e-6 && (br - r).abs() < 1e-6,
+                "{name}: the mixer plays ({l}, {r}), a browser ({bl}, {br})"
+            );
+        }
+    }
+
+    /// SOUND.md 7's ceiling in a browser: its sum goes through the mixer's soft clip, as a
+    /// `WaveShaperNode` reads the curve (its input over -1 to 1, a straight line between two
+    /// points, an input past an end held at the end's point). Without it a browser cut a
+    /// sum at full scale, and stayed under it only by the 3 dB its ears took off (review
+    /// RV3's F2). Up to the span the browser's sample is the mixer's; past it, held under
+    /// the clip's ceiling.
+    #[test]
+    fn a_browser_s_sum_goes_through_the_mixer_s_soft_clip() {
+        let curve = soft_curve();
+        let shaped = |sum: f32| {
+            let x = (sum / SOFT_SPAN).clamp(-1.0, 1.0);
+            let at = (x + 1.0) / 2.0 * (curve.len() - 1) as f32;
+            let i = (at.floor() as usize).min(curve.len() - 2);
+            let part = at - i as f32;
+            curve[i] * (1.0 - part) + curve[i + 1] * part
+        };
+        assert_eq!(curve.len(), SOFT_POINTS);
+        assert_eq!((shaped(0.0), shaped(0.5), shaped(-0.5)), (0.0, 0.5, -0.5));
+        let mut worst = 0.0_f32;
+        for k in -2_000..=2_000 {
+            let sum = k as f32 / 100.0;
+            let (browser, native) = (shaped(sum), soft(sum));
+            assert!(browser.abs() < CLIP, "{sum}: {browser}");
+            if sum.abs() <= SOFT_SPAN {
+                worst = worst.max((browser - native).abs());
+            } else {
+                assert!(
+                    (browser - native).abs() < 0.004,
+                    "{sum}: {browser} {native}"
+                );
+            }
+        }
+        assert!(worst < 1e-5, "a browser's clip is {worst} off the mixer's");
+    }
+
+    /// SOUND.md 4: a zone left takes the air and the voices out over `STOP_SECS`, not at
+    /// once. Cut at once, the sum stepped from where it stood to nothing: 1,556 of 32,767
+    /// on a kept run's second zone change, a click at every travel (review RV3's F9).
+    /// Here the drone (a tone, loud) and a long cue sound, and the zone is left at twenty
+    /// different instants: across each, no step is larger than the sound's own before it
+    /// and the fade's slope, and after the fade there is nothing.
+    #[test]
+    fn a_zone_left_fades_the_air_and_the_voices_over_a_few_milliseconds() {
+        let rate = 44_100;
+        let fade = (STOP_SECS * rate as f32).ceil() as usize;
+        let step = |out: &[f32]| {
+            out.chunks_exact(2)
+                .zip(out.chunks_exact(2).skip(1))
+                .map(|(a, b)| (b[0] - a[0]).abs().max((b[1] - a[1]).abs()))
+                .fold(0.0_f32, f32::max)
+        };
+        let mut worst = 0.0_f32;
+        for k in 0..20 {
+            let (mut m, q) = mixer(rate);
+            q.send(air(0, Some(Cue::Drone), 0.9));
+            q.send(Command::Cue {
+                cue: Cue::Burst,
+                left: 0.6,
+                right: 0.6,
+                pitch: 0.5,
+                id: 7,
+            });
+            // The air's line (0.1 s) is over and the cue still sounds.
+            let mut before = vec![0.0_f32; 2 * (6_000 + 137 * k)];
+            m.render(&q, &mut before);
+            assert_eq!((m.playing(), m.air.sounding()), (1, 1));
+            q.send(Command::Quiet);
+            let mut after = vec![0.0_f32; 2 * (fade + 2)];
+            m.render(&q, &mut after);
+            let last = &before[before.len() - 2 * 2_205..];
+            let peak = last.iter().fold(0.0_f32, |p, v| p.max(v.abs()));
+            assert!(peak > 0.05, "something sounds before the zone is left");
+            let joint = [&last[last.len() - 2..], &after[..]].concat();
+            let across = step(&joint);
+            worst = worst.max(across);
+            assert!(
+                across <= step(last) + 2.0 * peak / fade as f32,
+                "left at {k}: a step of {across} across the quiet, {} before it, the sum at {peak}",
+                step(last)
+            );
+            let mut then = vec![0.0_f32; 2 * 512];
+            m.render(&q, &mut then);
+            assert_eq!((m.playing(), m.air.sounding(), rms(&then)), (0, 0, 0.0));
+        }
+        println!("the largest step across a zone left: {worst}");
+    }
+
+    /// SOUND.md 4: nothing that is not a number reaches the sum. Nothing in the client makes
+    /// one today (the content check refuses a line that is not finite), but `clamp` lets a
+    /// NaN through: a cue of such a pitch never ended (its cursor no number, so never past
+    /// its patch), and every sample of everything was no number from then on. Review RV3's
+    /// F6: a command with a number that is none is dropped where it enters.
+    #[test]
+    fn a_pitch_or_a_gain_that_is_no_number_is_dropped_where_it_enters() {
+        let (mut m, q) = mixer(44_100);
+        let cue = |left: f32, pitch: f32| Command::Cue {
+            cue: Cue::Blip,
+            left,
+            right: 0.5,
+            pitch,
+            id: 0,
+        };
+        q.send(cue(0.5, f32::NAN));
+        q.send(cue(f32::NAN, 1.0));
+        q.send(cue(0.5, f32::INFINITY));
+        q.send(Command::AirCue {
+            cue: Cue::Anvil,
+            left: 0.5,
+            right: f32::NAN,
+            pitch: 1.0,
+        });
+        let mut told = air(0, Some(Cue::Wind), 0.5);
+        if let Command::Air(t) = &mut told {
+            t.pitch = f32::NAN;
+        }
+        q.send(told);
+        q.send(Command::Master(f32::NAN));
+        let mut out = vec![0.0_f32; 2 * 4_410];
+        // Ten seconds on (a blip is 50 ms): another cue, and the air.
+        for _ in 0..100 {
+            m.render(&q, &mut out);
+        }
+        assert_eq!((m.playing(), m.air.sounding()), (0, 0));
+        q.send(Command::Cue {
+            cue: Cue::Chime,
+            left: 0.5,
+            right: 0.5,
+            pitch: 1.0,
+            id: 0,
+        });
+        q.send(air(0, Some(Cue::Wind), 0.5));
+        m.render(&q, &mut out);
+        let bad = out.iter().filter(|s| !s.is_finite()).count();
+        assert_eq!(
+            (bad, m.playing(), m.air.sounding()),
+            (0, 1, 1),
+            "after commands of numbers that are none: {bad} of {} samples are no number",
+            out.len()
+        );
+        assert!(rms(&out) > 0.0, "the master is still a number");
+    }
+
+    /// Review T5 (from the code: a device's mute or volume change was a step, so a click on
+    /// the speakers): the master moves to a new gain over `MASTER_SECS`, a step a sample, while
+    /// anything sounds; in silence at once.
+    #[test]
+    fn a_change_of_the_master_is_ramped() {
+        let rate = 44_100;
+        let (mut m, q) = mixer(rate);
+        // In silence: at once.
+        q.send(Command::Master(0.5));
+        let mut out = vec![0.0_f32; 2 * 64];
+        m.render(&q, &mut out);
+        assert_eq!(m.master, 0.5);
+        q.send(Command::Master(1.0));
+        m.render(&q, &mut out);
+        assert_eq!(m.master, 1.0);
+        // A voice sounding: muted, it falls to nothing over the ramp, no step on the way.
+        q.send(Command::Cue {
+            cue: Cue::Death,
+            left: 0.5,
+            right: 0.5,
+            pitch: 1.0,
+            id: 0,
+        });
+        m.render(&q, &mut out);
+        q.send(Command::Master(0.0));
+        let ramp = (MASTER_SECS * rate as f32).ceil() as usize;
+        let mut out = vec![0.0_f32; 2 * (ramp + 8)];
+        m.render(&q, &mut out);
+        assert!(ramp > 200, "{ramp} samples of ramp at 44.1 kHz");
+        assert!(
+            out[0].abs() > 0.0 && out[2 * (ramp / 2)].abs() > 0.0,
+            "not cut at once"
+        );
+        assert!(
+            out[2 * (ramp + 2)..].iter().all(|v| *v == 0.0),
+            "silent after the ramp"
+        );
+        assert_eq!(m.master, 0.0);
     }
 
     /// SOUND.md 4 (AP6a): a voice stopped by its id falls silent over `STOP_SECS` and is
@@ -817,16 +1192,8 @@ mod tests {
     fn the_renderer_allocates_nothing_and_its_block_is_cheap() {
         let (mut m, q) = mixer(44_100);
         let mut out = vec![0.0_f32; 2 * 512];
-        q.send(Command::Loop {
-            slot: 0,
-            cue: Some(Cue::Murmur),
-            gain: 0.5,
-        });
-        q.send(Command::Loop {
-            slot: 1,
-            cue: Some(Cue::Wind),
-            gain: 0.5,
-        });
+        q.send(air(0, Some(Cue::Murmur), 0.5));
+        q.send(air(1, Some(Cue::Wind), 0.5));
         m.render(&q, &mut out);
         // (The sender may allocate when its queue grows; the renderer never, which the
         // allocator asserts for every block below.)

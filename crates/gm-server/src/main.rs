@@ -17,6 +17,9 @@ struct Args {
     /// arrivals are put at in turn.
     land: Option<PathBuf>,
     arrive_at: Vec<String>,
+    /// On land, for development: creature posts (`gm_creature` entities) to stand beside the
+    /// land's own, read from an entities file (docs/WORLD.md 7, "Minds on land").
+    posts: Option<PathBuf>,
     map_given: bool,
     /// On land: the open sky's numbers (WORLD.md 6), and its probe of what a line of sight
     /// would hide.
@@ -37,9 +40,20 @@ struct Args {
     max_players: usize,
     seed: u64,
     wild: bool,
+    /// `--peace-for-unbound`: a wild map keeps peace for the unbound (WORLD.md 16).
+    peace_for_unbound: bool,
+    /// `--behind-a-door`: the hub gives the zone by name only to one whose place is in it.
+    behind_a_door: bool,
+    /// `--friendly`, `--no-friendly`: whether the whole zone is friendly ground; unsaid, a
+    /// zone at the town's rate is.
+    friendly: Option<bool>,
     arrive_at_entry: bool,
     squads: bool,
     recruits: Vec<String>,
+    lend_in: Vec<String>,
+    lend_after: Vec<String>,
+    lend_most: Option<usize>,
+    lend_idle: Option<u64>,
     requires: Vec<String>,
     /// A WebTransport listener for browsers beside the QUIC one (WEB.md 2).
     web_listen: Option<SocketAddr>,
@@ -60,16 +74,19 @@ struct Args {
     keeper_looks: Vec<(String, String)>,
     /// Where the game masters' tuning is kept between runs (GM.md 3).
     tuning: Option<PathBuf>,
+    /// How long a lost raider's place is kept (START.md 5, "Doors"), in place of the row's:
+    /// for a gate whose bots end their sessions and come again for a new dungeon.
+    raid_empty: Option<u16>,
 }
 
-const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--sky-k N] [--sky-far UNITS] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
+const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--posts ENTITIES] [--sky-k N] [--sky-far UNITS] [--sky-full N] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
 [--cert-out PATH] [--hz 64|20] [--report-secs N] [--ticks N] [--max-players N] [--seed N] \
-[--wild] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,...] \
+[--wild] [--peace-for-unbound] [--friendly|--no-friendly] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,... [--lend-in ZONE,ZONE,... [--lend-after TRIAL,TRIAL,...] [--lend-most N [--lend-idle SECS]]]] \
 [--hub ADDR --hub-cert PATH --zone-id NAME --zone-secret S [--public-addr ADDR] \
-[--requires TRIAL,TRIAL,...]] \
+[--requires TRIAL,TRIAL,...] [--behind-a-door]] \
 [--web-listen ADDR [--web-cert PEM --web-key PEM] [--web-url https://HOST:PORT] [--web-origin ORIGIN]... \
 [--web-info-out PATH]] [--replay-dir DIR [--replay-mb-per-hour N]] [--min-trust N] \
-[--gm NAME,NAME,...] [--keeper-look NAME=LOOK]... [--tuning FILE]   (env: GM_ZONE_SECRET)";
+[--gm NAME,NAME,...] [--keeper-look NAME=LOOK]... [--tuning FILE] [--raid-empty-secs N]   (env: GM_ZONE_SECRET)";
 
 /// A comma-separated list of names.
 fn names(list: &str) -> Vec<String> {
@@ -85,6 +102,7 @@ fn parse_args() -> Result<Args, String> {
         map: PathBuf::from("assets/maps/built/test_room.bsp"),
         land: None,
         arrive_at: Vec::new(),
+        posts: None,
         map_given: false,
         sky: Default::default(),
         sky_probe: false,
@@ -103,9 +121,16 @@ fn parse_args() -> Result<Args, String> {
         max_players: 64,
         seed: 1,
         wild: false,
+        peace_for_unbound: false,
+        behind_a_door: false,
+        friendly: None,
         arrive_at_entry: false,
         squads: false,
         recruits: Vec::new(),
+        lend_in: Vec::new(),
+        lend_after: Vec::new(),
+        lend_most: None,
+        lend_idle: None,
         requires: Vec::new(),
         web_listen: None,
         web_cert: None,
@@ -119,6 +144,7 @@ fn parse_args() -> Result<Args, String> {
         gm: Vec::new(),
         keeper_looks: Vec::new(),
         tuning: None,
+        raid_empty: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
@@ -130,10 +156,16 @@ fn parse_args() -> Result<Args, String> {
             }
             "--land" => args.land = Some(PathBuf::from(value("--land")?)),
             "--arrive-at" => args.arrive_at = names(&value("--arrive-at")?),
+            "--posts" => args.posts = Some(PathBuf::from(value("--posts")?)),
             "--sky-k" => {
                 args.sky.k = value("--sky-k")?
                     .parse()
                     .map_err(|e| format!("--sky-k: {e}"))?
+            }
+            "--sky-full" => {
+                args.sky.full = value("--sky-full")?
+                    .parse()
+                    .map_err(|e| format!("--sky-full: {e}"))?
             }
             "--sky-far" => {
                 args.sky.far = value("--sky-far")?
@@ -184,9 +216,29 @@ fn parse_args() -> Result<Args, String> {
                     .map_err(|e| format!("--seed: {e}"))?
             }
             "--wild" => args.wild = true,
+            "--peace-for-unbound" => args.peace_for_unbound = true,
+            "--behind-a-door" => args.behind_a_door = true,
+            "--friendly" => args.friendly = Some(true),
+            "--no-friendly" => args.friendly = Some(false),
             "--arrive-at-entry" => args.arrive_at_entry = true,
             "--squads" => args.squads = true,
             "--recruits" => args.recruits = names(&value("--recruits")?),
+            "--lend-in" => args.lend_in = names(&value("--lend-in")?),
+            "--lend-after" => args.lend_after = names(&value("--lend-after")?),
+            "--lend-most" => {
+                args.lend_most = Some(
+                    value("--lend-most")?
+                        .parse()
+                        .map_err(|e| format!("--lend-most: {e}"))?,
+                )
+            }
+            "--lend-idle" => {
+                args.lend_idle = Some(
+                    value("--lend-idle")?
+                        .parse()
+                        .map_err(|e| format!("--lend-idle: {e}"))?,
+                )
+            }
             "--requires" => args.requires = names(&value("--requires")?),
             "--gm" => args.gm = names(&value("--gm")?),
             "--keeper-look" => {
@@ -195,6 +247,13 @@ fn parse_args() -> Result<Args, String> {
                     .rsplit_once('=')
                     .ok_or(format!("--keeper-look {v}: wants NAME=LOOK"))?;
                 args.keeper_looks.push((name.to_string(), look.to_string()));
+            }
+            "--raid-empty-secs" => {
+                args.raid_empty = Some(
+                    value("--raid-empty-secs")?
+                        .parse()
+                        .map_err(|e| format!("--raid-empty-secs: {e}"))?,
+                )
             }
             "--tuning" => args.tuning = Some(PathBuf::from(value("--tuning")?)),
             "--web-listen" => {
@@ -235,17 +294,33 @@ fn parse_args() -> Result<Args, String> {
     }
     if args.land.is_none()
         && (!args.arrive_at.is_empty()
+            || args.posts.is_some()
             || args.sky_probe
             || args.sky != gm_server::sky::OpenSky::default())
     {
-        return Err("--arrive-at and --sky-* are a land's: they need --land".into());
+        return Err("--arrive-at, --posts and --sky-* are a land's: they need --land".into());
     }
     if args.sky.far.is_nan() || args.sky.far <= 0.0 {
         return Err("--sky-far must be positive".into());
     }
-    // Creatures and their minds on land are navigation's (WORLD.md 7): not yet.
-    if args.land.is_some() && (args.squads || !args.recruits.is_empty()) {
-        return Err("--squads and --recruits need a map: minds do not walk a land yet".into());
+    // Squads walk a land since 2026-12-27 (COMPANIONS.md 3.4): a land lends its recruits
+    // only inside the zones of it that `--lend-in` names (Monastery Valley), a map everywhere.
+    if args.land.is_some() && !args.recruits.is_empty() && args.lend_in.is_empty() {
+        return Err(
+            "--recruits on a land needs --lend-in ZONE: the zones of the land that lend".into(),
+        );
+    }
+    if !args.lend_in.is_empty() && (args.land.is_none() || args.recruits.is_empty()) {
+        return Err("--lend-in is a land's, with --recruits".into());
+    }
+    if !args.lend_after.is_empty() && args.lend_in.is_empty() {
+        return Err("--lend-after goes with --lend-in".into());
+    }
+    if args.lend_most.is_some() && args.lend_in.is_empty() {
+        return Err("--lend-most goes with --lend-in".into());
+    }
+    if args.lend_idle.is_some() && args.lend_most.is_none() {
+        return Err("--lend-idle goes with --lend-most".into());
     }
     if args.web_cert.is_some() != args.web_key.is_some() {
         return Err("--web-cert and --web-key go together".into());
@@ -288,7 +363,11 @@ async fn main() -> anyhow::Result<()> {
     let world = Arc::new(match &args.land {
         None => ZoneWorld::load(&args.map)?,
         Some(dir) => {
-            let (world, secs) = ZoneWorld::load_land(dir)?;
+            let (mut world, secs) = ZoneWorld::load_land(dir)?;
+            if let Some(path) = &args.posts {
+                let added = world.add_posts(path)?;
+                info!(file = %path.display(), posts = added, "development posts on the land");
+            }
             let land = world.land().expect("a land");
             info!(
                 dir = %dir.display(),
@@ -314,6 +393,14 @@ async fn main() -> anyhow::Result<()> {
                     anyhow::bail!(
                         "--arrive-at {place}: no zone or area of the land of that name has a spawn"
                     );
+                }
+            }
+            for place in &args.lend_in {
+                if !world
+                    .land()
+                    .is_some_and(|l| l.zones().iter().any(|z| &z.key == place))
+                {
+                    anyhow::bail!("--lend-in {place}: the land has no zone of that name");
                 }
             }
             world
@@ -346,7 +433,7 @@ async fn main() -> anyhow::Result<()> {
             );
         }
     }
-    for key in &args.requires {
+    for key in args.requires.iter().chain(&args.lend_after) {
         if !content.trials.iter().any(|t| &t.key == key) {
             anyhow::bail!("trial {key:?} is not in {}", args.content.display());
         }
@@ -426,6 +513,13 @@ async fn main() -> anyhow::Result<()> {
         }
         None => None,
     };
+    // A zone behind a door says so to the hub once (HUB.md 3.5).
+    if args.behind_a_door {
+        match &hub {
+            Some(link) => link.behind_a_door().await?,
+            None => anyhow::bail!("--behind-a-door needs --hub: the hub is what keeps the door"),
+        }
+    }
 
     let cfg = ZoneConfig {
         rate,
@@ -440,12 +534,19 @@ async fn main() -> anyhow::Result<()> {
         default_build: args.default_build,
         hub,
         wild,
+        peace_for_unbound: args.peace_for_unbound,
+        // A zone at the town's rate is a town (SKILLS.md 2.2), unless it is said otherwise.
+        friendly: args.friendly.unwrap_or(rate == TickRate::TOWN),
         arrive_at_entry: args.arrive_at_entry,
         arrive_at: args.arrive_at,
         sky: args.sky,
         sky_probe: args.sky_probe,
         squads: args.squads,
         recruits: args.recruits,
+        lend_in: args.lend_in,
+        lend_after: args.lend_after,
+        lend_most: args.lend_most,
+        lend_idle: Duration::from_secs(args.lend_idle.unwrap_or(180)),
         replay: args.replay_dir.map(|dir| gm_server::ReplayConfig {
             dir,
             bytes_per_hour: args.replay_mb_per_hour * 1024 * 1024,
@@ -455,6 +556,7 @@ async fn main() -> anyhow::Result<()> {
         gm_names: args.gm,
         keeper_looks: args.keeper_looks,
         tuning_file: args.tuning,
+        raid_empty: args.raid_empty,
         build_patience: gm_server::HUB_PATIENCE,
     };
     let shutdown = async {

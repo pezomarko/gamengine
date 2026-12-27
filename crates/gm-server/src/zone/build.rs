@@ -464,7 +464,7 @@ impl Run {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use gm_hub_proto::protocol::StackReading;
     use gm_net::transport::{Identity, server_config};
@@ -480,6 +480,13 @@ mod tests {
     /// a musketeer of the test content with a hub's slot (thirty balls and three kits in
     /// its last reading, number 10): what the hub's answers to a change of build meet.
     fn a_zone() -> (Run, EntityId, Build) {
+        a_zone_of(ZoneConfig {
+            wild: true,
+            ..ZoneConfig::default()
+        })
+    }
+
+    pub(in crate::zone) fn a_zone_of(cfg: ZoneConfig) -> (Run, EntityId, Build) {
         let world = ZoneWorld::load(std::path::Path::new(ROOM)).expect("the test room is built");
         let identity = Identity::generate(&["localhost"]).unwrap();
         let endpoint = quinn::Endpoint::server(
@@ -487,10 +494,6 @@ mod tests {
             "127.0.0.1:0".parse().unwrap(),
         )
         .unwrap();
-        let cfg = ZoneConfig {
-            wild: true,
-            ..ZoneConfig::default()
-        };
         let mut run = Run::start(cfg, Arc::new(world), endpoint, None);
         let build = run.zone.content.build("musketeer").unwrap().clone();
         let id = a_body(&mut run, &build, 0);
@@ -708,8 +711,19 @@ mod tests {
         run.on_build_set(old, WHO, Ok(the_hub_s(&wanted, None)), false);
         assert_eq!(run.zone.player(old).unwrap().sheet.build, wanted);
 
+        // Whoever still looks through the old body has read why it goes.
+        let (link, _endpoints, _ours) = snapshot::tests::a_link().await;
+        let (control, mut said) = mpsc::channel(8);
+        let session = Session::new(old, "Old".into(), link, control);
+        run.sessions.insert(old, session);
+
         run.drop_rejoined(old, WHO);
         assert!(run.zone.player(old).is_none());
+        assert!(run.sessions.is_empty());
+        let FromZone::Kick(why) = said.try_recv().expect("it is told") else {
+            panic!("something else is said first");
+        };
+        assert_eq!(why, words::w(W::SaidKickedTakenText));
         let id = a_body(&mut run, &was, 0);
         run.catch_up_build(id, WHO, 0);
         assert_eq!(run.zone.player(id).unwrap().sheet.build, wanted);

@@ -14,7 +14,8 @@ the repository commits.
                                               licences' section: no Docker, no sources
                                               (CI's fast lane; --self-test proves it can fail)
 
-`people` fetches what is missing (scripts/art/fetch-sources.sh into $GM_ART_CACHE), makes a
+`people` fetches what is missing (scripts/art/fetch-sources.sh into $GM_ART_CACHE, from this
+repository's mirror or the pack's own page), makes a
 venv of scripts/art/requirements.txt in the cache, and runs, per row: Blender (blender.sh:
 the image by its digest) to dress, cut, decimate and rig; gltf-atlas.py for the one
 texture; glb-retarget.py to scale to the frame; `gm-tools model ingest` as the check the
@@ -336,9 +337,10 @@ def gm_tools():
 
 
 def by_hand_and_away(keys):
-    """Of the sources named, those only a hand can put in the cache that are not there."""
+    """Of the sources named, those only a hand can put in the cache (no script can fetch them
+    from their page and no mirror has them) that are not there."""
     src = artspec.sources()
-    return [k for k in keys if src[k].get('hand')
+    return [k for k in keys if src[k].get('hand') and not src[k].get('mirror')
             and not os.path.isfile(os.path.join(artspec.cache(), k, src[k]['file']))]
 
 
@@ -533,6 +535,57 @@ def blender_image():
                           env={**os.environ, 'GM_ART_WORK': '.'}).stdout.strip()
 
 
+def self_test_fetch():
+    """fetch-sources.sh against a table and files of its own (`file://`, no network): the mirror
+    is asked first, whatever a place gives is checked, and a wrong file never gets the
+    archive's name in the cache."""
+    with tempfile.TemporaryDirectory(prefix='gm-art-fetch-') as d:
+        for name in ('mirror', 'origin'):
+            os.mkdir(os.path.join(d, name))
+        right = b'the pinned file'
+        rows = []
+
+        def row(key, mirror, origin, hand=''):
+            for place, data in (('mirror', mirror), ('origin', origin)):
+                if data is not None:
+                    with open(os.path.join(d, place, key), 'wb') as f:
+                        f.write(data)
+            rows.append(f'[[source]]\nkey = "{key}"\nurl = "file://{d}/origin/{key}"\nmirror = "file://{d}/mirror/{key}"\n'
+                        f'file = "a file"\nbytes = {len(right)}\nsha256 = "{hashlib.sha256(right).hexdigest()}"\n'
+                        f'unpack = ""\n' + (f'hand = "{hand}"\n' if hand else ''))
+
+        row('both', right, b'the origin was asked')
+        row('mirror-gone', None, right)
+        row('mirror-wrong', b'the other file', right)
+        row('hand-mirrored', right, None, hand='ask somebody')
+        row('hand-gone', None, None, hand='ask somebody')
+        row('both-wrong', b'the other file', b'the other file')
+        row('cache-wrong', right, right)
+        table, cache = os.path.join(d, 'sources.toml'), os.path.join(d, 'cache')
+        with open(table, 'w') as f:
+            f.write('\n'.join(rows))
+        os.makedirs(os.path.join(cache, 'cache-wrong'))
+        with open(os.path.join(cache, 'cache-wrong', 'a file'), 'wb') as f:
+            f.write(b'the other file')
+
+        def run(key):
+            r = subprocess.run([os.path.join(ART, 'fetch-sources.sh'), key], capture_output=True, text=True,
+                               env={**os.environ, 'GM_ART_SOURCES': table, 'GM_ART_CACHE': cache})
+            return r.returncode, r.stdout + r.stderr, sorted(os.listdir(os.path.join(cache, key)))
+
+        for key in ('both', 'mirror-gone', 'mirror-wrong', 'hand-mirrored'):
+            code, said, there = run(key)
+            assert code == 0 and there == ['a file'], (key, code, said, there)
+            assert ('not the pinned file' in said) == (key == 'mirror-wrong'), (key, said)
+            with open(os.path.join(cache, key, 'a file'), 'rb') as f:
+                assert f.read() == right, key
+        for key, why in (('hand-gone', 'ask somebody'), ('both-wrong', 'not the pinned file')):
+            code, said, there = run(key)
+            assert code == 1 and why in said and there == [], (key, code, said, there)
+        code, said, there = run('cache-wrong')
+        assert code == 1 and 'move it away' in said and there == ['a file'], (code, said, there)
+
+
 def self_test():
     """The check must fail when it should: a row without its file, a file without a row, a
     licence the intent does not allow, a credit that is not the tables'."""
@@ -549,6 +602,14 @@ def self_test():
     next(iter(src.values()))['licence'] = 'CC-BY-NC-4.0'
     artspec.check_sources(src, bad)
     assert any('INTENT 3.7' in b for b in bad), bad
+    # A mirror that is no release of ours, or of a file that is not CC0.
+    src, bad = artspec.sources(), []
+    first, second = [s for s in src.values() if 'mirror' in s][:2]
+    first['mirror'] = first['url']
+    second['licence'] = 'CC-BY-4.0'
+    artspec.check_sources(src, bad)
+    assert any(first['key'] in b and '`mirror` is ' in b for b in bad), bad
+    assert any(second['key'] in b and 'only a CC0 file is mirrored' in b for b in bad), bad
     credits = licenses.Credits()
     credits.pp.row('elder')['hair'] = 'Hair_Long'
     assert credits.text() != licenses.split()[1], 'a changed row did not change the credits'
@@ -564,7 +625,8 @@ def self_test():
     row, bad = dict(artspec.People().row('warden'), armour=['hood']), []
     artspec.check_row(artspec.People(), row, bad)
     assert any('no armour is cut for it' in b for b in bad), bad
-    print('art check: self-test OK (7 faults, each caught)')
+    self_test_fetch()
+    print('art check: self-test OK (9 faults of the tables, 7 fetches: each as it should)')
 
 
 def check(args):
@@ -578,7 +640,8 @@ def check(args):
         sys.exit('art check: FAILED\n  ' + '\n  '.join(bad))
     pp = artspec.People()
     files = sum(len(pp.outputs(p)) for p in pp.rows)
-    print(f'art check: OK ({len(artspec.sources())} sources, {len(pp.rows)} people with {files} files, '
+    src = artspec.sources().values()
+    print(f'art check: OK ({len(src)} sources, {sum("mirror" in s for s in src)} mirrored, {len(pp.rows)} people with {files} files, '
           f'{len(artspec.props())} props, the licences current)')
 
 

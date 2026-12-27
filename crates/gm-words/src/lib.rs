@@ -17,11 +17,13 @@
 use std::borrow::Cow;
 use std::sync::OnceLock;
 
+pub mod fixture;
 pub mod lint;
 pub mod lists;
 pub mod num;
 pub mod order;
 pub mod part;
+pub mod raid;
 #[cfg(any(test, feature = "source"))]
 pub mod source;
 

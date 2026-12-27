@@ -11,13 +11,11 @@ use gm_model::manifest::{Manifest, Who};
 use gm_model::rig::frame_index;
 
 /// The picture of the entity `id` as it is drawn: its icon's key (`portrait/warden`).
-/// Nothing for somebody the zone has not announced or the bundle has no picture of, and
-/// for a player in a model of their own, whom no bundle has seen: the frame alone is
-/// better than another's face.
+/// Nothing for somebody the zone has not announced or the bundle has no picture of. A
+/// player in a model of their own, whom no bundle has seen, has the face of the body they
+/// chose: that is who they are in every list and on every card. (Until 2026-12-25 the frame
+/// stood empty, on their own plate for as long as they played.)
 pub(crate) fn face_of(o: &Online, manifest: Option<&Manifest>, id: u32) -> Option<String> {
-    if o.names.get(&id).is_some_and(|n| n.2.is_some()) {
-        return None;
-    }
     // The own body is what the own build says: a respec is known here first.
     let own = o.client.as_ref().filter(|c| c.my_id == id);
     let body = match own {
@@ -40,9 +38,6 @@ pub(crate) fn face_of_keeper(
     manifest: Option<&Manifest>,
     stall: &StallEntry,
 ) -> Option<String> {
-    if stall.model.is_some() {
-        return None;
-    }
     let seen = Announced {
         look: stall.look,
         kind: None,

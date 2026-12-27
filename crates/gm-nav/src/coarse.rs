@@ -9,15 +9,18 @@
 //! land that is walked (each flooded once, two rows of them held at a time), and the tiles
 //! are dropped; a long way then needs the tiles along it alone.
 //!
-//! The land's places name no roads (docs/WORLD.md 2.5: spawns, signs, goals and the like), so
-//! the graph has none: a long way is the shortest over the areas.
+//! The land's places name no roads (docs/WORLD.md 2.5: spawns, signs, goals and the like), but
+//! its ground does (its road kinds, [`crate::tiles::ROAD_KINDS`]): an area an eighth of whose
+//! nodes or more stand on a road's ground is a road's, and an edge between two road areas costs
+//! [`crate::tiles::ROAD_COST`] of its length, so that a long way keeps to a road where one goes
+//! its way (docs/WORLD.md 7, "Roads").
 
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 use glam::{Vec2, Vec3};
 
-use crate::tiles::{NavTile, TiledNav};
+use crate::tiles::{NavTile, ROAD_COST, TiledNav};
 use crate::{CELL, DIRS, cell_of};
 
 /// The coarse graph of a land's tiles.
@@ -31,13 +34,24 @@ pub struct Coarse {
     edges: Vec<(u32, f32)>,
     /// Each block's areas: a range of `areas`.
     blocks: HashMap<(i32, i32), (u32, u32)>,
+    /// Some area is a road's: an edge may cost less than its length.
+    roads: bool,
 }
 
-/// An area of a block: where it is stood for, and how many nodes it has.
+/// An area of a block: where it is stood for, how many nodes it has, and how many of them stand
+/// on a road's ground.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Area {
     pub pos: Vec3,
     pub nodes: u32,
+    pub road: u32,
+}
+
+impl Area {
+    /// Whether the area is a road's: an eighth of its nodes or more on a road's ground.
+    pub fn is_road(&self) -> bool {
+        self.road > 0 && self.road * 8 >= self.nodes
+    }
 }
 
 /// What making the graph cost.
@@ -50,9 +64,17 @@ pub struct Made {
     pub most_held: usize,
     pub most_bytes: usize,
     /// Tiles built again for an entry after their areas were taken, by column and row: what
-    /// the entry found is not in the graph.
+    /// the entry found is not in the graph. Empty after a second pass (`passes`).
     pub stale: Vec<[i32; 2]>,
+    /// How many times the tiles were swept: a second time when the first found tiles whose
+    /// entries came late (`late`), with every entry known from the start then.
+    pub passes: u32,
+    pub late: Vec<[i32; 2]>,
 }
+
+/// The most sweeps a graph is made in: a second one takes every entry the first found, and a
+/// third would be for entries that only the second's floors lead onto.
+const MAX_PASSES: u32 = 3;
 
 /// A tile whose areas are taken, kept while a neighbour may still need them.
 struct Taken {
@@ -82,10 +104,32 @@ impl Coarse {
         (c.0.div_euclid(b), c.1.div_euclid(b))
     }
 
-    /// The coarse graph of `tiles` (each flooded once, from the store of `nav`, and dropped
-    /// when no neighbour still needs it), blocks of `block` cells a side (a divisor of the
-    /// tiles' side).
+    /// The coarse graph of `tiles` (each flooded once a sweep, from the store of `nav`, and
+    /// dropped when no neighbour still needs it), blocks of `block` cells a side (a divisor
+    /// of the tiles' side). When a sweep finds tiles that gained an entry after their areas
+    /// were taken (a floor only a later neighbour leads onto), the tiles are swept again:
+    /// the store remembers every entry it has seen, so the next sweep builds each tile with
+    /// them from the start and its areas have those floors (docs/WORLD.md 7, the second
+    /// pass).
     pub fn build(nav: &TiledNav, tiles: &[[i32; 2]], block: u32) -> (Coarse, Made) {
+        let mut late: Vec<[i32; 2]> = Vec::new();
+        let mut passes = 0;
+        loop {
+            let (g, mut made) = Coarse::sweep(nav, tiles, block);
+            passes += 1;
+            if passes == 1 {
+                late.clone_from(&made.stale);
+            }
+            if made.stale.is_empty() || passes == MAX_PASSES {
+                made.passes = passes;
+                made.late = late;
+                return (g, made);
+            }
+        }
+    }
+
+    /// One sweep of [`Coarse::build`].
+    fn sweep(nav: &TiledNav, tiles: &[[i32; 2]], block: u32) -> (Coarse, Made) {
         let cells = nav.tiles.cells();
         assert!(
             block > 0 && cells.is_multiple_of(block),
@@ -163,10 +207,15 @@ impl Coarse {
         for a in 0..g.areas.len() {
             g.first[a + 1] += g.first[a];
         }
+        g.roads = g.areas.iter().any(Area::is_road);
         g.edges = pairs
             .iter()
             .map(|&(a, b)| {
-                let cost = (g.areas[b as usize].pos - g.areas[a as usize].pos).length();
+                let (from, to) = (&g.areas[a as usize], &g.areas[b as usize]);
+                let mut cost = (to.pos - from.pos).length();
+                if from.is_road() && to.is_road() {
+                    cost *= ROAD_COST;
+                }
                 (b, cost)
             })
             .collect();
@@ -199,14 +248,14 @@ impl Coarse {
             .collect();
         keys.sort_unstable_by_key(|&((bx, by), root, k)| (by, bx, root, k));
         let mut area = vec![0u32; n as usize];
-        let mut sums: Vec<(Vec2, f32, u32)> = Vec::new();
+        let mut sums: Vec<(Vec2, f32, u32, u32)> = Vec::new();
         let mut last: Option<((i32, i32), u32)> = None;
         for &(bk, root, k) in &keys {
             if last != Some((bk, root)) {
                 let id = self.areas.len() as u32 + sums.len() as u32;
                 let range = self.blocks.entry(bk).or_insert((id, id));
                 range.1 = id + 1;
-                sums.push((Vec2::ZERO, 0.0, 0));
+                sums.push((Vec2::ZERO, 0.0, 0, 0));
                 last = Some((bk, root));
             }
             let id = self.areas.len() as u32 + sums.len() as u32 - 1;
@@ -216,6 +265,7 @@ impl Coarse {
             s.0 += p.truncate();
             s.1 += p.z;
             s.2 += 1;
+            s.3 += u32::from(tile.is_road(k));
         }
         // Each area stood for by its node nearest its middle.
         let base = self.areas.len() as u32;
@@ -233,6 +283,7 @@ impl Coarse {
             self.areas.push(Area {
                 pos: best[a].1,
                 nodes: s.2,
+                road: s.3,
             });
         }
         area
@@ -299,7 +350,10 @@ impl Coarse {
             }
         }
         let goal = self.areas.get(to as usize)?.pos;
-        let h = |a: u32| (self.areas[a as usize].pos - goal).length();
+        // With road areas an edge may cost less than its length: the estimate is scaled so that
+        // it never says more than a way along roads would cost.
+        let scale = if self.roads { ROAD_COST } else { 1.0 };
+        let h = |a: u32| (self.areas[a as usize].pos - goal).length() * scale;
         let mut cost: HashMap<u32, (f32, u32)> = HashMap::new();
         let mut open = BinaryHeap::new();
         cost.insert(from, (0.0, u32::MAX));

@@ -85,7 +85,7 @@ pub(super) fn plates<C: HudCanvas>(
 ) -> Still {
     let s = ui.scale;
     let mut still = Still {
-        all: view.over.to_vec(),
+        all: [view.over, view.windows].concat(),
         ..Still::default()
     };
     let out = &mut still.all;
@@ -103,7 +103,7 @@ pub(super) fn plates<C: HudCanvas>(
         return still;
     }
     out.push(layout.own);
-    out.extend(squad_plate(facts.squad.len(), layout));
+    out.extend(squad_plate(&facts.squad, layout));
     if let Some(t) = &facts.target {
         still.target = target_plate(ui, t, layout);
         out.push(still.target);
@@ -112,7 +112,8 @@ pub(super) fn plates<C: HudCanvas>(
         still.tracker = tracker_plate(ui, t, layout);
         out.push(still.tracker);
     }
-    // The bar with its key caps and its names, as one.
+    // The statuses over the bar; the bar with its key caps and its names, as one.
+    out.extend(status_chips(ui, &facts.statuses, layout));
     if let (Some(first), Some(last)) = (layout.cells.first(), layout.cells.last()) {
         let (left, top) = (first.x - 6.0 * s, first.y - 5.0 * s);
         let foot = first.y + ui.cell_height(first.h);

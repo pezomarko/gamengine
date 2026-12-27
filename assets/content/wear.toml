@@ -1,0 +1,468 @@
+# What the land wears (docs/CONTENT.md 16, docs/WORLD.md 8). A row says what a paint of a
+# land's palette wears: as a kind of ground (`[[ground]]`, by its key) or as the colour of a
+# solid's walls and roof (`[[solid]]`). A wear is a tile of the pack (its own name in
+# assets/textures/textures.toml), the metres one repeat covers (the tile's span when not
+# said), a tint (factors in linear light, 1 when not said), a macro (the same tile again at
+# `macro_m`, its luminance over its mean raised to `macro_k`), how soft its edge is against
+# another kind (`soft`, 0.12 when not said) and a quarter turn of the picture (`turn`); or a
+# flat `colour`. A ground row may say what a cell of it wears under the rule (`under`), what
+# the steep rule lays over it in the rule's rock's place (`steep`), or that a steep face of
+# it keeps its own tile (`keep`). A paint no row names is drawn in its paint, flat. `gm-tools
+# content check` holds every row to the tiles and to the lands' palettes.
+#
+# The values are the designers' (G2 and G3, 2026-12-26: the tables and their pages are kept
+# outside the repository, "What the valley wears" and "What the country wears"), taken in
+# by K3. Where the drawing does not do what a table asks yet, the row says so. The six outer
+# zones' own kinds (peat, the beck's bed, charcoal, reeds, chalk, brick, white plaster, the
+# flag) came with their palette (G7, 2026-12-26); the lamp stays its paint, flat, and the
+# woods' far shells wait for a palette that holds them.
+
+# ---------------------------------------------------------------------------- the ground
+
+[[ground]]
+kind = "bo_grass"
+tile = "meadow"
+metres = 8.0
+macro_m = 42.0
+
+[[ground]]
+kind = "bo_garden"
+tile = "meadow"
+metres = 8.0
+tint = [1.04, 1.02, 0.92]
+macro_m = 42.0
+
+# Lake Country's open land, lusher by the lake, and Salt Marsh's dry land, grey-green and
+# salt-bitten: the meadow tinted, so that the borders between them and River Mouth's meadow
+# read (G16, 2026-12-27; the country look's item 6)
+[[ground]]
+kind = "bo_lakegrass"
+tile = "meadow"
+metres = 8.0
+tint = [0.72, 0.95, 0.62]
+macro_m = 42.0
+
+[[ground]]
+kind = "bo_saltgrass"
+tile = "meadow"
+metres = 8.0
+tint = [1.6, 1.3, 2.0]
+macro_m = 42.0
+
+# the valley's camps' clearings and Old Forest's Charcoal Clearing: ground a camp or the
+# burners have trampled, its own worn turf over bare earth (G10, 2026-12-27); the meadow
+# tinted lighter read as a bright glade with flowers in it
+[[ground]]
+kind = "bo_clearing"
+tile = "worn_turf"
+metres = 6.0
+macro_m = 42.0
+
+# drier grass: above the open ground's line (the rule) and the monastery's outer court
+[[ground]]
+kind = "bo_rough"
+tile = "meadow"
+metres = 8.0
+tint = [1.45, 1.08, 1.6]
+macro_m = 42.0
+
+# The designer's wood edge is its weight averaged over 3 x 3 nodes (about 8 m); the drawing
+# has no such pass yet, and a softer edge stands in for it.
+[[ground]]
+kind = "bo_forest"
+tile = "forest_floor"
+metres = 8.0
+tint = [0.82, 0.92, 0.86]
+macro_m = 42.0
+soft = 0.3
+
+# rows and furrows along the contour want a frame; from above until then
+[[ground]]
+kind = "bo_field"
+tile = "field_crop"
+metres = 8.0
+soft = 0.06
+
+[[ground]]
+kind = "bo_soil"
+tile = "field_soil"
+metres = 8.0
+soft = 0.06
+
+# its cut faces pale rock by the steep rule
+[[ground]]
+kind = "bo_quarry"
+tile = "scree"
+metres = 5.0
+tint = [1.3, 1.3, 1.3]
+steep = { tile = "rock", metres = 8.0, tint = [1.25, 1.25, 1.25], macro_m = 61.0 }
+
+[[ground]]
+kind = "bo_scree"
+tile = "scree"
+metres = 5.0
+
+# A way wears earth_road in its own frame (the ruts along it) from its per-node distance,
+# which the land does not carry yet: until then the road's outer ground, from above.
+[[ground]]
+kind = "bo_road"
+tile = "dirt"
+metres = 8.0
+
+[[ground]]
+kind = "bo_verge"
+tile = "meadow"
+metres = 8.0
+tint = [1.2, 1.05, 1.2]
+macro_m = 42.0
+
+[[ground]]
+kind = "bo_yard"
+tile = "dirt"
+metres = 8.0
+tint = [1.05, 1.0, 0.9]
+macro_m = 42.0
+
+# the Training Yard worn by use (G14, 2026-12-27): its hard-trodden lines, the rings' floors
+# and the ground before the dummies, the rack and the range are the yard's dirt darker and
+# browner; the turf inside its walls where nobody treads is the camps' worn turf
+[[ground]]
+kind = "bo_trodden"
+tile = "dirt"
+metres = 8.0
+tint = [0.7, 0.62, 0.53]
+macro_m = 42.0
+
+[[ground]]
+kind = "bo_yardturf"
+tile = "worn_turf"
+metres = 6.0
+macro_m = 42.0
+soft = 0.2
+
+[[ground]]
+kind = "bo_gravel"
+tile = "gravel"
+metres = 3.0
+
+[[ground]]
+kind = "bo_paving"
+tile = "paving"
+metres = 6.0
+
+# kinds cut by water or by hand keep their own tile on a steep face
+[[ground]]
+kind = "bo_riverbed"
+tile = "gravel"
+metres = 3.0
+tint = [0.8, 0.8, 0.8]
+keep = true
+
+[[ground]]
+kind = "bo_earthbank"
+tile = "dirt"
+metres = 8.0
+tint = [0.85, 0.78, 0.62]
+keep = true
+
+[[ground]]
+kind = "bo_mud"
+tile = "mud"
+metres = 8.0
+keep = true
+
+# the sparring rings, the beaches, the flats and the sea's floor: wet low down (the rule)
+[[ground]]
+kind = "bo_flats"
+tile = "yard_sand"
+metres = 8.0
+tint = [0.92, 1.0, 0.88]
+
+# the rule's rock (projected along the three axes, with strata); the generator's rock cells
+# are grass (or rough) under it. Darker than the tile (G10, 2026-12-27): past the tiles'
+# reach a wall is this flat colour under the valley's fog, which takes half of it at 2 km;
+# at the tile's own grey the walls stood a notch under the horizon in one pale grey. Warm
+# at G10's lightness and its macro broader (G20, the same day): under the warm sun a lit
+# face reads as stone, and the dome's blue cools the shade. Its beds at 1.6: the client
+# folds them, breaks them along the face and fades them with distance (at 2.0 over 90 m,
+# level, they were stripes across every wall; at 1.0, folded, they did not show).
+[[ground]]
+kind = "bo_rock"
+under = "bo_grass"
+tile = "rock"
+metres = 8.0
+tint = [0.60, 0.565, 0.51]
+macro_m = 96.0
+strata = 1.6
+
+# the rule's snow; the generator's snow cells likewise
+[[ground]]
+kind = "bo_snow"
+under = "bo_grass"
+tile = "snow"
+metres = 8.0
+macro_m = 90.0
+macro_k = 0.75
+
+# The country's (G3): Quarry Hills, the City, the moor, the marsh, the downs
+[[ground]]
+kind = "bo_hills"
+tile = "meadow"
+metres = 8.0
+tint = [1.3, 1.0, 1.55]
+macro_m = 42.0
+
+# the wood's edge over 3 x 3 cells is not drawn yet (as bo_forest)
+[[ground]]
+kind = "bo_pinefloor"
+tile = "forest_floor"
+metres = 8.0
+tint = [1.0, 0.88, 0.8]
+macro_m = 42.0
+soft = 0.3
+
+[[ground]]
+kind = "bo_lane"
+tile = "cobble_worn"
+metres = 4.0
+soft = 0.06
+
+[[ground]]
+kind = "bo_market"
+tile = "market_tile"
+metres = 4.0
+soft = 0.06
+
+# the designer's projection along the three axes for the banks is not drawn: from above
+[[ground]]
+kind = "bo_bank"
+tile = "stone_wall"
+metres = 6.0
+soft = 0.06
+
+[[ground]]
+kind = "bo_moor"
+tile = "heather"
+metres = 8.0
+macro_m = 42.0
+
+[[ground]]
+kind = "bo_marsh"
+tile = "marsh"
+metres = 12.0
+macro_m = 61.0
+macro_k = 1.0
+
+# the downs: a turf of their own, drawn pale and short (G10, 2026-12-27); the meadow tinted
+# up to (1.9, 1.5, 1.45) came out yellow, and the pack's rough grass dark and blotched
+[[ground]]
+kind = "bo_downs"
+tile = "turf"
+metres = 6.0
+macro_m = 42.0
+
+# The six outer zones' (G3's table, taken in by G7)
+# the peat cuts' floors and edges: the farm's mud dark and less red; a spade's edge, and
+# a cut's face stays peat
+[[ground]]
+kind = "bo_peat"
+tile = "mud"
+metres = 8.0
+tint = [0.66, 0.8, 1.4]
+soft = 0.06
+keep = true
+
+# the dry beck's bed: the riverbed's gravel at its span, dry (pale and grey)
+[[ground]]
+kind = "bo_beckbed"
+tile = "gravel"
+metres = 3.0
+tint = [1.12, 1.15, 1.25]
+keep = true
+
+# the Charcoal Clearing's cold hearths: black ground (not coals, which has fire in it)
+[[ground]]
+kind = "bo_charcoal"
+tile = "dirt"
+metres = 8.0
+tint = [0.16, 0.16, 0.17]
+keep = true
+
+# the lake's and the tarn's reed beds, a ground until reeds stand as scenery
+[[ground]]
+kind = "bo_reeds"
+tile = "reeds"
+metres = 6.0
+macro_m = 42.0
+macro_k = 1.0
+
+# Sea Cliffs' faces: the generator's cells steeper than 40 deg; the downs on their flat
+# parts, chalk where the steep rule lays its rock, its beds in the tile (strata at half)
+[[ground]]
+kind = "bo_chalk"
+under = "bo_downs"
+tile = "chalk"
+metres = 8.0
+macro_m = 61.0
+macro_k = 1.0
+steep = { tile = "chalk", metres = 8.0, macro_m = 61.0, macro_k = 1.0, strata = 0.5 }
+
+# ---------------------------------------------------------------------------- the solids
+
+[[solid]]
+colour = "bo_stone"
+walls = { tile = "stone_rough", metres = 3.0 }
+roof = { tile = "stone_rough", metres = 3.0 }
+
+# the designer's plinth of dry stone to 1.6 m over the base is not drawn yet
+[[solid]]
+colour = "bo_wall"
+walls = { tile = "plaster_warm", metres = 8.0 }
+roof = { tile = "plaster_warm", metres = 8.0 }
+
+[[solid]]
+colour = "bo_timber"
+walls = { tile = "wood_plank", metres = 2.0, turn = true }
+roof = { tile = "wood_plank", metres = 2.0 }
+
+[[solid]]
+colour = "bo_roof"
+walls = { tile = "roof_tile", metres = 6.0 }
+roof = { tile = "roof_tile", metres = 6.0 }
+
+[[solid]]
+colour = "bo_roof_dark"
+walls = { tile = "roof_tile", metres = 6.0, tint = [0.75, 0.72, 0.72] }
+roof = { tile = "roof_tile", metres = 6.0, tint = [0.75, 0.72, 0.72] }
+
+[[solid]]
+colour = "bo_roof_light"
+walls = { tile = "roof_tile", metres = 6.0, tint = [1.15, 1.12, 1.05] }
+roof = { tile = "roof_tile", metres = 6.0, tint = [1.15, 1.12, 1.05] }
+
+[[solid]]
+colour = "bo_slate"
+walls = { tile = "roof_slate", metres = 6.0 }
+roof = { tile = "roof_slate", metres = 6.0 }
+
+[[solid]]
+colour = "bo_thatch"
+walls = { tile = "thatch", metres = 6.0 }
+roof = { tile = "thatch", metres = 6.0 }
+
+[[solid]]
+colour = "bo_tower"
+walls = { tile = "stone_wall", metres = 6.0, tint = [1.3, 1.3, 1.28] }
+roof = { tile = "stone_wall", metres = 6.0, tint = [1.3, 1.3, 1.28] }
+
+# the gravestones, the Standing Stones, the Dead Oak: pale weathered rock, no courses
+[[solid]]
+colour = "bo_bone"
+walls = { tile = "rock", metres = 4.0, tint = [1.35, 1.33, 1.3] }
+roof = { tile = "rock", metres = 4.0, tint = [1.35, 1.33, 1.3] }
+
+[[solid]]
+colour = "bo_canvas"
+walls = { tile = "cloth_cream", metres = 2.0 }
+roof = { tile = "cloth_cream", metres = 2.0 }
+
+[[solid]]
+colour = "bo_iron"
+walls = { tile = "metal_iron", metres = 2.0 }
+roof = { tile = "metal_iron", metres = 2.0 }
+
+[[solid]]
+colour = "bo_earthbank"
+walls = { tile = "dirt", metres = 8.0, tint = [0.85, 0.78, 0.62] }
+roof = { tile = "dirt", metres = 8.0, tint = [0.85, 0.78, 0.62] }
+
+# the haystacks' volumes
+[[solid]]
+colour = "bo_field"
+walls = { tile = "thatch", metres = 6.0, tint = [1.1, 1.05, 0.85] }
+roof = { tile = "thatch", metres = 6.0, tint = [1.1, 1.05, 0.85] }
+
+# the cut blocks
+[[solid]]
+colour = "bo_quarry"
+walls = { tile = "stone_wall", metres = 6.0, tint = [1.3, 1.3, 1.28] }
+roof = { tile = "stone_wall", metres = 6.0, tint = [1.3, 1.3, 1.28] }
+
+# the hollow's boulders
+[[solid]]
+colour = "bo_rock"
+walls = { tile = "rock", metres = 8.0 }
+roof = { tile = "rock", metres = 8.0 }
+
+# coursed stone cooled to the dungeon's own grade: one tile fewer for the country
+[[solid]]
+colour = "bo_dungeon"
+walls = { tile = "stone_wall", metres = 6.0, tint = [0.69, 0.71, 0.77] }
+roof = { tile = "stone_wall", metres = 6.0, tint = [0.69, 0.71, 0.77] }
+
+# The country's (G3)
+[[solid]]
+colour = "bo_curtain"
+walls = { tile = "stone_wall", metres = 6.0 }
+roof = { tile = "stone_wall", metres = 6.0 }
+
+# the Bell Tower's spire: the one red top of the world
+[[solid]]
+colour = "bo_spire"
+walls = { tile = "roof_tile", metres = 6.0, tint = [1.3, 0.55, 0.5] }
+roof = { tile = "roof_tile", metres = 6.0, tint = [1.3, 0.55, 0.5] }
+
+# The six outer zones' (G3's table, taken in by G7); the Lighthouse's lantern (bo_lamp)
+# stays its paint, flat: light_panel's panes would be a tile for one lantern
+# the Salt Works' chimney: the town's brick
+[[solid]]
+colour = "bo_brick"
+walls = { tile = "brick_red", metres = 6.0 }
+roof = { tile = "brick_red", metres = 6.0 }
+
+# the Lighthouse's tower: whitewash. The table's warm plaster tinted 1.25 to 1.38 came out
+# beige, greyer than the flat paint it replaced, and the drawing holds a tint to 2, so the
+# warm plaster cannot reach white (236 220 174 at the most): the pale plaster at the most
+# the drawing allows, a tile more for the country (G7)
+[[solid]]
+colour = "bo_white"
+walls = { tile = "plaster_pale", metres = 8.0, tint = [1.88, 2.0, 2.0] }
+roof = { tile = "plaster_pale", metres = 8.0, tint = [1.88, 2.0, 2.0] }
+
+# the Ferry House's flag: the tents' cloth dyed yellow
+[[solid]]
+colour = "bo_flag"
+walls = { tile = "cloth_cream", metres = 2.0, tint = [1.1, 0.78, 0.2] }
+roof = { tile = "cloth_cream", metres = 2.0, tint = [1.1, 0.78, 0.2] }
+
+# ---------------------------------------------------------------------------- the rule
+
+# Open ground (the grass, the hills) is its own below 370 to 430 m and rough above, by the
+# height with 30 m of noise; rock and snow are laid over every kind by steepness and
+# height: rock from 34 to 42 degrees (5 degrees of noise), its light banded over 110 m of
+# height (at 20 m the walls read as a contour map; G10's 90 m at strength 2 read as level
+# stripes, G20); snow from 780 to 920 m (200 m of noise; G10's 80 m over 120 m of noise left
+# a ruled edge, G20), off the faces steeper than 60 to 66 degrees, so that it lies on the
+# walls' upper faces in tongues broken by the slope's noise and not as a rim along the crest
+# (G10). The flats are darker and cooler under 0.5 m over the sea, dry from 2 m.
+[rule]
+open = ["bo_grass", "bo_hills", "bo_lakegrass", "bo_saltgrass"]
+high = "bo_rough"
+high_from_m = 370.0
+high_over_m = 60.0
+high_noise_m = 30.0
+rock = "bo_rock"
+rock_from_deg = 34.0
+rock_over_deg = 8.0
+rock_noise_deg = 5.0
+strata_m = 110.0
+snow = "bo_snow"
+snow_from_m = 780.0
+snow_over_m = 140.0
+snow_noise_m = 200.0
+snow_off_from_deg = 60.0
+snow_off_over_deg = 6.0
+wet = ["bo_flats"]
+wet_tint = [0.72, 0.76, 0.82]
+wet_from_m = 0.5
+wet_to_m = 2.0

@@ -118,6 +118,10 @@ jobs:
         run: scripts/check-budgets.sh --self-test
       - name: The content tables, and the committed bundle reproduced byte for byte (CONTENT.md 5)
         run: cargo run -q -p gm-tools --locked -- content check --built assets/built/content
+      - name: Every scene's marks and shots against the walls of every built map (SCENES.md 7)
+        run: cargo run -q -p gm-tools --locked -- scenes check --maps assets/maps/built
+      - name: The doors', chests' and keys' models, their table and their hinges (CONTENT.md 14.8)
+        run: cargo run -q -p gm-tools --locked -- fixtures check --built assets/built/content/world
       - name: The music's streams are their scores' output, the bank is its pin (MUSIC.md 13.2)
         run: cargo run -q -p gm-tools --locked -- music check
       - name: The words table against its lint and the content's rows (WORDS.md 6)

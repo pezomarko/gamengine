@@ -12,12 +12,18 @@ use gm_model::format::TextureFormat;
 use gm_model::manifest::{Manifest, Variant};
 use gm_model::{Model, Patch};
 
+use crate::avatars::Avatars;
+use crate::characters::Characters;
+use crate::render::Gpu;
+
 /// Where the bundle's files are, under the assets: `<assets>/built/content`.
 pub const DIR: &str = "built/content";
 /// What an official avatar's fetch is filed under in the browser's inbox, before
 /// `<frame>`.
 #[cfg(target_arch = "wasm32")]
 const AVATAR_PREFIX: &str = "avatar:";
+#[cfg(target_arch = "wasm32")]
+const ATLAS_PREFIX: &str = "atlas:";
 /// And an armour overlay's, before `<frame>:<key>`.
 #[cfg(target_arch = "wasm32")]
 const OVERLAY_PREFIX: &str = "overlay:";
@@ -212,7 +218,8 @@ impl Content {
     pub async fn fetch(assets: &str) -> Content {
         let base = format!("{assets}/{DIR}");
         let get = |name: &str| {
-            let url = format!("{base}/{name}");
+            // (Under the build's stamp: a cached manifest of another build is another format.)
+            let url = crate::web::stamped(&format!("{base}/{name}"));
             async move {
                 match crate::web::fetch_bytes(&url).await {
                     Ok(bytes) => bytes,
@@ -505,11 +512,85 @@ impl Content {
         })
     }
 
+    /// Whether the look a body wears (`Manifest::avatar_of`) is still to come: drawn before
+    /// it is here, the body would wear what stands in for its frame, which is somebody else.
+    pub fn look_to_come(&self, body: Option<&str>, frame: u8) -> bool {
+        let look = self
+            .manifest
+            .as_ref()
+            .and_then(|m| m.avatar_of(body, frame));
+        look.is_some_and(|a| {
+            let state = self.avatars.get(&a.key);
+            matches!(state, None | Some(PropState::Loading))
+        })
+    }
+
+    fn is_thing(&self, key: &str) -> bool {
+        self.manifest.as_ref().is_some_and(|m| {
+            m.creatures
+                .iter()
+                .any(|c| c.rigid && c.model.as_deref() == Some(key))
+        })
+    }
+
+    fn avatar_file(&self, key: &str) -> Option<(String, [u8; 32], u8)> {
+        let entry = self.manifest.as_ref()?.avatar_by_key(key)?;
+        let (file, sha) = self.pick(&entry.file, entry.sha256, entry.etc2);
+        Some((file, sha, entry.frame))
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn send_for(&self, file: &str, filed: String) {
+        let url = format!("{}/{file}", self.base);
+        let inbox = self.inbox.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            let bytes = match crate::web::fetch_bytes(&url).await {
+                Ok(b) => b,
+                Err(e) => {
+                    log::warn!("{e}");
+                    None
+                }
+            };
+            inbox.borrow_mut().push((filed, bytes));
+        });
+    }
+
+    pub fn atlas(&mut self, key: &str, avatars: &mut Avatars) {
+        let Some((file, sha, frame)) = self.avatar_file(key) else {
+            return;
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let path = std::path::Path::new(&self.base).join(&file);
+            match std::fs::read(&path) {
+                Ok(bytes) => Self::decoded_atlas(key, frame, &bytes, sha, avatars),
+                Err(e) => log::warn!("avatar {key}: {}: {e}", path.display()),
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = (sha, frame, avatars);
+            self.send_for(&file, format!("{ATLAS_PREFIX}{key}"));
+        }
+    }
+
+    fn decoded_atlas(key: &str, frame: u8, bytes: &[u8], sha: [u8; 32], avatars: &mut Avatars) {
+        let start = web_time::Instant::now();
+        Self::decoded_body(key, frame, bytes, sha, &mut |model| {
+            avatars.keep_atlas(key, model);
+            Some(0)
+        });
+        let ms = start.elapsed().as_secs_f32() * 1000.0;
+        log::info!("avatar {key}: its atlas read for an outfit: {ms:.1} ms");
+    }
+
     /// An official avatar by its model key (`AvatarEntry.key`), the same way.
     pub fn avatar_by_key(
         &mut self,
         key: &str,
-        mut load: impl FnMut(&Model) -> Option<usize>,
+        gpu: &Gpu,
+        characters: &mut Characters,
+        avatars: &mut Avatars,
     ) -> Option<usize> {
         if let Some(state) = self.avatars.get(key) {
             return match state {
@@ -517,15 +598,15 @@ impl Content {
                 _ => None,
             };
         }
-        let Some(entry) = self.manifest.as_ref().and_then(|m| m.avatar_by_key(key)) else {
+        let Some((file, sha, frame)) = self.avatar_file(key) else {
             self.avatars.insert(key.to_string(), PropState::Missing);
             return None;
         };
-        let frame = entry.frame;
-        let (file, sha) = self.pick(&entry.file, entry.sha256, entry.etc2);
         #[cfg(not(target_arch = "wasm32"))]
         {
             let path = std::path::Path::new(&self.base).join(&file);
+            let named = (key, self.is_thing(key));
+            let mut load = |m: &Model| Some(avatars.add_body(gpu, characters, named, m));
             let state = match std::fs::read(&path) {
                 Ok(bytes) => Self::decoded_body(key, frame, &bytes, sha, &mut load),
                 Err(e) => {
@@ -542,20 +623,8 @@ impl Content {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            let _ = (sha, frame, &mut load);
-            let url = format!("{}/{file}", self.base);
-            let inbox = self.inbox.clone();
-            let filed = format!("{AVATAR_PREFIX}{key}");
-            wasm_bindgen_futures::spawn_local(async move {
-                let bytes = match crate::web::fetch_bytes(&url).await {
-                    Ok(b) => b,
-                    Err(e) => {
-                        log::warn!("{e}");
-                        None
-                    }
-                };
-                inbox.borrow_mut().push((filed, bytes));
-            });
+            let _ = (sha, frame, gpu, characters, avatars);
+            self.send_for(&file, format!("{AVATAR_PREFIX}{key}"));
             self.avatars.insert(key.to_string(), PropState::Loading);
             None
         }
@@ -771,11 +840,7 @@ impl Content {
     /// Fetches that landed since the last frame, decoded and put on the GPU (one a frame,
     /// like avatars, WEB.md 4).
     #[cfg(target_arch = "wasm32")]
-    pub fn poll(
-        &mut self,
-        mut load: impl FnMut(&Model) -> Option<usize>,
-        mut load_patch: impl FnMut(&Patch) -> Option<usize>,
-    ) {
+    pub fn poll(&mut self, gpu: &Gpu, characters: &mut Characters, avatars: &mut Avatars) {
         let arrived = {
             let mut inbox = self.inbox.borrow_mut();
             if inbox.is_empty() {
@@ -796,7 +861,10 @@ impl Content {
                 .map(|e| e.sha256)
                 .unwrap_or([0; 32]);
             let state = match bytes {
-                Some(bytes) => Self::decoded_patch(&key, &body, &bytes, sha, &mut load_patch),
+                Some(bytes) => {
+                    let mut load = |patch: &Patch| Some(avatars.add_patch(patch.clone()));
+                    Self::decoded_patch(&key, &body, &bytes, sha, &mut load)
+                }
                 None => {
                     log::warn!("patch `{key}` for {body}: not on the site");
                     PropState::Missing
@@ -805,6 +873,30 @@ impl Content {
             self.patches.insert((key, body), state);
             return;
         }
+        if let Some(key) = key.strip_prefix(ATLAS_PREFIX) {
+            let (Some((_, sha, frame)), Some(bytes)) = (self.avatar_file(key), bytes) else {
+                log::warn!("avatar {key}: not on the site");
+                return;
+            };
+            Self::decoded_atlas(key, frame, &bytes, sha, avatars);
+            return;
+        }
+        if let Some(key) = key.strip_prefix(AVATAR_PREFIX) {
+            let state = match (self.avatar_file(key), bytes) {
+                (Some((_, sha, frame)), Some(bytes)) => {
+                    let named = (key, self.is_thing(key));
+                    let mut load = |m: &Model| Some(avatars.add_body(gpu, characters, named, m));
+                    Self::decoded_body(key, frame, &bytes, sha, &mut load)
+                }
+                _ => {
+                    log::warn!("avatar {key}: not on the site");
+                    PropState::Missing
+                }
+            };
+            self.avatars.insert(key.to_string(), state);
+            return;
+        }
+        let mut load = |model: &Model| Some(characters.add_model(gpu, model));
         if let Some(rest) = key.strip_prefix(OVERLAY_PREFIX) {
             let mut parts = rest.splitn(3, ':');
             let (Some(frame), Some(body), Some(key)) = (parts.next(), parts.next(), parts.next())
@@ -833,24 +925,6 @@ impl Content {
                 }
             };
             self.overlays.insert((key, frame, body), state);
-            return;
-        }
-        if let Some(rest) = key.strip_prefix(AVATAR_PREFIX) {
-            let key = rest.to_string();
-            let (sha, frame) = self
-                .manifest
-                .as_ref()
-                .and_then(|m| m.avatar_by_key(&key))
-                .map(|e| (self.pick_sha(e.sha256, e.etc2), e.frame))
-                .unwrap_or(([0; 32], 255));
-            let state = match bytes {
-                Some(bytes) => Self::decoded_body(&key, frame, &bytes, sha, &mut load),
-                None => {
-                    log::warn!("avatar {key}: not on the site");
-                    PropState::Missing
-                }
-            };
-            self.avatars.insert(key, state);
             return;
         }
         let sha = self
@@ -965,5 +1039,28 @@ impl Content {
                 PropState::Missing
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// PLAY-C C-35: a huntress in the list of characters was the Soldier with her bow
+    /// until her model had come.
+    #[test]
+    fn a_look_is_to_come_until_it_is_here_or_known_to_be_missing() {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let mut c = Content::load(&assets);
+        let to_come = |c: &Content| c.look_to_come(Some("huntress"), 1);
+        assert!(to_come(&c), "nobody has asked for it yet");
+        c.avatars.insert("huntress".into(), PropState::Loading);
+        assert!(to_come(&c), "it is on its way");
+        c.avatars.insert("huntress".into(), PropState::Loaded(3));
+        assert!(!to_come(&c));
+        // A file that is not there never comes: what stands in for it is better than nobody.
+        c.avatars.insert("huntress".into(), PropState::Missing);
+        assert!(!to_come(&c));
+        assert!(!Content::none("no bundle").look_to_come(Some("huntress"), 1));
     }
 }

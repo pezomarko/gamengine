@@ -120,7 +120,7 @@ impl Bag {
     ) -> BagAction {
         let held = self.held();
         let free = self.buying.free(self.now);
-        let said = self.said();
+        let said = self.said(Window::Stall);
         let style = self.hands.style;
         let Some(stall) = &mut self.stall else {
             return BagAction::Close;
@@ -184,7 +184,7 @@ impl Bag {
             false => Style::Text,
         };
         let title = (style, title.as_str());
-        let (_, closed, events) = docked(ui, &id!("stall"), keeper, title, &page);
+        let (at, closed, events) = docked(ui, &id!("stall"), keeper, title, &page);
         if !listings.is_empty() {
             let before = stall.picked;
             stall.picked = events
@@ -192,16 +192,16 @@ impl Bag {
                 .and_then(|id| listings.iter().position(|l| l.id == id))
                 .unwrap_or(NONE);
             if stall.picked != before {
-                self.notice.clear();
+                self.unsay(Window::Stall);
             }
         }
         if closed {
             return BagAction::Close;
         }
-        match (events.act, picked) {
+        let asked = match (events.act, picked) {
             (true, Some(l)) if mine => {
                 let op = PlayerEcon::StallUnlist { listing: l.id };
-                self.ask(hub, Ask::Change(w(W::UiStallBackInBag)), op);
+                self.ask(hub, Ask::Change(Window::Stall, w(W::UiStallBackInBag)), op);
                 self.notice.clear();
                 BagAction::None
             }
@@ -215,6 +215,14 @@ impl Bag {
                 }
             }
             _ => BagAction::None,
+        };
+        self.room_beside = super::pack::room_beside(ui, at).is_some();
+        // The character's own inventory stands beside what is for sale; what the stall was
+        // asked goes first.
+        let beside = self.beside_stall(ui, hub, looks, at);
+        match asked {
+            BagAction::None => beside,
+            asked => asked,
         }
     }
 }

@@ -1,9 +1,9 @@
-//! The ladder's own rules in the director (START.md 5): whom an encounter's news is for,
-//! a step posted more than once, and the player's own hand.
+//! The ladder's own rules in the director (START.md 5): whom an encounter's news is for. (The
+//! Yard's masters, and a step posted more than once: `yard.rs`.)
 
 mod common;
 
-use common::{Setup, content, play, report};
+use common::content;
 use glam::Vec3;
 use gm_ai::director::{CreatureSpawn, Director, DirectorEvent, EncounterState, encounter_base};
 use gm_core::build::Sheet;
@@ -97,39 +97,4 @@ fn an_encounters_news_is_for_who_fights_it() {
     // What a client reads of it is the step's name, never the post's number.
     assert_eq!(encounter_base("yard#2"), "yard");
     assert_eq!(encounter_base("yard"), "yard");
-}
-
-/// START.md 5: the Yard posts three masters so that newcomers do not queue, and any of
-/// them is the trial `yard`. A newcomer alone has all the damage and the last blow.
-#[test]
-fn a_second_master_counts_for_the_yard() {
-    let world = BoxWorld::floor();
-    let o = play(&Setup {
-        world: &world,
-        map: "town",
-        spawn: Vec3::new(0.0, 0.0, 24.0),
-        yaw: 0.0,
-        posts: vec![post("yard_master", "yard#2", 500.0)],
-        squad: &[],
-        commander: "body:soldier",
-        fights: true,
-        stands: false,
-        manner: Default::default(),
-        seed: 3,
-        max_secs: 120,
-        boss_health: None,
-        tune: None,
-        split: true,
-        verbose: std::env::var("GM_VERBOSE").is_ok(),
-        ally: None,
-        shrines: Vec::new(),
-        silent: false,
-        late_ms: 0,
-    });
-    report("yard#2", &o);
-    assert!(o.cleared_in("yard#2").is_some(), "the master stands");
-    assert!(o.passed("yard"), "{:?}", o.trials);
-    let (_, standing) = &o.standings[0];
-    assert_eq!((standing.damage, standing.own), (1000, 1000));
-    assert!(standing.last_blow);
 }

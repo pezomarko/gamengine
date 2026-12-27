@@ -6,6 +6,7 @@
 //! - [`tick`]: tick rates and tick arithmetic (64 Hz combat, 20 Hz towns).
 //! - [`trace`]: the collision-world trait and the trace result every mover consumes.
 //! - [`collide`]: box sweeps and the composite world (BSP plus other movers).
+//! - [`fixture`]: doors and chests: their kinds, their states and the one wall everybody asks.
 //! - [`geom`]: capsules, segments and swept spheres for hit detection.
 //! - [`movement`]: Quake-style player movement (friction, acceleration, step-up, sliding).
 //! - [`vocab`]: the entity vocabulary, the data mirror of `docs/VOCABULARY.md`.
@@ -15,6 +16,8 @@
 //! - [`sim`]: the zone simulation (movers, abilities, projectiles, areas, guards, statuses).
 //! - [`loot`]: the boss loot split; [`encounter`]: the ledger an encounter keeps;
 //!   [`trial`]: role trials and their verdicts (`docs/COMPANIONS.md`).
+//! - [`scene`]: a scene's row and the arithmetic its runner and its player share
+//!   (`docs/SCENES.md`).
 //! - [`rng`]: a small deterministic generator.
 //!
 //! Coordinates are Quake's: Z is up, one world unit is 1/32 m by convention.
@@ -24,11 +27,13 @@
 pub mod build;
 pub mod collide;
 pub mod encounter;
+pub mod fixture;
 pub mod geom;
 pub mod loot;
 pub mod matrix;
 pub mod movement;
 pub mod rng;
+pub mod scene;
 pub mod sim;
 pub mod status;
 pub mod tick;

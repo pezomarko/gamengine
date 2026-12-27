@@ -1,6 +1,6 @@
 use super::*;
 use crate::notice::{HudLayout, Prompt};
-use gm_words::{W, say, w};
+use gm_words::{W, find, say, w};
 
 impl App {
     /// A screen has the pointer and the keys: one before the game, or the game menu
@@ -11,6 +11,7 @@ impl App {
             || self.screens.bag.is_some()
             || self.screens.smithy.is_some()
             || self.screens.forge.is_some()
+            || self.screens.rack.is_some()
             || self.screens.people.is_some()
             || self.screens.gm_up()
             || self.screens.character_page.is_some()
@@ -90,24 +91,32 @@ impl App {
             action: keys::Action::Sit,
             name: String::new(),
             does: w(W::UseCampfire).to_string(),
+            why_not: None,
         })
     }
 
     /// What `E` would do where the body stands, as the prompt lane says it (CLIENT.md
-    /// 4.7): the shrine (SKILLS.md 5), the forge, the smith, then a stall (ITEMS.md 6.6).
+    /// 4.7): the shrine (SKILLS.md 5), a chest or a door (START.md 5, "Doors"), the forge, the smith, then a stall (ITEMS.md 6.6).
     pub(super) fn use_prompt(&self) -> Option<Prompt> {
         let at = |name: &str, does: String| Prompt {
             action: keys::Action::Use,
             name: name.to_string(),
             does,
+            why_not: None,
         };
         if self.in_reach(self.shrines.iter().copied()) {
             let name = crate::words::place("shrine").0;
             return Some(at(name, w(W::UseShrine).to_string()));
         }
+        if let Some((_, prompt)) = self.fixture_prompt() {
+            return Some(prompt);
+        }
         self.session.hub.as_ref()?;
         if let Some(does) = self.altar_does() {
             return Some(at("", w(does).to_string()));
+        }
+        if self.rack_in_reach() {
+            return Some(at("", w(W::UseRack).to_string()));
         }
         if self.forge_in_reach() {
             let does = w(W::PersonForgePrompt).to_string();
@@ -117,6 +126,10 @@ impl App {
             let does = w(W::PersonSmithPrompt).to_string();
             return Some(at(w(W::PersonSmithName), does));
         }
+        if let Some((_, role)) = self.speaker_in_reach() {
+            let word = |field| find("person", &role, field).unwrap_or_default();
+            return Some(at(word("name"), word("prompt").to_string()));
+        }
         if let Some(way) = self.way_in_reach() {
             return Some(Self::way_prompt(way.as_deref()));
         }
@@ -125,18 +138,13 @@ impl App {
             .map(|s| at("", say(W::UseStall, &[("name", s.owner.as_str().into())])))
     }
 
-    /// A way out of the zone within the body's reach (CLIENT.md 4.6): a door of the map
-    /// (a `gm_travel`, with the zone it leads to) or a signpost (the place its `gm_sign`
-    /// boards hang on, with no zone of its own).
+    /// A way out of the zone within the body's reach (CLIENT.md 4.7): a door of the map
+    /// (with the zone it leads to) or a signpost (the place its `gm_sign` boards hang on,
+    /// with no zone of its own).
     fn way_in_reach(&self) -> Option<Option<String>> {
         let c = self.online.as_ref()?.client.as_ref()?;
         let feet = c.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
-        let door = self
-            .bsp
-            .travels()
-            .into_iter()
-            .find(|t| (t.origin - feet).truncate().length() <= t.radius);
-        match door {
+        match self.bsp.door_at(feet) {
             Some(door) => Some(Some(door.to)),
             None => self
                 .in_reach(self.bsp.signs().into_iter().map(|sign| sign.origin))
@@ -157,11 +165,20 @@ impl App {
             action: keys::Action::Use,
             name: String::new(),
             does: w(does).to_string(),
+            why_not: None,
         }
     }
 
-    /// The card of the ways out (CLIENT.md 4.6), as `E` at a signpost or a door opens it;
-    /// `want` is the zone a door leads to.
+    /// `E` at a door (CLIENT.md 4.7): through it, and no list first. When the zone lets
+    /// nobody through it says why (`FromZone::TravelRefused`).
+    fn go_through(&mut self, to: String) {
+        if let Some(o) = &mut self.online {
+            o.net.send_control(FromClient::Travel(to));
+        }
+    }
+
+    /// The card of the ways out (CLIENT.md 4.7), as `E` at a signpost opens it; `want` is the
+    /// zone the journey's card asked for.
     pub(super) fn open_ways(&mut self, want: Option<String>) {
         if let Some((hub, session, _)) = self.owner() {
             self.screens.menu = Some(GameMenu::at_sign(hub, session, want));
@@ -178,24 +195,87 @@ impl App {
             .is_some_and(|menu| menu.travel.refused(reason))
     }
 
-    /// `E`: the shrine, the forge, the smith or the stall the body stands at.
+    /// `E`: the shrine, the chest or the door, the forge, the smith or the stall the body stands at.
     pub(super) fn open_use(&mut self) {
         if self.in_reach(self.shrines.iter().copied()) {
             if let Some(o) = &mut self.online {
                 o.net.send_control(FromClient::Shrine);
             }
             self.screens.lessons.washed();
+        } else if let Some((fixture, _)) = self.fixture_prompt() {
+            self.use_fixture(fixture);
         } else if self.altar_does().is_some() {
             self.ask_altar();
+        } else if self.rack_in_reach() && self.owner().is_some() {
+            self.look_at_rack();
         } else if self.forge_in_reach() {
             self.open_forge();
         } else if let Some(smith) = Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
             self.open_smithy(smith);
+        } else if let Some((who, role)) = self.speaker_in_reach() {
+            self.speak(who, &role);
         } else if let Some(way) = self.way_in_reach() {
-            self.open_ways(way);
+            match way {
+                Some(door) => self.go_through(door),
+                None => self.open_ways(None),
+            }
         } else {
             self.open_stall();
         }
+    }
+
+    pub(super) fn speak_to(&mut self, who: u32) {
+        if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) == Some(who) {
+            self.open_smithy(who);
+        } else if let Some((id, role)) = self.speaker_in_reach().filter(|s| s.0 == who) {
+            self.speak(id, &role);
+        }
+    }
+
+    /// Somebody of the place who speaks and keeps no shop (W6 3: a role with a `hello`
+    /// line) within the smith's reach of the own body, alive: its id and its role.
+    fn speaker_in_reach(&self) -> Option<(u32, String)> {
+        let o = self.online.as_ref()?;
+        let (c, pack) = (o.client.as_ref()?, o.pack.as_ref()?);
+        let me = c.mover.mv.origin;
+        let speaks = |role: &str| {
+            let line = |field| find("person", role, field).is_some_and(|l| !l.is_empty());
+            line("hello") || line("hello_shut")
+        };
+        let near = c.others_at(c.render_tick(0.0));
+        near.iter()
+            .filter(|e| e.alive() && (e.pos - me).length() <= NPC_REACH)
+            .find_map(|e| {
+                let Some(BodyKind::Creature { def }) = o.kinds.get(&e.id) else {
+                    return None;
+                };
+                let d = pack.creatures.get(*def as usize)?;
+                (d.npc && speaks(&d.role)).then(|| (e.id, d.role.clone()))
+            })
+    }
+
+    /// `E` at a person who speaks (WORLD.md 16, "A person who speaks"): its `hello` over its
+    /// head, as long as a teacher's line stands; a watchman's by whether the gate nearest
+    /// him is open to the character (`hello_open`, `hello_shut`; with no gate on the land,
+    /// open once it is bound).
+    fn speak(&mut self, who: u32, role: &str) {
+        let gates = self.land.as_ref().map_or(&[][..], |l| l.world.gates());
+        let Some(o) = &mut self.online else {
+            return;
+        };
+        let (Some(c), Some(j)) = (&o.client, &o.hud.journey) else {
+            return;
+        };
+        let near = c.others_at(c.render_tick(0.0));
+        let Some(at) = near.iter().find(|e| e.id == who).map(|e| e.pos) else {
+            return;
+        };
+        let far = |g: &&gm_land::gate::Gate| (g.bar.mins + g.bar.maxs).distance(at * 2.0);
+        let gate = gates.iter().min_by(|a, b| far(a).total_cmp(&far(b)));
+        let open = gate.map_or(j.bound, |g| !g.shut_to(&j.passed, j.bound));
+        let field = if open { "hello_open" } else { "hello_shut" };
+        let line = find("person", role, field).or_else(|| find("person", role, "hello"));
+        o.hud.said = line.map(|line| (who, line, Instant::now()));
     }
 
     /// The smith's wares (ITEMS.md 6.6): of the smith with this entity id.
@@ -270,6 +350,14 @@ impl App {
     /// already, shown or hidden. Beside my character's window it stays the keeper of
     /// what is worn while that is up (CLIENT.md 4.5).
     pub(super) fn open_inventory(&mut self) {
+        // At a stall the inventory stands beside what is for sale: `I` shows or hides it
+        // there, and the stall stays.
+        if let Some(bag) = &mut self.screens.bag
+            && bag.page == crate::bag::Page::Stall
+        {
+            bag.show_or_hide();
+            return;
+        }
         if let Some(bag) = &mut self.screens.bag
             && bag.page == crate::bag::Page::Inventory
         {
@@ -427,6 +515,22 @@ impl App {
 
     /// A key the screens act on was pressed, by a person or by a script (CLIENT.md 6).
     pub(super) fn ui_key(&mut self, key: Key) {
+        // While a scene is watched no key opens anything; Escape leaves the watching.
+        if self.screens.moments.watching() {
+            if key == Key::Escape {
+                self.scene_leave();
+            }
+            return;
+        }
+        if key == Key::Controls {
+            self.open_controls();
+            return;
+        }
+        // A card stands alone over the windows (4.8): what is under it hears nothing.
+        if self.card_up() {
+            self.screen_key_press(key);
+            return;
+        }
         // The keys of my character's window and of the inventory while one of them is
         // up (CLIENT.md 4.5): each shows, turns to or hides its own.
         let inventory = self
@@ -437,7 +541,8 @@ impl App {
         if matches!(
             key,
             Key::Inventory | Key::Equipment | Key::Sheet | Key::Character
-        ) && (inventory || self.screens.character_page.is_some())
+        ) && (self.screens.character_page.is_some()
+            || self.screens.bag.as_ref().is_some_and(|b| b.hears(key)))
             && self.screens.menu.is_none()
         {
             match key {
@@ -459,14 +564,14 @@ impl App {
             return;
         }
         if self.capturing() {
-            self.screens.ui_input.keys.push(key);
+            self.screen_key_press(key);
             return;
         }
         // In the game: Enter opens the chat line, Escape the menu (a replay has the menu too:
         // it is where Quit is).
         match key {
             Key::Enter if self.online.as_ref().is_some_and(|o| o.client.is_some()) => {
-                self.screens.chat.open = true;
+                self.screens.chat.open_line();
                 self.release_keys();
             }
             // In the RPG mode a waiting cast, then a target, is let go first (MODES.md
@@ -496,6 +601,55 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// The press of `key` for the screen that is up: as the key, and by the name on its cap
+    /// for the thing that has it drawn on it. (Enter's and Escape's are their keys.)
+    fn screen_key_press(&mut self, key: Key) {
+        let typing = self.typing();
+        let input = &mut self.screens.ui_input;
+        input.keys.push(key);
+        let cap = key.cap();
+        if !typing && !cap.is_empty() && !matches!(key, Key::Enter | Key::Escape) {
+            input.caps.push(cap.to_string());
+        }
+    }
+
+    /// `F1`, where a player looks for help: the menu on its page of the keys, wherever the
+    /// menu may open, every other window giving way; again, and it is put away. It says and
+    /// changes nothing else. (Until 2026-12-25 it asked the zone for another build, which the
+    /// zone refused in red everywhere but in the arena.)
+    fn open_controls(&mut self) {
+        if self.screens.front_up
+            || self.screens.title.is_some()
+            || self.screens.chat.open
+            || self.card_up()
+            || self.opts.bench_frames.is_some()
+        {
+            return;
+        }
+        match &mut self.screens.menu {
+            Some(menu) if menu.page == crate::menu::Page::Keys => self.screens.menu = None,
+            Some(menu) => menu.page = crate::menu::Page::Keys,
+            None => {
+                self.close_windows();
+                self.screens.menu = Some(GameMenu::at_controls());
+                self.release_keys();
+            }
+        }
+    }
+
+    /// Every window of the game's put away, for the one that takes the frame.
+    pub(super) fn close_windows(&mut self) {
+        self.screens.journey = None;
+        self.screens.menu = None;
+        self.screens.bag = None;
+        self.screens.smithy = None;
+        self.screens.forge = None;
+        self.screens.rack = None;
+        self.screens.people = None;
+        self.screens.character_page = None;
+        self.screens.close_gm();
     }
 
     /// Characters were typed.
@@ -540,6 +694,9 @@ impl App {
     pub(super) fn apply_settings(&mut self) {
         self.sound
             .set_volume(self.settings.volume, self.settings.mute);
+        self.sound
+            .music
+            .set_volume(self.settings.music, self.settings.no_music);
         // The world's detail holds from the next map that is built (CONTENT.md 15.2).
         crate::art::set_quality(crate::art::Quality::of(self.settings.world_detail));
         #[cfg(not(target_arch = "wasm32"))]
@@ -628,14 +785,8 @@ impl App {
             BagAction::Wear { item } => FromClient::Wear { item },
             BagAction::WearIn { item, place } => FromClient::WearIn { item, place },
             BagAction::TakeOff { item } => FromClient::TakeOff { item },
-            // The inventory's Use is the cell's own key, pressed for a frame: the body
-            // uses the stack as it does in the game (MODES.md 11.3), and says why not.
             BagAction::Use { cell } => {
-                let action = keys::Action::Item(cell as u8 + 1);
-                let key = keys::first(action, self.style(), self.input.platform());
-                if let Some(keys::Input::Key(code)) = key {
-                    self.input.just_pressed.insert(code);
-                }
+                self.input.use_asked = self.in_zone().then_some(cell as u8 + 1);
                 return;
             }
         };
@@ -689,11 +840,18 @@ impl App {
             MenuAction::Leave => self.leave_zone(""),
             MenuAction::Quit => event_loop.exit(),
             MenuAction::Changed => self.apply_settings(),
+            MenuAction::Style(style) => self.ask_style(style),
             // The tap that pressed the button is a gesture the browser still honours.
             MenuAction::PageFullscreen => {
                 #[cfg(target_arch = "wasm32")]
                 crate::web::tell_page("fullscreen", "toggle");
                 self.screens.menu = None;
+            }
+            MenuAction::PageTitle => {
+                #[cfg(target_arch = "wasm32")]
+                crate::web::tell_page("title", "");
+                self.screens.menu = None;
+                self.screens.title = self.screens.walk.take().and_then(|walk| walk.0);
             }
         }
         match front {
@@ -731,6 +889,11 @@ impl App {
                 (false, _) => "screen ".to_string(),
             };
             if tell != self.web.told {
+                // The first time the form is asked for: whose name to fill in (the last
+                // account's, CLIENT.md 8), as the native login has it filled in.
+                if at_login && !self.settings.email.is_empty() {
+                    crate::web::tell_page("account", &self.settings.email);
+                }
                 if let Some((kind, text)) = tell.split_once(' ') {
                     crate::web::tell_page(kind, text);
                 }
@@ -738,10 +901,14 @@ impl App {
             }
             if at_login
                 && !front.busy()
-                && let Some((email, password, register)) = crate::web::take_login()
+                && let Some((email, password, register, asks)) = crate::web::take_login()
             {
+                self.web.asks_to_save = asks;
                 front.page_login(email, password, register);
             }
+        }
+        if let Some(letters) = crate::web::take_layout() {
+            keys::set_layout(&letters);
         }
         self.page_keyboard();
         // The pointer: Escape gives it back to the browser and never reaches the page, so
@@ -899,11 +1066,17 @@ impl App {
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::script::Event::Look(yaw, pitch) => {
+                    // (A script's hand is one.)
+                    let by = (yaw - self.sim.yaw + 540.0).rem_euclid(360.0) - 180.0;
+                    let up = pitch - self.sim.pitch;
+                    self.screens.lessons.turned(by.abs() + up.abs());
                     self.sim.yaw = yaw.rem_euclid(360.0);
                     self.sim.pitch = pitch.clamp(-89.0, 89.0);
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::script::Event::Hold(held, down) => self.script_hold(held, down),
+                #[cfg(not(target_arch = "wasm32"))]
+                crate::script::Event::Fixture(key, state) => self.script_fixture(&key, &state),
                 // The frame being made now is the one kept (`App::present`).
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::script::Event::Shot(name) => {
@@ -1016,7 +1189,13 @@ impl App {
             .active
             .as_ref()
             .map_or(1.0, |a| a.window.scale_factor() as f32);
-        ui::touch_scale(dpr)
+        let touch = ui::touch_scale(dpr);
+        match self.active.as_ref() {
+            Some(a) if self.screens.front_up => {
+                ui::front_scale((a.config.width as f32, a.config.height as f32), touch)
+            }
+            _ => touch,
+        }
     }
 }
 
@@ -1049,7 +1228,10 @@ impl App {
         ui.touch = self.pointer.fingers.seen;
         if let Some(title) = &self.screens.title {
             match crate::menu::title(&mut ui, title) {
-                Some(true) => self.screens.title = None,
+                Some(true) => {
+                    let begun = self.screens.title.take();
+                    self.screens.walk = Some(crate::menu::Walk(begun));
+                }
                 Some(false) => actions.front[1] = Action::Quit,
                 None => {}
             }
@@ -1084,6 +1266,7 @@ impl App {
         match (&self.screens.front, &self.screens.menu, &self.screens.bag) {
             _ if self.screens.title.is_some() => "title",
             (Some(front), _, _) if self.screens.front_up => front.screen.name(),
+            _ if self.screens.moments.watching() => "scene",
             // A card stands alone: the windows wait under it.
             _ if self.card_up() => self.card_name().unwrap_or("game"),
             (_, Some(menu), _) => menu.page.name(),
@@ -1097,6 +1280,7 @@ impl App {
             _ if self.screens.forge.is_some() => {
                 self.screens.forge.as_ref().map_or("", |f| f.name())
             }
+            _ if self.screens.rack.is_some() => self.screens.rack.as_ref().map_or("", |r| r.name()),
             _ if self.screens.people.is_some() => {
                 self.screens.people.as_ref().map_or("", |p| p.page.name())
             }
@@ -1124,6 +1308,9 @@ impl App {
         returns: bool,
     ) {
         self.moments_frame();
+        if self.scene_drawn(ui) {
+            return;
+        }
         // A card stands alone over the dimmed world: the chat's plate and whatever window is
         // open wait under it (two plates of one layer would show each other's words).
         if self.card_up() {
@@ -1131,22 +1318,6 @@ impl App {
             return;
         }
         let playing = self.online.as_ref().is_some_and(|o| o.client.is_some());
-        if playing {
-            // Where the HUD leaves the log its room; under my character's window what is
-            // left of it; none at all while a lesson needs the height (`chat_folds`).
-            let lanes = self.lanes_at(ui);
-            let room = match Self::chat_under_window(&self.screens, ui, lanes.chat) {
-                None => Some(lanes.chat),
-                Some(part) => part,
-            };
-            if let Some(room) = room.filter(|_| !self.chat_folds(&lanes)) {
-                let ignored = &mut self.settings.ignored;
-                actions.said = self.screens.chat.frame_in(ui, ignored, room);
-            }
-        } else if self.screens.chat.open {
-            // Between two zones nothing is drawn of it: nor does it keep the keys.
-            self.screens.chat.drop_line();
-        }
         // The game goes away under an open inventory as under the menu; a body that
         // stopped playing (a travel, the zone gone) has neither.
         if !playing {
@@ -1154,6 +1325,7 @@ impl App {
             self.screens.character_page = None;
             self.screens.smithy = None;
             self.screens.forge = None;
+            self.screens.rack = None;
             self.screens.people = None;
             self.screens.journey = None;
             self.screens.close_gm();
@@ -1161,51 +1333,72 @@ impl App {
         let me = self.opts.name.clone();
         self.bag_screen(ui, actions, &me);
         self.smithy_screen(ui, actions);
+        self.rack_screen(ui, actions);
         self.people_screen(ui, actions, &me);
         self.pages_screen(ui, actions);
         self.journey_screen(ui, actions);
         self.menu_screen(ui, actions, playing, returns);
+        self.chat_screen(ui, actions, playing);
         self.notice_lanes(ui);
     }
 
-    /// The chat log under my character's window: `None` where the window is not up or
-    /// does not stand over the log's column (the chat's own frame), else the part of the
-    /// log's room (`HudLayout::chat`) left under the window's foot, if a row fits there.
-    /// (The frame's layers are one, all plates and then all ink: a line of the log under
-    /// the window would be read through its plate.) The line being typed keeps the whole
-    /// room: it and the window are never up together.
-    fn chat_under_window<C: ui::Canvas>(
-        screens: &Screens,
-        ui: &Ui<'_, C>,
-        room: ui::Rect,
-    ) -> Option<Option<ui::Rect>> {
-        // (The journey's map is a card across the frame: nothing of the log is in sight.)
-        if screens.journey.is_some() {
-            return Some(None);
+    /// The chat, after the windows: where the HUD leaves the log its room (`lanes_at`), what
+    /// the windows that are up leave of it, and none at all while a lesson needs the height
+    /// (`chat_folds`). The line being typed and a window are never up together.
+    fn chat_screen<C: ui::Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        actions: &mut Actions,
+        playing: bool,
+    ) {
+        if !playing {
+            // Between two zones nothing is drawn of it: nor does it keep the keys.
+            if self.screens.chat.open {
+                self.screens.chat.drop_line();
+            }
+            return;
         }
-        if screens.character_page.is_none() || screens.chat.open {
-            return None;
+        let lanes = self.lanes_at(ui);
+        // (A row of the log with its plate is 20 dots high.)
+        let least = (hud_view::CHAT_LEAST * ui.scale, 20.0 * ui.scale);
+        let room = ui.free_of_windows(lanes.chat, least);
+        match room.filter(|_| !self.chat_folds(&lanes)) {
+            Some(room) => {
+                let known = match self.screens.chat.open {
+                    true => self.online.as_ref().map(Online::known_names),
+                    false => None,
+                };
+                let (ignored, known) = (&mut self.settings.ignored, known.unwrap_or_default());
+                actions.said =
+                    self.screens
+                        .chat
+                        .frame_in(ui, ignored, &known, room, lanes.chat_top);
+            }
+            None => self.screens.chat.plate = None,
         }
-        let s = ui.scale;
-        let (fw, fh) = ui.size();
-        let (w, h) = (
-            crate::character::WIDE * s,
-            (crate::character::HIGH * s).min(fh),
-        );
-        // Beside the inventory the window stands further left: over the log's column.
-        let beside = screens.bag.as_ref().is_some_and(|b| b.show_grid);
-        let left = if beside {
-            0.0
-        } else {
-            ((fw - w) * 0.5).round().max(0.0)
+    }
+
+    /// The place of the journey's the own body stands at, by its key; `None` at no such
+    /// place. What the sign says of a zone newly come to: a new character stands in the
+    /// Yard, and the Town is what lies round it.
+    fn place_arrived_at(&self) -> Option<&str> {
+        let o = self.online.as_ref()?;
+        let at = o.client.as_ref()?.mover.mv.origin;
+        let stages = &o.pack.as_ref()?.stages;
+        self.hud_kept.marks.place_of(at, &o.zone_name, stages)
+    }
+
+    /// The named place the own body stands in (WORLD.md 16, "A place says its name"): the
+    /// first `gm_area` that holds it and has a name, as the first box wins for fog; empty
+    /// at none.
+    fn area_at(&self) -> &str {
+        let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
+            return "";
         };
-        if left >= room.x + room.w {
-            return None;
-        }
-        // What is left under the window's foot; a row of the log with its plate is 20 dots.
-        let top = (((fh - h) * 0.5).round() + h + 4.0 * s).max(room.y);
-        let rest = room.y + room.h - top;
-        Some((rest >= 20.0 * s).then(|| ui::Rect::new(room.x, top, room.w, rest)))
+        let at = c.mover.mv.origin;
+        let named = |a: &&gm_bsp::Area| a.contains(at) && find("place", &a.key, "name").is_some();
+        let mut areas = self.hud_kept.marks.areas.iter();
+        areas.find(named).map_or("", |a| a.key.as_str())
     }
 
     /// Where the lanes and the chat stand this frame: the HUD, drawn before them, knows
@@ -1214,11 +1407,23 @@ impl App {
         let mut at = HudLayout::of(ui.size(), ui.scale, ui.touch);
         if let Some(places) = &self.hud_kept.layout {
             places.lanes(&mut at);
+            at.log_under_squad(self.screens.notices.teaching().is_some());
         }
         if self.view.viewport == Viewport::First {
             at = at.first_person();
         }
         at
+    }
+
+    /// On land, the zone of the land the own body is in for what the game says of it
+    /// (`land::zone_said`): `None` on a map and before the body is in the zone.
+    fn land_zone(&self) -> Option<String> {
+        let land = self.land.as_ref()?;
+        let c = self.online.as_ref()?.client.as_ref()?;
+        let at = c.mover.mv.origin;
+        let was = self.screens.notices.here();
+        let zone = crate::land::zone_said(land.world.zones(), at.x, at.y, was);
+        Some(zone.unwrap_or_default().to_string())
     }
 
     /// What the game says, in its lanes (CLIENT.md 4.7), drawn last: the prompt at the
@@ -1230,6 +1435,7 @@ impl App {
             || self.screens.bag.is_some()
             || self.screens.smithy.is_some()
             || self.screens.forge.is_some()
+            || self.screens.rack.is_some()
             || self.screens.people.is_some()
             || self.screens.gm_up()
             || self.screens.character_page.is_some()
@@ -1239,15 +1445,45 @@ impl App {
             .then(|| self.use_prompt().or_else(|| self.rest_prompt()))
             .flatten();
         self.screens.notices.prompt(prompt);
+        self.requests_over();
         self.lessons_frame(playing && !covered && self.screens.notices.card_up().is_none());
+        let tally = self.tally_frame().filter(|_| playing);
         let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
+        // On land the place is the land's zone the body stands in (WORLD.md 2.4): its
+        // name is said in a banner on entering it, as a zone's is on arrival.
+        let on_land = self.land_zone();
+        let here = on_land.as_deref().unwrap_or(here);
+        // The air's sound is the zone's too, as a map's is its worldspawn's (SOUND.md 3):
+        // heard from the frame the body is in the zone.
+        #[cfg(not(target_arch = "wasm32"))]
+        if playing
+            && here != self.screens.notices.here()
+            && let Some(land) = self.land.as_ref()
+            && let Some(air) = crate::land::zone_ambience(land.world.zones(), here)
+        {
+            self.sound.air_named(air);
+        }
+        // Its music is the zone's too, as a map's is its worldspawn's (MUSIC.md 11), and the
+        // holy places are the land's: taken when the body is in another zone than the last
+        // (the music keeps which), so that a join and a border are one rule.
+        if playing && let Some(land) = self.land.as_ref() {
+            self.sound.music.land_zone(here, || {
+                (
+                    crate::land::zone_music(land.world.zones(), here),
+                    gm_bsp::music::holy_places_in(land.world.places()),
+                )
+            });
+        }
         if playing {
-            self.screens.notices.arrive(here);
+            let place = self.place_arrived_at().unwrap_or(here).to_string();
+            let (here, area) = (here.to_string(), self.area_at().to_string());
+            self.screens.notices.arrive(&here, &place, &area);
             #[cfg(not(target_arch = "wasm32"))]
             self.screens.notices.demo_once();
         }
         let at = self.lanes_at(ui);
         let frame = crate::notice::Frame {
+            tally,
             time: self.clock.started.elapsed().as_secs_f32(),
             keys: self.style(),
             platform: self.hands().platform,
@@ -1257,6 +1493,9 @@ impl App {
             idle: self.screens.lessons.idle(),
             here,
         };
+        if self.screens.walk.is_some() && !covered {
+            crate::notice::walk(ui, &at, &frame);
+        }
         let card = self.screens.notices.frame(ui, &at, &frame);
         let asked = card.map(|(card, slot)| {
             let action = self.screens.cards.frame(ui, card, slot, &frame);
@@ -1346,8 +1585,11 @@ impl App {
         };
         let now = Instant::now();
         let essence = self.online.as_ref().and_then(essence_of);
+        // What the smith takes to move it: the pack's row (journey.toml, `[essence] fee`).
+        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
+        let fee = pack.map_or(0, |p| i64::from(p.essence_fee));
         if let (Some(smithy), Some(hub)) = (&mut self.screens.smithy, &self.session.hub) {
-            actions.smithy = smithy.frame(ui, hub, looks, essence, now);
+            actions.smithy = smithy.frame(ui, hub, looks, (essence, fee), now);
         } else if let (Some(forge), Some(hub)) = (&mut self.screens.forge, &self.session.hub) {
             actions.forge = forge.frame(ui, hub, looks, now);
         }
@@ -1471,6 +1713,34 @@ impl App {
     /// The menu when it is open and nothing is over it. (Without one, in the game, the
     /// corner's plate and the prompt at the thing in reach are the notices' lanes:
     /// `notice_lanes`.)
+    /// Whether the Controls page may offer another control style (`Offers::restyle`).
+    fn restyle(&self) -> Option<Option<&'static str>> {
+        let o = self.online.as_ref()?;
+        o.client.as_ref()?;
+        if self.session.hub.is_none() || self.session.character.is_none() {
+            return None;
+        }
+        let bound = o.hud.journey.as_ref().is_some_and(|j| j.bound);
+        Some(match bound {
+            true => Some(w(W::UiControlsStyleBound)),
+            false => o.build_link.why_off(Instant::now()),
+        })
+    }
+
+    /// The Controls page asked for another control style: the build as it is shown, in
+    /// that style, goes the way a change in my character's window goes (`character_act`
+    /// sends it when the zone will take it).
+    fn ask_style(&mut self, style: keys::Style) {
+        let Some(o) = &mut self.online else { return };
+        let Some(c) = &o.client else { return };
+        let build = &c.sheet.build;
+        let mut to = o.build_link.shown(build);
+        if to.mode != style {
+            to.mode = style;
+            o.build_link.change(to, build);
+        }
+    }
+
     pub(super) fn menu_screen<C: ui::Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -1485,6 +1755,18 @@ impl App {
         } else {
             self.input.platform()
         };
+        let dash = self.online.as_ref().and_then(|o| o.client.as_ref());
+        let dash = dash.is_some_and(|c| {
+            let kit = &c.sheet.kit;
+            let moves = kit.actives.iter().flatten();
+            moves
+                .filter_map(|slot| kit.abilities.get(*slot as usize))
+                .any(crate::keys::dodges)
+        });
+        // The control style's switch on the Controls page: where a character of the hub's
+        // is played, and why not now (MATRIX.md 25: bound by the rite, in a fight, an
+        // answer waited for).
+        let restyle = self.restyle();
         match &mut self.screens.menu {
             Some(_) if self.screens.bag.is_some() => {}
             Some(menu) => {
@@ -1503,6 +1785,7 @@ impl App {
                         && self.online.as_ref().is_some_and(|o| o.gm),
                     travel: playing && hub.is_some(),
                     leave: returns && self.online.is_some(),
+                    title: self.screens.walk.is_some(),
                     fullscreen: cfg!(not(target_arch = "wasm32")),
                     #[cfg(target_arch = "wasm32")]
                     page_fullscreen: Some(crate::web::fullscreen_on()),
@@ -1511,6 +1794,8 @@ impl App {
                     quit: cfg!(not(target_arch = "wasm32")),
                     style,
                     platform,
+                    dash,
+                    restyle,
                 };
                 let place = crate::menu::Place {
                     here: self.online.as_ref().map_or("", |o| o.zone_name.as_str()),

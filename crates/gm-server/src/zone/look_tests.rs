@@ -169,3 +169,137 @@ fn a_character_is_nobody_else_and_a_keeper_carries_its_weapon_on_its_back() {
     assert_eq!(look.worn[0], looks.worn(Some("cuirass")));
     assert!(look.sheathed);
 }
+
+fn worn(keys: [&str; 5]) -> [String; gm_hub_proto::protocol::PLACES] {
+    let mut worn: [String; gm_hub_proto::protocol::PLACES] = Default::default();
+    for (place, key) in worn.iter_mut().zip(keys) {
+        *place = key.into();
+    }
+    worn
+}
+
+async fn a_gunner() -> (Run, EntityId, Build) {
+    let (looks, content) = content();
+    super::build::tests::a_zone_of(ZoneConfig {
+        content,
+        looks,
+        ..ZoneConfig::default()
+    })
+}
+
+fn seen(run: &Run, id: EntityId) -> Look {
+    look_of(
+        &run.cfg.looks,
+        &run.pack,
+        &run.zone,
+        &run.hub_slots,
+        &run.sheaths,
+        id,
+    )
+}
+
+fn wears(run: &mut Run, id: EntityId, keys: [&str; 5]) {
+    let worn = worn(keys);
+    run.hub_slots.get_mut(&id).unwrap().worn = worn.clone();
+    run.refit(id, &worn);
+}
+
+#[tokio::test]
+async fn first_person_is_seen_in_what_it_wears() {
+    let (mut run, id, mut build) = a_gunner().await;
+    let looks = run.cfg.looks.clone();
+    let clothes = ["helm", "cuirass", "trousers"].map(|key| looks.worn(Some(key)));
+    let dressed = |look: Look| {
+        let mut seen = look.worn;
+        let mut due = clothes;
+        seen.sort();
+        due.sort();
+        assert_eq!(seen, due);
+        assert!(!look.sheathed);
+    };
+    for (right, left, held, off) in [
+        ("wand", "focus", "wand", Some("focus")),
+        ("wand", "shield", "wand", Some("shield")),
+        ("crossbow", "shield", "crossbow", Some("shield")),
+        ("musket", "shield", "musket", None),
+        ("bow", "shield", "bow", None),
+    ] {
+        wears(&mut run, id, [right, left, "cuirass", "helm", "trousers"]);
+        let look = seen(&run, id);
+        assert_eq!(
+            said(&looks, look),
+            [Some(held), off, None],
+            "{right}, {left}"
+        );
+        dressed(look);
+    }
+
+    wears(
+        &mut run,
+        id,
+        ["musket", "shield", "cuirass", "helm", "trousers"],
+    );
+    run.zone.player_mut(id).unwrap().mover.held = 2;
+    let look = seen(&run, id);
+    assert_eq!(said(&looks, look), [Some("dagger"), Some("shield"), None]);
+    dressed(look);
+
+    wears(
+        &mut run,
+        id,
+        ["musket", "pistol", "cuirass", "helm", "trousers"],
+    );
+    run.zone.player_mut(id).unwrap().mover.held = 1;
+    let look = seen(&run, id);
+    assert_eq!(said(&looks, look), [Some("pistol"), None, None]);
+    dressed(look);
+
+    build.mode = gm_core::vocab::Mode::Action;
+    run.zone.player_mut(id).unwrap().sheet.build = build;
+    wears(
+        &mut run,
+        id,
+        ["sword", "shield", "cuirass", "helm", "trousers"],
+    );
+    let look = seen(&run, id);
+    assert_eq!(said(&looks, look), [Some("sword"), Some("shield"), None]);
+    dressed(look);
+
+    run.hub_slots.remove(&id);
+    assert_eq!(seen(&run, id).worn, [Look::NONE; 3]);
+}
+
+#[tokio::test]
+async fn a_switch_of_the_weapon_is_told_once_with_the_clothes() {
+    let (mut run, id, _) = a_gunner().await;
+    let looks = run.cfg.looks.clone();
+    let (link, _endpoints, _ours) = super::snapshot::tests::a_link().await;
+    let (control, mut said_to) = mpsc::channel(64);
+    let session = Session::new(id, "Fran".into(), link, control);
+    run.sessions.insert(id, session);
+    wears(
+        &mut run,
+        id,
+        ["musket", "shield", "cuirass", "helm", "trousers"],
+    );
+    let mut told = |run: &mut Run, held: u8| {
+        run.zone.player_mut(id).unwrap().mover.held = held;
+        for _ in 0..10 {
+            run.simulate();
+        }
+        std::iter::from_fn(|| said_to.try_recv().ok())
+            .filter_map(|m| match m {
+                FromZone::Look { id: who, look } if who == id => Some(look),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    told(&mut run, 0);
+    for (hand, held, off) in [(2, "dagger", Some("shield")), (0, "musket", None)] {
+        let looks_told = told(&mut run, hand);
+        assert_eq!(looks_told.len(), 1, "{held}");
+        assert_eq!(said(&looks, looks_told[0]), [Some(held), off, None]);
+        assert_eq!(looks_told[0].worn[0], looks.worn(Some("cuirass")));
+    }
+    assert!(told(&mut run, 0).is_empty());
+}

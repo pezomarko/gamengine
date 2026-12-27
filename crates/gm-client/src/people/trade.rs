@@ -149,20 +149,30 @@ impl People {
     }
 
     /// What the lines over the buttons say, the most pressing first: how it ended; that
-    /// the other is gone; the hub's last word (about this version); that the offer was
-    /// changed since it was looked at; how long until it can be accepted.
+    /// the other is gone; the hub's last word (about this version); why the swap of these
+    /// offers was not done; that the offer was changed since it was looked at; how long
+    /// until it can be accepted.
     fn trade_said(&self, t: &Trade, stand: &Stand, marks: &[Since]) -> (String, [f32; 4]) {
         let with = [("who", (&t.with).into())];
         let unagreed = marks.iter().any(|m| *m != Since::Agreed);
         let surprise = marks
             .iter()
             .any(|m| matches!(m, Since::Changed | Since::Taken));
+        let failed = t.shown.as_ref().filter(|s| !s.mine.accepted);
+        let failed = failed.and_then(|s| s.failed).map(|why| match why {
+            TradeFault::Coin => W::SaidTradeCoinShortText,
+            TradeFault::Room => W::SaidTradeNoRoomText,
+            TradeFault::Gone => W::SaidTradeItemGoneText,
+            TradeFault::Limit => W::SaidTradeLimitText,
+        });
         if let Some(over) = t.over {
             (w(over).to_string(), ui::TEXT)
         } else if stand.away {
             (say(W::UiTradeLeft, &with), ui::WARN)
         } else if self.busy() || !self.notice.is_empty() {
             self.said()
+        } else if let Some(why) = failed {
+            (w(why).to_string(), ui::WARN)
         } else if surprise || (unagreed && t.agreed_once) {
             (say(W::UiTradeChanged, &with), ui::WARN)
         } else if stand.mine_accepted {

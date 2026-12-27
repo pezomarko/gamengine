@@ -1,0 +1,864 @@
+{
+  "about": "The abilities work (clips, effects, feel, sounds) handed over on 2026-12-27. The same as prose: docs/HANDOVER-ABILITIES.md. Contracts win over this file: docs/FEEL.md, docs/LOOK.md 13, docs/SOUND.md.",
+  "date": "2026-12-27",
+  "carried_to_main_by": "the thirteenth run of 2026-12-27, pull request 420",
+  "statuses": {
+    "on_main": "merged before the hand-over",
+    "in_this_branch": "reaches main with the hand-over's branch skills/handover-2026-12-27",
+    "branch_only": "pushed as a branch, not on main",
+    "not_started": "designed or only named"
+  },
+  "main_after": {
+    "content_version_on_branch": 82,
+    "manifest_format": 12,
+    "clip_set_format": 3,
+    "ability_rows": 99,
+    "rows_with_a_sound_set": 23,
+    "sound_sets": 35,
+    "rows_with_a_recipe": 0,
+    "recipes": 7,
+    "clips": 65
+  },
+  "sizes_on_branch": {
+    "measured_by": "env SIZES_ONLY=1 scripts/check-web.sh",
+    "webgpu_raw": [
+      3106388,
+      3145728
+    ],
+    "webgpu_packed": [
+      1022337,
+      1048576
+    ],
+    "webgl2_raw": [
+      5079209,
+      5242880
+    ],
+    "webgl2_packed": [
+      1582412,
+      1572864
+    ],
+    "note": "each pair is measured, cap; the WebGL2 packed cap moved to 1,703,936 in the run that carried the branch (docs/WEB.md 9)"
+  },
+  "branches_not_on_main": [
+    {
+      "branch": "skills/wip-fx-first-kit",
+      "head": "cd28b3bf",
+      "holds": [
+        "AP9"
+      ],
+      "on_top_of": "skills/fx-recipes"
+    },
+    {
+      "branch": "skills/fx-first-kit",
+      "head": "23ab40e0",
+      "holds": [
+        "AP9"
+      ],
+      "superseded_by": "skills/wip-fx-first-kit"
+    },
+    {
+      "branch": "skills/contact-and-after",
+      "head": "e0177a6b",
+      "holds": [
+        "AP13"
+      ],
+      "pull_request": 244
+    },
+    {
+      "branch": "skills/first-person-first-kit",
+      "head": "30efc0d0",
+      "holds": [
+        "AP13",
+        "AP14"
+      ],
+      "pull_request": 257
+    },
+    {
+      "branch": "skills/hand-keeps-its-weapon",
+      "head": "09698f36",
+      "holds": [
+        "AP13",
+        "AP14",
+        "AP15"
+      ]
+    }
+  ],
+  "order_of_work": [
+    "AP8 open items M1, B1, G1, B2",
+    "AP13 + AP14 + AP15 (merge skills/hand-keeps-its-weapon, review)",
+    "AP9 (merge skills/wip-fx-first-kit, checks, review)",
+    "STATUS-MARKS",
+    "SOLDIER-FX",
+    "WIRE",
+    "ELDER-SOUND-FX",
+    "FIVE-BODIES",
+    "ELEMENTS-CREATURES",
+    "AUDIT-GENERATED",
+    "CATALOGUE (after the owner's yes)"
+  ],
+  "generated_files": {
+    "paths": [
+      "assets/built/content/"
+    ],
+    "make_again": [
+      "echo N > assets/content/VERSION",
+      "cargo run -q --release -p gm-tools --locked -- content build",
+      "target/release/gm-tools content check --built assets/built/content"
+    ]
+  },
+  "checks_before_ready": [
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings -D clippy::ignore_without_reason",
+    "cargo clippy -p gm-client --target wasm32-unknown-unknown --locked -- -D warnings",
+    "cargo clippy -p gm-client --target wasm32-unknown-unknown --features webgl --locked -- -D warnings",
+    "cargo machete",
+    "cargo test -p gm-model -p gm-content -p gm-tools -p gm-client --locked",
+    "target/release/gm-tools content check --built assets/built/content",
+    "target/release/gm-tools words check",
+    "scripts/check-budgets.sh",
+    "env SIZES_ONLY=1 scripts/check-web.sh"
+  ],
+  "working_documents": "docs/abilities/README.md",
+  "packages": [
+    {
+      "key": "AP3",
+      "title": "docs/FEEL.md, the standard; one strike moment",
+      "status": "on_main",
+      "branch": "skills/one-strike-moment",
+      "head": "d12bbc31",
+      "pull_request": 203,
+      "files": [
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/online/strike.rs",
+        "crates/gm-client/src/sound/cues.rs",
+        "crates/gm-client/src/sound/mod.rs",
+        "crates/gm-net/src/client.rs",
+        "docs/FEEL.md",
+        "docs/SOUND.md"
+      ],
+      "checks": [
+        "cargo test -p gm-client --locked strike"
+      ],
+      "open": [
+        "check-sound.sh does not run the strike test: the fast lane does"
+      ],
+      "depends_on": []
+    },
+    {
+      "key": "AP4",
+      "title": "a hit is shown on its drawn blow, once; the own bolt ends where it is drawn",
+      "status": "on_main",
+      "branch": "skills/hit-on-drawn-blow",
+      "head": "3c732fdf",
+      "pull_request": 204,
+      "files": [
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/online/strike.rs",
+        "crates/gm-client/src/fx.rs",
+        "crates/gm-client/src/sound/cues.rs",
+        "crates/gm-client/src/sound/mod.rs",
+        "crates/gm-net/src/client.rs",
+        "crates/gm-replay/src/play.rs",
+        "docs/FEEL.md",
+        "docs/LOOK.md",
+        "docs/SOUND.md"
+      ],
+      "checks": [
+        "cargo test -p gm-client --locked strike"
+      ],
+      "open": [
+        "one's own melee hit before the zone's word: not built, the owner's to feel"
+      ],
+      "depends_on": [
+        "AP3"
+      ]
+    },
+    {
+      "key": "AP2",
+      "title": "the effects' bench and the line [look] max_fx_draw_ms",
+      "status": "on_main",
+      "branch": "skills/effects-bench",
+      "head": "1ebebd93",
+      "pull_request": 205,
+      "files": [
+        "budgets.toml",
+        "crates/gm-client/src/app/frame.rs",
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/online/strike.rs",
+        "crates/gm-client/src/app/report.rs",
+        "crates/gm-client/src/avatars.rs",
+        "crates/gm-client/src/fx.rs",
+        "crates/gm-client/src/headless.rs",
+        "crates/gm-client/src/main.rs",
+        "crates/gm-client/src/sound/cues.rs",
+        "crates/gm-client/src/sound/mod.rs",
+        "crates/gm-client/src/stats.rs",
+        "crates/gm-net/src/client.rs",
+        "crates/gm-replay/src/play.rs",
+        "docs/BUILDING.md",
+        "docs/FEEL.md",
+        "docs/LOOK.md",
+        "docs/SOUND.md",
+        "scripts/check-look.sh"
+      ],
+      "checks": [
+        "WGPU_POWER_PREF=low scripts/check-look.sh --gate-fps"
+      ],
+      "open": [
+        "the line is set again once a kit's recipes and telegraphs are in the gate's fight",
+        "first frames of 150 to 220 ms on a kind's first draw: not explained"
+      ],
+      "depends_on": []
+    },
+    {
+      "key": "AP1",
+      "title": "the reel: bursts of frames, a trace of every sound, script lines that wait on the game",
+      "status": "on_main",
+      "branch": "skills/reel",
+      "head": "72e8c9b1",
+      "pull_request": 208,
+      "files": [
+        "crates/gm-client/src/app/frame.rs",
+        "crates/gm-client/src/app/mod.rs",
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/screens.rs",
+        "crates/gm-client/src/app/start.rs",
+        "crates/gm-client/src/fx.rs",
+        "crates/gm-client/src/main.rs",
+        "crates/gm-client/src/script.rs",
+        "crates/gm-client/src/script/stage.rs",
+        "crates/gm-client/src/shot.rs",
+        "crates/gm-client/src/sound/cues.rs",
+        "crates/gm-client/src/sound/mod.rs",
+        "docs/BUILDING.md",
+        "docs/CLIENT.md",
+        "docs/FEEL.md",
+        "docs/SOUND.md"
+      ],
+      "checks": [
+        "cargo test -p gm-client --locked",
+        "GM_TRACE_CHECK=FILE.wav,FILE.tsv cargo test -p gm-client -- --ignored the_trace_renders_its_dump_again --nocapture"
+      ],
+      "open": [
+        "not built: a camera free of the body, a click on a point of the world or on a body by name, a fixed clock for online reels",
+        "--script fight|walk is dropped without a word under --headless"
+      ],
+      "depends_on": []
+    },
+    {
+      "key": "RAF1",
+      "title": "seven faults of the first review fixed",
+      "status": "on_main",
+      "branch": "fix/feel-review-1",
+      "head": "0e4e2dec",
+      "pull_request": 225,
+      "files": [
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/online/strike.rs",
+        "crates/gm-client/src/fx.rs",
+        "crates/gm-client/src/main.rs",
+        "crates/gm-client/src/sound/fight.rs",
+        "crates/gm-client/src/sound/mod.rs",
+        "crates/gm-model/src/manifest.rs",
+        "docs/CLIENT.md",
+        "docs/CONTENT.md",
+        "docs/FEEL.md"
+      ],
+      "checks": [
+        "cargo test -p gm-client -p gm-model -p gm-net --locked"
+      ],
+      "open": [
+        "the manifest's fetch with cache: \"no-cache\" (review RA1 M2)"
+      ],
+      "depends_on": [
+        "AP3",
+        "AP4"
+      ]
+    },
+    {
+      "key": "A5",
+      "title": "the Sorceress's five clips",
+      "status": "on_main",
+      "branch": "skills/sorceress-clips",
+      "head": "77593577",
+      "pull_request": 202,
+      "files": [
+        "assets/content/anims.toml",
+        "crates/gm-tools/src/clips.rs",
+        "docs/MODELS.md"
+      ],
+      "checks": [
+        "cargo test -p gm-tools --locked clips",
+        "target/release/gm-tools content check --built assets/built/content"
+      ],
+      "open": [
+        "bolt_r's stance is mirrored",
+        "a riposte has no clip",
+        "judged on stills only"
+      ],
+      "depends_on": []
+    },
+    {
+      "key": "A7",
+      "title": "the Soldier's sixteen clips",
+      "status": "on_main",
+      "branch": "skills/soldier-clips",
+      "head": "4f7dc1bf",
+      "pull_request": 229,
+      "files": [
+        "assets/content/anims.toml",
+        "crates/gm-tools/src/clips.rs",
+        "docs/MODELS.md"
+      ],
+      "checks": [
+        "cargo test -p gm-tools --locked clips",
+        "target/release/gm-tools content check --built assets/built/content"
+      ],
+      "open": [
+        "seven clips have no play row and wait for code: get_up, guard_broken, hit_heavy, shield_jolt, shot_kick, wave_cut's follow-through, reload_musket",
+        "remove the unplayed clip bash",
+        "judged on stills only"
+      ],
+      "depends_on": []
+    },
+    {
+      "key": "A9",
+      "title": "the Elder's nine clips",
+      "status": "on_main",
+      "branch": "skills/elder-clips",
+      "head": "3d49cbd1",
+      "pull_request": 304,
+      "files": [
+        "assets/content/anims.toml",
+        "crates/gm-tools/src/clips.rs",
+        "docs/FEEL.md",
+        "docs/MODELS.md"
+      ],
+      "checks": [
+        "cargo test -p gm-tools --locked clips",
+        "target/release/gm-tools content check --built assets/built/content"
+      ],
+      "open": [
+        "ward_jolt has no row",
+        "six casts wait for the feel line's `after`",
+        "remove the unplayed clip zap",
+        "judged on stills only"
+      ],
+      "depends_on": []
+    },
+    {
+      "key": "AP5",
+      "title": "sound sets are content: sounds.toml, a row's sound key",
+      "status": "on_main",
+      "branch": "skills/sound-sets",
+      "head": "06b84224",
+      "pull_request": 210,
+      "files": [
+        "assets/content/README.md",
+        "assets/content/sounds.toml",
+        "budgets.toml",
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/online/strike.rs",
+        "crates/gm-client/src/sound/cues.rs",
+        "crates/gm-client/src/sound/fight.rs",
+        "crates/gm-client/src/sound/mod.rs",
+        "crates/gm-client/src/sound/sets.rs",
+        "crates/gm-client/src/sound/synth.rs",
+        "crates/gm-content/src/lib.rs",
+        "crates/gm-content/src/sounds.rs",
+        "crates/gm-model/src/lib.rs",
+        "crates/gm-model/src/manifest.rs",
+        "crates/gm-model/src/sound.rs",
+        "crates/gm-tools/src/content.rs",
+        "docs/CONTENT.md",
+        "docs/FEEL.md",
+        "docs/SOUND.md"
+      ],
+      "checks": [
+        "target/release/gm-tools content check --built assets/built/content",
+        "scripts/check-sound.sh"
+      ],
+      "open": [
+        "a set line's `at` is read and not decoded"
+      ],
+      "depends_on": []
+    },
+    {
+      "key": "AP7a",
+      "title": "the first two kits' seventeen patches; a part's start; patches in 16 bits natively",
+      "status": "on_main",
+      "branch": "skills/two-kits-patches",
+      "head": "113d0644",
+      "pull_request": 215,
+      "files": [
+        "budgets.toml",
+        "crates/gm-client/src/fx.rs",
+        "crates/gm-client/src/sound/cues.rs",
+        "crates/gm-client/src/sound/device.rs",
+        "crates/gm-client/src/sound/fight.rs",
+        "crates/gm-client/src/sound/mixer.rs",
+        "crates/gm-client/src/sound/mod.rs",
+        "crates/gm-client/src/sound/sets.rs",
+        "crates/gm-client/src/sound/synth.rs",
+        "crates/gm-content/src/sounds.rs",
+        "crates/gm-model/src/sound.rs",
+        "crates/gm-tools/src/content.rs",
+        "docs/FEEL.md",
+        "docs/SOUND.md"
+      ],
+      "checks": [
+        "cargo test -p gm-client --locked sound",
+        "GM_PATCHES_OUT=DIR cargo test -p gm-client --locked -- --ignored every_patch_is_written"
+      ],
+      "open": [
+        "nobody has heard a patch"
+      ],
+      "depends_on": [
+        "AP5"
+      ]
+    },
+    {
+      "key": "AP6a",
+      "title": "the first kit is heard: the Sorceress's nine rows sound by their own sets",
+      "status": "on_main",
+      "branch": "skills/first-kit-heard",
+      "head": "b0a1d6da",
+      "pull_request": 231,
+      "files": [
+        "assets/content/abilities.toml",
+        "assets/content/sounds.toml",
+        "budgets.toml",
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/online/strike.rs",
+        "crates/gm-client/src/fx.rs",
+        "crates/gm-client/src/script/stage.rs",
+        "crates/gm-client/src/shot.rs",
+        "crates/gm-client/src/sound/cues.rs",
+        "crates/gm-client/src/sound/fight.rs",
+        "crates/gm-client/src/sound/kit.rs",
+        "crates/gm-client/src/sound/mixer.rs",
+        "crates/gm-client/src/sound/mod.rs",
+        "crates/gm-client/src/sound/ra3.rs",
+        "crates/gm-client/src/sound/sets.rs",
+        "crates/gm-client/src/sound/web.rs",
+        "crates/gm-core/src/sim/tests.rs",
+        "crates/gm-model/src/anim.rs",
+        "crates/gm-tools/src/content.rs",
+        "docs/BUILDING.md",
+        "docs/CLIENT.md",
+        "docs/CONTENT.md",
+        "docs/FEEL.md",
+        "docs/LOOK.md",
+        "docs/SOUND.md",
+        "scripts/check-sound.sh"
+      ],
+      "checks": [
+        "cargo test -p gm-client --locked",
+        "scripts/check-sound.sh"
+      ],
+      "open": [
+        "her kit's sound file lacks: the Burn's pulse, Quickening, Ember Flick, a parry met, a cut Fireball, the staff's blow"
+      ],
+      "depends_on": [
+        "AP5",
+        "AP7a"
+      ]
+    },
+    {
+      "key": "AP6b",
+      "title": "the Soldier's kit is heard; a block, a miss, a reload, a gunshot; a fight keeps a ceiling; a word stamped with the zone's tick",
+      "status": "on_main",
+      "branch": "skills/standard",
+      "head": "78900317",
+      "pull_request": 302,
+      "files": [
+        "assets/content/abilities.toml",
+        "assets/content/sounds.toml",
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/online/strike.rs",
+        "crates/gm-client/src/fx.rs",
+        "crates/gm-client/src/sound/cues.rs",
+        "crates/gm-client/src/sound/fight.rs",
+        "crates/gm-client/src/sound/kit.rs",
+        "crates/gm-client/src/sound/loudness.rs",
+        "crates/gm-client/src/sound/mixer.rs",
+        "crates/gm-client/src/sound/mod.rs",
+        "crates/gm-client/src/sound/ra3.rs",
+        "crates/gm-client/src/sound/sets.rs",
+        "crates/gm-client/src/sound/soldier.rs",
+        "crates/gm-client/src/sound/t5.rs",
+        "crates/gm-client/src/sound/web.rs",
+        "crates/gm-content/src/sounds.rs",
+        "crates/gm-model/src/manifest.rs",
+        "crates/gm-model/src/sound.rs",
+        "crates/gm-tools/src/content.rs",
+        "docs/CONTENT.md",
+        "docs/FEEL.md",
+        "docs/LOOK.md",
+        "docs/SOUND.md",
+        "scripts/check-sound.sh"
+      ],
+      "checks": [
+        "cargo test -p gm-client --locked",
+        "scripts/check-sound.sh"
+      ],
+      "open": [
+        "the tester's fight of sixteen as the gate's fight needs a preset in assets/content/builds.toml",
+        "the Shield Wall did not block in the live runs: not looked into",
+        "review RA3 N3, N4, N6"
+      ],
+      "depends_on": [
+        "AP6a"
+      ]
+    },
+    {
+      "key": "AP10",
+      "title": "a hit is felt: the pose held, the flinch, the camera's jolt and its setting",
+      "status": "on_main",
+      "branch": "skills/hold-and-flinch",
+      "head": "0ef28b65",
+      "pull_request": 224,
+      "files": [
+        "assets/content/abilities.toml",
+        "assets/content/anims.toml",
+        "assets/words/en.toml",
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/online/strike.rs",
+        "crates/gm-client/src/avatars.rs",
+        "crates/gm-client/src/menu/pages.rs",
+        "crates/gm-client/src/settings.rs",
+        "crates/gm-core/src/sim/test_content.rs",
+        "crates/gm-model/src/anim.rs",
+        "docs/CLIENT.md",
+        "docs/FEEL.md",
+        "docs/LOOK.md",
+        "docs/MODELS.md",
+        "docs/VOCABULARY.md"
+      ],
+      "checks": [
+        "cargo test -p gm-client --locked strike"
+      ],
+      "open": [
+        "a pulse told from a blow without the wire (review RA2 P1): the true cure is a hit's kind on the wire"
+      ],
+      "depends_on": [
+        "AP4"
+      ]
+    },
+    {
+      "key": "AP8",
+      "title": "the effects are content: fx.toml, a row's fx key, drawn by recipes",
+      "status": "in_this_branch",
+      "branch": "skills/fx-recipes",
+      "head": "4586ae1a",
+      "pull_request": 237,
+      "files": [
+        "assets/content/fx.toml",
+        "budgets.toml",
+        "crates/gm-client/src/app/frame.rs",
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/view.rs",
+        "crates/gm-client/src/avatars.rs",
+        "crates/gm-client/src/fx.rs",
+        "crates/gm-client/src/fx/pin.rs",
+        "crates/gm-client/src/fx/recipes.rs",
+        "crates/gm-client/src/sound/sets.rs",
+        "crates/gm-content/src/fx.rs",
+        "crates/gm-content/src/lib.rs",
+        "crates/gm-content/src/looks.rs",
+        "crates/gm-model/src/fx.rs",
+        "crates/gm-model/src/lib.rs",
+        "crates/gm-model/src/manifest.rs",
+        "crates/gm-tools/src/content.rs",
+        "docs/CONTENT.md",
+        "docs/FEEL.md",
+        "docs/LOOK.md",
+        "scripts/check-look.sh"
+      ],
+      "checks": [
+        "cargo test -p gm-client --locked fx::",
+        "GM_FX_CHECK=FILE cargo test -p gm-content --locked -- --ignored a_kit_s_recipes_read",
+        "target/release/gm-tools content check --built assets/built/content",
+        "WGPU_POWER_PREF=low scripts/check-look.sh --gate-fps"
+      ],
+      "open": [
+        "M1: a client that reads no manifest draws no effect of a fight (crates/gm-client/src/app/online.rs, fx/recipes.rs, content.rs): a retry of the fetch and the refusal said on the screen",
+        "B1: nothing bounds what one beat may draw (crates/gm-client/src/render.rs \"effect vertices\", crates/gm-content/src/fx.rs)",
+        "G1: the look gate's count is passed by the rings alone; an unknown --crowd-fx key is a warning (scripts/check-look.sh, crates/gm-client/src/fx.rs)",
+        "B2: a size by a bolt's speed is checked at 256 and drawn at 900 to 20,000 (ROW_MOST, crates/gm-model/src/fx.rs)",
+        "twelve notes N1 to N12: docs/abilities/review/RA5/REVIEW.md",
+        "four beats are only heard: blocked, broken, miss, reload",
+        "recipes out of the manifest into a file of their own before a third kit"
+      ],
+      "depends_on": [
+        "AP2"
+      ],
+      "note": "On main with the hand-over's branch (merge commit a81c0507; manifest format 12, content version 82 on the branch). Pull request 237 stays open: closing it is its owner's."
+    },
+    {
+      "key": "AP9",
+      "title": "the first kit seen: telegraphs, a kit's moments, the first person's form, the Sorceress's recipes",
+      "status": "branch_only",
+      "branch": "skills/wip-fx-first-kit",
+      "head": "cd28b3bf",
+      "pull_request": null,
+      "files": [
+        "assets/content/README.md",
+        "assets/content/abilities.toml",
+        "assets/content/fx.toml",
+        "crates/gm-client/src/app/frame.rs",
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/avatars.rs",
+        "crates/gm-client/src/fx.rs",
+        "crates/gm-client/src/fx/aim.rs",
+        "crates/gm-client/src/fx/pin.rs",
+        "crates/gm-client/src/fx/recipes.rs",
+        "crates/gm-content/src/fx.rs",
+        "crates/gm-model/src/fx.rs",
+        "crates/gm-tools/src/content.rs",
+        "docs/BUILDING.md",
+        "docs/FEEL.md",
+        "docs/LOOK.md",
+        "scripts/check-look.sh"
+      ],
+      "checks": [
+        "docs/abilities/AP9/checks.sh (its own list; never reported)",
+        "cargo test -p gm-client --locked fx::"
+      ],
+      "open": [
+        "never reported, never reviewed; its tests, lints and sizes are not known",
+        "does not merge into main: 19 conflict blocks in 7 files (assets/content/abilities.toml 8, crates/gm-client/src/fx.rs 5, fx/pin.rs 1, fx/recipes.rs 1, app/online.rs 1, avatars.rs 2, docs/FEEL.md 1) and the manifest",
+        "the review's M1, B1, G1, B2 bite here first",
+        "11 of the designer's 127 layers not carried: 10 status marks, 1 far form"
+      ],
+      "depends_on": [
+        "AP8",
+        "AP14"
+      ],
+      "note": "skills/fx-first-kit 23ab40e0 is the same without the last commit (its coder's account in docs/FEEL.md 9, found uncommitted)."
+    },
+    {
+      "key": "AP13",
+      "title": "a striker is held at the clip's contact; a clip plays on after its stance",
+      "status": "branch_only",
+      "branch": "skills/contact-and-after",
+      "head": "e0177a6b",
+      "pull_request": 244,
+      "files": [
+        "assets/content/anims.toml",
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/online/strike.rs",
+        "crates/gm-client/src/avatars.rs",
+        "crates/gm-client/src/script/stage.rs",
+        "crates/gm-model/src/anim.rs",
+        "crates/gm-model/src/clips.rs",
+        "crates/gm-tools/src/clips.rs",
+        "docs/CLIENT.md",
+        "docs/FEEL.md",
+        "docs/MODELS.md"
+      ],
+      "checks": [
+        "cargo test -p gm-client --locked strike",
+        "cargo test -p gm-model -p gm-tools --locked"
+      ],
+      "open": [
+        "not reviewed",
+        "does not merge into main (see AP15, the line's tip)",
+        "the clip set's format becomes 4 (3 on main)",
+        "the own heavy hold in its recovery: for the owner's hand"
+      ],
+      "depends_on": [
+        "AP10"
+      ]
+    },
+    {
+      "key": "AP14",
+      "title": "what First Person and Classic show of the first kit",
+      "status": "branch_only",
+      "branch": "skills/first-person-first-kit",
+      "head": "30efc0d0",
+      "pull_request": 257,
+      "files": [
+        "crates/gm-client/src/app/frame.rs",
+        "crates/gm-client/src/app/hud_view/mod.rs",
+        "crates/gm-client/src/app/hud_view/tests.rs",
+        "crates/gm-client/src/app/hud_view/world.rs",
+        "crates/gm-client/src/app/mod.rs",
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/online/strike.rs",
+        "crates/gm-client/src/app/start.rs",
+        "crates/gm-client/src/avatars.rs",
+        "docs/FEEL.md"
+      ],
+      "checks": [
+        "cargo test -p gm-client --locked strike",
+        "cargo test -p gm-client -p gm-model --locked"
+      ],
+      "open": [
+        "not reviewed",
+        "the join with the effects: one line in Avatars::points, then remove #[allow(dead_code)] on eye and eye_points",
+        "no cast glow, footprint or circle in First Person: the effects' (AP9)"
+      ],
+      "depends_on": [
+        "AP13"
+      ]
+    },
+    {
+      "key": "AP15",
+      "title": "the hand keeps its weapon through a move without one; the Soldier's blades bite, his shots play on",
+      "status": "branch_only",
+      "branch": "skills/hand-keeps-its-weapon",
+      "head": "09698f36",
+      "pull_request": null,
+      "files": [
+        "assets/content/anims.toml",
+        "crates/gm-client/src/app/looks.rs",
+        "crates/gm-client/src/app/online.rs",
+        "crates/gm-client/src/app/online/strike.rs",
+        "crates/gm-server/src/zone/look_tests.rs",
+        "crates/gm-server/src/zone/mod.rs",
+        "docs/FEEL.md",
+        "docs/LOOK.md",
+        "docs/MODELS.md",
+        "docs/MODES.md"
+      ],
+      "checks": [
+        "cargo test -p gm-client --locked strike",
+        "cargo test -p gm-server --lib",
+        "cargo test -p gm-tools --locked clips"
+      ],
+      "open": [
+        "not reviewed",
+        "the feel line's tip: 25 conflict blocks in 7 files against main (crates/gm-client/src/app/online.rs 8, app/online/strike.rs 6, avatars.rs 4, script/stage.rs 4, app/hud_view/tests.rs 1, docs/CLIENT.md 1, docs/FEEL.md 1), plus clips.gmk and manifest.gmc to make again",
+        "the musket's kick played on is never seen: the reload cuts it",
+        "the Sword's hold on frame 8 reads high from the side: for the owner to feel"
+      ],
+      "depends_on": [
+        "AP14"
+      ]
+    },
+    {
+      "key": "STATUS-MARKS",
+      "title": "each of the twenty statuses seen on a body",
+      "status": "not_started",
+      "branch": null,
+      "head": null,
+      "pull_request": null,
+      "files": [
+        "docs/abilities/sorceress/recipes.toml (the marks designed)"
+      ],
+      "checks": [],
+      "open": [],
+      "depends_on": [
+        "AP8"
+      ]
+    },
+    {
+      "key": "WIRE",
+      "title": "one protocol version for a hit's kind, a hit's word with its strike's tick, a friend's health",
+      "status": "not_started",
+      "branch": null,
+      "head": null,
+      "pull_request": null,
+      "files": [
+        "docs/HANDOVER-ABILITIES.md 5.5"
+      ],
+      "checks": [],
+      "open": [],
+      "depends_on": []
+    },
+    {
+      "key": "SOLDIER-FX",
+      "title": "the Soldier's recipes and telegraphs in the game",
+      "status": "not_started",
+      "branch": null,
+      "head": null,
+      "pull_request": null,
+      "files": [
+        "docs/abilities/soldier/fx-as-content.toml"
+      ],
+      "checks": [],
+      "open": [],
+      "depends_on": [
+        "AP8",
+        "AP9"
+      ]
+    },
+    {
+      "key": "ELDER-SOUND-FX",
+      "title": "the Elder's sets, patches and recipes",
+      "status": "not_started",
+      "branch": null,
+      "head": null,
+      "pull_request": null,
+      "files": [
+        "docs/abilities/ELDER-KIT.md, docs/abilities/elder/"
+      ],
+      "checks": [],
+      "open": [],
+      "depends_on": [
+        "AP8",
+        "WIRE",
+        "STATUS-MARKS"
+      ]
+    },
+    {
+      "key": "FIVE-BODIES",
+      "title": "Thief, Brute, Huntress, Veteran, Whelp: a kit specification, clips, sounds, effects each",
+      "status": "not_started",
+      "branch": null,
+      "head": null,
+      "pull_request": null,
+      "files": [
+        "docs/abilities/KITS.md 2 and 6"
+      ],
+      "checks": [],
+      "open": [],
+      "depends_on": []
+    },
+    {
+      "key": "ELEMENTS-CREATURES",
+      "title": "the staff's other elements, the creatures, the other weapons",
+      "status": "not_started",
+      "branch": null,
+      "head": null,
+      "pull_request": null,
+      "files": [
+        "docs/abilities/KITS.md 3 to 5"
+      ],
+      "checks": [],
+      "open": [],
+      "depends_on": [
+        "FIVE-BODIES"
+      ]
+    },
+    {
+      "key": "AUDIT-GENERATED",
+      "title": "the audit made again from the tables, generated and checked",
+      "status": "not_started",
+      "branch": null,
+      "head": null,
+      "pull_request": null,
+      "files": [
+        "docs/abilities/tools/build_audit.py, make_audit_md.py"
+      ],
+      "checks": [],
+      "open": [],
+      "depends_on": []
+    },
+    {
+      "key": "CATALOGUE",
+      "title": "new abilities: 37 proposed, a first batch of 13",
+      "status": "not_started",
+      "branch": null,
+      "head": null,
+      "pull_request": null,
+      "files": [
+        "docs/abilities/CATALOGUE.md (a proposal; the owner has not answered)"
+      ],
+      "checks": [],
+      "open": [],
+      "depends_on": []
+    }
+  ]
+}

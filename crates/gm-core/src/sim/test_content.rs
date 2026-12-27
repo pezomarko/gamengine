@@ -9,7 +9,7 @@ use crate::build::{
 };
 use crate::matrix::{Aspects, Attributes, Element};
 use crate::tick::TickRate;
-use crate::trial::{Lens, TrialDef};
+use crate::trial::{Lens, Round, TrialDef};
 use crate::vocab::{
     Ability, AbilityId, ApplyStatus, ArchetypeFrame, AreaEffect, Block, Bounce, Bypass, Chain,
     Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Interrupt,
@@ -3665,7 +3665,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                                 active: r.ms_to_ticks(80),
                                 recovery: r.ms_to_ticks(500),
                             },
-                            damage: packet(1, Blunt, 100.0, 20),
+                            damage: packet(6, Blunt, 100.0, 20),
                             max_targets: 1,
                             cleave_falloff: 1.0,
                             parryable: true,
@@ -3701,15 +3701,76 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             4.0,
                             packet(2, Grass, 40.0, 10),
                             vec![Trigger::Status(status(
-                                Status::Bleed,
-                                12000,
+                                Status::Venom,
+                                600_000,
                                 1.0,
-                                StackRule::Independent,
-                                3,
+                                StackRule::Refresh,
+                                2,
                                 StatusTarget::Hit,
                                 r,
                             ))],
                         ),
+                    )],
+                    r,
+                ),
+            )
+        },
+        // The stairs to the Warden have his moves in small (START.md 5): the Shield-bearer
+        // his Quake, the venomers his stone.
+        AbilityDef {
+            creature: true,
+            ..def(
+                "tremor",
+                Active,
+                Some(Element::Ground),
+                ability(
+                    0,
+                    "Tremor",
+                    7000,
+                    0,
+                    0,
+                    0.2,
+                    Interrupt::OnStagger,
+                    vec![(
+                        300,
+                        Verb::AreaEffect(AreaEffect {
+                            shape: Shape::Cylinder {
+                                radius: 110.0,
+                                height: 96.0,
+                            },
+                            origin: Origin::Aim { range: 500.0 },
+                            delay: r.ms_to_ticks(1500),
+                            duration: 0,
+                            interval: 0,
+                            damage: Some(packet(8, Ground, 150.0, 40)),
+                            effects: vec![],
+                            falloff: Falloff::None,
+                            max_targets: 8,
+                            requires_los: false,
+                            exclude_actor: true,
+                        }),
+                    )],
+                    r,
+                ),
+            )
+        },
+        AbilityDef {
+            creature: true,
+            ..def(
+                "hurled_stone",
+                Active,
+                None,
+                ability(
+                    0,
+                    "Hurled Stone",
+                    5000,
+                    0,
+                    0,
+                    0.2,
+                    Interrupt::OnStagger,
+                    vec![(
+                        700,
+                        projectile(r, 700.0, 0.4, 8.0, packet(7, Blunt, 200.0, 30), vec![]),
                     )],
                     r,
                 ),
@@ -3936,6 +3997,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             role: String::new(),
             wears: Default::default(),
             might: 1.0,
+            spares: 0.0,
         },
         CreatureDef {
             key: "warden".into(),
@@ -3957,7 +4019,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             leash: 1100.0,
             boss: true,
             scale: 1.3,
-            respawn_s: 120,
+            respawn_s: 0,
             loot: Some(Loot {
                 components: 3,
                 standard: vec![
@@ -3971,12 +4033,14 @@ pub fn pack(rate: TickRate) -> ContentPack {
                     "catalyst/basalt".into(),
                 ],
                 coin: 2,
+                each: vec!["kit".into()],
             }),
             still: false,
             npc: false,
             role: String::new(),
             wears: Default::default(),
             might: 2.0,
+            spares: 0.0,
         },
         // The town (2026-10-06): the dummy.
         CreatureDef {
@@ -3985,7 +4049,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             build: Build {
                 mode: Mode::Action,
                 body: None,
-                frame: ArchetypeFrame::Colossus,
+                frame: ArchetypeFrame::Caster,
                 attributes: Attributes::flat(5),
                 aspects: Aspects::one(Element::Ground),
                 primary: id(&pack, "staff"),
@@ -4006,6 +4070,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             role: String::new(),
             wears: Default::default(),
             might: 1.0,
+            spares: 0.0,
         },
         CreatureDef {
             key: "smith".into(),
@@ -4034,6 +4099,124 @@ pub fn pack(rate: TickRate) -> ContentPack {
             role: "smith".into(),
             wears: ["cuirass".into(), String::new(), "trousers".into()],
             might: 1.0,
+            spares: 0.0,
+        },
+        // The starting valley's people (creatures.toml, 2026-12-26): stand and are spoken to.
+        CreatureDef {
+            key: "miller".into(),
+            name: "Miller".into(),
+            build: Build {
+                mode: Mode::Action,
+                body: None,
+                frame: ArchetypeFrame::Striker,
+                attributes: Attributes::flat(5),
+                aspects: Aspects::NONE,
+                primary: id(&pack, "hammer"),
+                secondary: id(&pack, "kick"),
+                guard: None,
+                actives: vec![],
+            },
+            health: 100,
+            stagger_threshold: 0,
+            sight: 0.0,
+            leash: 0.0,
+            boss: false,
+            scale: 1.0,
+            respawn_s: 0,
+            loot: None,
+            still: true,
+            npc: true,
+            role: "miller".into(),
+            wears: [String::new(), String::new(), String::new()],
+            might: 1.0,
+            spares: 0.0,
+        },
+        CreatureDef {
+            key: "farmer".into(),
+            name: "Farmer".into(),
+            build: Build {
+                mode: Mode::Action,
+                body: None,
+                frame: ArchetypeFrame::Striker,
+                attributes: Attributes::flat(5),
+                aspects: Aspects::NONE,
+                primary: id(&pack, "hammer"),
+                secondary: id(&pack, "kick"),
+                guard: None,
+                actives: vec![],
+            },
+            health: 100,
+            stagger_threshold: 0,
+            sight: 0.0,
+            leash: 0.0,
+            boss: false,
+            scale: 1.0,
+            respawn_s: 0,
+            loot: None,
+            still: true,
+            npc: true,
+            role: "farmer".into(),
+            wears: [String::new(), String::new(), String::new()],
+            might: 1.0,
+            spares: 0.0,
+        },
+        CreatureDef {
+            key: "porter".into(),
+            name: "Porter".into(),
+            build: Build {
+                mode: Mode::Action,
+                body: None,
+                frame: ArchetypeFrame::Striker,
+                attributes: Attributes::flat(5),
+                aspects: Aspects::NONE,
+                primary: id(&pack, "hammer"),
+                secondary: id(&pack, "kick"),
+                guard: None,
+                actives: vec![],
+            },
+            health: 100,
+            stagger_threshold: 0,
+            sight: 0.0,
+            leash: 0.0,
+            boss: false,
+            scale: 1.0,
+            respawn_s: 0,
+            loot: None,
+            still: true,
+            npc: true,
+            role: "porter".into(),
+            wears: [String::new(), String::new(), String::new()],
+            might: 1.0,
+            spares: 0.0,
+        },
+        CreatureDef {
+            key: "watchman".into(),
+            name: "Watchman".into(),
+            build: Build {
+                mode: Mode::Action,
+                body: None,
+                frame: ArchetypeFrame::Colossus,
+                attributes: Attributes::flat(5),
+                aspects: Aspects::NONE,
+                primary: id(&pack, "greatsword"),
+                secondary: id(&pack, "kick"),
+                guard: None,
+                actives: vec![],
+            },
+            health: 100,
+            stagger_threshold: 0,
+            sight: 0.0,
+            leash: 0.0,
+            boss: false,
+            scale: 1.0,
+            respawn_s: 0,
+            loot: None,
+            still: true,
+            npc: true,
+            role: "watchman".into(),
+            wears: [String::new(), String::new(), String::new()],
+            might: 1.0,
+            spares: 0.0,
         },
         // The ladder's first step (SKILLS.md 5): the sparring master of the yard.
         CreatureDef {
@@ -4050,10 +4233,10 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 guard: None,
                 actives: vec![],
             },
-            health: 30,
-            stagger_threshold: 0,
-            sight: 220.0,
-            leash: 320.0,
+            health: 100,
+            stagger_threshold: 400,
+            sight: 0.0,
+            leash: 1200.0,
             boss: false,
             scale: 1.0,
             respawn_s: 5,
@@ -4063,6 +4246,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             role: String::new(),
             wears: Default::default(),
             might: 1.0,
+            spares: 0.3,
         },
         // The dungeon's steps (SKILLS.md 5).
         CreatureDef {
@@ -4077,7 +4261,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 primary: id(&pack, "mace"),
                 secondary: id(&pack, "shield_bash"),
                 guard: Some(id(&pack, "shield_wall")),
-                actives: vec![],
+                actives: vec![id(&pack, "tremor")],
             },
             health: 160,
             stagger_threshold: 0,
@@ -4085,13 +4269,14 @@ pub fn pack(rate: TickRate) -> ContentPack {
             leash: 700.0,
             boss: false,
             scale: 1.0,
-            respawn_s: 600,
+            respawn_s: 0,
             loot: None,
             still: false,
             npc: false,
             role: String::new(),
             wears: Default::default(),
             might: 1.0,
+            spares: 0.0,
         },
         CreatureDef {
             key: "cutthroat".into(),
@@ -4113,13 +4298,14 @@ pub fn pack(rate: TickRate) -> ContentPack {
             leash: 400.0,
             boss: false,
             scale: 1.0,
-            respawn_s: 600,
+            respawn_s: 0,
             loot: None,
             still: false,
             npc: false,
             role: String::new(),
             wears: Default::default(),
             might: 1.0,
+            spares: 0.0,
         },
         CreatureDef {
             key: "venomer".into(),
@@ -4133,7 +4319,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 primary: id(&pack, "venom_thorn"),
                 secondary: id(&pack, "kick"),
                 guard: None,
-                actives: vec![],
+                actives: vec![id(&pack, "hurled_stone")],
             },
             health: 50,
             stagger_threshold: 0,
@@ -4141,13 +4327,50 @@ pub fn pack(rate: TickRate) -> ContentPack {
             leash: 640.0,
             boss: false,
             scale: 1.0,
-            respawn_s: 600,
+            respawn_s: 0,
             loot: None,
             still: false,
             npc: false,
             role: String::new(),
             wears: Default::default(),
             might: 1.0,
+            spares: 0.0,
+        },
+        // Monastery Valley's one boss (W6 4.3): the Captain at the Spring.
+        CreatureDef {
+            key: "captain".into(),
+            name: "The Captain".into(),
+            build: Build {
+                mode: Mode::Action,
+                body: None,
+                frame: ArchetypeFrame::Striker,
+                attributes: Attributes::new(16, 8, 18, 8, 12),
+                aspects: Aspects::one(Element::Water),
+                primary: id(&pack, "mace"),
+                secondary: id(&pack, "crossbow"),
+                guard: Some(id(&pack, "shield_wall")),
+                actives: vec![id(&pack, "overhead"), id(&pack, "war_standard")],
+            },
+            health: 1000,
+            stagger_threshold: 400,
+            sight: 700.0,
+            leash: 900.0,
+            boss: true,
+            scale: 1.25,
+            respawn_s: 600,
+            loot: Some(Loot {
+                components: 3,
+                standard: vec!["core/iron".into(), "frame/oak".into(), "gem/quartz".into()],
+                top: vec!["core/iron".into(), "frame/yew".into(), "gem/quartz".into()],
+                coin: 2,
+                each: Vec::new(),
+            }),
+            still: false,
+            npc: false,
+            role: String::new(),
+            wears: Default::default(),
+            might: 1.5,
+            spares: 0.0,
         },
     ];
     let trial = |key: &str, role: &str, deaths: u8, lens: Lens| TrialDef {
@@ -4162,11 +4385,23 @@ pub fn pack(rate: TickRate) -> ContentPack {
         own: 0,
         wash: false,
         rest_s: 0,
+        creature: String::new(),
+        rounds: Vec::new(),
+        blows: 0,
+        knee_s: 0,
+        hold_s: 0,
+        squad_harm: 1000,
+        acts: Default::default(),
+        beside: Default::default(),
+    };
+    let acts = |struck, guarded, mended| crate::trial::Acts {
+        struck,
+        guarded,
+        mended,
     };
     // A step of the journey (START.md 5): no limits; `encounter` empty for an act. The
-    // Yard, the Gate and the Warden ask their candidate's own part of its party's work,
-    // or the last blow; the Hall and the Antechamber ask for work above nothing
-    // (trials.toml).
+    // fights ask their candidate's own part of its party's work, or the last blow; in the
+    // dungeon a lent squad waits for it (trials.toml).
     let step = |key: &str, name: &str, map: &str, encounter: &str| TrialDef {
         key: key.into(),
         name: name.into(),
@@ -4176,14 +4411,44 @@ pub fn pack(rate: TickRate) -> ContentPack {
         max_party_deaths: None,
         max_humans: 0,
         lens: Lens::default(),
-        own: match key {
-            "yard" | "gate" | "warden" => 10,
-            "hall" | "antechamber" => 1,
-            _ => 0,
+        own: match encounter {
+            "" => 0,
+            "warden" => 50,
+            _ => 100,
         },
-        // The Antechamber's lesson is the cleanse; the sparring master rests, beaten.
+        acts: match encounter {
+            "" => Default::default(),
+            "warden" => acts(15, 8, 3),
+            "yard" | "gate" => acts(8, 5, 2),
+            "hall" => acts(2, 5, 2),
+            _ => acts(6, 6, 2),
+        },
+        // Beside one of the party who has the stage: one act that told (not the Warden's).
+        beside: match key {
+            "gate" | "hall" | "antechamber" => acts(1, 1, 1),
+            _ => Default::default(),
+        },
+        // The Antechamber's lesson is the shrine; the sparring master rests, beaten.
         wash: key == "antechamber",
         rest_s: if key == "yard" { 30 } else { 0 },
+        // The Yard's is a teacher, whatever his post is called, in three rounds.
+        creature: if key == "yard" { "yard_master" } else { "" }.into(),
+        rounds: match key {
+            "yard" => vec![Round::Strike, Round::Turn, Round::Skill],
+            _ => Vec::new(),
+        },
+        blows: if key == "yard" { 8 } else { 0 },
+        knee_s: if key == "yard" { 4 } else { 0 },
+        hold_s: if map == "dungeon" && !encounter.is_empty() {
+            30
+        } else {
+            0
+        },
+        squad_harm: match key {
+            "gate" | "hall" => 600,
+            "antechamber" => 330,
+            _ => 1000,
+        },
     };
     pack.trials = vec![
         trial(
@@ -4252,7 +4517,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
         }
     }
     // The eight bodies (BODIES.md 3.1), the floors of the review's table, as bodies.toml
-    // has them.
+    // has them, and after them the men of four (below).
     // What a new character of each body starts with (START.md 3 and 4): its element, the
     // control style offered first, and what it holds (the right hand, the left). No
     // armour: a body's clothes are its model's. The spread is the floors' own.
@@ -4265,6 +4530,9 @@ pub fn pack(rate: TickRate) -> ContentPack {
             "sorceress" => (Some(Element::Fire), Mode::Rpg, ["staff", ""]),
             "elder" => (Some(Element::Grass), Mode::Rpg, ["wand", "focus"]),
             "whelp" => (None, Mode::Action, ["spear", ""]),
+            "hunter" => (Some(Element::Air), Mode::Action, ["bow", ""]),
+            "sorcerer" => (Some(Element::Fire), Mode::Rpg, ["staff", ""]),
+            "elderman" => (Some(Element::Grass), Mode::Rpg, ["wand", "focus"]),
             _ => (Some(Element::Air), Mode::Action, ["dagger", ""]),
         }
     };
@@ -4295,6 +4563,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 off: off.into(),
                 ..Default::default()
             },
+            man_of: None,
         }
     };
     pack.bodies = vec![
@@ -4379,6 +4648,44 @@ pub fn pack(rate: TickRate) -> ContentPack {
             "A small quick young woman. Daggers and tricks. Cannot take a hit.",
         ),
     ];
+    // The men of the four that were women only (BODIES.md 6.10): hers in everything but
+    // the key, the name and the blurb.
+    for (woman, key, name, blurb) in [
+        (
+            "huntress",
+            "hunter",
+            "Hunter",
+            "A lean man of the woods. Bows and dodging. Not built for plate-weight blows.",
+        ),
+        (
+            "sorceress",
+            "sorcerer",
+            "Sorcerer",
+            "A tall learned man. Damage spells. Bad at everything physical.",
+        ),
+        (
+            "elder",
+            "elderman",
+            "Elder",
+            "A small old man. Wards, healing, long statuses on others. Slow to move, weak to hit.",
+        ),
+        (
+            "thief",
+            "thiefman",
+            "Thief",
+            "A small quick young man. Daggers and tricks. Cannot take a hit.",
+        ),
+    ] {
+        let hers = pack.body(woman).expect("the woman");
+        let man = BodyDef {
+            key: key.into(),
+            name: name.into(),
+            blurb: blurb.into(),
+            man_of: Some(hers),
+            ..pack.bodies[hers as usize].clone()
+        };
+        pack.bodies.push(man);
+    }
     pack
 }
 

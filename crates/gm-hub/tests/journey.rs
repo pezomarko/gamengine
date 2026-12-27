@@ -552,6 +552,142 @@ async fn a_first_journey_leaves_five_silver_and_none_of_it_before_a_fight() {
     assert_eq!((supply.created, supply.burned), (5, 0));
 }
 
+/// ECONOMY.md 12.2, the price ladder (the owner, 2026-12-25: "2-5s for a run + health kit
+/// sounds ok"): what a run of the dungeon gives beside its coin, and what a first
+/// journey's five silver are for. Over the hub's protocol, from the shipped content, the
+/// kill reported as a dungeon reports it: his three parts, a bandage for everybody he
+/// pays, his coin. The five silver are the forging of those three parts; the bandage is
+/// one a kill, onto the stack carried, never past its cap and never onto the ground; and
+/// a kill reported twice gives nothing twice.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_run_pays_a_bandage_and_the_first_five_silver_forge_what_the_warden_left() {
+    use gm_hub::protocol::{EconReply, ItemSummary};
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let items = gm_content::items::load_items(Path::new(CONTENT)).expect("items");
+    let town = zone(&stand, "town").await;
+    let dungeon = zone(&stand, "dungeon").await;
+    let (client, session, c) = newcomer(&stand, "Vesna", "soldier").await;
+    let bag = || async {
+        let asked = HubRequest::Econ {
+            session,
+            character: c.id,
+            op: EconOp::Inventory,
+        };
+        match client.request(&asked).await {
+            Ok(HubResponse::Econ(EconReply::Holder { coin, items })) => (coin, items),
+            other => panic!("the inventory: {other:?}"),
+        }
+    };
+    let kits = |bag: &[ItemSummary]| bag.iter().find(|i| i.template == "kit").map(|i| i.quantity);
+    let loose = |bag: &[ItemSummary]| -> Vec<(i64, String)> {
+        let parts = bag.iter().filter(|i| i.template == "component");
+        parts.map(|i| (i.id, i.components[0].1.clone())).collect()
+    };
+    let (state, _) = enter(&client, session, c.id, &town, "town").await;
+    pass(&town, c.id, ARRIVAL).await.unwrap();
+    pass(&town, c.id, "yard").await.unwrap();
+    leave(&town, c.id, &state).await;
+    enter(&client, session, c.id, &dungeon, "dungeon").await;
+    for step in ["gate", "hall", "antechamber", WARDEN] {
+        pass(&dungeon, c.id, step).await.unwrap();
+    }
+    let start = u32::from(stand.content.start.kits);
+    let (coin, carried) = bag().await;
+    assert_eq!((coin, kits(&carried)), (3, Some(start)), "before the drop");
+
+    // The kill, as the dungeon reports it for one who felled him with the lent squad.
+    let loot = stand.content.creature("warden").expect("the Warden").1;
+    let loot = loot.loot.as_ref().expect("his loot");
+    assert_eq!(loot.each, ["kit"], "a run pays a bandage: creatures.toml");
+    let kill = |reference: i64| {
+        let dropped = loot.standard.iter().chain(&loot.each);
+        HubRequest::ZoneEcon(ZoneEconOp::GrantKill {
+            reference,
+            components: dropped.map(|m| (c.id, m.clone())).collect(),
+            coin: vec![(c.id, i64::from(loot.coin))],
+        })
+    };
+    match dungeon.request(&kill(1)).await {
+        Ok(HubResponse::Econ(EconReply::Ids(ids))) => assert_eq!(ids.len(), 3, "the parts"),
+        other => panic!("the kill: {other:?}"),
+    }
+    let (coin, carried) = bag().await;
+    assert_eq!(coin, 5, "a first journey's purse");
+    assert_eq!(kits(&carried), Some(start + 1), "one bandage a kill");
+    let parts = loose(&carried);
+    let named: Vec<&str> = parts.iter().map(|(_, m)| m.as_str()).collect();
+    assert_eq!(named, ["core/iron", "frame/ash", "catalyst/basalt"]);
+    // Reported again (the answer was lost): paid once.
+    let again = dungeon.request(&kill(1)).await;
+    assert!(
+        matches!(again, Ok(HubResponse::Econ(EconReply::Done))),
+        "{again:?}"
+    );
+    let (coin, carried) = bag().await;
+    assert_eq!((coin, kits(&carried)), (5, Some(start + 1)));
+
+    // What the five silver are for: the forging of what he left, 85 of 250.
+    let fee = items
+        .craft_fee("sword", named.iter().copied())
+        .expect("a craft");
+    assert_eq!(
+        fee, coin,
+        "the forging of the Warden's parts is a first journey's purse"
+    );
+    let forge = HubRequest::ZoneEcon(ZoneEconOp::Forge {
+        character: c.id,
+        template: "sword".into(),
+        components: parts.iter().map(|(id, _)| *id).collect(),
+        fee,
+    });
+    let forged = dungeon.request(&forge).await;
+    assert!(
+        matches!(forged, Ok(HubResponse::Econ(EconReply::Id(_)))),
+        "{forged:?}"
+    );
+    let (coin, carried) = bag().await;
+    assert_eq!(coin, 0);
+    let made = carried.iter().filter(|i| i.template == "sword");
+    let best = made.map(|i| i.edge.iter().sum::<u16>()).max();
+    assert!(
+        best.is_some_and(|edge| edge > 60),
+        "the new sword: {best:?}"
+    );
+
+    // Every later run: two silver and a bandage, up to the five one carries and no
+    // further; none of it lies on the ground.
+    let cap = items.stack("kit").expect("a stack").0;
+    for run in 2..=4 {
+        let paid = dungeon.request(&kill(run)).await;
+        assert!(
+            matches!(paid, Ok(HubResponse::Econ(EconReply::Ids(_)))),
+            "{paid:?}"
+        );
+        let (coin, carried) = bag().await;
+        assert_eq!(coin, 2 * (run - 1), "run {run}");
+        let want = (start + run as u32).min(cap);
+        assert_eq!(kits(&carried), Some(want), "run {run}");
+    }
+    let on_the_ground: i64 = sqlx::query_scalar(
+        "select count(*) from items i join holders h on h.id = i.holder_id \
+         where h.kind = 'ground' and i.template = 'kit'",
+    )
+    .fetch_one(stand.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(on_the_ground, 0);
+    let econ = gm_hub::economy::Economy::new(stand.db.pool().clone());
+    assert_eq!(econ.audit().await.unwrap(), 0);
+    let supply = econ.supply().await.unwrap();
+    assert_eq!(
+        (supply.created, supply.burned, supply.circulating),
+        (11, 5, 6)
+    );
+}
+
 /// Migration 0023 (HUB.md 3.9): a `rite` the interim rule of 2026-12-23 wrote beside a
 /// zone's `warden` goes, and its character is unbound; the rite of before 0022 (whose
 /// `warden` is the migration's own row), the stack's bots' and an operator's stay. The
@@ -954,6 +1090,51 @@ async fn a_save_no_longer_carries_the_build() {
     assert_eq!(summary(&client, session, c.id).await.build, own);
 }
 
+/// A claim carries the state as saved, its zone too (HUB.md 3.2, 2026-12-27): the zone a body
+/// comes from is named with its position there, which the claiming zone does not place it at
+/// (`gm-server` `net.rs` `placed_in`) and a zone on land reads as the door it came through.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_claim_names_the_zone_a_body_comes_from() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let arena = zone(&stand, "arena").await;
+    let town = zone(&stand, "town").await;
+    let (client, session, c) = newcomer(&stand, "Dora", "elder").await;
+    let (state, _) = enter(&client, session, c.id, &arena, "arena").await;
+    let there = CharacterState {
+        position: [10.0, 20.0, 30.0],
+        ..state.clone()
+    };
+    let ticket = match arena
+        .request(&HubRequest::Handoff {
+            character: c.id,
+            state: there.clone(),
+            to_zone: "town".into(),
+            web: false,
+        })
+        .await
+        .unwrap()
+    {
+        HubResponse::Ticket(t) => t,
+        other => panic!("handoff: {other:?}"),
+    };
+    let claimed = match town
+        .request(&HubRequest::Claim {
+            token: ticket.token,
+        })
+        .await
+        .unwrap()
+    {
+        HubResponse::Claimed { state, .. } => state,
+        other => panic!("claim: {other:?}"),
+    };
+    assert_eq!(claimed.zone.as_deref(), Some("arena"));
+    assert_eq!(claimed.position, [10.0, 20.0, 30.0]);
+    leave(&town, c.id, &there).await;
+}
+
 /// Migration 0022 on the characters of before: whoever passed the rite of before (the
 /// Warden's fall) is bound and has the steps behind it; whoever has played has landed
 /// its first blow; a bound character is marked as past the starter kit.
@@ -1114,4 +1295,34 @@ async fn row(db: &Db, id: CharacterId) -> (Vec<String>, bool, bool) {
             .unwrap();
     let bound = r.bound();
     (r.passed, bound, served)
+}
+
+/// HUB.md 3.5, 2026-12-27 (review RV8, finding 3): a zone that says it stands behind a door
+/// is given by name only to a character whose saved place is in it; another walks up to its
+/// door, and a zone with no door is given as before.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_zone_behind_a_door_is_given_by_name_only_to_who_is_in_it() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let town = zone(&stand, "town").await;
+    let dungeon = zone(&stand, "dungeon").await;
+    let (client, session, inside) = newcomer(&stand, "Mira", "soldier").await;
+    let (state, _) = enter(&client, session, inside.id, &dungeon, "dungeon").await;
+    leave(&dungeon, inside.id, &state).await;
+    let (other, others, outside) = newcomer(&stand, "Tomo", "soldier").await;
+    let (state, _) = enter(&other, others, outside.id, &town, "town").await;
+    leave(&town, outside.id, &state).await;
+    assert_eq!(
+        dungeon.request(&HubRequest::ZoneBehindADoor).await.unwrap(),
+        HubResponse::Ok
+    );
+    let refused = knock(&other, others, outside.id, "dungeon").await;
+    assert!(
+        matches!(&refused, Err(HubError::Invalid(s)) if s.contains("door of")),
+        "{refused:?}"
+    );
+    assert_eq!(knock(&client, session, inside.id, "dungeon").await, Ok(()));
+    assert_eq!(knock(&other, others, outside.id, "town").await, Ok(()));
 }

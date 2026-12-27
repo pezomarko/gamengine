@@ -59,7 +59,7 @@ from it; the zone reads it from the same build for the rules of sections 3 and 5
 | Root | Counter-Strike 1.6 | MapleStory 2, Blade & Soul | Ether Saga, Tales of Pirates |
 | Camera (at a wall: 14) | first person, the view model (LOOK.md 6.4) | over the shoulder, as today (110 u back) | orbit, far and high (240 u back, 90 up); right drag turns it, wheel zooms |
 | The body faces | the view | where it goes; the camera at a swing | where it goes, or its target |
-| Aim | the eye ray, through the cone of 3.4 | the camera ray re-aimed from the eyes (today's), plus the magnet of 4.2 | the zone's, at the target (5.3) |
+| Aim | the eye ray, through the cone of 3.4; tested from the eye (15) | the camera ray re-aimed from the eyes (today's), plus the magnet of 4.2 | the zone's, at the target (5.3) |
 | Movement | WASD, crouch, jump; walk is quiet | WASD, crouch, dodge | WASD about the camera, or a click on the ground; crouch |
 | Attack | hold or tap the mouse; reload | combos and cancels on the hotbar | a target, then actions that wait for range |
 | HUD | crosshair that opens, ammo, health | hotbar with cooldowns, combo counter | target frame, hotbar, the ground marker |
@@ -121,10 +121,12 @@ pulls the mouse against the pattern lands the spray; the pattern is in the conte
 can be learned from the file as it was learned from the game. A recoil is not spread: it
 is deterministic and shared, and it is what makes the gun a skill.
 
-The bolt leaves the muzzle (the projectile's `spawn`, beside and below the eye) **toward
-the point the eye ray meets** (the world or a body, within 16,384 u; `Zone::eye_ray_point`),
-not parallel to the look: what is under the crosshair is what is hit, at any distance.
-A bolt aimed at a target (5.3) is led to it from the muzzle as before.
+**The bolt flies from the eye, along the look** (since 2026-12-25, section 15): what is
+under the sight, with nothing between the eye and it, is what is hit, however near something
+stands beside the line. It is seen to leave the weapon. (From 2026-10-07 until then it left
+the muzzle, the projectile's `spawn`, for the point the eye's ray meets, `Zone::eye_ray_point`:
+right at that point and beside the line all the way to it. The other two styles' shots are
+let go so still.) A bolt aimed at a target (5.3) is led to it from the weapon as before.
 
 ### 3.4 The cone
 
@@ -197,7 +199,8 @@ turns a gunman into a bladesman mid-fight (1, 8).
 
 The own body's snapshot carries `magazine: u8, reserve: u16, reloading: bool` (the stranger
 sees the stance only). The HUD: bottom right the magazine over the reserve, in the ammo
-glyph's colour when below a magazine; bottom left health and stamina; the crosshair of 3.4;
+glyph's colour when below a magazine; bottom left health and stamina; the crosshair of 3.4
+(since 2026-12-25 one sight for this style and Action: 15.3);
 no hotbar, the three weapons as a strip that lights the one in hand; the hit marker and
 the numbers of LOOK.md 13.8 as now. Sound: a shot is loud (the reach of the thunderclap),
 the reload and the empty click audible at 400 u.
@@ -278,13 +281,28 @@ fight is the player's, the director's call of 2026-10-08.)
 
 ### 5.2 Target
 
-A left click on a body, `Tab` the nearest visible enemy not yet cycled, `Esc` clears. The
+A left click on a body, `Tab` the nearest visible enemy not yet cycled, `Esc` clears. **An
+enemy** is one of another side (4.2), and never one the content calls `npc` (the smith): the
+guard, the magnet, `Tab`, the lock (16), a homing bolt (17), a finger beside a body and a taunt
+all go by `Company::is_enemy`'s rule.
+The zone keeps such a body `unhurt`; the client knows it from the roster's kinds and the pack,
+and tells its prediction (`ClientState::set_unhurt`). The
 target frame on the HUD (name, build's frame, health as a bar: a targeted stranger's
 health goes on the wire to the one who targets it, as a creature's does for everybody,
 COMPANIONS.md 8.1). A target is lost when it dies, leaves the zone or has not been seen
 for 5 s. (2026-12-24, LOOK.md 3.4: the plate shows the chosen target's name from the table,
 its health as numbers and a bar, its elements and what it is weak to; with no target
 chosen, the body last fought, as in the other styles. A double red ring lies under it.)
+
+**One of the town's people, picked** (2026-12-27). Nothing that harms is pressed at one that
+nothing hurts, and the body does not walk up for it: a key, a right tap, a cast that waited for
+its click and the fight that goes on by itself are let go with "{name} is no enemy of yours.",
+and nothing is spent. A second click on them speaks to them: the body walks to where `E`
+reaches (`NPC_REACH`), and what `E` opens there opens (the smith's wares); any other order ends
+that walk. The cursor stays a hand over them. Until then a second click on the smith struck
+him, and `2` spent Shield Bash. A friend, a stranger and a player of one's own side are no
+townspeople: an action asked at them is pressed, and whether it hurts is friendly fire's to say
+(MATRIX.md 26).
 
 ### 5.3 Target-actions
 
@@ -296,11 +314,23 @@ An action pressed with a target:
   bolt is spawned and stepped forward) and the content's spread; an aimed `area_effect`
   is put on the target. The frame's yaw and pitch stay the camera's for the view: **the aim of an RPG body
   is never the client's** (ANTICHEAT.md 4's statistics skip it: there is nothing to measure);
+  With a movement key held it is the same (2026-12-27; until then the key let the action go in
+  the tick it was asked, in reach or not, without a word): it fires at the target and the body
+  walks on about the camera as the keys say. Pressed during a blow it goes off as the blow ends,
+  if the target is still in reach then; one whose cooldown runs is let go. Of an order to fight
+  (5.7) this is the one blow that was asked;
 - **out of range or unseen**: the body turns and walks toward the target along the nav grid
   (COMPANIONS.md 7, built on the client from the same map in 14 ms) until it is in range,
   then fires. One action waits; a new one replaces it; a movement key or a ground click
   cancels it. The walk is made of ordinary frames the client produces, so prediction and
-  the ledger are untouched;
+  the ledger are untouched. **Somebody who stands in the way is walked round** (`rpg/round.rs`,
+  2026-12-27), on every walk of this style: the grid is the map's and knows no bodies, so the
+  body turns aside before it meets them, to the side that needs the smaller turn and leads past
+  (no wall there, no edge). One's own squad is walked through. Where nobody can get past (a
+  crowd, a doorway that somebody fills) it stands, and after five seconds within 96 units the
+  order is let go: "Something is in the way." Until then the only way round was a side step to a
+  side taken from the clock, along the camera's sideways: with the camera across the walk that
+  was the walk's own direction, and the body hung at a training dummy for good, without a word;
 - **the primary** is an action like the others: one press, one shot. It repeated every
   cooldown on the target until 2026-10-08; the director plays the spam himself.
 
@@ -331,10 +361,32 @@ within the ability's range, then presses once, and the frame's yaw and pitch are
 from the eye to the point while the cast waits and while its script runs (`Rpg::aim_from`),
 so an aimed area lands on the point and a bolt or a blow goes that way; the body turns
 there with the zone's yaw. `Esc`, a movement key or another key lets a waiting cast go; a
-movement key lets a placed one go but not the aim of one already pressed. The director,
+movement key lets a placed one go but not the aim of one already pressed. (2026-12-27: the clicked
+place is a `Spot`, the point on the floor, which also says where a body stands on it. An area is
+aimed at the floor, and its range is judged from the eye to it. Until then it was aimed at the
+place to stand, 24 units over the floor, and the line from the eye met the ground about twice as
+far away as the click. A bolt or a blow keeps the higher point, so that it does not fly into the
+floor before the click. What stands in the line still stops an area: before a fence it lies at
+its foot, at a body at theirs. While the skill runs, the movement keys walk about the camera and
+not about the aim.) The director,
 2026-10-19: "sanctuary should be placed with mouse, as many attacking skills ... if nothing
 is selected, or is deselected, then using skill changes cursor to skill cast cursor and it
-should attack where mouse clicks".
+should attack where mouse clicks". (2026-12-25: while a cast waits, a line over the bar says
+what to click, "Mend: click whom to heal", "an enemy", "where to use it", and the cast's
+picture hangs at the pointer, on a plate: the system's cell cursor is a thin cross, and a
+player pressed Mend seven times in a dark room without finding it. `hud_view/waits.rs`; under a
+finger the line alone. No rule changed: a second press waits on; Mend is a dart and never mends
+its caster; with somebody picked the key asks at him at once.)
+(2026-12-26: that line and the lesson that teaches the skill had a rule each and said opposite
+things: Frost Nova "click an enemy" over the bar and "Then click the ground" in the lesson, Seal
+of Silence the other way round. Both ask `teach.rs` `How::click` now. **An enemy** for what is
+struck or thrown at one body: a blow, a bolt, a charge, a cloud before the weapon, and Dispel,
+which strips what helps its target. **Whom to heal** for a dart that heals. **The ground** for
+everything else: an area aimed at a place (Seal of Silence, Quake, Sanctuary), what goes off all
+round the body (Frost Nova, Whirlwind), what is one's own.)
+(2026-12-27: any order asked at a target takes a waiting cast and its line away; until then a
+cast that had waited stayed on the screen through the blows after it. With the keyboard alone
+nothing waits for a click: 13.1.)
 
 The range is the client's to judge, before it presses (it walks until the target is within
 95% of it). The zone does not judge it again on the press: its live picture and the
@@ -343,6 +395,34 @@ go there found the target "out of range", skipped the turn and swung the camera'
 beside a target to the left or right (the director's bug). Now a target in sight is turned
 to and led at, at any distance; only an aimed area still asks for its own range to be put
 under the target, else it goes where the body faces.
+
+**In sight** is one question everywhere (`gm_core::sim::sees`: a target-action's turn, the guard,
+the magnet of 4.2, Tab, the walk into range): a line from the eyes to the middle of the body, which
+ends a unit before that body's own box, wherever it meets it. A wall, a shut door or another body
+in between hides; the body never hides itself. (Until 2026-12-26 the line ended a fixed 20 units
+before the middle. The box is 32 by 32 and its corner 22.6 from the middle, more along a line that
+slopes, so near the map's diagonals an enemy stood in his own way: from 34 to 56 degrees off an
+axis at 60 units, from 30 to 60 beside him, the blow went the camera's way and the magnet did not
+turn. Rejected: a larger number, which a slope or a crouch outgrows again.)
+
+**The guard faces an enemy** (2026-12-26; a new player held Ctrl at the Sparring Master, who
+walks round his pupil, and read "Face him" at every blow). While a block is held, and from a
+parry's press to the end of its recovery, a player's body in this mode is turned, tick by tick:
+
+1. to the enemy that is picked, when he is in sight or within 128 units (a body that near is
+   always sent, PROTOCOL.md 5, and a companion who steps between must not turn the guard away);
+2. with none picked, or a friend, to the nearest enemy in sight;
+3. with no enemy in sight the camera's way, as an action without a target goes.
+
+The arc of the block and of the parry is measured from there, and everybody sees the body turned
+so. Let go, the body stands as it was left (10.3). The zone and the client's prediction do the
+same (`guard_faces_enemy` in `step_mover`), and only the facing changes: the keys still walk about
+the camera. A taunt's hold comes before it. A mind's frames carry the body's own aim and not a
+camera's, so companions and creatures guard as their minds turn them (`Company::camera_frames`),
+and in the action mode the guard is the player's to aim. Until then the frame's yaw, the camera's,
+was the guard's, while the body was drawn as it was left. Rejected: the way the body is drawn (the
+zone does not know it, and an enemy walks round it); picking the nearest at the press (the next
+key would act on somebody the player never picked).
 
 ### 5.4 On the wire
 
@@ -356,11 +436,27 @@ the sight the zone's trace.
 
 Left button: target or move, and on the target the primary at it (the first click picks,
 the next attacks, as in Tales of Pirates and Ether Saga: the cursor is a crosshair over the
-target, a hand over another body, the cell while a key waits for its click, 5.3); right
+target, a hand over another body and over one of the town's people, whom the second click
+speaks to, 5.2, the cell while a key waits for its click, 5.3); right
 drag: the camera, a right tap on the target the secondary at it; wheel: 120–400 u; `Tab`, `Esc`; the hotbar on `1`–`6` (the primary on `1` and the secondary on `2` join it: the root's bar is one bar; this line said `1`–`8` until 2026-12-23, which the code never did: `8` is an item cell's); `Shift`
 guards; `Space` jumps; Ctrl crouches (section 12). The keys per platform: section 13. A ground marker where the body is going; the target frame top
 centre; a ring under the target (LOOK.md 13). (2026-12-24: with the pointer resting on a
 cell of the bar a tip stands over it, LOOK.md 3.2.)
+
+A press on a companion's row in the squad's plate is one on the companion (it is picked, and
+a cast that waits goes to it), and one on the plate is never one on the ground behind it (until
+2026-12-25 the body walked off there).
+
+**That every click is a blow is told** (2026-12-25). Somebody new to the game picked a dummy,
+waited four seconds, clicked again, saw one blow and waited nine more: "thinks the game is
+stuck". What told him was a hand that turns into a thin cross 15 pixels wide, the ring, and on
+a phone the ring alone. Now, when an enemy was picked and nothing asked at it for 0.6 s,
+"Click again to attack" ("Tap again to attack" under a finger) stands over its name, until the
+first thing is asked (`Rpg::waits_for_a_click`); whoever clicks twice never sees it. **A bolt
+that meets somebody else** on its way to the target says "Something is in the way.", once a
+pick (`Rpg::met`), and an action that comes to nothing for want of stamina or mana says that:
+until then all three were silent. **No dot** stands in the middle of the frame in this style:
+it aims with the pointer.
 
 ### 5.6 On a phone (2026-10-08)
 
@@ -393,6 +489,15 @@ over a frame that takes half a second the quickest tap was heard of as one, and 
 objective's paper is a control too: a finger on it opens the journey's map, CLIENT.md 4.5.2,
 which has no key on the glass.)
 
+(2026-12-25, from the playtest: **`Menu` and `Sit` stand in the top right corner, one under the
+other, and never move.** They hung under the tracker, whose height is what it has to say: `Menu`
+was 107 dots down on arrival, 168 in a fight with `Sit` beside it, 149 after it, and where `Sit`
+had been `Menu` was. The tracker stands left of them now (`layout::FINGER_COLUMN`, 52 dots), and
+the plate of the one fought and the banner keep to what is between it and the own plate. Under
+the tallest tracker was the other place; it is the middle of the thumb's room for looking. The
+chat has its way in on a phone: **Say something** in the finger's menu opens the line, with
+`Send` and `Close` beside it, for a phone's keyboard has no Escape.)
+
 The HUD and the screens are drawn larger on a touch screen (WEB.md 3.5: the device's pixel
 ratio as the scale, so a cell is finger-sized), and the controls appear from the first
 finger seen. **Proposed numbers**, for the director to play: the stick's rim at 56 dots and
@@ -402,6 +507,26 @@ of the width 45 %. The canvas's text fields (a new character's name, the stall's
 type from the phone's keyboard through a box of the page's (WEB.md 3.6); the page's
 strip to fullscreen and the menu's Fullscreen button are WEB.md 3.7; the chat line is
 not a field of the toolkit and has no keyboard on a phone yet (WEB.md 10).
+
+### 5.7 The switch: keep striking (2026-12-25)
+
+**Off for everybody.** On the settings page of who plays this style: "Classic: keep striking
+the picked enemy" (`Settings::keep_striking`, saved with the others). It is there for the
+owner to try both on one build. 5.1 stands: he took the repeating primary out on 2026-10-08,
+and asked for "first click highlights target and then cursor changes into attack cursor which
+activates normal attack".
+
+On, one click (or `1`) on an enemy is an order (`rpg/fight.rs`): the body walks up and strikes
+with the weapon's first move, its chain included, until the enemy is dead or another order
+comes: a click on the ground or on another enemy, a walking key, Escape, `Z`. `Tab` moves the
+fight on to the next. It strikes as often as a hand that clicks without rest (a test holds the
+two to one blow in thirty seconds). A skill's key is one use, then the striking goes on. What the
+player presses during a blow he did not time is not lost in it: `Shift` holds the next blow
+back and the guard comes up as this one ends, an item's key is used then. It strikes nobody who
+is no enemy (`BodySide::Foe`), shoots at nobody with somebody else in the line (it goes round
+the target to the nearest place with a clear one, as the companions do), and is let go with a
+word when no path leads there, when the enemy stands in a room that is shut, and when five
+seconds of walking brought it no nearer. Out of stamina it waits, says so once, and goes on.
 
 ## 6. What goes
 
@@ -459,11 +584,12 @@ Built as sections 2 and 4 say, with these readings:
   `dagger_3`: Launched 300 u/s up for 0.9 s). The second cut's knockback is 60, not the
   first's 150: a chain's early blows must not carry the body out of the third's reach.
 - **The magnet** is `assist` on a melee arc (30° on the chains' arcs): the nearest enemy
-  within reach and a half and in sight, with the line of sight traced to twenty units
-  short of the body's centre, since the mover's world holds the other bodies as solids.
+  within reach and a half and in sight (5.3: the mover's world holds the other bodies as
+  solids, so the line ends where the body's own box begins).
   The zone reads friend and foe by team and party; the client, which is not told
   parties, reads everyone on another team as an enemy and, in the wild, everyone: a
-  swing predicted toward an ally there is corrected by the zone's reading.
+  swing predicted toward an ally there is corrected by the zone's reading. Neither turns it
+  to one that nothing hurts (5.2).
 - **The dodge** is the dash's `iframes_ms = 150` (already in the vocabulary) with
   `cancel = "recovery"`; Space plays the kit's dash while it is ready, else jumps.
 - **Knockdown and Launched** are statuses 14 and 15: no action, guard or movement; the
@@ -629,11 +755,11 @@ Built as section 5 says, with these readings:
   mode (replay format 2).
 - **The camera** orbits the body's centre (`camera.rs`, 14: 240 u back and 90 up, the
   wheel from 120 to 400, pitched between 5° and 80° down, 20° at an entry since
-  2026-12-24), the pointer is free, the
+  2026-12-24, by itself steeper before a wall: 14.5), the pointer is free, the
   secondary button held turns it; the frames carry the camera's yaw and a level pitch,
   the body faces where it goes (LOOK.md 13.9), or its target while a target-action's
-  turn holds it, and **between actions it stands as it was left**: facing the way it last
-  walked, or the target it last turned to, while the camera orbits (the director,
+  turn holds it, or whom it guards against (5.3), and **between actions it stands as it was
+  left**: facing the way it last walked, or the target it last turned to, while the camera orbits (the director,
   2026-10-08 midday: "char should face direction it last stopped at, or was left at";
   it was drawn at the camera's yaw, swinging round with every drag of the orbit). An
   action without a target fires the camera's way, so the body turns to it for the
@@ -749,8 +875,13 @@ table's sentences (`said.item_*`, `NotUsed::said`, 2026-12-24): what is in the w
 press again. "Your hands are busy with a move. Use it when the move is over."; "You are
 reloading. ..."; "You are using one already."; "Not in the air. ..."; "You are staggered. ...";
 "You are at full health."; "You have no Bandage left."; for a key with nothing set on it, how
-to set something. (Until that day the four words of the code stood there: `hands busy`, one word
-for a blow, a reload and a use under way.) The kits carried show in
+to set something; "Not while you are dead." (since 2026-12-26). (Until 2026-12-24 the four words
+of the code stood there: `hands busy`, one word for a blow, a reload and a use under way.) While
+the inventory or a stall is open the sentence stands in its window's own line: a toast is not
+drawn under a window (CLIENT.md 4.7). The inventory's **Use** asks the next tick for the cell
+itself (`Input::use_asked`) and presses no key: a window that is up lets go of every key and
+button meant for the game, each frame (`Input::let_go`), and until 2026-12-26 it let go of that
+press too, so Use did nothing. The kits carried show in
 their cell, `×3`, in every mode. No regeneration still (3.1).
 
 ### 11.4 The quartermaster
@@ -800,7 +931,7 @@ Built as 11.1–11.5 say, with these readings:
   onto the row of its template there and refuses past the cap in words (`said.stack_full`),
   **before** anything moves; the trade commit does the same once
   both sides' things have changed hands (since 2026-12-24, ECONOMY.md 6) and refuses the
-  trade whole; the spent row lets go of whatever still names it (a
+  trade whole (since 2026-12-27 before anything moves, told to both: `said.trade_limit`); the spent row lets go of whatever still names it (a
   listing just sold, a trade just committed). A stack arriving where no stack of its
   template is stays a row, within the cap. Stacks into a stall or escrow never merge (a
   listing is a row). `ZoneEconOp::Consume { character, item, quantity }` lowers a stack
@@ -865,6 +996,15 @@ Built as 11.1–11.5 say, with these readings:
   one) whenever it carries nothing; a keeper bot lists every stack it carries beside
   what can be worn. The prices of 11.4 are approximated: every listing is the same (a kit
   included) until the bot's `--sell-at` takes a price per template.
+  **Since 2026-12-25 it does** (`--sell-at ladder`: ECONOMY.md 12.2, the price ladder): a
+  lot and its price are rows of items.toml (`lot`, `price`), the supplier is handed a lot a
+  slot and asks a silver a lot: one bandage, ten balls, sixteen pistol rounds, thirty
+  carbine rounds. 11.4's table had the bandage at twice ten balls and thirty carbine
+  rounds at one and a half times; the bandage is at one because it heals 30 now (50 then)
+  and a newcomer's first silver is one, and there is no half silver. The owner, that day:
+  "for 5s player should be able to buy some rounds, as FPS might have used all up in the
+  run, few base rounds maybe should be purchasable for that": five silver are a full pouch
+  of thirty balls and two bandages.
 - Tests: `gm-hub` `stacks_merge_to_the_cap_and_are_spent_through_the_zone` (the grant
   onto the stack and at the cap, the inventory's words, the reading, `Consume` and its
   refusal, a stall's sale onto the buyer's stack, the refusal past the buyer's cap with
@@ -1084,7 +1224,24 @@ browser (Shift and Ctrl trade places, WEB.md 3.4), fingers (5.6). Who reads it:
 - **The hotbar**: a cell is an action (`cell_actions`), its cap `keys::cap(action, style,
   platform)`, and a finger on it holds the first key of that action.
 - **The Keys page** of the menu (CLIENT.md 4.5): `keys::page(style, platform, gm)`, the
-  rows of the style played on what the hands are on.
+  rows of the style played on what the hands are on. The action style's Space is one row: it
+  jumps, and is the dash of a body that has one.
+- **Nothing under fingers** (2026-12-25): `keys::cap` is empty there, whatever is asked. The
+  finger's words in the table below (`bar`, `second`, `tap`) are this document's and the
+  log's; a phone's screens say what a finger does in sentences (`ui.fingers`, a lesson's
+  `text_touch`), since a key cap with `bar` in it told nobody anything.
+- **A key is bound by its place, and its cap shows what is printed there** (2026-12-26). The
+  hands of a QWERTZ, an AZERTY or a Dvorak keyboard lie where a US keyboard's do, so no
+  binding moves; the letter in the cap, in a lesson and on the Controls page is the one on
+  the player's own key: sitting down is `Y` on a QWERTZ keyboard, the walk `Z Q S D` on an
+  AZERTY one. In a browser the page asks `navigator.keyboard.getLayoutMap()` at the start
+  and each time the window gets the focus back (`gmLayout`, WEB.md 5), and
+  `keys::set_layout` keeps it for `keys::cap_of`, where every cap comes from. The letters'
+  26 places only: digits, Space, Ctrl, the arrows and the mouse are called the same
+  everywhere. The US letter stays where the browser does not say (Firefox, Safari), where
+  the key prints something else than ASCII (a Cyrillic keyboard has the Latin letter on it
+  as well), and in the desktop client: winit 0.30 has no way to ask for the layout. The
+  table below is a US keyboard's.
 - Later: the teaching lines (`{key:name}`, the names of `keys::ACTIONS`) and the creation
   cards.
 
@@ -1127,6 +1284,7 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `weapon3` |  |  |  |  |  |  | 3 | 3 | bar |
 | `reload` | R | R |  |  |  |  | R | R |  |
 | `next_target` |  |  |  | Tab | Tab |  |  |  |  |
+| `lock` | Tab | Tab |  |  |  |  |  |  |  |
 | `use` | E | E | use | E | E | use | E | E | use |
 | `character` | C | C |  | C | C |  | C | C |  |
 | `gear` | O | O |  | O | O |  | O | O |  |
@@ -1136,17 +1294,80 @@ the controls of 5.6. Where an older section of this document disagrees, this is 
 | `people` | P | P |  | P | P |  | P | P |  |
 | `gm` | G |  |  | G |  |  | G |  |  |
 | `menu` | Esc | Esc | menu | Esc | Esc | menu | Esc | Esc | menu |
+| `controls` | F1 | F1 |  | F1 | F1 |  | F1 | F1 |  |
 | `chat` | Enter | Enter |  | Enter | Enter |  | Enter | Enter |  |
 | `report` | F9 | F9 |  | F9 | F9 |  | F9 | F9 |  |
 | `stall_open` | B | B |  | B | B |  | B | B |  |
 | `stall_close` | N | N |  | N | N |  | N | N |  |
 | `travel` | T | T |  | T | T |  | T | T |  |
-| `preset1` | F1 | F1 |  | F1 | F1 |  | F1 | F1 |  |
+| `preset1` | F5 | F5 |  | F5 | F5 |  | F5 | F5 |  |
 | `preset2` | F2 | F2 |  | F2 | F2 |  | F2 | F2 |  |
 | `preset3` | F3 | F3 |  | F3 | F3 |  | F3 | F3 |  |
 | `preset4` | F4 | F4 |  | F4 | F4 |  | F4 | F4 |  |
 | `viewport` | V | V |  | V | V |  | V | V |  |
 <!-- keys:end -->
+
+**13.1 The keyboard alone** (2026-12-26). Josip: "Add option to use keyboard only. So wasd
+are current actions, but arrows should turn camera instead. Also, since theres no left and
+right mouse buttons, the keybinds for those should be 1 and 2". It is a box on the Settings
+page (`Settings::keyboard_only`, off to begin with, and not shown under fingers). With it
+on, `keys::binds` leaves out every row of the mouse and every arrow that walks, and puts
+`keys::ALONE` in their place:
+
+| what | action | Classic | first person |
+|---|---|---|---|
+| turn and tilt the view | the arrows | the arrows | the arrows |
+| the left button | `1` attacks | as it was, `1` | `1` fires |
+| the right button | `2` is the second | as it was, `2` | `2` is the sights |
+| what stood on those digits | skills on `3` to `6` | as it was | weapons on `3` to `5`, skills on `6` to `9`, items on `F`, `0`, `H` and `L` |
+
+A held arrow turns the view at 150 degrees a second, and less through a scope. Classic
+loses the wheel's zoom and the click that picks: `Tab` picks. The game does not take the
+pointer (`App::set_grab`): it stays free for the screens, and a click in the world does
+nothing. The sights' key toggles a scoped gun's scope as the right button did
+(`game_key_press`). The hotbar's caps and the Keys page read the same table, so they show
+these keys, and the first lesson says "The arrow keys turn the view." So does a new character's
+"How do you play?" (since 2026-12-27; until then it kept its sentences about the mouse, showed one
+arrow of the four and no key at all for Classic's first row): Classic's first row has walking, `Tab`
+and `1` there, its last one the arrows and no zoom, and
+`with_the_keyboard_alone_every_row_has_its_keys_and_names_no_mouse` holds it. The four arrows are
+one cap wherever keys are drawn, "Arrows" (`keys::caps`, where all four do an action): four caps
+pushed the Keys page's words under the next column's keys. The table above is
+the one with a mouse; `the_keyboard_alone_asks_for_no_mouse_and_gives_no_key_two_jobs`
+holds this one, `the_keyboard_alone_is_read_as_the_table_says` the input code that reads
+it, and `the_controls_of_the_keyboard_alone_name_no_mouse` the Keys page. On the Settings
+page the Classic style's "invert" and "jolt" boxes share a row under a mouse too, as they
+did under fingers: the page was one unit taller than a window may be with one more box.
+
+**In Classic no key of the bar waits for a click** (2026-12-27; a cast without a target did, 5.3,
+and nothing could answer it: Dash worked only at a picked enemy). With somebody picked a key asks
+at them, as in 5.3. With nobody picked it acts at once, by the same `How::click` that tells the
+mouse what to click (`rpg/alone.rs`, the one place):
+
+- **an enemy**: the one `Tab` would pick is picked and the action asked at them. With nobody in
+  sight it goes the way the body faces, level;
+- **what carries the body** (Dash, Leap, Blink; not a charge, which is for an enemy): the way
+  the movement keys hold, else the way the body faces. With a movement key held at the press it
+  goes that way with an enemy picked too: it is the way out of a blow;
+- **the ground**: what goes off round the body or is the body's own goes off where it stands. What is
+  aimed at a place lands before the body, at no more than its range and 320 units, on the
+  ground, and before a wall if there is one;
+- **whom to heal**: the most hurt of the own squad and party in range and in sight, by the part of
+  the health that is left, also with an enemy picked, who stays picked. Nobody hurt: nothing is
+  spent, and a toast says so. The wire tells a squad member's full health but not a party
+  member's, for whom the most that was seen counts as full; of a team-mate outside the party it
+  tells no health at all, so they are not found.
+
+The way the body faces is the way it is drawn, not the camera's (5.1: a body that walked toward
+the camera stands looking at it). While the skill runs the body is turned that way, and the
+movement keys still walk about the camera. A press during a blow goes off as the blow ends (a
+Dash that cuts a recovery, in it); one whose cooldown runs is let go.
+
+Open: the screens are still a pointer's (a menu's button, a vendor's row, the settings'
+own box are clicked: the first switching-on needs a pointer, or the line
+`keyboard_only = true` in the settings file); the lessons after the first still name the
+mouse ("left mouse button", "Click"); a script's `hold` knows no arrow, so no scripted run
+turns the view with one.
 
 **No binding changed.** `app/keys_pin.rs` lists every pair of (style, platform, control)
 and action as it was on 2026-12-23 before the table: 355 pairs (291 of a keyboard and
@@ -1170,6 +1391,11 @@ master (natively: a browser build has neither the page nor the key). `C`, `O` an
 one window's tabs since 2026-12-24 (CLIENT.md 4.5.1), and `J` opens the journey's map since
 the same day (4.5.2), as a finger on the objective's paper does (`Button::Journey`: with it
 the fingers have one control more than the 64 pairs above).
+
+**F1 (2026-12-25)** is the Controls page, from the game, a window and the menu: the one key
+that was moved. It was `preset1`, which is F5 now; the four presets are the arena's (a build of
+the pack's, worn at the next respawn there) and are asked for nowhere else, where the zone only
+refused them. `the_table_is_the_pinned_pairs` has the move by name.
 
 **What the table is not.** The keys of a screen that has the keyboard (CLIENT.md 6: a
 field's editing keys, Tab, the arrows, Enter and Escape of a screen) are the toolkit's and
@@ -1256,6 +1482,10 @@ the simulation, and the FPS style never asks it.
   at 22 u: an even 4 by 4 pattern in the characters' shader (`characters::Veil`), its weapon
   and armour with it. It costs no blending, no order of drawing and no uniform: the share
   goes in two numbers of the block that were always 1.
+- **Who stands between the eye and the own body** is thinned to three tenths, in both styles, in
+  a tenth of a second and back (2026-12-25: a companion's back filled a quarter of the frame in
+  the first second of a fight); and whoever is as near to the eye as the own body may be, by the
+  own body's own rule (`Rig::shows`). His name stays.
 - **No body is drawn nearer than 8 u of depth**, and all of it from 16: the near plane at 4
   can cut none open. This is every body's, not the own one's alone: a companion standing
   where the eye is was seen from inside too. In the FPS style neither applies.
@@ -1279,6 +1509,65 @@ degrees a second:
 | the eye's largest step in the picture between two frames of that turn, in a corner, action / RPG | 35 u / 105 u | 13 u / 24 u |
 | the same, a pillar passing behind | 85 u / 253 u | 9 u / 24 u |
 
+### 14.5 The Classic eye: the whole body, over the bar (2026-12-25)
+
+Two who had never seen the game found their own body gone in this style: with the back to a
+wall, where every new character arrives, the frame was a head from behind and bare ground (14.1
+had kept the eye out of the body, and nothing more); and in the open her legs stood behind the
+bar and her chest behind the lesson, on a phone all but the hair. The action and the FPS styles
+are as 14.1 to 14.4 have them.
+
+- **The feet stand on a line of the frame** (`camera::Orbit::feet`), just over the lane of the
+  lessons, which is over the bar: `HudPlaces::feet`, from the HUD as it is laid out, so at every
+  size and under a finger. The eye is where the distance (120 to 400, as before) and that line
+  put it; until then it was 90 u over the body in every frame, and the feet at 82% of it.
+- **Before a wall it rises, and only then comes nearer** (`answer`): it looks steeper, up to 34
+  degrees, where the horizon is still in the frame, until the whole distance is free; then it
+  comes nearer, no nearer than 80 u, where the body is two fifths of the frame high; then it
+  rises again, up to 72. Where none of these has room (a low ceiling), it goes where the
+  most of the boom is, and what is still missing is the boom's to give (14.1). It
+  is up in time for a wall that the turn or the walk brings (0.45 s ahead), and sinks again
+  slowly (a time constant of 1.5 s), so that it does not nod through a row of narrow rooms. The
+  pitch the player gave is kept, and is what it sinks to. The yaw is the player's alone: no walk
+  turns it (what looked so, in the dungeon, was the eye jumping before the walls).
+- **It stays on the body's side of a wall** (2026-12-26, `walled_off`). With the wheel all the way
+  out, six metres into the Yard, the eye passed over the wall behind and stood outside: it had its
+  line to the head and the shoulders, and the wall's top lay over the legs and the lower quarter of
+  the frame. A place is taken now only when no wall stands between the body and the point under the
+  eye, seen level from the crown: what is lower than the crown is none, nor what is narrower than
+  48 u (a post), nor ground one can walk on (a hillside behind who walks down it). The way is the
+  same, steeper, then nearer, then steeper. And the shins are in sight where the first two parts of
+  it can give that; behind what one cannot look over (a fence at the heels) it stays where it was.
+  From every spawn's first ten metres, at 240 and 400: of 5,678 views something stood before the
+  body in 216, now in 24 (narrow pillars, the smithy's low room); a third of the body behind
+  something at the places below, at 400: 803 of 13,752, now 341. The action style's eye is as it was.
+- **A style taken in the zone** (the Build page) brings its own view: the pitch goes to that
+  style's own and the eye from its old place to the new one in 0.45 s, out of the head when it
+  comes from the FPS style; a drag of the player's ends the first. The target and every order of
+  this style are let go.
+
+Measured by `camera/tests.rs` and the same looks through the camera of the day before: 13,752 views,
+eight ways round at every spawn, goal and shrine of the ten built maps and at the walls round
+each; and the walk from the dungeon's entry through its goals, 12,848 frames at 60 a second in
+eight fixed directions (240 u off, a caster):
+
+| | until now | now |
+|---|---|---|
+| the whole body in the frame | 80% (11,000) | 99.8% (13,724) |
+| and over the lesson's lane and the bar | 0 | 99.7% (13,710) |
+| the walk: the whole body in the frame | 93.6% | 100% |
+| of the frame, walls nearer than six tenths of the way to the body | 15.5% | 7.0% |
+| the eye's steps of more than 12 u between two frames / the largest | 265 / 153 u | 55 / 111 u |
+
+The steps that are left are what 14.2 holds "whatever the pace": a door's jamb or a lintel that
+comes between the eye and the head from one frame to the next.
+
+**Rejected.** To rise only, up to 72 degrees, with the whole distance kept (built and looked at):
+before the Yard's wall a new character saw the ground around her from above, and neither the gate
+nor the sky. The body in the middle of what the HUD leaves free: in a wide frame that is over the
+middle, and half of the picture is the ground behind it. A line that follows the lesson, up and
+down with it: the picture would move whenever a sentence comes.
+
 **Known limits.** Looking up more than 50 degrees the eye is at the body's knees, and a wall
 that closes in behind takes it over the head with the body in the way: up to 72 u in one
 frame. In places narrower than any of the game's (a passage 40 wide and 64 high, the dead
@@ -1290,3 +1579,231 @@ lose, and 5's clicks need the body); widening every line of the old camera (it s
 the body); a wider hull of the map's for the sweep (32 u across: it stops 16 u from every
 wall, and invisible walls for bodies stop it too); easing the eye's place in the world (the
 picture swims behind the mouse; the boom and the post are eased, in the view's own frame).
+
+## 15. First Person: what the sight shows is what is hit (2026-12-25)
+
+A playtester who had never seen the game stood a metre and a half from a training dummy, his
+sight on the Sparring Master ten metres behind it and 85 pixels clear of the dummy's arm. Eight
+arrows, eight hits on the dummy. "In First Person this is the whole game." Each arrow was a
+white flash a third of the frame wide, his bow had a dot two pixels wide for a sight, and its
+right button, which the style's card names, did nothing.
+
+### 15.1 The shot
+
+- **An FPS kit's bolts are let go from the eye.** `Kit::from_build` turns every projectile of the
+  kit with `Projectile::along_the_sight`: its `spawn` is the eyes. Its speed, its drop, its spread
+  and its cone stay the content's. It is done in the kit because everybody reads the kit: the
+  zone that flies the bolt, the client's prediction, a mind's and a bot's aim, and the replay's
+  statistics (by the shot's own origin). Nothing is new on the wire, and the zone believes
+  nothing it did not believe: it has the eye and the look of the tick as it always had.
+- **Near the eye the shot is as thin as the sight** (`sim::aim::sight_radius`): nearer than ten
+  metres its thickness is less by as much as the body is nearer, 0.3 u for an arrow beside a
+  dummy a metre and a half off, and never covers more than four pixels of the shooter's picture
+  at 1080. From ten metres on it is what it was: 15.6 says why.
+- **Why it was hit** (measured on the zone, a level sight, the near body's middle 48 u ahead):
+  the bolt began 16 ahead, 4 right and 2 below the eye and came back to the line only at the far
+  man, so at the dummy it was still 3.7 u to the right; it was 2 u thick to a side; and the
+  dummy's hull was a colossus's, 18 u to a side, where its picture ends at 12.9 (its arms) and
+  6.5 (its sack). A body on the right took the shot with its middle up to 23 u off the line of
+  sight, one on the left up to 18. Now it is the hull's own edge on both sides (within 0.3 u), and the
+  dummy's hull is a caster's (`creatures.toml`: 13 u), as wide as its arms.
+- **The point it came back to was the present's.** `eye_ray_point` looked for a body where it
+  stands now, while the bolt is flown through the world the shooter saw (PROTOCOL.md 7.4): a
+  body that had stepped into the line since then moved the point to itself, and the shot past
+  it went wide of the far target. A line from the eye asks for no point.
+- **The owner's word on it.** On 2026-10-07 (10.2) he always saw the scoped mark up and right
+  of the crosshair, and asked for the root's: the bolt then flew parallel to the look from the
+  muzzle. The root tests a shot from the eye. The mark is under the crosshair as before, and
+  now also when something stands near.
+- **What stays**: a shot takes its time (PLAN.md 4.2: no hitscan) and drops. Under a level
+  sight a bow's arrow is 6 u low at ten metres, 26 at twenty and 58 at thirty, in every style.
+- **The other two styles are as they were**, and the same fault can be met in Action: its shot
+  leaves the weapon for the point under the sight, 2 u thick, so a body whose middle is 18 to 23
+  u to the right of the line from the eye takes it (hull 18; the bow and the crossbow, a body
+  48, 96 and 320 u off), and none on the left; and the eye of its picture is 24 u to the right of
+  the body's, so what the picture shows clear may stand before the body. A Classic shot is led
+  to its target by the zone and takes whom it meets.
+
+### 15.2 What is seen
+
+The own bolt is drawn from the weapon in the view (the content's `spawn`, turned with the look)
+in one straight line at one pace to the point under the sight, and on the tested line from there
+(`fx::FromHand`). **Only powder flashes**: the "muzzle flash" of every shot was the bolt's own
+head, a halo 12 u to a side, drawn 16 u before the eye. A weapon with a `firearm` keeps it (the
+musket's cloud, as it was). Any other's bolt is drawn smaller the nearer it is to the eye, under
+320 u: at 1920 by 1080 an arrow's halo is 27 pixels to a side where it was 530.
+
+### 15.3 The sight
+
+One sight for the two styles that aim with the middle of the frame, First Person and Action
+(the page's playtester on a phone, in Action: "I looked for it in the picture for a minute";
+it was two pixels wide whatever the screen). A dot and four arms, bone on a dark edge, drawn at
+the interface's scale: 18 dots across and its edge, 40 pixels at 1920 by 1080, 58 at 2560 by
+1440 and on a phone's glass (three of its pixels to one of the page's).
+The arms stand as far from the dot as the shot may stray (the firearm's cone, 3.4; a bow's
+`spread`), and never nearer than 4 dots. In First Person, under it, for what drops, two short
+marks: where the shot is at twenty metres and at thirty. Classic has a pointer and no sight.
+(`hud_view/sight.rs`; until now the four arms were a firearm's alone.)
+
+### 15.4 The right button
+
+With a firearm that has a scope: the scope, as before. With what shoots and is no firearm (a bow,
+a crossbow, a staff, a wand): **a closer look while it is held**, the frame half as near again in
+0.12 s and the mouse as much slower. It is the picture's alone: the shot is the same shot, and
+nothing of it is on the wire. With a pistol or the knife: nothing, as the root (no iron sights,
+section 8).
+
+### 15.5 What was not hit
+
+Two bolts at the Shield-bearer 24 metres off, "and a bolt that misses says nothing" (the
+playtest's B-47). Now:
+
+- **Where an own bolt meets the world it is seen to**: a breath of dust, thirty pixels across at
+  1080 at the least however far off, and of an arrow or a crossbow's bolt (what pierces) the shaft
+  itself with its feathers, standing the way it flew for twenty seconds. In every style; the client's alone, from
+  the bolt it draws. A bullet has its black mark (10.2). Of another's arrow nothing stays: the
+  wire says that it is gone and not what it met. (On a wall it is weaker than in the ground: the
+  wall cuts the dust in half, and the arrow lies under the sight's own marks until one looks away.)
+- **The sight says what is out of reach.** With a body under it that the shot would not get to
+  (its flight is over before, or it has dropped under the body's feet: `falls_short`), the sight
+  opens: no dot, the arms' ends alone, dim. The crossbow's bolt at a man's feet 24 metres off is
+  such a shot, at his chest it is not.
+- **The way's mark gives way under the sight** in First Person and Action: within 18 dots of it
+  the plate goes and the mark is a third as strong. It stood on the man one aimed at.
+
+### 15.6 The numbers
+
+The film of the playtest, from his own spot (44 u from the dummy's middle, 18 beside the line of
+sight): eight arrows of eight on the dummy before, eight of eight on the Sparring Master after.
+
+The arena's First Person shooters: a preset Soldier of that style with each weapon in its hand
+against the seven presets in their own gear, eight against eight, both sides, six seeds of a
+minute (`gm-bot`, `tests/arena.rs`, `first_person_shooters`; ignored, run by hand). The share of
+the kills it took, the mean of the seven, and its kills in all:
+
+| weapon | before | from the eye, no thickness at all | as built |
+|---|---|---|---|
+| musket | 50% (361) | 42% (224) | 45% (280) |
+| bow | 28% (116) | 27% (72) | 25% (96) |
+| crossbow | 30% (116) | 27% (97) | 29% (141) |
+| wand | 67% (475) | 50% (260) | 63% (396) |
+
+(The spread from seed to seed was not measured: the bow's three points and the crossbow's one may
+be chance. The brain that aims there faces the middle of its enemy from its own eyes, with no lead: the same
+code as in every style.) A line without thickness cost them a third of their kills, so the shot
+is thin only near the eye. What the musket still loses is, by the geometry (it was not measured
+apart), its scatter without the scope: the cone of 3.4 opens from the eye, as the sight shows it,
+and no longer from 20 u before it, a fifteenth of the way at ten metres. With the scope up it has
+none to speak of. Whether its `stand` of 6 degrees should be 5.6 for that is the owner's.
+
+**Rejected.** The bolt from the muzzle with near bodies left out of its way (what is near enough
+to be left out is a number nobody can see); the muzzle's offset closing within the first metres
+(it still leaves beside the line, and a body at arm's length still takes it); the shot without
+drop, so that the dot is right at every distance, or let go as much higher (PLAN.md 4.2 decided
+that what flies drops: the marks say by how much, and the choice is the owner's); a shot with no
+thickness at all (built first: the arena's First Person shooters lost a third of their kills,
+15.6); slimmer hulls for everybody (they are the balance's).
+
+## 16. The lock (2026-12-26)
+
+Josip: "When targeting, make sure it is possible to lock target, by clicking tab and if
+there is an enemy in front of player. Clicking tab again removes the lock. When player is
+locked, it will always face toward the target, similar in dark souls lock. Lock does not
+work in fps mode. Add this as optional setting in the menu, controls".
+
+**The switch.** A box at the foot of the Controls page, "Tab locks on an enemy: the view
+stays on it" (`Settings::target_lock`, `target_lock` in the settings file). The third
+person's two styles show it where there is a Tab; First Person and fingers have none.
+**It is off to begin with** (the director's: a scripted run plays with the settings a new
+file has, and the journey's scripts press `Tab` in the Classic style; switched on for
+everybody it would have turned their camera).
+
+**The action style.** `Tab` (`keys::Action::Lock`, a new row of the table) locks on the
+enemy in front: of the enemies within 30 m, within 45 degrees of the middle of the view
+and in sight, the one nearest the middle; of two as near it, the nearer
+(`lock::in_front`). With nobody there "No enemy in front to lock on." stands over the bar.
+`Tab` again lets go. While it holds, the view comes round to the enemy each frame (a time
+constant of 0.08 s), turn and tilt, aimed from the third person's eye so that the middle
+of the frame, the sight, is on it; the mouse and the arrows of 13.1 do not turn the view.
+The body looks where the view does in this style, so it faces the enemy and goes round it
+sideways. A ring lies under the enemy, as under a Classic target, and the plate top middle
+is its plate. It is let go when it dies or leaves, when the own body dies, when it is
+further than 40 m, when it was out of sight for 5 s (the Classic target's own five
+seconds), and with the zone.
+
+**The Classic style.** Its target is the lock: `Tab` picks as it did (the nearest enemy in
+sight not yet gone through), and with the switch on a `Tab` on a picked one lets it go, so
+the next `Tab` picks the next. While an enemy is picked the camera comes round behind the
+body toward it (the turn only: how far down it looks stays the player's), and the body is
+drawn looking at it and side-stepping round it where it ran facing its way
+(`facing::own_look`'s `free`). A picked body of the own side is not locked on.
+
+**First Person** has no lock.
+
+Where it is: `app/lock.rs` (the rule, the turn, the two tests of them), `look_frame`,
+`game_key_press`, `rpg_cycle`, `menu/controls.rs` (the box and its test,
+`the_lock_has_a_box_on_the_controls_of_the_third_person`). **Not checked at a window with
+an enemy in it**: that takes a zone's stack, which this change did not start; the rule and
+the turn are tested by themselves, the rest was read.
+
+Open: a way to go to the next enemy without letting go (Dark Souls has the right stick);
+whether the lock should be on to begin with; a lesson that tells of it; others see a
+locked Classic body turn as before (its travel), since the wire says nothing of a lock.
+
+## 17. The homing upgrade (2026-12-27)
+
+Josip: "there should be a special upgrade for weapon which makes primary range ability
+homing. It makes that cast or throw or fireing following the target, when tab locked or if
+it was aimed by crossover. Add a toggle of this in menu>settings. I'll later create some
+special quest or craft to get this ability, but for now testing, do a toggle."
+
+**The switch.** A box on the Settings page, "Homing shots" ("Homing shots (for testing)"
+until 2026-12-27, when a third box came into its row)
+(`Settings::homing`, off to begin with, none under fingers), beside the window's. The
+client tells its zone (`FromClient::Homing`, PROTOCOL.md 60, on arrival and when it
+changes) and the zone keeps it on the body (`Player::homing`). It is every player's to
+switch until a quest or a craft gives it: then the zone sets the same flag and the box
+goes.
+
+**What homes.** The bolts of the body's first move (`Kit::primary`), in every style, and
+nothing else: no second move, no skill, no area.
+
+**Whom it follows**, decided as the bolt is let go (`Zone::fire`):
+
+1. the target the shot names (`Input::target`), when it is an enemy in sight: a Classic
+   body's target, and the action style's lock (16), which the client names while the
+   upgrade is on, so the zone leads the bolt at it as it leads a Classic body's;
+2. else the living enemy the look from the eye first meets before the world, within
+   16,384 units: whom the sight was on. In the third person the body's look is the one
+   through the middle of the frame (4.1), so this is the body under the dot.
+
+Nobody of the own side is followed, nor one that nothing hurts (5.2), and with nobody to
+follow the bolt flies as it always did.
+
+**How it flies.** Each tick its velocity turns toward the middle of whom it follows by at
+most 240 degrees a second, the short way round, its pace kept (`gm_core::sim::home`); it
+does not fall while it follows. It follows where the body was at the tick it is stepped
+for, so the steps that catch it up with the shooter's view (PROTOCOL.md 7.4) follow the
+body as the shooter saw it. It goes round no wall: what stands between stops it. When the
+one it follows dies it flies on as a bolt like any other, and falls again.
+
+**What is seen.** The own bolt leaves the hand at once, with the switch on as without it, and
+is one bolt to its end (since 2026-12-27; until then only the zone's was drawn, a round trip
+and the delay of all other bodies later, so that within some 11 m nothing flew). While the
+zone's bolt of the shot is not there to be shown, the drawn one turns by the zone's rule
+(`gm_core::sim::home`) after whom the client takes it to follow: the target the shot names,
+else the enemy its own picture has under the sight; with neither it flies straight. From then
+on it is drawn where the zone's is (`Effects::ride`), and a gap between the two closes at half
+the bolt's pace, so it never jumps. Its end, its impact and the wait of the hit's number for it
+are those of any own bolt (LOOK.md 13.8).
+
+Tests: `gm-core` (the turn: 3.75 degrees a tick at 64, its pace kept, straight back too;
+a crossbow's bolt let go at an enemy 1,500 units off who then runs aside is missed without
+the upgrade and lands with it, at the pace it left with; an ally under the sight is not
+followed), the client (the settings file, the box; one bolt in every frame from the hand to
+its end, without a jump, at delays of 5, 40 and 100 ms each way).
+
+Open: **not played in a zone**; a chain's later stages of the first move do not home;
+with the lock on and the upgrade on, every move of the action style is led at the locked
+one, as a Classic body's is (the zone turns the body to a named target for any move with a
+range); the numbers (240 degrees, no fall) are the director's.

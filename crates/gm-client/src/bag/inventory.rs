@@ -1,10 +1,6 @@
 use super::pack::{Act, BAR, Detail, Pack, PackEvents, SELL, STORE, USE, WEAR};
 use super::*;
 
-/// How long after a stack was used the inventory is asked for again: the use takes its
-/// time in the zone (MODES.md 11.3) and the hub hears of it after.
-const USED_LOOK: Duration = Duration::from_millis(2500);
-
 impl Bag {
     /// The inventory (ITEMS.md 6.1): its own window docked to the right edge (`pack.rs`),
     /// and beside it whatever `beside` draws: my character's window, whose gear takes
@@ -72,7 +68,7 @@ impl Bag {
         dock: Option<f32>,
         beside: Beside<'_, C>,
     ) -> GearEvents {
-        let said = self.said();
+        let said = self.said(Window::Pack);
         let busy: Vec<(i64, &'static str)> =
             self.wants.all().map(|w| (w.item(), w.words())).collect();
         let coming: Vec<(u8, i64)> = PLACE_NAMES
@@ -100,6 +96,7 @@ impl Bag {
                     .map(|(text, ink)| (text.as_str(), *ink == ui::Ink::Bad)),
                 looks,
                 inventory: true,
+                picked: items.get(self.picked).map(|i| i.id),
             },
             dock,
         )
@@ -130,7 +127,7 @@ impl Bag {
                 W::UiInventoryEmpty,
                 W::UiInventoryPick,
             );
-            return nothing.saying(self.said());
+            return nothing.saying(self.said(Window::Pack));
         };
         let on_bar = self.bar_cell(item);
         let sits = match (item.worn, on_bar) {
@@ -149,7 +146,7 @@ impl Bag {
             let action = crate::keys::Action::Item(cell as u8 + 1);
             detail.cap = crate::keys::cap(action, self.hands.style, self.hands.platform);
         }
-        detail.saying(self.said())
+        detail.saying(self.said(Window::Pack))
     }
 
     /// The cell of the bar a stack is set on.
@@ -262,6 +259,40 @@ impl Bag {
 
 /// What a frame of the inventory was asked to do, once its windows are drawn.
 impl Bag {
+    /// The inventory beside a stall's window, which stands at `stall` (the owner,
+    /// 2026-12-26: "At that action, also open the characters inventory"): the same window
+    /// with the same buttons, left of the stall where the frame has the room for both. What
+    /// was bought is worn from it without leaving the stall. Its own button puts it away
+    /// and the stall stays; the gear's window is the inventory's own page's.
+    pub(super) fn beside_stall<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        hub: &dyn HubApi,
+        looks: ItemLooks<'_>,
+        stall: Rect,
+    ) -> BagAction {
+        let Some(right) = super::pack::room_beside(ui, stall).filter(|_| self.show_grid) else {
+            return BagAction::None;
+        };
+        let items: Vec<ItemSummary> = self.items.clone().unwrap_or_default();
+        let picked = items.get(self.picked).cloned();
+        let things: Vec<SlotThing> = items.iter().map(|i| self.cell(i, looks)).collect();
+        let pack = Pack {
+            things: &things,
+            items: &items,
+            sel: picked.as_ref().map(|i| i.id),
+            detail: self.detail_of(picked.as_ref(), &items, looks),
+            quick: self.bar_things(&items, looks),
+            hands: self.hands,
+            acts: self.acts(picked.as_ref(), false),
+        };
+        let (_, events) = pack.frame_at(ui, self.coin, right);
+        match self.after_panels(ui, hub, &items, events, GearEvents::default()) {
+            BagAction::Close | BagAction::Gear => BagAction::None,
+            action => action,
+        }
+    }
+
     fn after_panels<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -274,14 +305,18 @@ impl Bag {
         // when the list arrives, as a list's first row was.)
         let before = self.picked;
         if self.show_grid && !items.is_empty() {
-            self.picked = events
-                .sel
+            self.picked = gear
+                .picked
+                .or(events.sel)
                 .and_then(|id| items.iter().position(|i| i.id == id))
                 .unwrap_or(NONE);
         }
+        if gear.picked.is_some() {
+            ui.focus(&id!("bag.item"));
+        }
         // What was said was said of the thing picked then.
         if self.picked != before {
-            self.notice.clear();
+            self.unsay(Window::Pack);
         }
         let picked = items.get(self.picked).cloned();
         let worn = picked.as_ref().is_some_and(|i| i.worn);
@@ -310,7 +345,6 @@ impl Bag {
             change |= item.cap == 0 && !worn && acts[WEAR].off.is_none();
         }
         if used && let Some(cell) = picked.as_ref().and_then(|i| self.bar_cell(i)) {
-            self.look_again = Some(self.now + USED_LOOK);
             self.notice.clear();
             return BagAction::Use { cell };
         }
@@ -323,7 +357,7 @@ impl Bag {
         }
         if store && let Some(item) = &picked {
             let op = PlayerEcon::StorageDeposit { item: item.id };
-            self.ask(hub, Ask::Change(w(W::UiStorageStored)), op);
+            self.ask(hub, Ask::Change(Window::Pack, w(W::UiStorageStored)), op);
             self.notice.clear();
         }
         if events.storage {
@@ -348,8 +382,9 @@ impl Bag {
             self.want(Want::TakeOff { item }, items);
         }
         self.dropped(items, &events, &gear);
-        // Another page: what is not sent yet is not wanted any more.
-        if self.page != Page::Inventory {
+        // Another page: what is not sent yet is not wanted any more. (A stall has the
+        // inventory beside it: `beside_stall`.)
+        if !matches!(self.page, Page::Inventory | Page::Stall) {
             self.drop_unsent();
             return BagAction::None;
         }

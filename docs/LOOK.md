@@ -254,7 +254,7 @@ carries bone even on a card (`theme::ground_on`).
 
 - wood: `window` (a dark line, a bronze line, a dark bronze line, the lit upper edge),
   `window_bar`, `tab`, `tab_on`, `plate`, `well`, `tooltip` and its pointer `tooltip_tip`
-  (`_right`, `_down`, `_left`), `toast`, `tag`, `tag_ally`, `chip_good`, `chip_bad`, `row_on`;
+  (`_right`, `_down`, `_left`), `toast`, `tag`, `tag_ally`, `tag_foe`, `chip_good`, `chip_bad`, `row_on`;
 - buttons and choices: `button`, `button_hot`, `button_down`, `button_off`, the one lead
   button of a screen `button_lead` (`_hot`, `_down`, `_off`: gold with a darker foot, ink
   words), `focus_ring`, `seg`, `seg_on` (on a card `seg_paper` and `seg_on_paper`: there the
@@ -366,7 +366,9 @@ its row's end free; the body's name after it in small print (`body.<key>.name`);
 row's end the binding's mark, "Unbound" as ink on gold and "Bound" in dim (from the zone's
 `Journey`; a preset, which has no journey, has none); then health, stamina and mana, each
 a `Ui::meter` with its label before it (`HP`, `ST`, `MP`) and its numbers after it in one
-column, never on the fill. Mana shows from the first second.
+column, never on the fill. Mana shows from the first second. A name too long for its place
+in small print ends in dots, here, in the squad's rows and on the one fought (2026-12-25;
+one of 24 letters ran in under "Unbound").
 
 Under it, touching it, the squad's plate: a row a companion with its portrait (28 dots;
 the look it is drawn in: a lent Ironclad's helm, a hired Brute's own face), its name from the table (`companion.<preset>.name`) and its role in a word
@@ -374,7 +376,8 @@ the look it is drawn in: a lent Ironclad's helm, a hired Brute's own face), its 
 thin bar. In a narrow frame a row has no portrait and is one line: what it does at its end,
 the role left out where that needs the room. **No digit stands before a name**: "1
 Ironclad" read as a key. The party's other people follow as rows of the same shape (a
-face while they are here, a name; "Away" for one who is not; no bar: the wire has no whole for a person's health).
+face while they are here, a name; "Away" for one who is not; no bar: the wire has no whole
+for a person's health, and in a narrow frame the row is as high as its name).
 On the record a row says the table's sentence (`squad.row`: "Mender, Healer, heals you").
 
 **What a companion does is what the zone says it does** (2026-12-24, HUD-2). Until then the
@@ -387,8 +390,12 @@ that holds:
 |---|---|
 | its health is 0 | "Down", in red |
 | `Fight(id)` | "fights the Warden", "fights a venomer" (`creature.<key>.a`) |
-| `Heal(id)` | "heals Ironclad", "heals you", "heals itself" |
+| a healer who is mending nobody else, while there is venom on the player | "this one needs the shrine" (2026-12-25: no companion takes it off) |
+| `Heal(id)`: a heal is on its way, or she is finding a clear line for one | "heals Ironclad", "heals you", "heals itself" |
+| `Spent`: somebody is wounded and there is no MP for it, in a fight (v48) | "out of MP, cannot heal" |
+| `Rests`: the same with no fight on (v48) | "sits to get MP back" |
 | `Wait(id)`: it would fight this one and holds back, its commander opens that fight | "waits for your first blow" |
+| `Holds(id)`: the same once that fight is on, whoever struck first (v48) | "holds the line for you" |
 | `Hold`, `Move` | "holding here", "on the way" |
 | `Follow`, within 8 m (once there, until 10) | "at your side" |
 | `Follow`, further | "follows you, 23 m" |
@@ -454,13 +461,18 @@ cell shown; a locked one does nothing.
 The own statuses as chips from the bar's left end, over the key caps: the status's picture
 (20 dots; it brings its own red or green rim), its name from the table (`status.<key>.name`:
 "Slowed"), the whole seconds it still lasts, the stacks as `×2`; a harm's chip in the red
-line and a boon's in the green (`chip_bad`, `chip_good`). A row that would pass the bar's
+line and a boon's in the green (`chip_bad`, `chip_good`). Several of one effect are one chip
+with their number and the time of the longest (2026-12-25, B-51: five "Bleeding" in a row);
+one that does not pass by itself says what takes it off in place of a time ("Venom ×2 to the
+shrine"). A row that would pass the bar's
 right end goes on above.
 
 ### 3.4 Top middle: the one fought
 
 A plate for **a target the player chose** (the Classic style's) **or the body the own hand
-hit or that hit the own body in the last 8 s** (`HudState::fought`; while the own hand is at
+hit or that hit the own body in the last 8 s** (`HudState::fought`, forgotten with all else of
+a zone at the next one's Welcome, where the same number is another body:
+`HudState::in_another_zone` names what stays, which is the character's; while the own hand is at
 one, another's blow does not take the plate); never "the nearest hurt creature", which is
 what was here before. Its face (36 dots, the foe's frame; a wide frame): of what stands
 there, a creature's own, a trader's own, a person's body's (`face_of`; until 2026-12-24 a
@@ -469,6 +481,21 @@ table (`creature.<key>.name`), its health as numbers beside the name and a bar u
 (a creature's whole is the pack's; a stranger's health is not on the wire and has no bar),
 its elements as pictures with the name of a single one, "Weak to" and (a wide frame) "Shrugs
 off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word.
+
+**What ails it** (2026-12-26). Josip: "When character attacks enemy and puts debuff. I want
+to see that on or below or above his health bar, with duration and quick description".
+Under a foe's health stand the harmful statuses the zone says it has (`RenderEntity::status`),
+three at the most, in small print: the status's name, the time left, and what it does to
+it in a few words (`status.<key>.foe`, the table's line said of an enemy: "Burning 4 s ·
+Fire damage every second."), wrapped to two rows. **The time is the own hand's**: the zone
+sends that a body has a status, not for how long, so the client keeps, for every body the
+own hand hits, the harmful statuses its kit's moves put on whom they strike and the
+longest any of them lasts (`kit_puts`, `HudState::put`), and counts down from the blow. A
+status of somebody else's, or one whose time is over while the zone still says it is
+there, is told without a time; a boon is not told. The plate is as much higher. Under
+fingers there is none of it: the banner hangs under the plate there. Open: the time is
+the kit's longest, not the move's that struck (the zone's word of a blow does not name
+the move), and no status's layers are told.
 
 **One who is no foe** (3.7) is told and not weighed: the bronze frame, no elements and no
 "Weak to", and under the name what it is: what a townsman does (`person.<role>.line`), a
@@ -481,68 +508,118 @@ not written yet. One that cannot be hurt has no health there or over its head.
 On `paper`, 200 dots wide, as high as its content (measured by `tracker_height`, which a
 debug build holds to what is drawn; not by `Ui::dry_run`, which compiles the toolkit's
 drawing again for the canvas that draws nothing): the stage's name in the
-title face and "Stage n of N" (counted from `journey.toml`); the task (`stage.<key>.do`, with
+title face and "Stage n of N" (counted from `journey.toml`; on a row of its own under the one
+name too long to share, "The Antechamber", which until 2026-12-25 was set in another face
+instead); the task (`stage.<key>.do`, with
 the place before it when it is done elsewhere); during the stage's own fight **the own
 part** (below); "Earns" with the picture and the table's line (`stage.<key>.gives`, the
 ability it opens for this body and this weapon filled in; the cell's name alone where that
-is not known yet; no such row where the line is empty: nothing is earned at the arrival, what
+is not known yet; no picture where it is coin or the way on; no such row where the line is empty: nothing is earned at the arrival, what
 one has one came with); under a rule, where the objective is and how far in metres, or "Here",
-and the journey map's key. The stage is the first of the journey whose trial the zone's
+and the journey map's key. While a window stands over any of it the paper is not drawn (its
+last line looked out from under the inventory's edge until 2026-12-25), and keeps its place:
+what hangs under it, a toast, a finger's *Menu*, does not move. Under a card on paper, which
+dims the whole frame, it stays. The stage is the first of the journey whose trial the zone's
 `Journey` does not hold (`ContentPack::current_stage`); before the zone has said, the stage
-the kit's locks point at, as the old line read them. After the last stage: `stage.after`.
+the kit's locks point at, as the old line read them. After the last stage the paper goes on with
+the steps of `[[after]]` (`hud_view/after.rs`; START.md 5, since 2026-12-25), and past those
+says `stage.after.do`.
 The first stage (`arrival`: strike a dummy) is taken as done once the own hand has landed a
-blow in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
+blow on a dummy in this sitting, whatever the zone has said: the blow is its whole rule, and a zone
 without the ladder (before J4) never says it.
 
-**The own part** (START.md 5; as it is since 2026-12-24, package J17). Only while the
+**The own part** (START.md 5; as it is since 2026-12-25, package J18). Only while the
 stage's own fight is on, and **the zone's word alone** (`FromZone::Part`, held in
-`HudState::part`; the client counts nothing). Two states (`ShareFacts`):
+`HudState::part`; the client counts nothing). Four states (`ShareFacts`):
 
 - Nothing of the player's counts yet: one sentence, no number and no bar, of what would
   count for the body he is (`TakingPart::role`): a tank reads "Strike, or take their blows
   on your guard, and the fight is yours", a healer of his wounded, the others of their own blows.
-- It counts: "Your part 31%" with a bar of it, and the sentence that says so by what most
-  of the part is made of: his blows, the blows he takes, his healing, his help. A part that counts is
-  never "0%" (1% is the least shown). In the Antechamber, while the wash is owed, the
-  sentence is the shrine's.
+- Something does, and not enough: how far he is, by the way he is nearest to (`Own::by`). By
+  the share: "Your part 4%", a bar of the whole with a mark where the stage is his, "A tenth
+  makes it yours."; by his acts: "5 of 8", a bar of those, "8 make it yours."
+- Enough so far, by his share alone: "Enough so far. Stay in the fight." A share falls again as
+  his squad works on (100% after his first blow, 3% at the end of a fight he left): it is no
+  promise.
+- It is his whatever comes, by his acts: "Your part 31%" with its bar, and the sentence that says so by the one or two
+  things most of the part is made of ("you healed your side and took their blows"); or, by his
+  acts, "You healed 9 times. That makes it yours." In the Antechamber, while there is venom on
+  him, the sentence is the shrine's.
 
-The sentences are `gm_words::part`'s, which the zone and the result card say too. **What the
-trial asks is never drawn**: no number and no mark on the bar. Between fights nothing is
-said of a part. Once the Antechamber's fight is won and the wash is left (`over`), the task
+A part is never rounded up to what is asked (9.9 is "9%"), and one that is not nothing is 1% at
+the least. The sentences are `gm_words::part`'s, which the zone and the result card say too.
+(For a day what the trial asks was never drawn, and a player had a green tick at 3%: B-7,
+B-25.) Between fights nothing is said of a part. Once the Antechamber's fight is won and the wash is left (`over`), the task
 is `stage.antechamber.do_2` and the way leads to the nearest shrine.
 Until then the tracker drew the threshold ("0% of your party's work, or the last blow, makes
 it yours") under the part of the *last* verdict, which stood there until the zone was left:
 the review build's player read it through the whole of the Warden's fight. The client had no
 arm for `FromZone::Part` at all.
 
-**What stands in the way** (2026-12-24; START.md 5, "In order"; `hud_view/order.rs`). Under the
-task, in the red ink, a line each while it is true: in the room of its own stage while that room's
-enemies are on their way back for it, "Its enemies are back in 4 s.", counted down here from the
-zone's one word (`Returning`); within 3 m of a room that is shut to this character, "The Hall is
-shut to you until the Gate is yours.". One who ran through the empty room to its door reads both. Both are said once as a toast as well: the first when
-the body comes up against the edge, the second when it begins ("The Hall is empty. Its enemies come
-back for you."; to the others in the room "The enemies of the Hall come back for Ana.").
-**The edge itself is drawn** (`fx::ward`): a pale blue sheet on the faces of the shut room's box
-the body stands before, from 8 m off, brightest where the body would meet it, 6 m to either side
-and 4 m up, faintly moving. It is depth-tested, so of a box as wide as its room only the opening
-shows. Nobody else sees it. Rejected: the wall unseen (the owner's first question would be what
-stopped him); a door model (the map's, and one state for everybody).
+**The shrine at work** (2026-12-25, B-11; `app/shrine.rs`): while there is venom on the own body
+the water in the map's bowls (`shrine_bowl`, by a `gm_shrine`) shines and motes rise off it;
+when the venom goes, a ring of that light climbs the body and what was in him goes up off him,
+green and then clear, for the second the zone keeps the stage's card back. Drawn of what a
+fire and a blast are drawn of (`fx.rs`), every frame, kept nowhere.
+
+**What stands in the way** (2026-12-26; START.md 5, "Doors"; `hud_view/doors.rs`). While a shut
+door lies before the room of one's own stage, that door is the task and the mark of the way
+stands on it: "The door to the Hall is locked. Its key lies in the Gate's chest." while that
+room's guards stand; "Open the chest." with the mark on the chest once they are down; "Open the
+door to the Hall." once the raid holds the key. Which door it is follows from the journey (the
+first shut one whose room is an earlier stage's), not from the map. One whose journey is walked
+is shown the two that can be done and is sent to no fight. The washing of the venom goes before
+all of it.
+
+**The raid's key** is a chip under the task: its picture (24 dots; `fixture/key_brass`,
+`fixture/key_skull`, baked from the models: CONTENT.md 5.3), its name, and "the raid's". It
+lands in gold for half a second, on the first frame the HUD is drawn with it (after a scene, for
+who watched one), and goes over a third of a second with its door. Under it, in the red ink, the
+clock from the Warden's fall: "The Dungeon closes in 2:41."
+
+**Until 2026-12-25** a room was shut to one body, and its edge was drawn to him alone as a pale
+sheet (`fx::ward`) with "The Hall is shut to you until the Gate is yours." under the task. The
+owner asked for real doors in its place; the sheet has no caller and goes with the rest of that
+line.
 
 **The way.** The objective's place is the map's `gm_goal` of the stage's key, else `to:<the
 stage's zone>` (`Bsp::goals`, read once a map: `HudMarks`). While it is in the frame: the
 skin's `waypoint` over it and a plate with the place and the metres. While it is not: a
 plate at the edge of the side it is on, with a chevron (behind the camera: the side it is
-on). Nothing within three metres. (The third place START.md 5 names, the first creature of
+on). Nothing where it is **here**, and the tracker, the journey's map and my character's window
+say "Here" by the same answer (`GoalFacts::here`): where `E` is pressed at it (a door or a chest,
+the altar, the shrine, the forge, a way out) from where `E` works, by the rule the prompt itself
+goes by; at a place, within three metres. (Until 2026-12-27 it was three metres of the mark for
+all of them. A door answers from 72 units of its middle, and the marks of the altar and of the
+town's ways out stand a step beside the thing: there it said "Here", and `E` did nothing.) (The
+third place START.md 5 names, the first creature of
 the stage's encounter, a client cannot find: the zone does not say which creature is of
 which encounter.) `HudState::way_to` holds a stage whose way was asked for (`App::lead_to`,
 CLIENT.md 4.5.2): the tracker and the way are then that stage's until it is passed. Since
 2026-12-24 the screens ask it for the present stage only, which clears it. The tracker's
 paper opens the journey's map under a finger, and under the Classic style's free pointer.
 
+**The way is a man where the stage is one** (2026-12-25, YARD-2). A stage whose trial names a
+creature (`TrialDef::creature`: the Yard's Sparring Master) has its mark over the head of the
+nearest of them in sight, and over the one who teaches the own body while he does, with his name
+on the plate; the map's `gm_goal` only until one is in sight. (Three men of one name stood in
+one picture and the mark hung in the air between two of them.)
+
+**The teacher** (2026-12-25; START.md 5; `hud_view/teacher.rs`). What the Sparring Master says
+stands on paper over his head (`hud_speech`): what he asks for until it is done, anything else
+for five seconds, and it is a line of the chat's log. It lies over his name's plate, clear of the
+plates that stand still, and the names keep off it. While his round is on the tracker's task is
+the round's, in the keys of the hands ("Turn one of his blows: hold X when he swings."), and in
+place of the own part, which is the whole in a fight that is one's own alone, "Round 2 of 3". Why
+a guard failed floats up over the own head as a hurt does, in the same face: "Early", "Late",
+"Mid-swing", "Face him" (in the first person under the aim). No sound is new.
+
 ### 3.6 Kept, and not the HUD's
 
-The hurt edge, the aim's dot, the combo's count, the gun's crosshair, scope and magazine
-(13, MODES.md 3.8; the magazine on a plate bottom right with "Reloading" beside it). The
+The hurt edge, the sight of First Person and Action (MODES.md 15.3; none in the Classic style),
+the combo's count, the gun's scope and magazine (13, MODES.md 3.8; the magazine on a plate
+bottom right with "Reloading" beside it, and under fingers, whose buttons that corner is, at
+the end of the row over the bar). The
 zone's lines, the prompt at a usable thing, banners, cards and the corner's plates are
 `notice.rs`'s (CLIENT.md): the HUD keeps their places clear. The corner is a plate with its keys as key caps,
 what stands in reach is the prompt lane's, and the chat log has a plate (CLIENT.md 4.7).
@@ -564,15 +641,26 @@ the plate whoever it was, so the smith had the red rule of an enemy, and a stran
 had the red frame.)
 
 **A name does not go under a plate.** The HUD's plates that stand still (the own body's, the
-squad's, the one fought's, the tracker, the bar, the magazine's, a finger's buttons) and what the
-screens laid over the HUD in the frame before (what the game says, the chat's log) are listed
+squad's, the statuses' chips, the one fought's, the tracker, the bar, the magazine's, a finger's
+buttons) and what the
+screens laid over the HUD in the frame before (what the game says, the chat's log, the windows) are listed
 before the first name is placed (`clear.rs`, `plates`). A name whose head is behind one of them is
 moved off it by the least that will do (it stops at the plate's edge), and one that would have to
 go further than 60 dots is not drawn: the plate it would lie under names who is fought, and the
 body is still there to see. The way's mark and its words move as one, up to 110 dots; behind
 that they are the plate at the frame's edge, which itself stands beside whatever is at that
-edge: a finger's *Menu* and *Sit*, a toast, a long squad; the names keep clear of that one too. The numbers in the air are not moved:
+edge: a finger's *Menu* and *Sit*, a toast, a long squad (and is not drawn where a window leaves
+it no place); the names keep clear of that one too. The numbers in the air are not moved:
 they last a second and belong to a wound.
+
+**A phone's frame has a few names, not all of them** (2026-12-25; a finger's frame under 950 dots wide, `few_tags`). It is
+780 dots across where a desk's is 960 and more, and the playtest's picture of the Yard was ten
+plates at once, each five times as wide as the dummy it named. There the one picked has its name,
+however far it is, and of the rest the three nearest within eight metres; in the small face as it
+is (every other small print under fingers is in the text's), without the element's picture, which
+the plate of the one fought tells. A name that finds no room over its head is left out: moved
+beside it or under it, as a desk's is, it lay on the body it named. And the way's mark stands
+without its words: the tracker says where and how far, a hand's breadth away.
 
 ## 4. The screens as grids
 
@@ -630,6 +718,14 @@ own come with the stage it will stand on). *Why it is dated:* from Phase 14 unti
 day the body was turned by 180 degrees, its back to the camera; the grey mannequin has no
 face, so nobody saw it until the bodies got heads on 2026-10-23.
 
+**Before the game it sways** (2026-12-25; creation and the characters, CLIENT.md 4.2; the
+equipment window's body turns as above). Whoever took his time over the texts looked at a
+cloak. It goes between 28 and -20 degrees, to and fro once in 14 s (`SWAY`, `SWAY_S`), and
+shows its back only to a drag, which takes over and stays, as before. Until a body's own
+model is here (a browser fetches it) nobody stands there (`Content::look_to_come`): what
+stands in for its frame is somebody else (a Huntress on the list of characters was the
+Soldier with her bow).
+
 ## 6. Props in hands
 
 ### 6.1 What is held
@@ -682,26 +778,114 @@ zone is not told what it wears. None of them is ever sheathed.
 
 A prop `.gmm` (CONTENT.md 4) has every vertex on bone 0 with weight 255. It is drawn by the
 character pipeline unchanged: one more `CharacterDraw` with a uniform block of the usual
-layout (24 matrices, scale, tint, light: MODELS.md 9) in which matrix 0 is **the wearer's
+layout (54 matrices, scale, tint, light: MODELS.md 9) in which matrix 0 is **the wearer's
 skinning matrix of `prop_r` times the translation to that bone's pivot times the grip**
 (MODELS.md 2: `prop_r` follows `hand_r`; `gm_model::pose::prop_attach`) and the other
-twenty-three are unused, the prop's own position
+fifty-three are unused, the prop's own position
 scale, the material `tint` of the item's core (CONTENT.md 3; white for a bare prop) and the
 wearer's light. A custom avatar that carries a `prop_r` bone places the grip where its hand is; one
 that does not gets the frame's pivot. The prop is in the model cache like any model, keyed by
 the manifest's hash for its file; a prop not yet loaded is not drawn (never a stand-in: an
 empty hand is correct for a moment).
 
+**On the palm, and the hand closed on it** (2026-12-27, MODELS.md 9.2): the pivot is inside
+the hand, so a haft is moved out of it to lie on the palm (`hand::Hands::attach`, whose `seat`
+is the one place that knows how deep the palm is), and the fingers close round it, whatever
+the body and the haft. Until then the haft ran through the flesh between four straight
+fingers.
+
 **The grip** (`gm_model::pose::grip_right`): a prop is held **in the fist, across the
 forearm**, not as the arm's continuation. Its business end (+X of hand space) points ahead
 of a hanging arm and is tipped 12° towards the elbow, so a sword at rest is level with its
 tip a little raised; its edge follows the knuckles. (v1 laid the blade on along the arm:
 a sword pointing at the ground like a walking stick. The director, playing it: "it should
-be perpendicular to the arm, like held in hand": 11.4.) What is not swung is laid
-otherwise by its row's `fit` (CONTENT.md 3.1), a turn about glTF's Y: the **crossbow**,
-the **musket** and the **spear** lie along the arm (carried muzzle or point down, levelled
-when the arm is raised: a thrust), the **staff** stands 20° nearer upright than a blade, and
-the **bow** takes the plain hold so that it stands upright when the arm is raised to aim.
+be perpendicular to the arm, like held in hand": 11.4.)
+
+**A grip for each weapon** (2026-12-27; the director: "many weapons are improperly held,
+not grabbed by hand and moving through head when running ... fix this properly ...
+something reusable, must work perfectly, fit all bodies, fit different weapons"). Until
+that day there was the one grip, and a turn in an item's `fit` laid what is not swung
+some other way (a spear, a crossbow and a musket along the arm, in open palms; a staff 20°
+off). Now:
+
+- **Every prop's model is in one convention** (CONTENT.md 3.1): the grip at the origin,
+  the haft along +X towards the business end, the edge towards +Y, the flat across Z. A
+  file that comes otherwise is brought into it by its prop's own row, and the build
+  refuses a prop that is off it.
+- **`assets/content/grips.toml`** is the table (`gm_content::grips`, carried to every
+  client in `clips.gmk` as `gm_model::grip::Grip` rows, one a prop). **A hold's row**
+  says how the convention's axes lie in the fist (`turn` about the palm's normal, `roll`
+  about the haft: a haft runs through the fist, a gun's bore along the knuckles over the
+  fist that holds its stock), which hand is the weapon's own (a **bow is the left
+  hand's**, the right draws), in which states of a clip the second hand is on the haft,
+  and the hold's **stance**. **A prop's row** says only what is that prop's own: where
+  the palm sits along its haft, the haft's radius there (what the fist closes round),
+  the second hand's point and the radius there. Every prop of a hold has a row; a body
+  has none.
+- **A stance** is where a hold's weapon is while nothing is done with it: one a hold,
+  laid over the arms **whatever the legs play** (standing, walking, running, in the air,
+  dashing: any stride that exists or comes later), so no hold needs an idle or a run of
+  its own. The palm's place is measured from the shoulder of the arm that holds in
+  lengths of that arm, the weapon's direction in the body's own frame (where it faces and
+  its up, not its trunk's, which leans and turns in a stride: what stands upright stays
+  upright), and the arm is bent to it on each body (`gm_model::grip::carry`). What is
+  held in two hands is the body's and not one arm's: its place is measured from the
+  middle of the two shoulders. A body broader than the ordinary holds what it carries
+  further out by as much as its trunk stands out of its skeleton (`grip::Hull`,
+  measured on its own mesh when it is loaded: a plated chest, a pair of pauldrons), so
+  the same numbers serve a girl and the Warden. A blade is low at the ready; a great
+  weapon is at the port, across before the body in both hands, its head beyond the left
+  shoulder; a spear is at the low port; a staff stands upright at the side in one hand;
+  a bow is low at the left side, its limbs fore and aft; a long gun is at the hip in
+  both hands, the trunk turned; a pistol is before the chest; a shield is before the
+  left side. A hold has a second
+  stance in the same terms, its **guard**, held in the guard and the parry: a blade
+  across before the chest, a haft as a bar across the body in both hands, a shield
+  raised, a bow upright before its shoulder; while the off hand holds something the
+  guard is that hand's, and the other keeps the clip's arm. Where a stance is of two
+  hands and the second cannot reach with the shoulders as they stand (a broad body, short
+  arms), the trunk is turned, the other shoulder brought forward, until it can. A look's
+  own row (a smith's folded arms) and an ability's are not overlaid. The stances and what they
+  cure are in the table below.
+- **The second hand** (EQUIPMENT.md 5.3) is brought to its point on the haft by its own
+  reach, on the pose that is drawn, in every frame (`gm_model::grip::second_hand`): in
+  the stance, and in the wind-up, the blow, the recovery and the guard of what is held in
+  two.
+- **Drawn through one function**: `Grip::attach` (the skinning matrix of the hand's prop
+  bone, the translation to its pivot, the fist's grip above, the row's lay, and out of
+  the palm's flesh by the seat of a haft of the row's radius: `hand::Hands::seat`,
+  MODELS.md 9.2) for the world's bodies, the screens before the game and the paperdoll,
+  which are the same road (`Avatars::push`), for the grip sheet and the fitting room.
+  The seat enters the grips in one place, `grip::Rig::seat`, which the attachment and the
+  second hand's reach both go through. The fingers close round the row's radius
+  (`InHand::of` and `InHand::both` in the client: the first hand's at the palm, the
+  second's at its point while it is on the haft; a bow in the left hand). What hangs
+  from the arm (a shield, a book) has no haft and no seat.
+- **On the back** (6.7) a prop lies by the sheath's own lay; a row may turn it there
+  (`back`): the crossbow and the two staves lie as they lay before their models were
+  brought into the convention.
+
+| Hold (props) | In the fist | Its stance | The fault of 25 December it cures |
+|---|---|---|---|
+| blade (sword, katana, axe, mace, hammer, practice sword) | the haft through the fist, the edge to the knuckles (the axe's bit was to the wrist: its model is turned) | low at the ready before the hip, the point forward and up | "the sword upright behind an open palm": the forearm is not raised any more; the open palm is the hands' own package |
+| dagger | as a blade | low at the side, the point forward | |
+| wand | as a blade | before the hip on the move; standing, its bearer's own idle | |
+| heavy (greatsword, claymore, greataxe, warhammer, scythe, maul) | as a blade; the second hand above the first on a haft, below it on a hilt | at the port: across before the body in both hands, the right at the hip, the head beyond the left shoulder and no higher, its flat to the front | "the double head end-on to the viewer": its flat faces the viewer; "the left hand flat against the chest, not on it": on the haft |
+| spear | through the fist as every haft (it lay along the arm in open palms), held in its rear third | the low port: the right hand before the hip, the point forward, up and across, both hands on. (Its thrust is one hand's: the clip is a punch, and a second hand brought to the shaft in it took the shaft through the trunk; a thrust of two hands wants a clip of its own) | "both hands open beside the shaft, the shaft across the face": in the fists, below the face |
+| staff (staff, thorn staff) | through the fist (it stood 20 degrees off: the staff's clips' hand keys took the turn) | upright at the right side in one hand, its head beside and above the head | "its head stands beside or before the face": beside, an arm's breadth out |
+| bow | the left hand's, its string to the wrist's side | low at the left side, the limbs fore and aft, the string up | "its lower limb and the string go through the thigh and the boot": clear of the leg |
+| gun (crossbow, musket) | the crossbow's handle in the fist under the bore; the musket's stock through the fist behind its lock; the second hand under the fore-end | at the hip in both hands, the bore forward, the trunk turned, also while it is shot | "the crossbow before the eyes", "the stock ends in two open palms" |
+| pistol | its handle in the fist, the bore over the knuckles | before the chest, level, also while it is shot | |
+| shield (shield, buckler, tower shield) | the left grip | before the left side, its face forward | |
+| focus (the book) | the left grip | before the left hip on the move; standing, its bearer's own idle | |
+
+A test draws every prop of a hold on every body of the bundle through every stride
+(standing, walking, jogging, sprinting, in the air, dashing) and in its guard and its
+parry, standing and striding, and finds the line of its haft outside the body's head (a ball round the head's own vertices, and two units) and
+outside its trunk (`gm_model::grip`'s tests). What it does not look at: an arm or a leg
+(a tower shield before a running knee), the breadth of a head off the haft's line (an
+axe's blade), and any frame of an attack or a cast: those are the clips' own (a cast
+with a shield on the arm still lifts the shield overhead, as before).
 
 The animation set gains one thing: in the **cast** stance the arms are raised from where
 they hang (a turn about the shoulders' axis) instead of swept round from the T-pose, so
@@ -714,6 +898,28 @@ musket's the same.) A long gun in one hand is a compromise until a two-handed ho
 (its muzzle is near the ground at rest and a little high when levelled).
 `gm-tools content look KEY --out x.png` draws the mannequin holding a prop in nine stances
 from the front and from its right: the fitting room on paper (CONTENT.md 9).
+
+**The grip sheet and its count** (2026-12-27; the director: weapons "not grabbed by hand and
+moving through head when running and such"). `gm-tools content grips --out DIR` draws every
+weapon in the hands of every body of `bodies.toml`: idle, guard, the wind-up, the strike and
+the recovery of its primary, four moments of a run, and at rest; from the front, the side and
+behind, at 1920 x 1080 (`--close`: the holding hand near; `--back`: on the back). The bodies
+are the bundle's and move by the client's own road (`Animator::advance_motion` with the set's
+rows, `rest::Rest`, the attaches above), so what is wrong there is wrong in the game. Beside
+the sheets it writes `counts.tsv`, a line for each body, weapon and stance (the drawn ones, a
+walk, every ability of the weapon, its primary while running, the reload, the back), of 60
+frames a second: in how many the weapon is **more than 3 cm under the skin** of the head or of
+the trunk, and in how many a hand that should be on it is not, the pivot in the middle of the
+palm (`prop_r`, `prop_l`) **more than 6 cm** from the middle of the haft. Nothing in it names a
+body or a weapon: the bodies are the table's, the weapons those of `[holds]` and of the
+templates, what stands beside a shield is what a body starts with, and which weapons want the
+second hand is said by the content (a hold whose idle row is a `carry`: always but at rest and
+in a reload; another with `held = "two"`: in its hold's guard and in a blow). It does not see
+whether fingers close, and takes a quiver for part of the trunk.
+
+**The ceilings.** A test (`gm-tools`, `grips::tests`) holds the count, weapon by weapon, under
+what it was on the day it was made, and a weapon without a line there to nothing at all: lower
+the numbers when a grip is mended, never raise them.
 
 ### 6.4 The view model (first person)
 
@@ -728,13 +934,15 @@ pressed against (the near plane is 4 units); a pass of its own is written down f
 15 with `fit_view` per template, which the manifest already carries. Third person shows
 the prop in the hand as everybody sees it.
 
-**The view fit** (2026-10-07, 13.10): a prop laid along the arm by its `fit` (the
-crossbow, the musket: 6.3) lay across the view, its muzzle to the left of the look. A
-template's `fit_view` (CONTENT.md 3.1) is a second fit in the same terms, applied to the
-built prop in the view only (`gm_model::pose::view_fit`: the same matrix in model space,
-after the attach): the crossbow and the musket are turned back by their 100° and 88°, the
-pistol by its 88° and brought 0.3 m nearer the eye, a short thing. A prop no template
-fits is drawn as built.
+**The view fit** (2026-10-07, 13.10): a template's `fit_view` (CONTENT.md 3.1) is a fit
+applied to the built prop in the view only (`gm_model::pose::view_fit`: the same matrix
+in model space, after the attach). Since 2026-12-27 every prop is built in the props'
+convention (6.3), its haft along the look as it comes, so nothing is turned back any more
+(until then the crossbow, the musket and the pistol, which their `fit` laid along the arm,
+were turned back by their 100° and 88°); what is aimed has its sights to the edge's side
+in the convention and is rolled a quarter to have them up in the view, the crossbow is a
+little lower and further out, the pistol 0.3 m nearer the eye, a short thing. A prop no
+template fits is drawn as built.
 
 **The hand in the gun mode** (MODES.md 3.7): the view model is the weapon switched to,
 `1 2 3`, read from the own mover and the manifest (the ability in hand, its `prop`) the
@@ -757,9 +965,10 @@ more appropriate" (MATRIX.md 16). A body holds a second prop in its **left hand*
 `prop` of its build's **guard** ability (CONTENT.md 3.1; `shield_wall` holds `shield`), else
 nothing; a worn item does not reach the off hand yet (a shield item is a template with
 `held = "left"` for a later phase). On the wire it is **`Look.off`** (protocol v17, section
-29 there), chosen by the zone with `held` and sent in the same `Look`; a gun build's is
-`NONE`. It is drawn as `held` is (6.3), by the wearer's skinning matrix of **`prop_l`** at
-that bone's pivot times **the left grip** (`gm_model::pose::grip_left`, `prop_attach_left`):
+29 there), chosen by the zone with `held` and sent in the same `Look` (First Person's:
+below). It is drawn as `held` is (6.3), by the wearer's skinning matrix of **`prop_l`** at
+that bone's pivot times **the left grip** (`gm_model::pose::grip_left`, `prop_attach_left`;
+since 2026-12-27 through its prop's row, 6.3: `Grip::attach`):
 the right grip mirrored through the body's plane, which is not a rotation, so it is the
 right grip turned half round about the business end instead; a shield's face (+Z of its
 model, the back of the fist's side) then stands out of the back of the hand, and the
@@ -769,12 +978,20 @@ front. The fitting room draws it: `gm-tools content look shield --left`.
 **Worn there** (2026-10-13, ITEMS.md 2): the item worn in the off hand, its template's
 `model` as the right hand's does (a shield, a second sword), else `NONE` (6.1: the guard's
 prop went with the primary's the same day; a shield wall raises a shield when one is
-worn); a gun build's stays `NONE`. The zone reads it from the reading's second template.
+worn). The zone reads it from the reading's second template.
+
+**In First Person too** (2026-12-27; until then a gun build's was `NONE`, and its helm, its
+jerkin and its trousers were told to nobody either): what is worn is seen in every control
+style, and only `held` is of the style's own making (6.4). The left hand is empty while what
+is in the right needs both: a long gun (a firearm that is the primary), or a weapon whose
+template says `held = "two"` (the bow, the staff); and while the pistol worn there is the
+weapon in hand (`gm_content::worn::left_beside`).
 
 ### 6.6 The armour overlay (2026-10-13)
 
 (Three body places since 2026-10-14, EQUIPMENT.md 10.8: the chest, the head, the legs;
-`Look.worn` is three.)
+`Look.worn` is three.) It is seen in every control style, First Person's bodies as well
+(6.5).
 
 The director: "We need mechanism to not only equip sword, but also armor so it's visible
 ... weapon is separate model and equipable", and the games he named do it the way every
@@ -830,12 +1047,20 @@ until the bodies' looks of 2026-10-23)
 (`Content::patch`, `armour/<model>_<avatar>.gmp`) into the avatars' registry
 (`Avatars::add_patch`), and `Body.patches` carries the ids, one a place, beside
 `Body.worn`. A body drawn as that official avatar is drawn as the **composite** of its
-atlas and its patches (`Avatars::dressed`): the avatar's BC1 chain, kept on the CPU
-(`keep_body`), copied, the patches laid in (`gm_model::patch::composite`, the legs first
-and the chest last so the jerkin's hem lies over the waistband), uploaded as a slot of its
-own that shares the body's buffers (`Characters::add_composite`), one composite per body
-and outfit, made one a frame at the end of the frame, the body in its plain atlas until
-then, forgotten after 900 frames unworn. One draw, one texture, and no clipping: the
+atlas and its patches (`Avatars::dressed`): the avatar's BC1 chain, read for it
+(`Content::atlas`, `Avatars::keep_atlas`), copied, the patches laid in
+(`gm_model::patch::composite`, the legs first and the chest last so the jerkin's hem
+lies over the waistband), uploaded as a slot of its own that shares the body's buffers
+(`Characters::add_composite`), one composite per body and outfit, made one a frame at
+the end of the frame, the body in its plain atlas until then, forgotten after 900 frames
+unworn. **The atlas is on the CPU only while outfits are made from it** (2026-12-27):
+0.7 MB a body, read from the bundle again (a browser: from its own cache) for a body's
+first patch, one file a frame and composed in a later one, and let go 900 frames after
+the last outfit made from it. Every look comes to the GPU by one function on both roads,
+the disk's and the browser's (`Avatars::add_body`, called by `Content` alone), which
+also knows its key and whether it is a thing (`rigid`); until then the browser's road
+kept neither, and in a browser no jerkin was ever seen on a body. `check-look.sh`
+dresses its character and looks for it. One draw, one texture, and no clipping: the
 cloth is the skin. A player's own model wears a patch unseen (it was not baked for that
 atlas), as PLAN.md 3.1 has it: the look is decoupled from the function, the class is in
 the gait and the ring. The mannequin wears it unseen too. The fitting room of a patch is
@@ -1176,6 +1401,11 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 
 ### 13.2 What is drawn (`fx::Effects`)
 
+(Since 2026-12-24 the rows of this table that are an ability's, the wedge, the slash, the
+bolt, the area with its burst and the spark, are drawn by the recipes of the verbs, 13.14:
+the table is what those recipes draw, unchanged to the bit. The light on a struck body, the
+numbers, the bullet's mark and the rings stay code.)
+
 | When | What |
 |---|---|
 | a body winds up a swing | **the wedge on the floor** at its feet: outline, a faint fill, and a brighter fill running out to the reach as the windup runs out |
@@ -1193,7 +1423,8 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 Colours: the own swing warm white, a friend's blue, anybody else's orange-red.
 
 **When the zone's words are shown** (2026-12-24, FEEL.md 3.5). What the zone says of a blow
-or a healing is kept with the newest snapshot tick at its arrival and shown, spark, light
+or a healing is kept with the zone's tick as reckoned at its arrival (FEEL.md 3.5, since
+2026-12-25) and shown, spark, light
 and number together, by the first frame whose render tick has reached that tick, a blow
 of another's hand no sooner than its striker's drawn strike: on the drawn blow, once. The
 own hand's is shown as its word comes, a bolt's when the drawn bolt gets there (13.8). A
@@ -1237,7 +1468,7 @@ of its health where the frame knows the health and its whole (the squad's, a cre
 The cube over the head is gone.
 
 **2026-12-24 (UI-06, `hud_view/world.rs`).** A name is small print in bone on a plate
-(`tag`; the own side's in the blue line, `tag_ally`): the side is the plate's line and the
+(`tag`; the own side's in the blue line, `tag_ally`; since 2026-12-25 a foe's in the red line, `tag_foe`): the side is the plate's line and the
 ring at the feet, not the colour of the words. Before the name: the picture of the body's
 element where it has one. Under it the health, where known. The name is the table's for a
 creature and a townsman (`creature.<key>.name`, `person.<role>.name`) and for a companion
@@ -1256,6 +1487,8 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
   a chevron of the way its arm points as the frame sees it (left, right, away, back). The
   boards of one post stack. In sight: nothing in the ray's way but what stands within 40 u
   of the board itself (its own post).
+- **The practice ground's racks** (2026-12-25, CLIENT.md 4.5.3) have their name over them the same
+  way, "Weapon Rack", from thirty metres: racks side by side have one, over their middle.
 - **Rings by shape** (`fx::side_ring`, START.md 7.1: colour is never the only sign): the own
   body one whole gold line, a companion of the own squad a dashed blue one, the body whose
   plate the HUD shows (3.4) two red lines; drawn outside the ring of the body's elements
@@ -1516,7 +1749,9 @@ offset all along. Now the streak is never longer than the bolt has flown since i
 first seen (`Effects::bolts`, by the entity's id; the own tracer from where it was let
 go), so it starts as a head at the hand and grows a tail. The own tracer also leaves from
 where the zone will spawn the bolt (`Origin::Weapon`'s offset in the body's yaw frame, as
-`resolve_origin`), not from a point in front of the eye.
+`resolve_origin`), not from a point in front of the eye. (In First Person the zone lets it go
+from the eye since 2026-12-25, and it is drawn from the weapon to the point under the sight:
+MODES.md 15.2.)
 
 **The own bolt is one bolt** (2026-12-24). Until then the own tracer flew for 0.16 s and the
 zone's bolt took over. The two were on one line to a fifth of a unit, and not in one time: the
@@ -1596,37 +1831,59 @@ zone had it turn six times. So:
 - **the own body is drawn going where it is steered** (`facing::Course`), and by its velocity only
   once the two have been more than 20° apart for 0.4 s, which is a slide along a wall. A touch of
   a corner or a shoulder turns the velocity for 0.1 to 0.3 s, and the body was swung to the wall
-  and back; and a side-step is one from the frame the key is down.
+  and back; and a side-step is one from the frame the key is down. The slide is believed bit by
+  bit, the whole of it after another 0.8 s, and let go of over 0.4 (2026-12-25): believed at
+  once, the body swung 20 to 30 degrees along the wall and back where the slide ended half a
+  second later. Tried on the frames of twelve runs before it was written: 9.7 twitches a minute
+  as it was, 1.5 so, none of them over 3 degrees; the price is that 5.2 % of the running frames
+  are drawn more than 45° off the way the body truly goes, where it was 4.1 %.
 
 Rejected: sending the travel's yaw (a byte and a half a body a tick for what the client can read);
 a plain low-pass of the yaw (it trails a fighter's turn); turning the view's own turn and the
 side-step apart (a runner along a wall was drawn wagging as the view swept). How it is measured is
-CLIENT.md 9.2. Before (main 7222bbe, what the owner played, with the instrument) and after
-(42969bc1), on a quiet laptop of four cores and the software GPU at 480 × 270, 24 to 49 frames a
-second:
+CLIENT.md 9.2.
 
-| Body | seconds | twitches a minute, drawn | as told | stride breaks a minute | stance changes in the seconds at one speed | uneven, % |
-|---|---|---|---|---|---|---|
-| Town strollers | 929, 501 | 609.7 → 0.2 | 0.3 → 0.0 | 0.0 → 0.0 | 25 in 705 s → 0 in 382 s | 23 → 5 |
-| Sellers going to their stalls | 216, 213 | 14.2 → 2.5 | 2.2 → 1.7 | 0.0 → 0.0 | 0 in 4 s → 0 in 2 s | 22 → 7 |
-| Seller at her stall | 464, 251 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 0 s → 0 in 0 s | – |
-| Sparring masters at ease | 103, 103 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 0 s → 0 in 0 s | – |
-| Arena duelists | 220, 223 | 574.6 → 68.4 | 399.0 → 50.4 | 25.0 → 0.0 | 1 in 44 s → 2 in 30 s | 76 → 45 |
-| Lent companions behind a walking commander | 173, 58 | 225.9 → 40.2 | 114.0 → 73.1 | 0.0 → 0.0 | 2 in 6 s → 0 in 1 s | 88 → 111 |
-| Own body, Action, running a circle | 131, 45 | 37.0 → 2.6 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 92 s → 0 in 37 s | 15 → 15 |
-| Own body, Classic, keys, a circle | 131, 45 | 33.0 → 5.4 | 0.0 → 0.0 | 0.0 → 0.0 | 2 in 96 s → 0 in 33 s | 16 → 15 |
-| Own body, Classic, clicks | 62, 21 | 5.8 → 5.8 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 8 s → 0 in 2 s | 12 → 10 |
-| Own body, Action, lines and stops | 19, 19 | 3.1 → 6.3 | 0.0 → 0.0 | 0.0 → 0.0 | 2 in 2 s → 0 in 2 s | 17 → 9 |
-| Own body, Classic, lines and stops | 19, 19 | 0.0 → 0.0 | 0.0 → 0.0 | 0.0 → 0.0 | 0 in 1 s → 0 in 1 s | 8 → 9 |
+Measured on a quiet laptop of four cores and the software GPU at 480 × 270, 24 to 49 frames a
+second, three runs a scene: main as the owner played it on 2026-12-24 (7222bbe), with the rules
+above (d7782c42), main the next morning (701756d9), and that with the eased slide and the squads'
+new way of following (COMPANIONS.md 4.1):
 
-The town runs at 20 Hz, the arena and the dungeon, where the squad walks a box, at 64. *As told* are the
-twitches in what the zone said of the body's look: a duelist and a companion do look about, and
-what is drawn cannot be calmer than that by much. Read with care: the squads walk under other
-rules since (COMPANIONS.md, the same day), a squad's speed is hardly ever steady, and the rows of
-the own body count what a run bumped into. Split (`walks.py --own`): in the open 6 twitches in 180
-seconds of circles before and none in 66 after; at 82 touches of a wall or a shoulder 147, and at
-27 touches 6. A walk by clicks and a start from standing are no better than they were (one or two
-twitches in 20 seconds, before and after).
+| Twitches a minute, drawn (told) | 7222bbe | d7782c42 | 701756d9 | with what follows |
+|---|---|---|---|---|
+| Town strollers | 609.7 (0.3) in 929 s | 0.3 (0.0) in 1225 s | 0.5 (0.0) in 1227 s | 0.5 (0.0) in 1464 s |
+| Sellers going to their stalls | 14.2 (2.2) in 216 s | 2.5 (1.7) in 214 s | 2.5 (3.1) in 213 s | 2.5 (1.7) in 213 s |
+| Sparring masters at ease | 0.0 (0.0) in 103 s | 0.0 (0.0) in 103 s | 0.0 (0.0) in 103 s | 0.0 (0.0) in 103 s |
+| Arena duelists | 574.6 (399.0), 25.0 breaks in 220 s | 89.5 (87.5), 0.3 breaks in 216 s | 79.1 (60.3) in 224 s | 78.2 (58.6), 0.3 breaks in 229 s |
+| Lent companions behind a walking commander | 225.9 (114.0) in 173 s | 38.9 (68.1) in 173 s | 37.1 (65.5) in 173 s | see below |
+| Own body, Action, running a circle | 37.0 (0.0) in 131 s | 11.5 (0.0) in 136 s | 12.7 (0.0) in 137 s | 0.9 (0.0) in 136 s |
+| Own body, Classic, keys, a circle | 33.0 (0.0) in 131 s | 10.5 (0.0) in 137 s | 11.8 (0.0) in 137 s | 2.7 (0.0) in 136 s |
+| Own body, Classic, clicks | 5.8 (0.0) in 62 s | 2.9 (0.0) in 62 s | 8.7 (0.0) in 62 s | 7.7 (0.0) in 62 s |
+| Own body, Action, lines and stops | 3.1 (0.0) in 19 s | 6.2 (0.0) in 19 s | 6.3 (0.0) in 19 s | 6.3 (0.0) in 19 s |
+| Own body, Classic, lines and stops | 0.0 (0.0) in 19 s | 0.0 (0.0) in 19 s | 0.0 (0.0) in 19 s | 0.0 (0.0) in 19 s |
+| Another player, Action, lines | – | 12.0 (12.0), 3.0 breaks in 20 s | 9.0 (3.0), 3.0 breaks in 20 s | 9.0 (3.0) in 20 s |
+| Another player, Classic, lines | – | 0.0 (0.0) in 20 s | 0.0 (0.0) in 20 s | 0.0 (0.0) in 20 s |
+| Another player, First Person, lines | – | 6.1 (0.0) in 20 s | 6.2 (0.0) in 20 s | 6.1 (0.0) in 20 s |
+
+The strides broke 25 times a minute on the first duelists, and since then once or twice in a whole
+run of all scenes. *As told* are the twitches in what the zone said of the look. (The first version
+of this table had the own body's circles at 2.6 and 5.4 a minute with d7782c42: one run a scene,
+and a lucky one. In the open the own body has hardly any on every build; at a touch of a wall or
+a shoulder it had 1.8, then 0.5, and has 0.1 now.)
+
+The squad's walk is a hard one: about the dungeon's first room, half a second this way and half a
+second that, with a stop. It was measured again on a second quiet machine, 701756d9 beside the new
+way of following, four walks each at 37 and 36 frames a second: by the zone's own records, from the
+player's first step to his last, his three companions turned back 256 times and 126; drawn, 35.0
+and 24.2 a minute. Half of it is gone, not all: what is left is mostly somebody stepping out of the
+player's way and looking his way again.
+
+**Which of them are honest** (`walks.py --why`). A twitch is somebody's own when the look the zone
+told turned back too (a duelist's eyes on a foe who dodges), or when the body turned to its aim for
+a blow or a cast and back; what is left is only the drawing's. Of the duelists' 79 a minute 40 are
+the look's, 27 a blow's or a cast's (a Classic caster who runs from his foe turns right round for
+each), and 12 the drawing's; those were 170 on the first build. Rules tried on the frames for the
+last twelve (a side-step believed after 0.1 to 0.25 s, a slower turn, a longer facing on) gained
+two of them at best and turned a fighter later: not taken.
 
 ### 13.10 The gun in the hand (2026-10-07, the director played the gun mode)
 
@@ -1697,6 +1954,114 @@ snapshots. The spark of a stranger's hit, which was never seen (its health is no
 wire), comes with the message now; since 2026-12-24 the stranger is lit by it too, and
 every one of these is shown on the drawn blow, not as the message comes (FEEL.md 3.5).
 
+### 13.14 The rite is played (2026-12-25, RITE-2)
+
+Three seconds between the hub's answer and its banner (START.md 3.2), made of what there was:
+no clip, no effect recipe and no sound is new. Since 2026-12-26 it is the row `rite` of the
+scenes' table, played by the zone and drawn by the scenes' player (docs/SCENES.md 2.4, 5): the
+times, the eye, the light and the name below are that row's numbers, taken from the client's
+own act of main a45ea720 (`act.rs`, gone), and its films before and after are the proof.
+
+| Seconds | What is seen |
+|---|---|
+| 0 to 0.22 | out of the dark: the card is gone, the eye has changed its place behind it, two bars come in (a tenth of the frame each) |
+| 0 | he is on his mark, 112 units before the stone and turned to it; his party's witnesses and his squad stand in ranks beside him |
+| 0.1 | he kneels (`anim::KNEEL`, said by the zone); nobody else does |
+| 0.25 to 1.1 | the altar's fires rise to some 50 units in the colour of his first element (candle light without one); a light stands on the stone; 22 points of light, each on a thread in that colour, go over from it to his hands |
+| 1.1 | the Signature by its name in the title's face, half as large again as a card's headline (90 px), alone, three quarters down; a flash in his hands and a disc on the floor; the chime |
+| 2.5 | he gets up |
+| 2.78 to 3 | into the dark, and back to the own eye with the HUD, the banner and the cell lit |
+
+**The eye** is the first of eight places round the two that sees the man's head and the altar's top
+past every wall with nobody before them: 58 degrees off straight behind him, 136 units out from
+the point it looks at (45% of the way from him to the stone, 27 over the floor) and 62 over the
+floor, drawn in to three quarters of that, the lens closing from 1.15 to 1.3. Where a place is
+too narrow for all eight the rite is seen from his own eyes. First Person is
+seen from outside for it: one sees the man one has bound. No ring lies at anybody's feet: the
+rings are the HUD's. **The altar** is the prop nearest to
+`gm_altar` whose model's name begins with `altar`; its fires are the `gm_flame`s within five
+metres, and where the map has none (the dungeon's altar) the two candles on the cloth.
+
+**A foe's plate** (13.4) has the red line of its frame and its ring (`tag_foe`, from
+`scripts/dev/skin-gen.py`), since the same day: in the Arena friend and foe were told apart by the
+blue line's absence alone (B-35).
+
+**The kneel has a name** (2026-12-25, SIT-1): it is the stance `anim::KNEEL`, the pose every
+sitting body had until that day (knees up, the hands before them), to the pixel. The owner found
+it right here and not for resting (13.15). **The zone says it** (since 2026-12-26): the rite's row
+poses the bound man with the stance `kneel`, so whoever looks on sees him kneel as he does
+himself, and a scene that wants somebody on his knees names the stance. Whoever sits down at an
+altar by himself rests (13.15), whichever way he is turned. (Until then no zone said it: the
+client drew the kneel of whoever sat before an altar turned to its stone, within 25 degrees,
+and of the own squad while the own act was played. That special case went with the act.)
+
+### 13.15 A body at rest (2026-12-25, SIT-1)
+
+The owner: "resting sit should look better, similar to pirate king online, the more relaxed pose,
+1 foot forward, other bent, opposite arm resting on bent knee and the other arm behind the back,
+like leaning on it". Built to the pose of that game's sitting men: **the left leg stretched ahead
+on its heel, the right one bent with the knee up, the left hand lying on that knee, the right arm
+out behind with its palm on the ground, the back leaning on it**, the head level. (Until then a
+body sat with both knees up and its hands before them: now the kneel, 13.14.)
+
+**The hands changed places on 2026-12-27** (the owner: "right hand should be leaned on behind back
+and the left hand should be resting on right knee"); until then the left hand was the planted one
+and the right one hung over its own knee. The legs are as they were, but for the right one: its foot
+stands further ahead (0.38 of a leg, was 0.17) and its knee less out, and the chest is turned 24
+degrees to the arm it leans on (was 14), the left shoulder coming forward. Without these the left
+arm went through the chest on its way across: on the Brute 140 of the 167 vertices of the upper arm
+by the elbow, now none.
+
+- **It is solved, not posed** (`gm_model::rest`). `Fit` is measured once a model from its own
+  joints and mesh: how far the skin stands off the joint at the seat, the sole, the heel, the palm
+  and the knee (the hand is let down on it until the two skins meet). The pose then puts each of them on the floor and bends the limbs to reach
+  (two-bone reaches), leaning the back until the arm just gets to the ground. On the eight bodies
+  the four are within 0.2 units of it, by a test on the shipped meshes. A table of angles could do
+  that for one body.
+- **The floor it has** (`avatars::ground_under`): a trace under each of the four, kept while the
+  body stays. On a slope or a step (to 16 units) the heel and the hand go to their own floor.
+- **Down in 0.7 s, up in the 0.5 the mover takes.** The feet stay where they stood, the hand goes
+  back for the ground, the seat comes down behind the heels, the one leg slides out; the same way
+  up. The rest itself still begins after three seconds (SKILLS.md 2). So that others see it, the
+  zone says `anim::RISE` for as long as a body gets up (PROTOCOL.md 56): until then it said `SIT`
+  and the body stood up in one frame's fade when it was over.
+- **It lives**: it breathes on the planted hand; now and then the head turns to something, stays
+  on it and comes back, and the stretched foot rolls. Two slow waves of no common period, each
+  body in its own time, so a squad that sat down together does not nod together.
+- **A shield is on the left arm out of a fight too** (6.7). Since 2026-12-27 such a body sits as
+  everybody does, for the hand leaned on is the free right one; its left hand hangs steeper, past
+  the knee, so that the shield stands outside it and not in the face (`rest::Way::Shield`).
+  `Way::Mirrored` is the pose the other way round, and nothing of the game asks for it.
+- **What it held is on its back** while it is down, whatever the zone says of it: a gunman's gun is
+  never sheathed and a fighter's blade not for ten seconds (6.7), and an axe in the hand on the
+  knee stood across its bearer's face. The own hands of First Person keep theirs.
+- **What hangs on the back** is turned across it, about its middle, no further than brings its end
+  off the ground (`rest::attach_back`); a dagger hangs as it did.
+- **It stays turned the way it sat down** (`app::facing`), whatever its player looks at: the camera
+  goes round it, and he sees his own face. Until then a body on the ground swung round with the
+  view. Up again, it turns to where he looks.
+- **First Person** draws no body of one's own, sitting or standing; everybody else's is this one.
+
+Known: the Sorceress's coat tail hangs stiff from the hips (the rig has no bone for it) and its
+lower end is in the ground under her. A clip row for the stance `sit` would go before all of this,
+as before every procedural pose (MODELS.md 9.1). **A squad still gets up and goes round** a commander
+who sits and turns his view (its places lie by the way he looks), and one of it may sit down as he
+gets up. Both have a fix of a few lines in `companion.rs`, tried and taken out again the same day:
+it changed the course of every raid from its first rest on (as many were cleared), which wants a
+measure of its own.
+
+*Rejected:* a table of angles for the eight bodies (it is right on one height of floor and one
+length of arm, and every new body needs another); a clip (the planted hand would slide on a body
+of other proportions, and the floor is not in it); a word on the wire for "this one performs the
+rite" (whoever kneels is known by where he sits and what he faces); the weapon laid on the ground
+beside the body (nobody's hand would put it there).
+
+**Looking at it**: `gm-tools content pose sit --out F.png` draws the eight bodies on their own
+meshes from four sides on a line that is the ground, and prints how far each part of them is over
+it (`kneel` for 13.14's; `--moments 9` the way down; `--slope 15`; `--mirrored`; `--back
+greatsword`; `--looks KEY,KEY`). In the game's renderer: `--crowd-state sit`, `sit-rise` (down for
+three seconds, then up), `kneel` (CONTENT.md 9).
+
 ### 13.12 The font's character set (2026-10-08, the co-owner played in the browser)
 
 The inventory read `kit ?3` and `kit ?3 of 5`. The game writes `kit ×3 of 5` (the item
@@ -1710,6 +2075,228 @@ letter of another tongue (`the_faces_hold_the_signs_the_game_writes_and_nothing_
 The atlases grew with the glyphs, 82,847 / 207,092 / 332,624 / 470,976 bytes at one to
 four texels a dot, and `max_atlas_bytes` was 512 KiB (8 has the caps of today). The five-by-seven face
 (CLIENT.md 3) is unchanged: it is what is drawn before the bundle loads, and keeps its `?`.
+
+### 13.14 Effect recipes (2026-12-24, FEEL.md 4)
+
+What an ability's beats draw is content: `assets/content/fx.toml` (CONTENT.md 3 and 5.1), read
+by one reader for the check and for the client (`gm_model::fx`), carried in the bundle's
+manifest (CONTENT.md 5.2), drawn by an interpreter over the shapes of 13.1 (`fx.rs`,
+`fx/recipes.rs`). An ability's row names its recipe with `fx`; a row that names none is drawn
+by `verb/<verb>`, the recipe of the verb that makes each beat (a blow's wind-up and strike the
+melee arc's, a bolt's flight the projectile's, an area's the area's; a hit the first verb's of
+what its striker last acted, the melee arc's where that is not known). Those recipes are what
+13.2 drew before the table, to the bit: 13.2's effects are data and no special case in code.
+A beat a recipe has no layers for draws nothing; `like` names the recipe whose beats it has
+where it names none of its own (at most four, one after another).
+
+**A recipe** is a key and a sub-table a beat; **a beat** is its layers, drawn in order (one
+draw call, no sorting: what is drawn later lies over what was drawn before). The beats are the
+sound's eighteen (SOUND.md 2.1: the same moment by the same name, so that a look and a sound of
+one beat are made by one rule on one tick) and `stands`, an area on the floor while it is
+there, which has a look and no sound. A wind-up, a recovery, a cast, a bolt's `travel`, a
+`mark`, a guard `open` and `stands` last as long as what they dress: their layers are drawn
+anew each frame from what is there, and their clock is the time the thing has lasted. The
+others are moments: made on their tick, they stay for the beat's `lasts` (seconds, or seconds
+and one of the row's times: a slash's `0.24 + sweep`), where they were made. A telegraph before
+a strike needs no beat of its own: it is the floor's layers of `windup` or `cast`.
+
+**A layer** is one shape, anchored, in one or two tones of an ink:
+
+| Field | Means |
+|---|---|
+| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); and, for the kits (below): `tongue`, `ring` |
+| `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r` and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made by nothing yet: a seam for the kits) |
+| `off` | how far from its anchor it stands, in the body's frame: forward, left, up |
+| `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
+| `alpha` | how much it covers, 0 to 1; two for the two edges |
+| `fade` | its strength over the beat, a term from 0 to 1: times both alphas |
+| `for` | `own`, `ally`, `foe`: the sides it is drawn for; all without. (Whose a thing is, is the pattern of a rim, never a colour: FEEL.md 5; `side` is the inks of before that rule) |
+| `lift` | how far over its anchor it lies, and how far over that (`[0.7, 0.1]`): floor shapes lie a hair over each other |
+| `arc` | `row`: the row's own arc about the body's facing; `round`: all round |
+| `sweep` | the share of the arc covered, from its right edge to its left: a term from 0 to 1 |
+| `taper` | along a swept arc, from its tail (0) to its leading edge (1): the alphas times `lo + hi · u²` |
+
+**A term** is a size, a fade or a sweep, as the kits write one (SORCERESS-KIT.md 0.6):
+`[C +] A [-> B] [lin|in|out] [over SPAN] [after SPAN] [loop RATE] [limit LO HI]`. `A` and `B`
+are numbers, or `[k x] UNIT [least F]`: so many times one of the row's own numbers (`reach`,
+`radius`, `speed`, and its times in seconds `windup`, `active`, `cast` and `sweep`, the active
+time and a tenth of a second at least: a blade passes in no less), taken as no less than `F`
+first. A recipe never repeats a row's shape, reach, arc, radius or element: it scales by them.
+With `->` the value goes from `A` to `B` by the curve (`lin` evenly, `in` slow then fast, `out`
+fast then slow) over the span, beginning `after`; a span is seconds or one of the row's times;
+without `over` it is the beat's own time (a wind-up's ramps run over the wind-up, a cast's over
+the cast, a moment's over its `lasts`); `loop` runs it round and round, so many times a second.
+The arithmetic is fixed to the order of its operations (`gm_model::fx::Term::at`): `p` is the
+curve of `((t − after) / over)` held to 0..1 (a span no shorter than 0.02 s), or the fraction
+of `t · RATE`; the value is `A · (1 − p) + B · p`, a side that is 0 left out; then `C` is
+added; then the whole is held within `limit`. An alpha at a vertex is `(taper · fade) · alpha`,
+held to 0..1. That order is today's code's: the verbs' recipes are drawn to the bit of 13.2.
+
+**What the two kits need** (SORCERESS-KIT.md 6 #2 to #4, SOLDIER-KIT.md 6 #1 and #3), each
+triangles of the same kind in the same draw, each held by a test of its geometry
+(`fx/recipes.rs`):
+
+- `tongue`, a flame: one triangle facing the eye, its base `half` either side of its anchor in
+  its first colour, its apex `height` up in its second, `lean` degrees out from its anchor,
+  over a `dark` copy a quarter larger in its ink's edge tone (two triangles); `flicker` on its
+  height is the kit's: a fifth either way, ten times a second, no two copies in step.
+- `ring`: `n` streaks end to end at `r`, facing the eye, `skip` the pieces left out (a blunt
+  hit's ring, a mark's broken ring).
+- `step = 15` on a sector or a band: half the triangles of 7.5, for the circles of 64 units
+  and more.
+- a band made the blow's own: `sweeps = "left"` (from its left edge), a `z` that runs `along`
+  the arc from the edge the sweep begins at (a blade's way that rises or falls), `tip` (it
+  thins to a point over so many degrees at each end).
+- copies: a glint or a tongue stands `n` times round its anchor, `out` units from it, in the
+  plane facing the eye or on the floor (`round`), the first turned by `turn`, going round at
+  `spin` turns a second.
+- `flare`, a curve: up to the first value over the first quarter of the span, then on to the
+  second (the kits write "12 -> 4 flare" without saying where it begins; this reading is from
+  nothing).
+- **anchors on the pose** (MODELS.md 9): `palm_l` and `palm_r` are the `prop_l` and `prop_r`
+  pivots as posed; a **point** is a row of the table (`[[point]]`: a key, the hand, where it is
+  in the space of what that hand holds, where it rests in the body's frame), so that a staff's
+  head or a blade's tip is content beside the recipes that stand on it. The frame keeps each
+  body's pose as it draws it (`Avatars::push`), and once the bodies are posed asks for the
+  points of those whose beats stand on them (`Effects::posing`, `Avatars::points`) and draws
+  those layers (`Effects::posed`): the glow is where the hand is in the frame that draws the
+  hand. A body no pose is drawn for (the own one in the first person, one out of the models'
+  reach) has its points at rest. A moment keeps the points it was made on.
+
+Not built, and what each waits for: the telegraphs' own shapes (teeth and dashes on a rim,
+the straight sides as standing bands, a line and a lane on the floor, a cone's true
+footprint, the aim's twin; the next package), a strip through a blade's last instants (it
+asks the animator for the clip a moment ago: with the hold of a pose), marks on a body
+(statuses), a mark left on the surface a bolt met (its facing is known for one's own bolt
+alone), and what is flung and falls (embers, sparks: a term of a throw).
+
+**The inks** are rows of the same table (`[[ink]]`): a key and three tones, `core`, `main` and
+`edge` (IDENTITY: C the hottest point, M the main ink, E the dark edge), written in sRGB 0 to
+255 and converted once to linear light before a vertex (the frame is an sRGB surface, so the
+effects blend in linear light: written as they stood, the colours of 13.2 drew pale;
+`gm_model::fx::linear`, by the arithmetic every machine agrees on, so that the manifest's
+bytes are the same everywhere). `light = "linear"` says the numbers are what a vertex takes
+already: the colours of 13.2 are written so (`side/*`, `intent/*`, `aspect/*`, `spark`), and
+stay what they were until a kit's recipe names the identity's inks instead.
+
+**How it is drawn** (`fx/recipes.rs`). The client reads the manifest's recipes once (`Book`),
+with the reader the check read them with, leaves out a layer it cannot read (a newer table's
+shape or field, an ink the manifest has not) and draws the rest; a client without a manifest
+knows no recipe and draws no ability's beat, as it draws no prop (CONTENT.md 1.4). The frame
+tells the effects what each body acts (`Effects::acting`: the pack's ability of its sample's
+`acting`, the own kit's slot of its predicted script, with its cast's seconds) before it hands
+the body over (`fighter`), so that a wind-up, a strike and a cast are drawn by that row's
+recipe; a bolt and an area say whose they are (`By`, `area`'s `of`): the own kit's slot the
+zone names, and for another body's **what its owner was last told to act, where that row names
+a recipe of its own** (`Effects::bolt_of`, `acted`; the wire names no ability with a bolt or
+an area, PROTOCOL.md 5, and the sound infers the same, SOUND.md 3). So everybody's bolts and
+areas are drawn in their element where a recipe says so; a bolt of a row that names none is
+the amber one of 13.2 at 3 units, as before, whoever shot it but oneself. The word of a hit is
+drawn by the `hit` of what its striker last acted (`hit_of`). The interpreter (`Book::draw`)
+is the code it replaced, operation for operation, with a term where a number stood. The
+vertices keep their order: a lasting beat is drawn when the frame hands its thing over, as
+before; the moments are drawn after them by what they stand on, a body's (the slashes), a
+hit's (the sparks), a place's (the bursts), each in the order they were made. A lasting beat
+of a body faces the eye of the frame before where a layer of it faces the eye at all (none of
+the verbs' does): the frame's eye is told with `draw`, after the bodies.
+
+**What holds it.** `fx/pin.rs`, committed before the effects were touched: for each effect of
+13.2 (the wedge of each side and of every shape of blow, crouched and at a boss's size; the
+slash through its life, one no frame drew, two at once; another body's bolt and one's own of
+every kind of damage and size, from the hand, bent by the zone's word, ended on a body; areas
+of every size of rim with their bursts; the spark; the light; the rings, the marks, the
+shadows, a room's edge, the numbers) the vertices over its life at even and uneven frame
+times, 854,502 in all, hashed by their bits on `main` 673404b5; the stage it asks through
+follows the effects' interface and its fifteen cases did not move. The bench's own pin of an
+online frame (13.6, `the_online_frame_draws_what_it_drew`) holds too. `gm_model::fx`'s test
+evaluates every expression of 13.2 as the code had it and as a term, and compares the bits.
+`a_row_that_names_a_recipe_is_drawn_by_it` (test content: a Sword and a Firebolt with recipes
+of their own beside a Hammer with none): another body's blow and one's own, a cast from its
+first frame, its bolt in fire's ink at the row's size by its owner's last cast, the word of
+its hit, each drawn by its recipe and nothing of the verb's; the Hammer as before.
+
+**The bench draws by the recipes** (13.6; review RA1, B2). The offline crowd's fight reads the
+bundle's manifest and acts through the same entry points, so what `--crowd-fx` draws, and
+what `[look] max_fx_draw_ms` prices, is what the interpreter draws: the verbs' recipes, the
+same picture as before to the byte (13.6's captures, base and tip). A kind may name the
+recipe it is drawn by, `--crowd-fx all,slash=KEY,bolt=KEY,area=KEY,hit=KEY` (`wedge` and
+`slash` are one blow's): the crowd then acts that recipe's beats, and a kit's recipes are
+priced by the gate's own pair. Without a manifest the fight draws its rings alone. The set of
+kinds is sixteen bits wide and says so when it is outgrown (it was eight: an eighth kind
+would have made `all` none in a release build).
+
+Measured on 2026-12-25 (main c957f651 and the package's dddbc554; the reference iGPU by
+`WGPU_POWER_PREF=low`, 48 bodies, the town at 1920×1080, 1,200 frames a run, the code before
+and the recipes turn about in every round; the medians of the rounds' differences). At a load
+of 4 to 7, six rounds: the effects cost 0.81 ms a frame drawn by the code before and 0.83 ms
+by the recipes (0.80 and 0.81 by the frames' medians; 0.22 and 0.23 of it on the CPU), with
+the same 17,647 triangles a frame (18,124 at most) and the same 1,482,365 bytes of vertices:
+the same cost, within what the rounds differ by (0.6 to 1.1 ms). The gate read 0.827. With
+the first two kits' drafts in a bundle of their own and all 48 acting them (not in the
+repository): the Sorceress's staff, Fireball and its burst 0.79 ms (17,346 triangles); the
+Soldier's downcut and heavy hit with her Firebolt and Seal of Silence 1.04 ms (16,818
+triangles: fewer than today's and dearer, by what they cover: the Seal's walls stand 96
+units high round its whole disc). The same five runs at a load of 34 to 81, five rounds:
+1.09 and 1.03 ms, and 1.19 and 1.83 ms for the kits: the second over the line, on a machine
+no frame time is worth much on. A kit's recipes are held by the line only when the gate's
+fight acts them: the kinds' recipes are the gate's to name when a kit goes live.
+
+**What the check refuses** (`gm_content::fx`, CONTENT.md 5.1), each in a sentence that names
+its recipe, its beat and its layer: an unknown recipe (a row's `fx`, a `like`), shape, ink,
+anchor (and one the beat's thing has not), curve, unit (and one the beat's row has not), field
+(and one the shape does not take), an anchor that is no point of the table; a number out of
+its range (an alpha or a fade outside 0..1, a size outside 0..4096 units, a lift or an `off`
+beyond 256, `lasts` not over 0 or over 30 s, more than 64 copies, a step that is neither 7.5
+nor 15); a ramp with no span in a beat that has no time of its own; a moment without `lasts`, a
+lasting beat with one; a `like` that comes back to itself; a verb without its recipe.
+
+### 13.16 A fire by day (2026-12-27, G21)
+
+The valley's audit found that "by day no flame reads" and that a campfire from the road at 30 m
+was "a few logs in the grass". Those pictures were headless frames, and a headless frame drew no
+fire at all (HANDOVER 1.7). What the windowed client drew was seven orange glints of 4 to 6 cm
+(a campfire's, 12 to 20 cm across for its `gm_flame` of 1.6) at an alpha of 0.55, and its embers,
+all within 50 m and nothing past it: a speck by day at 30 m, and nothing from 150 m.
+
+What holds (`fx/fire.rs`; `App::fires` gathers the beds as before and the headless frame now
+draws the same fires):
+- **A flame of its own shape** over every `gm_flame`, and over a campfire's bed that has none
+  on it: five orange tongues and a pale heart of two, each a kite facing the eye, widest a
+  third of the way up, solid at its foot, soft at its sides and gone at its tip, licking and
+  swaying by the clock. Its height is by what burns: 10.5 s x min(s, 2) units for a fire of
+  size s, a candle's 8 cm, a torch's 33 cm, a brazier's 65 cm, a campfire's 84 cm, a beacon's
+  1.3 m.
+- **A thread of smoke** that rises at about a metre a second, leans with a light wind, grows
+  and thins as it goes: a candle's 0.9 m and faint, a torch's 3.8 m, a campfire's 9.6 m, a
+  beacon's 15 m, pale grey to near white, the puffs round and soft. Past 50 m its puffs are up
+  to half again as wide, so that a thread is not lost under a pixel. A forge's flame has none
+  (its smoke goes up the chimney). Coals in a bowl smoke little (amended the same day, after
+  the review of V21: the Dungeon's door's braziers stood in broad grey sheets across the wall
+  behind them, cut straight where the puffs went into it): a flame with no campfire's bed
+  under it (a brazier, a torch, a candle) smokes under half as high, its puffs under half as
+  wide and half as thick; and every puff thins out as the eye comes within 10 m of it and is
+  gone at 2 m, so that smoke never covers what stands behind it. By day it is what the eye finds first: from the quarry road
+  at 150 m the campfire's flame is a few pixels and its smoke a white thread over the grass.
+  *Amended 2026-12-27 (G23):* a beacon smoked as a brazier, for nothing told them apart; the
+  land's dressing table does (a beacon's `gm_flame` is 2, the six zones' 4; a brazier's 1 to
+  1.4, a torch's 1), so a flame of 2 or more smokes in full as a campfire of its size, the
+  watch posts' signal seen from far. And the app gathers the beds by the same `fire::beds`
+  as a frame drawn without it. Rejected: a key of its own on the flame (new map data for
+  what its size already says).
+- **How far:** a candle's fire is drawn to 44 m, a torch's to 125 m, a campfire's to 250 m, a
+  beacon's to 350 m (4000 s^1.5 units), fading out over the last quarter; the coals' glints and
+  the embers stay within 50 m.
+- **What it costs:** a campfire past 50 m is 134 triangles (14 of flame, 15 puffs of 8), 210
+  with its coals and embers near; all in the frame's one batch of effects, no draw call and no
+  texture of its own.
+- **By night** it cannot blow out to white: every colour is unlit and blended, and none is
+  white (the heart is 1.0, 0.86, 0.46). The valley has no night yet. The land's `light`
+  entities (250 at a campfire) are read by nothing on the land's ground, which is not baked; a
+  piece's lights are baked into its own lightmap only.
+
+Rejected: tongues as plain triangles (a crown of spikes on the Dungeon's braziers), smoke in the
+coals' grey at a third of its alpha (lost against the grey walls from 30 m), and a flame by the
+square of its size at 13.5 (a beacon's 1.7 m stood over the door's braziers like a bonfire).
 
 ## 14. The air of a map (2026-12-23, the start-phase campaign, WLD-1)
 
@@ -1755,6 +2342,13 @@ WLD-5); the air comes first because it is the largest surface of every frame.
   nothing kept): a torch's (size 1) a third of a campfire's across and a tongue, not a bed
   of coals. The glow on the walls is the `light` entity the generator writes beside it.
   Offline the map's fires burn too.
+  (2026-12-25, playtest C-4, "the sparks are hard yellow squares": an ember was a `streak` four
+  units long and four across, and a ribbon ends square, so what hung in the air was a tile. It
+  was so in every build, native, WebGPU and WebGL2 alike, and had nothing to do with textures or
+  blending: the effects have no texture, only triangles with a colour at each corner. An ember is
+  two `glint`s now, a glow and a hotter middle that fade to nothing at their edges. The rays of a
+  blow's spark and the edge of a blade's sweep are the same square ribbon's: the effects'
+  recipes'.)
 - **Anisotropy.** The world's textures are sampled with 8 taps of it on a GPU and 1 on a
   CPU adapter.
 
@@ -1998,18 +2592,89 @@ from 7 degrees up. So the far edge of the land is never a line against the sky, 
 mountain past the far plane is not there rather than cut. On land the fog is worked out
 at every vertex on every adapter: a cell of ground is 4 to 32 m and the fog changes by 1
 in 80,000 a unit. Under a sky the rule of 14.2 stands (the fog a notch darker than the
-horizon): the band between them is that notch.
+horizon): the band between them is that notch. Since 2026-12-26 the far plane is 1.8 times
+the range the land is drawn in detail to, and on a GPU a last ring of coarse tiles is drawn
+out to it, fogged into the horizon (WORLD.md 8): the mountains behind the City stood at 5 km
+as a fog-coloured band over the haze that ended in an upright edge, and they now run on and
+sink into it.
 
 **A piece, water and trees on land (2026-12-25, WORLD.md 8).** A piece of a land (the North
 Gate) is a map, and is drawn as this section says a map is: its own tiles, its own baked
 light, the plain air on an adapter that is a CPU; only its sky is the land's, and its fog
 is the land's at its distance (the density a map's fog needs for the same share there, so
 that a gatehouse four kilometres off fades with the wall it stands in). Water is a flat
-paint lit as level ground. A tree by rule is a scenery model (16) drawn by the land: lit
-by the land's sun and dome on its normals and not by a light read at its foot, fogged as
+paint lit as level ground (falling water since G21: 15.8).
+A tree by rule is a scenery model (16) drawn by the land: lit by the land's sun and dome on its normals and not by a light read at its foot, fogged as
 the land is, in instances of 20 bytes, and in bands by distance: the model, then its
 crown `<key>_crown` through a pipeline without `discard`, then nothing (the bands and what
 they cost: WORLD.md 8).
+
+**A piece in the land's air (2026-12-27, G21).** A piece standing on a land (the church,
+the cloister, the smithy, the gates) is fogged by the land's rule (15.5, "The far faces"): the
+same share of fog at its distance and the same colour as before, and its lightness kept half
+by the ratio, as the ground's, the solids' and the trees' (`shader.wgsl` `land_air`, chosen
+by the piece's block, `params.w` 1, which only `render.rs` `prepare_pieces` sets). A church
+and the hill it stands on, or the North Gate and the land's wall beside it, now keep the same
+difference of light and shade over the kilometres: from 1 km north of the City the gate stood
+as a pale ghost in the haze beside its own dark wall, and now stands as dark as the wall. A map
+drawn alone is drawn as before, to the byte (the Town's frame before and after is the same
+file). Rejected: the flag as the sign of the piece's fog density (it worked, but a sign that
+means something else is a rule nobody can read in the block).
+
+### 14.9 Each zone's air (2026-12-26, G3)
+
+The nine zones' sky, fog and light are a table (the light table, a working document kept
+outside the repository, with its page and one mock picture a zone), in the keys a zone's
+air already carries (WORLD.md 2.4). Chosen so that nine lands read as nine and neighbours as
+neighbours: the valley as it is, the City and Quarry Hills warm, High Moor grey and flat, Old
+Forest dim and green, Lake Country blue and misty, Salt Marsh hazy, River Mouth golden, Sea
+Cliffs clear and bright.
+
+- **The sun's direction is the country's** (WORLD.md 2.4: the pieces are baked with it);
+  what differs by zone is the sun's strength and colour, the dome's and the least light.
+  The valley and the City keep the bake's numbers, so their pieces and the land agree.
+- **The land's light is the zone's (as built 2026-12-26, package K8).** Each zone's sun,
+  dome and least light (`_sunlight*`, `light`, `_minlight_color`) are worked out as the
+  one light was (`land.rs` `Light::of`), the direction the world's, and blended at the eye
+  by the air's weights (`Airs::light_at`); the bounce follows from the blend. The ground,
+  the solids, the water and the trees take it from the land's block; a body on land takes
+  it at its feet, and on a piece the piece's lightmap as before. A zone that says no light
+  takes the world's. A baked piece keeps its bake: the North Gate's Quarry Hills air still
+  carries the bake's numbers (the pair's generator has not written its row), so nothing
+  moves there; the West Gate is still a box, so its piece's step against the land, a fifth
+  darker 159 m outside it (K07), is to be seen when the piece comes.
+- **The change runs over 400 m**, from 200 m before a line to 200 m past it (as the client
+  blends the air now), 256 m across the City's wall; the ground changes where its kinds are
+  drawn, not at the line. As built (K8): a zone's band is its air's `gm_air_band` in metres,
+  400 where it says none; about a point the band of a zone is the narrower of its own and
+  that of the zone holding the point, so a 256 m band holds on both sides of the wall and
+  every weight is a half on the line. The City's air does not say 256 yet: a line of the
+  pair's generator.
+
+Rejected: a sun's direction by zone (the bake); a fog start (at these densities the fog is
+about a twentieth at 100 m, and a start of 200 m read the same); height fog for now; a longer
+band at Old Forest's lines (its trees stand 12 to 500 m off them). Rejected in K8: the light
+blended per pixel by where a thing stands (a second blend in every shader for a change
+the eye walks through in 41 s), and the City's band by its key in the client.
+
+**The valley's fog thinned (2026-12-27, G10; the architect's decision).** The valley's row
+of the light table no longer stands "as today": its fog is 0.000007 a unit, not 0.000012
+(a tenth at 470 m, half at 3.1 km, Sea Cliffs' density), its colour and every light kept.
+The mountain walls round the valley stand 1.2 to 2.2 km from where a newcomer walks. At
+0.000012 the fog took 37 to 54 % of them, and they read as one grey a notch under the
+horizon (15.5, "The walls round the valley"). At 0.000007 their middle is 16 levels darker
+from the Gateway, and their bands and snow show at 2 km. The constant is the valley
+generator's (its air, tied to the words of `[zone] sky_and_light`), which says it, and the
+light table's row is changed with it.
+
+Looked at before and after from the downs across the valley (toward a wood that stands
+astride the trees' 2.4 km reach) and from the Gateway down the road: no edge of the trees'
+reach and no line of the land's pieces shows. The City's green and the North Gate's side,
+taken on both lands, are the same to the pixel.
+
+Rejected: the fog's colour made bluer, since the fog stands under the horizon by a notch
+(14.2) and a colour of its own wanted a new sky; a density between the two, since 0.000007
+showed no edge.
 
 ## 15. What the world wears (2026-12-24, the start-phase campaign, WLD-2a)
 
@@ -2103,6 +2768,382 @@ raised camera in the windowed client:
   earth shows its specks from above. A second, larger layer is not needed yet.
 - **On the software GPU and in a browser today** the tiles are 256 a side: softer at the
   feet, the same from three metres.
+
+### 15.5 What the land wears (2026-12-26, G2)
+
+The starting valley's ground and solids are flat colours until a package draws them with
+tiles. What each kind and each solid's paint wears is a table, "what wears what" (the wear
+table, a working document kept outside the repository, with its page and pictures). Its
+numbers were chosen on pictures, not guessed. A software mock drew the pack's own tiles
+(mips, an 8x anisotropic footprint, the land's light and fog, FOV 75) on the first build's
+real heights and kinds from the standard views, and on made-up scenes. Its flat-colour
+version matched the client's captures. What holds:
+
+- **Ground repeats every 8 m** (gravel and paving every 6 m), with a second sample of the
+  same tile at 42 m as a light multiplier (61 m for rock, 90 m for snow). At 6 m the
+  meadow's rows showed in the distance; at 12 m its strokes were coarse at the feet. The
+  second sample breaks the 8 m lattice seen from the raised camera.
+- **Rock comes from steepness, snow from height**, both with noise: rock from 34 to 42
+  degrees, projected on three planes, banded every 20 m of height (the valley's walls are 48
+  to 60 degrees and were one grey sheet); snow from 830 to 890 m, none on faces steeper
+  than about 50 degrees. That ends the comb-edged snow line.
+- **Areas meet through their nodes**: each node's kind interpolated across the 4 m cell,
+  then height-blended with noise at 3 m. **A way cannot be drawn from 4 m nodes**: it needs
+  the per-node distance of WORLD.md 16.
+- **Solids keep the spans the town and the pieces use** (coursed stone, roofs and thatch 6 m,
+  plaster 8 m), so that a land wall and the church beside it agree. Two exceptions:
+  - dry stone at 3 m: at 6 m one course was 2 m high;
+  - planks at 2 m, upright: at 4 m a board was 1 m wide.
+- **Two tiles were missing**: snow and a stream's water (CONTENT.md 15.8). Plaster, roofs,
+  coursed stone and planks were already in the pack.
+
+Rejected: rock and snow from the generator's cells (a 4 m staircase at every line); rock
+from above (smeared down the faces); one tile a kind with no second sample (a lattice from
+the raised camera); quarry floors in dry stone (a wall's courses on a floor: scree is
+used).
+
+**Looked at on the real land (2026-12-26, G5).** The first build seen whole in the release
+client, 37 views and a newcomer's walk, moved five values of the table:
+
+- **The rock's light is banded over 120 m of height, not 20.** The bands take the rock's
+  colour from 0.5 to 1.5 of itself (the client's), and at 20 m every wall of the valley,
+  half of most frames, read as a contour map: level stripes a few metres apart all round.
+  At 120 m they are a few broad sweeps of light on a face; none at all (0) left the walls
+  one flat grey past the tiles' reach, as before them.
+- **Gravel and the riverbed repeat every 3 m, scree and the quarry's floor every 5 m**: at
+  6 and 8 m their stones were 15 to 30 cm across at the feet, beside the grass's painted
+  strokes.
+- **The verge is tinted (1.2, 1.05, 1.2)**: at the rough ground's (1.45, 1.08, 1.6) every
+  road had a yellow strip like spilled hay along both edges.
+- **A yard's dirt is a little warmer, with the 42 m second sample**: the Yard and the mill's
+  yard were one flat tile over 100 m.
+
+Rejected: the strata at 400 m (as flat as none) and at 0 (above).
+
+**The walls round the valley (2026-12-27, G10).** From the Gateway, the Green and the
+stream the walls filled a third of the frame as one pale grey, 8 to 13 levels in 255
+across them, with a white rim on the crest. What makes them so (the page "The valley's
+mountain walls", kept outside the repository):
+- They stand 1.2 to 2.2 km off, past the tiles' reach, so they are the rock's flat colour.
+  The valley's fog takes 37 % of it at 1.2 km and 54 % at 2 km.
+- They are curtains of 60 to 78 degrees, each holding one bearing for a kilometre, which
+  the land's sun lights almost alike.
+- The snow came off faces steeper than 46 to 56 degrees, so it lay only on the crest.
+
+Three values of the table move:
+- **The rock is darker and a little cooler** (tint 0.55, 0.57, 0.62), so a wall stands as
+  a mass under the pale horizon.
+- **Its bands are at their strongest (2) over 90 m of height**, which reads from 500 m to
+  2 km as level cliff bands.
+- **Snow lies from 780 to 860 m with 120 m of noise, off faces steeper than 60 to 66
+  degrees**, so it comes down the walls' upper faces in broken tongues.
+
+The wall's middle went from 161 to 153 from the Gateway and from 155 to 144 from the
+stream, its spread from 9 to 11 and from 13 to 19 levels. The bands and the tongues show
+at 1.3 km. At 2 km the fog leaves no more than about 20 levels between black rock and the
+grey the wall was.
+
+Rejected:
+- a darker rock still (0.45): a smoother wall, its bands weaker, since they scale the rock;
+- bands at 80 m: finer lines, nearer the contour map;
+- the generator's rock cells wearing scree under the rule (a foot to the walls): both
+  walls' feet looked at stand in woods, and nothing showed.
+
+The rest is not the table's, and is asked of the generator and the client:
+- relief on the faces, a foot of talus cones and a skyline of peaks;
+- the far ring's normals from the full heights, and a bearing term for snow.
+
+The valley's fog is thinned to 0.000007 since the same day (14.9), which shows the bands
+and the snow at 2 km.
+
+**The walls' skyline (2026-12-27, G13).** The crest of the walls on the north and the east
+was one smooth ramp with a white rim. The generator gives it peaks and saddles (WORLD.md 16,
+"The mountains round the valley"): from the Gateway, the Green and the stream the crest now
+stands as a row of summits and notches, the snow over each summit and down into each notch,
+and from the abbey path and the west road single peaks stand over the ridge. The same day
+the faces got buttresses and gullies down them (WORLD.md 16): from the Gateway, the Green and
+the abbey path the north wall (it looks south, the sun in the west-south-west) shows ribs of
+light and shade down its upper half with snow down the gullies; the east wall (it looks west,
+its ribs' sides lit alike) shows them by its snow and its bent bands. Still read as curtains:
+the faces' lower third (the relief grows in over 350 m of height, so that no gully is a way
+up), and the east wall near to (8-face). Finer relief would add little until the client draws
+the far ring's normals from the full heights: now they are smoothed over 64 m.
+
+**The far faces (2026-12-27, G20).** From the Green, the Dungeon Road, the cart track, the
+gorge's rim, High Moor and the downs every steep face still read as one flat grey (or the
+zone's olive) with level bands. What holds, step by step:
+- **The table.** The rock is warm at G10's lightness (tint 0.60, 0.565, 0.51 against 0.55,
+  0.57, 0.62; the same luminance): under the warm sun a lit face reads as stone, and the
+  dome's blue cools the shade. Its strata are at 1 over 110 m (2 over 90 m drew level stripes
+  across every wall), its macro at 96 m (61 m was a fine mottle from 100 m on), and snow comes
+  in over 140 m with 200 m of noise (80 and 120: a ruled line from afar). Rejected: a lighter
+  warm rock (0.66, 0.62, 0.56), which lost the walls' mass against the horizon.
+- **The beds follow the rock, and the runnels run down it** (`land.wgsl` `beds`). The beds'
+  height is folded by two slow noises of the land (600 m and 2 km, up to two and a half beds
+  together), and their light is broken along the face every 400 m: they dip, bend and stop,
+  and a level stripe is rare. They are at the row's strength (the rule's rock 1.6) to 1 km and
+  fall to two fifths of it by 3.5 km, a broad variation and not lines. Over them runnels,
+  lighter ribs and darker gullies down the fall line (24 m across, 180 m long, 0.6 to 1.4 of
+  the light), read along the axis the face looks least: from the Green and the downs a wall
+  reads as rock, and 30 m from a face they are soft streaks under the tile. Rejected: the
+  beds at 1.0 (folded, they did not show), runnels at 0.6 (lost under the fog at 2 km).
+- **A far macro, and darker as it steepens.** Where the tiles are not read every wall was
+  the rock's one flat colour. Now the rock's light is varied by three octaves of 700 m (about
+  0.7 to 1.3) and its warmth by a noise of 1.5 km (from a cool grey to a warm ochre), in the
+  land's frame and worked out at the vertices (no cost to a pixel): two walls, or two
+  buttresses of one, are not the same grey, and the near tiles wear the same variation. A
+  face is darker as it steepens past 42 degrees (1.12 to 0.82 of its light by 78): ledges and
+  slabs catch the light and hold scree, sheer faces do not.
+- **The air keeps contrast** (`land.wgsl` `fogged`, for the ground, the solids, the water and
+  the trees alike). The fog's share is the zone's as before, and a colour goes to the fog's
+  colour by it, so that the far is cooler (or greener, or greyer) as the zone's air is and is
+  the fog's colour at the edge of what is drawn: nothing is drawn that is not there. Its
+  lightness goes half of that way and half by the ratio (the two logarithms mixed by the
+  share), so that a lit face and a shaded one, or a pale tower and the dark wall behind it,
+  keep more of their difference over the kilometres. The monastery's tower against the north
+  wall, in CIE L* (tower against what stands behind it): from the terraces (V18) +3.2 on the
+  base, +4.3 after the steps above, +7.5 now; from the cart track (V37, the gate's tower)
+  +2.2, +4.3, +8.7. From the abbey path (V26) the tower stands behind the path's trees, before
+  and after. Rejected: the lightness wholly by the ratio (the far woods went black), a denser
+  or a bluer fog (the valley's density and every zone's colour are the light table's and stay).
+  A piece (a map, 14.8) kept the map's fog: at 1.5 km its pale faces differed from the land's
+  by about 1 %, its darkest by up to a fifth. Since G21 it takes the same rule (below).
+- **The snow line by slope and bearing.** Snow lies lower on what faces north and on what is
+  gentle, higher on what faces the sun and is steep (by up to 80 m and 50 m, on top of the
+  rule's height and its noise): the two sides of a rib or a gully hold it to different
+  heights, so its edge follows the faces and not a level line, and the valley's north wall,
+  which faces the sun, keeps it on its crest and in its gullies rather than as a cap with an
+  even hem. Rejected: 120 m by bearing (the north wall from the valley lost most of its snow).
+- **The far ground lit by the full heights** (WORLD.md 8, "The relief"). Past 256 m the ground
+  is lit at the pixel by the normal of the full heights across 16 m, not by the coarse step's
+  vertices (one light every 32 m, smoothed over 64 m): from the Green and the Dungeon Road the
+  north wall's buttresses and gullies stand in light and shade down the whole face, and the
+  east wall's ribs show from the downs. Rock and snow are laid by the same slope, so the far
+  ring wears them as the near ground does. A gully's floor is darker and a rib's crest lighter
+  by how far it lies under or over the ground 16 m about it (to 12 m: 0.7 to 1.1 of its light),
+  from 768 m on and none within 256 m: near to, a cut's notch read as a dark patch with an
+  edge. Rejected: hollows at full from 64 m (that patch), and at 6 m of depth (the same).
+
+**The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
+and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third
+of every outdoor frame was a field of yellow matchsticks. The tile is drawn again with
+short fine blades instead: 9 to 24 cm long, 3 to 6 cm wide, twice as many, the palest tone
+fewer and less yellow. The spread of its luminance falls from 22.6 to 15.5 in 255. The
+whole is graded back to the old tile's mean (103.6, 125.6, 59.0), so the far ground and
+every kind that wears the meadow tinted (the rough, the verge, the hills, the garden, the
+clearing) keep their colours. At 20 to 100 m the meadow reads as before, with no rows and
+no noise. The pack's sizes do not move (a tile is a fixed size in BC1 and ETC2).
+
+Rejected: the meadow at 6 m (G5: the gain was small, and its rows showed from the raised
+camera); a second, finer tile blended near the eye (a pass the drawing does not have).
+
+**The yards' edges (2026-12-27, G10).** The Training Yard (110 by 88 m) and the mill's yard
+were one dirt to their very walls. The grown cover leaves a yard bare by its rule, so their
+edges are placed things of the dressing (`dressing.csv`, 231 rows):
+- tall grass (`reeds` at 0.4 to 0.85, 0.5 to 1 m high) in a band along the inside foot of
+  the Yard's wall, a tuft every 0.7 to 1.5 m and 0.7 to 1 m off the wall's line, a second
+  smaller one or a stone now and then further out;
+- bare runs of 2 to 5 m, one start in eight; more in three of the corners;
+- the same at the foot of the mill's two dry walls (not the door's, not the wheel's) and
+  along its yard's west and south edges;
+- none on the Gateway, the gap to the rings, the crouch course, the range's butt, the
+  rack, the mill's cart, sacks and miller, or within 5 m of the bridge path's line.
+
+The rows were drawn once by a script kept outside the repository, by the rule above; the
+land's check holds every footprint off the walls, the ways, the water and each other. The
+middle stays worn: the ground under it is one kind, and a worn middle beside grassy edges
+would want a kind of its own, or a ring of the yard's kind by the distance to its wall.
+That is the generator's, and so is a rule of the dressing "along a wall's foot", which
+would put these rows back into a line of the rules.
+
+Rejected: tufts of the cover's own models (the client hides the land's instances of
+them); ferns, which read black at the wall's foot; single tufts every 3 to 6 m (from the
+Gateway they read as litter, not as growth).
+
+**The Yard's worn ground (2026-12-27, G14).** The worn middle that paragraph asked for: the
+generator gives the heart's packed earth a hard-trodden kind on the lines people walk and
+the ground they train on, and a thin turf inside the walls where nobody goes (WORLD.md 16,
+"The Yard's ground worn by use"). No new tile: the trodden earth wears the yard's `dirt`
+darker and browner (tint 0.7, 0.62, 0.53 against the yard's 1.05, 1.0, 0.9), the turf the
+camps' `worn_turf` at 6 m with a softer edge (0.2), and grows a few tufts and stones (0.04 a
+square metre); the trodden earth grows nothing. Looked at from the arrival (north, north-east,
+east, south, west), from the Yard's north-east corner and from under the arch looking back:
+from the arrival a darker band runs from the feet to the north gap, the forks to the dummies
+and the rack leave it either side, and the ground under the newcomer (where the lines meet
+by the spawns) is the darkest; the yard's paler dust lies between. The near ground is 19 %
+darker on the trodden earth (luma 118 to 95 at the frame's foot). The turf shows from
+inside a corner as grass and bare earth in patches; from the arrival the far walls' turf
+lies under the weeds at their foot and hardly shows. Rejected: the trodden tint at 0.78,
+0.7, 0.6 (15 % darker: the band read only where one knew it).
+
+### 15.6 What the country wears (2026-12-26, G3)
+
+The wear table of 15.5 widened to every kind and paint the City, Quarry Hills and the six
+outer zones name (a working document kept outside the repository, with its page and
+pictures). A zone differs by a few kinds and by its air, not by a set of tiles of its own:
+63 rows, 37 the valley's unchanged, 12 of the 22 new ones on a tile the valley already wears.
+
+- **The whole country wears 31 tiles**, one under a map's 32 (`max_zone_textures`), so one
+  array can hold the land a 5 km view crosses. Four are new: `heather` (High Moor),
+  `marsh` (Salt Marsh), `reeds` (the lake's and the tarn's beds), `chalk` (Sea Cliffs'
+  faces). The rest reuse what is there: the moor's rough is the valley's, the downs the
+  meadow made pale and yellow, the hills it made grey-green, peat the mud made dark brown.
+- **The steep rule's tile is the kind's under it**: chalk on Sea Cliffs' faces (its cells
+  `bo_chalk`), rock made paler on a quarry's cut faces, rock elsewhere; a kind cut by hand
+  or water (peat, the beck's bed, a ditch, a channel's bank or bed) keeps its own tile when
+  steep (the mock drew the peat cuts' 1.2 m faces as crags).
+- **Sand is wet low down** (darker and cooler under 0.5 m over the sea), so the tidal flats
+  read as a shore and not as a yard; **the sea** is the stream's water at 16 m, light over
+  the wading strip.
+- **The Standing Stones and the Dead Oak** (`bo_bone`) wear pale rock, not coursed stone.
+
+Since 2026-12-27 (G10, CONTENT.md 15.10) the downs wear a pale short turf of their own:
+the meadow tinted could only come out yellow. The same day the camps' clearings and the
+Charcoal Clearing (`bo_clearing`) wear a worn turf over bare earth: the meadow made lighter
+read as a glade, not as ground a camp has trampled.
+
+Rejected: a tile for every kind the palettes name (the peat, the beck's stones, the downs,
+the hills are tints of the valley's; each new tile is 175 KB on a desktop); coals on the
+charcoal hearths (fire in their gaps: the hearths are cold); a sand of its own for the flats.
+
+**Taken in (2026-12-26, G7).** The six zones' own kinds have their rows since their palette
+came (`bo_peat`, `bo_beckbed`, `bo_charcoal`, `bo_reeds`, `bo_chalk`; the solids `bo_brick`,
+`bo_white`, `bo_flag`); the lamp stays its paint, flat. One change from the table: the
+Lighthouse wears the pale plaster at the most tint the drawing holds (2), not the warm
+plaster at 1.25 to 1.38, which came out beige beside the flat white it replaced; the warm
+plaster cannot reach white under that cap. The country wears 29 tiles of 32, the six zones 25.
+
+### 15.7 The Warden's people's colours (2026-12-27, G11)
+
+What their camps wear (START.md 9: black iron and rust): their standard is a rust cloth with
+black edges and black tails on a sooted pole, its spike and bar black iron, and their fires burn
+in black-iron braziers (WORLD.md 16, "The fighting places dressed"). Rust is the cloth because it
+carries: against the woods' greens and trunks a rust field shows at 50 m between the trees and as
+a mark at 100 m on open ground, where a black field (the first trial, 1.1 m wide) vanished at
+both; at 20 m the camp is black iron and rust either way. The tents stay the kit's canvas.
+Rejected: a black field (above); a dyed tent (the tent is the camps' alone, but a new canvas is a
+model changed for what the standards already say).
+
+### 15.8 Falling water (2026-12-27, G21)
+
+The Spring's fall, the mill's weir and race, the Narrows' weir and the stream's steps were
+flat blue strips: a fall was a quad of the water's paint under the upper body's edge, lit as
+an upright face (WORLD.md 8, 14.8). The land's files already tell every fall apart (the
+client finds them a tile at a time, `land/water.rs` `falls_in`), so nothing was added to them.
+What holds (`land.rs` meshes, `land.wgsl` `falling`, `vs_spray`, `fs_spray`):
+
+- **Falling water is water steeper than 14 degrees**, by the slope of its own face: the face
+  now leans out as far as its foot stands from its lip (a straight sheet down a sloping cliff),
+  and its normal says so. It is white by how steep it is: from about 60 degrees a fall in
+  full, gentler faces (the stream's long steps in the Spring's hollow) rapids with a quarter
+  of the white. Rejected: every face upright with a level normal, as it was (the stream's long
+  steps came out as white wedges: a face that runs 10 m out over a 1 m step is not a fall).
+- **Down the face**, streaks of white run down at 6 to 8 m a second over dark glassy water
+  (two noises stretched along the fall, 20 and 10 units across, by how far round the body's
+  outline the face is, so that neighbouring faces run on); more of it is white as the water
+  goes down, most of it 10 m under the lip or at the foot of a lower fall, dark threads left
+  between. White water is lit as level ground is, whichever way the fall faces. Rejected: the
+  white by the share of the way down alone (a 1 m weir and a 30 m fall alike), and white over
+  the whole lower half (a white board, no water in it).
+- **The pool broken at its foot**: a band of the lower water's surface out from the foot (half
+  the fall's height, 1.5 to 7 m), 3 cm over it, and a wing either end half as wide, fading to
+  nothing; it boils white by two noises, the white thinning out with the distance from the
+  foot to the water's own colour at its edge, so that the band has no edge on the pool. Where
+  two falls meet, one's band covers the other's wing. The white is never more than the band's
+  cover times the boil (amended the same day, after the review of V29: the band at the foot of
+  the stream's rapid was a hard white rectangle), and rapids break the pool a third as much
+  as a fall.
+- **Spray at the foot**: crossed sheets at points along the foot (one to 6 m of fall, one
+  sheet along it and one across), as wide as the band and as high as six tenths of the fall
+  (2 to 12 m), seen through, thickest low in the middle and gone at every edge, rising and
+  billowing, lit as level ground and fogged as the land is. None over a step under a metre or
+  over rapids; drawn to 1 km, after the sky and everything solid (`Drawn::draw_sky`), a draw
+  for each tile that holds spray in view.
+- **What it costs**: a fall's face two triangles as before, its band and wings six, its spray
+  four triangles a point; the solids' pipeline the same (water is told apart by the last byte
+  of its normal, a fall's length in half metres in its paint's last byte, which water wears no
+  tile in). The block has the seconds since the land was opened (an hour round). Still water
+  is drawn as it was.
+
+### 15.9 Water that reads as water (2026-12-27, G23)
+
+Running and standing water was one opaque colour from bank to bank, and where it met the
+ground the edge was a knife's line along its outline's straight runs (WORLD.md 8: "no wave,
+no reflection, no colour by depth"). A valley body's outline is its level's contour on the
+4 m cells (WORLD.md 2.3), so the bank is where the depth comes to nothing. What holds
+(`land.rs` meshes and `Drawn::beds`, `land/water.rs` `Shores`, `land.wgsl` `fs_water`):
+
+- **The bank.** Water is seen through: a run of its own in each tile's solid mesh (the
+  surfaces, then the white at the falls' feet), drawn after everything solid and the sky,
+  over what is there and into the depth (`Drawn::draw_sky`, a draw for each tile with water
+  in view); a fall's face stays with the solids. Its own colour is as much as the water
+  between the eye and the bed holds: `1 - exp(-2.4 × path)`, the path the depth in metres
+  over the view's slant (bent by the surface: halfway to straight down), and nothing at all
+  where the bed comes up to the level, so the bank has no line; the line wavers by 5 cm by a
+  slow noise. The depth is the level over the bed the ground is drawn with: a tile that
+  draws water keeps its nodes' heights (the ground vertices' own, 8.5 KB a tile), and within
+  1 km of the eye they are in a picture of 16-bit texels, 64 tiles' blocks (0.5 MB), read by
+  the same two triangles a cell as the ground's. Past 1 km, or with no slot free, the water
+  is drawn as deep (as it was).
+- **The wet ground beside it** is darker and a little cooler (0.56, 0.58, 0.63 of its
+  colour): a ground vertex of the two finest steps says how wet it is in the top three
+  bits of its paint's last byte (the steep rule's entry kept in the four below it: the
+  table has eight), in full in the water and at its edge, less as it lies farther from the
+  nearest shore (to 3 m) and higher over that shore's level (dry from 0.8 m). The bed
+  seen through shallow water is wet ground too.
+- **Running water runs** (the stream's reaches, the race, the head reach, the rivers and
+  brooks, by their keys): each such body flows from the highest body above it whose outline
+  comes within 16 m to the highest below it, and a water vertex carries its velocity (the
+  run of the bank nearest it, a bank across the way passed over, signed the way the body
+  flows) in the place a solid's tile repeats go. Its speed is 0.35 m/s plus 12 times its
+  fall over that way, held to 0.3 to 1.6, times 4.5 m over its width (0.7 to 1.5): about
+  2 m/s in the Spring's steep 4 m channel, 0.8 by the mill, 0.35 in the City's river.
+  Lighter threads ride on it, faster as it is faster: a noise read three times a metre and
+  a half apart up the flow and averaged, in two phases each carried along for two seconds
+  and faded into the other, so that no line shears where the speed changes; a thread is
+  where the surface is ridged and gives back more of the sky, white only in fast water. The
+  rapids' and the falls' white (15.8) is kept.
+- **Still water** (the mill's pond, the fishpond, the Spring's pool, the lake, the sea) has
+  a slow ripple. Every surface gives back the sky by the angle it is seen at (Schlick's
+  0.02 to 1: pale and nearly all sky at a glancing look, deep looking down), the sky's own
+  two colours and its haze by the ripple's slope, and the sun in glints off the ripple; the
+  ripple and the threads fade where a pixel covers more than 20 cm of the surface, where
+  they would only shimmer. No reflection pass, no second draw of the world.
+- **The stream's steps follow the bed.** A weir's foot stands out as far as a straight
+  sheet must to clear the bed's ramp (15.8; WORLD.md 8, K8), so a 1 to 2 m step of the stream
+  hung a sheet up to 20 m long, nearly level, opaque, over the reach below it and its banks:
+  the long flat facets by which the stream stepped down. A step no higher than 3 m whose
+  foot stands out is now drawn in strips of at most 1.5 m out from the edge (at most 16):
+  each strip's water a 19 cm film over the lowest ground across it, between the two levels
+  and never rising, so the water runs down the ramp and the banks, higher than the film,
+  hide its sides. A strip gentler than 14 degrees is running water (seen through, running
+  out from the edge at 1.5 m a second, 15.9 above); a steeper one falls, its streaks running
+  on from strip to strip; the white at the foot is as it was. A higher fall (the Spring's)
+  and an upright weir are one face as before. Falling water's glassy part between the
+  streaks gives back four tenths of the pale sky (an opaque dark plate among the new water
+  read as a board). Nothing was added to the land's files: the client already asks the
+  ground about every fall (`falls_in`).
+- **Amended the same day, after the orchestrator's review of the steps' frames.** The mill's
+  pond at a glancing look was a near-white sheet under a mid-blue sky: the sky given back is
+  now the sky's own colour at the mirrored view's height (not the haze at the horizon's foot),
+  and never more than 0.65 of what is seen, so the water's own colour stays in it. The
+  Spring's fall had lost its streaks to the sky on its glassy part: that is 0.15 now, and only
+  between the streaks; the lip breaks white in tufts over its first metre; each spray sheet
+  reaches 1.5 m past its share of the foot, wider than the fall. A step's strips showed as
+  plates where the bank is low: each strip holds only as much of the edge's width as the
+  ground under its height allows about its lowest point (looked for in 16 steps across), all
+  of them are seen through, and a strip fades to nothing where it stands 0.45 to 0.8 m over
+  the ground under it. Still open: a few upright faces of the old kind beside a sill in the
+  Spring's steep reach (V29), where a reach's cut edge runs on over its bank.
+- Rejected: the threads by a noise turned to the flow (read 100 km from the land's origin,
+  a turn of the way by a hair moved it a cell: pixel noise); the speed carried along without
+  phases (the lines sheared into knots within a minute where the speed changes); a white
+  thread over every flow (the pond's race read as foam).
+- Rejected: the water's colour by a depth carried in its vertices (an outline's corners
+  are all on the contour, depth nothing: the water would need cutting into the 4 m cells,
+  some 200,000 for the lake); a copy of the frame's depth to read the bed by (a second
+  target, and WebGL2 cannot sample the depth it draws into); new land data (none needed:
+  the heights and the outlines say it all).
 
 ## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
 
@@ -2422,6 +3463,14 @@ crown's trunk is one straight pole where an oak's twists and forks
 change to watch for. A switch scattered by a tenth from tree to tree (a hash of the instance)
 keeps a wood from changing along a line.
 
+**The pines' crowns are cones** (2026-12-25, W14; CONTENT.md 14.6e): `pine_a`, `pine_b` and
+`pine_c` give way to three stacked cones fitted to their needles, not to lumps (four lumps of
+a pine read as stacked blobs, bulkier than the tree and round from 300 m); at seven heights a
+pine's crown covers its pixels within 1.2 % and gives its light within 2.5 % on the mean of a
+front and a back light (`W14-switch-pines-7h-cones.png`). What still shows side by side is a
+crisp outline of three tiers for a ragged one, and one flat green a tier: a flat crown's light
+moves in BC1's steps of about a tenth, so it is set to the nearest step.
+
 What a view draws (a closed wood of one tree per 120 m², the 107.5° of 16:9, the trees' mean
 2,200 triangles a model and 72 a crown, the edge band's bushes not counted, the middle band at
 600 m): on a GPU 78 models and 2,720 crowns, about **370,000 triangles**; on a phone 12 models
@@ -2440,6 +3489,26 @@ their pixels and the switch was a tree's branches turning into a crown; and insi
 the designer's pine the integrated GPU took 3.28 ms with it against 2.49 at seven heights,
 as the land's drawing measured); a fade between the two (blending, or a dither through
 `discard`, which the middle band is there to avoid).
+
+### 16.9 Doors and chests (2026-12-26)
+
+`gm-client/src/fixtures.rs` and `app/doors.rs`. A `gm_fixture` (START.md 5, "Doors") is drawn by
+the scenery's own pipeline: a rigid model a body and a part, at any matrix
+(`Scenery::thing(model, matrix, light)`), one draw a model whatever stands how. The kind's row
+says the parts and where each hangs; how far each is open is `gm_core::fixture::Fixtures::part`
+at the tick the frame shows, so everybody sees one lid at one angle, and a client that arrives
+later sees it at rest. A fixture's light is the map's about its foot, read once, as a prop's.
+The scenes' player puts a key in the air by the same call.
+
+**A state is told by light and by the leaves, not by a second model** (the designer's boards). A
+chest that may be opened has a standing light over its lid (10 wide, 96 high, breathing over two
+seconds, three glints rising in it), gold, the Warden's blood red; the lock of a door whose key
+the raid holds shines once a second in the key's colour. Both are drawn from the states alone,
+of `FxMesh`'s wall and glint. A guarded chest and an open one have none.
+
+**Rejected**: a light of the fixture's own in the room (the map's light is baked); a door that
+hides the room behind it from the potentially visible set (the leaves hide it by their depth;
+what it would save is not measured).
 
 ## 17. The town's models (2026-12-24, the start-phase campaign, WLD-5b)
 

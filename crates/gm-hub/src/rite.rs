@@ -31,7 +31,7 @@
 
 use gm_core::build::Build;
 use gm_core::vocab::Mode;
-use gm_hub_proto::protocol::{RiteCard, RiteForm};
+use gm_hub_proto::protocol::{RiteCard, RiteForm, RiteOther};
 use gm_net::control::RITE;
 use sqlx::Row;
 use tracing::error;
@@ -98,14 +98,36 @@ impl From<EconError> for Refused {
 }
 
 /// The trial of the first stage before the rite that `passed` lacks (START.md 5): every
-/// stage the pack lists before the one whose trial is the rite. None: the rite may be
-/// performed.
+/// stage of the journey's own part the pack lists before the one whose trial is the rite
+/// ("Stages in parts": another part's are not asked). None: the rite may be performed.
 pub fn first_missing<'a>(ladder: &'a [Step], passed: &[String]) -> Option<&'a str> {
     ladder
         .iter()
         .take_while(|s| s.trial != RITE)
-        .find(|s| !passed.contains(&s.trial))
+        .find(|s| s.journey && !passed.contains(&s.trial))
         .map(|s| s.trial.as_str())
+}
+
+/// What the Essence would become in the weapons that are not on the card: each form once, with
+/// the first template of `kinds` (the content's order) it takes in a hand of the style `mode`.
+pub fn others_of<'a>(
+    kinds: impl Iterator<Item = &'a str>,
+    mode: Mode,
+    forms: &[RiteForm],
+    wakes_in: impl Fn(Mode, &str) -> Result<String, Refused>,
+) -> Vec<RiteOther> {
+    let mut others: Vec<RiteOther> = Vec::new();
+    for template in kinds {
+        let Ok(form) = wakes_in(mode, template) else {
+            continue;
+        };
+        if forms.iter().any(|f| f.form == form) || others.iter().any(|o| o.form == form) {
+            continue;
+        }
+        let template = template.to_string();
+        others.push(RiteOther { template, form });
+    }
+    others
 }
 
 /// The form the Essence would take in `item`, which must be a weapon `character`, whose
@@ -162,8 +184,9 @@ impl Economy {
     /// The rite's card for `character` (START.md 3.2): whether the rite may be performed
     /// (every stage before it is passed), whether it was, the build the rite fixes with
     /// its number, and the weapons the Essence may wake in (`wakes_in`: the form it takes in
-    /// a template for a control style, or why none), the one in hand first. A character whose Essence is awake is
-    /// offered none. Reads only: looking at the card changes nothing.
+    /// a template for a control style, or why none), the one in hand first. A character whose
+    /// Essence is awake is offered none. What the weapons it does not carry would wake is the
+    /// content's to say (`others_of`). Reads only: looking at the card changes nothing.
     pub async fn rite_view(
         &self,
         character: i64,
@@ -220,6 +243,7 @@ impl Economy {
                 bound,
                 build,
                 forms,
+                others: Vec::new(),
                 in_hand_takes_none: in_hand.is_none_or(|(_, t)| wakes_in(mode, &t).is_err()),
                 essence,
             },
@@ -363,7 +387,8 @@ mod tests {
 
     /// START.md 5: the rite asks for every stage the pack lists before it, in whatever
     /// order they were passed, and names the first one missing; what comes after the
-    /// rite in the list is not asked.
+    /// rite in the list is not asked, nor a stage of another part before it ("Stages in
+    /// parts": `valley`).
     #[test]
     fn the_first_stage_missing_is_named() {
         let step = |trial: &str| Step {
@@ -372,8 +397,9 @@ mod tests {
             opens: 0,
             blocks: true,
             reward: Reward::default(),
+            journey: trial != "valley",
         };
-        let ladder: Vec<Step> = ["arrival", "yard", "gate", "rite", "later"]
+        let ladder: Vec<Step> = ["arrival", "valley", "yard", "gate", "rite", "later"]
             .into_iter()
             .map(step)
             .collect();

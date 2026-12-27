@@ -109,6 +109,7 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
         keys,
         fields,
         unique_names: true,
+        same: Vec::new(),
         closed: true,
     };
     let fixed = |keys: &[&str]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>();
@@ -135,11 +136,23 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
             items.materials.iter().map(|m| m.id.clone()).collect(),
             &["name", "line"],
         ),
-        family(
-            "body",
-            pack.bodies.iter().map(|b| b.key.clone()).collect(),
-            &["name", "who", "blurb", "play"],
-        ),
+        Rows {
+            // A woman and her man are one body (BODIES.md 6.10): where the word has no
+            // sex they are named alike, the Elder and the Elder.
+            same: pack
+                .bodies
+                .iter()
+                .filter_map(|man| {
+                    let woman = pack.bodies.get(man.man_of? as usize)?;
+                    Some((woman.key.clone(), man.key.clone()))
+                })
+                .collect(),
+            ..family(
+                "body",
+                pack.bodies.iter().map(|b| b.key.clone()).collect(),
+                &["name", "who", "blurb", "play"],
+            )
+        },
         family(
             "creature",
             creatures.map(|c| c.key.clone()).collect(),
@@ -156,6 +169,7 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
             keys: stages,
             fields: &["name", "do", "done"],
             unique_names: true,
+            same: Vec::new(),
             // The table has stages no trial stands behind (the arrival, what comes after).
             closed: false,
         },
@@ -234,13 +248,26 @@ mod tests {
     fn every_content_row_a_player_can_see_has_its_words() {
         let rows = rows(Path::new(CONTENT)).unwrap();
         let of = |family: &str| rows.iter().find(|r| r.family == family).unwrap().keys.len();
+        // (The bodies: the eight and the men of four, BODIES.md 6.10, each pair of which
+        // may carry one name.)
         assert_eq!(
             (of("ability"), of("item"), of("material"), of("body")),
-            (97, 37, 19, 8)
+            (99, 37, 19, 12)
+        );
+        let bodies = rows.iter().find(|r| r.family == "body").unwrap();
+        let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(
+            bodies.same,
+            [
+                pair("huntress", "hunter"),
+                pair("sorceress", "sorcerer"),
+                pair("elder", "elderman"),
+                pair("thief", "thiefman")
+            ]
         );
         assert_eq!(
             (of("status"), of("style"), of("element"), of("attribute")),
-            (20, 3, 6, 5)
+            (21, 3, 6, 5)
         );
         for family in &rows {
             for (key, field) in family

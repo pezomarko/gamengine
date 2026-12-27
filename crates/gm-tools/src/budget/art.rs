@@ -53,6 +53,7 @@ pub struct ArtBudget {
     pub max_scenery_texture: u32,
     pub max_scenery_texture_hero: u32,
     pub max_scenery_file_bytes: u64,
+    pub max_fixtures_bytes: u64,
     pub max_zone_scenery_instances: u64,
     pub max_zone_scenery_triangles_desktop: u64,
     pub max_zone_scenery_triangles_phone: u64,
@@ -293,6 +294,9 @@ fn index(content_dir: &Path) -> Result<Option<Result<Pack, String>>> {
     Ok(Some(Pack::decode(&bytes).map_err(|e| e.to_string())))
 }
 
+/// Where the fixtures' models lie in the world's pack.
+const FIXTURES: &str = "fixtures/";
+
 /// The files of a tile a client of the tier asks for (`art::stream`, `art::file`): the base
 /// chain and the level above it in BC1 on a desktop, the base chain in ETC2 on a phone.
 fn tile_files(tile: &str, tier: Tier) -> Vec<String> {
@@ -321,6 +325,9 @@ fn model_file(key: &str, tier: Tier, pack: &BTreeMap<&str, u64>) -> String {
 struct World {
     tiles: (usize, u64),
     scenery: (usize, u64),
+    /// The fixtures' models (CONTENT.md 14.8), all of them: the dungeon, which a first session
+    /// goes down to, has a door and a chest of each kind there is.
+    fixtures: (usize, u64),
     maps: (usize, u64),
     index: u64,
     rest_tiles: (usize, u64),
@@ -401,17 +408,26 @@ impl World {
             .filter(|k| tier == Tier::Desktop || !detail.contains(*k))
             .collect();
         let names: BTreeSet<&str> = content.iter().map(|f| f.0.as_str()).collect();
+        let fixtures: Vec<u64> = pack
+            .iter()
+            .filter(|(r, _)| r.starts_with(FIXTURES) && r.ends_with(".gmm"))
+            .filter(|(r, _)| fetched(&format!("world/{r}"), tier, &names))
+            .map(|(_, n)| *n)
+            .collect();
         let other: Vec<u64> = pack
             .iter()
             .filter(|(r, _)| **r != worldpack::FILE)
             .filter(|(r, _)| !(!r.contains('/') && r.ends_with(".gmt")))
-            .filter(|(r, _)| !(r.starts_with("scenery/") && r.ends_with(".gmm")))
+            .filter(|(r, _)| {
+                !((r.starts_with("scenery/") || r.starts_with(FIXTURES)) && r.ends_with(".gmm"))
+            })
             .filter(|(r, _)| fetched(&format!("world/{r}"), tier, &names))
             .map(|(_, n)| *n)
             .collect();
         World {
             tiles: (tiles.len(), tiles_bytes(&tiles)),
             scenery: (models.len(), models_bytes(&models)),
+            fixtures: (fixtures.len(), fixtures.iter().sum()),
             maps: (first.len(), first.iter().map(|m| m.bytes).sum()),
             index: pack.get(worldpack::FILE).copied().unwrap_or(0),
             rest_tiles: (rest_tiles.len(), tiles_bytes(&rest_tiles)),
@@ -421,7 +437,7 @@ impl World {
     }
 
     fn bytes(&self) -> u64 {
-        self.tiles.1 + self.scenery.1 + self.maps.1 + self.index
+        self.tiles.1 + self.scenery.1 + self.fixtures.1 + self.maps.1 + self.index
     }
 
     fn rest(&self) -> u64 {
@@ -431,11 +447,13 @@ impl World {
     /// The share's parts, as the world's line prints them.
     fn parts(&self) -> String {
         format!(
-            "tiles worn {}: {} bytes, scenery placed {}: {}, maps {}: {}, the index: {}",
+            "tiles worn {}: {} bytes, scenery placed {}: {}, fixtures {}: {}, maps {}: {}, the index: {}",
             self.tiles.0,
             self.tiles.1,
             self.scenery.0,
             self.scenery.1,
+            self.fixtures.0,
+            self.fixtures.1,
             self.maps.0,
             self.maps.1,
             self.index
@@ -535,6 +553,12 @@ fn check_tier(
             ),
         };
         if share == Share::World {
+            over(
+                "bytes of fixtures' models",
+                world.fixtures.1,
+                b.max_fixtures_bytes,
+                &mut v,
+            );
             summary += &format!("; {}", world.parts());
         }
         reports.push(report(
@@ -606,6 +630,11 @@ fn check_pack(
             &mut v,
         );
         if marked(rel, "etc") {
+            continue;
+        }
+        // A fixture's model has the ordinary class's limits, which its own tool holds it to
+        // (`fixtures.rs`), and its own cap in the world's share; it is no scenery model.
+        if rel.starts_with(&format!("world/{FIXTURES}")) {
             continue;
         }
         models += 1;
@@ -979,6 +1008,9 @@ mod tests {
             // The next market's goods: dressing, in no map.
             ("world/scenery/cheese.gmm", 600),
             ("world/scenery/cheese.etc.gmm", 500),
+            // A fixture's model: no map names it, and the dungeon has one of each.
+            ("world/fixtures/door_leaf.gmm", 4_000),
+            ("world/fixtures/door_leaf.etc.gmm", 3_000),
             ("world/land/valley.bin", 77),
         ]
         .map(|(n, b)| (n.to_owned(), b))
@@ -1001,6 +1033,7 @@ mod tests {
             World {
                 tiles: (1, 30_000),
                 scenery: (3, 157_000),
+                fixtures: (1, 4_000),
                 maps: (2, 16),
                 index: 3,
                 rest_tiles: (2, 4_200),
@@ -1008,12 +1041,13 @@ mod tests {
                 rest_other: (1, 77),
             }
         );
-        assert_eq!(world(Tier::Desktop).bytes(), 187_019);
+        assert_eq!(world(Tier::Desktop).bytes(), 191_019);
         assert_eq!(
             world(Tier::Phone),
             World {
                 tiles: (1, 9_000),
                 scenery: (2, 140_000),
+                fixtures: (1, 3_000),
                 maps: (2, 16),
                 index: 3,
                 rest_tiles: (2, 1_200),
@@ -1023,7 +1057,7 @@ mod tests {
         );
         // A tile worn by two maps is charged once; the arena's own tile only to the rest.
         let lines = check_tier(&content, &maps, &b, Tier::Phone, &detail);
-        assert_eq!(bytes_of(&lines, "phone world"), 149_019);
+        assert_eq!(bytes_of(&lines, "phone world"), 152_019);
         assert_eq!(bytes_of(&lines, "phone rest of the world"), 21_277);
         let rest = lines
             .iter()

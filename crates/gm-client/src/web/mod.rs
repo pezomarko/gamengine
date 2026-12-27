@@ -63,6 +63,156 @@ pub async fn fetch_bytes(url: &str) -> Result<Option<Vec<u8>>, String> {
     Ok(Some(Uint8Array::new(&buffer).to_vec()))
 }
 
+/// The bytes at `url`, an address that names its contents (a hash in it), from the
+/// browser's cache without asking the site when it has them (`force-cache`), or from the
+/// site, the cache's entry written again (`reload`: what failed once, an HTTP error the
+/// cache would hand back at every ask, review RV7), with the bytes that came over the
+/// network for them (the page's resource timing: 0 when the cache had them). A 404 is an
+/// error here: such a file is listed, so it must be there.
+pub async fn fetch_cached(url: &str, reload: bool) -> Result<(Vec<u8>, u64), String> {
+    let window = web_sys::window().ok_or("no window")?;
+    let init = web_sys::RequestInit::new();
+    init.set_cache(if reload {
+        web_sys::RequestCache::Reload
+    } else {
+        web_sys::RequestCache::ForceCache
+    });
+    // A request that has not answered in `FETCH_LIMIT_MS` is given up and its connection
+    // freed (review RV7, finding 5: one that never answered held the start for good).
+    let abort = web_sys::AbortController::new().ok();
+    if let Some(a) = &abort {
+        init.set_signal(Some(&a.signal()));
+    }
+    let fetched = async {
+        let response: web_sys::Response =
+            JsFuture::from(window.fetch_with_str_and_init(url, &init))
+                .await
+                .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?
+                .unchecked_into();
+        if !response.ok() {
+            return Err(format!("fetching {url}: HTTP {}", response.status()));
+        }
+        let buffer = JsFuture::from(response.array_buffer().map_err(|e| js_text(&e))?)
+            .await
+            .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?;
+        let bytes = Uint8Array::new(&buffer).to_vec();
+        Ok((bytes, transferred(&response.url())))
+    };
+    match timeout_ms(FETCH_LIMIT_MS, fetched).await {
+        Some(got) => got,
+        None => {
+            if let Some(a) = abort {
+                a.abort();
+            }
+            Err(format!(
+                "fetching {url}: no answer in {} s",
+                FETCH_LIMIT_MS / 1000
+            ))
+        }
+    }
+}
+
+/// How long a land's file may take to come before it is given up and counted as failed,
+/// milliseconds (it is asked again, of the site, after the pause).
+pub const FETCH_LIMIT_MS: u32 = 10_000;
+
+thread_local! {
+    /// Whether the page measures what its fetches took over the network (a page with
+    /// `report`): a visitor's page reads no timings (review RV7, finding 9).
+    static MEASURED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The bytes the last fetch of the absolute address `url` took over the network
+/// (`PerformanceResourceTiming.transferSize`: 0 when the browser's cache answered), on a
+/// page that measures (`keep_resource_timings`); 0 on any other.
+fn transferred(url: &str) -> u64 {
+    if !MEASURED.with(|m| m.get()) {
+        return 0;
+    }
+    let Some(performance) = web_sys::window().and_then(|w| w.performance()) else {
+        return 0;
+    };
+    let entries = performance.get_entries_by_name(url);
+    let last = entries.get(entries.length().saturating_sub(1));
+    Reflect::get(&last, &"transferSize".into())
+        .ok()
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0) as u64
+}
+
+/// A page that measures (`report`): room in its resource timing for every file of a land
+/// (a browser keeps 250 entries by default and drops the rest), said once at the start.
+pub fn keep_resource_timings() {
+    MEASURED.with(|m| m.set(true));
+    if let Some(performance) = web_sys::window().and_then(|w| w.performance())
+        && let Ok(f) = Reflect::get(&performance, &"setResourceTimingBufferSize".into())
+        && let Ok(f) = f.dyn_into::<Function>()
+    {
+        let _ = f.call1(&performance, &JsValue::from(100_000));
+    }
+}
+
+/// The bytes at `url` (relative to the page), the browser's cache asked to check them with
+/// the site first (`no-cache`): a file whose address does not name its contents, kept once
+/// in the cache and not again a visit; `None` for a 404.
+pub async fn fetch_checked(url: &str) -> Result<Option<Vec<u8>>, String> {
+    let window = web_sys::window().ok_or("no window")?;
+    let init = web_sys::RequestInit::new();
+    init.set_cache(web_sys::RequestCache::NoCache);
+    let response: web_sys::Response = JsFuture::from(window.fetch_with_str_and_init(url, &init))
+        .await
+        .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?
+        .unchecked_into();
+    if response.status() == 404 {
+        return Ok(None);
+    }
+    if !response.ok() {
+        return Err(format!("fetching {url}: HTTP {}", response.status()));
+    }
+    let buffer = JsFuture::from(response.array_buffer().map_err(|e| js_text(&e))?)
+        .await
+        .map_err(|e| js_text(&e))?;
+    Ok(Some(Uint8Array::new(&buffer).to_vec()))
+}
+
+/// A site file's address under the build's stamp (WEB.md 5: `boot.js` leaves it in
+/// `globalThis.gmStamp`, as it puts it on the module, the wasm and the words): a browser that
+/// cached another build's file fetches this build's. Without a stamp (a page served from the
+/// tree), the address as it is.
+pub fn stamped(url: &str) -> String {
+    let stamp = Reflect::get(&js_sys::global(), &"gmStamp".into())
+        .ok()
+        .and_then(|v| v.as_string())
+        .filter(|s| !s.is_empty());
+    match stamp {
+        Some(s) => {
+            let join = if url.contains('?') { '&' } else { '?' };
+            format!("{url}{join}v={s}")
+        }
+        None => url.to_string(),
+    }
+}
+
+/// `url`'s bytes from the browser's cache alone (`only-if-cached`, same origin): nothing goes
+/// to the network, and a file not there is `None` (MUSIC.md 15.2: the bank on the front
+/// screens).
+pub async fn cached_bytes(url: &str) -> Option<Vec<u8>> {
+    let window = web_sys::window()?;
+    let init = web_sys::RequestInit::new();
+    // (Set by name: the two fields' types are features this build does not take.)
+    Reflect::set(&init, &"cache".into(), &"only-if-cached".into()).ok()?;
+    Reflect::set(&init, &"mode".into(), &"same-origin".into()).ok()?;
+    let response: web_sys::Response = JsFuture::from(window.fetch_with_str_and_init(url, &init))
+        .await
+        .ok()?
+        .unchecked_into();
+    if !response.ok() {
+        return None;
+    }
+    let buffer = JsFuture::from(response.array_buffer().ok()?).await.ok()?;
+    Some(Uint8Array::new(&buffer).to_vec())
+}
+
 /// Tell the page something (its status line): `globalThis.gmStatus(kind, text)` if the
 /// loader defined it. Kinds: "status" (what it waits for, a sentence of the table, or
 /// nothing), "ended" (it gave up, and the sentence says why), "error" (it gave up for a
@@ -115,10 +265,11 @@ impl PageOptions {
     }
 }
 
-/// What the page's login form sent, once (CLIENT.md 4.1): the email, the password and
-/// whether a new account is wanted. The page leaves it in `globalThis.gmLogin`; it is
+/// What the page's login form sent, once (CLIENT.md 4.1): the email, the password,
+/// whether a new account is wanted, and whether the browser is about to ask whether it may
+/// keep the password (WEB.md 3.9). The page leaves it in `globalThis.gmLogin`; it is
 /// deleted as it is read, so the password lives in one place at a time.
-pub fn take_login() -> Option<(String, String, bool)> {
+pub fn take_login() -> Option<(String, String, bool, bool)> {
     let global = js_sys::global();
     let login = Reflect::get(&global, &"gmLogin".into()).ok()?;
     if login.is_undefined() || login.is_null() {
@@ -130,8 +281,18 @@ pub fn take_login() -> Option<(String, String, bool)> {
             .ok()
             .and_then(|v| v.as_string())
     };
-    let register = Reflect::get(&login, &"register".into()).is_ok_and(|v| v.is_truthy());
-    Some((text("user")?, text("password")?, register))
+    let is = |key: &str| Reflect::get(&login, &key.into()).is_ok_and(|v| v.is_truthy());
+    let (register, asks) = (is("register"), is("asks"));
+    Some((text("user")?, text("password")?, register, asks))
+}
+
+pub fn take_layout() -> Option<String> {
+    let global = js_sys::global();
+    let letters = Reflect::get(&global, &"gmLayout".into())
+        .ok()?
+        .as_string()?;
+    let _ = Reflect::delete_property(&global, &"gmLayout".into());
+    Some(letters)
 }
 
 /// What the page's keyboard typed since the last frame (WEB.md 3.6), in order: `t` and a

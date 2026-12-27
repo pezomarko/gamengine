@@ -206,6 +206,8 @@ pub(super) async fn zone_hello(
                 last_heartbeat: Instant::now(),
                 conn: conn.clone(),
                 requires,
+                closing: None,
+                behind_a_door: false,
             },
         );
         previous
@@ -233,12 +235,22 @@ pub(super) async fn zone_hello(
     })
 }
 
+/// `HubRequest::ZoneBehindADoor`.
+pub(super) fn behind_a_door(hub: &Arc<Hub>, auth: &ConnAuth) -> Result<HubResponse, HubError> {
+    let zone = hub.zone_of_conn(auth)?;
+    if let Some(z) = hub.state.lock().unwrap().zones.get_mut(&zone) {
+        z.behind_a_door = true;
+    }
+    Ok(HubResponse::Ok)
+}
+
 /// `HubRequest::Heartbeat`.
 pub(super) async fn heartbeat(
     hub: &Arc<Hub>,
     auth: &ConnAuth,
     players: u32,
     tick_mean_us: f32,
+    closing: Option<u32>,
 ) -> Result<HubResponse, HubError> {
     let zone = hub.zone_of_conn(auth)?;
     let mut st = hub.state.lock().unwrap();
@@ -246,6 +258,7 @@ pub(super) async fn heartbeat(
         z.players = players;
         z.tick_mean_us = tick_mean_us;
         z.last_heartbeat = Instant::now();
+        z.closing = closing.map(|ms| Instant::now() + Duration::from_millis(ms.into()));
     }
     Ok(HubResponse::Ok)
 }
@@ -274,11 +287,9 @@ pub(super) async fn claim(
         hub.notify(from, HubNotice::Claimed { character: row.id })
             .await;
     }
-    let mut state = row.state();
-    if state.zone.as_deref() != Some(zone.as_str()) {
-        // The saved position is on another zone's map, or there is none: spawn here.
-        state.zone = None;
-    }
+    // The state as saved, its zone too (HUB.md 3.2, 2026-12-27): a zone places a body at the
+    // position only when it is its own, and on land reads another's as where it comes from.
+    let state = row.state();
     // What follows can fail after the character has been moved here; the zone would
     // hear "claim failed" and have nothing to give back, so the hub does.
     let rest = async {
@@ -391,6 +402,7 @@ pub(super) async fn handoff(
     // (The zone says whether its traveller is a browser.)
     hub.zone_open(&to_zone, web, character).await?;
     hub.gate(&to_zone, character).await?;
+    hub.not_closing(&to_zone)?;
     hub.db
         .begin_handoff(character, &zone, &to_zone, &state)
         .await?;

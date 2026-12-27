@@ -25,6 +25,16 @@ pub(crate) struct Frame<'f> {
     pub idle: bool,
     /// The zone played, for the corner plate (empty: not named).
     pub here: &'f str,
+    /// What the own hand dealt and healed in the fight and in the stay, for who has the
+    /// count switched on (`Settings::meter`): drawn at the foot of the toasts' lane.
+    pub tally: Option<[Sum; 2]>,
+}
+
+/// Damage dealt and health given back by the own hand.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Sum {
+    pub dealt: u64,
+    pub healed: u64,
 }
 
 /// A sentence in pieces: its words, and the key caps that stood in it as `{k.action}`.
@@ -35,7 +45,15 @@ pub(crate) enum Piece {
 
 /// `text` cut at its key caps, each filled from the action map for this style and
 /// platform. A token nobody knows stays in the words, for the lint to find.
+/// Under fingers it is words alone (`words::caps`).
 pub(crate) fn pieces(text: &str, style: keys::Style, platform: Platform) -> Vec<Piece> {
+    if platform == Platform::Touch {
+        let said = crate::words::caps(text, style, platform);
+        return vec![Piece::Words(said)]
+            .into_iter()
+            .filter(|_| !text.is_empty())
+            .collect();
+    }
     let mut out = Vec::new();
     let mut words = String::new();
     let mut rest = text;
@@ -99,19 +117,35 @@ impl Notices {
         let card = self.card_up().filter(|_| !f.typing);
         // A window covers the lanes, and a card stands alone: what is not drawn waits.
         let open = !f.covered && card.is_none();
+        let answers = self.answer.is_some();
         self.tick(dt, |lane| {
-            lane == Lane::Card || (open && !(f.idle && lane == Lane::Teaching))
+            lane == Lane::Card || (open && !((f.idle || answers) && lane == Lane::Teaching))
         });
+        if open && let Some((_, left)) = &mut self.answer {
+            *left -= dt;
+        }
+        self.answer = self.answer.take().filter(|(_, left)| *left > 0.0);
         if open {
             if !f.typing {
-                corner(ui, at, f);
+                corner(ui, at, f, &self.area);
             }
-            self.draw_toasts(ui, at);
-            self.draw_teaching(ui, at, f);
+            // The count stands on the foot of the toasts' lane, and the lane ends over it.
+            let mut lanes = *at;
+            if let Some(room) = &mut lanes.toasts {
+                room.h -= meter(ui, *room, f);
+            }
+            let at = &lanes;
+            // The news hangs first in the toasts' lane, where a frame has one (CLIENT.md
+            // 4.7): the toasts under it.
+            let news = self.draw_banners(ui, at, f);
+            self.draw_toasts(ui, at, news);
+            match self.answered() {
+                Some(text) => answer(ui, at, text),
+                None => self.draw_teaching(ui, at, f),
+            }
             if !f.typing {
                 self.draw_prompts(ui, at, f);
             }
-            self.draw_banners(ui, at, f);
         }
         card.map(|card| {
             ui.dim();
@@ -119,9 +153,10 @@ impl Notices {
         })
     }
 
-    fn draw_toasts<C: Canvas>(&self, ui: &mut Ui<'_, C>, at: &HudLayout) {
+    /// The toasts, `under` so much of their lane as the news took of its top.
+    fn draw_toasts<C: Canvas>(&self, ui: &mut Ui<'_, C>, at: &HudLayout, under: f32) {
         let Some(room) = at.toasts else { return };
-        let mut y = room.y;
+        let mut y = room.y + under;
         for (n, (notice, count)) in self.shown(Lane::Toast).enumerate() {
             if let Payload::Toast(t) = &notice.payload {
                 // One that would pass the lane's foot is not drawn (a low frame has
@@ -153,13 +188,37 @@ impl Notices {
         }
     }
 
-    fn draw_banners<C: Canvas>(&self, ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>) {
-        if let Some((notice, _)) = self.shown(Lane::Banner).next()
-            && let Payload::Banner(b) = &notice.payload
-        {
+    /// The banner that is up. In a frame with a lane of toasts it is the first of them (the
+    /// owner, 2026-12-26: "should be a toast in right upper corner"), and how much of the
+    /// lane it took is returned; under fingers, who have no such lane, it hangs in the
+    /// upper middle as it did.
+    fn draw_banners<C: Canvas>(&self, ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>) -> f32 {
+        let Some((notice, _)) = self.shown(Lane::Banner).next() else {
+            return 0.0;
+        };
+        let Payload::Banner(b) = &notice.payload else {
+            return 0.0;
+        };
+        let Some(room) = at.toasts else {
             banner(ui, at, b, f);
+            return 0.0;
+        };
+        // What the toasts that are up leave of the lane is the news's: it says as much as
+        // fits there.
+        let mut taken = 0.0;
+        for (notice, count) in self.shown(Lane::Toast) {
+            if let Payload::Toast(t) = &notice.payload {
+                taken += toast_rows(ui, room, t, count).2 + 2.0 * ui.scale;
+            }
         }
+        news(ui, room, b, f, room.h - taken)
     }
+}
+
+/// What an offline walk is and the way back from it (CLIENT.md 2), where a lesson stands in
+/// the game. It stays: there is nothing else here to be told.
+pub(crate) fn walk<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>) {
+    lesson(ui, at, &pieces(w(W::UiOfflineWalk), f.keys, f.platform));
 }
 
 /// How far the top of a line of `style` lies under the top of a row `h` high for its
@@ -181,7 +240,7 @@ pub(crate) fn drop_in<C: Canvas>(ui: &Ui<'_, C>, style: Style, h: f32) -> f32 {
 
 /// How wide the cap of a key is drawn (`Ui::keycap`).
 pub(crate) fn cap_width<C: Canvas>(ui: &Ui<'_, C>, cap: &str) -> f32 {
-    (ui.measure(Style::Small, cap) + 8.0 * ui.scale).max(CAP_DOTS * ui.scale)
+    ui.cap_width(cap)
 }
 
 /// The width of a run of words and caps in `style`, `gap` between its pieces.
@@ -215,7 +274,7 @@ fn run<C: Canvas>(
                 let y = top + drop_in(ui, style, h);
                 ui.text(style, ink, x, y, words)
             }
-            Piece::Cap(cap) => ui.keycap(x, top + ((h - CAP_DOTS * s) * 0.5).round(), cap),
+            Piece::Cap(cap) => ui.keycap_in_game(x, top + ((h - CAP_DOTS * s) * 0.5).round(), cap),
         } + gap;
     }
     x - gap
@@ -240,7 +299,11 @@ fn saw<C: Canvas>(ui: &mut Ui<'_, C>, id: Id, text: &str, rect: Rect, style: Sty
     });
 }
 
-/// The prompt at a thing: its key as a key, its name, what the key does there.
+/// How much of a refused prompt's key is drawn (STORYBOARDS: at 45%, the reason whole).
+const REFUSED: f32 = 0.45;
+
+/// The prompt at a thing: its key as a key, its name, what the key does there; dim, with the
+/// reason under it, where the key would be refused.
 fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'_>) {
     let s = ui.scale;
     let (gap, pad, h) = (6.0 * s, 9.0 * s, 24.0 * s);
@@ -255,19 +318,37 @@ fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'
     for (_, text) in &words {
         wide += ui.measure(Style::Text, text) + gap;
     }
+    let refused = p.why_not.as_deref();
+    let under = refused.map_or(0.0, |_| ui.line_of(Style::Small) + 4.0 * s);
+    let why = refused.map_or(0.0, |why| ui.measure(Style::Small, why) + 2.0 * pad);
     let (cx, top) = at.prompt;
-    let r = held(cx, top, wide - gap, h, at.prompt_room.0, at.prompt_room.1);
+    let room = at.prompt_room;
+    let r = held(cx, top, (wide - gap).max(why), h + under, room.0, room.1);
     ui.plate(r);
     let mut x = r.x + pad;
     if let Some(cap) = cap {
-        x += ui.keycap(x, r.y + ((h - CAP_DOTS * s) * 0.5).round(), cap) + gap;
+        let y = r.y + ((h - CAP_DOTS * s) * 0.5).round();
+        x += gap
+            + match refused {
+                Some(_) => ui.keycap_refused(x, y, cap, REFUSED),
+                None => ui.keycap_in_game(x, y, cap),
+            };
     }
     let y = r.y + drop_in(ui, Style::Text, h);
     // With no name the sentence is the prompt's own words, in the plain ink.
     let alone = words.len() == 1;
     for (ink, text) in &words {
-        let ink = if alone { Ink::Bone } else { *ink };
+        let ink = match (refused, alone) {
+            (Some(_), _) => Ink::Off,
+            (None, true) => Ink::Bone,
+            (None, false) => *ink,
+        };
         x += ui.text(Style::Text, ink, x, y, text) + gap;
+    }
+    if let Some(why) = refused {
+        ui.text(Style::Small, Ink::Bone, r.x + pad, r.y + h - 2.0 * s, why);
+        let line = Rect::new(r.x, r.y + h - 2.0 * s, r.w, under);
+        saw(ui, id!("notice.prompt.why"), why, line, Style::Small);
     }
     let said = [p.name.as_str(), p.does.as_str()]
         .into_iter()
@@ -277,20 +358,39 @@ fn prompt<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, p: &Prompt, f: &Frame<'
     saw(ui, id!("notice.prompt"), &said, r, Style::Text);
 }
 
-/// A lesson: a strip of paper over the hotbar, the sentence with its keys as keys.
-fn lesson<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, sentence: &[Piece]) {
-    let s = ui.scale;
-    let (gap, pad, h) = (7.0 * s, 11.0 * s, 26.0 * s);
-    let w = run_width(ui, Style::Text, sentence, gap) + 2.0 * pad;
+/// The strip over the bar, for `w` pixels of words: the lesson's place.
+fn strip(at: &HudLayout, s: f32, w: f32) -> Rect {
     let room = at.teach;
-    let r = held(
+    let h = STRIP.1 * s;
+    held(
         room.x + room.w * 0.5,
         room.y + room.h - h,
-        w,
+        w + 2.0 * STRIP.0 * s,
         h,
         10.0 * s,
         at.size.0 - 10.0 * s,
-    );
+    )
+}
+
+/// What the strip keeps clear at its ends, and its height, in dots.
+const STRIP: (f32, f32) = (11.0, 26.0);
+
+/// Why a press did nothing: a plate in the lesson's place (dark, as the HUD's own word is;
+/// paper teaches).
+fn answer<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, text: &str) {
+    let s = ui.scale;
+    let r = strip(at, s, ui.measure(Style::Text, text));
+    ui.plate(r);
+    let y = r.y + drop_in(ui, Style::Text, r.h);
+    ui.text(Style::Text, Ink::Bone, r.x + STRIP.0 * s, y, text);
+    saw(ui, id!("notice.answer"), text, r, Style::Text);
+}
+
+/// A lesson: a strip of paper over the hotbar, the sentence with its keys as keys.
+fn lesson<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, sentence: &[Piece]) {
+    let s = ui.scale;
+    let (gap, pad, h) = (7.0 * s, STRIP.0 * s, STRIP.1 * s);
+    let r = strip(at, s, run_width(ui, Style::Text, sentence, gap));
     ui.paper(r);
     run(ui, Style::Text, Ink::Bone, sentence, r.x + pad, r.y, h, gap);
     let said: Vec<&str> = sentence
@@ -348,6 +448,108 @@ fn toast_rows<C: Canvas>(
 /// refusal's red is 3.8 to 1 on the HUD's see-through plate over the brightest sky, 6 to
 /// 1 on this.
 fn toast<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, n: usize, rows: &[Vec<(Ink, String)>]) {
+    let said = toast_plate(ui, r, rows);
+    saw(ui, Id::n("notice.toast", n), &said, r, Style::Small);
+}
+
+/// A banner as the first of the toasts (CLIENT.md 4.7): what kind of news, the name and
+/// the key in the first ink, the sentence and what is done and next after them, wrapped
+/// where the lane ends. `spare` is the height the toasts that are up leave it: with too
+/// little for all of it, it says what kind of news, the name and the key, and with too
+/// little for that the name and the key (the chat's plate has the whole line). It is on
+/// the record as the banner it is (`notice.banner`). Returns how much of the lane's height
+/// it took, the gap under it included.
+fn news<C: Canvas>(ui: &mut Ui<'_, C>, room: Rect, b: &Banner, f: &Frame<'_>, spare: f32) -> f32 {
+    let join = w(W::RulesJoin);
+    let cap = b
+        .cap
+        .as_ref()
+        .map_or("", |(action, _)| keys::cap(*action, f.keys, f.platform));
+    let part = |parts: &[&str]| {
+        let said: Vec<&str> = parts.iter().copied().filter(|p| !p.is_empty()).collect();
+        said.join(join)
+    };
+    let gap = 2.0 * ui.scale;
+    let said = [
+        (
+            part(&[&b.over, &b.name, cap]),
+            part(&[&b.line, &b.done, &b.next]),
+        ),
+        (part(&[&b.over, &b.name, cap]), String::new()),
+        (part(&[&b.name, cap]), String::new()),
+    ];
+    let mut laid = None;
+    for (lead, rest) in said {
+        let as_toast = Toast {
+            tone: Tone::Good,
+            lead,
+            rest,
+        };
+        let fits = toast_rows(ui, room, &as_toast, 1);
+        let enough = fits.2 + gap <= spare;
+        laid = Some(fits);
+        if enough {
+            break;
+        }
+    }
+    let Some((rows, w, h)) = laid else { return 0.0 };
+    let r = Rect::new((room.x + room.w - w).round(), room.y.round(), w, h);
+    toast_plate(ui, r, &rows);
+    saw(ui, id!("notice.banner"), &b.words(), r, Style::Small);
+    h + gap
+}
+
+/// The count (CLIENT.md 4.7): the fight's row and the stay's, under the place's name, on
+/// the foot of the toasts' lane and against its right edge. Returns the height it took of
+/// the lane, the gap over it included: nothing where it is not asked for or the lane has
+/// no room for it.
+fn meter<C: Canvas>(ui: &mut Ui<'_, C>, room: Rect, f: &Frame<'_>) -> f32 {
+    let Some([fight, stay]) = f.tally else {
+        return 0.0;
+    };
+    let place = if f.here.is_empty() {
+        w(W::UiMeterStay)
+    } else {
+        crate::words::place(f.here).0
+    };
+    let row = |name: &str, sum: Sum| {
+        vec![
+            (Ink::Dim, name.to_string()),
+            (
+                Ink::Bone,
+                say(W::UiMeterDealt, &[("n", (sum.dealt as i64).into())]),
+            ),
+            (
+                Ink::Good,
+                say(W::UiMeterHealed, &[("n", (sum.healed as i64).into())]),
+            ),
+        ]
+    };
+    let rows = [row(w(W::UiMeterFight), fight), row(place, stay)];
+    let s = ui.scale;
+    let (gap, pad, high) = (TOAST.0 * s, TOAST.1 * s, TOAST.2 * s);
+    let width = |parts: &[(Ink, String)]| {
+        let words: f32 = parts.iter().map(|(_, t)| ui.measure(Style::Small, t)).sum();
+        words + gap * (parts.len() - 1) as f32
+    };
+    let wide = rows.iter().map(|r| width(r)).fold(0.0, f32::max);
+    let (w, h) = ((wide + 2.0 * pad + 2.0 * s).round(), 2.0 * high + 4.0 * s);
+    if w > room.w || h + 2.0 * s > room.h {
+        return 0.0;
+    }
+    let r = Rect::new(
+        (room.x + room.w - w).round(),
+        (room.y + room.h - h).round(),
+        w,
+        h,
+    );
+    let said = toast_plate(ui, r, &rows);
+    saw(ui, id!("notice.meter"), &said, r, Style::Small);
+    h + 2.0 * s
+}
+
+/// A toast's plate and its rows in `r`. What it says, as one line.
+fn toast_plate<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, rows: &[Vec<(Ink, String)>]) -> String {
     let s = ui.scale;
     let (gap, pad, row) = (TOAST.0 * s, TOAST.1 * s, TOAST.2 * s);
     ui.canvas.layer(ui::LAYER_PLATES);
@@ -365,24 +567,25 @@ fn toast<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, n: usize, rows: &[Vec<(Ink, Str
             said.push(text.as_str());
         }
     }
-    let id = Id::n("notice.toast", n);
-    saw(ui, id, &said.join(" "), r, Style::Small);
+    said.join(" ")
 }
 
 /// The corner plate: where this is, and the two keys nothing else tells of.
-fn corner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>) {
+fn corner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>, area: &str) {
     let Some((right, foot)) = at.corner else {
         return;
     };
     let s = ui.scale;
     let (gap, pad, h) = (4.0 * s, 6.0 * s, 22.0 * s);
+    // The zone, and the named place of it the body stands in beside it.
+    let mut place = crate::words::place(f.here).0.to_string();
+    if !area.is_empty() {
+        place = format!("{place}{}{}", w(W::RulesJoin), crate::words::place(area).0);
+    }
     let here = if f.here.is_empty() {
         String::new()
     } else {
-        say(
-            W::CornerHere,
-            &[("place", crate::words::place(f.here).0.into())],
-        )
+        say(W::CornerHere, &[("place", place.as_str().into())])
     };
     let keys = [w(W::CornerMenu), w(W::CornerChat)].map(|k| pieces(k, f.keys, f.platform));
     // The parts stand three gaps apart, the words of one a gap from its key.
@@ -404,7 +607,11 @@ fn corner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, f: &Frame<'_>) {
     for sentence in &keys {
         x = run(ui, Style::Small, Ink::Dim, sentence, x, r.y, h, gap) + apart;
     }
-    let said = crate::words::corner(f.here, f.keys, f.platform);
+    let said = crate::words::corner(
+        if f.here.is_empty() { "" } else { &place },
+        f.keys,
+        f.platform,
+    );
     saw(ui, id!("notice.corner"), &said, r, Style::Small);
 }
 
@@ -582,7 +789,7 @@ fn banner<C: Canvas>(ui: &mut Ui<'_, C>, at: &HudLayout, b: &Banner, f: &Frame<'
         let cx = r.x + r.w - pad_x - p.cap_w * 0.5;
         let under = if note.is_empty() { 0.0 } else { 14.0 };
         let cy = top + ((body_h - (CAP_DOTS + under) * s) * 0.5).round();
-        ui.keycap((cx - cap_width(ui, cap) * 0.5).round(), cy, cap);
+        ui.keycap_in_game((cx - cap_width(ui, cap) * 0.5).round(), cy, cap);
         if !note.is_empty() {
             let nx = (cx - ui.measure(Style::Small, note) * 0.5).round();
             ui.text(Style::Small, Ink::Dim, nx, cy + (CAP_DOTS + 3.0) * s, note);

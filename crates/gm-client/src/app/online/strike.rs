@@ -102,6 +102,7 @@ fn made_up_set() -> ClipSet {
         holds: vec![("sword".into(), BLADE)],
         abilities: Vec::new(),
         models: Vec::new(),
+        grips: Vec::new(),
     }
 }
 
@@ -346,7 +347,7 @@ fn told_step(
         let held = held_by(&w, OWN_ID, others, pack, None, rate);
         holds.extend(held.into_iter().filter(|(key, _)| *key != OWN || !mine));
         *combo = combo_counted(*combo, &w, OWN_ID, Instant::now());
-        if let Some(s) = show_hit(w, OWN_ID, own, others, effects) {
+        if let Some(s) = show_hit(w, OWN_ID, own, others, effects, rate) {
             scene.struck(s);
         }
     }
@@ -359,7 +360,28 @@ fn told_step(
     holds
 }
 
-/// The word of a hit as `App::on_hit` keeps it, stamped with the newest snapshot tick.
+/// The word of a hit as `App::on_hit` keeps it (FEEL.md 3 rule 5, since 2026-12-25): stamped
+/// with the zone's tick as reckoned when it is taken, from the newest snapshot's tick and the
+/// frame that took it (`taken`, as `Online::newest_came`) to the frame before this one's
+/// (`before`, as `Online::polls`: `stamp_of`).
+fn word_at(c: &ClientState, taken: (u32, f32), before: f32, by: u32, on: u32, at: Vec3) -> Word {
+    Word {
+        stamp: stamp_at(c, taken, before),
+        ..word_of(c, by, on, at)
+    }
+}
+
+/// The stamp `word_at` gives a word taken now.
+fn stamp_at(c: &ClientState, taken: (u32, f32), before: f32) -> u32 {
+    let since = if taken.0 == c.newest_tick {
+        (before - taken.1).max(0.0)
+    } else {
+        0.0
+    };
+    super::reckoned_tick(c.newest_tick, since, c.rate.dt())
+}
+
+/// A word of a hit stamped with the newest snapshot's tick alone (`word_at` stamps it).
 fn word_of(c: &ClientState, by: u32, on: u32, at: Vec3) -> Word {
     Word {
         stamp: c.newest_tick,
@@ -530,7 +552,7 @@ fn other_case(o: &Other) -> Found {
     let mut struck_animator = Animator::new(anim::IDLE);
     let mut holds: Vec<(usize, u32, f32)> = Vec::new();
     let mut poses: Vec<Option<(Pose, Pose, u8)>> = Vec::new();
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
@@ -545,6 +567,7 @@ fn other_case(o: &Other) -> Found {
     let (mut own_staggered, mut own_stagger_heard, mut own_bar_down) = (None, None, None);
     // The frame the zone's word of the hit came in.
     let mut told_at = None;
+    let mut taken = (0, 0.0);
     for frame in 0.. {
         let now = o.phase + frame as f32 * frame_dt;
         if now > end as f32 * dt + LATENCY + 0.5 {
@@ -557,13 +580,15 @@ fn other_case(o: &Other) -> Found {
             if listed(next, TARGET_ID) {
                 carried_target = target_of(next);
             }
-            let said = |c: &ClientState, told: &mut Told| told.push(word_of(c, id, struck, at));
+            let said = |c: &ClientState, told: &mut Told, taken| {
+                told.push(word_at(c, taken, now - frame_dt, id, struck, at))
+            };
             let word_now = o.hit.filter(|_| next == swing_at);
             if word_now.is_some() {
                 told_at.get_or_insert(frame);
             }
             if word_now.is_some_and(|h| h.before) {
-                said(&c, &mut told);
+                said(&c, &mut told, taken);
             }
             let others: Vec<EntityState> = std::iter::once(carried)
                 .chain(target.filter(|t| *t != Target::Own).map(|_| carried_target))
@@ -586,8 +611,11 @@ fn other_case(o: &Other) -> Found {
                 &snapshot_as(&c, base + next, Some(own), own_stance, &others),
             )
             .expect("a snapshot");
+            if c.newest_tick != taken.0 {
+                taken = (c.newest_tick, now);
+            }
             if word_now.is_some_and(|h| !h.before) {
-                said(&c, &mut told);
+                said(&c, &mut told, taken);
             }
             arrived = next as f32 * dt + LATENCY;
             next += 1;
@@ -672,7 +700,7 @@ fn other_case(o: &Other) -> Found {
         poses.resize(frame, None);
         poses.push(Some((pose, struck_pose, animator.state())));
         mark(&mut moments.clip, frame, past_strike(&pose));
-        read_tracks(&mut scene, c.tracks(), t, &|_, _| false);
+        read_tracks(&mut scene, c.tracks(), (t, c.newest_tick), &|_, _| false);
         let anims = std::mem::take(&mut c.own_anims);
         let me = OwnNow {
             id: OWN_ID,
@@ -774,7 +802,7 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
     let frame_dt = 1.0 / fps;
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut mesh = FxMesh::default();
     let mut moments = Moments::default();
@@ -1431,7 +1459,7 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
     c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[target_of(1, None)]))
         .expect("a snapshot");
     assert!(c.synced());
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
@@ -1448,6 +1476,7 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
     let mut active_from: Option<u32> = None;
     let mut next = 2;
     let mut arrived = 0.0;
+    let mut taken = (0, 0.0);
     let mut shown_tick = gm_net::client::Shown::default();
     let at = Vec3::new(target_x, 0.0, 32.0);
     for frame in 0..(4.0 * fps) as usize {
@@ -1455,12 +1484,15 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
         // What the zone sent that has come by now, in its order.
         while next as f32 * dt + LATENCY <= now {
             if hit_tick == Some(next) {
-                told.push(word_of(&c, OWN_ID, TARGET_ID, at));
+                told.push(word_at(&c, taken, now - frame_dt, OWN_ID, TARGET_ID, at));
                 mark(&mut found.word, frame, true);
             }
             let body = target_of(next, hit_tick);
             c.on_snapshot(&world, &snapshot(&c, next, None, &[body]))
                 .expect("a snapshot");
+            if c.newest_tick != taken.0 {
+                taken = (c.newest_tick, now);
+            }
             arrived = next as f32 * dt + LATENCY;
             next += 1;
         }
@@ -1536,7 +1568,7 @@ fn own_hit_case(rate: TickRate, fps: f32, phase: f32) -> OwnHit {
             let reacted = e.anim == anim::STAGGER || e.health == Some(100 - AMOUNT);
             mark(&mut found.reaction, frame, reacted);
         }
-        read_tracks(&mut scene, c.tracks(), t, &|_, _| false);
+        read_tracks(&mut scene, c.tracks(), (t, c.newest_tick), &|_, _| false);
         let me = OwnNow {
             id: OWN_ID,
             pos: c.mover.mv.origin,
@@ -1643,6 +1675,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         frame: crate::rpg::frame_of(1),
         crouched: false,
         enemy: true,
+        unhurt: false,
     }
     .capsule();
     // Where the zone's bolt stops: what it meets, or its whole way (its time up).
@@ -1663,7 +1696,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
     c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &others(None)))
         .expect("a snapshot");
     assert!(c.synced());
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
@@ -1682,6 +1715,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
     let mut gone = false;
     let mut next = 2;
     let mut arrived = 0.0;
+    let mut taken = (0, 0.0);
     let mut shown_tick = gm_net::client::Shown::default();
     let fired_at = 0.3;
     let mut fired = false;
@@ -1718,7 +1752,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
                 let x = |k: u32| from.x + SPEED * (k as f32 - view) * dt;
                 if next > spawned && x(next) >= stop_x && x(next - 1) < stop_x {
                     let at = Vec3::new(stop_x, from.y, from.z);
-                    told.push(word_of(&c, OWN_ID, TARGET_ID, at));
+                    told.push(word_at(&c, taken, now - frame_dt, OWN_ID, TARGET_ID, at));
                     mark(&mut found.word, frame, true);
                 }
             }
@@ -1736,6 +1770,9 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
                 s.removed = vec![500];
             }
             c.on_snapshot(&world, &s.encode(None)).expect("a snapshot");
+            if c.newest_tick != taken.0 {
+                taken = (c.newest_tick, now);
+            }
             arrived = next as f32 * dt + LATENCY;
             next += 1;
         }
@@ -1757,7 +1794,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
             // bolt left it.)
             let in_sight = |p: Vec3| end != End::LeftSight || p.x < 500.0;
             heard_own_bolts(&c, &mut effects, dt, &in_sight);
-            let bodies: Vec<_> = rpg_bodies_of(&c, 1)
+            let bodies: Vec<_> = rpg_bodies_of(&c)
                 .iter()
                 .map(|b| (b.id, b.capsule()))
                 .collect();
@@ -1780,7 +1817,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
         );
         mark(&mut found.counted, frame, combo.0 > 0);
         // `App::hear`.
-        read_tracks(&mut scene, c.tracks(), t, &hits_world);
+        read_tracks(&mut scene, c.tracks(), (t, c.newest_tick), &hits_world);
         let mut actions = Vec::new();
         if !fired && now >= fired_at {
             fired = true;
@@ -1947,7 +1984,7 @@ fn ra1_the_slash_is_drawn_in_the_frame_it_is_made_in() {
         mesh
     };
     for dt in [1.0 / 30.0, 1.0 / 60.0, 1.0 / 144.0] {
-        let mut fx = Effects::default();
+        let mut fx = Effects::shipped();
         frame(&mut fx, &body(anim::WINDUP), dt);
         let made = fx.slashed;
         let first = frame(&mut fx, &body(anim::SWING), dt);
@@ -2806,6 +2843,7 @@ fn ra2_pulse_scene(
     let (mut blows, mut pulses) = (Ra2Words::default(), Ra2Words::default());
     let (mut next_zone, mut next_frame) = (dt, 0.5 * frame_dt);
     let mut arrived = 0.0;
+    let mut taken = (0, 0.0);
     let mut pressed = false;
     let mut tick = 0u32;
     let mut accumulator = 0.0;
@@ -2919,12 +2957,15 @@ fn ra2_pulse_scene(
                 if let Some(bytes) = snapshot {
                     c.on_snapshot(&world, &bytes).expect("a snapshot");
                     arrived = at;
+                    if c.newest_tick != taken.0 {
+                        taken = (c.newest_tick, now);
+                    }
                 }
                 let Some((word, kind)) = word else { continue };
-                // `App::on_hit`: stamped as it comes, and, about the own body, felt as it
-                // comes (`App::own_struck`).
+                // `App::on_hit`: stamped as it comes, with the zone's tick as reckoned
+                // (`stamp_at`), and, about the own body, felt as it comes (`App::own_struck`).
                 let w = Word {
-                    stamp: c.newest_tick,
+                    stamp: stamp_at(&c, taken, now - frame_dt),
                     ..word
                 };
                 let count = if kind == HitKind::Dot {
@@ -3449,7 +3490,7 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
     let mut comes = comes.into_iter().peekable();
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut told = Told::default();
     let mut mesh = FxMesh::default();
@@ -3463,6 +3504,7 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
     let mut carried_target = target_of(1);
     let mut sent = 1;
     let mut arrived = 0.0;
+    let mut taken = (0, 0.0);
     let mut last_at = f64::NEG_INFINITY;
     let mut was = anim::IDLE;
     for frame in 0.. {
@@ -3476,7 +3518,7 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
             }
             comes.next();
             match what {
-                Comes::Word => told.push(word_of(&c, id, TARGET_ID, at)),
+                Comes::Word => told.push(word_at(&c, taken, now - frame_dt, id, TARGET_ID, at)),
                 Comes::Snapshot(k) => {
                     // The zone's records up to this tick, in the zone's order.
                     while sent <= k {
@@ -3498,6 +3540,9 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
                     };
                     c.on_snapshot(&world, &snapshot(&c, k, Some(100), &[body, hurt]))
                         .expect("a snapshot");
+                    if c.newest_tick != taken.0 {
+                        taken = (c.newest_tick, now);
+                    }
                     arrived = when;
                 }
             }
@@ -3567,7 +3612,7 @@ fn weather_case(o: &Other, w: &Weather) -> Weathered {
         let pose =
             animator.advance_motion(e.anim, false, frame_dt, Vec3::ZERO, 0.0, 29.0, 0.0, &motion);
         mark(&mut found.clip, frame, past_strike(&pose));
-        read_tracks(&mut scene, c.tracks(), t, &|_, _| false);
+        read_tracks(&mut scene, c.tracks(), (t, c.newest_tick), &|_, _| false);
         let anims = std::mem::take(&mut c.own_anims);
         let me = OwnNow {
             id: OWN_ID,
@@ -3791,7 +3836,7 @@ fn own_stopped_case(
     let frame_dt = 1.0 / fps;
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut mesh = FxMesh::default();
     let mut moments = Moments::default();
@@ -4017,9 +4062,16 @@ fn ra1_a_blow_on_the_own_body_is_one_moment() {
 /// word over the predicted script while it says `DASH` (`GUARD`, `PARRY`); the strike's
 /// sound goes by the prediction alone (`Scene::predicted`). The primary is pressed at
 /// local tick `WINDUP_AT`; every local tick the snapshot that acknowledges the tick `rtt`
-/// ticks before comes, saying what the zone's body did on that tick: the dash until the
-/// press, then the blow's own stances.
-fn own_after_dash_case(rate: TickRate, fps: f32, phase: f32, rtt: u32) -> (Moments, u32, u32) {
+/// ticks before comes, saying what the zone's body did on that tick: `said` (the dash; a
+/// reload or an item's use, since review RA3's edge of F6) until the press, then the
+/// blow's own stances.
+fn own_after_dash_case(
+    rate: TickRate,
+    fps: f32,
+    phase: f32,
+    rtt: u32,
+    said: u8,
+) -> (Moments, u32, u32) {
     let world = BoxWorld::floor();
     let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
     c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[]))
@@ -4028,7 +4080,7 @@ fn own_after_dash_case(rate: TickRate, fps: f32, phase: f32, rtt: u32) -> (Momen
     let frame_dt = 1.0 / fps;
     let set = made_up_set();
     let mut animator = Animator::new(anim::IDLE);
-    let mut effects = Effects::default();
+    let mut effects = Effects::shipped();
     let mut scene = heard_scene(dt);
     let mut mesh = FxMesh::default();
     let mut moments = Moments::default();
@@ -4090,7 +4142,7 @@ fn own_after_dash_case(rate: TickRate, fps: f32, phase: f32, rtt: u32) -> (Momen
                 };
                 let mut own = EntityState {
                     health: Some(100),
-                    ..record(OWN_ID, 1, 0.0, script.unwrap_or(anim::DASH), 0)
+                    ..record(OWN_ID, 1, 0.0, script.unwrap_or(said), 0)
                 };
                 if script.is_some() {
                     own.flags |= flags::SCRIPT;
@@ -4153,13 +4205,16 @@ fn ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard() {
         let pack = test_content::pack(rate);
         let index = pack.find("sword").expect("in the pack") as usize;
         let (windup, _, _) = blow_ticks(&pack.abilities[index].ability);
-        for rtt_ms in [40.0_f32, 80.0, 120.0, 160.0, 200.0, 250.0] {
+        for (rtt_ms, said) in [40.0_f32, 80.0, 120.0, 160.0, 200.0, 250.0]
+            .into_iter()
+            .flat_map(|r| [anim::DASH, anim::RELOAD, anim::USE].map(|s| (r, s)))
+        {
             let rtt = (rtt_ms / 1000.0 / dt).round().max(1.0) as u32;
             let (mut cases, mut late, mut never, mut worst) = (0, 0, 0, 0.0_f32);
             for fps in FPS {
                 for p in 0..PHASES {
                     let (m, slashes, cues) =
-                        own_after_dash_case(rate, fps, p as f32 / PHASES as f32, rtt);
+                        own_after_dash_case(rate, fps, p as f32 / PHASES as f32, rtt, said);
                     cases += 1;
                     assert_eq!(cues, 1, "the strike is heard once");
                     assert_eq!(m.cue, m.reached, "on the frame its tick is reached");
@@ -4174,9 +4229,10 @@ fn ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard() {
                 }
             }
             println!(
-                "{hz} Hz, the sword (wind-up {windup} ticks, {:.0} ms), a round trip of {rtt} \
-                 ticks ({:.0} ms): of {cases} blows heard at their strike, the slash a frame or \
-                 more after its sound in {late} (up to {worst:.0} ms), never made in {never}",
+                "{hz} Hz, the sword (wind-up {windup} ticks, {:.0} ms) after stance {said}, a \
+                 round trip of {rtt} ticks ({:.0} ms): of {cases} blows heard at their strike, \
+                 the slash a frame or more after its sound in {late} (up to {worst:.0} ms), \
+                 never made in {never}",
                 windup as f32 * dt * 1000.0,
                 rtt as f32 * dt * 1000.0
             );
@@ -4188,4 +4244,334 @@ fn ra1_the_own_blow_after_a_dash_is_drawn_as_it_is_heard() {
         wrong, 0,
         "{wrong} of {counted} own blows heard without their slash on the frame"
     );
+}
+
+fn off(a: f32, b: f32) -> f32 {
+    ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs()
+}
+
+#[test]
+fn the_own_classic_guard_let_go_stands_as_it_was_left_however_late_the_zone_is() {
+    use gm_core::sim::GuardState;
+    use gm_core::vocab::Mode;
+    let rate = TickRate::COMBAT;
+    let pack = test_content::pack(rate);
+    let world = BoxWorld::floor();
+    let (enemy, camera) = (90.0, 200.0);
+    let foe = EntityState {
+        pos: quant::quantize_pos3([0.0, 60.0, 24.0]),
+        ..record(TARGET_ID, 3, 0.0, anim::IDLE, 0)
+    };
+    for (preset, pose) in [("ironclad", anim::GUARD), ("blade", anim::PARRY)] {
+        for late in [1, 5, 20, 35] {
+            for target in [0, TARGET_ID] {
+                let build = gm_core::build::Build {
+                    mode: Mode::Rpg,
+                    ..pack.build(preset).unwrap().clone()
+                };
+                let sheet = gm_core::build::Sheet::new(build, &pack, 1);
+                let mut c = ClientState::new(OWN_ID, rate, sheet);
+                c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[foe]))
+                    .unwrap();
+                let mut drawn = Facing::placed(camera);
+                let mut guarded = Vec::new();
+                let mut tail = 0;
+                for i in 0..160 {
+                    let input = Input {
+                        yaw: camera,
+                        buttons: if i < 40 { buttons::GUARD } else { 0 },
+                        target,
+                        ..Input::default()
+                    };
+                    c.local_tick(&world, input);
+                    guarded.push(c.mover.guard != GuardState::None);
+                    c.own_anim = match i >= late && guarded[i - late] {
+                        true => pose,
+                        false => anim::IDLE,
+                    };
+                    let shown = own_anim_of(&c);
+                    let (look, free) = facing::own_look(&c.mover, Mode::Rpg, camera);
+                    let stance = drawn.stance(shown, Vec3::ZERO, rate.dt());
+                    let yaw = drawn.turn(look, Vec3::ZERO, stance, free, rate.dt());
+                    tail += u32::from(shown == pose && !guarded[i]);
+                    assert!(
+                        i < 10 || off(yaw, enemy) < 0.5,
+                        "{preset}, {late} ticks late, tick {i}: drawn at {yaw}"
+                    );
+                }
+                assert!(guarded[5] && !guarded[159]);
+                assert_eq!(tail, late as u32, "the pose outlives the guard");
+            }
+        }
+    }
+}
+
+#[test]
+fn anothers_classic_guard_let_go_stands_as_it_was_left_however_late_the_word_is() {
+    let rate = TickRate::COMBAT;
+    let world = BoxWorld::floor();
+    let (enemy, camera) = (90.0, 200.0);
+    for pose in [anim::GUARD, anim::PARRY] {
+        for gap in [1, 2, 6, 20] {
+            for (mode, stays) in [(flags::RPG, true), (0, false)] {
+                let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
+                let told = |yaw: f32, stance: u8| EntityState {
+                    yaw: quant::yaw_to_wire(yaw),
+                    flags: flags::ALIVE | flags::ON_GROUND | mode,
+                    ..record(TARGET_ID, 3, 50.0, stance, 0)
+                };
+                let ticks = (1..=30).chain(30 + gap..80);
+                for tick in ticks {
+                    let body = match tick <= 30 {
+                        true => told(enemy, pose),
+                        false => told(camera, anim::IDLE),
+                    };
+                    c.on_snapshot(&world, &snapshot(&c, tick, Some(100), &[body]))
+                        .unwrap();
+                }
+                let mut drawn = Facing::placed(enemy);
+                let mut most = 0.0f32;
+                for step in 0..280 {
+                    let at = 5.0 + step as f64 * 0.25;
+                    let e = c.others_at(at)[0];
+                    let (look, free) = facing::other_look(Some(&c), &e, at);
+                    let dt = rate.dt() * 0.25;
+                    let stance = drawn.stance(e.anim, Vec3::ZERO, dt);
+                    let yaw = drawn.turn(look, Vec3::ZERO, stance, free, dt);
+                    most = most.max(off(yaw, enemy));
+                }
+                assert_eq!(most < 0.5, stays, "{pose}, {gap} ticks apart: {most}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_body_that_nothing_hurts_is_known_to_the_classic_style() {
+    let rate = TickRate::TOWN;
+    let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
+    let other = record(TARGET_ID, 3, 200.0, anim::IDLE, 0);
+    c.on_snapshot(&BoxWorld::floor(), &snapshot(&c, 1, Some(100), &[other]))
+        .expect("a snapshot");
+    let seen = |c: &ClientState| {
+        let bodies = rpg_bodies_of(c);
+        let body = bodies.iter().find(|b| b.id == TARGET_ID).expect("in sight");
+        (body.enemy, body.unhurt)
+    };
+    assert_eq!(seen(&c), (true, false));
+    c.set_unhurt([TARGET_ID]);
+    assert_eq!(seen(&c), (false, true));
+}
+
+struct Homed {
+    ends: Vec<Vec3>,
+    near: f32,
+}
+
+fn homing_case(
+    rate: TickRate,
+    fps: f32,
+    phase: f32,
+    latency: f32,
+    (dist, runs): (f32, f32),
+    known: bool,
+) -> Result<Homed, String> {
+    const SPEED: f32 = 2000.0;
+    const RADIUS: f32 = 3.0;
+    const SHOT: u32 = 700;
+    const BOLT: u32 = 500;
+    let world = BoxWorld::floor();
+    let mut c = ClientState::new(OWN_ID, rate, test_content::phase2_sheet(rate));
+    let dt = rate.dt();
+    let from = Vec3::new(0.0, 0.0, 40.0);
+    let feet_at = |tick: f32| Vec3::new(dist, runs * (tick * dt - 0.3), 24.0);
+    let body_at = |tick: f32| {
+        let frame = crate::rpg::frame_of(1);
+        gm_core::sim::capsule_at(feet_at(tick), Hull::Player, frame, false)
+    };
+    let man = |tick: u32| EntityState {
+        pos: quant::quantize_pos3(feet_at(tick as f32).into()),
+        health: Some(100),
+        ..record(TARGET_ID, 3, dist, anim::IDLE, 0)
+    };
+    c.on_snapshot(&world, &snapshot(&c, 1, Some(100), &[man(1)]))
+        .expect("a snapshot");
+    let mut effects = Effects::shipped();
+    let mut mesh = FxMesh::default();
+    let mut shown_tick = gm_net::client::Shown::default();
+    let mut zone: Vec<(u32, Vec3)> = Vec::new();
+    let mut spawned = u32::MAX;
+    let mut hit: Option<(u32, Vec3)> = None;
+    let (mut next, mut arrived, mut fired) = (2, 0.0, false);
+    let mut was: Option<Vec3> = None;
+    let mut found = Homed {
+        ends: Vec::new(),
+        near: f32::INFINITY,
+    };
+    for frame in 0..(3.0 * fps) as usize {
+        let now = phase / fps + frame as f32 / fps;
+        while next as f32 * dt + latency <= now {
+            let at = zone.iter().find(|(tick, _)| *tick == next).map(|z| z.1);
+            let bolt = at.map(|at| EntityState {
+                id: BOLT,
+                spawn: SpawnInfo::Projectile {
+                    owner: OWN_ID,
+                    def: 0,
+                    input_tick: SHOT,
+                },
+                pos: quant::quantize_pos3(at.into()),
+                vel: Some(quant::quantize_vel3([SPEED, 0.0, 0.0])),
+                ..record(BOLT, 1, 0.0, 0, 0)
+            });
+            let mut s = Snapshot::new(next);
+            s.entities = [man(next)].into_iter().chain(bolt).collect();
+            s.normalize(None);
+            if bolt.is_none() && spawned != u32::MAX && next > spawned {
+                let last = zone.last().map_or(spawned, |z| z.0.max(spawned));
+                if next == last + 1 {
+                    s.removed = vec![BOLT];
+                }
+            }
+            c.on_snapshot(&world, &s.encode(None)).expect("a snapshot");
+            arrived = next as f32 * dt + latency;
+            next += 1;
+        }
+        let want = c.wanted_tick((now - arrived) / dt);
+        let at = if next > 2 {
+            shown_tick.after(1.0 / fps, want, c.newest_tick, rate)
+        } else {
+            want
+        };
+        effects.begin(1.0 / fps);
+        let mut ended = false;
+        if effects.flying() {
+            heard_own_bolts(&c, &mut effects, dt, &|_| true);
+            let bodies: Vec<_> = rpg_bodies_of(&c)
+                .iter()
+                .map(|b| (b.id, b.capsule()))
+                .collect();
+            for (end, _) in effects.fly(&world, &bodies) {
+                found.ends.push(end);
+                found.near = found
+                    .near
+                    .min(bodies[0].1.distance_sq(end).sqrt() - bodies[0].1.radius);
+                ended = true;
+            }
+        }
+        let mut of_the_zone = 0;
+        for e in c.others_at(at) {
+            if let SpawnInfo::Projectile { input_tick, .. } = e.spawn {
+                if effects.flies(input_tick) {
+                    effects.ride(input_tick, e.id, e.pos, e.vel);
+                } else {
+                    of_the_zone += 1;
+                }
+            }
+        }
+        let launched = !fired && now >= 0.3;
+        if launched {
+            fired = true;
+            let sight = Vec3::new(dist, runs * (at as f32 * dt - 0.3), 40.0);
+            let vel = (sight - from).normalize() * SPEED;
+            spawned = ((now + latency) / dt).ceil() as u32;
+            let view = at as u32;
+            let cap = (latency / dt).ceil() as u32 + gm_core::sim::REWIND_ALLOWANCE_TICKS;
+            let cap = cap.min(gm_core::sim::MAX_REWIND_TICKS);
+            let lag = spawned.saturating_sub(view).min(cap);
+            let (mut pos, mut way) = (from, vel);
+            for tick in spawned - lag..spawned + (2.0 / dt) as u32 {
+                let there = body_at(tick as f32);
+                way = gm_core::sim::home(way, there.center() - pos, dt);
+                let to = pos + way * dt;
+                if let Some(f) = gm_core::geom::sweep_sphere_capsule(pos, to, RADIUS, &there) {
+                    hit = Some((tick.max(spawned), pos.lerp(to, f)));
+                    break;
+                }
+                pos = to;
+                if tick >= spawned {
+                    zone.push((tick, pos));
+                }
+            }
+            effects.launch(crate::fx::Shot {
+                tick: SHOT,
+                from,
+                vel,
+                fall: 0.0,
+                radius: RADIUS,
+                life: 2.0,
+                pierce: 0,
+                ink: crate::fx::BOLT,
+            });
+            effects.it_homes(known.then_some(TARGET_ID));
+        }
+        mesh.clear();
+        effects.draw(Vec3::new(0.0, -300.0, 60.0), &mut mesh);
+        effects.end();
+        let drawn = effects.bolts_drawn() + of_the_zone;
+        let over = !found.ends.is_empty() && !ended;
+        if fired && drawn != usize::from(!over) {
+            return Err(format!("{drawn} bolts {:.3} s after the hand", now - 0.3));
+        }
+        let head =
+            (effects.bolts_drawn() > 0).then(|| Vec3::from(mesh.verts[mesh.verts.len() - 3].pos));
+        if let (Some(was), Some(is)) = (was, head) {
+            let step = (is - was).length() / (SPEED / fps);
+            if step > 1.6 || (step < 0.4 && !ended) {
+                return Err(format!("a step of {step:.2} {:.3} s on", now - 0.3));
+            }
+        }
+        was = head;
+        if let Some((_, place)) = hit.filter(|(tick, _)| known && *tick < next)
+            && head.is_some_and(|head| (head - place).length() > 48.0)
+            && !ended
+            && !effects.inbound(place)
+        {
+            return Err(format!(
+                "its number is there before it {:.3} s on",
+                now - 0.3
+            ));
+        }
+        c.prune(at);
+    }
+    Ok(found)
+}
+
+#[test]
+fn a_homing_bolt_is_one_bolt_from_the_hand_to_its_end() {
+    let known = [
+        (200.0, 0.0),
+        (440.0, 0.0),
+        (440.0, 300.0),
+        (900.0, 0.0),
+        (900.0, 300.0),
+        (1600.0, 300.0),
+    ];
+    let mut wrong = Vec::new();
+    let mut counted = 0;
+    let ways = known.into_iter().map(|way| (way, true));
+    let ways: Vec<_> = ways.chain([((1600.0, 300.0), false)]).collect();
+    for rate in [TickRate::COMBAT, TickRate::TOWN] {
+        for latency in [0.005, 0.04, 0.1] {
+            for &(way, known) in &ways {
+                for fps in FPS {
+                    for p in 0..PHASES {
+                        counted += 1;
+                        let phase = p as f32 / PHASES as f32;
+                        let which = format!(
+                            "{} Hz, {latency} s, {way:?}, known {known}, {fps} fps, phase {p}",
+                            rate.hz()
+                        );
+                        match homing_case(rate, fps, phase, latency, way, known) {
+                            Err(why) => wrong.push(format!("{which}: {why}")),
+                            Ok(h) if h.ends.len() != 1 || h.near > 24.0 => {
+                                wrong.push(format!("{which}: {:?} {}", h.ends, h.near));
+                            }
+                            Ok(_) => {}
+                        }
+                    }
+                }
+            }
+        }
+    }
+    verdict("a homing bolt", counted, &wrong, "");
 }

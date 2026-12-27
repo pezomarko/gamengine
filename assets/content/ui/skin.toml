@@ -81,6 +81,10 @@ inset = [1, 1, 1, 1]
 file = "tag_ally.png"
 inset = [1, 1, 1, 1]
 
+[piece.tag_foe]
+file = "tag_foe.png"
+inset = [1, 1, 1, 1]
+
 [piece.chip_good]
 file = "chip_good.png"
 inset = [2, 2, 2, 2]

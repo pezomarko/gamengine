@@ -11,11 +11,13 @@
 //! - [`world`]: [`LandWorld`], the ground, its solids and its pieces as one `CollisionWorld`,
 //!   with the lookups: a point's zone, ground and water.
 //! - [`regions`]: zones and bodies of water, outlines of the land's frame (WORLD.md 2.3, 2.4).
+//! - [`gate`]: gates across roads that open by the journey, walls to whom they are shut.
 //! - [`land`]: the land on disk, a manifest, its tiles and its pieces (WORLD.md 14).
 //! - [`shape`]: a solid as it is drawn, its faces as polygons of its corners (WORLD.md 8).
 #![forbid(unsafe_code)]
 
 pub mod file;
+pub mod gate;
 pub mod ground;
 pub mod land;
 pub mod make;
@@ -33,4 +35,4 @@ pub use land::{LandDir, LandError, Manifest, Source};
 pub use piece::{Piece, PieceError};
 pub use solid::{Roof, Solid, SolidError};
 pub use tile::{Scale, Tile, TileError};
-pub use world::{GroundAt, LandWorld, Parts, WorldError};
+pub use world::{GroundAt, LandWorld, Parts, Prepared, WorldError};

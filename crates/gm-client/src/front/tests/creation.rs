@@ -2,6 +2,7 @@
 //! sends.
 
 use super::*;
+use gm_core::build::BodyDef;
 
 /// A person with a new account, at the first step of creation.
 fn newcomer(then: Vec<Answer>) -> Run {
@@ -10,6 +11,27 @@ fn newcomer(then: Vec<Answer>) -> Run {
 
 fn made(id: i64, name: &str) -> Answer {
     Ok(PlayerResponse::Character(character(id, name, None)))
+}
+
+/// Pick a body on the first step: its face in the row and, for a man (BODIES.md 6.10),
+/// the switch over the body on the stage.
+fn pick(run: &mut Run, pack: &ContentPack, body: &BodyDef) {
+    let face = body.man_of.map_or(body, |hers| &pack.bodies[hers as usize]);
+    run.click(&format!("#create.body.{}", face.key));
+    if body.man_of.is_some() {
+        run.click("#create.form.man");
+    }
+}
+
+/// The bodies that have a face in the row, and with each the man behind it.
+fn row(pack: &ContentPack) -> Vec<(&BodyDef, Option<&BodyDef>)> {
+    (0..pack.bodies.len() as u16)
+        .filter(|&i| pack.bodies[i as usize].man_of.is_none())
+        .map(|i| {
+            let man = pack.man(i).map(|m| &pack.bodies[m as usize]);
+            (&pack.bodies[i as usize], man)
+        })
+        .collect()
 }
 
 #[test]
@@ -91,16 +113,163 @@ fn back_and_next_keep_what_was_chosen_and_escape_is_back() {
     assert_eq!(run.front.screen, Screen::Login);
 }
 
+/// The playtest of 2026-12-25 (A-33): the steps at the top look like a way back and were
+/// none. A done one leads back to it with everything chosen kept; one to come is off.
+#[test]
+fn a_done_step_leads_back_to_it_and_one_to_come_does_not_lead_on() {
+    let mut run = newcomer(vec![free()]);
+    run.click("#create.body.thief");
+    assert!(run.says("#create.steps.1 off") && run.says("#create.steps.2 off"));
+    run.click("#create.next");
+    run.click("#create.style.fps");
+    run.click("#create.next");
+    run.field("#create.name", "Vesna");
+    run.settle();
+    assert!(run.says("#create.steps.2 picked"));
+    run.click("#create.steps.0");
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Body));
+    assert!(run.says("#create.body.thief picked"), "{:?}", run.said());
+    run.click("#create.body.brute");
+    run.click("#create.next");
+    assert!(run.says("#create.style.fps picked"), "{:?}", run.said());
+    run.click("#create.next");
+    assert_eq!(run.front.name, "Vesna");
+    run.click("#create.steps.1");
+    assert_eq!(run.front.screen, Screen::Create(CreateStep::Style));
+}
+
+/// A-34 of the same: on every card the words of the rows stand in one column, beside the keys
+/// or under them, at every size.
+#[test]
+fn the_words_of_a_style_s_keys_stand_in_one_column() {
+    for size in crate::ui::tests::SIZES {
+        let mut run = newcomer(Vec::new());
+        (run.size, run.bundle) = (size, true);
+        run.frame(&UiInput::default());
+        run.click("#create.next");
+        run.frame(&UiInput::default());
+        for mode in [Mode::Action, Mode::Rpg, Mode::Fps] {
+            let card = run.state.find_id(&format!("create.card.{}", key_of(mode)));
+            let card = card.expect("a card").rect;
+            let inside = |s: &&crate::ui::Seen| {
+                s.rect.x >= card.x && s.rect.x + s.rect.w <= card.x + card.w + 0.5
+            };
+            // (Three rows of each begin with the table's own word; the fourth with a skill's.)
+            let rows = match mode {
+                Mode::Action => [
+                    W::UiCreateStyleRowsAction0,
+                    W::UiCreateStyleRowsAction1,
+                    W::UiCreateStyleRowsAction2,
+                ],
+                Mode::Rpg => [
+                    W::UiCreateStyleRowsRpg0,
+                    W::UiCreateStyleRowsRpg1,
+                    W::UiCreateStyleRowsRpg3,
+                ],
+                Mode::Fps => [
+                    W::UiCreateStyleRowsFps0,
+                    W::UiCreateStyleNoScope,
+                    W::UiCreateStyleRowsFps0,
+                ],
+            };
+            let starts = rows.map(|row| {
+                let first = gm_words::w(row).split(' ').next().expect("a word");
+                let mut seen = run.state.seen.iter().filter(inside);
+                let seen = seen.find(|s| s.text.starts_with(first) && s.rect.y > card.y + 40.0);
+                seen.unwrap_or_else(|| panic!("{size:?}: {first:?}")).rect.x
+            });
+            assert!(
+                starts.iter().all(|x| *x == starts[0]),
+                "{size:?} {mode:?}: {starts:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn with_the_keyboard_alone_every_row_has_its_keys_and_names_no_mouse() {
+    let walk = ["W", "A", "S", "D"];
+    for size in crate::ui::tests::SIZES {
+        crate::keys::set_keyboard_only(true);
+        let mut run = newcomer(Vec::new());
+        (run.size, run.bundle) = (size, true);
+        run.frame(&UiInput::default());
+        run.click("#create.next");
+        run.frame(&UiInput::default());
+        run.tidy();
+        let said = run.said().join("\n");
+        for mouse in ["ouse", "LMB", "RMB", "drag", "Wheel", "lick", "zoom"] {
+            assert!(!said.contains(mouse), "{size:?}: {mouse} in {said}");
+        }
+        for (mode, line) in [
+            (Mode::Action, "The arrow keys aim, 1 and 2 strike."),
+            (Mode::Rpg, "Tab picks an enemy, 1 walks up and strikes"),
+            (Mode::Fps, "Through your character's eyes."),
+        ] {
+            let card = run.state.find_id(&format!("create.card.{}", key_of(mode)));
+            let card = card.expect("a card").rect;
+            let inside = |s: &&crate::ui::Seen| {
+                s.id.is_none() && s.rect.x >= card.x && s.rect.x < card.x + card.w
+            };
+            let seen: Vec<&crate::ui::Seen> = run.state.seen.iter().filter(inside).collect();
+            let words = seen
+                .iter()
+                .map(|s| s.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" ");
+            assert!(words.contains(line), "{size:?} {mode:?}: {words}");
+            let caps: Vec<&str> = seen
+                .iter()
+                .filter(|s| s.kind == crate::ui::SeenKind::Label && s.text.len() <= 6)
+                .inspect(|s| {
+                    let (right, foot) = (s.rect.x + s.rect.w, s.rect.y + s.rect.h);
+                    let fits = right <= card.x + card.w && foot <= card.y + card.h;
+                    assert!(fits, "{size:?} {mode:?}: {} is out of its card", s.text);
+                })
+                .map(|s| s.text.as_str())
+                .collect();
+            let has = |want: &[&str]| caps.windows(want.len()).any(|c| c == want);
+            assert!(
+                has(&walk) && has(&["Arrows"]),
+                "{size:?} {mode:?}: {caps:?}"
+            );
+            if mode == Mode::Rpg {
+                assert!(has(&["W", "A", "S", "D", "Tab", "1"]), "{caps:?}");
+            }
+        }
+    }
+    crate::keys::set_keyboard_only(false);
+}
+
+fn key_of(mode: Mode) -> &'static str {
+    match mode {
+        Mode::Action => "action",
+        Mode::Rpg => "rpg",
+        Mode::Fps => "fps",
+    }
+}
+
 #[test]
 fn the_body_step_says_who_in_words_and_no_number() {
     let mut run = newcomer(vec![]);
     let pack = pack();
-    for (i, body) in pack.bodies.iter().enumerate() {
-        if i > 0 {
+    // Every face of the row, and behind four of them the man (BODIES.md 6.10).
+    let forms = row(&pack)
+        .into_iter()
+        .enumerate()
+        .flat_map(|(i, (woman, man))| {
+            [Some((i, woman, woman)), man.map(|m| (i, woman, m))]
+                .into_iter()
+                .flatten()
+        });
+    for (i, face, body) in forms {
+        if body.man_of.is_some() {
+            run.click("#create.form.man");
+        } else if i > 0 {
             run.key(Key::Right);
         }
         assert!(
-            run.says(&format!("#create.body.{} picked", body.key)),
+            run.says(&format!("#create.body.{} picked", face.key)),
             "{}",
             run.state.dump()
         );
@@ -197,9 +366,18 @@ type Granted = (
 #[test]
 fn what_a_body_arrives_with_is_what_the_hub_grants() {
     let pack = pack();
-    assert_eq!(pack.bodies.len(), GRANTED.len());
-    for (key, plain, gun, carried) in GRANTED {
-        let body = &pack.bodies[pack.body(key).expect(key) as usize];
+    assert_eq!(row(&pack).len(), GRANTED.len());
+    // (A man arrives with what his woman does: BODIES.md 6.10.)
+    let both = GRANTED.into_iter().flat_map(|granted| {
+        let woman = pack.body(granted.0).expect(granted.0);
+        [Some(woman), pack.man(woman)]
+            .into_iter()
+            .flatten()
+            .map(move |body| (body, granted))
+    });
+    for (body, (_, plain, gun, carried)) in both {
+        let body = &pack.bodies[body as usize];
+        let key = body.key.as_str();
         for mode in [Mode::Action, Mode::Rpg, Mode::Fps] {
             let a = MANIFEST.with(|m| Arrival::of(&pack, body, mode, Looks(Some(m))));
             let held: Vec<&str> = [a.hand.as_str(), a.off.as_str()]
@@ -344,6 +522,33 @@ fn a_touch_device_is_offered_classic_first_and_the_others_say_why() {
 }
 
 #[test]
+fn a_letter_the_name_has_no_room_for_is_said() {
+    let full = "No more fits: 24 characters at most, and a letter with a mark counts for two.";
+    let mut run = newcomer(vec![]);
+    run.click("#create.next");
+    run.click("#create.next");
+    assert!(run.reads("A letter with a mark counts for two."));
+    for c in "Đurđica Šćepanović".chars() {
+        run.field("#create.name", &c.to_string());
+    }
+    assert_eq!(run.front.name, "Đurđica Šćepanović");
+    assert!(!run.reads(full), "{:?}", run.said());
+    run.field("#create.name", "Ž");
+    assert_eq!(run.front.name, "Đurđica Šćepanović");
+    assert!(run.reads(full), "{:?}", run.said());
+    run.field("#create.name", "a");
+    assert_eq!(run.front.name, "Đurđica Šćepanovića");
+    assert!(!run.reads(full), "{:?}", run.said());
+    run.field("#create.name", "a");
+    assert!(run.reads(full), "{:?}", run.said());
+    run.click("#create.back");
+    run.click("#create.next");
+    assert!(!run.reads(full), "{:?}", run.said());
+    run.key(Key::Backspace);
+    assert!(!run.reads(full), "{:?}", run.said());
+}
+
+#[test]
 fn the_name_is_checked_as_it_is_typed() {
     let mut run = newcomer(vec![]);
     run.click("#create.next");
@@ -352,7 +557,7 @@ fn the_name_is_checked_as_it_is_typed() {
     // What the hub's own rule refuses is said at once, and the hub is not asked.
     run.field("#create.name", "A");
     assert!(
-        run.says("A name needs at least 2 letters."),
+        run.says("A name needs at least 2 characters."),
         "{:?}",
         run.said()
     );
@@ -447,6 +652,48 @@ fn an_answer_about_an_older_name_is_dropped_and_a_busy_hub_is_left_alone() {
     ));
 }
 
+/// B-50: Enter on a name the hub has not answered about yet is kept until it has: free, and
+/// the character is made without another press; taken, and that is said and nothing made; and
+/// a name changed since is not begun with.
+#[test]
+fn an_enter_before_the_hub_has_answered_is_kept() {
+    let made = |run: &Run| {
+        let asked = run.hub.asked();
+        let creates = |r: &&PlayerRequest| matches!(r, PlayerRequest::CreateCharacter { .. });
+        asked.iter().filter(creates).count()
+    };
+    for (taken, changed, want) in [(false, false, 1), (true, false, 0), (false, true, 0)] {
+        let mut run = newcomer(vec![]);
+        run.click("#create.next");
+        run.click("#create.next");
+        run.hub.slow.set(true);
+        run.field("#create.name", "Peti");
+        assert!(run.says("Checking..."), "{:?}", run.said());
+        run.key(Key::Enter);
+        assert_eq!(made(&run), 0, "not before the hub has answered");
+        if changed {
+            run.field("#create.name", "x");
+        }
+        let answer = if taken {
+            NameAnswer::Taken
+        } else {
+            NameAnswer::Free
+        };
+        run.hub.answer(Ok(PlayerResponse::Name(answer)));
+        run.frame(&UiInput::default());
+        run.frame(&UiInput::default());
+        if changed {
+            // The new name is asked about, found free, and waits for a press of its own.
+            run.hub.answer(Ok(PlayerResponse::Name(answer)));
+            run.frame(&UiInput::default());
+            run.frame(&UiInput::default());
+            assert!(run.says("Petix is free."), "{:?}", run.said());
+        }
+        assert_eq!(made(&run), want, "taken {taken}, changed {changed}");
+        assert_eq!(run.says("That name is taken."), taken, "{:?}", run.said());
+    }
+}
+
 #[test]
 fn begin_makes_the_character_with_the_bodys_own_build_and_enters_at_once() {
     let mut run = newcomer(vec![
@@ -501,6 +748,83 @@ fn begin_makes_the_character_with_the_bodys_own_build_and_enters_at_once() {
         elder.element.into_iter().collect::<Vec<_>>()
     );
     assert!(choice.actives.is_empty());
+}
+
+/// BODIES.md 6.10: four of the eight are a woman or a man. The row keeps its eight faces;
+/// over the body of those four, and of no other, is a switch, the woman first. The man is
+/// his own body on the stage, on the cards and to the hub; his face and his name stand in
+/// her place in the row while he is picked, and the arrows go from face to face.
+#[test]
+fn four_bodies_are_a_woman_or_a_man() {
+    let mut run = newcomer(vec![
+        free(),
+        made(9, "Vuk"),
+        Ok(PlayerResponse::Ticket(ticket("town", 9))),
+    ]);
+    let pack = pack();
+    let faces = |run: &Run| {
+        let face = |s: &&crate::ui::Seen| {
+            let id = s.id.as_ref().map(|id| id.as_str().to_string());
+            id.is_some_and(|id| id.starts_with("create.body."))
+        };
+        run.state.seen.iter().filter(face).count()
+    };
+    for (woman, man) in row(&pack) {
+        run.click(&format!("#create.body.{}", woman.key));
+        assert_eq!(faces(&run), 8, "{}", run.state.dump());
+        let two = ["huntress", "sorceress", "elder", "thief"].contains(&woman.key.as_str());
+        assert_eq!(man.is_some(), two, "{}", woman.key);
+        assert_eq!(run.says("#create.form.woman picked"), two, "{}", woman.key);
+        assert_eq!(run.says("#create.form.man"), two, "{}", woman.key);
+        run.tidy();
+    }
+    // The huntress's man: his name, who he is, his body on the stage, her place in the row.
+    let hunter = pack.body("hunter").expect("the fixture has him");
+    run.click("#create.body.huntress");
+    assert!(run.says("Huntress") && run.reads("A lean woman of the woods"));
+    run.click("#create.form.man");
+    assert!(run.says("#create.form.man picked") && run.says("#create.body.huntress picked"));
+    assert!(
+        run.says("Hunter") && !run.says("Huntress"),
+        "{:?}",
+        run.said()
+    );
+    assert!(run.reads("A lean man of the woods"), "{:?}", run.said());
+    assert_eq!(run.front.shown().map(|(b, ..)| b.body), Some(Some(hunter)));
+    assert_eq!(faces(&run), 8);
+    run.tidy();
+    // His face pressed again is still him; the switch leads back to her.
+    run.click("#create.body.huntress");
+    assert!(run.says("#create.form.man picked"));
+    run.click("#create.form.woman");
+    assert!(run.says("Huntress") && !run.says("Hunter"));
+    // The arrows go from face to face, to the woman of the next and back to this one's.
+    run.click("#create.form.man");
+    run.key(Key::Right);
+    assert!(run.says("#create.body.sorceress picked") && run.says("#create.form.woman picked"));
+    run.key(Key::Left);
+    assert!(run.says("#create.body.huntress picked") && run.says("#create.form.woman picked"));
+    // Begin makes him: the hub is asked for his body by its own key.
+    run.click("#create.form.man");
+    run.click("#create.next");
+    run.click("#create.next");
+    run.field("#create.name", "Vuk");
+    run.settle();
+    assert!(run.says("Hunter, Action"), "{:?}", run.said());
+    assert_eq!(run.click("#create.begin"), Action::None);
+    run.settle();
+    let asked = run.hub.asked();
+    let made: Vec<&str> = asked
+        .iter()
+        .filter_map(|r| match r {
+            PlayerRequest::CreateCharacter {
+                build: BuildChoice::Body(choice),
+                ..
+            } => Some(choice.body.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(made, ["hunter"]);
 }
 
 #[test]
@@ -595,4 +919,140 @@ fn the_bodies_are_asked_for_again_while_they_are_missing() {
         .filter(|r| matches!(r, PlayerRequest::Content { .. }))
         .count();
     assert!(times >= 2, "asked {times} times");
+}
+
+/// What an element does for a body is said where one is suggested, in the body's own row
+/// (`body.*.element`), and it is what the content has: whose blows and skills are of the
+/// element with the weapon it begins with, by name, or that the weapon has no use for one.
+#[test]
+fn what_an_element_does_for_a_body_is_what_the_content_says() {
+    use gm_core::matrix::{Aspects, Element};
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+    let pack = gm_content::load_dir(dir, TickRate::COMBAT).expect("the content");
+    let looks = gm_content::looks::Looks::load_dir(dir).expect("the looks");
+    for (i, body) in pack.bodies.iter().enumerate() {
+        // The names on its bar that are of `e`, with what it holds in its own style: the
+        // attack, the second move, the weapon skill; and how many of the three there are.
+        let of = |e: Element| {
+            let build = Build::of_body(
+                &pack,
+                i as u16,
+                body.mode,
+                body.suggested,
+                Aspects::one(e),
+                Vec::new(),
+            )
+            .expect("its build");
+            let mut hands = vec![String::new(); 6];
+            hands[0] = body.start.weapon.clone();
+            hands[1] = body.start.off.clone();
+            let worn = gm_content::worn::worn_of(&looks, &pack, &build, &hands);
+            [worn.primary, worn.secondary, worn.spell]
+                .into_iter()
+                .flatten()
+                .map(|a| &pack.abilities[a as usize])
+                .filter(|a| a.aspect == Some(e))
+                .map(|a| crate::words::ability_name(&a.key, &a.ability.name))
+                .collect::<Vec<_>>()
+        };
+        let row = gm_words::find("body", &body.key, "element").expect("a row for every body");
+        let names = match body.element {
+            Some(e) => of(e),
+            None => Element::ALL.into_iter().flat_map(of).collect(),
+        };
+        let weapon = crate::words::item_name(&body.start.weapon).to_lowercase();
+        match names.as_slice() {
+            [] => assert!(row.contains("no use for"), "{}: {row}", body.key),
+            [one] => assert!(row.contains(one.as_str()), "{}: {row}", body.key),
+            all => {
+                assert_eq!(all.len(), 3, "{}: {all:?}", body.key);
+                assert!(row.starts_with("Every spell"), "{}: {row}", body.key);
+            }
+        }
+        // (A greataxe is an axe in a sentence.)
+        let named = [weapon.as_str(), weapon.trim_start_matches("great")];
+        assert!(
+            named.iter().any(|n| row.contains(n)),
+            "{}: {row} does not name its {weapon}",
+            body.key
+        );
+        assert!(row.contains("which spells hurt you more"), "{row}");
+    }
+    // And it is read on the first step, under the element suggested.
+    let mut run = newcomer(vec![]);
+    for body in ["brute", "veteran", "sorceress"] {
+        run.click(&format!("#create.body.{body}"));
+        let row = gm_words::find("body", body, "element").unwrap();
+        assert!(run.reads(row), "{body}: {:?}", run.said());
+    }
+}
+
+/// The Rite is named once on the first step, with what it is, and nothing before it dates a
+/// thing by it (PLAY-A, A-12; PLAY-C, C-2); and what "Unbound" is stands beside the name
+/// before the word does.
+#[test]
+fn the_rite_is_named_with_what_it_is_and_unbound_before_it_is_worn() {
+    let mut run = newcomer(vec![]);
+    let rite = |run: &Run| run.said().iter().filter(|t| t.contains("Rite")).count();
+    let pack = pack();
+    for body in &pack.bodies {
+        pick(&mut run, &pack, body);
+        assert_eq!(rite(&run), 1, "{}: {:?}", body.key, run.said());
+        assert!(run.reads("the Rite, the act at the end of the dungeon that fixes your build."));
+    }
+    run.click("#create.next");
+    run.click("#create.next");
+    assert!(run.reads(w(W::UiCreateNameUnbound)), "{:?}", run.said());
+}
+
+/// The cards say what the keys do for the body picked (PLAY-A, A-6, A-11, A-21): how to
+/// walk, a dash on Space for the one that has it, and in First Person the weapon that is in
+/// its hand, not a gun and a pistol nobody has.
+#[test]
+fn the_cards_say_what_this_body_s_keys_do() {
+    let mut run = newcomer(vec![]);
+    let pack = pack();
+    for body in &pack.bodies {
+        pick(&mut run, &pack, body);
+        run.click("#create.next");
+        let walks = run.said().iter().filter(|t| *t == "W").count();
+        assert_eq!(walks, 2, "{}: {:?}", body.key, run.said());
+        let dash = body.key == "whelp";
+        assert_eq!(run.says(w(W::UiCreateStyleGuardDash)), dash, "{}", body.key);
+        assert_eq!(run.says("Guard, jump"), !dash, "{}", body.key);
+        let hand = MANIFEST.with(|m| Arrival::of(&pack, body, Mode::Fps, Looks(Some(m))).hand);
+        let holds = format!("{}, second move, knife", crate::words::item_name(&hand));
+        assert!(run.says(&holds), "{holds}: {:?}", run.said());
+        // Only the musket has a scope for the right button; the others have a closer look.
+        let scope = run.says("Shoot, scope");
+        assert_eq!(scope, hand == "musket", "{}: {:?}", body.key, run.said());
+        let shoot = run.said().iter().any(|t| t == "Shoot, look closer");
+        assert_eq!(shoot, !scope, "{}", body.key);
+        run.click("#create.back");
+    }
+}
+
+/// Under fingers a card has no key cap (PLAY-C, C-22: `bar`, `second` are no keys): a
+/// sentence a row says what a finger does.
+#[test]
+fn under_fingers_the_cards_are_sentences() {
+    let mut run = newcomer(vec![]);
+    run.touch = true;
+    run.frame(&UiInput::default());
+    run.click("#create.next");
+    for cap in ["bar", "second", "stick", "tap", "drag", "jump", "sights"] {
+        assert!(
+            !run.said().iter().any(|t| t == cap),
+            "{cap}: {:?}",
+            run.said()
+        );
+    }
+    for says in [
+        w(W::UiCreateStyleTouchAction0),
+        w(W::UiCreateStyleTouchRpg1),
+        w(W::UiCreateStyleTouchFps2),
+    ] {
+        assert!(run.reads(says), "{says:?} not in {:?}", run.said());
+    }
+    run.tidy();
 }

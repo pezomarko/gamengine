@@ -1,0 +1,60 @@
+# W8: the South Gate piece: W5's North Gate (test-pair/north-gate.csv) turned -180 deg, its stubs refitted to the drawn wall line. W13: without the stubs: the land's wall runs on into its towers to 14 m from its axis (docs/WORLD.md 15, as the North Gate's), 36 brushes.
+# Origin at land (512, -48064, 384) u, z 0 at the sill (12 m); moved 32, -64 u from the drawn gate point. Piece frame: x east, y north (never rotated on the land).
+# The drawn wall line in the gate's own frame (along, outward): (0, -65) (512, -56) (1024, -66) (-1024, -152) (-512, -97).
+name,kind,geometry,tex
+"floor",box,"x -1024..1024 y -576..448 z -64..0","cobble_worn (top); skip (sides, bottom)"
+"east tower",box,"x 128..512 y -448..320 z -128..704","stone_wall"
+"west tower",box,"x -512..-128 y -448..320 z -128..704","stone_wall"
+"east tower parapet, south",box,"x 128..512 y -448..-416 z 704..768","stone_trim"
+"east tower parapet, north",box,"x 128..512 y 288..320 z 704..768","stone_trim"
+"east tower parapet, east",box,"x 480..512 y -416..288 z 704..768","stone_trim"
+"east tower parapet, west",box,"x 128..160 y -416..288 z 704..768","stone_trim"
+"west tower parapet, south",box,"x -512..-128 y -448..-416 z 704..768","stone_trim"
+"west tower parapet, north",box,"x -512..-128 y 288..320 z 704..768","stone_trim"
+"west tower parapet, east",box,"x -160..-128 y -416..288 z 704..768","stone_trim"
+"west tower parapet, west",box,"x -512..-480 y -416..288 z 704..768","stone_trim"
+"block over the passage",box,"x -128..128 y -320..320 z 352..576","stone_wall; wood_dark (its underside: the passage ceiling)"
+"block parapet, south",box,"x -128..128 y -320..-288 z 576..640","stone_trim"
+"block parapet, north",box,"x -128..128 y 288..320 z 576..640","stone_trim"
+"outer arch voussoir 1",prism-xz,"x,z -128,224 -192,224 -177.375,297.5 -118.25,273 y -320..-256","stone_trim"
+"outer arch voussoir 2",prism-xz,"x,z -118.25,273 -177.375,297.5 -135.75,359.75 -90.5,314.5 y -320..-256","stone_trim"
+"outer arch voussoir 3",prism-xz,"x,z -90.5,314.5 -135.75,359.75 -73.5,401.375 -49,342.25 y -320..-256","stone_trim"
+"outer arch voussoir 4",prism-xz,"x,z -49,342.25 -73.5,401.375 0,416 0,352 y -320..-256","stone_trim"
+"outer arch voussoir 5",prism-xz,"x,z 0,352 0,416 73.5,401.375 49,342.25 y -320..-256","stone_trim"
+"outer arch voussoir 6",prism-xz,"x,z 49,342.25 73.5,401.375 135.75,359.75 90.5,314.5 y -320..-256","stone_trim"
+"outer arch voussoir 7",prism-xz,"x,z 90.5,314.5 135.75,359.75 177.375,297.5 118.25,273 y -320..-256","stone_trim"
+"outer arch voussoir 8",prism-xz,"x,z 118.25,273 177.375,297.5 192,224 128,224 y -320..-256","stone_trim"
+"inner arch voussoir 1",prism-xz,"x,z -128,224 -192,224 -177.375,297.5 -118.25,273 y 256..320","stone_trim"
+"inner arch voussoir 2",prism-xz,"x,z -118.25,273 -177.375,297.5 -135.75,359.75 -90.5,314.5 y 256..320","stone_trim"
+"inner arch voussoir 3",prism-xz,"x,z -90.5,314.5 -135.75,359.75 -73.5,401.375 -49,342.25 y 256..320","stone_trim"
+"inner arch voussoir 4",prism-xz,"x,z -49,342.25 -73.5,401.375 0,416 0,352 y 256..320","stone_trim"
+"inner arch voussoir 5",prism-xz,"x,z 0,352 0,416 73.5,401.375 49,342.25 y 256..320","stone_trim"
+"inner arch voussoir 6",prism-xz,"x,z 49,342.25 73.5,401.375 135.75,359.75 90.5,314.5 y 256..320","stone_trim"
+"inner arch voussoir 7",prism-xz,"x,z 90.5,314.5 135.75,359.75 177.375,297.5 118.25,273 y 256..320","stone_trim"
+"inner arch voussoir 8",prism-xz,"x,z 118.25,273 177.375,297.5 192,224 128,224 y 256..320","stone_trim"
+"east gate leaf (open, against the wall)",box,"x 112..128 y -224..-96 z 0..224","wood_dark"
+"west gate leaf (open, against the wall)",box,"x -128..-112 y -224..-96 z 0..224","wood_dark"
+"east leaf band",box,"x 108..112 y -224..-96 z 48..64","metal_iron"
+"west leaf band",box,"x -112..-108 y -224..-96 z 48..64","metal_iron"
+"east leaf band",box,"x 108..112 y -224..-96 z 160..176","metal_iron"
+"west leaf band",box,"x -112..-108 y -224..-96 z 160..176","metal_iron"
+
+entity,model,at,angle
+"gm_prop",portcullis,"96 -288 224",270
+"gm_prop",portcullis,"32 -288 224",270
+"gm_prop",portcullis,"-32 -288 224",270
+"gm_prop",portcullis,"-96 -288 224",270
+"gm_prop",torch,"128 -384 160",180
+"light + gm_flame (Map::fire)",,"120 -384 177",
+"gm_prop",torch,"-128 -384 160",0
+"light + gm_flame (Map::fire)",,"-120 -384 177",
+"gm_prop",torch,"128 0 160",180
+"light + gm_flame (Map::fire)",,"120 0 177",
+"gm_prop",torch,"-128 0 160",0
+"light + gm_flame (Map::fire)",,"-120 0 177",
+"gm_prop",torch,"192 320 160",90
+"light + gm_flame (Map::fire)",,"192 328 177",
+"gm_prop",torch,"-192 320 160",90
+"light + gm_flame (Map::fire)",,"-192 328 177",
+"gm_prop",banner_red,"320 -448 448",270
+"gm_prop",banner_red,"-320 -448 448",270

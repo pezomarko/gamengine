@@ -119,11 +119,13 @@ enum HubRequest {
     Trials { session: SessionId, character: CharacterId },       // what it has passed (3.5)
     Enter { session: SessionId, character: CharacterId, zone: ZoneId },   // "" = where it was, else the start zone (3.8)
     Logout { session: SessionId },
+    PlayHere { session: SessionId, character: CharacterId },     // whoever plays it now is sent away (3; v36)
     // zones (authenticated by the zone secret in ZoneHello, once per connection)
     ZoneHello { secret: String, zone: ZoneId, map: String, map_hash: u64, addr: SocketAddr, cert_der: Vec<u8>,
                 requires: Vec<String>,           // trials that open the zone; empty = open to all (3.5)
                 max_players: u32 },              // how many clients it takes (3.8)
-    Heartbeat { players: u32, tick_mean_us: f32 },
+    Heartbeat { players: u32, tick_mean_us: f32,
+                closing: Option<u32> },          // a raid is over there: shut for so many ms (3.3; v37)
     Claim { token: SessionToken },
     Save { character: CharacterId, state: CharacterState, leaving: bool },
     Release { character: CharacterId },          // claimed, and no body for it here (3.8)
@@ -233,6 +235,19 @@ contracts whose instance it is.
 to drop the player (`HubNotice::Kick`): nobody is left playing for an account that has logged
 out everywhere. Logging out of one client leaves the account's other client alone (3.8).
 
+**`PlayHere` takes a character over from another window** (2026-12-25, `HUB_VERSION` 36,
+`PLAYER_VERSION` 19). A character is in one zone at a time and an `Enter` of one that is played is
+`Busy`; the client could only guess why, and said "still leaving its last place" of somebody who
+stood in the Yard in another tab. `PlayHere` is asked by the account's own session (`NotFound`
+of anybody else's character): the zone that has the character is told to drop it (`Kick`, "You are
+playing this character in another window now."), saves it and lets it go as at a logout, and
+the client asks to `Enter` until it is let in. With nobody playing it the answer is `Ok` too: a
+window that was closed meanwhile is no fault. A character on its way into a zone (a ticket out)
+is not touched; the ticket runs out by itself. The other window's session stays: it is at its
+characters, and can take the character back the same way. Rejected: an `Enter` that takes over
+by itself (a phone taken out in the middle of a fight on the PC would end it unasked), and an
+answer that says who plays it (the hub knows the zone, and the zone knows no windows).
+
 ### 3.1 Tokens
 
 ```
@@ -290,6 +305,14 @@ the saved coordinates of the previous map (the origin for a new character), usua
 wall. The Phase 4 round trip did not notice because its assertions were about the database;
 it now also requires the bots to cover ground in both zones.
 
+**A claim carries the state as saved, its `zone` too** (2026-12-27, package K9; WORLD.md 16).
+Until then the hub cleared `zone` in a claim whenever the position was another zone's, and a
+zone could not tell where a body came from; a zone on land needs it to stand one that comes from
+behind a door at that door (the valley's `from:dungeon` spawns). Every zone still places a body
+at a position only when `zone` is its own (`gm-server` `net.rs` `placed_in`, the one reader of
+it): a map's arrival from another zone is at a spawn, as before. No message, column or version
+changed.
+
 ### 3.3 Handoff
 
 1. Client → zone: `FromClient::Travel(zone)`.
@@ -308,6 +331,17 @@ A character in transit cannot `Enter` any zone except with the ticket it was iss
 transit is older than **15 s**: then the hub treats it as abandoned (the origin zone died or the
 client never arrived) and `Enter` moves the character directly to the requested zone, at its
 spawn. Nothing can wedge a character forever.
+
+**A zone may ask for a handoff nobody pressed for** (START.md 5, "Doors", 2026-12-26): three minutes
+after a dungeon's last fight it sends everybody to the Town as if each had asked, and a client
+follows a ticket whoever asked for it. **And it may shut its door meanwhile**: `Heartbeat.closing`
+says for how many milliseconds nobody is to be sent there (`HUB_VERSION` 37, `PLAYER_VERSION` 20; sent
+at once when it changes, and with every heartbeat after, so a zone that dies takes it along), and
+`Handoff` and `Enter` are answered `HubError::Closing { secs }`. One is let in all the same: a
+character whose saved place (`pos_zone`) is that zone, at `Enter`. He was in the raid and lost his
+line. `Enter` answers `Busy` while a zone still has the character, before it looks at anything else
+of its row: a row read a moment before the leaving save named the place before last, and a
+character quick to log in again was sent to the Town out of his own raid.
 
 ### 3.4 Hub notices
 
@@ -336,8 +370,22 @@ it does not know goes on to the next: one stream, one notice.
 - **Gated zones.** A zone that registers with `requires` (trial keys of the content; at most
   16) is entered only by characters that have passed one of them: `Enter` and `Handoff`
   answer `Locked` with the trials' names otherwise.
+- **Zones behind a door** (2026-12-27, `HUB_VERSION` 39; review RV8, finding 3). A zone
+  started with `--behind-a-door` says so once after its hello (`ZoneBehindADoor`, answered
+  `Ok`; for as long as its connection lives). `Enter` then gives it, by name or as a default,
+  only to a character whose saved place is in it (one whose line was lost there, as a raid
+  that is closing already reads); any other is answered `Invalid` with the zone's sentence
+  for a travel asked away from the door ("Walk up to the door of the Dungeon first."), and
+  goes in by walking up to it on land. `Handoff` is not asked: the zone's own rule (WORLD.md
+  16) holds a travel to the door. The land's journey stack gives it to its Dungeon and Arena;
+  the Town's stack does not. Rejected: a field of `ZoneHello` (every zone and test that
+  registers would change for one flag of two zones).
 - **A kill** is reported with `ZoneEconOp::GrantKill` (ECONOMY.md 9): one transaction, once
-  per `(zone, reference)`.
+  per `(zone, reference)`. Since `HUB_VERSION` 35 (2026-12-25, no migration) an entry of
+  `components` may name a stack's template in place of a material: what the kill gives
+  everybody it pays (a bandage, ECONOMY.md 9 item 8). One more onto the stack carried, a
+  new stack where a slot is free, nothing at the cap or for one who has left the zone, and
+  no id in the answer.
 
 ### 3.6 Browsers (WEB.md 2)
 
@@ -397,6 +445,12 @@ it does not know goes on to the next: one stream, one notice.
 - `Content` answers the content pack the hub loaded and one line or two of plain words for
   each of its preset builds (`blurb` in `assets/content/builds.toml`, at most 160
   characters, required), in the pack's order. The blurbs are not part of the pack.
+  2026-12-27 (K12, review RV12): a stage of the pack grew by its `part` (START.md 5, "Stages
+  in parts"), so the pack is another record on all three wires that carry it:
+  `PLAYER_VERSION` 22 (`PlayerResponse::Content`), `HUB_VERSION` 39 (`HubResponse::Content`)
+  and `PROTOCOL_VERSION` 56 (the zone's `Content`, PROTOCOL.md 62). Until then an old client
+  passed the player's version, failed to read the pack at the roster ("invalid utf8") and
+  asked again every second, never told it was another build.
 - `CharacterSummary.last_zone` is the zone the saved position belongs to (3.2).
 - `Enter` with an empty zone name tries, in order: the zone the character was last in; the
   hub's `--start-zone ID`; the zone called `town`; every other zone by name. It takes the
@@ -558,6 +612,17 @@ it does not know goes on to the next: one stream, one notice.
     changed. **`Build { character }`**, from the zone the character plays in, is answered
     the same way with the build as it is: a zone asks when a reading names a newer number
     than its body wears.
+  - **The bandages of the dungeon's door** (START.md 5; `HUB_VERSION` 34, 2026-12-25,
+    migration 0029: `holders.bandages_used`). **`ZoneEconOp::Risen { character }`**, from the
+    zone the character plays in (any other is `Unauthorized`) when it has got up at the door
+    it came in by, answered `Gear` with the reading after. An unbound character's bandages are
+    filled up to what a character starts with (`journey.toml` `[start]` `kits`), by no more than
+    it has used and not been given again: `consume` counts them on the inventory's own row,
+    the door and the Hall's refill take them down. What it gave away or sold is not made
+    good, nothing is given twice, no coin moves, and a bound character is given none
+    (`gm-hub/tests/given_once.rs`,
+    `the_dungeon_s_door_gives_back_the_bandages_that_were_used`). Rejected: "always three at
+    the door" (three bandages a death, for the trade window: ten silver each at a stall).
   - **The rite as an act** (START.md 3.2; `HUB_VERSION` 32, 2026-12-24, no migration;
     `gm-hub/src/rite.rs`, `hub/rite.rs`). Two requests of the zone a character plays in
     (any other is `Unauthorized`), which has seen it at an altar, alive and out of a fight:
@@ -565,7 +630,9 @@ it does not know goes on to the next: one stream, one notice.
       build_seq }`**: the card (`RiteCard`: `ready`, every stage the pack lists before
       the rite's is passed; `bound`; `build`, the row's; `forms`, the weapons in the
       character's own inventory that are offered in no open trade, whose model has a
-      form and which the build's control style can hold (`economy::fits`), the one in hand first, none when an Essence is awake; `in_hand_takes_none`;
+      form and which the build's control style can hold (`economy::fits`), the one in hand first, none when an Essence is awake; `others`, since
+      `HUB_VERSION` 33 (2026-12-25): each form that is not in `forms` with the first weapon of
+      the content that has it and which that style can hold (`others_of`); `in_hand_takes_none`;
       `essence`) and the number of the build it shows (`characters.build_seq`, read with
       the build in one statement). It writes nothing.
     - **`ZoneEconOp::Bind { character, item, build_seq }`**, answered **`EconReply::Bound
@@ -646,8 +713,9 @@ it does not know goes on to the next: one stream, one notice.
   weapon chosen at the altar (since 2026-12-24: "The rite as an act" above; before that
   the first pass of the Warden's trial woke it in the weapon in hand), in the form
   `essence_of` gives that weapon's prop;
-  `ZoneEconOp::Infuse` (the smith) moves it into another weapon of its form for
-  `ESSENCE_FEE` silver, burned. `GearReading.essence` carries the form and whether the
+  `ZoneEconOp::Infuse` (the smith) moves it into another weapon of its form for the
+  content's fee, burned (`ContentPack::essence_fee`, a row of `journey.toml`, 2 silver:
+  ECONOMY.md 12.2; until 2026-12-25 `ESSENCE_FEE`, a constant of this protocol, 20). `GearReading.essence` carries the form and whether the
   weapon in hand holds it. An item that leaves the game leaves the Essence sitting nowhere.
 
 - **Bodies** (BODIES.md 3; `HUB_VERSION` 21, `PLAYER_VERSION` 15, protocol v28,
@@ -787,6 +855,51 @@ it does not know goes on to the next: one stream, one notice.
   `TradeOffer`, `TradeRetract`, `TradeCoin`, `TradeAccept`, `TradeCancel`) and the
   tavern's (`Tavern`, `Hires`, `HireListed`, `Hire`, `Dismiss`, `HireList`, `HireUnlist`);
   `PlayerEconReply` gains `TradeView`, `Trade`, `Tavern` and `Hires`.
+
+### 3.11 A zone on land (2026-12-25, package WS2; docs/WORLD.md 5)
+
+The country runs in one zone process (WORLD.md 5), and the hub knows it as one zone. No message
+changed, no column was added and no version moved.
+
+- **Registered as any zone.** A zone on land (`gm-server --land DIR`) says `ZoneHello` with the
+  land's directory's name as its `map` and the land's hash (its manifest's, WORLD.md 14) as its
+  `map_hash`. Its id is the stack's: `country` in `scripts/dev/land-stack.sh`. The zone's
+  `Welcome` carries the same name and hash, and `ListZones` the name (`ZoneSummary.map`): a
+  client finds the land by them, as it finds a map.
+- **Exactly one place** (1.4) holds as on a map. While the character plays there,
+  `location_zone` names the zone on land; every save (30 s, the leave, a handoff, the zone's
+  stop) writes `pos_zone` as that zone and `position` and `yaw` in the land's one frame
+  (WORLD.md 3). A zone places a body at the position only when it is its own (3.2); since
+  2026-12-27 a claim names the zone of another's position, where the body comes from. The hub keeps no place on
+  land of its own: which spot a returning body stands on is the zone's to say, from the record
+  (WORLD.md 5: where it left when a body can stand there now, else the rest place nearest to it).
+- **The first arrival.** `Enter` with no zone named takes the hub's `--start-zone` for a
+  character that has been nowhere (3.8). The land's stack names its zone there, so that a new
+  character arrives on the land, at its `first` spawns.
+- Rejected (the architect's, 2026-12-25): a place on land saved by the zone and not by the hub;
+  an arrival point the client chooses; a second zone process for the City.
+- **The Town's places at the switch-over** (2026-12-27, package K19; review RV8, finding 1). The
+  land is served under the Town's id `town` (D8), so a place saved there before the switch is
+  the Town map's (within some 2,000 units of 0,0), and on the land those coordinates lie in the
+  City's zone, kilometres from where their owners stood. An operator's command, run once by the
+  switch's package with the stack stopped, clears them: `gm-hub --database-url URL
+  --retire-places town`. Every character whose place is in `town` has none after it and enters
+  where one that has been nowhere does (the start zone, the land's `first` spawns, WORLD.md 16);
+  its journey, bag, coin and bind are untouched (one `update` of the place's columns). It is told
+  apart from a land's place by the time it was saved: the first run writes the mark
+  `places_retired:town` (table `hub_marks`, migration 0031) in the same transaction, and a run
+  after it clears nothing, so a place the land saved under `town` since is kept. It refuses,
+  writing nothing, while a character plays in the zone or is on its way in. A command and not a
+  migration: the hub runs its migrations at every start, and this one would clear the Town's
+  places of a play stack that still plays the Town, the moment the code reaches `main`. Proof:
+  `gm-hub --test retire_places` (a newcomer mid-journey in the Yard, one bound at the tavern and
+  one playing are cleared; one in the Dungeon and one on another land kept; the rest of every row
+  equal; refused while one plays; the second run clears nothing) and `gm-server --test land_stack`
+  (on a land, a map's place under the land's id is stood on; retired, the body arrives at the
+  first spawns). Rejected: the coordinates' range (the City's Great Square is at the land's 0,0:
+  a land place there is a Town place by its numbers); a column saying a place is a land's (every
+  save path and the zone's word on the wire, for a question asked once); clearing by the zone at
+  an arrival (a zone cannot tell either).
 
 ## 4. Database (PLAN.md 11.4)
 

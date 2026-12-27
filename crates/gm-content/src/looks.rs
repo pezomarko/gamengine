@@ -18,6 +18,8 @@ pub struct AbilityLook {
     pub icon: Option<String>,
     pub prop: Option<String>,
     pub sound: Option<String>,
+    /// Its effect recipe: a key of `fx.toml` (`crate::fx`); none: its verbs' recipes.
+    pub fx: Option<String>,
     /// A secondary's weapons (BODIES.md 3.6): the props whose weapon brings it as its
     /// second move (`["staff", "wand"]`), as a primary's `prop` names the weapon that
     /// swings it.
@@ -39,7 +41,6 @@ pub struct TemplateLook {
     pub icon: Option<String>,
     /// `right` (the default), `left`, `either` or `back` (CONTENT.md 3).
     pub held: String,
-    pub fit: Fit,
     pub fit_view: Option<Fit>,
     /// An armour's overlay: the standard bones whose part of the body it covers
     /// (CONTENT.md 3.3), as a mask over the rig.
@@ -257,7 +258,7 @@ impl Looks {
         };
         for a in &af.ability {
             name_prop(&a.prop, &format!("ability {}", a.key))?;
-            for (field, value) in [("icon", &a.icon), ("sound", &a.sound)] {
+            for (field, value) in [("icon", &a.icon), ("sound", &a.sound), ("fx", &a.fx)] {
                 if let Some(v) = value
                     && !valid_key(v)
                 {
@@ -274,6 +275,7 @@ impl Looks {
                 secondary_of: a.secondary_of.clone(),
                 spell_of: a.spell_of.clone(),
                 sound: a.sound.clone(),
+                fx: a.fx.clone(),
                 retired: a.retired,
                 essence_of: a.essence_of.clone(),
             });
@@ -330,7 +332,7 @@ impl Looks {
                     t.id
                 )));
             }
-            for fit in [t.fit.as_ref(), t.fit_view.as_ref()].into_iter().flatten() {
+            if let Some(fit) = &t.fit_view {
                 let finite = fit.mov.iter().chain(&fit.turn).all(|v| v.is_finite())
                     && fit.scale.is_finite()
                     && fit.scale > 0.0
@@ -358,7 +360,6 @@ impl Looks {
                 model: t.model.clone(),
                 icon: t.icon.clone(),
                 held,
-                fit: t.fit.unwrap_or_default(),
                 fit_view: t.fit_view,
                 covers: items::covers_mask(&t.covers),
                 patch: t.is_patch(),
@@ -634,7 +635,7 @@ kind = "weapon"
 strikes = "slash"
 layers = ["core", "frame"]
 model = "sword_iron"
-fit = { move = [0.0, -0.02, 0.0], turn = [0, 90, 0], scale = 1.0 }
+fit_view = { move = [0.0, -0.02, 0.0], turn = [0, 90, 0], scale = 1.0 }
 [[template]]
 id = "hammer"
 kind = "weapon"
@@ -695,7 +696,7 @@ tint = [0.8, 0.8, 0.85]
         assert_eq!(looks.worn(None), NONE);
         assert_eq!(looks.templates[1].held, "back");
         assert_eq!(looks.templates[3].covers, (1 << 1) | (1 << 2));
-        assert_eq!(looks.templates[0].fit.turn, [0.0, 90.0, 0.0]);
+        assert_eq!(looks.templates[0].fit_view.unwrap().turn, [0.0, 90.0, 0.0]);
         assert_eq!(looks.materials[0].tint, Some([0.8, 0.8, 0.85]));
         assert_eq!(looks.abilities[2].sound.as_deref(), Some("whoosh"));
     }

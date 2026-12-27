@@ -1,0 +1,81 @@
+# The Sorceress's reel in Action (SORCERESS-KIT.md 5): what differs from Classic: her cone and
+# her bolt aimed from behind her shoulder by the crosshair, the Parry on X, the staff's blow.
+# After reel.conf's part 20 (`place SorAction town -192,-1490,40 90`); {EMAIL} {PASSWORD} are
+# SorAction's. Run as reel.ui is, with --sound-dump. Not run.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 1.5
+
+# Level, at the middle dummy's chest 178 u ahead: the cone's true footprint is the row's sector.
+step the dummies
+look 90 0
+pointer 4 4
+wait frames 3
+shot 20-before
+
+step Flame Burst
+hold Mouse2 0
+shot 21-flame-burst-01
+shot 21-flame-burst-02
+shot 21-flame-burst-03
+shot 21-flame-burst-04
+shot 21-flame-burst-05
+shot 21-flame-burst-06
+
+# Looking 12 degrees down: the footprint narrows a little (cone_check.txt, pitch +10: 25 deg).
+step Flame Burst aimed down
+sleep 2.6
+look 90 12
+wait frames 3
+hold Mouse2 0
+shot 22-flame-burst-down-01
+shot 22-flame-burst-down-02
+shot 22-flame-burst-down-03
+
+step Firebolt by the crosshair
+sleep 1
+look 90 2
+wait frames 3
+hold Mouse1 0
+shot 23-firebolt-01
+shot 23-firebolt-02
+shot 23-firebolt-03
+shot 23-firebolt-04
+shot 23-firebolt-05
+
+# The partner: west into his sight (station C); the Parry on X, three tries at fixed delays;
+# the staff's blow is a technique, on her bar only where techniques can be reached (KITS.md 1
+# leaves that open): it is not pressed here.
+step the sparring partner
+look 180 0
+hold W 1.0
+sleep 1.2
+hold X 0
+shot 24-parry-a-01
+shot 24-parry-a-02
+shot 24-parry-a-03
+shot 24-parry-a-04
+sleep 1.1
+hold X 0
+shot 24-parry-b-01
+shot 24-parry-b-02
+shot 24-parry-b-03
+shot 24-parry-b-04
+sleep 1.1
+hold X 0
+shot 24-parry-c-01
+shot 24-parry-c-02
+shot 24-parry-c-03
+shot 24-parry-c-04
+sleep 2
+quit

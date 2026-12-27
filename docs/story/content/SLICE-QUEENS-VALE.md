@@ -35,6 +35,10 @@ people in Pomer, a ninth new ability, and a second row for the Seal.
 
 The vampire of QV-T7 and his `blood_drink` are in 4.4 and are not counted above.
 
+Everything else the Vale holds is on SLICE-QUEENS-VALE-REST.md, written in the third round:
+ten more quests, the dragon's fight, the hail, and the posts this sheet leaves empty. Its
+section 8.4 has the rows of this sheet's quests as they are in the whole game.
+
 ## 2. The walk
 
 What a character does in the slice, start to end. Every step is a quest of section 8.
@@ -154,8 +158,10 @@ post of the same name.
 | the grinding room | `mill` | `hand_seal_miller` × 1 | night | QV-H4 |
 | the Jaw | `jaw` | `hand_seal` × 1 | night | QV-H4 |
 
-By kind: `cutthroat` 15, `wolf` 8, `robber` 6, `restless` 5, `bone_louse` 5, `sentinel` 5, `robber_bowman` 2, `lookout` 2, `venomer` 2, `boar` 1, `robber_chief` 1, `mud_man` 1, `kept` 1, `hand_seal_miller` 1, `hand_seal` 1. The three built kinds are `cutthroat`, `sentinel` and `venomer`: they
-need no new row, only posts.
+By kind: `cutthroat` 15, `wolf` 8, `robber` 6, `restless` 5, `bone_louse` 5, `sentinel` 5,
+`robber_bowman` 2, `lookout` 2, `venomer` 2, `boar` 1, `robber_chief` 1, `mud_man` 1, `kept`
+1, `hand_seal_miller` 1, `hand_seal` 1. The three built kinds are `cutthroat`, `sentinel` and
+`venomer`: they need no new row, only posts.
 
 **When** is not something a post can say yet. Section 10 has the smallest form of it.
 
@@ -1385,10 +1391,12 @@ goes back to QUESTS.md's when the Ala is built.
 
 ### 8.2 The rows
 
-`needs` is a list of lists: every inner list must be met, by any one of its quests. `kinds`
-are QUESTS.md's. `reward.coin` is silver and is the most the quest can pay: QV-T1 pays 2 only
-if the chief is handed over, and in the slice the reeve pays it out for the steward. What a quest proves and what it gives besides coin
-are deeds and rights, and are code (section 10).
+`needs` is a list of lists: every inner list must be met, by any one of its quests. `opens` is
+the quest's own Next line (GRAPH.md 1), kept to the slice: where it leads on. It holds nothing
+shut. `kinds` are QUESTS.md's. `reward.coin` is silver and is the most the quest can pay:
+QV-T1 pays 2 only if the chief is handed over, and in the slice the reeve pays it out for the
+steward. What a quest proves and what it gives besides coin are deeds and rights, and are code
+(section 10).
 
 ```toml
 [[quest]]

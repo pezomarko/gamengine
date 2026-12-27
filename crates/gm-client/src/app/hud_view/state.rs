@@ -16,21 +16,73 @@ pub(crate) struct HudState {
     pub fresh: Option<(u8, Instant)>,
     /// The body the own hand last hit, or that last hit the own body, and when.
     pub fought: Option<(u32, Instant)>,
+    /// The harmful statuses the own hand may have put on the bodies it hit, each until
+    /// when (`kit_puts`): the time the plate of the one fought says of a status that the
+    /// zone says the body has.
+    pub put: Vec<(u32, gm_core::vocab::Status, Instant)>,
     /// The own part in the fight that is on, as the zone last said it (`FromZone::Part`);
     /// `None` while no stage's rule applies to a fight of this body's.
     pub part: Option<gm_net::control::TakingPart>,
     /// The stage whose goal the waypoint leads to in place of the current one's (the
     /// journey map's "Show me the way"); gone once that stage is passed.
     pub way_to: Option<String>,
-    /// The own hand has landed a blow in this zone: the journey's first stage is done
-    /// by that (START.md 5), whether or not the zone has said so yet.
+    /// The own hand has landed a blow on a training dummy in this zone: the journey's first
+    /// stage is done by that (START.md 5), whether or not the zone has said so yet.
     pub struck: bool,
-    /// The rooms shut to the own character, and the ones filling again (START.md 5, "In
-    /// order").
+    /// What the Yard's teacher said last (START.md 5).
+    pub taught: Option<Taught>,
+    /// The steps after the journey the character has been shown (`after.rs`), by their keys.
+    pub shown: Vec<String>,
+    /// What the smith would make of what is carried, while the step to him is on.
+    pub smith: super::smith::Smith,
+    /// The rooms filling again (START.md 5, "In order").
     pub order: OrderState,
+    /// The sentence of a land's gate shut to the character within reach of the own body
+    /// (`said.gate_<key>`; docs/WORLD.md, "A gate that opens by the journey"), this frame.
+    pub gate: Option<&'static str>,
+    /// A person of the place spoken to: who, its line, and when (WORLD.md 16, "A person who
+    /// speaks").
+    pub said: Option<(u32, &'static str, Instant)>,
+    /// The raid's keys as the tracker has shown them, and when the place closes (START.md 5,
+    /// "Doors").
+    pub keys: Keys,
+    pub closes: Option<Instant>,
+    /// The zone's tick at which this client first knew the place: a room that was down by
+    /// then fell before he came.
+    pub came: Option<u32>,
+    pub won: Won,
+    pub kills: u32,
+    pub deaths: u32,
+}
+
+/// Whether a body only stands and takes blows (a training dummy): what the first lesson asks
+/// for.
+fn is_dummy(o: &Online, id: u32) -> bool {
+    let def = match (o.kinds.get(&id), &o.pack) {
+        (Some(BodyKind::Creature { def }), Some(pack)) => pack.creatures.get(*def as usize),
+        _ => None,
+    };
+    def.is_some_and(|d| d.still && !d.npc)
 }
 
 impl HudState {
+    pub(crate) fn in_another_zone(self) -> HudState {
+        HudState {
+            journey: self.journey,
+            fresh: self.fresh,
+            way_to: self.way_to,
+            struck: self.struck,
+            shown: self.shown,
+            smith: self.smith,
+            ..HudState::default()
+        }
+    }
+
+    pub(crate) fn killed(&mut self, me: Option<u32>, victim: u32, killer: u32) {
+        self.kills += u32::from(me == Some(killer) && victim != killer);
+        self.deaths += u32::from(me == Some(victim));
+    }
+
     /// A pass opened these cells: lit from now on for `NEW_SECS`, beside what is lit still
     /// (the rite tells of the signature and, in the same breath, of the arena).
     pub(crate) fn light(&mut self, cells: u8) {
@@ -55,6 +107,11 @@ impl HudState {
 }
 
 impl HudState {
+    /// A teacher has the own body for his pupil, and a round of his is on.
+    pub(crate) fn in_a_round(&self) -> bool {
+        self.part.as_ref().is_some_and(|part| part.round.is_some())
+    }
+
     /// The own part in the fight of `trial`, while that fight is on or waits for the wash:
     /// **the zone's word and nothing else** (START.md 5). The client counts nothing itself
     /// (what counts is the zone's ledger's alone to know) and keeps nothing: a fight that is
@@ -80,7 +137,6 @@ impl App {
             }
             o.hud.journey = Some(journey);
         }
-        self.keep_order();
     }
 
     /// `FromZone::Unlocked`: a pass opened cells of the kit: lit for a moment.
@@ -110,9 +166,19 @@ impl App {
         let friend = |id: u32| side_of(o, id, 0) == BodySide::Friend;
         if attacker == me && target != me {
             let missed = friend(target);
-            o.hud.struck |= amount > 0;
+            o.hud.struck |= amount > 0 && is_dummy(o, target);
             if !missed {
                 o.hud.fought = Some((target, Instant::now()));
+                // What this blow may have put on it, and until when; what is long over
+                // is forgotten.
+                let now = Instant::now();
+                let kit = o.client.as_ref().map(|c| &c.sheet.kit);
+                for (status, ticks) in kit.map(kit_puts).unwrap_or_default() {
+                    let lasts = std::time::Duration::from_millis(o.rate.ticks_to_ms(ticks) as u64);
+                    o.hud.put.retain(|(on, s, _)| (*on, *s) != (target, status));
+                    o.hud.put.push((target, status, now + lasts));
+                }
+                o.hud.put.retain(|(.., until)| *until > now);
             }
         } else if target == me && attacker != 0 && attacker != me {
             // The one the own hand is at keeps its plate while it is fought.

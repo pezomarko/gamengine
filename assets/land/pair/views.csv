@@ -1,0 +1,10 @@
+id,name,eye_x_u,eye_y_u,eye_z_u,start_z_u,yaw_deg,distance_m,must_show
+C01,The tavern from the Great Square,-5088,-2496,814,792,180.0,40,"the tavern's front on the paving's edge, its door 4 m wide and dark inside, the slate gable over it; the Great Square's paving before it"
+C02,The forge from its south side,-13328,4045,847,825,90.0,40,"the forge's long slate roof; its open lean-to on two posts, the hearth and its chimney to 13 m under it (the smith, gm_forge and the rack: points, not drawn offline)"
+C03,The Great Market from the way in,-14772,-10772,654,632,225.0,125,"the market's open ground, level, 160 m of it to the far side; the grid's east column (the sellers' tiles, empty until a keeper opens a stall) at 40 m; houses round its edge"
+C04,The Arena's door from the ring lane,23096,9600,1094,1072,0.0,40,"the Arena's ring, 16 m high, curving away both sides; the door's chained portcullis in its west face; the open ground before it"
+C05,"The Great Square, its second signpost and the Bell Tower",2259,3027,814,792,225.0,15,"the post and its five arms (Arena, Castle Hill, Smiths' Quarter, River Quays, Tavern), the Bell Tower behind it"
+C06,Inside the East Gate,45856,-1280,882,860,0.0,40,"East Street running to the gate, the gate's towers and arch; the signpost on the street's north side (Great Square, Lake Country); the arrivals stand on the street 75 m in (not drawn)"
+C07,"South Street at the ring, its signpost",38,-20317,611,589,270.0,15,"the post and its four arms (Great Square, South Gate, Great Market, River Quays); the ring lane crossing South Street"
+P02,"Postcard: Quarry Hills, the Great Crane from the North Road",-3699,95215,4960,4938,97.0,300,"the timber crane over the Main Quarry's pale floor, the road running on to the mountains (the country's postcards, one a zone)"
+P03,"Postcard: the City, the Bell Tower down North Street",160,10240,878,856,270.0,320,"North Street's paving between houses running to the Great Square, the Bell Tower whole at its end, its dark belfry and spire"

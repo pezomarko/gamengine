@@ -35,6 +35,8 @@ cd "$ROOT"
 # The way through the creation screens, one for every gate that makes a character.
 # shellcheck source=scripts/creation-steps.sh
 . scripts/creation-steps.sh
+# shellcheck source=scripts/ports.sh
+. scripts/ports.sh
 DESKTOP=0; BROWSER=0; GATE_FPS=0; SOFTWARE="${SOFTWARE:-0}"
 for a in "$@"; do
   case "$a" in
@@ -151,28 +153,53 @@ if [[ -z "${AVATARS:-}" ]]; then
 else
   avatars="$AVATARS"
 fi
-bench() { # label, extra arguments...; prints the frames line
+bench() { # label, extra arguments...; prints the frames line, or fails
+  # (It is called in a command substitution: what it says of a failed run goes to the
+  # terminal, not into the caller's variable, and the caller fails the gate on its status. A
+  # run that failed, or ended well without its line, is never a number: 2026-12-24, review
+  # RA1, B1: a failed run's words were taken for a frame of 0 ms.)
   local label="$1"; shift
-  local args=(--map assets/maps/built/town.bsp --bench "$FRAMES" --no-vsync --crowd "$COUNT" --crowd-dir "$avatars"
+  # (LAND=1: the crowd on the Green, south of the well, looking north up it: the first build's
+  # land as land-stack.sh --journey makes it, target/land/town.)
+  local world=(--map assets/maps/built/town.bsp)
+  [[ "${LAND:-0}" == 1 ]] && world=(--land target/land/town --start 77760,73600,6520,90)
+  local args=("${world[@]}" --bench "$FRAMES" --no-vsync --crowd "$COUNT" --crowd-dir "$avatars"
               --cache-dir "$tmp/cache" --cache-mb 64 --headless "$@")
   (( GATE_FPS )) || args+=(--software)
+  local line=""
   if target/release/gm-client "${args[@]}" > "$tmp/bench-$label.log" 2>&1; then
-    /usr/bin/grep -a '^bench: frames=' "$tmp/bench-$label.log" | tail -1
+    line="$(/usr/bin/grep -a '^bench: frames=' "$tmp/bench-$label.log" | tail -1 || true)"
+  fi
+  if number "$(field "$line" frame_ms_avg)"; then
+    echo "$line"
   else
-    tail -5 "$tmp/bench-$label.log"; fail "the offline bench ($label)"; echo ""
+    { echo "--- the end of bench-$label.log:"; tail -5 "$tmp/bench-$label.log"; } >&2
+    return 1
+  fi
+}
+# One run of a pair: the frames line into the variable named, or the gate fails and the pairs stop.
+run() { # variable, label, extra arguments...
+  local var="$1" label="$2" line; shift 2
+  if line="$(bench "$label" "$@")"; then
+    printf -v "$var" '%s' "$line"
+  else
+    printf -v "$var" '%s' ""
+    fail "the offline bench ($label): the client failed, or ended without its bench line"
+    return 1
   fi
 }
 # The cost is a difference of two frames of some 37 ms on the software GPU, and one pair of
 # runs read anything from -0.1 to 1.4 ms on a machine doing other things (LOOK.md 12): the
 # middle one of PAIRS pairs is what is gated.
-PAIRS="${PAIRS:-5}"; costs=()
+PAIRS="${PAIRS:-5}"; costs=(); bare=""; armed=""
 for _ in $(seq 1 "$PAIRS"); do
-  bare="$(bench bare)"
-  armed="$(bench armed --prop sword)"
-  [[ -n "$bare" && -n "$armed" ]] || break
+  run bare bare || break
+  run armed armed --prop sword || break
   costs+=("$(awk -v a="$(field "$bare" frame_ms_avg)" -v b="$(field "$armed" frame_ms_avg)" 'BEGIN { printf "%.3f", b - a }')")
 done
-if [[ -n "$bare" && -n "$armed" ]]; then
+if (( ${#costs[@]} != PAIRS )); then
+  fail "the props' cost: ${#costs[@]} of $PAIRS pairs of runs ended well: no number is taken from fewer"
+else
   cost="$(printf '%s\n' "${costs[@]}" | LC_ALL=C sort -g | sed -n "$(( (${#costs[@]} + 1) / 2 ))p")"
   echo "look: crowd=$COUNT bare_frame_ms=$(field "$bare" frame_ms_avg) armed_frame_ms=$(field "$armed" frame_ms_avg) prop_cost_ms=$cost (the middle of: ${costs[*]})"
   # The budget is the real GPU's (LOOK.md 8): the software GPU pays per triangle, and the
@@ -192,15 +219,17 @@ FX_SIZE="${FX_SIZE:-1920x1080}"; fx_costs=()
 # On a GPU a frame of the town is 2 or 3 ms: 1,200 of them give the difference the steadiness 240
 # give it on the software GPU, whose frames are ten times as long (the last --bench is the one read).
 fx_more=(); (( GATE_FPS )) && fx_more=(--bench 1200)
+calm=""; fight=""
 for _ in $(seq 1 "$PAIRS"); do
-  calm="$(bench calm --crowd-fx none --size "$FX_SIZE" ${fx_more[@]+"${fx_more[@]}"})"
-  fight="$(bench fight --crowd-fx all --size "$FX_SIZE" ${fx_more[@]+"${fx_more[@]}"})"
-  [[ -n "$calm" && -n "$fight" ]] || break
+  run calm calm --crowd-fx none --size "$FX_SIZE" ${fx_more[@]+"${fx_more[@]}"} || break
+  run fight fight --crowd-fx all --size "$FX_SIZE" ${fx_more[@]+"${fx_more[@]}"} || break
   fx_costs+=("$(awk -v a="$(field "$calm" frame_ms_avg)" -v b="$(field "$fight" frame_ms_avg)" 'BEGIN { printf "%.3f", b - a }')")
 done
-if [[ -n "$calm" && -n "$fight" ]]; then
+if (( ${#fx_costs[@]} != PAIRS )); then
+  fail "the effects' cost: ${#fx_costs[@]} of $PAIRS pairs of runs ended well: no number is taken from fewer"
+else
   fx_cost="$(printf '%s\n' "${fx_costs[@]}" | LC_ALL=C sort -g | sed -n "$(( (${#fx_costs[@]} + 1) / 2 ))p")"
-  drawn() { /usr/bin/grep -a '^bench: fx_' "$tmp/bench-$1.log" | tail -1; }
+  drawn() { /usr/bin/grep -a '^bench: fx_' "$tmp/bench-$1.log" | tail -1 || true; }
   fx="$(drawn fight)"
   echo "look: crowd=$COUNT size=$FX_SIZE calm_frame_ms=$(field "$calm" frame_ms_avg) fight_frame_ms=$(field "$fight" frame_ms_avg) fx_cost_ms=$fx_cost (the middle of: ${fx_costs[*]}) fx_tris_avg=$(field "$fx" fx_tris_avg) fx_tris_max=$(field "$fx" fx_tris_max) fx_bytes_avg=$(field "$fx" fx_bytes_avg) fx_bytes_max=$(field "$fx" fx_bytes_max)"
   # The fight was drawn, and none of it in the calm half: a pair that measures nothing fails.
@@ -226,7 +255,7 @@ stamp() { # log, text, pid
   done
   return 1
 }
-hp=$((20000 + RANDOM % 20000))
+draw_ports hp 4 # the hub, its page, the town, its page
 hub=(target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL")
 "${hub[@]}" --wipe --listen 127.0.0.1:$hp --cert-out "$tmp/hub.der" \
   --key "$tmp/hub.key" --zone-secret "$tmp" --models-dir "$tmp/models" --auth-per-minute 100000 --accounts-per-day 100000 --start-zone town \
@@ -236,7 +265,19 @@ for _ in $(seq 1 150); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && b
 [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] || { show "$tmp/hub.log"; echo "FAIL: the hub did not come up"; exit 1; }
 sleep 0.5
 link=(--hub 127.0.0.1:$hp --hub-cert "$tmp/hub.der")
-target/release/gm-server --map assets/maps/built/town.bsp --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
+# LAND=1: the switch-over's form (K19, 2026-12-27): the zone `town` on the first build's land
+# (target/land/town, a link to target/land/first, built when missing), its bots on the land and
+# the valley's spots (the switch-over's PEOPLE-AND-COORDINATES); the default is the Town.
+town_world=(--map assets/maps/built/town.bsp); bot_world=(--maps-dir assets/maps/built)
+if [[ "${LAND:-0}" == 1 ]]; then
+  if [[ ! -s target/land/town/land.gmlm ]]; then
+    [[ -s target/land/first/land.gmlm ]] || target/release/gm-tools land build first --out target/land/first > "$tmp/land-build.log" 2>&1 \
+      || { tail -5 "$tmp/land-build.log"; echo "FAIL: the first build's land was not built"; exit 1; }
+    ln -sfn first target/land/town
+  fi
+  town_world=(--land target/land/town); bot_world=(--land target/land/town)
+fi
+target/release/gm-server "${town_world[@]}" --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
   "${link[@]}" --zone-id town --zone-secret "$tmp" --hz 20 --report-secs 5 \
   --web-listen 127.0.0.1:$((hp + 3)) > "$tmp/town.log" 2>&1 &
 town_pid=$!; pids+=("$town_pid")
@@ -257,14 +298,15 @@ started $town_pid "the town" "$tmp/town.log"
 GM_BOT_PASSWORD=walker-password "${hub[@]}" --bot-accounts walker@bots.test > "$tmp/mark.log" 2>&1 \
   || { show "$tmp/mark.log"; echo "FAIL: the walker's account was not made"; exit 1; }
 target/release/gm-bot "${link[@]}" --user walker@bots.test --password walker-password --character Walker \
-  --zone town --bots 1 --builds ironclad --secs 600 --behaviour hold --maps-dir assets/maps/built > "$tmp/walker.log" 2>&1 &
+  --zone town --bots 1 --builds ironclad --secs 600 --behaviour hold "${bot_world[@]}" > "$tmp/walker.log" 2>&1 &
 pids+=("$!")
 # What the operator does for a character made by a client: a place before the smith, facing
-# him, a sword, a cuirass, coin. (A new character arrives in the Yard's gateway since
+# him, a sword, a cuirass, trousers, coin. (A new character arrives in the Yard's gateway since
 # 2026-12-23, START.md 4, out of sight of the smith: a prop is loaded when it is drawn, so
 # his hammer never was and the gate counted one prop of two. The smith stands at -640 -32:
 # gm-tools town.rs; the script below expects his hint.)
 BY_SMITH="-580,-32,25 180"
+[[ "${LAND:-0}" == 1 ]] && BY_SMITH="76279,74944,6505 180"
 provide() { # character
   local out="" placed=0
   for _ in $(seq 1 50); do
@@ -275,7 +317,7 @@ provide() { # character
     sleep 0.2
   done
   [[ "$placed" == 1 ]] || { echo "$out" | tail -3; fail "$1 was not placed by the smith"; return 1; }
-  for item in "sword core/iron,frame/oak" "dagger core/iron,frame/oak" "cuirass core/iron,frame/oak"; do
+  for item in "sword core/iron,frame/oak" "dagger core/iron,frame/oak" "cuirass core/iron,frame/oak" "trousers core/iron,frame/oak"; do
     # shellcheck disable=SC2086
     "${hub[@]}" --grant-item "$1" $item > "$tmp/grant.log" 2>&1 || { show "$tmp/grant.log"; fail "an item for $1"; return 1; }
   done
@@ -310,6 +352,11 @@ say worn
 hover #bag.item.cuirass
 expect "tooltip: Jerkin"
 say tooltip
+drag #bag.item.cuirass #sheet.place.armour
+expect #bag.item.cuirass says "Worn"
+drag #bag.item.trousers #sheet.place.legs
+expect #bag.item.trousers says "Worn"
+say dressed
 key Escape
 wait screen character
 key Escape
@@ -332,6 +379,11 @@ reported() { # log, label
   # smith alone would pass this.)
   atleast "$(field "$line" held)" 2 "$2: bodies holding something (the character and the smith; the walker's hands are bare)"
   atleast "$(field "$line" props_loaded)" 2 "$2: props loaded from the bundle"
+  if /usr/bin/grep -aq 'dressed body .* in 2 patches' < <(plain "$1"); then
+    ok "$2: the jerkin and the trousers are laid into the body's atlas"
+  else
+    fail "$2: the jerkin and the trousers are worn and not seen on the body"
+  fi
   # The atlas in use is the one made for the UI's scale: a texel is a pixel (LOOK.md 2.2).
   local scale density; scale="$(field "$line" ui_scale)"; density="$(field "$line" atlas_density)"
   if [[ -n "$scale" && "$scale" == "$density" ]]; then
@@ -384,7 +436,7 @@ EOS
   pid=$!; pids+=("$pid")
   # A screenshot at every `say`, for a person to look at.
   local shots=0
-  for name in "in the town" inventory worn tooltip armed; do
+  for name in "in the town" inventory worn tooltip dressed armed; do
     if stamp "$tmp/dress.log" "ui-script: $name" $pid > /dev/null; then
       sleep 0.8
       "${on[@]}" xwd -root -silent -out "$tmp/${name// /-}.xwd" 2>/dev/null \
@@ -413,7 +465,7 @@ browser() {
   [[ -s target/web/assets/built/content/manifest.gmc && -s target/web/assets/built/content/ui2.gma ]] \
     && ok "the web build carries the bundle and its atlases" || fail "the web build has no bundle"
   atmost "$(stat -c %s target/web/gm-client-webgpu_bg.wasm)" "$(budget web max_webgpu_wasm_bytes)" "WebGPU wasm bytes"
-  local http=$((20000 + RANDOM % 20000)) hub_url hub_hash
+  local http hub_url hub_hash; draw_ports http
   mkdir -p "$tmp/web"; rm -f "${tmp:?}/web"/*
   ln -s "$ROOT"/target/web/* "$tmp/web/"; rm -f "${tmp:?}/web/config.json"
   hub_url="$(sed -n 's/.*"url": "\([^"]*\)".*/\1/p' "$tmp/hub-web.json")"

@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 pub mod companion;
+mod courtesy;
 pub mod creature;
 pub mod director;
 pub mod fighter;
@@ -28,8 +29,9 @@ pub mod view;
 pub use companion::{Companion, Doing, Order, Squad};
 pub use creature::Creature;
 pub use director::{
-    BodyKind, CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState, LootGrant,
-    Part, Returning, Room, encounter_base,
+    BodyKind, Chase, CompanionSpec, CreatureSpawn, Director, DirectorEvent, EncounterState,
+    LandGrid, LandStats, Lesson, LootGrant, Missed, Part, Returning, Room, TileWorker, Turned,
+    encounter_base, post_name,
 };
 pub use fighter::{Engage, Fighter};
 pub use kit::{KitPlan, Role, Use};

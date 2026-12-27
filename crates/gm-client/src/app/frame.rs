@@ -1,3 +1,4 @@
+use super::facing::Facing;
 use super::*;
 
 /// The view model to draw this frame (LOOK.md 6.4), decided by the online frame and
@@ -27,6 +28,7 @@ pub(super) struct Actions {
     pub(super) bag: BagAction,
     pub(super) smithy: SmithyAction,
     pub(super) forge: ForgeAction,
+    pub(super) rack: crate::rack::RackAction,
     pub(super) people: PeopleAction,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) gm: GmAction,
@@ -43,6 +45,7 @@ impl Default for Actions {
             bag: BagAction::None,
             smithy: SmithyAction::None,
             forge: ForgeAction::None,
+            rack: crate::rack::RackAction::None,
             people: PeopleAction::None,
             #[cfg(not(target_arch = "wasm32"))]
             gm: GmAction::None,
@@ -56,6 +59,11 @@ impl Default for Actions {
 /// that it is taken as the frame is.
 #[cfg(not(target_arch = "wasm32"))]
 const SHOT_PATIENCE_SECS: f32 = 20.0;
+/// The look goes to another control style's own height at this pace (a time constant).
+const TILT_SECS: f32 = 0.15;
+/// How fast a held arrow turns the view when the keyboard is alone (MODES.md 13.1): a full
+/// turn in a little under two and a half seconds.
+const ARROWS_DEG_PER_S: f32 = 150.0;
 
 impl App {
     /// A frame of a replay (ANTICHEAT.md 3.4): its keys, its time, its scene, and the camera
@@ -192,6 +200,9 @@ impl App {
         if let Some((bsp, hash)) = self.world.pending_map.take() {
             self.switch_map(bsp, hash);
         }
+        if let Some(land) = self.world.pending_land.take() {
+            self.switch_land(land);
+        }
         let now = Instant::now();
         let frame_dt = (now - self.clock.last_frame).as_secs_f32();
         self.clock.last_frame = now;
@@ -238,7 +249,13 @@ impl App {
                 self.release_keys();
                 self.set_grab(false);
             } else if self.wants_pointer() && self.focused() && !self.pointer.fingers.seen {
-                self.set_grab(true);
+                #[cfg(target_arch = "wasm32")]
+                let free = std::mem::take(&mut self.web.asks_to_save);
+                #[cfg(not(target_arch = "wasm32"))]
+                let free = false;
+                if !free {
+                    self.set_grab(true);
+                }
             }
         }
         if self.capturing() {
@@ -258,6 +275,8 @@ impl App {
             self.sim.yaw = self.view.bench_yaw0 + BENCH_CROWD_SWING_DEG * (t * 0.7).sin();
         } else if bench {
             self.sim.yaw += BENCH_YAW_DEG_PER_S * frame_dt;
+        } else if self.lock_frame(frame_dt) {
+            // Locked on (MODES.md 16): the view is held on the enemy, not turned by hand.
         } else if (self.pointer.grabbed || self.pointer.fingers.turning() || self.pointer.dragged)
             && !up
         {
@@ -270,6 +289,42 @@ impl App {
                 (-89.0, 89.0)
             };
             self.sim.pitch = (self.sim.pitch + self.input.mouse_dy * tilt).clamp(low, high);
+            let by_hand = self.input.mouse_dx.abs() + self.input.mouse_dy.abs();
+            self.screens.lessons.turned(by_hand * turn.abs());
+            if self.input.mouse_dy != 0.0 {
+                self.view.tilt_to = None;
+            }
+        }
+        // The keyboard alone (`Settings::keyboard_only`, MODES.md 13.1): the table is told
+        // each frame, and the arrows turn the view at a rate of their own, since a held key
+        // has no speed of the hand's.
+        crate::keys::set_keyboard_only(self.settings.keyboard_only);
+        let (right, down) = self.input.arrows();
+        let held = self.view.lock.on.is_some();
+        if self.settings.keyboard_only && !up && !bench && !held && (right, down) != (0.0, 0.0) {
+            let turn = ARROWS_DEG_PER_S * frame_dt / self.view.zoom.max(1.0);
+            let tilt = if self.settings.invert { -turn } else { turn };
+            self.sim.yaw -= right * turn;
+            let (low, high) = if self.rpg_mode() {
+                (crate::rpg::PITCH_MIN, crate::rpg::PITCH_MAX)
+            } else {
+                (-89.0, 89.0)
+            };
+            self.sim.pitch = (self.sim.pitch + down * tilt).clamp(low, high);
+            self.screens
+                .lessons
+                .turned((right.abs() + down.abs()) * turn);
+            if down != 0.0 {
+                self.view.tilt_to = None;
+            }
+        }
+        // To another style's own height (`App::style_taken`).
+        if let Some(to) = self.view.tilt_to {
+            self.sim.pitch += (to - self.sim.pitch) * (1.0 - (-frame_dt / TILT_SECS).exp());
+            if (to - self.sim.pitch).abs() < 0.1 {
+                self.sim.pitch = to;
+                self.view.tilt_to = None;
+            }
         }
         if let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref())
             && c.mover.statuses.has(gm_core::vocab::Status::Taunt)
@@ -293,6 +348,8 @@ impl App {
         watching: bool,
         bench: bool,
     ) -> Option<(Vec3, f32, f32)> {
+        // The front screens' piece while they stand (MUSIC.md 11).
+        self.sound.music.title(self.screens.front_up);
         if watching {
             #[cfg(not(target_arch = "wasm32"))]
             {
@@ -305,6 +362,11 @@ impl App {
             let camera = self.online_frame(frame_dt, event_loop)?;
             if self.in_zone() {
                 crate::marks::mark("in_zone");
+            } else {
+                // A join's frames are the sound's too (`hear` has not run): the welcome's
+                // piece begins behind the screens, and a browser's conductor runs on (review
+                // RA4's M1). The air has no ear until the body is in (review RV3's F4).
+                self.sound.end_frame_out(frame_dt);
             }
             // The body stands in the zone: the screens step aside.
             if self.screens.front_up && self.in_zone() {
@@ -323,6 +385,9 @@ impl App {
             return Some(camera);
         }
         if self.screens.front_up || self.screens.title.is_some() {
+            // The screens' frames are the sound's too: the title's piece plays (MUSIC.md 11),
+            // a dump's clock runs, and a browser makes its graph after the gesture.
+            self.sound.end_frame_out(frame_dt);
             return Some(self.backdrop_frame());
         }
         self.view.zoom = 1.0;
@@ -333,6 +398,9 @@ impl App {
     /// body or the view model to look at (the fitting rooms of CONTENT.md 9).
     fn offline_frame(&mut self, frame_dt: f32, bench: bool) -> (Vec3, f32, f32) {
         let walk = self.opts.script.as_deref() == Some("walk");
+        // `run`: forward from the first second to the end, the way the body faces (a page's
+        // walk over a land, WORLD.md 8, "The land in a browser": what it fetches and holds).
+        let run = self.opts.script.as_deref() == Some("run");
         let input = if bench {
             MoveInput {
                 yaw: self.sim.yaw,
@@ -351,21 +419,41 @@ impl App {
                 forward: if (1.0..6.0).contains(&t) { 1.0 } else { 0.0 },
                 ..Default::default()
             }
+        } else if run {
+            let t = self.clock.started.elapsed().as_secs_f32();
+            MoveInput {
+                yaw: self.sim.yaw,
+                forward: if t >= 1.0 { 1.0 } else { 0.0 },
+                ..Default::default()
+            }
+        } else if let Some(&[x, y]) = self.opts.route.first() {
+            // A route: at a run to its next place, which is let go within 64 units.
+            let at = self.sim.curr.origin;
+            let (dx, dy) = (x - at.x, y - at.y);
+            if dx.hypot(dy) < 64.0 {
+                self.opts.route.remove(0);
+            }
+            self.sim.yaw = dy.atan2(dx).to_degrees();
+            MoveInput {
+                yaw: self.sim.yaw,
+                forward: 1.0,
+                ..Default::default()
+            }
         } else {
             self.input.move_input(self.sim.yaw)
         };
         self.input.just_pressed.clear();
-        #[cfg(not(target_arch = "wasm32"))]
         let steps = match &self.land {
             Some(land) => self.sim.advance(&land.world, &input, frame_dt),
             None => self.sim.advance(&self.bsp, &input, frame_dt),
         };
-        #[cfg(target_arch = "wasm32")]
-        let steps = self.sim.advance(&self.bsp, &input, frame_dt);
-        // The steps that read the keys: a script's key is let go only after one did.
+        // The steps that read the keys: a script's key is let go only after one did; and
+        // where the walk has the body, for a script's `towards`.
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.scene.script_seen.reads += steps as u64;
+            self.scene.script_seen.at = Some(self.sim.curr.origin);
+            self.scene.script_seen.pitch = self.sim.pitch;
         }
         #[cfg(target_arch = "wasm32")]
         let _ = steps;
@@ -460,18 +548,29 @@ impl App {
     /// it to hold and wear (`offline_wear`).
     fn offline_body(&mut self, frame_dt: f32) -> (Vec3, f32, f32) {
         let v = self.sim.curr.velocity;
+        let anim = if !self.sim.curr.on_ground {
+            gm_core::sim::anim::AIR
+        } else if v.truncate().length() > 20.0 {
+            gm_core::sim::anim::RUN
+        } else {
+            gm_core::sim::anim::IDLE
+        };
+        // It turns, and keeps its feet over a bump, as one online does (LOOK.md 13.9).
+        let look = self.sim.yaw;
+        crate::trace::frame(frame_dt, 0.0);
+        crate::trace::told(OWN, || "own".into(), look, v);
+        let facing = self
+            .view
+            .facings
+            .entry(OWN)
+            .or_insert_with(|| Facing::first(look, v, anim, false));
+        let anim = facing.stance(anim, v, frame_dt);
         let body = Body {
             key: OWN,
             origin: self.sim.origin(),
-            yaw: self.sim.yaw,
+            yaw: facing.turn(look, v, anim, false, frame_dt),
             pitch: self.sim.pitch,
-            anim: if !self.sim.curr.on_ground {
-                gm_core::sim::anim::AIR
-            } else if v.truncate().length() > 20.0 {
-                gm_core::sim::anim::RUN
-            } else {
-                gm_core::sim::anim::IDLE
-            },
+            anim,
             // Offline there is no mover: the keys draw the squat, on the ground or off it.
             crouched: self.input.holds(Style::Fps, keys::Action::Crouch),
             frame: 1,
@@ -521,30 +620,39 @@ impl App {
 
     /// The third person's eye for this frame (MODES.md 14).
     pub(super) fn outside(&mut self, seat: &Seat, frame_dt: f32) -> Vec3 {
-        let shot = self.view.rig.frame(solid!(self), seat, frame_dt);
+        let shot = self.view.rig.frame(&solid!(self), seat, frame_dt);
         self.view.own_drawn = shot.body;
+        self.view.pitch = shot.pitch;
         shot.eye
     }
 
     /// The controls a finger may land on this frame (MODES.md 5.6), which the HUD draws
     /// where they are hit.
     fn touch_frame(&mut self, watching: bool, bench: bool) {
-        self.pointer.touch_buttons =
-            if self.pointer.fingers.seen && !watching && !bench && !self.screen_up() {
-                let size = self.active.as_ref().map_or((1.0, 1.0), |a| {
-                    (a.config.width.max(1) as f32, a.config.height.max(1) as f32)
-                });
-                let use_in_reach = self.use_prompt().is_some();
-                touch_controls(
-                    size,
-                    self.ui_scale(),
-                    self.hud_kept.layout.as_ref(),
-                    self.rpg_mode(),
-                    use_in_reach,
-                )
-            } else {
-                Vec::new()
-            };
+        self.pointer.touch_buttons = if self.pointer.fingers.seen
+            && !watching
+            && !bench
+            && !self.screen_up()
+            && !self.screens.moments.watching()
+        {
+            let size = self.active.as_ref().map_or((1.0, 1.0), |a| {
+                (a.config.width.max(1) as f32, a.config.height.max(1) as f32)
+            });
+            let use_in_reach = self.use_prompt().is_some();
+            touch_controls(
+                size,
+                self.ui_scale(),
+                self.hud_kept.layout.as_ref(),
+                self.rpg_mode(),
+                use_in_reach,
+            )
+        } else {
+            // While a scene is watched: the way out of it, in the lower bar.
+            let skip = self.scene_button().filter(|_| self.pointer.fingers.seen);
+            skip.map(|r| (crate::touch::Button::Menu, r))
+                .into_iter()
+                .collect()
+        };
     }
 
     /// The world is drawn from the camera's leaf; then the frame's texture from the
@@ -606,6 +714,8 @@ impl App {
     /// props and the official avatars that arrived, the view model, the bodies with the
     /// rings of their aspects, the effects, the crowd. Returns the view-projection.
     fn stage_scene(&mut self, frame_dt: f32, camera: Vec3, cam_yaw: f32, cam_pitch: f32) -> Mat4 {
+        // Online the land is held about the body once the zone has placed it.
+        let placed = self.online.is_none() || self.in_zone();
         // The air is the room's the eye is in (LOOK.md 14.7).
         if let Some(a) = &mut self.active {
             a.renderer.air_at(camera, frame_dt);
@@ -628,12 +738,8 @@ impl App {
         // (CONTENT.md 6; natively a prop is read when first asked for).
         #[cfg(target_arch = "wasm32")]
         {
-            let (gpu, characters) = (&a.gpu, &mut a.renderer.characters);
-            let avatars = &mut a.avatars;
-            self.content.poll(
-                |model| Some(characters.add_model(gpu, model)),
-                |patch| Some(avatars.add_patch(patch.clone())),
-            );
+            self.content
+                .poll(&a.gpu, &mut a.renderer.characters, &mut a.avatars);
             // And the world's tiles that came (WEB.md 4.1).
             a.renderer.pump_art(&a.gpu);
         }
@@ -662,13 +768,7 @@ impl App {
                 if index.is_none() && !stands_in {
                     continue;
                 }
-                let slot = self.content.avatar_by_key(&key, |model| {
-                    let slot = characters.add_model(gpu, model);
-                    // Its atlas stays on the CPU: the cloth patches are laid into a copy
-                    // of it when the body wears them (LOOK.md 6.6).
-                    avatars.keep_body(slot, &key, model);
-                    Some(slot)
-                });
+                let slot = self.content.avatar_by_key(&key, gpu, characters, avatars);
                 if let Some(index) = index {
                     avatars.set_body_official(index, slot);
                 }
@@ -685,21 +785,41 @@ impl App {
         }
         a.avatars.begin_frame();
         // On land a body is lit where it stands: within a piece by the piece's own light.
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(land) = &self.land {
-            a.avatars.land_light = Some(land.body_light_at(self.sim.origin()));
+        // (One light a frame, the own body's place: the local walk's, or in a zone where
+        // the prediction has it.)
+        if let Some(land) = &mut self.land {
+            let own = match self.online.as_ref().filter(|o| o.client.is_some()) {
+                Some(o) => o.curr_origin,
+                None => self.sim.origin(),
+            };
+            // The land about the body comes and goes (WORLD.md 8, the land held by the eye).
+            if let Some(drawn) = a.renderer.land.as_mut().filter(|_| placed) {
+                let mut shown = crate::land::OnGpu { drawn, gpu: &a.gpu };
+                land.tend(&mut shown, own, frame_dt);
+            }
+            // In a browser a piece comes behind the first frame: drawn from now on, its
+            // props in its own light.
+            #[cfg(target_arch = "wasm32")]
+            for piece in land.take_pieces() {
+                let (place, mesh) = crate::land::piece_mesh(&piece, &self.world.palette);
+                a.renderer.add_piece(&a.gpu, place, &mesh);
+                a.renderer.scenery.light_from(&piece);
+            }
+            a.avatars.land_light = Some(land.body_light_at(own));
         }
         if self.view.viewport == Viewport::Third {
             // What a near eye sees through (MODES.md 14.3).
             let near = crate::camera::DISSOLVE;
             let veil = |drawn: f32| crate::characters::Veil { drawn, near };
             a.avatars.veils = (veil(self.view.own_drawn), veil(1.0));
+            a.avatars.thinned.clone_from(&self.view.thinned);
         }
         if let Some(v) = self.view.model.take() {
             a.avatars.view_model(
                 v.slot, v.fit, v.eye, v.yaw, v.pitch, v.stride, v.kick, v.swing, v.reload, v.light,
             );
         }
+        let acting = self.screens.moments.watching();
         for body in &self.scene.bodies {
             a.avatars.push(
                 body,
@@ -728,7 +848,9 @@ impl App {
                         BodySide::Neutral => crate::fx::Ring::Chosen,
                     })
             };
-            if let Some(ring) = ring.filter(|_| body.anim != gm_core::sim::anim::DEAD) {
+            // (No ring while the rite is played: a ring is the HUD's.)
+            let standing = body.anim != gm_core::sim::anim::DEAD && !acting;
+            if let Some(ring) = ring.filter(|_| standing) {
                 crate::fx::side_ring(
                     &mut self.scene.fx,
                     body.origin + Vec3::Z * Hull::Player.mins().z,
@@ -736,13 +858,24 @@ impl App {
                 );
             }
             // The ring of its aspects at its feet (MODELS.md 9, LOOK.md 13).
-            if body.anim != gm_core::sim::anim::DEAD && body.aspects != 0 {
+            if standing && body.aspects != 0 {
                 crate::fx::aspect_ring(
                     &mut self.scene.fx,
                     body.origin + Vec3::Z * Hull::Player.mins().z,
                     body.yaw,
                     body.aspects,
                 );
+            }
+        }
+        // What a beat draws on a body's pose (LOOK.md 13.14: a glow at a staff's head, at a
+        // palm), now that the bodies are posed; at rest for a body that was not.
+        let posing = self.scene.effects.posing();
+        if !posing.is_empty() {
+            let defs = self.scene.effects.points();
+            for key in posing {
+                let points = a.avatars.points(key, &a.renderer.characters, &defs);
+                let fx = &mut self.scene.fx;
+                self.scene.effects.posed(key, points.as_deref(), camera, fx);
             }
         }
         // The frame's effects go to the renderer, which draws them after the bodies.
@@ -763,7 +896,7 @@ impl App {
         // The bodies' shadows on the ground, under everything else the effects draw
         // (LOOK.md 14).
         let mut shadows = crate::fx::FxMesh::default();
-        crate::fx::blobs(solid!(self), &a.avatars.shadows, camera, &mut shadows);
+        crate::fx::blobs(&solid!(self), &a.avatars.shadows, camera, &mut shadows);
         a.renderer.fx.verts.splice(0..0, shadows.verts);
         // The offline crowd's fight over them, and what the frame's effects come to
         // (LOOK.md 13.6).
@@ -805,7 +938,8 @@ impl App {
         if let Some(p) = &self.playback {
             p.hud(&mut a.renderer.hud);
         }
-        if watching || bench || self.screens.front_up || self.screens.title.is_some() {
+        let acting = self.screens.moments.watching();
+        if watching || bench || acting || self.screens.front_up || self.screens.title.is_some() {
             self.hud_kept.ui.seen.clear();
             self.hud_kept.layout = None;
             return;
@@ -818,9 +952,13 @@ impl App {
             self.hud_kept.noted = Some(note.at);
             // (By its reason: a press refused for another one is not the same said again.)
             let id = format!("item.{}", note.word());
-            self.screens
-                .notices
-                .toast(&id, crate::notice::Tone::Bad, note.said());
+            match &mut self.screens.bag {
+                Some(bag) => bag.say_for_now(note.said()),
+                None => self
+                    .screens
+                    .notices
+                    .toast_here(&id, crate::notice::Tone::Bad, note.said()),
+            }
         }
         // What the zone's state says this frame, in a player's words; nothing of it
         // without a zone (an offline look has the names and the aim).
@@ -829,6 +967,7 @@ impl App {
             || self.screens.bag.is_some()
             || self.screens.smithy.is_some()
             || self.screens.forge.is_some()
+            || self.screens.rack.is_some()
             || self.screens.people.is_some()
             || self.screens.gm_up()
             || self.screens.character_page.is_some()
@@ -850,27 +989,37 @@ impl App {
         // (Under the journey's map, a card across the frame, its plates and the names over
         // the bodies would only stick out at the edges.)
         let mapped = self.screens.journey.is_some();
+        if let Some(o) = &mut self.online {
+            o.hud_keys();
+        }
         let facts = match &self.online {
-            Some(o) if !mapped => HudFacts::read(
-                o,
-                &FrameSeen {
-                    manifest: self.content.manifest.as_ref(),
-                    marks: &self.hud_kept.marks,
-                    squad: &self.scene.squad_view,
-                    party: &self.scene.party_view,
-                    target: self.scene.target_view,
-                    own_name: &self.opts.character,
-                    scoped: self.input.scoped,
-                    fingers,
-                    hovered,
-                },
-            ),
+            // (Nothing before the zone has said where the body is: for half a second after a
+            // travel the plates said 0 health, and a way from nowhere.)
+            Some(o) if !mapped && o.client.as_ref().is_some_and(ClientState::synced) => {
+                HudFacts::read(
+                    o,
+                    &FrameSeen {
+                        manifest: self.content.manifest.as_ref(),
+                        marks: &self.hud_kept.marks,
+                        squad: &self.scene.squad_view,
+                        party: &self.scene.party_view,
+                        target: self.scene.target_view,
+                        own_name: &self.opts.character,
+                        scoped: self.input.scoped,
+                        falls_short: self.scene.falls_short,
+                        fingers,
+                        hovered,
+                        waits: self.rpg.cast,
+                        pointer: cursor,
+                    },
+                )
+            }
             _ => HudFacts::default(),
         };
         // The map's own tags (signs, stalls) join the bodies' for this frame's drawing.
         let mut tags = std::mem::take(&mut self.scene.tags);
         let bodies = mark_tags(
-            &self.bsp,
+            &solid!(self),
             &self.hud_kept.marks,
             self.online.as_ref(),
             camera,
@@ -904,6 +1053,12 @@ impl App {
             vp,
             HudView {
                 tags: if mapped { &[] } else { &tags },
+                picked: self.scene.target_view.map(|t| t.id),
+                stand: self
+                    .online
+                    .as_ref()
+                    .and_then(|o| o.client.as_ref())
+                    .map_or(camera, |c| c.mover.mv.origin),
                 pops: if mapped { &[] } else { &self.scene.pops },
                 first_person: self.view.viewport == Viewport::First,
                 hurt: self.scene.effects.own_hurt,
@@ -929,6 +1084,7 @@ impl App {
                 },
                 fingers,
                 over: &over,
+                windows: &self.screens.ui.windows,
             },
         );
         tags.truncate(bodies);
@@ -963,7 +1119,8 @@ impl App {
             &a.avatars.draws,
             doll,
         );
-        a.avatars.end_frame(&a.gpu, &mut a.renderer.characters);
+        a.avatars
+            .end_frame(&a.gpu, &mut a.renderer.characters, &mut self.content);
         // A picture the script asked for (CLIENT.md 9): this frame, copied before it is
         // the window system's, once nothing it shows is still on its way to the GPU.
         #[cfg(not(target_arch = "wasm32"))]
@@ -1196,6 +1353,7 @@ impl App {
         self.bag_act(actions.bag);
         self.smithy_act(actions.smithy);
         self.forge_act(actions.forge);
+        self.rack_act(actions.rack);
         self.people_act(actions.people);
         #[cfg(not(target_arch = "wasm32"))]
         self.gm_act(actions.gm);

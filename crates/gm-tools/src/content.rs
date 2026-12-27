@@ -15,6 +15,7 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::Status;
 use gm_ingest::source::Fit;
 use gm_model::atlas::{self, Atlas, Cell, Face, Glyph, Piece};
+use gm_model::hand::Hands;
 use gm_model::manifest::{
     AbilityEntry, AvatarEntry, BuildEntry, CreatureEntry, HELD_BACK, HELD_EITHER, HELD_LEFT,
     HELD_RIGHT, HELD_TWO, IconEntry, MANIFEST_VERSION, Manifest, MaterialEntry, OverlayEntry,
@@ -82,6 +83,60 @@ pub enum ContentCmd {
         #[arg(long)]
         clip: Option<String>,
     },
+    /// The eight bodies in the resting pose or the kneel (LOOK.md 13.15), from four sides on
+    /// the ground, or through the way down, as one PNG; how far over the ground each part of
+    /// them is, printed.
+    Pose {
+        /// `sit` or `kneel`.
+        stance: String,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value = "assets/built/content")]
+        built: PathBuf,
+        /// These looks of the bundle in place of the eight bodies.
+        #[arg(long, value_delimiter = ',')]
+        looks: Vec<String>,
+        /// So many moments of the way down, from the right, in place of the four sides.
+        #[arg(long)]
+        moments: Option<usize>,
+        /// The other way round (a shield on the left arm).
+        #[arg(long)]
+        mirrored: bool,
+        /// A prop on the back.
+        #[arg(long)]
+        back: Option<String>,
+        /// The ground falls ahead of the body by so many degrees.
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
+        slope: f32,
+    },
+    /// Every weapon in the hands of every body (LOOK.md 6.3), in each stance of its hold,
+    /// from the front, the side and behind: sheets of 1920 x 1080 in a directory, and in
+    /// `counts.tsv` how many frames of each clip it goes through the head or the trunk in, and
+    /// how many a hand is off the haft in. Reads the built bundle: `content build` first.
+    Grips {
+        /// The directory the sheets and `counts.tsv` go to.
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value = "assets/content")]
+        dir: PathBuf,
+        #[arg(long, default_value = "assets/built/content")]
+        built: PathBuf,
+        /// These props alone (`greataxe,spear`); none: every one a hold names.
+        #[arg(long, value_delimiter = ',')]
+        weapons: Vec<String>,
+        /// These bodies (or official looks) alone; one alone has its three sides on one sheet.
+        #[arg(long, value_delimiter = ',')]
+        bodies: Vec<String>,
+        /// The holding hand near, in place of the whole body.
+        #[arg(long)]
+        close: bool,
+        /// On the back, standing and running, in place of in the hand.
+        #[arg(long, conflicts_with = "close")]
+        back: bool,
+        /// No sheets.
+        #[arg(long)]
+        count_only: bool,
+    },
     /// Every look of a built bundle beside its face (CONTENT.md 5.3): `<key>.png`, the
     /// portrait as the build bakes it at four texels a dot, and `<key>_body.png`, the
     /// model it is of, whole, from the front and from its left.
@@ -117,6 +172,16 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
         ContentCmd::Check { dir, built } => {
             let bundle = build(&dir)?;
             print_summary(&bundle);
+            crate::scenes::check_table(&dir)?;
+            // The fixtures' kinds against their models and the maps that place them
+            // (START.md 5, "Doors").
+            let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT)?;
+            let (models, maps) = ("assets/fixtures", "assets/maps/built");
+            crate::kinds::check(&pack, Path::new(models), Path::new(maps))?;
+            // What the land wears (CONTENT.md 16) against the world's tiles and the lands'
+            // palettes beside the content.
+            check_wear(&dir)?;
+            check_cover(&dir)?;
             if let Some(committed) = built {
                 compare(&bundle, &committed)?;
                 println!(
@@ -180,13 +245,61 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
                 Some(name) => clip_moments(&bundle, name)?,
                 None => stances(),
             };
-            let (w, h, rgba) = fitting_room(model, left, back, &poses);
+            // (Held as its row of grips.toml says, LOOK.md 6.3, seated on the palm; its
+            // hold's stance is the player's to lay, so here the arms are the stance's or
+            // the clip's own.)
+            let grips = bundle.clips.as_ref().map(|c| &c.set);
+            let grip = grips.and_then(|set| set.grip_of(&key)).copied();
+            let (w, h, rgba) = fitting_room(model, grip, (left, back), &poses);
             std::fs::write(&out, gm_ingest::write::png(w, h, &rgba))
                 .with_context(|| format!("writing {}", out.display()))?;
             let place = if back { "on the back" } else { "in the hand" };
             println!("content: {key} {place}, {w} x {h} -> {}", out.display());
             Ok(())
         }
+        ContentCmd::Pose {
+            stance,
+            out,
+            built,
+            looks,
+            moments,
+            mirrored,
+            back,
+            slope,
+        } => {
+            let (w, h, rgba) = crate::posed::sheet(&crate::posed::Asked {
+                built: &built,
+                stance: &stance,
+                looks: &looks,
+                moments,
+                mirrored,
+                back: back.as_deref(),
+                slope,
+            })?;
+            std::fs::write(&out, gm_ingest::write::png(w, h, &rgba))
+                .with_context(|| format!("writing {}", out.display()))?;
+            println!("content: {stance}, {w} x {h} -> {}", out.display());
+            Ok(())
+        }
+        ContentCmd::Grips {
+            out,
+            dir,
+            built,
+            weapons,
+            bodies,
+            close,
+            back,
+            count_only,
+        } => crate::grips::run(&crate::grips::Asked {
+            content: &dir,
+            built: &built,
+            out: &out,
+            weapons: &weapons,
+            bodies: &bodies,
+            close,
+            back,
+            count_only,
+        }),
         ContentCmd::Faces { built, out } => faces(&built, &out),
         ContentCmd::Synth { what, out } => {
             let glb = match what.as_str() {
@@ -208,6 +321,151 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// `wear.toml` in the content directory `dir` (CONTENT.md 16), held to the world's tiles
+/// (`../textures/textures.toml`: a tile by its own name) and to the paints of every land's
+/// palette (`../land/*/palette.csv`). A content directory without the table passes.
+fn check_wear(dir: &Path) -> Result<()> {
+    use gm_content::wear::{FILE, Table};
+    let path = dir.join(FILE);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+    };
+    let table = Table::parse(&text).map_err(|e| anyhow!("{e}"))?;
+    let assets = dir.parent().unwrap_or(Path::new("."));
+    let tiles = crate::tiles::Table::load(&assets.join("textures"))?;
+    let mut paints = std::collections::BTreeSet::new();
+    let lands = assets.join("land");
+    let mut palettes: Vec<(String, Vec<String>)> = Vec::new();
+    for entry in
+        std::fs::read_dir(&lands).with_context(|| format!("reading {}", lands.display()))?
+    {
+        let at = entry?.path();
+        let Ok(text) = std::fs::read_to_string(at.join("palette.csv")) else {
+            continue;
+        };
+        let keys: Vec<String> = text
+            .lines()
+            .skip(1)
+            .filter_map(|l| l.split(',').next())
+            .map(|k| k.trim().to_string())
+            .collect();
+        paints.extend(keys.iter().cloned());
+        let name = at
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        palettes.push((name, keys));
+    }
+    palettes.sort();
+    let bad = table.problems(
+        |t| tiles.tile.iter().any(|row| row.name == t),
+        |k| paints.contains(k),
+    );
+    if !bad.is_empty() {
+        bail!(
+            "{}: {} problems:\n  {}",
+            path.display(),
+            bad.len(),
+            bad.join("\n  ")
+        );
+    }
+    // Each land's texture array holds `MAX_TILES` (review RV4, F2: the 33rd tile went flat
+    // with one log line): the tiles the table names for each palette, and for all of them
+    // together, as the first build holds the pair and the valley in one land.
+    let all = (
+        "all".to_string(),
+        paints.iter().cloned().collect::<Vec<_>>(),
+    );
+    let mut counts = Vec::new();
+    for (name, keys) in palettes.iter().chain(std::iter::once(&all)) {
+        let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+        let n = table.tiles_for(&keys).len();
+        if n > gm_content::wear::MAX_TILES {
+            bail!(
+                "{}: the palettes of {name} wear {n} tiles, more than a land's array holds ({})",
+                path.display(),
+                gm_content::wear::MAX_TILES
+            );
+        }
+        counts.push(format!("{name} {n}"));
+    }
+    println!(
+        "content: {FILE}: {} grounds and {} solids wear {} tiles of the pack, every key a paint of the {} lands' palettes",
+        table.ground.len(),
+        table.solids.len(),
+        table.tiles().len(),
+        palettes.len()
+    );
+    println!(
+        "content: {FILE}: the tiles a land wears, of its array's {}: {}",
+        gm_content::wear::MAX_TILES,
+        counts.join(", ")
+    );
+    Ok(())
+}
+
+/// `cover.toml` in the content directory `dir` (CONTENT.md 17), held to the paints of
+/// every land's palette (`../land/*/palette.csv`) and to the pack's detail models
+/// (`../scenery/scenery.toml`). A content directory without the table passes.
+fn check_cover(dir: &Path) -> Result<()> {
+    use gm_content::cover::{FILE, Table};
+    let path = dir.join(FILE);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+    };
+    let table = Table::parse(&text).map_err(|e| anyhow!("{e}"))?;
+    let assets = dir.parent().unwrap_or(Path::new("."));
+    let mut paints = std::collections::BTreeSet::new();
+    let lands = assets.join("land");
+    for entry in
+        std::fs::read_dir(&lands).with_context(|| format!("reading {}", lands.display()))?
+    {
+        if let Ok(text) = std::fs::read_to_string(entry?.path().join("palette.csv")) {
+            paints.extend(
+                text.lines()
+                    .skip(1)
+                    .filter_map(|l| l.split(',').next())
+                    .map(|k| k.trim().to_string()),
+            );
+        }
+    }
+    let scenery_path = assets.join("scenery/scenery.toml");
+    let scenery: toml::Table = std::fs::read_to_string(&scenery_path)
+        .with_context(|| format!("reading {}", scenery_path.display()))?
+        .parse()
+        .with_context(|| format!("reading {}", scenery_path.display()))?;
+    let detail = |key: &str| {
+        scenery
+            .get(key)
+            .and_then(|m| m.get("tier"))
+            .and_then(|t| t.as_str())
+            == Some("detail")
+    };
+    let bad = table.problems(|k| paints.contains(k), detail);
+    if !bad.is_empty() {
+        bail!(
+            "{}: {} problems:\n  {}",
+            path.display(),
+            bad.len(),
+            bad.join("\n  ")
+        );
+    }
+    println!(
+        "content: {FILE}: {} grounds grow {} detail models of the pack, every kind a paint of the lands' palettes ({})",
+        table.ground.len(),
+        table.models.len(),
+        if table.on {
+            "on"
+        } else {
+            "off: the land strews them"
+        }
+    );
+    Ok(())
 }
 
 /// `gm-tools content faces --out DIR`: every look's face and the body it is of, from the
@@ -447,6 +705,8 @@ enum IconSource {
     Portrait(gm_core::vocab::ArchetypeFrame, [f32; 3]),
     /// Baked from the official avatar of a frame in an armour class, by `<frame>_<armour>`.
     Avatar(String),
+    /// Baked from the model of a door's key (CONTENT.md 14.8).
+    Key(Box<gm_model::Model>),
     /// Baked from an armour's overlay (CONTENT.md 3.3), by `<model>_<frame>`.
     Overlay(String),
 }
@@ -469,6 +729,7 @@ pub const PIECES: &[&str] = &[
     "toast",
     "tag",
     "tag_ally",
+    "tag_foe",
     "chip_good",
     "chip_bad",
     "row_on",
@@ -685,6 +946,8 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     let looks = Looks::load_dir(dir).map_err(|e| anyhow!("{e}"))?;
     // The sound sets (CONTENT.md 3, SOUND.md 2.1): every set a row names, and the verbs'.
     let sounds = gm_content::sounds::SoundSets::load_dir(dir, &looks.abilities);
+    // The effect recipes (CONTENT.md 3, LOOK.md 13.14): every recipe a row names, the verbs'.
+    let recipes = gm_content::fx::FxTable::load_dir(dir, &looks.abilities);
     let content_version: u32 = std::fs::read_to_string(dir.join("VERSION"))
         .with_context(|| {
             format!(
@@ -710,32 +973,29 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         problems.extend(p);
         Default::default()
     });
+    let recipes = recipes.unwrap_or_else(|p| {
+        problems.extend(p);
+        Default::default()
+    });
 
-    // Props, from the templates (with their fits) and the abilities (bare, no fit). An
-    // armour's model is its overlay (CONTENT.md 3.3), not a prop: built below.
+    // Props, from the templates and the abilities; each is brought into the props'
+    // convention by its own row of grips.toml (CONTENT.md 3.1). An armour's model is its
+    // overlay (CONTENT.md 3.3), not a prop: built below.
+    let grips = gm_content::grips::Grips::load(dir)?;
+    problems.extend(grips.problems());
     let mut prop_fits: BTreeMap<String, Fit> = BTreeMap::new();
-    for t in looks.templates.iter().filter(|t| t.kind != "armour") {
-        if let Some(model) = &t.model {
-            let fit = Fit {
-                mov: t.fit.mov,
-                turn: t.fit.turn,
-                scale: t.fit.scale,
-            };
-            if let Some(other) = prop_fits.get(model)
-                && *other != fit
-            {
-                problems.push(format!(
-                    "template {}: names model `{model}` with another fit than an earlier row; one model, one fit",
-                    t.key
-                ));
-            }
-            prop_fits.insert(model.clone(), fit);
-        }
-    }
-    for a in &looks.abilities {
-        if let Some(p) = &a.prop {
-            prop_fits.entry(p.clone()).or_default();
-        }
+    let held = looks.templates.iter().filter(|t| t.kind != "armour");
+    let named = held
+        .filter_map(|t| t.model.as_ref())
+        .chain(looks.abilities.iter().filter_map(|a| a.prop.as_ref()));
+    for model in named {
+        let fit = grips.fit(model);
+        let fit = Fit {
+            mov: fit.mov,
+            turn: fit.turn,
+            scale: fit.scale,
+        };
+        prop_fits.insert(model.clone(), fit);
     }
     for (key, fit) in &prop_fits {
         let file = format!("models/props/{}.glb", key.replace('/', "_"));
@@ -1132,6 +1392,9 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         format: MANIFEST_VERSION,
         content_version,
         sounds: sounds.entries(),
+        inks: recipes.ink_entries(),
+        fx: recipes.entries(),
+        points: recipes.points.clone(),
         ..Default::default()
     };
     // The pictures that go to the icon sheets and not to the skin's atlas (CONTENT.md 8):
@@ -1139,6 +1402,13 @@ pub fn build(dir: &Path) -> Result<Bundle> {
     // They are art, fetched after the atlas. What a client must draw before that stays in
     // the atlas: the kinds' glyphs, the elements, and what is baked from a model.
     let mut sheet: std::collections::BTreeSet<String> = Default::default();
+    // The keys of the dungeon's doors, as the HUD shows them (START.md 5, "Doors"): by the
+    // model's key, `fixture/<key>`.
+    for (key, model) in crate::fixtures::keys(&dir.join("../fixtures"))? {
+        let key = format!("fixture/{key}");
+        sheet.insert(key.clone());
+        icons.insert(key, IconSource::Key(Box::new(model)));
+    }
     for t in &looks.templates {
         let owner = format!("template {}", t.key);
         let icon = match &t.icon {
@@ -1218,6 +1488,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
             icon,
             prop: a.prop.clone(),
             sound: a.sound.clone(),
+            fx: a.fx.clone(),
         });
     }
     for c in &looks.creatures {
@@ -1437,6 +1708,16 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         let models: Vec<&str> = models.iter().map(String::as_str).collect();
         crate::clips::build(dir, &props, &abilities, &models, &mut problems)?
     };
+    // Each prop of a hold against the convention and its row (LOOK.md 6.3).
+    for (key, grip) in clip_set
+        .iter()
+        .flat_map(|b| b.set.holds.iter().zip(&b.set.grips))
+    {
+        if let Some(model) = props.get(&key.0) {
+            let shape = grips.shape(&key.0);
+            problems.extend(gm_model::grip::off_convention(&key.0, model, grip, shape));
+        }
+    }
 
     if !problems.is_empty() {
         for p in &problems {
@@ -1488,6 +1769,7 @@ pub fn build(dir: &Path) -> Result<Bundle> {
                 }
                 IconSource::Prop(model) => gm_ingest::raster::icon(&props[model], side),
                 IconSource::Overlay(name) => gm_ingest::raster::icon(&overlays[name], side),
+                IconSource::Key(model) => gm_ingest::raster::icon_of_key(model, side),
                 IconSource::Portrait(..) | IconSource::Avatar(..) => {
                     gm_ingest::raster::portrait(&portraits[key], side)
                 }
@@ -1695,17 +1977,26 @@ fn clip_moments(bundle: &Bundle, name: &str) -> Result<Vec<gm_model::Pose>> {
 
 /// The striker's mannequin holding `prop` in every pose given, seen from the front (top
 /// row) and from its right (bottom row): RGBA, its width and height. `left`: in the left
-/// hand; `back`: sheathed on the back (LOOK.md 6.7).
+/// hand; `back`: sheathed on the back (LOOK.md 6.7). Held by its `grip`'s row, the plain grip
+/// without one.
 fn fitting_room(
     prop: &Model,
-    left: bool,
-    back: bool,
+    grip: Option<gm_model::grip::Grip>,
+    (left, back): (bool, bool),
     poses: &[gm_model::Pose],
 ) -> (u32, u32, Vec<u8>) {
     use gm_ingest::raster::{self, Dir, ModelSoup, Soup, Window};
     let frame = gm_core::vocab::ArchetypeFrame::Striker;
     let mesh = mannequin::build(frame, &mannequin::Shape::MANNEQUIN);
     let held = ModelSoup::new(prop);
+    // (As the game has it in the hand: LOOK.md 6.3.)
+    let hands = Hands::of_mesh(&mesh.pivots, mesh.bone_mask, || mesh.weighed());
+    let rig = gm_model::grip::Rig {
+        pivots: &mesh.pivots,
+        mask: mesh.bone_mask,
+        hull: Default::default(),
+        hands: Some(hands),
+    };
     let (cw, ch) = (220usize, 275usize);
     let window = Window {
         x0: -44.0,
@@ -1738,10 +2029,9 @@ fn fitting_room(
             .collect();
         let attach = if back {
             gm_model::pose::prop_attach_back(&mesh.pivots, &skin)
-        } else if left {
-            gm_model::pose::prop_attach_left(&mesh.pivots, &skin)
         } else {
-            gm_model::pose::prop_attach(&mesh.pivots, &skin)
+            let grip = grip.unwrap_or_default();
+            grip.attach(grip.hand(left), &rig, &skin)
         };
         let prop_at: Vec<glam::Vec3> = held
             .positions
@@ -2244,12 +2534,14 @@ fn print_summary(b: &Bundle) {
         );
     }
     println!(
-        "content: version {}, {} templates, {} materials, {} abilities, {} sound sets, {} creatures, {} props, {} avatars, {} overlays, {} patches, {} icons ({} baked), atlases {}, bundle {} files, {} bytes as BC1 and {} bytes of ETC2 variants beside them (a client fetches one kind)",
+        "content: version {}, {} templates, {} materials, {} abilities, {} sound sets, {} effect recipes in {} inks, {} creatures, {} props, {} avatars, {} overlays, {} patches, {} icons ({} baked), atlases {}, bundle {} files, {} bytes as BC1 and {} bytes of ETC2 variants beside them (a client fetches one kind)",
         b.manifest.content_version,
         b.manifest.templates.len(),
         b.manifest.materials.len(),
         b.manifest.abilities.len(),
         b.manifest.sounds.len(),
+        b.manifest.fx.len(),
+        b.manifest.inks.len(),
         b.manifest.creatures.len(),
         b.manifest.props.len(),
         b.manifest.avatars.len(),
@@ -2396,14 +2688,18 @@ fn report(b: &Bundle) {
         );
     }
     println!();
-    println!("{:<20} {:<16} {:<16} sound", "ability", "icon", "prop");
+    println!(
+        "{:<20} {:<16} {:<16} {:<16} fx",
+        "ability", "icon", "prop", "sound"
+    );
     for a in &b.manifest.abilities {
         println!(
-            "{:<20} {:<16} {:<16} {}",
+            "{:<20} {:<16} {:<16} {:<16} {}",
             a.key,
             a.icon.as_deref().unwrap_or("- (glyph)"),
             a.prop.as_deref().unwrap_or("-"),
-            a.sound.as_deref().unwrap_or("- (by verb)")
+            a.sound.as_deref().unwrap_or("- (by verb)"),
+            a.fx.as_deref().unwrap_or("- (by verb)")
         );
     }
     println!();
@@ -2440,6 +2736,43 @@ fn report(b: &Bundle) {
                 how.join(", ")
             );
         }
+    }
+    println!();
+    // The effect recipes (LOOK.md 13.14): a line a layer, as the table has it; and the inks.
+    println!("{:<20} {:<12} layer", "effect recipe", "beat");
+    for r in &b.manifest.fx {
+        if let Some(like) = &r.like {
+            println!("{:<20} {:<12} like {like}", r.key, "");
+        }
+        for beat in &r.beats {
+            if let Some(lasts) = &beat.lasts {
+                println!("{:<20} {:<12} lasts {lasts}", r.key, beat.beat);
+            }
+            for l in &beat.layers {
+                let mut fields: Vec<String> = l
+                    .iter()
+                    .map(|f| match f.name.as_str() {
+                        "shape" => f.value.clone(),
+                        name => format!("{name} {}", f.value),
+                    })
+                    .collect();
+                // (The shape first: a field's name has a space in it, a shape has none.)
+                fields.sort_by_key(|f| f.contains(' '));
+                println!("{:<20} {:<12} {}", r.key, beat.beat, fields.join(", "));
+            }
+        }
+    }
+    println!();
+    println!("{:<20} core, main, edge (linear light)", "ink");
+    for i in &b.manifest.inks {
+        println!("{:<20} {:?} {:?} {:?}", i.key, i.core, i.main, i.edge);
+    }
+    for p in &b.manifest.points {
+        let hand = if p.left { "left" } else { "right" };
+        println!(
+            "point {:<14} of the {hand} hand's prop at {:?}, at rest {:?}",
+            p.key, p.at, p.rest
+        );
     }
     println!();
     let thin = &b.atlases[0];
@@ -2545,7 +2878,8 @@ mod tests {
                 body.key
             );
         }
-        assert_eq!(faces.len(), 8);
+        // (The eight, and the men of four: BODIES.md 6.10.)
+        assert_eq!(faces.len(), 12);
     }
 
     /// CONTENT.md 3.3: an armour's overlay is in the bundle as an overlay of the frame it
@@ -2813,8 +3147,8 @@ mod tests {
 
     /// CONTENT.md 3 and 5.2, SOUND.md 2.1: the sound sets are in the manifest as the table
     /// has them, a set for every verb, each line's patch one of the synthesiser's; the first
-    /// kit's rows name their own (since AP6a), every other row none (each heard by its verbs'
-    /// sets: today's sound, as data).
+    /// kit's rows name their own (since AP6a), and the second kit's (the Soldier's, since
+    /// AP6b), every other row none (each heard by its verbs' sets: today's sound, as data).
     #[test]
     fn the_sound_sets_are_in_the_manifest() {
         use gm_model::sound::{Beat, Cue, VERBS};
@@ -2849,6 +3183,20 @@ mod tests {
             "flame_burst",
             "fire_blow",
             "seal_of_silence",
+            "sword",
+            "sword_2",
+            "sword_3",
+            "thrust",
+            "shield_bash",
+            "shield_wall",
+            "overhead",
+            "illusion_slash",
+            "break_armor",
+            "fists",
+            "fists_2",
+            "knife",
+            "musket",
+            "carbine",
         ];
         assert_eq!(named.len(), kit.len(), "{named:?}");
         for (key, set) in &named {
@@ -2877,6 +3225,90 @@ mod tests {
         let table = std::fs::read_to_string(sources().join("sounds.toml")).unwrap()
             + "\n[[set]]\nkey = \"test/unknown\"\ncast = { patch = \"not_a_patch\" }\n";
         std::fs::write(dir.join("sounds.toml"), table).unwrap();
+        let err = build(&dir).err().expect("refused");
+        assert!(err.to_string().contains("1 problem(s)"), "{err:#}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// CONTENT.md 3 and 5.2, LOOK.md 13.14: the effect recipes and their inks are in the
+    /// manifest as the table has them, a recipe for every verb, every layer one the
+    /// client's reader reads; the rows name none of them yet (each is drawn by its verbs'
+    /// recipes: today's look, as data).
+    #[test]
+    fn the_effect_recipes_are_in_the_manifest() {
+        use gm_model::fx::{Beat, Layer};
+        use gm_model::sound::VERBS;
+        let bundle = build(&sources()).expect("the content builds");
+        let m = &bundle.manifest;
+        for verb in VERBS {
+            assert!(
+                m.recipe(&format!("verb/{verb}")).is_some(),
+                "no recipe of {verb}"
+            );
+        }
+        let mut layers = 0;
+        for r in &m.fx {
+            assert!(
+                r.like.as_ref().is_none_or(|l| m.recipe(l).is_some()),
+                "{}",
+                r.key
+            );
+            for b in &r.beats {
+                let beat = Beat::named(&b.beat).unwrap_or_else(|| panic!("{}: {}", r.key, b.beat));
+                assert_eq!(b.lasts.is_some(), !beat.lasting(), "{}: {}", r.key, b.beat);
+                for l in &b.layers {
+                    let fields: Vec<(&str, &str)> = l
+                        .iter()
+                        .map(|f| (f.name.as_str(), f.value.as_str()))
+                        .collect();
+                    let read = Layer::parse(&fields, beat, b.lasts.is_some());
+                    let layer = read.unwrap_or_else(|p| panic!("{}: {}: {p}", r.key, b.beat));
+                    for ink in &layer.ink {
+                        let keys = ink.chosen.map_or(vec![ink.key.clone()], |c| c.inks());
+                        for key in keys {
+                            assert!(m.inks.iter().any(|i| i.key == key), "{}: ink {key}", r.key);
+                        }
+                    }
+                    layers += 1;
+                }
+            }
+        }
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (7, 23, 14));
+        // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
+        let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
+        assert_eq!(windup.beat, "windup");
+        assert!(
+            windup.layers[1]
+                .iter()
+                .any(|f| f.name == "r" && f.value == "0 -> reach")
+        );
+        let hit = &m.recipe("base").unwrap().beats[0];
+        assert_eq!(
+            (hit.beat.as_str(), hit.lasts.as_deref()),
+            ("hit", Some("0.22"))
+        );
+        assert!(m.abilities.iter().all(|a| a.fx.is_none()));
+        let file = Manifest::decode(&bundle.files["manifest.gmc"]).expect("it decodes");
+        assert_eq!((&file.fx, &file.inks), (&m.fx, &m.inks));
+    }
+
+    /// CONTENT.md 5.1: a recipe that names what does not exist fails the build (the
+    /// sentences that name the rows are gm-content's, and its tests hold each).
+    #[cfg(unix)]
+    #[test]
+    fn a_recipe_s_unknown_name_fails_the_build() {
+        let dir = std::env::temp_dir().join(format!("gm-fx-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for entry in std::fs::read_dir(sources()).unwrap() {
+            let entry = entry.unwrap();
+            if entry.file_name() != "fx.toml" {
+                std::os::unix::fs::symlink(entry.path(), dir.join(entry.file_name())).unwrap();
+            }
+        }
+        let table = std::fs::read_to_string(sources().join("fx.toml")).unwrap()
+            + "\n[[fx]]\nkey = \"firebolt\"\n[fx.impact]\nlasts = 0.3\nlayers = [{ shape = \"sphere\", at = \"impact\" }]\n";
+        std::fs::write(dir.join("fx.toml"), table).unwrap();
         let err = build(&dir).err().expect("refused");
         assert!(err.to_string().contains("1 problem(s)"), "{err:#}");
         let _ = std::fs::remove_dir_all(&dir);
@@ -2932,7 +3364,17 @@ mod tests {
                 ..Default::default()
             });
             let skin = gm_model::skin_matrices(&pivots, rig::ALL_BONES, &pose);
-            let attach = gm_model::pose::prop_attach(&pivots, &skin);
+            // (Each by its row of grips.toml: a haft through the fist, a bore along the
+            // knuckles. These are the arm's own poses, without the holds' stances.)
+            let grips = &bundle.clips.as_ref().expect("the set").set;
+            let grip = grips.grip_of(key).expect("a row");
+            let rig = gm_model::grip::Rig {
+                pivots: &pivots,
+                mask: rig::ALL_BONES,
+                hull: Default::default(),
+                hands: None,
+            };
+            let attach = grip.attach(false, &rig, &skin);
             let arm = (skin[rig::bone::HAND_R].transform_point3(pivots[rig::bone::HAND_R])
                 - skin[rig::bone::FOREARM_R].transform_point3(pivots[rig::bone::FOREARM_R]))
             .normalize();

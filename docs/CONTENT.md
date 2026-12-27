@@ -51,9 +51,22 @@ assets/content/
   abilities.toml  builds.toml  creatures.toml  trials.toml  items.toml   (rows; see 3)
   bodies.toml                 the eight bodies a player picks from (BODIES.md 3.1, 2026-10-19)
   journey.toml                the start phase as data: the starter kit, the stages, what comes after (3.4)
+  scenes.toml                 the scenes (SCENES.md 2, 2026-12-26): a row a staged moment the zone plays:
+                              its marks, its eye's stands, its timeline of beats; in the pack a zone sends
+  fixtures.toml               the kinds of fixture a map places (START.md 5, "Doors", 2026-12-26): a door or a
+                              chest; its models (`assets/fixtures/models.toml` has their sizes), its parts with
+                              their hinges, what of it is solid, how it moves into each state, the scene `E`
+                              starts in a state, the points a scene aims at; in the pack a zone sends
+  raid.toml                   a raid's numbers by map (START.md 5): which encounter ends it, the seconds until
+                              it closes and when that is said, how long an empty dungeon waits; in the pack
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   sounds.toml                 the sound sets: which patch each beat of an ability plays, and the
                               verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)
+  wear.toml                   what the land wears (16, 2026-12-26): a tile for each kind of ground
+                              and each colour of a solid, and the rule for rock and snow
+  fx.toml                     the effect recipes and their inks: what each beat of an ability
+                              draws, and the verbs' recipes a row without `fx` is drawn by
+                              (3, LOOK.md 13.14)
   LICENSES.md                 every file that is not ours: where from, which licence
   models/
     props/<key>.glb           a thing held: sword, dagger, hammer, staff, crossbow, musket
@@ -98,7 +111,8 @@ each the key of a file in 2:
 | `[[ability]]` | `icon` | `icons/<icon>.png`; absent: a glyph from the verbs (LOOK.md 3.4) |
 | | `gun_melee` | `true` on a melee primary a gun build may hold (the knife held as the weapon, MODES.md 2) |
 | | `prop` | the prop drawn in the hand while this ability is the primary and nothing is worn (a sword build with no sword still swings one) |
-| | `sound` | the key of its sound set in `sounds.toml` (SOUND.md 2.1, since 2026-12-24): which patch each of its beats plays, at what pitch and gain; absent: the sets of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's sound. The first kit's nine rows name theirs (since 2026-12-24, AP6a: `firebolt`, `flame_burst`, `parry`, `haste`, `fireball`, `seal_of_silence`, `fire_blow`, `staff`, `kick`, each its own key) |
+| | `sound` | the key of its sound set in `sounds.toml` (SOUND.md 2.1, since 2026-12-24): which patch each of its beats plays, at what pitch and gain; absent: the sets of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's sound. No row names one yet |
+| | `fx` | the key of its effect recipe in `fx.toml` (LOOK.md 13.14, since 2026-12-24): what each of its beats draws, from the row's own reach, arc, radius, times and element; absent: the recipes of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's look. No row names one yet |
 | `[[template]]` (items) | `model` | `models/props/<model>.glb`, drawn in the hand of whoever wears an item of this template; for an armour, `models/armour/<model>_<frame>.glb`, its overlay (3.3) |
 | | `icon` | absent: baked from `model` (5.3); absent both: a glyph of the template's kind |
 | | `held` | `right` (default), `left`, `either` (the right, or the left beside another: ITEMS.md 2), `two` (both hands, EQUIPMENT.md 3: content v10), `back`: which `prop_*` bone (MODELS.md 2) |
@@ -134,7 +148,11 @@ each the key of a file in 2:
 
 Since content v3 (2026-10-07, MODES.md 11.1) `[[template]]` has a third `kind`, `stack`:
 no layers, a `cap` (the most one holder carries, 1–1,000) and an optional `heals`; a
-firearm's `ammo` names one. A stack has no model or icon yet: a glyph of its kind. Since
+firearm's `ammo` names one. Since 2026-12-25 a stack has its place on the price ladder
+(ECONOMY.md 12.2): `lot` of it are sold together for `price` silver (both or neither; a
+lot is 1 to the cap, a price a silver at least), which is what a seller of the stack asks
+(`ItemContent::worth`) and what `play.sh` hands the supplier a slot. A material's `price`
+is checked the same day: a silver at least, and within a layer nothing better is cheaper. A stack has no model or icon yet: a glyph of its kind. Since
 content v9 (2026-10-13, ITEMS.md 2) a fourth, `shield`: worn in the left hand (`held =
 "left"`), guarding like an armour, its model a prop like a weapon's. Since content v10
 (the same evening, EQUIPMENT.md 5.4) a fifth, `trinket`: no model, built round a
@@ -154,32 +172,48 @@ A prop is authored like a glTF avatar (MODELS.md 3: metres, +Y up, facing +Z; on
 texture; triangles) with two differences: it has **no skin** (a skin, if present, is
 dropped), and its **grip** is its origin: the hand closes on the origin, the business end
 points along +Z (a blade's tip, a barrel's muzzle, a staff's head), the edge or the sight
-along +Y. The fist holds +Z **across the forearm** (LOOK.md 6.3: a blade, a hammer); what
-is aimed and not swung is turned about Y by its fit to lie along the arm (`turn = [0, 100,
-0]` for the crossbow, 88 for the musket), a staff a little the other way to stand up.
-Models from packs rarely come the right way round either, so a row may carry a `fit`:
+along +X.
+
+**The props' convention** (2026-12-27; LOOK.md 6.3). Every prop of a hold, as built
+(model space: glTF's +Z is +X, its +X is +Y, its +Y is +Z), has **its grip at the origin**
+(the middle of the fist that holds it), **its haft along +X** towards the business end (a
+blade's point, an axe's head, a muzzle, a staff's head, a bow's upper limb), **its edge
+towards +Y** (a blade's edge, an axe's bit, a hammer's face, a gun's sights, a bow's
+string) and **its flat across Z** (a shield's face is +Z, its top +X). How it lies in the
+hand is not the model's business: that is its hold's row of `grips.toml`. Models from
+packs rarely come the right way round, so a **prop's** row of `grips.toml` may carry a
+`fit` (until that day an item's row did, and a turn in it also laid what is aimed along
+the arm: one model, two meanings):
 
 ```toml
-[[template]]
-id = "sword"
-model = "sword"
-fit = { move = [0.0, -0.02, 0.0], turn = [0, 90, 0], scale = 1.0 }   # metres, degrees, after
+[prop.sword]
+fit = { turn = [90, 0, 0], scale = 0.36 }   # metres, degrees about X, then Y, then Z; scaled, turned, moved
+radius = 0.6
 ```
 
-`gm-tools content build` applies the fit before quantising, so the `.gmm` is already in hand
-space and the client does nothing at draw time. `gm-tools content look sword --out x.png`
-(9) shows the result on the mannequin in every stance, to tune a fit by eye.
+`gm-tools content build` applies the fit before quantising, so the `.gmm` is in the
+convention and the client does nothing at draw time, and it **refuses a prop that is off
+the convention or off its row** (`gm_model::grip::off_convention`): a hafted prop whose
+length is not along +X, whose longer end is behind the grip, or whose flat is not across
+Z; a palm's point or a second hand's point that is not on the mesh (nothing of it within
+reach of the point, or the point off the middle of the haft there) or that gives a radius
+the mesh does not have (the mean radius of the cut across the haft there, within a half
+and twice). What is aimed (`shape = "stock"`) may be broader across Z (a crossbow's prod);
+a board (`shape = "plate"`: a shield, a book) is asked only for its points. Every prop a
+hold names has a row, and the build says which has none. **A new weapon is a model in the
+convention, its key in a hold's list of anims.toml, and one row.** `gm-tools content look
+sword --out x.png` (9) shows the result on the mannequin.
 
-A row may carry a `fit_view` as well: a second fit in the same terms (metres, degrees
-about glTF's X, Y, Z, a scale) that the first-person view model applies to the built prop
-and nothing else does (LOOK.md 6.4; the manifest carries it, `gm_model::pose::view_fit`
-turns it into model space). What the fit laid along the arm for the third person is
-turned back to point along the look: `fit_view = { turn = [0, -88, 0] }` for the musket,
-the pistol's also moved 0.3 m nearer the eye. `gm-client --offline --prop KEY` in the
-first person shows it (`R` held: the reload).
+An item's row may carry a `fit_view`: a fit in the same terms (metres, degrees about
+glTF's X, Y, Z, a scale) that the first-person view model applies to the built prop and
+nothing else does (LOOK.md 6.4; the manifest carries it, `gm_model::pose::view_fit` turns
+it into model space): what is aimed is rolled a quarter to have its sights up
+(`fit_view = { turn = [0, 0, 90] }` for the musket), the pistol's also moved 0.3 m nearer
+the eye. `gm-client --offline --prop KEY` in the first person shows it (`R` held: the
+reload).
 
 A prop's vertices are written with `joints = [0, 0, 0, 0]`, `weights = [255, 0, 0, 0]`: the
-character pipeline's uniform block (MODELS.md 9: 24 matrices, the scale, a tint, the light)
+character pipeline's uniform block (MODELS.md 9: 54 matrices, the scale, a tint, the light)
 is uploaded whole for a prop too, with the hand's matrix at index 0 and the other
 twenty-three unused; nothing about the block's layout or the shader changes.
 
@@ -273,6 +307,16 @@ abilities reach (a `reach` is the ability's, and a number of the fight: COMPANIO
 Any other creature with a `scale` is refused by the pack ("only a boss is larger than its
 frame"): a size is a claim about the fight, and the common creature makes none.
 
+2026-12-27 (package K11): the second boss, the Captain (`captain`, Monastery Valley's at the
+Spring, W6 4.3), is the shield-bearer's look at 1.25, "a head taller than his men". W6 wrote
+him a colossus in that look; a named look is ingested for one frame, the first row's that names
+it, and the tool refuses it on another ("look `shieldbearer` is another frame's than its own"),
+so he is a striker like the shield-bearer and the sentinel. Rejected: the Warden's look (the
+colossus's that one fells an hour before, at 1.3: the same man to the eye), the lent
+Ironclad's (a friend's face, worn by the watchmen), the frame's stand-in (a player's body). A
+cast row of his own (art ask A12) may give him the colossus back, with the valley's measure run
+again (COMPANIONS.md 11).
+
 **A trader's look** (2026-12-24). A trader is a character with a player's body, kept by a
 bot, so no row of the content says who it is. `[[look]]` rows of `avatars.toml` are
 official looks nobody's row names (the five traders': `keeper`, `quartermaster`,
@@ -288,6 +332,18 @@ look is the stack's to give, like a game master's hand (`--gm`). *Rejected:* a p
 build does not name the preset it was made from, and all five would be one preset's one
 look anyway); the look in the hub's stall summary (a migration and a protocol byte for
 five rows that a flag says).
+
+**The valley's people** (2026-12-26, package G6; study W6 3). Four creatures of
+`creatures.toml` stand at the starting valley's posts and are spoken to, made as the smith
+is (`npc`, `still`, `sight` 0, a `role` named by `person.<role>` of en.toml, no wares, no
+loot): the miller in the weaponsmith's look and empty-handed, the farmer in the keeper's
+look with a scythe, the porter in the quartermaster's look and empty-handed (the staff the pack has carries a green orb: a caster's, not a porter's), and the watchman
+(two posts) in the Ironclad's look with a spear, at the Ironclad's size (`colossus`). A
+look named by a creature's row may still be a `[[look]]` a zone gives a trader: two of the
+Green's sellers wear the miller's and the farmer's looks 650 m and more from them. No new
+body can be built on the package's machine; a look of each trade's own is an art ask.
+*Not tried:* a hood and a robe on the porter, to read as the monastery's (the overlays are cut
+for the frame, not for the quartermaster's model). The captain is the valley's boss and comes with its encounters.
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
@@ -408,6 +464,12 @@ read the one table. None of it is in the built bundle (`manifest.gmc` is the loo
   pointer; none: always).
 - **`[start]`**: `make` (the materials of every made starter thing), `purse`, `kits`,
   `fps = { weapon, ammo, rounds }`.
+- **`[essence]`**: `fee`, what the smith takes to move an Essence into another weapon of
+  its form, in silver (SKILLS.md 4; `ContentPack::essence_fee`, since 2026-12-25: the
+  client shows it and the hub asks for it, where both held a constant).
+- **A boss's `[creature.loot]`** (`creatures.toml`): `components`, `standard`, `top`, `coin`,
+  and since 2026-12-25 `each`: stacks of `items.toml`, one of each to everybody the kill
+  pays (ECONOMY.md 9 item 8); a key that is no stack refuses the content.
 - **A body** (`bodies.toml`): `element` (none: no element), `mode` (the control style the
   creation screen offers first), `start = { weapon, off, chest, head, legs }` (templates of
   `items.toml`), `suggest` (five attributes; absent: `gm_core::build::suggested_spread` of
@@ -484,7 +546,7 @@ pull request, a line a share:
 | Share | Files | Desktop | Phone |
 |---|---|---|---|
 | world | what a first session's maps wear of `world/` (tiles, scenery) and its index, and the maps of `assets/maps/built` but those `[art]` names as not in a first session (4.1) | 12 MiB | 6 MiB |
-| characters | `avatars/`, `armour/`, `props/`, `clips.gmk` when there is one | 8 MiB; measured 3,539,744 bytes | 5 MiB; 2,519,557 |
+| characters | `avatars/`, `armour/`, `props/`, `clips.gmk` when there is one | 8 MiB; measured 3,539,744 bytes (7,451,484 on 2026-12-27) | 6 MiB since 2026-12-27, 5 before; 2,519,557 (5,954,205) |
 | icons | `icons*.gma` | not set; none yet | not set; none yet |
 | interface | everything else: the manifest, `ui.gma` and the largest other atlas | 1.375 MiB (`[content] max_bundle_bytes`); 1,149,418 | the same |
 
@@ -518,10 +580,10 @@ counted twice (the smaller of two caps is the only one that holds).
 
 | Kind | Triangles | Texture | `.gmm` bytes | Extent | Rig |
 |---|---|---|---|---|---|
-| avatar (player upload, official) | ≤ 9,000 | ≤ 1024², BC1 | ≤ 1,572,864 | the frame's envelope | 24 bones, T-pose |
-| creature | ≤ 9,000 | ≤ 1024² | ≤ 1,572,864 | its frame's envelope | 24 bones |
+| avatar (player upload, official) | ≤ 9,000 | ≤ 1024², BC1 | ≤ 1,572,864 | the frame's envelope | 54 bones, T-pose |
+| creature | ≤ 9,000 | ≤ 1024² | ≤ 1,572,864 | its frame's envelope | 54 bones |
 | **prop** | **≤ 1,500** | **≤ 256²** | **≤ 131,072** | **≤ 96 u from the grip** (3 m) | none: every vertex on bone 0, weight 255 (LOOK.md 6) |
-| **overlay** (3.3) | **≤ 2,500** | **≤ 512²** | **≤ 262,144** | the box of a body | 24 bones, T-pose, the frame it was cut for (`FLAG_OVERLAY`) |
+| **overlay** (3.3) | **≤ 2,500** | **≤ 512²** | **≤ 262,144** | the box of a body | 54 bones, T-pose, the frame it was cut for (`FLAG_OVERLAY`) |
 | **patch** (3.3, `.gmp`) | none | the body's atlas, its blocks only | **≤ 393,216** | none | none: the official avatar it was baked for, by key (MODELS.md 5.1) |
 | **scenery** (14) | **≤ 1,500** (hero: 3,000) | **≤ 256²** (hero: 512²) | **≤ 196,608** | the format's cube, ±256 u (8 m) | none: every vertex on bone 0 (`FLAG_SCENERY`) |
 
@@ -535,6 +597,19 @@ keeper and the quartermaster named too, on rows made for the measure: 6,126,406 
 4,998,618). The phone's share was not raised; the next body will need it. At the eight's weight
 (8,900 triangles, 1024²: about 0.5 MB each, 0.4 as ETC2) the six of them a first session
 is charged for would have put the phone's at 6.3 MB.
+
+**The men of four bodies (2026-12-27, BODIES.md 6.10)** are four more at a player's own
+weight (8,900 triangles, 1024²: they stand on the creation screen and are a player's own
+body), so twelve of the heaviest fourteen are that heavy: the characters' share is
+7,451,484 of 8,388,608 bytes on a desktop and 5,954,205 on a phone, whose cap went from 5
+to **6 MiB** (6,291,456: 337,251 left), inside a session that did not move (13,448,429 of
+15,728,640). Everything worn, whole (`avatars/` and `armour/`, which `check-look.sh` holds
+to `max_wear_bytes`, 16 MiB): 13,096,470 bytes as BC1, 10,818,180 as ETC2 with the patches.
+
+**The fingers (2026-12-27, MODELS.md 9.2)** moved the characters' share to 7,469,798 bytes on a
+desktop and 5,974,694 on a phone (316,762 left; no cap moved): a body has 364 bytes of finger
+pivots before compression, and the twelve that wear cut-off gloves have fingers out of them.
+The cast is 6,600 triangles, 187 to 229 KB as BC1.
 
 The triangles were raised on **2026-12-23** by the director, for dressed bodies: an avatar and a
 creature from 3,500, an overlay from 1,500 (a robe over a 9,000-triangle body needs its folds), a
@@ -665,6 +740,10 @@ gm-tools content look KEY [--dir DIR] --out FILE.png
     the fitting room: the mannequin holding the prop KEY in nine stances (standing,
     running, the windup, the swing, the recovery, the guard, the parry, the cast, the
     dash), from the front and from its right
+gm-tools content grips --out DIR [--weapons KEY,..] [--bodies KEY,..] [--close | --back] [--count-only]
+    every weapon of the built bundle in the hands of every body, in each stance, from three
+    sides, and in counts.tsv the frames in which it goes through its holder or a hand is off
+    it (LOOK.md 6.3, 2026-12-27); run `content build` first
 ```
 
 Still to come (Phase 15, the editor, carries them): `new` (a row written for you), `import csv`
@@ -682,7 +761,17 @@ size its place wants; every font is a file the tool can rasterise and is listed 
 manifest in the tree); since 2026-12-24 every ability's `sound` names a set of `sounds.toml`,
 the table has the six verbs' sets, and every set's beats, fields, patches, places and numbers
 are ones SOUND.md 2.1 knows, each refusal a sentence that names its row
-(`gm_content::sounds`, whose tests hold every one). Every violation is listed, then it fails.
+(`gm_content::sounds`, whose tests hold every one); and every ability's `fx` names a recipe of
+`fx.toml`, the table has the six verbs' recipes, and every recipe's `like`, beats, layers,
+shapes, anchors, inks, terms and numbers are ones LOOK.md 13.14 knows, read by the reader the
+client draws with (`gm_model::fx`), each refusal a sentence that names its recipe, beat and
+layer (`gm_content::fx`, whose tests hold every one). Every violation is listed, then it fails.
+
+`check` also holds the fixtures to what else names them (`gm-tools/src/kinds.rs`, 2026-12-26):
+every kind's body, parts and key are models of `assets/fixtures/models.toml`; a door's opening
+is the one its leaves were made for, and its leaves hang where the model's hinge is; every
+`gm_fixture` of a built map names a kind of the pack, a chest's `encounter` has posts on that
+map and its `opens` is a door of it; a raid's `ends` is an encounter of its map.
 
 ### 5.2 `build`
 
@@ -711,7 +800,11 @@ times stretch the clip it plays past a third or three times its speed.
 carried in the manifest as it is (`Manifest.sounds`, manifest format 10: a set's key and a line
 a beat, its patch, beat, place and stopping beats by name, so that a client plays what it knows
 of a newer table), 513 bytes for the six verbs' sets; it is the interface's part of the bundle,
-read with the manifest. `content report` prints every line.
+read with the manifest. `content report` prints every line. Since format 11 (2026-12-25, the
+Soldier's kit, SOUND.md 2.1) a beat may have several lines, each its own entry in the table's
+order, and a line carries its delay (`after_ms`), its reach (`half`, `far`: 0 for every sound's),
+the kind of blow it is for (by name) and whether its spread is by the body alone; a client of
+format 10 refuses the manifest by its number.
 
 **The format's number** (2026-12-24, the first review's M2) is the record's first field in
 every format, and a client reads it before it reads the record (`Manifest::decode`):
@@ -726,6 +819,20 @@ can" (above, and 6) holds inside one format; a bundle of another format is refus
 the client's log now says which it is. A format that moved the number from the record's head
 would be "not a manifest" to every client before it: it stays the first field.
 
+**The effect recipes** (2026-12-24, LOOK.md 13.14, FEEL.md 4): `fx.toml`, checked (5.1), is
+carried in the manifest as it is (`Manifest.inks` and `Manifest.fx`, manifest format 12 since 2026-12-27; it was made as
+format 11, the number the Soldier's sound lines took on `main` first): an
+ink's key and its three tones in linear light; a recipe's key, its `like` and its beats, each
+beat its name, a moment's `lasts` and its layers, a layer its fields in text as the table has
+them (a name and a value each, a list's values joined by ` | `). The client reads a layer with
+the reader the check read it with (`gm_model::fx::Layer::parse`), so what the check accepts is
+what is drawn, and a client draws the layers it can read of a newer table. An ability's entry
+carries its `fx` key, and `Manifest.points` the points a layer may stand on (of what a hand
+holds: its key, the hand, where in the prop's space, where at rest). The seven recipes of
+today's look (23 layers, 14 inks, no point) are 3,295 bytes of the manifest, 19,604 in all;
+they are the interface's part of the bundle, read with the manifest. `content report` prints
+every layer, every ink and every point.
+
 ### 5.3 Baking icons
 
 An icon baked from a model is **rendered by the tool's own rasteriser**
@@ -736,7 +843,9 @@ CI. The rule that makes it so is SOUND.md 2's: IEEE basics only (add, multiply, 
 `powf`, `sin` or anything from the platform's libm, whose last bits differ between
 machines. A test pins the icons' hashes as it pins the patches'. The view is orthographic,
 the model's longest axis from bottom-left to top-right (as every RPG draws a sword), lit
-from the top-left, filling 28 of the 32 dots, on transparent. A creature's or avatar's
+from the top-left, filling 28 of the 32 dots, on transparent. **A door's key** (2026-12-26; `icon_of_key`,
+the keys of `assets/fixtures/models.toml`: 14.8) stands upright, its ring over its bit, lit and
+filled the same way: `fixture/<key>` in the icon sheets, from the model and from no hand. A creature's or avatar's
 portrait is the head and shoulders from the front, the same way (from the collarbones to
 the hair since 2026-12-23: at the HUD's 36 dots the face was too small to tell whose it
 was, over a bare chest and the arms of the T-pose). **One portrait a look**
@@ -760,9 +869,10 @@ as the drawing does. In the client **one function** says who somebody is
 (`app/faces.rs`: `face_of(online, manifest, entity)`, and `face_of_keeper` for a stall whose
 keeper may be away), and the one fought, the squad's and the party's rows, the people's
 page, a trade's, a stall's and the smith's window, and the tavern's rows all ask it. A
-player in an uploaded model of their own has the frame alone: no bundle has their picture,
-and another's face is worse than none (baking it in the client, which has the rasteriser,
-is not done).
+player in an uploaded model of their own has the face of the body they chose (2026-12-25; the
+frame stood empty until then, on their own plate for as long as they played): no bundle has
+the model's picture, and baking it in the client, which has the rasteriser, is not done.
+Where the bundle has no picture at all the frame has the first letter of the name.
 
 **Every look has a portrait**, a trader's too (`[[look]]`), by the build and by no hand: a
 new row gets one with the next `content build`. The eight bodies' stay in the skin's
@@ -876,27 +986,65 @@ One `[[source]]` row a third-party file: `key` (its directory in the cache), `na
 `file`, `bytes`, `sha256`, `licence` (an SPDX id: CC0-1.0 or CC-BY only, CONTENT.md 2),
 `unpack` (`"zip"`, or `""` for a file used as it is), and how it is got: `itch = <upload
 id>` when `url` is an itch.io page (the free download is walked without a browser), `hand
-= "<how a person gets it>"` when no script can, neither when `url` is the file. Rows are sorted by key;
+= "<how a person gets it>"` when no script can, neither when `url` is the file; and `mirror`
+when this repository keeps a copy (below). Rows are sorted by key;
 the scenery's kits and the animation libraries are rows of the same file.
 
 `scripts/art/fetch-sources.sh [KEY ...]` puts each in the cache, **outside the
 repository**: `$GM_ART_CACHE/<key>/<file>`, unpacked to `<key>/unpacked/` (default
 `~/.cache/gamengine/art`; a machine whose home is small sets the variable). A file already
-there with the right size and hash is not fetched again; any other bytes are refused, with
+there with the right size and hash is not fetched again. One that is not there is asked of
+the row's `mirror`, then of its origin, and is filed only when it has the pinned size and
+hash, wherever it came from. What neither gives, the script asks a person for, with
 the page, the file's name and the hash it must have, where to put it, and for a `hand` row
 its line: **a download
 that cannot be automated is done once by hand** and the script takes it from there.
 `--list` says what is present.
 
-Two sources are by hand today. *RPG Characters* (the sword's `Warrior.gltf`) is a shared
-folder. *Modular Character Outfits - Fantasy* is the hard one: the publisher replaced the
-upload on 2026-12-13 (new meshes, a repainted peasant texture, the old meshes kept under
-`Legacy/` without their textures), so **the file every committed body, robe and patch was
-cut from can no longer be downloaded from its page**. It exists where the campaign's cache
-is; until it is mirrored (a release asset of this repository: the owner's decision), a new
-machine can rebuild the props and no person (every body wears the pack's trousers). When the mirror exists its address becomes the row's `url` and `hand` goes. The
-alternative, repinning to the new upload, changes every body, robe and patch and is the
-dressed bodies' package to take (it also brings belts, bracers and kneepads as parts).
+**The mirror** (2026-12-25; the owner: "archives we can mirror yes"). The release
+[`art-sources-1`](https://github.com/pezomarko/gamengine/releases/tag/art-sources-1) of this
+repository, a pre-release and no version of the game, keeps six archives as their author
+published them, 470,182,165 bytes: the base characters, the fantasy outfits, the knight, the
+medieval weapons and the two animation libraries, which with KayKit's pack (it has a stable
+link) is everything the people and the clips are made of. It is why a new machine can make a
+person at all: the publisher replaced the upload of *Modular Character Outfits - Fantasy* on
+2026-12-13 (new meshes, a repainted peasant texture, the old meshes kept under `Legacy/`
+without their textures), so **the file every committed body, robe and patch was cut from is no
+longer on its page**. (Repinning to the new upload instead changes every body, robe and patch;
+it also brings belts, bracers and kneepads as parts.) The row keeps its origin (`url`), for the
+credit and for the day the mirror does not answer.
+
+What is not in it, and why:
+
+| Source | Why it is not mirrored |
+|---|---|
+| the three MegaKits (fantasy props, medieval village, stylized nature: 415,305,360 bytes) | CC0 like the six, and itch.io's too, but the owner was asked about 470 MB: they wait for his own yes. Fetched from their pages |
+| *RPG Characters*' `Warrior.gltf` (the sword) | one file out of a shared folder, with no licence inside it: **by hand**, the one source that still is |
+| KayKit's Adventurers, Poly Haven's photographs | their origins have stable links |
+
+**A licence is read again at every repin.** Quaternius has had a second licence since
+2026-08-28, the [Quaternius Asset License](https://quaternius.com/license.html): free to use
+in a game, but the files themselves may not be passed on, for payment or for nothing. Every
+pack above was marked CC0 on his own pages on 2026-12-25 (and in a file of its own archive,
+but for the knight's and the weapons', which have none), and CC0 given is not taken back;
+a *newer upload* of the same pack may not be CC0. So before a row is repinned to another
+file, and before any file is mirrored, whoever does it opens the new archive's licence file
+and the pack's page (the "License" line at its right) and writes what they say in the pull
+request. A file under the QAL is not mirrored; whether a model made from one may stand in this
+open repository, where anybody can take it, is a question for the owner before it is made.
+
+**To mirror another archive** (its licence read, the owner's word had): name the asset by the
+row's key, add its row to the release's notes, and give the row its line.
+
+```sh
+ln -s "$GM_ART_CACHE/KEY/THE FILE.zip" KEY.zip && gh release upload art-sources-1 KEY.zip
+gh release edit art-sources-1 --notes-file NOTES.md     # the notes as they are, with the new row
+# sources.toml, in KEY's row:
+# mirror = "https://github.com/pezomarko/gamengine/releases/download/art-sources-1/KEY.zip"
+```
+
+An asset is never replaced: a repinned file is an asset of a new release, `art-sources-2`,
+so that an older commit still finds the bytes its table names.
 
 ### 7.3 The command: `scripts/art/build.py`
 
@@ -907,7 +1055,8 @@ scripts/art/build.py check  [--self-test]
 ```
 
 `people` makes the rows of `scripts/art/people.toml` (all of them by default: the eight a
-player may be, the nine people of the cast and the dummy, below): it fetches
+player may be and, since 2026-12-27, the men of four of them, BODIES.md 6.10; the nine
+people of the cast and the dummy, below): it fetches
 what is missing, makes a venv of `scripts/art/requirements.txt` in the cache (numpy and
 Pillow at the versions that made the committed files), and per row runs
 
@@ -933,7 +1082,8 @@ sparring master, the smith, the keeper, the quartermaster, the lent Ironclad, th
 shield-bearer, the cutthroat, the venomer, the Warden. It is made by the same steps and
 differs in four things:
 
-- **It is lighter**, by `[cast]`: 6,000 triangles (every part's ratio times `parts =
+- **It is lighter**, by `[cast]`: 6,600 triangles (6,000 until 2026-12-27: the fingers out of
+  their cut-off gloves, MODELS.md 9.2) (every part's ratio times `parts =
   0.55`, so the clothes give way and the face and the hands do not) and a 512 texel atlas,
   the layout of `[atlas]` at half the scale. They are met at fighting distance and never
   on the creation screen, and the characters' share of `[art]` (4) charges a first session
@@ -1050,18 +1200,36 @@ What is proven, and where (2026-12-23):
 | The 22 props of that day | the same machine | **22 of 22** (`build.py props --verify`) |
 | The 25 props since `made-prop.py` | the same machine | **25 of 25**; its six use the C library's sine, rounded to 0.01 mm, and are not proven on another machine |
 | 21 props (all but the sword, whose source is by hand) | a hosted GitHub runner, an empty cache, the image pulled by digest | **21 of 21** (`art.yml`'s job, run once in the pull request that brought the pipeline) |
-| The people on any other machine | nowhere | **not proven** |
+| 47 tiles and 22 props (all but the sword and the two generated) (2026-12-25) | a hosted GitHub runner, an empty cache (`art.yml`, run 51747397862) | **47 of 47** (their pixels) and **22 of 22** |
+| All 21 people (the eight, the cast, the dummy): 80 files (2026-12-25) | the same run, the outfits from the mirror (7.2): the first time a machine other than ours made a person | **every one made** and accepted by the ingest; **32 of 80** byte for byte as committed; on two more runners the same hour 16 of 80 (run 51750578124) and 32 of 80 (run 51752465262) |
+| The same 80, the same day | the reference machine (an AMD Ryzen 7 4800U) | **80 of 80** (`build.py people --verify`) |
 
-The last row is the one that matters and it is open for one reason: the outfits' archive
-cannot be downloaded any more (7.2), so no machine but the one that holds a copy can build
-a person, and a hosted run skips all eight. It is the people that use Cycles (the patches)
-and numpy's linear algebra, which choose code by the processor, so the props' result on
-another CPU says nothing about them. **What closes it is the mirror**: the source archives
-as release assets of this repository (the owner's decision, pending). The day it exists,
-the outfits' row gets the asset's address as `url` and loses `hand`, `--skip-by-hand`
-skips nothing, and `art.yml` rebuilds every person on a hosted runner unattended; its
-first run is then the test of another CPU, and a difference there is a finding about that
-machine before it is one about the change.
+**Another processor makes the same people with other last bits** (found 2026-12-25, the day
+the mirror let another machine try). The first runner's 48 other files have, every one, the
+committed one's number of vertices and triangles, and the models' atlases are the same to the
+pixel. Two of them differ only in how their header spells a number; in the others positions
+are off, mostly by less than a thousandth of a millimetre, and normals with them; in twelve
+models and one cut a few edges were also collapsed in another order, so some vertices stand
+elsewhere on the same surface. The baked patches differ in 1 to 224 of their 1,048,576 pixels.
+It is Blender's own step that parts: its first files (`head.glb`, `body.glb`) differ already,
+from the same image by digest and the same sources by hash. It is no chance: the first and the
+third runner made the same 80 files, and the second made others (GitHub's runners are not all
+one processor; the third was an AMD EPYC 9V45, the other two are not in their logs, and since
+that day `art.yml` writes it down). Which instruction it is was not looked for. The ingest's
+preview pictures of the 21 bodies, made on the reference machine and on the first runner, are
+the same in 13 of them and differ in 1 to 34 of 131,072 pixels in the other eight. So:
+
+- anybody can rebuild the people, the props and the tiles from a fresh clone (BUILDING.md,
+  "The art, from a fresh clone"; not the sword without its file by hand, nor the generated
+  pieces, 7.8), and gets the same people to the eye;
+- **the committed bytes are the reference machine's**, so a person's committed files are made
+  there: `people --verify` on another machine reports differences that nobody made;
+- `art.yml` holds the tiles and the props to their bytes, and the people to being made: how
+  many of their files are the committed ones it says in a warning (7.6).
+
+Not done, and what would close it: a comparison of people that forgives what a processor
+does, as `gm-tools map same --light-drift` does for a map's light. Rejected: committing the
+runner's files instead (the next runner may be another processor).
 
 (The table is October's bare bodies as the pipeline first reproduced them. The dressed
 bodies of BODIES.md 6.8 are this pipeline's own files: a second run, in an empty work
@@ -1100,20 +1268,19 @@ pipeline adds to `sources.toml` is credited by running the script.
   (a `.glb` dropped into `models/` without a source fails), `avatars.toml` and
   `people.toml` name the same models with the same frames, the licences' section is what
   the tables give, and the Blender image is named by digest. `--self-test` breaks each in
-  memory and proves the check fails.
-- **On demand** (`art.yml`, `gh workflow run art --ref BRANCH`; 4 min 15 s the one time it
-  ran): the props and the people rebuilt with `--verify`; one differing byte fails.
-  `--skip-by-hand` leaves out, and says so in a warning on the run, what needs a source
-  only a hand can put in the cache (7.2): on a hosted runner that is **every person** and
-  the sword until the archives have a mirror (7.4), so **a green run there proves every
-  prop but it and no body**. It is not in every pull request (four minutes and three downloads for a
-  change that touches no art) and not in the nightly gates (it downloads from itch.io's
-  pages, which change without notice: a red night that is nobody's bug). With the mirror
-  it can have a weekly schedule.
-- **By hand, after a change to a step or to a person's row**, on a machine with the
-  outfits' archive in its cache: `scripts/art/build.py people --verify`. Until the mirror
-  exists nothing else rebuilds a person, and the pull request that changes one says where
-  it was run and shows the table.
+  memory and proves the check fails, and runs `fetch-sources.sh` on a table and files of its
+  own: a mirror that is gone or gives other bytes, an origin that does, a wrong file in the cache.
+- **On demand** (`art.yml`, `gh workflow run art --ref BRANCH`; seven to eleven minutes): the
+  tiles and the props rebuilt with `--verify`, where one differing byte fails; and every
+  person made, where one that cannot be made fails and the number of files that are the
+  committed bytes is a warning (7.4: another processor). `--skip-by-hand` leaves out, and says
+  so in a warning on the run, what needs a source only a hand can put in the cache (7.2): the
+  sword. It is not in every pull request (ten minutes and 900 MB of downloads for a
+  change that touches no art) and not in the nightly gates (the tiles' three kits still come
+  from itch.io's pages, which change without notice: a red night that is nobody's bug).
+- **By hand, after a change to a step or to a person's row**, on the reference machine:
+  `scripts/art/build.py people --verify`. Nothing else compares a person's bytes, and the pull
+  request that changes one says where it was run and shows the table.
 
 ### 7.7 Decided and rejected (2026-12-23)
 
@@ -1125,8 +1292,8 @@ pipeline adds to `sources.toml` is credited by running the script.
 - Rejected: keeping a `parts/` staging directory (it was the step nobody could repeat;
   the importer gives the same bytes reading each part in place, measured with and without
   the textures beside it); a mutable image tag; fetching inside the build without a hash;
-  committing the sources (450 MB beside a bundle of megabytes; a mirror as release assets
-  is the owner's to decide); making the soldier by the bodies' script now (he would
+  committing the sources (450 MB beside a bundle of megabytes; since 2026-12-25 six of them
+  are assets of a release, 7.2); making the soldier by the bodies' script now (he would
   come out different, and the dressed bodies' package replaces him anyway).
 
 ### 7.8 Generated models: `scripts/art/gen3d/` (2026-12-24)
@@ -1574,7 +1741,7 @@ What a newcomer meets in the first hour, counted from the tables (`abilities.tom
 the starter weapons' blows, the staff's six bolts, the bare hands' nine; 13 second moves; the
 three guards; 12 weapon skills; the eight signatures a starter's weapon can wake), six chain
 steps that show their first step's picture (`sword_2`, `fists_2`: a cell is the next stage's
-in a chain's window), **the 18 statuses** that are ever shown (`cleanse` and `dispel` are
+in a chain's window), **the 19 statuses** that are ever shown (venom a flat one with a green mark, `mark` in its row) (`cleanse` and `dispel` are
 applied at once and never stored), and **the kit and the shot**. 20 abilities have none and
 show their kind's glyph (LOOK.md 2.5): the nine blows and five moves of weapons no body starts
 with (hammer, axe, mace, katana, claymore, greatsword, warhammer, scythe), the pistol, the
@@ -1711,7 +1878,7 @@ x.png` draws the same mannequin in twelve moments of a clip instead of the stanc
 prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
 --offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
 one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `guard`,
-`parry`, `hit`, `dash`, `use`, `dead`, `sit`; `--crowd-looks KEY,KEY,..` says which official look each member is, for the
+`parry`, `hit`, `dash`, `use`, `dead`, `sit`, `sit-rise`, `kneel`; `--crowd-looks KEY,KEY,..` says which official look each member is, for the
 rows that go by the look, and `--crowd-scales S,S,..` how large each is drawn, a boss's 1.3: the row then stands that much
 farther apart), each member `LAG` seconds further into it than the one on its left, so one screenshot
 is a strip of the motion on real bodies, read left to right; `--no-clips` draws the procedural poses for the same
@@ -1959,7 +2126,7 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 `gm-tools art check` proves, and CI runs it with `--built`:
 
 - every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d);
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 115 since 14.6f, 121 since 14.6g);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -2090,12 +2257,12 @@ scale. The numbers the drawing uses are in LOOK.md 16.8.
 
 | Tree (kit file, cards kept) | Class | Model: triangles, bytes | Far crown: triangles, bytes BC1 / ETC2 | Height, crown across at scale 1 | Trunk box at scale 1 (units, placed) |
 |---|---|---|---|---|---|
-| `oak` (TwistedTree_1, half) | hero | 2,972, 170,369 | 72, 3,523 / 3,319 | 15.3 m, 11.9 m | 68 × 68, to 152 |
-| `oak_b` (TwistedTree_3, half) | hero | 2,975, 168,194 | 72, 3,755 / 3,594 | 14.6 m, 10.2 m | 64 × 60, to 142 |
-| `broadleaf` (CommonTree_4, all) | 1,500 | 1,489, 67,430 | 72, 3,480 / 3,120 | 13.3 m, 5.4 m | 48 × 52, to 324 |
-| `broadleaf_b` (CommonTree_2, 0.4) | 1,500 | 1,485, 69,353 | 72, 3,543 / 3,224 | 11.6 m, 6.7 m | 54 × 52, to 204 |
-| `orchard_tree` (CommonTree_5 at 0.65, 0.6) | 1,500 | 1,489, 65,962 | 72, 3,566 / 3,241 | 4.6 m, 2.8 m | 22 × 20, to 76 |
-| `alder` (CommonTree_3, half) | 1,500 | 1,491, 66,102 | 72, 3,692 / 3,574 | 11.4 m, 5.1 m | 38 × 40, to 156 |
+| `oak` (TwistedTree_1, half) | hero | 2,971, 158,825 | 72, 3,615 / 3,523 | 15.3 m, 11.9 m | 68 × 68, to 152 |
+| `oak_b` (TwistedTree_3, half) | hero | 2,975, 160,861 | 72, 3,714 / 3,672 | 14.6 m, 10.2 m | 64 × 60, to 142 |
+| `broadleaf` (CommonTree_4, all) | 1,500 | 1,488, 59,107 | 72, 3,531 / 3,217 | 13.3 m, 5.4 m | 48 × 52, to 324 |
+| `broadleaf_b` (CommonTree_2, 0.4) | 1,500 | 1,484, 59,156 | 72, 3,587 / 3,451 | 11.6 m, 6.7 m | 54 × 52, to 204 |
+| `orchard_tree` (CommonTree_5 at 0.65, 0.6) | 1,500 | 1,488, 56,814 | 72, 3,573 / 3,236 | 4.6 m, 2.8 m | 22 × 20, to 76 |
+| `alder` (CommonTree_3, half) | 1,500 | 1,490, 58,866 | 72, 3,715 / 3,597 | 11.4 m, 5.1 m | 38 × 40, to 156 |
 | `pine_c` (Pine_4, all) | hero | 2,973, 153,267 | 72, 3,683 / 3,655 | 14.4 m, 8.2 m | 28 × 28, to 186 |
 | `bush_flowers` (Bush_Common_Flowers, all) | 1,500 | 1,368, 64,131 | none | 1.6 m, 2.0 m (true size) | none: stops nobody |
 | `fern` (Fern_1, all) | `detail` | 288, 7,708 | none | 0.8 m, 2.9 m (true size) | none |
@@ -2127,6 +2294,29 @@ a land places it; rejected: 96, which the valley alone would reach).
   rays from outside the hull inward through the tree's triangles to the first one opaque in the
   tree's own atlas, its colour there, times `gain` (in linear light). Opaque, one-sided, a 64
   atlas, no occlusion bake.
+- `weld=True` (2026-12-26, G2): the bark's corners that share a place are made one point
+  before the collapse. The kit exports its bark split at every hard edge (`TwistedTree_1`:
+  12,768 of its 17,202 edges open, 286 once welded), so a collapse to a quarter of it could
+  only shrink each face on its own: from close by a broad tree's trunk was a tangle of dark
+  shards with sky between them (the land's views V05, V31, V32). The six broad trees take it;
+  `pine_c` keeps nine tenths of its bark, was whole and is not rebuilt, and the bare tree
+  (half of its bark) is faceted but whole. Their leaf cards are set aside before the weld and
+  are the same cards. The six trees fell by 7 to 11 KB each and their crowns moved by -41 to
+  +227 bytes (the crown's trunk and the paint its rays meet; the lumps are the same):
+  desktop -53,605 bytes (4,582,082 for 101 models), phone -53,157 (3,682,837). The crowns'
+  `size` and `gain` were not measured again. Rejected: welding every decimated model (it would
+  rebuild models that are whole and move other seats' bytes); more triangles for the bark
+  (it was the split, not the budget).
+- `floor=(r, g, b)` on a kit part (2026-12-26, G5): every channel of the part's colour
+  darker than it (linear light) is lifted to it, after `hsv` and `tint`. The kit's grass
+  sheet runs from yellow-green tips to black at the root, and on the land a tuft at 20 to
+  60 m read as a black speck on the meadow (it is lit from the side, the ground from above).
+  `grass_tuft` and `reeds` take (0.11, 0.18, 0.045), about two thirds of the meadow tile's
+  mean, `grass_tall` (0.11, 0.11, 0.05) and a greener tint (0.8, 1.0, 0.75); the ground
+  cover's occlusion is 0.15 instead of 0.6 (the cards' roots baked near black too). The four
+  cover models fell by 70 to 590 bytes (desktop -1,203 in all). Rejected: occlusion alone (the black is the
+  sheet's, not the bake's: a capture did not change to the eye); a brighter `hsv` value (it
+  burns the tips before it lifts the root).
 
 **The crowns, settled by looking** (pictures of the game's renderer and their measurements,
 the package's log): four lumps of 16 triangles and a trunk of 8, **72 triangles** each. One
@@ -2175,6 +2365,210 @@ at 40 m the trees are as they were, within 4 % (`W12b-mips-040m-before-after.png
 the town the two pines, so the first session's world share moved by -70 bytes on both tiers;
 their views look the same (`W12b-maps-before-after.png`).
 
+### 14.6e The valley's things (2026-12-25, W14)
+
+The starting valley's land gives its landmarks as plain solids (its land's specification and
+its corrected tables, working documents kept outside the repository): a mill without a wheel,
+a quarry without a crane, a camp of boxes, a rest place with nothing that says "rest here".
+These 29 models are what the landmarks need to be read as what they are from where a walker
+first sees them, in the order a newcomer meets them on the way from the Gateway to the
+church and on the roads out, made by recipe of the kits' own sheets as the town's things are
+(14.6b), or from the stylized nature kit's rocks, grass, flowers, pebbles and mushrooms; and
+the pines' far crowns made anew (below). The pack is **101 models of `[art]
+max_scenery_models` 128**. No code changed: `scenery.py` has the recipes (`valley_things`),
+three helpers for them (`beam`, `rod`, `oval`) and three more rectangles of the village kit's
+sheets (`ASHLAR`, coursed stone; `ROUGH`, rough stone; `TILES`, its round tiles).
+
+| Place | Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|---|
+| a rest place | `shrine`: a pillar of coursed stone 0.8 m square on a step, a niche with a bowl and a candle, a gabled roof of tiles turned slate grey, a stone knob | 1,464, 256 | 58,162 / 57,121 | its pillar |
+| | `log_seat`: a log 1.8 m long on two stones, its top 15 units | 274, 128 | 15,688 / 15,535 | no: stepped over |
+| | `camp_tripod`: three poles over a camp's fire, a chain, the kit's cauldron at 0.42 | 1,477, 128 | 34,435 / 34,086 | no |
+| the mill | `mill_wheel`: 5 m across and 1.2 m wide (W4's), sixteen felloes a rim, eight spokes a side, sixteen paddles, hub and axle; still | 824, 256 | 50,266 / 47,063 | clip |
+| | `sluice`: the head race's gate in two posts under a beam and a windlass | 176, 128 | 11,835 / 10,986 | clip |
+| the farms | `haystack`: 3.8 m across, a pole to 4 m | 114, 128 | 11,436 / 11,219 | yes |
+| | `trough`: planks, 2 m long, the water a hand under its rim | 84, 128 | 8,549 / 7,987 | no: 18 units |
+| | `beehives`: three straw skeps on a plank on stones (`detail`) | 282, 128 | 16,543 / 16,660 | no |
+| | `vine_row`: four metres of a vineyard's row, stakes, a wire, two leaf masses and bunches; opaque and one-sided in flat colours on a 64 atlas, as 14.6c's trees, because the terraces hold hundreds | 200, 64 | 6,361 / 6,238 | no |
+| the monastery | `gate_leaf`: six planks, three iron bands on its face, ledges and a brace behind, 2 by 4.5 m (two side by side close a watch post's gate) | 144, 256 | 28,052 / 23,628 | yes |
+| | `well_ring`: an eight-sided kerb of coursed stone under a coping, the water dark in it, between `well_roof`'s posts | 220, 128 | 12,566 / 12,543 | yes |
+| the quarry | `crane`: a derrick, a mast 12 m on crossed sleepers, a boom slanting 9.5 m out, a stay, back stays, a cut block slung, a windlass; stored at half (placed at 2) | 328, 256 | 39,986 / 34,730 | its mast |
+| | `cut_blocks`: a block 2 by 1 by 1 m and a smaller one | 24, 128 | 8,010 / 6,944 | yes |
+| | `spoil_heap`: broken stone 5 m across, 1.8 m high | 302, 128 | 17,681 / 17,920 | yes |
+| the watch posts | `beacon`: an iron basket 1.3 m square on legs that raise it over the tower's parapet, split logs laid crosswise on coals | 544, 128 | 18,410 / 18,228 | yes |
+| the camps | `tent`: a ridge tent of the kit's cloth, 3 by 2.5 m, the door's flaps tied back, guy ropes | 105, 256 | 33,521 / 28,899 | yes |
+| | `palisade`: seven sharpened stakes, 64 units a length | 236, 128 | 13,081 / 13,336 | yes |
+| rocks | `rock_small` (0.6 m), `rock_b` (1.4 m), `boulder` (2.9 m), `crag` (5.2 m): the kit's three rocks at four sizes (with `rock_a`, 1.5 m, five) | 244 to 522, 128 or 256 | 13,346 to 43,683 | all but the small one |
+| ground cover (`detail`) | `grass_tuft`, `grass_tall`, `flowers`, `reeds` (the kit's cards, cutouts), `pebbles`, `mushrooms` | 155 to 880, 128 or 256 | 5,052 to 22,998 (the cutouts no ETC2) | no |
+| the pines | `pine_a_crown`, `pine_b_crown` (new), `pine_c_crown` (made anew) | 56, 64 | 2,310 to 2,583 / 2,287 to 2,402 | no |
+
+**Where they stand** is a table of the land's (the dressing, kept with its corrected tables
+outside the repository) that the land's generator reads: a row a thing placed by hand at the
+land's places, **each in place of the solids or props that stood for it** (the wheel's, the
+crane's, the tents', the haystacks', the beacons' plain volumes, the shrines' pillars and
+roofs and their bowls, the wells' kerbs, the gates' leaves, the cut blocks, the hollow's
+boulders, the fires' benches): 71 rows; and rules for the strewn things beside the trees'
+(the trees' draw and keep): rocks on the slopes, in the woods and the meadows, ground cover
+in the meadows, the woods, on the banks and the verges, haystacks on the crop terraces, and
+the vineyards' rows parallel to every third terrace's walls: 29,006 things, 25,286 of them
+`detail`, which with the land's 21,433 trees is 50,439 of the 65,536 a zone may place by rule.
+A script of its own counts the table by place and model and finds none inside a solid, a way,
+the water or another thing (and four faults planted in it, each).
+
+**Every light has its thing** (the valley's look, 4.5): the shrine's candle, its `gm_flame`
+of 0.5 at the wick (8 units out, 4 right, 46 up, turned with the yaw), where the land's stood
+10 over the bowl; the beacon's basket under the watch tower's flame of 2, raised on its legs over the parapet so that it shows from the road (the flame 64 up, where the land's stood 40 up); the camps'
+tripods over their fires.
+
+**The pines' far crowns, made** (the architect's answer of 2026-12-25 to W12b: the pine's
+four lumps read bulkier than a slim tiered pine and round from 300 m). A hull of directions
+from the needles' middle rounds a cone into a pear whatever its rings (four of eight, five of
+six were baked and looked at: broad-leaved lollipops on poles); so a conifer's crown is
+three stacked seven-sided cones on a leaning six-sided trunk, the blocked-out pine's form
+(14.6c), fitted to the pine's needles as its own `.glb` holds them: each tier's foot at a
+height of the needles' profile, its radius the 90th percentile of their distance from the
+trunk's line there, its middle theirs; painted flat in the needles' colour, no occlusion,
+opaque and one-sided, 56 triangles (`conifer_crown`, `PINE_CROWNS`). `pine_a` and `pine_b`,
+which the old maps stand at their own size, have crowns in that space, so that the land may
+stand them with `pine_c` on the slopes. Set as the broad crowns are (LOOK.md 16.8), at seven
+heights, front-lit and back-lit: area within 1.2 % of the tree's at 0.9, 1.0 and 1.1 of the
+distance, light 0.975 to 1.01 of it on the mean of the two lights (each light 0.92 to 1.04;
+`pine_a` back-lit is the 0.92). Size and gain: `pine_a` 0.956 / 0.951, `pine_b` 1.083 /
+0.915, `pine_c` 1.0 / 1.0. **A flat crown's light moves in steps**: its 64 atlas is one
+colour a tier, which BC1 stores in 5:6:5, about a tenth of luminance a step at these greens
+(`pine_a` at a gain of 0.951 gives 0.979 of its tree's light, at 0.971 1.096); the gains are
+the nearest step. `pine_c_crown` went from 3,683 to 2,583 bytes (BC1), 3,655 to 2,402 (ETC2).
+
+**Measured** (`gm-tools art build`, the worktree's tip on its branch): desktop **4,030,783 →
+4,635,687 bytes** (+604,904), phone **59 → 81 models, 3,265,920 → 3,735,994** (+470,074;
+seven of the new are `detail`, never fetched by a phone). No map wears them yet, so no first
+session's share moves (`budget check`, by wear). In the game's renderer the crane reads as
+a crane to about 300 m, as a line at 600 m and a speck at 950 m (its members are under a
+pixel there), so from the start of the Dungeon Road the road's mark is the quarry, not the
+crane.
+
+Rejected: a hulled crown for conifers (above); a second signpost (the town's `sign_post` and
+`sign_arm` read on land, seen at the rest places); a bell (the generated `bell` at 2 is in the
+belfry); `Clover_1` (lost in the grass at its size) and `Plant_7_Big` (the kit's purple), for
+`reeds` and `pebbles`; a crane as the land's volumes drew it, a post and a level arm with a
+rope hanging from its end (it read as a gallows); stepping stones (no place of the land
+fords the stream), a lean-to (the tents serve both camps), the herb garden's beds (the land's
+solids, with ground cover), a dry-stone wall's end and the mill bridge's rails (the land's
+walls and parapets are solids that read as walls; see the landmarks' pictures, the package's
+log); a fire under the tripod in the model (the fire is the map's flame, as `campfire_logs`'s).
+
+### 14.6f The valley's buildings (2026-12-26, G1)
+
+The starting valley's buildings stood as the land's flat-coloured boxes (white walls, a red
+gable) beside its three textured pieces. Each is now a model of the pack standing **over its
+box**: the box stays the land's collider and casts the baked shadow, painted `unseen` (the
+land's palette key for colliders not drawn); the model is what is drawn. So a building's row
+has no boxes and `blocks = false`, and nothing about collision changed. A house's origin is the
+box's middle; +X is the box's `len` (the ridge), +Y the side its door is on; its foot is a
+plinth of field stone under its floor (0.6 to 1.5 m, under the lowest ground of its footprint),
+so that it stands on a slope as the box does. The gate, the arch, the bridge and the Dungeon's
+front are one model over several boxes, their origin the opening's (the deck's) middle; a watch
+tower's top is its box's top, where the dressing's beacon stands. Which boxes each model stands
+over, with its height, yaw (the box's, or that turned half round to put the door to the yard,
+the Green or the court) and scale, is a table of the land's kept with its corrected tables
+outside the repository (the buildings), in the dressing's form; its `hides` names the boxes'
+solids (`part at x y`, a part's name may hold "; "), which stay solid: unlike the dressing's
+`replaces`, they are not dropped. The Dungeon's dark mouth is not hidden: the front's opening
+shows it.
+
+Made by recipe (`valley_houses`): walls, roofs, doors, windows and timbers as faces and blocks
+in the game's axes, textured from the village kit's whole sheets, which repeat across their
+edges (plaster, field stone, clay tiles at a fixed size a metre, so stones and tiles keep their
+size on an 18 m wall), and from bands of the trim sheets (boards, straw), the land's own tiles'
+sources. Thatch is two courses whose straw is shaded band by band down the slope (a course
+every 0.8 m read as boards). The models over 8 m high are stored at half and placed at 2; the
+byre, the lodge, the butt and the crates are at their own size. No code changed.
+
+| Model | Over | What | Triangles, atlas | Bytes BC1 / ETC2 |
+|---|---|---|---|---|
+| `cottage` | houses 1 to 8 (10 by 7 m) | plaster on field stone, red tiles, shutters | 1,206, 512 | 144,417 / 129,663 |
+| `cottage_b` | the same, beside a `cottage` | field stone, a jettied timber frame, darker tiles | 1,742, 512 | 145,657 / 130,127 |
+| `farmhouse` | the farms' houses (12 by 7 m) | field stone, a jettied timber frame, red tiles, two chimneys | 2,342, 512 | 157,251 / 141,618 |
+| `byre` | the farms' byres (10 by 6 m) | field stone under thatch, a stable door (at its own size) | 954, 256 | 52,437 / 51,068 |
+| `barn` | the farms' barns (18 by 9 m) | dark boards and battens on field stone under thatch, great doors | 1,906, 512 | 140,182 / 122,653 |
+| `mill_house` | the mill (12 by 9 m) | field stone, dark boards, thatch; a hoist; the wheel's bearing on -Y (placed half round from its box, the door to the yard) | 1,680, 512 | 142,679 / 125,841 |
+| `gatehouse` | the monastery's gate: both towers, their roofs and the beam | two towers of dressed stone, corbelled cornices, slate pyramids, a segmental arch under the head; its origin the opening's middle | 1,128, 512 | 135,388 / 127,343 |
+| `watch_tower` | the two passes' towers and parapets | dressed stone gone grey, a parapet on corbels, low merlons (the dressing's beacon shows over them from the road), a shut door to the valley; its top the box's top | 724, 512 | 130,412 / 123,048 |
+| `dungeon_front` | the Dungeon's door's front: its piers and the block over the opening | the Dungeon's dark stone (the `dng_block` tile's grade), a round arch of voussoirs dark and pale by turns and a keystone, dark pilasters, a cornice, a crown with a blank tablet; the opening left open onto the land's dark mouth | 298, 512 | 122,656 / 112,262 |
+| `mill_bridge` | the mill bridge's deck and parapets | dressed stone, the deck paved with field stone at the deck's walked top, coped parapets, a flat arch of 14 m with voussoirs springing at the water, abutments into the banks | 202, 512 | 123,554 / 117,660 |
+| `range_butt` | the Training Yard's butt | three courses of straw bales across its face (to the targets), earth and turf over and behind, posts at its ends (at its own size) | 396, 256 | 40,206 / 38,059 |
+| `crate_stack` | the crouch course's crates | four of the village kit's crates in a block whose top is the box's (a crouched jump lands on it; at its own size) | 920, 256 | 48,900 / 46,711 |
+| `street_arch` | the arch over the heart's street: its piers and beam | dressed stone, plinths, imposts, a segmental arch with pale voussoirs under the beam, a coping and a raised block; its origin the opening's middle | 202, 512 | 122,937 / 112,660 |
+| `porter_lodge` | the porter's lodge (8 by 5 m) | pale plaster on field stone under slate, its door to the court near the gate (at its own size) | 468, 256 | 43,390 / 41,978 |
+
+Measured (`gm-tools art build`, on main merged, whose broad trees were built again the same
+day): the 14 models are 1,550,066 bytes on a desktop and 1,420,691 on a phone; desktop
+4,582,082 → 6,132,148 bytes, phone 81 → 95 models, 3,682,837 → 5,103,528; the pack is 115
+models of 128. No map or land wears them yet, so no first session's share moves. Looked at in
+the real client on the valley's generated land, the boxes painted unseen and the models placed
+by the table (the package's pictures): a farmstead reads as one from 140 m, two cottages side
+by side are not copies, a front at 5 m has its door, shutters, sills and stone course, and the
+mill stands with the dressing's wheel against its east wall and its door to the yard; the gate
+reads as two towers and an arch from the abbey path (103 m), and the watch towers from their
+roads (158 and 196 m); the Dungeon's door from its view (7 m) has its arch over the dark mouth;
+the mill bridge is a bridge of stone from the road and from the bank (the bank hides most of
+its arch); the Training Yard's butt shows its straw to the archers; from the arrival (V01) the
+heart reads as a village round its arch. From 34 m under a tower the beacon's basket is behind
+the parapet; the flame stands over it.
+
+A batten or a bar of 5 to 10 cm is under two texels of a hero's atlas: the bake's fill gave
+some the colour of the island beside them (the mill's battens took the straw's), so they are 16
+and 8 cm. Bands round a tower's corners are on its Y faces only (blocks of two faces
+overlapping at a corner left faces in one plane). Rejected: the kit's wall, window and roof
+pieces (86 to 4,480 triangles each: a cottage of them is past 3,000); a chimney stack outside a
+gable (a body would walk into it: only the box is solid); thatch from the straw's picture alone
+(it read as golden boards). Left as boxes, for want of slots (the package's 14): the guest
+hall, the infirmary and the monastery's barn (40 by 14 and 36 by 12 m, which a model would
+stand over only at a third of its size), the quarry's shelter, the footbridge, the east gate's
+and the Gateway's posts, and every wall. The table's rows are meant as places' props
+(`gm_prop`), drawn to a prop's reach (LOOK.md 16.3); as a land's instances, the trees' path, a
+building would end at seven of its heights, having no far crown.
+
+### 14.6g The monastery whole: the last buildings that were boxes (2026-12-26, G4)
+
+Five of the valley's buildings still stood as boxes after 14.6f: the guest hall, the
+infirmary, the monastery's barn, the quarry's shelter and the footbridge; and from inside the
+precinct the bell tower (W10 5.9's eleven boxes east of the church) read as a white shaft. They are models now, made
+and placed as 14.6f's (their rows in the same table of the land's, kept outside the
+repository: the box stays the collider, painted unseen, the model is drawn), in the
+monastery's family of the porter's lodge: pale plaster, field stone, slate. **The two halls
+stand on a slope the box does not show**: the court is a level area 2.2 m over the guest
+hall's floor at its west gable (1.1 m over the infirmary's), and the ground falls 3.8 m
+(2.2 m) to their east ends, as the client's land stands a body on it (probed round each
+footprint). So each hall's door from the court is in its west gable at the court's level,
+its second door where the ground meets its floor, its lower windows only where the ground is
+under them, and its plinth reaches under the lowest ground of its footprint (2.6 and 1.7 m).
+At 40 m they are stored at a third (a model reaches at most 256 units from its origin) and
+placed at 3; their atlas of 512 covers about five times a cottage's surface (a texel twice
+as wide), so they are softer close by.
+
+| Model | Over | What | Triangles, atlas | Bytes BC1 / ETC2 |
+|---|---|---|---|---|
+| `guest_hall` | the guest hall (40 by 14 m) | a storey of field stone (an undercroft where the ground falls) under a string course, a storey of pale plaster, slate, three chimneys; its door from the court in the west gable at the court's level under a small roof, a door to the yard, a cellar door in the east gable | 2,170, 512 | 152,756 / 140,690 |
+| `infirmary` | the infirmary (40 by 14 m) | pale plaster on a course of field stone, buttresses of field stone between tall lower windows, slate, two chimneys; doors to the court (its west gable, at the court's level) and to the yard it shares with the guest hall (placed half round from its box); a tall window and a stone cross at its east end | 2,382, 512 | 160,405 / 150,175 |
+| `monastery_barn` | the monastery's barn (36 by 12 m) | dark boards and battens on field stone under thatch, eaves 7 m; two threshing floors, each with great doors to the court (placed half round from its box) and a smaller pair opposite, hay doors in the gables, slits for air; at a third | 2,954, 512 | 157,893 / 141,018 |
+| `quarry_shelter` | the Old Quarry's shelter (6 by 4 m) | a hut of dark boards and battens on field stone under thatch, its door to the pit, barred openings (at its own size) | 700, 256 | 45,423 / 41,860 |
+| `footbridge` | the footbridge's deck and rails, by the east gate | timber: planks across the deck at its walked top, a beam under each side, posts every 2 m with a handrail and a middle rail, two trestles with braces, sills of field stone in the banks; its origin the deck's middle 3 m under its top; at half | 440, 512 | 122,343 / 98,004 |
+| `bell_tower` | the bell tower's eleven boxes: its shaft, its belfry's eight piers, the beam and the spire | pale dressed stone on a plinth, string courses, slits, a door to the church; a belfry of corner and middle piers, two openings a face, showing the land's bell on the model's beam; a slate spire to 42 m; its origin the shaft's middle; at a sixth (43 m high) | 550, 512 | 127,673 / 122,911 |
+
+Measured (`gm-tools art build` on main merged): the six are 766,493 bytes on a desktop and
+694,658 on a phone; the pack 121 models of 128, desktop 6,898,641 bytes, phone 101 models
+5,798,186. No map or land wears them yet. Looked at in the real client on the generated land
+with the table's rows placed as props (the package's pictures): from the court each hall shows
+its west gable and its door at the court's level; from the south-east the guest hall's
+undercroft and cellar door at the ground, and the infirmary's buttresses, chapel window and
+cross; the two yard doors stand at the ground; the barn shows its great doors to the court,
+the shelter its door to the pit; the footbridge is a timber bridge from the bank and from its
+end (its trestles stand where the stream's banks are, mostly in them); the bell tower stands
+over the precinct's wall with its bell in the belfry from 110 m. Beyond a prop's reach the
+pictures draw nothing where the tower stood (their boxes are painted unseen everywhere): in
+the land the box is drawn far, so from the court (430 m) the tower is still its box.
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out
@@ -2186,6 +2580,82 @@ atlas is linearised twice and comes out too dark": the bake targets are 8-bit sR
 whose `pixels` are the stored values; measured on `crate`, the atlas's mean is
 (108, 73, 39) against the source band's (145, 99, 56), the occlusion's darkening and not a
 second curve, which would give (72, 32, 10) before any occlusion.
+
+### 14.8 The fixtures' models: what opens (2026-12-25, ART-3)
+
+A dungeon of doors and chests needs things with moving parts, and nothing in the pack has one:
+its door is one mesh, and so is every chest of the generated library (pull request 200). A
+**fixture** is drawn as a *body* (what never moves) and *parts* (each rigid, each turning or
+sliding about its own origin); a key is a part that stands alone. Every one of them is a rigid
+model of its own, of the ordinary scenery class (14.3: 1,500 triangles, a 256 atlas, never
+`hero`), so neither the model format nor the renderer learns anything new. What a fixture *does*
+is not here: its states, how far a part goes and how fast, what is solid when.
+
+| What | Where |
+|---|---|
+| the table | `assets/fixtures/models.toml` (its header is the reference) |
+| a model, baked | `assets/fixtures/src/<key>.glb` |
+| the recipes | `scripts/art/fixtures.py`; what they are painted from: `scripts/art/fixtures/` (`pictures.toml` has the words, seeds and hashes) |
+| as the game reads it | `assets/built/content/world/fixtures/<key>.gmm` and `.etc.gmm` |
+
+```sh
+PY=$GM_ART_CACHE/venv-*/bin/python      # numpy and Pillow of scripts/art/requirements.txt
+$PY scripts/art/fixtures.py             # every model, or the keys named; --check compares
+gm-tools fixtures build                 # the .gmm files and the table's measured columns
+gm-tools fixtures check --built assets/built/content/world
+gm-tools fixtures look chest_plain --angle 0,45,105 --out x.png
+```
+
+**The space.** The map's: units, +X the front, +Y the left, +Z up, every part shut. A part's
+origin is **on its hinge**, and the hinge is an axis of its own space: `y` for a lid (its origin
+the outer back edge of the rim, everything of it at x >= 0 and z >= 0), `z` for a leaf (its
+origin the foot of a round hanging post of half its thickness). Opening is clockwise seen from the
+axis's positive end, looking back at the origin. A key's origin is the middle of its ring, its
+shaft along +X, its bit down. `fixtures check` proves each of these on the models, with the
+class's limits, the sources, the credits and the measured columns; `cargo test -p gm-tools` proves
+the committed files byte for byte and the way things turn.
+
+| Model | Triangles | Atlas | Bytes, desktop / phone | |
+|---|---|---|---|---|
+| `chest_plain`, `chest_plain_lid` | 556, 550 | 256, 256 | 19,878, 20,553 / 17,462, 17,588 | the library's `chest`; 25 deep, 39 long, 28 high shut |
+| `chest_warden`, `chest_warden_lid` | 556, 550 | 256, 256 | 18,882, 19,631 / 16,020, 16,341 | the same faces in black boards, blood red iron and gold |
+| `door_dungeon_leaf` | 730 | 256 | 21,662 / 14,875 | 96 wide with its post, 160 high, 8 thick, the same on both faces: two shut a mouth of 192, one of them turned half round |
+| `door_warden_leaf` | 730 | 256 | 22,628 / 17,855 | the same faces in the Warden's colours |
+| `door_dungeon_posts` | 64 | 256 | 17,234 / 16,029 | two posts of 32 that narrow the broad stair's 256 to 192 |
+| `key_brass` | 262 | 128 | 5,763 / 5,130 | the library's `key_iron`, 15 units long |
+| `key_skull` | 300 | 128 | 16,227 / 16,367 | the library's `key_skull` in bone and red, 16 long |
+
+Nine models, 4,298 triangles, **162,458 bytes on a desktop and 137,667 on a phone**, of the
+458,752 of `[art] max_fixtures_bytes`. They are charged to the world's share whole, on either
+tier: no map names a model of them, but the dungeon, which a first session goes down to, has one of
+each. (The share on 2026-12-25 with them: desktop 9,969,122 of 12,582,912, phone 5,449,255 of
+6,291,456.) They do not count among `max_scenery_models`.
+
+**How they are made: clean faces, painted from the generated picture.** The first try cut the
+generated chest open with solid booleans (its raw mesh is closed, 592,720 triangles, and takes
+them well) and decimated the halves. It opened, and at 700 and 500 triangles its rims were ragged, a slit
+showed at the hinge, and the back, which no picture shows, was blotched: a scene's eye is two
+metres off. So the chest is built of boxes, an arch and hoops to the generated one's own measures, and its
+**paint is lifted off the generated picture**: the camera the picture was painted from is known
+(7.9's `find_eye`), so a flat patch of it (the side's boards, the arch's, the lock) can be taken
+off square and laid on a face. The iron is painted by the script in the picture's own colour.
+A repaint of the picture is then the same chest in other colours with no new shape: the
+Warden's cost one picture. A door's leaf needs no camera: the painter was asked for it flat from
+the front.
+
+**Judged** in the game's renderer inside `dungeon.bsp` at 1920x1080: closed, half open and open,
+from two metres and from ten, and the doors hung in all four of the dungeon's mouths. Rays from
+seventy-two sides at five angles of the lid look for a back met before a front (backs are not
+drawn, so that is a hole one sees through): this found every round bar inside out, which the
+pictures had not shown; what is left on the chest is slivers, under two rays in ten thousand, and
+on a leaf, the posts and the skull none.
+
+Rejected: `gate_dungeon`, the library's only door (a closed lump with an arch of its own, 3.2 m
+high, for mouths of 6 by 5 m); `chest_open` of the library as the opened state (another chest: the
+lid would jump); one mesh with a skeleton (a format change for a hinge); the leaf at another scale
+for the broad stair (a scale is uniform: 213 high in a mouth of 160); a leaf of 128 there (open, it lies on
+the stair's torches); a grey iron key (16 cm of dark iron, a smudge at two metres on the Gate's floor); the
+library's `chest_gold` for the Warden (it reads as a present).
 
 ## 15. The world's tiles (2026-12-24, the start-phase campaign, WLD-2a)
 
@@ -2479,5 +2949,208 @@ crosses. Ruts blurred (out of focus) or painted by a mode filter (blocks). The l
 rock as they first came (the lattice).
 
 **Not done.** The land's blending of two tiles a triangle and its projection on steep
-slopes (the land renderer's: hand-over notes in W9's report); a harvest grade of
-`field_crop`; the valley's choice of its 32 layers.
+slopes (the land renderer's: hand-over notes in W9's report; done 2026-12-26, 16 and
+WORLD.md 8); a harvest grade of `field_crop`; the valley's choice of its 32 layers (16: the
+land's array holds the tiles its table names).
+
+### 15.8 Snow and a stream's water (2026-12-26, G2)
+
+The valley's wear table (LOOK.md 15.5) found two grounds the pack lacked. Plaster
+(`plaster_warm`), roofs (`roof_tile`, `roof_slate`), coursed stone (`stone_wall`, which the
+church and cloister pieces wear) and planks (`wood_plank`) were there already. Both new
+tiles are drawn by `textures.py`, so they need no source. The pack is 49 tiles of 64.
+
+| Tile | Span | The recipe | Average | Flat colour | Direction |
+|---|---|---|---|---|---|
+| `snow` | 256 | a cool white in soft drifts at three sizes (128, 64, 32 texels), each drift's hollow shaded blue-grey away from the light and its crest lit, a fine grain; flattened over 160 texels, keeping 0.6 | 229 235 244 | `bo_snow` 236 238 240 | none |
+| `water` | 128 | teal water with darker drifts, soft ripples every 24 texels along x in a dark and a light tone, 64 pale glints on their crests; flattened over 64 texels, keeping 0.4; opaque | 61 97 110 | `bo_water` 64 104 132 | ripples along x: laid along the flow |
+
+**Measured.** A tile's four files are 349,552 bytes. The two add 349,552 bytes to the pack on
+a desktop (8,214,472 → 8,564,024, BC1, both levels) and 87,392 on a phone (2,053,712 →
+2,141,104, ETC2, the base chain); the index grows by 309 bytes (7,665 → 7,974) and
+`base.wad` by 108,944 (2,637,292 → 2,746,236, 62 stand-ins). No map wears them yet, so a
+first session's share moves by the index's 309 bytes. **Looked at**: the release client
+drew both on the town lent under names it wears at the same span (the Yard's earth for snow,
+the cobbles for water), offline, headless, 1920x1080: the snow reads as snow, with its
+drifts and blue hollows under the town's lightmap. A mock of a stream 6 m wide, the water
+laid along the flow and lighter where shallow, reads as running water and not as paint.
+
+Rejected: snow with many short wind strokes (it read as scratches); water with hundreds of
+glints (it read as rain on glass); a cut-stone, a plaster or a plank tile of the
+valley's own (the pack's serve, and the church beside the land wears them).
+
+### 15.9 The country's grounds (2026-12-26, G3)
+
+The country's wear table (LOOK.md 15.6) found four grounds the pack lacked: a moor's
+heather, a salt marsh, a reed bed and a chalk cliff's face. Every other kind of the City,
+Quarry Hills and the six outer zones wears a tile the pack has, tinted. The four came in two
+groups (heather and marsh, then reeds and chalk). The pack is 53 tiles of 64.
+
+| Tile | Span | The recipe | Average | Flat colour | Direction |
+|---|---|---|---|---|---|
+| `heather` | 256 | dark peat under low bushes (a speckle at 12 texels, seven in ten set) of fine strokes 2 to 4 texels long in olive, rust and a grey-green, purple bloom in three tones over half of them in drifts of 128; flattened over 96 texels, keeping 0.5 | 101 81 75 | `bo_moor` 120 100 112 | none |
+| `marsh` | 256 | Poly Haven's brown mud, painted and greyed, under grey-green mats (purslane silver, cord grass olive) cut by two thin winding creeks with dark banks and a sheen of water, a few pans that catch the sky, sea lavender dotted; flattened over 96 texels, keeping 0.5 | 104 110 94 | `bo_marsh` 112 128 108 | none |
+| `reeds` | 256 | dense stems 14 to 36 texels long bowed one way, straw and green in drifts of 128, brown heads dotted, dark water deep between; flattened over 96 texels, keeping 0.5 | 139 139 85 | `bo_reeds` 150 150 96 | stems along y: one wind over a bed |
+| `chalk` | 256 | Poly Haven's rock face, painted with its cracks kept, made a soft cream white; beds level along x every 40 to 90 texels, a line of small grey flints along every other bed, grey-green stains run down; flattened over 120 texels, keeping 0.6 | 209 206 194 | `bo_chalk` 226 224 214 | beds along x: level on a face |
+
+**Measured.** Each pair adds 349,552 bytes to the pack on a desktop (8,564,024 → 8,913,576
+→ 9,263,128, BC1, both levels) and 87,392 on a phone (2,141,104 → 2,228,496 → 2,315,888,
+ETC2, the base chain); the index grows by 312 and 310 bytes (7,974 → 8,286 → 8,596) and
+`base.wad` by 174,224 twice (2,746,236 → 3,094,684, 66 stand-ins). No map wears them yet: a
+first session's share moves by the index alone, the rest of the world by the four tiles.
+**Looked at**: the release client drew each on the town lent under a name it wears
+(offline, headless, 1920x1080): heather on the Yard's earth reads as low flowering growth
+over peat, purple and olive, and not as gravel; marsh in the masters' rings as grey-green
+growth with dark water in it; reeds on the Yard's earth as a bed of tall straw and green
+stems; chalk on the Yard's wall (whose stone is 192 units, so drawn three quarters its
+size) as a white face with its flints in level lines. A mock of the six zones'
+ground (the reference country, the zones' air) showed the moor's slope brown-violet to the
+Standing Stones and the marsh grey-green and flat to the sea.
+
+Rejected: heather with its bushes in large clumps and wide gaps (the gaps read as puddles);
+creeks drawn straight between knots (they read as paths) or pale (they read as roads); a
+marsh tile at 8 m (its creeks repeated as a pattern from the road: it is worn at 12 m).
+
+### 15.10 The downs' turf (2026-12-27, G10)
+
+The downs (`bo_downs`: Sea Cliffs' open ground, and under its chalk faces) wore the meadow
+tinted up to (1.9, 1.5, 1.45), which came out yellow; the pack's rough `grass`, tried at
+the most tint in place of it, came out darker and blotched (G9). They have a tile of their
+own. The pack is 54 tiles of 64; the country wears 30 of a land's 32.
+
+| Tile | Span | The recipe | Average | Flat colour | Direction |
+|---|---|---|---|---|---|
+| `turf` | 192 | grass grazed short over a pale grey-green ground lighter and darker in drifts of 128: blades 4 to 10 texels in three tones (`short_blades`, the ink run past each end), thyme, bird's-foot, eyebright and a few chalk specks dotted a texel wide; flattened over 96 texels, keeping 0.6 | 142 154 102 | `bo_downs` 150 160 96 | none |
+
+**Measured.** The pack grows by 174,776 bytes on a desktop (9,263,128 → 9,437,904, BC1,
+both levels) and 43,696 on a phone (2,315,888 → 2,359,584, ETC2, the base chain); the
+index by 154 (8,596 → 8,750); `base.wad` by 49,032 (3,094,684 → 3,143,716, 67 stand-ins).
+**Looked at** on the release client from three of Sea Cliffs' views (the arrival, the
+Beacon road, the downs' edge from River Mouth): the downs read as short pale turf, greyer
+and lighter than the fields and meadows beside them, with no pattern at 6 m.
+
+Rejected: the meadow paler still by its tint (a yellower green, not a grey one); the
+meadow's own blades (too long for grazed turf).
+
+**The camps' worn ground (2026-12-27, G10).** `bo_clearing` (the valley's two camps'
+clearings and Old Forest's Charcoal Clearing, no other ground) wore the meadow tinted
+lighter, which read as a bright glade with flowers in it, not as ground a camp or the
+burners have trampled. It wears a tile of its own at 6 m; the pack is 55 tiles of 64, the
+country wears 31 of a land's 32 (one left).
+
+| Tile | Span | The recipe | Average | Flat colour | Direction |
+|---|---|---|---|---|---|
+| `worn_turf` | 192 | bare brown earth mottled at 32 texels and dotted with grit, under patches of dull olive turf grazed short (blades 3 to 9 texels in three tones, `short_blades`) over three fifths of it in patches of 40 texels; no flowers; flattened over 96 texels, keeping 0.6 | 117 105 73 | `bo_clearing` 124 132 78 | none |
+
+Measured: the pack grows by 174,776 bytes on a desktop (9,437,904 → 9,612,680) and 43,696
+on a phone (2,359,584 → 2,403,280), the index by 159 (8,750 → 8,909), `base.wad` by 49,032
+(3,143,716 → 3,192,748). Looked at on the release client in both camps as Designer 1
+dressed them (from the Orchard Wood camp's edge and between its standards, and Ridge
+Wood's floor) and over the Charcoal Clearing (F01): trampled ground, turf and bare earth
+in patches, duller than the wood's edge.
+
+## 16. What the land wears (2026-12-26, the client track, K3)
+
+A land's tiles name a paint of its palette for every cell of ground (its kind) and two for
+every solid (its walls and its roof: WORLD.md 14). Until this section each was drawn in its
+paint, flat. `assets/content/wear.toml` says what each wears; the native client draws it
+(WORLD.md 8, "The land wears its tiles"). Like the world's tiles (15) it is a look and not a
+rule of the game: no zone reads it, nothing is sent, and the land's files, its generator and
+its pins do not change with it. Its values are the valley's designer's (kept outside the
+repository: "What the valley wears", G2), with the pair's own rows beside them.
+
+- **`[[ground]]`**: `kind`, a paint's key (`bo_grass`); `tile`, a tile of the pack by its
+  own name (15.1), or `colour`, a flat sRGB colour; `metres`, what one repeat covers (by
+  default the tile's span); `tint`, three factors in linear light on the tile's colour (1);
+  `macro_m` and `macro_k`, the same tile read again at that repeat, its luminance over its
+  mean to that power, held to 0.5 to 1.5, times the colour (none; 1.25), which breaks a
+  short repeat's lattice; `soft`, how soft its edge is against another kind (0.12; a
+  field's 0.06). Its **flat colour** is the tile's average times the tint, or the colour:
+  what the ground wears far off. And (2026-12-26, the country's table, G3): `under`, another
+  ground row a cell of this kind wears in its place (the generator's rock and snow cells
+  wear the grass under them); `steep`, a wear the steep rule lays over this kind in the
+  rule's rock's place (a quarry's pale cut faces; chalk), whose `strata` says how strongly
+  the bands show on it (1; chalk 0.5); `keep`, a steep face of this kind keeps its own tile
+  (the kinds cut by hand or by water: a bank, a bed, mud), wherever any of a pixel's four
+  cells is one.
+- **`[[solid]]`**: `colour`, a paint's key; `walls` and `roof`, each a wear as above, with
+  `turn`, the picture a quarter turned (a plank's boards upright on a wall).
+- **`[rule]`**: `open`, the kinds that are open ground (the grass, the hills), drawn in
+  their own wear below a line and in the ground row `high` above it (`high_from_m` over
+  `high_over_m`, moved by `high_noise_m`); `wet`, the kinds darker low down (the flats),
+  times `wet_tint` under `wet_from_m` over the sea and their own from `wet_to_m`;
+  `rock`, the ground row the steep takes, from `rock_from_deg` over `rock_over_deg` (moved
+  by `rock_noise_deg`), banded every `strata_m` of height; `snow`, the row the high takes,
+  from `snow_from_m` over `snow_over_m` (moved by `snow_noise_m`), off faces steeper than
+  `snow_off_from_deg` over `snow_off_over_deg`. A `[[land]]` row (`name`, a land's
+  directory name) replaces the heights and slopes it names for that land. A land's name is
+  its directory's, as a zone names it (WORLD.md 8); a copy of a land under another name
+  takes the general rule, and when a land's own row matters the manifest should say the
+  name (the review's RV4, F6: none does today).
+
+A paint the table does not name is drawn as before, in its paint, and so is a wear whose tile
+the pack lacks. **`gm-tools content check`** refuses with a sentence: a tile that is not a row
+of `assets/textures/textures.toml` (an older name too: the table names tiles by their own), a
+key that no land's palette (`assets/land/*/palette.csv`) has, a key named twice, a wear with
+both a tile and a colour or neither, a repeat or a macro outside 0.25 to 256 m, a tint or a
+macro's power outside 0 to 4, a softness outside 0.01 to 1, a flat colour with a repeat, tint,
+macro or turn, a rule that names no ground row, or whose numbers make no slope, height or
+noise, and a land whose palette (or the lands' together, as the first build is one land)
+would wear more tiles than its array holds (32: the review's RV4, 2026-12-26; the country
+wears 25 today). The native client takes the table in when it is built: its build script reads it with
+gm-content and writes it encoded (bitcode), and the client decodes those bytes, so it links no
+TOML reader (2026-12-26: with the reader linked the client grew by 248,160 bytes more).
+
+**Not drawn yet of the designers' tables** (each its package): a way in its own frame from
+its per-node distance (the road wears its outer ground, `dirt`, until then); a field's rows
+along the contour; a wood's edge from its weight over 3 by 3 cells (a softer edge stands in);
+a kept kind's own tile projected along the three axes on its steep face, and the banks'
+(from above until then); the sea's tint by its depth (it wants the bed's height under each
+pixel of water: with the water's own part); the rows of the six outer zones' kinds, which
+no land's palette has yet (peat, a beck's bed, charcoal, reeds, chalk, the woods' shells,
+brick, white plaster, the lamp, the flag);
+a cottage's plinth of dry stone; the stream as a ribbon of the water tile (15.8).
+
+Rejected: the TOML read by the client at run time (the reader's bytes, above); the table in
+the bundle's manifest (a format change and a content version for a
+table only the native land reads; it moves there with the land's browser build); the wear in
+the land's files (one table serves the pair and the valley, whose palettes share their keys);
+a wear read from the palettes' `tile when dressed` column (prose for people; some rows name
+two tiles).
+
+2026-12-27, G14: two ground rows for the Training Yard's worn ground (WORLD.md 16, LOOK.md
+15.5): `bo_trodden` the yard's `dirt` darker, `bo_yardturf` the camps' `worn_turf`; no tile
+more (the country still wears 31 of 32).
+
+2026-12-27, G16: two ground rows for the six zones' open land (WORLD.md 17): `bo_lakegrass`,
+Lake Country's, the meadow tinted deeper (0.72, 0.95, 0.62); `bo_saltgrass`, Salt Marsh's dry
+land, the meadow tinted greyer and paler (1.6, 1.3, 2.0; at 1.25 to 1.5 it stayed the meadow's
+green); both in the rule's open kinds (rough above 370 m) and each a cover row (section 17); no
+tile more.
+
+## 17. The ground cover a client grows (2026-12-26, the client track, K8)
+
+`assets/content/cover.toml` says what grows on a kind of ground round the eye (WORLD.md 8,
+"Ground cover grown round the eye"): the models it grows (the pack's detail scenery, each
+with its scale's range), and for each kind its models' shares of the count, its things a
+square metre at the feet (to `feet_m`, 8 m), at `mid_m` (30 m) and where it is gone. The
+values are the designer's (G5, "Ground cover grown round the eye: what grows where", kept
+outside the repository); the scales are the land's strewn rules' of that day. Read by
+gm-content (`cover`), encoded at build time by gm-client's build script as the wear table
+is, and held by `gm-tools content check` to the lands' palettes and to the pack's scenery
+(a model of tier `detail`). `on` is the switch: false while the land strews the same models
+(the generator's commit takes them out of its rules; then it turns true). Rocks, haystacks,
+vine rows and reeds at a bank stay placed by the land. Rejected: the table in the bundle's
+manifest (as for the wear table, the native land alone reads it). 2026-12-26, G9: `on` is
+true, the valley's three rules of ground cover having left the land (WORLD.md 8, "The switch
+turned"); the table is not in the bundle, which did not change.
+Later that night (G9): the values tuned by pictures (WORLD.md 8, "The table tuned by
+pictures"): every ground kind of the palettes a row or named bare in the table, `feet` equal
+to `at_30`.
+2026-12-27, G10: the downs grow a tuft here and there, flints and a few flowers at a third of
+the density (0.1 a square metre), on their new turf (15.10): a tuft is 0.6 to 0.9 m high and
+stood as long grass on grazed ground.
+The same day: the camps' clearings and the Charcoal Clearing grow half the tufts they had
+(0.05 a square metre, tufts and stones), on their worn turf (15.10).
+The same day, G14: the Yard's thin turf along its walls grows tufts and stones at 0.04 a
+square metre; its hard-trodden earth is bare (no row).

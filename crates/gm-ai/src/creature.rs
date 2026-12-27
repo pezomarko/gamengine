@@ -4,16 +4,19 @@
 
 use glam::Vec3;
 use gm_core::build::Sheet;
+use gm_core::collide::Aabb;
 use gm_core::sim::{Input, anim, tick_delta};
 use gm_core::tick::Tick;
 use gm_core::vocab::EntityId;
 
-use crate::fighter::{Engage, Fighter};
+use crate::fighter::{Engage, Fighter, deep_in};
 use crate::kit::{KitPlan, Use};
 use crate::sense::{Body, Senses};
 
 /// Threat a body gets for being seen: enough to be attacked, nothing against real threat.
 const SIGHT_THREAT: f32 = 1.0;
+/// Threat a body gets for a blow that met its guard, a point of the blow.
+const GUARD_THREAT: f32 = 1.0;
 /// Threat decays by this share each second.
 const DECAY_PER_S: f32 = 0.05;
 /// A new target must have this much more threat than the current one; less when nearer.
@@ -22,18 +25,28 @@ const SWITCH_NEARER: f32 = 1.1;
 /// What is in its face weighs more: threat counts this many times over for a body within
 /// reach, falling to once at `FAR`.
 const PROXIMITY: f32 = 3.0;
+/// ... and in the rooms that are lessons this many times over for a person in its face: it
+/// fights him who has come to it, and not the companion behind him who does the harm. (A
+/// Veteran who guards and taunts, never striking, had 6 of the Shield-bearer's 26 blows and 6% of
+/// the fight.)
+const LESSON: f32 = 3.0;
 const FAR: f32 = 400.0;
 const PICK_EVERY: Tick = 8;
 /// A creature chases to this far short of its leash.
 pub const CHASE_MARGIN: f32 = 256.0;
 /// A shooting creature with no swing keeps this distance.
 const RANGE: f32 = 400.0;
+/// Whoever stands this near before the mouth of a creature's room is fought as if inside it.
+const AT_THE_MOUTH: f32 = 64.0;
 
 pub struct Creature {
     pub home: Vec3,
     pub home_yaw: f32,
     pub sight: f32,
     pub leash: f32,
+    /// The room of the journey it is posted in, and keeps to (COMPANIONS.md 9.4): it does
+    /// not follow anybody out of it. Empty: its leash alone holds it.
+    pub(crate) room: Vec<Aabb>,
     fighter: Fighter,
     threat: Vec<(EntityId, f32)>,
     target: Option<EntityId>,
@@ -45,7 +58,15 @@ pub struct Creature {
     /// Whom its room is shut to (START.md 5, "In order"): nobody is there, for it. The
     /// director says who, before every frame.
     pub(crate) shut_out: Vec<EntityId>,
+    /// Its shapes on the ground go under the people it fights (a boss's go to whoever stands
+    /// farthest): the stairs to the Warden have his moves in small, for people to learn.
+    pub(crate) teaches: bool,
     next_pick: Tick,
+}
+
+/// Whether a body stands where a creature that keeps to `room` can go for it.
+fn in_its_room(room: &[Aabb], b: &Body) -> bool {
+    room.is_empty() || deep_in(room, b.pos) > -AT_THE_MOUTH
 }
 
 impl Creature {
@@ -62,12 +83,14 @@ impl Creature {
             home_yaw,
             sight,
             leash,
+            room: Vec::new(),
             fighter: Fighter::new(seed, KitPlan::of(&sheet.kit), home_yaw),
             threat: Vec::new(),
             target: None,
             taunted_by: None,
             overlooks: Vec::new(),
             shut_out: Vec::new(),
+            teaches: false,
             next_pick: 0,
         }
     }
@@ -84,9 +107,9 @@ impl Creature {
         self.add(attacker, amount);
     }
 
-    /// A blow of the creature lost this much to `body`'s block: a shield holds the eye.
-    pub fn blocked_by(&mut self, body: EntityId, absorbed: f32) {
-        self.add(body, absorbed * 0.5);
+    /// A blow of this much met `body`'s guard: who turns its blows holds its eye.
+    pub fn blocked_by(&mut self, body: EntityId, blow: f32) {
+        self.add(body, blow * GUARD_THREAT);
     }
 
     /// `healer` restored this much health to somebody the creature is fighting.
@@ -128,6 +151,25 @@ impl Creature {
         self.fighter.nav.clear();
         self.fighter.yaw = self.home_yaw;
         self.fighter.pitch = 0.0;
+    }
+
+    /// Fight nobody any more, and stand as it stands (a teacher whose fight is over): the way
+    /// back to its post it walks.
+    pub fn calm(&mut self) {
+        self.threat.clear();
+        self.target = None;
+        self.taunted_by = None;
+    }
+
+    /// Down on a knee, or on the way there (the seat of SKILLS.md 2).
+    pub fn kneel(&mut self, s: &Senses<'_>) -> Input {
+        self.fighter.sit(s)
+    }
+
+    /// Stand and look at `body`, following it nowhere.
+    pub fn watch(&mut self, s: &Senses<'_>, body: EntityId) -> Input {
+        let at = s.body(body).map(Body::centre);
+        self.fighter.idle(s, at)
     }
 
     /// Drop one body from the table (it left the zone, or its party went out).
@@ -178,8 +220,15 @@ impl Creature {
             // holds its eye), with a margin so two equals do not swap every decision.
             let reach = self.fighter.plan.reach().max(64.0);
             let dist_of = |id: EntityId| s.body(id).map_or(f32::MAX, |b| s.dist(b));
-            let seated = |id: EntityId| s.body(id).is_some_and(|b| b.anim == anim::SIT);
+            let seated = |id: EntityId| s.body(id).is_some_and(|b| anim::sits(b.anim));
+            // Who has left its room is let go while somebody it fights is still in there.
+            let room = &self.room;
+            let here = |id: EntityId| s.body(id).is_some_and(|b| in_its_room(room, b));
+            let somebody = self.threat.iter().any(|(id, _)| here(*id));
             let weigh = |(id, t): (EntityId, f32)| {
+                if somebody && !here(id) {
+                    return (id, 0.0);
+                }
                 // A sitter holds no eye (SKILLS.md 2). (A reach of 400 u or more would
                 // divide by nothing.)
                 let near = if seated(id) {
@@ -187,7 +236,9 @@ impl Creature {
                 } else {
                     ((FAR - dist_of(id)) / (FAR - reach).max(1.0)).clamp(0.0, 1.0)
                 };
-                (id, t * (1.0 + (PROXIMITY - 1.0) * near))
+                let person = self.teaches && s.body(id).is_some_and(|b| b.commander == 0);
+                let most = PROXIMITY * if person { LESSON } else { 1.0 };
+                (id, t * (1.0 + (most - 1.0) * near))
             };
             let current = self
                 .target
@@ -260,7 +311,10 @@ impl Creature {
                 .filter(|b| b.alive)
                 .map(|b| (s.dist(b), b))
                 .collect();
-            known.sort_by(|a, b| b.0.total_cmp(&a.0));
+            known.sort_by(|a, b| {
+                let person = |b: &Body| self.teaches && b.commander == 0;
+                (person(b.1).cmp(&person(a.1))).then(b.0.total_cmp(&a.0))
+            });
             known
                 .into_iter()
                 .take(2)
@@ -282,10 +336,12 @@ impl Creature {
         self.fighter.fight(
             s,
             &Engage {
+                lane: None,
                 target: t,
                 // It stops short of the leash's end, so whoever fights it within reach of its
                 // own weapons is still inside the arena (COMPANIONS.md 9).
                 tether: Some((self.home, (self.leash - CHASE_MARGIN).max(self.leash * 0.5))),
+                within: &self.room,
                 flank: false,
                 range,
                 artillery,

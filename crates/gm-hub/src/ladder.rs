@@ -41,6 +41,9 @@ pub struct Step {
     /// rite) holds nothing back.
     pub blocks: bool,
     pub reward: Reward,
+    /// Of the journey's own part: only its stages wait for one another, and the rite asks
+    /// for them alone (START.md 5, "Stages in parts").
+    pub journey: bool,
 }
 
 /// The pack's stages in the order they are walked.
@@ -65,6 +68,7 @@ pub fn ladder_of(pack: &ContentPack) -> Vec<Step> {
             opens: s.opens,
             blocks: pack.fought(s),
             reward: s.reward,
+            journey: s.part.is_empty(),
         })
         .collect()
 }
@@ -72,7 +76,8 @@ pub fn ladder_of(pack: &ContentPack) -> Vec<Step> {
 /// The stage a pass of `trial` has to wait for (START.md 5, "In order"): the trial of the
 /// first fought stage before `trial`'s own that a character with `passed` has not passed.
 /// `None`: it is `trial`'s turn; or it has no turn to wait for: no stage's fight is judged
-/// by it, the character has it already, or its journey is walked (the rite is done).
+/// by it, the character has it already, its journey is walked (the rite is done), or its
+/// stage is of another part than the journey's own (START.md 5, "Stages in parts").
 pub fn first_comes<'a>(ladder: &'a [Step], trial: &str, passed: &[String]) -> Option<&'a str> {
     let has = |t: &str| passed.iter().any(|p| p == t);
     if has(trial) || has(RITE) {
@@ -80,10 +85,11 @@ pub fn first_comes<'a>(ladder: &'a [Step], trial: &str, passed: &[String]) -> Op
     }
     let at = ladder
         .iter()
-        .position(|s| s.trial == trial || s.beside.iter().any(|t| t == trial))?;
+        .position(|s| s.trial == trial || s.beside.iter().any(|t| t == trial))
+        .filter(|&at| ladder[at].journey)?;
     ladder[..at]
         .iter()
-        .find(|s| s.blocks && !has(&s.trial))
+        .find(|s| s.journey && s.blocks && !has(&s.trial))
         .map(|s| s.trial.as_str())
 }
 
@@ -93,7 +99,7 @@ pub fn first_comes<'a>(ladder: &'a [Step], trial: &str, passed: &[String]) -> Op
 pub fn locked_by(ladder: &[Step], passed: &[String]) -> u8 {
     const CELLS: u8 = locked::SECOND | locked::SPELL;
     let mut bits = ladder.iter().fold(0, |b, s| b | s.opens) & CELLS;
-    for step in ladder {
+    for step in ladder.iter().filter(|s| s.journey) {
         if passed.contains(&step.trial) {
             bits &= !step.opens;
         } else if step.blocks {
@@ -204,6 +210,38 @@ async fn top_up(
     Ok(added)
 }
 
+/// `quantity` of the stack `template` was used out of the inventory `inv`, which the caller
+/// holds: a bandage is counted, for the dungeon's door to give back
+/// (`Economy::risen_at_the_door`).
+pub(crate) async fn bandage_used(
+    tx: &mut Tx<'_>,
+    inv: i64,
+    template: &str,
+    quantity: u32,
+) -> Result<(), EconError> {
+    if template != KIT {
+        return Ok(());
+    }
+    sqlx::query("update holders set bandages_used = bandages_used + $2 where id = $1")
+        .bind(inv)
+        .bind(quantity.min(i32::MAX as u32 / 2) as i32)
+        .execute(&mut **tx)
+        .await
+        .map_err(internal)?;
+    Ok(())
+}
+
+/// `given` bandages came back to the inventory `inv` for those used out of it.
+pub(crate) async fn bandages_back(tx: &mut Tx<'_>, inv: i64, given: u32) -> Result<(), EconError> {
+    sqlx::query("update holders set bandages_used = greatest(bandages_used - $2, 0) where id = $1")
+        .bind(inv)
+        .bind(given.min(i32::MAX as u32) as i32)
+        .execute(&mut **tx)
+        .await
+        .map_err(internal)?;
+    Ok(())
+}
+
 /// The coin of a stage is an account's, once (ECONOMY.md 9.2): claimed here for `character`
 /// at its first pass of the stage's trial, by a row of `journey_paid` that lives or dies with
 /// this transaction, as the row of `trials` does. `None`: it is `character`'s. Else the name
@@ -273,6 +311,43 @@ fn read_paid(paid: Option<serde_json::Value>) -> Reward {
 }
 
 impl Economy {
+    /// A character got up at the dungeon's door (START.md 5, 2026-12-25): the bandages it has
+    /// used since it was last given any are given back, up to what it started with
+    /// (`bandages`), and no coin. Not to a bound one: the lent squad and the refills are the
+    /// start's. Returns how many.
+    pub async fn risen_at_the_door(&self, character: i64, bandages: u32) -> Result<u32, EconError> {
+        let mut tx = self.begin().await?;
+        if passes_of(&mut tx, character)
+            .await?
+            .iter()
+            .any(|t| t == RITE)
+        {
+            return Ok(0);
+        }
+        let inv = character_holder(&mut tx, character).await?;
+        lock_holders(&mut tx, &[inv]).await?;
+        let used: i32 =
+            sqlx::query_scalar("select bandages_used from holders where id = $1 for update")
+                .bind(inv)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(internal)?;
+        let have: Option<i32> = sqlx::query_scalar(
+            "select sum(quantity)::int from items where holder_id = $1 and template = $2",
+        )
+        .bind(inv)
+        .bind(KIT)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(internal)?;
+        let have = have.unwrap_or(0).max(0) as u32;
+        let to = bandages.min(have + used.max(0) as u32);
+        let added = top_up(&mut tx, self, inv, KIT, to, character).await?;
+        bandages_back(&mut tx, inv, added).await?;
+        tx.commit().await.map_err(internal)?;
+        Ok(added)
+    }
+
     /// Learn the journey's stages from the content (START.md 5).
     pub fn with_ladder(mut self, pack: &ContentPack) -> Economy {
         self.ladder = ladder_of(pack);
@@ -388,6 +463,7 @@ impl Economy {
             if reward.kits > 0 {
                 paid.kits =
                     top_up(&mut tx, self, inv, KIT, reward.kits as u32, reference).await? as u8;
+                bandages_back(&mut tx, inv, paid.kits.into()).await?;
             }
             if reward.ammo
                 && let Some((_, weapon)) = weapon_in(&mut tx, character).await?
@@ -420,6 +496,7 @@ mod tests {
             opens,
             blocks,
             reward: Reward::default(),
+            journey: true,
         }
     }
 
@@ -455,6 +532,17 @@ mod tests {
         // No stage's fight: a trial of its own has no turn. And no ladder, no order.
         assert_eq!(waits("fishing", &[]), None);
         assert_eq!(first_comes(&[], "warden", &[]), None);
+        // A stage of another part waits for none of the journey's, nor for its own part's
+        // (START.md 5, "Stages in parts"), and holds nothing of the journey's back.
+        let valley = |trial: &str| Step {
+            journey: false,
+            ..step(trial, 0, true)
+        };
+        let ladder = [ladder.to_vec(), vec![valley("orchard"), valley("spring")]].concat();
+        let passed: Vec<String> = vec!["arrival".into()];
+        assert_eq!(first_comes(&ladder, "spring", &passed), None);
+        assert_eq!(first_comes(&ladder, "orchard", &[]), None);
+        assert_eq!(first_comes(&ladder, "gate", &passed), Some("yard"));
     }
 
     /// START.md 5: a cell opens with its stage's pass once every fought stage before it

@@ -117,11 +117,12 @@ fn a_lone_player_with_three_companions_clears_the_dungeon_over_the_protocol() {
 
     // The kill: the standard list and the coin to the one human; the steps' trials, the
     // leader's trial and the Warden's fall (SKILLS.md 4, 5).
-    assert_eq!(b.loot, ["core/iron", "frame/ash", "catalyst/basalt"]);
+    // (After the parts the bandage he gives everybody he pays: ECONOMY.md 12.2.)
+    assert_eq!(b.loot, ["core/iron", "frame/ash", "catalyst/basalt", "kit"]);
     // (Two silver, all to the one person: the owner's scale of 2026-12-24, ECONOMY.md 12;
     // the Warden dropped 30 before.)
     assert_eq!(b.coin, 2);
-    assert_eq!(o.server.loot_items, 3);
+    assert_eq!(o.server.loot_items, 4);
     // The leader fights (START.md 5: a step is not cleared for somebody who does
     // nothing): every step and the Warden's fall are its own. Which role's trial a
     // fighting leader passes with them (the leader's, the striker's, or none) is the

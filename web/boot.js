@@ -46,10 +46,10 @@ function say(text, error = false, pass = false) {
 // with `connect` would walk a visitor's client into a stranger's zone, one with `script` or
 // `travel-to` would play their character for them once they log in, and one with `cache-mb`
 // would resize their cache.
-const LINK_OPTIONS = ["third-person", "map"];
+const LINK_OPTIONS = ["third-person", "map", "land"];
 const DEV_OPTIONS = ["connect", "cert", "user", "password", "character", "register", "name", "zone",
   "build", "team", "seconds", "script", "report", "cache-mb", "vram-mb", "travel-to", "travel-after",
-  "ui-script", "air", "texture-tier", "no-scenery"];
+  "ui-script", "air", "texture-tier", "no-scenery", "start", "land-far", "land-cpu", "grown-cover", "route"];
 
 async function config() {
   try {
@@ -89,6 +89,8 @@ const tabs = [field("login.tab.log_in"), field("login.tab.new_account")];
 function tell(text, plain = false) {
   notice.textContent = text;
   notice.classList.toggle("plain", plain);
+  // With a keyboard over the page the form scrolls: what it answers is brought into sight.
+  if (text && !plain) notice.scrollIntoView({ block: "nearest" });
 }
 function form(shown, text = "", waiting = false) {
   front.hidden = !shown;
@@ -100,6 +102,16 @@ function form(shown, text = "", waiting = false) {
     canvas.focus();
   }
   fitView();
+  if (shown && !waiting) tell(text);
+}
+
+// The account that logged in here last (docs/CLIENT.md 8: the client keeps its name in this
+// browser's settings, and says it once). The login has it filled in, as the native one has;
+// a new account is another one, so that tab begins empty, until something is typed.
+let lastAccount = "";
+function remembered(name) {
+  lastAccount = name;
+  if (!account.value && !panel.classList.contains("new")) account.value = name;
 }
 
 // A new account types its password twice (there is no reset: a typo would lock it away),
@@ -112,12 +124,27 @@ function registering(on) {
 }
 tabs.forEach((tab, i) => tab.addEventListener("click", () => {
   registering(i === 1);
+  if (i === 1 && account.value === lastAccount) account.value = "";
+  else if (i === 0 && !account.value) account.value = lastAccount;
   tell("");
   (account.value ? password : account).focus();
 }));
 field("login.show_password").addEventListener("change", (e) => {
   password.type = again.type = e.target.checked ? "text" : "password";
 });
+
+// Whether the browser will ask if it may keep this password (docs/WEB.md 3.9): Chromium does,
+// of one that was typed and not filled in by itself. Its question stands over the picture's
+// top right corner, where the game says what to do, until it is answered, and a page cannot
+// take it away: so the game leaves the pointer free that once.
+function willAsk() {
+  if (coarse || !("PasswordCredential" in globalThis)) return false;
+  try {
+    return !password.matches(":autofill");
+  } catch {
+    return false;
+  }
+}
 
 panel.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -136,18 +163,23 @@ panel.addEventListener("submit", (e) => {
     tell(T("ui.login_error." + fault));
     return;
   }
-  globalThis.gmLogin = { user: account.value.trim(), password: password.value, register };
+  globalThis.gmLogin = { user: account.value.trim(), password: password.value, register, asks: willAsk() };
   // The client takes the password out of `gmLogin` once; the page keeps no copy.
   password.value = "";
   again.value = "";
   form(true, "", true);
 });
-field("login.offline").addEventListener("click", () => {
+// The walk around a bare map, for a page that cannot play the game: where it can, the
+// button is not shown (it was the one thing on a newcomer's first page that asked for
+// nothing, and it led to an empty room; docs/WEB.md 5).
+function walkOffline(on) {
   const q = new URLSearchParams(location.search);
-  q.set("offline", "1");
+  if (on) q.set("offline", "1");
+  else for (const key of ["offline", "map"]) q.delete(key);
   running = false;
   location.search = q.toString();
-});
+}
+field("login.offline").addEventListener("click", () => walkOffline(true));
 
 // What a player reads when the client has given up for a reason of the machine's (it names
 // files and devices, and is for whoever reads the console, `GM-ERROR`): one of the table's
@@ -187,6 +219,10 @@ async function start(options, build) {
       form(true, text);
       return;
     }
+    if (kind === "account") {
+      remembered(text);
+      return;
+    }
     if (kind === "login-wait") {
       form(true, "", true);
       return;
@@ -207,6 +243,11 @@ async function start(options, build) {
     }
     if (kind === "no-field") {
       keyboardFor(null);
+      return;
+    }
+    if (kind === "title") {
+      // The menu's way back from the offline walk.
+      walkOffline(false);
       return;
     }
     if (kind === "fullscreen") {
@@ -246,6 +287,9 @@ async function start(options, build) {
     // The words (docs/WORDS.md 5.3): the wasm carries none. Fetched beside it, with the
     // build's stamp, and handed over before the client starts; without them nothing is
     // started, and the page says so in its own line.
+    // The stamp, for the files the client itself fetches from the site (the content's
+    // manifest and atlas, the music's bank and streams: WEB.md 5).
+    globalThis.gmStamp = stamp || "";
     const fetched = fetch(new URL(`./assets/words.en.gmw${v}`, import.meta.url))
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`words.en.gmw: ${r.status}`))));
     const client = await import(`./gm-client-${build}.js${v}`);
@@ -273,6 +317,22 @@ addEventListener("beforeunload", (e) => {
   if (running && front.hidden && !query.has("script") && !query.has("ui-script")) e.preventDefault();
 });
 
+async function readLayout() {
+  try {
+    const layout = await navigator.keyboard.getLayoutMap();
+    globalThis.gmLayout = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((letter) => {
+      const printed = layout.get("Key" + letter) || letter;
+      return [...printed].length === 1 ? printed : letter;
+    }).join("");
+  } catch {
+    return;
+  }
+}
+if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
+  readLayout();
+  addEventListener("focus", readLayout);
+}
+
 // A phone's keyboard (docs/WEB.md 3.6). The browser shows one only for a field of its own,
 // and the canvas has text fields of the client's (a new character's name). So the client
 // says which of its fields has the keys and what it holds (`field`, `no-field`) and where
@@ -298,8 +358,28 @@ function fieldUnderFinger(x, y) {
   }
   return false;
 }
+// A finger on something beside the field, with the keyboard up (the chat's Send): its press
+// takes the focus from the box, and two things would lose its release: the picture sinking
+// back from under it, and the box taking the focus again, at which the game lets go of every
+// finger. Both wait until the finger is off and the game has drawn a frame since.
+let pressed = false;
+stage.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch" || document.activeElement !== keys) return;
+  pressed = !(e.target === canvas && fieldUnderFinger(e.offsetX, e.offsetY));
+}, true);
+for (const kind of ["pointerup", "pointercancel"]) {
+  addEventListener(kind, () => {
+    if (!pressed) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      pressed = false;
+      keyboardFor(fieldValue);
+      fitView();
+    }));
+  }, true);
+}
 function keyboardFor(value) {
   fieldValue = value;
+  if (pressed) return;
   if (value === null) {
     keys.value = "";
     if (document.activeElement === keys) keys.blur();
@@ -350,6 +430,7 @@ const isField = (el) => !!el && panel.contains(el) && el.matches("input:not([typ
 // The view as it was when a field of the game's took the keyboard.
 let whole = null;
 function fitView() {
+  if (pressed) return;
   const vv = visualViewport;
   const typing = document.activeElement === keys;
   // Upright, a phone is asked to be turned; on its side the way to fullscreen stands beside
@@ -462,7 +543,7 @@ field("turn.go").hidden = !canFill;
   const options = { hub: cfg.hub || "", "hub-cert": cfg.hub_cert_sha256 || "" };
   for (const key of LINK_OPTIONS) if (query.has(key)) options[key] = query.get(key) || "1";
   if (cfg.dev === true) for (const key of DEV_OPTIONS) if (query.has(key)) options[key] = query.get(key) || "1";
-  const scripted = options.connect || options.user || query.has("offline") || query.has("map");
+  const scripted = options.connect || options.user || query.has("offline") || query.has("map") || query.has("land");
   if (scripted) {
     // No account and no zone named: an offline walk, not the login.
     if (!options.user && !options.connect) options.hub = "";
@@ -479,6 +560,7 @@ field("turn.go").hidden = !canFill;
     return;
   }
   takesLogin = true;
+  field("login.offline").hidden = true;
   // The client starts at once, behind the form: it asks for the form when it wants it.
   await start({ ...options, "third-person": options["third-person"] || "1" }, build);
 })();

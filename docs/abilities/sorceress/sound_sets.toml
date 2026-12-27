@@ -1,0 +1,97 @@
+# The Sorceress kit's sound sets (SORCERESS-KIT.md 1 and 3), one per ability, beat by beat:
+# what `assets/content/sounds.toml` will hold for her rows' `sound` keys (A1 10.2 P5b), in the
+# terms of SORCERESS-KIT.md 0.8. Second agent of A4, 2026-12-24.
+#
+#   patch  a patch of synth.rs (today's) or of patches.toml (new)
+#   pitch  the playback step (the mixer clamps 0.25-4); "charge" = 0.340 s / the cast's seconds
+#   gain   times the distance's 1/(1 + d/256); the own body's at the listener
+#   at     where it is heard from (an anchor of SORCERESS-KIT.md 0.3)
+#   start  the tick or event it starts on
+#   stop   how it ends: "runs out" (its own length / pitch), or "Stop" (an 8 ms fade, the new
+#          mixer command of SORCERESS-KIT.md 6) on the event named
+#   layer  a second cue on the same frame
+# Lengths heard: a patch of L seconds at pitch p lasts L / p.
+
+[[set]]
+ability = "firebolt"
+beats = [
+  { beat = "cast", patch = "fire_charge", pitch = "charge: 1.674 at 64 Hz (13 ticks), 1.700 at 20 Hz (4)", gain = 0.70, at = "HEAD (own: the listener)", start = "the CAST's first tick (own: the press, predicted)", stop = "Stop at the release; Stop and fire_out (pitch 1.30, gain 0.50) if the cast is cut (2 of 1.5)" },
+  { beat = "release", patch = "fire_release", pitch = 1.15, gain = 0.80, at = "SPAWN (own: the listener)", start = "the release tick (own: the predicted Fire; others: the bolt's first sample, heard at its owner as `launch` is)", stop = "runs out (0.19 s)" },
+  { beat = "impact on a body", patch = "fire_impact", pitch = 1.10, gain = 0.85, at = "IMPACT", start = "the drawn impact (own: the drawn bolt's end; others: the zone's bolt gone within 48 u of a body)", stop = "runs out (0.26 s)", note = "it is the hit's sound: the word of the hit adds none" },
+  { beat = "impact on the world", patch = "fire_impact", pitch = 1.25, gain = 0.55, at = "IMPACT", start = "as above, on the world", stop = "runs out (0.23 s)" },
+]
+
+[[set]]
+ability = "flame_burst"
+beats = [
+  { beat = "cast", patch = "fire_charge", pitch = 1.45, gain = 0.65, at = "HEAD", start = "the CAST's first tick", stop = "Stop at the release (its loudest moment, 290 ms into the patch, falls on it; its last 32 ms are cut); Stop and fire_out (1.30, 0.50) if cut" },
+  { beat = "release", patch = "fire_release", pitch = 0.90, gain = 1.00, at = "FEET (own: the listener)", start = "the release tick (others: the area's tick, FEEL.md 3.1)", stop = "runs out (0.24 s)", layer = "dash (today's): pitch 0.80, gain 0.45, the rush of the cone (0.31 s)" },
+  { beat = "caught", patch = "fire_impact", pitch = "1.20 x (0.95 to 1.05 by the body's key)", gain = 0.60, at = "HIT", start = "the zone's word of each hit, shown at its tick", stop = "runs out", note = "at most three, the nearest" },
+]
+
+[[set]]
+ability = "parry"
+beats = [
+  { beat = "the window opens", patch = "blunt_swing", pitch = 1.60, gain = 0.30, at = "FEET (own: the listener)", start = "the press (others: the PARRY stance's first sample)", stop = "runs out (0.08 s)" },
+  { beat = "met a blow", patch = "parry", pitch = 1.00, gain = 1.00, at = "the contact", start = "own: the zone's Moment::Parried shown at its tick (AP4); others: the window closing within 0.25 s (SOUND.md 3)", stop = "runs out (0.18 s)", layer = "swing (today's, until the slash family exists): pitch 1.20, gain 0.60, the riposte" },
+  { beat = "the riposte lands", patch = "hit", pitch = 1.00, gain = 0.80, at = "HIT", start = "the zone's word of the riposte's hit", stop = "runs out", note = "today's `hit`; the slash family's `slash_hit` takes it (the Soldier's package)" },
+  { beat = "whiff", patch = "blunt_swing", pitch = 0.80, gain = 0.25, at = "FEET", start = "the window closing on nothing (its last tick)", stop = "runs out (0.17 s)" },
+]
+
+[[set]]
+ability = "haste"
+beats = [
+  { beat = "the gesture", patch = "boon_land", pitch = 1.20, gain = 0.80, at = "FEET (own: the listener)", start = "S (own: the press; others: the one-tick CAST if sampled, else Quickened's bit appearing)", stop = "runs out (0.26 s)", layer = "dash: pitch 1.35, gain 0.35, the upward rush (0.19 s)" },
+  { beat = "Quickened ends", patch = "boon_end", pitch = 1.20, gain = 0.50, at = "the body", start = "the bit cleared", stop = "runs out (0.19 s)" },
+]
+
+[[set]]
+ability = "fireball"
+beats = [
+  { beat = "cast", patch = "fire_charge", pitch = "charge: 0.837 at 64 Hz (26 ticks), 0.850 at 20 Hz (8)", gain = 0.90, at = "HEAD", start = "the CAST's first tick", stop = "Stop at the release; Stop and fire_out (1.30, 0.50) if cut" },
+  { beat = "release", patch = "fire_release", pitch = 0.75, gain = 1.00, at = "SPAWN", start = "the release tick", stop = "runs out (0.29 s)", layer = "fire_impact: pitch 1.60, gain 0.30, the crackle (0.18 s)" },
+  { beat = "travel", patch = "fire_charge", pitch = 0.55, gain = 0.45, at = "where it was let go (a voice does not follow its source today)", start = "the release tick", stop = "Stop at the burst, or runs out (0.62 s)" },
+  { beat = "impact (the burst)", patch = "fire_impact", pitch = 0.80, gain = 1.00, at = "IMPACT", start = "the burst (own: the drawn bolt's end; others: the area's tick)", stop = "runs out (0.36 s)", layer = "burst (today's): pitch 1.00, gain 0.60, the low thump (0.40 s)" },
+  { beat = "caught", patch = "fire_impact", pitch = "1.25 x (0.95 to 1.05 by the body's key)", gain = 0.50, at = "HIT", start = "each hit's word", stop = "runs out", note = "at most three, the nearest" },
+]
+
+[[set]]
+ability = "seal_of_silence"
+beats = [
+  { beat = "cast", patch = "cast", pitch = "0.300 s / the cast's seconds: 0.739 at 64 Hz, 0.750 at 20 Hz", gain = 0.35, at = "HEAD", start = "the CAST's first tick", stop = "Stop at the release; Stop and silence_land (pitch 1.60, gain 0.25) if cut" },
+  { beat = "strike", patch = "silence_land", pitch = 1.00, gain = 1.00, at = "AIM", start = "the release tick (others: the area's tick)", stop = "runs out (0.26 s)" },
+  { beat = "caught", patch = "blunt_hit", pitch = 0.80, gain = 0.50, at = "HIT", start = "each hit's word (its 5 blunt)", stop = "runs out", note = "at most three, the nearest" },
+  { beat = "Silenced ends", patch = "boon_land", pitch = 1.50, gain = 0.45, at = "the body", start = "the bit cleared", stop = "runs out (0.21 s)" },
+  { beat = "a cast refused while Silenced (own body only)", patch = "fire_out", pitch = 1.30, gain = 0.50, at = "the listener", start = "the press the prediction refuses", stop = "runs out" },
+]
+
+[[set]]
+ability = "fire_blow"
+beats = [
+  { beat = "cast", patch = "fire_charge", pitch = "charge: 3.109 at 64 Hz (7 ticks), 3.400 at 20 Hz (2)", gain = 0.35, at = "PALM_R", start = "the CAST's first tick", stop = "Stop at the release; Stop and fire_out (1.30, 0.40) if cut" },
+  { beat = "release", patch = "fire_release", pitch = 1.50, gain = 0.45, at = "PALM_R", start = "the release tick", stop = "runs out (0.15 s)" },
+  { beat = "impact on a body", patch = "fire_impact", pitch = 1.60, gain = 0.45, at = "IMPACT", start = "the drawn impact", stop = "runs out" },
+  { beat = "impact on the world", patch = "fire_impact", pitch = 1.75, gain = 0.30, at = "IMPACT", start = "the drawn impact", stop = "runs out" },
+]
+
+[[set]]
+ability = "staff"
+beats = [
+  { beat = "strike", patch = "blunt_swing", pitch = 1.15, gain = 0.70, at = "FEET (own: the listener)", start = "the strike tick (own: the predicted active_from, AP3; others: the swing sample)", stop = "runs out (0.12 s)" },
+  { beat = "hit", patch = "blunt_hit", pitch = 1.10, gain = 0.90, at = "HIT", start = "the zone's word of the hit, shown on the drawn strike", stop = "runs out (0.10 s)", note = "where the wire carries the struck body's health, as today" },
+]
+
+[[set]]
+ability = "burn"
+beats = [
+  { beat = "Burning lands", patch = "", pitch = 0, gain = 0, at = "", start = "", stop = "", note = "nothing of its own: the impact that brings it is heard" },
+  { beat = "a pulse", patch = "fire_impact", pitch = 1.70, gain = 0.25, at = "HIT (the body's centre)", start = "a word of a hit on a Burning body stamped on a pulse tick (0.7: a multiple of the zone's rate, or the tick before)", stop = "runs out (0.17 s)", note = "where the wire carries the body's health; every Burning body pulses on the same zone tick, so at most two pulses are heard in one frame, the nearest (voices2.txt)" },
+  { beat = "Burning ends", patch = "fire_out", pitch = 1.20, gain = 0.40, at = "the body", start = "the bit cleared", stop = "runs out (0.16 s)" },
+]
+
+[[set]]
+ability = "kick"
+beats = [
+  { beat = "strike (First Person's key 2)", patch = "blunt_swing", pitch = 0.95, gain = 0.60, at = "the listener", start = "the strike tick", stop = "runs out" },
+  { beat = "hit", patch = "blunt_hit", pitch = 0.95, gain = 0.85, at = "HIT", start = "the hit's word", stop = "runs out" },
+]

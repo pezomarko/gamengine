@@ -33,7 +33,9 @@ Core:
   `REST_MS` (3000). Standing regenerates ST only. Damage does not restart the rest.
 - HP is the zone's: `Player.rest_hp` gathers `rest_health·dt` while resting and adds whole
   points. No `Healed` event, so no healing threat.
-- `anim::SIT` (16) while seated: snapshots carry it, no new flag.
+- `anim::SIT` (16) while seated: snapshots carry it, no new flag. Since 2026-12-25 `anim::RISE`
+  (17) for the `STAND_MS` it gets up in; `anim::sits` is what a rule asks (both are seated). How
+  it looks: LOOK.md 13.15.
 
 Net: PROTOCOL 33. AI: `Body.seated`; a seated body's threat gets no proximity weight.
 Client: Insert and Z hold SIT; a touch button; a seated pose; the C sheet shows the
@@ -41,6 +43,99 @@ standing and resting rates.
 
 Tests: sitting and standing, the rest's delay and rates, damage keeps the rest, a stagger
 ends it, the rising lock, HP on the zone, no threat from it, the AI weight.
+
+### 2.1 A rest the party shares deepens (2026-12-26)
+
+Josip: "When player and all party members sit, the regeneration should exponentionally
+increase".
+
+- The rest of section 2 is the rest's own rate, and stays what one sitter gets while
+  somebody of the party is on its feet.
+- **Shared**: the body rests, every other person of its party in the zone rests (a
+  companion is not asked, nor one who is down or on its way out of the zone), and the body
+  neither dealt nor took damage in the last `REST_MS`. Somebody with no party is all of
+  its party. A creature has no party and no shared rest.
+- **Deep**: for the first `REST_DEEP_MS` (5 s) a shared rest gives the rest's own. From
+  then on it gives twice as much every `REST_DOUBLE_MS` (5 s), up to `REST_DEEPEST` (16)
+  times: `deep_rest(secs) = min(2^((secs - 5) / 5), 16)`, HP, ST and MP alike. Sixteen
+  times is reached 25 s into the shared rest, 28 s after sitting down.
+- One of the party getting up, or damage (a bleed's pulse too), sets the shared time back
+  to nothing: the rest goes on at its own rate (damage does not end a rest, as before) and
+  deepens again from the start.
+- Core: `Player::rest_shared` (seconds), `Player::rest` in the zone; the zone's step asks
+  each tick which parties have a person who does not rest. The mover gives ST and MP the
+  rest's own rate, which a client predicts; what the depth adds is the zone's, as HP is,
+  and a client takes it as it takes a blocked blow's stamina (a soft correction, not
+  counted). No change on the wire.
+- The sheet's line of "Health while resting" says it: "Sit for three seconds and health
+  returns, faster the longer your whole party rests."
+
+The numbers are the director's (five seconds, twice, sixteen times): Josip's word is
+"exponentially", and they are constants in `gm-core/src/sim/mod.rs`.
+
+Tests (`gm-core`, `sim::tests`): the curve; alone, the first five seconds at the rest's own
+rate and the next ten at 21.6 seconds' worth; two of a party, one standing (nothing shared
+in 20 s), then both resting, a companion and a stranger beside them not asked, and one
+getting up; a bleed takes the depth and keeps the rest.
+
+Open: members of the party in another zone are not known to this one; nothing on the HUD
+says how deep the rest is; whether a town should rest differently (Josip's tenth note) and
+what a fight between players does to it (his seventeenth).
+
+### 2.2 Friendly ground: a town rests a body on its feet (2026-12-26)
+
+Josip: "When in towns, or other friendly areas, the regeneration can happen, but linear
+and while not sitting also".
+
+- **On friendly ground** a body that does not rest (on its feet, walking, or seated for
+  less than `REST_MS`) has the rest's own rate all the same: `rest_health` and `rest_focus`
+  a second, and ST up to `rest_stamina` (the mover gives the standing rate, the zone what
+  the rest's is more). Linear: it is never deep (2.1), since the depth is of a rest. Not
+  while the body dealt or took damage in the last `REST_MS`: the Yard's fights are fights.
+- A rest on friendly ground is a rest as anywhere, and deepens as anywhere when the party
+  shares it. (The director's reading of "but linear": what is linear is what comes on
+  one's feet. If a town is to have no deep rest at all, it is one condition more.)
+- **Where it is**:
+  1. a whole zone, by its keeper's word: `ZoneConfig::friendly`, `gm-server --friendly` or
+     `--no-friendly`. Unsaid, a zone at the town's rate (`--hz 20`, `TickRate::TOWN`) is:
+     every town of today's stacks is started so, and no other zone is;
+  2. a place of any map: a `gm_area` with `friendly "1"` (`gm_bsp::Area::friendly`);
+  3. a zone of a land: `gm_friendly "1"` among its air's keys (WORLD.md 2.4).
+  No map and no land says 2 or 3 yet: they are for whoever builds a camp, an inn or a
+  village.
+- Core: `Player::friendly`, set by `Zone::set_friendly`; the server tells it once a second
+  for every person (`Run::friendly_ground`, `ZoneWorld::friendly_at`). A companion and a
+  creature are not told, and have none. On the wire nothing changed: HP is the zone's, and
+  ST and MP reach a client as the deep rest's do.
+- The sheet says it: "Mana returns while you sit; in a town also on your feet."
+
+Tests: `gm-core` (twenty seconds on one's feet, ten of them walking, give the rest's own
+rate and no depth; a bleed holds it until three seconds after its last pulse; off the
+ground nothing but stamina), `gm-bsp` (the area's key), `gm-server` (the area that says
+so).
+
+Open: nothing on the HUD says that the ground is friendly; a person is told a second late
+at most; whether the Arena's lobby or a dungeon's gate should be friendly.
+
+### 2.3 A fight between people takes the depth for five minutes (2026-12-26)
+
+Josip: "The exponential regeneratin is off when engaging in pvp and up to 5 min after last
+pvp action".
+
+- **A fight between people** is damage between two bodies that clients drive: a blow, a
+  bolt, an area's pulse or a status's pulse of one person on another (`Driver::Client` on
+  both sides; a companion, a hired copy and a creature are minds' and do not count, nor
+  does what a body does to itself). The zone keeps its tick on both
+  (`Player::pvp_at`).
+- For `PVP_REST_MS` (300,000: five minutes) after it, the rest of either does not deepen
+  (2.1): `rest_shared` stays at nothing, however long the party sits. The rest's own rate
+  (2) and friendly ground (2.2) are as they were.
+- It is the body's, not the party's: somebody who fought a person rests at the rest's own
+  rate while the others of the party, who did not, deepen.
+- Healing a person who fights is no fight between people yet (open).
+
+Test (`gm-core`): one strikes another; both sit; four minutes on neither has any depth;
+past the fifth minute both deepen; a mind's bleed on a person is no such fight.
 
 ## 3. Skills
 
@@ -72,6 +167,96 @@ Content (keys and row order stay; new rows are appended):
 
 Tests: Fury, Cleanse, Dispel, the share costs, retired rows; the arena legs re-measured.
 
+### 3.1 A held move follows the ground, on a land (2026-12-27, package K18)
+
+Found on the country's slopes (a cold review and a wall's designer, 2026-12-27): a held move
+(a `MoveSelf` that sets the body's horizontal speed every frame: the Dash, and the Charge,
+which is the Bull Rush) was turned into height by gm-core's slide. Every frame's clip against
+the ground's plane added vertical speed, which converges to the move's speed times the
+slope's tangent; once it passed 180 u/s the body left the ground, and on a face too steep to
+stand on it climbed. A newcomer Whelp dashed up the 37 degree slope beside the Narrows' wall
+and came down beyond it. Measured by the zone's mover (a land level, then a slope; a body 80
+units before its foot, the move pressed with forward held, two seconds), rise over the start:
+
+| slope | a walker | the Dash before | the Dash now | the Charge before | the Charge now |
+|---|---|---|---|---|---|
+| 20 degrees | 188 | 454 | 239 | 338 | 259 |
+| 45 degrees | 517 | 1,003 | 657 | 848 | 713 |
+| 60 degrees (a face) | 36 | 1,363 | 27 | 96 | 28 |
+
+**The rule, on a land.** The skills' numbers do not change (START.md 1).
+
+- **While a held move lasts**, no clip gives the body vertical speed beyond what the frame
+  gives without one (gravity). On a floor it stays on the ground and follows it, as a
+  walking body does, at the move's speed. A face steeper than a floor (its normal's z under
+  0.7) that the move runs into, and that would turn it upward, is a wall to it: the body
+  slides along it and does not climb it (at most 6.3 units, from 50 to 80 degrees). Off an
+  edge or over a crest it flies on level and falls.
+- **The momentum at the move's end** is the velocity the move left: the move's speed along
+  its way, and nothing upward from the ground. On level ground it carries as before: a dash
+  slides on under friction, and a jump at its end takes the jump's 270 u/s with the dash's
+  900 across. Off a ledge it flies as before. Both are pinned to the bit on level land.
+- **Speed a body cannot run never turns into height.** A body faster than 360 u/s across
+  the ground (`LIFT_SPEED`) gains no vertical speed from a clip either, on the ground or
+  landing on rising ground. 360 u/s is the speed at which the clip on the steepest floor
+  (45 degrees) reaches the 180 u/s at which gm-core lets a body leave the ground. No body
+  runs that fast: a walker at 330 u/s reaches 348 while turning. So what a held move leaves
+  is spent along the ground, not up it. The rule holds for any body that fast: a Leap that
+  lands on rising ground, and a body under Haste beyond 360. The Leap measured: the same at
+  20 and 30 degrees, 3% higher at 45 (565 against 548: on the ground no slope slows a body,
+  in the air gravity did), a quarter lower up faces (97 against 132 at 60 degrees).
+  2026-12-27 (main's 7a47b676, agility counting twice for the run): the fastest body now runs
+  at 379.5 u/s, 474 hasted, so "no body runs that fast" is false of 360. The rule holds a body
+  faster than 360 u/s and than its own run by a tenth (`TURN_OVERSHOOT`: a walker's turn takes
+  it 5 % past its run): a runner of any speed runs and jumps up a slope as every body does (up
+  37 degrees with a jump the two rose 306.2 and 306.8 units; held by 360 alone, 359.1 and 426.5,
+  where no slope slows a body). Rejected: the rule dropped for bodies on foot (a held move's
+  remainder is what it is for) and 360 raised to 521 (a number that moves with every change of
+  the run's formula).
+  2026-12-27 (review RV14, finding 6): a blow's knock over 360 u/s follows the ground on a
+  land too. A standing body knocked up a slope, nothing pressed: 500 u/s at 30 degrees goes
+  50 units and never leaves the ground (the map's path: 141 units, 19 frames in the air), 640
+  u/s goes 65 (296, 40 frames), at 45 degrees 65 (203, 39); a knock of 320 or less is the
+  same either way (30 units). The content's knocks are 320 u/s and less before the
+  multipliers; a blow's own lift (a knock's z) is kept, as it is in the speed the frame
+  starts with.
+- **Where.** On a land only: the mover takes the cure where its world says it is a land's
+  (`CollisionWorld::slide_steps_off`, which `LandWorld` answers and every wrapper passes
+  on: the zone's world and the client's prediction take the same branch, as a test shows).
+  On a map (a BSP: the Arena, the Dungeon, the Town) every move is what it was, to the bit.
+  The architect, 2026-12-27: the arena's pinned duels are the game's balance record, and the
+  land is where the order needs it closed.
+
+Rejected, by the same runs: (a) holding the velocity down on the ground alone. In the air
+the face is still climbed (1,068 to 1,178 units up 50 to 65 degrees), and what the dash
+leaves still skis up a floor (497 units at 45 degrees with nothing pressed after it, against
+170 now). (b) A step down onto the ground while the move holds (the walking body's step
+with a step down): it holds a dash down a slope to it (725 units in a second against 820,
+never in the air), so a dash down a slope or a stair is no longer what it was. It cures
+nothing more than (a) with the face rule. Cutting the speed at the move's end to the run
+speed: the dash on level ground and the dash-jump would change.
+
+**The same on maps (a proposal for Josip, not built).** Everywhere, the cure would change
+the arena's 20.6 degree ramps (the centre platform's two and the ledges' four). A dash up
+the centre ramp would rise 48.0 units instead of 112.8, with no frame in the air instead of
+three. The charge would rise 48.0 instead of 91.3, none in the air instead of seventeen. A
+dash onto the ramp at 30 degrees would rise 48.0 instead of 93.8 and end 530 units from
+where it ends now. The Dungeon's stairs, the flat floor and the platform's edge would be
+unchanged to the bit. The arena's duels would move: in the gate's first line (gm-bot's
+`arena` test, run once with the cure forced on maps, 2026-12-27), 8 of its 12 matches end
+otherwise. The totals: ironclad against blade 61:22 to 60:19; frostweaver against ironclad
+35:25 to 39:26; blade against frostweaver 19:37 to 20:36; the blades' mirror 45:50 to 49:38.
+The line's own checks still pass. As built, the line ends to the match as before the cure.
+
+Tests: `gm-land/tests/held_move.rs`. Up a walkable slope (5 to 45 degrees), the Dash and the
+Charge rise no more than a walker in the same time, plus the ground the move puts the body
+ahead times the slope, plus a step; with nothing after them, no more than their reach on
+level ground times the slope, plus a step. Up a face (50 to 80 degrees), no more than a
+step, and a move at an angle slides along it. Over a crest, no higher than the crest and a
+step. On level land, and on the arena and the Dungeon, every position recorded before the
+change is pinned to the bit. The zone and the prediction agree, frame by frame, on a land
+and on the arena.
+
 ## 4. The Essence
 
 As rebuilt on 2026-12-24 (START.md 3.2 is the contract; package J5). Until then the
@@ -94,9 +279,11 @@ Warden's until 2026-12-23, and its waking stayed there one day longer).
   bound already."
 - **Once.** A character whose Essence is awake keeps it, and its form is for good.
   Moving it into another weapon of the same form stays the smith's:
-  `ZoneEconOp::Infuse { character, fee }` for `ESSENCE_FEE` (20 silver, a plain sword's
-  forging when it was set; that forging is 2 silver since 2026-12-24 and this fee has not
-  followed: it is a constant both sides hold, ECONOMY.md 12.1) to the sink.
+  `ZoneEconOp::Infuse { character, fee }` for the content's fee, to the sink: **2 silver**
+  since 2026-12-25 (`journey.toml`, `[essence] fee`; in the pack, so the client shows what
+  the hub asks: ECONOMY.md 12.2). It was `ESSENCE_FEE`, a constant both sides held, set at
+  20 as "a plain sword's forging" and left there when that forging came down to 2; the
+  row is at that definition again, one run of the dungeon's coin.
 - **Who woke at the Warden keeps it** (decided 2026-12-24). For some hours of that day
   (from the ladder's deploy to this one) a character that felled the Warden had its
   Essence woken in the weapon it held and no `rite`. Such a character is unbound with
@@ -156,10 +343,10 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   stage no fight passes (the first blow, the rite) holds nothing back. The rooms of the
   dungeon are shut the same way (`gm_bsp::shut_rooms`), so the hub's word is the backstop.
 - **The steps are trials**: `yard` (town, encounter `yard`), `gate`, `hall`, `antechamber`,
-  `warden` (dungeon). They ask for **the player's own part** (`own` in trials.toml,
-  per mille; 0: not asked): **10 at the Yard, the Gate and the Warden; 1 at the Hall
-  and the Antechamber, which is any work at all** (decided 2026-12-24, START.md 5; the
-  measure is COMPANIONS.md 11). What a body gives itself (a kit, its own Regen) is no part;
+  `warden` (dungeon). They ask for **the player's own part** (`own` in trials.toml, per mille;
+  0: not asked): **100 at the four before the Warden and 50 at his, or `acts`: so many blows
+  landed, blows taken or heals that were needed** (decided 2026-12-25, START.md 5; the measure is
+  COMPANIONS.md 11). What a body gives itself (a kit, its own Regen) is no part;
   a party of one is measured against everybody who fought the encounter.
   The part is the candidate's own work in that fight (`Entry::work`, one measure with the
   loot's share since 2026-12-24: what it fought, what it guarded while it held the fight,
@@ -171,10 +358,12 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   whatever was aimed at it. A role trial (`warden_leader` and the three others) asks for
   its lens instead.
 - **Among people.** The part is of the candidate's own party's work, and each of a
-  party's people is asked the same number. Rejected: the part of everybody's work (two
-  friends who are not a party, each with a squad at the Warden, would thin each other,
-  and a stranger who hits hard could fail a newcomer's step); splitting the number among
-  a party's people.
+  party's people is asked his share of the number (`TrialDef::asks`: two are asked half). Rejected:
+  the part of everybody's work (two friends who are not a party, each with a squad at the Warden,
+  would thin each other, and a stranger who hits hard could fail a newcomer's step). (Until
+  2026-12-25 each was asked the whole of it, which at 1% cost nobody anything; at a tenth, with two
+  squads at one foe, an Elder who heals had the Hall in 9 of 24 and a Huntress the Gate in 15 of 24;
+  asked half, both in 24 of 24.)
 - **A stage pays once**, at the first pass of its trial (`Economy::pass_trial`: the trial's
   row and the pay in one transaction, under `journey` in the coin ledger and the item
   log): the Yard 1 silver; the Hall 2 silver, and a refill: the kits up to 3 and the shot of
@@ -187,9 +376,10 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   cell, the signature or the arena, and `TrialResult` at every verdict (PROTOCOL.md 44).
   The client draws both (CLIENT.md 4.8); the chat lines of before ("You have earned ...")
   are gone since it does (2026-12-24).
-- **Three masters.** A post named `yard#2` is another post of the encounter `yard`: its
-  clearing is judged by the trial `yard` (`gm_ai::encounter_base`). A client is never
-  sent a name with `#`.
+- **Four masters.** A post named `yard#2` is another post of the encounter `yard`: its
+  clearing is judged by the trial `yard` (`gm_ai::encounter_base`). Since 2026-12-25 a trial may
+  name its `creature` too, and then every post of that creature is its fight, whatever the map
+  calls it (`gm_ai::post_name`: `spar` is `yard#spar`). A client is never sent a name with `#`.
 - **Whose news.** `Encounter { name, state }` goes to the people of the parties on the
   encounter's ledger and to nobody else: `Engaged` when one's party first deals or takes
   a blow there (its squad's count), `Reset` or `Cleared` to those who were told, `Reset`
@@ -203,10 +393,10 @@ As rebuilt on 2026-12-24 (START.md 5 is the contract; package J4):
   still refused, it ran with `--requires warden,rite` (any one of a zone's trials opens
   it). play.sh grants its bots the pass.
 - Town: the Yard, a sparring master in a ring of sand (a slow, telegraphed, parryable
-  swing for 1; 30 HP; beaten he rests 30 s and does not strike first at who beat him,
-  START.md 5). Since 2026-12-23 at three posts, `yard`, `yard#2` and `yard#3`,
-  outside the practice ground; a fourth, encounter `spar`, stands inside it and proves
-  nothing (BUILDING.md, "The town").
+  swing). Since 2026-12-23 at three posts, `yard`, `yard#2` and `yard#3`, outside the practice
+  ground; a fourth, encounter `spar`, stands inside it (BUILDING.md, "The town"). Since
+  2026-12-25 he is a teacher at all four: he strikes nobody first, and three rounds, not his
+  health, are the pass (START.md 5, "The Sparring Master teaches").
 - **The practice ground lifts the locks and passes no step** (START.md 3.3, as built
   2026-12-24, `gm-server/src/zone/practice.rs`). Inside a `gm_area` marked `practice` a
   body may have every cell (`Worn.locked` 0 while the state lasts: nothing is earned by
@@ -230,7 +420,8 @@ and the second master (`gm-ai` `tests/ladder.rs`); the arena's refusal; the gm-a
 
 As built (the rooms as rebuilt on 2026-12-23, COMPANIONS.md 12): the shield-bearer stands in
 the gate's portal and the pack of three in the hall, leashed to it, so the steps come in their order on the walk; `antechamber` passes a
-trial and opens nothing. Venom Thorn bleeds 1 a second for 12 s, three deep; the shrine stands
+trial and opens nothing. Venom Thorn leaves Venom (MATRIX.md 8: 1 a second a dose, two at most,
+until a shrine or a person's own cleanse takes it off; since 2026-12-25); the shrine stands
 in an alcove of the antechamber out of the venomers' sight; the campfire is in the threshold, its fire drawn by
 the client as a forge's is. The arena's refusal is the zone gate the companions test proves
 (`requires`); play.sh passes its bots (`pass_bots`: the characters of the accounts it marked, HUB.md 2.1) and has `pass NAME STAGE` for standing at a stage and `rite NAME FORM` for trying a

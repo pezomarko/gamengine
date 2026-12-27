@@ -87,8 +87,8 @@ the reviews and what running it found.
   its session end without a code: the reason a player reads is the `Reject` or `Kick` text.
 - **A client that sends nothing leaves.** A QUIC connection stays alive on keep-alives alone,
   and a browser's network stack answers them whether or not the page runs. So the zone kicks
-  a session that has sent no input datagram for 10 s (`INPUT_IDLE_SECS`; a ghost waiting for
-  another zone's claim is exempt). A session that has not sent its *first* input yet has 60 s
+  a session that has sent no input datagram for two minutes (`INPUT_IDLE_SECS`; a ghost waiting for
+  another zone's claim is exempt; ten seconds until 2026-12-25, 3.3). A session that has not sent its *first* input yet has as long
   (`FIRST_INPUT_SECS`): a browser fetches the zone's map after `Welcome` and predicts nothing
   until it has it. This is the rule for a hidden tab (3.3) and equally for a frozen native
   client (a window dragged by its title bar for ten seconds on some systems, a debugger).
@@ -216,6 +216,7 @@ and are decoded on the CPU elsewhere, as on native.
 | `pollster::block_on` for the GPU device | the device is requested in a task; the frame that finds it builds the renderer |
 | the hub login blocks before the window opens | the login is awaited before the event loop starts |
 | `std::fs` for maps and the palette | `fetch` from the page's origin; a map is checked against `Welcome.map_hash` as on native |
+| a land's directory read by two threads (WORLD.md 8) | its files fetched one by one under their hashes (`assets/lands/NAME/`: `country`, or what `LANDS` names to `build-web.sh`), the threads' jobs done on the frame within 2 ms (2026-12-26, WORLD.md 8, "The land in a browser") |
 | a zone's map is loaded between two frames | the fetch takes many frames: what the zone sent after `Welcome` waits in a backlog (snapshots are dropped, they would be stale) until the map is in |
 | four loader threads, a directory with a disk cap | async fetches (at most four in flight), the Cache API with a byte cap (4) |
 | closing the connection waits up to a second for the zone's answer | `Bye` is written and the session closed behind it; nothing in a page may block |
@@ -225,9 +226,24 @@ and are decoded on the CPU elsewhere, as on native.
 
 The simulation runs in fixed ticks from an accumulator as on native, so a 60 Hz display runs
 64 Hz ticks correctly. **A hidden tab stops** (`requestAnimationFrame` is not called): the
-client sends no input, the zone holds the body still and after 10 s kicks the session (2.1).
+client sends no input, the zone holds the body still and after two minutes kicks the session (2.1).
 On becoming visible again within that time the client drops its accumulator and
 resynchronises from the next snapshot; after it, it shows the kick.
+
+**Two minutes, and what the body does meanwhile** (2026-12-25). It was ten seconds, and the
+playtester who looked something up in another tab for a quarter of a minute (12.5 s: still in;
+14.6 s: out) was back at the list of characters with a red line. The other tab is where a player of
+a browser's game looks things up and answers a message. So the zone gives a silent client whose line
+is alive two minutes; whose line is gone is still dropped after ten seconds (the transport's idle
+timeout), and the reason stays the zone's own sentence. The body is in the world all the while and
+**can be hurt, and killed, like any other**. It could not always: a body lives by its client's
+frames, so without them a dash's untouchable moment, a raised guard or a leap lasted as long as
+the silence did. After two seconds of silence the zone ends them (`Zone::quiet`, `QUIET_SECS`): the
+body lets go of what it was doing, comes down to its ground and stands. What was done to it, a
+venom, a chill, stays and waits for its frames. Rejected: a line kept alive by the page from a
+worker (it would send frames of a player who is not there, and the body of one who closed his
+laptop would stand for good), and a body nobody can hurt while its page is hidden (a way out of
+every fight).
 
 ### 3.4 Keys the browser keeps for itself
 
@@ -355,6 +371,10 @@ up covered the fields, so he typed blind. Two things, both in the page:
   box's (a character the field did not take: a space in a name, a letter in an amount) the
   box takes the field's, unless a composition is under way. `no-field` empties the box and
   lets the keyboard go. A mouse never focuses the box: the canvas keeps its keyboard.
+  A finger on anything beside the field (2026-12-25, the chat's Send) takes the focus from
+  the box by its press; until it is off, and for two frames after, the page moves neither the
+  view nor the focus. (Either lost its release: the button sank from under the finger, or the
+  canvas lost the focus, at which the client lets go of every finger.)
 - **The view.** The stage holds a `#view`, and everything is placed in that. When the
   visual viewport is shorter than the window (a keyboard up) the page sizes the view to it
   (`visualViewport` resize and scroll, `fitView`), and the form, centred in the view with
@@ -448,6 +468,48 @@ What it found, beside the bar (3.7) and the keyboard (3.6), and what stands now:
 
 Not seen by an emulation, and tried on no real phone: the camera's hole, a real keyboard's
 height, an iPhone.
+
+### 3.9 The page as somebody new played it (2026-12-25)
+
+Somebody who had never seen the game played this page, at a desk and then on a phone's frame with
+fingers alone (the campaign's `PLAY-C.md`). What of it was the page's or the phone's frame, and
+what stands now:
+
+- **Two boxes over each other on the way in.** The client told the page "Loading the game..."
+  while the zone's map came, and the page's line lay over the canvas's own "Entering the Town..."
+  and its Cancel. The page says it only when no screen of the client's does (a travel between
+  zones, a link straight into one).
+- **The form was empty on a second visit**, though the browser's `gamengine.settings` held the
+  account's name. The client says it once, with the first asking for the form
+  (`gmStatus("account", NAME)`), and the page fills it in with the cursor in the password, as the
+  native login does. *New account* empties a name that was filled in and *Log in* brings it back.
+- **A second window** is told what is so, and can take the character over: CLIENT.md 4.2.
+- **A refusal lay under the button.** In the low form the line had a row of its own between the
+  fields and the button, which moved from the right column to the left to make room, and with a
+  keyboard over the page the row had no height (`min-height: 0` in a grid that may not grow), so
+  the red words were half behind it. The line takes the last line's place under the button, which
+  stays where the finger pressed it; every row is as high as what is in it; and the words are
+  scrolled into what the keyboard leaves.
+- **"Walk around offline" was a trap**: one of three buttons on the first page, the one that asked
+  for nothing, and it led into a bare test room with no way back. It is on the page only where the
+  page cannot play the game (no game server set up, a browser without WebTransport), and the menu
+  of the offline walk has **Back to the title**. A link with `?offline=1` works as ever.
+- **Upright, the page did not say what game it is**: the wordmark and the pitch were left out of
+  every narrow frame. They stand over the window where the frame is 600 pixels high or more,
+  which is how a link sent to a phone is opened.
+- **The browser's "Save password?"** opens over the picture's top right corner a second or two after
+  the login, which is the stage's card in the game, and stays there through every click and key
+  until it is answered (Chromium 150, a real window; the page can neither close it nor know of it).
+  At the characters the pointer is free to answer it; who pressed Play first had the pointer taken by
+  the game and could not. So the form says whether the browser is about to ask (Chromium, a
+  password typed and not filled in by itself: `gmLogin.asks`), and the game then leaves the pointer
+  free on that one entry: the first click on the picture takes it, as after an Escape, and the lesson
+  for a free pointer ("Click once, then move the mouse to look around.") says so to a newcomer.
+- **On a small tablet** (1024 by 768 at 2) the screens before the game were drawn at the ratio's 2, their
+  small print 9 CSS pixels high over a frame half empty. They are drawn one larger where every panel
+  of theirs fits at it (`ui::front_scale`: 640 by 360 dots), which is a tablet's frame and no phone's.
+- On the phone's frame: MODES.md 5.6 (Menu and Sit), LOOK.md 3.7 (a few names), CLIENT.md 4.3
+  (what a thing does, when it is pressed).
 
 ## 4. The model cache without a filesystem
 
@@ -546,6 +608,30 @@ was built, and nothing was drawn until the last had come; now the first frame wa
 5.5 KB. A page served without the tiles' files draws the town whole in its average
 colours and lightmaps, and says in the log which files did not come.
 
+### 4.2 The music's bank (2026-12-25, MUSIC.md 15)
+
+The music's bank (`assets/music/music.gmb`, 1,950,828 bytes) and its streams
+(`assets/built/music/<name>.gms`: eleven, 9,545 bytes, since 2026-12-26; nine, 6,885,
+until then) are fetched once, by every client, **behind a
+first session's files**: not before the event loop with the map and the content, but on the
+first frame in a zone after the person's gesture has made the sound's context (5 of
+SOUND.md), when the map, its tiles' first frames and the content are in; never while "No
+music" is ticked. On the front screens a browser asks only its own cache for them (a
+cache-only request, `only-if-cached`, that never goes to the network: decided 2026-12-25 on
+review RA4's S4), so the title's piece plays on every visit after the first and a first
+visit's front screens are silent. They are fetched under the build's stamp (5), and a fetch
+that fails is asked again after 2, 4, 8, 16 and 32 s (a file the site does not have, a 404,
+is not). The music is silent until they have come, and then the place's piece begins at its
+first tick. They become the browser's own audio buffers (the bank's 975,189 samples as `f32`,
+3,900,756 bytes). The 1,950,828 bytes fetched are let go, and so, once the buffers are made,
+are the bank's 16-bit samples (1,950,378 bytes; since 2026-12-25, package M3: until then they
+stayed in the wasm's memory beside the buffers): the ledger that takes voices reads only
+what was measured of each note when the bank was read (its rate, length, loop and levels:
+MUSIC.md 6.3), and `Bank::let_go_samples` keeps that. The transport's brotli is what packs
+them. `scripts/build-web.sh`
+copies them to the site; a site that does not have them plays without music and says so
+once in the log (`music: none`).
+
 ## 5. The page
 
 `index.html` holds a stage with a canvas (`role="application"`, labelled with the game's
@@ -558,7 +644,8 @@ string, leaves the options in `globalThis.gmOptions` and imports the build; the 
 reports to the page through `globalThis.gmStatus(kind, text)` (`status`, `error`, `ended`,
 `stats`, `done`, since Phase 10 `login`, `login-wait`, `screen` and `say`, and since 3.6 `field` and
 `no-field`, the text field of the canvas that has the keys, and since 3.7 `fullscreen`); and what the client leaves for
-the page (`globalThis.gmFields`) and the page for the client (`gmLogin`, `gmTyped`).
+the page (`globalThis.gmFields`) and the page for the client (`gmLogin`, `gmTyped`, and since
+2026-12-26 `gmLayout`: the 26 letters printed on the places `KeyA` to `KeyZ`, MODES.md 13).
 
 **The page is the title and the login of the game, the same picture in HTML** (mockup 01,
 2026-12-24): the wordmark and the pitch on the left over the shaded scene, the window on
@@ -586,7 +673,10 @@ in `scripts/build-web.sh`:
   page names and the absence of any other sentence.
 - **Its ids** are the native login's (CLIENT.md 4.1): `login.tab.log_in`,
   `login.tab.new_account`, `login.account`, `login.password`, `login.password_again`,
-  `login.show_password`, `login.submit`, and `login.offline` for the walk without a server.
+  `login.show_password`, `login.submit`, and `login.offline` for the walk without a server
+  (2026-12-25: hidden wherever the page can play the game; the walk's menu leads back to the
+  form, `gmStatus("title")`, and the walk, before the title scene's gate as natively, says what
+  it is: CLIENT.md 2).
   `scripts/web-run.mjs --login` fills the form by them.
 
 **What went wrong is said in the table's words**, on a paper card, and is of two kinds
@@ -605,7 +695,7 @@ name, a short password, two passwords that differ): the browser's own bubbles ar
 worded it.
 
 **The fullscreen control keeps off the game's corner hint** (2026-12-24: it stood on it,
-bottom right). With a mouse it is a button beside "Walk around offline", in the corner of
+bottom right). With a mouse it is a button in the corner of
 the title, and goes with the form: in the game the Esc menu has Fullscreen (3.7), and every
 edge of the frame is the HUD's. Under a finger it is the strip beside the picture until
 fullscreen is on (3.7). A refusal of the browser's ("This browser refused fullscreen.")
@@ -615,7 +705,8 @@ goes by itself after five seconds.
 remember what goes into it. The client starts at once, behind the form, and says when it
 wants it: `login` shows the form with the text as its notice (the hub's last refusal, in
 words); `login-wait` switches it off while the hub is asked; `screen` hides it, because the
-canvas has a screen of its own (the characters, a new character, the game). On submit the
+canvas has a screen of its own (the characters, a new character, the game); `account` says, once,
+whose name to fill in (3.9); and `title` is the offline walk's way back to the form. On submit the
 page leaves `{ user, password, register }` in `globalThis.gmLogin` and empties its password
 field; the client takes the object on its next frame and deletes it. A client that died
 takes no login: the form goes with the error. Everything after the login is drawn on the
@@ -629,7 +720,8 @@ site whose `config.json` says `"dev": true`** a link may also carry the rest of 
 flags: `connect=https://host:port&cert=<hex>` (a zone directly, without a hub), a login
 (`user`, `password`, `character`, `register`, `zone`), `name`, `build`, `team`, `seconds`, `report`
 (a line of statistics a second), `script=fight` (a scripted player: it walks at the nearest
-enemy and attacks, side-stepping a wall it stands against), `travel-to` / `travel-after`, `cache-mb`, `vram-mb`, and `ui-script` (the
+enemy and attacks, side-stepping a wall it stands against, twice as long each time a step led
+back to it: until 2026-12-26 it went to and fro behind its own base's wall, 1 night in 60), `travel-to` / `travel-after`, `cache-mb`, `vram-mb`, and `ui-script` (the
 text of a script that clicks through the screens, CLIENT.md 9). On a real site a
 link with `connect` would walk a visitor's client into a stranger's zone, one with `script`
 or `travel-to` would play their character for them once they log in, one with `cache-mb`
@@ -646,9 +738,14 @@ email and character, the mouse, the size of text; never a password.
 
 **A new build reaches every browser** (2026-10-06): `scripts/build-web.sh` writes the
 build's stamp (twelve hex digits of the wasm's, the glue's, the loader's, the page's, the
-words' and the faces' hash) on the page's `<script src="boot.js?v=...">` and on its two
-faces' URLs, and `boot.js` carries it to the module it imports, to the wasm it hands `init`
-(`module_or_path`) and to the words it fetches. A browser revalidates the page itself
+words', the faces', and since 2026-12-25 the content's manifest and atlas's and the music's
+bank and streams' hash) on the page's `<script src="boot.js?v=...">` and on its two faces'
+URLs, and `boot.js` carries it to the module it imports, to the wasm it hands `init`
+(`module_or_path`) and to the words it fetches, and leaves it in `globalThis.gmStamp` for the
+files the client fetches itself under it (`web::stamped`): the content's `manifest.gmc` and
+`ui.gma` (a cached manifest of another format is refused, and a fight is drawn without an
+effect: review of pull request 237) and the music's bank and streams (review RA4's S6).
+Those that carry a hash of their own keep it instead (the zone's map, the tiles, the props). A browser revalidates the page itself
 on every visit; the files under it are cached by heuristics (a file not changed in three
 days is kept for hours) and would otherwise be an old client against a new zone, which is
 `Reject("This page is out of date. Reload it to play.")` and a ticket spent for nothing
@@ -700,13 +797,21 @@ scene changes with the art, and a `.lit` of another build stopped the page).
    running the page with `script=fight` for 40 s, once per build. Passes when the build drew
    through the API it is for, the zone saw a WebTransport session, the client counted at
    least 55 snapshots a second, had no more unexplained corrections than the netcode budget
-   allows, dealt and took damage (the zone's "session at leave" line), stayed inside `[net]`
+   allows, dealt and took damage (the zone's "session at leave" line; with neither, the gate says
+   MET NOBODY and where the fighter stood), stayed inside `[net]`
    in both directions as the zone's QUIC statistics count UDP bytes, inside the memory and
    first-frame budgets, and held the frame rate. `--software` runs Chromium on SwiftShader
    (what CI has) and reports the frame rate without gating it. (Chrome 159 gives WebGL2 on
    SwiftShader only when asked: `--enable-unsafe-swiftshader`, passed by `web-run.mjs` since
    2026-12-23. A player's Chrome 159 without a usable GPU has no WebGL2, and the page tells
    them so.)
+4d. `--browser` also opens the country's Gateway offline on each build (WORLD.md 8, "The
+   land in a browser"; review RV7, finding 8: nothing held that path) and runs the body 100 m
+   north: it passes when the build drew through its API, the first frame with the land under
+   the body came within `max_first_frame_ms` (measured 703 and 806 ms on the integrated GPU,
+   758 and 806 on SwiftShader, 2026-12-27), no tile was left out of the world, no land's file
+   failed to come and the run ended where it was sent. About 35 s for both builds;
+   `LAND_ONLY=1` runs these pages alone. The site must carry `country` (`build-web.sh` does).
 5. `--browser --hub` (needs `GM_TEST_DATABASE_URL`): a hub with a web listener, a town of 48
    bots wearing uploaded avatars and an arena, the browser logging in through the page's
    `config.json` with a 16 MiB cache against 20.0 MB of models (18.3 before the ceiling of
@@ -723,10 +828,10 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 
 | What | Budget | Measured |
 |---|---|---|
-| `gm-client-webgpu_bg.wasm` | 1 MiB; 2 MiB from Phase 14 (below); **3 MiB from 2026-12-24** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1) |
-| the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24** | 298,756 bytes |
+| `gm-client-webgpu_bg.wasm` | 1 MiB; 2 MiB from Phase 14 (below); **3 MiB from 2026-12-24** (below); **3.25 MiB from 2026-12-27** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1); 3,146,913 on 2026-12-27 |
+| the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24**; **1.0625 MiB from 2026-12-27** (below) | 298,756 bytes then; 1,053,413 on 2026-12-27 |
 | `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below); **5 MiB from 2026-12-25** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI) |
-| the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23**; **1.5 MiB from 2026-12-25** | 871,977 bytes |
+| the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23**; **1.5 MiB from 2026-12-25**; **1.625 MiB from 2026-12-27** (below) | 871,977 bytes then; 1,585,677 on 2026-12-27 |
 | JavaScript: glue + loader + page | 176 KiB; **256 KiB from 2026-12-23** | 111 KB (WebGPU), 166 KB (WebGL2), uncompressed |
 | navigation to the first frame, loopback | 3 s | 142–192 ms (WebGPU), 258–292 ms (WebGL2) |
 | wasm linear memory, 8v8 arena | 64 MiB | 3.3 MiB (WebGPU), 4.5 MiB (WebGL2) |
@@ -777,6 +882,40 @@ once, to **4 MiB**, **1.25 MiB** and **256 KiB**, with the native client's cap (
 the WebGPU caps stay (1,471,360 of 2,097,152, 492,324 packed of 786,432). Every client pull
 request reports what it adds to both builds. The art a browser streams is not in these
 numbers: `budgets.toml [art]`, CONTENT.md 4.
+
+**The WebGPU build's raw line, moved by 256 KiB (2026-12-27).** The same day the WebGPU
+build stood at 3,138,879 of 3,145,728 with the journey on land in the client (stages in
+parts, a gate that opens by the journey, a place that says its name, a person who speaks:
+what the valley needs before it takes over the start of the game). The far faces of rock
+(the land's shader and a relief texture a tile, so that the mountains that close the world
+read as rock from afar: +4,916 bytes) put the run's merged tree at 3,146,913, 1,185 over.
+Nothing cheap is left to cut, and a fire seen by day and falling water are still to come.
+Josip's architect, under his delegation and by the day's rule (a line crossed by a run's
+merged tree, with nothing cheap to cut, moves once in that run: a packed line by 131,072
+bytes, a raw line by 262,144), moved the raw line to **3,407,872** (3.25 MiB). The WebGPU
+packed line stays (1,035,041 of 1,048,576), and both WebGL2 lines (5,110,433 of 5,242,880;
+1,593,497 packed of 1,703,936). Rejected: holding the far faces back (the valley is the
+zone ordered finished, and its walls were its worst look); a larger raise once.
+
+**The WebGPU build's packed line, moved by 64 KiB (2026-12-27).** Main 0705b5ca measured
+1,045,379 packed bytes, 3,197 under the megabyte; the hands that close round what they hold
+(MODELS.md 9.2: the fingers' bones, their solver, the measuring of a body's hands) add 8,034
+packed and 23,103 raw. The line is **1,114,112** (1.0625 MiB). First tried: a plain list for
+the solved hands in place of a hash map, 8,500 raw bytes and 675 packed.
+
+**The WebGL2 build's packed line, moved by 128 KiB (2026-12-27).** Since the raise below the
+land came to both browser builds for good (drawn, walked, played online, its waiting said to
+the player), and the packed WebGL2 build stood at 1,561,480 of 1,572,864 on main e707df16,
+then 1,565,826 with a browser's waiting made honest. The effects drawn by recipes, held back
+since 2026-12-25 and counted in that raise at +20,821, measure +18,374 packed today: the
+merged tree is 1,585,677, 12,813 over. Nothing cheap is left to cut (the browser diet below
+took what no browser player reaches), and the journey on land in the client is still to
+come. Josip's architect, under his delegation and by the rule written down that morning (a
+packed line crossed by a run's merged tree, with nothing cheap to cut, moves by 131,072 bytes
+in that run and no further), moved the line to **1,703,936** (1.625 MiB). The raw WebGL2 line
+(5,085,092 of 5,242,880) and both WebGPU lines (3,112,624 of 3,145,728; 1,024,266 packed of
+1,048,576) stay. Rejected: holding the recipes back again (the abilities' work is handed
+over that day and builds on them); a larger raise once (a line that is far away is no line).
 
 **The WebGL2 build, raised again (2026-12-25).** Main measured 4,050,148 bytes for WebGL2
 (1,256,588 packed) on 9f4b85e5: 144,156 and 54,132 under its lines. The music's player

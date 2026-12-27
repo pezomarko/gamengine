@@ -1,4 +1,4 @@
-//! Skinned characters (MODELS.md 9): one draw call each, one atlas each, 24 skinning matrices
+//! Skinned characters (MODELS.md 9): one draw call each, one atlas each, 54 skinning matrices
 //! in a uniform block picked by a dynamic offset. Models and the mannequins share everything
 //! but their buffers and texture.
 
@@ -6,7 +6,10 @@ use glam::{Mat4, Vec3};
 use gm_model::etc;
 use gm_model::format::TextureFormat;
 use gm_model::format::{Vertex, bc1_level_bytes, mip_count, quantize_vertices, texture_bytes};
+use gm_model::grip::Hull;
+use gm_model::hand::Hands;
 use gm_model::mannequin::MeshData;
+use gm_model::rest::Fit;
 use gm_model::{BONES, Model, Pose, bc1, skin_matrices};
 
 use crate::render::{DEPTH_FORMAT, Gpu};
@@ -27,8 +30,8 @@ pub struct CharacterDraw {
     /// the wearer's), which goes to bone 0 of the block; the other bones are unused.
     pub attach: Option<Mat4>,
     /// The standard bones whose part of the body is not drawn (LOOK.md 6.6): what a worn
-    /// armour's overlay covers, a bit per bone; a triangle whose first vertex belongs
-    /// mostly to one of them is left out.
+    /// armour's overlay covers, a bit per bone of the body (a finger goes with its hand); a
+    /// triangle whose first vertex belongs mostly to one of them is left out.
     pub hide: u32,
     /// How much of it is drawn before a near eye.
     pub veil: Veil,
@@ -57,9 +60,26 @@ impl Veil {
 #[derive(Clone, Copy, Debug)]
 pub struct ModelInfo {
     pub pivots: [Vec3; BONES],
-    pub mask: u32,
+    pub mask: u64,
     pub triangles: u32,
     pub gpu_bytes: usize,
+    /// How it sits on the ground (LOOK.md 13.15): a body's, `None` for a thing.
+    pub fit: Option<Fit>,
+    /// Its hands' measures (MODELS.md 9.2): a body's, `None` for a thing.
+    pub hands: Option<Hands>,
+    /// The least and the greatest corner of its box.
+    pub reach: (Vec3, Vec3),
+    /// How far its trunk stands out of its skeleton (LOOK.md 6.3): a broad body holds what
+    /// it carries further out.
+    pub hull: Hull,
+}
+
+/// The corners of the box round `places`.
+fn box_of(places: impl Iterator<Item = Vec3>) -> (Vec3, Vec3) {
+    places.fold(
+        (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+        |(lo, hi), p| (lo.min(p), hi.max(p)),
+    )
 }
 
 impl ModelInfo {
@@ -93,10 +113,10 @@ struct Block {
 
 const BLOCK_BYTES: u64 = std::mem::size_of::<Block>() as u64;
 
-/// After `render::GLOBALS_WGSL`.
+/// After `render::GLOBALS_WGSL`; `BONES` in it is the rig's (`shader`).
 const SHADER: &str = r#"
 struct Character {
-    bones: array<mat4x4<f32>, 24>,
+    bones: array<mat4x4<f32>, BONES>,
     scale: vec4<f32>,
     tint: vec4<f32>,
     light: vec4<f32>,
@@ -150,7 +170,9 @@ struct VsOut {
     out.shade = shade;
     out.fog = fog_at(world.xyz, globals.eye.xyz, globals.params.y);
     let hide = u32(character.scale.w);
-    out.hidden = (hide >> in.joints.x) & 1u;
+    // (A finger is its hand's: 24 to 38 the left's, 39 to 53 the right's.)
+    let part = select(in.joints.x, select(8u, 12u, in.joints.x >= 39u), in.joints.x >= 24u);
+    out.hidden = (hide >> part) & 1u;
     out.veil = vec2<f32>(character.tint.w, character.light.w);
     return out;
 }
@@ -173,6 +195,12 @@ fn sieve(pixel: vec2<f32>) -> f32 {
     return vec4<f32>(mix(albedo.rgb * in.shade, globals.fog_color.rgb, in.fog), 1.0);
 }
 "#;
+
+/// The whole source, the rig's bones counted in.
+fn shader() -> String {
+    let body = SHADER.replace("BONES", &BONES.to_string());
+    format!("{}{body}", crate::render::GLOBALS_WGSL)
+}
 
 pub struct Characters {
     pipeline: wgpu::RenderPipeline,
@@ -225,6 +253,83 @@ fn block_buffer(
     (buf, bind)
 }
 
+/// The two pipelines of the bodies, made for the depth of the world that is drawn
+/// (`render::Depth::of_world`): with the characters, and again when that depth turns
+/// (`Characters::set_depth`).
+fn pipelines(
+    gpu: &Gpu,
+    color_format: wgpu::TextureFormat,
+    globals_layout: &wgpu::BindGroupLayout,
+    block_layout: &wgpu::BindGroupLayout,
+    texture_layout: &wgpu::BindGroupLayout,
+) -> [wgpu::RenderPipeline; 2] {
+    let device = &gpu.device;
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("characters"),
+        source: wgpu::ShaderSource::Wgsl(shader().into()),
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("characters"),
+        bind_group_layouts: &[
+            Some(globals_layout),
+            Some(block_layout),
+            Some(texture_layout),
+        ],
+        immediate_size: 0,
+    });
+    let pipeline = |cull: Option<wgpu::Face>, label: &str| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![
+                        0 => Snorm16x4, 1 => Snorm8x4, 2 => Unorm16x2, 3 => Uint8x4, 4 => Unorm8x4
+                    ],
+                })],
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                strip_index_format: None,
+                front_face: wgpu::FrontFace::Ccw,
+                cull_mode: cull,
+                unclipped_depth: false,
+                polygon_mode: wgpu::PolygonMode::Fill,
+                conservative: false,
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(crate::render::Depth::of_world().nearer()),
+                stencil: wgpu::StencilState::default(),
+                bias: wgpu::DepthBiasState::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: color_format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
+    };
+    [
+        pipeline(Some(wgpu::Face::Back), "characters"),
+        pipeline(None, "characters two-sided"),
+    ]
+}
+
 impl Characters {
     pub fn new(
         gpu: &Gpu,
@@ -232,12 +337,6 @@ impl Characters {
         globals_layout: &wgpu::BindGroupLayout,
     ) -> Characters {
         let device = &gpu.device;
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("characters"),
-            source: wgpu::ShaderSource::Wgsl(
-                format!("{}{SHADER}", crate::render::GLOBALS_WGSL).into(),
-            ),
-        });
         let block_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("character block"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -272,62 +371,13 @@ impl Characters {
                 },
             ],
         });
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("characters"),
-            bind_group_layouts: &[
-                Some(globals_layout),
-                Some(&block_layout),
-                Some(&texture_layout),
-            ],
-            immediate_size: 0,
-        });
-        let pipeline = |cull: Option<wgpu::Face>, label: &str| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_main"),
-                    compilation_options: Default::default(),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<Vertex>() as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![
-                            0 => Snorm16x4, 1 => Snorm8x4, 2 => Unorm16x2, 3 => Uint8x4, 4 => Unorm8x4
-                        ],
-                    })],
-                },
-                primitive: wgpu::PrimitiveState {
-                    topology: wgpu::PrimitiveTopology::TriangleList,
-                    strip_index_format: None,
-                    front_face: wgpu::FrontFace::Ccw,
-                    cull_mode: cull,
-                    unclipped_depth: false,
-                    polygon_mode: wgpu::PolygonMode::Fill,
-                    conservative: false,
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH_FORMAT,
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(crate::render::Depth::of_world().nearer()),
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
-                multisample: wgpu::MultisampleState::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some("fs_main"),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: color_format,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
+        let [pipeline, pipeline_two_sided] = pipelines(
+            gpu,
+            color_format,
+            globals_layout,
+            &block_layout,
+            &texture_layout,
+        );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("character atlas"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -347,8 +397,8 @@ impl Characters {
         let capacity = 64;
         let (blocks, blocks_bind) = block_buffer(device, &block_layout, stride, capacity);
         Characters {
-            pipeline: pipeline(Some(wgpu::Face::Back), "characters"),
-            pipeline_two_sided: pipeline(None, "characters two-sided"),
+            pipeline,
+            pipeline_two_sided,
             block_layout,
             texture_layout,
             sampler,
@@ -365,6 +415,23 @@ impl Characters {
             drawn: 0,
             triangles: 0,
         }
+    }
+
+    /// The world's depth turned (a land in a map's place, or back: `Renderer::set_depth`):
+    /// the pipelines are made again for it. The models stay as they are.
+    pub fn set_depth(
+        &mut self,
+        gpu: &Gpu,
+        color_format: wgpu::TextureFormat,
+        globals_layout: &wgpu::BindGroupLayout,
+    ) {
+        [self.pipeline, self.pipeline_two_sided] = pipelines(
+            gpu,
+            color_format,
+            globals_layout,
+            &self.block_layout,
+            &self.texture_layout,
+        );
     }
 
     fn insert(&mut self, model: GpuModel) -> usize {
@@ -507,6 +574,10 @@ impl Characters {
                 mask: model.bone_mask,
                 triangles: model.triangles() as u32,
                 gpu_bytes: model_gpu_bytes(model, gpu.uploads(model.texture_format)),
+                fit: (!model.is_prop() && !model.is_overlay()).then(|| Fit::of_model(model)),
+                hands: (!model.is_prop() && !model.is_overlay()).then(|| Hands::of_model(model)),
+                reach: box_of((0..model.vertices.len()).map(|i| model.position(i))),
+                hull: Hull::of_model(model),
             },
         };
         self.insert(gpu_model)
@@ -625,6 +696,12 @@ impl Characters {
                 gpu_bytes: vertices.len() * std::mem::size_of::<Vertex>()
                     + indices.len() * 2
                     + texture_bytes,
+                fit: Some(Fit::of_mesh(mesh.pivots, mesh.bone_mask, || mesh.weighed())),
+                hands: Some(Hands::of_mesh(&mesh.pivots, mesh.bone_mask, || {
+                    mesh.weighed()
+                })),
+                reach: box_of(mesh.positions.iter().copied()),
+                hull: Hull::of_mesh(&mesh.pivots, mesh.weighed()),
             },
         };
         self.insert(gpu_model)

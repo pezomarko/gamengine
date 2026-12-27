@@ -20,6 +20,7 @@ use thiserror::Error;
 use gm_bsp::Entity;
 
 use crate::file::TileData;
+use crate::gate::{Gate, gates_in};
 use crate::ground::{Ground, GroundError};
 use crate::piece::{Piece, PieceContact};
 use crate::regions::{InZone, Water, WaterAt, Zone, water_at, zone_at};
@@ -78,6 +79,32 @@ pub struct LandWorld {
     zones: Vec<Zone>,
     waters: Vec<Water>,
     places: Vec<Entity>,
+    /// The gates among the places (`crate::gate`), read once with them.
+    gates: Vec<Gate>,
+}
+
+/// A solid checked and its planes made, once (docs/WORLD.md 8, "The land in a browser"): a
+/// browser's client has no thread to make its world on, so it prepares a tile's solids when
+/// the tile comes, a tile at a time, and makes its world of them (`LandWorld::from_prepared`)
+/// within part of one frame; making the planes was nine tenths of making a world (4.0 of
+/// 4.4 ms for the 29 tiles about the valley's Gateway, natively, 2026-12-26).
+#[derive(Clone, Debug)]
+pub struct Prepared {
+    solid: Solid,
+    brush: Brush,
+}
+
+impl Prepared {
+    /// `solid` checked as a world checks it, and its planes made.
+    pub fn of(solid: Solid) -> Result<Prepared, SolidError> {
+        solid.check()?;
+        let brush = solid.brush();
+        Ok(Prepared { solid, brush })
+    }
+
+    pub fn solid(&self) -> &Solid {
+        &self.solid
+    }
 }
 
 /// The first stop a sweep meets: sooner by where the sweep stops, not by where it enters, as
@@ -113,7 +140,7 @@ impl LandWorld {
     pub fn with(
         ground: Ground,
         mut solids: Vec<Solid>,
-        mut pieces: Vec<Piece>,
+        pieces: Vec<Piece>,
     ) -> Result<LandWorld, WorldError> {
         for (index, s) in solids.iter().enumerate() {
             s.check()
@@ -122,6 +149,16 @@ impl LandWorld {
         solids.sort();
         solids.dedup();
         let brushes: Vec<Brush> = solids.iter().map(Solid::brush).collect();
+        LandWorld::assembled(ground, solids, brushes, pieces)
+    }
+
+    /// The world of solids sorted and each once, their brushes in their order, and pieces.
+    fn assembled(
+        ground: Ground,
+        solids: Vec<Solid>,
+        brushes: Vec<Brush>,
+        mut pieces: Vec<Piece>,
+    ) -> Result<LandWorld, WorldError> {
         let grid = Grid::new(&brushes);
         pieces.sort_by(|a, b| a.name.cmp(&b.name));
         if let Some(w) = pieces.windows(2).find(|w| w[0].name == w[1].name) {
@@ -146,6 +183,7 @@ impl LandWorld {
             zones: Vec::new(),
             waters: Vec::new(),
             places: Vec::new(),
+            gates: Vec::new(),
         })
     }
 
@@ -161,13 +199,53 @@ impl LandWorld {
             tiles.push(tile);
         }
         let ground = Ground::new(tiles)?;
-        let mut world = LandWorld::with(ground, solids, parts.pieces)?;
+        let world = LandWorld::with(ground, solids, parts.pieces)?;
+        Ok(world.told(kinds, parts.zones, parts.waters, parts.places))
+    }
+
+    /// The world of `parts` whose solids were made ready a tile at a time (`Prepared`):
+    /// the tiles of `parts` give their ground and their kinds (their solids are not read),
+    /// `solids` every one of their solids, prepared; a solid given twice is one. It is the
+    /// world `from_parts` makes of the same tiles and solids, to the plane (a test holds
+    /// it): only where the planes are made differs (docs/WORLD.md 8, "The land in a
+    /// browser").
+    pub fn from_prepared(parts: Parts, mut solids: Vec<Prepared>) -> Result<LandWorld, WorldError> {
+        let mut kinds = Vec::new();
+        let mut tiles = Vec::new();
+        for (tile, data) in parts.tiles {
+            kinds.push((tile.at(), data.kinds));
+            tiles.push(tile);
+        }
+        let ground = Ground::new(tiles)?;
+        solids.sort_by(|a, b| a.solid.cmp(&b.solid));
+        solids.dedup_by(|a, b| a.solid == b.solid);
+        let (solids, brushes): (Vec<Solid>, Vec<Brush>) =
+            solids.into_iter().map(|p| (p.solid, p.brush)).unzip();
+        let world = LandWorld::assembled(ground, solids, brushes, parts.pieces)?;
+        Ok(world.told(kinds, parts.zones, parts.waters, parts.places))
+    }
+
+    /// The same world told its tiles' kinds (by tile), its zones, water and places.
+    fn told(
+        mut self,
+        mut kinds: Vec<([i32; 2], Vec<u8>)>,
+        zones: Vec<Zone>,
+        waters: Vec<Water>,
+        places: Vec<Entity>,
+    ) -> LandWorld {
         kinds.sort_by_key(|(at, _)| (at[1], at[0]));
-        world.kinds = kinds.into_iter().map(|(_, k)| k).collect();
-        world.zones = parts.zones;
-        world.waters = parts.waters;
-        world.places = parts.places;
-        Ok(world)
+        self.kinds = kinds.into_iter().map(|(_, k)| k).collect();
+        self.zones = zones;
+        self.waters = waters;
+        self.gates = gates_in(&places);
+        for g in self.gates.iter_mut().filter(|g| g.inside.is_empty()) {
+            let mid = (g.bar.mins + g.bar.maxs) * 0.5;
+            if let Some(at) = zone_at(&self.zones, mid.x, mid.y) {
+                g.inside = self.zones[at.zone].key.clone();
+            }
+        }
+        self.places = places;
+        self
     }
 
     /// The same world, told the tiles its land lists (a manifest's `tiles`): those of them
@@ -193,6 +271,11 @@ impl LandWorld {
     /// The land's places, as a map's entities: `gm_bsp`'s readers read them.
     pub fn places(&self) -> &[Entity] {
         &self.places
+    }
+
+    /// The gates across its roads that open by the journey (`crate::gate`).
+    pub fn gates(&self) -> &[Gate] {
+        &self.gates
     }
 
     /// Which zone `(x, y)` is in and how far it is from the zone's line.
@@ -524,5 +607,81 @@ impl Grid {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod prepared {
+    use super::*;
+    use crate::make;
+
+    /// Houses, spires, walls and trunks over four tiles, some given twice (a solid on a
+    /// tile's edge is in both files), in a shuffled order.
+    fn solids() -> Vec<Solid> {
+        let mut out = Vec::new();
+        for k in 0..60 {
+            let (x, y) = (
+                (k * 977 % 30_000) as f64 - 15_000.0,
+                (k * 1_543 % 30_000) as f64 - 15_000.0,
+            );
+            let yaw = (k * 37 % 360) as f64;
+            let s = match k % 4 {
+                0 => make::house([x, y], [160.0, 96.0], yaw, 0.0, 256.0, k % 8 == 0, 96.0),
+                1 => make::spire([x, y], [64.0, 64.0], yaw, 0.0, 512.0),
+                2 => make::block([x, y], [512.0, 16.0], yaw, -8.0, 128.0),
+                _ => make::prism([x, y], 24.0, 7, yaw, 0.0, 300.0),
+            };
+            out.push(s.unwrap());
+        }
+        let twice: Vec<Solid> = out.iter().step_by(5).cloned().collect();
+        out.extend(twice);
+        out.reverse();
+        out
+    }
+
+    fn parts(solids: Vec<Solid>) -> Parts {
+        let tiles = [[-1, -1], [0, -1], [-1, 0], [0, 0]]
+            .map(|at| {
+                let data = TileData {
+                    solids: solids.clone(),
+                    ..TileData::default()
+                };
+                (Tile::flat(at, 16_384, 128, 0).unwrap(), data)
+            })
+            .to_vec();
+        Parts {
+            tiles,
+            pieces: Vec::new(),
+            zones: Vec::new(),
+            waters: Vec::new(),
+            places: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_world_of_prepared_solids_is_the_world_of_the_solids_to_the_plane() {
+        let solids = solids();
+        let whole = LandWorld::from_parts(parts(solids.clone())).unwrap();
+        let prepared: Vec<Prepared> = solids
+            .iter()
+            .cloned()
+            .map(|s| Prepared::of(s).unwrap())
+            .collect();
+        let mut bare = parts(Vec::new());
+        for (_, data) in &mut bare.tiles {
+            data.solids.clear();
+        }
+        let ready = LandWorld::from_prepared(bare, prepared).unwrap();
+        assert_eq!(whole.solids, ready.solids);
+        assert_eq!(whole.brushes, ready.brushes);
+        assert_eq!(whole.solids.len(), 60, "each solid once");
+        assert_eq!(whole.kinds, ready.kinds);
+    }
+
+    #[test]
+    fn a_solid_that_breaks_a_rule_is_not_prepared() {
+        let mut s = make::block([0.0, 0.0], [64.0, 64.0], 0.0, 0.0, 128.0).unwrap();
+        s.corners.truncate(2);
+        assert!(Prepared::of(s).is_err());
     }
 }

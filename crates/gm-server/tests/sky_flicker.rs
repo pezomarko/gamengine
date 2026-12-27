@@ -146,7 +146,11 @@ fn what_a_client_sees_at_the_edge_of_the_count() {
         (200, 2000.0, 217.0, 96),
         (600, 2000.0, 306.0, 96),
     ] {
-        let sky = OpenSky { k, far: 6144.0 };
+        let sky = OpenSky {
+            k,
+            far: 6144.0,
+            ..OpenSky::default()
+        };
         let [entries, exits, soon, second, five, dist] = churn(n, radius, speed, sky, 61, 8);
         println!(
             "{n} bodies in a disc of {radius:.0} u at {speed:.0} u/s, K {k}: a client a second \

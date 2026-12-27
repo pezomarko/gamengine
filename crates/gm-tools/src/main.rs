@@ -7,9 +7,12 @@ mod clips;
 mod content;
 mod crouch;
 mod dungeon;
+mod fixtures;
 mod gen3d;
 mod glb;
+mod grips;
 mod hubcli;
+mod kinds;
 mod land;
 mod mapbuild;
 mod mapcheck;
@@ -18,9 +21,12 @@ mod model;
 mod music;
 mod northgate;
 mod piece;
+mod posed;
 mod propsmap;
 mod replay;
+mod scene_pack;
 mod scenery;
+mod scenes;
 mod tiles;
 mod title;
 mod town;
@@ -87,6 +93,12 @@ enum Cmd {
         #[command(subcommand)]
         cmd: replay::ReplayCmd,
     },
+    /// Scenes (docs/SCENES.md 8.2): the scene table against the tables its beats name,
+    /// and against the built maps: every mark of every anchor, every shot's eye.
+    Scenes {
+        #[command(subcommand)]
+        cmd: scenes::ScenesCmd,
+    },
     /// Words (docs/WORDS.md 6): check the words table against its lint and the content,
     /// write the browser's blob.
     Words {
@@ -109,6 +121,12 @@ enum Cmd {
         #[command(subcommand)]
         cmd: scenery::ArtCmd,
     },
+    /// The fixtures' models (docs/CONTENT.md 14.8): doors, chests and keys, a body and its
+    /// moving parts each a model, their table, pictures of them open.
+    Fixtures {
+        #[command(subcommand)]
+        cmd: fixtures::FixturesCmd,
+    },
     /// The library of generated models (docs/CONTENT.md 7.9): its .glb files as the game
     /// reads them.
     Gen3d {
@@ -125,6 +143,14 @@ enum Cmd {
         #[arg(long, default_value = "assets/content/ui")]
         ui: PathBuf,
         /// The directory to write under, `target/web/assets` by custom.
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// The scene table as a zone sends it, for the scenes' bench (docs/SCENES.md 8.1):
+    /// what `gm-client --scene KEY --scene-pack FILE` plays offline.
+    ScenePack {
+        #[arg(long, default_value = "assets/content")]
+        content: PathBuf,
         #[arg(long)]
         out: PathBuf,
     },
@@ -428,6 +454,7 @@ fn main() -> Result<()> {
     match cli.cmd {
         Cmd::Content { cmd } => content::run(cmd),
         Cmd::Art { cmd } => scenery::run(cmd),
+        Cmd::Fixtures { cmd } => fixtures::run(cmd),
         Cmd::Gen3d { cmd } => gen3d::run(cmd),
         Cmd::Music { cmd } => music::run(cmd),
         Cmd::Words { cmd } => words::run(cmd),
@@ -474,5 +501,7 @@ fn main() -> Result<()> {
         Cmd::Mod { cmd } => hubcli::moderate(cmd),
         Cmd::Hub { cmd } => hubcli::hub(cmd),
         Cmd::Replay { cmd } => replay::run(cmd),
+        Cmd::Scenes { cmd } => scenes::run(cmd),
+        Cmd::ScenePack { content, out } => scene_pack::run(&content, &out),
     }
 }

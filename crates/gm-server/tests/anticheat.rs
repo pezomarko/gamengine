@@ -256,6 +256,7 @@ async fn statistics_replays_reports_reputation_and_bans() {
             sell_at: None,
             trade_for: None,
             hire: 0,
+            land: None,
         });
     }
     // The shades are judged on their knife, the second move the ladder opens (SKILLS.md 5):

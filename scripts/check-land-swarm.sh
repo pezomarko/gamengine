@@ -12,12 +12,19 @@
 # CASE: square (every bot arrives at the Great Square's spawns and wanders within 1,500 units
 # of where it arrived: the densest place the game will have) or roads (arrivals in turn at
 # Quarry Hills' and the City's spawns, and every bot walks the road nearest to it back and
-# forth: the walk of W5 9.1, the North Road to the tunnel, the City's other three streets).
+# forth: the walk of W5 9.1, the North Road to the tunnel, the City's other three streets), or
+# valley (a land with Monastery Valley, `first` or `country`: every bot arrives on the Green, at
+# its rest place's 16 spawns; half of them wander within 1,500 units of where they arrived, the
+# rest walk the valley's road from the West Pass by the Green to the Narrows back and forth,
+# half of them setting out each way: assets/land/valley/walk-loop-valley.csv).
 # Environment: BOTS (200), SECS (60), CASE (square), LAND (target/land/pair, built if missing),
-# MAP (a map instead of the land: its bots wander), SKY_K, SKY_FAR, PROBE=1 (the open sky's
-# line-of-sight probe), PORT (26443: slot 22's block), OUT (a directory to keep the logs in),
-# SKIP_BUILD=1, PER_PROC (100: bots a gm-bot process, each its own UDP socket), STAGGER (2: the
-# seconds between two processes' starts).
+# MAP (a map instead of the land: its bots wander), SKY_K, SKY_FAR, SKY_FULL (the full band
+# by rank: WORLD.md 6), PROBE=1 (the open sky's line-of-sight probe), PORT (26443: slot 22's
+# block), OUT (a directory to keep the logs in), SKIP_BUILD=1, PER_PROC (100: bots a gm-bot
+# process, each its own UDP socket), STAGGER (2: the seconds between two processes' starts),
+# PACE (the wanderers' pace, a share of running: 1).
+#
+#   LAND=target/land/country CASE=valley BOTS=64 scripts/check-land-swarm.sh   the valley holds
 #
 # A run fails when its bots did not receive what the zone sent (less than 95% of the bytes the
 # zone sent their sessions, by the zone's count at each leave and the bots' own, or a gap of 60
@@ -87,6 +94,7 @@ for name, w in ways.items():
     with open(f'{sys.argv[2]}/{name}.txt', 'w') as f:
         f.writelines(f'{x:.2f} {y:.2f}\n' for x, y in w)
 EOF
+awk -F, 'NR > 1 { print $2, $3 }' assets/land/valley/walk-loop-valley.csv >"$tmp/valley.txt"
 
 procs=$(( (BOTS + PER_PROC - 1) / PER_PROC ))
 ticks=$(( (SECS + 10 + (procs - 1) * STAGGER) * 64 ))
@@ -95,11 +103,14 @@ case "$CASE" in
   square) arrive=(--arrive-at great_square); play=(--behaviour wander --leash 1500 --pace "${PACE:-1}") ;;
   roads) arrive=(--arrive-at quarry_hills,city)
          play=(--behaviour walk --patrol --ways "$tmp/walk.txt,$tmp/north.txt,$tmp/south.txt,$tmp/east.txt,$tmp/west.txt") ;;
-  *) echo "check-land-swarm: CASE is square or roads"; exit 2 ;;
+  valley) arrive=(--arrive-at green)
+          play=(--behaviour walk,walk,wander,wander --leash 1500 --pace "${PACE:-1}" --patrol --ways "$tmp/valley.txt") ;;
+  *) echo "check-land-swarm: CASE is square, roads or valley"; exit 2 ;;
 esac
 sky=()
 [[ -n "${SKY_K:-}" ]] && sky+=(--sky-k "$SKY_K")
 [[ -n "${SKY_FAR:-}" ]] && sky+=(--sky-far "$SKY_FAR")
+[[ -n "${SKY_FULL:-}" ]] && sky+=(--sky-full "$SKY_FULL")
 [[ "${PROBE:-}" == 1 ]] && sky+=(--sky-probe)
 if [[ -n "$MAP" ]]; then
   world=(--map "$MAP"); botworld=(--map "$MAP"); arrive=(); sky=(); play=(--behaviour wander); CASE=map
@@ -143,7 +154,7 @@ field() { echo "$line" | sed -n "s/.* $1=\([0-9.]*\).*/\1/p"; }
 players="$(field players)"; mean="$(field tick_us_mean)"; p50="$(field tick_us_p50)"; p99="$(field tick_us_p99)"
 tx="$(field tx_bps)"; others="$(field others)"; fresh="$(field others_new_s)"; cut="$(field sky_cut)"
 hidden="$(field sky_hidden)"; snapshot="$(field snapshot_us)"; sim="$(field sim_us)"
-drops="$(field cap_drops_s)"
+drops="$(field cap_drops_s)"; band="$(field full_band)"; halved="$(field full_halved)"
 # What the bots received, a process at a time: bytes a bot a second, snapshots a bot of what
 # its time asks for (64 a second), and the longest gap; weighted by the process's bots.
 received="$(for f in "$OUT"/bots-*.log; do
@@ -169,9 +180,9 @@ corr="$(for f in "$OUT"/bots-*.log; do clean "$f" | sed -n 's/^land: .*correctio
 [[ -n "${corr:-}" ]] || corr="$(for f in "$OUT"/bots-*.log; do clean "$f" | sed -n 's/.*corrections avg \([0-9.]*\).*/\1/p' | tail -1; done \
   | awk -v s="$SECS" '{ c += $1; k++ } END { if (k) printf "%.3f n/a", c / k / (s / 60) }')"
 read -r per_min unexpl <<<"${corr:-}"
-printf 'land-swarm case=%s bots=%s procs=%s players=%s secs=%s tick_us mean=%s p50=%s p99=%s sim_us=%s snapshot_us=%s tx_bps=%s rx_bps_bot=%s received=%s snapshots_of_64_s=%s (least %s) max_gap=%s others=%s new_s=%s cut=%s cap_drops_s=%s hidden=%s rss_mb=%.1f corrections_a_bot_a_min=%s unexplained_a_bot_a_min=%s load=%s..%s\n' \
+printf 'land-swarm case=%s bots=%s procs=%s players=%s secs=%s tick_us mean=%s p50=%s p99=%s sim_us=%s snapshot_us=%s tx_bps=%s rx_bps_bot=%s received=%s snapshots_of_64_s=%s (least %s) max_gap=%s others=%s new_s=%s cut=%s cap_drops_s=%s full_band=%s halved=%s hidden=%s rss_mb=%.1f corrections_a_bot_a_min=%s unexplained_a_bot_a_min=%s load=%s..%s\n' \
   "$CASE" "$BOTS" "$procs" "$players" "$SECS" "$mean" "$p50" "$p99" "$sim" "$snapshot" "$tx" "$rx_bps" "$got" "$snap_share" "$snap_min" "$max_gap" \
-  "$others" "$fresh" "$cut" "${drops:-n/a}" "$hidden" "$(awk -v r="$rss" 'BEGIN{print r/1048576}')" "${per_min:-n/a}" "${unexpl:-n/a}" "$load_before" "$load_after"
+  "$others" "$fresh" "$cut" "${drops:-n/a}" "${band:-n/a}" "${halved:-n/a}" "$hidden" "$(awk -v r="$rss" 'BEGIN{print r/1048576}')" "${per_min:-n/a}" "${unexpl:-n/a}" "$load_before" "$load_after"
 status=0
 check() { # value max label: a missing value fails
   local v="${1%.*}" m="$2" l="$3"

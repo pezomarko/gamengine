@@ -92,11 +92,14 @@ const ALL: Offers = Offers {
     gm: false,
     travel: true,
     leave: true,
+    title: false,
     fullscreen: true,
     page_fullscreen: None,
     quit: true,
     style: keys::Style::Action,
     platform: Platform::Native,
+    dash: false,
+    restyle: None,
 };
 
 /// A menu on a frame of its own, and what its last frame put on the record.
@@ -110,6 +113,8 @@ struct Bench {
     /// The breadth the frame's scale is chosen for: the widest page's here, the app's
     /// own (340 dots) in the test of a small frame.
     need: f32,
+    /// The text size somebody chose, `Settings::ui_scale`.
+    chosen: u8,
     stages: Vec<StageDef>,
     /// The last frame's canvas, for `tidy`.
     drawn: Option<Recorder>,
@@ -127,6 +132,7 @@ impl Bench {
             here: "town",
             size: (1280.0, 720.0),
             need: 620.0,
+            chosen: 0,
             stages: stages(),
             drawn: None,
             touch: false,
@@ -136,7 +142,8 @@ impl Bench {
     fn frame(&mut self, input: &UiInput, hub: Option<&dyn HubApi>) -> MenuAction {
         let mut canvas = Recorder::with_bundle(self.size.0, self.size.1);
         let name = self.menu.page.name();
-        let mut ui = Ui::begin(&mut canvas, &mut self.st, input, name, self.need);
+        let (st, need) = (&mut self.st, self.need);
+        let mut ui = Ui::begin_at(&mut canvas, st, input, name, need, self.chosen);
         ui.touch = self.touch;
         let place = Place {
             here: self.here,
@@ -190,6 +197,21 @@ impl Bench {
             ..Default::default()
         };
         self.frame(&release, hub)
+    }
+
+    /// No two texts of the page overlap (a long line and the next column).
+    fn apart(&self, at: &str) {
+        let label = |s: &&crate::ui::Seen| s.kind == SeenKind::Label && !s.text.is_empty();
+        let texts: Vec<_> = self.st.seen.iter().filter(label).collect();
+        for (i, a) in texts.iter().enumerate() {
+            for other in &texts[i + 1..] {
+                let (p, q) = (a.rect, other.rect);
+                let apart =
+                    p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y;
+                // (A cap's letter lies on its cap: the same rectangle.)
+                assert!(apart || p == q, "{at}: {:?} over {:?}", a.text, other.text);
+            }
+        }
     }
 
     fn has(&self, id: &str) -> bool {
@@ -256,6 +278,62 @@ fn the_menu_goes_back_opens_leaves_and_quits() {
     b.offers.platform = Platform::Touch;
     b.idle(Some(&hub));
     assert!(!b.st.seen.iter().any(|s| s.text == "C" || s.text == "Esc"));
+}
+
+/// A-20: the letters drawn beside the menu's rows work in the menu, each as a click on its
+/// row; so does every key any page of it has drawn on a thing.
+#[test]
+fn every_key_drawn_in_the_menu_does_what_its_row_does() {
+    let hub = hub(&[]);
+    let mut b = Bench::new();
+    b.offers.gm = true;
+    b.idle(Some(&hub));
+    let rows: Vec<(String, String)> =
+        b.st.caps
+            .iter()
+            .map(|cap| {
+                let on = |s: &&crate::ui::Seen| {
+                    s.id.is_some() && s.kind == SeenKind::Button && s.rect.meet(cap.rect).is_some()
+                };
+                let row = b.st.seen.iter().find(on).expect("a row under the cap");
+                (
+                    row.id.as_ref().unwrap().as_str().to_string(),
+                    cap.cap.clone(),
+                )
+            })
+            .collect();
+    let caps: Vec<&str> = rows.iter().map(|(_, cap)| cap.as_str()).collect();
+    assert_eq!(caps, ["Esc", "C", "I", "J", "P", "G", "F1"]);
+    for (id, cap) in &rows {
+        let (mut by_hand, mut by_key) = (Bench::new(), Bench::new());
+        by_hand.offers.gm = true;
+        by_key.offers.gm = true;
+        let clicked = by_hand.click(id, Some(&hub));
+        by_key.idle(Some(&hub));
+        let pressed = by_key.frame(&crate::ui::tests::cap(cap), Some(&hub));
+        assert_eq!(pressed, clicked, "{id} by {cap}");
+        assert_eq!(by_key.menu.page, by_hand.menu.page, "{id} by {cap}");
+        assert!(
+            clicked != MenuAction::None || by_hand.menu.page != Page::Main,
+            "{id} does something"
+        );
+    }
+}
+
+/// A-19: F1 opens the page of the keys from the game, and closing it is the game again; from
+/// the menu it is a page of the menu's.
+#[test]
+fn the_controls_opened_from_the_game_lead_back_to_it() {
+    let mut b = Bench::new();
+    b.menu = GameMenu::at_controls();
+    b.idle(None);
+    assert!(b.st.shows("Control style: Action"));
+    assert_eq!(b.key(Key::Escape, None), MenuAction::Resume);
+    b.menu = GameMenu::default();
+    b.click("menu.keys", None);
+    assert_eq!(b.menu.page, Page::Keys);
+    assert_eq!(b.key(Key::Escape, None), MenuAction::None);
+    assert_eq!(b.menu.page, Page::Main);
 }
 
 /// CLIENT.md 3, "Under fingers": on a phone (780 by 360 dots) every page of the menu is whole
@@ -339,6 +417,12 @@ fn a_client_that_joined_a_zone_directly_is_offered_less() {
     assert!(!b.has("menu.quit"));
     assert_eq!(b.click("menu.fullscreen", None), MenuAction::PageFullscreen);
     b.offers.page_fullscreen = None;
+    // A person's offline walk leads back to where it was begun (PLAY-C C-31).
+    assert!(!b.has("menu.title"));
+    b.offers.title = true;
+    b.idle(None);
+    assert_eq!(b.click("menu.title", None), MenuAction::PageTitle);
+    b.offers.title = false;
     // Travel with a hub offered and none to ask is not offered either.
     b.offers.travel = true;
     b.idle(None);
@@ -408,6 +492,225 @@ fn the_settings_say_their_numbers_in_words_and_change_at_once() {
     assert_eq!(b.menu.page, Page::Main);
 }
 
+/// MODES.md 5.7: who plays the Classic style, and nobody else, finds its switch among the
+/// settings, off, in its words, the page whole at every size, under a mouse and under
+/// fingers; a click turns it on, another off.
+#[test]
+fn the_classic_style_s_switch_is_the_classic_style_s() {
+    const ID: &str = "settings.keep_striking";
+    for size in SIZES {
+        for touch in [false, true] {
+            for style in keys::Style::ALL {
+                let mut b = Bench::new();
+                (b.size, b.touch) = (size, touch);
+                b.menu.page = Page::Settings;
+                b.offers.style = style;
+                b.idle(None);
+                b.tidy(&format!("{style:?} at {size:?}, touch {touch}"));
+                let classic = style == keys::Style::Rpg;
+                assert_eq!(b.has(ID), classic, "{style:?} at {size:?}, touch {touch}");
+                if !classic {
+                    continue;
+                }
+                let row = b.st.find_id(ID).unwrap();
+                assert!(!row.picked && row.text.contains(w(W::UiSettingsKeepStriking)));
+                assert_eq!(b.click(ID, None), MenuAction::Changed);
+                assert!(b.set.keep_striking);
+                assert_eq!(b.click(ID, None), MenuAction::Changed);
+                assert!(!b.set.keep_striking);
+            }
+        }
+    }
+}
+
+/// MODES.md 13.1: the keyboard's own switch stands among the settings in every style under a
+/// mouse, off, in its words, the page whole at every size; a finger has none; a click turns
+/// it on, another off.
+#[test]
+fn the_keyboard_alone_has_a_switch_where_there_is_a_keyboard() {
+    const ID: &str = "settings.keyboard_only";
+    for size in SIZES {
+        for touch in [false, true] {
+            for style in keys::Style::ALL {
+                let mut b = Bench::new();
+                (b.size, b.touch) = (size, touch);
+                b.menu.page = Page::Settings;
+                b.offers.style = style;
+                b.idle(None);
+                b.tidy(&format!("{style:?} at {size:?}, touch {touch}"));
+                assert_eq!(b.has(ID), !touch, "{style:?} at {size:?}, touch {touch}");
+                assert_eq!(b.has("settings.meter"), !touch, "{style:?} at {size:?}");
+                assert_eq!(b.has("settings.homing"), !touch, "{style:?} at {size:?}");
+                assert_eq!(b.has("settings.spare"), !touch, "{style:?} at {size:?}");
+                if touch {
+                    continue;
+                }
+                let row = b.st.find_id(ID).unwrap();
+                assert!(!row.picked && row.text.contains(w(W::UiSettingsKeyboardOnly)));
+                assert_eq!(b.click(ID, None), MenuAction::Changed);
+                assert!(b.set.keyboard_only);
+                assert_eq!(b.click(ID, None), MenuAction::Changed);
+                assert!(!b.set.keyboard_only);
+                // The count's box (CLIENT.md 4.7) shares its row, and is as it is.
+                const COUNT: &str = "settings.meter";
+                let row = b.st.find_id(COUNT).unwrap();
+                assert!(!row.picked && row.text.contains(w(W::UiSettingsMeter)));
+                assert_eq!(b.click(COUNT, None), MenuAction::Changed);
+                assert!(b.set.meter);
+                assert_eq!(b.click(COUNT, None), MenuAction::Changed);
+                assert!(!b.set.meter);
+                // The homing upgrade's switch (MODES.md 17) shares the window's row.
+                const HOMING: &str = "settings.homing";
+                let row = b.st.find_id(HOMING).unwrap();
+                assert!(!row.picked && row.text.contains(w(W::UiSettingsHoming)));
+                assert_eq!(b.click(HOMING, None), MenuAction::Changed);
+                assert!(b.set.homing);
+                assert_eq!(b.click(HOMING, None), MenuAction::Changed);
+                assert!(!b.set.homing);
+                // And "no friendly fire" (MATRIX.md 26) stands in that row too.
+                const SPARE: &str = "settings.spare";
+                let row = b.st.find_id(SPARE).unwrap();
+                assert!(!row.picked && row.text.contains(w(W::UiSettingsSpare)));
+                assert_eq!(b.click(SPARE, None), MenuAction::Changed);
+                assert!(b.set.spare);
+                assert_eq!(b.click(SPARE, None), MenuAction::Changed);
+                assert!(!b.set.spare);
+            }
+        }
+    }
+}
+
+/// MODES.md 16: the lock's box stands on the controls page of the third person's two styles
+/// where there is a Tab, off, in its words, the page whole at every size; First Person and
+/// fingers have none; a click turns it on, another off.
+#[test]
+fn the_lock_has_a_box_on_the_controls_of_the_third_person() {
+    const ID: &str = "keys.lock";
+    let platforms = [Platform::Native, Platform::Browser, Platform::Touch];
+    for size in SIZES {
+        for style in keys::Style::ALL {
+            for platform in platforms {
+                let mut b = Bench::new();
+                b.size = size;
+                b.menu.page = Page::Keys;
+                b.offers = Offers {
+                    style,
+                    platform,
+                    ..ALL
+                };
+                b.idle(None);
+                let at = format!("{style:?} {platform:?} at {size:?}");
+                b.tidy(&at);
+                let locks = style != keys::Style::Fps && platform != Platform::Touch;
+                assert_eq!(b.has(ID), locks, "{at}");
+                if !locks {
+                    continue;
+                }
+                let row = b.st.find_id(ID).unwrap();
+                assert!(
+                    !row.picked && row.text.contains(w(W::UiControlsLockBox)),
+                    "{at}"
+                );
+                assert_eq!(b.click(ID, None), MenuAction::Changed, "{at}");
+                assert!(b.set.target_lock, "{at}");
+                assert_eq!(b.click(ID, None), MenuAction::Changed, "{at}");
+                assert!(!b.set.target_lock, "{at}");
+                // The action style's Tab is on the page; the Classic style's was.
+                assert!(b.st.seen.iter().any(|s| s.text == "Tab"), "{at}");
+            }
+        }
+    }
+}
+
+/// CLIENT.md 4.5 (the owner, 2026-12-26): the Controls page has the control style's own
+/// switch where a character can be asked to change it: the three styles, the one played
+/// picked, the page whole at every size in every style on every platform; a click on
+/// another asks for it; while it cannot be changed the reason stands in its place; and
+/// where nobody can be asked there is neither.
+#[test]
+fn the_controls_page_switches_the_control_style() {
+    let platforms = [Platform::Native, Platform::Browser, Platform::Touch];
+    for size in SIZES {
+        for style in keys::Style::ALL {
+            for platform in platforms {
+                let mut b = Bench::new();
+                b.size = size;
+                b.menu.page = Page::Keys;
+                b.offers = Offers {
+                    style,
+                    platform,
+                    restyle: Some(None),
+                    ..ALL
+                };
+                b.idle(None);
+                let at = format!("{style:?} {platform:?} at {size:?}");
+                b.tidy(&at);
+                for other in keys::Style::ALL {
+                    let id = format!("keys.style.{}", other.name());
+                    let seg = b.st.find_id(&id).unwrap_or_else(|| panic!("{at}: no {id}"));
+                    assert_eq!(seg.picked, other == style, "{at}: {id}");
+                    assert_eq!(seg.text, style_name(other), "{at}");
+                }
+                let other = keys::Style::ALL.into_iter().find(|s| *s != style).unwrap();
+                let id = format!("keys.style.{}", other.name());
+                assert_eq!(b.click(&id, None), MenuAction::Style(other), "{at}");
+                // A click on the one played asks for nothing.
+                let id = format!("keys.style.{}", style.name());
+                assert_eq!(b.click(&id, None), MenuAction::None, "{at}");
+                // Not now: the reason, whole, and no switch.
+                let why = w(W::UiControlsStyleBound);
+                b.offers.restyle = Some(Some(why));
+                b.idle(None);
+                b.tidy(&format!("{at}, bound"));
+                assert!(b.st.shows(why) && !b.has(&id), "{at}");
+                // Nobody to ask: neither.
+                b.offers.restyle = None;
+                b.idle(None);
+                assert!(!b.st.shows(why) && !b.has(&id), "{at}");
+            }
+        }
+    }
+}
+
+/// MODES.md 13.1: with the keyboard alone the controls page names no mouse, says the arrows
+/// turn the view, and is whole at every size.
+#[test]
+fn the_controls_of_the_keyboard_alone_name_no_mouse() {
+    keys::set_keyboard_only(true);
+    for size in SIZES {
+        for style in keys::Style::ALL {
+            for platform in [Platform::Native, Platform::Browser] {
+                let mut b = Bench::new();
+                b.size = size;
+                b.menu.page = Page::Keys;
+                b.offers = Offers {
+                    style,
+                    platform,
+                    ..ALL
+                };
+                b.idle(None);
+                let at = format!("{style:?} {platform:?} at {size:?}");
+                b.tidy(&at);
+                let lines = controls::lines(style, platform, false, false);
+                for cap in ["LMB", "RMB", "Mouse", "Right drag", "Wheel"] {
+                    assert!(lines.iter().all(|l| !l.caps.contains(&cap)), "{at}: {cap}");
+                }
+                let look = lines.iter().find(|l| l.caps.contains(&"Arrows"));
+                let look = look.unwrap_or_else(|| panic!("{at}: no arrow turns the view"));
+                assert_eq!(look.caps, ["Arrows"], "{at}");
+                let fight: Vec<&str> = lines
+                    .iter()
+                    .filter(|l| l.group == keys::Group::Fight)
+                    .take(2)
+                    .flat_map(|l| l.caps.iter().copied())
+                    .collect();
+                assert_eq!(fight, ["1", "2"], "{at}");
+            }
+        }
+    }
+    keys::set_keyboard_only(false);
+}
+
 /// The controls page is the action map's (`keys::page`) for the style played on what the
 /// hands are on, in the table's words, whole at every size: nothing cut short, nothing
 /// outside its window, no line running into the next column.
@@ -431,7 +734,7 @@ fn the_controls_are_the_styles_on_the_platform() {
                     let at = format!("{style:?} {platform:?} gm {gm} at {size:?}");
                     b.tidy(&at);
                     // The same rows as the action map's own page, key for key.
-                    let lines = controls::lines(style, platform, gm);
+                    let lines = controls::lines(style, platform, gm, false);
                     let map = keys::page(style, platform, gm);
                     assert_eq!(lines.len(), map.len(), "{at}");
                     for (line, of_map) in lines.iter().zip(&map) {
@@ -441,7 +744,12 @@ fn the_controls_are_the_styles_on_the_platform() {
                         } else {
                             " "
                         };
-                        assert_eq!(line.caps.join(between), of_map.keys, "{at}");
+                        // (Under fingers a line is a sentence and has no cap.)
+                        let of_map = match platform {
+                            Platform::Touch => "",
+                            _ => of_map.keys.as_str(),
+                        };
+                        assert_eq!(line.caps.join(between), of_map, "{at}");
                         assert!(b.st.shows(line.words), "{at}: {}", line.words);
                         for cap in &line.caps {
                             assert!(b.st.seen.iter().any(|s| s.text == *cap), "{at}: {cap}");
@@ -452,7 +760,11 @@ fn the_controls_are_the_styles_on_the_platform() {
                     assert!(b.st.shows(&style_words), "{at}: {}", b.st.dump());
                     let native = platform == Platform::Native;
                     assert_eq!(b.st.shows("Game master"), gm && native, "{at}");
-                    assert!(b.st.shows("Journey map"), "{at}");
+                    let map = match platform {
+                        Platform::Touch => "Tap Journey, top right, for the map.",
+                        _ => "Journey map",
+                    };
+                    assert!(b.st.shows(map), "{at}");
                     let keyboard = platform != Platform::Touch;
                     assert_eq!(b.st.seen.iter().any(|s| s.text == "W"), keyboard, "{at}");
                     assert_eq!(
@@ -460,27 +772,78 @@ fn the_controls_are_the_styles_on_the_platform() {
                         style == keys::Style::Fps && keyboard,
                         "{at}"
                     );
-                    // No two texts of the page overlap (a long line and the next column).
-                    let texts: Vec<_> =
-                        b.st.seen
-                            .iter()
-                            .filter(|s| s.kind == SeenKind::Label && !s.text.is_empty())
-                            .collect();
-                    for (i, a) in texts.iter().enumerate() {
-                        for other in &texts[i + 1..] {
-                            let (p, q) = (a.rect, other.rect);
-                            let apart = p.x + p.w <= q.x
-                                || q.x + q.w <= p.x
-                                || p.y + p.h <= q.y
-                                || q.y + q.h <= p.y;
-                            // (A cap's letter lies on its cap: the same rectangle.)
-                            assert!(apart || p == q, "{at}: {:?} over {:?}", a.text, other.text);
+                    b.apart(&at);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn every_line_of_the_controls_ends_before_the_next_column() {
+    let four = ["Left", "Right", "Up", "Down"];
+    for alone in [false, true] {
+        keys::set_keyboard_only(alone);
+        for size in SIZES {
+            for chosen in 0..=3 {
+                for style in keys::Style::ALL {
+                    for platform in [Platform::Native, Platform::Browser] {
+                        let mut b = Bench::new();
+                        (b.size, b.chosen) = (size, chosen);
+                        b.menu.page = Page::Keys;
+                        b.offers = Offers {
+                            style,
+                            platform,
+                            gm: true,
+                            dash: true,
+                            restyle: Some(None),
+                            ..ALL
+                        };
+                        b.idle(None);
+                        let at = format!("{style:?} {platform:?} {size:?} {chosen} {alone}");
+                        if chosen == 0 {
+                            b.tidy(&at);
                         }
+                        b.apart(&at);
+                        assert!(b.st.clipped.is_empty(), "{at}: {:?}", b.st.clipped);
+                        let canvas = b.drawn.as_ref().expect("a frame");
+                        let window = canvas.grounds.first().expect("a window");
+                        for seen in b.st.seen.iter().filter(|s| s.kind == SeenKind::Label) {
+                            let (r, w) = (seen.rect, window);
+                            let across = r.x >= w.x && r.x + r.w <= w.x + w.w;
+                            let down = r.y >= w.y && r.y + r.h <= w.y + w.h;
+                            assert!(across && down, "{at}: {} is outside", seen.text);
+                        }
+                        let mut lines = controls::lines(style, platform, true, true);
+                        for line in &mut lines {
+                            assert!(b.st.shows(line.words), "{at}: {}", line.words);
+                            if line.caps == ["Arrows"] {
+                                line.caps = four.to_vec();
+                            }
+                        }
+                        let mut canvas = Recorder::with_bundle(size.0, size.1);
+                        let input = UiInput::default();
+                        let mut ui =
+                            Ui::begin_at(&mut canvas, &mut b.st, &input, "keys", 620.0, chosen);
+                        let s = ui.fit_window(620.0, 352.0);
+                        let cols = controls::columns(&lines, true);
+                        let widths = controls::widths(&ui, &cols);
+                        for (rows, (gap, wide)) in cols.iter().zip(&widths) {
+                            for (_, caps, words) in rows {
+                                let caps = caps.iter().map(|cap| ui.cap_width(cap) + 3.0 * s);
+                                assert!(caps.sum::<f32>() < *gap, "{at}: {words}");
+                                let end = gap + ui.measure(Style::Text, words);
+                                assert!(end <= *wide + 0.01, "{at}: {words}");
+                            }
+                        }
+                        let all: f32 = widths.iter().map(|(_, wide)| wide + 12.0 * s).sum();
+                        assert!(all + 12.0 * s <= size.0 + 0.01, "{at}: {all}");
                     }
                 }
             }
         }
     }
+    keys::set_keyboard_only(false);
 }
 
 /// The controls follow a change of style made while the page is up (a live build change,
@@ -491,13 +854,44 @@ fn the_controls_follow_the_style_while_they_are_up() {
     b.click("menu.keys", None);
     assert_eq!(b.menu.page, Page::Keys);
     b.idle(None);
-    assert!(b.st.shows("Control style: Action") && b.st.shows("Dodge (while Dash is ready)"));
+    assert!(b.st.shows("Control style: Action") && b.st.shows("Look around"));
+    // One line for Space, and it says what this body's Space does (PLAY-A, A-11).
+    let space = |b: &Bench| b.st.seen.iter().filter(|s| s.text == "Space").count();
+    let dash = "Dash, or jump while Dash is not ready";
+    assert!(b.st.shows("Jump") && !b.st.shows(dash) && space(&b) == 1);
+    b.offers.dash = true;
+    b.idle(None);
+    assert!(b.st.shows(dash) && space(&b) == 1);
     b.offers.style = keys::Style::Rpg;
     b.idle(None);
-    assert!(b.st.shows("Control style: Classic") && b.st.shows("Next enemy in sight"));
-    assert!(!b.st.shows("Dodge (while Dash is ready)"));
+    assert!(b.st.shows("Control style: Classic") && b.st.shows("Pick the next enemy in sight"));
+    assert!(!b.st.shows(dash) && b.st.shows("Jump"));
     b.click("keys.close", None);
     assert_eq!(b.menu.page, Page::Main);
+}
+
+/// The journey runs through the Dungeon until it is done; then the list says what is there
+/// for whoever has walked it (PLAY-B, B-37).
+#[test]
+fn a_journey_that_is_done_runs_through_no_place() {
+    let all = [
+        "arrival",
+        "yard",
+        "gate",
+        "hall",
+        "antechamber",
+        "warden",
+        "rite",
+    ];
+    for (passed, bound) in [(&all[..5], false), (&all[..], true)] {
+        let hub = hub(passed);
+        let mut b = Bench::new();
+        b.click("menu.travel", Some(&hub));
+        b.idle(Some(&hub));
+        assert_eq!(b.st.shows("Your journey runs through it"), !bound);
+        assert_eq!(b.st.shows("The Warden stands again"), bound);
+        b.tidy("travel, bound or not");
+    }
 }
 
 #[test]
@@ -658,6 +1052,7 @@ fn every_page_is_whole_at_every_size() {
         for platform in [Platform::Native, Platform::Touch] {
             let mut b = Bench::new();
             b.size = size;
+            b.touch = platform == Platform::Touch;
             b.offers = Offers {
                 gm: true,
                 platform,
@@ -708,6 +1103,294 @@ fn every_page_is_whole_at_every_size() {
             assert!(st.clipped.is_empty(), "{:?}", st.clipped);
         }
     }
+}
+
+/// The log has what the windows leave of its room: the rows under a foot, a column beside
+/// one, or nothing (2026-12-25: at 1280 by 720 it was read through every window but one).
+#[test]
+fn the_log_keeps_out_of_the_windows() {
+    use crate::notice::HudLayout;
+    for size in SIZES {
+        for (w, h) in [(620.0, 352.0), (460.0, 300.0), (300.0, 240.0)] {
+            let mut canvas = Recorder::with_bundle(size.0, size.1);
+            let mut st = UiState::default();
+            let input = UiInput::default();
+            let mut ui = Ui::begin(&mut canvas, &mut st, &input, "window", 340.0);
+            let s = ui.scale;
+            let room = HudLayout::of(size, s, false).chat;
+            let least = (150.0 * s, 20.0 * s);
+            assert_eq!(ui.free_of_windows(room, least), Some(room));
+            let at = Rect::centred(size, w * s, h * s);
+            ui.window(&id!("t"), at, (Style::Title, "Menu"), &[], &mut 0);
+            if let Some(left) = ui.free_of_windows(room, least) {
+                assert!(at.meet(left).is_none(), "{size:?}: {left:?} on {at:?}");
+                assert!(left.w >= least.0 && left.h >= least.1, "{left:?}");
+                assert_eq!(room.meet(left), Some(left), "in its own room");
+            }
+            ui.dim();
+            assert_eq!(ui.free_of_windows(room, least), None);
+            ui.end();
+        }
+    }
+}
+
+/// With its line open the log is as long as the room under the squad's plate (B-28 of the
+/// playtest: it lay over the healer's state).
+#[test]
+fn the_open_log_stops_where_the_squad_begins() {
+    let mut chat = Chat::default();
+    for _ in 0..30 {
+        chat.heard(Some("Brena".into()), "anyone for the warden?".into(), &[]);
+    }
+    chat.open = true;
+    let mut canvas = Recorder::with_bundle(1920.0, 1080.0);
+    let mut st = UiState::default();
+    let input = UiInput::default();
+    let mut ui = Ui::begin(&mut canvas, &mut st, &input, "chat", 240.0);
+    let at = crate::notice::HudLayout::of(ui.size(), ui.scale, false);
+    let squad_foot = 420.0;
+    chat.frame_in(&mut ui, &mut Vec::new(), &[], at.chat, squad_foot);
+    ui.end();
+    let plate = chat.plate.expect("a log");
+    assert!(plate.y >= squad_foot, "{plate:?}");
+    assert!(
+        plate.y < squad_foot + 40.0,
+        "as long as it may be: {plate:?}"
+    );
+}
+
+#[derive(Default)]
+struct Talk {
+    chat: Chat,
+    st: UiState,
+    ignored: Vec<String>,
+    known: Vec<String>,
+}
+
+impl Talk {
+    fn frame(&mut self, text: &str, keys: Vec<Key>) -> Option<Said> {
+        let input = UiInput {
+            text: text.into(),
+            keys,
+            ..Default::default()
+        };
+        let mut canvas = Recorder::new(1920.0, 1080.0);
+        let mut ui = Ui::begin(&mut canvas, &mut self.st, &input, "chat", 240.0);
+        let at = crate::notice::HudLayout::of(ui.size(), ui.scale, false);
+        let (room, top) = (at.chat, at.chat_top);
+        let sent = self
+            .chat
+            .frame_in(&mut ui, &mut self.ignored, &self.known, room, top);
+        ui.end();
+        sent
+    }
+
+    /// The chat's key, the words typed, Enter.
+    fn say(&mut self, text: &str) -> Option<Said> {
+        self.chat.open_line();
+        self.frame("", vec![]);
+        self.frame(text, vec![]);
+        self.frame("", vec![Key::Enter])
+    }
+
+    fn keys(&mut self, text: &str) -> String {
+        self.chat.open_line();
+        self.frame("", vec![]);
+        for c in text.chars() {
+            self.frame(&c.to_string(), vec![]);
+        }
+        self.frame("", vec![]);
+        self.chat.line.clone()
+    }
+
+    fn enter(&mut self) -> Option<Said> {
+        self.frame("", vec![Key::Enter])
+    }
+
+    fn answer(&self) -> &str {
+        &self.chat.log.back().expect("an answer").3
+    }
+}
+
+fn aloud(text: &str) -> Option<Said> {
+    Some(Said::Say(text.into()))
+}
+
+fn whisper(to: &str, text: &str) -> Option<Said> {
+    Some(Said::Whisper {
+        to: to.into(),
+        text: text.into(),
+    })
+}
+
+/// CLIENT.md 5 (the owner, 2026-12-26): after a whisper of one's own the line opens with
+/// `/w NAME ` on it, so the talk goes on without the name typed again; `/s` ends that, as it
+/// is typed or as a command, and what follows it is said aloud; an answer by `/r` is a
+/// whisper to go on with too.
+#[test]
+fn a_whisper_goes_on_until_s_ends_it() {
+    let mut t = Talk::default();
+    // Nothing whispered yet: the line opens empty, and what is typed is for everybody.
+    assert_eq!(t.say("hello all"), aloud("hello all"));
+    assert_eq!(
+        t.say("/w Iva are you there"),
+        whisper("Iva", "are you there")
+    );
+    // From now on the line opens on her name: the next words are hers.
+    assert_eq!(t.say("at the gate"), whisper("Iva", "at the gate"));
+    assert_eq!(t.say("in a minute"), whisper("Iva", "in a minute"));
+    // `/s` and words: said aloud, and the whispering is over.
+    t.chat.open_line();
+    t.frame("", vec![]);
+    assert_eq!(t.chat.line, "/w Iva ");
+    t.frame("/s", vec![]);
+    assert_eq!(t.chat.line, "/w Iva /s");
+    t.frame(" ", vec![]);
+    assert_eq!(
+        t.chat.line, "",
+        "`/s ` is taken off the line as it is typed"
+    );
+    t.frame("back in town", vec![]);
+    assert_eq!(t.frame("", vec![Key::Enter]), aloud("back in town"));
+    assert_eq!(t.say("anyone?"), aloud("anyone?"));
+    // `/s` alone, as a command, is answered and says nothing.
+    assert_eq!(t.say("/w Iva later"), whisper("Iva", "later"));
+    assert_eq!(t.say("/s"), None);
+    assert!(t.chat.log.iter().any(|l| l.3 == w(W::UiChatAloud)));
+    assert_eq!(t.say("hello again"), aloud("hello again"));
+    // An answer to somebody's whisper is a talk to go on with as well.
+    let from = gm_net::control::CHANNEL_WHISPER;
+    t.chat.heard_on(from, "Dara".into(), "psst".into(), &[]);
+    assert_eq!(t.say("/r yes?"), whisper("Dara", "yes?"));
+    assert_eq!(t.say("go on"), whisper("Dara", "go on"));
+    // Another character's chat begins with nobody.
+    t.chat.clear();
+    assert_eq!(t.say("hello"), aloud("hello"));
+}
+
+#[test]
+fn a_command_behind_the_name_is_never_whispered() {
+    let talk = || {
+        let mut t = Talk::default();
+        assert_eq!(t.say("/w QaPavle hello"), whisper("QaPavle", "hello"));
+        t
+    };
+    let sent = [
+        ("/s", None),
+        ("/s good evening all", aloud("good evening all")),
+        ("/p at the gate", Some(Said::Party("at the gate".into()))),
+        ("/invite Qa Pavle", Some(Said::Invite("Qa Pavle".into()))),
+        ("/leave", Some(Said::Leave)),
+        ("/w Dara psst", whisper("Dara", "psst")),
+        ("/ignore Mallory", None),
+        ("/shrug", None),
+        ("/", None),
+    ];
+    for (typed, asks) in &sent {
+        let mut t = talk();
+        t.keys(typed);
+        assert_eq!(t.enter(), *asks, "{typed} a key at a time");
+        let mut t = talk();
+        t.chat.open_with(format!("/w QaPavle {typed}"));
+        assert_eq!(t.enter(), *asks, "{typed} as one line");
+    }
+
+    for (typed, line) in [
+        ("/s ", ""),
+        ("/s good", "good"),
+        ("/p ", "/p "),
+        ("/p hi", "/p hi"),
+        ("/w ", "/w "),
+        ("/w Dara ", "/w Dara "),
+        ("/invite ", "/w QaPavle /invite "),
+        ("and/or ", "/w QaPavle and/or "),
+        ("so /s ", "/w QaPavle so /s "),
+    ] {
+        assert_eq!(talk().keys(typed), line, "{typed:?}");
+    }
+    let mut t = talk();
+    let from = gm_net::control::CHANNEL_WHISPER;
+    t.chat.heard_on(from, "De Vil".into(), "psst".into(), &[]);
+    assert_eq!(t.keys("/r "), "/w DeVil ");
+
+    let mut t = talk();
+    assert_eq!(t.say("so /s is it"), whisper("QaPavle", "so /s is it"));
+    assert_eq!(t.say("/shrug"), None);
+    assert_eq!(t.answer(), w(W::UiChatHelp));
+    assert_eq!(t.say("/ignore Mallory"), None);
+    assert_eq!(t.ignored, ["Mallory"]);
+    assert_eq!(t.say("/unignore Mallory"), None);
+    assert!(t.ignored.is_empty());
+    assert_eq!(t.say("/invite Dara"), Some(Said::Invite("Dara".into())));
+    assert_eq!(t.say("still you"), whisper("QaPavle", "still you"));
+    assert_eq!(t.say("/s"), None);
+    assert_eq!(t.answer(), w(W::UiChatAloud));
+    assert_eq!(t.say("hello all"), aloud("hello all"));
+}
+
+#[test]
+fn a_name_is_taken_as_it_stands_over_the_head() {
+    let knows = |names: &[&str]| Talk {
+        known: names.iter().map(|n| n.to_string()).collect(),
+        ..Talk::default()
+    };
+    for (known, typed, to, text) in [
+        (&["Qa Pavle", "Iva"][..], "/w Qa Pavle hi", "Qa Pavle", "hi"),
+        (&["Qa Pavle"], "/w qa pavle hi", "qa pavle", "hi"),
+        (&["Qa Pavle"], "/w QaPavle hi all", "QaPavle", "hi all"),
+        (&["Qa", "Qa Pavle"], "/w Qa Pavle hi", "Qa Pavle", "hi"),
+        (&["Qa", "Qa Pavle"], "/w Qa hi", "Qa", "hi"),
+        (&["Qa Pavle"], "/w Qa Pav hi", "Qa", "Pav hi"),
+        (&["Ana od Mora"], "/w Ana od Mora hi", "Ana od Mora", "hi"),
+        (&["Ana od Mora"], "/w Ana od hi", "Ana", "od hi"),
+        (&["Ivano"], "/w Iva no way", "Iva", "no way"),
+        (&[], "/w Qa Pavle hi", "Qa", "Pavle hi"),
+    ] {
+        assert_eq!(knows(known).say(typed), whisper(to, text), "{typed}");
+    }
+    let mut t = knows(&["Qa Pavle"]);
+    assert_eq!(t.keys("/w Qa Pavle /s "), "");
+    assert_eq!(t.say("/w Qa Pavle /leave"), Some(Said::Leave));
+    let mut t = Talk::default();
+    let from = gm_net::control::CHANNEL_WHISPER;
+    t.chat.heard_on(from, "Qa Pavle".into(), "psst".into(), &[]);
+    assert_eq!(t.say("/w Qa Pavle yes?"), whisper("Qa Pavle", "yes?"));
+    assert_eq!(t.keys(""), "/w QaPavle ");
+}
+
+#[test]
+fn a_whisper_that_reached_nobody_is_no_talk_to_go_on_with() {
+    let nobody = |who: &str| say(W::SaidPartyNotInGameText, &[("who", who.into())]);
+    let how = |name: &str| say(W::UiChatWhisperSpace, &[("name", name.into())]);
+    for (typed, to, tells) in [
+        ("/w Qa Pavle are you there", "Qa", Some("QaPavle")),
+        ("/w qa pavle are you there", "qa", Some("qapavle")),
+        ("/w Qa are you there", "Qa", None),
+        ("/w Qa Pavle, are you there", "Qa", None),
+    ] {
+        let mut t = Talk::default();
+        assert!(t.say(typed).is_some());
+        t.chat.heard(None, nobody(to), &[]);
+        let said = tells.map_or_else(|| nobody(to), how);
+        assert_eq!(t.answer(), said, "{typed}");
+        assert_eq!(t.keys(""), "", "{typed}");
+    }
+
+    let whispered = gm_net::control::CHANNEL_WHISPERED;
+    let mut t = Talk::default();
+    assert!(t.say("/w Iva hello").is_some());
+    t.chat
+        .heard_on(whispered, "Iva".into(), "hello".into(), &[]);
+    t.chat.heard(None, nobody("Iva"), &[]);
+    assert_eq!(t.say("go on"), whisper("Iva", "go on"));
+    t.chat.heard(None, w(W::SaidNoAnswerText).into(), &[]);
+    assert_eq!(t.say("again"), whisper("Iva", "again"));
+    t.chat.heard(None, nobody("Iva"), &[]);
+    assert_eq!(t.say("anyone?"), aloud("anyone?"));
+
+    assert!(t.say("/w Me hello").is_some());
+    t.chat.heard(None, w(W::SaidWhisperSelfText).into(), &[]);
+    assert_eq!(t.say("anyone?"), aloud("anyone?"));
 }
 
 #[test]

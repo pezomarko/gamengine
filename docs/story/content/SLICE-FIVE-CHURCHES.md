@@ -35,7 +35,7 @@ land opens on five stones woken and the Five Hands dead. Almost all of it is for
 1. **The Watch.** Ride north with the weekly relief. The captain of the Watch looks at the
    five proofs and counts the stones that speak. Stand one night on the wall (FC-W1). Walk
    to the Assembly Mound and back by the bell: a hundred breaths, and a second bell that is
-   not the watchman's (FC-W2). A lost army of cross-bearers asks the way (FC-W3).
+   not the watchman's (FC-W2). A lost column of the pope's Templars asks the way (FC-W3).
 2. **The five doors.** Each proof opens one church, by day, and none of the five is a kill.
    Cross between the strokes of a seal (FC-D1). Step where a shade with a lantern steps
    (FC-D2). Read one line aloud while the rest keep the script off the reader (FC-D3).
@@ -187,9 +187,10 @@ By kind: `skeleton` 24, `host_captain` 12, `guard_rider` 10, `wisp` 5, `gilded` 
 1, `thirteenth` 1, `traitor_king` 1.
 
 `wisp` and `gilded` are SLICE-SALTMARSH.md's and `skeleton` is SLICE-MIRINE.md's. Four of the
-five churches have no body in them: what is there is a rule (section 5.1). The cross-bearers
-of FC-W3 are people of a living nation and are not posted. The shade the twelfth fights in
-the lesson-room is made from that character, and has no row (section 10).
+five churches have no body in them: what is there is a rule (section 5.1). The Templars of
+FC-W3 are the pope's host, which has ranks and no creature row yet (`../ENEMY.md` 8), and
+are not posted. The shade the twelfth fights in the lesson-room is made from that
+character, and has no row (section 10).
 
 ### 4.2 The rows
 
@@ -211,8 +212,8 @@ Where a row departs from its Fights line in BESTIARY.md:
 - `living_fog`: BESTIARY.md names no weapon blow: `water_blow` is the nearest.
 
 Seven rows have no entry in BESTIARY.md: `host_captain`, the twelve named captains BOSSES.md
-gives the Dead Host, and the six shadows of the master's chair, two bodies to each. BESTIARY.md
-names no kind for the Host's ranks: they are `skeleton` here. Keltuzar has his own key, since
+gives the Dead Host, and the six shadows of the master's chair, two bodies to each. The Host's
+ranks are `skeleton`, as BESTIARY.md posts them now. Keltuzar has his own key, since
 `kept` is Sadron's row. The Thirteenth's own row has no element, because a row holds two and
 he has six: his shadows carry them. The Bone Dragon is three bodies of 6,000 in two rows: the
 skull, which carries the table, and two of `bone_wing`.
@@ -673,9 +674,9 @@ three strands of the Knot in italics.
 | Blow | Built as | Waits for |
 |---|---|---|
 | Unsaying | `unsaying` (SLICE-QUEENS-VALE.md 6) | said back (section 10) |
-| The land | nothing | a room that turns (SLICE-QUARRY-HILLS.md 10): marked ground is gone until the chant is broken |
-| The people | `seal_of_silence`, which is built | hidden names (section 10) |
-| The king | `binding_word` (section 6) | the unbinding: the oath said at the knot-stone of his lectern |
+| Homeland | nothing | a room that turns (SLICE-QUARRY-HILLS.md 10): marked ground is gone until the chant is broken |
+| Family | `seal_of_silence`, which is built | hidden names (section 10) |
+| God | `binding_word` (section 6) | the unbinding: the oath said at the knot-stone of his lectern |
 
 At his last tenth the School keeps one, who fights a shade of their own (section 10) while the
 eleven finish him.
@@ -856,7 +857,7 @@ From earlier sheets, giving quests here: `king` (SLICE-PONOR.md 7).
 
 Stana and Dobroslava are PEOPLE.md 2's, Zdeslav is PEOPLE.md 3's and Vidomira PEOPLE.md 4's:
 all four stand in Pomer. Tvrdoslav stands at the Mound's edge. Hrvatin gives no quest: he is
-what the cross-bearers did (FC-W3). The king gives FC-R3 from the wall at dusk; his row is
+what the Templars did (FC-W3). The king gives FC-R3 from the wall at dusk; his row is
 SLICE-PONOR.md's.
 
 ```toml
@@ -1043,8 +1044,8 @@ prompt = "Talk to Galdot"
 [person.gilem]
 name = "Gilem"
 a = "Gilem"
-line = "A cross-bearer lost in the fog, with a starving horse. A knight of a foreign count."
-hello = "We were told this was a Christian country. We have behaved as if it were not."
+line = "A Templar lost in the fog since last winter, with a starving horse."
+hello = "They said you were heretics. I have seen your churches. They lied to us."
 prompt = "Talk to Gilem"
 
 [person.hrvatin]
@@ -1099,7 +1100,7 @@ an opening in another land is named with its land.
 | PM-B12 Elder: the fourth remedy | `galdot` | PM-B27 (The Ponor), FC-W2 | PM-B28 (Pomer), FC-N2 |
 | FC-W1 The relief | `stana` | nothing | FC-W2 |
 | FC-W2 A hundred breaths | `tvrdoslav` | FC-W1 | FC-W3, FC-D1 |
-| FC-W3 Bread for the cross-bearers | `gilem` | FC-W2 | none |
+| FC-W3 Bread for the Templars | `gilem` | FC-W2 | none |
 | FC-D1 The Seal's church | `tugomir` | FC-W2, QV-H4 (Queen's Vale); the seal | FC-D2 |
 | FC-D2 The Ford's church | `tugomir` | FC-W2, SM-H4 (The Saltmarsh); the sceptre | FC-D3 |
 | FC-D3 The Pen's church | `tugomir` | FC-W2, MI-H5 (Mirine); the charter; a reader of the people's letters (PM-L1), or Vladislav (MI-T5) | FC-D4 |
@@ -1121,9 +1122,10 @@ Pomer.
 
 ### 8.2 The rows
 
-`needs` is a list of lists: every inner list must be met, by any one of its quests. A line
-that begins `# also:` is a gate no quest gives, in GRAPH.md's words. `reward.coin` is silver
-and is the most the quest can pay.
+`needs` is a list of lists: every inner list must be met, by any one of its quests. `opens` is
+the quest's own Next line (GRAPH.md 1): where it leads on. It holds nothing shut. A line that
+begins `# also:` is a gate no quest gives, in GRAPH.md's words. `reward.coin` is silver and is
+the most the quest can pay.
 
 ```toml
 [[quest]]
@@ -1355,9 +1357,9 @@ said = "A hundred breaths, then the bell. If you hear two bells, one of them is 
 said_done = "You counted. Most follow the nearer one. We bury what we find of them."
 
 [quest.fc_w3]
-name = "Bread for the cross-bearers"
-do = "Decide what the lost army is told"
-said = "We were told this was a Christian country. We have behaved as if it were not."
+name = "Bread for the Templars"
+do = "Decide what the lost column is told"
+said = "They said you were heretics. I have seen your churches. They lied to us."
 said_done = "Which way is Jerusalem? No. Which way is anywhere?"
 
 [quest.fc_d1]
@@ -1430,7 +1432,7 @@ said_done = "All twelve came out. All twelve. Count again. I want to hear it twi
 name = "The people's oath"
 do = "Speak the people's oath at Tuga's stone, and put him down"
 said = "I cannot go. A king's oath was the one he broke. It must be yours. Go and say it."
-said_done = "Call us faithless. We kept faith with the land and with each other. You did not."
+said_done = "Call us faithless. We kept faith with God, family and homeland. You did not."
 
 [quest.fc_r4]
 name = "Once"
@@ -1474,7 +1476,7 @@ From earlier sheets, needed here too.
 | A deed on the books | SLICE-QUEENS-VALE.md 10 | everything here |
 | People who talk | SLICE-QUEENS-VALE.md 10 | everything here |
 | A reading | SLICE-QUEENS-VALE.md 10 | the line in the people's letters (FC-D3); a captain's name and his widow's words (FC-N1); Galdot's name (FC-N2); the fourth remedy written back (PM-B12) |
-| A choice kept | SLICE-QUEENS-VALE.md 10 | what the lost army is told (FC-W3); Galdot read to, or kept talking (FC-N2) |
+| A choice kept | SLICE-QUEENS-VALE.md 10 | what the lost column is told (FC-W3); Galdot read to, or kept talking (FC-N2) |
 | A thing carried | SLICE-QUEENS-VALE.md 10 | the five proofs: the seal, the sceptre, the charter, the banner, the crown's cross; the Widows' Book; the book of names; water from the well (FC-R4) |
 | Night, or a step | SLICE-QUEENS-VALE.md 10 | the Host; the School's door; the Bone Dragon; each church to its proof |
 | `rises` | SLICE-QUEENS-VALE.md 10 | a captain cut down, before dawn; Keltuzar, until his page is read |

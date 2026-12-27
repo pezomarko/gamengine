@@ -100,19 +100,19 @@ fn every_action_has_a_name_and_every_bound_control_a_cap() {
 }
 
 #[test]
-fn a_cap_is_the_first_key_of_the_action_there() {
+fn a_cap_is_the_first_key_of_the_action_there_and_a_finger_has_none() {
     use Platform::{Browser, Native, Touch};
     for (action, style, platform, want) in [
         (Action::Attack, Style::Action, Native, "LMB"),
         (Action::Attack, Style::Rpg, Native, "1"),
-        (Action::Attack, Style::Fps, Touch, "tap"),
+        (Action::Attack, Style::Fps, Touch, ""),
         (Action::Second, Style::Action, Browser, "RMB"),
         (Action::Second, Style::Rpg, Native, "2"),
         (Action::Second, Style::Fps, Native, ""),
         (Action::Guard, Style::Action, Native, "X"),
         (Action::Guard, Style::Rpg, Native, "Shift"),
         (Action::Guard, Style::Rpg, Browser, "Ctrl"),
-        (Action::Guard, Style::Rpg, Touch, "bar"),
+        (Action::Guard, Style::Rpg, Touch, ""),
         (Action::Crouch, Style::Rpg, Native, "Ctrl"),
         (Action::Crouch, Style::Rpg, Browser, "Shift"),
         (Action::Crouch, Style::Rpg, Touch, ""),
@@ -121,17 +121,118 @@ fn a_cap_is_the_first_key_of_the_action_there() {
         (Action::Skill(1), Style::Fps, Native, "4"),
         (Action::Item(1), Style::Fps, Browser, "F"),
         (Action::Sit, Style::Action, Native, "Z"),
-        (Action::Sit, Style::Action, Touch, "sit"),
+        (Action::Sit, Style::Action, Touch, ""),
         (Action::Use, Style::Rpg, Native, "E"),
         (Action::OpenJourney, Style::Rpg, Native, "J"),
         (Action::Menu, Style::Fps, Native, "Esc"),
-        (Action::Menu, Style::Fps, Touch, "menu"),
+        (Action::Menu, Style::Fps, Touch, ""),
     ] {
         assert_eq!(
             cap(action, style, platform),
             want,
             "{action:?} {style:?} {platform:?}"
         );
+    }
+}
+
+const QWERTZ: &str = "abcdefghijklmnopqrstuvwxzy";
+const AZERTY: &str = "qbcdefghijkl,noparstuvzxyw";
+const DVORAK: &str = "axje.uidchtnmbrl'poygk,qf;";
+const RUSSIAN: &str = "фисвуапршолдьтщзйкыегмцчня";
+
+fn on_layout<T>(letters: &str, f: impl FnOnce() -> T) -> T {
+    set_layout(letters);
+    let out = f();
+    set_layout("");
+    out
+}
+
+#[test]
+fn a_letter_s_cap_is_what_stands_on_the_player_s_own_key() {
+    use Platform::Browser;
+    let sit = "Sit: {k.sit}. Walk: {k.move}. Crouch: {k.crouch}. Strike: {k.attack}.";
+    for (letters, walk, sits, uses, says) in [
+        (
+            "",
+            "W A S D",
+            "Z or Insert",
+            "E",
+            "Sit: Z. Walk: W A S D. Crouch: Shift. Strike: 1.",
+        ),
+        (
+            QWERTZ,
+            "W A S D",
+            "Y or Insert",
+            "E",
+            "Sit: Y. Walk: W A S D. Crouch: Shift. Strike: 1.",
+        ),
+        (
+            AZERTY,
+            "Z Q S D",
+            "W or Insert",
+            "E",
+            "Sit: W. Walk: Z Q S D. Crouch: Shift. Strike: 1.",
+        ),
+        (
+            DVORAK,
+            ", A O E",
+            "; or Insert",
+            ".",
+            "Sit: ;. Walk: , A O E. Crouch: Shift. Strike: 1.",
+        ),
+        (
+            RUSSIAN,
+            "W A S D",
+            "Z or Insert",
+            "E",
+            "Sit: Z. Walk: W A S D. Crouch: Shift. Strike: 1.",
+        ),
+    ] {
+        on_layout(letters, || {
+            let lines = page(Style::Rpg, Browser, false);
+            assert_eq!(line(&lines, "walk"), Some(walk), "{letters}");
+            assert!(lines.iter().any(|l| l.keys == sits), "{letters}: {sits}");
+            assert_eq!(cap(Action::Use, Style::Rpg, Browser), uses);
+            assert_eq!(cap(Action::Attack, Style::Rpg, Browser), "1");
+            assert_eq!(cap(Action::Menu, Style::Rpg, Browser), "Esc");
+            assert_eq!(crate::words::caps(sit, Style::Rpg, Browser), says);
+        });
+    }
+    assert_eq!(cap(Action::Sit, Style::Rpg, Browser), "Z", "put back");
+}
+
+#[test]
+fn the_key_with_the_drawn_cap_on_it_is_the_key_that_is_heard() {
+    for letters in ["", QWERTZ, AZERTY, DVORAK, RUSSIAN] {
+        let typed: Vec<String> = letters.chars().map(String::from).collect();
+        on_layout(letters, || {
+            for bind in TABLE {
+                let Input::Key(code) = bind.input else {
+                    continue;
+                };
+                let types = LETTERS
+                    .iter()
+                    .position(|c| *c == code)
+                    .and_then(|i| typed.get(i))
+                    .map(String::as_str);
+                let Some(heard) = pressed_cap(Some(code), types) else {
+                    continue;
+                };
+                assert_eq!(heard, cap_of(bind.input), "{letters}: {code:?}");
+            }
+            for action in [
+                Action::OpenBag,
+                Action::OpenGear,
+                Action::OpenCharacter,
+                Action::OpenSkills,
+                Action::OpenPeople,
+                Action::OpenJourney,
+                Action::Use,
+            ] {
+                let key = screen_key(action).expect("a screen's key");
+                assert_eq!(key.cap(), cap(action, Style::Rpg, Platform::Browser));
+            }
+        });
     }
 }
 
@@ -171,7 +272,10 @@ fn the_keys_page_is_the_styles_and_the_platforms() {
     assert_eq!(line(&action, "guard, while held"), Some("X"));
     assert_eq!(line(&action, "your skills"), Some("1 2 3 4"));
     assert_eq!(line(&action, "your first skill, too"), Some("Shift"));
-    assert_eq!(line(&action, "dodge, with the dash ready"), Some("Space"));
+    assert_eq!(
+        line(&action, "jump, or dodge with the dash ready"),
+        Some("Space")
+    );
     assert_eq!(line(&action, "crouch, and the crouch-jump"), Some("Ctrl"));
     assert_eq!(
         line(&action, "sit to rest; again to stand"),
@@ -256,7 +360,10 @@ fn the_keys_page_is_the_styles_and_the_platforms() {
     let touch = page(Style::Action, Touch, false);
     assert_eq!(line(&touch, "walk"), Some("stick"));
     assert_eq!(line(&touch, "attack"), Some("tap or bar"));
-    assert_eq!(line(&touch, "jump"), Some("jump"));
+    assert_eq!(
+        line(&touch, "jump, or dodge with the dash ready"),
+        Some("jump")
+    );
 }
 
 /// Whatever a style binds on a platform is on its page, but a developer's keys, a window
@@ -336,4 +443,108 @@ fn the_modes_doc_prints_the_table() {
         doc[from..to] == want,
         "docs/MODES.md 13 is not the action map's table; it should read:\n{want}"
     );
+}
+
+/// A key's name on its cap is the same from a hand, from a script and in the action map:
+/// what is drawn is what is pressed (CLIENT.md 3, "A key's picture is a promise").
+#[test]
+fn a_key_is_pressed_by_the_name_on_its_cap() {
+    for (action, _) in ACTIONS {
+        let Some(key) = screen_key(*action) else {
+            continue;
+        };
+        // (Tab moves about on a screen: nothing there has it drawn on it.)
+        if *action == Action::NextTarget {
+            continue;
+        }
+        for style in Style::ALL {
+            let drawn = cap(*action, style, Platform::Native);
+            assert_eq!(key.cap(), drawn, "{action:?} in {style:?}");
+            let Some(Input::Key(code)) = first(*action, style, Platform::Native) else {
+                panic!("{action:?} has no key");
+            };
+            assert_eq!(pressed_cap(Some(code), None).as_deref(), Some(drawn));
+        }
+    }
+    // The letter it types, where it types one: a German keyboard's Z is on this one's Y.
+    let pressed = |code, typed| pressed_cap(Some(code), typed);
+    assert_eq!(pressed(KeyCode::KeyY, Some("z")).as_deref(), Some("Z"));
+    assert_eq!(pressed(KeyCode::KeyJ, Some("j")).as_deref(), Some("J"));
+    assert_eq!(
+        pressed(KeyCode::KeyJ, Some("\u{458}")).as_deref(),
+        Some("J")
+    );
+    assert_eq!(pressed(KeyCode::Digit4, Some("4")).as_deref(), Some("4"));
+    assert_eq!(pressed(KeyCode::Space, Some(" ")).as_deref(), Some("Space"));
+    // Held for another key, and a key no cap names.
+    assert_eq!(pressed(KeyCode::ShiftLeft, None), None);
+    assert_eq!(pressed(KeyCode::ControlRight, None), None);
+    assert_eq!(pressed(KeyCode::F12, None), None);
+}
+
+/// The keyboard alone (MODES.md 13.1): no row asks for a mouse, the arrows turn the view and
+/// walk nowhere, 1 and 2 are the mouse's two buttons, no key does a second thing it did not
+/// do before, and everything but the pointer's own two actions can still be done.
+#[test]
+fn the_keyboard_alone_asks_for_no_mouse_and_gives_no_key_two_jobs() {
+    let twice = |style, platform| {
+        let all: Vec<&Bind> = binds(style, platform).collect();
+        let mut pairs = Vec::new();
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i + 1..] {
+                if a.input == b.input && a.action != b.action {
+                    pairs.push(format!("{:?} {:?} {:?}", a.input, a.action, b.action));
+                }
+            }
+        }
+        pairs
+    };
+    for style in Style::ALL {
+        for platform in [Platform::Native, Platform::Browser] {
+            set_keyboard_only(false);
+            let before = twice(style, platform);
+            let could: Vec<Action> = binds(style, platform).map(|b| b.action).collect();
+            let walks: Vec<&str> = caps(Action::Forward, style, platform).collect();
+            assert_eq!(walks, ["W", "Up"]);
+            set_keyboard_only(true);
+            let what = format!("{style:?} on {platform:?}");
+            assert_eq!(cap(Action::Look, style, platform), "Arrows", "{what}");
+            assert!(caps(Action::Look, style, platform).all(|cap| cap == "Arrows"));
+            assert!(
+                binds(style, platform).all(|b| matches!(b.input, Input::Key(_))),
+                "{what}"
+            );
+            for arrow in [
+                KeyCode::ArrowUp,
+                KeyCode::ArrowDown,
+                KeyCode::ArrowLeft,
+                KeyCode::ArrowRight,
+            ] {
+                let does: Vec<Action> = actions(Input::Key(arrow), style, platform).collect();
+                assert_eq!(does, [Action::Look], "{what}: {arrow:?}");
+            }
+            let one = Input::Key(KeyCode::Digit1);
+            assert!(does(one, Action::Attack, style, platform), "{what}");
+            let second = if style == Style::Fps {
+                Action::Scope
+            } else {
+                Action::Second
+            };
+            let two = Input::Key(KeyCode::Digit2);
+            assert!(does(two, second, style, platform), "{what}");
+            for pair in twice(style, platform) {
+                assert!(before.contains(&pair), "{what}: {pair}");
+            }
+            for action in could {
+                let pointers = matches!(action, Action::Pick | Action::Zoom);
+                assert!(
+                    pointers || first(action, style, platform).is_some(),
+                    "{what}: {action:?} has no key"
+                );
+            }
+        }
+    }
+    // Fingers are as they were.
+    assert!(binds(Style::Action, Platform::Touch).any(|b| b.input == Input::Swipe));
+    set_keyboard_only(false);
 }

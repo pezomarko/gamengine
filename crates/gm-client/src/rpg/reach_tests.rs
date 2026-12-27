@@ -14,7 +14,7 @@ use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::{Mode, Verb};
 
-use super::{Act, Body, Rpg};
+use super::{Act, Body, Hands, Rpg, Word};
 
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 /// The camera's yaw: beside the target, as a player's is.
@@ -100,12 +100,22 @@ fn cast_at(
             frame: p.frame(),
             crouched: false,
             enemy: true,
+            unhurt: false,
         }];
         let p = zone.player(me).unwrap();
-        let (mover, kit) = (p.mover, p.sheet.kit.clone());
-        let still = (0.0, 0.0);
-        let f = rpg.frame(world, &kit, &mover, &bodies, still, CAMERA, tick, rate.hz());
-        cast.refused |= f.no_way.is_some();
+        let (mover, sheet) = (p.mover, p.sheet.clone());
+        let still = Hands::default();
+        let f = rpg.frame(
+            world,
+            &sheet,
+            &mover,
+            &bodies,
+            still,
+            CAMERA,
+            tick,
+            rate.hz(),
+        );
+        cast.refused |= matches!(f.word, Some(Word::NoWay(_)));
         let input = Input {
             buttons: f.buttons,
             yaw: CAMERA,
@@ -180,4 +190,189 @@ fn a_skill_with_no_way_to_its_target_is_let_go_and_said() {
     assert!(cast.refused, "the player is told");
     assert!(cast.thrown_at.is_none(), "and nothing is thrown short");
     assert_eq!(cast.dealt, 0);
+}
+
+/// On a land the Classic style's walk floods no grid (it would be the whole land's:
+/// WORLD.md 7 makes a land's navigation tile by tile) and goes straight at its goal: a
+/// click on the ground 600 units off is walked to and no grid was made on the way. On a
+/// map the same click makes the map's grid and ends where the walk on land ends.
+#[test]
+fn on_a_land_a_walk_goes_straight_at_its_goal_and_floods_no_grid() {
+    let rate = TickRate::COMBAT;
+    let world = BoxWorld::floor();
+    let pack = gm_content::load_dir(Path::new(CONTENT), rate).expect("the content");
+    let walk = |on_land: bool| {
+        let mut zone = Zone::new(rate, 7, Vec::new(), pack.clone());
+        let sheet = soldier(&pack, "sword");
+        let me = zone.add_body(sheet, Vec3::new(0.0, 0.0, 24.0), CAMERA, Driver::Mind);
+        let goal = Vec3::new(600.0, 200.0, 24.0);
+        let mut rpg = Rpg::new();
+        rpg.on_land = on_land;
+        rpg.walk = Some(goal);
+        for tick in 1..=4 * rate.hz() {
+            let p = zone.player(me).unwrap();
+            let (mover, sheet) = (p.mover, p.sheet.clone());
+            let f = rpg.frame(
+                &world,
+                &sheet,
+                &mover,
+                &[],
+                Hands::default(),
+                CAMERA,
+                tick,
+                rate.hz(),
+            );
+            let input = Input {
+                yaw: CAMERA,
+                forward: f.forward,
+                side: f.side,
+                ..Input::default()
+            };
+            zone.drive(me, input);
+            zone.step(&world);
+        }
+        let at = zone.player(me).unwrap().mover.mv.origin;
+        ((at - goal).truncate().length(), rpg.walk, rpg.nav.is_some())
+    };
+    // (The body is let go within 24 units of the goal and slides to a stand past it.)
+    let (left, still_walking, grid) = walk(true);
+    assert!(left <= 48.0, "{left} units from the goal");
+    assert_eq!((still_walking, grid), (None, false));
+    let (on_a_map, still_walking, grid) = walk(false);
+    assert!((on_a_map - left).abs() <= 8.0, "{on_a_map} and {left}");
+    assert_eq!((still_walking, grid), (None, true));
+}
+
+/// Review RV1, finding 4: a click on the ground behind a wall. On a map the walk ends: the
+/// body goes round the wall, or the walk is given up. On a land, where the walk goes
+/// straight at its goal, the body pressed on the wall for as long as nobody clicked again;
+/// now the walk is given up once the body has stood a second short of its goal.
+#[test]
+fn a_walk_at_a_wall_ends_on_a_land_as_it_ends_on_a_map() {
+    let rate = TickRate::COMBAT;
+    // A wall 1,200 units long across the way, 300 units ahead; the goal 300 behind it.
+    let mut world = BoxWorld::floor();
+    world.push(
+        Vec3::new(300.0, -600.0, 0.0),
+        Vec3::new(332.0, 600.0, 200.0),
+    );
+    let pack = gm_content::load_dir(Path::new(CONTENT), rate).expect("the content");
+    let walk = |on_land: bool| {
+        let mut zone = Zone::new(rate, 7, Vec::new(), pack.clone());
+        let sheet = soldier(&pack, "sword");
+        let me = zone.add_body(sheet, Vec3::new(0.0, 0.0, 24.0), CAMERA, Driver::Mind);
+        let goal = Vec3::new(600.0, 0.0, 24.0);
+        let mut rpg = Rpg::new();
+        rpg.on_land = on_land;
+        rpg.walk = Some(goal);
+        let mut pressed = 0;
+        for tick in 1..=20 * rate.hz() {
+            let p = zone.player(me).unwrap();
+            let (mover, sheet) = (p.mover, p.sheet.clone());
+            let f = rpg.frame(
+                &world,
+                &sheet,
+                &mover,
+                &[],
+                Hands::default(),
+                CAMERA,
+                tick,
+                rate.hz(),
+            );
+            pressed += (f.forward != 0.0 || f.side != 0.0) as u32;
+            let input = Input {
+                yaw: CAMERA,
+                forward: f.forward,
+                side: f.side,
+                ..Input::default()
+            };
+            zone.drive(me, input);
+            zone.step(&world);
+        }
+        (rpg.walk, pressed as f32 / rate.hz() as f32)
+    };
+    let (still, _) = walk(false);
+    assert_eq!(still, None, "on a map the walk ends");
+    let (still, secs) = walk(true);
+    assert_eq!(still, None, "on a land the walk ends");
+    // About a second to the wall and one standing at it.
+    assert!(secs < 3.0, "the keys were pressed for {secs:.1} s of 20");
+}
+
+#[test]
+fn blows_land_from_wherever_the_walk_up_ended() {
+    let mut world = BoxWorld { solids: Vec::new() };
+    world.push(
+        Vec3::new(-300.0, -300.0, -64.0),
+        Vec3::new(300.0, 300.0, 0.0),
+    );
+    let rate = TickRate::COMBAT;
+    let pack = gm_content::load_dir(Path::new(CONTENT), rate).expect("the content");
+    const BLOWS: u32 = 4;
+    let mut beside = Vec::new();
+    for (weapon, off) in [("sword", 200.0), ("dagger", 200.0), ("dagger", 50.0)] {
+        for deg in (0..360).step_by(3) {
+            let way = Vec3::from((glam::Vec2::from_angle((deg as f32).to_radians()), 0.0));
+            let camera = deg as f32 + 170.0;
+            let mut zone = Zone::new(rate, 7, Vec::new(), pack.clone());
+            let start = Vec3::new(0.0, 0.0, 24.0);
+            let me = zone.add_body(soldier(&pack, weapon), start, camera, Driver::Mind);
+            let foe = Sheet::new(pack.build("ironclad").unwrap().clone(), &pack, 2);
+            let foe = zone.add_body(foe, start + way * off, 0.0, Driver::Mind);
+            let mut rpg = Rpg::new();
+            rpg.target = Some(foe);
+            let (mut pressed, mut landed, mut idle) = (0, 0, 0);
+            for tick in 1..=12 * rate.hz() {
+                let p = zone.player(foe).unwrap();
+                let bodies = [Body {
+                    id: foe,
+                    origin: p.mover.mv.origin,
+                    frame: p.frame(),
+                    crouched: false,
+                    enemy: true,
+                    unhurt: false,
+                }];
+                let p = zone.player(me).unwrap();
+                let (mover, sheet) = (p.mover, p.sheet.clone());
+                let busy = mover.script.is_some() || rpg.act.is_some();
+                idle = if busy { 0 } else { idle + 1 };
+                if pressed < BLOWS && (pressed == 0 || idle > 20) {
+                    rpg.ask(Act::Primary);
+                    pressed += 1;
+                    idle = 0;
+                }
+                let still = Hands::default();
+                let f = rpg.frame(
+                    &world,
+                    &sheet,
+                    &mover,
+                    &bodies,
+                    still,
+                    camera,
+                    tick,
+                    rate.hz(),
+                );
+                let input = Input {
+                    buttons: f.buttons,
+                    yaw: camera,
+                    forward: f.forward,
+                    side: f.side,
+                    ability: f.ability,
+                    target: f.target,
+                    ..Input::default()
+                };
+                zone.drive(me, input);
+                zone.step(&world);
+                for e in std::mem::take(&mut zone.events) {
+                    if let ZoneEvent::Hit { attacker, .. } = e {
+                        landed += u32::from(attacker == me);
+                    }
+                }
+            }
+            if landed != BLOWS {
+                beside.push((weapon, off, deg, landed));
+            }
+        }
+    }
+    assert!(beside.is_empty(), "{} of 360: {beside:?}", beside.len());
 }

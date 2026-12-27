@@ -19,21 +19,19 @@ const FAR: f32 = 8192.0;
 /// drawn with the range reversed, near at 1 and far at 0, where a 32-bit float keeps two
 /// faces a hand apart at 5 km, and with a far plane of its own (`land::FAR` on a GPU).
 /// Every pipeline that writes or tests the depth of a frame asks this, and so do the
-/// clears and the projection: one renderer, one way. A browser build holds maps only.
+/// clears and the projection: one renderer, one way, in the browser builds too.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Depth {
     #[default]
     Map,
-    #[cfg(not(target_arch = "wasm32"))]
     Land,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 static LAND_FAR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 impl Depth {
-    /// The depth of the world this client draws: land's once `--land` opened one.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// The depth of the world this client draws: land's once `--land` (a page's `land`)
+    /// opened one.
     pub fn of_world() -> Depth {
         if LAND_FAR.load(std::sync::atomic::Ordering::Relaxed) == 0 {
             Depth::Map
@@ -42,14 +40,8 @@ impl Depth {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub const fn of_world() -> Depth {
-        Depth::Map
-    }
-
     /// The world is land from here on, drawn as far as `far` units: said before the
     /// renderer is made, as `--air` is.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn land(far: f32) {
         LAND_FAR.store(
             far.max(NEAR * 2.0).to_bits(),
@@ -57,11 +49,16 @@ impl Depth {
         );
     }
 
+    /// The world is a map again, as at the start: said when a zone on a map is entered
+    /// from one on land, before the renderer is told (`Renderer::set_depth`).
+    pub fn map() {
+        LAND_FAR.store(0, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// What passes the test in front of what is there.
     pub const fn nearer(self) -> wgpu::CompareFunction {
         match self {
             Depth::Map => wgpu::CompareFunction::Less,
-            #[cfg(not(target_arch = "wasm32"))]
             Depth::Land => wgpu::CompareFunction::Greater,
         }
     }
@@ -70,7 +67,6 @@ impl Depth {
     pub const fn nearer_or_same(self) -> wgpu::CompareFunction {
         match self {
             Depth::Map => wgpu::CompareFunction::LessEqual,
-            #[cfg(not(target_arch = "wasm32"))]
             Depth::Land => wgpu::CompareFunction::GreaterEqual,
         }
     }
@@ -79,7 +75,6 @@ impl Depth {
     pub const fn clear(self) -> f32 {
         match self {
             Depth::Map => 1.0,
-            #[cfg(not(target_arch = "wasm32"))]
             Depth::Land => 0.0,
         }
     }
@@ -88,7 +83,6 @@ impl Depth {
     pub fn far(self) -> f32 {
         match self {
             Depth::Map => FAR,
-            #[cfg(not(target_arch = "wasm32"))]
             Depth::Land => f32::from_bits(LAND_FAR.load(std::sync::atomic::Ordering::Relaxed)),
         }
     }
@@ -99,7 +93,6 @@ impl Depth {
         match self {
             Depth::Map => glam::camera::rh::proj::directx::perspective(fov, aspect, NEAR, FAR),
             // The same matrix with its two planes changed over: the near one comes out at 1.
-            #[cfg(not(target_arch = "wasm32"))]
             Depth::Land => reversed(fov, aspect, self.far()),
         }
     }
@@ -107,12 +100,11 @@ impl Depth {
 
 /// A projection whose depth runs from 1 at the near plane to 0 at `far`: the usual matrix
 /// with its two planes changed over.
-#[cfg(not(target_arch = "wasm32"))]
 fn reversed(fov: f32, aspect: f32, far: f32) -> Mat4 {
     glam::camera::rh::proj::directx::perspective(fov, aspect, far, NEAR)
 }
 /// The world's textures' anisotropy on a GPU.
-const ANISOTROPY: u16 = 8;
+pub(crate) const ANISOTROPY: u16 = 8;
 
 pub struct Gpu {
     pub adapter: wgpu::Adapter,
@@ -281,7 +273,8 @@ impl Gpu {
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct Globals {
     view_proj: [[f32; 4]; 4],
-    /// x = lightmap scale, y = fog density per unit, z = 1 when the map draws a sky.
+    /// x = lightmap scale, y = fog density per unit, z = 1 when the map draws a sky, w = 1
+    /// for a piece standing on a land.
     params: [f32; 4],
     eye: [f32; 4],
     fog_color: [f32; 4],
@@ -298,7 +291,7 @@ struct Globals {
 }
 
 /// The text every world shader starts with: the block above and the fog.
-pub const GLOBALS_WGSL: &str = include_str!("globals.wgsl");
+pub const GLOBALS_WGSL: &str = include_str!(concat!(env!("OUT_DIR"), "/globals.wgsl"));
 
 /// How the world's air is worked out (LOOK.md 14.6): at every pixel, or at every vertex.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -697,7 +690,6 @@ struct WorldGpu {
 /// A piece of a land on the GPU (WORLD.md 2.2 and 8): a small map drawn as a map is, by
 /// the map's own pipeline, in its own coordinates, under its own baked light, with a
 /// block of its own that places it on the land.
-#[cfg(not(target_arch = "wasm32"))]
 struct PieceGpu {
     world: WorldGpu,
     globals_buf: wgpu::Buffer,
@@ -758,10 +750,8 @@ pub struct Renderer {
     pub draw_calls: usize,
     /// The land this renderer draws in place of a map's faces (WORLD.md 8), when the
     /// world is one.
-    #[cfg(not(target_arch = "wasm32"))]
     pub land: Option<crate::land::Drawn>,
     /// The land's pieces, each a map of its own at its offset.
-    #[cfg(not(target_arch = "wasm32"))]
     pieces: Vec<PieceGpu>,
 }
 
@@ -985,19 +975,29 @@ fn mean_colour(rgba: &[u8]) -> [u8; 3] {
 /// The map's texture array, a layer a texture. Every layer of a map that wears tiles is
 /// first its average colour at every level, then each level of its files that is there.
 fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> (wgpu::Texture, ArrayPlan) {
+    tile_array(gpu, &world.surfaces, "world tiles")
+}
+
+/// A texture array of `surfaces`, a layer each, laid out as a map's is (`ArrayPlan`): the
+/// map's, and the land's tiles (WORLD.md 8).
+pub(crate) fn tile_array(
+    gpu: &Gpu,
+    surfaces: &[Surface],
+    label: &str,
+) -> (wgpu::Texture, ArrayPlan) {
     let format = gpu.wanted;
     let cpu = gpu.info.device_type == wgpu::DeviceType::Cpu;
     // A CPU adapter is given the tiles decoded: it has the formats, and samples them a
     // texel at a time through a decoder (measured on lavapipe at 720p: the town 52.6 ms
     // a frame from BC1 and 42.2 decoded, where the stand-ins took 41.3; CONTENT.md 15.6).
     let uploads = gpu.uploads(format) && !cpu;
-    let plan = ArrayPlan::of(&world.surfaces, format, uploads, crate::art::tier(cpu));
+    let plan = ArrayPlan::of(surfaces, format, uploads, crate::art::tier(cpu));
     let tex = gpu.device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("diffuse array"),
+        label: Some(label),
         size: wgpu::Extent3d {
             width: plan.side,
             height: plan.side,
-            depth_or_array_layers: array_layers(world.surfaces.len()),
+            depth_or_array_layers: array_layers(surfaces.len()),
         },
         mip_level_count: plan.levels,
         sample_count: 1,
@@ -1007,7 +1007,7 @@ fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> (wgpu::Texture, ArrayPlan) {
         view_formats: &[],
     });
     if !plan.tiles {
-        for (i, surface) in world.surfaces.iter().enumerate() {
+        for (i, surface) in surfaces.iter().enumerate() {
             let rgba = match surface {
                 Surface::Pixels(rgba) => rgba.clone(),
                 Surface::Flat(c) => plan.flat(TEXTURE_SIZE, *c),
@@ -1024,7 +1024,7 @@ fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> (wgpu::Texture, ArrayPlan) {
     }
     #[cfg(not(target_arch = "wasm32"))]
     let mut drawn = 0;
-    for (i, surface) in world.surfaces.iter().enumerate() {
+    for (i, surface) in surfaces.iter().enumerate() {
         let layer = i as u32;
         let colour = match surface {
             Surface::Tile { average, .. } => *average,
@@ -1064,8 +1064,8 @@ fn diffuse_array(gpu: &Gpu, world: &WorldMesh) -> (wgpu::Texture, ArrayPlan) {
     let files = crate::art::progress();
     #[cfg(not(target_arch = "wasm32"))]
     log::info!(
-        "world tiles: {drawn} of {} layers from the pack, {} a side, {}; {} of {} files asked for are here",
-        world.surfaces.len(),
+        "{label}: {drawn} of {} layers from the pack, {} a side, {}; {} of {} files asked for are here",
+        surfaces.len(),
         plan.side,
         if plan.compressed {
             plan.format.name()
@@ -1124,6 +1124,27 @@ struct ArtTarget {
     layers: Vec<(String, u32)>,
     /// The level the view begins at: 1 while the level above the base chain is on its way.
     from_level: u32,
+    /// The tiles whose level above the base chain has come.
+    hi_came: std::collections::HashSet<String>,
+}
+
+/// The files that came that a texture array of tiles wears, written into it (`layers`: a
+/// tile's name and a layer that wears it): a map's, a piece's, the land's.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn write_arrived(
+    gpu: &Gpu,
+    tex: &wgpu::Texture,
+    plan: &ArrayPlan,
+    layers: &[(String, u32)],
+    arrived: &[crate::art::Arrived],
+) {
+    for a in arrived {
+        for (name, layer) in layers {
+            if *name == a.tile {
+                write_file(&gpu.queue, tex, plan, *layer, &a.file, a.hi);
+            }
+        }
+    }
 }
 
 fn textures_bind_group(
@@ -1164,13 +1185,16 @@ fn textures_bind_group(
     })
 }
 
-/// Upload one map: its texture array, its lightmap atlas, its vertices and indices.
+/// Upload one map: its texture array, its lightmap atlas, its vertices and indices. In a
+/// browser its tiles are asked of the stream: in place of what was asked (a new map), or
+/// besides it (a land's piece, `fresh` false).
 fn world_gpu(
     gpu: &Gpu,
     textures_layout: &wgpu::BindGroupLayout,
     diffuse_sampler: &wgpu::Sampler,
     lightmap_sampler: &wgpu::Sampler,
     world: &WorldMesh,
+    fresh: bool,
 ) -> WorldGpu {
     let device = &gpu.device;
     let (diffuse, plan) = diffuse_array(gpu, world);
@@ -1222,7 +1246,11 @@ fn world_gpu(
             .collect();
         if plan.tiles {
             let names: Vec<String> = layers.iter().map(|(n, _)| n.clone()).collect();
-            crate::art::stream(&names, plan.format, plan.hi);
+            if fresh {
+                crate::art::stream(&names, plan.format, plan.hi);
+            } else {
+                crate::art::stream_more(&names, plan.format, plan.hi);
+            }
             let asked = crate::art::progress();
             log::info!(
                 "world tiles: {} files ({} bytes) asked of the store and the site, {} a side, {}",
@@ -1242,10 +1270,11 @@ fn world_gpu(
             plan,
             layers,
             from_level,
+            hi_came: Default::default(),
         }
     };
     #[cfg(not(target_arch = "wasm32"))]
-    let _ = plan;
+    let _ = (plan, fresh);
     let vertex_buf = gpu.buffer(
         "world vertices",
         wgpu::BufferUsages::VERTEX,
@@ -1274,6 +1303,180 @@ fn world_gpu(
     }
 }
 
+/// The renderer's own pipelines that write or test a frame's depth, made for `depth`: the
+/// world's (a map's faces, a land's pieces), the entities' boxes and the effects. They are
+/// made with the renderer, and again when the world's depth turns (`Renderer::set_depth`:
+/// a zone on land entered from a map, or the other way).
+fn depth_pipelines(
+    gpu: &Gpu,
+    color_format: wgpu::TextureFormat,
+    depth: Depth,
+    plain_air: bool,
+    globals_layout: &wgpu::BindGroupLayout,
+    textures_layout: &wgpu::BindGroupLayout,
+) -> [wgpu::RenderPipeline; 3] {
+    let device = &gpu.device;
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("world"),
+        source: wgpu::ShaderSource::Wgsl(
+            format!(
+                "{GLOBALS_WGSL}{}",
+                include_str!(concat!(env!("OUT_DIR"), "/shader.wgsl"))
+            )
+            .into(),
+        ),
+    });
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("world"),
+        bind_group_layouts: &[Some(globals_layout), Some(textures_layout)],
+        immediate_size: 0,
+    });
+    let vertex_layout = wgpu::VertexBufferLayout {
+        array_stride: std::mem::size_of::<Vertex>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Float32x2, 3 => Uint32],
+    };
+    let (world_vs, world_fs) = if plain_air {
+        ("vs_plain", "fs_plain")
+    } else {
+        ("vs_main", "fs_main")
+    };
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("world"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some(world_vs),
+            compilation_options: Default::default(),
+            buffers: &[Some(vertex_layout)],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            strip_index_format: None,
+            front_face: wgpu::FrontFace::Ccw,
+            cull_mode: Some(wgpu::Face::Back),
+            unclipped_depth: false,
+            polygon_mode: wgpu::PolygonMode::Fill,
+            conservative: false,
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(depth.nearer()),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some(world_fs),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: color_format,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    });
+
+    let entity_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("entities"),
+        source: wgpu::ShaderSource::Wgsl(format!("{GLOBALS_WGSL}{ENTITY_SHADER}").into()),
+    });
+    let entity_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("entities"),
+        bind_group_layouts: &[Some(globals_layout)],
+        immediate_size: 0,
+    });
+    let entity_vertex_layout = wgpu::VertexBufferLayout {
+        array_stride: std::mem::size_of::<EntityVertex>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4],
+    };
+    let entity_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("entities"),
+        layout: Some(&entity_layout),
+        vertex: wgpu::VertexState {
+            module: &entity_shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[Some(entity_vertex_layout)],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            strip_index_format: None,
+            front_face: wgpu::FrontFace::Ccw,
+            cull_mode: Some(wgpu::Face::Back),
+            unclipped_depth: false,
+            polygon_mode: wgpu::PolygonMode::Fill,
+            conservative: false,
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(depth.nearer()),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &entity_shader,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: color_format,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    });
+    // The effects: the entities' shader and vertex, blended over what is there.
+    let fx_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("effects"),
+        layout: Some(&entity_layout),
+        vertex: wgpu::VertexState {
+            module: &entity_shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<crate::fx::FxVertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4],
+            })],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(depth.nearer_or_same()),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &entity_shader,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: color_format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    });
+    [pipeline, entity_pipeline, fx_pipeline]
+}
+
 impl Renderer {
     pub fn new(
         gpu: &Gpu,
@@ -1284,12 +1487,6 @@ impl Renderer {
         let device = &gpu.device;
         // Which way the depth of this renderer's frames runs: the world's (WORLD.md 8).
         let depth = Depth::of_world();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("world"),
-            source: wgpu::ShaderSource::Wgsl(
-                format!("{GLOBALS_WGSL}{}", include_str!("shader.wgsl")).into(),
-            ),
-        });
         // Anisotropy keeps a floor seen at a low angle sharp. Not on a CPU adapter: on the
         // software GPU of the gates it doubled the town's frame (measured 2026-12-23).
         let anisotropy = if gpu.info.device_type == wgpu::DeviceType::Cpu {
@@ -1394,16 +1591,6 @@ impl Renderer {
             }],
         });
 
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("world"),
-            bind_group_layouts: &[Some(&globals_layout), Some(&textures_layout)],
-            immediate_size: 0,
-        });
-        let vertex_layout = wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<Vertex>() as u64,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Float32x2, 3 => Uint32],
-        };
         // The air by pixel, or by vertex where the adapter is a CPU (LOOK.md 14.6).
         let plain_air = AirChoice::plain(gpu.info.device_type == wgpu::DeviceType::Cpu);
         log::info!(
@@ -1414,144 +1601,14 @@ impl Renderer {
                 "full (by pixel)"
             }
         );
-        let (world_vs, world_fs) = if plain_air {
-            ("vs_plain", "fs_plain")
-        } else {
-            ("vs_main", "fs_main")
-        };
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("world"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some(world_vs),
-                compilation_options: Default::default(),
-                buffers: &[Some(vertex_layout)],
-            },
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                strip_index_format: None,
-                front_face: wgpu::FrontFace::Ccw,
-                cull_mode: Some(wgpu::Face::Back),
-                unclipped_depth: false,
-                polygon_mode: wgpu::PolygonMode::Fill,
-                conservative: false,
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(depth.nearer()),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some(world_fs),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: color_format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
-
-        let entity_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("entities"),
-            source: wgpu::ShaderSource::Wgsl(format!("{GLOBALS_WGSL}{ENTITY_SHADER}").into()),
-        });
-        let entity_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("entities"),
-            bind_group_layouts: &[Some(&globals_layout)],
-            immediate_size: 0,
-        });
-        let entity_vertex_layout = wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<EntityVertex>() as u64,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4],
-        };
-        let entity_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("entities"),
-            layout: Some(&entity_layout),
-            vertex: wgpu::VertexState {
-                module: &entity_shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(entity_vertex_layout)],
-            },
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                strip_index_format: None,
-                front_face: wgpu::FrontFace::Ccw,
-                cull_mode: Some(wgpu::Face::Back),
-                unclipped_depth: false,
-                polygon_mode: wgpu::PolygonMode::Fill,
-                conservative: false,
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(depth.nearer()),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &entity_shader,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: color_format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
-        // The effects: the entities' shader and vertex, blended over what is there.
-        let fx_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("effects"),
-            layout: Some(&entity_layout),
-            vertex: wgpu::VertexState {
-                module: &entity_shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<crate::fx::FxVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4],
-                })],
-            },
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleList,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(depth.nearer_or_same()),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &entity_shader,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: color_format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let [pipeline, entity_pipeline, fx_pipeline] = depth_pipelines(
+            gpu,
+            color_format,
+            depth,
+            plain_air,
+            &globals_layout,
+            &textures_layout,
+        );
         let fx_capacity = 3 * 2048;
         let fx_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("effect vertices"),
@@ -1586,6 +1643,7 @@ impl Renderer {
             &diffuse_sampler,
             &lightmap_sampler,
             world,
+            true,
         );
         crate::marks::mark("world_gpu");
         Renderer {
@@ -1623,9 +1681,7 @@ impl Renderer {
             hud,
             lightmap_scale: 2.0,
             draw_calls: 0,
-            #[cfg(not(target_arch = "wasm32"))]
             land: None,
-            #[cfg(not(target_arch = "wasm32"))]
             pieces: Vec::new(),
         }
     }
@@ -1636,37 +1692,77 @@ impl Renderer {
     #[cfg(target_arch = "wasm32")]
     pub fn pump_art(&mut self, gpu: &Gpu) {
         let arrived = crate::art::take_arrived();
+        // A land's trees' models come too (WORLD.md 8, "The land in a browser").
         if arrived.is_empty() {
+            if let Some(land) = &mut self.land {
+                land.pump_art(gpu, &arrived);
+            }
             return;
         }
-        let art = &mut self.world.art;
-        for a in &arrived {
-            for (name, layer) in &art.layers {
-                if *name == a.tile {
-                    write_file(&gpu.queue, &art.diffuse, &art.plan, *layer, &a.file, a.hi);
+        // The map's, each piece's of a land, and the land's own (WORLD.md 8).
+        let worlds =
+            std::iter::once(&mut self.world).chain(self.pieces.iter_mut().map(|p| &mut p.world));
+        for world in worlds {
+            let art = &mut world.art;
+            write_arrived(gpu, &art.diffuse, &art.plan, &art.layers, &arrived);
+            for a in arrived.iter().filter(|a| a.hi) {
+                if art.layers.iter().any(|(n, _)| *n == a.tile) {
+                    art.hi_came.insert(a.tile.clone());
                 }
             }
+            let mut tiles: Vec<&str> = art.layers.iter().map(|(n, _)| n.as_str()).collect();
+            tiles.sort_unstable();
+            tiles.dedup();
+            if art.from_level > 0 && art.hi_came.len() >= tiles.len() {
+                art.from_level = 0;
+                world.textures_bg = textures_bind_group(
+                    &gpu.device,
+                    &self.textures_layout,
+                    &art.diffuse,
+                    0,
+                    &self.diffuse_sampler,
+                    &art.lightmap_view,
+                    &self.lightmap_sampler,
+                );
+            }
         }
-        let mut tiles: Vec<&str> = art.layers.iter().map(|(n, _)| n.as_str()).collect();
-        tiles.sort_unstable();
-        tiles.dedup();
-        if art.from_level > 0 && crate::art::progress().arrived_hi >= tiles.len() {
-            art.from_level = 0;
-            self.world.textures_bg = textures_bind_group(
-                &gpu.device,
-                &self.textures_layout,
-                &art.diffuse,
-                0,
-                &self.diffuse_sampler,
-                &art.lightmap_view,
-                &self.lightmap_sampler,
-            );
+        if let Some(land) = &mut self.land {
+            land.pump_art(gpu, &arrived);
         }
     }
 
+    /// The world's depth turned since this renderer's pipelines were made (`Depth::land`
+    /// for a zone on land, `Depth::map` for a map again; WORLD.md 8): every pipeline that
+    /// writes or tests a frame's depth is made again for it, and the passes are cleared
+    /// to its far plane. What is on the GPU stays: the bodies' models, the props, the
+    /// HUD's atlas. A land that was drawn is let go; the next is told with `set_land`.
+    /// Nothing is done when the depth is what it was.
+    pub fn set_depth(&mut self, gpu: &Gpu, color_format: wgpu::TextureFormat) {
+        self.land = None;
+        self.pieces.clear();
+        let depth = Depth::of_world();
+        if depth == self.depth {
+            return;
+        }
+        self.depth = depth;
+        let globals_layout = self.pipeline.get_bind_group_layout(0);
+        let plain_air = AirChoice::plain(gpu.info.device_type == wgpu::DeviceType::Cpu);
+        [self.pipeline, self.entity_pipeline, self.fx_pipeline] = depth_pipelines(
+            gpu,
+            color_format,
+            depth,
+            plain_air,
+            &globals_layout,
+            &self.textures_layout,
+        );
+        self.characters
+            .set_depth(gpu, color_format, &globals_layout);
+        self.scenery.set_depth(gpu, color_format, &globals_layout);
+    }
+
     /// Draw `land` in place of a map's faces from here on: its meshes go on the GPU. The
-    /// renderer was made for a land's depth (`Depth::land`, said before it was made).
-    #[cfg(not(target_arch = "wasm32"))]
+    /// renderer is one for a land's depth: made after `Depth::land` was said, or told
+    /// since (`set_depth`).
     pub fn set_land(
         &mut self,
         gpu: &Gpu,
@@ -1684,45 +1780,48 @@ impl Renderer {
         self.land = Some(drawn);
         // The pieces: each its map's mesh and lightmap, and a block that says where it
         // stands (the map's pipeline reads the block every pass shares).
+        self.pieces.clear();
+        for (place, mesh) in land.piece_meshes(palette) {
+            self.add_piece(gpu, place, &mesh);
+        }
+    }
+
+    /// A piece of the land put on the GPU and drawn from here on (at the start, or in a
+    /// browser when it has come: WORLD.md 8, "The land in a browser").
+    pub fn add_piece(&mut self, gpu: &Gpu, place: crate::land::PiecePlace, mesh: &WorldMesh) {
         let globals_layout = self.pipeline.get_bind_group_layout(0);
-        self.pieces = land
-            .piece_meshes(palette)
-            .into_iter()
-            .map(|(place, mesh)| {
-                let globals_buf = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("piece globals"),
-                    size: std::mem::size_of::<Globals>() as u64,
-                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                });
-                let globals_bg = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("piece globals"),
-                    layout: &globals_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: globals_buf.as_entire_binding(),
-                    }],
-                });
-                PieceGpu {
-                    world: world_gpu(
-                        gpu,
-                        &self.textures_layout,
-                        &self.diffuse_sampler,
-                        &self.lightmap_sampler,
-                        &mesh,
-                    ),
-                    globals_buf,
-                    globals_bg,
-                    place,
-                    seen: false,
-                }
-            })
-            .collect();
+        let globals_buf = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("piece globals"),
+            size: std::mem::size_of::<Globals>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let globals_bg = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("piece globals"),
+            layout: &globals_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: globals_buf.as_entire_binding(),
+            }],
+        });
+        self.pieces.push(PieceGpu {
+            world: world_gpu(
+                gpu,
+                &self.textures_layout,
+                &self.diffuse_sampler,
+                &self.lightmap_sampler,
+                mesh,
+                false,
+            ),
+            globals_buf,
+            globals_bg,
+            place,
+            seen: false,
+        });
     }
 
     /// What this frame draws of the land's pieces: each whose bounds are in view, with
     /// its block (the view of its own coordinates, the land's fog at its distance).
-    #[cfg(not(target_arch = "wasm32"))]
     fn prepare_pieces(&mut self, gpu: &Gpu, view_proj: Mat4) {
         let Some(land) = &mut self.land else { return };
         for piece in &mut self.pieces {
@@ -1735,7 +1834,10 @@ impl Renderer {
                 fog_density: density,
                 ..self.air
             };
-            let globals = Globals::new(own, self.lightmap_scale, &air, &BodyLight::of(&self.air));
+            let mut globals =
+                Globals::new(own, self.lightmap_scale, &air, &BodyLight::of(&self.air));
+            // It stands on a land: the land's air (shader.wgsl `land_air`).
+            globals.params[3] = 1.0;
             gpu.queue
                 .write_buffer(&piece.globals_buf, 0, bytemuck::bytes_of(&globals));
             if piece.seen {
@@ -1756,6 +1858,7 @@ impl Renderer {
             &self.diffuse_sampler,
             &self.lightmap_sampler,
             world,
+            true,
         );
         self.faces_drawn = self.world.faces_drawn;
     }
@@ -1766,7 +1869,6 @@ impl Renderer {
     /// is there at once (a still picture).
     pub fn air_at(&mut self, eye: Vec3, dt: f32) {
         // On land the air is the eye's zone's, blended across a zone's line (WORLD.md 2.4).
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = &self.land {
             self.air = land.air_at(eye);
             self.map_air = self.air;
@@ -1915,11 +2017,9 @@ impl Renderer {
         self.characters
             .prepare_with_dolls(gpu, characters, doll.map_or(&[][..], |d| d.2));
         self.hud.prepare(gpu);
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = &mut self.land {
             land.prepare(gpu, view_proj, &self.air, self.depth_size.1);
         }
-        #[cfg(not(target_arch = "wasm32"))]
         self.prepare_pieces(gpu, view_proj);
         self.draw_calls = (self.world.index_count > 0) as usize
             + self.scenery.drawn.draws
@@ -1927,7 +2027,6 @@ impl Renderer {
             + !self.entity_vertices.is_empty() as usize
             + self.characters.drawn
             + !self.hud.is_empty() as usize;
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(land) = &self.land {
             self.draw_calls += land.seen.draws as usize;
         }
@@ -1968,7 +2067,6 @@ impl Renderer {
                 pass.set_index_buffer(self.world.index_buf.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(0..self.world.index_count, 0, 0..1);
             }
-            #[cfg(not(target_arch = "wasm32"))]
             if let Some(land) = &self.land {
                 land.draw(&mut pass);
                 // The pieces, as a map is drawn: each by its own block and textures.
@@ -1993,7 +2091,6 @@ impl Renderer {
                 pass.draw(0..self.entity_vertices.len() as u32, 0..1);
             }
             // The land's sky, behind everything solid and before what is seen through.
-            #[cfg(not(target_arch = "wasm32"))]
             if let Some(land) = &self.land {
                 land.draw_sky(&mut pass);
             }
@@ -2335,5 +2432,60 @@ mod tests {
             (0.0007, [0.1, 0.1, 0.2])
         );
         assert_eq!(fog_at_eye(&map, &[], Vec3::ZERO), (0.0007, [0.1, 0.1, 0.2]));
+    }
+
+    /// The Classic style's pointer on a map and on land. The frame's
+    /// view-projection is what a click is unprojected through (`View::last_vp`,
+    /// `Rpg::ray`). Through a map's and through a land's the ray of the frame's middle
+    /// begins at the eye and goes into the picture, the body in the middle of the frame
+    /// is the one picked, and a click on the ground beside it is a walk to that ground.
+    #[test]
+    fn a_click_is_at_what_is_under_the_pointer_on_a_map_and_on_land() {
+        use crate::rpg::{Body, Rpg};
+        let world = gm_core::collide::BoxWorld::floor();
+        let size = (1920.0f32, 1080.0f32);
+        let fov = FOV_Y_DEG.to_radians();
+        // A third person's eye 300 units up, a body 600 units off in the frame's middle.
+        let eye = Vec3::new(0.0, 0.0, 300.0);
+        let body = Body {
+            id: 7,
+            origin: Vec3::new(600.0, 0.0, 24.0),
+            frame: gm_core::vocab::ArchetypeFrame::Striker,
+            crouched: false,
+            enemy: true,
+            unhurt: false,
+        };
+        let towards = (body.capsule().center() - eye).normalize();
+        let view = glam::camera::rh::view::look_to_mat4(eye, towards, Vec3::Z);
+        let views = [
+            ("map", Depth::Map.projection(fov, size.0 / size.1) * view),
+            ("land", reversed(fov, size.0 / size.1, 160_000.0) * view),
+        ];
+        let mid = (size.0 * 0.5, size.1 * 0.5);
+        let mut wrong = Vec::new();
+        for (name, vp) in views {
+            let (from, dir) = Rpg::ray(vp, size, mid).unwrap();
+            let picked = Rpg::pick(&world, from, dir, &[body]).map(|b| b.id);
+            // A click on the floor to the right of the body and nearer than it.
+            let mut rpg = Rpg::new();
+            let (g_from, g_dir) = Rpg::ray(vp, size, (mid.0 + 500.0, mid.1 + 300.0)).unwrap();
+            rpg.press_on(&world, g_from, g_dir, None);
+            let walk = rpg.walk;
+            println!(
+                "{name}: the ray begins {:.0} units from the eye and goes {:+.3} of the way the eye looks; picked {picked:?}; a click on the ground is a walk to {walk:?}",
+                (from - eye).length(),
+                dir.dot(towards),
+            );
+            if (from - eye).length() > 16.0 || dir.dot(towards) < 0.99 {
+                wrong.push(format!("{name}: the ray"));
+            }
+            if picked != Some(7) {
+                wrong.push(format!("{name}: the body under the pointer is not picked"));
+            }
+            if !walk.is_some_and(|g| g.distance(eye) < 1200.0 && g.z.abs() < 64.0) {
+                wrong.push(format!("{name}: the walk goes to {walk:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 }

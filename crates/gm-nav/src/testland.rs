@@ -181,6 +181,7 @@ pub fn land() -> Land<'static> {
         world: world(),
         ground: &ground_of,
         places: &PLACES,
+        roads: None,
     }
 }
 

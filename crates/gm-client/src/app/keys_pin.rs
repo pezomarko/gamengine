@@ -119,7 +119,8 @@ pub(crate) const PAIRS: &[(&str, &str, In, &str)] = &[
     ("ARF", "NB", K(KeyB), "StallOpen"),
     ("ARF", "NB", K(KeyN), "StallClose"),
     ("ARF", "NB", K(KeyT), "Travel"),
-    ("ARF", "NB", K(F1), "Preset(1)"),
+    // (F1 until 2026-12-25, when that became the controls'.)
+    ("ARF", "NB", K(F5), "Preset(1)"),
     ("ARF", "NB", K(F2), "Preset(2)"),
     ("ARF", "NB", K(F3), "Preset(3)"),
     ("ARF", "NB", K(F4), "Preset(4)"),
@@ -163,6 +164,9 @@ pub(crate) const PAIRS: &[(&str, &str, In, &str)] = &[
 pub(crate) const NEW: &[(&str, &str, In, &str)] = &[
     ("ARF", "NB", K(KeyJ), "OpenJourney"),
     ("ARF", "T", T("button journey"), "OpenJourney"),
+    ("ARF", "NB", K(F1), "Controls"),
+    // The lock (MODES.md 16), 2026-12-26: Tab did nothing in the action style.
+    ("A", "NB", K(Tab), "Lock"),
 ];
 
 /// How many (style, platform, input, action) pairs the rows of `PAIRS` are.
@@ -269,6 +273,7 @@ fn by_reading(style: char, input: In, action: &str) -> bool {
         "StallClose",
         "Travel",
         "Viewport",
+        "Lock",
     ];
     named.contains(&action)
         || action.starts_with("Preset")
@@ -470,6 +475,7 @@ fn probe(mode: Mode, browser: bool, input: In) -> BTreeSet<String> {
                 Key::Gm => "OpenGm",
                 Key::Use => "Use",
                 Key::Tab => "NextTarget",
+                Key::Controls => "Controls",
                 other => panic!("{code:?} is {other:?} to the screens"),
             });
         }
@@ -524,8 +530,8 @@ fn every_key_does_what_it_did() {
     }
     // 82 inputs (79 keys, three mouse buttons) in three styles on two keyboards, and the
     // pairs the code itself answered: 223 of the 291 a keyboard and a mouse have (the
-    // other 68, and the fingers' 64, are `by_reading`), and `J` in each of the six.
-    assert_eq!((asked, found), (492, 223 + 6));
+    // other 68, and the fingers' 64, are `by_reading`), and `J` and `F1` in each of the six.
+    assert_eq!((asked, found), (492, 223 + 12));
 }
 
 /// (Before the action map this read the labels of `cell_keys` and the key `cell_press`
@@ -564,4 +570,38 @@ fn every_cell_shows_and_holds_what_it_did() {
             assert_eq!(first, Some(keys::Input::Key(BAR_KEY_CODES[i])));
         }
     }
+}
+
+/// The keyboard alone (MODES.md 13.1), through the input code that reads the table: an
+/// arrow walks nowhere and turns the view, 1 and 2 are the mouse's two buttons, a mouse's
+/// button is nothing, and the letters walk as they did.
+#[test]
+fn the_keyboard_alone_is_read_as_the_table_says() {
+    let did = |mode, browser, input| {
+        let all: Vec<String> = probe(mode, browser, input).into_iter().collect();
+        all.join(" ")
+    };
+    crate::keys::set_keyboard_only(true);
+    for browser in [false, true] {
+        for mode in [Mode::Action, Mode::Rpg, Mode::Fps] {
+            let at = format!("{mode:?}, browser {browser}");
+            for arrow in [ArrowUp, ArrowDown, ArrowLeft, ArrowRight] {
+                assert_eq!(did(mode, browser, K(arrow)), "", "{at}: {arrow:?}");
+            }
+            assert_eq!(did(mode, browser, K(KeyW)), "Forward", "{at}");
+            assert_eq!(did(mode, browser, K(Digit1)), "Attack", "{at}");
+            // (The scope is toggled by a press, which is the app's: `game_key_press`.)
+            let two = if mode == Mode::Fps { "" } else { "Second" };
+            assert_eq!(did(mode, browser, K(Digit2)), two, "{at}");
+            for button in [Lmb, Rmb] {
+                assert_eq!(did(mode, browser, M(button)), "", "{at}: {button:?}");
+            }
+        }
+    }
+    let mut i = Input::default();
+    i.keys.extend([ArrowLeft, ArrowDown]);
+    assert_eq!(i.arrows(), (-1.0, 1.0));
+    crate::keys::set_keyboard_only(false);
+    assert_eq!(did(Mode::Action, false, K(ArrowUp)), "Forward");
+    assert_eq!(did(Mode::Action, false, M(Lmb)), "Attack");
 }

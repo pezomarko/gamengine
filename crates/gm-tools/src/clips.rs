@@ -53,7 +53,7 @@ struct AnimsToml {
     holds: BTreeMap<String, Vec<String>>,
 }
 
-/// A `[[clip]]` row. `source`, `cut`, `mirror`, `turn`, `point`, `pose` and `left_hand` are the
+/// A `[[clip]]` row. `source`, `cut`, `mirror`, `turn`, `point`, `pose`, `left_hand` and `flip` are the
 /// pipeline's (`scripts/art/clips.py`): where the motion is taken from and what is
 /// changed in it; the build reads the file the pipeline wrote.
 #[derive(Debug, Deserialize)]
@@ -74,6 +74,8 @@ struct ClipToml {
     pose: Option<toml::Value>,
     #[allow(dead_code)]
     left_hand: Option<toml::Value>,
+    #[allow(dead_code)]
+    flip: Option<bool>,
     #[serde(default, rename = "loop")]
     looped: bool,
     strike: Option<f32>,
@@ -330,6 +332,20 @@ pub fn build(
         holds: Vec::new(),
     };
     holds_of(&table, props, &mut built, problems);
+    // Each prop's grip (LOOK.md 6.3): its row of grips.toml on its hold's, in the holds'
+    // order. (What the table lacks, `Grips::problems` has said.)
+    let grips = gm_content::grips::Grips::load(dir)?;
+    let rows: Vec<_> = built
+        .set
+        .holds
+        .iter()
+        .map(|(key, _)| grips.grip(key))
+        .collect();
+    if rows.iter().all(|g| g.is_some()) {
+        built.set.grips = rows.into_iter().flatten().collect();
+    } else if grips.problems().is_empty() {
+        problems.push("grips.toml: a prop of a hold has no grip".to_string());
+    }
     for row in &table.play {
         match play_of(row, &mut built, abilities, models) {
             Ok(plays) => built.set.plays.extend(plays),
@@ -567,7 +583,6 @@ mod tests {
                 "stab",
                 "jab",
                 "shoot",
-                "aim",
                 "bolt",
                 "zap",
                 "staff_bolt",
@@ -591,15 +606,21 @@ mod tests {
                 "get_up",
                 "shot_kick",
                 "reload_musket",
+                "idle_focus",
+                "wand_zap",
+                "mend_lift",
+                "purify_wash",
+                "field_plant",
+                "field_raise",
+                "flick_focus",
+                "ward",
+                "ward_jolt",
                 "shield_up",
                 "bash",
                 "throw",
                 "drink",
                 "kick",
                 "draw",
-                "idle_blade",
-                "idle_heavy",
-                "idle_spear",
                 "arms_folded",
                 "talk",
                 "akimbo",
@@ -619,12 +640,22 @@ mod tests {
         assert_eq!(idle(hammer, Some("smith")), "arms_folded");
         assert_eq!(idle(hold::EMPTY, Some("keeper")), "talk");
         assert_eq!(idle(hold::EMPTY, Some("yard_master")), "arms_folded");
-        assert_eq!(idle(sword, Some("yard_master")), "idle_blade");
+        assert_eq!(idle(sword, Some("yard_master")), "idle");
         assert_eq!(idle(hold::EMPTY, Some("armourer")), "akimbo");
         assert_eq!(idle(hold::EMPTY, Some("ironclad")), "idle");
         assert_eq!(idle(hold::EMPTY, Some("warden")), "idle");
         assert_eq!(idle(hold::EMPTY, None), "idle");
-        assert_eq!(idle(sword, None), "idle_blade");
+        // (A drawn blade has no idle of its own: its hold's stance is laid over
+        // everybody's, LOOK.md 6.3.)
+        assert_eq!(idle(sword, None), "idle");
+        let grip = set.grip_of("practice_sword").expect("a row");
+        assert!(grip.carried(anim::IDLE) && grip.carried(anim::RUN));
+        assert!(!grip.carried(anim::WINDUP));
+        // Every prop of a hold has its row, in the holds' order.
+        assert_eq!(set.grips.len(), set.holds.len());
+        assert!(set.grip_of("greataxe").is_some_and(|g| g.second.is_some()));
+        assert!(set.grip_of("bow").is_some_and(|g| g.left));
+        assert_eq!(idle(set.hold_of("wand"), None), "idle_focus");
         let blow = |look| {
             set.play(anim::WINDUP, hammer, None, look, None)
                 .map(|p| p.clip)
@@ -638,7 +669,7 @@ mod tests {
         assert_eq!(set.hold_of("sword"), set.hold_of("katana"));
         assert_ne!(set.hold_of("sword"), set.hold_of("greataxe"));
         assert_eq!(set.hold_of("shield"), set.hold_of("tower_shield"));
-        assert_eq!(set.hold_of("focus"), hold::OTHER);
+        assert_ne!(set.hold_of("focus"), hold::OTHER);
         // What a new character holds and throws in its first half hour (START.md 4): the
         // eight starter weapons' blows and shots, the musket of First Person, the second
         // moves (the kick of a weapon without one, the shield's bash, the thrown knife,
@@ -663,7 +694,12 @@ mod tests {
             (None, "fire_blow", "bolt_r"),
             (None, "fireball", "cast"),
             (Some("staff"), "staff", "slash"),
-            (Some("wand"), "wand", "zap"),
+            (Some("wand"), "wand", "wand_zap"),
+            (Some("wand"), "mend", "mend_lift"),
+            (Some("wand"), "purify", "purify_wash"),
+            (Some("wand"), "briar", "field_plant"),
+            (Some("wand"), "sanctuary", "field_raise"),
+            (None, "grass_blow", "flick_focus"),
             (Some("spear"), "spear", "thrust"),
             (Some("dagger"), "dagger", "jab"),
             (Some("dagger"), "dagger_2", "stab"),
@@ -701,6 +737,11 @@ mod tests {
                 .unwrap();
             assert_eq!(set.clip_of(p).unwrap().key, "shield_up");
         }
+        // The Elder's book: a guard of its own; its parry (she has none) is the procedural one.
+        let p = set
+            .play(anim::GUARD, set.hold_of("focus"), None, None, None)
+            .unwrap();
+        assert_eq!(set.clip_of(p).unwrap().key, "ward");
         let p = set
             .play(anim::STAGGER, hold::EMPTY, None, None, None)
             .unwrap();

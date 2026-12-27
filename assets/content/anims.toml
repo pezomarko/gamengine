@@ -18,6 +18,8 @@
 #                        degrees }: the right wrist turned so that at that moment what it
 #                        holds (across the forearm as a blade, or along it as a spear)
 #                        points forward, or `to`, and is turned about itself by `roll`
+#             flip       left and right exchanged after everything else: a clip keyed on
+#                        the right hand for a weapon that is the left hand's (a bow)
 #             left_hand  { on, at = units | [[seconds, units], ..], elbow = [x, y, z] }: the
 #                        left hand brought to the prop in the right, so far along it from
 #                        the grip: a two-hander held in two hands, a string drawn
@@ -44,7 +46,8 @@
 #             over     the clip's motion from its first frame is laid over the stance's
 #                      procedural pose (a flinch over the stagger)
 #             carry    on an idle row: the arms keep this clip's hold while the body
-#                      strides or is in the air
+#                      strides or is in the air (no row has it since 2026-12-27: a hold's
+#                      stance of grips.toml carries what it holds under every stride)
 #             speed    for `run`: the ground speed in units a second at which the clip is
 #                      played pure; between two rows' speeds the two are blended, and the
 #                      stride follows the distance covered
@@ -124,15 +127,14 @@ strike = 0.17
 rest = 0.67
 left_hand = { on = "across", at = 10 }
 
-# A spear's: the shaft turned up across the body (it lies along the arm, and the block's
-# raised forearm would point it at the ground ahead).
+# A spear's: the shaft turned up across the body, its point over the left shoulder (the
+# second hand is brought to it on each body, EQUIPMENT.md 5.3).
 [[clip]]
 key = "block_spear"
 source = "ual2:Sword_Block"
 strike = 0.17
 rest = 0.67
-point = { on = "along", at = 0.40, to = [0.3, 0.55, 0.75] }
-left_hand = { on = "along", at = 10 }
+point = { on = "across", at = 0.40, to = [0.3, 0.55, 0.75] }
 
 # Laid over the procedural stagger (which reels for as long as the stagger lasts): alone
 # it was a third of a second's flinch and then a body standing as if nothing had happened.
@@ -194,12 +196,14 @@ pose = [
     { at = 1.40, upper_arm_l = "rz(-54.3) ry(-9.7) rx(-17.6)", forearm_l = "rz(-62.3) ry(-58.8) rx(-11.9)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
 ]
 
-# The spear's thrust: the cross punch (the spear lies along the arm, so the punch is the
-# thrust), the left hand on the shaft behind the right. The free tiers have no spear.
+# The spear's thrust: the cross punch with the wrist turned so that the shaft runs on from
+# the arm, as the blade's stab below (the shaft is through the fist since 2026-12-27, LOOK.md
+# 6.3; the second hand is brought to it on each body, EQUIPMENT.md 5.3). The free tiers
+# have no spear.
 [[clip]]
 key = "thrust"
 source = "ual1:Punch_Cross"
-left_hand = { on = "along", at = -9 }
+point = { on = "across", at = 0.33 }
 strike = 0.20
 rest = 0.30
 
@@ -230,11 +234,9 @@ source = ["ual1:Pistol_Aim_Neutral", "ual1:Pistol_Shoot"]
 point = { on = "along", at = 0.0 }
 strike = 0.17
 
-[[clip]]
-key = "aim"
-source = "ual1:Pistol_Idle_Loop"
-point = { on = "along", at = 0.0 }
-loop = true
+# (No clip of the aim that is held: what is aimed is carried by its hold's stance, the stock
+# under the arm and the second hand under the fore-end, whatever the legs play: grips.toml,
+# since 2026-12-27.)
 
 # The quick bolt: the end of the cast's raise, the shot and the start of the lowering,
 # for a spell that leaves in a fifth of a second (the whole `cast` played 3.6 to 5.2 times
@@ -256,6 +258,9 @@ point = { on = "across", at = 0.20 }
 strike = 0.20
 
 # ---- The Sorceress's kit (2026-12-24): the staff casts in the right hand ----
+# (2026-12-27: a staff's haft runs through the fist as every haft does, LOOK.md 6.3; until
+# then its fit stood it 20 degrees nearer upright. These clips were keyed on that hold, so
+# each key of the right hand ends in the same turn, `rz(20)`: the staff is where it was.)
 # Keyed on her own skeleton (the bundle's sorceress.gmm) and looked at on her body in the
 # client (MODELS.md 9.1); the anchors the kit's effects are placed by are measured there.
 # Where a clip begins or ends on the idle, its right arm is the idle's own (the idle clip's
@@ -273,14 +278,14 @@ source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simp
 cut = [0.37, 1.47]
 strike = 0.20
 pose = [
-    { at = 0.00, upper_arm_r = "rz(-8.2) ry(-0.2) rx(71.2)", forearm_r = "ry(8.8) rz(41.5)", hand_r = "ry(-1.8) rz(11) rx(2.8)" },
-    { at = 0.20, upper_arm_r = "rz(4.2) ry(-15.5) rx(73)", forearm_r = "ry(22) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-15)" },
-    { at = 0.27, upper_arm_r = "rz(2.7) ry(-12.5) rx(67)", forearm_r = "ry(10) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-13.5)" },
-    { at = 0.46, upper_arm_r = "rz(-14) ry(-12.8) rx(79)", forearm_r = "ry(20.5) rz(35.8)", hand_r = "ry(12) rz(-4) rx(-16.5)" },
-    { at = 0.73, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12)" },
-    { at = 0.93, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6)" },
-    { at = 1.03, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8)" },
-    { at = 1.10, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.00, upper_arm_r = "rz(-8.2) ry(-0.2) rx(71.2)", forearm_r = "ry(8.8) rz(41.5)", hand_r = "ry(-1.8) rz(11) rx(2.8) rz(20)" },
+    { at = 0.20, upper_arm_r = "rz(4.2) ry(-15.5) rx(73)", forearm_r = "ry(22) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-15) rz(20)" },
+    { at = 0.27, upper_arm_r = "rz(2.7) ry(-12.5) rx(67)", forearm_r = "ry(10) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-13.5) rz(20)" },
+    { at = 0.46, upper_arm_r = "rz(-14) ry(-12.8) rx(79)", forearm_r = "ry(20.5) rz(35.8)", hand_r = "ry(12) rz(-4) rx(-16.5) rz(20)" },
+    { at = 0.73, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12) rz(20)" },
+    { at = 0.93, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6) rz(20)" },
+    { at = 1.03, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8) rz(20)" },
+    { at = 1.10, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1) rz(20)" },
 ]
 
 # Flame Burst and the staff's other cones: the staff swept down from high over the right
@@ -292,13 +297,13 @@ source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simp
 cut = [0.37, 1.47]
 strike = 0.20
 pose = [
-    { at = 0.00, upper_arm_r = "rz(3) ry(-82) rx(71.5)", forearm_r = "ry(0) rz(5)", hand_r = "ry(15) rz(-3) rx(-1.5)" },
-    { at = 0.20, upper_arm_r = "rz(2.2) ry(-49.5) rx(91.5)", forearm_r = "ry(18) rz(12)", hand_r = "ry(50.2) rz(-37.8) rx(-1.5)" },
-    { at = 0.46, upper_arm_r = "rz(0) ry(-36.7) rx(83)", forearm_r = "ry(0.8) rz(7.5)", hand_r = "ry(49.2) rz(-19) rx(-9.8)" },
-    { at = 0.73, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12)" },
-    { at = 0.93, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6)" },
-    { at = 1.03, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8)" },
-    { at = 1.10, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.00, upper_arm_r = "rz(3) ry(-82) rx(71.5)", forearm_r = "ry(0) rz(5)", hand_r = "ry(15) rz(-3) rx(-1.5) rz(20)" },
+    { at = 0.20, upper_arm_r = "rz(2.2) ry(-49.5) rx(91.5)", forearm_r = "ry(18) rz(12)", hand_r = "ry(50.2) rz(-37.8) rx(-1.5) rz(20)" },
+    { at = 0.46, upper_arm_r = "rz(0) ry(-36.7) rx(83)", forearm_r = "ry(0.8) rz(7.5)", hand_r = "ry(49.2) rz(-19) rx(-9.8) rz(20)" },
+    { at = 0.73, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12) rz(20)" },
+    { at = 0.93, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6) rz(20)" },
+    { at = 1.03, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8) rz(20)" },
+    { at = 1.10, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1) rz(20)" },
 ]
 
 # The Fireball, the Seal of Silence and every long staff spell: the library's long cast,
@@ -311,16 +316,16 @@ source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simp
 strike = 0.57
 rest = 0.70
 pose = [
-    { at = 0.00, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
-    { at = 0.12, upper_arm_r = "rz(6) ry(-25) rx(84.8)", forearm_r = "ry(8) rz(49)", hand_r = "ry(-1) rz(-7) rx(44.8)" },
-    { at = 0.33, upper_arm_r = "ry(-82) rx(77)", forearm_r = "rz(2)", hand_r = "ry(15) rz(0)" },
-    { at = 0.57, upper_arm_r = "rz(4.2) ry(-15.5) rx(73)", forearm_r = "ry(22) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-15)" },
-    { at = 0.67, upper_arm_r = "rz(-4) ry(-21.5) rx(64)", forearm_r = "ry(25) rz(22.8)", hand_r = "ry(12) rz(-10.5) rx(-4.5)" },
-    { at = 0.77, upper_arm_r = "rz(-6.3) ry(-20.8) rx(62.5)", forearm_r = "ry(26.5) rz(25.8)", hand_r = "ry(13.5) rz(-10.5) rx(-1.5)" },
-    { at = 1.10, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12)" },
-    { at = 1.30, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6)" },
-    { at = 1.40, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8)" },
-    { at = 1.47, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
+    { at = 0.00, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1) rz(20)" },
+    { at = 0.12, upper_arm_r = "rz(6) ry(-25) rx(84.8)", forearm_r = "ry(8) rz(49)", hand_r = "ry(-1) rz(-7) rx(44.8) rz(20)" },
+    { at = 0.33, upper_arm_r = "ry(-82) rx(77)", forearm_r = "rz(2)", hand_r = "ry(15) rz(0) rz(20)" },
+    { at = 0.57, upper_arm_r = "rz(4.2) ry(-15.5) rx(73)", forearm_r = "ry(22) rz(25.8)", hand_r = "ry(15) rz(-10.5) rx(-15) rz(20)" },
+    { at = 0.67, upper_arm_r = "rz(-4) ry(-21.5) rx(64)", forearm_r = "ry(25) rz(22.8)", hand_r = "ry(12) rz(-10.5) rx(-4.5) rz(20)" },
+    { at = 0.77, upper_arm_r = "rz(-6.3) ry(-20.8) rx(62.5)", forearm_r = "ry(26.5) rz(25.8)", hand_r = "ry(13.5) rz(-10.5) rx(-1.5) rz(20)" },
+    { at = 1.10, upper_arm_r = "rz(-14) ry(-17.2) rx(79.8)", forearm_r = "ry(23.5) rz(37.2)", hand_r = "ry(15) rz(-5.5) rx(-12) rz(20)" },
+    { at = 1.30, upper_arm_r = "rz(-35) ry(-13.4) rx(88.8)", forearm_r = "ry(23.5) rz(33.5)", hand_r = "ry(15) rz(2) rx(-6) rz(20)" },
+    { at = 1.40, upper_arm_r = "rz(-44) ry(2.3) rx(88)", forearm_r = "ry(14.5) rz(44.8)", hand_r = "ry(15) rz(7.2) rx(-6.8) rz(20)" },
+    { at = 1.47, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1) rz(20)" },
 ]
 
 # Ember Flick and every empty hand's flick: the quick bolt mirrored, so that the right palm
@@ -801,6 +806,165 @@ point = { on = "along", at = 0.00 }
 
 # ---- the end of the Soldier's kit ----
 
+# ---- The Elder's kit (2026-12-25): the wand and the book, keyed on her own skeleton ----
+# Her casts, her guard with the book and her carried idle (ELDER-KIT.md 1, 1.3; MODELS.md 9.1). Keyed on
+# her own skeleton (the bundle's elder.gmm) with the wand and the book as built, and looked at on her body
+# in the client. The library's mannequin holds nothing in its left hand: its free arm swung her book behind
+# her hip in every cast, and at ease the book's corner stood in her thigh. So her left arm is keyed in
+# every clip, the book held where each cast shows it (lowered for the Wand, Thorn Flick and Briar Patch,
+# raised to the chest for Mend, together with the wand and then flung out for Purify, before the face for
+# Healing Spring, stood up before her for the Block); where a clip begins or ends on her carried idle, its
+# arms are that idle's.
+
+# At ease with the wand and the book: the idle, its upper arms turned in as everybody's are
+# (`idle`), but less, and the wrists turned, so that the book's lower corner clears her left
+# thigh and the wand's tip her right (in `idle` both stood in them).
+[[clip]]
+key = "idle_focus"
+source = "ual1:Idle_Loop"
+loop = true
+turn = { upper_arm_l = "rz(0.8) ry(-5.4) rx(-3)", hand_l = "rx(1)", upper_arm_r = "rz(7) ry(-7.6) rx(3)", hand_r = "rz(1.9) ry(5) rx(-1.4)" }
+
+# The Wand, and every cast with a wand that has no row of its own: `zap` (the quick bolt mirrored, the
+# wrist turned so that the wand points at what it is cast at, a little in and down so that its
+# butt clears her wrist) with the book held before her left hip, never swung behind her.
+[[clip]]
+key = "wand_zap"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 0.83]
+mirror = true
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_l = "rz(19.6) ry(-28.4) rx(-99.7)", forearm_l = "rz(-28.6) ry(48.8) rx(-16.6)", hand_l = "rz(-3.3) ry(34.9) rx(-19)" },
+    { at = 0.10, upper_arm_l = "rz(52.5) ry(-16.7) rx(-136.5)", forearm_l = "rz(-39.7) ry(72.8) rx(-25.8)", hand_l = "rz(2.6) ry(47.3) rx(-41)" },
+    { at = 0.20, upper_arm_l = "rz(51.7) ry(-22.3) rx(-135)", forearm_l = "rz(-57.3) ry(55.6) rx(-45.8)", hand_l = "rz(2.9) ry(45.5) rx(-55.1)" },
+    { at = 0.3333, upper_arm_l = "rz(43) ry(-33.1) rx(-118.8)", forearm_l = "rz(-40.7) ry(53.4) rx(-29.1)", hand_l = "rz(7.4) ry(33.5) rx(-39.3)" },
+    { at = 0.4667, upper_arm_l = "rz(-15) ry(-28.9) rx(-73.7)", forearm_l = "rz(-26.5) ry(37.8) rx(-15.7)", hand_l = "rz(-0.9) ry(11.1) rx(-12.8)" },
+]
+point = { on = "across", at = 0.20, to = [1.00, 0.10, -0.10] }
+
+# Mend: the Wand's cast, the book brought up before her chest as the wand points, its cover toward
+# the one she mends.
+[[clip]]
+key = "mend_lift"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 0.83]
+mirror = true
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_l = "rz(19.6) ry(-28.4) rx(-99.7)", forearm_l = "rz(-28.6) ry(48.8) rx(-16.6)", hand_l = "rz(-3.3) ry(34.9) rx(-19)" },
+    { at = 0.10, upper_arm_l = "rz(29.8) ry(-36.3) rx(-129.3)", forearm_l = "rz(-39.7) ry(67.7) rx(-13.3)", hand_l = "rz(-23.8) ry(13.9) rx(-67.8)" },
+    { at = 0.20, upper_arm_l = "rz(35.9) ry(-28.9) rx(-138.3)", forearm_l = "rz(-19.1) ry(17) rx(-28.6)", hand_l = "rz(-10.8) ry(-24.5) rx(-69.7)" },
+    { at = 0.30, upper_arm_l = "rz(40.5) ry(-41.3) rx(-136.3)", forearm_l = "rz(-12.5) ry(8.6) rx(-28.6)", hand_l = "rz(-15.1) ry(-22.8) rx(-68.2)" },
+    { at = 0.4667, upper_arm_l = "rz(-15) ry(-28.9) rx(-73.7)", forearm_l = "rz(-26.5) ry(37.8) rx(-15.7)", hand_l = "rz(-0.9) ry(11.1) rx(-12.8)" },
+]
+point = { on = "across", at = 0.20, to = [1.00, 0.10, -0.10] }
+
+# Purify: both hands brought together before her chest, the wand's tip to the book's far edge;
+# at the strike both arms swept out and down, the wash leaving her.
+[[clip]]
+key = "purify_wash"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.07]
+mirror = true
+strike = 0.2667
+pose = [
+    { at = 0.00, upper_arm_l = "rz(19.6) ry(-28.4) rx(-99.7)", forearm_l = "rz(-28.6) ry(48.8) rx(-16.6)", hand_l = "rz(-3.3) ry(34.9) rx(-19)", upper_arm_r = "rz(-51.5) ry(28.5) rx(75.6)", forearm_r = "rz(24.4) ry(-7.6) rx(10.6)", hand_r = "rz(48.1) ry(-4.2) rx(11.3)" },
+    { at = 0.0667, upper_arm_l = "rz(54.7) ry(-24) rx(-134.1)", forearm_l = "rz(-43.6) ry(61.3) rx(-47.1)", hand_l = "rz(-28.7) ry(26.6) rx(-77.8)", upper_arm_r = "rz(-46.9) ry(8.1) rx(79.5)", forearm_r = "rz(10) ry(5.5) rx(8.5)", hand_r = "rz(45.8) ry(-3.8) rx(7.6)" },
+    { at = 0.10, upper_arm_l = "rz(41) ry(-25) rx(-139.8)", forearm_l = "rz(-22.9) ry(50.8) rx(-27.9)", hand_l = "rz(-18.4) ry(9.7) rx(-61.8)" },
+    { at = 0.1333, upper_arm_l = "rz(38.2) ry(-15.3) rx(-142.5)", forearm_l = "rz(-22.1) ry(38.5) rx(-32.9)", hand_l = "rz(-8.4) ry(-10.1) rx(-61.2)", upper_arm_r = "rz(-7.2) ry(9.1) rx(28.3)", forearm_r = "rz(33.5) ry(-9.3) rx(24)", hand_r = "rz(43.2) ry(-6.3) rx(42.3)" },
+    { at = 0.1667, upper_arm_l = "rz(40.5) ry(-19.5) rx(-139.6)", forearm_l = "rz(-16.9) ry(32.7) rx(-27.5)", hand_l = "rz(-4.4) ry(-15.3) rx(-59.8)", upper_arm_r = "rz(-12.7) ry(5.7) rx(30.4)", forearm_r = "rz(30.4) ry(-4.2) rx(21.6)", hand_r = "rz(29.7) ry(-9.4) rx(42.9)" },
+    { at = 0.20, upper_arm_l = "rz(47.2) ry(-21.9) rx(-136.4)", forearm_l = "rz(-10.4) ry(21.5) rx(-12.8)", hand_l = "rz(0.7) ry(-24.5) rx(-58.8)", upper_arm_r = "rz(-23) ry(1) rx(30.2)", forearm_r = "rz(27.6) ry(13.2) rx(25.4)", hand_r = "rz(-5.7) ry(-22.6) rx(55.4)" },
+    { at = 0.2333, upper_arm_r = "rz(-31.8) ry(-4) rx(32.1)", forearm_r = "rz(17) ry(20.5) rx(27.2)", hand_r = "rz(-40.9) ry(-20.5) rx(67.9)" },
+    { at = 0.2667, upper_arm_l = "rz(54.7) ry(-40.4) rx(-127)", forearm_l = "rz(-1.6) ry(1.4) rx(-9.3)", hand_l = "rz(5.7) ry(-40.8) rx(-42)", upper_arm_r = "rz(-46) ry(-16.2) rx(34.7)", forearm_r = "rz(15.8) ry(25.2) rx(33.1)", hand_r = "rz(-58.3) ry(-13.5) rx(67.9)" },
+    { at = 0.4667, upper_arm_l = "rz(67.4) ry(-27.7) rx(-131.2)", forearm_l = "rz(-2.7) ry(5.6) rx(-21.1)", hand_l = "rz(1.2) ry(-30.5) rx(-26.1)", upper_arm_r = "rz(-42.8) ry(-1.4) rx(47.9)", forearm_r = "rz(8.3) ry(-17.8) rx(22.9)", hand_r = "rz(-57.8) ry(-16.6) rx(64.4)" },
+    { at = 0.70, upper_arm_l = "rz(22.4) ry(-27.6) rx(-101.9)", forearm_l = "rz(-33.1) ry(55.2) rx(-20)", hand_l = "rz(-3) ry(32) rx(-19.9)", upper_arm_r = "rz(-57) ry(31.7) rx(79.6)", forearm_r = "rz(29.4) ry(-11.2) rx(6)", hand_r = "rz(43.9) ry(-3.4) rx(7.6)" },
+]
+
+# Briar Patch: the wand raised over her right shoulder and brought down at the strike to point at
+# the ground ahead, her chest leaning in; the book kept at her hip.
+[[clip]]
+key = "field_plant"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.17]
+mirror = true
+strike = 0.40
+pose = [
+    { at = 0.00, spine = "rx(0)", chest = "rz(16.8) ry(19) rx(5.7)", upper_arm_l = "rz(13) ry(-28.8) rx(-95.1)", forearm_l = "rz(-29.5) ry(48) rx(-17)", hand_l = "rz(-2.7) ry(27) rx(-15.5)", upper_arm_r = "rz(-51.5) ry(28.5) rx(75.6)", forearm_r = "rz(24.4) ry(-7.6) rx(10.6)", hand_r = "rz(48.1) ry(-4.2) rx(11.3)" },
+    { at = 0.20, spine = "rx(0)", chest = "rz(14.1) ry(12.9) rx(5.2)", upper_arm_l = "rz(-2.7) ry(-24.2) rx(-85)", forearm_l = "rz(-29) ry(37.3) rx(-13.5)", hand_l = "rz(1.1) ry(23.7) rx(-14.2)", upper_arm_r = "rz(-101.6) ry(-32.7) rx(-18.2)", forearm_r = "rz(41.6) ry(-60.6) rx(38.3)", hand_r = "rz(-28.6) ry(-16.4) rx(64.4)" },
+    { at = 0.3333, spine = "rx(0)", chest = "rz(3.9) ry(22.7) rx(3.5)", upper_arm_l = "rz(1.8) ry(-29.6) rx(-83.1)", forearm_l = "rz(-28.1) ry(32.8) rx(-12.5)", hand_l = "rz(-4.2) ry(22.9) rx(-14.6)", upper_arm_r = "rz(-57.5) ry(30.8) rx(-53.9)", forearm_r = "rz(57.9) ry(-82.3) rx(23.9)", hand_r = "rz(-49.3) ry(-23.4) rx(67.1)" },
+    { at = 0.40, spine = "ry(4)", chest = "rz(6.4) ry(26.3) rx(4)", upper_arm_l = "rz(-17.1) ry(-23) rx(-70.9)", forearm_l = "rz(-42) ry(23.1) rx(-10.7)", hand_l = "rz(0.7) ry(17.3) rx(-12)", upper_arm_r = "rz(-35.4) ry(64.7) rx(-45.7)", forearm_r = "rz(2.8) ry(-84.7) rx(76)", hand_r = "rz(-61.3) ry(-16.8) rx(55)" },
+    { at = 0.60, spine = "ry(4)", chest = "rz(16.2) ry(24.7) rx(5.8)", upper_arm_l = "rz(5.8) ry(-33.3) rx(-95.6)", forearm_l = "rz(-22.8) ry(40.4) rx(-5.6)", hand_l = "rz(-9) ry(30.7) rx(-17)", upper_arm_r = "rz(-0.6) ry(61.4) rx(15.1)", forearm_r = "rz(13.1) ry(-63.2) rx(41.4)", hand_r = "rz(-34.5) ry(-11.9) rx(61.6)" },
+    { at = 0.80, spine = "rx(0)", chest = "rz(16.8) ry(19) rx(5.7)", upper_arm_l = "rz(6.8) ry(-31.2) rx(-90.5)", forearm_l = "rz(-26.7) ry(42.5) rx(-18.9)", hand_l = "rz(-0.4) ry(27.7) rx(-11.8)", upper_arm_r = "rz(-53.5) ry(28.5) rx(74.3)", forearm_r = "rz(23.3) ry(-9.3) rx(13.9)", hand_r = "rz(48.5) ry(-1.7) rx(10.4)" },
+]
+
+# Healing Spring: the book raised before her face and the wand over it; at the strike the wand's
+# tip lowered toward the aim while the book stays high.
+[[clip]]
+key = "field_raise"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.27]
+mirror = true
+strike = 0.40
+pose = [
+    { at = 0.00, spine = "rx(0)", chest = "rz(16.8) ry(19) rx(5.7)", upper_arm_l = "rz(19.2) ry(-28.5) rx(-98.1)", forearm_l = "rz(-31.7) ry(47.8) rx(-20.4)", hand_l = "rz(-2.4) ry(35) rx(-18.7)", upper_arm_r = "rz(-51.5) ry(28.5) rx(75.6)", forearm_r = "rz(24.4) ry(-7.6) rx(10.6)", hand_r = "rz(48.1) ry(-4.2) rx(11.3)" },
+    { at = 0.1333, upper_arm_l = "rz(42.5) ry(-28.4) rx(-134.8)", forearm_l = "rz(-45.9) ry(35.5) rx(-33.2)", hand_l = "rz(-10.3) ry(5.5) rx(-67.8)", upper_arm_r = "rz(-70.5) ry(-29.3) rx(23.9)", forearm_r = "rz(45.6) ry(-48.6) rx(33.5)", hand_r = "rz(-5.2) ry(8.2) rx(27)" },
+    { at = 0.2667, spine = "rx(0)", chest = "rz(5.1) ry(13.4) rx(3.6)", upper_arm_l = "rz(38.3) ry(-31.7) rx(-163.4)", forearm_l = "rz(-19.2) ry(-8.7) rx(-17)", hand_l = "rz(12.9) ry(-19.9) rx(-67.9)", upper_arm_r = "rz(-40.3) ry(-10.9) rx(-47.9)", forearm_r = "rz(51.6) ry(-59.8) rx(9.3)", hand_r = "rz(-56.1) ry(-14.7) rx(53.9)" },
+    { at = 0.40, spine = "rx(0)", chest = "rz(5.9) ry(20.3) rx(3.8)", upper_arm_l = "rz(45) ry(-26.8) rx(-176.8)", forearm_l = "rz(-11.4) ry(2.9) rx(-12.6)", hand_l = "rz(10.2) ry(-19.8) rx(-70.9)", upper_arm_r = "rz(-42.5) ry(31.5) rx(-66.1)", forearm_r = "rz(35.9) ry(-64.6) rx(49.1)", hand_r = "rz(-64.5) ry(-10.4) rx(45.2)" },
+    { at = 0.4667, upper_arm_r = "rz(-43.6) ry(37) rx(-59)", forearm_r = "rz(41.2) ry(-53.1) rx(33.9)", hand_r = "rz(-57) ry(-11.3) rx(46.7)" },
+    { at = 0.50, upper_arm_r = "rz(-44.1) ry(38.9) rx(-55.7)", forearm_r = "rz(37.5) ry(-51.2) rx(34.2)", hand_r = "rz(-54.5) ry(-11.2) rx(49.2)" },
+    { at = 0.5333, upper_arm_r = "rz(-45.5) ry(41.9) rx(-52.4)", forearm_r = "rz(36.2) ry(-45.3) rx(29.9)", hand_r = "rz(-50.5) ry(-12) rx(49.7)" },
+    { at = 0.5667, upper_arm_r = "rz(-47.6) ry(45.1) rx(-52.3)", forearm_r = "rz(32.2) ry(-39.9) rx(29.4)", hand_r = "rz(-44.6) ry(-13.8) rx(49.5)" },
+    { at = 0.60, upper_arm_r = "rz(-49.8) ry(49.7) rx(-52.9)", forearm_r = "rz(26.7) ry(-32.5) rx(28)", hand_r = "rz(-35.5) ry(-16.5) rx(51.5)" },
+    { at = 0.6667, spine = "rx(0)", chest = "rz(16.7) ry(18.5) rx(5.7)", upper_arm_l = "rz(35.7) ry(-26.7) rx(-174.8)", forearm_l = "rz(-12) ry(-0.9) rx(-11.2)", hand_l = "rz(11.4) ry(-17.2) rx(-69.7)", upper_arm_r = "rz(-51.4) ry(63.4) rx(-56.9)", forearm_r = "rz(8) ry(-18.9) rx(28.7)", hand_r = "rz(-15.7) ry(-24.3) rx(66)" },
+    { at = 0.90, spine = "rx(0)", chest = "rz(15.9) ry(19.1) rx(5.4)", upper_arm_l = "rz(1) ry(-32.5) rx(-82.7)", forearm_l = "rz(-30.3) ry(46.7) rx(-23.6)", hand_l = "rz(-1.1) ry(13.2) rx(-11.9)", upper_arm_r = "rz(-47.5) ry(28.2) rx(69.4)", forearm_r = "rz(31.4) ry(-9.5) rx(15)", hand_r = "rz(42.7) ry(0.5) rx(10.8)" },
+]
+
+# Thorn Flick, the bare hands' Grass bolt: `bolt_r` (the right palm thrust out) with the left arm
+# held as the carried idle holds it, so that a book in that hand stays at her hip.
+[[clip]]
+key = "flick_focus"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.47]
+mirror = true
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_l = "rz(0.1) ry(-30.2) rx(-88.1)", forearm_l = "rz(-24.5) ry(37) rx(-11.9)", hand_l = "rz(-2.2) ry(27.9) rx(-16.1)" },
+    { at = 0.20, upper_arm_l = "rz(1.8) ry(-29.7) rx(-88.5)", forearm_l = "rz(-23.6) ry(40.2) rx(-13)", hand_l = "rz(-2.6) ry(26.3) rx(-15.6)" },
+    { at = 0.4667, upper_arm_l = "rz(-15.9) ry(-27.2) rx(-69.3)", forearm_l = "rz(-30.2) ry(28.3) rx(-21.5)", hand_l = "rz(1.1) ry(15.6) rx(-10.6)" },
+    { at = 0.80, upper_arm_l = "rz(10.5) ry(-30.2) rx(-92.2)", forearm_l = "rz(-28.2) ry(42.2) rx(-18.7)", hand_l = "rz(-2.7) ry(30.2) rx(-16.8)" },
+    { at = 1.10, upper_arm_l = "rz(1.4) ry(-19.9) rx(-70.9)", forearm_l = "rz(-27.5) ry(21.8) rx(-17.7)", hand_l = "rz(-4.8) ry(10) rx(-5.8)" },
+]
+
+# The Block with the book: from the carried idle the book stood up before her chest, its cover to
+# the front, the wand drawn back low at her right hip, the knees a little bent; raised by the
+# strike and held by drifting through the rest of the clip (the book rises and sinks 0.8 u).
+[[clip]]
+key = "ward"
+source = "ual1:Idle_Loop"
+cut = [0.00, 0.6333]
+strike = 0.1333
+rest = 0.6333
+pose = [
+    { at = 0.00, upper_arm_l = "rz(11.8) ry(2) rx(-72.5)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-2)", upper_arm_r = "rz(-13.5) ry(-4.5) rx(71.3)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(16.7) ry(3.9) rx(3.6)", thigh_l = "rz(-1.7) ry(-13.9) rx(13.1)", shin_l = "rz(13.1) ry(17.2) rx(0.1)", foot_l = "rz(-7.5) ry(3.6) rx(-8.4)", thigh_r = "rz(-1.4) ry(12.6) rx(-13.5)", shin_r = "rz(-42.4) ry(9.8) rx(-0.3)", foot_r = "rz(12.8) ry(-9.4) rx(13.3)", offset = [-0.00, 0.00, -0.00] },
+    { at = 0.1333, upper_arm_l = "rz(-18.3) ry(-35.5) rx(-56)", forearm_l = "rz(-75.9) ry(-31.5) rx(14.8)", hand_l = "rz(-24.9) ry(-56.4) rx(-42.6)", upper_arm_r = "rz(10.5) ry(-19.9) rx(44.7)", forearm_r = "rz(-28.8) ry(63.5) rx(-72.8)", hand_r = "rz(-14.5) ry(3.1) rx(-33.8)", thigh_l = "rz(-5.8) ry(-28.7) rx(16.9)", shin_l = "rz(13.9) ry(42.4) rx(3.9)", foot_l = "rz(-7.2) ry(-6.1) rx(-9.4)", thigh_r = "rz(2.6) ry(-1) rx(-23)", shin_r = "rz(-43.7) ry(41.5) rx(-5.8)", foot_r = "rz(12.8) ry(-24) rx(12.4)", offset = [-0.0181, 0.00, -0.0725] },
+    { at = 0.6333, upper_arm_l = "rz(-26.2) ry(-35.2) rx(-47.7)", forearm_l = "rz(-87.6) ry(-38.5) rx(23.8)", hand_l = "rz(-17.4) ry(-55.3) rx(-48.8)", upper_arm_r = "rz(6.9) ry(-14.7) rx(40.5)", forearm_r = "rz(-40.1) ry(68.6) rx(-110.2)", hand_r = "rz(-14) ry(2.6) rx(-60)", thigh_l = "rz(-6.6) ry(-31.8) rx(18.3)", shin_l = "rz(13.6) ry(45.3) rx(3.4)", foot_l = "rz(-7.1) ry(-7.3) rx(-9.4)", thigh_r = "rz(2.7) ry(-3.3) rx(-24.8)", shin_r = "rz(-42.7) ry(45.2) rx(-3.8)", foot_r = "rz(13.1) ry(-25.7) rx(11)", offset = [-0.0181, 0.00, -0.0725] },
+]
+
+# A blow taken on the book (no row yet: laid over the guard's clip on a blocked blow, as the
+# Soldier's `shield_jolt`): the book knocked 3 u back toward her and back again.
+[[clip]]
+key = "ward_jolt"
+source = "ual1:Idle_Loop"
+cut = [0.1333, 0.30]
+pose = [
+    { at = 0.00, upper_arm_l = "rz(-18.3) ry(-35.5) rx(-56)", forearm_l = "rz(-75.9) ry(-31.5) rx(14.8)", hand_l = "rz(-24.9) ry(-56.4) rx(-42.6)", upper_arm_r = "rz(10.5) ry(-19.9) rx(44.7)", forearm_r = "rz(-28.8) ry(63.5) rx(-72.8)", hand_r = "rz(-14.5) ry(3.1) rx(-33.8)" },
+    { at = 0.0333, upper_arm_l = "rz(-9.2) ry(-10.5) rx(-73.4)", forearm_l = "rz(-100.8) ry(-21.9) rx(17)", hand_l = "rz(-24.6) ry(-52.2) rx(-42.8)", upper_arm_r = "rz(10.5) ry(-19.9) rx(44.7)", forearm_r = "rz(-28.8) ry(63.5) rx(-72.8)", hand_r = "rz(-14.5) ry(3.1) rx(-33.8)" },
+    { at = 0.1667, upper_arm_l = "rz(-18.3) ry(-35.5) rx(-56)", forearm_l = "rz(-75.9) ry(-31.5) rx(14.8)", hand_l = "rz(-24.9) ry(-56.4) rx(-42.6)", upper_arm_r = "rz(10.5) ry(-19.9) rx(44.7)", forearm_r = "rz(-28.8) ry(63.5) rx(-72.8)", hand_r = "rz(-14.5) ry(3.1) rx(-33.8)" },
+]
+
+# ---- the end of the Elder's kit ----
+
 # The shield arm's guard, standing.
 [[clip]]
 key = "shield_up"
@@ -847,8 +1011,10 @@ pose = [
 ]
 
 # The bow's draw and loose, keyed on the idle (the free tiers have no bow): the body
-# turned side on, the bow arm out and the bow upright, the left hand drawing the string to
-# the cheek and letting go.
+# turned side on, the bow arm out and the bow upright, the other hand drawing the string to
+# the cheek and letting go. Keyed with the bow in the right hand and exchanged at the end
+# (`flip`, 2026-12-27): the bow is the left hand's (LOOK.md 6.3) and the right draws. (Its
+# string is to the wrist's side in the fist by the hold's own roll, so the wrist's is gone.)
 [[clip]]
 key = "draw"
 source = "ual1:Idle_Loop"
@@ -859,35 +1025,13 @@ pose = [
     { at = 0.20, spine = "rz(30)", chest = "rz(35)", neck = "rz(-22)", head = "rz(-40)", upper_arm_r = "rz(-65) ry(-88) rx(90)", forearm_r = "rz(4)" },
     { at = 0.60, spine = "rz(30)", chest = "rz(35)", neck = "rz(-22)", head = "rz(-40)", upper_arm_r = "rz(-65) ry(-84) rx(90)", forearm_r = "rz(4)" },
 ]
-point = { on = "across", at = 0.20, to = [0.0, 0.0, 1.0], roll = 180 }
+point = { on = "across", at = 0.20, to = [0.0, 0.0, 1.0] }
 left_hand = { on = "along", at = [[0.0, -3], [0.20, -19], [0.24, -19], [0.33, -26]], elbow = [-0.4, 0.9, 0.2] }
+flip = true
 
-# The armed idles, keyed on the idle (the library's own armed stance is half a crouch,
-# MODELS.md 9.1). A blade at the ready: the forearm raised, the point up and forward.
-[[clip]]
-key = "idle_blade"
-source = "ual1:Idle_Loop"
-loop = true
-turn = { upper_arm_l = "rx(-13)" }
-pose = [{ at = 0.0, upper_arm_r = "ry(-12) rx(74)", forearm_r = "rz(55)" }]
-
-# A two-hander carried across the body in both hands, its head over the left shoulder.
-[[clip]]
-key = "idle_heavy"
-source = "ual1:Idle_Loop"
-loop = true
-pose = [{ at = 0.0, upper_arm_r = "ry(-10) rx(80)", forearm_r = "rz(70)" }]
-point = { on = "across", at = 0.0, to = [0.2, 0.92, 0.34] }
-left_hand = { on = "across", at = 11 }
-
-# A spear in both hands, its point up and forward.
-[[clip]]
-key = "idle_spear"
-source = "ual1:Idle_Loop"
-loop = true
-pose = [{ at = 0.0, upper_arm_r = "ry(-10) rx(80)", forearm_r = "rz(60)" }]
-point = { on = "along", at = 0.0, to = [0.6, 0.35, 0.7] }
-left_hand = { on = "along", at = 10 }
+# (No armed idles since 2026-12-27: what a hold does with its weapon while nothing is done
+# with it is the hold's stance of grips.toml (LOOK.md 6.3), laid over whatever the legs
+# play: a blade low at the ready, a great weapon on the shoulder, a spear at the low port.)
 
 # How people stand who are not fighting (2026-12-24): the town's and the squad's at ease.
 # Arms folded, and a seller talking, are the library's; hands on the hips is keyed on the
@@ -1058,7 +1202,7 @@ clip = "bolt"
 [[play]]
 state = "cast"
 hold = "wand"
-clip = "zap"
+clip = "wand_zap"
 
 [[play]]
 state = "cast"
@@ -1069,6 +1213,13 @@ clip = "draw"
 state = "cast"
 hold = "gun"
 clip = "shoot"
+
+# A pistol is one hand's (its own hold since 2026-12-27, grips.toml): the hand that holds it
+# is its stance's, and the rest of the body stands as it stood, or strides.
+[[play]]
+state = "cast"
+hold = "pistol"
+clip = "idle"
 
 # A staff casts in the right hand (2026-12-24): the quick push or the long raise, whichever
 # strike is nearer the spell's time (a cast of 200 ms the push, of 400 ms the raise).
@@ -1208,31 +1359,6 @@ state = "parry"
 hold = "shield"
 clip = "shield_up"
 
-# The armed idles. `carry`: the arms keep the hold while the body strides or jumps, so a
-# two-hander stays in two hands and what is aimed stays levelled.
-[[play]]
-state = "idle"
-hold = "blade"
-clip = "idle_blade"
-
-[[play]]
-state = "idle"
-hold = "heavy"
-clip = "idle_heavy"
-carry = true
-
-[[play]]
-state = "idle"
-hold = "spear"
-clip = "idle_spear"
-carry = true
-
-[[play]]
-state = "idle"
-hold = "gun"
-clip = "aim"
-carry = true
-
 # Nobody in town stands in a fighting stance (2026-12-24): the rows that go by the look.
 # The smith and the traders, whatever is in their hands; the sparring master while his
 # sword rests on his back (`hold = "empty"`: the zone sheathes him out of a fight, LOOK.md
@@ -1309,6 +1435,46 @@ clip = "wave_cut"
 [[play]]
 state = "down"
 clip = "fall"
+
+# ---- the Elder's own rows (2026-12-25) ----
+# The Elder's own rows (ELDER-KIT.md 1): at ease with the wand, her abilities' own casts, the guard with
+# the book. (The stride keeps its own arms: in the walk, the jog and the sprint neither prop meets her.)
+
+[[play]]
+state = "idle"
+hold = "wand"
+clip = "idle_focus"
+
+[[play]]
+state = "cast"
+ability = "mend"
+clip = "mend_lift"
+
+[[play]]
+state = "cast"
+ability = "purify"
+clip = "purify_wash"
+
+[[play]]
+state = "cast"
+ability = "briar"
+clip = "field_plant"
+
+[[play]]
+state = "cast"
+ability = "sanctuary"
+clip = "field_raise"
+
+[[play]]
+state = "cast"
+ability = "grass_blow"
+clip = "flick_focus"
+
+[[play]]
+state = "guard"
+hold = "focus"
+clip = "ward"
+
 [holds]
 blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]
 dagger = ["dagger"]
@@ -1317,5 +1483,7 @@ spear = ["spear"]
 staff = ["staff", "thorn_staff"]
 wand = ["wand"]
 bow = ["bow"]
-gun = ["crossbow", "musket", "pistol"]
+gun = ["crossbow", "musket"]
+pistol = ["pistol"]
 shield = ["shield", "buckler", "tower_shield"]
+focus = ["focus"]

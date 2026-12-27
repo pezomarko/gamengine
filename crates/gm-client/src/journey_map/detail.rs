@@ -2,7 +2,7 @@
 //! it gives, how it is won, where it is; and the way to it.
 
 use super::*;
-use crate::ui::IconState;
+use crate::ui::{IconState, Seen};
 use gm_words::num;
 
 /// What is said of a place, whichever it is.
@@ -41,19 +41,20 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
         State::Done => (w(W::JourneyStateDone).to_string(), Ink::Good),
         State::Now => (w(W::JourneyStateCurrent).to_string(), Ink::Gold),
         // What opens it, said where the eye is and not only by the grey button.
-        State::Later => (walk.opens_after(), Ink::Dim),
+        State::Later => (walk.opens_after(i), Ink::Dim),
     };
-    // (The wash the Antechamber asks for as well is in the words of how it is won.)
-    let part = walk
-        .trial(stage)
-        .filter(|t| t.own > 0)
-        .map(|_| w(W::StagecardPartHow));
+    let part = walk.part_rule(stage);
     let opens = walk.opens(stage);
     let gives = Fact {
         label: w(W::UiMapGives),
         words: walk.gives(stage),
+        // What it does; of a skill nobody can name yet (the signature, before the Rite),
+        // what such a skill is and where it comes from.
         small: opens
-            .and_then(|(_, _, def)| find("ability", &def?.key, "line"))
+            .and_then(|(cell, _, def)| match def {
+                Some(def) => find("ability", &def.key, "line"),
+                None => find("cell", cell, "source"),
+            })
             .map(str::to_string)
             .into_iter()
             .collect(),
@@ -64,15 +65,25 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
     };
     let win = Fact {
         // An act (the first blow, the Rite) is done; a fight is won.
-        label: w(match part {
-            Some(_) => W::UiMapWin,
-            None => W::UiMapHow,
+        label: w(match part.is_some() {
+            true => W::UiMapWin,
+            false => W::UiMapHow,
         }),
-        words: find("stage", &stage.key, "win").unwrap_or("").to_string(),
-        small: part.map(str::to_string).into_iter().collect(),
+        words: match lost(v, i) {
+            Some(_) => order::new_when().to_string(),
+            None => find("stage", &stage.key, "win").unwrap_or("").to_string(),
+        },
+        small: part.filter(|_| lost(v, i).is_none()).into_iter().collect(),
         icon: None,
     };
-    let mut rows = vec![gives, win, place_said(v, i, stage)];
+    // What else there is to do at the place (the Yard: any weapon off the rack).
+    let also = Fact {
+        label: w(W::UiMapAlso),
+        words: find("stage", &stage.key, "also").unwrap_or("").to_string(),
+        small: Vec::new(),
+        icon: None,
+    };
+    let mut rows = vec![gives, win, place_said(v, i, stage), also];
     rows.retain(|row| !row.words.is_empty());
     let way = v.ways.get(i).copied().flatten();
     // No mark in this map for a stage in another place: the ways out are asked instead.
@@ -87,14 +98,21 @@ fn stage_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Said {
         over: ([count, how].join(w(W::RulesJoin)), ink),
         name: find("stage", &stage.key, "name").unwrap_or(""),
         // (The fight won and the wash left: that is what to do, as the objective says.)
-        task: washing(v, stage)
-            .and_then(|()| find("stage", &stage.key, "do_2"))
-            .or_else(|| find("stage", &stage.key, "do"))
-            .unwrap_or(&stage.task)
-            .to_string(),
+        task: match lost(v, i) {
+            Some(lost) => order::stage_gone(&stage.key, lost.why),
+            None => washing(v, stage)
+                .and_then(|()| find("stage", &stage.key, "do_2"))
+                .or_else(|| find("stage", &stage.key, "do"))
+                .unwrap_or(&stage.task)
+                .to_string(),
+        },
         rows,
         button: (w(W::UiMapShow), off, ask),
     }
+}
+
+fn lost<'a>(v: &MapView<'a>, i: usize) -> Option<&'a Lost> {
+    v.lost.get(i)?.as_ref()
 }
 
 /// Whether a stage's fight is won and only its wash at the shrine is left.
@@ -115,19 +133,21 @@ fn place_said(v: &MapView<'_>, i: usize, stage: &StageDef) -> Fact {
         find("place", key, "the").map_or_else(|| stage_name(stage).to_string(), gm_words::capital);
     let place = place.as_str();
     let way = v.ways.get(i).copied().flatten();
-    let (words, small) = match way {
-        Some(Way { in_map: true, far }) => {
-            let far = far.map_or_else(|| w(W::UiHudHere).to_string(), num::metres);
-            (
-                say(
-                    W::UiHudGoal,
-                    &[("place", place.into()), ("dist", far.as_str().into())],
-                ),
-                None,
-            )
-        }
-        None if stage.zone == v.zone => (place.to_string(), None),
-        _ => {
+    let at = |place: &str, far: Option<f32>| {
+        let far = far.map_or_else(|| w(W::UiHudHere).to_string(), num::metres);
+        say(
+            W::UiHudGoal,
+            &[("place", place.into()), ("dist", far.as_str().into())],
+        )
+    };
+    let (words, small) = match (lost(v, i), way) {
+        (Some(lost), _) => (
+            way.map_or_else(String::new, |way| at(&lost.out, way.far)),
+            None,
+        ),
+        (None, Some(Way { in_map: true, far })) => (at(place, far), None),
+        (None, None) if stage.zone == v.zone => (place.to_string(), None),
+        (None, _) => {
             let the = crate::words::place(&stage.zone).1;
             let small = match way.and_then(|way| way.far) {
                 Some(far) => say(
@@ -275,12 +295,17 @@ fn head<C: Canvas>(
         let was = ui.set_ground(Ground::Wood);
         ui.icon(r.inset(3.0 * s), key, kind, IconState::Ready);
         ui.set_ground(was);
+        ui.saw(Seen {
+            id: Some(id!("journey.portrait")),
+            rect: r,
+            ..Seen::default()
+        });
         at.cut_right(side + 6.0 * s);
         foot = r.y + r.h;
     }
     let (over, ink) = &said.over;
-    ui.text(Style::Text, *ink, at.x, at.y, over);
-    at.cut_top(ui.line_of(Style::Text) - s);
+    let over = ui.words(Style::Text, *ink, Rect { h: 0.0, ..at }, over);
+    at.cut_top(over - s);
     ui.text(Style::Title, Ink::Bone, at.x, at.y, said.name);
     at.cut_top(ui.line_of(Style::Title) - 2.0 * s);
     at.h = 0.0;

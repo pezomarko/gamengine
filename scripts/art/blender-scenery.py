@@ -143,16 +143,17 @@ def colour_source(mat):
 
 def regrade(o, part):
     """A part's own colours: `tint` multiplies, `hsv` shifts the hue (0.5 is none) and
-    scales saturation and value. The materials are the part's own (each import makes its
-    own), so nothing leaks to another part."""
+    scales saturation and value, and `floor` (linear rgb) lifts every channel darker than it
+    to it, last. The materials are the part's own (each import makes its own), so nothing
+    leaks to another part."""
     only_mats = part.get('regrade_only')
     for mat in o.data.materials:
-        tint, hsv = part.get('tint'), part.get('hsv')
+        tint, hsv, floor = part.get('tint'), part.get('hsv'), part.get('floor')
         if only_mats and base_name(mat) not in only_mats:
-            tint, hsv = None, None
+            tint, hsv, floor = None, None, None
         if base_name(mat) in METALS and part.get('metal', True):
             tint = [a * b for a, b in zip(tint or (1.0, 1.0, 1.0), METAL_TINT)]
-        if not tint and not hsv:
+        if not tint and not hsv and not floor:
             continue
         nt, bsdf, src, const, _, _ = colour_source(mat)
         last = src
@@ -172,6 +173,13 @@ def regrade(o, part):
             n.blend_type = 'MULTIPLY'
             n.inputs['Fac'].default_value = 1.0
             n.inputs['Color2'].default_value = (tint[0], tint[1], tint[2], 1.0)
+            nt.links.new(last, n.inputs['Color1'])
+            last = n.outputs[0]
+        if floor:
+            n = nt.nodes.new('ShaderNodeMixRGB')
+            n.blend_type = 'LIGHTEN'
+            n.inputs['Fac'].default_value = 1.0
+            n.inputs['Color2'].default_value = (floor[0], floor[1], floor[2], 1.0)
             nt.links.new(last, n.inputs['Color1'])
             last = n.outputs[0]
         nt.links.new(last, bsdf.inputs['Base Color'])
@@ -319,9 +327,11 @@ def thin_cards(o, shared, share):
     return len(cards), kept
 
 
-def decimate(o, budget, shared):
+def decimate(o, budget, shared, weld=False):
     """Collapse to the budget. Faces of a shared material (leaf cards) are left whole: they
-    are set aside as an object of their own while the rest is collapsed."""
+    are set aside as an object of their own while the rest is collapsed. `weld`: the rest's
+    corners that share a place are first made one point (a kit tree's bark comes split at
+    every hard edge, so that a collapse could only shrink each face alone, into shards)."""
     me = o.data
     if triangles(me) <= budget:
         return o
@@ -335,6 +345,13 @@ def decimate(o, budget, shared):
         bpy.ops.object.mode_set(mode='OBJECT')
         aside = next(x for x in bpy.data.objects if x not in before)
     fixed = triangles(aside.data) if aside else 0
+    if weld:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
     only(o)
     for _ in range(6):
         n = triangles(o.data)
@@ -635,7 +652,7 @@ def make(model, kits, out_dir):
     if model.get('cards') is not None:
         had, kept = thin_cards(o, shared, model['cards'])
         log('CARDS %s kept %d of %d (%.3f)' % (key, kept, had, model['cards']))
-    o = decimate(o, model['triangles'], shared)
+    o = decimate(o, model['triangles'], shared, bool(model.get('weld')))
     stand(o, model)
     unwrap(o, model, shared)
     image = atlas(scene, o, model, shared)

@@ -9,6 +9,7 @@ use gm_core::build::{Build, ContentPack, Worn};
 use gm_core::tick::TickRate;
 use gm_hub_proto::protocol::ItemSummary;
 use gm_net::control::Journey;
+use gm_words::order::Gone;
 use gm_words::{W, say, w};
 use web_time::Instant;
 
@@ -78,6 +79,7 @@ pub struct GearFacts<'a> {
     pub looks: ItemLooks<'a>,
     /// There is an inventory to open (a hub's character).
     pub inventory: bool,
+    pub picked: Option<i64>,
 }
 
 /// What the window is shown each frame.
@@ -101,11 +103,15 @@ pub struct SheetView<'a> {
     /// The control style played now and what the hands are on.
     pub hands: Hands,
     pub cells: &'a [SkillCell],
+    /// What the practice ground's rack has lent the hands, by its name: what they bring to
+    /// the bar is its, and not what is worn there.
+    pub lent: Option<String>,
     pub gear: GearFacts<'a>,
     /// The zone this is, by its key, and the stage the waypoint leads to with how far it
     /// is, in units, when the HUD knows.
     pub zone: &'a str,
     pub goal: Option<(&'a str, f32)>,
+    pub lost: &'a [Option<Gone>],
     /// The HUD can lead to a stage ("Show the way").
     pub ways: bool,
     /// The left edge of the inventory's window when it is up: this window stands beside
@@ -128,13 +134,16 @@ impl SheetView<'_> {
     }
 }
 
+pub(super) type Dropped = Vec<(u8, Option<(String, i64)>)>;
+
 /// What the Gear tab asks of the inventory (the hub's requests are the inventory's).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GearEvents {
     /// A drag let go on a place: the place's code, and where the thing came from.
-    pub dropped_on: Vec<(u8, Option<(String, i64)>)>,
+    pub dropped_on: Dropped,
     /// Take this worn thing off.
     pub take_off: Option<i64>,
+    pub picked: Option<i64>,
     /// Show or hide the inventory's window.
     pub want_inventory: bool,
     /// The Gear tab is what is shown.

@@ -250,7 +250,7 @@ the rows it names are not as it found them.
 
 | Piece | Origin (land u) | Inner bounds (local u) | Brushes | Tiles | Compile | `.bsp` + `.lit` (bytes) | Nav nodes |
 |---|---|---|---|---|---|---|---|
-| `church` | 102,912, 115,008, 9,408 | x -128..2,816, y -704..704, z -128..704 | 142 | 11 | 18 s | 279,832 + 283,064 | 8,070 |
+| `church` | 102,912, 115,008, 9,408 | x -128..2,816, y -704..704, z -128..704 | 160 | 11 | 18 s | 282,248 + 281,564 | 8,070 |
 | `cloister` | 96,000, 115,712, 9,440 | x -1,024..1,024, y -1,024..1,024, z -128..448 | 58 | 11 | 16 s | 208,620 + 228,296 | 6,411 |
 | `smithy` | 75,904, 74,752, 6,480 | x 0..256, y 0..384, z -128..256 | 11 | 10 | 0.6 s | 28,808 + 13,076 | 194 |
 
@@ -286,7 +286,8 @@ drawn as a map had its air (two sources of one place).
 ### 2.3 Water
 
 A water body is a level and an outline, drawn as a flat surface. What a body may do in
-water (wade, be stopped by the bank, swim) is not decided: section 13.
+water was open in v0 (section 13) and is decided below: it wades to the waist, and deep
+water carries it back.
 
 **As built (2026-12-24, `gm_land::regions`, package WL2).** A body of water is a key, a
 level in quarter units and an outline of whole units in the land's frame, in the manifest
@@ -295,6 +296,94 @@ level in quarter units and an outline of whole units in the land's frame, in the
 it yet: the collider does not, and water is no contents of the land's. It is drawn since
 package WL4b (8): each body flat at its level in a paint of the palette, a fall where its
 edge stands over a lower body's water.
+
+**A body's outline is its level's contour (the architect's decision of 2026-12-25, after
+WL4b's drawing found the pair's lake standing over the ground along 4.1 km of its outline;
+as built for the valley in package WV1, 16).** A body of water's outline is where its level
+meets the ground as built: the part of each triangle of the 4 m cells under the level,
+clipped to the body's own stretch, joined over the triangles (`land/contour.rs`), and cut
+straight only where the body meets the next one at a weir; no outline stands over dry
+ground. A weir's sill is a solid, not the bed's ramp cut by the 4 m cells. The pair's water
+is not yet so (its lake and its river's banks as WL4b found them): a later package, with the
+pair's corrected tables.
+
+**A body wades: every bank it can get into is walked up (the architect's answer 4 of
+2026-12-25, after TW3).** Water is no liquid to gm-core's movement: a body in it walks on the
+bed. So every bank of a water a body can get into is a slope the mover walks up at 64 and at
+20 ticks a second, with no step over the mover's own 18 units, but where a table says a wall
+(a quay, a weir, the gorge, a bridge's abutment); `land check` holds it: from every reached
+triangle of a water's bed a body walks out (15, "The waters walked out of"; 16).
+
+**Deep water carries a body back (2026-12-27; the architect's answer 1 to W8, the World
+lead's decision of the same day, built as `gm-server` `zone/water.rs`).** The sea, the lake
+and the river close what the plan says they close, and by no wall. The rule is the zone's,
+on a land only (a map has no water and asks nothing); the mover knows no water, as before.
+
+- **Deep.** A body is deep when its feet (its origin less the hull's 24 units) stand more
+  than the waist under the level of the highest water whose outline holds its place
+  (`gm_land::regions::deep_at`; the waist is `regions::WAIST`, 30 units, the six zones'
+  `[water] waist_u`, which a test of the generator holds it to). It is asked of the feet and
+  not of the ground: who stands on a deck, a jetty or a bridge whose top is within the waist
+  of the level is held up by it and is not deep (the Old Causeway under water), who walks the
+  bed under one is, and so is who stands on a solid sunk deeper (the Sea Bridge's fallen
+  span). The zone reads no solid for it.
+- **The dry place.** Four times a second of the zone's ticks the zone looks at every living
+  body that is no ghost and that no scene holds: a client's, a creature's, a companion's and
+  a recruit's alike. One that stands on ground and is not deep has that place remembered as
+  its dry place, unless it stands in a zone a gate keeps it out of (`gate::keeping`: the dry
+  place is never beyond a gate shut to the body, so this rule and the net under the walls,
+  16, cannot throw a body back and forth).
+- **Carried back.** A body found deep at every look for a second of ticks (a short wade: a
+  jump into a pool's deep, a slip off a ford) is set down at its dry place, facing as it
+  faced, with no velocity (`Zone::put_at`, the gates' net's own means), and its client is
+  told one sentence (`said.deep_water`; once in five seconds at most, for one who keeps
+  walking in). Nothing is taken and nothing hurts. Where another
+  body stands on the dry place it is the nearest free spot round it that is not deep; for a
+  body with no dry place (it arrived deep) and where no such spot is, the rest place nearest
+  to it (5).
+- **Saved.** While a body is deep the hub is told its dry place, not where it is: who leaves
+  the game in the deep comes back on the strand.
+- **In a fight.** A body knocked into the deep is carried back as any other, after the same
+  second, and so is whoever follows it in; blows in that second land as anywhere. Each body
+  of a squad has its own dry place. One that dies in the deep lies where it fell and gets up
+  at the rest place nearest to it, as everywhere on land (5): a dead body is not carried.
+- **Minds.** The minds' grid floods the bed as any ground (water is no contents of the
+  land's), so a mind's way can lead through the deep; its body is then carried back like a
+  client's. Closing the deep in the grid's flood is not built.
+- **The line between zones.** One process holds the country (5), so a dry place is a place
+  of the land and nothing happens at a zone's line. At a seam between two processes (not
+  built) the dry place would have to go with the body.
+- **The client.** A body set down is a correction the client already takes (the record's
+  `placed` bit: not glided). No number of the wire moves and the client gains no code.
+- **Not closed by it:** a stretch of deep water narrower than a body runs in the wade (a
+  second and up to a quarter more: about 15 m at 379.5 units a second) is crossed on the
+  bed. `land check` closes every deep triangle, so it is stricter there than the zone.
+  The river is 2.5 m deep in Lake Country and River Mouth and is waded on the City's
+  reaches (17), so in the City nobody is carried back from it but at a weir's foot.
+
+Measured (2026-12-27, the built country, the Soldier's body with forward held for 20 s into
+the nearest deep water, the mover's own walk; `cargo test -p gm-server --lib on_the_country
+-- --ignored` with `GM_TEST_LAND`): from River Mouth's rest place into the sea, set down 10
+times, deep at most 74 ticks, 349 units into it at the most; off the Sea Cliffs' edge (a
+fall of 100 m into the sea) 4 times, 66 ticks, 306 units, each time back on the cliff's top;
+Salt Marsh 14, 70, 330; the lake at the Ferry House 10, 80, 370; the river in Lake Country
+(`river.01`) 11, 80, 378 and in River Mouth (`river.10`) 11, 78, 368; never set down in the
+deep. Not carried: a body that walks the Great Bridge from end to end, and one that stands
+30 units deep in the mill pond, the fishpond, the City's river and three reaches of the
+valley's stream, on the Sea Bridge's deck and at the Old Causeway's goal. The world's walk
+(the walk gate's loop, `walk-loop.csv`) stands in the deep at none of 85,151 places looked
+at along it, 16 units apart. Over real UDP on the suite's small land a walker held to a way
+into the sea was set down ten times in 20 s and told three times, and left 139 units past
+the line, the largest correction 387 units. The land holds 317 waters of 8,982 outline
+points; a look costs a body on dry land one comparison a water.
+
+Rejected: the shared mover meeting the deep line as a face (an invisible wall, and the
+client's prediction and the arena's pinned duels would have to follow it); swimming (a way
+of moving of its own: its clips, its fights, its balance are not this order); a lip raised
+along every coast (it cuts the beaches, and a jump clears it); drowning (a death the game's
+rules have no place for); the zone reading the solids under a body, as the check reads them
+over a triangle (the feet say the same, and say it for a body in the air too); a look every
+tick (a quarter second is 3 m of a run, and the look reads every water's outline).
 
 ### 2.4 Zones
 
@@ -308,12 +397,16 @@ line), not at the line. The sun's direction is the country's, because shadows ar
 map's worldspawn has today (docs/HANDOVER.md 1.6: `gm_sky_zenith`, `gm_sky_horizon`,
 `_sunlight*`, `gm_sun_color`, `gm_fog_density`, `gm_fog_color`, `gm_ambience`), any key
 kept, so `Zone::worldspawn` hands them to the reader of a map's air
-(`gm_bsp::atmosphere::atmosphere_in`) unchanged. `LandWorld::zone_at` gives the first zone
+(`gm_bsp::atmosphere::atmosphere_in`) unchanged. (2026-12-26: `gm_friendly "1"` among them
+says the zone is friendly ground, SKILLS.md 2.2: the zone's keeper reads it,
+`ZoneWorld::friendly_at`; no land says it yet.) `LandWorld::zone_at` gives the first zone
 whose outline holds a point and the point's distance from that zone's line. Whether a
 point is inside is decided exactly (the point taken to 1/256 of a unit, each crossing of
 the outline by the sign of a product of whole numbers), so a point on the line two zones
 share is in one of them only, the same on every machine; the distance is f64. A blend of
-two zones' air across the band is the drawing's to make, from the distance.
+two zones' air across the band is the drawing's to make, from the distance. Since
+2026-12-26 (package K8, LOOK.md 14.9) the land's light is blended so too, by the same
+weights, and a zone's air may say its band (`gm_air_band`, metres; 400 where it says none).
 
 ### 2.5 Places
 
@@ -804,6 +897,70 @@ What it found at the collider's edges, and what each fix makes true:
   field of `Parts` for the list (every maker of a `Parts` would have to name it: the zone,
   the tools and the client make theirs field by field).
 
+**The client's world (2026-12-25, package WL5; narrowed 2026-12-26, below).** The native
+client's world holds every tile of its land, in a zone and offline, whatever it draws (the architect's, 2026-12-25,
+after the tester's walk: where the land ends is the land's to say and not the far
+plane's; the pair's world is 27 MB; until tiles are loaded by the eye's place). Before,
+the offline client held the tiles within the far plane of its start and a body that
+walked past them fell for ever (the tester: 260 m before the South Bridge on the software
+GPU, z to -69,073 and falling). The client's world is also told its land's tiles
+(`Land::open`, `gm-client/src/land.rs`): a world that holds them all answers as one told
+nothing, and one that one day holds fewer stops a body at the side of a tile that has
+not come. So the client's collider is the zone's own, made of the same files in the same
+order. A test of the client's holds the two to the same bits over 5,292 sweeps of a body
+and a point (down onto the ground, level through a house on two tiles' shared edge and a
+tower, slanting off the land's end; 2,000 and more stopped) and over 512 ticks of
+gm-core's movement with jumps and turns; another opens a land of two tiles about a start
+in one, finds one tile meshed and walks a body over the other to the bit where it walks
+on the land opened whole. The walk of section 8 is the measurement on the pair: 2,484 m
+from the fork of the roads through the gate's piece to the Great Square, 16,950 snapshots
+of the zone, no correction.
+
+**Since 2026-12-26 (package K7, as the brief allowed)** the client's world holds the
+tiles within 12,288 units of the body, twice the 6,144 within which the zone sends the
+bodies the client predicts and places, and is made again about the body, on a thread of
+its own, as soon as a tile within that reach is not held, of the tiles within it and a
+tile's side (`land/stream.rs`). Made of the same files in the same order, it answers as the
+zone's world wherever both hold the land; a tile it does not hold is still a wall (above).
+A body at a dash (1,600 units a second at the most) is seven seconds from that wall when
+the new world is asked for, which takes milliseconds; a body moved further in one frame
+than 4,096 units (an arrival) has its world made before the frame. Rejected: the whole
+land's collider (27 MB for the pair, four and a half times that for nine zones); a world
+that takes tiles in and lets them go one by one (gm-land's world is made whole and sorted,
+and a second way to make it is a second way to differ from the zone's).
+
+**A held move follows the ground (2026-12-27, package K18).** On a land, gm-core's mover
+takes a rule that maps do not (docs/SKILLS.md 3.1). While a Dash or a Charge lasts, and for
+any body faster than 360 u/s, no clip gives the body vertical speed beyond the frame's own.
+A face steeper than a floor is a wall to the held move. Until then a dash turned a slope into
+height: 1,003 units up a 45 degree slope in two seconds (a walker: 517) and 1,363 up a 60
+degree face. Now: 657 and 27. The mover knows a land by the same answer the slide's step
+asks for (`slide_steps_off`), so the zone and the client's prediction take the same branch,
+and every map moves as before, to the bit. Mountains and walls by the gates are now judged
+against a dash that cannot climb them. A jump is as before. The Leap is within 3% of
+before on walkable ground and climbs a face a quarter less.
+
+**No climb up a face, on foot or in the air (2026-12-27, package K19, item 0).** On a land
+no sweep of gm-core's mover gains upward speed from a clip against a face steeper than a
+floor (a normal under 0.7) beyond the frame's own: such a face, met by a sweep it would turn
+upward, is a wall to it (the held move's world of K18, now every frame's on a land), so a
+body slides down or along it. Until then a body that held forward into a face climbed it in
+the air: each tick its 30 u/s of air control, clipped into the face, gave it vz = 30 tan(a) -
+12.5 tan(a)^2 against gravity at 64 frames a second (about 18 u/s at 50 degrees; every face
+under 67.4 degrees), so a newcomer on foot walked round the west end of the Narrows' wall and
+off the valley's south-west corner (review RV14, finding 1). Held forward for a minute against
+a face of 50, 56, 60 and 67 degrees a body rose 1,092, 1,029, 875 and 89 units; now nothing,
+and a jump into it rises the jump's 43.5. What it leaves as it was, to the bit: a jump up a
+walkable slope (the steepest floor, 45 degrees, is walked up as before; the jump of 37 degrees
+keeps the speed the slope gave it, as it leaves the ground), a jump onto a ledge (a ledge's
+side is upright: no clip lifts), a fall along a face (it slides down as before); a body thrown
+by a blow into a face no longer rides up it (1.1 units at 60 degrees before). On a map every
+move is what it was, to the bit (the arena's duels are the balance record). Rejected: the cure
+in the air alone (a body walking into a face of 56 degrees still rose 40 units: the ground
+frame's clip launched it, then it fell), and a floor's limit raised for the flood instead
+(closing the valley by land would mean cutting its whole ring of mountains to faces over 67
+degrees).
+
 ## 5. The border between zones (proposed)
 
 **Regions are data; the first version runs the country in one zone process.** A process
@@ -839,10 +996,86 @@ saved position (the hub's, where it is a place to stand), else at a `first` spaw
 spawn of the places named by `--arrive-at PLACE,...` in turn (a place is a zone of the land,
 whose outline holds the spawn, or a `gm_area`, whose box does), else at the first spawn: never
 at a random spawn of the country, as a map's arrival is. The arrival is put at the first free
-spot within 160 units of the spawn, as a journey's first arrival is. Not yet: the hub's record
-of a place on land, where a body gets up after dying (a random spawn of the land, as on a map),
-creatures and their minds (`--squads` is refused on land: WORLD.md 7). A bot cannot ask for its
-place: `Hello` has no field for one (section 13).
+spot within 160 units of the spawn, as a journey's first arrival is (spread over the place since
+package WS2: below). Not yet: the hub's record of a place on land, where a body gets up after
+dying (a random spawn of the land, as on a map), creatures and their minds (`--squads` is
+refused on land: WORLD.md 7). A bot cannot ask for its place: `Hello` has no field for one
+(section 13). (The first two and the spreading came with package WS2, below.)
+
+**Where a body gets up on land (2026-12-25, package WS2; study W6 5.1 and its E3).** On a map
+nothing changes: a body gets up 3 s after it fell (`RESPAWN_MS`; in an encounter when its party
+is out, COMPANIONS.md 9) at a free spawn of its team, at random. On land it gets up after the
+same wait at **the rest place nearest to where it fell**, by the distance on the ground's plane
+(x and y: a hill's height counts for nothing), facing as that rest place's spawn faces:
+
+- **A rest place** is the spawns that carry one `rest` key (the valley's `r1` to `r11`: W10's
+  answer 13); the mean of their places is its middle, which the distance is measured to. A key
+  that begins `from:` names the arrivals at a door (W6's E4, `from:dungeon`), and a spawn keyed
+  `first` is a newcomer's alone: neither is a rest place. **A land none of whose spawns names a
+  rest place** (the test pair: 32 spawns, no `rest` key, no campfire, no shrine) has each of its
+  other spawns as a rest place of its own.
+- **Never inside a fight's reach if another is as near.** A rest place is in a fight's reach
+  when a living body that dealt or took damage within the fight lock (the ten seconds of
+  `gear_after_fight`) stands within 1,536 units (48 m) of its middle: a little beyond the
+  longest reach of the content's abilities (1,500, the farthest bolt) and a companion's sight
+  (1,400). When the nearest is in one, the nearest of the rest places no more than 1,536 units
+  farther that none reaches is taken instead; when every one of those is in one too, the
+  nearest. "As near" is a distance and not a share: a share would forbid the step aside where it
+  matters most, a body killed beside a rest place by somebody standing on it; the distance
+  bounds the longer walk back at five seconds.
+- **Where in it**: the first of its spawns where a body can stand (open space, ground within 96
+  units under it, nobody there: what gm-core's `spot_near` asks); when every one is taken, a
+  free spot round them, as an arrival's (below, "Arrivals spread").
+- **The rest of the respawn is gm-core's**: the pools, a pending build, the cooldowns, what is
+  in the guns and on the bar. The zone stands the body at its rest place in the tick it gets up,
+  before any snapshot shows it and before any rewind can find it (gm-core's history holds the
+  living only and is written before the respawns). Creatures and companions get up where their
+  minds put them, as before.
+- **Only a body that fell is moved** (2026-12-26, review RV2, F1): gm-core tells a living
+  body's change of build and a game master's respec as a respawn too, and those stand where
+  they are. Until then such a body was stood at the rest place nearest to it.
+- **Only a human's fall is kept** (2026-12-27, review RV6, 9): where a body fell and the rest
+  spot it is saved at are worked out and kept for a human's body alone; a creature or a
+  companion gets up where its mind puts it, and what was kept for one (a trace a spawn, an
+  entry nothing removed) was never read.
+
+**A return to land (2026-12-25, package WS2; docs/HUB.md 3.11).** A character that left the game
+on the land arrives where it stood, facing as it faced (the hub's record: `pos_zone` names the
+zone on land, `position` and `yaw` are in the land's one frame), when a body can stand there now
+(open space, ground within 96 units under it, nobody there); else at the rest place nearest to
+that place, by the rule above. A newcomer's first arrival is at the land's `first` spawns (the
+pair has none: there the places of `--arrive-at`, else the first spawn). On a map nothing
+changes: a saved position is resumed when it is open space, whoever stands there.
+A character that leaves while down is saved at the rest spot it would have got up at (the one
+nearest to where it fell when it fell), not where it fell (2026-12-26, review RV2, F5): it came
+back standing where it fell, with full pools.
+When the place is open ground and only a body is in the way, it stands beside it, at a free
+spot round it as arrivals are spread (below), facing as it faced, and goes to the rest place only
+when none is free within 640 units (2026-12-26, the architect's, review RV2, F6). Rejected: the
+rest place for a place another body stands on (until then the rule: the player lost the place,
+and after a zone's crash two saves up to 30 s old can overlap).
+
+**Arrivals spread (2026-12-25, package WS2; review RW2, F3).** An arrival on land with no place
+of its own is put at the first free spot near each spawn of its place in turn (gm-core's
+`spot_near`'s 33 spots, the point and rings to 160 units), from the spawn after the last
+arrival's there, then on rings farther out round each, every 48 units to 640: a free spot is
+open space, reached from the spawn in a straight line, with ground within 96 units under it and
+nobody in it. With no place named it is the spawns within 1,024 units of the land's first spawn
+(on the pair, the West Pass's three), from the first of them every time: the stack's newcomers
+stand round the first spawn, 48 units apart. Only when all of that is taken is it put on the
+spawn itself, inside whoever stands there, as before. A newcomer's `first` spawns and a rest
+place (above) are spread the same way. Until then an arrival looked round one spawn only, and
+once its 33 spots were taken it was put on the spawn's own point: of 600 arriving at once in the
+Great Square, 136 stood inside an earlier one (the review's test; at the review's commit 150 had
+not come 64 units from it ten seconds later, held by the body they stood in, which gm-core lets
+go since main's 70fc45bd).
+
+Rejected: the rest place last sat at (W6 5.1: state to keep, and a "set your home" chore); the
+nearest by path (a cost for nothing on open land); a share of the distance for "as near"
+(above); holding a land's dead in gm-core and raising them with `Zone::revive` (it makes a new
+body, whose guns would come back loaded and whose bar would come back empty: MODES.md 11.2 says
+a respawn refills nothing); a place on land saved by the zone and not by the hub, and an arrival
+point the client chooses (the architect's, 2026-12-25).
 
 Rejected: one geometry trait object for the zone's world (`Box<dyn ...>`): the PVS and the
 leaves are a map's alone, and an enum says which one the zone has where it matters; a random
@@ -896,6 +1129,25 @@ Rejected: keeping a body sent for a while after it drops out of the `K` (W2 3's 
 not without a number for what the churn costs, which section 11 now gives; the rule as decided
 first.
 
+**The full band by rank (2026-12-25, package WS2; a measurement's switch, off).** With
+`gm-server --sky-full N` (`OpenSky::full`; `SKY_FULL=N` in `scripts/check-land-swarm.sh`), of
+the bodies a client is sent within the full-rate band (512 units) only the nearest N are listed
+every tick, the others in the band at the half band's interval, as if they stood 1,536 units
+away; beyond the band, and on a map, nothing changes. A zone's report says how many bodies a
+snapshot had within the band (`full_band`) and how many of them the rank listed at the half
+band's interval (`full_halved`). It stays off (N = 0: by distance alone, as on a map), for two
+reasons. The client reckons a body's band by its distance (gm-net's client: the distance and
+`BAND_DOUBT`'s 128 units): a record that a snapshot carries forward unchanged is to it the
+body's state now when that band lists the body in that tick, so a body within 384 units that
+the rank put at the half band's interval would stand still for the client every second tick.
+Shipping it needs the client to reckon the rank as the server does, or the band in the record:
+gm-net's and the client's, not the zone's. And where it was meant to cut, it cuts nothing
+(section 11): at 600 in the Great Square a client has some 20 bodies within 512 units, so the
+nearest 32 are all of them, and most of a tick's records are of the 76 others it is sent, at the
+farther bands' intervals. Tests: `cargo test -p gm-server --lib sky` (the rank's threshold) and
+`--test sky_cap` (60 walking bodies within the band: the nearest 32 listed every tick and the 28
+others every second tick, 481 bytes a snapshot down to 332).
+
 ## 7. Navigation and minds
 
 The grid of 32-unit cells is kept, in tiles: a tile is 65,536 nodes, 8 to 13 MB and 0.15
@@ -934,6 +1186,17 @@ nothing but the store holds it (`drop_unused`); a `Hold` keeps the tiles around 
 search on the tiles (`TiledNav`) is the map's A* with its estimate, its costs and its cap,
 building the tiles it reaches; `nearest` and `walkable_line` are the map's rules across
 tiles.
+
+2026-12-27 (package K11): the estimate is the distance across and the height as the two sides
+of a right angle, not their sum (COMPANIONS.md 7): on the valley's hills the sum looked at the
+same nodes again and again, and nothing that walks by the tiles found a way from the Gateway
+into the church (2,000,000 nodes looked at inside fourteen tiles; the piece's doors were never
+the fault: from the court before the west door to the altar the way was 85 nodes before and
+after). Now a newcomer bot's way from the Gateway's first spawn to the Rite's goal is 1,624
+nodes, 1.93 km, 1,030,701 looked at; into the cloister by its slype 2,615, the smithy by its
+front 300, through the North Gate 1,162 (`cargo test --release -p gm-bot --test church --
+--ignored` with `GM_LAND` the first build). Rejected: the church's west door widened, its
+nave's floor seeded from a place, and the long way's cap raised.
 
 Measured (`cargo test -p gm-nav`, a land of three by three tiles of 1,024 units small enough
 to flood whole: rolling hills, a cliff, a level ground with the test room on it as a piece
@@ -1041,6 +1304,299 @@ not change); a rule that a straight line keeps half a body from an edge (the way
 the face already, and a line between them is drawn over floor); the edge's cost on the
 map's grid (a map's ways would move).
 
+**As built: minds on land (2026-12-25, package WN2).** A zone on land runs minds as a zone on
+a map does: the same creatures on their posts, the same minds, orders and numbers; what changes
+is where the grid comes from. Its director (`Director::on_land`) floods no map's grid (its
+`nav` is empty there) but holds a `LandGrid`: one `Tiles` store for the zone, which its minds
+walk through a `TiledNav` at the land's cost of an edge (`MindsNav`), seeded at the land's
+spawns and at the creatures' posts. On a map the director is built and runs as before, to the
+bit.
+
+- **What it holds.** Each post holds the tiles round it as far as its creature's leash and the
+  chase's margin (256 units: a creature chases no farther than its tether, its leash less the
+  margin or half its leash), built when the zone starts and held while it runs. Once a second
+  the director holds anew the tiles round every body a mind is near (within the sight and the
+  margin of a living creature with a mind: 512 units round it, the two rings of cells a search
+  snaps its end to and a second's run) and round every commander with a squad (as far as a
+  `MoveTo` reaches, 4,096), and drops every tile nothing holds (`Tiles::drop_unused`). A body a
+  creature knows that is farther off is not held for it: where its tiles are not held a search
+  towards it finds no floor at its end and ends at once, and the creature, leashed, goes no
+  farther than its tether whichever way.
+  Since 2026-12-26 (review RV2, F3) a tile counts as held while a hold keeps an earlier build
+  of it (`Tiles::drop_idle`): a post's tile built again for a late entry was dropped from the
+  store, and the post's creatures had no floor to plan on.
+  Since 2026-12-26 (review RV2, F4) a tile nothing holds is kept for 60 renewals, a minute
+  (`KEEP_RENEWALS`), while the tiles held come to 64 MiB or less (`KEEP_BYTES`, the line
+  proposed in 13); beyond that the tiles unheld longest go first. Before, a body's tile was built
+  again inside the tick at every visit near a mind; a real tile floods in 199 to 249 ms (the
+  pair's four tiles of `gm-tools land nav`, release, load 3 to 7).
+  Since 2026-12-27 (review RV6, 6) only the tiles nothing holds count against those 64 MiB:
+  the posts hold theirs for as long as the zone runs, and with some thirty spread camps they
+  alone passed the line, so that nothing unheld was kept and the build at every visit was back,
+  without a word. Rejected: a line once when the held tiles alone pass it (the keep would still
+  be off).
+  Since 2026-12-26 (review RV2, F7) a renewal floods the tiles it builds as the posts' are
+  flooded at the start, every door open and what is solid of a fixture whatever its state
+  (`Director::renew_tiles`, called by the zone before the minds think); until then it flooded
+  them against the doors as they stood, and a tile flooded while a door was shut had no way
+  through it until it was dropped. Latent: no land has a fixture yet.
+  Since 2026-12-27 (review RV6, 8) the zone asks whether a renewal is due before it lists the
+  open solids it floods against (once a second, not every tick), and the renewal reads the
+  bodies of its own tick (the director's view refreshed first): a body that came in that tick
+  was held for a second later.
+- **A mind's search on land stopped at 20,000 nodes** (until 2026-12-26, the next line;
+  `MIND_EXPANSIONS`; a map's at 200,000,
+  `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
+  that there is no way; the tiles held round a zone are hundreds of thousands and have no
+  table, so a search for a body it cannot reach expands its whole cap. A chase within a leash
+  and a companion's way to its commander expand a few thousand. The searches and those that
+  gave up are counted (the zone's report: `searches`, `gave_up`).
+- **All the minds' searches of a tick share 4,096 nodes** (2026-12-26, review RV2, F2;
+  `MIND_EXPANSIONS`): a search gets what is left and gives up at once when nothing is. A search
+  that gave up with half of it or more is remembered for 3 s, and until then no mind within
+  1,024 units of where it was made searches for a goal within 64 units of its goal
+  (`LandStats::held_back`). The cap of 20,000 bounded one search, not the tick: a camp of five
+  whose foe stood on a ledge no way leads to searched 5 x 20,000 nodes in one tick, again every
+  0.75 s, 71.7 ms in one tick (`cargo test --release -p gm-ai --test land_minds_cost --
+  --ignored`, load 2). Now 4 searches in 10 s, 76 held back, and the minds' worst tick is 3.0
+  ms, under a quarter of the tick (load 4.5, Ryzen 9 9950X). On the ground beside the ledge
+  there are 469 searches and none gives up, as before. A way of more than 4,096 nodes is not
+  found on land now. Rejected: a budget for each mind (five minds would be five budgets); the
+  tiles' connected parts labelled at the build (the reviewer's later cure, a larger package).
+  Since 2026-12-27 (review RV6, 7) the creatures think from another one each tick (the tick
+  modulo their number), so that minds which plan in the same tick, those after a foe who moves,
+  are not the last of the budget every tick; and the zone's report says `held_back` beside
+  `searches` and `gave_up`. A map's minds think in their order, as before. A camp of five whose
+  foe paces behind a wall a way leads round: 217 searches in 10 s, none given up, none held
+  back, before and after (`gm-ai --test land_budget`, the reviewer's).
+- **A land whose tile side the grid cannot take is refused when it is loaded** (2026-12-26,
+  review RV2, F8; `ZoneWorld::load_land`), with a sentence: gm-land takes any side to 65,536,
+  the grid multiples of 32 to 8,192. Until then the zone panicked at its start. The shipped
+  lands' tiles are 8,192 units.
+- **Where a tile is built.** At the start, for the posts; at a renewal, at most one tile a
+  renewal (`BUILDS_A_RENEWAL`), for the bodies nearest a mind first: a body whose tiles are not
+  all held keeps those that are and has the rest built at the next renewals (`Tiles::hold_some`).
+  **Never in a mind's own search**: the minds think while the store does not build
+  (`Tiles::set_builds`), and a tile nobody holds is, to their searches, a tile without a floor,
+  counted (`LandStats::unheld`; the zone's report: `tiles_unheld`). A tile of the pair takes a
+  fifth of a second to flood; one built inside a tick stalls the zone for everybody, and the
+  first run of this package's chase had the sentinel's own search build one while its soldier
+  ran off (the package's log 02).
+  Since 2026-12-27 (package K16) a renewal builds nothing on the tick's thread: the tiles it
+  picks are built by a worker and come into use at the next renewal ("As built: tiles built off
+  the tick's thread", below).
+- **Posts** are the land's entities as a map's are a map's: `gm_creature`s among the land's
+  places, read by the same reader. The pair has none by design. For development a zone on land
+  takes `--posts FILE`, an entities file of `gm_creature`s alone (anything else is refused),
+  each stood on the land's ground under its x and y (its z is not read; a post whose body
+  would stand in something is refused), beside the land's own; nothing of it ships in the
+  pair's inputs. The tests' lands carry
+  their posts in their places.
+- **What a zone says.** At the start, the tiles its posts hold and their bytes; in every report,
+  the tiles held, their bytes, those built, the unheld asks and the longest renewal; on land,
+  when a fight is reset or cleared, one line a creature (`Director::take_chases`): whom it turned
+  on first, how far from its post it came, how far from it it stood when the fight was over (a
+  reset then stands it on its post at once, COMPANIONS.md 8.2).
+- **Squads and recruits stay refused on land.** Not for nothing yet: a `MoveTo` on land would
+  need the zone's world in `Director::order` (a signature every caller shares; on land the
+  director's map grid is empty, so such an order is refused as "nobody can stand there"), and
+  a commander's hold, four of the pair's tiles round him, is built as he walks, a fifth of a
+  second for each new tile, inside the tick, until tiles are built off the tick's thread.
+  2026-12-27 (package K15; COMPANIONS.md 3.4): taken, lent in Monastery Valley only. A zone on
+  land takes `--squads`, and `--recruits` with `--lend-in ZONE[,ZONE]` (the zones of the land
+  that lend; the journey's stack names `monastery_valley`). The hold round a commander is still
+  built at the renewals, one tile a renewal (`BUILDS_A_RENEWAL`); measured with sixteen lent
+  squads in COMPANIONS.md 14. Since K16 (2026-12-27) off the tick's thread (below).
+- **Orders on land** (2026-12-27, package K15). The zone hands its world to the order
+  (`Director::order_on`; `Director::order` stays the world-less call, a map's, and on land it
+  refuses a `MoveTo` as before). On land a `MoveTo` is asked of the held tiles with the store's
+  builds off, as the minds' searches are (a tile nobody holds is no floor, and nothing is built
+  in an order): the point must have a floor of a held tile within `MOVE_TO_SNAP` (64 units) on the
+  ground's plane, else "nobody can stand there"; each companion's way to it is searched on the
+  held tiles to `MIND_EXPANSIONS` (4,096 nodes), and only a search that finds no way refuses it
+  ("there is no way there"); a way, or a search that ran out of nodes, takes it, and the
+  companion goes to that floor (the minds' own searches, under the tick's budget, walk it).
+  Rejected: the map's question "is there a way at all" (on land a search of up to 2,000,000
+  nodes: the Gateway to the church's altar looked at a million); building the tiles the order
+  asks for (a fifth of a second a tile, inside the tick).
+
+Measured (`cargo test -p gm-ai --test minds_on_land`, a land of six by six tiles of 1,024 units
+with hills of 48 units, a wall 230 units high, the test room as a piece on a level ground, and
+the real content; the package's logs 03 to 08): six posts (a camp of five on a corner of four
+tiles, a lone sentinel) hold 24 tiles, 617,850 bytes; their creatures stand on the floor under
+their posts for five seconds, five renewals drop nothing a post holds and no search asks for an
+unheld tile. **A sentinel** (sight 700, leash 900, a tether of 644) is pulled by sight in its
+first decision, follows the soldier round the wall's end to where he stands behind it (53 units
+from him, its sword's reach), chases him to 658 units from its post when he runs off east, and
+when his party has been out of the fight for five seconds (at 15 s) the fight is reset and it
+stands on its post; beyond its sight and the margin the soldier's tiles are not held for it, and
+of its 607 searches none gave up. **A camp of five** (the sentinel at its fire, two
+cutthroats east and west of him and two venomers north and south, 224 units off) answers as
+one: the east cutthroat sees the soldier first and the four others turn on him eight ticks
+later, a decision of theirs (pull one, fight all, COMPANIONS.md 9). Each keeps its leash: the
+venomers chase to 385 of their tether of 384; the sentinel (722) and the cutthroats (383 and
+391, of a tether of 200) a dash past their tethers and inside their leashes, as on a map (both
+kits have Dash). 2026-12-26, on main's fights (merged): the east cutthroat dashed twice a second
+apart and slid to 416 units of its leash of 400 before it walked back (the sentinel 740), so the
+test allows a dash's slide, 64 units, past the leash. Rejected: stopping a dash at the leash,
+a change to the fighter that maps share. Since 2026-12-26 (review RV2) the test asserts what the
+land needs, that the sentinel and the cutthroats stay on the ground their posts hold (the leash
+and the chase's margin, 256 units); how far a dash slides is the maps' fighter's. **A bolt** (the sentinel's crossbow, 800 units over the open ground) strikes
+its mark; the same shot across a hill 300 units high, the two at its feet, ends in the hill, as
+the line of sight does: a mind's sight and a bolt ask the land's collider as a map's ask the
+map's.
+
+**Over the wire, and on the pair** (`cargo test -p gm-server --test minds_on_land`, and
+`scripts/check-land-camps.sh` on the built pair with development posts; the package's logs 14
+to 16, 19). On a land of hills with a wall whose places hold a camp of five, a bot of the
+Soldier's kit (the build `blade`, the duelist) that arrives 900 units off walks up, pulls the
+camp and fights it over real UDP: in 40 s 74 blows, 19 of them bolts and thrown knives, three
+engagements and two resets, one kill and two deaths, no correction unexplained. On the pair, a
+camp of five on the hillside by the West Pass and one such bot (`CASE=fight`): the five turn on
+it, chase out to 198 to 530 units from their posts (blows knock back: a kick is 320) and walk
+back to them when it falls, 5 to 11 units off at the reset; the tick 42 us at the median and
+132 at the 99th hundredth, 4.5 KB a second to the player. **Sixty-four awake** (`CASE=awake`:
+sixteen camps of four round the Great Square's ring of spawns and a bot at each): 0.45 ms at the
+median and 9.5 ms at the 99th (the tick's 99th is the snapshot pass's wall time on the loaded
+machine: every tick that overran did there, none in the minds), the minds 129 us a tick (2 a
+mind), 7.1 KB a second a player, 63.7 MB at most, four tiles held (4.6 MB), and of 592 searches
+none gave up. Before the two rules above (the first run, log 12) the same 64 went from a 0.7 ms
+median to ticks of 0.7 to 1.16 s twenty seconds in: creatures kept the bots on their threat
+tables however far they ran, the bots' tiles were held, and every search towards one expanded a
+map's whole cap, again each time the bot moved 64 units. **What the posts hold**: the sixteen
+camps of four round the square, 4 tiles (4.6 MB, 0.8 s to build at the start); the same 64
+creatures at sixteen camps spread over Quarry Hills one a tile (log 19), 27 tiles, 32.8 MB, 8.2 s
+at load 30 before the zone serves: a fifteenth of the zone's memory line (512 MiB).
+
+Rejected: a second kind of mind for land (the brief's); building a tile when a mind's search
+reaches one nobody holds (a fifth of a second inside a tick, above); a renewal that builds
+whatever its bodies need (a crowd that arrives at once would stall the tick for a second);
+holding the tiles of every body on a threat table however far (the run of log 12); the map's
+cap of 200,000 for a mind's search on land (the same run); a hold as wide as a creature's sight
+round its post (the bodies its minds are near are held instead, and a post's tiles are the ones
+its creature can stand on); a post's tiles dropped while its creature is dead (its encounter
+stands again where they are).
+
+**As built: tiles built off the tick's thread (2026-12-27, package K16; proposal (3) of 13,
+decided on K15's measure).** Since K15 every commander lent a squad in Monastery Valley holds
+the tiles 4,096 units round it, and the renewals built them inside the tick: 12 builds of 158 to
+388 ms in 120 s with sixteen commanders, a stall for every player of the zone (COMPANIONS.md
+14). Now nothing of a tick builds a tile after the zone serves; the posts' tiles are still
+built at the start, before it serves. The rule keeps a zone's results the same run to run,
+whatever a thread's speed:
+
+1. The renewal at tick T picks its builds as before (`BUILDS_A_RENEWAL`, the bodies nearest a
+   mind first, each body's nearest tiles first) and makes one job of them (`Tiles::job`): those
+   tiles in that order, and the store as it is at T, its held tiles and its remembered entries
+   (shared, not copied: a tile is never changed once built, and the entries are copied on
+   write), with the fixture boxes of the world the renewal floods against
+   (`CollisionWorld::fixture_boxes`: the solids of every door open). It borrows nothing: the
+   worker floods against a handle of its own on the land's collider.
+2. A worker builds from that copy alone what `Tiles::get` would have built at T, one tile
+   after the other, each with every rebuild of a held neighbour that its new entries call for
+   (`TileJob::run`).
+3. The results are taken into the store at the next renewal (renewals are a second apart),
+   before its holds: the tiles in the order built, the entries learned, the counts
+   (`Tiles::take`). Nothing changes the store in between: a renewal drops its idle tiles
+   before it posts, and the minds' searches and the orders read it with its builds off.
+4. A build not finished then is waited for there (the join), so the tick in which a tile comes
+   into use never hangs on a thread's speed. A wait is a stall again: counted
+   (`LandStats::waits`, the longest `wait_max_ms`), and the zone says so in a line when one
+   passes 5 ms. The longest wait is the job's builds less the second: a tile is 0.16 to 0.39 s
+   on this land at load 12 to 17, so a wait takes a tile and three rebuilds or more, or a
+   machine so loaded that the worker gets less than a third of a core. How often: none of 120
+   renewals with sixteen lent squads in the valley, none with sixty-four (COMPANIONS.md 14,
+   "The tiles off the tick's thread, measured"), so the next cure (two renewals between the
+   post and the take-in, or a build in steps) is not needed now.
+5. A director without a worker (gm-ai's tests, an offline harness) runs the job on its own
+   thread when the renewal posts it and takes it in at the next renewal as the worker's is
+   taken: the same tiles in the same ticks. Until a tile is taken in the minds read it as
+   unheld, as before: no floor there; a search towards it finds no way, and the navigator
+   walks straight at the goal (COMPANIONS.md 7).
+
+Changed from the rule as first proposed (several jobs a renewal, taken in in tile order): one
+job a renewal, its tiles built one after the other on the copy, so that the second sees the
+first's tile and entries as the inline renewal did, and the deferred store is the inline store
+a second later, to the byte (gm-nav's test). Taken in tile order, each job would miss the
+others' tiles and entries.
+
+- **The worker**: one thread a zone on land (`gm_ai::TileWorker`), started with the zone's
+  director and joined when the zone stops (it finishes the build in hand). One, not a pool: a
+  renewal builds one tile, at most 0.4 s of its second, and the builds of one job follow one
+  another by nature; a pool is for when a renewal builds more. It lives in gm-ai, not gm-nav:
+  gm-nav is in the client, and the browser has no thread (the job and its build are gm-nav's,
+  plain data and a function).
+- **Memory while a build is in flight**: what the build itself takes, as on the tick's thread
+  (the flood of one tile, a few MB, and the tiles it makes, 1.1 to 1.3 MB each on this land);
+  one job is in flight at a time, and its copy shares the store's tiles and entries. It keeps
+  no dropped tile alive: idle tiles are dropped before the post and after the take-in.
+- **What moves**: a tile a renewal builds comes into use a renewal later than before; nothing
+  else. A map's director has no tiles and does not move.
+
+Rejected: results taken in as they come (a run's ticks would hang on the machine's speed); a
+pool (above); the worker in gm-nav (the browser build); a hold of the valley's tiles for the
+zone's life (about 120 tiles, 250 MB) and a smaller hold alone (fewer stalls, each as long),
+the architect's.
+
+**As built: the coarse graph's second pass (2026-12-25, package WN2).** A tile that gains an
+entry after its areas were taken (a floor only a later neighbour's flood leads onto) had what
+that entry reaches in the fine grid and not in the coarse graph: on the pair (-2, 13) and
+(6, 11). `Coarse::build` sweeps the tiles again when a sweep finds such tiles: the store
+remembers every entry it has seen, so the next sweep builds each tile with them from the start
+(three sweeps at most; `Made` says how many, which tiles were late in the first and which are
+left). On the pair the first sweep finds those two and the second leaves none: 166.5 s for both
+at load 19 to 50 (276 ms a tile a sweep), 24,907 areas, 149,394 edges (log 17). The graph is the
+land build's to write (the generators' track, answer 3 of WN1); there a second sweep is a build's
+minute.
+
+**As built: roads are cheaper to walk (2026-12-25, package WN2; answer 4 of WN1).** The land's
+places name no roads, its ground does: a ground kind is a road's when its key in the land's
+palette is one of `ROAD_KINDS` (`bo_road`, the ways' formations; `bo_verge`, their shoulders;
+`bo_paving` and `bo_lane`, the City's streets, square and lanes; `bo_gravel`, the valley's
+walks; no new kind of place). A node on the ground (its floor the ground's, not a roof, a
+bridge or a piece's floor) whose ground is a road's is marked when its tile is flooded
+(`Land::roads`; one bit a node), and a step between two such nodes costs `ROAD_COST` of its
+length, 0.5; the search's estimate is scaled by the same, so that it never says more than a way
+along roads costs. The coarse graph's area is a road's when an eighth of its nodes or more are,
+and an edge between two road areas costs the same share of its length. A land with no roads
+(every test's land; `Land::roads` `None`) and every map cost what they did. The zone's minds
+walk by the same rule on a land whose palette has road kinds.
+
+Measured on the pair (`gm-tools land nav DIR`, its part `noroads` for the grid without; the
+package's log 18, load 19 to 41, the same land and the same hundred ways; the tests' land:
+`cargo test -p gm-nav`, a road 100 units wide 200 north of two points, the way on it for 38 of
+its 49 nodes, 1,642 units against the straight 1,510):
+
+| | without | a road's step at 0.75 | at 0.5 (kept) |
+|---|---|---|---|
+| The designer's walk: farthest off the roads' lines | 642 m | 304 m | 14 m |
+| its metres more than 20 m off them | 3,007 | 1,002 | 0 |
+| walked (the roads' own 4,254 m), on a road's ground | 3,692 m, 357 | 3,967 m, 2,682 | 4,266 m, 3,494 |
+| seconds at 64 ticks a second (W5 along the roads at 320 u/s: 425.4) | 367.6 | 395.8 | 425.7 |
+| its coarse search, the end tiles held | 0.9 ms | 0.9 ms | 0.5 ms |
+| the mind's steering, every fine search of the walk (a second walked) | 5,116 ms (13.9) | 6,648 ms (16.8) | 9,552 ms (22.4) |
+| 100 ways: found, walked to the end, a second under 32 u | 100, 100, 1 | 100, 100, 0 | 100, 100, 0 |
+| their metres walked, on a road's ground | 156,519, 7,110 | 160,701, 38,138 | 173,668, 63,081 |
+| their seconds walked | 15,641 | 16,050 | 17,344 |
+| tiles built, the most bytes held (one store for all) | 234, 269 MB | 246, 284 MB | 262, 302 MB |
+
+At 0.5 the designer's walk is the designer's route, metre for metre, and the hundred ways are
+11% longer with 36% of their walk on roads (4.5% without); at 0.75 the walk still cuts a bend of
+the road to the West Pass 304 m off it. Finding a way stays a matter of the tiles at its ends
+(0.7 s for the walk's three); the median of the hundred (208 ms without, 1 ms with) is not the
+search's cost but how many of their end tiles the walks before them had left held. What the
+road costs is in the fine searches: with its estimate halved a search expands more nodes, and
+the walk's steering took 9.6 s of the machine's time over its 425.7 s against 5.1 s over 367.6
+s, 22.4 ms a second walked against 13.9, 61% more. (A zone's minds search the tiles round
+their posts, and their searches share 4,096 nodes a tick whatever the road: "All the minds'
+searches of a tick share 4,096 nodes", above, since 2026-12-26.) The coarse graph is made in the same time (142.7 s without, 152.5 s with: the
+bit a node).
+
+Rejected: roads as places (the brief's); a road's cost by its distance from the plan's lines
+(the ground's kinds are the land's own, the lines the generator's input); 0.75 (above); a
+straight line's walk over a road made cheaper (the navigator's shortcuts are the map's rule: a
+line is walked where it is walkable, and the way's nodes are already the road's).
+
 ## 8. Drawing
 
 Land is drawn by tile, distance and frustum, in levels of detail with skirts, with a light
@@ -1057,33 +1613,72 @@ in place of `--map`, draws a land's ground and the solids standing on it under t
 zone's sky and fog, and the offline body walks it (docs/BUILDING.md "Land";
 `scripts/dev/land.sh`). The pieces' own meshes and lightmaps, the water and the trees (the
 tiles' `inst`) came with package WL4b (below). Not built yet, each a package of its own:
-baked shadows, loading and letting go of tiles as the eye moves, the far canopy of a wood,
-the browser builds, a zone server on land.
+baked shadows, the far canopy of a wood, the browser builds, a zone server on land (loading
+and letting go of tiles as the eye moves: built 2026-12-26, "The land held by the eye"
+below).
 
-- **What is read**: every tile whose square lies within the far plane of the start, once,
-  at the start, and with them the world a body walks on (`LandWorld::from_parts`). A body
-  that walks further than that from its start comes to the end of what is held. A start
+- **What is read** (until 2026-12-26; since then "The land held by the eye" below): every
+  tile, once, at the start, for the world a body walks on
+  (`LandWorld::from_parts`; since 2026-12-25, section 4: until then only the tiles that
+  were drawn, and a body fell off their end). Meshed and drawn are the tiles whose squares
+  lie within the far plane of the start: a body that walks further than that from its
+  start walks on, on ground that is not drawn (from the fork a GPU's 5 km is all of the
+  pair's roads; the software GPU's 3 km ends 260 m before the South Bridge). In a zone the
+  whole land is meshed (below). A start
   given at the ground's own height (a view's eye less its height, a spawn) is in the
   ground by a rounding wherever it slopes, and a body that starts in the ground neither
   falls nor walks (the fork of the roads and North Street halfway were such): the start is
-  raised by quarter units until the standing body is clear (`Land::free_start`).
+  raised by quarter units until the standing body is clear (`Land::free_start`), and one
+  given under the ground is brought up to the ground first, however deep (since
+  2026-12-25: more than 40 units under, it stayed in the ground for good).
 - **The depth and the far plane are the world's own** (`render::Depth`): a map keeps near
   at 0, far at 1 and 8,192 units, to the bit; land is drawn with the range reversed (near
   at 1, greater is nearer, cleared to 0) and a far plane of 160,000 units on a GPU and
-  96,000 on an adapter that is a CPU. Every pipeline that tests the depth of a frame, the
-  clears and the projection ask it; it is said once, before the renderer is made, as
-  `--air` is, so one run draws one kind of world.
+  96,000 on an adapter that is a CPU. **Since 2026-12-26** (the review's finding 3, the
+  architect's decision): the far plane is 1.8 times that range (`land::RING`), so that no
+  edge is cut by it and turning the head moves none; on a GPU the land is drawn on to it,
+  less a tile's diagonal, as a last ring of tiles meshed and drawn at their coarsest step
+  alone, and the fog closes on its colour over the last fifth of what is drawn (the
+  horizon is fog: no silhouette is cut out); an adapter that is a CPU keeps its land to its
+  range, for its frame and its memory (measured below), and only its far plane moves.
+  Measured (V06 of the valley and the City's south at yaw 90, the integrated GPU, load 5):
+  the south view 2.22 and 2.23 ms a frame before, 2.29 and 2.29 with the ring (406 to 582
+  tiles drawn), V06 the same within the runs; the offline client's peak at V06 265 to 280
+  MB (with the ring meshed at every step it was 331 to 342). Every pipeline that tests
+  the depth of a frame, the clears and the projection ask it; it is said before the
+  renderer is made, as `--air` is, and since 2026-12-25 again whenever the world's kind
+  changes in a run (a zone on land entered from a map, or the other way: below), when the
+  pipelines that ask it are made again.
 - **The ground** is one vertex buffer a tile holding four steps (every node, every second,
   fourth and eighth), each step with vertices of its own: 12 bytes each (the height in the
   tile's steps, the node, the normal's x and y, the paint), the mean paint of the cells a
   coarse cell covers and the normals of the coarse surface, so that a road far off fades
   and does not break into dashes. A cell's paint is its south-west corner's, taken by the
   whole triangle. One index buffer a step is shared by every tile; a tile with holes has
-  its own, without the cells a piece stands in. A step is taken where its cells cover 8
+  its own, without the cells a piece stands in, and at a step where every cell is a hole
+  nothing of its ground is drawn (2026-12-26, the review: an empty list was bound and
+  ended the client). A tile of more than 253 cells a side is refused with a sentence: a
+  step's corners and its skirts' are named by a u16. A step is taken where its cells cover 8
   pixels (`--land-cell`): at 1080 lines every node to 352 m, every second to 704 m, every
   fourth to 1,408 m. Round every step hangs a skirt as deep as the tile's edges ever stand
   off the straight lines a coarser step draws there, so two tiles at different steps show
   no sky between them.
+- **The relief** (2026-12-27, G20; LOOK.md 15.5, "The far faces"). The coarsest step draws
+  a node every 32 m and its normals are smoothed over 64 m, so a buttress or a gully finer
+  than that did not light from afar. Each tile, when it is meshed, also gives a block of
+  its full heights' relief: a texel every second node (8 m) and a ring of them round it
+  (34 a side for 64 cells), RGBA bytes, the normal's x and y across four nodes and how far
+  the node lies under the mean of a ring of eight nodes four off (`land.rs`
+  `relief_block`). The blocks share one texture, a block a tile's slot, as many as the land
+  has tiles (the country's 1,482 in 1,326 by 1,292 texels, 6.85 MB; none where they do not
+  fit the adapter's largest texture, and the vertices' normals light the ground as before).
+  The ground past 256 m is lit at the pixel by it (blended in from 64 m), its rock and snow
+  laid by its slope, and its hollows darken the rock from 256 to 768 m on. The land's files
+  carry nothing more: the heights are read already. Measured on the country from the Green
+  (600 turning frames): the iGPU at 1080p 8.93 to 9.35 ms at p50, llvmpipe at 720p 19.81 to
+  19.74; the offline client's peak 249 to 262 MB on the iGPU. Rejected: the coarse step's
+  vertex normals from the mean of the fine ones (still one light every 32 m); the relief in
+  the land's files (bytes for what the client can make from the heights).
 - **The solids** are one mesh a tile from `gm_land::shape::faces` (walls, roof, underside:
   the collider's own planes, tested), walls and roof in the paints of the solid's look; a
   solid painted `unseen` is not drawn; one in several tiles' files is drawn by the first
@@ -1206,7 +1801,8 @@ nothing of gm-land changed).** What the first walk met and did not see.
   as a map's are; a body within a piece's bounds is lit by the lightmap under its feet.
   No leaf's sight is used: a piece is drawn whole when its bounds are in view.
 - **Water** (2.3): a body's outline is cut into triangles once, by ears, in whole numbers
-  (the lake has 843 corners); a tile draws the part of each triangle within its square
+  (the lake has 843 corners; its areas in i128 since 2026-12-26, the review: an outline at
+  the ends of i32 panicked a debug client and was cut inside out by a release one); a tile draws the part of each triangle within its square
   where its ground dips under the body's level, as part of its solid mesh: flat at the
   level, facing up, in the palette's `bo_<key>` (the key up to its first dot: `bo_sea`) or
   else `bo_water`, lit as level ground is, drawn after the ground and tested against the
@@ -1215,6 +1811,9 @@ nothing of gm-land changed).** What the first walk met and did not see.
   lies beyond it (looked for 4 to 512 units out, past the ramp a weir's sill makes of the
   bed): a face from the body's level down to the lower one's, lit as a wall is (W5 2.13:
   "a vertical fall at each weir"). No wave, no reflection, no colour by depth.
+  *Amended 2026-12-27 (G23, LOOK.md 15.9):* water is seen through, its colour by the depth
+  of the bed under it (the tile's heights, read within 1 km), nothing of it at the bank, and
+  the ground beside it darker where it is wet.
 - **Trees** (14: a tile's `inst`, the manifest's `modl`): a model of the land's list is the
   pack's scenery model of that key, and **its crown is the pack's `<key>_crown`** where
   there is one (an opaque stand-in of a few dozen triangles; a model without one, as the
@@ -1306,6 +1905,204 @@ the river's banks run on into the sea as a ring. *Trees*: no shadow under them, 
 wood's floor is evenly lit; the placeholders are one dark green and nearly black against
 the sun; past 2.4 km a wood is its floor; on the software GPU a wood ends 96 m off.
 
+**As built: the land a zone runs on (2026-12-25, package WL5: `crates/gm-client/src/land.rs`,
+`render.rs`, `characters.rs`, `scenery.rs`, `app/window.rs`, `app/online.rs`,
+`scripts/dev/land.sh online`; nothing of gm-land, gm-core, gm-net or the servers
+changed).** A client that a zone on land welcomes opens that land and plays on it as it
+plays on a map: the game, not a viewer, is on the land.
+
+- **The switch is the zone's welcome.** It names the zone's world and gives its hash
+  (section 5: a land's name is its directory's, its hash its manifest's). A name with a
+  map's file of that hash under `--maps-dir` is a map, as before, and on a map nothing
+  changes. Otherwise the client looks for a directory of that name under `--lands-dir` (by
+  default `target/land` beside the build, where `land build pair --out target/land/pair`
+  puts the pair), as a map's file is found. A land found there whose hash is the zone's is
+  opened; one whose hash is another is another build of the land and is not played on:
+  the player is taken back to the characters and reads the old copy's sentence, as for a
+  map of another build, and the log names both hashes. The hash is compared on the
+  manifest, before a tile is read. No flag says "land": `--land DIR` stays the offline
+  walk and is refused together with `--connect` or `--hub`.
+- **The whole land is held** (the architect, 2026-12-25: a native client holds all of a
+  land for now; since 2026-12-26 a zone's land is held about the body as an offline one
+  is, "The land held by the eye" below): every tile read and meshed when the welcome comes, before the zone's
+  first frame, as a map is loaded then; the frame that takes it lasts as long as that
+  takes (below). It is drawn as far as the adapter draws a land, wherever the body walks.
+- **The depth turns with the world.** A client starts on a map (the title scene, the test
+  room) and its renderer is made for a map's depth. When a land takes a map's place, or a
+  map a land's (a travel between zones, the title scene after a zone is left), the
+  pipelines that write or test a frame's depth are made again for the new depth
+  (`Renderer::set_depth`: the world's own three, the bodies' two, the props' two) and
+  nothing else is: the bodies' models, the props and the HUD's atlas stay on the GPU.
+  Run through a hub: the title scene, the Town, the land, the Town, the land, the
+  characters over the title scene and the land again, each drawn right.
+- **The prediction runs on the land's collider** (section 4), and so does every other
+  trace of the online frame, through the one world the body stands on: the
+  reconciliation and its replay, the third person's camera and its re-aim, a name hidden
+  by what stands between, what muffles a sound, the own bolts' flight, the Classic
+  style's picks and sight. The Classic style's walk to a click goes straight at its goal
+  on land: its grid is a flood from where the body stands, which on a land is the whole
+  land (section 7's tiles are not used by that walk yet); it is given up once the body has
+  stood a second short of its goal, as a map's walk is where no way leads on, and the
+  player is told so of an action (2026-12-26, the review: it pressed on a wall until the
+  next click). A click's ray begins at the end
+  of the depth's range nearer the eye (2026-12-26, the review: on land, whose range runs
+  the other way, it began on the far plane and looked back, so a click picked nothing and
+  walked nowhere); a map's ray is the same to the bit.
+- **The other bodies** come and go as the zone sends them (section 6) and are drawn as on
+  a map, with their names, rings, effects and cues. They are lit by where the own body
+  stands (level ground's light in the open, a piece's own within one): one light a frame
+  for every body. A signpost's words are hidden by the land between, as a body's name is.
+  **At the edge of section 6's rule a body dissolves**: each other body has a share of
+  itself that is drawn (the bodies' veil; `land::Edge`), which rises to the whole over a
+  quarter of a second from the frame the zone first sends it and falls as fast once a
+  snapshot leaves it out, while the body is drawn on along its last way; one sent again
+  while it dissolves goes on from the share it has. Until this it stood there whole, or
+  was gone, from one frame to the next (measured below). What the zone sends is not
+  changed, and on a map nothing of this is done.
+- **A land's zone says its name** in the banner's lane when the body walks into it
+  (CLIENT.md 4.7), once on entering: a body is in a zone for this once it stands four
+  metres inside the zone's line and on the line it is where it was (`land::zone_said`),
+  so walking along a line says nothing twice. The corner's line and the record's
+  `game.zone` say the same place, from the words table's `place.<key>`. Never a card,
+  never a pause. (The banner does not fade in: it is the lane's own, three seconds.)
+  From the same frame the air's sound is the zone's (`gm_ambience` of its air, as a map's
+  worldspawn names it): the wind in Quarry Hills, the murmur and the wind in the City.
+- **`scripts/dev/land.sh online`** starts a zone alone on the pair, a few bots and the
+  client on it, muted; where the checkout has the play stack on land it starts that
+  (docs/BUILDING.md "Land").
+
+**Measured (2026-12-25, release build of 6f9b20b0: the last package with `world/nav-on-land`
+9ff513bc and `world/zone-on-land` 60876c83 merged in; the zone and its bots on the same
+machine over UDP on loopback, the client in a window on a stage's own display; Ryzen 9
+9950X shared with fourteen other agents, the load said with each number).**
+*Opening the pair whole*: 1,482 tiles, 112.8 MB of vertices; read in 9 to 39 ms, meshed in
+122 to 393 ms, the world made in 20 to 61 ms (the spread is the machine's load); peak RSS
+in a window 416 MiB on the GTX 1070 Ti and 552 to 578 MiB on the software GPU (offline
+about a start, in a window, 375 MiB there with 478 tiles): over every line of the client's
+memory, as the land about a start was, until tiles are loaded by the eye's place. A run
+that opened the land three times (through the hub: land, Town, land, title scene, land)
+peaked at 749 MiB on the software GPU; where that memory stays was not looked into.
+*The walk* (a UI script of 136 places, `towards`, CLIENT.md 9.1): a client and thirty
+walking bots on one zone; the client from the fork of the roads down the North Road,
+through the gate's passage and down North Street to the Great Square, 79,483 units (2,484
+m) in 258 s of walking, 0 corrections in 16,950 snapshots and none unexplained; 22 of the
+bots were seen, the nearest 400 units off, twelve drawn at once at the most. Again for
+the pictures on the GTX: 79,607 units, 0 corrections in 17,321 snapshots. To and fro
+through the gate among eight wanderers: 4 corrections, none unexplained, 2.7 units at the
+most (a body walked into). *Two clients* outside the gate, walked towards each other and
+stood 198 units apart: each drew the other within 0.11 units of where that body's own
+prediction had it (the wire's quarter of a unit), with no correction on either side.
+*A fight* at the West Pass (the zone not `--wild`, so that the bot is of the other team): a
+dagger's blow on a bot that stands (its number over the bot, the bot's ring and wind-up
+drawn), a knife thrown over open ground that flies its 300 units and is gone, one thrown
+up the slope south of the pass that ends on the slope 235 units off, 0.185 s after it left
+the hand (`own-bolt-end` at the place the land's collider stops it); the cues in a WAV of
+the frame clock and its trace, never played.
+*The frame on the software GPU*, 1280x720, against 40 ms and the longest frame against 50
+ms. The walk, the load rising from 12 to 44: the median of the seconds' mean frames 15.6
+ms (the hills 13.5, the gate 20.7, North Street 17.1, the Great Square 11.8); the longest
+frame 81 ms, and 25 of 260 seconds had one over 50 ms, in every stretch of the walk; at the
+gate the longest 58.1 ms, at the zone's line, which runs through the gatehouse, 53.9. To
+and fro through the gate and over the line, eight crossings a run of 44 s, turn about
+offline (the land alone), in a zone alone and in a zone with eight wanderers at the gate
+(nine bodies drawn), two sittings of two rounds, the first at load 21 to 47 and the second
+at 13 to 22. For each run: the median of the seconds' mean frames; the seconds' longest
+frames, their median and the worst; the same for the seconds that ended within 320 units
+of the line; ms:
+
+| Run | First sitting | Second sitting |
+|---|---|---|
+| offline, first round | 12.9; 18.3 and 66.0; by the line 19.7 and 66.0 | 13.7; 17.9 and 41.1; 19.5 and 24.4 |
+| offline, second round | 23.5; 100.2 and 210.9; 114.0 and 201.1 | 10.4; 13.1 and 75.2; 14.4 and 25.5 |
+| in a zone alone, first | 12.5; 17.5 and 238.0; 18.9 and 238.0 | 12.8; 16.1 and 72.4; 17.1 and 72.4 |
+| in a zone alone, second | 11.7; 15.7 and 428.6; 17.0 and 184.0 | 10.0; 12.9 and 29.0; 13.0 and 17.4 |
+| with eight wanderers, first | 24.8; 34.6 and 259.9; 39.1 and 195.2 | 14.6; 19.0 and 46.9; 18.9 and 31.3 |
+| with eight wanderers, second | 14.1; 17.5 and 28.6; 18.4 and 24.4 | 15.8; 26.6 and 223.0; 25.3 and 223.0 |
+
+In eleven of the twelve runs the seconds by the line had a longest frame of 13 to 39 ms at
+the median, inside the 50 ms; single frames of 66 to 430 ms came in seven of the twelve,
+offline as in a zone, by the line and away from it. They are the machine's (a test of
+another seat on seventeen cores, compilers): the land alone, with no zone, had them, and
+two runs with the zone, its nine bodies and eight crossings of the line had none (their
+longest frames 28.6 and 46.9 ms, 24.4 and 31.3 by the line). Being in a zone costs the frame
+nothing this measurement can tell from the load; nine bodies at the gate cost one to two
+milliseconds. Headless and offline at the walk's places on the tip (load 13; 600 frames at
+1920x1080, 120 at 1280x720 on the software GPU): the integrated GPU 1.37 to 1.58 ms at the
+median (99th 4.2 to 8.1, the longest 13.4 at the line), the GTX 0.42 to 0.48 (99th 3.3 to
+4.0), the software GPU 9.7 to 12.2 (99th 15.3 to 17.7, the longest 17.8
+at the line). **A GPU's frame in a zone was not measured**: a stage's display (Xvfb) has
+no DRI3, so the integrated GPU cannot present there, and the GTX presents by copying each
+frame out, 36 to 40 ms whatever is drawn; a window on the owner's own display was not
+opened.
+*The edge of the zone's rule* (a zone told to send the nearest four, fourteen wanderers
+about the Great Square, a client that stands; what was drawn read every 0.4 s for 103 s):
+four or five bodies drawn; 23 came into the picture and 23 went out of it, 1,146 to 1,836
+units off; a stay lasted from one reading to 129 (the median 8, about three seconds). So
+a body at the rule's edge popped in and out, and two bodies about as far as each other
+change places as often as they pass each other in rank. The client draws what it is sent:
+it makes the pop a dissolve (above; in bursts of a client's frames, a second client that
+came to the gate and left the zone: the body's drawn pixels go 558, 632, 709 ... 1,117
+over nine frames as it comes and 713, 667, 582 ... 91, 0 over sixteen as it goes; its
+name's plate still comes and goes at once); it cannot make a body stay. What cures the
+coming and going is a margin in the rule itself (taken within the rule, let go only a
+little beyond it), which is the zone's.
+*What holds the memory* (the tester's walk peaked at 351 MiB on the GTX and 366 MiB on the
+software GPU in a window, over `[art]`'s desktop 320 MiB; taken apart headless and offline
+at the fork, the peak by difference, the GTX at 1920x1080 and the software GPU at
+1280x720): the client on a map before any land, 157 and 222 MiB; the land's world, whole,
+its pipelines and its piece, some 30 to 55 MiB; the drawn tiles' vertices, four steps of
+every tile within the far plane whatever step is drawn, which on a GPU are the driver's
+(23 MiB for 64 MB of them, and 42 more at the start while the meshes are on both sides)
+and on the software GPU the process's at two and a half times their size (197 MiB for
+79 MB: every tile has buffers of its own); the trees, 15 MiB; all of the pair drawn, 284
+and 508 MiB. What would bring it under the line is holding only the steps a tile can be
+drawn at from where the eye is: loading by the eye's place.
+
+**What it lacks to the eye** (looked at on the walk's eleven pictures at 1920x1080 on the
+GTX, the two clients' four, the fight's bursts and the hub's seven; the package's, kept
+outside the repository). What the land lacked before it lacks in a zone (no shadow, the
+seam of light and stone at the piece, flat kinds). **The sky's bands** (the tester's
+walk: rings round the sun and bands across the sky in a window on a GPU, the stored
+pixels a step apart): a land's sky fills half the frame and rises slowly, so a step of
+the screen's eight bits is a band tens of pixels wide; the grain taken over from the
+map's sky was added before the sun's glow and the horizon's haze, which were therefore
+not grained, and its noise, a sine of the pixel's place, has lost its last digits a
+thousand pixels in. The land's sky is now grained once, as the screen stores it, after
+haze and glow, by a little over a step, with a noise that is even at every pixel: of the
+means of 24 pixels across the glow, 40 and 51 in a hundred sat within a tenth of a whole
+step in the tester's pictures and 37 and 29 in this build before, where a fifth would by
+chance; 21 and 15 after. The map's sky keeps its grain (its pictures are the same bytes),
+and on an adapter that is a CPU neither sky has any, by the plain air's rule (LOOK.md
+14.6): bands ten pixels wide there, on land as on today's maps.
+
+New with the zone: a body that arrives at the North Gate's spawns stands a metre from a
+tower's wall and looks at it (the spawns are at x 192 either side of the road, the passage
+is at 0); a name's plate at 50 m is larger than the body under it; every body is lit as
+the own one is, so a body in the passage seen from the road is as bright as the road; a
+pale upright stripe on the steep mountain face south of the West Pass, where two tiles
+drawn at different steps meet; the hub's zone of the land has no words yet (`country` is
+read in the travel list and under "Last seen").
+
+**For the packages that follow.** *Loading by the eye's place*: `Land::open_whole` and
+`App::switch_land` are where a land is taken whole today; the world must hold the tile a
+body stands in before the body is placed (section 4), which the first snapshot's place
+gives; `zone_said` needs only the manifest's zones; the name's banner, the corner and the
+light ask the own body's place a frame. *A browser*: the welcome's path is native today
+(`#[cfg]`): a page would fetch the manifest by the land's name as it fetches a map,
+compare its hash and then fetch tiles; the depth's turn (`set_depth`) is native too and a
+browser build makes its pipelines once, as before.
+
+Rejected: a flag or a second binary for land (the welcome is the switch); the renderer and
+the bodies' models made again at the switch (every model, prop and atlas the content
+handed out would have to be handed out again: the pipelines alone hold the depth); both
+depths' pipelines made at the start (twice the pipelines of every run for a change most
+runs never make); the land's depth for maps too (section 8, above: their pictures are the
+same bytes only with their own); a land opened in the background while the map stays up
+(the land is read in a third of a second: a map is loaded in the frame of its welcome
+too); the land's name said by the process's zone name (one process is the whole country:
+section 5); a banner at every crossing of a line (a body on a line would be told its place
+at every step).
+
 Rejected: one mesh for the whole land (12 million triangles); the kinds as a texture over
 the land sampled by pixel (it keeps a road crisp at any distance and is what the ground's
 tiles will want; it costs a sample a pixel on the software GPU and an atlas the streaming
@@ -1323,6 +2120,384 @@ times the vertices in a wood of real trees); billboards; every tree tested each 
 (only those of the blocks a band's line crosses are: some hundreds); the sky drawn
 first (the software GPU would shade every pixel of it twice); the fog by pixel on land
 (by vertex it is the same picture: a cell is 4 to 32 m and the fog 1 in 80,000 a unit).
+
+**As built: the land wears its tiles (2026-12-26, package K3: `land.rs`, `land/wear.rs`,
+`land.wgsl`; the table and its rules are CONTENT.md 16; nothing of gm-land or the land's files
+changed).** The valley's designer chose the numbers by mock pictures (kept outside the
+repository: "What the valley wears", G2); the drawing follows them where it says.
+
+- **The kinds.** Each tile's kinds go to the GPU once, as a block of its cells with a ring
+  of its neighbours' round it, in one texture of bytes for the whole land. A pixel of
+  ground gathers the four cells whose middles surround it; where they are one kind it wears
+  that kind. Where they are more, each kind's weight by the pixel's place between them is
+  raised or lowered by a noise of 3 m of its own (0.55 of it), and a kind is worn as far as
+  it comes within its softness of the strongest (the designer's rule): two kinds meet over
+  an irregular edge of one to two metres, not at a cell's edge or along a ramp ruled by the
+  grid. A tile is projected from above in the world's metres (the picture's x along x, its
+  top to the north, as qbsp lays a floor), times its tint and its macro, lit as before. The
+  land's tiles are one texture array, the tiles its table names for its palette (32 at
+  the most, at the tier's side in the GPU's format, made as a map's: CONTENT.md 15.2).
+- **Open ground** (the grass, Quarry Hills' grass) is its own below 370 to 430 m and drier
+  above, by the height and a noise of 30 m; the generator's rock and snow cells (its 40
+  degrees and 850 m, a staircase of cells) wear the grass under them, and the drawing
+  decides them again. The flats are darker and cooler under 0.5 m over the sea and dry from
+  2 m (the country's table, 2026-12-26):
+- **Rock** by steepness, from the normal at the pixel, from 34 to 42 degrees with 5 degrees
+  of noise: its tile projected along the three axes and blended by the normal, so it does
+  not stretch down a face, and banded by a noise of the height every 20 m, so a valley wall
+  of 50 to 60 degrees is layered rock and not one grey sheet. **Snow** from 830 to 890 m
+  with 40 m of noise, taken off faces steeper than 46 to 56 degrees, so cliffs above the
+  line stay rock and the snow's edge follows the land, not the cells. What the steep rule
+  lays over the ground goes by the cells under it (2026-12-26): a kind's own steep wear
+  where one of the pixel's four cells names one (a quarry's pale cut faces; chalk with its
+  bands at half), none where one keeps its own tile (a bank, a bed, mud: cut by hand or by
+  water), the rule's rock elsewhere; far off by the cells about each corner, which carries
+  it in its paint's last byte. It costs no read: the four cells are gathered already. The slow noises
+  (40, 60 and 120 m) are read at the corners and blended; the rest at the pixel, each one
+  filtered read of a texture of noise of 256 a side (a run of hashes cost 3 ms on the
+  integrated GPU).
+- **Far off.** Tiles are read to 256 m and fade into the flat colours by 512 m. A tile
+  wholly past 512 m is drawn by a pipeline of its own that reads no tile (only the noise):
+  the near ground's registers cost every pixel of the shader they are in. The flat colour
+  at a node is now the mean of the cells about it (at a coarse step, about its coarse
+  node), open ground's by the node's height, blended across the triangle; it was the cell's
+  own, flat, so a far border was a staircase. Rock with its bands and snow are laid over it
+  in their flat colours, so a mountain at 3 km is layered rock with snow. An adapter that
+  is a CPU reads no tile at all (LOOK.md 14.6, the plain way): its ground is the flat
+  colours with the same blends and rules, softer at the feet than the cells were.
+- **The solids** wear their colours' tiles, the walls and the roof each their own (the
+  table's `[[solid]]` rows), in the world's own metres: across a face level and up it (a
+  roof along its eaves and up its slope, a level face from above), measured from the land's
+  origin, so a long wall repeats its tile along its length and the stretches of a straight
+  wall continue; the whole repeats under a face's least are taken off before the f32. A
+  vertex is 28 bytes: its place on its tile in repeats, and the tint and the layer in its
+  paint (or its flat colour and no layer: the water, a paint the table does not name). An
+  adapter that is a CPU draws each face in its tile's average times its tint. Not drawn
+  yet: the designer's plinth of dry stone on a cottage's wall.
+- **Drawn near, drawn far** (14): an instance with a reach is drawn within it as its whole
+  model and not past it (never as a crown, and no further than the adapter's crown band, a
+  CPU's 96 m); a solid with a distance is drawn only when the eye is farther than that from
+  the middle of its footprint at its base, where the model that stands for it near has its
+  foot. Such a solid's faces come after its tile's other solids and its water, a run of
+  indices each, so a frame draws a tile's solids in one draw or a few; a collider only is
+  never drawn. The switch is hard, no fade. A solid is hidden only as far as the model
+  that stands for it is drawn this frame (2026-12-26, the review: between an adapter's
+  crown band and the solid's distance neither was drawn): the model of the instance with
+  a reach whose foot is within 2 m of the solid's point, tied when the land is meshed,
+  drawn to the crown band's end; with no trees drawn, a model the pack lacks or no model
+  at its foot the box is drawn at every distance, and a CPU adapter switches at 96 m. Measured on the first build with the valley's
+  strewn things (61,895 instances in the zone, ground cover to 60 m, rocks, haystacks and
+  vines to 400 m), V06 on the integrated GPU as above, load 5 to 7: 16.3 and 16.5 ms a frame
+  without the reach, 12.1 and 12.2 ms with it (3.10 to 2.50 million triangles).
+
+**Measured** (release builds, headless, 1920x1080, the integrated GPU (RADV, the Ryzen 9
+9950X's), V06 of the valley's views, 600 frames turning; before is the branch's base, 219a11ea,
+load 5 to 8; three runs each, turn about): the median frame 10.49, 10.55
+and 10.58 ms before, 12.04, 12.14 and 11.97 ms after: **+1.5 ms**. Without the scenery
+(`--no-scenery`, load 6 to 12): 0.73 ms before; 1.25 ms with the flat colours, blends and
+rules but no tile read; 2.3 to 2.4 ms with the tiles. The tiles near the eye are the rest:
+one gathered read of the kinds and two of the tiles a pixel. What to cut, by the same
+measurement: the rules 0.3 ms, the macro 0.1 ms, the anisotropy 0.1 ms; reading the tiles
+to 200 m in place of 512 m about 0.15 ms. The first build of this package, its noise by
+hashes and its blend in arrays indexed by a variable, was +7.4 ms.
+
+Rejected: a blend wider than a cell (sixteen reads a pixel where four do the cell); a
+kind's weights carried by the vertices (the three corners of a triangle touch up to eight
+cells' kinds, and the steps' index buffers are shared by every tile, so a vertex cannot
+know its triangle); a layer of weights a kind (as many textures as kinds); the far ground
+textured (it repeats and costs, and the mips make it its mean anyway); the noise by hashes
+in the shader (above).
+
+**For the land's browser package** (the review RV4, F5): the kinds are read with
+`textureGather`, which WebGL2 has not: that build reads the four cells with four loads (what
+the first build did, a few hundredths of a millisecond more), or gathers on WebGPU alone.
+
+**As built: the land held by the eye (2026-12-26, package K7: `land.rs`, `land/stream.rs`,
+`land/water.rs`; nothing of gm-land changed).** The client holds the land about the body,
+offline and in a zone alike, and no longer reads the whole land:
+
+- **Levels.** A tile within the distance from which the frame draws its coarsest step
+  (1,408 m at 1080 lines, followed from the frame's height) and a tile's side is held at
+  every step; past it, as far as the land is drawn (the last ring's end on a GPU, the
+  adapter's range on one that is a CPU), at the coarsest step alone, which is what a frame
+  draws there; past that and a tile's side, not at all. A tile is let go, or keeps only its
+  coarsest step (copied on the GPU, no meshing), only when it is two tiles' sides past those
+  distances, so turning round at a border lets nothing go. Distances are the adapter's and
+  the frame's, never the land's: nine zones need no change.
+- **Off the frame's thread.** Two threads read a tile with its eight neighbours (the
+  heights, kinds, feet and falls a tile's mesh asks of them reach a few cells over its
+  edge) and mesh it; the frame takes in what has come for 2 ms at the most (a tile at
+  least). What is asked is ordered by the distance from the nearer of the body and where
+  it will be four seconds on at its speed and heading, and asked again in that order
+  whenever the body has moved a 32nd of a tile, so what lies ahead comes first.
+- **The same tile draws a solid** whatever is held: the first the land lists that carries
+  it (it was the first held). A fall is found with the tile its edge's middle stands on,
+  by the ground about it (it was found once for the whole land).
+- **A start and an arrival** (a body moved more than 4,096 units in a frame: the zone
+  placing it, a respawn) mesh what the frame shows on every thread before it is shown,
+  and make the world about the body (section 4); the margins come in behind. A zone's
+  land is opened about the land's first spawn and held about the body once the zone has
+  placed it.
+- **The near ground's kinds** go to 128 slots of one texture, taken within the tiles'
+  reach and a tile's side and given up past two; a tile without one is drawn in its flat
+  colours, as past the reach.
+
+Measured (release builds, headless, 1920x1080, the integrated GPU (RADV); the base is the
+walk's commit, the land is the first build; one run each): the walk from the West Pass down
+the North Road through the North Gate to the Bell Tower (`--walk`, 4.3 km, 25,885 frames
+of a sixtieth): the longest frame 93.7 ms before (13 frames over 50 ms, load 1.7 to 3.5)
+and 22.5 ms after (none over 33 ms, load 9.3 to 5.4); the 99th percentile 12.0 and 6.4 ms;
+the peak RSS 266.3 and 226.4 MiB. V06 turning for 600 frames: 275.6 and 213.6 MiB. The
+start holds 1,458 of the land's 1,482 tiles either way (the drawn distance covers nearly
+all of three zones), 119 of them at every step, 15.9 MB of vertices against 65.0, the world
+of 30 tiles made in 6 ms against 41. The pictures at the North Gate looking ahead and back
+and at V06 are the same to the bit before and after. Rejected: meshing a tile from its
+file alone (its edges' normals, kinds and falls ask its neighbours: borders would show);
+holding a step a tile is not drawn at (four steps of every tile was 65 MB of vertices);
+a tile's kinds for every tile held (17 MB of bytes for nine zones, read only within 512 m);
+the threads' results taken without a budget (a frame would pay for every tile at once).
+
+**Fixed forward after review RV5 (2026-12-26, package K8).** What is held at every step
+follows the frame's height, not its zoom: a scope of 4 asked every tile within 6.5 km at
+every step, and the frame it was let down coarsened 1,218 tiles at once. A frame coarsens
+16 tiles at most, the rest on the frames after, and a frame's copies go in one encoder and
+one submit with the frame. A mesh dropped while its tile is wanted and not held makes the
+next frame plan again (it waited for the body to move 256 units). The near ground's kinds
+have 128 slots, given in slot order: a land whose tile's side is under about 3,000 units
+can run out of them near the eye. The world about a body the zone places far off (an
+entry, a respawn, a return) is made where the placement is learnt, before the frame's
+ticks are predicted (`Land::hold_about`; it was made in the draw's half, a tick late, and
+not at all in a frame whose surface was not acquired), as section 4 says of an arrival. A
+tile whose file cannot be read is left out of the world, a wall where it lies, said once,
+and the world is made of the rest; a neighbour that cannot be read is as the land's edge
+to a tile meshed beside it (one damaged tile stopped every world from being made, with a
+warning every frame, and kept its eight neighbours from being meshed).
+Fixed forward after review RV6 (2026-12-26, package K10): what a start or an arrival reads
+on every thread leaves an unreadable tile out in the same way (said once, a wall where it
+lies, a neighbour meshed beside it as at the land's edge); one damaged tile within the drawn
+reach failed the whole load, so a start there did not open the land and an arrival there
+was shown none of the tiles about the body. A window of tiles whose world cannot be made
+(its parts refused) is tried and said once, not again until the body's window is another
+(review RV6, finding 10: twice a frame).
+
+**A fall over a sloping cliff (2026-12-26, package K8).** A fall's sheet hung straight down
+from its edge, so over a cliff that slopes out under the lip it stood inside the rock and
+only its top showed, a blue notch (the Spring's 30 m fall, V35). Its foot now stands out
+from the edge as far as a straight sheet down to the lower water must to clear the ground
+under it, a quarter, a half and three quarters down (the nearest of none, half and all the
+way to where that water was found, and 64 and 128 units past it); a weir's stays upright.
+
+**Ground cover grown round the eye (2026-12-26, package K8; the orchestrator's decision of
+that day, CONTENT.md 17).** Tufts, tall grass, flowers, pebbles and mushrooms are no
+instances of the land: the client grows them from the kind of ground under each cell of
+1 m, by the content's table, round the body (`land/cover.rs`). A cell's place, whether it
+grows, its model, yaw and scale are a hash of its indices (the same on every machine); it
+grows where the hash's share is under its row's density at its distance times the cell's
+area, so the thinning to none at the row's reach keeps the same things as the eye moves.
+It keeps off ground steeper than 35 degrees, water over the ground, a kind that grows
+nothing (a way, a bank, a bed) by 1.5 m, and where a body's box would meet a solid, a
+trunk's or a rock's box or a piece (about half a metre). Not kept off as the generator
+did: a solid's 3 m, a piece's hole's 4 m, a placed thing's 2 m and a tree's 1.6 m (the
+client has the boxes, not the margins), and a placed thing without a box. Blocks of 16 m
+are looked at once when they come within reach, all on the first frame and six a frame
+after, and let go past it. The things are drawn as the trees' models are, by a second
+`Trees` of the cover's models, culled by block. The switch is the table's `on`, false while
+the land still strews the same models; `--grown-cover` grows them anyway and leaves the
+land's instances of those models undrawn. Measured once, V06 on the integrated GPU (RADV,
+`WGPU_POWER_PREF=low`, 600 frames, load 5 to 10): 11.86 ms a frame (p99 15.68) before and
+12.19 ms (p99 16.05) with 440 things drawn of 5,354 held, at the designer's density.
+Rejected: a denser stored rule or a wider index (the decision); growing on the GPU (a pass
+of its own for 0.3 ms).
+
+**The switch turned (2026-12-26, package G9).** No land's rule strews the five models now:
+the valley's `cover_meadows`, `cover_woods` and `cover_verges` left `dressing-rules.toml`
+(the pair's and the six zones' rules never strewed them; the banks' reeds stay a rule, for
+they need the water's edge the generator knows), and `on` is true. The valley's instances
+went from 62,016 to 37,714 in the country's build (24,302 of the zone's 65,536 given back),
+the land's files 308 KB smaller (the first build 7,637,743 to 7,329,623 bytes, the country
+10,090,054 to 9,781,929); the first build's, the lake's and the country's pins were taken
+again, the pair's did not move. Rejected: the land's strewn cover kept beyond the grown
+cover's reach (the same models twice on a meadow, and the cap kept full).
+
+**Grown things rise from the ground (2026-12-26, package K10; review RV6, finding 1).** A
+grown thing came and went at its whole size the frame the density at its distance passed
+its share (668 in one frame within 20 m in 10 s at a run on the old table). Each thing now
+knows the distance it grows to (where the density times a cell's area falls to its share,
+found once when its block is looked at) and rises from the ground over the last 4 m before
+it, sinking past it: nothing appears or goes whole. The things drawn and their count are
+the same, only their size changes, and a frame no longer asks the table's density of each.
+The blocks are looked at a row of 16 cells at a time within 1 ms a frame, the nearest first
+(review RV6, finding 4: the first frame and every arrival looked at about sixty blocks at
+once, 65 ms; a block is about 1.1 ms natively), beside the stream's 2 ms; the cover fills
+in over the first second. A frame whose eye moved less than 0.1 m and whose blocks did not
+change keeps the last frame's things (it made about 130 runs anew).
+On an adapter that is a CPU nothing grows past 24 m (768 units, the band a tree is drawn
+as its model there), the things near that end rising from the ground (2026-12-27): at the
+stream's meadow (90,400, 76,800 units, yaw 10) on llvmpipe at 1280x720, 120 frames, load
+3.2, 24.2 ms a frame with the table's 60 m (p99 31.5; 1,241 things drawn) and 14.0 ms with
+24 m (p99 15.7; 503 drawn), against 12.1 ms without the cover (the designer's, G9).
+
+**The table tuned by pictures (2026-12-26, package G9).** Every ground kind of the three
+palettes has a row or is named bare in the table's last comment (the night's review: the
+moor, the marsh and the reed beds grew nothing, and a kind without a row keeps its
+neighbours' cover 1.5 m off). The moor grows dry tall grass and tufts in its heather (0.15 a
+square metre), the marsh rushes (the tall grass, 0.3), the reed beds tall grass (0.4), the
+dry beck pebbles; the yards, the sand, the fields, the peat, the hearths, the ways and the
+banks stay bare (a path and a yard stay bare: G5's sprinkle on the yards went). The meadow
+takes 0.45, a tenth of it tall grass and smaller flowers (0.6 to 1.0); a wood's floor 0.15
+of tufts, pebbles and smaller mushrooms, not a meadow's. `feet` equals `at_30` in every row
+(the review: a thing appears whole the frame the density at its distance passes its share):
+nothing comes or goes within 30 m as the eye moves, where the old meadow changed 7.6 things
+a metre within 20 m (76 a second at a run); what changes is past 30 m. Measured once at the
+meadow by the stream (90,400, 76,800 units, yaw 10), release builds, 600 frames turning, the
+GTX 1070 Ti, load 5 to 9: 2.43 ms a frame without the cover, 2.49 with the old table (621
+things drawn), 2.53 with this one (1,319 drawn of 6,432 held): +0.10 ms. On the software
+adapter (llvmpipe, 120 frames): 12.1, 22.8 and 27.9 ms. Rejected: the meadow at 0.7 (fuller
+at 30 m, about +0.2 ms by its count, but `bo_grass` is also the Green and the City's Green,
+where it stood as a wall of hay; a kind of their own would let the meadows take it); the
+`reeds` model in the table (the client would hide the banks' reeds the land strews).
+
+**The land in a browser (2026-12-26, package K10; the architect's decisions of that day).**
+Both browser builds draw and walk a land; the native client does what it did.
+
+- **Named and served.** A page names a land as it names a map (`land=NAME`, offline, with
+  `start=X,Y,Z,YAW`; `land-cpu=1` on a software page, which holds and draws it as near as an
+  adapter that is a CPU does natively). `scripts/build-web.sh` copies the lands a page is meant
+  to name (`country`, or what `LANDS` names; built when missing) to `assets/lands/NAME/`
+  beside the maps, as written: a file a tile.
+- **Fetched one by one.** The manifest comes once; each tile at its own address with the
+  manifest's hash of it (`tiles/c3_r-2.gmlt?h=...`), from the browser's cache when it has it
+  (`force-cache`): a cache cannot hand an old tile to a new manifest (14, RW1), and a tile met
+  again is never fetched over the network again. What comes is checked by
+  `Manifest::tile_from`. Six are asked at once, in the order of the jobs that read them (the
+  nearest to the body and to where it heads first). A tile that fails to come is a wall
+  where it lies and is asked again four seconds later (one that fails again twice as long
+  after, up to 16 s since 2026-12-27, a minute before, well inside a placed body's 30 s
+  wait: review RV7, finding 6, and RV11, finding 10; while one within the world's reach of the
+  body is failing the page's status line says "The land ahead is still coming.", gone when
+  it has come), of the site and not of the cache
+  (`reload`; review RV7: the browser's cache kept an HTTP error as it keeps a file and
+  `force-cache` handed it back at every ask, on every visit); so is a tile whose bytes are
+  not the manifest's, and a piece that fails (once more at the start, then every four
+  seconds behind it, its ground open until it comes). A file that has not come in 10 s is
+  given up (its request aborted) and counts as failed, so one that never answers delays the
+  first frame by 10 s and does not hold it, nor a world nor the pieces (review RV7, finding
+  5: no frame in 60 s); the manifest is waited for 45 s, as a map is. The tiles read are kept, 256 of
+  them, trimmed once a frame and never inside a job, and a world made without a tile that
+  may yet come does not hold it (review RV7, 2026-12-27: a world's job let kept tiles of its
+  own window go as it read the tiles that had come, walled them off under the body, and
+  asked no new world until the body had moved a tile's side, which the wall kept it from).
+  A tile that failed to come is not prepared for a world: it is a wall in it until it has
+  come, its solids read from it then (an empty list prepared for it stood for its solids in
+  every later world, review RV7, finding 3), and bytes that are not the manifest's make a
+  tile one that failed, asked again after the pause. A world made without a tile as a wall
+  is made again when the tile comes, not at each ask (the recheck of review RV7: a world at
+  every retry), the wall said once a tile; and in a browser a world is never made whole on
+  the frame, even when the body stands beside a tile that has come. When a tile that had failed comes, the
+  tiles held beside it are meshed again: they were meshed with the land's edge on its side
+  (review RV7, finding 7). What a long walk would grow is not kept (finding 9): the bytes of
+  tiles that came and that no job reads any longer are let go at the next plan (the
+  browser's cache keeps them); a page reads the resource timings (`land_net_bytes`) only
+  with `report`; offline the manifest is asked at its own address and checked with the site
+  (`no-cache`), one entry in the cache and not one a visit. A connection that failed with no
+  answer at all is asked once more at once (a page server's reset is not a failed file).
+- **The same jobs, on the frame.** A browser has no thread: the jobs the native threads do
+  (a tile's mesh, a world) run on the frame within the native budget, 2 ms, one job at the
+  least, each once its tiles have come. A world was 9 to 29 ms made at once (29 tiles,
+  5,073 solids about the Gateway; natively 4.4 ms, 4.0 of it the solids' planes), so a
+  browser prepares a tile's solids a job at a time (`gm_land::Prepared`, the planes of
+  `Solid::brush`) and makes the world of them (`LandWorld::from_prepared`, the same world to
+  the plane: a test holds it) in 1.5 to 3.0 ms. A tile's mesh took 0.5 to 0.6 ms (mean),
+  3.8 at the most.
+- **The start.** A browser's first frame waits for the tiles held at every step about the
+  start (113 at the Gateway) and the world's window, 165 tiles, and for the pieces within the
+  world's reach: the far land fills in over the first seconds, the nearest first (15 s for
+  the country's 1,482 tiles on loopback). The other pieces come behind, the nearest first;
+  until one has come its ground is open where it stands. The trees' models (3.7 MB for the
+  country's 59) and the ground's tiles come behind the first frame too, as a map's tiles do
+  (the site lists the scenery's files, `files.txt`); a model or its crown that fails is
+  asked again after 4 s, waiting in the queue and not in a worker, three times at the most,
+  the last time drawn without the crown (review RV7, finding 4 and its recheck). Since RV9's
+  cure it is asked again for as long as it fails, waits doubling to 16 s; a crown that fails a
+  third time has its trees drawn bare (2026-12-27, review RV11, finding 10: they stayed
+  undrawn for ever). Left open: the model is fetched again with its crown at every try.
+- **The shaders.** WebGL2's shading language has no gather: on the GL backend the four cells
+  about a pixel are read with four loads, the same integers in the same order; a tile's step
+  is bound at its first vertex, not drawn with a base vertex, which WebGL2 has not (every
+  backend). The Gateway's view in WebGPU and in WebGL2 is the same to the bit; against the
+  native client's it differs by 2.0 grey on average (2.2% of pixels by more than 16), the
+  framing alone (the page's frame is a little wider).
+
+- **Online (2026-12-27).** A zone's Welcome that names a land the page has no map of has
+  the page open the land by that name with the zone's hash (its manifest at
+  `land.gmlm?h=HASH`, another build refused with a sentence), about the body's place, which
+  the zone's first whole snapshot gives (2 s at most, then about the land's first spawn),
+  taken as a native client takes its land (`switch_land`: the renderer's pipelines made
+  again for the land's depth). The zone places the body: where the world about it is not
+  made yet (an arrival far from the first spawn: a returning character at its rest place),
+  the body is neither predicted nor moved, no tick is sent (the zone holds it still) and
+  the page says the game is loading, until the world of its window is made, behind the
+  frames, with every piece whose inner bounds lie within the window (review RV10, a body on
+  the church's floor was predicted over the hole until its piece came, 311 corrections in
+  10 s; with the church 5 s late it waited 11.3 s, none; until 2026-12-27 a piece that had
+  failed counted as held where a tile did not: one rule for both since, RV11, finding 10);
+  a tile of the window that failed to come keeps the wait until it comes, for a failed
+  tile is a wall of the client's alone (RV10: the body walked inside it, 435 corrections;
+  with its own tile failing 15 s it waited 12.1 s, then walked its route, none), and the
+  page's line is the land's alone to say (the wait's end wiped it). **The wait is a
+  placement's alone and ends** (2026-12-27, K12; review RV11, finding 3): it begins when the
+  zone puts the body down (the first snapshot, a respawn, a move further than a quarter of
+  an arrival's reach between two frames), never because a walking body comes within 32 m of
+  a tile that fails (it froze there and was hit, and a tile that failed for good kept a
+  character from every browser); and after 30 s the body plays on what is held: a missing
+  tile is a wall to its prediction alone (`LandWorld::with_listed`), and where the missing
+  tile is the one under it, its prediction starts in solid and it moves by the zone's
+  corrections, as it did before the wait; the page's line ("the land ahead is still coming")
+  stays up while a tile within the world's reach keeps failing. Rejected: waiting until the
+  zone's two minutes (the reload then does the same). The land's open says the same after 30 s, and a
+  zone that puts out for no tick a body whose page still loads its land is told as a load
+  that did not finish ("Reload the page."), not as a player away too long (review RV10: two
+  minutes of "Loading", then "You were away too long"); since 2026-12-27 (K12, review RV11,
+  finding 8) only that kick's sentence is, any other the zone says ("taken elsewhere", "the
+  place is full") is its own, and a land's open that was given up (the player went back, or
+  the zone was a map's) is forgotten. Until its first tick the body is solid in the zone
+  and can be hurt (review RV10: a body killed while its page still read "Loading"): opened
+  about the body, the land's first tiles are the body's and it waits once (2026-12-27: from
+  the Welcome to the first predicted tick 554 ms at 2.2 km from the first spawn on WebGL2,
+  524 on WebGPU, 4.0 s with every land file 100 ms late, where it was opened about the first
+  spawn and waited 246 ms and 1.2 s more besides); the zone's half (a body that has not
+  ticked is not hurt) is the server's. Run through `scripts/dev/land-stack.sh` on a stage slot, both builds: a
+  character at the Gateway ran 200 m south, the client's last place and the hub's record
+  of it the same to the unit (77,760.5, 62,076.0), no correction in 2,537 snapshots; a
+  character placed 2.3 km from the first spawn waited 246 ms for its world (1,229 ms with
+  every tile 100 ms late), its height the zone's from the first report, no correction.
+
+Measured (2026-12-26, the integrated GPU (RADV) through headless Chrome, muted, loopback,
+the country land of nine zones, one run each, load 2 to 13): the first frame at the Gateway
+with the land under the body 672 ms (WebGPU) and 827 ms (WebGL2); 1,731,945 bytes of land
+for it (165 tiles and the smithy); 10.4 MB for the whole country, all of it held within 15 s,
+every tile once; a walk of 2 km down the North Road (64,471 units) fetched nothing more over
+the network. The wasm memory with the whole country held 39.5 MB (WebGPU) and 50.5 MB
+(WebGL2) at the Gateway, 37.9 and 46.9 MB after the walk, under the 64 MiB line. Frames at
+60 Hz, the 99th percentile 17.4 to 20.9 ms. On the software GPU (SwiftShader, `land-cpu`,
+483 tiles held, load 29) 20.8 ms a frame (WebGPU) and 29.7 ms (WebGL2) at 1920x941.
+
+What it costs the browser builds (2026-12-27, the merged tree on main a2a1bc37): the land
+added 450,571 and 460,025 bytes of wasm to the WebGPU and WebGL2 builds (133,989 and 135,279
+packed), 2,880 to the native client; of the code, 86 copies of the sort (each sort with a
+closure of its own: 83 KB) and the shaders' comments (16 KB, a browser fetches every byte)
+were the cheap part to cut: the land's sorts call two functions (`stream::by_rows`,
+`stream::nearest_first`) and `build.rs` gives the client its shaders without comments or
+indentation. That took 38,246 bytes off the WebGL2 wasm (5,309 packed: 1,551,382 of the
+1,572,864 line).
+
+Rejected: tiles in packs (the land's format would change, a pack carries tiles nobody wants
+and one changed tile is a new pack); a Web Worker (a second instance of the module, a second
+copy of the land and a protocol for meshes; shared memory needs headers static hosts do not
+send; the slices hold the budget); every piece at the start (a megabyte, the church and the
+cloister 1.7 km off); the trees' models before the first frame; the tiles' bytes kept in
+the module's memory (the browser's cache keeps them, outside the 64 MiB); the world made
+whole in a browser (above).
 
 ## 9. Budgets (to be proposed with their measurements)
 
@@ -1346,14 +2521,16 @@ the machine and its load.
 | What | How | Result |
 |---|---|---|
 | Frame time on land, per tier | `gm-client --offline --headless --land DIR --bench`, five views, turn about with the town | section 8 (three views, three adapters; seven with the gate, the water and the trees, WL4b; not yet turn about with the town, nor on a phone) |
-| The longest frame at a zone's line and through the gate | the same, walking | the walk through the gate: section 8 (WL4b; its frames are not timed apart); the line is crossed in a walk only once tiles load as the eye moves |
-| Memory: client, browser, zone | peak RSS, wasm linear memory | the client: section 8 |
+| The longest frame at a zone's line and through the gate | the same, walking | in a zone, the software GPU at 1280x720, to and fro over the line: 13 to 39 ms at the median of the seconds by the line in eleven of twelve runs, single frames of 66 to 430 ms in seven of them, offline as in a zone (the machine's load; section 8, WL5). Headless at the line: 13.4 ms on the integrated GPU, 17.8 on the software GPU. Not measured: a GPU's frame in a zone, in a window |
+| Memory: client, browser, zone | peak RSS, wasm linear memory | the client: section 8 (about a start, offline; in a zone, the whole pair held: 416 MiB on the GTX, 552 to 578 MiB on the software GPU, WL5) |
 | Bytes: a tile, a zone, a first walk | raw and packed | |
 | Collision: native against wasm | a million sweeps hashed in both | |
 | Collision: far from the origin | the same sweeps moved by 144,000 units | |
-| Corrections on land | four bots, ten minutes, native and browser | |
-| Seams between land, boxes and a piece | a walker's stops a kilometre | |
+| Corrections on land | four bots, ten minutes, native and browser | the client's: a walk of 2,484 m among thirty walking bots, 0 in 16,950 snapshots; 4 and 34 to and fro through the gate among eight wanderers, none unexplained (section 8, WL5). The bots': below. A browser's: not run |
+| Seams between land, boxes and a piece | a walker's stops a kilometre | the client's walk of 2,484 m over the hills, through the gate's piece and down the street: no stop and no correction (the slowest second 176 units, while a picture was written; section 8, WL5) |
 | Navigation | `gm-tools land nav DIR` on the pair (WN1, log 24, branch `world/nav-on-land` on `main` c957f651); `cargo test -p gm-ai --test land` with `GM_LAND` | A tile: 54,849 to 65,536 nodes, 1.13 to 1.29 MB, 196 to 240 ms to flood (the gate's piece, a street, open ground, a wood). The coarse graph of the 301 tiles the zones touch: 66 s on one thread (219 ms a tile), 24,908 areas, 2.4 MB, 38 MB of tiles held while it is made. The designer's walk: found in 0.6 s (0.6 ms of it the areas of its ends and the search over the graph, the rest the floods of the three tiles of its ends; log 32), walked by a mind in 367.6 s at 64 ticks a second and 367.5 s at 20 (W5's along the roads at 320 u/s: 425.4 s), no second under 32 u, 20 tiles built, 5.0 MB of tiles held at most; 642 m off the roads at most. 100 random ways the land's check reaches: 100 found (181 ms at the median, 599 ms at most), 100 walked to their end. Ryzen 9 9950X, load 10 (section 7) |
+| Minds on land | `cargo test -p gm-ai --test minds_on_land`; `cargo test -p gm-server --test minds_on_land`; `scripts/check-land-camps.sh` (`CASE=fight`, `CASE=awake`) on the pair with development posts (WN2, logs 14 to 19, branch `world/minds-on-land` on `main` 5a0e3f04) | A test land's camp of five answers as one (pulled one, the four others turn eight ticks later), each keeps its leash, a reset stands them on their posts; a bolt crosses open ground, a hill stops one. Over real UDP a bot of the Soldier's kit pulls a camp and fights it (74 blows in 40 s). On the pair: one camp and one bot, the tick 42 us at the median and 132 at the 99th, 46.7 MB; 64 creatures awake with 16 bots, 0.45 ms and 9.5 ms (the snapshot pass's wall time), the minds 129 us a tick, 7.1 KB a second a player, 63.7 MB, no search given up of 592. 64 creatures at sixteen camps hold 4 tiles round the square (4.6 MB) or 27 spread over Quarry Hills (32.8 MB, 8.2 s at the start). Ryzen 9 9950X, load 9 to 31 (section 7) |
+| Roads | `gm-tools land nav DIR` with and without its part `noroads` (WN2, log 18) | The designer's walk 14 m off the roads at most (642 without), 0 m more than 20 m off (3,007), 4,266 m in 425.7 s (the roads' 4,254 m in 425.4 s); the hundred ways all found and walked, 11% longer, 36% on roads (section 7, "Roads") |
 | The ceiling of one process | bots on land with section 6's rule: 200, 400, 600 | 600 in one place inside the tick, the memory and the bytes at a moderate load, with bots that receive (below; measured again after review RW2) |
 | Build | `land build` a zone, twice, the same bytes | |
 
@@ -1440,12 +2617,117 @@ a minute; on the town at 600 everyone was sent "everyone" and 4.8 to 5.6 KB a se
 and memory stood as the zone's own cost; their bytes, their corrections and "what gives first is
 the bytes" are withdrawn.
 
+**The full band by rank (2026-12-25, package WS2; section 6).** 600 in the Great Square as in
+the table's row (the bots in processes of a hundred), the zone with the switch and its counts,
+the rules alternating run by run (the package's log, `34-` to `36-full-band.txt`; load 13 to
+40): a client's snapshot has 19.8 to 20.3 other bodies within the full-rate band, of the 96.5 to
+97.1 it carries. The nearest 32 are all of them (`full_halved` 0.0): 28,665 to 28,890 bytes a
+second a player in four runs, against 28,483 to 29,714 by distance in six. The nearest 16 put
+4.5 to 4.9 a snapshot at the half band's interval: 27,684 to 28,952 in three runs (and 25,639 in
+one at a load of 40, whose zone made 94% of its snapshots), some 3% less. The tick, the memory
+and the corrections moved with the load and not with the rule (the snapshot pass 1.9 to 3.3 ms
+under either rule at a moderate load, 7 to 9 ms in the runs where other work on the machine
+rose). The densest place's bytes are not the full band's: of the records a snapshot writes some
+20 are its (20 bodies every tick) and up to 38 the farther bodies' (76 of them, every second
+tick or every sixth). A cut, if one is ever wanted, is `K` (at 48, 21.0 KB/s in WS1's run above,
+its bots in one process) or the half band's interval, not a rank within the full band.
+
 **The acceptance walk.** Four bots over real UDP on a zone on the pair (`--arrive-at west_pass`,
 the bots `--behaviour walk --ways walk.txt --walk-gap 2`; the way written from the plan as the
 script writes it), at b0d8f0f2, load 21.6 to 25.0: all four at the walk's end after 444.1 to
 444.7 s (4,254 m at the body's 306 u/s), the first 8 units from it and the others beside it at
 124 to 172; the slowest half second 210 to 298 u/s; 0 corrections, none unexplained (the
 package's log, `14-walk4-final/`).
+
+**The world walk (2026-12-27, package K17; the owner's proof of the country).**
+`scripts/check-world-walk.sh` (BUILDING.md): the country's stack fresh, one zone process, and
+bots that log in at the hub as players walk the designer's loop (`assets/land/six/walk-loop.csv`,
+42,290 m: the nine zones, each of the City's four gates in and out, 16 crossings) over real UDP.
+The standard form walks it in 8 legs at once, each set down where the one before ends (the hub's
+record, `land-stack.sh place`, facing along the loop), every cut 300 m or more from a border and
+off the stretches the loop walks twice, so each crossing is walked inside a leg; `WHOLE=1` walks
+it with one bot. Its rules: *no travel card or handoff*: one session in one zone process, and
+nothing the zone hands or asks (a ticket, a refusal, a scene, a kick); *no stall*: in every 5 s at
+least half of what its running covers (the body's own steps; the line is the walker's own
+speed since K22, below), no stretch let off (a gate's turn and a stair included); *no loss of
+position*: at most one correction a minute (`budgets.toml [net] max_walk_corrections_per_min`,
+a new line approved by the orchestrator on 2026-12-27 on this run's 0 on every leg; no cap
+moved), the hub's record within a unit of where the bot stood and facing as it faced, the body set down
+within 64 units of its leg's start; *each zone named as it is entered*: the zones the bot is told
+it is in by the client's rule (`zone_said`, 4 m inside a line; gm-bot reads it as the client
+does) are those of the loop's column, in its order; the zone's tick within `[server]` in every
+report window. Measured (release, the branch `world/walk-gate`, Ryzen 9 9950X, load 3.2 to 2.8):
+green; the legs 4,884 to 5,282 m walked in 510.9 to 552.4 s, 0 corrections, the least ground in
+5 s 1,456 to 1,471 units, each leg's first 5 s from standing (no stretch on the way, a gate's turn
+included, is slower), no snapshot missed, every crossing told in the loop's order (Quarry Hills
+135.5 s into the first leg, Monastery Valley 426.8 s, ...), the zone's worst window 0.46 ms at
+the mean and 6.4 ms at the p99. A second run (merged with main 7db2c9fa, load 4.6 to 6.8) gave the
+same table to the tenth of a second (the walk is deterministic) and the worst window 0.71 and
+9.1 ms: with eight bodies the p99 is the machine's load on a zone at nice 10, not the walk.
+Rejected: stretches let off the stall's rule at the gates and stairs (none is slower than a
+start), a bound on corrections from the acceptance network's loss (`test_loss`: no network loss
+on loopback).
+2026-12-27, K22: a stall is a 5 s stretch under half of the walker's own running, its sheet's
+speed ((280 + 2 agility) times its frame's mobility and what it wears: the legs' bodies run 306
+units a second, the line 765), no more 800 written by hand. On main a4d26e88 (the zone's pace
+taken back, 4ed19c72) the gate ran once green with the same table to the tenth of a second
+(load 2.9 to 8.2). Rejected: the walk at the zone's pace of 0.7 (the pace left main).
+
+*The walk captured* (`CAPTURE=DIR`, the same day): the release client, offline on the country,
+headless and muted, walked the eight legs (`--walk`, four at a time on the integrated GPU, 1920
+by 1080): 218 pictures, a picture every 250 m of the loop and three at each of the 16 crossings,
+none missing, no leg stuck, the client's peak 250 to 280 MB; the pictures, eight contact sheets
+and the table of frames (frame, metre, zone, what, where the eye stood) are kept outside the
+repository as "K17 walk". Seen: the land ahead is drawn before each line (the City's roofs
+through the East Gate's arch at 30 m before it, the valley through the West Pass), the zones'
+grounds and woods change where the loop says. Its frames are no measure (four clients at once,
+legs 5 to 8 while a whole check of the repository built beside them: frames of 135 to 272 ms
+there, none over 34 ms in legs 1 to 4): the crossings are measured alone (below). The client's walk file
+takes a line `frames FILE` for it: every frame's clock, time and eye.
+
+**Why the software GPU holds the country over 320 MiB (2026-12-27, K17; one view taken apart,
+no cure).** At North Street (`--start -352,31537,-20000,270.6`, G16's T01), release client,
+headless, offline, 120 turning frames, `--software` at 1280x720 (llvmpipe) against the
+integrated GPU (RADV) at 1920x1080, the peak RSS (`bench: peak_rss_bytes`), load 7 to 9:
+
+| What | Software GPU | Integrated GPU |
+|---|---|---|
+| The client on a map, before any land (the test room) | 176 MiB | 130 MiB |
+| The pair to the adapter's range (3 km; 558 tiles, 122 at every step, 2,605 solids) | 315 MiB | 209 MiB (1080 lines, 5 km and the ring) |
+| The pair to 750 m (`--land-far 24000`: 62 tiles, 455 solids) | 263 MiB | |
+| The country to 750 m (62 tiles, 2,341 solids, 7 pieces, 72 tree models) | 359 MiB (329 without the scenery) | 175 MiB |
+| The country to 1.5 km (`--land-far 48000`: 173 tiles, 5,883 solids) | 384 MiB | |
+| The country to the adapter's range (3 km: 558 tiles, 9,972 solids, 48,852 trees) | 445 MiB (418 without the scenery) | 245 MiB |
+
+So the horizon is not what puts the software GPU over: held to 750 m the country is still 359
+MiB. Of its 445 MiB, 176 are the client before any land (55% of the line: on a CPU adapter the
+textures, the atlases and the buffers a GPU keeps in its own memory are the process's); the
+pair's land to 3 km adds 139 more; the country over the pair 130 (96 of it already at 750 m,
+where the two hold the same 62 tiles; what differs there, not taken apart further: its six
+more pieces, held whole wherever the eye is, the valley's 72 tree and dressing models, the
+City's row houses among the solids, and the scenery, 30 MiB by `--no-scenery`), and
+from 750 m to 3 km 86 (496 tiles at their coarsest step, 7,600 solids, 47,000 trees). What it
+would take to come under 320 MiB on this view: the land's whole share cut to 144 MiB from 269,
+which no one change does. A second view held to 750 m, High Moor's arrival (H02: 67 tiles, 12
+solids, no tree), holds 385 MiB, more than North Street's 359 with its 2,341 solids: what the
+country holds beyond its tiles is mostly held whole, wherever the eye is.
+
+*Decided* (2026-12-27, the architect through the orchestrator): `[art] max_rss_bytes_desktop`
+(320 MiB) is the line of a desktop with a GPU, where the country measures 245 MiB to its range,
+and holds; the software adapter is the gates' tool, not a player's machine, and its process
+holds what a GPU would hold in its own memory: its numbers are written beside the line as
+measured (the table above), with no line of their own, and the line's old word that its 3 km
+horizon keeps it inside is amended (it no longer does: at 750 m it is over too). Rejected: a
+second line for the software tier (a line nobody's machine is held to); raising 320.
+
+*Open, for a real machine's memory and the browser's 64 MiB* (a package when the wasm memory at
+the Great Square asks for it, below): (1) the pieces held by the eye's place as the tiles are
+(today all seven are held whole wherever the eye is: the church and the cloister 3 km from
+North Street; not measured alone: at most the 66 MiB the country holds over the pair at 750 m
+without the scenery); (2) the solids held by the eye's place (little on this evidence: High
+Moor's 12 solids hold more than North Street's 2,341); (3) the range: on the software GPU 3 km
+to 1.5 km gives 61 MiB and to 750 m 86; on the integrated GPU its range to 750 m gives 70 MiB
+(245 to 175).
 
 ## 12. The world plan
 
@@ -1699,6 +2981,20 @@ that every zone's inputs share.
   3. The lists that must name the three maps and are not this package's: CI's two loops
      (`ci.yml`: `map gen-piece assets/land/valley/<name>.csv --check` and the rebuild with
      `map same --light-drift`), and the land's pieces in the land's generator.
+- 2026-12-25, package WV1, the valley's land and the first build (team World, the tools
+  coder's seat). Built as 16 says: `land build first`, the pair and Monastery Valley in one
+  land, the West Pass open and the Narrows shut; the valley's ground the reference's own to
+  the quarter unit at every one of its 426,387 nodes (after TW3 but the fishpond's 30 at its
+  kerb, below); its water on its levels' contours, its
+  weirs' sills solids; its barriers by the rule as the generator's floor; its trees by W13's
+  rules with the understorey at 150 a hectare; its three pieces placed from their tables;
+  `land check` knowing the first build and passing on it; its pin. What the tables say and the
+  land does not, every time by the land as built: 16, "Where the land differs from the
+  tables". After TW3 (the architect's answer 4): `land check` walks a body out of every
+  reached triangle of a water's bed (15), the fishpond's ground raised at its kerb so that a
+  body steps out over it, the pair's river found walked out of as it is (16, "Water a body
+  walks out of"); the ways' paint by cells measured and a finer edge proposed (16, "The
+  ways' edges").
 
 - 2026-12-24 and 25, package WS1, a zone on land (team World, coder seat). Built as 5 and 6
   say; measured as 11 says. Open, for the architect:
@@ -1715,6 +3011,7 @@ that every zone's inputs share.
      record (the next package).
   4. **The visibility table**: in the square 4% of the sent are behind something, on the roads
      none: build it on a measurement of the City's lanes, which this package did not make.
+
 - 2026-12-25, review RW2 of package WS1, and its cures (team World, coder seat; the architect's
   answers of 02:06). **F1, the datagram's cap**: a dropped record was reckoned to free 6 bytes,
   what a changed one does; one the client never had is written whole (16 to 19 bytes) and is
@@ -1775,6 +3072,101 @@ that every zone's inputs share.
   the honest number); the map's condition of who is sent, written anew, hides a body whose
   distance or stealth radius is NaN, which the old one sent (N3: no finite simulation makes
   one).
+- 2026-12-25, package WS2, the stack on land (team World, coder seat). Built as 5 says (where a
+  body gets up on land, a return to land, arrivals spread: review RW2's F3) and HUB.md 3.11 (the
+  hub's part, which needed no change of the hub's); the stack is `scripts/dev/land-stack.sh` and
+  its check `scripts/check-land-stack.sh` (BUILDING.md). Checked: a bot through the hub walked
+  200 m on the pair, left, came back and stood 0.12 units from where it had stood, facing as it
+  had faced (the hub's record, before and after, in the check's output); killed at three named
+  places of the pair it got up at the nearest rest place, 27 m, 846 m and 36 m away (42 m, 867 m
+  and 84 m with a fighter standing at that one); killed in the Town it got up at gm-core's
+  spawn, as before. The full band by rank cuts nothing (6, 11). Open, for the architect:
+  1. **The pair has no rest places**: no `rest` key, no campfire, no shrine, so every spawn is
+     one, and a death on a road is walked back up to some 1.5 km (the worst on the City's south,
+     east and west streets 1,460 to 1,476 m, on Quarry Hills' road 1,064 m). A land's designer
+     names them, as the valley's `r1` to `r11` do.
+  2. **The fight's reach and "as near"**: 1,536 units each (the farthest bolt 1,500, a
+     companion's sight 1,400), to confirm.
+  3. **An arrival at the door one came through** (W6's E4, the `from:` keys, read and kept out
+     of the rest places): the hub hands a position on a claim only when the character's record
+     names the claiming zone, and blanks the zone otherwise (HUB.md 3.2), so a zone cannot tell
+     where a traveller came from. The hub's claim must keep it: a change of HUB.md 3.2's
+     meaning.
+  4. **Peace between players** on land needs a rule of gm-core's: its `set_unhurt` stops every
+     blow, a creature's too.
+  5. **The zone's id** on the stack is `country`, which names no place: a client names where a
+     body is by the land's zones (5), not by the zone's id.
+
+- 2026-12-25, package WN2, minds on land (team World, coder seat of navigation and minds;
+  the brief's decisions, measured, section 7 and 11): a zone on land runs minds as a zone on a
+  map does, its creatures pulled, chasing, keeping their leash and standing home again, a camp
+  answering as one, and the first fight on land fought over the wire. Found on the way and cured
+  in the package: a mind's search on land had no table to say there is no way and expanded a
+  map's whole cap towards bodies it could not reach (ticks of over a second with 64 awake): it
+  stops at 20,000 nodes, and a body's tiles are held only while a creature is near it. The coarse
+  graph's second pass takes the two tiles whose entries came late (answer 6 of WN1). Roads are
+  cheaper to walk (answer 4): a step on a road's ground costs half, measured against 0.75 and
+  none. **Proposed, for the architect**: (1) the `[land]` line for the tiles a zone holds,
+  `max_tiles_held_bytes = 67108864` (64 MiB, about fifty tiles of the pair): sixteen camps spread
+  one a tile hold 32.8 MB, round one place 4.6 MB, beside a zone of 600 bodies at 446 to 495 MB
+  of its 512 (WS1), so the country's camps in one process count against that line; (2) the
+  posts' tiles built in threads at the zone's start (8.2 s on one thread for sixteen spread
+  camps before it serves); (3) tiles built off the tick's thread before squads come to land (a
+  commander's hold is four tiles, a fifth of a second each, at a renewal); (4) the road's cost of
+  0.5 kept, to be measured again on the valley's ways. 2026-12-27 (the architect, on package
+  K15's measure, COMPANIONS.md 14, "Sixteen lent squads in the valley"): (3) decided and
+  scheduled as the next package; sixteen lent squads in the valley built twelve tiles inside the
+  tick in 120 s, 158 to 388 ms each, and put `max_mind_us` over its line. The switch-over waits
+  for it. 2026-12-27 (package K16): built (7, "As built: tiles built off the tick's thread").
+
+- 2026-12-25, package WL5, the client in a zone on land (team World, coder seat: the land in
+  the client). Built as 8 says ("the land a zone runs on") and measured there; section 4
+  says what the client's world is told. Chosen by the coder: `--lands-dir` and its default
+  `target/land`; the old copy's sentence for a land of another build (the words table has
+  no sentence of its own for it); the depth turned by making the pipelines again, both
+  ways; four metres inside a zone's line before its name is said, and the air's sound
+  with it; the Classic style's walk straight at its goal on land; two lines for a UI
+  script (`towards X Y`, `dump place`: CLIENT.md 9.1). Open, for the architect:
+  1. **Memory** (8): the whole pair held is 416 MiB of peak RSS on a GPU in a window and
+     552 to 578 MiB on the software GPU, over every line of the client's memory, until
+     tiles are loaded by the eye's place.
+  2. **A GPU's frame in a zone was not measured** (8): a stage's display cannot show what
+     a GPU draws at the pace it draws it. Wanted: a run on a real display, or a way to run
+     the online frame without a window.
+  3. **The edge of section 6's rule** (8): a body pops in and out at it, as often as two
+     bodies change rank. Proposed: a margin in the zone's rule (a body let go only a
+     little beyond where it is taken); the client's part, a dissolve in and out, is
+     described and not built.
+  4. **Words**: the hub's zone of the land has none (`country` is read as it is), and a
+     land of another build is told with the old copy's sentence.
+  5. **Arrival at the North Gate** faces a tower's wall a metre off (the land's spawns):
+     for the land's designer.
+
+- 2026-12-26, package G4, the church's light (team World, designer of the buildings). A
+  tester found the church darker than the dungeon's Hall, its altar not to be made out from
+  the west door, no window in the apse and the candle flames beside the candles. Now, in
+  its table and the generator as it is: a window in each of the apse's facets 2 to 7 (192
+  to 352 over the floor, 2 m wide inside and 1.5 m outside; each facet's row kept whole
+  under its window, so the mends find their corners); the four candle flames and lights
+  at the altar cloth's wicks (its recipe's candles: x 2,534.4 and 2,553.6, y ±10.6, 65.7
+  and 67.4 up), where the table stood them 17 units beside them; twelve wall lanterns, each
+  with its `gm_flame` of 0.5 and its light in the lamp, as the town's burn (light 200 on
+  three pillars of each arcade, 220 on the crossing's east piers and the choir's walls, 240
+  on the apse's two plain facets beside the altar). Mean brightness (Rec. 709 luma of the
+  whole 1920x1080 frame, First Person, headless) from the west door, the crossing and the
+  altar: 45.5, 32.1, 30.2 before; 54.7, 42.8, 63.7 after; the dungeon's Hall 35.6 (its four
+  ways from its start). The map grows by 916 bytes; its lightmap holds 90,991 luxels.
+  Rejected: brighter candles alone (four lights at the altar do not reach a nave of 44 m);
+  taller clerestory windows (their sills stand on the aisles' roofs and their heads 32
+  units under the eaves); a floor candle stand (a new model, when the pack's free slots
+  go to the valley's buildings first). Open: the client draws a flame's seven glints no
+  smaller than 5 to 8 units across (their floor, reached under a size of about 1) and its
+  embers rising 24 units, so a candle's flame stays larger than a candle's (the client's).
+- 2026-12-27, the water rule (the open point 2 of v0, "water: wading, banks, or swimming").
+  A body wades to the waist and deep water carries it back: 2.3, with what was rejected.
+  Until this day `land check` closed deep water in the rule's stead and was green while a
+  body walked out along the sea's floor. Open after it: the minds' grid still floods the
+  bed; a deep stretch under about 15 m wide is crossed within the wade.
 
 ## 14. The land on disk
 
@@ -1857,6 +3249,39 @@ Measured (`cargo test -p gm-land --test disk`): a solid across four tiles' corne
 four files and one solid in the world; instances on a tile's east edge go to the tile east
 of it; a solid off every tile, an instance off every tile and paints for one solid of two are
 refused with a sentence; a land without them is written to the same bytes as before.
+
+**The far canopy shells (2026-12-25, package WV1; 16).** A wood's far shell is a tile's
+section `shel` of its own (not needed: the drawing; an older reader passes over it, as it does
+every section in small letters): for each block of 64 m of the tile that the shell covers,
+the blocks the drawing's trees go by, the block's column and row in the tile, its paint, which
+of its 8 by 8 cells of 8 m it covers (a bit a cell) and its top at the 9 by 9 corners of those
+cells in quarter units in the land's frame, 335 bytes a block; along the covered cells'
+outline the drawing makes a skirt down to the ground less 1 m. A block's shell is meant to be
+drawn exactly when the block's trees are not. A tile without shells is written to the bytes it
+always was (`land build pair --check` holds), and a shell of a block outside its tile or of
+other than 81 corners is refused with a sentence (`FileError::Shell`; a section cut short,
+`ShellsCut`).
+
+**Drawn near, drawn far (2026-12-26, package K4; the orchestrator's decision of that day).** A
+building placed as an instance has no far crown and would vanish beyond seven of its heights,
+so it is drawn as its model near and as its box far. Two sections of a tile's file, both in
+small letters (an older reader passes over them; a tile without them is written to the bytes
+it always was): `away`, each solid's distance in metres beyond which alone it is drawn, in the
+order of `SOLD` (u16 each: 0 at every distance, as a solid without one; 65,535, `file::NEVER`,
+never: a collider only); and `near`, each instance's reach in metres, in the order of `inst`
+(u16 each: 0 its model's own rule, a tree's bands; else it is drawn only within it). Each is
+written only when one of the tile's is not 0, and reads back as none when every one is. In
+`gm_land`: `TileData::beyond_m` and `TileData::within_m` (none, or one a solid or an
+instance; `beyond(k)`, `within(k)` give 0 for none) and `Source::beyond_m`, `Source::within_m`
+(the land's own solids' and instances', carried into each tile's file with them); a count
+that is not the solids' or the instances' is refused with a sentence (`FileError::Away`,
+`Near`; `LandError::Away`, `Near`). The collider reads neither: a box drawn only far still
+stops a body near. Rejected: the distance a field of `Look` and the reach one of `Instance`
+(every literal of them in the other crates would change); a flag in `SOLD` (a needed section:
+an older reader refuses a solid's flag it does not know, and with it the tile). The client
+measures each box of a building to its own middle (2026-12-26, the review RV4), so a building
+of several boxes changes box by box at its distance: one point a building is for, when the
+format is next touched.
 Rejected: instances as `gm_prop` entities in the places (a map keeps 1,024 and drops the
 rest; each is a brush entity's worth of text); a table of models in every tile (the same
 keys in hundreds of files); the trunks left to the drawing's table (the zone would need the
@@ -1942,7 +3367,7 @@ edited by hand afterwards; SHA-256 of 2026-12-24):
 | `params.toml` | `drafts/world/test-pair/` | every constant, seed and rule of W5 | `e2efa5ad…3024486` |
 | `palette.csv` | `drafts/world/test-pair/` | the 39 flat colours | `7e36a352…4dd6f38` |
 | `check-heights.csv` | `drafts/world/test-pair/` | 1,374 heights of the reference, for the test | `c48693b6…74d6` |
-| `world-plan.json` | `drafts/world/plan/` | the plan (12) | `0bf5f09b…9600` |
+| `world-plan.json` | `drafts/world/plan/` | the plan (12); its source's `file` a bare file name since 2026-12-25 (no path of the machine it was made on; the generator reads no such field, so no land's pin moves) | `6da760cc…21a3bf1b` |
 | `world-curves.json` | `drafts/world/plan/` | the plan's lines, sampled | `3ddadd92…fa378f79` |
 | `elevation-64m.csv` | `drafts/world/plan/` | the concept's heights every 64 m | `915e3e5c…3a5d4b9` |
 | `wall.csv` | `drafts/world/test-pair/` | the towers', shut gates' and water gates' boxes (its chords are derived, for the test) | `89a81500…bc872c7` |
@@ -2182,6 +3607,24 @@ jumps from: the beck and the joints stay open); every triangle within 12 m, walk
 the wall's line rather than its sides (the check measures from the sides, and 25 of them stood
 60 to 95 units over the ground so measured).
 
+**The test edge's gates over a climbing jump** (2026-12-26, package K4; the tester's finding
+TW4). The ground climbs a hump at about 18 degrees 150 units before the West Pass gate's
+leaves; a body running up it carries about 99 u/s of climb into its jump, and its feet came to
+7,827.1 under the leaves' 7,833: 5.9 units, where WG1's 38 held only on level ground. Now a
+test edge's gate's posts and leaves, and the field wall's stretches within 16.25 m of it, stand
+a body's worth, 32 units, over the highest feet of a jump at a run (320 u/s, 270 up, gravity
+800, the tuck's 14) from any floor within 40 m, the floor's climb towards the gate (its slope
+times the run) added to the jump (`things.rs` `gate_top`; the build says each gate's numbers).
+The West Pass gate: the rule's 7,833, the climbing jump's feet 7,832 by this reckoning (the
+tester's mover measured 7,827.1), its posts and leaves to 7,864: 36.9 units over the tester's
+measured feet, and by the same reckoning a body arriving at 450 u/s (strafe-jumping) peaks at
+about 7,851, under them. The moor road's gate stands by the rule already (6,031 over a jump's
+5,966). In the first build the West Pass's gate of the test edge is left out (the valley's
+gateway is open there), so only the pair's land changes: one tile, the pair's pin taken again.
+Rejected: the climb in every barrier's rule (every pin of both builds would move for a fault
+found at one gate); a faster arrival in `land check`'s shots (its bodies already run onto a
+slope 48 units before they jump; the reckoning above is the margin's measure).
+
 **The grilles and the weirs** (2026-12-25, package WG1; the architect's decision of
 2026-12-24). A weir stood under each water gate's grille: the plan's water gates stand at
 the river's control points 3 and 10, and W5 2.13's weirs fall at those points. At the south
@@ -2216,6 +3659,25 @@ reached ground. They are moved in the land's input, `entities.map.txt`, to the p
 row, local y 480 (world y 48,032), the one hand edit of the inputs since they were copied:
 the check finds each body clear, resting 16 units lower on the pad, on reached ground. **For
 the designer's next correction of `entities.map.txt`:** the two origins above.
+
+**The waters walked out of** (2026-12-25, package WV1; the architect's answer 4 of
+2026-12-25, after TW3, 2.3). A triangle is of a water's bed when its middle lies under the
+level of a water whose outline holds it; the bed's triangles the flood reached and a body
+stands on (none a solid stands over: a sill's, a pier's) are each walked out of with gm-core's
+own movement, W held, no jump, no crouch, at 64 and at 20 ticks a second: along the fewest
+steps over reached triangles, each open to a body that walks (standing, its feet 18 units
+over the ground), to a dry triangle, steered a step and a half ahead; where there is no such
+way or it fails, straight in 16 headings for 6 s (a body steps onto a sill and down beyond
+it, which the steps of triangles do not see). It is out when it stands over a dry triangle of
+the land it walks back from to where the flood began (flooded back from there with the same
+steps, each asked from the far triangle into the near one: a kerb stepped over going in and
+not coming out keeps the ground it encloses out of that land) and nothing stands between the
+body and that triangle's middle. The dry triangles round a reached bed (six rings) that are
+no floor are counted by water. A body that does not walk out is a fault, with its water, its
+place and where it stood at its time. The pair (release): its river's 10,818 reached
+triangles of bed, every one walked out at both rates, the longest way 35.9 m, the slowest
+3.8 s; 13 bank triangles no floor, the South Bridge's abutments. A planted fault is found
+(16: a kerb raised 1 m).
 
 **The walk** (W5 9.1, a test of `gm-tools`): gm-core's own movement on the pair read back from
 its files, steered at a point 4 m ahead along the roads' lines, from 13 m inside the West Pass
@@ -2265,3 +3727,1601 @@ built), and needs what the grid does not have: `Ground` holds tiles of one spaci
 a mix), so two spacings must agree along their shared edge, the fine tile's every other
 node on the coarse one's edge lying on the coarse edge's straight line between its nodes,
 and the collider and the drawing must take the edge as the coarse one's.
+
+**The City's places, blocked out (2026-12-27, package G8).** What the game needs to run in the
+City is in the City's own tables (`entities.map.txt`, `landmarks.csv`; the outer posts in
+`six/entities.map.txt`), its names in `en.toml`; a list of every place against what the tables
+held is kept outside the repository ("The City's places", 2026-12-26). Now: **the tavern** is a
+house of its own on the Great Square's west edge, 24 by 14 m, hollow, a door 4 m wide and 3.5 m
+high facing the square, the goal `hire` inside and an area with the air `hall` (a door's band,
+192); the plan's 84 by 60 m block, which stood on lane.04 with no door, is gone. **The forge**
+(the plan's building) has its `gm_forge` 1.5 m off its south wall under the chimney's end, a
+`gm_rack` beside it (no practice there: it lends nothing, START.md 3.3) and the smith's post
+(`smith#2`). **The Arena's door** has a `gm_travel` to `arena` before its portcullis, the goal
+`to:arena`, and four arrivals keyed `from:arena` facing out; the area before it is
+`arena_gate`, and the City's `arena` area is `arena_ground` (the key `arena` is the Arena's
+zone and its words). **The Great Market's grid** is 16 by 16 tiles 10 m apart (256: a full
+zone's 200 bodies each with a stall and room over, half the 512 a land may have, a 6 m aisle
+round every stall), its east column the play stack's sellers' (a table read by people, part 3).
+**Rest places**: 22 groups of four spawns, each named (`city_square`, `city_north_gate`, ...;
+the generator makes none for the City since), so that no point of a street or lane lies more
+than 420 m from one, measured on the plan's sampled lines; every spawn faces the Bell Tower.
+**Signposts**: a second post on the square, inside and outside each gate, East, South and West
+Street at the ring, and the forks of East Street with lane.13 and of West Street with lane.11
+(14 posts of 46 arms, and the Gardens a fifth arm on North Street's at the ring; a post holds
+five). `market_quarter`'s box now holds the Great Market and the Storehouse; the City's green is
+**The Common** (DECISIONS 2026-12-24, 18). Measured: `land
+check` green on the pair (186 of 186 places) and the country (461 of 461); the four pins and
+the counts of every build taken again (the pair 2,701 solids, 115 spawns, 51 signs, 5 goals,
+20 areas, 115 props; the country 59 areas of 64, 125 signs, 34 goals, 262 spawns, 258 props).
+In the build `pair` alone Quarry Hills' spawns are no rest places any more (a land that names
+one names them all; the first build and the country name Quarry Hills' by the generator). The
+tavern's door is 4 m and on one row of the land's cells: at 3 m the flood, which goes from
+triangle to triangle, did not see through it. Rejected: the plan's tavern made hollow (an 84 m
+hall, on a lane); a grid at 5 m (a stall within the block cannot be reached when its neighbours
+stand); the City's rest places left to the generator (two, 1.5 km apart). The houses stay A:
+B, decided, is a rule of the generator's (it reads the houses from `world-plan.json` and builds
+one solid a part); its table is kept outside the repository for the coder.
+
+**The tavern and the forge seen** (2026-12-27, package G8, after their first pictures at fifty
+paces). The client shades a face by its normal alone, so the tavern's door showed the back wall's
+inner face lit as the front and did not read as a door: the inside is lined dark (`bo_dark`,
+0.25 m on the back and side walls' inner faces) and the door reads as an opening. The plan's forge
+read as a long blank wall: an open lean-to on two posts against its south wall (14 by 7 m, roofed
+at 4 m) shelters the hearth (3 by 2 m, 1 m high) and its chimney to 13 m, which takes the place of
+the chimney on its ridge; the `gm_forge` stands before the hearth. Plain volumes in the forge's
+colours (`landmarks.csv`); the pair's drawn solids 2,708.
+
+**The City's views** (2026-12-27, package G8): `views.csv` (the City's tables, read by people), a
+standard view of each place from a body's eye at about fifty paces (a signpost from fifteen
+metres), each eye clear of every box with nothing between it and the place: C01 the tavern from
+the Great Square, C02 the forge from its south side, C03 the Great Market from the way in, C04
+the Arena's door from the ring lane, C05 the square's second post before the Bell Tower, C06
+inside the East Gate (the build `country`; in `pair` and `first` the gate is shut boxes), C07
+South Street at the ring. Each looked at once in the real client (headless and muted, 1920 by
+1080, the build `country`; the pictures are kept outside the repository): each reads as what it
+is with nothing but volumes, the market only once stalls stand (`--stalls 256` draws them on the
+grid's 256 tiles; empty, it is an open paved square).
+
+**Who stands in the City** (2026-12-27, package G8): `people.csv` (the City's tables, read by
+people, not by the generator), a spot for each of the play stack's people (`scripts/dev/play.sh`):
+the Fine Goods seller, the keeper, the quartermaster, the armourer and the weaponsmith on the
+Great Market's east column, tiles 15,15 down to 15,11 (the way in from the Great Square by
+lane.04 meets that column first), facing east as the grid's keepers do; the tavern's keeper (no
+person of the play stack today) 2 m before the tavern's front beside its door, facing the
+square; and the smith, whose post is in the places. Rows only: no new creature, and play.sh does
+not read it yet (W6 8.2 puts the keeper, the quartermaster and the sellers on the valley's Green
+at the switch-over and the Fine Goods seller in the City: these are the City's spots for a stack
+that stands them there).
+
+**The first build** (2026-12-25, package WV1): `gm-tools land build first` writes the pair
+and Monastery Valley as one land, from the valley's inputs beside the pair's; section 16.
+
+## 16. The first build: Monastery Valley beside the pair (2026-12-25, package WV1)
+
+**What it is (the architect's decisions of 2026-12-25).** The country is one land in one frame
+(3, 5), and it grows. Its first build is the pair's two zones and the third, Monastery Valley,
+the starting valley around a monastery (study W10, its tables corrected by W13), joined to
+Quarry Hills at the West Pass, which is open; the Narrows into Lake Country are shut, Lake
+Country being bare land. `gm-tools land build first --out DIR` writes it: the pair from
+`assets/land/pair/` exactly as `land build pair` reads and builds it, the valley from
+`assets/land/valley/`. `land build pair` and its pin are untouched. As for the pair, the land
+is not committed: the generator, its inputs and a pin are. Rejected: a land of the valley's
+own (nobody could walk out of it); the pair's corrected tables in the same package (two
+moving pins); the coarse navigation graph here (the navigation seat's).
+
+**The inputs** (`assets/land/valley/`, the designer's corrected tables copied byte for byte,
+nothing edited by hand afterwards; SHA-256 of 2026-12-25):
+
+| File | What | SHA-256 |
+|---|---|---|
+| `params.toml` | every constant, seed and rule of W10 and W13 (`[barrier]`, `[trees]`) | `d24dc35d…e6247c24` |
+| `boxes.csv` | every solid of the valley, 1,170 rows, the first build's states | `f587fc08…8aa8a5f4` |
+| `church.csv`, `cloister.csv`, `smithy.csv` | the three pieces (their maps are `map gen-piece`'s, #252) | `6b59b766…16861a79`, `f8f5ad88…dad62d9c`, `502fadc0…6995cc8e` |
+| `entities.map.txt` | the places, 375 | `bcc58363…d36da7cc` |
+| `palette.csv` | the colours the valley wears, 11 new | `d4cf3ace…431c4860` |
+| `check-heights.csv`, `fixed-points.csv` | 1,193 heights and 27 points of the reference, for the tests | `218e0762…a7139dd4`, `395d5103…db717833` |
+| `trees.csv` | the trees by rule and model, counted at 40 a hectare, for the test | `5480b27e…b05335a5` |
+| `walk-loop-valley.csv` | the loop through the valley, for the walk | `1462d724…ef66e220` |
+| `views.csv` | 37 standard views | `5df177f0…c4fcaa4e` |
+| `dressing.csv` | W14's things placed by hand, 71 rows (2026-12-26) | `b0ce010b…a598e982` |
+| `dressing-rules.toml` | W14's strewn rules, read as the valley's `[dressing]` (2026-12-26; the three rules of ground cover gone that night, G9) | `38dadb93…abb90cec` |
+| `dressing-strewn.csv` | the strewn things by rule and model, for the test (2026-12-26; G9 as above) | `b52db22a…4ccbcaa7` |
+| `buildings.csv` | the houses' table: each building's model over its boxes, 30 rows (2026-12-26; the guest hall, the infirmary, the monastery's barn, the quarry's shelter, the footbridge and the bell tower added that evening: left out, and said, until their models are in the pack; the column `reach_m`, added here, empty but for the bell tower's 1,200) | `e3aa87e7…4267e13e` |
+| `areas.csv`, `signposts.csv`, `spawns.csv`, `people.csv`, `words-proposed.toml` | the places as tables, the words: read by people, not by the generator | `a788952d…25adf224`, `456375a0…f4629a3b`, `5cc61104…d07b6b98`, `029072fb…40dea1b6`, `276644d5…78139b03` |
+
+**The frame.** The pair's sheet (1,482 tiles of 8,192 units), three zones: `quarry_hills`,
+`city` and `monastery_valley` (its outline `zones.mv`'s whole-unit samples; its air W10 6.1's:
+`vale`, the music `valley`, its danger, and W4 5.3's sky, sun and fog, which `[zone]` gives in
+words and the generator holds to them). Its palette is the pair's 38 colours and after them
+the valley's 11 new (`bo_soil`, `bo_rough`, `bo_gravel`, `bo_earthbank`, `bo_mud`,
+`bo_clearing`, `bo_bone`, `bo_canvas`, `bo_thatch`, `bo_iron`, `bo_dungeon`), `unseen` last:
+the pair's kinds keep their indices.
+
+**The ground** (`land/valley/ground.rs`) is W10 section 2, its reference's `valley.mjs` rule
+for rule: the Old Quarry's tiers and heaps, sixteen ways by W5's template, nearest wins,
+with the area-edge rules and the two decks, the level areas, the Captain's hollow, the
+Spring's shelf and its cliff, Ridge Wood's shelf, 23 terraces on the land's contours with the
+east path over them, the door's cutting, the water's channels (the head reach, the pool,
+98 reaches with the mill's pond, the race, the fishpond) and the hollow fill last. They run
+after the pair's ground: no rule of the pair that comes between the valley's in W8's order
+(2.16 of W8) writes a node of the valley or of the band outside every zone by it, so the
+order is the reference's, and the pair's nodes are the pair's to the bit. Measured: every one
+of the 426,387 nodes the valley's rules decide is the reference's own first build's to the
+quarter unit but the fishpond's 30 at its kerb ("Water a body walks out of", below), and all
+of the same tag (an ignored test, against a dump of the reference; `GM_VALLEY_REF`); 1,189 of the 1,193 check heights within a quarter unit, the other four in
+Lake Country on W8's `road.eastN` (the table was written from the whole country's ground,
+W10's order B; the reference's own first build gives this build's heights there); 25 of the
+27 fixed points within a unit, the two whose cells hold nodes of Lake Country likewise. The
+kinds are W10 3's (`kinds10.mjs`) on every cell whose south-west node is the valley's.
+
+**Water.** Every body is its level's contour on the ground as built (2.3): the head reach cut
+at the lip, the pool at its outlet, each reach at its weirs, the races at the wheel and off the
+stream's channel. 156 regions, none of whose 3,802 corners stands over the ground by more
+than 5 cm. On cells of 4 m a stream 4 to 6 m wide, its flat bed 1.3 to 3.3 m, is a chain of
+pools: water stands where the cells' triangles dip under the level (the reference's own
+levels hold 611 wet nodes, one every 4.5 m), so 31 reaches are in two to four pieces, the head
+reach in seven, and the tail race holds none. A weir's sill is a solid: at each of the 96
+weirs but the mill's (a row of the table) a stone sill across the channel by the mill weir's
+rule (1 m thick, 2 m into each bank, 0.1 m over the reach above).
+
+**Water a body walks out of** (2.3, 15's check; the architect's answer 4 of 2026-12-25, after
+TW3). The stream's, the race's and the pool's banks are the template's 1 in 1.5 (W8 2.7) and
+the pond's and the pool's shelves 1 in 2 under a wading shelf: slopes the mover walks up. The
+fishpond's were not: cut 0.5 m into its level ground (273.5 m) with its kerb 0.3 m on that
+ground at its edge (`[things.monastery] fishpond_kerb`), the kerb's top stood 0.8 to 1.0 m over
+the shelf at its inner face. As first built, none of its 107 reached triangles of bed had a way
+of open steps out; walked straight a body got out only at the four corners, where the 4 m
+lattice lifts the ground to a step under the kerb's top, the slowest at the 6.0 s it is given.
+**The generator raises the ground inside the kerb** so that at the kerb's inner face its top
+is 16 units (0.5 m) over it: a node within a cell inside an edge is raised by its share of
+the face's height (`KERB_STEP_M`): 30 nodes, by 0.70 to 1.04 m (against the reference's dump
+of the first build, every other of the valley's 426,387 nodes the same), the water's edge
+about 1.6 to 2.4 m in from the kerb where it met it. Measured on the first build (release, `land check`, the package's log): of
+every water's reached bed, the fishpond 96 triangles, the mill pond 71, the pool 33, the head
+race 7, the stream's reaches 1,268 (4 in pockets between a sill and the mill bridge or on a
+sill's slope, walked out straight over the sill) and the pair's river 10,818, every one walked
+out at 64 and at 20 ticks a second; the longest way 35.9 m, the slowest 3.8 s; the bank
+triangles that are no floor only the pool's cliff (49, the shelf's south edge as the table has
+it), the mill bridge's abutment (1) and the South Bridge's (13). Planted: the kerb raised 1 m,
+none of the 96 walks out (a test). **The pair's river** is its own code (`land/ground.rs`: a
+40 m channel, its bed 0.9 m under each reach's level, banks 1 in 1.5 up to the quay height 1.5
+m over the designed surface): walked out of as it is, so nothing of the pair changes and its
+pin holds. TW3's walk into it (`river-west-bank`: from (-700, -24,300) south, W held) crosses
+the 20 m bed and walks up the south bank onto the quay at both rates (a test); the tester's
+body stood still 9.8 m short of the bank's foot when its key was let go (its height never over
+the north quay's again), not at the bank. The water is 0.9 m deep there, as W5 designed: a
+body's hips, its eye 0.5 m over it.
+
+**The ways' edges** (the architect's question of 2026-12-25, after TW3: the road's paint in
+big rectangles beside the body). A tile holds a kind a cell (64 a side, 4 m: 14) and the
+client paints each cell flat in it; a valley cell is a way's when its south-west node lies on
+the way's formation within its half width (`bo_road`, the precinct's `bo_gravel`; `bo_verge`
+on to the formation's edge). The valley's 13 paths are 3 or 4 m wide and the heart's street 6:
+narrower than a cell or barely wider, each is a chain of whole cells about as many as its own
+area (0.96 to 1.10 of it; the street 1.35), but a cell reaches 4 m north and east of its node,
+so the chain lies off the line by up to a cell: it reaches 3.0 to 5.6 m past the way's edge,
+and only 12 to 80% of a way's line lies over its own paint (stretches of 4.9 to 136 m off it,
+where the line runs between two rows of nodes). Measured over every way (an ignored test, the
+package's log): the paint is wrong, a way's where none runs or none where one does, over 224 to
+608 m² a 100 m of way, as much as the ways' own 300 to 600 m². A kind by the cell's middle
+would halve that (184 to 223 m²) and keep the staircase. **A way's edge can follow its line**
+if the tile holds at its nodes (65 by 65) each node's signed distance from the nearest way's
+line (eighths of a metre, a byte: 16 m either side) and which way (a byte; the land's table
+holding each way's half width, formation and paints): the client interpolates the distance
+across each triangle and paints the way where it is under the half width, the verge on to the
+formation's. Measured on the same ways: wrong over 2 to 25 m² a 100 m, 14 to 230 times less,
+a straight stretch exact; the errors left are at the ways' ends and where two meet (a node
+holds one distance: the nearer way's). Two bytes a node, 8,450 a tile raw where a way runs, in
+a section of its own that an older reader passes over (14). Not written yet: the client's
+wearing of tiles reads it, and the land writes it when that package is decided (it moves the
+pins).
+
+**What stands** (`land/valley/things.rs`). `boxes.csv` box for box: a closed building's walls
+and its roof on the same footprint one solid (25 gables, 5 pyramids), a wall's stretches
+mitred where one ends where the next begins, a shrine's wider roof and the bell tower's spire
+on their own: 1,140 solids. **A barrier's rule is the generator's floor, whatever the table
+says** (the architect's decision of 2026-12-25): a closing barrier's top is at least 96 units
+over the highest walkable ground within 12 m of it, the flat tops near it that a body gets
+onto with a crouch-jump from the ground beside them (or from such a top, twice over) counting
+as ground, and over every running jump at 320 u/s from a floor within 40 m (its arrival + 1
+u); its foot 32 u under the lowest ground under it. The closing barriers: the passes' walls,
+piers, shut block and grille, the two field walls, the precinct's wall, its gate's towers and
+beam, the east gate's piers (308 solids). On the first build's ground the rule raises six
+stretches over the table (four of the West Pass wall by 13 to 16 u, by the benches and the
+weapon stand of its watch post; two of the precinct wall by 10 u, by the fishpond's kerb).
+
+**The seam.** The valley's West Pass wall and its open gateway stand in place of the test
+edge's 26 West Pass rows (its 22 stretches on `border.qh_mv` from s 1,084 to 1,437 m and the
+shut gate's two posts and two leaves), which the first build leaves out; the beck's, the moor
+road gate's and the north-east corner's stay until the six zones' package. The Narrows'
+gateway is shut, as the table has it.
+
+**The pieces.** The church, the cloister and the smithy are maps of their own (#252), placed
+from their tables (`crate::piece::Table`) once their maps are built: the land holes the 515
+cells under their bounds and carries their records; a piece whose map is not built leaves the
+land whole there, its pad level at the piece's floor. The bell tower and the places (the
+altar, the Rite's goal, the forge) are the land's.
+
+**Growth** (`land/valley/trees.rs`): W13 4's rules and models (its `trees13.mjs`), each tree
+by its rule's draw (W5's) and a second draw at the same cell for its model and scale, placed
+at twice the rule's scale (bushes and ferns at their own), the origin at the lowest ground
+under the trunk, the trunk's box times the scale a solid, unseen (a bush's a clip box). The
+land names the ten models; it does not need their files. **The understorey is 150 a hectare**
+(the architect's decision of 2026-12-25): a clump of five every 17.7 m, every clump kept
+(`[trees] understorey`'s 25 m and half the clumps make 40). Measured: at 40 a hectare the
+rules give the table's 21,433 trees but two (an oak whose cell has a corner on a tile of half
+units, a bush 1.2 m off a trunk the reference measures from its trees' rounded places); at 150,
+33,502 instances, 51% of the cap of 65,536 a zone, 22,911 trunks' and bushes' boxes; the
+designer's eye-height test leaves 6 to 11% of the level lines of sight clear at 60 m in each
+wood (W13: 6 to 11%): the woods close.
+
+**The far canopy shells** (W13 5, the architect's answer 7 of 2026-12-25: a height grid on
+the land's 8 m lattice; 14 has the section): every wood of the valley's from its placed trees
+(not the understorey, not the bushes), the cells of 8 m within reach of their crowns, at each
+corner of them the top of the highest crown dome over it, a corner no crown reaches the mean of
+its neighbours', every corner a metre over the ground at the least (a dome's foot is the ground
+at its tree, and the corner of a crown on a slope can lie higher: 25 corners of the 81,536 did
+before this floor), in the paint `bo_shell` (44 53 30, the first build's palette's last colour
+before `unseen`). Measured: 463 blocks in 55 tiles, 65,173 bytes packed; by wood, against W13
+5.2's table: wood.04 1,950 trees, 3,465 cells, 1,196 outline edges, 13.5 m (its table's); wood.05
+2,138, 4,004, 1,168, 14.0 m (its table's); wood.06 2,151, 4,043, 1,186, 13.9 m (2,150, 4,042,
+1,188); wood.07 2,902, 5,201, 1,814, 13.5 m (2,902, 5,200, 1,818); wood.08 2,040, 3,671, 990,
+13.7 m (2,040, 3,673, 986): the differences are two trees and the reference's places rounded to
+the centimetre. The pair's three woods' shells (W13 5.2: their placeholder pines, 44 68 48) are not
+written yet: in the first build they would be new sections of the pair's tiles, and they
+wait for the package of the pair's corrected tables. The
+client does not draw the shells yet: its drawing's package.
+
+**The dressing (2026-12-26, package K4; study W14's table).** `dressing.csv` row for row: an
+instance of its scenery model at its place, yaw and scale, its foot at the row's height (71
+instances of 17 models, listed after the trees' in the order of their first row). What a row
+replaces is no longer drawn. The 14 props it names (ten benches, four shrines' bowls) go from
+the places, with their colliders. Of the 39 solids of `boxes.csv` it names, 38 go; the
+Narrows' shut gate, a closing barrier, stays as its four leaves' collider, painted `unseen`
+(the barrier's rule is the generator's floor whatever is drawn over it, so the box may stand
+unseen over the leaves' 144 units). A thing stops a body by its model's boxes that are not
+shadow only, scaled and turned, solids painted `unseen` (clip where the box is), as a prop's
+colliders, reaching 32 units under the lowest ground under them where it stands on the
+ground: 47 boxes; a seat, a trough, the bees and the tripod have none (the designer's rows: a
+body walks over a seat). Near a closing barrier their tops count in the barrier's rule as
+the solids' do (nothing more is raised). The four shrines' flames and lights move to their
+candles' wicks and the two beacons' to their baskets' tops, each light 16 units over its flame
+as before. The format did not change for it: a collider that is not drawn was already a solid
+painted `unseen` (15). **The check** (`land check` on the first build; `--scenery` the table):
+every instance that is not a tree's, by its model's footprint (its boxes that stop a body,
+else its boxes, else its bounds) sampled every 0.25 m as the designer's `dressingcheck.mjs`
+samples it, against the drawn solids (drawn in by 2 units: what touches is not inside), the
+valley's ways (nothing within a way's half width, nothing but ground cover on its formation),
+the water (over the ground by more than 5 cm) and every other thing (instances, a tree by its
+trunk's box, props; drawn in by 3 units, within 6 units and overlapping by a unit in height);
+let off as that check lets off by design: the wheel and the sluice in the race, the reeds at
+the water's edge, a gate's leaves on their way, the pot over its fire, a well's kerb under
+its roof. Measured on the first build: the 71 things, none at fault, in the check's 9.6 s;
+planted (a test), a boulder in the mill's house, one on a way, one in the mill pond and a
+second shrine on the first are each found. Rejected: every replaced box kept as an unseen
+collider (the cut blocks stand 0.5 m off their boxes, the crane's post is 20 units where its
+box was 32: a body should meet the thing); a collider from a row's box where its model has
+none (a seat a body walks over).
+
+**The strewn things (2026-12-26, package K4; W14's rules).** `dressing-rules.toml` is the
+valley's `[dressing]` (read beside `params.toml`, a key of both refused): rocks on the slopes,
+in the woods and on the meadows, the ground cover of the meadows, the woods, the banks and the
+verges, haystacks in the fields, every rule as the designer's `dressing14.mjs` runs it on the
+trees' draw (`land/valley/strewn.rs`), and vines in rows up every third terrace; what the rules
+say in words (3 m off a solid, 4 m off a piece, 2 m off a placed thing and the water, a way's
+formation and 3 m, the vines' spacing) is a constant beside the rule, named so, and the vines'
+words are held to (a change in them is refused). A thing's foot is the lowest ground under its
+model's bounds (a rock sinks into a slope's high side, as a trunk); a rock's or a haystack's
+boxes that stop a body are unseen solids as the placed things' are (724), and near a closing
+barrier their tops count in the barrier's rule (nothing more is raised). Then the land's own
+facts, in the order of what stands (rocks, haystacks, vines) before the ground cover: a thing
+whose footprint meets one kept before it, stands in a weir's sill (the sills are not in the
+designer's table, so nothing keeps 3 m off them) or in the water as the land holds it (its
+contours, where the rules ask the nodes) is left out, by the check's own tests, so that the
+land passes the check. **A strewn thing's reach** (14): the ground cover within 60 m, what
+stands within 400 m, the distances the designer's renderer drew them to in W14's pictures;
+until the client honours `near`, it draws every model without a crown to its crown band's end
+(2.4 km). Measured: with the designer's trees (40 a hectare) and no sills the rules draw
+29,006 things, the table's count, four of them other things than the table's (each traced:
+two of the woods' cover 0.3 and 1.2 mm past the rule's 2.2375 m from a tree and a rock of the
+woods 2.2 mm inside its 2.5 m, the designer having measured from trees rounded to the
+centimetre; a rock of the slopes on a cell 19.97 degrees steep, under the rule's 20, the
+designer's ground there differing). On the land (150 a hectare) they draw 28,390, 616 fewer: the
+woods' cover and rocks 588, kept off the understorey's feet, 27 vines and the one rock of the
+slopes; 68 are left out
+by the land's facts (38 met by a thing before them, 25 in a sill, 5 in the water): 28,322
+strewn things, 61,895 instances in the valley of the 65,536 a zone may place by rule. The
+check (above) finds none of them at fault. **The frame** of the meadow view V06 on the
+integrated GPU (Radeon of the Ryzen 9 9950X, `WGPU_POWER_PREF=low`, 1920 by 1080, 299
+frames of the headless bench turning 20 degrees a second, the client not honouring `near`;
+load 12 to 18): 12.1 and 12.4 ms at the median before the strewn things, 17.6 and 17.6 ms
+after, turn about; 9.1 million triangles a frame before, 14.9 million after. Rejected: the
+rules' 3 m about the sills (half the banks' reeds go); the rocks kept as the designer had them
+and the cover over them dropped by the check alone (the land would fail it). Since 2026-12-26
+(package G9) the meadows', the woods' and the verges' ground cover is no rule here (section 8,
+"Ground cover grown round the eye": the client grows it); the rules left draw 4,265 things
+with the designer's trees, the table's 4,267 less the two rocks above.
+
+**The buildings (2026-12-26, package K4; the houses' table, the orchestrator's decision of that
+day).** `buildings.csv` row for row, its columns `dressing.csv`'s but for `hides`: each
+building an instance of its model at its place, yaw and scale (its foot the row's height: the
+floor less the model's plinth), drawn within 256 m (`near`, `dressing::BUILDING_REACH_M`) or the reach its row names (`reach_m`, the orchestrator's decision of 2026-12-26: the bell tower, 43 m, stands as its model from across the valley at 1,200 m; rejected: one reach for all, which would draw a house's model to 1.2 km); the
+boxes it hides stay as they were, the building's collider with their paints and the barrier's
+rule where they close the valley, each drawn only beyond 256 m (`away`, 14): a building is its
+model near and its box far. A model has no collider of its own. A row whose model the pack does
+not have yet is left out and said; a part it hides that `boxes.csv` does not have is refused
+with a sentence. The check judges a
+building by its boxes (a thing beside a cottage is judged against the cottage's box, drawn
+far), not by its model's bounds. Measured on the first build: 24 buildings (eight cottages,
+the two farms' houses, byres and barns, the mill's house, the porter's lodge, the monastery's
+gatehouse, the two watch towers, the Dungeon's front, the mill bridge, the Training Yard's butt
+and crates, the street's arch), 40 boxes drawn only far; the check green. Until the client
+honours `away` and `near` a box is drawn near as well, over its model (the upper farm's
+yard shows the byre's pale box walls over the model's stone), which the orchestrator accepted
+for a merge.
+
+**Places.** The valley's 375 but one: the goal `to:lake_country`, 8 m beyond the shut Narrows in
+a zone the first build does not have, waits for the package that builds Lake Country. A rest
+place's spawn whose body meets a solid as the land is built (six by the campfires' benches;
+two since the dressing's seats took the benches' places, 2026-12-26) moves out along its ray
+to the first clear place (`[rest_places] spawns`'s rule). Their names
+are rows of `assets/words/en.toml` (14 places, four people, the gates' two refusals); the
+Captain's row waits for his creature's.
+**Goals within reach of what they point at** (2026-12-27, package G8; the orchestrator's finding:
+a newcomer who walked to the rack's marker was lent nothing). A goal of the start stands within
+reach of its thing, on the side a walker comes from, as the Town's did: `rack` 64 units south of
+the `gm_rack` (was 144; a rack lends within 120), `arrival` 64 south of the nearest dummy (was
+128), `to:dungeon` 64 south of the `gm_travel` (was 176; its prompt reaches 96), `market` 96 west
+of the grid's first tile, before its counter (was 226 from every tile; a stall sells within 120),
+`smith` inside the smithy's open front, 100 from the `gm_forge` and 107 from the smith (was 303
+from the forge; the forge works within 120, the smith speaks within 160). `rite` stands 48 from
+the altar and keeps its place. The first, lake and country pins move.
+
+**Posts the content cannot stand yet** (2026-12-26, found by the music's seat: `gm-server`
+refused the first build): a post (`people.csv`, a `gm_creature` place) whose creature
+`assets/content/creatures.toml` does not have is left out of the land and said (the miller, the
+farmer, the porter, the two watchmen, the Captain: six of 23), so that a zone always runs on it;
+`land check` holds every post to the content. Who stands where, and as what, is the valley's
+design to come; the content is not touched for it. The first build's pin 0xeefabed31c1fe397.
+
+**The check** (`land check`) knows the first build by its zones and reads the valley's inputs
+beside the pair's: its counts, and its open gateways (from `boxes.csv`: the West Pass's) where
+a body crosses from one zone into another by design, as through the North Gate's piece (within
+40 m of the gateway, the three seconds a shot walks on; 45 m since the shots run at
+379 u/s). Measured (release, load 17 to 32):
+it passes in 7.6 s; 2,567,761 triangles reached in the three zones, none outside them but the
+tunnel's notch (62) and by the zones' lines (50); 234 of 234 places where a body walks, the same
+from the valley's first spawns; 1,504 sides of 640 solids close a zone, 37,724 shots at 64
+ticks a second and 36,268 at 20, none out of the land, none into another zone away from a gate.
+Planted faults are found: the Narrows' shut block taken away (64 triangles of Lake Country
+reached), a West Pass stretch 130 m from its gateway lowered to 40 u (99 of 320 shots over it).
+The designer's own check on the tables in the first build's world (`barrier13.mjs A`): no
+closing barrier under the rule, no running jump at 320 u/s landing on one (at 600, one West
+Pass stretch), every grille 32 u or more under its bed.
+
+**The walk** (a test): the loop through the valley (`walk-loop-valley.csv`, the West Pass to
+8 m before the shut Narrows) with gm-core's own movement on the land read back from its
+files: 1,927 m in 192.8 s at 64 and at 20 ticks a second, its slowest half second 318 and
+317 u/s, never more than 0.5 m off its line, never in anything, no fall.
+
+**The bridges' decks** (2026-12-26, package K4; the designer's finding: at the mill bridge's
+west end the ground stood up through the deck's middle and the road met the deck about half a
+metre low). Last of the valley's rules (`ground.rs` `decks`): every node of the valley under a
+deck of `boxes.csv` (a row whose `walk` is `deck`), or beside it within a cell, is kept a
+quarter metre under its walked top, inside its slab; every node within a cell beyond either
+end, as wide, is at the walked top, so that the way meets the deck level. `land check` refuses
+ground above a deck (sampled every half metre over its footprint). Before the cure it found the
+mill bridge's ground 5.7 units above its deck at its east end (the way's profile there is
+higher than the deck); after it the highest ground under the mill bridge is 3.6 units under its
+top and under the footbridge 2.1; the waters are walked out of as before.
+
+**Three views re-placed** (2026-12-26, package K4; W14 4's finding that they no longer showed
+their subject). `views.csv` takes the designer's eyes for V14 (the mill and its wheel, now from
+the race's east bank, 22 m), V20 (the old quarry, now from the pit's mouth, 60 m) and V26 (the
+shrine on the abbey path, 25 m off with the eye 2.7 m over the ground, over the crest that hid
+it): the one hand edit of that table, a table read by people, not by the generator.
+
+**The tables set right by what was seen** (2026-12-26, package G6; the valley looked at as a
+whole that night, a list kept outside the repository, its items 8, 15 and 16). The wayside
+shrine stood 60 m east of the abbey path once the path had moved: the shrine, its pillar and
+roof, its bowl, candle and light, its rest place R5 with its nine spawns and the signpost S5
+move 55 m north-west to the path's east side, the shrine 5 m off the line with its niche to the
+way (yaw 147.7), the post 4 m off it (`dressing.csv`, `boxes.csv`, `entities.map.txt`,
+`spawns.csv`, `signposts.csv`; `[rest_places] r5` records it); V26's eye stands on the path 21 m
+below it. The herb garden's wall stood 1.6 to 1.9 m over the land's ground at its stretches'
+middles and hid the beds from the gate: each of its 70 stretches' top is now 1.0 m over the
+ground at its middle, a wall a body's eye sees over. The tree before the mill in V14 is the
+growth's, which keeps 4 m (the stream's trees) or 8 m off a solid of `boxes.csv`; no row of the
+tables keeps a building's front clear, so V14's eye moves 9 m along the race's bank (17 m from
+the wheel, facing it) and a keep-off by a building's door side is left to the generator.
+Rejected: a solid added before the mill only to push the trees off. The strewn cover gives one
+grass tuft more where the shrine stood (12,079); the pin moves.
+
+**The monastery's slope and the Old Quarry** (2026-12-26, package G6; the same list's items 4
+and 12). The 750 m from the mill to the gate were open meadow. The woods' outlines are the
+pair's curves (not this table's), so the slope grows by `[scatter] single`, the Green's oak's
+rule: 74 oaks, an avenue every 32 m up the abbey path's last climb (from s 700, 11 m either
+side of its line, clear of the keep's 6 m off the formation) and two groves of a 22 by 20 m
+lattice on the slope below the precinct's south wall, either side of the forecourt and left
+out of the Green's sight of the gate and the church. From the Green they are the dark band
+the tower stands pale over; V07's eye keeps its place (the tower shows from it since the
+tower's model). The quarry's works stood on meadow 100 m south-east of the pit as the land
+cuts it (the floor at 267.0 m is cut only where the land stood higher: an oval 156 by 144 m
+north-west of the drawn mouth, rimmed by low faces and the two benches). The six cut blocks,
+the three placed spoil heaps, the shelter, the cart and the tool rack move 90 m west and 150 m
+north onto that floor (`dressing.csv`, `boxes.csv`, `entities.map.txt`), and 12 boulders
+(`dressing.csv`, at its end, scaled 0.6 to 1) lie 3 m out from the faces' toes. V20's eye
+stands on the floor's south part looking north up the benches. Rejected: the floor lowered to
+the mouth's grade (W10 2.8 says "open to the south at grade"; with the floor at W5's 267.0
+the mouth lies 8 m under it): it moves the ground, the reference's check heights and the
+cutting, and is the generator's and the designer's question together. Measured on the first
+build: oak 3,408 instances (3,333), boulder 79 (67), the colliders 37,921 (37,834), the
+meadows' cover grass_tall 5,377, grass_tuft 12,081, flowers 5,304; the table's trees at 40 a
+hectare 75 single oaks and 166 meadow oaks (one meadow oak more where the shelter stood);
+`dressing.csv` 83 rows; the pin moves again.
+
+**Views re-placed by what they showed** (2026-12-26, package G6; the list's item 14).
+`views.csv` takes new eyes for V18 (the terraces seen along their walls from their south-east
+end, the monastery at their far end), V19 (between the orchard's first two rows, along them),
+V20 (above), V30 (25 m outside the north wood's nearest edge, which stood 172 m off) and V32
+(above the terraces looking south-west over the valley: the ridge over the east wood has no
+ground a body stands on, and a body started there falls 47 m into the wood; renamed). V07
+keeps its eye: the tower shows from it since its model. V33 and V34 keep theirs: by the ground
+the City's Bell Tower stands whole over the horizon from both (80 m of 80), and what hides it
+at 2.9 and 3.4 km is the air's fog, not the eye.
+
+**The fighting places dressed** (2026-12-27, package G11; W6 4.2, 4.3 and its asks A9, A10; the
+places looked at that morning, a list kept outside the repository). Before it nothing of either
+camp showed from its path's end, a tent stood on Orchard Wood's way in, Ridge Wood's shelf read as
+a grassed mound, and of the Spring's floor within the Captain's leash 3% lay behind a rock.
+`dressing.csv` (83 rows, now 131) and five flames with their lights (`entities.map.txt`, each over
+its brazier's bowl, the light 16 units over the flame) dress them; no post, goal, spawn or rest
+place moved, and every solid thing stands 2 m or more off every post and off each camp's way in.
+- *The camps*: a standard of the Warden's people (`war_banner`, a scenery model of its own, CONTENT.md
+  14) either side of each way in with an iron brazier inside each, one behind Orchard Wood's leader
+  and one on Ridge Wood's shelf, and one at 1.5 times its size on the open ground 6 m short of the
+  wood beside each path's end; the tents' doors turned to their fires, Orchard Wood's first moved 11
+  m off the line from its goal to its leader (its boxes with it); two more seats a fire, the stores
+  (barrels, crates), an anvil. Ridge Wood's shelf: 13 crags at 0.78 at its faces' feet, square to
+  them so that their colliders stand apart, their tops under the lip (the posts shoot over it), its
+  south-east corner left as the slope the walk to the ramp passes, and a brazier and stores on it.
+- *The Spring*: its five boulders larger (1.2 to 1.35, one a crag), four more rocks 15 to 22 m from
+  the Captain on the mouth's side, four at the pool's rim out of the water. Measured (a sight trace
+  from 60 units over his feet to a walker's middle, 28 over its own, through the rocks' colliders,
+  floor points every 2 m within 28 m): 13% behind a rock (3% before), none within 14 m of him; on
+  the line from the mouth a walker is hidden from 16 m out and seen inside it.
+- Rejected: a black cloth (from 100 m it vanished against the trunks; rust carries against the
+  greens, LOOK.md 15.7); the path-end standards inside the wood's edge (the same); a clearing widened
+  so that a camp shows from its path's end (the clearings are the generator's constants, and the
+  woods close by design, W13: 6 to 11% of level sight lines open at 60 m). `land check` on the first
+  build, the lake and the country finds none of the 4,153 things of the dressing at fault. The
+  tables' counts move: two broadleaves of Orchard Wood more where the moved tent's box kept them
+  off (`trees.csv`), one reed fewer at the pool's rim (`dressing-strewn.csv`: the rules draw 4,264
+  with the designer's trees); the counts and the first, lake and country pins move, the pair's not.
+
+**The watch posts' walls on the mountain** (2026-12-27, package G11; the list's items 5 and 17).
+The gates' leaves are the monastery's `gate_leaf` (two side by side a leaf), standing open into
+the valley at the West Pass and, when the Narrows open, there; their boxes are gone and the
+models stop a body: item 17 holds no more. Where both walls climb the mountain their level
+stretches stepped 2 to 3 m at a time, seen from the whole road (item 5). A stretch's top is the
+barrier's rule (96 u over the walkable ground within 12 m, over every running jump), 13 to 20 m
+over its middle on the Narrows' 30 to 35 degree climb: no table can bury it on ground a body
+walks. So `boxes.csv` gives each stretch on ground of 15 to 46 degrees in four pieces (76
+stretches, 228 rows more), each piece as high over its own ground as the stretch stood over its
+uphill end, and the generator lifts any piece under the rule (212 were): the wall rises in steps
+of 0.6 to 0.9 m. On the unwalkable faces at the walls' ends (over 46 degrees, past the mover's
+0.7 normal) a crag on every other stretch replaces two of them, which stay as unseen colliders (14
+stretches, 8 crags). The beacons stand at 1.4 (their baskets 1.6 m over the merlons), their flames
+on the baskets' tops. Measured on the first build: 536 closing solids; 43,766 and 42,198 shots
+from reached ground, none out of the land or deep into another zone (the same as before), the
+flood's reach unchanged; on the lake and the country the same. Rejected: rock drawn over the
+walkable climbs with the stretches unseen under it (a body would walk into the rock before it met
+the wall); a top that follows the slope in one solid (the generator's: a wall stretch with a
+sloped top is the ask to its coder). The counts and the three pins move.
+
+**Five views more** (2026-12-27, package G11; the views taken again on the tree that holds the
+dressing, a table of what each promises and shows kept outside the repository). No view showed a
+camp, Ridge Wood's shelf or the Captain's ground near: `views.csv` adds V38 (Orchard Wood's camp from
+its way in, 20 m), V39 (Ridge Wood's shelf from where the way in arrives, 25 m), V40 (the Captain's
+ground from the hollow's south-west edge, 30 m), V41 and V42 (each camp's standard where its path meets
+the wood, 100 m). Of the 42, 20 show what they promise, 19 partly, 3 not; of those 22, twelve are an
+eye of this table's to re-place, seven the client's drawing (the air over the far valley, the fall,
+the grown cover over a fire, the tower beyond the horizon), one the generator's (the quarry's pit),
+two the first build's by design (the Narrows shut, Lake Country bare).
+
+**The Yard dressed as a place people train** (2026-12-27, package G12; the first minute looked at
+from the arrival, a list kept outside the repository). From the arrival nothing stood nearer than
+60 m, and the rack had no model: its `gm_rack` lent, but a newcomer sent to it saw bare earth.
+`dressing.csv` (119 rows more), the masters' shelter (`buildings.csv`, its walls and roof in
+`boxes.csv`) and eight fires with their lights (`entities.map.txt`, each over its brazier's bowl or
+at its torch's cup) dress it; no post, goal, spawn, rest place or signpost moved, and nothing stands
+within 6 m of the line from the arrival to the arch.
+- *The rack and the range*: `rack_long` 1.1 m behind the rack's mark with a `weapon_stand` at each
+  end, the weapons to the south (the Town's); a `hay_target` 2.5 m behind each of the range's dummies;
+  a rail of 17 `fence` lengths on the lane's west side from 5 m past the shooters' line to the butt.
+- *Its walls*: benches, a trough, water, stores and small straw ricks along them, out of the line
+  from the arrival to the first dummy; a brazier either side inside the Gateway and inside the north
+  gap.
+- *The rings*: a rail round each at 11 m (the sand reaches 10), open to the north gap and to the
+  arch, the middle one open where the street runs through it; benches outside the north wall; the
+  masters' shelter (the pack's `quarry_shelter`, its door to the rings) between the wall and the
+  west ring.
+- *The arch*: a `banner_yard` on each pier's outer face (broadside to the Yard and the Green), a torch
+  on each pier's south and north faces.
+- *The arrival framed* (the same day, judged on V01's picture: what stood in its near third was 30 to
+  70 px high, the Yard read as a plain; 19 rows, six of them moved from the Yard's): within 10 to
+  18 m of the arrival a lamp post either side (280 and 303 px high in V01), a stack of crates two
+  high on the left and a loaded cart on the right (about 150 and 140 px), then a lesser group at 20
+  to 31 m either side (stores stacked two high; a
+  bench, water and straw), all 3 m off the lines from the arrival to the first dummy and to the rack,
+  6 m off the line to the arch and 3 m off the arrival's spawns. The first dummy stands 18 degrees
+  inside V01's left edge, so on that side only a thin thing (the lamp) fits within 12 m.
+- Rejected: weapon racks along the walls (a dressing row is no `gm_prop`, so it would not lend:
+  a rack that answers nobody was the fault cured on 2026-12-25); banners on the Yard's wall (a
+  `banner_yard` is 2.4 m tall, the wall 1.5). `land check` on the first build, the lake and the
+  country finds none of the 4,517 things of the dressing at fault; the counts and the first, lake
+  and country pins move, the pair's not.
+
+**The Green dressed as a place people trade and live in** (2026-12-27, package G12, the same look).
+From each of its four sides five things stood nearer than 60 m: the well, its roof, two benches and
+the signpost. `dressing.csv` (97 rows more) and two oaks (`[scatter] single`, as the Green's own)
+dress it; no goal, spawn, rest place, signpost or post moved, every solid stands 2 m past a way's
+formation, and the market's eight tiles stay bare (the game draws a stall where a keeper stands).
+- *The well*: a bucket at its kerb, a trough and bucket 9 m off (outside the rest place's spawns), a
+  lantern post at each of its square's north corners (unlit: no light without a fire).
+- *The Green*: a bench and a log under the oak, facing the well; a cart and its load on the east edge
+  before the market; a hedge (bushes, flowering ones between) along its south edge either side of the
+  street, a gap each side; a fence along the road from the West Pass where it comes to the Green.
+- *The smithy's front* (the shed is a piece with its anvil, bench and trough inside): an anvil on its
+  log and a quench trough out before it, north of the smith's way in; coal in barrels and sacks south
+  of it; a woodpile of five logs in two courses against its north wall.
+- *The market's edge*: a cart and goods on its south edge, stores at its east end and behind its
+  second row, a lantern post at each corner on the Green's side.
+- Rejected: stalls or an awning at the market (a stall drawn where no keeper stands; nothing of the
+  pack reads as an awning). `land check` on the three lands finds none of the 4,571 things at fault;
+  the two oaks stand (`trees.csv`: 77 single trees), one meadow rock fewer where a thing stands
+  (`dressing-strewn.csv`: the rules draw 4,263 with the designer's trees); the counts and the first,
+  lake and country pins move, the pair's not.
+
+**The mountains round the valley (2026-12-27, package G13).** The walls beyond the mountain
+line on the north and the east (outside every zone) were one curtain under one smooth ramp of
+a crest: along the ring, two summits in 5.2 km. The valley's last rule (`ground.rs`
+`mountains`; its numbers are `[mountains]` of `params.toml`) shapes them, on the nodes
+outside every zone whose nearest point of `edge.mountains` lies between the corner with Lake
+Country (`border.mv_lc`'s east end) and the corner with Quarry Hills (`border.qh_mv`'s north
+end), growing from nothing over 300 m inside either end: the neighbours' mountains and every
+zone's line keep their heights.
+- *What a body may come to is kept*, by the rule's own reckoning: every node of a zone, every
+  node another rule wrote (the Spring's shelf, the hollow fill), every node a flood from them
+  reaches over cells gentler than 55 degrees (the mover stands on 45.6 at most); the shape is
+  nothing within 12 m of them and grows to its full over the next 60 m. A test holds it to the
+  land check's own flood: on the first build without `[mountains]`, every node of a cell the
+  flood reaches and two nodes round it keep their quarter units, and the flood reaches the
+  same 1,301,174 cells (`nothing_a_body_walks_on_moves_with_the_mountains`; a moved node of
+  the Yard is found).
+- *The skyline*: the land's integer noise at each node (`ValueNoise`, a seed of its own,
+  periods of 360 and 180 m) made into ridges where it crosses nothing, their tops rounded,
+  and broad saddles between, moves the ground by up to 90 m either way: nothing on the face
+  under 550 m, all of it from 950 m. Along the ring's skyline (the highest ground within 600 m
+  beyond the line) eight peaks 375 to 700 m apart, most 100 to 200 m over their saddles (two
+  before).
+- Measured on the first build: 279,668 nodes of the ring looked at, 263,187 moved, by up to
+  90 m, none kept. 4,356 cells of the ring's box became gentler than the mover's floor (ledges
+  on the ridges behind the crest), and a flood from the zones' ground over such cells reaches
+  no node more than before. `land check` on the first build, the lake and the country: no
+  fault, the same triangles reached, the same 43,766 and 42,198 shots on the first build, the
+  1,482 tiles meet. The land's tiles: the first build 38,128 bytes more packed (the bare
+  land's 3,078,890 to 3,113,428, the pair's 2,908,670 to 2,912,260), the country 38,418 more
+  (7,730,337 to 7,768,755), raw the same; the client holds the same vertices (17,671,216 bytes
+  about the Gateway).
+- Rejected: the noise in a frame along the line (fans of stripes beyond its bends); ridges
+  with knife tops (the far ring's coarse cells drew them as teeth on the skyline). The first,
+  lake and country pins move.
+- *The faces' relief* (the same day, second part): on the skyline's ground, a buttress and
+  its gully across the fall line every 200 m (warped by the noise drawn out three times down
+  the face, so 100 to 300 m apart): a rounded buttress up to 80 m proud, a gully as deep with
+  a V floor, the depth varied by 30 %; counted along x on the faces that look north or south
+  and along y on those that look east or west, mixed by the bearing, so a gully runs down the
+  fall line. It grows over the first 350 m of height over the foot (the nearest kept ground,
+  blurred over 64 m), so that a gully's floor keeps at least two thirds of the face's slope:
+  no gully is a way up. It fades to nothing where the face rolls over into the crest (the
+  slope from 52 down to 32 degrees) and from 260 to 380 m beyond the line (the ridges behind
+  the crest keep their skyline). Measured on the first build: 275,319 nodes of the sheet moved,
+  none kept, the flood the same; 6,211 cells of the ring's box gentler than the mover's floor
+  (snow-holding gully floors and ledges), none reached from a zone's ground; two tiles of the
+  east wall's face to half units (37 on the first build). `land check` on the three builds: no
+  fault, the same reach and shots. The tiles over the base: the first build 59,799 bytes more
+  packed (the bare land's 3,124,829, the pair's 2,922,530), the country 60,092 more
+  (7,790,429, 0.8 %), raw the same. Two check heights on the east wall's face, 16 and 20 m
+  beyond the hollow fill under it, are the land's now (the test's comment lists them).
+- Rejected for the relief: the noise of the skyline turned into knife gullies (on the
+  plateau's ridges it drew creases, on the face nothing the far ring's 64 m normals keep);
+  plain value noise across the fall line (runs of one sign a kilometre long); a frame along
+  the line smoothed (its nearest point sticks at each bend's vertex: stripes); the relief
+  faded in by the distance from the foot (the faces are 250 to 320 m deep and 700 m high: a
+  fade by distance left their middles at half).
+- *Not done: a foot of talus cones* (the brief's third part). The cones would stand on the
+  valley's own ground at the walls' feet, where the woods, the Spring and the camps are: the
+  valley's kinds would have to wear `bo_scree` on them (`kinds.rs`), its trees thin on them
+  and the reference's tables of trees and strewn things change (`trees.csv`,
+  `dressing-strewn.csv`), and the check heights of the Spring's and the eastern fill's
+  transects move on ground a body walks on. Each is another seat's file or a rule this
+  package keeps.
+
+**Eleven views re-placed** (2026-12-27, package G12; the 42 taken again on the tree that holds the
+heart's dressing, the valley's fog at 0.000007, a table kept outside the repository). Of G11's twelve
+eyes to move, `views.csv` takes new ones for V02 (the Yard from its north-west corner: from the
+north-east the butt filled the frame), V05 (the market from the Green's east edge, 32 m: the Green's
+oak filled the old eye's third), V08 (47 m from the gate), V11 (6 m into the garth from the pier it
+stood against), V12 (the herb garden from its south-west corner, the fishpond on the right and the
+church beyond), V15 (the mill bridge from the bridge path, the mill beyond, 47 m), V16 and V17 (the
+farms from beside their paths at 60 and 55 m), V22 and V24 (the watch posts from their roads at 70
+m), V29 (the Spring from its path, 82 m); V07 keeps its eye, from which the tower now shows pale at
+1.5 km in the thinner air. A body starts on the ground (a raised start falls to it), so every eye is
+a walker's. Of the 42, 32 show what they promise, 8 partly and 2 not; the partly and the not are the
+client's drawing (the air over the monastery at 600 to 900 m in V18, V26 and V37, which the thinner
+fog did not cure; the forge's fire by day, the grown cover over a fire, the fall, the horizon), the
+generator's quarry pit, and the first build's shut Narrows and bare Lake Country.
+
+**The Yard's ground worn by use (2026-12-27, package G14).** The Training Yard was 106 by
+84 m of one packed earth: two thirds of the arrival's first frame one dirt. The heart's
+packed earth (`bo_yard`: the Yard, the rings' ground, the smith's plot, the banks) takes two
+kinds more by a rule of `kinds.rs` (its numbers `[yard]` of `params.toml`), decided at each
+cell's middle (a cell is 4 m):
+- *Hard-trodden earth* (`bo_trodden`) within a half width of lines drawn from what the
+  tables say happens there: the heart street from 6 m outside the Gateway's middle through it
+  to the arch's (one or two cells across, its middle wandering by the land's noise so that it
+  jogs between columns); from the first spawns to the rack's goal, the range's goal and up the
+  range's lane to its farthest dummy; from the first spawns to the arrival's goal (the
+  dummies' ground); from the north gap to each side ring and on to the arch (the rails'
+  openings). And within 5 m of the point 2.5 m before each dummy, of the rack's and the
+  range's goals, and within 13 m of each ring's middle round its sand (the rails at 11 m).
+- *Thin worn turf* (`bo_yardturf`) inside the walls (the Yard's stretches in `boxes.csv`)
+  where dx dy / (dx + dy) is under 6 m and the noise (dx, dy to the nearer wall either way):
+  one or two cells along a wall, three or four deep in a corner; broken within 10 m of a gap
+  in the walls and within 2 m of a box or a thing of the dressing standing in the Yard (not
+  the weeds along the wall's foot, which it joins).
+- *What a body does is the same*: kinds only, so no height, solid, goal, spawn or post moves
+  (the walked-ground test above holds), and neither kind is a road's (`ROAD_KINDS`): the ways
+  of minds and bots cost on them what they cost on the yard. Rejected: the trodden line a
+  road's kind (the street's line to the arch would be right, a ring's floor and the ground
+  before a dummy wrong, and the costs of the ways would move). The street's two short pieces
+  between the level areas (north of the Yard's gap, south of the arch) stay its road.
+- Measured on the first build: of the valley's 1,190 cells of packed earth, 171 trodden, 101
+  turf, 918 the yard's; `land check` on the three builds: no fault, everything it reports the
+  same but the bytes; the tiles' packed bytes 174 more on the first build (7,402,102 to
+  7,402,276), 185 on the lake, 174 on the country, raw the same. The first, lake and country
+  pins move, the pair's not. Not done: the mill's yard and the smith's plot (their lines
+  from a door to a gate are a rule more each).
+
+**The west wall joins the mountains' rule (2026-12-27, package G14, second part).** The
+west wall's valley face is the valley's own ground (zone `mv`) between its border with
+Quarry Hills and its floor, so the ring's rule, which moves only nodes outside every zone,
+left it a smooth curtain. `[mountains] west` gives it the relief (not the skyline). Measured
+first: the crest lies on the border in the north (600 to 640 m) and up to 70 m inside the
+valley in the south (430 to 500 m), and where the face is steeper than the keep it is only 40
+to 80 m across, a tenth of the ring's faces.
+- *What moves*: the valley's nodes within 300 m of `border.qh_mv`, between its ends (growing
+  over 300 m inside either), none within 8 m of the border (the crest where it lies there,
+  and the seam with Quarry Hills' ground: no node of another zone moves), the relief growing
+  over the next 40 m. The keep is the ring's (its seeds the zones' nodes but the face's,
+  what another rule wrote, and the face's nodes within 12 m of a solid: the West Pass's walls
+  run on into the steep ground), with a margin of 18 m and a fade of 12 (at 12 m the land
+  check's flood came within three nodes of moved ground at the face's foot), and no growth by
+  height over the foot (the nearest kept ground is as often the crest as the floor).
+- *Its kinds, trees and strewn things stay*: a node of the face moves only where every cell
+  it touches stays steeper than 45 degrees before and after; a node that would make one
+  gentler goes back, until none does. Without it the face's new gentler cells took a tree
+  and four rocks more (the counts of designer 1's tables would have moved).
+- Measured on the first build: 52,891 nodes of the face looked at, 7,791 moved, by up to
+  68 m; `land check` on the three builds reports what it reported but the bytes; the tiles'
+  packed bytes 4,763 more on the first build (7,402,276 to 7,407,039), 4,775 on the lake,
+  4,779 on the country, raw the same. Eight check heights on the face (1,660 to 1,740 m
+  east, where no body walks) are the land's (the test's comment). The first, lake and
+  country pins move.
+- *Review RV10* (the same day): the walked-ground test keeps three nodes round a reached
+  cell (the rule's 12 m; two before), and the same comparison on the country is an ignored
+  test beside it (run: 3,638,711 cells reached, no kept node moved, no node of another
+  zone, the flood the same). The skyline and the relief add: the rule moves the ground by up
+  to 151.9 m up and 160.3 m down, not the 90 and 80 m of each part said above. The relief's
+  two fades (30 m from the kept ground, 120 m to its reach) are numbers of `[mountains]
+  relief` now.
+
+**The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
+pieces whose maps are built; a piece's map that changes moves it, and the package that changes
+it takes the pin again. Built twice from two places, the same bytes.
+
+**Measured** (release, load 32, 2026-12-25 03:00; the shells came after, 65,173 bytes more,
+and the fishpond's kerb step, 57 bytes fewer: 7,257,374 bytes, the pin 0x45ac7a5c868511ff):
+the build 4.1 s; 1,491 files, 7,192,258 bytes; 41,006 solids (3,905 drawn as themselves), 47,587 instances, 508 places. By zone (the
+tiles a node every 16 m of which lies in the zone, packed): Quarry Hills 167 tiles 1,050,320
+bytes, the City 146 tiles 396,477, Monastery Valley 134 tiles 1,441,485 (1,689,676 raw), the
+bare land 1,061 tiles 3,078,890. The valley's tiles are the pair's per tile twice over: its
+trees and their trunks are most of them. With the dressing's placed things (2026-12-26):
+41,005 solids (3,866 drawn as themselves), 47,658 instances, 494 places, 7,258,025 bytes, the
+pin 0x49d0d55d431a1c7e; with its strewn things too: 41,729 solids, 75,980 instances, 7,632,689
+bytes, the pin 0xddd4ad507222f30f; with the buildings and the decks: 76,004 instances,
+7,633,235 bytes, the pin 0x73058abdac12e831 (the pair's, with its raised gate,
+0x32c7d3f7ac3d53f3); with the church's light on top of them (2026-12-26, the pin taken on
+the tree that holds both): the pin 0x410f31e464f1f9d4.
+
+**Where the land differs from the tables** (each by the land as built): the six barriers the
+rule raises (above); the 96 weirs' sills (not in the table); the two spawns moved out of
+solids; the 38 solids and 14 props the dressing replaces; the goal beyond the Narrows left out; two trees by the tiles' half units and the
+reference's rounding; the understorey at 150 a hectare where the table carries 40; the four
+check heights and two fixed points of Lake Country (bare in the first build); the fishpond's 30
+nodes raised at its kerb (the reference cuts them 0.70 to 1.04 m lower).
+
+**The journey on land** (2026-12-26, package K9; study W6 1, 5, 7 and 8, its nine decisions
+taken as it recommends). The newcomer's first half hour played in the valley, beside today's
+Town, which keeps working on `main` untouched until the switch-over: the switch is which stack is
+started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the words).
+- **The stack** (`scripts/dev/land-stack.sh start --journey`, BUILDING.md). The first build is
+  served under the zone id the journey names, `town`, and under the map name `town`: a trial's
+  `map` is read against the zone's map name (the hub's `zones.rs`, the zone's own), and a land's
+  map name is its directory's, so the stack serves `target/land/town`, a link to the first
+  build. W6's D8 (keep the id `town`) taken for the map name too; rejected: a flag for a land's
+  map name (a second name for one directory, and the client finds a land by the name its zone
+  gives), and the trials' `map` changed (rows the Town plays by). The Dungeon and the Arena stand
+  beside it as map zones, started with play.sh's doors. A new character arrives at the
+  Gateway's eight `first` spawns; the valley's people are its places (22 creatures stand: the
+  masters, the dummies, the smith, the two camps; the Captain waits for his row); play.sh's
+  five sellers are stood on the Green's stall grid and keep their stalls there. On land a
+  keeper of a stall keeps it at the land's market nearest to where newcomers arrive (the
+  Green's, not the City's 3 km off); a land's other bots walk or wander, as before.
+- **The bots on land beside the bots in the Town** (2026-12-27, package K19). A stroller
+  (`--behaviour stroll`) on a land walks its legs by the land's tiles as the minds do (a place
+  picked near home is sought on the ground there), wary of the land's creature posts that fight,
+  within the Town's leash (420 units); a keeper of a stall walks to its tile by the same tiles.
+  `gm-bot --land DIR --market X,Y` names the market a keeper keeps its stall in: the stall grid
+  nearest that point, from its tile nearest it on (the Fine Goods seller in the City's Great
+  Market: `--market -15200,-11200`, its tile 15,15); without it the grid nearest where newcomers
+  arrive, as before. The tests' own court (`gm_bot::court`): a land of four by four tiles of
+  1,024 units carrying the valley's keys (the Gateway's first spawns, the Yard's dummies, rack and
+  four masters, the Green's well and rest place `r1`, the market's grid, the smith at his forge,
+  the altar, the Dungeon's door, four houses), so that a bot's, a zone's or a mind's test on land
+  runs without the first build; on the first build the same tests run ignored, with `GM_LAND`.
+  On the first build of 7db2c9fa: the newcomer's way from the Gateway to the Dungeon's door
+  1,383 m (77,557 nodes looked at) and to the altar 1,934 m (1,028,946), both within
+  `LONG_EXPANSIONS`; strollers from the walkers' four spots, Bojan's and two Gateway spawns walk
+  three minutes each, keep their leash and never come within 220 units of a master. Rejected: a
+  leash of its own for the land (the switch-over's spots keep the Town's "no master sees one"
+  2,380 units off), and a market named by a key (a stall grid has none; a point needs no new
+  field in the places' table).
+- **The gates' land form, and the offline crowd on land** (2026-12-27, packages K19 and K23).
+  `LAND=1` starts check-items, check-party, check-smithy, check-look, check-web and check-sound
+  on the first build as the zone `town` (`target/land/town`, built when missing); without it
+  every gate is the Town's, as before; `stage.sh journey` on a land stack takes
+  `journey-land.conf`. The offline client's crowd (`--crowd N`) stands on a land's ground where
+  the client stands on one, in front of `--crowd-at` or else the body's `--start` (a land's bare
+  map has no floor: the crowd drew nobody); headless, a body on land is lit by the sun and the
+  dome as in a window. Seen once at 1920x1080: 48 of 48 standing on the Green south of the
+  well. Rejected: the land's first spawn as the crowd's place (the Gateway, where the look
+  gate does not look).
+- **The bot plays the journey on land** (`gm-bot --behaviour journey|home|yard|test` in a zone
+  on a land). A newcomer reads the land's places as it reads a map's (its posts, goals and
+  `first` spawns) and walks the land's tiles as the minds do (at the land's cost of an edge,
+  roads at half), building its own tiles as a way asks for them. A goal farther than 2,048
+  units is walked along a long way planned once, toward a point ten nodes on: from the Yard to
+  the Dungeon's door 1,266 nodes, 926,506 expanded in 2.5 s (release), most of them inside the
+  Yard's walls, where a heuristic that must allow for roads at half the cost is weak. Rejected:
+  the far goal handed to the fighter's navigator (its search stops at 200,000 nodes; from inside
+  the Yard it gave up and the bot ran into the wall for ten minutes) and the coarse graph (every
+  tile of the land flooded first: minutes). Told where to go next (`--travel-to`), on land it
+  walks to that zone's `gm_travel` and asks within 40 units of its middle; on a map it asks
+  where it stands, as before. On land it walks to the rack itself: the valley's `rack` goal
+  stands 144 units from its `gm_rack`, beyond the 120 units a rack reaches (the Town's stands 64
+  off), so a player at the marker is not lent a weapon either: a fault of the valley's tables,
+  left to their package. Run on the journey's stack (release, load about 1): the first blow
+  4.5 s after the arrival, the Yard passed and booked, a sword lent at the rack, the walk from
+  the Yard to the door 40,305 units in 2 minutes 20 s, the travel into the Dungeon asked there.
+- **Where a character arrives on the land** (W6 5.1 and its E4). One that comes from a zone
+  behind a door (the hub's record of its place is that zone's: the join now carries the zone a
+  position of another zone belongs to, read from the claim, no change of the wire; the hub's
+  claim names it since 2026-12-27, HUB.md 3.2: until then it cleared it, and the arrival at the
+  door, tested in the zone alone, never came through a real hub) stands at
+  that door: the spawns keyed `from:<zone>` (the valley's nine `from:dungeon` in the quarry,
+  facing out), or for a zone whose id is a copy, `from:<its id to the first '-'>`; spread over
+  them as arrivals are; the zone's log says `how="door"` (the journey's gate, below: back from
+  the Dungeon 201 units from its door's middle, at a `from:dungeon` spawn). One with no place of its own here that
+  comes from no door (a character that played elsewhere, or whose place is no place to stand
+  and has no rest place near) arrives where newcomers do, at the land's `first` spawns, the
+  Gateway; until then it stood round the land's first spawn, which in the first build is the
+  pair's (Quarry Hills' West Pass). A zone told `--arrive-at` keeps its places; a body that
+  joins with no hub, a bot on its own, arrives as before. One that left the land comes back
+  where it left, as before (a return, section 5). 2026-12-27 (package K13; review RV8,
+  finding 1, its second cure): "near" is 512 m on the ground's plane (`SAVED_PLACE_REACH`). A
+  saved place that is no open ground and whose nearest rest place is farther counts as no place:
+  the character arrives where those with no place do, not at a rest place across the country.
+  The bound is what a body can have been pushed or have fallen from where it stood, with room:
+  the valley's rest places lie at most 816 m from their nearest neighbour (r9), so no walked
+  ground of the valley's middle is more than about 408 m from one. The first cure, clearing the
+  saved place of every character whose `pos_zone` is `town` before the land is served as `town`,
+  is the switch-over's. 2026-12-27 (package K15; review RV12, finding 2): the bound holds only
+  outside every zone of the land. Inside a zone a saved place that is no open ground is put at
+  the rest place nearest to it, however far: the "408 m" above did not follow from the gap
+  between rest places (the Lower Farm lies whole up to 631 m from every rest place, 53 % of the
+  Old Quarry, where the Dungeon's door stands, up to 802 m, and each outer zone has one rest
+  place), and the Gateway is no place to send a character that lost its ground in the quarry.
+  The Town map's coordinates lie inside the City's zone (it spans about 48,000 units each way
+  round the land's origin), within 512 m of the Great Square's rest places for the most part,
+  so the bound never kept them out of the City: clearing them at the switch-over is their cure.
+  Rejected: a larger bound (an outer zone's single rest place is kilometres from its edges).
+- **Travel into a map behind a door is taken at its door, on land** (W6's D6). The zone honours
+  a travel into a zone the land has a `gm_travel` into (or into the zone a copy's id names) only
+  from within that door's reach on the ground's plane, the rule the client's prompt reads;
+  elsewhere it says "Walk up to the door of the Dungeon first." (a new row of the words,
+  `said.travel_at_the_door`). On a map, and into a zone the land has no door to (the Arena, until
+  the City's door stands), from anywhere, as before; the way home out of the Dungeon is the
+  Dungeon's and stays as it is. Rejected: the refusal in the client's travel card alone (a
+  client is not the rule).
+- **Peace for the unbound, in the wild, on land** (W6's D4 and E15, the architect's yes of
+  2026-12-27). Until it has performed the Rite, a character's body neither hurts nor is hurt by
+  another player's body: no blow, bolt, area's pulse or harmful status lands between them, either
+  way, its own party's included; a boon still does. It is gm-core's `Player::peaceful`, read in
+  the one check of who spares whom (`Zone::spared`, which the switch "No friendly fire" of
+  MATRIX.md 26 brought): two players' bodies, either at peace, are spared both ways, and nothing
+  of it is told, as nothing is of a spared blow. A creature's blows land as always, and a
+  creature's body (party 0) is at peace with nobody. The zone sets it from the journey's `bound`
+  at the arrival and at every new reading, on land in a wild zone only; a map, or a zone of teams
+  (the Arena), sets nothing. Rejected: a second path beside `spared` (two rules for one question,
+  in the damage path another session works in). Rejected for now: bodies at peace walking through
+  each other (W6's second rider). Who passes through whom is the movement pass's, which the client
+  predicts; it would need the flag on the wire, a change of the protocol for a later package.
+  Until then two bodies at peace block each other as any two do. 2026-12-27 (package K13, the
+  architect's decision of that day: an untouchable body in the monastery's gate is the worse
+  fault): taken. Two players' bodies, either at peace, walk through each other, as a commander
+  and its companions do; the client is told by a free bit of the status mask (PROTOCOL.md 7.5).
+  2026-12-27 (package K13; review RV8, finding 6): a companion follows its commander's peace. It
+  is at peace while its commander is (`commander != 0`), read in the same check: no flag of its
+  own to keep in step. Until now a bound player's blow on an unbound leader's companion landed,
+  the squad's grievance followed, and the leader stood by untouched. 2026-12-27 (package K15;
+  review RV12, finding 4): in who hurts whom, not in who walks through whom. Only players' own
+  bodies walk through each other for peace; companions collide with each other (one squad's
+  too, PROTOCOL.md 7.5) and with every body but their own commander, at peace or not, so a
+  newcomer's lent squad stands as four bodies and not in one spot. Party mates' own bodies, one
+  of them at peace, still walk through each other. Rejected: only one squad's companions
+  colliding again (another newcomer's squad would then stand inside this one's).
+  2026-12-27 (package K13; review RV8, finding 4): a cleanse is no harm. The one check is asked
+  for a bane only (no boon and no cleanse), so a wash lands at peace, and under "No friendly
+  fire" too, where until now Purify and Healing Spring washed nobody but the caster.
+  2026-12-27 (package K13; review RV8, finding 2): a body at peace is no shield and no healer in
+  others' fights. Where a blow, a bolt or a harmful area chooses its targets, a body at peace with
+  its owner (or one not yet in) is passed over: it takes no place among a blow's targets or an
+  area's `max_targets`, and a bolt flies on through it. No help (a boon or a cleanse) passes
+  between a body at peace and one that hurt or was hurt by a person within `PVP_REST_MS` (five
+  minutes), either way. A body that only spares its own side ("No friendly fire") is not passed
+  over: a bolt still stops at the friend it meets (MATRIX.md 26). What a body threw goes with it
+  when it leaves the zone, as its swings did (review RV11, finding 2): a bolt or an area whose
+  owner is gone was asked of nobody's peace, and it kept hurting after its owner left; kept with
+  the owner's flag remembered at the throw was rejected, as that leaves a leaver's damage going.
+  What only helps is no harm (review RV11, second rank): a packet of amount 0 (Mend's bolt, which
+  carries a Regen) is asked only the switch of "No friendly fire", not peace, and a bolt that only
+  helps is not passed over, so Mend heals a mate at peace (each status it carries is asked again
+  where it lands); a harmful area that also helps (the Briar Patch) gives a body it passes over
+  its help all the same, outside its `max_targets`; and "fought lately" for the help rule is any
+  hit between two players' bodies, companions included (`strife_at`), so a body at peace hardens
+  no squad in its fight with a person. The rest's `pvp_at` (SKILLS.md 2.3) is not changed.
+  The help rule asks the one who struck, not the one struck (`strife_at` is the striker's alone):
+  one blow of a stranger on a newcomer's friend does not shut the newcomer's help for five
+  minutes. And the look passes over what a bolt passes over (review RV11, finding 7): the eye's
+  ray that aims a bolt and chooses whom a homing bolt follows, and the point an area that only
+  harms is laid at, pass over a body at peace with the owner or not yet in, so one close in front
+  does not turn a bolt from the foe behind; an area that also helps (the Briar Patch) is laid at
+  the first body's feet as before. The client's own aim does the same since 2026-12-27 (K12):
+  the camera's ray (`re_aim`) meets no body whose status mask carries `PASSES` (the bodies the
+  zone says the own one walks through for peace), where it stopped at them while the zone's
+  passed over. 2026-12-27 (package K15; review RV12, finding 3): a squad is
+  one side in the help rule. A companion's hit on another player's body marks its commander too,
+  and a companion counts as having fought lately when its commander has, so a body at peace
+  heals neither the commander whose squad fights a person nor the squad of a commander who does.
+  A bane that lands between two players' bodies marks who laid it, as a blow does, though it
+  does no damage (a Taunt, a Weaken); the one it is laid on is not marked. Rejected: asking every
+  companion of a commander at each help (a walk over the squad for every boon, where one mark at
+  the hit does it).
+- **Peace in the Dungeon, behind a switch** (2026-12-27, package K13; review RV8, finding 5). A
+  wild zone that is a map keeps peace for the unbound too when it is started with
+  `--peace-for-unbound`: the Dungeon on the land's journey stack (`land-stack.sh --journey`) is,
+  so a bound player who passed the Yard cannot kill newcomers at its threshold. Today's Town stack
+  (`play.sh`) starts its Dungeon without it until the switch-over. The gates that keep the unbound
+  in the valley (W6 4.4) are still the switch-over's.
+- **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
+  no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
+  bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed
+  through by every body; all of it ends with the first frame its client sends (the first that
+  comes, not the first that runs: one frame sent again and again stays the queue's reserve and
+  never runs, and the body was out of harm for good, review RV11 finding 1). A browser's client
+  sends no frame while it fetches its land, so the wait still covers it; one that sends nothing
+  is put out at the first-input limit as before. From the Welcome to the first frame
+  its player has not seen the world: natively 0.3 s, in a browser on land seconds to tens of
+  seconds (the land is fetched first), and a bound character set down beside a camp was dead
+  before it. The zone's keeper says it of every session's arriving body, on a map as on land
+  (gm-core's `Player::waits`, `waiting()` while no frame has run); a test's or an offline game's
+  body is in from the start. The wait stays bounded by the session's first-input limit, 120 s,
+  after which the session ends as before; holding the first frame back gains nothing, the body
+  cannot act either. The client is told as it is of a body at peace (PROTOCOL.md 7.5). Rejected: the client sending a frame
+  before it has the world (it would then stand in a world it cannot see, the fault itself).
+- **A gate that opens by the journey** (2026-12-27, K12; W6 4.4, its E5). A `gm_gate` of a
+  land's places (`gm_land::gate`): `key`, `origin` and `size` (its bar, an upright box across
+  the road, as a `gm_area` is written), `needs` (the trial whose pass opens it; none: being
+  bound), `inside` (the land's zone it closes, `monastery_valley`; none: the one its bar's
+  middle stands in). It opens to a bound character that has its trial: the Narrows with no `needs`, the
+  West Pass with `needs "spring"`. While it is shut to a character its bar is a wall to that
+  body alone (`collide::sweep_ward`, as a shut room's line was): the zone sets the bars from the
+  journey the hub reads (`Zone::set_gates`, at the arrival and at every reading), and the client
+  from the journey the zone told (`keep_gates`, every frame, as its prediction's wards), so the
+  two agree to the bit (`gm-land/tests/gates.rs`; the zone's hold in gm-core's
+  `a_gate_shut_to_a_body_holds_it_in_the_zone`). Its leaves are props of the places whose `when`
+  names the gate (a `when` names a zone or a gate): `locked:<key>` the shut leaves at G11's
+  shut yaws, `open:<key>` the open ones; the client counts an open gate's key among what is
+  open to the character, as the Arena's. The leaves are no solids: the land's build makes none
+  of a prop whose `when` names a gate (`things::Builder::props`; the Arena's portcullis and
+  every other `when` keep their boxes), and `land check` faults a solid of the land that
+  stands in a gate's bar (review RV13: the shut leaves were solids for every body, so the
+  Narrows opened to nobody; on the test land since, bound, through the Narrows to 330 units
+  past the bar and through the West Pass with `spring` passed, held there without it, and
+  unbound held at the Narrows). **The net under the walls** (review RV13, second finding: a
+  body with the Leap went round the bar over the Narrows' wall's west end, 41 of 1,125 ways
+  tried): once a second the zone puts back a body found out of the zone that every gate of
+  it keeps the body in (`gate::keeping`: an unbound one, outside Monastery Valley; a bound one
+  without `spring` is not kept, the Narrows being open to it and the way round with them), at
+  that zone's rest place nearest to it, and tells it the nearest gate's sentence; out of
+  every zone (the world's edge) counts as outside; a map has no gate and asks nothing. The
+  walls' ends themselves are the designer's. Within 5 m of a shut gate's bar the tracker says its
+  sentence (`said.gate_narrows`, `said.gate_pass`: a `said` row is no family the words table
+  finds by a key at run time, so the client names the two gates' keys, `narrows` and `pass`).
+  **Today's stacks shut nobody**: no land's places hold a `gm_gate` until the switch-over's data adds the two rows, moves the open
+  leaves from `dressing.csv` into the places with `when "open:<key>"` (a dressing row is drawn
+  for everybody, and `land check`'s dressing faults a shut leaf that stands in an open one left
+  there) and adds the shut ones with `when "locked:<key>"`; until then a gate is a test's
+  table. Rejected: a clip with a prompt that sets the body on the far side (W6's cheaper
+  answer: a gate that cannot be walked into reads as a wall, a prompt at it as a door that
+  is not one); a solid of the land per character (the land's world is one for every body);
+  the open leaves hidden per character among the tiles' instances (the trees' draw knows no
+  character).
+- **A place says its name** (2026-12-27, K12; W6 2.2, its E6; BUILDING.md's vocabulary
+  promised it). The `gm_area` the own body comes into is named once in the banner lane, for
+  the 3 s a zone's name stands ("You arrive at the Yard." in the log), and kept in the corner
+  beside the zone's: "Monastery Valley · The Yard". The area is the first in the places'
+  order that holds the body and has a `place.<key>` row (as the first box wins for fog, so
+  the church inside the monastery); leaving one for none says nothing, and on arriving in a
+  zone only the zone's banner speaks. On a map too (the Town's Yard and Range). The zone in
+  the corner is the land's region the body stands in (`land::zone_said`, 2.4), as before:
+  the switch-over's case 56 asked for that, and it keeps the last region outside every one.
+  Rejected: the area in the arrival's banner beside the zone (two names at once for one who
+  has just come).
+- **A person who speaks** (2026-12-27, K12; W6 3, its E7). `E` at a creature of `npc` whose
+  role has a line (`person.<role>.hello`, or a watchman's two) and keeps no shop (the smith
+  stays his shop), within the smith's reach, shows its line over its head for as long as the
+  Yard's teacher's stands (5 s); the prompt is `person.<role>.prompt` ("Talk to the
+  watchman"). A watchman's line is by the gate nearest him: `hello_shut` while it is shut to
+  the character, `hello_open` once it is open (on a land without a gate, open once bound).
+  Seen on the test land at the Narrows: bound, "The road is open. Mind yourself out there.";
+  unbound, "Nobody goes through until the gate opens for them." The miller, the farmer and the
+  porter say their `hello`. Rejected: the line in the toast lane (it is the person's, and
+  stands over the person as the teacher's does).
+- **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
+  Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
+  directory of the run's own, judged on the hub's books and on what the zone told the bot as the
+  Town's gate judges, which is not changed: the starter kit, the Dungeon shut to a newcomer, the
+  first blow at the Gateway, the rack, the Yard's master, the Dungeon Road to the door, the
+  travel in, the Dungeon's four fights, the bind at its altar and the Signature, the Dungeon's
+  clock taking it home, and the arrival at the Dungeon's door. The Town's 300 s for a try in the
+  Town is not this one's: the valley may take 600 s (`LAND_LIMIT`), its walk being 1.3 km where
+  the Town's was 88 m. Run once on the tree of main a2a1bc37 with this package (release, load 8
+  to 27 from other work, Ryzen 9 9950X): 39 of 39 steps; 667 s in all, 1.54 km walked in the
+  valley before the Dungeon, the Warden felled at the first go in 129 s of fight, back at the
+  Dungeon's door 201 units from its middle.
+  On a base before main's pull request 344 the Warden reset four times in 700 s; the Town's gate
+  for the Soldier alone, on the same tree as the land's, passed every step (503 s).
+- **The church's altar binds** (W6's D1; the Rite's pointer moves to it at the switch-over, not
+  now). The zone and the hub read no map for an altar: a character with the journey to the
+  Warden behind it, stood in the nave, walks to the church's `gm_altar`, is given a ready card
+  and binds there (the Rite on the books, its Signature woken, the Arena opened). Not yet: a
+  way into the church for the minds' navigation (and so for the bot) from outside; the tiles'
+  flood finds no floor in the nave's west end, so from the Gateway the long way gives up at its
+  2,000,000 nodes, though `land check`'s own flood reaches the altar. The switch-over needs it.
+  2026-12-27 (package K11): found and cured. The nave had its floor all along (a probe set 68
+  units over the floor finds no node, `nearest` looks 56 up or down); the fault was the
+  search's estimate (section 7, COMPANIONS.md 7). A newcomer bot placed on the Green with the
+  journey to the Warden behind it walks 1.66 km to the altar and binds there (the slot's stack,
+  `--journey`; its long way 1,431 nodes, 756,531 looked at).
+- **The valley's places held clear of its camps** (`land check`, W6's E19). Every spawn (a
+  newcomer's, a rest place's, a door's), goal and the ground of a road's kind (the minds'
+  `ROAD_KINDS`) must stand beyond the sight of every post of a creature that comes for whoever
+  it sees (a sight above none: not a dummy, a person or a Sparring Master, who fight only who
+  strikes them) and beyond its camp's leash and 256 units of the camp's anchor (the director's:
+  the middle of its posts, or its boss's post; measured from the middle, which is the same for
+  every camp placed today: men alone, or the Captain alone); a goal of the
+  camp's own name is its stage's and stands by it. The other half of E19, every goal, rest place
+  and spawn reached on foot from the first spawns, is the places' check (234 of 234). On the
+  first build (release, load about 8): 2 camps, 6 posts, 155 spawns and 20 goals clear, no road's
+  ground within reach (the paths to the woods end 117 m and 92 m off); the whole check 12.0 s.
+  The Captain's post waits for his row, and with it his clearance. 2026-12-27 (package K11):
+  with his row, 3 camps and 7 posts, every spawn, goal and road's ground clear of them.
+- **The valley held against the order, and what its tables cured** (2026-12-27, package G18).
+  The whole valley was held, item by item, against the owner's order and W6. The table has
+  147 rows (109 stand, 35 in part, 3 not) and is kept outside the repository as "Monastery
+  Valley held against the order". Pictures were taken from a walker's eye on the first build.
+  The tables now hold five cures; nothing else moved.
+  - The altar faces the nave (`angle 180` on the `gm_altar`). A character set before it stands
+    up the nave facing it, as W6 1.1 means, not beside it facing north.
+  - The Porter stands 6 m west of the gate's axis by his lodge, facing the gate. Before, he
+    stood on the court's road, 1 m off its centre and 15 m inside the gate.
+  - Two posts stand where a way forks and none stood:
+    - **S12**, where the spring path (the way to the Captain) leaves the east path west of
+      the footbridge: Spring, Upper Farm, Monastery.
+    - **S13**, where path.lower leaves path.bridge 140 m east of S8: Lower Farm, Upper Farm,
+      Orchard, The Green.
+    Each arm follows its way's 30 m (W8's rule).
+  - Two rest places for the parts of the valley that had none. Each is a campfire with two log
+    seats and nine spawns, in W6 5.1's form:
+    - **r12**, at the south wood's south edge. The south-east floor lay 1.0 to 1.4 km from any
+      rest place.
+    - **r13**, on the quarry's north-east rim. The north lay up to 1.1 km from one.
+    Of the walkable ground (25 m apart, under 40 degrees and 400 m), 99% now lies within
+    about 660 m of a rest place, where it was 1,110 m, and 14 ha lie beyond 600 m, where it
+    was 116 ha.
+  - The Dungeon's door is marked from the road by two of the Warden's people's standards
+    (`war_banner` at 1.5, G11's path-end form). They stand either side of the Dungeon Road
+    where its cutting begins, 5 m off its line. Before, the door showed only from inside its
+    cutting; from the quarry's mouth only the top of its front showed, 137 m off.
+  No model is new. `land check` is green on first, lake and country. The counts took the
+  posts' 7 signs and 11 props, the 18 spawns, 4 log seats, 2 standards and their 6 colliders.
+  `views.csv` adds V43 to V54, the landmarks it had no view of: the three shrines and three
+  campfires beyond V26 to V28, the two new rest places' fires, the standards from the
+  quarry's mouth, the two new posts, and the Rite's place before the altar. The review set
+  is 54 views.
+  Left to others:
+  - the tower lost against the grey mountains (the client's far air);
+  - the quarry's faint faces, and the court's bank that hides the church from the gate (the
+    generator);
+  - the `gm_sound` things that no code reads (sound);
+  - the stages and gates that wait for E5 and E8.
+  Rejected:
+  - a larger crane: true scale, and 18 m would still be 12 px from the Green;
+  - a rest place for every 500 m: few and meaningful (W6 9.1);
+  - a "Cloister" arm on S7: its path leaves 8 m from the post.
+- **Shapes of the valley that did not read** (2026-12-27, package G19; the generator's
+  `valley/shapes.rs`, each rule from a table of its own in `params.toml`, skipped without it).
+  - **The Old Quarry is a wound in a hill** (`[quarry_shape]`). The land gives the quarry a
+    slope of 1 in 20, so its faces were 5 to 9 m and seen edge on: from the Dungeon Road
+    520 m out the meadow before the pit hides everything under 284 m at the rim, and the rim's
+    own ground stood at 288 to 297 m (a sightline over the ground, metre by metre). Now a hill
+    is raised behind the arc of the rim that looks down the road to the Green (raise only,
+    before the quarry's cut; full from 75 to 140 degrees about the pit's middle, nothing at 55
+    and 160): level at 311 m out to 30 m from the rim, then down at 1 in 4 to the land. Its
+    back wall is cut in two lifts of 14 m with a bench 6 m wide at 297 m, the brink 19.8 m out
+    from the rim, 2.3 m before the crane (whose model now stands on it at 311 m). Every face of
+    the pit stands steep (3 in 1) from where W5's toe ended, the toe cut away, so a face is one
+    steep cell of the 4 m sheet and wears `bo_quarry`'s pale rock from foot to brink, the
+    benches its pale scree; a natural node more than 2 m over a quarry node beside it is the
+    quarry's too, so no face's top cell wears the dark `bo_rock`. From the road halfway the
+    back wall shows as a pale stepped band up to 30 px high and 410 px wide under the north
+    wood (1920 by 1080), where nothing showed; from the Green 20 by 200 px. What moved: 2,521 nodes raised (up to 21.5 m) and 523 lowered
+    (up to 3.0 m, the toes), all within x 1,824 to 2,320 and y 3,492 to 3,884 m; 692 cells of
+    another kind; the land 1,667 bytes smaller; wood.04 19 trees and 18 bushes fewer, 4
+    strewn rocks fewer (their tables and the counts follow). No solid moved but the crane's
+    model. The rest place r13 (at 50 degrees), the door, its spawns, the works and the floor's
+    things are where they were; `land check` reaches every place on first, lake and country.
+    Rejected: deepening the pit (from the road the meadow before it hides a deeper pit as
+    much); a new ground tile (the land wears 31 of its 32); one face of 28 m (a cliff, not a
+    quarry's benches).
+  - **The Dungeon's door reads from the quarry's mouth, and the way out from the door**
+    (`[door_way]`, after the cutting's cut, cut only). The Dungeon Road climbed from 252.0 m at
+    the quarry's mouth to a crest of 255.5 m where the cutting began and went down 3.5 m to the
+    door's sill: from the road the crest hid the door's front but its top (from the mouth,
+    137 m off, the top 3 m of its 9), and from the door (a character's eye at 254.2 m) it hid
+    the way out and the valley. The crest is cut away: the floor of the road and the cutting is
+    at most 252.5 m (at the door's spawns it was under that and stays), and the cutting opens
+    towards the road: as it was within 15 m of the door (6 m either side of the axis, sides 3
+    in 1, its front and spawns untouched), its floor widening to 14 m either side and its sides
+    laying back to 1 in 1 by 60 m from the door. The cart track leaves the new floor at 252.5 m
+    and climbs at 8% to its own profile (55 m on), W5's cut banks beside it. The door's whole
+    front now stands at the end of the cutting from S4 and from the mouth; from the door the
+    level floor runs out to the standards, and the slot over it, twice as wide (about 11
+    degrees), shows the valley's far side and its mountains. The near valley floor stays
+    under the floor's edge (500 m off it lies 20 m and more below the eye): seeing it would
+    need the road's profile lowered by about 10 m for 300 m, rejected. Rejected too: raising
+    the door's front (it does nothing for the view out of the door); a narrow head (6 m
+    either side keeps S4 and the standards where they stood, but leaves a slot of 6 degrees).
+    What moved: 356 nodes lowered (up to 6.4 m on the splayed east bank), none raised, all
+    within x 2,256 to 2,348 and y 3,280 to 3,436 m; 230 cells of another kind; the land 61
+    bytes larger; S4 (its post and three arms) and the two standards down with the ground to
+    the floor (84 and 100 units), x and y as they were; a rock of the meadows fewer. The
+    cutting's fixed point is 252.5 m, twenty check heights of the road into the cutting are
+    the land's.
+  - **The church from the court: the infirmary moved, no cut** (the architect's decision). G18
+    read "from the court the church is hidden by a grass bank". Measured, the land does not
+    hide it. From every point of the court but its north edge, the ground hides 0.8 to 1.2 m
+    of the west front's 18 m and 0.8 to 1.5 m of the tower's foot. Between the court and the
+    pad the land rises evenly (about 3.5%). The court's 2.4 m north bank hides the church only
+    from its own foot, where G18's picture was taken. What hid the tower from inside the gate
+    (all but its spire), and the front from the gate itself, was the infirmary behind the
+    guest hall. It now stands on the court's west side as W10 5.9 words it ("by the gate and
+    west of the court"): turned along y at (2,872, 3,390), its door to the court, its floor
+    the ground at its middle (279.76 m), clear of the precinct wall, the lodge and the barn.
+    From inside the gate (N11) the west front with its door and the whole tower now stand over
+    the court; from just inside the gate too, where neither showed. Nothing else moved: no
+    node, no count; the bot's walk from the Green to the altar still passes. Rejected: a cut
+    (a ramp, terraces, the court's level: under 1 m more of the church from the gate, and
+    the infirmary would rise with the court); moving the infirmary 10 m east (from the gate
+    itself the tower would stay behind it).
+  - **The ways out hold a jump with every moving body skill** (`[barrier_moves]`, review
+    RV13 finding 2). A newcomer Huntress jumped, pressed the Leap in the next frame and came
+    down beyond the walls by both gates and over the piers beside their bars (tops 97 to
+    154 u over the ground); a jump and the Leap rise about 218 u. The closing barriers' rule
+    now also takes each move at its speed towards the barrier and its speed up as it leaves
+    the ground (the numbers from the mover and `assets/content`): a running jump at the
+    fastest body's 330 u/s and hasted at 413, a jump and the Leap at 730 and 590 (hasted 813),
+    the Dash at 900 and the Bull Rush at 700, each with a jump before it (270 up). From every
+    floor within 17 m (where a jump and the Leap reach the top of their flight) the top
+    stands 32 u over the highest arrival: the floor's highest corner, the tuck's 14 u and the
+    flight's height at the barrier, up to the top of the flight while the body still rises
+    (it slides up the face). A walked slope adds one clip to a move given once (`up sin^2 +
+    v sin cos`). A held move's slide up a slope is not counted. That is the mover's fault:
+    the Dash's speed is set every frame and clipped into the ground every frame. Measured on
+    the first build with gm-core's own movement, it rose up to 804 u from a slope of 25 to 30
+    degrees and 1,886 u from a face of 60. No height stops that, so it went to a coder as the
+    mover's own package. Once a dashing body follows the ground, the Dash may rise by no more
+    than the jump before it, 45.6 u (59.6 tucked) over the floor it leaves, the number this
+    rule holds it to. The rule holds the ways out: the passes' walls, piers, shut block and
+    grille, and the two field walls. The precinct's wall and gates close nothing to the
+    outside and keep the running jump's rule.
+    What moved: no ground, only tops.
+    - The passes' wall stretches: 338 raised (by 219 u on the mean, 311 u at most).
+    - The field walls: 29 raised (206 u on the mean, 345 u at most).
+    - The gates' piers: by 112 to 140 u, to 8,007 u at the West Pass (8.3 m over its sill) and
+      6,050 to 6,054 u at the Narrows (9.2 m over their ground). By the gates the walls stand
+      about 7 to 9 m, under the towers' 11 m and parapets.
+    `land check`'s barrier shots now include a jump with the Leap in its next frame (at 80, 240
+    and 400 u, standing and tucked, square and 20 degrees off) at every side that faces the
+    valley; the probe's Leap is held to the content's by a test. Before: 112 faults on first,
+    102 on lake and on country (1,227, 886 and 886 shots over a wall). After: none on any of
+    the three. Since 2026-12-27 the shots run at the fastest bodies' speeds by gm-core's own
+    formula (MATRIX.md 6), 379 u/s and with the Leap 356; until then at 330, which is only
+    agility 25. The rule above and the walls are as they were, and still no shot crosses. The bar of each gate must now cover the opening up to the piers' tops (the
+    switch-over's data). Rejected:
+    - counting the floors up to 40 m: on the climbing parts it asked 15 to 33 m (a Leap from
+      beside an upper stretch onto a lower one's top), where 17 m and the margin hold the
+      Leap's shots;
+    - an invisible wall;
+    - a face cut before the walls' ends (the Dash would be launched harder from it).
+  - **The rule against the mover's real numbers** (2026-12-27, package G22). The rule's slope
+    term clipped the jump into the floor's plane (`up sin^2 + v sin cos`, only where that is
+    more than its own up). At 37 degrees that is 256 u/s for a running jump, under its own
+    270, so the rule counted 45.6 u (59.6 tucked), as on level ground. The mover does
+    otherwise (`movement.rs`): on the ground it clips the walk into the floor, which gives it
+    `v sin cos` up, and the jump adds its 270 to that. K18 measured this ramp jump at the
+    Narrows' wall ends: 97.9 u over the floor left (144.5 tucked, with a skim up the slope
+    the rule counts from the higher floors), the feet at most 100.9 u over the ground under
+    them. Every move now leaves a floor rising towards the barrier at `up + g sin cos`, `g`
+    the walk before it (330 u/s, 413 hasted, the Leap's too): 428.6 u/s and 114.8 u (128.8
+    tucked) at 37 degrees. The Dash had been left out of the slope term (`held`): its slide
+    up a slope could not be stopped by any height, so the rule asked of it only a jump's
+    45.6 u. Since K18's cure (docs/SKILLS.md 3.1) a dashing body follows the ground, so the
+    Dash and the Bull Rush ask what the jump before them asks. That is what the `held` case
+    was for, and it is gone. The Leap asks more from every floor, so neither decides a top.
+    A pass's barrier no longer counts the ground under its own line as a floor (the code had
+    counted the ground under the stretches beside it). It counts the floors on both its
+    sides: `land check` shoots into the valley as well as out of it. A first version counted
+    the valley's side alone (W13's text: "on the zone's side and along it"). It held only
+    because the table's old tops still stood over the outside's floors, so it was withdrawn
+    the same day. The architect's decision (A), the same day: the valley's two ways out
+    (its pass walls, piers, block and grille, and its field walls) hold a body LEAVING it
+    only. Whoever stands outside them is bound and may walk in through the Narrows' gate at
+    any time, so a jump over them into the valley takes nothing the gate would not give. A
+    pass's barrier counts the floors on the valley's side again (beyond its inner face), and
+    `land check` takes no shot that comes down in the valley from another zone for a fault
+    (it counts them: 1,497 on lake and country with the glacis below, 0 without it). Every
+    other barrier of every zone keeps both ways. Rejected (B), holding both ways: twice the
+    earthworks, on the neighbours' side, for a wall nobody needs to be stopped by.
+    The rule's speeds (2026-12-27, package G24, the architect's decision): no body's speed
+    is written by hand in `[barrier_moves]`. A move names its body, the fastest or the
+    fastest with the Leap, and the generator takes that body's run from gm-core as `land
+    check`'s shots do (`probe::fastest`, MATRIX.md 6: the Whelp, 379 u/s; the Hunter and the
+    Huntress, 356). So the running jump runs at 379, hasted (Quickening's 1.25) at 474; the
+    jump and the Leap at 356 + 400 = 756, hasted at 845. A test goes over the content's
+    bodies, each with every free point in agility, and over Quickening's haste, and fails
+    when a body outruns a move. Against the 380 / 475 / 780 / 875 the branch had written by
+    hand (agility 25 on the reverted (258 + 4 agility) line), nothing rises: 38 of the West
+    Pass's 144 stretches and piers fall by 11 u on the mean (15 at most), 48 of the Narrows'
+    233 by 12 u (15), and the tallest stay 23.5 m and 23.2 m over their ground. The piers
+    stand at 8,143 u (the south one 8,108) at the West Pass and 6,184 u (the east one 6,172)
+    at the Narrows. `land check` on first, lake and country: 0 faults. Rejected: agility 43
+    (`Attributes::MAX`, 456 u/s), which no body of the content reaches (its floors and thirty
+    points stop at 39); numbers kept in the params with a test beside them, a second source
+    that a change of the formula leaves behind (#437 did).
+    Measured (`land build country`, solids standing 3 m or more over their ground): the
+    Narrows' tallest stretch stays 26.0 m. By the gates the walls and piers stand 3.5 to 4 m higher, from the
+    raised road's banks (1 in 2, rising along the walls to the gateways). The piers now
+    reach 8,133 u at the West Pass and 6,172 u at the Narrows, so the switch-over's bars
+    must reach these. `land check` on first, lake and country: 0 faults, every barrier shot
+    held. Rejected: keeping the clip (it is not the mover's sum); counting a ramp jump from
+    a slope that falls towards the barrier (the walk's lift points away from it).
+  - **The valley shut** (2026-12-27, package G22, review RV14). `land check`'s flood runs
+    through the open gateways and found no way round the walls. A newcomer on foot walked
+    round the Narrows wall's west end in 209 s and off the south-west corner in 50 s, both
+    bars set. `land check` now floods the valley with its gateways barred: each `gm_gate`'s
+    bar, or, while a land has none, the box of each gateway's two piers. Cells are 32 units.
+    The flood starts from every spawn inside the valley. A body stands where gm-core's
+    player hull, let down onto the land, rests on a plane whose normal's z is 0.7 or more. It
+    goes to the eight cells round it up a step (18 u) and a floor's rise. It drops any
+    height. It slides down ground it cannot stand on, the steepest way, to where it stands.
+    A cell more than 12 m past the valley's line is a fault. On first, lake and country it
+    reaches 6.0 million cells and none beyond.
+    The walker's two ways are the mover's air climb. Pressing into a face it cannot stand on,
+    a body's 30 u/s of air control is clipped into the face. At 64 ticks a second that lifts
+    it by `30 tan - 12.5 tan^2` u/s against gravity on every face under 67.4 degrees: 18 u/s
+    at 50 degrees, as measured on its way. The check reports that flood too (a body gets onto
+    any plane of normal z 0.385 or more): 3,655 cells beyond the line in 68 places, nearly
+    all of the south edge among them. That flood is reported, not a fault: the cure is the
+    mover's, as K18's was for the Dash (branch `world/no-air-climb`, 2026-12-27). It becomes
+    a fault once that cure is on `main`. Rejected: closing it by land (every face of the ring
+    cut over 67 degrees); the reviewer's flood (any step of 0.9 per cell, standing where the
+    hull is not in a solid), which walks across faces no body stands on.
+  - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
+    package). The K18 harness walked out of every zone at four places on the world's edge.
+    The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh
+    (-137485, -56286) and High Moor (-135809, 50194 and -136043, 46839), with water deeper
+    than the waist closed as `land check` closes it, dry ground goes only 68 to 77 units past
+    the zones (108 to 135 with the air climb). Beyond that lies the sea floor, which the flood
+    walks for more than 6,000 units once the water is open. The water rule that carries a body
+    back from deep water (the architect's answer 1 to W8, W8 2.4) is not in the mover yet, so
+    today a body walks out on the sea floor. Salt Marsh's 98 u face only drops into it. The
+    fourth, Quarry Hills (6373, 131950), is ground just outside the line: 786 units at most
+    (993 with the air climb), within the 48 m that `land check` allows (EDGE_M). From where a
+    body slides down there (118, 133024) it walks back into the zone. Rejected: a lip along the
+    coast by the generator, which would cut the beaches and the wading strip.
+
+## 17. The country: the six outer zones (2026-12-26, package K6)
+
+**What it is (the architect's answers to W8 of 2026-12-24 and Josip's order of 2026-12-26).**
+The six outer zones (High Moor, Old Forest, Lake Country, Salt Marsh, River Mouth, Sea Cliffs)
+are generated from study W8, its tables corrected by W13, blocked out: the land's final shape,
+flat water, roads, landmarks as plain volumes, places, words, air; no creatures, no dressing.
+Two builds hold them: `gm-tools land build lake` (the first build and Lake Country, the fourth
+zone) and `land build country` (all nine). `pair` and `first` are unchanged. As for them, the
+land is not committed: the generator, its inputs and a pin are (`assets/land/six/pin-lake.txt`,
+`pin.txt`).
+
+**The inputs** (`assets/land/six/`, the designer's corrected tables copied byte for byte;
+SHA-256): `params.toml` (every constant of W8 and W13's `[barrier]`, `b8e788cd…7f16e355`),
+`boxes.csv` (293 rows, `455707e8…f5e5d1f8`), `entities.map.txt` (`7fe0e905…46b642d3`),
+`palette.csv` (`3b6e8e6d…eec2a741`), `check-heights.csv` and `fixed-points.csv` (1,575 heights
+and 32 points of the reference, for the tests: `368a9b55…58ab2457`, `79a2c4ae…76171aec`),
+`east-gate.csv`, `south-gate.csv`, `west-gate.csv` (the three gates' pieces: `eb339952…fb3ec7d6`,
+`5a83600c…bc22e038`, `5a689ab5…f292be82`), and `light.csv` (G3's table of each zone's sky, fog
+and light; its line ends made LF, `b1aef282…ddbfe48e`); `areas.csv`, `signposts.csv`, `spawns.csv`, `views.csv`,
+`walk-loop.csv`, `harbour-houses.csv` and `words-proposed.toml` are read by people.
+
+**The ground** (`land/six/ground.rs`) is W8 section 2, its reference's `six.mjs` rule for rule,
+each rule at its place in W8's order (2.16) between the pair's (`Ground::build_with`) and the
+valley's (the hollow fill after the valley's water, before its own fill): the relief's fade at
+the coast, the lake, the tarn and the gorge and on low ground; the peat cuts, the dry beck, the
+ditch and its bank, the charcoal mounds, the wooded rise, the downs' edge; every road but the
+City's streets by W5's template, nearest wins (the pair's three among them), with the gates'
+pads, the Ferry House's pad and the harbour as area edges, five bridges' decks, the ways out's
+decks, square ends at the four dead ends; the gorge, the cliffs, the cove, the shore, low
+ground, the lake's and the tarn's shores; the river deep (2.5 m) outside the City but on the
+City's reaches (W13); the stream and Forest Brook; the level areas, the quay, the pans, the East
+Tunnel's notch; the streets pulled to the three new pads; the hollows filled. It is the whole
+country's in every build that holds one of the six (the ground has no seam by zone); what a
+build opens is the zones it names: their `ZONE` rows, their places (a place, a row of the
+table, by the zone that holds its middle), their solids. Measured: all 1,575 check heights
+within a quarter unit (a test); against a dump of the reference's whole country, 4,569,007 of
+the 4,569,023 nodes outside Quarry Hills, the City and the valley to the quarter unit and of the
+same tag; the 16 others are the river at the City's two water gates, where the pair's weir rule
+(`WEIR_OUT_M`, the architect's of 2026-12-24) stands and the reference's does not.
+
+**Kinds, water, air.** A cell of the six zones or outside every zone takes W8 3's kinds (the
+reference's `render8.mjs` `kindAt`, its 14 new colours after the first build's palette).
+The water: the sea, the lake and the river's reaches as the pair's; the tarn, the stream's
+reaches below the Narrows, Forest Brook's reaches (each the band of its half width between its
+weirs) and the six pans' brine, in every build. A zone's air is its row of `light.csv` (sky,
+sun's colour and strength, dome, least light, fog), W8's ambience `wind`, `gm_music` "none" and
+`gm_danger` "danger-8 D2 A2 C2" (the orchestrator's decision of 2026-12-26), then the one sun's
+other keys.
+
+**A zone's music is its table's** (2026-12-26, the composer's package MU3; MUSIC.md 11 and
+17). A zone of the six names its piece and the round of its fights in `[air.<zone>]` of
+`assets/land/six/params.toml` (`gm_music`, `gm_danger`), as the pair's zones do in theirs and
+the valley in its `[zone]`; one whose table has no such line has "none" and "danger-8 D2 A2
+C2" as before, to the byte (the four builds were their pins with the generator changed and no
+line written; a test holds a zone without the lines to the air it had). Lake Country names
+`lake` and `danger-6 F2 C2 D2`; Quarry Hills, in the pair's table, `quarry` and `danger-8 A2
+E2 G2`. Only the land's own file moves, no tile and no piece: the pins are the pair
+0x3aacf5ef6d3aba13, the first build 0x9a2626bebbec9ee3, `lake` 0x8b772f3cb3555f73, `country`
+0xe1b9acc63f46d8c9. Rejected: the two words as constants of the generator (a zone's piece
+is the composer's to name, and a table is where the valley's and the City's stand).
+
+**The Narrows open.** In a build that holds Lake Country the valley's Narrows gateway stands
+open (`[passes] states`): its shut block gives way to two leaves standing back square to the
+wall, as the West Pass's stand by their piers, and the dressing's four leaves stand open along
+them; the valley's goal `to:lake_country` is in a zone of the land and kept.
+
+**The check** (`land check` knows a build of the country by its zones). The flood models the
+water rule (2.3, "Deep water carries a body back", built 2026-12-27; until then the check
+stood in its stead): it does not enter a triangle under water deeper
+than the waist (30 units over its middle) unless a solid's top within the waist of the level
+stands over it (a deck, a jetty). The zone asks the same of a body's feet with the same
+waist (`gm_land::regions::WAIST`), and gives a body a second's wade the flood does not. A triangle reached in a zone of the country the build does not
+hold yet is counted and not gone on from (the build `lake`: 803 of Sea Cliffs and River Mouth
+across their open borders). A barrier's shot that ends in another zone is a crossing only into
+or out of the City (more than 12 m past the line) or the valley away from its south-west tip
+(400 m about the City's north-east corner tower, open ground by decision 11): the outer zones
+meet over open borders. The City's two water gates count as gateways: their grilles stand off
+the City's line, so the strip of river between line and grille is Lake Country's or River
+Mouth's and reached from the City's side. Rejected: Lake Country opened with Sea Cliffs bare
+behind a wall of its own (a wall to throw away with the next zone); every zone line closing (the
+country's borders are open by design: W8 10).
+
+**Measured** (release, 2026-12-26, load about 10): the build `lake` 8.0 s, 1,491 files,
+6,974,184 bytes, the pin 0xaa2137a50b120961 (0x6774597d987492f1 with main of 2026-12-26 evening merged: the church's light); `land check` on it green in 16.3 s: 3,192,633
+triangles reached in the zones, 2,854,957 closed under deep water, 253 places where a body walks,
+1,840 sides of 678 solids, no shot out of the land or across a closed line (the pin after the
+goals' rule below, 0x6774597d987492f1). Lake Country stands
+24 solids of the table (the Ferry House, its mast, yard, flag, jetties, posts and boats; the East
+Tunnel's piers, lintel, rockfall and dark; the Beacon road's bridge) and 31 places.
+
+**The country** (2026-12-26, the same package's second part). `land build country` opens all
+six; the test's edge goes, all of it (W8 1.3: the beck's, the moor road gate's and the
+north-east corner's rows); the City's East, South and West Gates stand shut as the pair's
+boxes until their pieces (W8 13; their areas and goals come with them). Two rules of the
+land's own: a box longer than a solid holds (its corners within 8,192 units of its origin) is
+cut into equal lengths of at most 128 m along its yaw (the Broken Bridge's and the Sea Bridge's
+parapets, 428 and 738 m); a goal of the table inside a solid of it moves out square to the
+box's nearer side, 2 m beyond it (the Dead Oak's, the Ferry House's, the Salt Works', the
+Lighthouse's, the Beacon's: W8 set them at the landmarks' middles). **The check** on the
+country: outside every zone the flood goes on where W8 15.1 lets a body stand (a deck, the
+wading strip, within 48 m of a zone's line under the edge's faces) and finds a way out anywhere
+else; a barrier's shots are fired at the City's wall and the valley's edge only (the world's
+edge is falls into deep water and the mountains' slope, which the flood judges; the outer zones
+meet over open borders), and a body that goes past the world's edge falls on until it stands:
+into deep water it is carried back, dry it is out. Measured (release, load about 10): the build
+9.0 s, 1,491 files, 7,020,373 bytes on disk, 395 MB at its peak, the pin 0xa9a8670c740f05b3; `land
+check` green in 30.1 s (313 MB): 7,023,899 triangles reached in the nine zones, 14,053 outside
+them where a body may stand, none elsewhere; 311 places where a body walks from Quarry Hills'
+fork (every zone's arrival among them: each reaches every other on foot); 1,865 sides of 501
+solids, no shot across the City's or the valley's line; every water's reached bed walked out
+of. Not yet: the trees by rule (W8 4.5 to 9.5: 63,825, the Old Forest's 47,594; the drawing's
+package measures them), the gates, the rest places.
+
+**The country's three numbers** (release, 2026-12-26 21:55, load 10 to 13, Ryzen 9 9950X): the
+build 9.0 s and 7,020,373 bytes (1,491 files); one zone process holding it (`gm-server --land`,
+no players, 17 s in) resident 63.2 MB, the land loaded at 45.1 MB; by zone, what stands, what is
+placed by rule and the places: Quarry Hills 13,751 solids, 13,433 instances, 28 places; the
+City 2,533, 652, 67; Monastery Valley 24,926, 61,919, 353; High Moor 81, 0, 15; Old Forest 103,
+0, 21; Lake Country 138, 0, 52; Salt Marsh 3, 0, 14; River Mouth 142, 0, 48; Sea Cliffs 7, 0,
+17; outside every zone 153 solids (the gorge's crags, the ways out's decks). Against the lines:
+instances 65,536 a zone by rule (W4; the valley's 61,919 the most), the country's places in one
+list (55 areas of `MAX_AREAS` 64, 78 signs of 256, 29 goals of 64, 197 props of 1,024 posts),
+no line for solids; `budgets.toml`'s `max_zone_scenery_instances` 400 is read by no gate and
+passed by the valley, not by the six zones (none yet). `land build` prints the counts by zone.
+
+**Rest places in every zone** (2026-12-26, the same package). A body gets up at the rest place
+nearest in a straight line (W6 5.1; `gm-server` `rest_places_in`): once one spawn of a land
+names a rest place (the valley's), a spawn that names none is no rest place, so in the first
+build the pair's spawns were none and a body that fell in the City got up in the valley. In
+every build with the valley each zone none of whose spawns names a rest place has its spawns
+(not a newcomer's, not a door's arrivals) made rest places, a group of those within 48 m of one
+another each, keyed by the zone and its number: Quarry Hills 4 (the fork's and W5's others),
+the City 2, each outer zone 1 (its arrival point's four spawns). The pins: the first build
+0x64e0f0964d193979, `lake` 0xa225ff78ec465e09, `country` 0x453cbdfb7ce755b4; `land check` green
+on the first build and the country. Rejected: rest places of a design of their own in the six
+zones (a campfire, a shrine: the dressing's, which this package does not do).
+
+**The City's East, South and West Gates** (2026-12-26, the same package; W8 13). Each is W5's
+North Gate turned (the designer's `east-gate.csv`, `south-gate.csv`, `west-gate.csv`, W13's
+without stubs), a piece of the land as the valley's are: its table in the piece generator's form
+(`east_gate.csv`, ...), written from the designer's by a rule and nothing else (the brushes as
+they are, the block's underside named `(bottom)`; the torches' fire as the North Gate's, light
+220, colour 255 170 90, size 1; a spawn on the passage's floor, which `map check` asks of every
+map), `map gen-piece` into `assets/maps/src/<name>.map`, compiled by the pinned compiler into
+`assets/maps/built/` (95 to 99 KB of map, 116 to 121 KB of light each; `map check` ok). In the
+builds of the six zones the land holes the cells under them and carries their records, the
+pair's twelve shut boxes go, the wall runs into their towers to 14 m from their axes as at the
+North Gate, and their areas and goals are the land's places. The streets and the roads meet
+their pads at the sills (26, 12, 24 m: the ground's rules above). The four corner towers are the
+pair's (`wall.csv`). `budgets.toml` lists the three maps with the North Gate's among the maps
+no first session loads. Measured: `land check` green on the country (pins: `country`
+0x9abef06c420b9b99, `lake` 0x24bf63a633d865b7, 1,497 files each); no barrier shot crosses the
+City's line, and a body walks through each gate.
+
+**The woods by rule** (2026-12-26, the same package; the orchestrator's decision of that day: a
+forest without trees is not blocked out). W8 4.5 to 9.5's `[scatter]` rules, its reference's
+`trees8.mjs` rule for rule (`land/six/trees.rs`): the Old Forest's wood on a jittered grid of
+12 m, its fringe in High Moor and Salt Marsh, the woods of Lake Country, River Mouth and Sea
+Cliffs, the wooded rise's belt; each tree the placeholder broadleaf `bo_tree`, stood as the
+pair's trees are (an instance at twice the rule's scale, its origin at the lowest ground under
+its trunk, the trunk's box a solid, unseen), in the zones a build opens. Measured: 63,827 trees
+(High Moor 77, Old Forest 47,596, Lake Country 8,365, Salt Marsh 88, River Mouth 1,911, Sea
+Cliffs 5,790) against W8 16's 63,825 (two more in the forest, one fewer in Lake Country, one
+more on the downs: the reference's boxes and rounding); every zone within its 65,536. The
+country's build 11.2 s, 10,086,475 bytes (3.1 MB more), the pin 0x70a308c3189730df; `lake`
+0x0a9e95fb5d831991; `land check` green on both (the country in 23.5 s). **The frame** of the Old
+Forest's arrival view (F01) on the integrated GPU (Radeon of the Ryzen 9 9950X, RADV,
+`WGPU_POWER_PREF=low`, 1920 by 1080, the headless bench's 299 frames; the client that holds the
+land by where the eye is, `world/land-by-the-eye` at a84c0349; load 8 to 9), turn about: without
+the woods 2.24 and 2.27 ms at the median, with them 3.07 and 3.09 ms (p99 2.40 and 2.52 against
+3.70 and 4.13); the trees' triangles drawn 420,000 a frame.
+
+**The pair's air** (2026-12-26, the orchestrator's inputs: the client blends each zone's own light
+across a line). The City's and Quarry Hills' `[air]` carry their rows of G3's `light.csv` (the
+sun's strength and colour, the dome, the least light; Quarry Hills' had still the bake's), and
+the City's says `gm_air_band = 256` (metres over which the air and the light change across its
+wall; a zone that says none has 400). A zone's own keys win over the one sun's: the bake's are
+added only where the zone's air has none. Pins: the pair 0xb8910b0dc05a5d92, the first build
+0x82d2a512ae58c2f2, `lake` 0xa0879e54529d86a2, `country` 0x6922f6dcc265b09b.
+
+**The look's review** (2026-12-26, a designer's walk of the country in the real client; the
+generator's share). Chalk is a steep face within 300 m of the cliffs' line (the cliffs and the
+cove), rock elsewhere: the east mountains' foot inside Sea Cliffs was chalk by the old rule
+("every cell of Sea Cliffs steeper than 40 degrees"), white patches under a grey mountain; the
+cove's walls, partly outside the zone's line, were rock and are chalk. The tarn's water is
+written (its body at 290 m over its outline; `land check` walks 365 reached triangles of its
+bed under that level out of it): that it is not drawn is the client's to look at. The timber
+panel a walker met going out through the East, South and West Gates was the pair's shut gate
+boxes, which the gates' pieces replace. Pins: `lake` 0xc0d11b4504f64d18, `country`
+0x8010eb0429e8105a.
+
+**The country held against the order** (2026-12-27, package G15: a designer's table of the City
+and the seven blocked-out zones against the owner's order, kept outside the repository as "The
+country held against the order"; 108 rows, 87 stand, 21 in part, none missing). What the zones'
+tables cure:
+
+*The ways out's names, a post's arm.* A place of the six zones' table stands in a build when its
+middle lies inside an open zone (a solid goes to the nearest): the Broken Bridge's, the Sea
+Bridge's and the Old Causeway's areas, drawn over their whole decks, had their middles over the
+void and were left out with the last two's goals, so a walker on a way out read no name. Each
+area is now a box about its deck's foot whose middle lies inside the zone (the Broken Bridge's
+120 m from the road's end along the deck; the Sea Bridge's 84 m over the road's last stretch and
+the deck; the Old Causeway's 260 m, from inside Salt Marsh along the road over the flats, which
+lie outside every zone, to the deck), and the three goals stand on the roads 12 m inside the
+zones' lines (the Broken Bridge's had been moved off the deck's side, over the gorge). The Old
+Forest's post where the moor road leaves the West Road points to High Moor at 101 degrees, along
+the road; it said 195, the bearing of the join's short piece. Rejected: the generator keeping a
+place by the nearest zone as it keeps a solid (its code, not a table's; it would keep a box
+drawn over the void). The country's pin 0x057198a45ef65fdf; its areas 62, its goals 36.
+
+*The ways out over the void read closed where a walker meets them.* The Broken Bridge ran its
+deck 432 m out and the Sea Bridge 734 m, the Old Causeway 362 m, each breaking off at its far
+end: from the road's end and from the deck a walker saw the deck run on into the gorge's far
+wall or the sea's line, and the end showed only on the last metres. Each is now broken at its
+second span (the order's "a bridge broken at its second span"), in the six zones' table: the
+deck from 4 m back on its road to 60, 42 and 26 m out, a half-width stub 4 to 6 m past that,
+the two parapets stopping short of it at different lengths; the second pier gone with the
+fallen spans, so that the nearest standing thing is 28 to 67 m beyond the deck's end (out of a
+jump's reach); every later pier left on the drawn line to the drawn deck's end, its top lowered
+by a pattern (1 to 23 m), a row of stumps across the gorge or the water with nothing on them.
+`params.toml` says the breaks; the ground's ramps to the decks are as they were. Rejected: the
+Old Causeway under water (a deck a body may stand on below the surface, the water rule's edge);
+a sign or a barrier at the break (dressing, and a wall the order does not ask for); keeping the
+long decks with a marker at their ends (a walker still meets the deck running on).
+
+*The landmarks given mass, within the plan.* Where the plan's landmark did not carry from where
+a walker steers by it, its boxes grew in the six zones' table: the Dead Oak to 55 m (was 45),
+its trunk 5 m thick, four limbs at four heights and four yaws with short tips (two long
+upturned arms read as a cactus); the Standing Stones 3.5 by 1.9 m and 1.3 times taller (12 to
+14 m); the Beacon's tower 8 m square and 28 m over its pad, its brazier 4 m, and on it a fire
+of the lantern's flat light colour, 3 m (the flame and its light raised onto it); the Ferry
+House's mast 35 m and 1 m thick, its yard 8 m, its flag 6 by 4 m. One broadleaf of the Old
+Forest gives way to the oak's footprint (63,826 trees by rule). Seen: close and at a few hundred
+metres each reads as what it is; from a kilometre the stones, the Beacon and the oak are still
+small at true scale in the far air, the client's (its list). Rejected: a new model (none is
+needed for boxes); a landmark taller than the plan's character (a 45 m oak is already twice the
+canopy). Pins: `country` 0x91dc1fb52ccfdb24, `lake` 0x9b93916c7f667bc5.
+
+*The Bell Tower taller, broader, dark at its top* (the orchestrator's decision of 2026-12-27:
+the owner's "the tallest thing in the world and visible from every neighbouring zone", and 10
+to 19 px of pale spire is not that). In the City's table the tower stands 121 m over the square
+(was 81: one and a half times), its shaft 20 m square (was 14) with its middle 3 m south so that
+its north face stays where the walk from the West Pass ends, 7 m north of the middle; its belfry
+a dark core within four dark piers, its roof dark and its spire a dark red, both in paints of
+their own drawn flat (`bo_tower_top`, `bo_spire_top`: no tile; the pair's palette), the bell
+beam's row now the belfry's core. Measured, its visible height in px of a 1080 frame (the tower
+painted flat in a scratch build and the frames compared): from Quarry Hills' North Road (2.2
+km) 22 before, 37 after; Lake Country's fork (2.3 km) 13, 29; River Mouth's South Road (2.7 km)
+12, 24; the Old Forest's West Road (2.0 km) 13, 30; High Moor's road (3.5 km) 15, 24; through
+the South Gate's arch 29, 35; the valley's West Pass road (V34, 3.4 km) 14, 24; Sea Cliffs'
+downs road (3.3 km) 24 after; from where the Narrows open (V33, 2.9 km) and from Salt Marsh's
+forest road (3.1 km) none, the ground and the wood stand between. Seen: close (320 m) the dark
+top reads as such; from 2 km on the far air brings the whole tower to its fog's colour, so that
+there the height carries it and the dark does not (the client's far air, on its coder's list).
+Rejected: more than one and a half times (the decision's bound); a lit or emissive top (the
+client's). Pins: the pair 0xa171d1762448613d, the first build 0xe85f5c736fd338e7, `lake`
+0xdfa27602db0604f0, `country` 0xa9bbd979adb7eca1.
+
+*The country's postcards.* One frame a zone that says what the zone is, its landmark from its
+arrival or its main road, nine with the valley's (its view V06): the eight eyes are rows P02 to
+P09 of the pair's and the six zones' `views.csv` (read by people), so the set the owner is shown
+can be taken again on any build.
+**The verges where the ground is not grass** (2026-12-27, package G16). A road's shoulders (its
+formation beyond its width, 1.5 to 2 m) wear the verge only where the ground they cross is the
+open grass or a field (`params.toml [verge] on`); through the heather, the rough, the forest
+floor, the clearing, the marsh, the flats and the downs they wear that ground. The verge is the
+valley's meadow, and a shoulder falls on a 4 m cell's corner node only here and there, so along
+every road through the moor and the marsh it came out as bright green blobs. Kinds only: no
+height, solid or place moves, and the roads' own cells stay `bo_road`; the navigation loses the
+shoulders off the grass as road (543 shoulder cells in the moor, 524 in the marsh; 1,943 verges
+stay). Rejected: a drier verge tint for every zone (the verge is one row, and the valley turned a
+drier one down). Test `a_road_s_shoulders_wear_the_ground_they_cross_off_the_grass`.
+
+**The City's row houses** (2026-12-27, package G16; W13 6.1's alternative B, decided; the
+orchestrator's word of that day). Every drawn part of a house is cut along its longer side
+into row houses of equal width, 6 to 9 m by a hash of the house, sharing the part's frame so
+that they meet exactly; each has the house's storeys or one fewer or one more by a hash (2 to
+5), its eaves over the ground at its own middle, the house's foot, a gable of 50 degrees (0.6
+of its width, at most 7 m) whose ridge runs square to the part's longer side so that each gable
+faces the street, and one of the three red roofs by a hash (`[city.houses] row_houses`, the
+pair's `params.toml`). The 1,552 parts become 8,654 row houses (G8's table of the same rule,
+made from whole units, has 8,652: two parts lie on a half where the count rounds). The plan's
+roof colour of a house (slate among them) gives way to the rows' three reds. Measured on the
+country (load 9 to 12): solids 4,176 to 11,278; the land 9,858,823 to 10,027,322 bytes, the
+City's 144 tiles 393,835 to 562,337 bytes packed; the client at North Street and at the Bell
+Tower, 600 turning frames, on the integrated GPU at 1920 by 1080 4.73 to 4.81 and 2.63 to 2.70
+ms at the median, on the software GPU at 1280 by 720 9.5 to 10.7 and 9.8 to 12.1 ms (p99 at most
+18.7; the cap 40); the native client's peak memory 235 to 245 MB on the integrated GPU, 439 to
+459 MB on the software GPU (over the desktop cap of 320 MiB already before: the country held
+whole). `land check`: places 461 of 461 as before; 6 triangles fewer of 6,981,097 reached in the
+City (a row's inner corners rounded to quarter units stand up to an eighth of a unit off the
+part's side). Rejected: a table of the 8,652 boxes in the repository (the rule keeps the plan
+the only source of the houses).
+
+**The country's mountains** (2026-12-27, package G16). Beyond `edge.mountains` outside the
+valley's stretch the world's-edge mountains were smooth plaster from every zone (the country
+look's item 9). The valley's rule of G13 (section 16) now also runs, with its numbers, on two
+more stretches of the line (the six zones' `params.toml [mountains]`): the east, from 600 m up
+the line from the sea (the chalk cliffs' corner keeps its faces and kinds) to the valley's
+corner with Lake Country, and the north-west, from the valley's corner with Quarry Hills to the
+line's end over the gorge; each fades to nothing over its ends and meets the valley's at the
+corners. Last of the country's rules, in `lake` and `country` only (`pair` and `first` do not
+change). Two holds of its own: outside every zone within 60 m of a zone's node (W8 15.1's 48 m
+where a body may stand under the faces, and three nodes round what it reaches) nothing moves,
+and a node beyond by at most its distance from there; and a tile that holds a zone's ground or
+another rule's never changes its height step (a tile rising over 512 m turns to half units and
+every node of it, the walked ones among them, is rounded anew): the raise is capped under the
+tile's lowest node and 511 m, the ceiling rising at 2 in 1 away from it, and where the tile was of
+half units its highest node is not lowered, nor the ground round it under a cone at 2 in 1.
+Without them the land check's flood changed on 5 cells along Quarry Hills' north edge. Measured:
+357,391 nodes move (east up 89 m, down 68 m; north-west up 123 m, down 95 m); the walked-ground
+test on the country (ignored, run by hand:
+`nothing_a_body_walks_on_moves_with_the_country_s_mountains`) keeps every node of the 3,638,710
+reached cells and three round them and the same flood; `land check` unchanged but the bytes
+(the country 10,027,322 to 10,099,135). The faces' lower part stays smooth near (the hold and the
+rule's growth over 350 m of height), as in the valley. Rejected: holding a whole turning tile as
+kept ground (its flood ran up the gentle upper faces and kept nine tenths of the rule's nodes).
+
+**The gorge's far wall** (2026-12-27, package G16). The far wall was one smooth ramp from the
+gorge's floor to the sheet's edge, a curtain across the view from the Broken Bridge, the West
+Road and the rim (the country look's item 5). Now (`[gorge] far_wall_relief`) gullies about
+110 m apart cut back into it down its fall line, up to 45 m, between buttresses, fading out over
+its upper part; ledges break its rise into bands of 36 m (each band's foot gentler, its face
+steeper); and its top is broken by up to 50 m. Nothing moves at its foot (the floor, the water
+and the Broken Bridge's piers keep theirs) or within 200 m of the gorge line's ends; outside
+every zone, beyond deep water, no body comes to it. 50,392 nodes move, the most 133 m; the
+mountains' ground beyond the gorge's north end moves by less than a metre with it (its relief
+grows from the height of the ground it keeps). `land check` unchanged but the bytes, one tile
+more of half units (the wall's, no zone's ground in it) and 4,504 more triangles under deep water
+at the wall's foot. Seen from the rim at 500 m the wall now has a broken top; its face still
+reads flat in the far air, which is the client's.
+
+**The lake's and the tarn's strand** (2026-12-27, package G16). The lake had no shore: the grass
+ran straight into the water (the country look's item 13). A cell outside the lake's or the
+tarn's outline, within 8 m of it and under its level and 1.2 m, now wears the dry beck's pale
+gravel (`[water] strand`; no new kind, no new tile), in front of the reed beds too, which stand
+behind it. Kinds only: no height moves. Measured: 1,836 cells round the lake, 376 round the tarn
+(the test `the_lake_and_the_tarn_have_a_strand`); `land check` unchanged but the bytes. Seen
+from the shore it is a pale line along the water; from the Ferry House's pad, 60 m off, a thin one.
+Rejected: the beaches' sand (`bo_flats`), a sea's kind, which the wet rule darkens by height over
+the sea and which would read as a beach on a mountain lake.
+
+**Each zone its own open land** (2026-12-27, package G16). Lake Country, Salt Marsh's dry land
+and River Mouth wore one meadow (`bo_grass`, the valley's too), so the borders between them did
+not read (the country look's item 6). The generator now writes each zone's open land from the
+six zones' `params.toml [open_land]`: Lake Country `bo_lakegrass`, lusher, and Salt Marsh
+`bo_saltgrass`, grey-green and salt-bitten; River Mouth and Old Forest keep the meadow. Their
+wear and cover rows are in CONTENT.md 16 and 17 (the meadow's tile tinted, no tile more). Kinds
+only: no height moves; `land check` unchanged but the bytes.
+

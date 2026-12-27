@@ -100,7 +100,7 @@ line = "By the north gate. Forty horses fit to ride, and the king wants every on
 [place.svacici_hall]
 name = "Svacici Hall"
 the = "the hall of the Svacici"
-line = "The king's own kindred's hall: few, proud and poor."
+line = "The last king's kindred's hall: few, proud and poor."
 
 [place.subici_hall]
 name = "Subici Hall"
@@ -992,7 +992,7 @@ role = "dobra"
 name = "Branigoj"
 a = "the ban"
 line = "The ban, of the Mogorovici. He holds the land when the king is away."
-hello = "A ban holds the land when the king is away. I am practising."
+hello = "A ban holds the land when the king is away. I held it forty days, after Gvozd."
 prompt = "Talk to the ban"
 
 [person.domavit]
@@ -1033,7 +1033,7 @@ prompt = "Talk to Gostimir"
 [person.zelimir]
 name = "Zelimir"
 a = "Zelimir"
-line = "Head of the Svacici, the king's own kindred. They are owed by everybody."
+line = "Head of the Svacici, the last king's kindred. They are owed by everybody."
 hello = "We gave the kingdom a king. It was all we had."
 prompt = "Talk to Zelimir"
 
@@ -1068,7 +1068,7 @@ prompt = "Talk to Zvonigoj"
 [person.majo]
 name = "Majo"
 a = "the bishop"
-line = "The bishop, of the Latin rite. He wants one Church in one kingdom."
+line = "The pope's bishop, of the Latin rite. His church is the one the Templars passed by."
 hello = "The legate gave the traitor a banner. I serve the same pope. Sit. It is a long answer."
 prompt = "Talk to the bishop"
 
@@ -1189,7 +1189,7 @@ prompt = "Talk to Dobra"
 
 | Person | Row | Row is on | Stands at |
 |---|---|---|---|
-| Petar Svacic | `king` | SLICE-PONOR.md 7 | King's Hall |
+| Marko Kovacevic | `king` | SLICE-PONOR.md 7 | King's Hall |
 | Hranimir | `hranimir` | SLICE-SALTMARSH.md 7 | Sparring Ring |
 | Gojslav | `gojslav` | SLICE-MIRINE.md 7 | Sparring Ring |
 | Trpislav | `trpislav` | SLICE-QUEENS-VALE.md 7 | King's Hall |
@@ -1314,9 +1314,10 @@ Whelp's first and second and a Thief's first.
 
 ### 8.2 The rows
 
-`needs` is a list of lists: every inner list must be met, by any one of its quests. A line
-that begins `# also:` is a gate no quest gives, in GRAPH.md's words. `reward.coin` is silver
-and is the most the quest can pay.
+`needs` is a list of lists: every inner list must be met, by any one of its quests. `opens` is
+the quest's own Next line (GRAPH.md 1): where it leads on. It holds nothing shut. A line that
+begins `# also:` is a gate no quest gives, in GRAPH.md's words. `reward.coin` is silver and is
+the most the quest can pay.
 
 ```toml
 [[quest]]
@@ -1781,7 +1782,7 @@ said_done = "So. I will write down that you answered, and how."
 name = "The feast in two tongues"
 do = "Read the lesson in the people's letters on the feast day"
 said = "You will understand every word. So will they. That is the point."
-said_done = "He stood at the back the whole time. He did not leave. I count that."
+said_done = "He stood at the back the whole time, counting us. Let him count."
 
 [quest.pm_l7]
 name = "His bell"
@@ -1811,7 +1812,7 @@ said_done = "He is yours. A slaver is bad for a tenth. Do not thank me."
 name = "A bout for a secret"
 do = "Beat the Norman knight in the Arena"
 said = "Silver, or sport. I am short of both. Choose."
-said_done = "After the pilgrims have gone through. Not before. He is a careful king."
+said_done = "When the roads dry. Not before. He beat one king of yours. He is in no hurry."
 
 [quest.pm_e5]
 name = "To the man"

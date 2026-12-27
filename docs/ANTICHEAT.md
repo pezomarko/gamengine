@@ -181,8 +181,9 @@ A **shot** is a projectile leaving a client-driven body. At that tick:
   time is a lie.
 - **The target**: among living hostile bodies (another party; where the zone has teams,
   another team) within the projectile's range, the one whose **ideal aim** is angularly
-  nearest to the view, if that is within 25°. The ideal aim is the direction from the muzzle
-  (where the projectile left, not the eye) that meets the body's centre, given the
+  nearest to the view, if that is within 25°. The ideal aim is the direction from the place
+  the projectile left (the shot event's: the weapon's in the Action style, the eye itself in
+  First Person since 2026-12-25, MODES.md 15) that meets the body's centre, given the
   projectile's speed and gravity and the body's velocity over the last 4 ticks: first-order
   lead, the formula a mind uses. A shot with no such target is counted and not analysed.
   There is no line-of-sight test: a view locked onto a body behind a pillar is a finding.

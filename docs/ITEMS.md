@@ -488,10 +488,15 @@ What every page shares:
   the cells, the two ways out: **Storage** (`bag.storage`) and **Gear** with its key's cap
   (`bag.gear`: what is worn, shown or hidden beside the window);
 - four buttons for the picked thing, each off with its reason:
-  **Use** (`bag.use`): a stack that sits on the bar is used as its cell's key uses it
-  (the client presses that key for a frame, MODES.md 11.3, and asks the hub for the
-  inventory again two and a half seconds later); off for a stack that is on no cell
-  (`Drag it onto your bar first. Its key then uses one.`), for gear and for a part.
+  **Use** (`bag.use`, Enter or a double click on the stack): a stack that sits on the bar
+  is used as its cell's key uses it (the client asks the next tick for that cell,
+  `Input::use_asked`, MODES.md 11.3, and asks the hub for the inventory again two and a
+  half seconds later; pressed again before that, then too, and once more after the last
+  press: until 2026-12-27 each press put the one question off, and four uses in a row left
+  the old count standing), and a refusal is said in the window's own line for as long as a
+  toast is up (`Bag::say_for_now`: "You are using one already." is soon no longer true);
+  off for a stack that is on no cell (`Drag it onto your bar first. Its key then uses one.`), for gear and
+  for a part.
   **Wear** / **Take off** (`bag.wear`; asked of the zone; one a second): off for
   supplies, for a part, and for a weapon these hands cannot use, with that sentence.
   **Sell** (`bag.sell`): to the price page; off while worn, and without a stall of one's
@@ -582,6 +587,30 @@ on the screen (a purchase refused for coin says what it costs and what one has),
 stall and the purse are asked for again. At one's own stall the button is **Take back**. A
 thing at a stall is bought by its button, never by Enter or a double click.
 
+**The inventory beside it** (2026-12-26). Josip: "When clicking e to talk with vendor, it
+opens vendors window of items what is he offering. At that action, also open the
+characters inventory". A stall opens with the character's own inventory left of its
+window (`Bag::beside_stall`): the same window as 6.1, with the purse, the bar and the same
+buttons, so what was bought is looked at and worn without leaving the stall. Its own
+button puts it away and the stall stays; the inventory's key (`I`) shows and hides it
+there; Escape and the stall's button close both. The gear's window is not opened from it
+(it stands beside the inventory's own page). Where a frame has no room for the two side by
+side (under 566 dots across: two windows of 270, the gap, the frame's edges), the stall
+stands alone as before. The smith's shop and the forge (6.6) are another screen and were
+not changed. (2026-12-27: the key did nothing at a stall, since the windows' keys were heard at
+the inventory's own page only; `Bag::hears` says now which are heard where. Where there is no
+room for both it does nothing.)
+
+**What was done is said in the window it was done in**, and only there (2026-12-27): "Bought"
+and "Not enough coin" in the stall's, "Worn." and why an item's key did nothing in the
+inventory's. Until then both stood in both windows, and "Bought" under one's own sword. What is
+said while the inventory is put away stands in the stall's window.
+
+**The count of a stack follows the bar's**, whoever pressed for it (2026-12-27): the zone tells
+the bar's cells with every snapshot, and when one changes an open inventory asks the hub for its
+list, 0.9 s after (`Bag::spent`: the hub hears of it from the zone). Until then it asked 2.5 s
+after a use pressed in the window, and never for one pressed by its key.
+
 ### 6.5 What is not a screen yet
 
 Decomposing, dropping and picking up, buy orders, the town board (a search over every
@@ -617,8 +646,9 @@ crafting fee." Built (`smithy/`, two screens named `smithy` and `forge`):
   the table's (`ui.smith`, `ui.forge`, `itemfact`), and every button that is off says
   why. A layer is called by its name for a player: Core, Mount, Element Stone, Gem.
 - **The shop**: a shelf a layer, every priced material of `items.toml` as a cell
-  (`smithy.shelf.<layer>.<material>`) with its price under it (`price`, in silver: GEAR.md 8's
-  ladder by edge, the bosses' two at 5 gold so the test shop has them); beside the shelves the
+  (`smithy.shelf.<layer>.<material>`) with its price under it (`price`, in silver: the price
+  ladder of ECONOMY.md 12.2 since 2026-12-25, 1 to 150 by what a part adds, each shelf the
+  cheapest first; until then GEAR.md 8's, the bosses' two at 5 gold); beside the shelves the
   picked one in words (its name, its line, what it adds and its layer's job, the price); the
   purse above; **Buy** and **Move Essence** (SKILLS.md 4). A buy is said to the zone (`FromClient::SmithBuy`, the price
   shown), which vouches that the body stands by the smith and asks the hub
@@ -649,14 +679,21 @@ crafting fee." Built (`smithy/`, two screens named `smithy` and `forge`):
   silver; the rows stand lowest first, cost a silver at least and no less than the row
   before, and the last reaches the cap on a craft (250), or the content is refused.
 
-  | Whole edge | What is made | Fee | Before |
-  |---|---|---|---|
-  | to 20 | the starter's make: tin on oak | 1 | 10 |
-  | to 40 | the standard: bronze or iron on oak | 2 | 15, 20 |
-  | to 60 | the standard on a better mount (yew 48, ash 55), or with a plain gem | 5 | 21 to 30 |
-  | to 90 | with an element stone; the Warden's own three parts make 85 | 10 | 31 to 45 |
-  | to 140 | steel and ironwood; what a party of people takes from a boss (135) | 50 | 46 to 70 |
-  | to 250 | the best there is (195) | 100 | 71 to 98 |
+  | Whole edge | What is made | Fee | 2026-12-24 | Before |
+  |---|---|---|---|---|
+  | to 20 | the starter's make: tin on oak | 1 | 1 | 10 |
+  | to 40 | the standard: bronze or iron on oak | 2 | 2 | 15, 20 |
+  | to 60 | the standard on a better mount (yew 48, ash 55), or with a plain gem | 3 | 5 | 21 to 30 |
+  | to 90 | with an element stone; the Warden's own three parts make 85 | 5 | 10 | 31 to 45 |
+  | to 140 | steel and ironwood; what a party of people takes from a boss (135) | 15 | 50 | 46 to 70 |
+  | to 250 | the best there is (195) | 40 | 100 | 71 to 98 |
+
+  *Set again on 2026-12-25 with the parts' prices* (ECONOMY.md 12.2, the price ladder):
+  the rows are still about a tenth of what the made thing's parts cost, and the parts
+  came down. The row a newcomer meets is the fourth: a first journey leaves 5 silver and
+  the Warden's three parts, and a blind player stood at the forge with 7 silver before a
+  fee of 10 ("I wanted to go down again at once": the playtest of that morning, B-38).
+  The fee is those 5 now.
 
   *Before, and why it changed.* The fee was a rule in the code: one silver per two per mille
   of the craft's whole edge, five at least, so a plain iron sword on oak (40) cost 20 silver
@@ -671,9 +708,13 @@ crafting fee." Built (`smithy/`, two screens named `smithy` and `forge`):
   share of the parts' prices (it would tie the fee to prices that are not tuned, and a share
   of a few silver rounds to nothing). Known wart of tiers by edge: a ring of an element stone
   and two opals is 90 too, and is forged for the Warden's row's 10 (45 before).
-- **The smith's prices are not at that scale yet** (the owner, the same day: "current NPCs
-  selling stuff is just proof of concept"). ECONOMY.md 12.1 lists each beside what the scale
-  would make it; the cheap parts (tin, bronze, iron, oak: 5 to 15) are in it as they stand.
+- **The smith's prices are at that scale since 2026-12-25** (ECONOMY.md 12.2). The owner
+  had called them a proof of concept on 2026-12-24 ("current NPCs selling stuff is just
+  proof of concept") and gave the word for the pass the next morning. A made thing is
+  worth its parts here and its forging (`ItemContent::worth`), and the stack's sellers
+  ask exactly that, so the stalls and the smithy are one ladder.
+- **The Essence's move** costs the content's fee (`journey.toml`, `[essence] fee`: 2
+  silver), which the screen is given from the pack; it was a constant of the protocol.
 - The wire: protocol v27 (`SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`), hub v20
   (`Smithy`, `CraftView`, `Ware`, `CraftTemplate`, the two zone ops), player v14, content
   v21 (`role`, `price`). Gates: `smithy::` tests (the shop buys the picked ware, the

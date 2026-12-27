@@ -34,16 +34,106 @@ pub struct TrialDef {
     /// The candidate's own part (START.md 5, 2026-12-24), per mille of its party's work
     /// (`Standing::own`: damage dealt, healing credited, blows taken): this much, or the
     /// last blow, so that a step is not cleared for somebody who does nothing; 0 = not
-    /// asked. The same number of each of a party's people.
+    /// asked. Of several people of one party each is asked his share (`TrialDef::asks`).
     pub own: u16,
-    /// The pass asks for the lesson's act too (START.md 5, the Antechamber): a harmful
-    /// effect of the fight washed or cleansed off the candidate, or a wash at a shrine once
-    /// the creatures are dead (`Standing::washed`).
+    /// Or so many of its own acts that told: any one of the kinds.
+    pub acts: Acts,
+    /// The same for one who fights it beside somebody of his party who has the stage
+    /// already (START.md 5, "Doors": who is behind his party): the fight beside a veteran
+    /// is too short for a measure that was set for a squad that waits. All 0: not asked
+    /// (the Warden's: his pass opens the rite).
+    pub beside: Acts,
+    /// The pass waits while the candidate carries what only a shrine takes off (START.md 5,
+    /// the Antechamber: `Standing::venom`): the part and a clean body make it his.
     pub wash: bool,
-    /// A sparring partner's trial (START.md 5, the Yard): beaten, he stays down this many
-    /// seconds, and he does not strike first at who beat him. 0: his creature's own
-    /// `respawn_s`, and no such courtesy.
+    /// A sparring partner's trial (START.md 5, the Yard): beaten, he rests this many seconds.
+    /// 0: his creature's own `respawn_s`.
     pub rest_s: u16,
+    /// For how many seconds of the fight a lent squad holds back for a commander who has not
+    /// passed this stage and has not taken part in it yet (START.md 5): it guards and heals
+    /// him and does no harm. 0: it does not wait.
+    pub hold_s: u16,
+    /// What such a squad's harm to the stage's creatures is then, per mille of what it would
+    /// be: the room is there to be won by its commander. 1000: all of it.
+    pub squad_harm: u16,
+    /// Of whom the trial is, by the creature's key (START.md 5, the Yard): every post of
+    /// that creature on `map` is this trial's fight, whatever the map calls its encounter.
+    /// Empty: the encounter's name says it alone.
+    pub creature: String,
+    /// The creature is a teacher: he fights one pupil at a time, in these rounds, each of
+    /// which asks for one thing; after each he goes down on a knee, and after the last he
+    /// yields, which clears the encounter. He strikes nobody first, and fights nobody who
+    /// has the stage before this one to pass. Empty: an ordinary fight.
+    pub rounds: Vec<Round>,
+    /// How many blows landed on him a teacher's round of striking asks for (one of his own
+    /// turned counts as two: a body may be made for guarding). By their number and not by his
+    /// health: of eight bodies one deals six times what another does (START.md 5).
+    pub blows: u8,
+    /// Seconds a teacher stays on his knee between two rounds.
+    pub knee_s: u16,
+}
+
+impl TrialDef {
+    /// What a step asks of each of `people` who fight it as one party: the row's numbers are
+    /// of one with his squad; two who come together have two squads at the same foes, and
+    /// each is asked half (rounded up).
+    pub fn asks(&self, people: u32) -> (u16, Acts) {
+        let share = |n: u16| n.div_ceil(people.clamp(1, 100) as u16);
+        let acts = Acts {
+            struck: share(self.acts.struck),
+            guarded: share(self.acts.guarded),
+            mended: share(self.acts.mended),
+        };
+        (share(self.own), acts)
+    }
+}
+
+/// How many of one kind of act make a stage one's own whatever they were worth beside the
+/// squad's (START.md 5): a healer who heals through the Warden's whole fight does 8% of its
+/// work, next to a tank and two who strike, and has played her part (the owner, 2026-12-24:
+/// "Tank and healer should really not have to deal damage for 'pass'"). 0: no number will do.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub struct Acts {
+    /// Blows of its own that landed.
+    pub struck: u16,
+    /// Blows it took while it held the fight.
+    pub guarded: u16,
+    /// Heals that were needed.
+    pub mended: u16,
+}
+
+impl Acts {
+    /// `did`: `Standing::acts`.
+    pub fn done(&self, did: &[u32; 4]) -> bool {
+        [self.struck, self.guarded, self.mended]
+            .iter()
+            .zip(did)
+            .any(|(need, did)| *need > 0 && *did >= *need as u32)
+    }
+}
+
+/// The one thing a teacher's round asks for ([`TrialDef::rounds`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub enum Round {
+    /// Land so many blows on him ([`TrialDef::blows`]).
+    Strike,
+    /// Turn one of his shown blows: block it, parry it, or be out of its shape.
+    Turn,
+    /// Use the body's own skill, on whatever it is for.
+    Skill,
+}
+
+impl Round {
+    pub fn from_name(name: &str) -> Option<Round> {
+        match name {
+            "strike" => Some(Round::Strike),
+            "turn" => Some(Round::Turn),
+            "skill" => Some(Round::Skill),
+            _ => None,
+        }
+    }
 }
 
 /// What a trial sees of one candidate (`gm_core::encounter::Ledger::standing`).
@@ -74,10 +164,19 @@ pub struct Standing {
     /// It was in the fight itself: it acted there, or a creature aimed at it. False: it is
     /// on the ledger by its companions alone.
     pub there: bool,
-    /// A creature of the fight put a harmful effect on it.
+    /// Health its own blows took off its own side in the fight (`Entry::wounded`).
+    pub wounded: u32,
+    /// Its own acts that told, by kind as `mix` has them (`Entry::acts`).
+    pub acts: [u32; 4],
+    /// A creature of the fight put on it what only a shrine takes off.
     pub afflicted: bool,
-    /// The lesson's act is done (`TrialDef::wash`).
+    /// It was washed off it.
     pub washed: bool,
+    /// It is on it now (the zone's to say, not the ledger's).
+    pub venom: bool,
+    /// Somebody of its party who fought beside it has this stage already (the zone's to
+    /// say): `TrialDef::beside` is what is asked of it then.
+    pub beside: bool,
 }
 
 impl core::fmt::Display for Standing {
@@ -132,7 +231,7 @@ pub enum Failure {
         have: u32,
         need: u32,
     },
-    /// All but the lesson's act (`TrialDef::wash`): the stage waits for it.
+    /// All but a clean body (`TrialDef::wash`): the stage waits for the wash.
     Unwashed,
 }
 
@@ -177,7 +276,7 @@ impl core::fmt::Display for Failure {
                 pc(have),
                 pc(need)
             ),
-            Failure::Unwashed => write!(f, "nothing was washed or cleansed off you"),
+            Failure::Unwashed => write!(f, "their venom is still on you"),
         }
     }
 }
@@ -204,13 +303,12 @@ pub fn judge(def: &TrialDef, s: &Standing) -> Result<(), Failure> {
             limit: def.max_humans as u32,
         });
     }
-    // Where the lesson is the wash, doing it is a part of the stage as much as a blow is:
-    // who was poisoned and washed it off has done what the room is for.
-    let lesson = def.wash && s.afflicted && s.washed;
-    if def.own > 0 && s.own < def.own as u32 && !s.last_blow && !lesson {
+    let (own, acts) = def.asks(s.humans);
+    let helped = s.beside && def.beside.done(&s.acts);
+    if own > 0 && s.own < own as u32 && !s.last_blow && !acts.done(&s.acts) && !helped {
         return Err(Failure::OwnShare {
             have: s.own,
-            need: def.own as u32,
+            need: own as u32,
         });
     }
     let l = &def.lens;
@@ -238,7 +336,7 @@ pub fn judge(def: &TrialDef, s: &Standing) -> Result<(), Failure> {
             need: l.command as u32,
         });
     }
-    if def.wash && !s.washed {
+    if def.wash && s.venom {
         return Err(Failure::Unwashed);
     }
     Ok(())
@@ -247,8 +345,8 @@ pub fn judge(def: &TrialDef, s: &Standing) -> Result<(), Failure> {
 /// Whether a candidate whose fight is won lacks nothing but the wash: its stage is not
 /// failed, it waits.
 pub fn owes_the_wash(def: &TrialDef, s: &Standing) -> bool {
-    let washed = Standing { washed: true, ..*s };
-    def.wash && !s.washed && judge(def, &washed).is_ok()
+    let clean = Standing { venom: false, ..*s };
+    def.wash && s.venom && judge(def, &clean).is_ok()
 }
 
 #[cfg(test)]
@@ -268,6 +366,14 @@ mod tests {
             own: 0,
             wash: false,
             rest_s: 0,
+            creature: String::new(),
+            rounds: Vec::new(),
+            blows: 0,
+            knee_s: 0,
+            hold_s: 0,
+            squad_harm: 1000,
+            acts: Acts::default(),
+            beside: Acts::default(),
         }
     }
 
@@ -384,7 +490,7 @@ mod tests {
     }
 
     /// START.md 5: its part of its party's work, or the last blow; a bystander whose
-    /// squad did the work has neither. Each of a party's people is asked the same.
+    /// squad did the work has neither. Each of a party's people is asked his share of it.
     #[test]
     fn a_candidate_with_its_share_or_the_last_blow_passes_and_a_bystander_does_not() {
         let def = TrialDef {
@@ -426,18 +532,18 @@ mod tests {
                 need: 250
             })
         );
-        // Two people in one party: the same is asked of each.
+        // Two people in one party: half is asked of each.
         let of_two = Standing {
-            own: 250,
+            own: 125,
             humans: 2,
             ..bystander
         };
         assert_eq!(judge(&def, &of_two), Ok(()));
         assert_eq!(
-            judge(&def, &Standing { own: 249, ..of_two }),
+            judge(&def, &Standing { own: 124, ..of_two }),
             Err(Failure::OwnShare {
-                have: 249,
-                need: 250
+                have: 124,
+                need: 125
             })
         );
         // The share of everybody's damage is a role's lens, not the own hand's measure:
@@ -453,43 +559,108 @@ mod tests {
         assert_eq!(judge(&open, &bystander), Ok(()));
     }
 
-    /// START.md 5, the Antechamber: the pass asks for the wash. Who took part waits for it;
-    /// who was poisoned and did nothing else may still learn the lesson; who was neither
-    /// has no part and nothing to wash.
+    /// START.md 5, the Antechamber: the pass waits for the wash of who took part and carries
+    /// the venom, and of nobody else: a wash gives no part in a fight, and who was never
+    /// poisoned has nothing to wash off.
     #[test]
-    fn the_cleanse_lesson_asks_for_the_wash() {
+    fn the_shrine_s_lesson_waits_for_who_carries_venom() {
         let def = TrialDef {
             time_limit_s: 0,
             max_party_deaths: None,
             max_humans: 0,
-            own: 1,
+            own: 100,
             wash: true,
             ..trial(Lens::default())
         };
-        let none = Standing::default();
-        let share = Err(Failure::OwnShare { have: 0, need: 1 });
-        assert_eq!(judge(&def, &none), share);
-        assert!(
-            !owes_the_wash(&def, &none),
-            "a wash gives no part in the fight"
-        );
-        let fought = Standing { own: 40, ..none };
-        assert_eq!(judge(&def, &fought), Err(Failure::Unwashed));
-        assert!(owes_the_wash(&def, &fought));
-        let washed = |s: Standing| Standing { washed: true, ..s };
-        assert_eq!(judge(&def, &washed(fought)), Ok(()));
-        assert!(!owes_the_wash(&def, &washed(fought)));
+        let little = Standing {
+            own: 40,
+            ..Standing::default()
+        };
+        let share = Err(Failure::OwnShare {
+            have: 40,
+            need: 100,
+        });
+        assert_eq!(judge(&def, &little), share);
+        // Poisoned and washed, with too small a part: still not his.
         let poisoned = Standing {
             afflicted: true,
-            ..none
+            venom: true,
+            ..little
         };
         assert_eq!(judge(&def, &poisoned), share);
-        assert!(owes_the_wash(&def, &poisoned));
-        assert_eq!(judge(&def, &washed(poisoned)), Ok(()));
-        // A stage without the lesson: as before.
+        assert!(!owes_the_wash(&def, &poisoned));
+        let washed = |s: Standing| Standing {
+            washed: true,
+            venom: false,
+            ..s
+        };
+        assert_eq!(judge(&def, &washed(poisoned)), share);
+        // His part, and the venom on him: it waits, and the wash makes it his.
+        let fought = Standing {
+            own: 100,
+            ..poisoned
+        };
+        assert_eq!(judge(&def, &fought), Err(Failure::Unwashed));
+        assert!(owes_the_wash(&def, &fought));
+        assert_eq!(judge(&def, &washed(fought)), Ok(()));
+        // Never touched by it: nothing to wait for.
+        let untouched = Standing { own: 100, ..little };
+        assert_eq!(judge(&def, &untouched), Ok(()));
+        assert!(!owes_the_wash(&def, &untouched));
+        // A stage without the lesson does not look.
         let plain = TrialDef { wash: false, ..def };
         assert_eq!(judge(&plain, &fought), Ok(()));
-        assert_eq!(judge(&plain, &washed(poisoned)), share);
         assert!(!owes_the_wash(&plain, &fought));
+    }
+
+    /// START.md 5, 2026-12-25: a share of the work, or enough of any one kind of act, or the last
+    /// blow; and one who did a little of everything has not done enough of anything.
+    #[test]
+    fn a_stage_is_ones_own_by_its_share_or_by_what_one_did() {
+        let def = TrialDef {
+            own: 50,
+            acts: Acts {
+                struck: 20,
+                guarded: 8,
+                mended: 0,
+            },
+            time_limit_s: 0,
+            max_party_deaths: None,
+            max_humans: 0,
+            ..trial(Lens::default())
+        };
+        let did = |own, acts| Standing {
+            own,
+            acts,
+            ..Standing::default()
+        };
+        for (standing, passes) in [
+            (did(50, [0; 4]), true),
+            (did(49, [0; 4]), false),
+            (did(10, [20, 0, 0, 0]), true),
+            (did(10, [0, 8, 0, 0]), true),
+            (did(49, [19, 7, 0, 9]), false),
+            (did(10, [0, 0, 99, 0]), false),
+            (
+                Standing {
+                    last_blow: true,
+                    ..did(1, [1, 0, 0, 0])
+                },
+                true,
+            ),
+        ] {
+            assert_eq!(judge(&def, &standing).is_ok(), passes, "{standing:?}");
+        }
+        // Two people, two squads: each is asked half.
+        let two = |own, acts| Standing {
+            humans: 2,
+            ..did(own, acts)
+        };
+        assert!(judge(&def, &two(25, [0; 4])).is_ok());
+        assert!(judge(&def, &two(24, [10, 0, 0, 0])).is_ok());
+        assert_eq!(
+            judge(&def, &two(24, [9, 3, 0, 0])),
+            Err(Failure::OwnShare { have: 24, need: 25 })
+        );
     }
 }

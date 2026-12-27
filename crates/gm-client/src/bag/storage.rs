@@ -168,7 +168,7 @@ impl Bag {
             stored: &stored,
             worn: self.items.as_deref(),
             sel: picked.as_ref().map(|i| i.id),
-            detail: detail.saying(self.said()),
+            detail: detail.saying(self.said(Window::Pack)),
             style,
             take_off,
         };
@@ -191,7 +191,7 @@ impl Bag {
         }
         if let (true, Some(item)) = (events.take, picked) {
             let op = PlayerEcon::StorageWithdraw { item: item.id };
-            self.ask(hub, Ask::Change(w(W::UiStorageTaken)), op);
+            self.ask(hub, Ask::Change(Window::Pack, w(W::UiStorageTaken)), op);
             self.notice.clear();
         }
         BagAction::None
@@ -229,7 +229,7 @@ impl Bag {
         };
         ui.focus_default(&id!("price.gold"));
         let page = Pricing {
-            detail: detail.saying(self.said()),
+            detail: detail.saying(self.said(Window::Pack)),
             fields: &self.price,
             price,
             list_off,
@@ -249,7 +249,7 @@ impl Bag {
                 item: item.id,
                 price,
             };
-            self.ask(hub, Ask::Change(w(W::UiStallListed)), op);
+            self.ask(hub, Ask::Change(Window::Pack, w(W::UiStallListed)), op);
             self.notice.clear();
         }
         BagAction::None

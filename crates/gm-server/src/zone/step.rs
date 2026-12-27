@@ -22,10 +22,13 @@ impl Run {
             self.handle_event(ev);
         }
         self.settle_parties();
-        self.kick_idle();
+        self.quiet_clients();
         self.hub_bookkeeping();
+        self.step_raid();
         self.practice_bounds();
         self.expire_hires();
+        self.lend_by_place();
+        self.deep_water();
         self.refresh_lag();
         self.phases.events += t_events.elapsed();
         self.simulate();
@@ -38,6 +41,7 @@ impl Run {
         self.practice_marks(&events);
         self.note_fights(&events);
         self.direct(&events);
+        self.scenes_step(&events);
         self.outcomes(events);
         self.snapshots();
         self.record(recorded);
@@ -119,8 +123,10 @@ impl Run {
         }
     }
 
-    /// Once a second: a client that sent no input leaves (`INPUT_IDLE_SECS`, `FIRST_INPUT_SECS`).
-    pub(super) fn kick_idle(&mut self) {
+    /// Once a second: the body of a client that has gone quiet lets go of what it was doing
+    /// (`QUIET_SECS`), and a client that sent no input leaves (`INPUT_IDLE_SECS`,
+    /// `FIRST_INPUT_SECS`).
+    pub(super) fn quiet_clients(&mut self) {
         if self.scheduler.tick().is_multiple_of(self.rate.hz() as u64) {
             let hz = self.rate.hz() as u64;
             for (id, s) in &self.sessions {
@@ -134,11 +140,17 @@ impl Run {
                     .get(id)
                     .is_some_and(|h| h.ghost_since.is_some());
                 let idle = self.scheduler.tick().saturating_sub(s.last_input_at);
+                let quiet = crate::session::QUIET_SECS;
+                if !ghost && s.had_input && (quiet * hz..(quiet + 1) * hz).contains(&idle) {
+                    self.zone
+                        .quiet(*id, &fixtures::walled(&self.world, &self.fixed));
+                }
                 if !ghost && (secs * hz..(secs + 1) * hz).contains(&idle) {
                     info!(entity = *id, name = %s.name, "kicked: no input");
                     s.kick(w(W::SaidKickedIdleText), 5);
                 }
             }
+            self.keep_inside();
         }
     }
 
@@ -175,7 +187,8 @@ impl Run {
                 }
                 if slot.ghost_since.is_none()
                     && now.duration_since(slot.last_save) >= SAVE_EVERY
-                    && let Some(state) = character_state(&self.zone, link, id, slot)
+                    && let Some(state) =
+                        character_state(&self.zone, link, id, slot, &self.fell_rest, &self.wading)
                 {
                     slot.last_save = now;
                     let link = link.clone();
@@ -211,7 +224,8 @@ impl Run {
                     slot.as_ref().map(|s| s.character),
                 );
                 if let Some(slot) = slot
-                    && let Some(state) = character_state(&self.zone, link, id, &slot)
+                    && let Some(state) =
+                        character_state(&self.zone, link, id, &slot, &self.fell_rest, &self.wading)
                 {
                     let (link, tx) = (link.clone(), self.event_tx.clone());
                     let character = slot.character;
@@ -221,7 +235,8 @@ impl Run {
                         let _ = tx.send(ClientEvent::LeftSaved { character }).await;
                     });
                 }
-                self.director.human_left(&mut self.zone, id);
+                // (What he owed of a wash was kept when he became a ghost: `Run::human_gone`.)
+                let _ = self.director.human_left(&mut self.zone, id);
                 self.zone.remove_player(id);
                 for s in self.sessions.values() {
                     s.send_control(FromZone::PlayerLeft(id));
@@ -231,6 +246,7 @@ impl Run {
         }
         // A build the hub took while a body was on its way and came back (MATRIX.md 25).
         for id in back {
+            self.raid_stays(id);
             self.wear_waiting(id);
         }
     }
@@ -265,14 +281,55 @@ impl Run {
         }
     }
 
+    /// Who stands on friendly ground (SKILLS.md 2.2), told to the simulation once a second:
+    /// everybody in a zone that is a town, else whoever is at a place the map marks so.
+    pub(super) fn friendly_ground(&mut self) {
+        if !self.scheduler.tick().is_multiple_of(self.rate.hz() as u64) {
+            return;
+        }
+        for s in self.sessions.values() {
+            let Some(at) = self.zone.player(s.id).map(|p| p.mover.mv.origin) else {
+                continue;
+            };
+            let friendly = self.cfg.friendly || self.world.friendly_at(at);
+            self.zone.set_friendly(s.id, friendly);
+        }
+    }
+
     /// The minds' pre-step, the simulation step, and the looks that follow it: the gun hand (MODES.md 3.7) and the sheath (LOOK.md 6.7).
     pub(super) fn simulate(&mut self) {
+        self.friendly_ground();
         let t_minds = Instant::now();
+        if self.world.land().is_some() && self.director.renewal_due(&self.zone) {
+            // On land the tiles a renewal builds are flooded as the posts' were at the start,
+            // every door open (run.rs; review RV2, F7), not against the doors as they stand;
+            // the open solids are listed only when a renewal is due (review RV6, 8).
+            let open = self.fixed.all.solids_ways();
+            let ways = gm_core::fixture::FixtureWorld {
+                base: self.world.collision(),
+                solids: &open,
+            };
+            self.director.renew_tiles(&self.zone, &ways);
+            // The renewal took in the tiles its worker built since the last one, and waited
+            // for them if they were not finished: a stall (docs/WORLD.md 7, "As built: tiles
+            // built off the tick's thread", rule 4).
+            if let Some(stats) = self.director.land().map(|l| l.stats)
+                && stats.wait_last_ms > 5.0
+            {
+                warn!(
+                    tick = self.zone.tick,
+                    wait_ms = format_args!("{:.1}", stats.wait_last_ms),
+                    waits = stats.waits,
+                    "a renewal waited for its tiles"
+                );
+            }
+        }
         self.director
-            .pre_step(&mut self.zone, self.world.collision());
+            .pre_step(&mut self.zone, &fixtures::walled(&self.world, &self.fixed));
         self.phases.minds += t_minds.elapsed();
         let t_sim = Instant::now();
-        self.zone.step(self.world.collision());
+        self.zone.step(&fixtures::walled(&self.world, &self.fixed));
+        self.step_fixtures();
         self.phases.sim += t_sim.elapsed();
         // The weapon switched to in the gun mode (MODES.md 3.7) is what the hand shows
         // (LOOK.md 6.2): everyone is told when it changes.
@@ -283,10 +340,11 @@ impl Run {
             if p.sheet.kit.mode != gm_core::vocab::Mode::Fps {
                 continue;
             }
-            let held = p.mover.held;
+            let held = p.mover.in_hand(&p.sheet.kit);
             if self.hands_seen.insert(s.id, held) != Some(held) {
                 let look = look_of(
                     &self.cfg.looks,
+                    &self.pack,
                     &self.zone,
                     &self.hub_slots,
                     &self.sheaths,
@@ -320,6 +378,7 @@ impl Run {
             if self.sheaths.insert(s.id, now) != Some(now) {
                 let look = look_of(
                     &self.cfg.looks,
+                    &self.pack,
                     &self.zone,
                     &self.hub_slots,
                     &self.sheaths,
@@ -363,7 +422,7 @@ impl Run {
             let t_sight = Instant::now();
             self.sight.tick(
                 &self.zone,
-                self.world.collision(),
+                &fixtures::walled(&self.world, &self.fixed),
                 !self.cfg.wild,
                 &|id| self.sessions.contains_key(&id),
                 &mut recorded,
@@ -448,6 +507,21 @@ impl Run {
         );
         self.phases.fill(&mut self.report);
         self.report.minds = self.director.minds();
+        if let Some(grid) = self.director.land() {
+            let (held, bytes) = grid.held();
+            let stats = grid.tiles().stats();
+            self.report.tiles_held = held;
+            self.report.tiles_bytes = bytes;
+            self.report.tiles_peak_bytes = stats.peak_bytes;
+            self.report.tiles_built = stats.built;
+            self.report.tiles_unheld = grid.stats.unheld;
+            self.report.tiles_renew_max_ms = grid.stats.renew_max_ms;
+            self.report.tiles_waits = grid.stats.waits;
+            self.report.tiles_wait_max_ms = grid.stats.wait_max_ms;
+            self.report.mind_searches = grid.stats.searches;
+            self.report.mind_searches_gave_up = grid.stats.gave_up;
+            self.report.mind_searches_held_back = grid.stats.held_back;
+        }
         let (probed, hidden) = std::mem::take(&mut self.probed);
         self.report.sky_probed = probed;
         self.report.sky_hidden_share = hidden as f64 / probed.max(1) as f64;
@@ -480,6 +554,16 @@ impl Run {
             send_us = format_args!("{:.0}", self.report.send_us_mean),
             minds = self.report.minds,
             minds_us = format_args!("{:.0}", self.report.minds_us_mean),
+            tiles_held = self.report.tiles_held,
+            tiles_mb = format_args!("{:.1}", self.report.tiles_bytes as f64 / 1048576.0),
+            tiles_built = self.report.tiles_built,
+            tiles_unheld = self.report.tiles_unheld,
+            tiles_renew_ms = format_args!("{:.0}", self.report.tiles_renew_max_ms),
+            tiles_waits = self.report.tiles_waits,
+            tiles_wait_ms = format_args!("{:.0}", self.report.tiles_wait_max_ms),
+            searches = self.report.mind_searches,
+            gave_up = self.report.mind_searches_gave_up,
+            held_back = self.report.mind_searches_held_back,
             record_us = format_args!("{:.0}", self.report.record_us_mean),
             sight_us = format_args!("{:.0}", self.report.sight_us_mean),
             replay_ring_bytes = self.report.replay_ring_bytes,
@@ -493,6 +577,8 @@ impl Run {
             others_new_s = format_args!("{:.1}", self.report.others_new_per_s),
             sky_cut = format_args!("{:.1}", self.report.sky_cut_mean),
             cap_drops_s = format_args!("{:.1}", self.report.cap_drops_per_s),
+            full_band = format_args!("{:.1}", self.report.full_band_mean),
+            full_halved = format_args!("{:.1}", self.report.full_halved_mean),
             sky_hidden = format_args!("{:.3}", self.report.sky_hidden_share),
             sky_probed = self.report.sky_probed,
             "zone report"

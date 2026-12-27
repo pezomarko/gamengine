@@ -1,0 +1,43 @@
+name,r,g,b,group,what wears it,tile when dressed,tile exists
+bo_moor,120,100,112,ground (W4),High Moor inside the drawn moor: heather,heather (none),no
+bo_rough,134,132,94,ground (new),"High Moor outside the drawn moor: rough grass, drier and browner than the valley's",meadow / grass,"grass yes; meadow no"
+bo_peat,64,50,44,ground (new),the peat cuts' floors and edges,peat (none),no
+bo_beckbed,150,142,124,ground (new),"the dry beck's bed: pale stones (decision 8); the lake's and the tarn's strand (params.toml [water] strand)",gravel,no
+bo_forest,76,82,50,ground (W4),"inside a wood (wood.00, .09 to .12) and under the wooded rise's belt: the floor under the trees",forest_floor,no
+bo_clearing,124,132,78,ground (new),the Charcoal Clearing's open ground,grass,yes
+bo_charcoal,40,38,36,ground (new),the clearing's two hearths and their mounds,coals,yes
+bo_grass,112,140,72,ground (W5),"River Mouth's and Old Forest's open land; the ditch's bank",grass,yes
+bo_lakegrass,92,140,60,ground (new),"Lake Country's open land: lusher by the lake (params.toml [open_land])",meadow (lush),yes
+bo_saltgrass,128,140,96,ground (new),"Salt Marsh's dry land: grey-green, salt-bitten (params.toml [open_land])",meadow (grey),yes
+bo_field,196,176,104,ground (W4),the drawn field blocks of River Mouth and Lake Country,field_crop,no
+bo_reeds,150,150,96,ground (new),"reed beds: the lake's and the tarn's beach within 60 m of a drawn reed mark; the marsh's drawn reeds are its bo_marsh",reeds (none),no
+bo_marsh,112,128,108,ground (W4),inside the drawn marsh,mud,no
+bo_flats,196,180,140,ground (W4),"the tidal flats (south of the flats' drawn edge), every beach (within 40 m landward of the coast), the cove's beach, the sea's floor",sand,yes
+bo_mud,96,84,64,ground (new),the ditch's bed,mud,no
+bo_downs,150,160,96,ground (W4),Sea Cliffs' open downs,grass,yes
+bo_chalk,226,224,214,ground (new),"Sea Cliffs' and the cove's faces: every cell of Sea Cliffs steeper than 40 deg",chalk (none),no
+bo_rock,138,134,128,ground (W5),"steeper than 40 deg elsewhere: the mountains, the masses, the gorge's faces and far wall, the notch",rock,no
+bo_snow,236,238,240,ground (W5),above 850 m,flat colour always,-
+bo_road,176,156,120,ground (W5),"a road's width, the lake path, the gates' pads outside the wall",earth_road (dirt meanwhile),"dirt yes; earth_road no"
+bo_verge,156,148,108,ground (W5),"a road's shoulders on the open grass and by the fields (elsewhere a shoulder wears the ground it crosses: params.toml [verge])",dirt,yes
+bo_yard,150,138,112,ground (W5),"the harbour, the Ferry House's pad, the salt yard, the Lighthouse's and the Beacon's pads",dirt / yard_sand,yes
+bo_paving,168,160,146,ground (W5),the quay's strip (14 m behind its wall),paving,yes
+bo_riverbed,96,90,72,ground (W5),"under water in every channel, the lake and the tarn, the pans",gravel,no
+bo_earthbank,132,116,88,ground (new),"a channel's banks above its water, outside the City (W5's stone banks inside it)",dirt,yes
+bo_water,64,104,132,water (W5),"the river's, the stream's and the brook's reaches, the lake, the tarn, the pans",water surface (not built),-
+bo_sea,44,84,120,water (W5),"the sea, the gorge's water, the inlet",water surface (not built),-
+bo_bone,200,196,186,built (W4),"the Standing Stones, the Dead Oak",stone_rough (pale),no
+bo_flag,224,176,48,built (new),"the Ferry House's flag: a colour of its own (W4 5.1)",cloth (yellow),no
+bo_brick,150,84,64,built (new),the Salt Works' chimney,brick_red,yes
+bo_white,236,234,226,built (new),the Lighthouse's tower,plaster_warm (pale),yes
+bo_lamp,250,220,120,built (new),the Lighthouse's lantern,light_panel,yes
+bo_iron,64,62,66,built (new),the Beacon's brazier,metal_iron,yes
+bo_wall,200,186,160,built (W5),"the Ferry House's, the Salt Works' and the harbour's walls",plaster_warm / stone_wall,yes
+bo_slate,80,88,104,built (W5),"the Ferry House's and the Salt Works' roofs",roof_slate,yes
+bo_roof,168,84,60,built (W5),the harbour's sixteen roofs,roof_tile,yes
+bo_timber,120,92,64,built (W5),"the Salt Works' walls, the mast, its yard, the jetties, their posts, the boats",wood_dark,yes
+bo_stone,140,140,144,built (W5),"the Beacon's tower, the Lighthouse's gallery, the East Tunnel's portal, the Old Causeway",stone_rough,no
+bo_curtain,146,133,117,built (W5),"the five road bridges, the Broken Bridge, the Sea Bridge, the quay wall: the City's stone",stone_wall,yes
+bo_dark,24,24,30,built (W5),the East Tunnel's dark above its rockfall,flat colour always,-
+bo_canopy,60,84,44,woods (W5),the placeholder broadleaf's crown (bo_tree),leaves,no
+bo_trunk,92,72,56,woods (W5),its trunk,bark,no
