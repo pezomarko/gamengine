@@ -1156,6 +1156,15 @@ impl ClientState {
         self.boxes(|_| true).into_iter().map(|(_, b)| b).collect()
     }
 
+    /// What the camera's aim meets (the client's `re_aim`): the latest boxes but those the
+    /// zone says the own body passes for peace (`snapshot::PASSES`, docs/WORLD.md 16), which
+    /// the zone's aim passes over too.
+    pub fn aimed_boxes(&self) -> Vec<Aabb> {
+        let boxes = self.boxes(|_| true).into_iter();
+        let met = boxes.filter(|(status, _)| status & crate::snapshot::PASSES == 0);
+        met.map(|(_, b)| b).collect()
+    }
+
     /// The boxes that hold the own body: everybody's but its companions' and those the
     /// zone says it walks through for peace (`snapshot::PASSES`, docs/WORLD.md 16).
     fn solids(&self) -> Vec<Aabb> {
@@ -1573,6 +1582,30 @@ mod tests {
     /// moves its body and the client predicts it through a body at peace alike, with no
     /// correction, the zone's `passes_through` told by the status mask's last bit; one at
     /// war stops both.
+    /// docs/WORLD.md 16: the camera's aim meets no body the own one passes for peace (the
+    /// zone's aim passes over it), and every other; a block still counts them all.
+    #[test]
+    fn the_aim_meets_no_body_the_own_one_passes_for_peace() {
+        let floor = BoxWorld::floor();
+        let mut c = client(1);
+        let own = own_state(Vec3::new(0.0, 0.0, 24.0), Vec3::ZERO, true, true);
+        let body = |id: u32, x: f32, passes: bool| {
+            let mut e = own_state(Vec3::new(x, 0.0, 24.0), Vec3::ZERO, true, true);
+            (e.id, e.vel, e.health) = (id, None, None);
+            if passes {
+                e.status |= crate::snapshot::PASSES;
+            }
+            e
+        };
+        let all = vec![own, body(2, 200.0, true), body(3, 400.0, false)];
+        c.on_snapshot(&floor, &snap(0, 0, 0, all).encode(None))
+            .unwrap();
+        assert_eq!(c.latest_boxes().len(), 2);
+        let aimed = c.aimed_boxes();
+        assert_eq!(aimed.len(), 1);
+        assert!((aimed[0].center().x - 400.0).abs() < 1.0, "{aimed:?}");
+    }
+
     #[test]
     fn a_walk_through_a_body_at_peace_is_predicted_as_the_zone_walks_it() {
         use gm_core::sim::{Zone, test_content::phase2_build};

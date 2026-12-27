@@ -4276,7 +4276,10 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   ray that aims a bolt and chooses whom a homing bolt follows, and the point an area that only
   harms is laid at, pass over a body at peace with the owner or not yet in, so one close in front
   does not turn a bolt from the foe behind; an area that also helps (the Briar Patch) is laid at
-  the first body's feet as before. 2026-12-27 (package K15; review RV12, finding 3): a squad is
+  the first body's feet as before. The client's own aim does the same since 2026-12-27 (K12):
+  the camera's ray (`re_aim`) meets no body whose status mask carries `PASSES` (the bodies the
+  zone says the own one walks through for peace), where it stopped at them while the zone's
+  passed over. 2026-12-27 (package K15; review RV12, finding 3): a squad is
   one side in the help rule. A companion's hit on another player's body marks its commander too,
   and a companion counts as having fought lately when its commander has, so a body at peace
   heals neither the commander whose squad fights a person nor the squad of a commander who does.
