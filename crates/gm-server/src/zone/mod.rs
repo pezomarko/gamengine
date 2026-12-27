@@ -119,6 +119,10 @@ pub struct ZoneConfig {
     /// (`rite`, a bound character, on the journey's stack: COMPANIONS.md 3.4). A body the
     /// zone has no reading of (no hub) is lent.
     pub lend_after: Vec<String>,
+    /// With `lend_in`: the most squads lent there at once (`--lend-most`, COMPANIONS.md 3.4,
+    /// 2026-12-27); a bound character who comes while that many are out waits, in the order
+    /// it came, and is told so once. None: no bound.
+    pub lend_most: Option<usize>,
     /// Every arrival starts at the map's spawns; a saved position is not resumed. For
     /// dungeons: nobody logs out past the gate and comes back at the boss's feet.
     pub arrive_at_entry: bool,
@@ -189,6 +193,7 @@ impl Default for ZoneConfig {
             recruits: Vec::new(),
             lend_in: Vec::new(),
             lend_after: Vec::new(),
+            lend_most: None,
             arrive_at_entry: false,
             arrive_at: Vec::new(),
             sky: Default::default(),
@@ -894,6 +899,11 @@ pub struct ZoneReport {
     pub tiles_built: usize,
     pub tiles_unheld: usize,
     pub tiles_renew_max_ms: f64,
+    /// On land, the renewals that waited for the tiles' worker since the start, and the
+    /// longest wait, milliseconds (docs/WORLD.md 7, "As built: tiles built off the tick's
+    /// thread").
+    pub tiles_waits: u64,
+    pub tiles_wait_max_ms: f64,
     /// On land, the minds' searches since the start, and those that gave up at what was left
     /// of the tick's budget (`gm_ai::director::MIND_EXPANSIONS`).
     pub mind_searches: u64,

@@ -2130,6 +2130,48 @@ beyond 256, `lasts` not over 0 or over 30 s, more than 64 copies, a step that is
 nor 15); a ramp with no span in a beat that has no time of its own; a moment without `lasts`, a
 lasting beat with one; a `like` that comes back to itself; a verb without its recipe.
 
+### 13.16 A fire by day (2026-12-27, G21)
+
+The valley's audit found that "by day no flame reads" and that a campfire from the road at 30 m
+was "a few logs in the grass". Those pictures were headless frames, and a headless frame drew no
+fire at all (HANDOVER 1.7). What the windowed client drew was seven orange glints of 4 to 6 cm
+(a campfire's, 12 to 20 cm across for its `gm_flame` of 1.6) at an alpha of 0.55, and its embers,
+all within 50 m and nothing past it: a speck by day at 30 m, and nothing from 150 m.
+
+What holds (`fx/fire.rs`; `App::fires` gathers the beds as before and the headless frame now
+draws the same fires):
+- **A flame of its own shape** over every `gm_flame`, and over a campfire's bed that has none
+  on it: five orange tongues and a pale heart of two, each a kite facing the eye, widest a
+  third of the way up, solid at its foot, soft at its sides and gone at its tip, licking and
+  swaying by the clock. Its height is by what burns: 10.5 s x min(s, 2) units for a fire of
+  size s, a candle's 8 cm, a torch's 33 cm, a brazier's 65 cm, a campfire's 84 cm, a beacon's
+  1.3 m.
+- **A thread of smoke** that rises at about a metre a second, leans with a light wind, grows
+  and thins as it goes: a candle's 0.9 m and faint, a torch's 3.8 m, a campfire's 9.6 m, a
+  beacon's 15 m, pale grey to near white, the puffs round and soft. Past 50 m its puffs are up
+  to half again as wide, so that a thread is not lost under a pixel. A forge's flame has none
+  (its smoke goes up the chimney). Coals in a bowl smoke little (amended the same day, after
+  the review of V21: the Dungeon's door's braziers stood in broad grey sheets across the wall
+  behind them, cut straight where the puffs went into it): a flame with no campfire's bed
+  under it (a brazier, a torch, a candle) smokes under half as high, its puffs under half as
+  wide and half as thick; and every puff thins out as the eye comes within 10 m of it and is
+  gone at 2 m, so that smoke never covers what stands behind it. By day it is what the eye finds first: from the quarry road
+  at 150 m the campfire's flame is a few pixels and its smoke a white thread over the grass.
+- **How far:** a candle's fire is drawn to 44 m, a torch's to 125 m, a campfire's to 250 m, a
+  beacon's to 350 m (4000 s^1.5 units), fading out over the last quarter; the coals' glints and
+  the embers stay within 50 m.
+- **What it costs:** a campfire past 50 m is 134 triangles (14 of flame, 15 puffs of 8), 210
+  with its coals and embers near; all in the frame's one batch of effects, no draw call and no
+  texture of its own.
+- **By night** it cannot blow out to white: every colour is unlit and blended, and none is
+  white (the heart is 1.0, 0.86, 0.46). The valley has no night yet. The land's `light`
+  entities (250 at a campfire) are read by nothing on the land's ground, which is not baked; a
+  piece's lights are baked into its own lightmap only.
+
+Rejected: tongues as plain triangles (a crown of spikes on the Dungeon's braziers), smoke in the
+coals' grey at a third of its alpha (lost against the grey walls from 30 m), and a flame by the
+square of its size at 13.5 (a beacon's 1.7 m stood over the door's braziers like a bonfire).
+
 ## 14. The air of a map (2026-12-23, the start-phase campaign, WLD-1)
 
 Until now a map was drawn as its textures times its lightmap and nothing else: a sky that
@@ -2435,11 +2477,23 @@ Gate) is a map, and is drawn as this section says a map is: its own tiles, its o
 light, the plain air on an adapter that is a CPU; only its sky is the land's, and its fog
 is the land's at its distance (the density a map's fog needs for the same share there, so
 that a gatehouse four kilometres off fades with the wall it stands in). Water is a flat
-paint lit as level ground. A tree by rule is a scenery model (16) drawn by the land: lit
-by the land's sun and dome on its normals and not by a light read at its foot, fogged as
+paint lit as level ground (falling water since G21: 15.8).
+A tree by rule is a scenery model (16) drawn by the land: lit by the land's sun and dome on its normals and not by a light read at its foot, fogged as
 the land is, in instances of 20 bytes, and in bands by distance: the model, then its
 crown `<key>_crown` through a pipeline without `discard`, then nothing (the bands and what
 they cost: WORLD.md 8).
+
+**A piece in the land's air (2026-12-27, G21).** A piece standing on a land (the church,
+the cloister, the smithy, the gates) is fogged by the land's rule (15.5, "The far faces"): the
+same share of fog at its distance and the same colour as before, and its lightness kept half
+by the ratio, as the ground's, the solids' and the trees' (`shader.wgsl` `land_air`, chosen
+by the piece's block, `params.w` 1, which only `render.rs` `prepare_pieces` sets). A church
+and the hill it stands on, or the North Gate and the land's wall beside it, now keep the same
+difference of light and shade over the kilometres: from 1 km north of the City the gate stood
+as a pale ghost in the haze beside its own dark wall, and now stands as dark as the wall. A map
+drawn alone is drawn as before, to the byte (the Town's frame before and after is the same
+file). Rejected: the flag as the sign of the piece's fog density (it worked, but a sign that
+means something else is a rule nobody can read in the block).
 
 ### 14.9 Each zone's air (2026-12-26, G3)
 
@@ -2726,8 +2780,8 @@ zone's olive) with level bands. What holds, step by step:
   +2.2, +4.3, +8.7. From the abbey path (V26) the tower stands behind the path's trees, before
   and after. Rejected: the lightness wholly by the ratio (the far woods went black), a denser
   or a bluer fog (the valley's density and every zone's colour are the light table's and stay).
-  A piece (a map, 14.8) keeps the map's fog: at 1.5 km its pale faces differ from the land's
-  by about 1 %, its darkest by up to a fifth; the map's shader is not this package's.
+  A piece (a map, 14.8) kept the map's fog: at 1.5 km its pale faces differed from the land's
+  by about 1 %, its darkest by up to a fifth. Since G21 it takes the same rule (below).
 - **The snow line by slope and bearing.** Snow lies lower on what faces north and on what is
   gentle, higher on what faces the sun and is steep (by up to 80 m and 50 m, on top of the
   rule's height and its noise): the two sides of a rib or a gully hold it to different
@@ -2843,6 +2897,47 @@ a mark at 100 m on open ground, where a black field (the first trial, 1.1 m wide
 both; at 20 m the camp is black iron and rust either way. The tents stay the kit's canvas.
 Rejected: a black field (above); a dyed tent (the tent is the camps' alone, but a new canvas is a
 model changed for what the standards already say).
+
+### 15.8 Falling water (2026-12-27, G21)
+
+The Spring's fall, the mill's weir and race, the Narrows' weir and the stream's steps were
+flat blue strips: a fall was a quad of the water's paint under the upper body's edge, lit as
+an upright face (WORLD.md 8, 14.8). The land's files already tell every fall apart (the
+client finds them a tile at a time, `land/water.rs` `falls_in`), so nothing was added to them.
+What holds (`land.rs` meshes, `land.wgsl` `falling`, `vs_spray`, `fs_spray`):
+
+- **Falling water is water steeper than 14 degrees**, by the slope of its own face: the face
+  now leans out as far as its foot stands from its lip (a straight sheet down a sloping cliff),
+  and its normal says so. It is white by how steep it is: from about 60 degrees a fall in
+  full, gentler faces (the stream's long steps in the Spring's hollow) rapids with a quarter
+  of the white. Rejected: every face upright with a level normal, as it was (the stream's long
+  steps came out as white wedges: a face that runs 10 m out over a 1 m step is not a fall).
+- **Down the face**, streaks of white run down at 6 to 8 m a second over dark glassy water
+  (two noises stretched along the fall, 20 and 10 units across, by how far round the body's
+  outline the face is, so that neighbouring faces run on); more of it is white as the water
+  goes down, most of it 10 m under the lip or at the foot of a lower fall, dark threads left
+  between. White water is lit as level ground is, whichever way the fall faces. Rejected: the
+  white by the share of the way down alone (a 1 m weir and a 30 m fall alike), and white over
+  the whole lower half (a white board, no water in it).
+- **The pool broken at its foot**: a band of the lower water's surface out from the foot (half
+  the fall's height, 1.5 to 7 m), 3 cm over it, and a wing either end half as wide, fading to
+  nothing; it boils white by two noises, the white thinning out with the distance from the
+  foot to the water's own colour at its edge, so that the band has no edge on the pool. Where
+  two falls meet, one's band covers the other's wing. The white is never more than the band's
+  cover times the boil (amended the same day, after the review of V29: the band at the foot of
+  the stream's rapid was a hard white rectangle), and rapids break the pool a third as much
+  as a fall.
+- **Spray at the foot**: crossed sheets at points along the foot (one to 6 m of fall, one
+  sheet along it and one across), as wide as the band and as high as six tenths of the fall
+  (2 to 12 m), seen through, thickest low in the middle and gone at every edge, rising and
+  billowing, lit as level ground and fogged as the land is. None over a step under a metre or
+  over rapids; drawn to 1 km, after the sky and everything solid (`Drawn::draw_sky`), a draw
+  for each tile that holds spray in view.
+- **What it costs**: a fall's face two triangles as before, its band and wings six, its spray
+  four triangles a point; the solids' pipeline the same (water is told apart by the last byte
+  of its normal, a fall's length in half metres in its paint's last byte, which water wears no
+  tile in). The block has the seconds since the land was opened (an hour round). Still water
+  is drawn as it was.
 
 ## 16. Scenery drawn (2026-12-24, the start-phase campaign, WLD-5)
 
