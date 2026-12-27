@@ -9,6 +9,8 @@
 
 use anyhow::{Context, Result, anyhow, bail};
 
+use gm_land::noise::{ONE, ValueNoise};
+
 use super::super::geom::{Indexed, P, SegIndex, arcs, dist, in_poly};
 use super::super::ground::{Ground, bicubic};
 use super::super::inputs::{Inputs, points};
@@ -276,8 +278,11 @@ pub struct ValleyGround {
     /// The pool's centre.
     pub pool: P,
     pub filled: Filled,
-    /// The nodes the valley's rules shaped outside every zone (the band).
+    /// The nodes the valley's rules shaped outside every zone (the band), before the
+    /// mountains' shape.
     pub band: usize,
+    /// What the mountains' rule did (G13).
+    pub mountains: Mountains,
 }
 
 /// The nodes of a box (west, east, south, north), as the reference's `forBox`.
@@ -753,6 +758,7 @@ pub fn apply_with(
         pool,
         filled: Filled::default(),
         band: 0,
+        mountains: Mountains::default(),
         ways,
         stream,
         levels,
@@ -768,6 +774,7 @@ pub fn apply_with(
     vg.band = (0..n)
         .filter(|&k| g.zone[k] < 0 && g.z[k] != before[k])
         .count();
+    vg.mountains = mountains(g, inp, v).context("the mountains")?;
     Ok(vg)
 }
 
@@ -1782,4 +1789,274 @@ impl Ord for Low {
     fn cmp(&self, o: &Self) -> std::cmp::Ordering {
         o.0.total_cmp(&self.0).then(o.1.cmp(&self.1))
     }
+}
+
+/// What the mountains' rule did (G13, `[mountains]`): the ring's nodes it looked at, those it
+/// kept (ground a body may come to by its own reckoning, and their margin), those it moved
+/// and how far; and what a body could walk on after it that it could not before.
+#[derive(Clone, Debug, Default)]
+pub struct Mountains {
+    pub ring: usize,
+    pub kept: usize,
+    pub moved: usize,
+    /// The most a node was raised and lowered (metres).
+    pub raised: f64,
+    pub lowered: f64,
+    /// Cells of the ring's box under the mover's walkable slope after the rule, not before.
+    pub newly_walkable: usize,
+    /// Nodes the walkable flood from the zones' ground reaches after the rule, not before.
+    pub grew: usize,
+}
+
+/// The steepest ground a body stands on (gm-core's mover: a floor's normal at 0.7 up or
+/// more), as the square of a rise per run.
+const WALK_RISE2: f64 = 1.0 / (0.7 * 0.7) - 1.0;
+
+/// `3t² − 2t³` of `t` held to 0..1.
+fn smooth01(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// A box of the sheet's nodes, its own indices row by row.
+#[derive(Clone, Copy)]
+struct NodeBox {
+    i0: usize,
+    j0: usize,
+    w: usize,
+    h: usize,
+}
+
+impl NodeBox {
+    fn sheet(&self, g: &Ground, k: usize) -> usize {
+        g.sheet.idx(self.i0 + k % self.w, self.j0 + k / self.w)
+    }
+
+    /// The square of the gentler slope of the cell whose south-west node is `k` (its two
+    /// triangles as the land splits them, the reference's `triAt`).
+    fn cell_rise2(&self, z: &[f64], k: usize, step: f64) -> f64 {
+        let (h00, h10, h01, h11) = (z[k], z[k + 1], z[k + self.w], z[k + self.w + 1]);
+        let a = (h10 - h00) * (h10 - h00) + (h11 - h10) * (h11 - h10);
+        let b = (h11 - h01) * (h11 - h01) + (h01 - h00) * (h01 - h00);
+        a.min(b) / (step * step)
+    }
+
+    /// The nodes a flood from `seeds` reaches over cells whose gentler triangle rises at
+    /// most `rise2` (squared rise per run): a cell it may cross brings in its four nodes.
+    fn flood(&self, z: &[f64], seeds: &[bool], rise2: f64, step: f64) -> Vec<bool> {
+        let mut seen = seeds.to_vec();
+        let mut stack: Vec<usize> = (0..seen.len()).filter(|&k| seen[k]).collect();
+        while let Some(k) = stack.pop() {
+            let (i, j) = (k % self.w, k / self.w);
+            for (ci, cj) in [(0, 0), (-1, 0), (0, -1), (-1, -1)] {
+                let (Some(a), Some(b)) = (i.checked_add_signed(ci), j.checked_add_signed(cj))
+                else {
+                    continue;
+                };
+                if a + 1 >= self.w || b + 1 >= self.h {
+                    continue;
+                }
+                let c = b * self.w + a;
+                if self.cell_rise2(z, c, step) > rise2 {
+                    continue;
+                }
+                for m in [c, c + 1, c + self.w, c + self.w + 1] {
+                    if !seen[m] {
+                        seen[m] = true;
+                        stack.push(m);
+                    }
+                }
+            }
+        }
+        seen
+    }
+
+    /// Each node's distance (metres, a chamfer of the 8 neighbours) from the nearest of
+    /// `from`, and that node's height.
+    fn distance(&self, z: &[f64], from: &[bool], step: f64) -> (Vec<f64>, Vec<f64>) {
+        let n = self.w * self.h;
+        let mut d = vec![f64::INFINITY; n];
+        let mut src = vec![0.0; n];
+        for k in 0..n {
+            if from[k] {
+                d[k] = 0.0;
+                src[k] = z[k];
+            }
+        }
+        let diag = step * 2f64.sqrt();
+        let (w, h) = (self.w as i64, self.h as i64);
+        let mut relax = |k: usize, i: i64, j: i64, di: i64, dj: i64, c: f64| {
+            let (a, b) = (i + di, j + dj);
+            if a < 0 || b < 0 || a >= w || b >= h {
+                return;
+            }
+            let m = (b * w + a) as usize;
+            if d[m] + c < d[k] {
+                d[k] = d[m] + c;
+                src[k] = src[m];
+            }
+        };
+        for j in 0..h {
+            for i in 0..w {
+                let k = (j * w + i) as usize;
+                relax(k, i, j, -1, 0, step);
+                relax(k, i, j, -1, -1, diag);
+                relax(k, i, j, 0, -1, step);
+                relax(k, i, j, 1, -1, diag);
+            }
+        }
+        for j in (0..h).rev() {
+            for i in (0..w).rev() {
+                let k = (j * w + i) as usize;
+                relax(k, i, j, 1, 0, step);
+                relax(k, i, j, 1, 1, diag);
+                relax(k, i, j, 0, 1, step);
+                relax(k, i, j, -1, 1, diag);
+            }
+        }
+        (d, src)
+    }
+}
+
+/// The mountains round the valley (G13, the valley's `[mountains]`; docs/WORLD.md 16), last
+/// of its rules: beyond the mountain line on the north and the east, outside every zone,
+/// between the corners with Lake Country and with Quarry Hills, a skyline of peaks and
+/// saddles from the land's own integer noise. What a body may come to is kept: every node of
+/// a zone, every node another rule wrote, and every node a flood from them reaches over
+/// cells gentler than `[keep] rise_per_run` (steeper than the mover's floors), with a margin;
+/// the shape fades in beyond it, and to nothing at either end of the ring.
+fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Mountains> {
+    let mut out = Mountains::default();
+    if !v.params.contains_key("mountains") {
+        return Ok(out);
+    }
+    let num = |path: &[&str]| -> Result<f64> {
+        let mut p = vec!["mountains"];
+        p.extend_from_slice(path);
+        v.f64(&p)
+    };
+    let line = inp.pts(v.str(&["mountains", "line"])?)?;
+    let ls = arcs(&line);
+    let ends = v.pts(&["mountains", "ends_m"])?;
+    if ends.len() != 2 {
+        bail!("[mountains] ends_m names two points of the line");
+    }
+    let reach = num(&["reach_m"])?;
+    let end_fade = num(&["end_fade_m"])?;
+    // The valley's part of the line and `reach` beyond either end, every 16 m.
+    let (mut sa, mut sb) = (
+        nearest_s(&line, &ls, ends[0]),
+        nearest_s(&line, &ls, ends[1]),
+    );
+    if sa > sb {
+        std::mem::swap(&mut sa, &mut sb);
+    }
+    for e in &ends {
+        let d = dist(pt_at(&line, &ls, nearest_s(&line, &ls, *e)), *e);
+        if d > 1.0 {
+            bail!("[mountains] ends_m: {e:?} lies {d:.1} m off the line");
+        }
+    }
+    let (from, to) = ((sa - reach).max(0.0), (sb + reach).min(ls[ls.len() - 1]));
+    let parts = ((to - from) / 16.0).ceil().max(1.0) as usize;
+    let sub: Vec<P> = (0..=parts)
+        .map(|k| pt_at(&line, &ls, from + (to - from) * k as f64 / parts as f64))
+        .collect();
+    let subs = arcs(&sub);
+    let (sa, sb) = (
+        nearest_s(&sub, &subs, ends[0]),
+        nearest_s(&sub, &subs, ends[1]),
+    );
+    let (sa, sb) = (sa.min(sb), sa.max(sb));
+    let idx = SegIndex::new(vec![Indexed::new(sub.clone(), reach)]);
+    let b = bbox(&sub);
+    let Some(([i0, i1], [j0, j1])) =
+        g.sheet
+            .nodes_in([b[0] - reach, b[1] + reach, b[2] - reach, b[3] + reach])
+    else {
+        return Ok(out);
+    };
+    let bx = NodeBox {
+        i0,
+        j0,
+        w: i1 - i0 + 1,
+        h: j1 - j0 + 1,
+    };
+    let n = bx.w * bx.h;
+    let step = g.sheet.step;
+    let base: Vec<f64> = (0..n).map(|k| g.z[bx.sheet(g, k)]).collect();
+    // What a body may come to: the zones' nodes, what another rule wrote, and the ground a
+    // flood from them reaches over cells gentler than the keep's slope.
+    let seeds: Vec<bool> = (0..n)
+        .map(|k| {
+            let m = bx.sheet(g, k);
+            g.zone[m] >= 0 || g.tag[m] != super::super::ground::shaped::NATURAL
+        })
+        .collect();
+    let keep_rise = num(&["keep", "rise_per_run"])?;
+    let kept = bx.flood(&base, &seeds, keep_rise * keep_rise, step);
+    let (kd, _) = bx.distance(&base, &kept, step);
+    let margin = num(&["keep", "margin_m"])?;
+    let keep_fade = num(&["keep", "fade_m"])?;
+    // The skyline: ridges where the noise crosses nothing, sharp, and broad saddles between.
+    let sky = |k: &str| num(&["skyline", k]);
+    let sky_noise = ValueNoise::new(sky("seed")? as u64);
+    let sky_period = (sky("period_m")? * 32.0).round() as u32;
+    let sky_octaves = sky("octaves")? as u32;
+    let (sky_amp, sky_ridge) = (sky("amplitude_m")?, sky("ridge")?);
+    let sky_round = sky("round")?;
+    let (sky_from, sky_full) = (sky("from_m")?, sky("full_m")?);
+    let mut z = base.clone();
+    for k in 0..n {
+        let m = bx.sheet(g, k);
+        if g.zone[m] >= 0 || kept[k] {
+            continue;
+        }
+        let (x, y) = (g.sheet.x(i0 + k % bx.w), g.sheet.y(j0 + k / bx.w));
+        let Some(q) = idx.one(x, y) else {
+            continue;
+        };
+        if q.s <= sa || q.s >= sb {
+            continue;
+        }
+        out.ring += 1;
+        let w = smooth01((q.s - sa) / end_fade)
+            * smooth01((sb - q.s) / end_fade)
+            * smooth01((kd[k] - margin) / keep_fade);
+        if w <= 0.0 {
+            continue;
+        }
+        let h = base[k];
+        let (xu, yu) = ((x * 32.0).round() as i64, (y * 32.0).round() as i64);
+        let nv = sky_noise.fractal(xu, yu, sky_period, sky_octaves) as f64 / ONE as f64;
+        let t = (((nv * nv + sky_round * sky_round).sqrt() - sky_round) / sky_ridge).min(1.0);
+        let peak = 1.0 - 2.0 * t * (2.0 - t);
+        let up = smooth01((h - sky_from) / (sky_full - sky_from));
+        z[k] = h + sky_amp * w * up * peak;
+    }
+    for k in 0..n {
+        out.kept += usize::from(kept[k]);
+        if z[k] == base[k] {
+            continue;
+        }
+        out.moved += 1;
+        out.raised = out.raised.max(z[k] - base[k]);
+        out.lowered = out.lowered.max(base[k] - z[k]);
+        let m = bx.sheet(g, k);
+        g.z[m] = z[k];
+    }
+    for k in 0..n {
+        let (i, j) = (k % bx.w, k / bx.w);
+        if i + 1 < bx.w
+            && j + 1 < bx.h
+            && bx.cell_rise2(&z, k, step) <= WALK_RISE2
+            && bx.cell_rise2(&base, k, step) > WALK_RISE2
+        {
+            out.newly_walkable += 1;
+        }
+    }
+    let was = bx.flood(&base, &seeds, WALK_RISE2, step);
+    let now = bx.flood(&z, &seeds, WALK_RISE2, step);
+    out.grew = (0..n).filter(|&k| now[k] && !was[k]).count();
+    Ok(out)
 }

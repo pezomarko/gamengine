@@ -2481,6 +2481,13 @@ The rest is not the table's, and is asked of the generator and the client:
 The valley's fog is thinned to 0.000007 since the same day (14.9), which shows the bands
 and the snow at 2 km.
 
+**The walls' skyline (2026-12-27, G13).** The crest of the walls on the north and the east
+was one smooth ramp with a white rim. The generator gives it peaks and saddles (WORLD.md 16,
+"The mountains round the valley"): from the Gateway, the Green and the stream the crest now
+stands as a row of summits and notches, the snow over each summit and down into each notch,
+and from the abbey path and the west road single peaks stand over the ridge. The faces under
+the crest are still one curtain each (below the shape's 550 m it does not move them).
+
 **The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
 and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third
 of every outdoor frame was a field of yellow matchsticks. The tile is drawn again with

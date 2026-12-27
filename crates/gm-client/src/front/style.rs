@@ -27,6 +27,18 @@ fn rows(view: &Cards<'_>, mode: Mode, hand: &str) -> [(&'static [Does], String);
         Does::Skill(3),
         Does::Skill(4),
     ];
+    const PICK: &[Does] = &[
+        Does::Forward,
+        Does::Left,
+        Does::Back,
+        Does::Right,
+        Does::NextTarget,
+        Does::Attack,
+    ];
+    let (pick, turn) = match keys::keyboard_only() {
+        true => (PICK, W::UiCreateStyleTurnOnly),
+        false => (&[Does::Pick][..], W::UiCreateStyleRowsRpg3),
+    };
     let skill = view.pack.abilities.get(view.body.skill as usize);
     let skills = |key: W| {
         let name = skill.map_or_else(String::new, |def| {
@@ -51,16 +63,13 @@ fn rows(view: &Cards<'_>, mode: Mode, hand: &str) -> [(&'static [Does], String);
             ]
         }
         Mode::Rpg => [
-            (&[Does::Pick], w(W::UiCreateStyleRowsRpg0).into()),
+            (pick, w(W::UiCreateStyleRowsRpg0).into()),
             (
                 &[Does::Attack, Does::Second, Does::Guard],
                 w(W::UiCreateStyleRowsRpg1).into(),
             ),
             (SKILLS, skills(W::UiCreateStyleRowsRpg2)),
-            (
-                &[Does::Look, Does::Zoom],
-                w(W::UiCreateStyleRowsRpg3).into(),
-            ),
+            (&[Does::Look, Does::Zoom], w(turn).into()),
         ],
         Mode::Fps => {
             let item = crate::words::item_name(hand);
@@ -311,7 +320,7 @@ fn card_words<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, view: &Cards<'_>, mode: Mo
     }
     y += small + 2.0 * s;
     let line = crate::words::style_line(mode, view.touch);
-    y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, line) + 3.0 * s;
+    y += stage::para(ui, Style::Text, Ink::Bone, Rect { y, ..r }, &line) + 3.0 * s;
     stage::rule(ui, r, y);
     y += 5.0 * s;
     let arrival = Arrival::of(view.pack, view.body, mode, view.looks);

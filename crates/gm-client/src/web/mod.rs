@@ -116,9 +116,19 @@ pub async fn fetch_cached(url: &str, reload: bool) -> Result<(Vec<u8>, u64), Str
 /// milliseconds (it is asked again, of the site, after the pause).
 pub const FETCH_LIMIT_MS: u32 = 10_000;
 
+thread_local! {
+    /// Whether the page measures what its fetches took over the network (a page with
+    /// `report`): a visitor's page reads no timings (review RV7, finding 9).
+    static MEASURED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// The bytes the last fetch of the absolute address `url` took over the network
-/// (`PerformanceResourceTiming.transferSize`: 0 when the browser's cache answered).
+/// (`PerformanceResourceTiming.transferSize`: 0 when the browser's cache answered), on a
+/// page that measures (`keep_resource_timings`); 0 on any other.
 fn transferred(url: &str) -> u64 {
+    if !MEASURED.with(|m| m.get()) {
+        return 0;
+    }
     let Some(performance) = web_sys::window().and_then(|w| w.performance()) else {
         return 0;
     };
@@ -130,15 +140,39 @@ fn transferred(url: &str) -> u64 {
         .unwrap_or(0.0) as u64
 }
 
-/// Room in the page's resource timing for every file of a land (a browser keeps 250
-/// entries by default and drops the rest): said once at the start.
+/// A page that measures (`report`): room in its resource timing for every file of a land
+/// (a browser keeps 250 entries by default and drops the rest), said once at the start.
 pub fn keep_resource_timings() {
+    MEASURED.with(|m| m.set(true));
     if let Some(performance) = web_sys::window().and_then(|w| w.performance())
         && let Ok(f) = Reflect::get(&performance, &"setResourceTimingBufferSize".into())
         && let Ok(f) = f.dyn_into::<Function>()
     {
         let _ = f.call1(&performance, &JsValue::from(100_000));
     }
+}
+
+/// The bytes at `url` (relative to the page), the browser's cache asked to check them with
+/// the site first (`no-cache`): a file whose address does not name its contents, kept once
+/// in the cache and not again a visit; `None` for a 404.
+pub async fn fetch_checked(url: &str) -> Result<Option<Vec<u8>>, String> {
+    let window = web_sys::window().ok_or("no window")?;
+    let init = web_sys::RequestInit::new();
+    init.set_cache(web_sys::RequestCache::NoCache);
+    let response: web_sys::Response = JsFuture::from(window.fetch_with_str_and_init(url, &init))
+        .await
+        .map_err(|e| format!("fetching {url}: {}", js_text(&e)))?
+        .unchecked_into();
+    if response.status() == 404 {
+        return Ok(None);
+    }
+    if !response.ok() {
+        return Err(format!("fetching {url}: HTTP {}", response.status()));
+    }
+    let buffer = JsFuture::from(response.array_buffer().map_err(|e| js_text(&e))?)
+        .await
+        .map_err(|e| js_text(&e))?;
+    Ok(Some(Uint8Array::new(&buffer).to_vec()))
 }
 
 /// A site file's address under the build's stamp (WEB.md 5: `boot.js` leaves it in

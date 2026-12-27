@@ -281,11 +281,13 @@ you_move = "you move at {pct}"
 name = "Action"
 line = "The camera sits over your shoulder. You aim with the mouse and fight with its buttons."
 line_touch = "The camera sits over your shoulder. Drag to aim, tap to strike."      # a phone: there is no mouse
+line_keys = "The camera sits over your shoulder. The arrow keys aim, {k.attack} and {k.second} strike."
 
 [style.rpg]
 name = "Classic"
 line = "The pointer is free. Click an enemy to pick it, again to walk up and strike: one click, one blow."
 line_touch = "Tap an enemy to pick it, again to walk up and strike: one tap, one blow."
+line_keys = "{k.next} picks an enemy, {k.attack} walks up and strikes: one press, one blow."
 
 [style.fps]
 name = "First Person"
@@ -2672,6 +2674,8 @@ nobody = "Something"
 [advice]
 no_guard = "A guard stops a blow like that. Hold {k.guard} when one is coming."
 no_guard_touch = "A guard stops a blow like that. Hold the guard on your bar when one is coming."
+no_parry = "A guard stops a blow like that. Tap {k.guard} just before it lands."
+no_parry_touch = "A guard stops a blow like that. Tap the guard on your bar just before it lands."
 no_stamina = "You ran out of stamina and your guard dropped. Step back and let it return."
 no_mana = "You ran out of mana. Sit by the fire before the next room: {k.sit}."
 never_healed = "You still had bandages. {k.item} uses one."
@@ -2687,7 +2691,8 @@ dodge_heavy = "That was a heavy blow. When you see the long windup, step out of 
 close_in = "It hit you from range. Close the distance, or put a wall between you."
 town_altar = "The altar in the Town will do as well."   # first, to one who fell in the Dungeon with nothing but the Rite before him
 # The zone picks the advice and sends its code (`Death`): UseKit -> never_healed,
-# Cleanse -> effect, StepOut -> stood_in_ring, DodgeHeavy -> dodge_heavy, Guard -> no_guard,
+# Cleanse -> effect, StepOut -> stood_in_ring, DodgeHeavy -> dodge_heavy, Guard -> no_guard
+# or no_parry (what the body's own guard is),
 # CloseIn -> close_in. The others are the client's own, from what it saw.
 default = "Watch what it does before it hits. Every blow here can be seen coming."
 
@@ -2934,6 +2939,7 @@ turn_later = "You play with the phone on its side."                   # the same
 download_failed = "The game did not finish loading. Reload the page."
 stopped = "The game stopped. Reload the page to play again."
 disconnected = "The connection to the game was lost. Reload the page to play again."
+land_coming = "The land ahead is still coming."                      # a tile near the body keeps failing to come (WORLD.md 8)
 
 # ---------- characters (front.rs:799-849) ----------
 [ui.characters]
@@ -2996,6 +3002,7 @@ back = "Back"
 rows_action = ["Walk, look and aim", "Attack, second move", "Guard, jump", "{body_skill}, then the skills you earn"]
 guard_dash = "Guard, dash or jump"              # a body with Dash: Space is the dash while it is ready
 rows_rpg = ["Walk, pick an enemy, strike", "Attack, second move, guard", "{body_skill}, then the skills you earn", "Turn and zoom the camera"]
+turn_only = "Turn the camera"
 rows_fps = ["Walk, look and aim", "Shoot, scope", "{item}, second move, knife", "{body_skill}, then the skills you earn"]
 no_scope = "Shoot, look closer"                 # a weapon with no scope: a bow, a crossbow, a staff
 # under fingers there is no cap to draw: a row is a sentence that says what a finger does
@@ -3338,6 +3345,7 @@ group_move = "Moving"
 group_fight = "Fighting"
 group_windows = "Windows"
 group_people = "People"
+arrows = "Arrows"
 move = "Walk"
 look = "Look around"
 jump = "Jump"

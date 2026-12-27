@@ -715,6 +715,8 @@ struct Coming {
     again: Vec<(String, f64)>,
     failed: std::collections::HashSet<String>,
     flying: bool,
+    /// Whether the page was told the land ahead is still coming.
+    said: bool,
     inbox: std::rc::Rc<std::cell::RefCell<Vec<PieceCame>>>,
     came: Vec<gm_land::Piece>,
 }
@@ -759,6 +761,22 @@ impl Land {
         self.pieces_about(body);
         if let Some(world) = self.stream.tend(shown, body, dt) {
             self.world = world;
+        }
+        // In a browser the page says so while a tile within the world's reach keeps
+        // failing to come (review RV7, finding 6), and says nothing once it has come.
+        #[cfg(target_arch = "wasm32")]
+        {
+            let coming = self.stream.failing_near(body);
+            if coming != self.coming.said {
+                self.coming.said = coming;
+                let line = if coming {
+                    gm_words::w(gm_words::W::UiWebLandComing)
+                } else {
+                    ""
+                };
+                log::info!("the page's status line: {line:?}");
+                crate::web::tell_page("status", line);
+            }
         }
         self.opened.tiles = self.stream.held().0;
         if let Some(cover) = &mut self.cover
@@ -992,7 +1010,7 @@ impl Land {
         let pieces = pieces_of(&land, dir)?;
         let mut land = Land::read(land, &name_of(dir), opts.start, (fine, held), pieces)?;
         land.far = Depth::of_world().far();
-        land.dress(opts);
+        land.dress(opts, cpu);
         Ok(land)
     }
 
@@ -1016,7 +1034,9 @@ impl Land {
         if depth {
             Depth::land(detail * RING);
         }
-        crate::web::keep_resource_timings();
+        if opts.report {
+            crate::web::keep_resource_timings();
+        }
         crate::art::fetch_index(&opts.assets).await;
         let files = fetch::Files::open(&opts.assets, name, hash).await?;
         let (fine, held) = Land::reach_of(&files.manifest, detail, cpu);
@@ -1092,7 +1112,7 @@ impl Land {
         );
         let mut land = Land::read(files, name, start, (fine, held), pieces)?;
         land.far = detail * RING;
-        land.dress(opts);
+        land.dress(opts, cpu);
         Ok(land)
     }
 
@@ -1149,13 +1169,13 @@ impl Land {
         let pieces = pieces_of(&found, dir)?;
         let mut land = Land::read(found, &name_of(dir), None, (fine, held), pieces)?;
         land.far = detail * RING;
-        land.dress(opts);
+        land.dress(opts, cpu);
         Ok(land)
     }
 
     /// What the command line says of how a land is drawn: where its trees' models are,
     /// and their bands.
-    fn dress(&mut self, opts: &crate::Options) {
+    fn dress(&mut self, opts: &crate::Options, cpu: bool) {
         let land = self;
         if let Some(mesh) = &mut land.mesh {
             // The trees' models are the pack's scenery (LOOK.md 16); `--no-scenery`
@@ -1189,7 +1209,7 @@ impl Land {
             // switch or `--grown-cover` says, and the pack's scenery is drawn.
             let table = cover::table();
             if mesh.pack.is_some() && (table.on || opts.grown_cover) {
-                let grower = cover::Cover::new(table, &land.palette);
+                let grower = cover::Cover::new(table, &land.palette, cpu);
                 mesh.cover.clone_from(&grower.keys);
                 land.cover = Some(grower);
             }
@@ -4470,7 +4490,7 @@ mod tests {
     }
 
     /// One level tile with the North Gate's own map standing on it as a piece.
-    fn land_with_the_gate(name: &str) -> (std::path::PathBuf, Land) {
+    pub(super) fn land_with_the_gate(name: &str) -> (std::path::PathBuf, Land) {
         let maps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/maps/built");
         let tile = Tile::flat([0, 0], 8192, 128, 1088 * 4).unwrap();
         let source = gm_land::Source {

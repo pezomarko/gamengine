@@ -2,7 +2,7 @@
 //! hands are on. The rows, their keys and their order are the action map's (`keys::PAGE`,
 //! MODES.md 13); the words are the table's (`ui.controls`).
 
-use super::pages::{bar_note, window_for};
+use super::pages::{WINDOW, bar_note, window_for};
 use super::*;
 
 /// A line of the page: its group, the caps of its keys (none under fingers), what they do.
@@ -119,8 +119,7 @@ pub(super) fn lines(style: keys::Style, platform: Platform, gm: bool, dash: bool
         let take = if row.actions.len() > 1 { 1 } else { usize::MAX };
         let mut caps: Vec<&'static str> = Vec::new();
         for action in row.actions.iter().filter(|_| !fingers) {
-            for input in keys::inputs(*action, style, platform).take(take) {
-                let cap = keys::cap_in(input, style);
+            for cap in keys::caps(*action, style, platform).take(take) {
                 if !caps.contains(&cap) {
                     caps.push(cap);
                 }
@@ -143,11 +142,11 @@ pub(super) fn lines(style: keys::Style, platform: Platform, gm: bool, dash: bool
 
 /// A row as it is drawn: a group's heading (the group, and no caps), or the caps of a
 /// line and what they do.
-type Drawn<'l> = (Option<keys::Group>, &'l [&'static str], &'static str);
+pub(super) type Drawn<'l> = (Option<keys::Group>, &'l [&'static str], &'static str);
 
 /// The lines in columns: a group's heading, then its lines. Two columns where the frame
 /// has the room (the hands, then the windows and the people), else one.
-fn columns(lines: &[Line], two: bool) -> Vec<Vec<Drawn<'_>>> {
+pub(super) fn columns(lines: &[Line], two: bool) -> Vec<Vec<Drawn<'_>>> {
     let mut cols: Vec<Vec<Drawn<'_>>> = vec![Vec::new()];
     let mut group = None;
     for l in lines {
@@ -166,29 +165,58 @@ fn columns(lines: &[Line], two: bool) -> Vec<Vec<Drawn<'_>>> {
     cols
 }
 
-/// A row is this many dots high, a column this wide, and this far from the next.
+/// A row is this many dots high, a column this wide where the frame has the room, and this
+/// far from the next.
 const LINE: f32 = 17.0;
 const COLUMN: (f32, f32) = (290.0, 12.0);
 /// The lock's box stands this far under the last row.
 const LOCK_GAP: f32 = 4.0;
 
-/// The columns from the top left of `area`: the caps of every row first, then the words
-/// of all of them one column's breadth of caps to the right. A group's heading is on the
-/// record under `keys.group.<group>`, for a script that asks whether a group is there.
-fn body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cols: &[Vec<Drawn<'_>>]) {
+/// Where a column's words begin and how wide it is, in pixels: never narrower than its own
+/// caps and words, whatever they are. What the frame has no room for is taken from the
+/// breadth a column does not need.
+pub(super) fn widths<C: Canvas>(ui: &Ui<'_, C>, cols: &[Vec<Drawn<'_>>]) -> Vec<(f32, f32)> {
     let s = ui.scale;
-    for (i, rows) in cols.iter().enumerate() {
-        let x = area.x + i as f32 * (COLUMN.0 + COLUMN.1) * s;
-        let mut reach: f32 = 0.0;
+    let needs = cols.iter().map(|rows| {
+        let caps = |row: &Drawn<'_>| {
+            let wide = row.1.iter().map(|cap| ui.cap_width(cap) + 3.0 * s);
+            wide.sum::<f32>()
+        };
+        let reach = rows.iter().map(caps).fold(0.0, f32::max);
+        // (Under fingers no line has a cap: the sentences stand at the left.)
+        let gap = if reach > 0.0 { reach + 5.0 * s } else { 0.0 };
+        let lines = rows.iter().filter(|row| row.0.is_none());
+        let words = lines.map(|row| ui.measure(Style::Text, row.2));
+        (gap, gap + words.fold(0.0, f32::max))
+    });
+    let mut cols: Vec<(f32, f32)> = needs.collect();
+    let whole = |need: f32| need.max(COLUMN.0 * s);
+    let between = cols.len().saturating_sub(1) as f32 * COLUMN.1;
+    let room = ui.size().0 - (WINDOW.0 + between) * s;
+    let mut over = cols.iter().map(|(_, need)| whole(*need)).sum::<f32>() - room;
+    for (_, wide) in &mut cols {
+        let gives = (whole(*wide) - *wide).min(over.max(0.0));
+        over -= gives;
+        *wide = whole(*wide) - gives;
+    }
+    cols
+}
+
+/// The columns from the top left of `area`: the caps of every row first, then the words
+/// of all of them one column's breadth of caps to the right (`widths`). A group's heading is
+/// on the record under `keys.group.<group>`, for a script that asks whether a group is there.
+fn body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cols: &[Vec<Drawn<'_>>], widths: &[(f32, f32)]) {
+    let s = ui.scale;
+    let mut x = area.x;
+    for (rows, (gap, wide)) in cols.iter().zip(widths) {
         for (n, (_, caps, _)) in rows.iter().enumerate() {
             let mut at = x;
             for cap in caps.iter() {
                 at += ui.keycap_told(at, area.y + n as f32 * LINE * s, cap) + 3.0 * s;
             }
-            reach = reach.max(at - x);
         }
         for (n, (group, _, words)) in rows.iter().enumerate() {
-            let row = Rect::new(x, area.y + n as f32 * LINE * s, COLUMN.0 * s, 16.0 * s);
+            let row = Rect::new(x, area.y + n as f32 * LINE * s, *wide, 16.0 * s);
             let y = super::pages::mid(ui, Style::Text, row);
             match group {
                 Some(group) => {
@@ -205,12 +233,11 @@ fn body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cols: &[Vec<Drawn<'_>>]) {
                     });
                 }
                 None => {
-                    // (Under fingers no line has a cap: the sentences stand at the left.)
-                    let gap = if reach > 0.0 { reach + 5.0 * s } else { 0.0 };
                     ui.text(Style::Text, Ink::Bone, x + gap, y, words);
                 }
             }
         }
+        x += wide + COLUMN.1 * s;
     }
 }
 
@@ -228,7 +255,9 @@ impl GameMenu {
         let two = ui.size().0 >= (2.0 * COLUMN.0 + COLUMN.1 + 28.0) * s;
         let cols = columns(&lines, two);
         let rows = cols.iter().map(Vec::len).max().unwrap_or(0) as f32;
-        let n = cols.len() as f32;
+        let widths = widths(ui, &cols);
+        let wide = widths.iter().map(|(_, wide)| wide).sum::<f32>();
+        let (first, last) = (widths[0].1, widths[widths.len() - 1].1);
         // The lock's box (MODES.md 16) under the rows: the third person's two styles have
         // the lock, where there is a Tab. And the control style's own switch, where it can
         // be asked for: beside the box where the page has two columns, under it in one.
@@ -242,7 +271,7 @@ impl GameMenu {
         };
         let under = foot * (LOCK_GAP * s + h);
         let content = (
-            (n * COLUMN.0 + (n - 1.0) * COLUMN.1) * s,
+            wide + (cols.len() - 1) as f32 * COLUMN.1 * s,
             rows * LINE * s + under,
         );
         ui.dim();
@@ -253,13 +282,13 @@ impl GameMenu {
         );
         bar_note(ui, win.inner, &style);
         ui.focus_default(&id!("keys.close"));
-        body(ui, win.inner, &cols);
+        body(ui, win.inner, &cols, &widths);
         let mut changed = false;
         if locks {
             let at = Rect::new(
                 win.inner.x,
                 win.inner.y + rows * LINE * s + LOCK_GAP * s,
-                COLUMN.0 * s,
+                first,
                 h,
             );
             changed = ui.checkbox(
@@ -274,15 +303,15 @@ impl GameMenu {
         // or why it cannot be changed now.
         let mut asked = None;
         if let Some(why_not) = restyle {
-            let (across, down) = match (locks, two) {
-                (true, true) => (COLUMN.0 + COLUMN.1, 0.0),
-                (true, false) => (0.0, LOCK_GAP * s + h),
-                (false, _) => (0.0, 0.0),
+            let (across, down, wide) = match (locks, two) {
+                (true, true) => (first + COLUMN.1 * s, 0.0, last),
+                (true, false) => (0.0, LOCK_GAP * s + h, first),
+                (false, _) => (0.0, 0.0, first),
             };
             let at = Rect::new(
-                win.inner.x + across * s,
+                win.inner.x + across,
                 win.inner.y + rows * LINE * s + LOCK_GAP * s + down,
-                COLUMN.0 * s,
+                wide,
                 h,
             );
             match why_not {
