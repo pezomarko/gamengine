@@ -5,7 +5,7 @@ use gm_core::trace::Hull;
 use gm_core::vocab::{Ability, MoveKind, Verb};
 
 use super::fight::Field;
-use super::{Act, Hands, Rpg, RpgFrame, Word, enemies_in_sight};
+use super::{Act, Hands, Rpg, RpgFrame, Spot, Word, enemies_in_sight};
 use crate::teach::{Click, How};
 
 const AHEAD: f32 = 4096.0;
@@ -32,7 +32,7 @@ impl Hands {
         }
     }
 
-    fn axes_about(&self, yaw: f32) -> (f32, f32) {
+    pub(super) fn axes_about(&self, yaw: f32) -> (f32, f32) {
         let (ahead, right) = yaw_vectors(yaw);
         (self.wish().dot(ahead), self.wish().dot(right))
     }
@@ -44,10 +44,7 @@ impl Field<'_> {
         let far = BEFORE.min(ab.range * 0.95);
         let wall = self.world.trace(Hull::Point, eye, eye + way * far);
         let at = eye + way * (far * wall.fraction - OFF_THE_WALL).max(1.0);
-        let down = self
-            .world
-            .trace(Hull::Point, at, at - Vec3::Z * super::DOWN_REACH);
-        if down.start_solid { at } else { down.end }
+        Spot::under(self.world, at).floor
     }
 }
 
@@ -70,16 +67,8 @@ impl Rpg {
     }
 
     pub fn turned(&self, eye: Vec3) -> Option<f32> {
-        let (yaw, _) = self.aim_from(eye)?;
-        self.keys_alone.then_some(yaw)
-    }
-
-    pub(super) fn walk_axes(&self, hands: Hands, yaw: f32) -> (f32, f32) {
-        if self.keys_alone {
-            hands.axes_about(yaw)
-        } else {
-            hands.axes
-        }
+        self.aim?;
+        self.aim_from(eye).map(|(yaw, _)| yaw)
     }
 
     pub(super) fn hear(&mut self, f: &Field, hands: Hands) {
@@ -150,7 +139,7 @@ impl Rpg {
         if hands.walks() {
             self.moved_by_hand();
             let yaw = out.look.map_or(hands.camera, |(yaw, _)| yaw);
-            (out.forward, out.side) = self.walk_axes(hands, yaw);
+            (out.forward, out.side) = hands.axes_about(yaw);
         }
         true
     }

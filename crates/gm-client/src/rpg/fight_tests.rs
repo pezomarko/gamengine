@@ -73,7 +73,10 @@ impl<'w> Yard<'w> {
             pack,
             me,
             rpg: Rpg::new(),
-            hands: Hands::default(),
+            hands: Hands {
+                camera: CAMERA,
+                ..Hands::default()
+            },
             told: Told::default(),
             tick: 0,
         }
