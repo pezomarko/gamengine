@@ -785,6 +785,9 @@ by 30° each side, and a body is caught when the ring at its feet (16 to 19.6 u 
 floor and catches little: in Classic, Flame Burst placed on the ground 126 u ahead catches
 only bodies 79 to 232 u out within 15° of the line. That is the zone's rule and is shown as it
 is; whether Classic should aim a cone from the feet level is a decision (6, and the report).
+**Decided and built 2026-12-27** (MODES.md 5.3, "A cone before the body"): in Classic the cone is
+level whatever the frame's pitch, so the row of 0° above is the only one, placed or at a target;
+the other rows are Action's. Its range is its length: 220 u, and she turns to a target in it.
 
 **What is drawn.** The region `cone_check.py` computes, for a striker (r 14, 56 tall): at nine
 bearings, every 7.5° from −30° to +30° of her facing, the nearest and furthest floor distance
@@ -1059,7 +1062,8 @@ Classic is her style (START.md 4). A key with a target asks for the action at it
   over a body, they are drawn under it. A placed cast holds the frame's aim on the line from her
   eye to the point (`Rpg::aim_from`): the bolt goes there, the Seal lands there, and Flame
   Burst's cone dips toward it and catches less (2.1: placed 126 u ahead it catches bodies 79 to
-  232 u out within 15°); its telegraph shows exactly that.
+  232 u out within 15°); its telegraph shows exactly that. (Since 2026-12-27 a placed cone is
+  level: 2.1.)
 
 The Classic camera (240 u behind, 90 up, looking 20° down by default, 5° to 80°) sees the floor
 from above: the fills and fronts are seen nearer face on than from Action's low camera, the

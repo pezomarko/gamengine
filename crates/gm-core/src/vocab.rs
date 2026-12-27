@@ -518,6 +518,25 @@ impl AreaEffect {
                     && s.status != Status::Cleanse
             })
     }
+
+    /// How far a target-action with it reaches (MODES.md 5.3): where it is aimed, or, of a
+    /// cone or a box from the body itself, the shape's own length, so that the body turns to
+    /// its target and need not walk up to it. `None`: it goes off all round the body or
+    /// where something struck, and nothing of it aims.
+    pub fn reach(&self) -> Option<f32> {
+        match (self.origin, self.shape) {
+            (Origin::Aim { range }, _) => Some(range),
+            (Origin::SelfFeet | Origin::SelfEyes, Shape::Cone { length, .. }) => Some(length),
+            // (A box stands along the map's axes: this much of it is there whatever way.)
+            (
+                Origin::SelfFeet | Origin::SelfEyes,
+                Shape::Box {
+                    half_extents: [x, y, _],
+                },
+            ) => Some(x.min(y)),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -773,7 +792,8 @@ pub struct Ability {
     /// empty for none. A firearm's is `firearm.ammo`; `ammo_stack` reads either.
     pub ammo: String,
     /// How far a target-action reaches (MODES.md 5.3): a melee arc's reach, a bolt's
-    /// range as content gives it, an aimed area's; 0 when nothing of this ability aims.
+    /// range as content gives it, an area's (`AreaEffect::reach`); 0 when nothing of this
+    /// ability aims.
     pub range: f32,
 }
 

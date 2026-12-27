@@ -127,6 +127,8 @@ impl How {
                     Origin::Aim { .. } if area.harmful() => return How::Place,
                     Origin::Aim { .. } => return How::Side,
                     Origin::Weapon { .. } => How::Close,
+                    // (A cone from the body: before it, and not all round it.)
+                    _ if area.reach().is_some() => How::Close,
                     _ => How::Round,
                 },
                 Verb::MoveSelf(go) if matches!(go.kind, MoveKind::Charge { .. }) => {

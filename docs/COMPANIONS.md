@@ -250,7 +250,8 @@ commander on the squad panel:
 | **Dps** | anything else | melee kits attack from outside the target's guard arc and its swing arc; ranged kits keep their distance and a clear line |
 
 The first match from the top decides. Every role uses its whole kit by the shape of each
-ability (a burst at the feet when the target is inside it, a placed area on the target, a
+ability (a burst at the feet when the target is inside it, a cone, since 2026-12-27, when the
+target is within four fifths of its length and before the body, with no friend in it, a placed area on the target, a
 gap closer to close or to flee, a buff when a fight starts), steps out of hostile areas
 before they pulse, and guards when a windup it can see will reach it (after the reaction
 time). No role knows a script it was not shown.

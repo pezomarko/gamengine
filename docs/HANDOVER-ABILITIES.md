@@ -451,8 +451,8 @@ Still the owner's, or a person's:
 - **What only an eye can judge**: the palette on the town's sun, the dungeon and dusk;
   whether a dark fill reads as dirt (the Elder's fields); every clip in motion.
 - **A healer cannot see a friend's health**: accepted as a wire need (5.5), not built.
-- **The Classic cone** aimed level instead of along the view's pitch: decided for a branch
-  of its own, only if `scripts/check-matrix.sh` stays green; not built.
+- **The Classic cone** aimed level instead of along the view's pitch: built on 2026-12-27
+  (MODES.md 5.3, "A cone before the body").
 - **The music** is on `main` and plays by default at volume 70, with a box "no music"
   that also keeps its bank from being fetched (`docs/MUSIC.md` 10): his to keep or turn.
 

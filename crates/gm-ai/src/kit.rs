@@ -18,6 +18,13 @@ pub enum Use {
         radius: f32,
         harmful: bool,
     },
+    /// An area that opens before the body, `arc` degrees wide, `release` ticks after it
+    /// began. It harms (one that helps is a burst).
+    Cone {
+        length: f32,
+        arc: f32,
+        release: Tick,
+    },
     /// An area a fixed way ahead.
     Placed {
         ahead: f32,
@@ -147,16 +154,27 @@ fn classify(ab: &Ability) -> Option<Use> {
         Verb::ApplyStatus(_) => return None,
         Verb::AreaEffect(a) => {
             let (radius, harmful) = (radius_of(&a.shape), a.harmful());
-            match a.origin {
-                Origin::Weapon { offset } => Use::Placed {
+            match (a.origin, a.shape) {
+                (Origin::Weapon { offset }, _) => Use::Placed {
                     ahead: offset[0],
                     radius,
                     harmful,
                 },
-                Origin::Aim { range } => Use::Aimed {
+                (Origin::Aim { range }, _) => Use::Aimed {
                     range,
                     radius,
                     harmful,
+                },
+                (
+                    Origin::SelfFeet | Origin::SelfEyes,
+                    Shape::Cone {
+                        length,
+                        half_angle_deg,
+                    },
+                ) if harmful => Use::Cone {
+                    length,
+                    arc: half_angle_deg * 2.0,
+                    release: step.at + a.delay,
                 },
                 _ => Use::Burst { radius, harmful },
             }

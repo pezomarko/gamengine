@@ -969,7 +969,13 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
         (How::Place, &["arrow_rain", "briar", "seal_of_silence"]),
         (
             How::Close,
-            &["overhead", "kick", "break_armor", "poison_cloud"],
+            &[
+                "overhead",
+                "kick",
+                "break_armor",
+                "poison_cloud",
+                "chill_wave",
+            ],
         ),
         (How::Round, &["purify", "frost_nova", "bellow", "whirlwind"]),
         (How::Own, &["haste", "slip", "will_of_steel"]),
