@@ -71,20 +71,24 @@ impl Element {
 /// `Element`'s order. Three values: 1.25 (beats), 1 (nothing), 0.75 (resisted). The chart's
 /// two immunities are 0.75 here (MATRIX.md 1: no immunity). 2 and 0.5 until 2026-10-19
 /// (MATRIX.md 19, v8): a counter tilts a fight now, it does not decide it.
+const B: f32 = BEATS;
+const R: f32 = RESISTED;
+const N: f32 = 1.0;
 const MATRIX: [[f32; Element::COUNT]; Element::COUNT] = [
     // into: Fire, Water, Grass, Electric, Ground, Air
-    [0.75, 0.75, 1.25, 1.00, 1.00, 1.00], // Fire
-    [1.25, 0.75, 0.75, 1.00, 1.25, 1.00], // Water
-    [0.75, 1.25, 0.75, 1.00, 1.25, 0.75], // Grass
-    [1.00, 1.25, 0.75, 0.75, 0.75, 1.25], // Electric
-    [1.25, 1.00, 0.75, 1.25, 1.00, 0.75], // Ground
-    [1.00, 1.00, 1.25, 0.75, 1.00, 1.00], // Air
+    [R, R, B, N, N, N], // Fire
+    [B, R, R, N, B, N], // Water
+    [R, B, R, N, B, R], // Grass
+    [N, B, R, R, R, B], // Electric
+    [B, N, R, B, N, R], // Ground
+    [N, N, B, R, N, N], // Air
 ];
 
 /// What an element does into the aspect it beats, and into the one that resists it
 /// (MATRIX.md 5): one step either way, and a dual-aspect hole or wall is the square.
-pub const BEATS: f32 = 1.25;
-pub const RESISTED: f32 = 0.75;
+// TRIAL (2026-12-27, the director's test at the Warden): 1.5 and its inverse, 1.25 and 0.75 on main.
+pub const BEATS: f32 = 1.5;
+pub const RESISTED: f32 = 1.0 / 1.5;
 /// BODIES.md 7.3 (2026-10-20): a spell of one of the attacker's own elements deals this
 /// much more. A body's, like the group's factor; a preset in nothing has neither.
 pub const AFFINITY: f32 = 1.25;
@@ -455,7 +459,8 @@ impl Gear {
     /// of what its item's edge said, a 25% exchange at most, PLAN.md 0); 1100 since
     /// (MATRIX.md 19): the cap against nothing is `(1350 / 1100)² = 1.51`, an exchange
     /// of one and a half, and 1.40 against iron and oak.
-    pub const SCALE: u32 = 1100;
+    // TRIAL (2026-12-27): 250, so the cap doubles what is dealt and halves what is taken; 1100 on main.
+    pub const SCALE: u32 = 250;
 
     /// The same within the cap, whatever it was told.
     pub fn clamped(self) -> Gear {
