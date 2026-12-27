@@ -4635,7 +4635,8 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     at 50 degrees, as measured on its way. The check reports that flood too (a body gets onto
     any plane of normal z 0.385 or more): 3,655 cells beyond the line in 68 places, nearly
     all of the south edge among them. That flood is reported, not a fault: the cure is the
-    mover's, as K18's was for the Dash. Rejected: closing it by land (every face of the ring
+    mover's, as K18's was for the Dash (branch `world/no-air-climb`, 2026-12-27). It becomes
+    a fault once that cure is on `main`. Rejected: closing it by land (every face of the ring
     cut over 67 degrees); the reviewer's flood (any step of 0.9 per cell, standing where the
     hull is not in a solid), which walks across faces no body stands on.
 

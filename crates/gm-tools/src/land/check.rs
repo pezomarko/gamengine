@@ -1510,7 +1510,9 @@ pub fn valley_shut(
 /// cannot stand on, its air control (30 u/s) clipped into the face lifts it by
 /// `30 tan - 12.5 tan^2` u/s each 64th of a second against gravity, up while the face's
 /// tangent is under 30 / 12.5 (67.4 degrees; measured on gm-core's mover: 18 u/s up a face
-/// of 50 degrees). Until the mover stops it the shut valley's flood reports what this opens.
+/// of 50 degrees). Until the mover stops it the shut valley's flood reports what this opens,
+/// as information; once the mover's cure (`world/no-air-climb`, 2026-12-27) is on `main`
+/// this flood is a fault too.
 pub const AIR_CLIMB_NZ: f32 = 0.385;
 
 /// What the shut valley's flood found.
