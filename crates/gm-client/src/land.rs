@@ -2419,10 +2419,12 @@ impl TileMesh {
                     ],
                 )
             };
+            // (Rapids break the pool a third as much as a fall does.)
+            let k = if n.z > 0.7 { 0.35 } else { 1.0 };
             for (corners, uvs) in [
-                band(p, q, FOAM_LIFT, [1.0, 1.0]),
-                band(p - wing, p, 0.5 * FOAM_LIFT, [0.0, 1.0]),
-                band(q, q + wing, 0.5 * FOAM_LIFT, [1.0, 0.0]),
+                band(p, q, FOAM_LIFT, [k, k]),
+                band(p - wing, p, 0.5 * FOAM_LIFT, [0.0, k]),
+                band(q, q + wing, 0.5 * FOAM_LIFT, [k, 0.0]),
             ] {
                 flat(&corners, &uvs, up, fall.foot_paint, wear::NO_LAYER);
             }

@@ -2915,7 +2915,10 @@ What holds (`land.rs` meshes, `land.wgsl` `falling`, `vs_spray`, `fs_spray`):
   the fall's height, 1.5 to 7 m), 3 cm over it, and a wing either end half as wide, fading to
   nothing; it boils white by two noises, the white thinning out with the distance from the
   foot to the water's own colour at its edge, so that the band has no edge on the pool. Where
-  two falls meet, one's band covers the other's wing.
+  two falls meet, one's band covers the other's wing. The white is never more than the band's
+  cover times the boil (amended the same day, after the review of V29: the band at the foot of
+  the stream's rapid was a hard white rectangle), and rapids break the pool a third as much
+  as a fall.
 - **Spray at the foot**: crossed sheets at points along the foot (one to 6 m of fall, one
   sheet along it and one across), as wide as the band and as high as six tenths of the fall
   (2 to 12 m), seen through, thickest low in the middle and gone at every edge, rising and

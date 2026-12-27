@@ -685,10 +685,13 @@ fn falling(in: SolidOut) -> vec3<f32> {
     // way the fall faces.
     let rough = land_light(vec3<f32>(0.0, 0.0, 1.0));
     if (in.kind == FOAM) {
-        let cover = in.uv.x * pow(max(1.0 - in.uv.y, 0.0), 0.8);
+        // (The white is never more than the cover times the boil: nowhere a sheet of it, and
+        // it comes to nothing at every edge of the band.)
+        let cover = in.uv.x * pow(max(1.0 - in.uv.y, 0.0), 1.5);
         let p = (in.rel.xy + land.anchor.xy) / 40.0;
         let boil = 0.6 * noise(p + vec2<f32>(t * 0.23, -t * 0.19)) + 0.4 * noise(p * 2.3 - vec2<f32>(t * 0.31, t * 0.27));
-        let white = smoothstep(0.1, 0.45, cover + 0.7 * (boil - 0.5)) * smoothstep(0.0, 0.15, cover);
+        let broken = clamp(0.5 + 1.8 * (boil - 0.5), 0.0, 1.0);
+        let white = clamp(cover * (0.3 + 1.1 * broken), 0.0, 1.0) * smoothstep(0.0, 0.3, cover);
         return mix(water, WHITE_WATER * rough, white);
     }
     // Down the face: `uv.x` is how far round the outline, `uv.y` how far down from the lip,
