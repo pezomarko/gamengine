@@ -265,8 +265,21 @@ pub fn zone_addr(sim: &turmoil::Sim<'static>) -> SocketAddr {
 }
 
 pub fn play(m: Match) -> Outcome {
+    play_at(m, 1.0, |_, _| {}, |_, _| {})
+}
+
+/// The same in a zone at `pace` (GM.md 2): the match's seconds, and the time between two
+/// joins, are the game's. `change` is `zone_of`'s; `also` puts others on the network.
+pub fn play_at(
+    m: Match,
+    pace: f32,
+    change: impl Fn(&mut ZoneWorld, &mut ZoneConfig) + Clone + Send + 'static,
+    also: impl FnOnce(&mut turmoil::Sim<'static>, &ZoneSide),
+) -> Outcome {
     let mut sim = network(&m);
-    let side = zone(&mut sim, &m);
+    let side = zone_of(&mut sim, &m, change);
+    also(&mut sim, &side);
+    let wall = move |game: Duration| game.div_f64(pace as f64);
     let bot_reports: Arc<Mutex<Vec<BotReport>>> = Arc::new(Mutex::new(Vec::new()));
     let server_addr = zone_addr(&sim);
     for i in 0..m.bots {
@@ -291,7 +304,7 @@ pub fn play(m: Match) -> Outcome {
         let secs = m.seconds;
         sim.client(name.clone(), async move {
             // Stagger joins over the first second so the zone sees a realistic trickle.
-            tokio::time::sleep(Duration::from_millis(50 * i as u64)).await;
+            tokio::time::sleep(wall(Duration::from_millis(50 * i as u64))).await;
             let endpoint = client_endpoint(cert, loss, seed).await?;
             let cfg = BotConfig {
                 name,
@@ -315,7 +328,7 @@ pub fn play(m: Match) -> Outcome {
                 server_addr,
                 cfg,
                 world,
-                tokio::time::sleep(Duration::from_secs(secs)),
+                tokio::time::sleep(wall(Duration::from_secs(secs))),
             )
             .await?;
             reports.lock().unwrap().push(report);

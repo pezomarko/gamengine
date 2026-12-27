@@ -421,6 +421,8 @@ impl HudKept {
 /// the camera's side of the gun, the pointer.
 pub(crate) struct FrameSeen<'a> {
     pub manifest: Option<&'a gm_model::manifest::Manifest>,
+    /// The game's clock (`GameClock::now`): what `HudState::put` is kept by.
+    pub now: Instant,
     pub marks: &'a HudMarks,
     pub squad: &'a [MateSeen],
     pub party: &'a [(String, Option<Option<u16>>)],
@@ -607,7 +609,7 @@ impl HudFacts {
             statuses: statuses(c, seen.manifest),
             fresh: o.hud.fresh_cells(),
             tip,
-            target: seen.target.map(|t| target_facts(o, pack, seen.manifest, t)),
+            target: seen.target.map(|t| target_facts(o, pack, seen, t)),
             tracker: match on {
                 Some(on) => after::tracker(o, pack, on, goal.as_ref()),
                 None => tracker_facts(o, pack, stage, goal.as_ref(), platform),
@@ -760,7 +762,7 @@ fn statuses(c: &ClientState, manifest: Option<&gm_model::manifest::Manifest>) ->
 fn target_facts(
     o: &Online,
     pack: &ContentPack,
-    manifest: Option<&gm_model::manifest::Manifest>,
+    seen: &FrameSeen<'_>,
     t: TargetSeen,
 ) -> TargetFacts {
     let def = match o.kinds.get(&t.id) {
@@ -783,7 +785,7 @@ fn target_facts(
     TargetFacts {
         name: name_of(o, t.id),
         health: t.health.zip(whole),
-        portrait: face_of(o, manifest, t.id),
+        portrait: face_of(o, seen.manifest, t.id),
         side: t.side,
         line: (t.side != BodySide::Foe)
             .then(|| what_it_is(o, def, t.id))
@@ -792,7 +794,7 @@ fn target_facts(
         weak: against(|m| m > 1.0),
         shrugs: against(|m| m < 1.0),
         harms: match t.side {
-            BodySide::Foe => harms_of(t.id, t.status, &o.hud.put, web_time::Instant::now()),
+            BodySide::Foe => harms_of(t.id, t.status, &o.hud.put, seen.now),
             _ => Vec::new(),
         },
     }

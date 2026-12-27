@@ -29,6 +29,8 @@ use crate::sound::cues::{OwnNow, Scene};
 use crate::sound::read_tracks;
 use crate::sound::synth::Cue;
 
+mod pace;
+
 /// A scene that hears as a client with the committed bundle does (SOUND.md 2.1): every
 /// ability's beat by the verbs' sets.
 fn heard_scene(dt: f32) -> Scene {

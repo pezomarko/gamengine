@@ -33,6 +33,8 @@ pub struct JoinInfo {
     pub worn: Worn,
     /// The zone's content as it stands (a game master may have tuned it, GM.md 3).
     pub pack: Arc<ContentPack>,
+    /// How fast the zone runs by the wall clock as he comes in (GM.md 2).
+    pub pace: f32,
 }
 
 /// A character the hub claimed for this zone (HUB.md 3.1).
@@ -874,6 +876,7 @@ async fn greet(
         team: info.team,
         props: (*cfg.props).clone(),
         worn: info.worn.clone(),
+        pace: info.pace,
     };
     control::send(send, &welcome).await?;
     control::send(send, &content).await
