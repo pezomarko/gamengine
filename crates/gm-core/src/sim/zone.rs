@@ -1122,9 +1122,15 @@ impl Zone {
 
     /// Everything in the air and on the ground is gone, and every blow on its way with it: a
     /// dungeon made new (START.md 5, "Doors") begins without what the last raid threw.
+    /// Each is told gone, as in [`Zone::remove_player`] (review RV12, finding 7).
     pub fn clear_thrown(&mut self) {
-        self.projectiles.clear();
-        self.areas.clear();
+        let bolts = self
+            .projectiles
+            .drain(..)
+            .map(|p| ZoneEvent::ProjectileRemoved(p.id));
+        self.events.extend(bolts);
+        let areas = self.areas.drain(..).map(|a| ZoneEvent::AreaRemoved(a.id));
+        self.events.extend(areas);
         self.swings.clear();
     }
 
@@ -1318,10 +1324,25 @@ impl Zone {
     pub fn remove_player(&mut self, id: EntityId) -> Option<Player> {
         // What it threw goes with it, as its swings do: a bolt or an area whose owner is gone
         // is asked of nobody's peace (a leaver's rain fell on a body at peace) and kept on
-        // hurting after its owner left (review RV11, finding 2).
+        // hurting after its owner left (review RV11, finding 2). Each is told gone, as one
+        // that lands or runs out is, so what keeps books of them lets it go (review RV12,
+        // finding 7: the zone's practice kept a leaver's entries).
         self.swings.retain(|s| s.attacker != id);
-        self.projectiles.retain(|p| p.owner != id);
-        self.areas.retain(|a| a.owner != id);
+        let events = &mut self.events;
+        self.projectiles.retain(|p| {
+            let keep = p.owner != id;
+            if !keep {
+                events.push(ZoneEvent::ProjectileRemoved(p.id));
+            }
+            keep
+        });
+        self.areas.retain(|a| {
+            let keep = a.owner != id;
+            if !keep {
+                events.push(ZoneEvent::AreaRemoved(a.id));
+            }
+            keep
+        });
         self.players.remove(&id)
     }
 
@@ -3954,6 +3975,48 @@ mod peace_tests {
                 0,
                 "a rain, left {leaves}"
             );
+        }
+    }
+
+    /// Review RV12, finding 7: what goes with a leaver is told gone (`ProjectileRemoved`,
+    /// `AreaRemoved`), as what lands or runs out is, so the zone's books of live bolts and
+    /// areas let it go; and so is what a dungeon made new clears (`clear_thrown`).
+    #[test]
+    fn what_goes_with_a_leaver_or_a_clearing_is_told_gone() {
+        let pack = test_content::pack(RATE);
+        for ability in ["crossbow", "arrow_rain"] {
+            for clear in [false, true] {
+                let thrower = Build {
+                    primary: pack.find(ability).unwrap(),
+                    secondary: pack.find("kick").unwrap(),
+                    ..phase2_build(&pack)
+                };
+                let (mut zone, ids) = zone_of(vec![(thrower, Vec3::new(0.0, 0.0, Z), 0.0)]);
+                let a = ids[0];
+                let world = BoxWorld::floor();
+                let mut k = 0;
+                while zone.projectiles().is_empty() && zone.areas().is_empty() {
+                    assert!(k < RATE.ms_to_ticks(4_000), "{ability}: nothing thrown");
+                    feed(&mut zone, a, press(0.0, buttons::PRIMARY));
+                    zone.step(&world);
+                    k += 1;
+                }
+                let mut thrown: Vec<EntityId> = zone.projectiles().iter().map(|p| p.id).collect();
+                thrown.extend(zone.areas().iter().map(|r| r.id));
+                zone.events.clear();
+                match clear {
+                    true => zone.clear_thrown(),
+                    false => drop(zone.remove_player(a)),
+                }
+                let told: Vec<EntityId> = (zone.events.iter())
+                    .filter_map(|e| match *e {
+                        ZoneEvent::ProjectileRemoved(id) | ZoneEvent::AreaRemoved(id) => Some(id),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(told, thrown, "{ability}, cleared {clear}");
+                assert!(zone.projectiles().is_empty() && zone.areas().is_empty());
+            }
         }
     }
 
