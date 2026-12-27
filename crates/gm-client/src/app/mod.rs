@@ -477,7 +477,11 @@ struct Prefs {
 struct Web {
     /// The GPU device and a fetched map arrive here from their tasks.
     pending_gpu: PendingSlot<(wgpu::Surface<'static>, Gpu)>,
-    pending_fetch: PendingSlot<(Bsp, u64)>,
+    pending_fetch: PendingSlot<ZoneWorld>,
+    /// Since when the own body, placed by the zone, waits for the world about it (a
+    /// browser's arrival on land: it is neither predicted nor moved until then), and
+    /// whether the page was told it is taking long.
+    land_wait: Option<(Instant, bool)>,
     /// The title scene, fetched again once a zone was left (`back_to_title`).
     pending_title: std::rc::Rc<std::cell::RefCell<Option<(Bsp, u64)>>>,
     /// Milliseconds from navigation to the first frame presented (WEB.md 9).
@@ -555,6 +559,14 @@ struct App {
 /// A value a browser task delivers to the frame that waits for it.
 #[cfg(target_arch = "wasm32")]
 type PendingSlot<T> = std::rc::Rc<std::cell::RefCell<Option<Result<T, String>>>>;
+
+/// What a browser fetched for the zone it entered: the zone's map, or the land it runs on
+/// (WORLD.md 8, "The land in a browser").
+#[cfg(target_arch = "wasm32")]
+enum ZoneWorld {
+    Map(Box<Bsp>, u64),
+    Land(Box<crate::land::Land>),
+}
 
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
