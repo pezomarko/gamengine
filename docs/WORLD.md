@@ -3901,6 +3901,21 @@ formation, and the market's eight tiles stay bare (the game draws a stall where 
   (`dressing-strewn.csv`: the rules draw 4,263 with the designer's trees); the counts and the first,
   lake and country pins move, the pair's not.
 
+**Eleven views re-placed** (2026-12-27, package G12; the 42 taken again on the tree that holds the
+heart's dressing, the valley's fog at 0.000007, a table kept outside the repository). Of G11's twelve
+eyes to move, `views.csv` takes new ones for V02 (the Yard from its north-west corner: from the
+north-east the butt filled the frame), V05 (the market from the Green's east edge, 32 m: the Green's
+oak filled the old eye's third), V08 (47 m from the gate), V11 (6 m into the garth from the pier it
+stood against), V12 (the herb garden from its south-west corner, the fishpond on the right and the
+church beyond), V15 (the mill bridge from the bridge path, the mill beyond, 47 m), V16 and V17 (the
+farms from beside their paths at 60 and 55 m), V22 and V24 (the watch posts from their roads at 70
+m), V29 (the Spring from its path, 82 m); V07 keeps its eye, from which the tower now shows pale at
+1.5 km in the thinner air. A body starts on the ground (a raised start falls to it), so every eye is
+a walker's. Of the 42, 32 show what they promise, 8 partly and 2 not; the partly and the not are the
+client's drawing (the air over the monastery at 600 to 900 m in V18, V26 and V37, which the thinner
+fog did not cure; the forge's fire by day, the grown cover over a fire, the fall, the horizon), the
+generator's quarry pit, and the first build's shut Narrows and bare Lake Country.
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.
