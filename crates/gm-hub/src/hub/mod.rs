@@ -862,18 +862,60 @@ impl Hub {
         Ok(build)
     }
 
+    /// Where a traveller that `from` sends to the zone `to` goes (HUB.md 3.12): to `to`,
+    /// unless its home is another zone that is up and plays the same map, and `from` plays
+    /// another. (The Dungeon takes its people home to `town`; one who came from the valley,
+    /// whose zone plays the map `town` under an id of its own, goes back to the valley.
+    /// From one of the two to the other the name asked for stands: that is a choice.)
+    fn homeward(&self, from: &str, to: &ZoneId, home: Option<&str>) -> ZoneId {
+        let st = self.state.lock().unwrap();
+        let map = |id: &str| {
+            (st.zones.get(id))
+                .filter(|z| z.last_heartbeat.elapsed() < ZONE_STALE)
+                .map(|z| z.map.as_str())
+        };
+        // (A zone that is down is still a name: the map it would play is called as it is.)
+        let wanted = map(to).unwrap_or(to.as_str());
+        match home {
+            Some(home)
+                if home != to.as_str()
+                    && map(home) == Some(wanted)
+                    && map(from) != Some(wanted) =>
+            {
+                home.to_string()
+            }
+            _ => to.clone(),
+        }
+    }
+
+    /// The character is on its way into `zone`: its home, if the zone stands behind no
+    /// door (HUB.md 3.12). The way in does not wait on it: a home that was not written is
+    /// the home it had.
+    async fn at_home_in(&self, character: CharacterId, zone: &ZoneId) {
+        let behind = {
+            let st = self.state.lock().unwrap();
+            st.zones.get(zone).is_none_or(|z| z.behind_a_door)
+        };
+        if behind {
+            return;
+        }
+        if let Err(e) = self.db.set_home(character, zone).await {
+            warn!(character, %zone, "the character's home was not written: {e:?}");
+        }
+    }
+
     /// The zones an `Enter` that names none may go to, best first: where the character was,
-    /// the start zone, `town`, then whatever else is up, by name. Only zones that are up;
-    /// from a browser, only zones a browser can reach. (Whether one has room is asked of
-    /// each in turn, `zone_open`: a heartbeat's count is seconds old.)
-    fn default_zones(&self, last: Option<&str>, web: bool) -> Vec<ZoneId> {
+    /// its home, the start zone, `town`, then whatever else is up, by name. Only zones that
+    /// are up; from a browser, only zones a browser can reach. (Whether one has room is
+    /// asked of each in turn, `zone_open`: a heartbeat's count is seconds old.)
+    fn default_zones(&self, last: Option<&str>, home: Option<&str>, web: bool) -> Vec<ZoneId> {
         let st = self.state.lock().unwrap();
         let open = |id: &str| {
             st.zones.get(id).is_some_and(|z| {
                 z.last_heartbeat.elapsed() < ZONE_STALE && (!web || z.web.is_some())
             })
         };
-        let mut order: Vec<ZoneId> = [last, self.cfg.start_zone.as_deref(), Some("town")]
+        let mut order: Vec<ZoneId> = [last, home, self.cfg.start_zone.as_deref(), Some("town")]
             .into_iter()
             .flatten()
             .map(str::to_string)

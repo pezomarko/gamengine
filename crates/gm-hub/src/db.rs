@@ -31,6 +31,9 @@ pub struct CharacterRow {
     pub transit_age_secs: Option<f64>,
     /// The zone whose map `position` is on; `None` = no saved position.
     pub pos_zone: Option<String>,
+    /// The last zone entered that stands behind no door (HUB.md 3.12): where a traveller
+    /// sent to a map that two zones play goes.
+    pub home_zone: Option<String>,
     pub position: [f32; 3],
     pub yaw: f32,
     pub viewport: i16,
@@ -128,6 +131,7 @@ fn row_to_character(r: &sqlx::postgres::PgRow) -> Result<CharacterRow, HubError>
         transit_to: r.try_get("transit_to").map_err(internal)?,
         transit_age_secs: r.try_get("transit_age_secs").map_err(internal)?,
         pos_zone: r.try_get("pos_zone").map_err(internal)?,
+        home_zone: r.try_get("home_zone").map_err(internal)?,
         position: [
             r.try_get("pos_x").map_err(internal)?,
             r.try_get("pos_y").map_err(internal)?,
@@ -159,7 +163,7 @@ fn character_columns() -> String {
     let mut cols = String::from(
         "id, account_id, name, build, build_seq, location_kind, location_zone, transit_to, \
          extract(epoch from (now() - transit_since))::float8 as transit_age_secs, \
-         pos_zone, pos_x, pos_y, pos_z, yaw, viewport, play_seconds, model, \
+         pos_zone, home_zone, pos_x, pos_y, pos_z, yaw, viewport, play_seconds, model, \
          array(select t.trial from trials t where t.character_id = characters.id \
          order by t.trial) as passed",
     );
@@ -585,6 +589,20 @@ impl Db {
         .map_err(internal)?;
         tx.commit().await.map_err(internal)?;
         Ok(row)
+    }
+
+    /// The character's home is `zone` from now on (HUB.md 3.12): it is on its way into a
+    /// zone that stands behind no door.
+    pub async fn set_home(&self, id: CharacterId, zone: &ZoneId) -> Result<(), HubError> {
+        sqlx::query(
+            "update characters set home_zone = $2 where id = $1 and home_zone is distinct from $2",
+        )
+        .bind(id)
+        .bind(zone)
+        .execute(&self.pool)
+        .await
+        .map_err(internal)?;
+        Ok(())
     }
 
     /// `Claim` by `zone`: the character must be in transit to that zone. Returns the row as

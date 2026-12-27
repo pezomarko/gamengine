@@ -1326,3 +1326,132 @@ async fn a_zone_behind_a_door_is_given_by_name_only_to_who_is_in_it() {
     assert_eq!(knock(&client, session, inside.id, "dungeon").await, Ok(()));
     assert_eq!(knock(&other, others, outside.id, "town").await, Ok(()));
 }
+
+/// A zone that plays `map` under an id of its own (HUB.md 3.12).
+async fn zone_under(stand: &Stand, id: &str, map: &str) -> HubClient {
+    let client = HubClient::connect_with_cert(stand.addr, stand.cert.clone())
+        .await
+        .unwrap();
+    let r = client
+        .request(&HubRequest::ZoneHello {
+            secret: SECRET.into(),
+            zone: id.into(),
+            map: map.into(),
+            map_hash: 0,
+            addr: "127.0.0.1:9".parse().unwrap(),
+            cert_der: vec![1, 2, 3],
+            web: None,
+            min_trust: 0,
+            requires: Vec::new(),
+            max_players: 64,
+        })
+        .await
+        .unwrap();
+    assert!(matches!(r, HubResponse::Registered { .. }), "{r:?}");
+    bots::beats(&client);
+    client
+}
+
+/// The zone a handoff from `from` to `to_zone` is given a ticket for, claimed there.
+async fn sent(
+    from: &HubClient,
+    character: CharacterId,
+    state: &CharacterState,
+    to_zone: &str,
+    zones: &[(&str, &HubClient)],
+) -> String {
+    let ticket = match from
+        .request(&HubRequest::Handoff {
+            character,
+            state: state.clone(),
+            to_zone: to_zone.into(),
+            web: false,
+        })
+        .await
+        .unwrap()
+    {
+        HubResponse::Ticket(t) => t,
+        other => panic!("handoff: {other:?}"),
+    };
+    let (_, there) = zones
+        .iter()
+        .find(|(id, _)| *id == ticket.zone)
+        .unwrap_or_else(|| panic!("a ticket for {}", ticket.zone));
+    let claim = HubRequest::Claim {
+        token: ticket.token,
+    };
+    match there.request(&claim).await.unwrap() {
+        HubResponse::Claimed { .. } => ticket.zone,
+        other => panic!("claim: {other:?}"),
+    }
+}
+
+/// HUB.md 3.12, 2026-12-27: two zones play the map `town` (today's Town, and the valley on
+/// the land under an id of its own). Each is entered by its name. A traveller sent to `town`
+/// from another map (the Dungeon takes its people home to `town`) goes to the one of the two
+/// it came from; from one of the two to the other the name asked for stands; an entry that
+/// names no zone leads back to where the character stood.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn of_two_zones_that_play_one_map_a_traveller_is_sent_home() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let town = zone(&stand, "town").await;
+    let valley = zone_under(&stand, "monastery_valley", "town").await;
+    let dungeon = zone(&stand, "dungeon").await;
+    assert_eq!(
+        dungeon.request(&HubRequest::ZoneBehindADoor).await.unwrap(),
+        HubResponse::Ok
+    );
+    let zones = [
+        ("town", &town),
+        ("monastery_valley", &valley),
+        ("dungeon", &dungeon),
+    ];
+    // One begins in the valley and one in the Town, each by name.
+    let (ana, anas, a) = newcomer(&stand, "Ana", "soldier").await;
+    let (in_valley, _) = enter(&ana, anas, a.id, &valley, "monastery_valley").await;
+    let (ivo, ivos, i) = newcomer(&stand, "Ivo", "soldier").await;
+    let (in_town, _) = enter(&ivo, ivos, i.id, &town, "town").await;
+    // Both go down into the Dungeon and are taken home to `town`: each to its own.
+    assert_eq!(
+        sent(&valley, a.id, &in_valley, "dungeon", &zones).await,
+        "dungeon"
+    );
+    assert_eq!(
+        sent(&town, i.id, &in_town, "dungeon", &zones).await,
+        "dungeon"
+    );
+    assert_eq!(
+        sent(&dungeon, a.id, &in_valley, "town", &zones).await,
+        "monastery_valley",
+        "who came from the valley goes home to the valley"
+    );
+    assert_eq!(sent(&dungeon, i.id, &in_town, "town", &zones).await, "town");
+    // From the valley to the Town by its name (the Travel card): the name stands, and the
+    // Town is home from then on.
+    assert_eq!(
+        sent(&valley, a.id, &in_valley, "town", &zones).await,
+        "town"
+    );
+    assert_eq!(
+        sent(&town, a.id, &in_town, "dungeon", &zones).await,
+        "dungeon"
+    );
+    assert_eq!(sent(&dungeon, a.id, &in_town, "town", &zones).await, "town");
+    // An entry that names no zone: where the character stood.
+    leave(&town, a.id, &in_town).await;
+    let HubResponse::Ticket(ticket) = ana
+        .request(&HubRequest::Enter {
+            session: anas,
+            character: a.id,
+            zone: String::new(),
+        })
+        .await
+        .unwrap()
+    else {
+        panic!("enter")
+    };
+    assert_eq!(ticket.zone, "town");
+}
