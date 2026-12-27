@@ -855,8 +855,8 @@ more appropriate" (MATRIX.md 16). A body holds a second prop in its **left hand*
 `prop` of its build's **guard** ability (CONTENT.md 3.1; `shield_wall` holds `shield`), else
 nothing; a worn item does not reach the off hand yet (a shield item is a template with
 `held = "left"` for a later phase). On the wire it is **`Look.off`** (protocol v17, section
-29 there), chosen by the zone with `held` and sent in the same `Look`; a gun build's is
-`NONE`. It is drawn as `held` is (6.3), by the wearer's skinning matrix of **`prop_l`** at
+29 there), chosen by the zone with `held` and sent in the same `Look` (First Person's:
+below). It is drawn as `held` is (6.3), by the wearer's skinning matrix of **`prop_l`** at
 that bone's pivot times **the left grip** (`gm_model::pose::grip_left`, `prop_attach_left`):
 the right grip mirrored through the body's plane, which is not a rotation, so it is the
 right grip turned half round about the business end instead; a shield's face (+Z of its
@@ -867,12 +867,20 @@ front. The fitting room draws it: `gm-tools content look shield --left`.
 **Worn there** (2026-10-13, ITEMS.md 2): the item worn in the off hand, its template's
 `model` as the right hand's does (a shield, a second sword), else `NONE` (6.1: the guard's
 prop went with the primary's the same day; a shield wall raises a shield when one is
-worn); a gun build's stays `NONE`. The zone reads it from the reading's second template.
+worn). The zone reads it from the reading's second template.
+
+**In First Person too** (2026-12-27; until then a gun build's was `NONE`, and its helm, its
+jerkin and its trousers were told to nobody either): what is worn is seen in every control
+style, and only `held` is of the style's own making (6.4). The left hand is empty while what
+is in the right needs both: a long gun (a firearm that is the primary), or a weapon whose
+template says `held = "two"` (the bow, the staff); and while the pistol worn there is the
+weapon in hand (`gm_content::worn::left_beside`).
 
 ### 6.6 The armour overlay (2026-10-13)
 
 (Three body places since 2026-10-14, EQUIPMENT.md 10.8: the chest, the head, the legs;
-`Look.worn` is three.)
+`Look.worn` is three.) It is seen in every control style, First Person's bodies as well
+(6.5).
 
 The director: "We need mechanism to not only equip sword, but also armor so it's visible
 ... weapon is separate model and equipable", and the games he named do it the way every
