@@ -118,7 +118,11 @@ draw_ports http
 mkdir -p "$tmp/web"; rm -f "$tmp/web"/*
 ln -s "$ROOT"/target/web/* "$tmp/web/"; rm -f "$tmp/web/config.json"
 echo '{"hub": null, "hub_cert_sha256": null, "dev": true}' > "$tmp/web/config.json"
-(cd "$tmp/web" && exec python3 -m http.server "$http" --bind 127.0.0.1 >/dev/null 2>&1) &
+# (Python's own server with a listen queue of 128, not its default 5: a land page's burst of
+# connections had one refused now and then, the page's palette among them, which ends a start.)
+(cd "$tmp/web" && exec python3 -c 'import http.server as h, sys
+h.ThreadingHTTPServer.request_queue_size = 128
+h.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), h.SimpleHTTPRequestHandler).serve_forever()' "$http" >/dev/null 2>&1) &
 HTTP_PID=$!
 MAX_BPS="$(budget net max_bytes_per_player_s)"
 

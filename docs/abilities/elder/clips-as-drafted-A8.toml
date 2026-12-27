@@ -1,0 +1,206 @@
+# The Elder kit's clip rows (ELDER-KIT.md 1, 2.4, 8.2): the [[clip]], [[play]] and [holds] rows it adds to
+# assets/content/anims.toml, in that file's form (A5's and A7's keyed clips: `source` the library's clips,
+# `pose` keys that replace the named bones in every frame, a bone's rotation in the pose notation of
+# scripts/art/clips.py). A8, 2026-12-25. Measured on her own model (avatars/elder.gmm) with the wand and the
+# book as built (props/wand.gmm, props/focus.gmm): elder_fk.py, clash_detail.py.
+#
+# A key written "SOLVE: ANCHOR (x, y, z), normal (nx, ny, nz)" is a place for the clip designer to solve on her
+# own skeleton (A5's lesson: keys worked out on a mannequin do not fit a body), in her feet frame (+X forward, +Y
+# left, +Z up, units): the anchor's target at that key (TIP the wand's tip (11.2, -0.7, 0) in the prop, BOOK the
+# book's centre (0, 2.9, 0), BOOK_N its outer cover's normal, the prop's +Z), the elbow a hinge, the wrist in its
+# range, no vertex of hers inside the book (clash_detail.py) or the wand, legs by IK where they move (as `quicken`
+# was keyed), key times on frames (A7). Where a clip begins or ends on the idle, its arms are `idle_focus`'s own.
+
+# ---------------------------------------------------------------- the carried idle
+
+# At ease the book's lower corner is 1.1 u inside her left thigh (the idle as it stands: 20 of her vertices,
+# clash_detail.txt). The idle's own rotations, the left arm moved out only as far as the book must go.
+[[clip]]
+key = "idle_focus"
+source = "ual1:Idle_Loop"            # the clip `idle` is made from (its row in anims.toml)
+loop = true
+turn = { upper_arm_r = "rx(13)", upper_arm_l = "rx(-13)" }   # the idle's own inward turn of the upper arms
+pose = [
+    { at = 0.00, upper_arm_l = "SOLVE: BOOK (3.5, 7.5, 24.5), normal (0.3, 0.95, 0): the idle's own arm turned out 4 to 6 deg, the book 1 u clear of the thigh", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.50, upper_arm_l = "SOLVE: as 0.00 on the idle's breath at 0.50", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 1.00, upper_arm_l = "SOLVE: as 0.00 at 1.00", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 1.50, upper_arm_l = "SOLVE: as 0.00 at 1.50", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 2.00, upper_arm_l = "SOLVE: as 0.00 at 2.00", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 2.50, upper_arm_l = "SOLVE: the 0.00 key again (the loop's seam)", forearm_l = "SOLVE", hand_l = "SOLVE" },
+]
+
+# ---------------------------------------------------------------- the casts
+
+# The Wand, and every cast of hers with a wand that has no row of its own: today's `zap`, the left arm keyed so
+# that the book is held before her left hip, never swung behind her (today: BOOK (-10, 8.6, 24.7) every frame).
+[[clip]]
+key = "wand_zap"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 0.83]
+mirror = true
+point = { on = "across", at = 0.20 }
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_l = "SOLVE: idle_focus's arm (BOOK (3.5, 7.5, 24.5))", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.1, upper_arm_l = "SOLVE: BOOK (6, 8, 27)", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.2, upper_arm_l = "SOLVE: BOOK (8, 8, 30), normal (0.6, 0.8, 0)", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.3333, upper_arm_l = "SOLVE: BOOK (6, 8, 27)", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.4667, upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE" },
+]
+
+# Mend: the book brought up before her chest, its cover toward the one she mends, as the wand points.
+[[clip]]
+key = "mend_lift"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 0.83]
+mirror = true
+point = { on = "across", at = 0.20 }
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.1, upper_arm_l = "SOLVE: BOOK (7, 7, 31)", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.2, upper_arm_l = "SOLVE: BOOK (10, 6, 37), normal (0.95, 0.2, 0.2), BOOK_TOP over BOOK", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.3, upper_arm_l = "SOLVE: as 0.2", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.4667, upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE" },
+]
+
+# Purify: both hands together before her chest, the wand's tip to the book's far edge; at the strike both arms
+# swept out and down (the wash leaving her). 0.70 s; its tail (0.27 on) is seen with `after` only (AP13).
+[[clip]]
+key = "purify_wash"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.07]                   # 0.70 s of the library's legs, spine and head under the keyed arms
+mirror = true
+strike = 0.2667
+pose = [
+    { at = 0.00, upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE", upper_arm_r = "SOLVE: idle_focus's right arm (the idle's own)", forearm_r = "SOLVE", hand_r = "SOLVE" },
+    { at = 0.0667, upper_arm_l = "SOLVE: BOOK (6, 5, 31)", forearm_l = "SOLVE", hand_l = "SOLVE", upper_arm_r = "SOLVE: TIP (8, -4, 34)", forearm_r = "SOLVE", hand_r = "SOLVE" },
+    { at = 0.1333, upper_arm_l = "SOLVE: BOOK (9, 3, 36), normal (1, 0, 0)", forearm_l = "SOLVE", hand_l = "SOLVE", upper_arm_r = "SOLVE: TIP (9, 1, 40), touching BOOK_TOP", forearm_r = "SOLVE", hand_r = "SOLVE" },
+    { at = 0.2667, upper_arm_l = "SOLVE: BOOK (6, 14, 30), normal (0, 0, -1): palm down, out to her left", forearm_l = "SOLVE", hand_l = "SOLVE", upper_arm_r = "SOLVE: TIP (12, -20, 26), out to her right, palm down", forearm_r = "SOLVE", hand_r = "SOLVE" },
+    { at = 0.4667, upper_arm_l = "SOLVE: as 0.2667", forearm_l = "SOLVE", hand_l = "SOLVE", upper_arm_r = "SOLVE: as 0.2667", forearm_r = "SOLVE", hand_r = "SOLVE" },
+    { at = 0.70, upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE", upper_arm_r = "SOLVE: the idle's own", forearm_r = "SOLVE", hand_r = "SOLVE" },
+]
+
+# Briar Patch: the wand raised over her right shoulder, brought down at the strike to point at the ground ahead
+# (planting); the book at her hip; her chest leaning in. 0.80 s.
+[[clip]]
+key = "field_plant"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.17]                   # 0.80 s
+mirror = true
+strike = 0.40
+pose = [
+    { at = 0.00, upper_arm_r = "SOLVE: the idle's own", forearm_r = "SOLVE", hand_r = "SOLVE", upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.20, upper_arm_r = "SOLVE: TIP (2, -12, 58), the wand up over the right shoulder", forearm_r = "SOLVE", hand_r = "SOLVE", chest = "ry(-4)" },
+    { at = 0.3333, upper_arm_r = "SOLVE: TIP (22, -9, 44), coming down", forearm_r = "SOLVE", hand_r = "SOLVE", chest = "ry(4)" },
+    { at = 0.40, upper_arm_r = "SOLVE: TIP (20, -8, 28), the wand 35 deg under level, pointing at the ground ahead", forearm_r = "SOLVE", hand_r = "SOLVE", spine = "ry(4)", chest = "ry(8)" },
+    { at = 0.60, upper_arm_r = "SOLVE: as 0.40", forearm_r = "SOLVE", hand_r = "SOLVE", spine = "ry(4)", chest = "ry(8)" },
+    { at = 0.80, upper_arm_r = "SOLVE: the idle's own", forearm_r = "SOLVE", hand_r = "SOLVE", spine = "ry(0)", chest = "ry(0)" },
+]
+
+# Healing Spring: both arms raised, the book before her face, the wand over it; at the strike the wand's tip
+# lowered toward the aim while the book stays high (the spring poured from the book). 0.90 s.
+[[clip]]
+key = "field_raise"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.27]                   # 0.90 s
+mirror = true
+strike = 0.40
+pose = [
+    { at = 0.00, upper_arm_r = "SOLVE: the idle's own", forearm_r = "SOLVE", hand_r = "SOLVE", upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.1333, upper_arm_r = "SOLVE: TIP (10, -8, 50)", forearm_r = "SOLVE", hand_r = "SOLVE", upper_arm_l = "SOLVE: BOOK (9, 6, 36)", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.2667, upper_arm_r = "SOLVE: TIP (14, -6, 58), over the book, pointing up and forward", forearm_r = "SOLVE", hand_r = "SOLVE", upper_arm_l = "SOLVE: BOOK (12, 5, 44), normal (1, 0, 0.1), before her face and a little left", forearm_l = "SOLVE", hand_l = "SOLVE", chest = "ry(-5)" },
+    { at = 0.40, upper_arm_r = "SOLVE: TIP (22, -5, 37), lowered toward the aim", forearm_r = "SOLVE", hand_r = "SOLVE", upper_arm_l = "SOLVE: as 0.2667", forearm_l = "SOLVE", hand_l = "SOLVE", chest = "ry(2)" },
+    { at = 0.6667, upper_arm_r = "SOLVE: as 0.40", forearm_r = "SOLVE", hand_r = "SOLVE", upper_arm_l = "SOLVE: as 0.2667", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.90, upper_arm_r = "SOLVE: the idle's own", forearm_r = "SOLVE", hand_r = "SOLVE", upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE", chest = "ry(0)" },
+]
+
+# Thorn Flick (the wand off, the book kept): A5's `bolt_r` with the left arm held at idle_focus's place.
+[[clip]]
+key = "flick_focus"
+source = ["ual1:Spell_Simple_Enter", "ual1:Spell_Simple_Shoot", "ual1:Spell_Simple_Exit"]
+cut = [0.37, 1.47]
+mirror = true
+strike = 0.20
+pose = [
+    { at = 0.00, upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.2, upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.4667, upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 0.80, upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 1.1, upper_arm_l = "SOLVE: idle_focus's arm", forearm_l = "SOLVE", hand_l = "SOLVE" },
+]
+
+# ---------------------------------------------------------------- the guard with the book
+
+# The Block: the book stood up before her chest, its cover to the front; the wand drawn back low at her right
+# hip; a little crouched, her weight back. A loop of 2.0 s: the book sways 0.8 u at 0.5 Hz.
+[[clip]]
+key = "ward"
+source = "ual1:Idle_Loop"
+loop = true
+pose = [
+    { at = 0.00, upper_arm_l = "SOLVE: BOOK (12, 4, 38), normal (1, 0, 0), BOOK_TOP up: the forearm across her chest", forearm_l = "SOLVE", hand_l = "SOLVE", upper_arm_r = "SOLVE: TIP (6, -12, 24), the wand low at her right hip", forearm_r = "SOLVE", hand_r = "SOLVE", offset = [0.0, 0.0, -0.0667], thigh_l = "SOLVE: IK, the feet where the idle's stand, the knees 15 deg", shin_l = "SOLVE", thigh_r = "SOLVE", shin_r = "SOLVE" },
+    { at = 1.00, upper_arm_l = "SOLVE: BOOK (12, 4, 38.8)", forearm_l = "SOLVE", hand_l = "SOLVE" },
+    { at = 2.00, upper_arm_l = "SOLVE: the 0.00 key again", forearm_l = "SOLVE", hand_l = "SOLVE" },
+]
+
+# A blow taken on the book: laid over the guard (as the Soldier's `shield_jolt`): deltas from its first frame.
+[[clip]]
+key = "ward_jolt"
+source = "ual1:Idle_Loop"
+pose = [
+    { at = 0.00, forearm_l = "the ward's own (0.00)" },
+    { at = 0.0333, forearm_l = "SOLVE: 12 deg more bent, BOOK 3 u back toward her (x - 3)" },
+    { at = 0.1667, forearm_l = "the ward's own (0.00)" },
+]
+
+# ---------------------------------------------------------------- the rows
+
+[holds]
+focus = ["focus"]                    # new: the guard and the parry are the left hand's when it holds one
+
+[[play]]
+state = "idle"
+hold = "wand"
+clip = "idle_focus"
+carry = true                         # the arms keep the hold over the stride
+
+[[play]]
+state = "cast"
+hold = "wand"
+clip = "wand_zap"                    # replaces today's `zap` row for the wand hold
+
+[[play]]
+state = "cast"
+ability = "mend"
+clip = "mend_lift"
+
+[[play]]
+state = "cast"
+ability = "purify"
+clip = "purify_wash"                 # after = "purify_wash" when AP13's field is in: the tail past the release
+
+[[play]]
+state = "cast"
+ability = "briar"
+clip = "field_plant"
+
+[[play]]
+state = "cast"
+ability = "sanctuary"
+clip = "field_raise"
+
+[[play]]
+state = "cast"
+ability = "grass_blow"
+clip = "flick_focus"
+
+[[play]]
+state = "guard"
+hold = "focus"
+clip = "ward"
+
+# Not written (each needs code that is not there):
+#   ward_jolt laid over the guard on a blocked blow: the Soldier's shield_jolt's mechanism (SOLDIER-KIT.md 6 #6)
+#   the casts' follow-through after the release: `after` (AP13), on wand_zap, mend_lift, purify_wash,
+#   field_plant, field_raise, flick_focus

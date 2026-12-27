@@ -268,7 +268,7 @@ async fn owns(econ: &Economy, character: CharacterId) -> (i64, Vec<String>) {
 
 /// START.md 4's table: what each body holds, and in the FPS mode what its hands hold
 /// then: its own weapon where that shoots, else the musket.
-const TABLE: [(&str, &[&str], &[&str]); 8] = [
+const TABLE: [(&str, &[&str], &[&str]); 12] = [
     (
         "brute",
         &["greataxe (weapon)"],
@@ -301,7 +301,29 @@ const TABLE: [(&str, &[&str], &[&str]); 8] = [
         &["dagger (weapon)"],
         &["dagger", "musket (weapon)"],
     ),
+    // The men of four (BODIES.md 6.10): what their women hold.
+    ("hunter", &["bow (weapon)"], &["bow (weapon)", "musket"]),
+    (
+        "sorcerer",
+        &["staff (weapon)"],
+        &["staff (weapon)", "musket"],
+    ),
+    (
+        "elderman",
+        &["wand (weapon)", "focus (off)"],
+        &["wand (weapon)", "focus (off)", "musket"],
+    ),
+    (
+        "thiefman",
+        &["dagger (weapon)"],
+        &["dagger", "musket (weapon)"],
+    ),
 ];
+
+/// A name a control style, for the characters of one account.
+fn mode_names(names: [&'static str; 3]) -> impl Fn(Mode) -> &'static str + Copy {
+    move |mode| names[mode as usize]
+}
 
 /// The whole of what is owned: the made things, the kits and, in FPS, the shot.
 fn all(made: &[&str], fps: bool) -> Vec<String> {
@@ -313,7 +335,8 @@ fn all(made: &[&str], fps: bool) -> Vec<String> {
     out
 }
 
-/// START.md 4: a character of each of the eight bodies, made as the creation screen makes
+/// START.md 4: a character of each of the eight bodies and of the men of four (BODIES.md
+/// 6.10), made as the creation screen makes
 /// it, owns its weapon, three kits and twenty silver from its first second, in the hands
 /// the zone is told of; in the FPS mode a musket and thirty balls besides. No armour: a
 /// body's clothes are its model's.
@@ -325,14 +348,22 @@ async fn a_new_body_arrives_armed_dressed_and_with_a_purse() {
     let cfg = config();
     let econ = economy(&db, &cfg.items);
     let town = zone(&stand, "town").await;
-    for mode in [Mode::Action, Mode::Rpg, Mode::Fps] {
-        let (client, session) = account(&stand, mode.name()).await;
-        for (i, (body, plain, fps)) in TABLE.iter().enumerate() {
+    // (An account has room for ten: the eight are one's, the four men another's.)
+    let halves = [
+        mode_names(["Ada", "Bea", "Cid"]),
+        mode_names(["Dan", "Edo", "Fil"]),
+    ];
+    for (mode, (table, names)) in [Mode::Action, Mode::Rpg, Mode::Fps]
+        .into_iter()
+        .flat_map(|mode| TABLE.chunks(8).zip(halves).map(move |half| (mode, half)))
+    {
+        let (client, session) = account(&stand, &names(mode).to_lowercase()).await;
+        for (i, (body, plain, fps)) in table.iter().enumerate() {
             let gun = mode == Mode::Fps;
             let want = all(if gun { fps } else { plain }, gun);
             let name = format!(
                 "{}{}",
-                ["Ada", "Bea", "Cid"][mode as usize],
+                names(mode),
                 ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'][i]
             );
             let c = create(
@@ -458,7 +489,7 @@ async fn the_audit_is_sound_after_a_starter() {
     assert_eq!(
         (supply.created, supply.circulating, supply.burned),
         (0, 0, 0),
-        "eight kits and not a silver made"
+        "a kit a body and not a silver made"
     );
     let count = |sql: &'static str| {
         let pool = db.pool().clone();
@@ -475,7 +506,7 @@ async fn the_audit_is_sound_after_a_starter() {
         count(moves).await,
         count("select count(*) from items").await
     );
-    // No coin with a kit: the ledger has no row of it, for any of the eight.
+    // No coin with a kit: the ledger has no row of it, for any of the twelve.
     assert_eq!(i64::from(cfg.content.start.purse), PURSE);
     assert_eq!(count("select count(*) from coin_ledger").await, 0);
 

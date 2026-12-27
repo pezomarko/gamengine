@@ -1265,7 +1265,9 @@ elements = "Spell"
 
 
 # ====================== bodies ======================
-# Words for the eight bodies of assets/content/bodies.toml.
+# Words for the bodies of assets/content/bodies.toml: the eight, and after them the men of
+# the four that were women only (BODIES.md 6.10), who are their women in everything but who
+# they are. A man's words are hers with "he" for "she"; a change of hers is made in both.
 #   name    the body's name (the tab, the card's title, the character list)
 #   who     sex, age and build in a few words (the director's traits: never shape alone)
 #   blurb   three sentences, at most 160 characters of ASCII in all (the limit bodies.toml
@@ -1352,6 +1354,42 @@ weak = ["Least health", "Easy to knock back"]                       # CON 3; mas
 play = "Hit, vanish, hit again from behind."
 element = "Your dagger needs it for Stealth. It also changes which spells hurt you more, and which less."
 
+[body.hunter]
+name = "Hunter"
+who = "A lean man of the woods"
+blurb = "A lean man of the woods. Quick, sure with a bow, and gone before the blow lands. A heavy hit that does land will hurt."
+good = ["Fast", "Leaps out of trouble", "Good with bows and guns"]  # AGI 8; Leap; ranged group
+weak = ["Average health", "No gift for magic"]                      # CON 5; INT 3
+play = "Keep your distance and keep moving."
+element = "Your bow needs it for Venom Cloud. It also changes which spells hurt you more, and which less."
+
+[body.sorcerer]
+name = "Sorcerer"
+who = "A tall, learned man"
+blurb = "A tall, learned man. His spells hit hardest of all, and he can outrun what they do not stop. Up close he breaks easily."
+good = ["Strongest spells", "Most mana", "Resists spells"]          # INT 9; INT 9 + build; SPR 6 + build
+weak = ["Least health", "Weak blows"]                               # CON 3; STR 3
+play = "Burn them down before they reach you."
+element = "Every spell of your staff is made of it. It also changes which spells hurt you more, and which less."
+
+[body.elderman]
+name = "Elder"
+who = "A small old man"
+blurb = "A small old man who has outlived every fever. He cleanses, heals and shrugs off spells. He is slow, and his blows are a scolding."
+good = ["Cleanses and heals allies", "Best against spells", "Shakes off harmful effects"]   # Purify; SPR 9 + build; SPR 9
+weak = ["Slow", "Weak blows"]                                       # AGI 3; STR 3
+play = "Keep the others standing. They will do the rest."
+element = "Your wand needs it for Briar Patch. It also changes which spells hurt you more, and which less."
+
+[body.thiefman]
+name = "Thief"
+who = "A small, quick young man"
+blurb = "A small, quick young man with clever hands. He strikes, fades from sight and strikes from somewhere else. One clean hit and he is in trouble."
+good = ["Vanishes from sight", "Fast", "Some gift for magic"]       # Fade; AGI 8, mobility 1.06; INT 6
+weak = ["Least health", "Easy to knock back"]                       # CON 3; mass 0.8
+play = "Hit, vanish, hit again from behind."
+element = "Your dagger needs it for Stealth. It also changes which spells hurt you more, and which less."
+
 # ---------- the card around the blurb (creation, step 1: "Who are you?") ----------
 [bodycard]
 skill = "Body skill: {ability}"
@@ -1373,6 +1411,7 @@ permanent = "Body and name are for good. The rest can change until the Rite, the
 #       a      the form inside a sentence, with its article ("Killed by {a}": "a cutthroat", "the Warden")
 #       line   one sentence for the target frame's tooltip and the journey map (at most 90, no numbers)
 #       tip    the death card's advice when this creature killed you (cards.toml [death]); at most 90
+#       tip_<status>   the same in its place when its bleed, burn or venom was the last blow
 #   [person.<role>]   townspeople: name, a, line (what they are for), hello (what they say first, at most 90),
 #                     prompt (the words after the key at their side: "E  Talk to the smith")
 #   [companion.<preset name of builds.toml>]   the lent squad: name, line (the two-line introduction at the door)
@@ -1407,7 +1446,8 @@ tip = "Three at once is too many. Stay with your squad and drop them one at a ti
 name = "Venomer"
 a = "a venomer"
 line = "Spits thorns that leave venom in you. It stays until you wash it off."
-tip = "The venom killed you, not the thorn. Wash it off at the shrine, and guard the stones."
+tip = ""
+tip_venom = "The venom killed you, not the thorn. Wash it off at the shrine, and guard the stones."
 
 [creature.warden]
 name = "The Warden"
@@ -2676,6 +2716,7 @@ no_guard = "A guard stops a blow like that. Hold {k.guard} when one is coming."
 no_guard_touch = "A guard stops a blow like that. Hold the guard on your bar when one is coming."
 no_parry = "A guard stops a blow like that. Tap {k.guard} just before it lands."
 no_parry_touch = "A guard stops a blow like that. Tap the guard on your bar just before it lands."
+unparried = "That blow cannot be parried. Stay out of its reach between your own blows."
 no_stamina = "You ran out of stamina and your guard dropped. Step back and let it return."
 no_mana = "You ran out of mana. Sit by the fire before the next room: {k.sit}."
 never_healed = "You still had bandages. {k.item} uses one."
@@ -2685,14 +2726,16 @@ alone = "You were ahead of your squad. Let your vanguard go in first."
 effect = "{effect} did most of it. A shrine or Purify washes it off."
 weak_element = "{element} hits you hard. A second element or a cape changes that."
 stood_in_ring = "You stood in the ring. When the ground is marked, leave it."
+hit_all_round = "That hits all round it with no ring first. Stay back between your own blows."
 low_health_start = "You went in hurt. Sit and rest before a fight."
 unbound = "Your build is still free. Try another weapon or spread in the Yard."
 dodge_heavy = "That was a heavy blow. When you see the long windup, step out of it."
 close_in = "It hit you from range. Close the distance, or put a wall between you."
 town_altar = "The altar in the Town will do as well."   # first, to one who fell in the Dungeon with nothing but the Rite before him
 # The zone picks the advice and sends its code (`Death`): UseKit -> never_healed,
-# Cleanse -> effect, StepOut -> stood_in_ring, DodgeHeavy -> dodge_heavy, Guard -> no_guard
-# or no_parry (what the body's own guard is) or teach.dodge (it has none),
+# Cleanse -> effect, StepOut -> stood_in_ring or hit_all_round (it marks nothing first),
+# DodgeHeavy -> dodge_heavy, Guard -> no_guard, no_parry or unparried (what the body's own
+# guard is, and whether the blow can be parried) or teach.dodge (it has none),
 # CloseIn -> close_in. The others are the client's own, from what it saw.
 default = "Watch what it does before it hits. Every blow here can be seen coming."
 
@@ -2990,6 +3033,9 @@ levels = ["Weak", "Low", "Fair", "Good", "Great"]
 points_note = "This is the body itself. Thirty more points are spread over it for you, and those you may move."
 fights = "How you fight best"
 about = "?"                      # at the end of a row that says what a thing does when it is pressed (a phone's card has no room for all)
+# the two forms of a body that has a man (BODIES.md 6.10): a switch over the body on the stage
+woman = "Woman"
+man = "Man"
 
 # ---------- creation, step 2: how do you play? (character.rs:145: "mode" / action rpg fps) ----------
 [ui.create_style]

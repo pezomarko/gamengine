@@ -269,6 +269,12 @@ pub struct BodyDef {
     pub mode: Mode,
     /// What a new character of this body owns and wears.
     pub start: BodyStart,
+    /// The body this one is the man of (BODIES.md 6.10, 2026-12-27): an index into the
+    /// pack's `bodies`, of a body that was a woman only. The two are one body in
+    /// everything but who is seen and what is said of them (the key, the name, the
+    /// blurb), and the creation screen shows one face for both and lets the player
+    /// pick. `None` for every other body.
+    pub man_of: Option<u16>,
 }
 
 /// Thirty points laid along a body's floors (BODIES.md 6.7; the creation screen's
@@ -963,6 +969,20 @@ impl ContentPack {
             .map(|i| i as u16)
     }
 
+    /// The man of a body that has one (BODIES.md 6.10).
+    pub fn man(&self, body: u16) -> Option<u16> {
+        self.bodies
+            .iter()
+            .position(|b| b.man_of == Some(body))
+            .map(|i| i as u16)
+    }
+
+    /// The woman and the man of the body `body` is a form of, when it has the two.
+    pub fn forms(&self, body: u16) -> Option<(u16, u16)> {
+        let woman = self.bodies.get(body as usize)?.man_of.unwrap_or(body);
+        Some((woman, self.man(woman)?))
+    }
+
     /// What a body of `group` with `aspects` plays in nothing in `mode` (BODIES.md 7):
     /// the fists (melee), the bolt of the first element it holds or of force (magic),
     /// the knife (ranged); the kick; the parry (none in FPS). A pack without them (a
@@ -1118,6 +1138,30 @@ impl ContentPack {
             }
             if b.name.is_empty() {
                 return Err(err("a body has a name".into()));
+            }
+            // A man is his woman's body (BODIES.md 6.10): she stands before him and is
+            // nobody's man, has no other, and he differs from her in who he is alone.
+            if let Some(w) = b.man_of {
+                let woman = self.bodies[..i]
+                    .get(w as usize)
+                    .filter(|o| o.man_of.is_none())
+                    .ok_or_else(|| err("is the man of no body before it".into()))?;
+                if self.bodies[..i].iter().any(|o| o.man_of == Some(w)) {
+                    return Err(err(format!("{} has a man already", woman.key)));
+                }
+                let as_hers = BodyDef {
+                    key: woman.key.clone(),
+                    name: woman.name.clone(),
+                    blurb: woman.blurb.clone(),
+                    man_of: None,
+                    ..b.clone()
+                };
+                if as_hers != *woman {
+                    return Err(err(format!(
+                        "is the man of {} and differs from her in more than key, name and blurb",
+                        woman.key
+                    )));
+                }
             }
             // Every body makes a build of every mode: the bare hands exist and the body
             // validates with its floors and nothing bought.
@@ -1604,6 +1648,61 @@ mod journey_tests {
 mod tests {
     use super::*;
     use crate::sim::test_content;
+
+    /// BODIES.md 6.10: four bodies have a man, who is his woman's body in everything but
+    /// the key, the name and the blurb; the men of before have no other form; and a pack
+    /// whose man differs from her, has no woman before him or is a second man is refused.
+    #[test]
+    fn a_man_is_his_woman_s_body_and_nothing_else() {
+        let rate = TickRate::COMBAT;
+        let pack = test_content::pack(rate);
+        pack.validate(rate).expect("the fixture is valid");
+        let body = |key: &str| pack.body(key).unwrap_or_else(|| panic!("no {key}"));
+        for (woman, man) in [
+            ("huntress", "hunter"),
+            ("sorceress", "sorcerer"),
+            ("elder", "elderman"),
+            ("thief", "thiefman"),
+        ] {
+            let (w, m) = (body(woman), body(man));
+            assert_eq!(pack.man(w), Some(m), "{woman}");
+            assert_eq!(pack.forms(w), Some((w, m)), "{woman}");
+            assert_eq!(pack.forms(m), Some((w, m)), "{man}");
+            let (hers, his) = (&pack.bodies[w as usize], &pack.bodies[m as usize]);
+            assert_eq!(
+                (hers.frame, hers.floors, hers.skill, hers.stamina),
+                (his.frame, his.floors, his.skill, his.stamina)
+            );
+            assert_ne!(hers.blurb, his.blurb);
+        }
+        for only in ["brute", "veteran", "soldier", "whelp"] {
+            assert_eq!(pack.forms(body(only)), None, "{only}");
+        }
+        let hunter = body("hunter") as usize;
+        let refused = |change: &dyn Fn(&mut ContentPack)| {
+            let mut pack = pack.clone();
+            change(&mut pack);
+            pack.validate(rate).expect_err("refused").reason
+        };
+        let stronger = refused(&|p| p.bodies[hunter].floors = Attributes::new(6, 7, 5, 3, 4));
+        assert!(stronger.contains("differs from her"), "{stronger}");
+        let lone = refused(&|p| p.bodies[hunter].man_of = Some(hunter as u16));
+        assert!(lone.contains("no body before it"), "{lone}");
+        let second = refused(&|p| {
+            let again = BodyDef {
+                key: "hunter_too".into(),
+                ..p.bodies[hunter].clone()
+            };
+            p.bodies.push(again);
+        });
+        assert!(second.contains("has a man already"), "{second}");
+        // A man of a man is nobody's.
+        let thiefman = body("thiefman") as usize;
+        let chained = refused(&|p| {
+            p.bodies[thiefman].man_of = Some(hunter as u16);
+        });
+        assert!(chained.contains("no body before it"), "{chained}");
+    }
 
     /// MODES.md 15.1: an FPS kit's bolts are let go from the eyes; what a bolt is otherwise,
     /// its speed, its drop and its thickness, is the pack's, and in the other two styles all of

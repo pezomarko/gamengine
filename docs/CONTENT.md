@@ -64,6 +64,9 @@ assets/content/
                               verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)
   wear.toml                   what the land wears (16, 2026-12-26): a tile for each kind of ground
                               and each colour of a solid, and the rule for rock and snow
+  fx.toml                     the effect recipes and their inks: what each beat of an ability
+                              draws, and the verbs' recipes a row without `fx` is drawn by
+                              (3, LOOK.md 13.14)
   LICENSES.md                 every file that is not ours: where from, which licence
   models/
     props/<key>.glb           a thing held: sword, dagger, hammer, staff, crossbow, musket
@@ -108,7 +111,8 @@ each the key of a file in 2:
 | `[[ability]]` | `icon` | `icons/<icon>.png`; absent: a glyph from the verbs (LOOK.md 3.4) |
 | | `gun_melee` | `true` on a melee primary a gun build may hold (the knife held as the weapon, MODES.md 2) |
 | | `prop` | the prop drawn in the hand while this ability is the primary and nothing is worn (a sword build with no sword still swings one) |
-| | `sound` | the key of its sound set in `sounds.toml` (SOUND.md 2.1, since 2026-12-24): which patch each of its beats plays, at what pitch and gain; absent: the sets of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's sound. The first kit's nine rows name theirs (since 2026-12-24, AP6a: `firebolt`, `flame_burst`, `parry`, `haste`, `fireball`, `seal_of_silence`, `fire_blow`, `staff`, `kick`, each its own key), the second kit's fourteen theirs (since 2026-12-25, AP6b: `sword`, `sword_2`, `sword_3`, `thrust`, `shield_bash`, `shield_wall`, `overhead`, `illusion_slash`, `break_armor`, `fists`, `fists_2`, `knife`, `musket`, `carbine`) |
+| | `sound` | the key of its sound set in `sounds.toml` (SOUND.md 2.1, since 2026-12-24): which patch each of its beats plays, at what pitch and gain; absent: the sets of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's sound. No row names one yet |
+| | `fx` | the key of its effect recipe in `fx.toml` (LOOK.md 13.14, since 2026-12-24): what each of its beats draws, from the row's own reach, arc, radius, times and element; absent: the recipes of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's look. No row names one yet |
 | `[[template]]` (items) | `model` | `models/props/<model>.glb`, drawn in the hand of whoever wears an item of this template; for an armour, `models/armour/<model>_<frame>.glb`, its overlay (3.3) |
 | | `icon` | absent: baked from `model` (5.3); absent both: a glyph of the template's kind |
 | | `held` | `right` (default), `left`, `either` (the right, or the left beside another: ITEMS.md 2), `two` (both hands, EQUIPMENT.md 3: content v10), `back`: which `prop_*` bone (MODELS.md 2) |
@@ -526,7 +530,7 @@ pull request, a line a share:
 | Share | Files | Desktop | Phone |
 |---|---|---|---|
 | world | what a first session's maps wear of `world/` (tiles, scenery) and its index, and the maps of `assets/maps/built` but those `[art]` names as not in a first session (4.1) | 12 MiB | 6 MiB |
-| characters | `avatars/`, `armour/`, `props/`, `clips.gmk` when there is one | 8 MiB; measured 3,539,744 bytes | 5 MiB; 2,519,557 |
+| characters | `avatars/`, `armour/`, `props/`, `clips.gmk` when there is one | 8 MiB; measured 3,539,744 bytes (7,451,484 on 2026-12-27) | 6 MiB since 2026-12-27, 5 before; 2,519,557 (5,954,205) |
 | icons | `icons*.gma` | not set; none yet | not set; none yet |
 | interface | everything else: the manifest, `ui.gma` and the largest other atlas | 1.375 MiB (`[content] max_bundle_bytes`); 1,149,418 | the same |
 
@@ -577,6 +581,14 @@ keeper and the quartermaster named too, on rows made for the measure: 6,126,406 
 4,998,618). The phone's share was not raised; the next body will need it. At the eight's weight
 (8,900 triangles, 1024²: about 0.5 MB each, 0.4 as ETC2) the six of them a first session
 is charged for would have put the phone's at 6.3 MB.
+
+**The men of four bodies (2026-12-27, BODIES.md 6.10)** are four more at a player's own
+weight (8,900 triangles, 1024²: they stand on the creation screen and are a player's own
+body), so twelve of the heaviest fourteen are that heavy: the characters' share is
+7,451,484 of 8,388,608 bytes on a desktop and 5,954,205 on a phone, whose cap went from 5
+to **6 MiB** (6,291,456: 337,251 left), inside a session that did not move (13,448,429 of
+15,728,640). Everything worn, whole (`avatars/` and `armour/`, which `check-look.sh` holds
+to `max_wear_bytes`, 16 MiB): 13,096,470 bytes as BC1, 10,818,180 as ETC2 with the patches.
 
 The triangles were raised on **2026-12-23** by the director, for dressed bodies: an avatar and a
 creature from 3,500, an overlay from 1,500 (a robe over a 9,000-triangle body needs its folds), a
@@ -724,7 +736,11 @@ size its place wants; every font is a file the tool can rasterise and is listed 
 manifest in the tree); since 2026-12-24 every ability's `sound` names a set of `sounds.toml`,
 the table has the six verbs' sets, and every set's beats, fields, patches, places and numbers
 are ones SOUND.md 2.1 knows, each refusal a sentence that names its row
-(`gm_content::sounds`, whose tests hold every one). Every violation is listed, then it fails.
+(`gm_content::sounds`, whose tests hold every one); and every ability's `fx` names a recipe of
+`fx.toml`, the table has the six verbs' recipes, and every recipe's `like`, beats, layers,
+shapes, anchors, inks, terms and numbers are ones LOOK.md 13.14 knows, read by the reader the
+client draws with (`gm_model::fx`), each refusal a sentence that names its recipe, beat and
+layer (`gm_content::fx`, whose tests hold every one). Every violation is listed, then it fails.
 
 `check` also holds the fixtures to what else names them (`gm-tools/src/kinds.rs`, 2026-12-26):
 every kind's body, parts and key are models of `assets/fixtures/models.toml`; a door's opening
@@ -777,6 +793,20 @@ format never is, and every such file was "not a manifest": main's manifest of fo
 can" (above, and 6) holds inside one format; a bundle of another format is refused whole, and
 the client's log now says which it is. A format that moved the number from the record's head
 would be "not a manifest" to every client before it: it stays the first field.
+
+**The effect recipes** (2026-12-24, LOOK.md 13.14, FEEL.md 4): `fx.toml`, checked (5.1), is
+carried in the manifest as it is (`Manifest.inks` and `Manifest.fx`, manifest format 12 since 2026-12-27; it was made as
+format 11, the number the Soldier's sound lines took on `main` first): an
+ink's key and its three tones in linear light; a recipe's key, its `like` and its beats, each
+beat its name, a moment's `lasts` and its layers, a layer its fields in text as the table has
+them (a name and a value each, a list's values joined by ` | `). The client reads a layer with
+the reader the check read it with (`gm_model::fx::Layer::parse`), so what the check accepts is
+what is drawn, and a client draws the layers it can read of a newer table. An ability's entry
+carries its `fx` key, and `Manifest.points` the points a layer may stand on (of what a hand
+holds: its key, the hand, where in the prop's space, where at rest). The seven recipes of
+today's look (23 layers, 14 inks, no point) are 3,295 bytes of the manifest, 19,604 in all;
+they are the interface's part of the bundle, read with the manifest. `content report` prints
+every layer, every ink and every point.
 
 ### 5.3 Baking icons
 
@@ -1000,7 +1030,8 @@ scripts/art/build.py check  [--self-test]
 ```
 
 `people` makes the rows of `scripts/art/people.toml` (all of them by default: the eight a
-player may be, the nine people of the cast and the dummy, below): it fetches
+player may be and, since 2026-12-27, the men of four of them, BODIES.md 6.10; the nine
+people of the cast and the dummy, below): it fetches
 what is missing, makes a venv of `scripts/art/requirements.txt` in the cache (numpy and
 Pillow at the versions that made the committed files), and per row runs
 

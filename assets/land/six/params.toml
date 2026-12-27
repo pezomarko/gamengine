@@ -336,7 +336,7 @@ deck_top_m = 110.0                # the road's end
 deck = { width_m = 10, thickness_m = 2.0, span_m = 48 }
 parapet = { thickness_m = 0.6, height_m = 1.1 }
 piers = { first_m = 40, every_m = 48, size_m = [6, 12] }    # along, across; from 32 u under the gorge's floor to the deck
-break = { last_pier_m = 376, deck_ends_m = 432, north_parapet_ends_m = 424, south_parapet_ends_m = 416 }
+break = { deck_ends_m = 60, stub = { width_m = 5, to_m = 66 }, south_parapet_ends_m = 62, north_parapet_ends_m = 54, gone_pier_m = 88, stumps_lowered_u = [256, 576, 160, 448, 736, 320] }   # G15 2026-12-27: broken at its second span so that the break reads from the rim; W8's deck ran to 432 m, its last pier at 376 (the stumps stand to there)
 colour = "bo_curtain"
 
 [sea_bridge]                      # River Mouth: a bridge out over the sea from the harbour's road, its last span fallen
@@ -346,7 +346,7 @@ deck_top_m = 4.0                  # road.seaB climbs to it at 1 in 20 from 2 m
 deck = { width_m = 8, thickness_m = 1.2, span_m = 30 }
 parapet = { thickness_m = 0.6, height_m = 1.1 }
 piers = { first_m = 30, every_m = 30, size_m = [3, 9] }
-break = { last_pier_m = 720, deck_ends_m = 734, fallen = { at_m = 742, size_m = [14, 8], from_m = -2.2, to_m = -1.0 } }   # the fallen span lies with its top 1.0 m under the sea (deeper than the waist): a slab above the water 1 m off the deck's end would catch a body that walks off the end, deep water all round it and no way back up 3.4 m (W8 12.3)
+break = { deck_ends_m = 42, stub = { width_m = 4, to_m = 48 }, parapets_end_m = [46, 40], gone_pier_m = 60, stumps_lowered_u = [24, 56, 8, 40, 72, 16, 48, 32], fallen = { at_m = 742, size_m = [14, 8], from_m = -2.2, to_m = -1.0 } }   # the fallen span lies with its top 1.0 m under the sea (deeper than the waist): a slab above the water 1 m off the deck's end would catch a body that walks off the end, deep water all round it and no way back up 3.4 m (W8 12.3); G15 2026-12-27: broken at its second span, W8's deck ran to 734 m, its last pier at 720 (the stumps stand to there)
 colour = "bo_curtain"
 
 [old_causeway]                    # Salt Marsh: a causeway out across the inlet's mouth, its deck broken over the water (decision 3)
@@ -356,7 +356,7 @@ deck_top_m = 3.0                  # road.southW climbs to it at 1 in 20 from 1.2
 deck = { width_m = 7, thickness_m = 1.0, span_m = 24 }
 parapet = { thickness_m = 0.5, height_m = 0.9 }
 piers = { first_m = 12, every_m = 24, size_m = [2.5, 8] }
-break = { last_pier_m = 348, deck_ends_m = 362 }
+break = { deck_ends_m = 26, stub = { width_m = 3.5, to_m = 30 }, parapets_end_m = [28, 22], gone_pier_m = 36, stumps_lowered_u = [16, 40, 8, 32, 48, 24] }   # G15 2026-12-27: broken at its second span; W8's deck ran to 362 m, its last pier at 348 (the stumps stand to there)
 colour = "bo_stone"
 
 # ------------------------------------------------------------------------------------------------ the City's gates (W8 13)

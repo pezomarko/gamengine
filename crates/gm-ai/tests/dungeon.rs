@@ -118,6 +118,7 @@ fn run_tuned(
             .unwrap_or(0),
         land: None,
         bound: false,
+        kits: 0,
     })
 }
 
@@ -524,6 +525,7 @@ fn two_people_who_fight_stay_until_the_warden_falls() {
             late_ms: 0,
             land: None,
             bound: false,
+            kits: 0,
         });
         report(&format!("two people, seed {seed}"), &o);
         assert!(

@@ -6,6 +6,7 @@
 
 pub mod cover;
 pub mod fixtures;
+pub mod fx;
 pub mod item_words;
 pub mod items;
 pub mod looks;
@@ -150,6 +151,8 @@ struct BodyToml {
     /// What a new character owns and wears (START.md 4): template keys of items.toml.
     #[serde(default)]
     start: BodyStartToml,
+    /// The key of the body this row is the man of (BODIES.md 6.10): a row before it.
+    man_of: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -276,6 +279,9 @@ pub(crate) struct AbilityToml {
     pub(crate) prop: Option<String>,
     #[serde(default)]
     pub(crate) sound: Option<String>,
+    /// Its effect recipe (CONTENT.md 3, FEEL.md 4): a key of `fx.toml`. Read by `looks`.
+    #[serde(default)]
+    pub(crate) fx: Option<String>,
     /// A secondary's weapons (BODIES.md 3.6): the props whose weapon brings it as its
     /// second move. Read by `looks`, not compiled.
     #[serde(default)]
@@ -1444,6 +1450,15 @@ fn compile_body_def(b: &BodyToml, pack: &ContentPack) -> Result<BodyDef, Content
             head: b.start.head.clone(),
             legs: b.start.legs.clone(),
         },
+        // (That she is before him, and that he is hers in all but who he is, is the
+        // pack's own check: `ContentPack::validate`.)
+        man_of: match &b.man_of {
+            None => None,
+            Some(woman) => Some(
+                pack.body(woman)
+                    .ok_or_else(|| err(format!("is the man of {woman:?}, no body before it")))?,
+            ),
+        },
     })
 }
 
@@ -2067,7 +2082,26 @@ projectile = {{ speed = 1000, radius = 2, lifetime_ms = 500, damage = {{ amount 
     fn every_body_has_a_start_the_items_can_make() {
         let pack = load_dir(Path::new(DIR), TickRate::COMBAT).expect("content loads");
         let items = items::load_items(Path::new(DIR)).unwrap();
-        assert_eq!(pack.bodies.len(), 8);
+        // The eight, and after them the men of four (BODIES.md 6.10): a body a face of
+        // the creation screen's row.
+        assert_eq!(pack.bodies.len(), 12);
+        assert_eq!(pack.bodies.iter().filter(|b| b.man_of.is_none()).count(), 8);
+        let men: Vec<_> = pack.bodies[8..]
+            .iter()
+            .map(|b| {
+                let hers = b.man_of.expect("a man");
+                (pack.bodies[hers as usize].key.as_str(), b.key.as_str())
+            })
+            .collect();
+        assert_eq!(
+            men,
+            [
+                ("huntress", "hunter"),
+                ("sorceress", "sorcerer"),
+                ("elder", "elderman"),
+                ("thief", "thiefman")
+            ]
+        );
         for b in &pack.bodies {
             assert_eq!(
                 b.suggested.spent(b.floors),

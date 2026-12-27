@@ -485,7 +485,7 @@ What a family's rows carry:
 | `ability` | `name`, `line` | 16, 90 |
 | `item`, `material` | `name`, `line` | 20, 90 |
 | `body` | `name`, `who`, `blurb`, `good` and `weak` (lists), `play`, `element` (what one does for this body) | 10; blurb 160, ASCII, three sentences; a strength 28 |
-| `creature` | `name`, `a` (the form in a sentence), `line`, `tip` (the death card's advice) | line and tip 90 |
+| `creature` | `name`, `a` (the form in a sentence), `line`, `tip` (the death card's advice; `tip_<status>` in its place when that effect of its was the last blow) | line and tip 90 |
 | `person` | `name`, `a`, `line`, `hello`, `prompt` | 90 |
 | `companion` | `name`, `line` | 90 |
 | `place` | `name`, `the` (the form in a sentence), `line`, `line_bound` (what it is once the journey is done) | 20, 80 |

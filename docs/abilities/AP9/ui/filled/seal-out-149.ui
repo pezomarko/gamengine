@@ -1,0 +1,27 @@
+# AP9: a telegraph against the truth (seal-out-149): one cast at a placed distance from the middle dummy.
+step log in
+wait screen login
+field #login.account
+type ap9-fps@stage.test
+field #login.password
+type a stage password
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+pointer 4 4
+sleep 4
+look 90 20
+wait frames 3
+dump
+
+step the cast
+shot seal-out-149-00-before
+wait frames 3
+press 6 0.1
+shots 50 seal-out-149
+sleep 1.5
+shot seal-out-149-99-after
+dump
+quit

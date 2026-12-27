@@ -321,7 +321,7 @@ redesigned screens are made of, on top of the widgets above:
 - **The keyboard reaches everything.** A `picture_box`, a `grid` and a `drop_slot` are in
   the Tab order: Enter picks a picture; in a grid the arrows move the pick from thing to
   thing and Enter acts on it as a double click does; a slot with the keyboard says what is
-  in it.
+  in it, and Enter picks one that can be picked (`pick_slot`).
 
 Every piece is drawn with the skin's piece of its name (`window`, `window_bar`, `tab`,
 `tab_on`, `paper_inset`, `keycap`, `keycap_dark`, `cell`, `cell_next`, `cell_new`,
@@ -526,6 +526,15 @@ second press, or another body, puts the card back. Under the faces: the body and
 is that ends the changing of the rest (nothing above it on the step names the Rite: three
 people read "until the Rite" four times before a word said what it was, 2026-12-25). The button at the
 left is **Back** to the characters, or **Log out** for an account that has none.
+
+**A woman or a man** (2026-12-27; BODIES.md 6.10). Four of the eight have a man, who is a
+body of his own to everything behind this screen. Over the body on the stage of those
+four is a switch (`create.form.woman`, `create.form.man`), the woman first; the others
+have none. The row keeps its eight faces: the cell of such a body (`create.body.<her
+key>` whoever is picked) shows the face and the name of the one picked, and is as wide as
+the wider of the two names, so the row does not move when the switch is pressed. Another
+face is that body's woman, and the arrows go from face to face. (The switch is drawn after
+the body, which takes a press to be turned: a press on the switch is the switch's.)
 
 **2. How do you play?** (`front/style.rs`.) One choice of three (`create.style.action`,
 `.rpg`, `.fps`; the arrows move it) across the top of three cards, the one picked edged in
@@ -750,12 +759,19 @@ wire carries no date of the Rite). In the Arena the line under the strip says th
 is worn there and not kept.
 
 **Gear** (`gear.rs`). The body from the front in a well (`Ui::paperdoll_open`), its six
-places at its sides (`sheet.place.<weapon|off|armour|head|legs|accessory>`: `drop_slot`s
+places at its sides (`sheet.place.<weapon|off|armour|head|legs|accessory>`: `pick_slot`s
 with the skin's ghosts), the six again as a list with what is worn in each
-(`sheet.worn.<n>`: the pick is the list's, since a screen cannot ask the toolkit which slot
-was pressed), the picked place's thing in the table's words, and for a hand what it brings
-to the bar with its locks. Take off (`sheet.take_off`) and the inventory's button with
-its key in it (`sheet.inventory`, the kit's `button_key`). What is carried and worn is the inventory's (`bag`): it exists,
+(`sheet.worn.<n>`), the picked place's thing in the table's words, and for a hand what it
+brings to the bar with its locks. **There is one pick**: a press on a place (a click, a
+finger, Enter with the keyboard on it) picks its line and hands the list the keyboard, as a
+press on the line does, and the picked line's place is lit; the place's own words, open
+beside it, close with the press until the pointer comes back, for they lie over the name of
+what is picked. With a two-hander in the main hand the off hand's place shows it again, dim
+("Both hands"), and is the main hand's: a press on it picks the two-hander, and both places are
+lit; the off hand's own line stays, empty. (Until 2026-12-27 the pick was the list's alone, and
+Take off took the sword of who had pressed the shield.) Take off (`sheet.take_off`) and the
+inventory's button with its key in it (`sheet.inventory`, the kit's `button_key`). What is
+carried and worn is the inventory's (`bag`): it exists,
 unseen, whenever the window is up, asks the hub, and every Wear and TakeOff goes through
 it (`Bag::frame_with`'s `beside`: the inventory draws its own window, then hands the
 window beside it `GearFacts` and takes back `GearEvents`; a wear or a take-off waits its
@@ -765,7 +781,8 @@ place and said to be on its way). With the inventory's window up
 is not (a 640-dot frame) **one of them is shown whole, the one asked for last**, and only the
 gear's places stand beside the inventory: on the Gear tab the window is as wide as the
 inventory leaves it and is the well alone, for a drag from the grid (what is worn, what it
-does and Take off are the inventory's own there); any other tab puts the inventory's window
+does and Take off are the inventory's own there, and so is the pick: a press on a place
+picks its thing in the grid, `GearEvents::picked`); any other tab puts the inventory's window
 away; the inventory opened over another tab turns the window to the gear
 (`MyCharacter::place`; until 2026-12-24 the window was cut at the inventory's left edge, the
 Build tab's elements and control styles with it, and so was its close button). (The canvas's
@@ -1236,7 +1253,13 @@ that draws facts and decides nothing: **a number on a card is the zone's** (`Tri
   `Advice` by its code, then the creature's own `tip`; "a guard stops that" in the words of the
   guard the body has, as the Sparring Master asks it: who blocks holds, who parries taps just
   before the blow, who has none reads the lesson's "Step back"; the bandage by the key of the
-  cell it is in, as the lesson names it), where one gets up and when. "Get up" is off, with its reason, until the zone's timer is over or while a fight holds its
+  cell it is in, as the lesson names it). **An advice is given only where it is true of the
+  blow that killed**, which the content is asked, not the creature: a blow no parry turns is
+  said to be one, "leave the marked ground" only of an area that marks it before it lands, a
+  creature's `tip_<status>` in place of its `tip` only when that effect was the last blow.
+  Where no ability is known to be the blow's it has to be true of all the killer's that can
+  be (`death::blows_of`), else the `tip` or the default stands alone. Then where one gets up
+  and when. "Get up" is off, with its reason, until the zone's timer is over or while a fight holds its
   dead; Close puts the card away before. "Change my build" is there while unbound. The zone
   does not say which ability a blow was of: it is one the zone's snapshots had its body
   acting in the two seconds before (the newest of them, when the `Hit` comes; the picture is a

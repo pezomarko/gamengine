@@ -99,7 +99,7 @@ round_trip_ms = 2000
 max_webgpu_wasm_bytes = 3145728         # 3 MiB, raised from 2 MiB on 2026-12-24 by the director for the start phase's screens (WEB.md 9; measured 1,789,960 with the notices and the HUD, and five screen packages still to come); raised from 1 MiB by the director on 2026-10-03 (WEB.md 9); measured 1,249,355 with the fingers (2026-10-08), 1,009,465 after Phase 13 (977,242 in Phase 12, 1,005,086 in Phase 11, 967,052 in Phase 10); measured 1,436,426 after the browser diet (2026-12-23, WEB.md 9)
 max_webgpu_packed_bytes = 1048576       # 1 MiB, raised from 768 KiB with it on 2026-12-24; raised with it; measured 421,092 with the fingers (2026-10-08), 345,287 after Phase 13; measured 478,856 after the browser diet (2026-12-23, WEB.md 9)
 max_webgl_wasm_bytes = 5242880          # 5 MiB, raised from 4 MiB on 2026-12-25 (PLAN.md 2.6: measured 4,050,148 on main 9f4b85e5; the music's player +51,644, the effects' recipes +65,891, the land in a trial build +118,981); 4 MiB from 3.375 MiB on 2026-12-23 by the director ([client] says why; measured 3,464,316); raised from 3.25 MiB on 2026-10-19 (the bodies, BODIES.md: measured 3,423,171); 3,240,891 (2026-10-08), 3,003,328 after Phase 13; measured 3,429,114 after the browser diet (2026-12-23, WEB.md 9)
-max_webgl_packed_bytes = 1572864        # 1.5 MiB, raised from 1.25 MiB with it on 2026-12-25 (measured 1,256,588 on main 9f4b85e5; the music's player +18,153, the effects' recipes +20,821, the land in a trial build about +36,000); 1.25 MiB raised with the wasm's on 2026-12-23 (measured 1,062,541); raised from 1 MiB on 2026-10-19 (measured 1,048,455 with the bodies); 991,920 (2026-10-08), 918,847 after Phase 13; measured 1,049,895 after the browser diet (2026-12-23, WEB.md 9)
+max_webgl_packed_bytes = 1703936        # 1.625 MiB, raised from 1.5 MiB on 2026-12-27 (WEB.md 9: measured 1,585,677 on main 3d4a2486 merged with the effects drawn by recipes, +18,374, and a browser's waiting on land; the journey on land in the client still to come); 1.5 MiB raised from 1.25 MiB with it on 2026-12-25 (measured 1,256,588 on main 9f4b85e5; the music's player +18,153, the effects' recipes +20,821, the land in a trial build about +36,000); 1.25 MiB raised with the wasm's on 2026-12-23 (measured 1,062,541); raised from 1 MiB on 2026-10-19 (measured 1,048,455 with the bodies); 991,920 (2026-10-08), 918,847 after Phase 13; measured 1,049,895 after the browser diet (2026-12-23, WEB.md 9)
 max_js_bytes = 262144                   # 256 KiB, raised from 192 KiB with them (measured 185,123, webgl); wasm-bindgen glue + loader + page, per build; measured 184,786 (webgl) with the phone's keyboard (2026-10-08), 170,358 before it
 max_wasm_memory_bytes = 67108864        # linear memory in the 8v8 arena; measured 3.3 MiB
 min_snapshots_per_s = 55                # of the zone's 64, as the browser client counts them
@@ -169,9 +169,11 @@ max_steps_db = 35                     # running, and the fight: the loudest 100 
 # (1,401,671 while the cast's portraits were in the atlases: CONTENT.md 5.3).
 # The sound sets (2026-12-24, SOUND.md 2.1) are 513 bytes of it: the manifest goes from 15,651
 # to 16,164. The first kit's twelve sets and her nine rows' keys (AP6a, the same day): 16,309
-# to 17,999 (+1,690).
+# to 17,999 (+1,690). The effect recipes of today's look (2026-12-24, LOOK.md 13.14: seven
+# recipes, 23 layers, 14 inks) are 3,295 more: the manifest goes from 21,807 to 25,102 with
+# them (2026-12-27, content version 81).
 max_bundle_bytes = 1441792            # 1.375 MiB
-max_wear_bytes = 16777216             # 16 MiB, from 8 MiB on 2026-12-23 by the director, for the dressed bodies and the cast (measured 6,000,132 that day; what a first session may fetch of it is [art]'s): avatars/ and armour/: what is fetched a file at a time as it is first seen (the browser's model cache is 16 MiB, WEB.md 9); measured 1,340,906 (1 avatar, 8 overlays; 2026-10-14); the cuirass and the trousers are patches (.gmp, CONTENT.md 3.3) since 2026-10-15
+max_wear_bytes = 16777216             # 16 MiB, from 8 MiB on 2026-12-23 by the director, for the dressed bodies and the cast (measured 6,000,132 that day; 13,096,470 on 2026-12-27 with the cast, the traders and the men of four bodies; what a first session may fetch of it is [art]'s): avatars/ and armour/: what is fetched a file at a time as it is first seen (the browser's model cache is 16 MiB, WEB.md 9); measured 1,340,906 (1 avatar, 8 overlays; 2026-10-14); the cuirass and the trousers are patches (.gmp, CONTENT.md 3.3) since 2026-10-15
 max_prop_gmm_bytes = 131072           # one prop, CONTENT.md 4; measured 2,240-15,830
 max_prop_triangles = 1500             # CONTENT.md 4 (gm-model's limits::PROP_MAX_TRIANGLES); from 1,000 on 2026-12-23 by the director, for the first-person guns and the maul
 max_prop_texture = 256                # per axis
@@ -187,7 +189,7 @@ max_atlas_bytes_4 = 1310720           # ui4.gma, 4K; measured 1,079,939 (1,208,6
 # The look (docs/LOOK.md 8; scripts/check-look.sh): props in hands and the skin's screens.
 [look]
 max_prop_draw_ms = 0.5                # a frame's cost of 48 held props over the same crowd bare, offline
-max_fx_draw_ms = 1.5                  # a frame's cost of the effects of 48 bodies in a fight over the same bodies with none (--crowd-fx all against none), offline, the town at 1920x1080, on the reference iGPU (--gate-fps; on the build machine WGPU_POWER_PREF=low, its default adapter being the GTX 1070 Ti): measured 0.84 there on 2026-12-24, the rest room for the first kit's recipes (LOOK.md 13.6)
+max_fx_draw_ms = 1.5                  # a frame's cost of the effects of 48 bodies in a fight over the same bodies with none (--crowd-fx all against none), offline, the town at 1920x1080, on the reference iGPU (--gate-fps; on the build machine WGPU_POWER_PREF=low, its default adapter being the GTX 1070 Ti): measured 0.84 there on 2026-12-24, the rest room for the first kit's recipes (LOOK.md 13.6); drawn by the recipes since 2026-12-25 (LOOK.md 13.14): the same 17,647 triangles a frame, 0.83 against 0.81 by the code before, turn about at load 4 to 7 (1.03 against 1.09 at load 34 to 81; 0.827 by the gate); with the first two kits' drafts acted by all 48 it read 0.79 and 1.04 (1.19 and 1.83 at the high load)
 min_fps = 60                          # the armed crowd on the reference iGPU (--gate-fps)
 max_page_ms = 0.8                     # the inventory with its paperdoll, a frame on the iGPU
 max_hud_ms = 0.15                     # the hotbar, statuses, portrait and party frames, a frame on the iGPU
@@ -215,7 +217,7 @@ max_world_bytes_phone = 6291456       # 6 MiB; measured 5,309,615 (the same: 31 
 # some of avatars/ and armour/ and never all of it: their own body, the three lent looks and ten
 # people, so the heaviest 14 bodies are charged, and all that the heaviest one can wear.
 max_characters_bytes_desktop = 8388608  # 8 MiB; measured 3,539,744; 6,105,621 with the cast's eight named looks (2026-12-24: 6,000 triangles and a 512 atlas each, CONTENT.md 4)
-max_characters_bytes_phone = 5242880    # 5 MiB; measured 2,519,557; 4,973,413 with the cast (2026-12-24): 269,467 left, so the next body raises this to 6 MiB or goes lighter; 5,007,045 with the generated staff and maul (CONTENT.md 7.8): 235,835 left
+max_characters_bytes_phone = 6291456    # 6 MiB, from 5 MiB on 2026-12-27 for the men of four bodies (BODIES.md 6.10: four more of the heaviest fourteen are a player's own weight, 5,954,205 measured; 337,251 left). The session's 15 MiB did not move: 13,448,429 measured. Before: 2,519,557; 4,973,413 with the cast (2026-12-24): 269,467 left, "so the next body raises this to 6 MiB or goes lighter"; 5,007,045 with the generated staff and maul (CONTENT.md 7.8)
 first_session_bodies = 14
 first_session_wardrobes = 1
 # The icon sheets' share (icons*.gma, CONTENT.md 8; decided by the director on 2026-12-24): a

@@ -180,7 +180,10 @@ refuses a name it does not know. Patches stay code, synthesised at start, pinned
 the same bytes in the native and the browser build (docs/SOUND.md 1.2). The sound sets are
 built (2026-12-24, AP5): `assets/content/sounds.toml`, a line a beat (SOUND.md 2.1); a row
 without `sound` is heard by its verbs' sets, which are the sound of before the table, and the
-client's cues of today (SOUND.md 3) are those sets' beats. Effects stay unlit
+client's cues of today (SOUND.md 3) are those sets' beats. The effect recipes are built the
+same way (2026-12-24, AP8): `assets/content/fx.toml`, a sub-table a beat and a line a layer
+(LOOK.md 13.14); a row without `fx` is drawn by its verbs' recipes, which are the look of before
+the table, to the bit. Effects stay unlit
 triangles (docs/LOOK.md 13) unless this document argues for more with a frame cost. Clips
 come from the two CC0 libraries or are keyed on the rig (docs/MODELS.md 9). The ability in
 use is already known to every client while it is wound up, swung, recovered or cast, so
@@ -192,6 +195,19 @@ none of this needs the wire; what would is in section 9.
 element and physical kind; what is seen and heard for each status, a hit, a block, a
 parry, a miss and a heal.)
 
+Three rules of it are decided and built into the recipes' format (2026-12-24, the architect's
+answers to the first two kits; LOOK.md 13.14):
+
+1. **An ink is three tones, written in sRGB and converted once to linear light before a
+   vertex.** The frame is an sRGB surface and the effects blend in linear light; written as
+   they stood, the colours of before the identity drew pale. A colour of before that a recipe
+   replaces goes with it; one that no recipe replaces yet keeps what it is drawn in today
+   (the table writes those `light = "linear"`).
+2. **An ability whose point is a status is drawn in the status's ink**, not its damage's.
+3. **Whose a thing is (one's own, an ally's, a foe's) is the pattern of a rim** (whole,
+   dashed, in teeth), never its colour: a layer says the sides it is drawn `for`. The fill and
+   the rim take the ink of what the ability is, whoever uses it.
+
 ## 6. First Person and Classic
 
 (Comes with the first kit: what a first-person blow and cast show without arms; what
@@ -199,11 +215,14 @@ Classic shows of another body's targeted area.)
 
 ## 7. The audit table
 
-`docs/FEEL_AUDIT.md` has one row for every ability: who has it, its verbs and times, and
+`docs/abilities/AUDIT.md` (its source `audit.toml` beside it; named `docs/FEEL_AUDIT.md`
+here until 2026-12-27, a file that was never committed) has one row for every ability as
+they stood on 2026-12-24, before this work: who has it, its verbs and times, and
 for each of clip, effect, sound on use, sound on hit, telegraph and status visual what
 there is and what is aimed at. It is closed body by body: the kits of the eight bodies
 first, then the staff's elements, then the creatures. It is finished when no cell is empty
-that is not marked "by design, because".
+that is not marked "by design, because". Where each kit stands today, by hand, and what
+making the table again from the game's tables takes: `docs/HANDOVER-ABILITIES.md` 3.
 
 ## 8. How it is proved
 
@@ -1226,6 +1245,71 @@ that is not marked "by design, because".
   end and held still). Rejected: the draft's book stood straight up facing the front in
   Mend and in Purify's gathered hands; her wrist cannot, and it stands 27 and 47 degrees
   off upright there (11 in the guard, 18 in Healing Spring).
+- 2026-12-27. The effect recipes brought onto the `main` of that day (the hand-over's
+  package; 4, LOOK.md 13.14, HANDOVER-ABILITIES.md). What holds now:
+  1. **The manifest's format is 12.** The recipes were made as format 11; the Soldier's
+     sound lines took 11 on `main` first, so the record with both is 12.
+  2. **The pin was taken again in three of its fifteen cases**, and is still the old code's:
+     the pin's test alone on that `main` (its hand-written effects, a week's changes in
+     them) gives 27,072 vertices for the slash, 105,720 for the slash in every shape and
+     2,874 for the bolt from the hand (27,756, 109,836 and 2,550 before: a slash is a frame
+     old as it is made, 3.2; a homing bolt is seen from the hand), and the other twelve as
+     they stood. The recipes give the same fifteen, to the bit.
+  3. **What `main` added to the effects stays as code beside the recipes**: the own shot
+     that leaves the weapon in the First Person (thin near the eye), the dust of a miss and
+     the standing arrow. The shot is drawn by its row's recipe, moved and thinned as before.
+  4. **Four beats are only heard**: `blocked`, `broken`, `miss`, `reload` are the sound's
+     since its format 11 and no look's beat yet (`the_beats_are_the_sound_s_and_one_more`
+     names them). A look for them is open.
+  5. The tests of the strike and of the First Person's shot draw with the shipped recipes
+     (`Effects::shipped()`): with none (`Effects::default()`) nothing is drawn, which is
+     the review's M1 and stays open.
+  Rejected: carrying the recipes under the number 11 (a client of the Soldier's format
+  would read them as its own and refuse them as "not a manifest").
+- 2026-12-24. Effect recipes as content (package AP8, coder seat; 4, LOOK.md 13.14,
+  CONTENT.md 3 and 5). `fx.toml` holds the inks and the recipes; a row's `fx` is read and
+  checked; the manifest carries them (format 11, 3,295 bytes for today's look); the client's
+  effects are drawn by an interpreter over the shapes of `fx.rs`, and the verbs' recipes draw
+  what the code drew, to the bit (the pin of 854,502 vertices, committed before the code was
+  touched, and the crowd's captures on the commit before and after: the same bytes). Decided
+  by the coder, for the architect to confirm:
+  1. The beats are the sound's eighteen and one more, `stands`: an area on the floor while it
+     is there. A telegraph has no beat: it is the floor's layers of `windup` and `cast`. A
+     wind-up, a recovery, a cast, a flight, a mark, a guard and `stands` last as long as what
+     they dress; the others are moments with a time of their own (`lasts`). Rejected: a
+     `telegraph` beat (two names for one span); the area's standing as its `travel` (a row
+     that is a bolt and its area, the Fireball, would have one beat for two things).
+  2. A term is the kits' own notation, with the arithmetic fixed to the order the code had,
+     so that today's look is data to the bit; three of its words exist for that alone (`C +`,
+     `least`, `limit`). Rejected: an expression language (nothing to check a range against,
+     and slower); ramps as `from + (to − from) · p` (it is not the code's `k · (1 − p)` to the
+     bit).
+  3. One reader, in `gm-model`, for the check and for the client; the manifest carries a
+     layer as its fields in text. Rejected: records of numbers (larger in the manifest and in
+     both browser builds, and a client could not skip what it does not know).
+  4. A beat a recipe has no layers for draws nothing, as a set's beat without a line is
+     silent; `like` names the recipe whose beats it has where it names none.
+  5. Where the wire names no ability: another's bolt and area by what its owner was last
+     told to act, **and only where that row names a recipe of its own**; a row that names none
+     keeps the amber bolt at 3 units for everybody but its shooter, as before, so that nothing
+     changes its look by this package. The word of a hit by what its striker last acted.
+  6. No code stands in for a missing table: a client without a manifest draws no ability's
+     beat. The rings, the shadows, the light on a struck body, the numbers and a bullet's
+     mark stay code.
+  7. The inks of before the identity are written as a vertex takes them (`light = "linear"`),
+     so that they stay what they were; `side`, `intent` and `aspect` choose among them, and go
+     when no recipe names them. The identity's inks are written in sRGB (5).
+  8. The crowd's fight draws by the recipes (review RA1, B2), and a kind may name one.
+  9. A `release` is an area landing at its place or a bolt leaving a body: its layers may
+     stand on either (found by writing the two kits' pages in the format). Nothing makes a
+     body's release yet, nor a bolt's `impact`, a `caught`, a mark's beats, `cut`, `refused`,
+     `open`, `parried` or `whiff`: the format writes them and the check reads them; the
+     moments are the next package's, with the kits' recipes going live (LOOK.md 13.14).
+  Files beyond the brief's list: `crates/gm-model/src/fx.rs` (new) and one line of its
+  `lib.rs`; `crates/gm-client/src/fx/` (new: `recipes.rs`, `pin.rs`); one directory line of
+  CONTENT.md 2; one literal of a test in `crates/gm-client/src/sound/sets.rs` (a `Shot`'s
+  ink is what it is drawn by, not a colour); `scripts/check-look.sh` (review RA1, B1: a
+  failed bench run fails the gate).
 - Open, for the architect, after AP3:
   1. (rule 4's second half: kept, above);
   2. (an area drawn from the snapshot that brings it, a render delay before its burst was

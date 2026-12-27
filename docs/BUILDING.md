@@ -1709,11 +1709,21 @@ target/release/gm-client --offline --headless --size 1920x1080 --bench 2 \
 
 **In a browser (2026-12-26, WORLD.md 8, "The land in a browser").** `scripts/build-web.sh`
 serves the lands a page is meant to name: `country` by default, or what `LANDS="a b"` names
-(empty: none), each built into `target/land` first when it is not there; no other land
-under `target/land` reaches the site (2026-12-27, review RV7). A page
+(empty: none), each built into `target/land` first when it is not there or is not its
+pin's (its manifest's hash against the first line of the land's `pin.txt`: review RV9); no
+other land under `target/land` reaches the site (2026-12-27, review RV7). A page
 walks one offline: `?land=country&start=77760,68448,6472,90` (the Gateway), with
 `land-cpu=1` on a software page, `route=X,Y X,Y ...` to run to each place in turn and
 `report=1` for the land's line (`land_held=... land_net_bytes=...`).
+Online through the land stack (2026-12-27): `scripts/dev/land-stack.sh start --slot S --land
+target/land/country`, then `scripts/dev/land-stack.sh play --slot S -- web` serves the page
+against its hub. A page makes a character by itself (`character=NAME&build=PRESET`) only for
+a bot's account: a preset is the bots' (HUB.md 2.1; a person's account is refused, "Skills
+are not bought..."). So make the account and the character with the stack's bot first
+(`land-stack.sh bot --slot S -- --user NAME@bots.test --register --character NAME --builds
+blade --zone "" --behaviour wander --secs 3`), set where it stands with `gm-hub
+--database-url URL --place NAME country X,Y,Z YAW`, and open
+`?user=NAME%40bots.test&password=<the stack's bots-password>&character=NAME&report=1`.
 
 `--land DIR` takes the place of `--map` and means `--offline`; `--start` is the body's
 origin, and without it the body stands at the land's first spawn. `--land-far UNITS` draws

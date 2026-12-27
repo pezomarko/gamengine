@@ -258,6 +258,68 @@ impl Files {
     }
 }
 
+/// How the site has answered a land's files lately: asks in a row that brought nothing,
+/// the site's own wait and until when nothing is asked of it, when it last answered
+/// (seconds of the page's clock). One pause for the site, not one a tile (review RV9,
+/// finding 1: a site gone down under an open page was asked 45 times a second).
+#[derive(Default)]
+struct Site {
+    misses: u32,
+    wait: f64,
+    until: f64,
+    answered: f64,
+}
+
+/// Asks in a row with nothing back before the site is let rest: a round of the six.
+const SITE_MISSES: u32 = IN_FLIGHT as u32;
+
+thread_local! {
+    static SITE: RefCell<Site> = RefCell::default();
+}
+
+/// What an ask of the site came to: a file (it answers: everything is asked again as
+/// before), or nothing (after a round of nothing it rests, twice as long each time, a
+/// minute at most, and is then probed with one ask).
+fn site_answered(came: bool) {
+    SITE.with(|s| {
+        let mut s = s.borrow_mut();
+        let now = now();
+        if came {
+            *s = Site {
+                answered: now,
+                ..Site::default()
+            };
+            return;
+        }
+        s.misses += 1;
+        if s.misses >= SITE_MISSES && now >= s.until {
+            s.wait = if s.wait == 0.0 {
+                RETRY_SECS
+            } else {
+                (s.wait * 2.0).min(RETRY_MOST_SECS)
+            };
+            s.until = now + s.wait;
+            log::warn!(
+                "the site answers none of the land's files: asked again in {:.0} s",
+                s.wait
+            );
+        }
+    });
+}
+
+/// Whether the site may be asked for another file with `flying` asked and not come: not
+/// while it rests, and one at a time after (a probe).
+pub fn site_ready(flying: usize) -> bool {
+    SITE.with(|s| {
+        let s = s.borrow();
+        if now() < s.until {
+            false
+        } else {
+            s.misses < SITE_MISSES || flying == 0
+        }
+    })
+}
+
 /// What the fetches of a land's files came to: how many, their bytes as read, and the
 /// bytes that came over the network (none for what the browser's cache held).
 #[derive(Clone, Copy, Debug, Default)]
@@ -284,14 +346,22 @@ pub fn fetched() -> Fetched {
 pub async fn immutable(url: &str, reload: bool) -> Result<(Vec<u8>, u64), String> {
     let mut got = crate::web::fetch_cached(url, reload).await;
     // A connection that failed (no answer of the site's: no status, no time limit) is
-    // asked once more at once: a page server's connection reset is not a failed file.
+    // asked once more at once while the site answers other files (a page server's reset
+    // is not a failed file), never while it is down (review RV9, finding 1: every ask
+    // was two).
     if let Err(e) = &got
         && !e.contains(": HTTP ")
         && !e.contains("no answer in")
+        && SITE.with(|s| now() - s.borrow().answered < 2.0)
     {
         crate::web::sleep_ms(250).await;
         got = crate::web::fetch_cached(url, true).await;
     }
+    // (A status is the site's answer; no answer at all is what lets it rest.)
+    site_answered(match &got {
+        Ok(_) => true,
+        Err(e) => e.contains(": HTTP "),
+    });
     FETCHED.with(|f| {
         let mut f = f.borrow_mut();
         match &got {
@@ -324,7 +394,7 @@ impl Fetch {
 
     /// Whether another tile can be asked for now.
     pub fn room(&self) -> bool {
-        self.flying.len() < IN_FLIGHT
+        self.flying.len() < IN_FLIGHT && site_ready(self.flying.len())
     }
 
     /// Ask for the tile at `at` of `files` (it is listed, not come, not asked).

@@ -89,7 +89,7 @@ pub const FIRST: Counts = Counts {
     // and the 14 wall stretches under the crags,
     // the boxes of the dressing's placed models and the 724 of its strewn ones (rocks
     // and haystacks) that stop a body.
-    unseen: 38_161,
+    unseen: 38_172,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
@@ -99,7 +99,7 @@ pub const FIRST: Counts = Counts {
     // placed ones, and the strewn haystacks, boulders, crags and rocks; the camps' and the
     // Spring's since 2026-12-27, G11), bench, rack_long, weapon_stand, hay_target, fence,
     // bucket, banner_yard and torch (the Yard's, the rings' and the arch's since 2026-12-27,
-    // G12), lantern_post, cart, sack and apple_crate (the Green's, the same day), then the
+    // G12), lantern_post, cart, sack and apple_crate (the arrival's and the Green's), then the
     // strewn ones' in the order of their first thing: vine_row (the ground cover the
     // client grows since 2026-12-26, CONTENT.md 17, is none of the land's); then the
     // buildings' in the order of their first row in `buildings.csv`: cottage, cottage_b,
@@ -108,9 +108,9 @@ pub const FIRST: Counts = Counts {
     // monastery_barn, quarry_shelter (the quarry's, and the masters' by the rings since
     // 2026-12-27), footbridge, bell_tower.
     instances: &[
-        13_433, 652, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 17, 5,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 9, 8, 20, 2, 6, 634, 10, 1, 2, 3, 94, 6,
-        2, 4, 4, 2, 9, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
+        13_433, 652, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 18, 5,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 9, 12, 21, 2, 8, 634, 10, 1, 2, 3, 94, 6,
+        2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -147,12 +147,12 @@ pub const LAKE: Counts = Counts {
     solids: 11_208,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
-    unseen: 46_533,
+    unseen: 46_544,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 17,
-        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 9, 8, 20, 2, 6, 634, 10, 1, 2, 3, 94,
-        6, 2, 4, 4, 2, 9, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
+        13_433, 9017, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 18,
+        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 9, 12, 21, 2, 8, 634, 10, 1, 2, 3, 94,
+        6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
@@ -177,21 +177,27 @@ pub const COUNTRY: Counts = Counts {
     // (the beck's, the moor road gate's, the north-east corner's: W8 1.3), and the six zones'
     // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
     // the Sea Bridge's long parapets cut in lengths of 128 m), less the 12 shut boxes of the
-    // three gates that stand as their pieces.
-    solids: 11_278,
-    unseen: 102_005,
-    // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
+    // three gates that stand as their pieces; since 2026-12-27 the six zones' 228, the three
+    // ways out over the void broken at their second span, and the Dead Oak's and the Beacon's
+    // two more boxes (docs/WORLD.md 17); and the City's 8,654 row houses in the place of its
+    // 1,552 drawn parts (G16).
+    solids: 11_213,
+    unseen: 102_015,
+    // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
+    // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
-        13_433, 64_479, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 17,
-        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 9, 8, 20, 2, 6, 634, 10, 1, 2, 3, 94,
-        6, 2, 4, 4, 2, 9, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
+        13_433, 64_478, 3410, 2312, 1819, 7035, 922, 125, 83, 7303, 7313, 3299, 4, 2, 24, 1, 1, 18,
+        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 81, 43, 751, 926, 8, 9, 12, 21, 2, 8, 634, 10, 1, 2, 3, 94,
+        6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 9,
     pieces: 7,
     waters: 317,
-    areas: 59,
+    // The Broken Bridge's, the Sea Bridge's and the Old Causeway's areas and the last two's
+    // goals stand at their decks' feet inside their zones (docs/WORLD.md 17, 2026-12-27).
+    areas: 62,
     signs: 125,
-    goals: 34,
+    goals: 36,
     spawns: 262,
     props: 258,
     ..FIRST

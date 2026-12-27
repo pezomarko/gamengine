@@ -1240,7 +1240,8 @@ bit.
   open solids it floods against (once a second, not every tick), and the renewal reads the
   bodies of its own tick (the director's view refreshed first): a body that came in that tick
   was held for a second later.
-- **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
+- **A mind's search on land stopped at 20,000 nodes** (until 2026-12-26, the next line;
+  `MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no
   table, so a search for a body it cannot reach expands its whole cap. A chase within a leash
@@ -1402,7 +1403,8 @@ search's cost but how many of their end tiles the walks before them had left hel
 road costs is in the fine searches: with its estimate halved a search expands more nodes, and
 the walk's steering took 9.6 s of the machine's time over its 425.7 s against 5.1 s over 367.6
 s, 22.4 ms a second walked against 13.9, 61% more. (A zone's minds search the tiles round
-their posts, and their searches stop at 20,000 nodes whatever the road.) The coarse graph is made in the same time (142.7 s without, 152.5 s with: the
+their posts, and their searches share 4,096 nodes a tick whatever the road: "All the minds'
+searches of a tick share 4,096 nodes", above, since 2026-12-26.) The coarse graph is made in the same time (142.7 s without, 152.5 s with: the
 bit a node).
 
 Rejected: roads as places (the brief's); a road's cost by its distance from the plan's lines
@@ -2217,6 +2219,37 @@ Both browser builds draw and walk a land; the native client does what it did.
   backend). The Gateway's view in WebGPU and in WebGL2 is the same to the bit; against the
   native client's it differs by 2.0 grey on average (2.2% of pixels by more than 16), the
   framing alone (the page's frame is a little wider).
+
+- **Online (2026-12-27).** A zone's Welcome that names a land the page has no map of has
+  the page open the land by that name with the zone's hash (its manifest at
+  `land.gmlm?h=HASH`, another build refused with a sentence), about the body's place, which
+  the zone's first whole snapshot gives (2 s at most, then about the land's first spawn),
+  taken as a native client takes its land (`switch_land`: the renderer's pipelines made
+  again for the land's depth). The zone places the body: where the world about it is not
+  made yet (an arrival far from the first spawn: a returning character at its rest place),
+  the body is neither predicted nor moved, no tick is sent (the zone holds it still) and
+  the page says the game is loading, until the world of its window is made, behind the
+  frames, with every piece whose inner bounds lie within the window (in it, or failed to
+  come: review RV10, a body on the church's floor was predicted over the hole until its
+  piece came, 311 corrections in 10 s; with the church 5 s late it waited 11.3 s, none);
+  a tile of the window that failed to come keeps the wait until it comes, for a failed
+  tile is a wall of the client's alone (RV10: the body walked inside it, 435 corrections;
+  with its own tile failing 15 s it waited 12.1 s, then walked its route, none), and the
+  page's line is the land's alone to say (the wait's end wiped it); after 30 s the page says the land is still coming (the zone waits two minutes
+  for a first tick, `FIRST_INPUT_SECS`); the land's open says the same after 30 s, and a
+  zone that puts out a body whose page still loads its land is told as a load that did
+  not finish ("Reload the page."), not as a player away too long (review RV10: two
+  minutes of "Loading", then "You were away too long"). Until its first tick the body is solid in the zone
+  and can be hurt (review RV10: a body killed while its page still read "Loading"): opened
+  about the body, the land's first tiles are the body's and it waits once (2026-12-27: from
+  the Welcome to the first predicted tick 554 ms at 2.2 km from the first spawn on WebGL2,
+  524 on WebGPU, 4.0 s with every land file 100 ms late, where it was opened about the first
+  spawn and waited 246 ms and 1.2 s more besides); the zone's half (a body that has not
+  ticked is not hurt) is the server's. Run through `scripts/dev/land-stack.sh` on a stage slot, both builds: a
+  character at the Gateway ran 200 m south, the client's last place and the hub's record
+  of it the same to the unit (77,760.5, 62,076.0), no correction in 2,537 snapshots; a
+  character placed 2.3 km from the first spawn waited 246 ms for its world (1,229 ms with
+  every tile 100 ms late), its height the zone's from the first report, no correction.
 
 Measured (2026-12-26, the integrated GPU (RADV) through headless Chrome, muted, loopback,
 the country land of nine zones, one run each, load 2 to 13): the first frame at the Gateway
@@ -3879,7 +3912,7 @@ two the first build's by design (the Narrows shut, Lake Country bare).
 **The Yard dressed as a place people train** (2026-12-27, package G12; the first minute looked at
 from the arrival, a list kept outside the repository). From the arrival nothing stood nearer than
 60 m, and the rack had no model: its `gm_rack` lent, but a newcomer sent to it saw bare earth.
-`dressing.csv` (125 rows more), the masters' shelter (`buildings.csv`, its walls and roof in
+`dressing.csv` (119 rows more), the masters' shelter (`buildings.csv`, its walls and roof in
 `boxes.csv`) and eight fires with their lights (`entities.map.txt`, each over its brazier's bowl or
 at its torch's cup) dress it; no post, goal, spawn, rest place or signpost moved, and nothing stands
 within 6 m of the line from the arrival to the arch.
@@ -3895,6 +3928,14 @@ within 6 m of the line from the arrival to the arch.
   west ring.
 - *The arch*: a `banner_yard` on each pier's outer face (broadside to the Yard and the Green), a torch
   on each pier's south and north faces.
+- *The arrival framed* (the same day, judged on V01's picture: what stood in its near third was 30 to
+  70 px high, the Yard read as a plain; 19 rows, six of them moved from the Yard's): within 10 to
+  18 m of the arrival a lamp post either side (280 and 303 px high in V01), a stack of crates two
+  high on the left and a loaded cart on the right (about 150 and 140 px), then a lesser group at 20
+  to 31 m either side (stores stacked two high; a
+  bench, water and straw), all 3 m off the lines from the arrival to the first dummy and to the rack,
+  6 m off the line to the arch and 3 m off the arrival's spawns. The first dummy stands 18 degrees
+  inside V01's left edge, so on that side only a thin thing (the lamp) fits within 12 m.
 - Rejected: weapon racks along the walls (a dressing row is no `gm_prop`, so it would not lend:
   a rack that answers nobody was the fault cured on 2026-12-25); banners on the Yard's wall (a
   `banner_yard` is 2.4 m tall, the wall 1.5). `land check` on the first build, the lake and the
@@ -3986,6 +4027,21 @@ zone's line keep their heights.
   `dressing-strewn.csv`), and the check heights of the Spring's and the eastern fill's
   transects move on ground a body walks on. Each is another seat's file or a rule this
   package keeps.
+
+**Eleven views re-placed** (2026-12-27, package G12; the 42 taken again on the tree that holds the
+heart's dressing, the valley's fog at 0.000007, a table kept outside the repository). Of G11's twelve
+eyes to move, `views.csv` takes new ones for V02 (the Yard from its north-west corner: from the
+north-east the butt filled the frame), V05 (the market from the Green's east edge, 32 m: the Green's
+oak filled the old eye's third), V08 (47 m from the gate), V11 (6 m into the garth from the pier it
+stood against), V12 (the herb garden from its south-west corner, the fishpond on the right and the
+church beyond), V15 (the mill bridge from the bridge path, the mill beyond, 47 m), V16 and V17 (the
+farms from beside their paths at 60 and 55 m), V22 and V24 (the watch posts from their roads at 70
+m), V29 (the Spring from its path, 82 m); V07 keeps its eye, from which the tower now shows pale at
+1.5 km in the thinner air. A body starts on the ground (a raised start falls to it), so every eye is
+a walker's. Of the 42, 32 show what they promise, 8 partly and 2 not; the partly and the not are the
+client's drawing (the air over the monastery at 600 to 900 m in V18, V26 and V37, which the thinner
+fog did not cure; the forge's fire by day, the grown cover over a fire, the fall, the horizon), the
+generator's quarry pit, and the first build's shut Narrows and bare Lake Country.
 
 **The Yard's ground worn by use (2026-12-27, package G14).** The Training Yard was 106 by
 84 m of one packed earth: two thirds of the arrival's first frame one dirt. The heart's
@@ -4147,6 +4203,36 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   each other (W6's second rider). Who passes through whom is the movement pass's, which the client
   predicts; it would need the flag on the wire, a change of the protocol for a later package.
   Until then two bodies at peace block each other as any two do.
+  2026-12-27 (package K13; review RV8, finding 4): a cleanse is no harm. The one check is asked
+  for a bane only (no boon and no cleanse), so a wash lands at peace, and under "No friendly
+  fire" too, where until now Purify and Healing Spring washed nobody but the caster.
+  2026-12-27 (package K13; review RV8, finding 2): a body at peace is no shield and no healer in
+  others' fights. Where a blow, a bolt or a harmful area chooses its targets, a body at peace with
+  its owner (or one not yet in) is passed over: it takes no place among a blow's targets or an
+  area's `max_targets`, and a bolt flies on through it. No help (a boon or a cleanse) passes
+  between a body at peace and one that hurt or was hurt by a person within `PVP_REST_MS` (five
+  minutes), either way. A body that only spares its own side ("No friendly fire") is not passed
+  over: a bolt still stops at the friend it meets (MATRIX.md 26). What a body threw goes with it
+  when it leaves the zone, as its swings did (review RV11, finding 2): a bolt or an area whose
+  owner is gone was asked of nobody's peace, and it kept hurting after its owner left; kept with
+  the owner's flag remembered at the throw was rejected, as that leaves a leaver's damage going.
+- **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
+  no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
+  bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed
+  through by every body; all of it ends with the first frame its client sends (the first that
+  comes, not the first that runs: one frame sent again and again stays the queue's reserve and
+  never runs, and the body was out of harm for good, review RV11 finding 1). A browser's client
+  sends no frame while it fetches its land, so the wait still covers it; one that sends nothing
+  is put out at the first-input limit as before. From the Welcome to the first frame
+  its player has not seen the world: natively 0.3 s, in a browser on land seconds to tens of
+  seconds (the land is fetched first), and a bound character set down beside a camp was dead
+  before it. The zone's keeper says it of every session's arriving body, on a map as on land
+  (gm-core's `Player::waits`, `waiting()` while no frame has run); a test's or an offline game's
+  body is in from the start. The wait stays bounded by the session's first-input limit, 120 s,
+  after which the session ends as before; holding the first frame back gains nothing, the body
+  cannot act either. The client is not told: until the bit of the next package it predicts the
+  body as solid and is corrected if it walks into one. Rejected: the client sending a frame
+  before it has the world (it would then stand in a world it cannot see, the fault itself).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the
@@ -4376,6 +4462,77 @@ panel a walker met going out through the East, South and West Gates was the pair
 boxes, which the gates' pieces replace. Pins: `lake` 0xc0d11b4504f64d18, `country`
 0x8010eb0429e8105a.
 
+**The country held against the order** (2026-12-27, package G15: a designer's table of the City
+and the seven blocked-out zones against the owner's order, kept outside the repository as "The
+country held against the order"; 108 rows, 87 stand, 21 in part, none missing). What the zones'
+tables cure:
+
+*The ways out's names, a post's arm.* A place of the six zones' table stands in a build when its
+middle lies inside an open zone (a solid goes to the nearest): the Broken Bridge's, the Sea
+Bridge's and the Old Causeway's areas, drawn over their whole decks, had their middles over the
+void and were left out with the last two's goals, so a walker on a way out read no name. Each
+area is now a box about its deck's foot whose middle lies inside the zone (the Broken Bridge's
+120 m from the road's end along the deck; the Sea Bridge's 84 m over the road's last stretch and
+the deck; the Old Causeway's 260 m, from inside Salt Marsh along the road over the flats, which
+lie outside every zone, to the deck), and the three goals stand on the roads 12 m inside the
+zones' lines (the Broken Bridge's had been moved off the deck's side, over the gorge). The Old
+Forest's post where the moor road leaves the West Road points to High Moor at 101 degrees, along
+the road; it said 195, the bearing of the join's short piece. Rejected: the generator keeping a
+place by the nearest zone as it keeps a solid (its code, not a table's; it would keep a box
+drawn over the void). The country's pin 0x057198a45ef65fdf; its areas 62, its goals 36.
+
+*The ways out over the void read closed where a walker meets them.* The Broken Bridge ran its
+deck 432 m out and the Sea Bridge 734 m, the Old Causeway 362 m, each breaking off at its far
+end: from the road's end and from the deck a walker saw the deck run on into the gorge's far
+wall or the sea's line, and the end showed only on the last metres. Each is now broken at its
+second span (the order's "a bridge broken at its second span"), in the six zones' table: the
+deck from 4 m back on its road to 60, 42 and 26 m out, a half-width stub 4 to 6 m past that,
+the two parapets stopping short of it at different lengths; the second pier gone with the
+fallen spans, so that the nearest standing thing is 28 to 67 m beyond the deck's end (out of a
+jump's reach); every later pier left on the drawn line to the drawn deck's end, its top lowered
+by a pattern (1 to 23 m), a row of stumps across the gorge or the water with nothing on them.
+`params.toml` says the breaks; the ground's ramps to the decks are as they were. Rejected: the
+Old Causeway under water (a deck a body may stand on below the surface, the water rule's edge);
+a sign or a barrier at the break (dressing, and a wall the order does not ask for); keeping the
+long decks with a marker at their ends (a walker still meets the deck running on).
+
+*The landmarks given mass, within the plan.* Where the plan's landmark did not carry from where
+a walker steers by it, its boxes grew in the six zones' table: the Dead Oak to 55 m (was 45),
+its trunk 5 m thick, four limbs at four heights and four yaws with short tips (two long
+upturned arms read as a cactus); the Standing Stones 3.5 by 1.9 m and 1.3 times taller (12 to
+14 m); the Beacon's tower 8 m square and 28 m over its pad, its brazier 4 m, and on it a fire
+of the lantern's flat light colour, 3 m (the flame and its light raised onto it); the Ferry
+House's mast 35 m and 1 m thick, its yard 8 m, its flag 6 by 4 m. One broadleaf of the Old
+Forest gives way to the oak's footprint (63,826 trees by rule). Seen: close and at a few hundred
+metres each reads as what it is; from a kilometre the stones, the Beacon and the oak are still
+small at true scale in the far air, the client's (its list). Rejected: a new model (none is
+needed for boxes); a landmark taller than the plan's character (a 45 m oak is already twice the
+canopy). Pins: `country` 0x91dc1fb52ccfdb24, `lake` 0x9b93916c7f667bc5.
+
+*The Bell Tower taller, broader, dark at its top* (the orchestrator's decision of 2026-12-27:
+the owner's "the tallest thing in the world and visible from every neighbouring zone", and 10
+to 19 px of pale spire is not that). In the City's table the tower stands 121 m over the square
+(was 81: one and a half times), its shaft 20 m square (was 14) with its middle 3 m south so that
+its north face stays where the walk from the West Pass ends, 7 m north of the middle; its belfry
+a dark core within four dark piers, its roof dark and its spire a dark red, both in paints of
+their own drawn flat (`bo_tower_top`, `bo_spire_top`: no tile; the pair's palette), the bell
+beam's row now the belfry's core. Measured, its visible height in px of a 1080 frame (the tower
+painted flat in a scratch build and the frames compared): from Quarry Hills' North Road (2.2
+km) 22 before, 37 after; Lake Country's fork (2.3 km) 13, 29; River Mouth's South Road (2.7 km)
+12, 24; the Old Forest's West Road (2.0 km) 13, 30; High Moor's road (3.5 km) 15, 24; through
+the South Gate's arch 29, 35; the valley's West Pass road (V34, 3.4 km) 14, 24; Sea Cliffs'
+downs road (3.3 km) 24 after; from where the Narrows open (V33, 2.9 km) and from Salt Marsh's
+forest road (3.1 km) none, the ground and the wood stand between. Seen: close (320 m) the dark
+top reads as such; from 2 km on the far air brings the whole tower to its fog's colour, so that
+there the height carries it and the dark does not (the client's far air, on its coder's list).
+Rejected: more than one and a half times (the decision's bound); a lit or emissive top (the
+client's). Pins: the pair 0xa171d1762448613d, the first build 0xe85f5c736fd338e7, `lake`
+0xdfa27602db0604f0, `country` 0xa9bbd979adb7eca1.
+
+*The country's postcards.* One frame a zone that says what the zone is, its landmark from its
+arrival or its main road, nine with the valley's (its view V06): the eight eyes are rows P02 to
+P09 of the pair's and the six zones' `views.csv` (read by people), so the set the owner is shown
+can be taken again on any build.
 **The verges where the ground is not grass** (2026-12-27, package G16). A road's shoulders (its
 formation beyond its width, 1.5 to 2 m) wear the verge only where the ground they cross is the
 open grass or a field (`params.toml [verge] on`); through the heather, the rough, the forest

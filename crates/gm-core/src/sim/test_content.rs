@@ -4351,8 +4351,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 guard: Some(id(&pack, "shield_wall")),
                 actives: vec![id(&pack, "overhead"), id(&pack, "war_standard")],
             },
-            health: 500,
-            stagger_threshold: 250,
+            health: 1000,
+            stagger_threshold: 400,
             sight: 700.0,
             leash: 900.0,
             boss: true,
@@ -4369,7 +4369,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             npc: false,
             role: String::new(),
             wears: Default::default(),
-            might: 1.0,
+            might: 1.5,
             spares: 0.0,
         },
     ];
@@ -4517,7 +4517,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
         }
     }
     // The eight bodies (BODIES.md 3.1), the floors of the review's table, as bodies.toml
-    // has them.
+    // has them, and after them the men of four (below).
     // What a new character of each body starts with (START.md 3 and 4): its element, the
     // control style offered first, and what it holds (the right hand, the left). No
     // armour: a body's clothes are its model's. The spread is the floors' own.
@@ -4530,6 +4530,9 @@ pub fn pack(rate: TickRate) -> ContentPack {
             "sorceress" => (Some(Element::Fire), Mode::Rpg, ["staff", ""]),
             "elder" => (Some(Element::Grass), Mode::Rpg, ["wand", "focus"]),
             "whelp" => (None, Mode::Action, ["spear", ""]),
+            "hunter" => (Some(Element::Air), Mode::Action, ["bow", ""]),
+            "sorcerer" => (Some(Element::Fire), Mode::Rpg, ["staff", ""]),
+            "elderman" => (Some(Element::Grass), Mode::Rpg, ["wand", "focus"]),
             _ => (Some(Element::Air), Mode::Action, ["dagger", ""]),
         }
     };
@@ -4560,6 +4563,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 off: off.into(),
                 ..Default::default()
             },
+            man_of: None,
         }
     };
     pack.bodies = vec![
@@ -4644,6 +4648,44 @@ pub fn pack(rate: TickRate) -> ContentPack {
             "A small quick young woman. Daggers and tricks. Cannot take a hit.",
         ),
     ];
+    // The men of the four that were women only (BODIES.md 6.10): hers in everything but
+    // the key, the name and the blurb.
+    for (woman, key, name, blurb) in [
+        (
+            "huntress",
+            "hunter",
+            "Hunter",
+            "A lean man of the woods. Bows and dodging. Not built for plate-weight blows.",
+        ),
+        (
+            "sorceress",
+            "sorcerer",
+            "Sorcerer",
+            "A tall learned man. Damage spells. Bad at everything physical.",
+        ),
+        (
+            "elder",
+            "elderman",
+            "Elder",
+            "A small old man. Wards, healing, long statuses on others. Slow to move, weak to hit.",
+        ),
+        (
+            "thief",
+            "thiefman",
+            "Thief",
+            "A small quick young man. Daggers and tricks. Cannot take a hit.",
+        ),
+    ] {
+        let hers = pack.body(woman).expect("the woman");
+        let man = BodyDef {
+            key: key.into(),
+            name: name.into(),
+            blurb: blurb.into(),
+            man_of: Some(hers),
+            ..pack.bodies[hers as usize].clone()
+        };
+        pack.bodies.push(man);
+    }
     pack
 }
 
