@@ -447,7 +447,7 @@ impl Desk {
         let motion = Motion {
             clips: Some(&self.set),
             hold: self.set.hold_of(&self.arms.right),
-            act: Some(m.act).filter(|_| m.ability.is_some()),
+            act: m.ability.is_some().then_some(m.act),
             ability: m.ability.as_deref(),
             ..Motion::NONE
         };

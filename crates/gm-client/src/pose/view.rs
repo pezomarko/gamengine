@@ -14,6 +14,9 @@ const OFF: f32 = 520.0;
 /// How far apart the bodies stand, and the hands where those are looked at from near.
 const APART: f32 = 60.0;
 const HANDS_APART: f32 = 29.0;
+/// The camera brought nearer brings the bodies nearer to each other, down to this: the three
+/// stay in the frame.
+const NEAREST: f32 = 28.0;
 /// The height of the row's middle, and the units from the top of the frame to its foot
 /// that a view begins with.
 const MIDDLE: f32 = 38.0;
@@ -112,7 +115,8 @@ impl Camera {
 
     /// The place of the body `i` (-1, 0, 1) in the row.
     pub fn place(&self, i: f32) -> Vec3 {
-        Vec3::Y * (i * if self.hands { HANDS_APART } else { APART })
+        let nearer = (APART * self.tall / TALL).clamp(NEAREST, APART);
+        Vec3::Y * (i * if self.hands { HANDS_APART } else { nearer })
     }
 
     /// Where each body stands, turned: its feet at the row's place, or its hand there.
