@@ -213,6 +213,7 @@ pub fn zone_of(
                 hub: None,
                 // A map that posts creatures is a wild zone, as the binary decides it.
                 wild: !world.creature_posts.is_empty(),
+                peace_for_unbound: false,
                 squads,
                 recruits,
                 arrive_at_entry: false,

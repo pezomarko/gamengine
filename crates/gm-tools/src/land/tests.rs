@@ -443,10 +443,14 @@ fn the_wall_s_stretches_keep_the_chord_rule_and_close_every_gate() {
 }
 
 #[test]
-fn the_houses_are_the_designer_s_parts() {
-    // W5 4.5 and houses.csv: 1,552 parts of 1,364 houses; each part's middle and sides within
-    // a unit and a half of the table's (the table's are whole units), its foot and eaves
-    // within a unit, its roof's rise the table's.
+fn the_houses_are_the_designer_s_parts_cut_in_rows() {
+    // W5 4.5 and houses.csv: 1,552 parts of 1,364 houses, each cut along its longer side into
+    // row houses (G16, `[city.houses] row_houses`; W13 6.1's alternative B): in each part's
+    // frame the row houses lie side by side, their widths summing to its longer side and each
+    // as deep as its shorter one (within a unit and a half: the table's are whole units), at
+    // most 13.5 m wide; each stands on the part's foot (within a unit) and its gable rises 0.6
+    // of its width, at most 7 m. G8's table of them (houses-B.csv, made by the same rule from
+    // the table's whole units) has 8,652 rows: two parts lie on a half where the cut rounds.
     let b = pair();
     let table = rows("houses.csv");
     let houses: Vec<&things::Placed> = b
@@ -455,30 +459,61 @@ fn the_houses_are_the_designer_s_parts() {
         .iter()
         .filter(|p| p.kind == "house")
         .collect();
-    assert_eq!((table.len(), houses.len()), (1552, 1552));
-    let (mut worst, mut worst_z) = (0.0f64, 0.0f64);
-    for ((r, _), p) in table.iter().zip(&houses) {
-        let s = shape(&p.solid);
-        let mut sides = [s.len, s.wid];
-        sides.sort_by(f64::total_cmp);
-        let mut want = [r["len"], r["wid"]];
-        want.sort_by(f64::total_cmp);
-        worst = worst
-            .max(geom::dist(s.mid, [r["cx"], r["cy"]]))
-            .max((sides[0] - want[0]).abs())
-            .max((sides[1] - want[1]).abs());
-        worst_z = worst_z
-            .max((s.z0 - r["z0"]).abs())
-            .max((s.z1 - r["z1"]).abs());
-        let rise = match p.solid.roof {
-            gm_land::Roof::Gable { rise, .. } => f64::from(rise) / 4.0,
-            _ => 0.0,
-        };
-        assert_eq!(rise, r["roof_rise"], "house {}", r["n"]);
+    assert_eq!(table.len(), 1552);
+    let (mut next, mut worst, mut worst_z) = (0usize, 0.0f64, 0.0f64);
+    for (r, _) in &table {
+        let (sin, cos) = r["yaw"].to_radians().sin_cos();
+        let (long, short) = (r["len"].max(r["wid"]), r["len"].min(r["wid"]));
+        let (mut sum, mut count) = (0.0, 0);
+        while let Some(p) = houses.get(next) {
+            let s = shape(&p.solid);
+            let (dx, dy) = (s.mid[0] - r["cx"], s.mid[1] - r["cy"]);
+            let (u, v) = (dx * cos + dy * sin, -dx * sin + dy * cos);
+            if u.abs() > r["len"] / 2.0 + 1.5 || v.abs() > r["wid"] / 2.0 + 1.5 {
+                break;
+            }
+            // a row house is cut across the part: one side the part's shorter, the other
+            // the cut's width
+            let (lo, hi) = (s.len.min(s.wid), s.len.max(s.wid));
+            let (width, depth) = if (hi - short).abs() <= 1.5 {
+                (lo, hi)
+            } else {
+                (hi, lo)
+            };
+            worst = worst.max((depth - short).abs());
+            assert!(
+                width <= 13.5 * 32.0,
+                "house {}: a row house {width} u wide",
+                r["n"]
+            );
+            worst_z = worst_z.max((s.z0 - r["z0"]).abs());
+            let rise = match p.solid.roof {
+                gm_land::Roof::Gable { rise, .. } => f64::from(rise) / 4.0,
+                _ => 0.0,
+            };
+            let want = (0.6 * width).min(224.0);
+            assert!(
+                (rise - want).abs() <= 1.5,
+                "house {}: rise {rise} of {want}",
+                r["n"]
+            );
+            sum += width;
+            count += 1;
+            next += 1;
+        }
+        assert!(count >= 1, "house {}: no row house in its part", r["n"]);
+        assert!(
+            (sum - long).abs() <= 1.5 * count as f64,
+            "house {}: its row houses span {sum} u of {long}",
+            r["n"]
+        );
     }
+    assert_eq!(next, houses.len(), "every row house in a part");
     println!(
-        "houses: 1,552 parts, middles and sides within {worst:.2} u, heights within {worst_z} u"
+        "houses: 1,552 parts cut into {} row houses, depths within {worst:.2} u, feet within {worst_z} u",
+        houses.len()
     );
+    assert_eq!(houses.len(), 8654);
     assert!(worst < 1.5 && worst_z <= 1.0, "{worst} {worst_z}");
 }
 
@@ -834,7 +869,7 @@ fn a_land_with_a_planted_fault_of_each_kind_fails_its_checks() {
         "is refused",
         "seams:",
         "not of the step that holds it",
-        "counts: 2707 solids",
+        "counts: 9809 solids",
     ] {
         assert!(
             faults.iter().any(|f| f.contains(want)),

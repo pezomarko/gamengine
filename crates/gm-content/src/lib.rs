@@ -234,6 +234,9 @@ struct StageToml {
     opens: Vec<String>,
     #[serde(default)]
     reward: RewardToml,
+    /// The part it is of (START.md 5, "Stages in parts"); none, or `journey`: the journey's.
+    #[serde(default)]
+    part: String,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1641,6 +1644,11 @@ fn compile_stage(s: &StageToml) -> Result<StageDef, ContentError> {
     if !looks::valid_key(&s.key) {
         return Err(err("the key is not a key".into()));
     }
+    let part = match s.part.as_str() {
+        "" | "journey" => String::new(),
+        part if looks::valid_key(part) => part.to_string(),
+        _ => return Err(err("the part is not a key".into())),
+    };
     let mut opens = 0u8;
     for name in &s.opens {
         opens |= gm_core::build::opens::from_name(name)
@@ -1660,6 +1668,7 @@ fn compile_stage(s: &StageToml) -> Result<StageDef, ContentError> {
             kits: s.reward.kits,
             ammo: s.reward.ammo,
         },
+        part,
     })
 }
 
@@ -2074,6 +2083,54 @@ projectile = {{ speed = 1000, radius = 2, lifetime_ms = 500, damage = {{ amount 
                 .to_string()
                 .contains("earlier stage")
         );
+    }
+
+    /// START.md 5, "Stages in parts" (W6 4.1): a second part after the Rite counts on its
+    /// own, waits for no stage of the journey's, and is where a character stands once the
+    /// journey's are passed.
+    #[test]
+    fn a_second_part_counts_and_waits_on_its_own() {
+        let read = |name: &str| std::fs::read_to_string(Path::new(DIR).join(name)).unwrap();
+        let mut trials = read("trials.toml");
+        let mut journey = read("journey.toml");
+        for key in ["orchard", "spring"] {
+            trials += &format!(
+                "\n[[trial]]\nkey = \"{key}\"\nname = \"{key}\"\nmap = \"town\"\nencounter = \"{key}\"\nown = 10\n"
+            );
+            journey += &format!(
+                "\n[[stage]]\nkey = \"{key}\"\npart = \"valley\"\nname = \"{key}\"\nzone = \"town\"\ntask = \"Win.\"\ntrial = \"{key}\"\n"
+            );
+        }
+        let load = |journey: &str| {
+            load_all(
+                &read("abilities.toml"),
+                &read("builds.toml"),
+                &read("creatures.toml"),
+                &trials,
+                &read("bodies.toml"),
+                journey,
+                TickRate::COMBAT,
+            )
+        };
+        let pack = load(&journey).expect("content with a second part loads");
+        let at = |key: &str| pack.stages.iter().position(|s| s.key == key).unwrap();
+        assert_eq!(pack.stages[at("rite")].part, "", "the journey's own");
+        assert_eq!(pack.stages[at("spring")].part, "valley");
+        assert_eq!(pack.in_part(at("yard")), (2, 7));
+        assert_eq!(pack.in_part(at("rite")), (7, 7));
+        assert_eq!(pack.in_part(at("orchard")), (1, 2));
+        assert_eq!(pack.in_part(at("spring")), (2, 2));
+        // Free of order (W6 4): nothing of the journey's holds a valley's stage back, and
+        // the valley's first holds back nothing.
+        assert!(pack.shut_by(at("spring"), &[]).is_none());
+        assert_eq!(pack.shut_by(at("hall"), &[]).unwrap().key, "yard");
+        let walked: Vec<String> = pack.stages[..=at("rite")]
+            .iter()
+            .map(|s| s.trial.clone())
+            .collect();
+        assert_eq!(pack.current_stage(&walked).unwrap().1.key, "orchard");
+        let bad = journey.replacen("part = \"valley\"", "part = \"The Valley\"", 1);
+        assert!(load(&bad).unwrap_err().to_string().contains("part"));
     }
 
     /// START.md 3 and 4: every body starts with a spread of thirty points on its floors,

@@ -207,6 +207,7 @@ pub(super) async fn zone_hello(
                 conn: conn.clone(),
                 requires,
                 closing: None,
+                behind_a_door: false,
             },
         );
         previous
@@ -232,6 +233,15 @@ pub(super) async fn zone_hello(
     Ok(HubResponse::Registered {
         public_key: hub.cfg.key.public_key(),
     })
+}
+
+/// `HubRequest::ZoneBehindADoor`.
+pub(super) fn behind_a_door(hub: &Arc<Hub>, auth: &ConnAuth) -> Result<HubResponse, HubError> {
+    let zone = hub.zone_of_conn(auth)?;
+    if let Some(z) = hub.state.lock().unwrap().zones.get_mut(&zone) {
+        z.behind_a_door = true;
+    }
+    Ok(HubResponse::Ok)
 }
 
 /// `HubRequest::Heartbeat`.

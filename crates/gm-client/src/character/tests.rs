@@ -726,6 +726,40 @@ fn the_journey_is_a_record_of_its_stages() {
     );
 }
 
+/// START.md 5, "Stages in parts": the tab's head names the picked stage's part and counts
+/// its stages alone; the journey's own are counted as before.
+#[test]
+fn a_second_part_has_its_heading_and_its_count() {
+    let mut scene = Scene::of("elder");
+    for key in ["orchard", "spring", "ridge"] {
+        scene.pack.stages.push(StageDef {
+            part: "valley".into(),
+            ..stage(key, "town", 0)
+        });
+    }
+    let mut bench = Bench::new(scene, Tab::Journey);
+    let passed = [
+        "arrival",
+        "yard",
+        "gate",
+        "hall",
+        "antechamber",
+        "warden",
+        "rite",
+    ];
+    bench.scene.journey = Some(Journey {
+        passed: passed.iter().map(|s| s.to_string()).collect(),
+        bound: true,
+    });
+    bench.look();
+    assert!(bench.st.shows("Monastery Valley"), "{}", bench.st.dump());
+    assert!(bench.st.shows("0 of 3 done"), "{}", bench.st.dump());
+    assert!(bench.st.shows("#sheet.stage.7 picked"));
+    bench.click("sheet.stage.2");
+    bench.look();
+    assert!(bench.st.shows("Journey") && bench.st.shows("7 of 7 done"));
+}
+
 #[test]
 fn a_stage_this_raid_cannot_give_is_told_in_the_tab_and_fits() {
     let antechamber = 4;

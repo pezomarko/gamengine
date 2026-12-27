@@ -1296,3 +1296,32 @@ async fn row(db: &Db, id: CharacterId) -> (Vec<String>, bool, bool) {
     let bound = r.bound();
     (r.passed, bound, served)
 }
+
+/// HUB.md 3.5, 2026-12-27 (review RV8, finding 3): a zone that says it stands behind a door
+/// is given by name only to a character whose saved place is in it; another walks up to its
+/// door, and a zone with no door is given as before.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_zone_behind_a_door_is_given_by_name_only_to_who_is_in_it() {
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let town = zone(&stand, "town").await;
+    let dungeon = zone(&stand, "dungeon").await;
+    let (client, session, inside) = newcomer(&stand, "Mira", "soldier").await;
+    let (state, _) = enter(&client, session, inside.id, &dungeon, "dungeon").await;
+    leave(&dungeon, inside.id, &state).await;
+    let (other, others, outside) = newcomer(&stand, "Tomo", "soldier").await;
+    let (state, _) = enter(&other, others, outside.id, &town, "town").await;
+    leave(&town, outside.id, &state).await;
+    assert_eq!(
+        dungeon.request(&HubRequest::ZoneBehindADoor).await.unwrap(),
+        HubResponse::Ok
+    );
+    let refused = knock(&other, others, outside.id, "dungeon").await;
+    assert!(
+        matches!(&refused, Err(HubError::Invalid(s)) if s.contains("door of")),
+        "{refused:?}"
+    );
+    assert_eq!(knock(&client, session, inside.id, "dungeon").await, Ok(()));
+    assert_eq!(knock(&other, others, outside.id, "town").await, Ok(()));
+}
