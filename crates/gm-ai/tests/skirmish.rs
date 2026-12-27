@@ -120,15 +120,19 @@ fn other_squads_and_other_leaders() {
         }
         assert!(kills >= 2, "{label}: {kills} kills of 3");
     }
-    // No tank and no healer: no kill.
-    for (label, squad) in [
-        ("no healer", ["ironclad", "blade", "frostweaver"]),
-        ("three blades", ["blade", "blade", "blade"]),
+    // No tank and no healer: no kill. With a tank and no healer hardly ever: 3 seeds of the
+    // first 24, after 2 to 9 deaths, before a body's run followed its agility twice as much
+    // (MATRIX.md 6, 2026-12-27) and 3 of them since; seed 3 is one of today's.
+    for (label, squad, most) in [
+        ("no healer", ["ironclad", "blade", "frostweaver"], 1),
+        ("three blades", ["blade", "blade", "blade"], 0),
     ] {
+        let mut kills = 0;
         for seed in 1..=3 {
             let o = run(&squad, "blade", false, seed);
             report(&format!("{label} seed {seed}"), &o);
-            assert!(o.cleared_in("warden").is_none(), "{label} seed {seed}");
+            kills += o.cleared_in("warden").is_some() as u32;
         }
+        assert!(kills <= most, "{label}: {kills} kills of 3");
     }
 }
