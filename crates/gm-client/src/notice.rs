@@ -319,11 +319,18 @@ impl Notices {
         self.serial
     }
 
-    /// A banner that is moot (what it said is on a card now): it goes, up or waiting.
+    /// A banner or a toast that is moot (what it said is on a card now, or no longer true):
+    /// it goes, up or waiting.
     pub(crate) fn withdraw(&mut self, id: &str) {
-        let q = self.queue(Lane::Banner);
-        q.shown.retain(|e| e.notice.id != id);
-        q.waiting.retain(|e| e.notice.id != id);
+        self.withdraw_all(|about| about == id);
+    }
+
+    pub(crate) fn withdraw_all(&mut self, moot: impl Fn(&str) -> bool) {
+        for lane in [Lane::Banner, Lane::Toast] {
+            let q = self.queue(lane);
+            q.shown.retain(|e| !moot(&e.notice.id));
+            q.waiting.retain(|e| !moot(&e.notice.id));
+        }
     }
 
     /// A toast: one line, by what it is about.

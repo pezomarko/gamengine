@@ -60,8 +60,29 @@ struct Desk {
     /// What a look at the trade, and what anything else, is refused with.
     deaf: Option<HubError>,
     refuse: Option<HubError>,
-    fails: Option<HubError>,
+    fails: Option<TradeFault>,
+    failed: Option<TradeFault>,
     asked: Vec<PlayerEcon>,
+}
+
+const FAULTS: [TradeFault; 4] = [
+    TradeFault::Coin,
+    TradeFault::Room,
+    TradeFault::Gone,
+    TradeFault::Limit,
+];
+
+fn fault_said(why: TradeFault) -> &'static str {
+    match why {
+        TradeFault::Coin => "One of you has less coin than was offered. Look at the offer again.",
+        TradeFault::Room => {
+            "One of you has no room for what was offered. Offer something back, or cancel and make room."
+        }
+        TradeFault::Gone => "Something in the offer is no longer there. Look at it again.",
+        TradeFault::Limit => {
+            "One of you cannot carry that many of one thing. Look at the offer again."
+        }
+    }
 }
 
 struct Hub(RefCell<Desk>);
@@ -77,6 +98,7 @@ impl Hub {
         d.wait_ms = 3000;
         d.i_accepted = false;
         d.they_accepted = false;
+        d.failed = None;
     }
 
     fn looks(&self) -> usize {
@@ -130,6 +152,7 @@ impl HubApi for Hub {
             d.wait_ms = 3000;
             d.i_accepted = false;
             d.they_accepted = false;
+            d.failed = None;
         };
         let reply = match (refused, op) {
             (Some(e), _) => Err(e),
@@ -139,6 +162,7 @@ impl HubApi for Hub {
                 wait_ms: d.wait_ms,
                 with: d.with.clone().unwrap_or_else(|| "Bojan".into()),
                 together: d.together,
+                failed: d.failed,
                 mine: TradeOffer {
                     coin: d.my_coin,
                     accepted: d.i_accepted,
@@ -180,9 +204,10 @@ impl HubApi for Hub {
                     Err(HubError::Invalid(w(W::SaidTradeChangedText).into()))
                 } else if d.wait_ms > 0 {
                     Err(HubError::Cooldown)
-                } else if let Some(e) = d.fails.clone().filter(|_| d.they_accepted) {
+                } else if let Some(why) = d.fails.filter(|_| d.they_accepted) {
                     touched(&mut d);
-                    Err(e)
+                    d.failed = Some(why);
+                    Err(HubError::Invalid(fault_said(why).into()))
                 } else {
                     d.i_accepted = true;
                     let committed = d.they_accepted;
@@ -864,15 +889,12 @@ fn a_trade_marks_what_was_not_agreed_to_and_arms_only_what_was_looked_at() {
 fn why_a_trade_did_not_go_through_stays_while_the_same_offers_stand() {
     const ACCEPT: &str = "trade.accept";
     const HOW: &str = "Pick something and offer it, or drag it across.";
-    for said in [
-        "One of you has less coin than was offered. Look at the offer again.",
-        "One of you has no room for what was offered. If that is you, make room and accept again.",
-        "Something in the offer is no longer there. Look at it again.",
-    ] {
+    for why in FAULTS {
+        let said = fault_said(why);
         for size in SIZES {
             let hub = Hub(RefCell::new(Desk {
                 together: true,
-                fails: Some(HubError::Invalid(said.into())),
+                fails: Some(why),
                 carried: vec![item(1, "sword", "Slash damage +2%")],
                 theirs: vec![item(8, "sword", "Slash damage +11%")],
                 my_coin: 9,
@@ -935,6 +957,78 @@ fn why_a_trade_did_not_go_through_stays_while_the_same_offers_stand() {
             assert!(!run.shows("The coin is in your offer."), "{:?}", run.said());
         }
     }
+}
+
+#[test]
+fn whoever_accepted_first_reads_why_a_trade_did_not_go_through_as_well() {
+    const ACCEPT: &str = "trade.accept";
+    const WAITS: &str = "You accepted. Waiting for Bojan.";
+    for why in FAULTS {
+        let said = fault_said(why);
+        let hub = Hub(RefCell::new(Desk {
+            together: true,
+            carried: vec![item(1, "sword", "Slash damage +2%")],
+            theirs: vec![item(8, "sword", "Slash damage +11%")],
+            my_coin: 9,
+            ..Desk::default()
+        }));
+        let mut run = Run::new();
+        run.arrives(5, "Bojan", true);
+        let mut p = People::trade(&hub, S, ME, 7, "Bojan".into(), run.t);
+        run.pass(&mut p, Some(&hub), 4.5);
+        run.click(&mut p, ACCEPT, Some(&hub));
+        run.pass(&mut p, Some(&hub), 1.5);
+        assert!(run.shows(WAITS) && !run.shows(said), "{:?}", run.said());
+
+        let (theirs, coin) = {
+            let d = hub.0.borrow();
+            (d.theirs.clone(), d.their_coin)
+        };
+        hub.they_offer(theirs, coin);
+        hub.0.borrow_mut().failed = Some(why);
+        run.pass(&mut p, Some(&hub), 1.5);
+        assert!(run.shows(said) && !run.shows(WAITS), "{:?}", run.said());
+        hub.0.borrow_mut().wait_ms = 0;
+        run.pass(&mut p, Some(&hub), 5.0);
+        assert!(run.shows(said) && run.on(ACCEPT), "{:?}", run.said());
+
+        run.click(&mut p, ACCEPT, Some(&hub));
+        run.pass(&mut p, Some(&hub), 1.5);
+        assert!(run.shows(WAITS) && !run.shows(said), "{:?}", run.said());
+
+        hub.they_offer(vec![item(9, "sword", "Slash damage +2%")], 0);
+        run.pass(&mut p, Some(&hub), 1.5);
+        assert!(!run.shows(said) && !run.shows(WAITS), "{:?}", run.said());
+    }
+}
+
+#[test]
+fn the_line_of_a_request_lasts_no_longer_than_the_request() {
+    let mut run = Run::new();
+    let mut notices = crate::notice::Notices::default();
+    let up = |notices: &crate::notice::Notices| -> Vec<String> {
+        let shown = notices.shown(crate::notice::Lane::Toast);
+        shown.map(|(n, _)| n.id.clone()).collect()
+    };
+    let trade = Social::line_of("Bojan", true);
+    let invite = Social::line_of("Bojan", false);
+    assert!(run.social.trade_asked(5, "Bojan".into(), run.t));
+    assert!(run.social.invited("Bojan".into(), run.t));
+    for line in [&trade, &invite] {
+        notices.toast_here(line, crate::notice::Tone::Plain, "Bojan asks.");
+    }
+    notices.toast("bought", crate::notice::Tone::Good, "Bought.");
+    notices.tick(0.0, |_| true);
+    let after = |social: &Social, notices: &mut crate::notice::Notices| {
+        notices.withdraw_all(|id| social.is_over(id));
+        up(notices)
+    };
+    let all = [trade.as_str(), invite.as_str(), "bought"];
+    assert_eq!(after(&run.social, &mut notices), all);
+    run.social.answered("Bojan", true);
+    assert_eq!(after(&run.social, &mut notices), all[1..]);
+    run.social.forget(run.t + INVITE_LIFE);
+    assert_eq!(after(&run.social, &mut notices), all[2..]);
 }
 
 /// A drag from the inventory onto the offer offers, and back takes back.

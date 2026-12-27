@@ -2497,7 +2497,7 @@ impl App {
             log::info!("{from} invites to a party");
             self.sound.play(crate::sound::synth::Cue::Chime);
             let who = [("who", from.as_str().into())];
-            let id = format!("invited.{from}");
+            let id = Social::line_of(&from, false);
             self.toast_here(&id, Tone::Plain, say(W::SaidPartyInvitedText, &who));
         }
     }
@@ -2512,6 +2512,14 @@ impl App {
             .heard_on(channel, from, text, &self.settings.ignored);
         if shown && channel != gm_net::control::CHANNEL_WHISPERED {
             self.sound.play(crate::sound::synth::Cue::Blip);
+        }
+    }
+
+    pub(super) fn requests_over(&mut self) {
+        if let Some(o) = self.online.as_mut() {
+            o.social.forget(Instant::now());
+            let social = &o.social;
+            self.screens.notices.withdraw_all(|id| social.is_over(id));
         }
     }
 
@@ -2531,7 +2539,7 @@ impl App {
             log::info!("{name} asks to trade");
             self.sound.play(crate::sound::synth::Cue::Chime);
             let who = [("who", name.as_str().into())];
-            let id = format!("trade.{name}");
+            let id = Social::line_of(&name, true);
             self.toast_here(&id, Tone::Plain, say(W::SaidTradeAsksText, &who));
         }
     }

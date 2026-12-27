@@ -909,7 +909,7 @@ Built as 11.1–11.5 say, with these readings:
   onto the row of its template there and refuses past the cap in words (`said.stack_full`),
   **before** anything moves; the trade commit does the same once
   both sides' things have changed hands (since 2026-12-24, ECONOMY.md 6) and refuses the
-  trade whole; the spent row lets go of whatever still names it (a
+  trade whole (since 2026-12-27 before anything moves, told to both: `said.trade_limit`); the spent row lets go of whatever still names it (a
   listing just sold, a trade just committed). A stack arriving where no stack of its
   template is stays a row, within the cap. Stacks into a stall or escrow never merge (a
   listing is a row). `ZoneEconOp::Consume { character, item, quantity }` lowers a stack

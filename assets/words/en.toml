@@ -3809,7 +3809,7 @@ text = "Something is in the way."
 [said.bag_full]
 text = "Your inventory is full. Put something in storage or sell it first."  # HubError::Full "no room"; hub_link.rs:280, 305
 [said.stack_full]
-text = "That is too many. The limit is {item} {n}."  # gm-hub economy.rs `at_the_cap`: said to whoever asked, so it is true of both sides of a trade ({n} is "×5")
+text = "That is too many. The limit is {item} {n}."  # gm-hub economy.rs `at_the_cap` ({n} is "×5"); a trade says `trade_limit`, to both
 [said.storage_full]
 text = "Your storage is full."
 [said.bar_cells]
@@ -4099,7 +4099,9 @@ text = "Something in the offer is no longer there. Look at it again."
 [said.trade_coin_short]
 text = "One of you has less coin than was offered. Look at the offer again."
 [said.trade_no_room]
-text = "One of you has no room for what was offered. If that is you, make room and accept again."
+text = "One of you has no room for what was offered. Offer something back, or cancel and make room."
+[said.trade_limit]
+text = "One of you cannot carry that many of one thing. Look at the offer again."
 [said.hire_own]
 text = "You cannot hire your own character."                     # economy.rs:3780
 [said.hire_gone]
