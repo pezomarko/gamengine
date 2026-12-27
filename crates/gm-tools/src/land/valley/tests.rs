@@ -1801,3 +1801,174 @@ fn the_ways_by_cells_and_by_a_distance_a_node() {
         );
     }
 }
+
+/// The first build as it stood before the mountains round the valley were shaped (G13): the
+/// valley's `[mountains]` table taken out of its parameters, the rest as committed. Without
+/// that table it is the first build itself.
+fn first_without_mountains() -> &'static Built {
+    static BASE: OnceLock<Option<Built>> = OnceLock::new();
+    BASE.get_or_init(|| {
+        let mut v = super::Valley::load(&valley_dir()).unwrap();
+        v.params.remove("mountains")?;
+        let creatures = super::super::creatures(&maps_dir().join("../../content")).unwrap();
+        Some(
+            super::super::assemble(
+                super::super::inputs::Inputs::load(&pair_dir()).unwrap(),
+                Some(v),
+                None,
+                table(),
+                &maps_dir(),
+                Some(&creatures),
+            )
+            .expect("the first build without the mountains"),
+        )
+    })
+    .as_ref()
+    .unwrap_or_else(first)
+}
+
+/// What the land check's flood reaches on a build (from the fork, walking and dropping off
+/// ledges, as `land check` floods it): for every cell of the sheet, whether either of its
+/// triangles is reached.
+fn reached_cells(b: &Built) -> Vec<bool> {
+    let (files, _) = b.source.files().unwrap();
+    let view = super::super::check::View::of_files(&files).unwrap();
+    let world = super::super::check::world(&view).unwrap();
+    let flood = super::super::check::reached(&view, &world, &b.inputs).unwrap();
+    let s = &b.ground.sheet;
+    let (c0, r0) = (
+        (s.x0 / s.step).round() as i64,
+        (s.y0 / s.step).round() as i64,
+    );
+    let mut out = vec![false; s.w * s.h];
+    for j in 0..s.h - 1 {
+        for i in 0..s.w - 1 {
+            let (ci, cj) = (c0 + i as i64, r0 + j as i64);
+            out[s.idx(i, j)] = flood.seen(ci, cj, false) || flood.seen(ci, cj, true);
+        }
+    }
+    out
+}
+
+/// The nodes a body walks on: the corners of every reached cell, and `margin` nodes round
+/// them.
+fn walked_nodes(s: &super::super::ground::Sheet, cells: &[bool], margin: usize) -> Vec<bool> {
+    let mut out = vec![false; s.w * s.h];
+    for j in 0..s.h - 1 {
+        for i in 0..s.w - 1 {
+            if !cells[s.idx(i, j)] {
+                continue;
+            }
+            for jj in j.saturating_sub(margin)..=(j + 1 + margin).min(s.h - 1) {
+                for ii in i.saturating_sub(margin)..=(i + 1 + margin).min(s.w - 1) {
+                    out[s.idx(ii, jj)] = true;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The base's flood and the nodes it keeps (two nodes round every reached cell, G13's rule).
+fn base_walked() -> &'static (Vec<bool>, Vec<bool>) {
+    static WALKED: OnceLock<(Vec<bool>, Vec<bool>)> = OnceLock::new();
+    WALKED.get_or_init(|| {
+        let base = first_without_mountains();
+        let cells = reached_cells(base);
+        let keep = walked_nodes(&base.ground.sheet, &cells, 2);
+        (cells, keep)
+    })
+}
+
+/// The kept nodes whose height (quarter units) differs between two builds of one sheet.
+fn moved_nodes(keep: &[bool], base: &[i32], now: &[i32]) -> Vec<usize> {
+    (0..keep.len())
+        .filter(|&n| keep[n] && base[n] != now[n])
+        .collect()
+}
+
+#[test]
+fn nothing_a_body_walks_on_moves_with_the_mountains() {
+    // G13 (docs/WORLD.md 16, "The mountains round the valley"): the mountains' shape moves
+    // no ground a body walks on. On the first build without the valley's `[mountains]`, every
+    // node of a cell the land check's flood reaches and two nodes round it keeps its height
+    // to the quarter unit in the first build as committed, and the flood reaches the same
+    // cells on both.
+    let base = first_without_mountains();
+    let b = first();
+    let s = &b.ground.sheet;
+    assert_eq!(base.ground.sheet, *s);
+    let (cells, keep) = base_walked();
+    let kept = keep.iter().filter(|k| **k).count();
+    let moved = moved_nodes(keep, &base.heights.q, &b.heights.q);
+    let changed: Vec<usize> = (0..s.w * s.h)
+        .filter(|&n| base.heights.q[n] != b.heights.q[n])
+        .collect();
+    let most = changed
+        .iter()
+        .map(|&n| (b.heights.q[n] - base.heights.q[n]).abs())
+        .max()
+        .unwrap_or(0);
+    println!(
+        "the mountains: {} cells reached, {kept} nodes kept; {} nodes of the sheet moved, by \
+         up to {:.1} m, {} of them kept",
+        cells.iter().filter(|c| **c).count(),
+        changed.len(),
+        f64::from(most) / 128.0,
+        moved.len()
+    );
+    let say: Vec<String> = moved
+        .iter()
+        .take(12)
+        .map(|&n| {
+            format!(
+                "({:.0}, {:.0}) m: {} against {}",
+                s.x(n % s.w),
+                s.y(n / s.w),
+                b.heights.q[n],
+                base.heights.q[n]
+            )
+        })
+        .collect();
+    assert!(
+        moved.is_empty(),
+        "{} kept nodes moved: {say:?}",
+        moved.len()
+    );
+    let m = &b.vground.as_ref().unwrap().mountains;
+    let flipped: Vec<_> = base
+        .heights
+        .half
+        .symmetric_difference(&b.heights.half)
+        .collect();
+    println!("the mountains' rule: {m:?}; tiles whose step changed: {flipped:?}");
+    assert_eq!(m.grew, 0, "the walkable flood from the zones' ground grew");
+    if changed.is_empty() {
+        println!("the mountains: the two builds are one: the flood is the base's");
+        return;
+    }
+    let now = reached_cells(b);
+    let differ = (0..now.len()).filter(|&k| now[k] != cells[k]).count();
+    println!("the mountains: the flood reaches {differ} cells otherwise than on the base");
+    assert_eq!(differ, 0);
+}
+
+#[test]
+fn a_moved_node_a_body_walks_on_is_found() {
+    // The test above planted: one node of the valley's floor a body walks on (in the Yard,
+    // by the Gateway), raised a quarter unit, is found; one node of the north wall's face, far up it,
+    // raised by 50 m, is not a node it keeps.
+    let base = first_without_mountains();
+    let s = &base.ground.sheet;
+    let (_, keep) = base_walked();
+    let at = |x: f64, y: f64| {
+        let (i, j) = s.node(x, y).expect("a node");
+        s.idx(i, j)
+    };
+    let mut q = base.heights.q.clone();
+    let floor = at(2432.0, 2180.0);
+    let face = at(2800.0, 4300.0);
+    q[floor] += 1;
+    q[face] += 50 * 128;
+    assert_eq!(moved_nodes(keep, &base.heights.q, &q), vec![floor]);
+}

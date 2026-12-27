@@ -3922,6 +3922,41 @@ formation, and the market's eight tiles stay bare (the game draws a stall where 
   (`dressing-strewn.csv`: the rules draw 4,263 with the designer's trees); the counts and the first,
   lake and country pins move, the pair's not.
 
+**The mountains round the valley (2026-12-27, package G13).** The walls beyond the mountain
+line on the north and the east (outside every zone) were one curtain under one smooth ramp of
+a crest: along the ring, two summits in 5.2 km. The valley's last rule (`ground.rs`
+`mountains`; its numbers are `[mountains]` of `params.toml`) shapes them, on the nodes
+outside every zone whose nearest point of `edge.mountains` lies between the corner with Lake
+Country (`border.mv_lc`'s east end) and the corner with Quarry Hills (`border.qh_mv`'s north
+end), growing from nothing over 300 m inside either end: the neighbours' mountains and every
+zone's line keep their heights.
+- *What a body may come to is kept*, by the rule's own reckoning: every node of a zone, every
+  node another rule wrote (the Spring's shelf, the hollow fill), every node a flood from them
+  reaches over cells gentler than 55 degrees (the mover stands on 45.6 at most); the shape is
+  nothing within 12 m of them and grows to its full over the next 60 m. A test holds it to the
+  land check's own flood: on the first build without `[mountains]`, every node of a cell the
+  flood reaches and two nodes round it keep their quarter units, and the flood reaches the
+  same 1,301,174 cells (`nothing_a_body_walks_on_moves_with_the_mountains`; a moved node of
+  the Yard is found).
+- *The skyline*: the land's integer noise at each node (`ValueNoise`, a seed of its own,
+  periods of 360 and 180 m) made into ridges where it crosses nothing, their tops rounded,
+  and broad saddles between, moves the ground by up to 90 m either way: nothing on the face
+  under 550 m, all of it from 950 m. Along the ring's skyline (the highest ground within 600 m
+  beyond the line) eight peaks 375 to 700 m apart, most 100 to 200 m over their saddles (two
+  before).
+- Measured on the first build: 279,668 nodes of the ring looked at, 263,187 moved, by up to
+  90 m, none kept. 4,356 cells of the ring's box became gentler than the mover's floor (ledges
+  on the ridges behind the crest), and a flood from the zones' ground over such cells reaches
+  no node more than before. `land check` on the first build, the lake and the country: no
+  fault, the same triangles reached, the same 43,766 and 42,198 shots on the first build, the
+  1,482 tiles meet. The land's tiles: the first build 38,128 bytes more packed (the bare
+  land's 3,078,890 to 3,113,428, the pair's 2,908,670 to 2,912,260), the country 38,418 more
+  (7,730,337 to 7,768,755), raw the same; the client holds the same vertices (17,671,216 bytes
+  about the Gateway).
+- Rejected: the noise in a frame along the line (fans of stripes beyond its bends); ridges
+  with knife tops (the far ring's coarse cells drew them as teeth on the skyline). The first,
+  lake and country pins move.
+
 **The pin** (`assets/land/valley/pin.txt`, `land build first --pin`): of the land with the
 pieces whose maps are built; a piece's map that changes moves it, and the package that changes
 it takes the pin again. Built twice from two places, the same bytes.
