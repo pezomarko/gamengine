@@ -1,12 +1,12 @@
 thing,part,solid,cx,cy,len,wid,yaw,z0,z1,colour
-Bell Tower,shaft,box,0,0,448,448,0,736,2432,bo_tower
-Bell Tower,belfry pier,box,-176,-176,96,96,0,2432,2752,bo_tower
-Bell Tower,belfry pier,box,176,-176,96,96,0,2432,2752,bo_tower
-Bell Tower,belfry pier,box,176,176,96,96,0,2432,2752,bo_tower
-Bell Tower,belfry pier,box,-176,176,96,96,0,2432,2752,bo_tower
-Bell Tower,bell beam,box,0,0,448,32,0,2624,2656,bo_timber
-Bell Tower,belfry roof,box,0,0,464,464,0,2752,2784,bo_tower
-Bell Tower,spire,pyramid,0,0,464,464,0,2784,3328,bo_spire
+Bell Tower,shaft,box,0,-96,640,640,0,736,3328,bo_tower
+Bell Tower,belfry pier,box,-256,-352,128,128,0,3328,3776,bo_tower_top
+Bell Tower,belfry pier,box,256,-352,128,128,0,3328,3776,bo_tower_top
+Bell Tower,belfry pier,box,256,160,128,128,0,3328,3776,bo_tower_top
+Bell Tower,belfry pier,box,-256,160,128,128,0,3328,3776,bo_tower_top
+Bell Tower,belfry core,box,0,-96,384,384,0,3328,3776,bo_tower_top
+Bell Tower,belfry roof,box,0,-96,672,672,0,3776,3808,bo_tower_top
+Bell Tower,spire,pyramid,0,-96,672,672,0,3808,4608,bo_spire_top
 well,curb,prism8,-2304,-2304,56,56,0,752,792,bo_stone
 castle,curtain,box,27379,37815,1312,96,36.9,2184,2560,bo_curtain
 castle,parapet,box,27360,37840,1312,32,36.9,2560,2608,bo_curtain

@@ -1,0 +1,232 @@
+# The Soldier's reel in Action, his own style (SOLDIER-KIT.md 5): his kit in order on the town's
+# practice ground, for a person to watch, in the reel tool's language (CLIENT.md 9.1 on skills/standard,
+# AP1): a blow alone is a burst of consecutive frames from the press (`shots N NAME`: about 94 a
+# second on the stage's software GPU at load 2, AP1's proof: 10.6 ms apart), the chain is stills
+# taken on his own stances (`wait stance me ...`: a burst holds the script until its files are
+# written, so a burst cannot run across the chain's three presses). Run on a stage slot with the
+# sound dumped and traced, never played:
+#   scripts/dev/stage.sh run --slot S --script reel.ui --out DIR --name reel -- --sound-dump DIR/reel.wav --sound-trace DIR/reel.trace.tsv
+# after reel.conf's part 10 (`place SolAction town -192,-1372,40 90`). {EMAIL} and {PASSWORD} are
+# SolAction's (a Soldier made in the Action style by the tester's create.ui with `click
+# #create.body.soldier` and `#create.style.action`). Not run: written against CLIENT.md 9.1 and AP1's
+# proof script.
+#
+# Keys in Action (KITS.md 1): the Attack the left button (the chain on it), the second move the
+# right (Shield Bash), the guard X (Shield Wall), the body skill 1 (Mighty Strike), the weapon skill 2
+# (Illusion Slash), the Signature 3 (Break Armor). The practice ground opens every cell (SKILLS.md 5).
+#
+# 16 s after every blow on the dummy (the tester's rule, captures/soldier-before/BEFORE.md 1): a hit
+# pushes a dummy back (6 u for a knockback of 150, 10 for 220) and it stays there until its encounter
+# is reset, 15.5 s after the last hit; without the wait the next blow falls short of it. The zone's
+# fight lock is as long: the bag refuses a take-off during a fight.
+
+step log in
+wait screen login
+field #login.account
+type {EMAIL}
+field #login.password
+type {PASSWORD}
+click #login.submit
+wait screen characters
+click #roster.play
+wait screen game
+expect #game.zone says "Town"
+sleep 1.5
+
+# Station M: the middle dummy (a colossus's frame, r 18) 60 u ahead, inside every blow's reach
+# (the Fists' 48 + 18 = 66 at the least); the side dummies 113 u away, 58 deg off: outside every arc.
+step the dummies
+look 90 0
+pointer 4 4
+wait stance me idle 10
+dump
+wait frames 3
+shot 10-before
+
+# The Sword alone, from the press's first frame: the coil (1 to about 15), the strike and the
+# crescent (16 to 25), the word of the hit (about 110 ms after the strike: 26 to 38), the recovery.
+step Sword
+press Mouse1 0
+shots 64 11-sword
+sleep 16
+
+# The chain: the Backcut and the Downcut each as a burst from its own press, the stages before it
+# pressed on their recoveries' first frames. A burst holds the script until its files are written,
+# and a stage needs a press of its own (an edge: mover.rs), so the three cannot be one burst (6).
+# Between the second press and the third, the Backcut's own wind-up is waited for: a wait right
+# after a press reads the frame before it (still the Sword's recovery), and a press made before a
+# tick has read the last one is the same press (CLIENT.md 9.1: no key goes up unread).
+step the Backcut, burst
+press Mouse1 0
+wait stance me recover 2
+press Mouse1 0
+shots 60 13-backcut
+sleep 16
+
+step the Downcut, burst
+press Mouse1 0
+wait stance me recover 2
+press Mouse1 0
+wait stance me windup 2
+wait stance me recover 2
+press Mouse1 0
+shots 100 14-downcut
+sleep 16
+
+# The Thrust: a technique of the sword, on the bar only where techniques can be reached (KITS.md 1).
+# If the tester's build holds it, uncomment (it is then the Attack, the chain gone):
+# step Thrust
+# press Mouse1 0
+# shots 64 15-thrust
+# sleep 1
+
+# The Shield Bash: its front standing through the wind-up, the shield cocked and driven, the wave.
+step Shield Bash
+press Mouse2 0
+shots 64 16-bash
+sleep 16
+
+# Mighty Strike: the heave, the blade up behind his head through 350 ms, the falling front, the dust
+# along the far edge, the hit, the whole recovery.
+step Mighty Strike
+press 1 0
+shots 110 17-mighty
+sleep 16
+
+# Illusion Slash from station A (148 u further back: the middle dummy 208 u ahead): the lane from the
+# first tick, the blade's glow, the wave and its ghosts, the dummy cut, the wave flying on and fraying.
+step Illusion Slash
+hold S 0.5
+wait frames 10
+look 90 0
+wait frames 3
+press 2 0
+shots 64 18-illusion
+sleep 1
+hold W 0.5
+wait frames 10
+look 90 0
+wait frames 3
+sleep 15
+
+# Break Armor: the circle over his head, the cracked crescent, Exposed and Weakened on the dummy.
+# They last 13.8 s on it (12 s x its status time, 1.30 - 0.03 x its SPR 5 = 1.15): the stills from
+# about 12.5 s after the press run for about four seconds and hold their end.
+step Break Armor
+press 3 0
+shots 72 19-break
+wait status front expose 2
+shot 19-break-marks
+sleep 10.5
+step the marks end
+repeat 16 [i]
+shot 20-marks-end-{i}
+sleep 0.25
+end
+
+# Empty hands: the sword taken off (the shield stays: the second move is still the bash), the Fists
+# alone, then the Fists again and the Hook pressed in their recovery (its burst from its own press);
+# the sword worn again. `#bag.wear` says Take off on a worn row
+# and Wear on one that is not (bag/inventory.rs `acts`); the row's id is the item's template's.
+step Fists and Hook
+key I
+wait screen inventory
+click #bag.item.sword
+click #bag.wear
+key Escape
+wait screen game
+wait frames 3
+press Mouse1 0
+shots 40 21-fists
+sleep 16
+press Mouse1 0
+wait stance me recover 1
+press Mouse1 0
+shots 40 21-hook
+sleep 16
+key I
+wait screen inventory
+click #bag.item.sword
+click #bag.wear
+key Escape
+wait screen game
+sleep 1
+
+# The Sparring Master (encounter `spar` at -512,-1344, sight 220): his back to the Yard's west wall
+# is where he stays in reach and in front (BEFORE.md 5): walk there, facing east. He strikes every
+# 2.5 s with the Drill (700 ms wind-up); his stagger threshold is 55 (constitution 5).
+step to the Master
+look 180 0
+hold W 1.7
+wait frames 10
+look 0 0
+wait stance "Sparring Master" windup 15
+
+# The Shield Wall held: the band, two Drills blocked (the flash, the sparks, the jolt, the sounds).
+# Each burst starts at his SWING drawn, the frame his blow's word is shown on: a burst's files take
+# about 0.27 s and 0.024 s a frame to write (measured on the tester's soldier-before run, its
+# a-seq.stamped.log against its frames.tsv), so a burst from his wind-up (0.7 s before the blow)
+# would make the second block wait for a later Drill than the guard is held for.
+step Shield Wall
+press X 7
+wait frames 3
+shot 22-guard-held
+wait stance "Sparring Master" swing 4
+shots 40 22-block-1
+wait stance "Sparring Master" swing 4
+shots 40 22-block-2
+release X
+
+# The chain on him: the flinches, the Downcut's knockdown. Its 40 of stagger and what is left of
+# the first two blows' 45 (stagger decays 20 a second) pass his 55: he is staggered and down at once,
+# and DOWN is drawn over STAGGER (zone.rs `compute_anim`). Down 1.75 s (1,500 ms x his status time,
+# 1.30 - 0.03 x his SPR 5 = 1.15, up to the tick). The first two stages as stills on the own stances
+# (a still is written in about 0.05 s: the tester's run); the fall as a short burst from his DOWN
+# drawn (34 frames, about 0.37 s: down on his back at 0.26 s, the bounce; written in about 1.1 s);
+# then stills, one as soon as the last is written, about 20 a second, from about 1.45 s into DOWN:
+# the getting up begins at 1.75 s and takes 0.45 s.
+step the chain on the Master
+wait stance "Sparring Master" recover 4
+press Mouse1 0
+wait stance me swing 2
+shot 23-chain-1-strike
+wait stance me recover 2
+shot 23-chain-1-flinch
+press Mouse1 0
+wait stance me swing 2
+shot 23-chain-2-strike
+wait stance me recover 2
+shot 23-chain-2-flinch
+press Mouse1 0
+wait stance "Sparring Master" down 3
+shots 34 23-fall
+repeat 36 [i]
+shot 23-getup-{i}
+end
+sleep 0.5
+
+# The Shield Bash staggers him (70 against his 55; the Downcut's stagger immunity, 1.4 s, is over):
+# the reel with the heavy flinch over it, the sparks.
+step the bash staggers him
+press Mouse2 0
+shots 70 24-bash-stagger
+sleep 1
+
+# His 30 health: the Soldier's blows land at about 1.05x their rows (STR's 0.60 + 0.04 a point
+# against his armour 0.125), so the chain and the bash leave him about 5: the Sword beats him (the
+# hold on the last blow, the fall of a beaten body as today). The encounter `spar` has no trial: he
+# is back after five seconds (START.md 3.3) and comes at the Soldier again, whole.
+step the Sword beats him
+press Mouse1 0
+shots 90 25-beaten
+wait stance "Sparring Master" windup 20
+
+# Mighty Strike on him whole: the heavy hold (60 ms proposed: 2 ticks at the town's 20 Hz, 100 ms;
+# today's 30 ms is 1), the stagger
+# (60 against his 55) with the heavy flinch over the reel, before his Drill (700 ms) lands.
+step Mighty Strike on the Master
+press 1 0
+shots 110 26-mighty-hold
+sleep 2
+dump
+quit

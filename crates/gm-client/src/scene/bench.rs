@@ -572,7 +572,7 @@ impl Reel<'_> {
             ui.end();
         }
         renderer.render(gpu, self.set.view, vp, &boxes, &avatars.draws);
-        avatars.end_frame(gpu, &mut renderer.characters);
+        avatars.end_frame(gpu, &mut renderer.characters, self.set.content);
         let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
     }
 }

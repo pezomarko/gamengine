@@ -1,0 +1,91 @@
+# The Soldier kit's new patches (SOLDIER-KIT.md 3), in the synthesiser's own terms
+# (crates/gm-client/src/sound/synth.rs `Part`, as ../sorceress/patches.toml writes them): source,
+# freq Hz, sweep_to Hz, vibrato [rate Hz, depth], attack/hold/decay ms (decay to -60 dB), gain,
+# filter [mode, from Hz, to Hz, q] (q 0.3 sharp, 1.4 none; the cutoff clamped to 20..3675 Hz), and
+# her kit's one new field `start` ms (accepted with her patches: "the part's start into the kit's
+# patches"). A patch is as long as its latest part's start + attack + hold + decay; rendered mono at
+# 22,050 Hz, normalised to a peak of 0.8 x its level. Natively kept in 16 bits (2 bytes a sample,
+# the architect's answer to C3); a browser keeps floats (4).
+#
+# Eight families-worth of new sound; everything else his kit plays is today's twenty or hers
+# (sound_sets.toml). synth_check.py renders these into audio/A6/ and measures them.
+
+[[patch]]
+name = "slash_swing"          # a blade through the air: every sword stroke, the knife, the thrust pitched up
+level = 0.5
+parts = [
+  { source = "noise", attack = 5, hold = 15, decay = 110, gain = 1.0, filter = ["band", 700, 4000, 0.5] },
+  { source = "sine", freq = 2200, sweep_to = 1400, attack = 8, hold = 10, decay = 60, gain = 0.12 },
+  { source = "noise", attack = 2, hold = 6, decay = 30, gain = 0.25, filter = ["high", 3000, 3000, 0.8] },
+]
+
+[[patch]]
+name = "slash_hit"            # a blade into a body: a high bite, two steel partials, the thump of flesh
+level = 0.85
+parts = [
+  { source = "noise", attack = 0.5, hold = 4, decay = 30, gain = 0.9, filter = ["high", 2500, 2500, 0.8] },
+  { source = "sine", freq = 2200, attack = 0.5, hold = 2, decay = 120, gain = 0.18 },
+  { source = "sine", freq = 3400, attack = 0.5, hold = 1, decay = 90, gain = 0.12 },
+  { source = "sine", freq = 140, sweep_to = 90, attack = 1, hold = 6, decay = 60, gain = 0.7 },
+  { source = "noise", attack = 1, hold = 3, decay = 50, gain = 0.8, filter = ["low", 1800, 500, 0.8] },
+]
+
+[[patch]]
+name = "pierce_hit"           # a point into a body: a click and a short falling tock (the thrust, every bullet, later every arrow)
+level = 0.8
+parts = [
+  { source = "noise", attack = 0.3, hold = 1, decay = 4, gain = 1.0, filter = ["high", 1500, 1500, 0.7] },
+  { source = "sine", freq = 420, sweep_to = 260, attack = 0.5, hold = 3, decay = 45, gain = 0.8 },
+  { source = "noise", attack = 0.5, hold = 2, decay = 30, gain = 0.5, filter = ["band", 900, 400, 0.6] },
+  { source = "sine", freq = 120, sweep_to = 80, attack = 1, hold = 4, decay = 40, gain = 0.4 },
+]
+
+[[patch]]
+name = "shield_wood"          # a shield's planks struck: a hollow wooden knock (blocks, the bash's face)
+level = 0.8
+parts = [
+  { source = "triangle", freq = 180, sweep_to = 150, attack = 0.5, hold = 4, decay = 110, gain = 0.6 },
+  { source = "sine", freq = 410, sweep_to = 380, attack = 0.5, hold = 2, decay = 70, gain = 0.5 },
+  { source = "noise", attack = 0.5, hold = 3, decay = 40, gain = 1.0, filter = ["band", 900, 500, 0.4] },
+  { source = "noise", attack = 1, hold = 5, decay = 90, gain = 0.6, filter = ["low", 400, 300, 0.8] },
+]
+
+[[patch]]
+name = "shield_iron"          # a shield's boss and rim: a dull clank, lower and darker than the parry's clang
+level = 0.6
+parts = [
+  { source = "sine", freq = 920, attack = 0.5, hold = 2, decay = 140, gain = 0.5, filter = ["low", 3000, 1200, 1.0] },
+  { source = "sine", freq = 1475, attack = 0.5, hold = 1, decay = 110, gain = 0.35, filter = ["low", 3000, 1200, 1.0] },
+  { source = "sine", freq = 2290, attack = 0.5, hold = 1, decay = 70, gain = 0.25, filter = ["low", 3000, 1200, 1.0] },
+  { source = "noise", attack = 0.5, hold = 1, decay = 12, gain = 0.5, filter = ["high", 2500, 2500, 0.9] },
+]
+
+[[patch]]
+name = "gunshot"              # the musket: a crack, a falling boom, the powder's roar (the Carbine pitched up)
+level = 1.0
+parts = [
+  { source = "noise", attack = 0.3, hold = 2, decay = 25, gain = 1.4, filter = ["high", 1800, 1800, 0.9] },
+  { source = "noise", attack = 1, hold = 15, decay = 380, gain = 1.6, filter = ["low", 1200, 200, 0.7] },
+  { source = "sine", freq = 75, sweep_to = 38, attack = 1, hold = 10, decay = 300, gain = 0.8 },
+  { source = "noise", attack = 2, hold = 20, decay = 250, gain = 0.7, filter = ["band", 600, 250, 0.5] },
+]
+
+[[patch]]
+name = "ram"                  # a stroke of the ramrod: a scrape down the barrel, a tap and the iron's ring at the bottom
+level = 0.5
+parts = [
+  { source = "noise", attack = 30, hold = 40, decay = 60, gain = 0.6, filter = ["band", 2500, 1800, 0.6] },
+  { source = "noise", start = 125, attack = 0.3, hold = 1, decay = 8, gain = 1.0, filter = ["high", 2800, 2800, 0.8] },
+  { source = "sine", freq = 1300, sweep_to = 1100, start = 125, attack = 0.5, hold = 2, decay = 40, gain = 0.3 },
+]
+
+[[patch]]
+name = "crack"                # a glassy fracture: armour broken (Exposed lands); later any shell or crust that cracks
+level = 0.55
+parts = [
+  { source = "noise", attack = 0.3, hold = 1, decay = 8, gain = 1.0, filter = ["high", 3500, 3500, 0.6] },
+  { source = "sine", freq = 3150, attack = 0.3, hold = 1, decay = 60, gain = 0.4 },
+  { source = "sine", freq = 4470, attack = 0.3, hold = 1, decay = 45, gain = 0.3 },
+  { source = "sine", freq = 5800, attack = 0.3, hold = 0.5, decay = 30, gain = 0.2 },
+  { source = "sine", freq = 2400, sweep_to = 900, attack = 0.5, hold = 2, decay = 50, gain = 0.3 },
+]

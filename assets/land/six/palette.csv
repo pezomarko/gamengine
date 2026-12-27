@@ -17,7 +17,7 @@ bo_chalk,226,224,214,ground (new),"Sea Cliffs' and the cove's faces: every cell 
 bo_rock,138,134,128,ground (W5),"steeper than 40 deg elsewhere: the mountains, the masses, the gorge's faces and far wall, the notch",rock,no
 bo_snow,236,238,240,ground (W5),above 850 m,flat colour always,-
 bo_road,176,156,120,ground (W5),"a road's width, the lake path, the gates' pads outside the wall",earth_road (dirt meanwhile),"dirt yes; earth_road no"
-bo_verge,156,148,108,ground (W5),a road's shoulders,dirt,yes
+bo_verge,156,148,108,ground (W5),"a road's shoulders on the open grass and by the fields (elsewhere a shoulder wears the ground it crosses: params.toml [verge])",dirt,yes
 bo_yard,150,138,112,ground (W5),"the harbour, the Ferry House's pad, the salt yard, the Lighthouse's and the Beacon's pads",dirt / yard_sand,yes
 bo_paving,168,160,146,ground (W5),the quay's strip (14 m behind its wall),paving,yes
 bo_riverbed,96,90,72,ground (W5),"under water in every channel, the lake and the tarn, the pans",gravel,no

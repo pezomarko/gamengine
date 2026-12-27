@@ -258,7 +258,9 @@ respawn_s = 0
 
 # Monastery Valley's one boss (W6 4.3; package K11, 2026-12-27): the Captain at the Spring,
 # the encounter `spring`, alone. A row of existing parts; his health, might and stagger
-# threshold are what the valley's measure set (COMPANIONS.md 11).
+# threshold are what the valley's measure set for a newcomer with the squad the valley lends
+# (COMPANIONS.md 11, "The valley's fights": every body 7 or 8 of 8 in 76 to 206 s, nobody
+# alone; W6's 500, 1.0, 250 fell to every squad and to a lone body).
 
 [[creature]]
 key = "captain"
@@ -275,9 +277,9 @@ frame = "striker"
 # Fire softer.
 aspects = ["water"]
 attributes = { str = 16, agi = 8, con = 18, int = 8, spr = 12 }
-health = 500
-might = 1.0
-stagger_threshold = 250
+health = 1000
+might = 1.5
+stagger_threshold = 400
 primary = "mace"
 # He shoots whoever hangs back: a ranged primary in the second slot, as the sentinel's.
 secondary = "crossbow"

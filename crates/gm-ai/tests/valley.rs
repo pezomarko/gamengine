@@ -9,11 +9,12 @@
 //!
 //! `GM_LAND=DIR cargo test --release -p gm-ai --test valley -- --ignored --nocapture`, with
 //! `GM_FIGHTS` (default `orchard,ridge,spring,spring2`), `GM_BODIES`, `GM_SEEDS` (8),
-//! `GM_CAPTAIN=HEALTH,MIGHT,STAGGER` (the only numbers the measure may tune) and
+//! `GM_CAPTAIN=HEALTH,MIGHT,STAGGER` (the only numbers the measure may tune), `GM_KITS` (the
+//! bandages each newcomer carries, 3), `GM_SQUAD` (a lent squad beside each, none) and
 //! `GM_LEAVE=CREATURE[,CREATURE]` (a camp with a post of each fewer) and `GM_SWAP=FROM:TO`
 //! (a post of one creature held by another: the other leader): make-ups tried.
 //! Lines that begin with `F` are for a script: `F <fight> <who> <seed> <passed 0|1>
-//! <seconds of the fight> <deaths> <resets> <cleared after a death 0|1>`.
+//! <seconds of the fight> <deaths> <resets> <won after a reset 0|1>`.
 
 mod common;
 
@@ -28,6 +29,15 @@ use gm_land::LandWorld;
 
 /// The eight bodies a new character is one of.
 const BODIES: &str = "brute,veteran,soldier,huntress,sorceress,elder,whelp,thief";
+
+/// The bandages a bound newcomer carries (`GM_KITS`, default 3: the Hall fills a body's up to
+/// three; the Warden gives one more to each he pays).
+fn kits() -> u32 {
+    std::env::var("GM_KITS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(3)
+}
 
 /// The first build, read once.
 fn land() -> OnLand {
@@ -88,8 +98,10 @@ fn fight(on: OnLand, encounter: &str, leave: Option<&str>, swap: Option<&str>) -
     }
 }
 
-/// What one run came to: whether the fight was won with nobody of the party dead, the
-/// fight's seconds, the deaths and resets, and whether it was won only after a death.
+/// What one run came to: whether the fight was won at its first go (no reset: with a squad a
+/// companion may fall and the fight go on; alone a death is a reset), the fight's seconds
+/// (engaged to cleared), the party's deaths and the resets, and whether it was won only after a
+/// reset.
 struct Run {
     passed: bool,
     secs: Option<u32>,
@@ -102,6 +114,7 @@ fn run(
     fight: &Fight,
     encounter: &str,
     who: &[String],
+    squad: &[&str],
     seed: u64,
     captain: Option<(u16, f32, u16)>,
 ) -> Run {
@@ -122,7 +135,7 @@ fn run(
         spawn: fight.start,
         yaw: fight.yaw,
         posts: fight.posts.clone(),
-        squad: &[],
+        squad,
         commander: &who[0],
         fights: true,
         stands: false,
@@ -136,7 +149,7 @@ fn run(
         verbose: std::env::var("GM_VERBOSE").is_ok(),
         ally: who.get(1).map(|second| Ally {
             commander: second,
-            squad: &[],
+            squad,
             party: true,
             new: false,
         }),
@@ -145,14 +158,22 @@ fn run(
         late_ms: 0,
         land: Some(on),
         bound: true,
+        kits: kits(),
     });
     let secs = o.cleared_in(encounter);
     Run {
-        passed: secs.is_some() && o.party_deaths == 0,
+        passed: secs.is_some() && o.resets == 0,
         secs,
         deaths: o.party_deaths,
         resets: o.resets,
-        late: secs.is_some() && o.party_deaths > 0,
+        late: secs.is_some() && o.resets > 0,
+    }
+}
+
+fn range(v: &[u32]) -> String {
+    match (v.iter().min(), v.iter().max()) {
+        (Some(lo), Some(hi)) => format!("{lo} to {hi}"),
+        _ => "-".into(),
     }
 }
 
@@ -180,6 +201,10 @@ fn the_valley_s_three_fights_for_a_bound_newcomer() {
             n[2].parse().unwrap(),
         )
     });
+    // `GM_SQUAD=ironclad,mender,frostweaver`: the squad the Dungeon lends (its zone's
+    // `--recruits`, the journey's measure's), beside each newcomer; none by default.
+    let squad = std::env::var("GM_SQUAD").unwrap_or_default();
+    let squad: Vec<&str> = squad.split(',').filter(|k| !k.is_empty()).collect();
     let leave = std::env::var("GM_LEAVE").ok();
     let swap = std::env::var("GM_SWAP").ok();
     let mut table = Vec::new();
@@ -197,7 +222,7 @@ fn the_valley_s_three_fights_for_a_bound_newcomer() {
             }
             let (mut passed, mut late, mut times) = (0, 0, Vec::new());
             for seed in 1..=seeds {
-                let r = run(&f, encounter, &who, seed, captain);
+                let r = run(&f, encounter, &who, &squad, seed, captain);
                 println!(
                     "F {name} {} {seed} {} {} {} {} {}",
                     who.join("+").replace("body:", ""),
@@ -214,9 +239,10 @@ fn the_valley_s_three_fights_for_a_bound_newcomer() {
                 late += r.late as u32;
             }
             let line = format!(
-                "{name} {}: passed {passed} of {seeds}, median {} s, won after a death {late}",
+                "{name} {}: passed {passed} of {seeds}, median {} s ({}), won after a reset {late}",
                 who.join("+").replace("body:", ""),
-                median(times).map_or("-".into(), |s| s.to_string())
+                median(times.clone()).map_or("-".into(), |s| s.to_string()),
+                range(&times)
             );
             println!("{line}");
             table.push(line);

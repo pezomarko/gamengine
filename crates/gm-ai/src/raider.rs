@@ -43,6 +43,10 @@ const HURT: u16 = 800;
 /// comes back with that much.
 const HURT_SELF: f32 = 0.45;
 const WELL: f32 = 0.8;
+/// One that stays in its fights (`Raider::stays`) drinks from the first cell of its item bar (a
+/// bandage) under this much of its health, a press every `DRINK_MS`.
+const DRINK: f32 = 0.5;
+const DRINK_MS: u32 = 600;
 /// After a post falls the leader sits, and its squad with it (SKILLS.md 2): until the
 /// wounds it is shown have closed and its own MP is back, no sooner than `REST_MIN_MS` (a
 /// caster's MP comes back slower than health, and the leader is not shown it) and no later
@@ -263,7 +267,9 @@ pub struct Raider {
     /// friend who is in the line, and a player's hands do not (B-48).
     pub careless: bool,
     /// It stays in the fight however hurt (`HURT_SELF` is not for it): one without a squad,
-    /// whose leaving only resets the fight to whole (the valley's fights, W6 4.8).
+    /// whose leaving only resets the fight to whole (the valley's fights, W6 4.8). It drinks
+    /// what the first cell of its item bar holds when it is hurt (`DRINK`): a bound newcomer's
+    /// bandages; with nothing there the press does nothing.
     pub stays: bool,
     /// One that gives no orders: how long it does nothing once a post's creatures can see
     /// it (a newcomer who reads, turns and looks for the key), in milliseconds.
@@ -830,7 +836,7 @@ impl Raider {
                     if let Some(ally) = self.patient(s, &squad_bodies) {
                         return (self.fighter.mend(s, &ally, &hostile), None);
                     }
-                    let input = self.fighter.fight(
+                    let mut input = self.fighter.fight(
                         s,
                         &Engage {
                             lane: None,
@@ -844,6 +850,14 @@ impl Raider {
                             hostile: &hostile,
                         },
                     );
+                    // `USE` is a press: two ticks down, then up (as `Manner::Sips`).
+                    if self.stays
+                        && s.health_frac() < DRINK
+                        && s.tick % s.ticks(DRINK_MS).max(1) < 2
+                    {
+                        input.buttons |= buttons::USE;
+                        input.use_slot = 1;
+                    }
                     return (input, None);
                 }
                 if self.stands {
