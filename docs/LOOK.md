@@ -2122,6 +2122,43 @@ beyond 256, `lasts` not over 0 or over 30 s, more than 64 copies, a step that is
 nor 15); a ramp with no span in a beat that has no time of its own; a moment without `lasts`, a
 lasting beat with one; a `like` that comes back to itself; a verb without its recipe.
 
+### 13.16 A fire by day (2026-12-27, G21)
+
+The valley's audit found that "by day no flame reads" and that a campfire from the road at 30 m
+was "a few logs in the grass". Those pictures were headless frames, and a headless frame drew no
+fire at all (HANDOVER 1.7). What the windowed client drew was seven orange glints of 4 to 6 cm
+(a campfire's, 12 to 20 cm across for its `gm_flame` of 1.6) at an alpha of 0.55, and its embers,
+all within 50 m and nothing past it: a speck by day at 30 m, and nothing from 150 m.
+
+What holds (`fx/fire.rs`; `App::fires` gathers the beds as before and the headless frame now
+draws the same fires):
+- **A flame of its own shape** over every `gm_flame`, and over a campfire's bed that has none
+  on it: five orange tongues and a pale heart of two, each a kite facing the eye, widest a
+  third of the way up, solid at its foot, soft at its sides and gone at its tip, licking and
+  swaying by the clock. Its height is by what burns: 10.5 s x min(s, 2) units for a fire of
+  size s, a candle's 8 cm, a torch's 33 cm, a brazier's 65 cm, a campfire's 84 cm, a beacon's
+  1.3 m.
+- **A thread of smoke** that rises at about a metre a second, leans with a light wind, grows
+  and thins as it goes: a candle's 0.9 m and faint, a torch's 3.8 m, a campfire's 9.6 m, a
+  beacon's 15 m, pale grey to near white, the puffs round and soft. Past 50 m its puffs are up
+  to half again as wide, so that a thread is not lost under a pixel. A forge's flame has none
+  (its smoke goes up the chimney). By day it is what the eye finds first: from the quarry road
+  at 150 m the campfire's flame is a few pixels and its smoke a white thread over the grass.
+- **How far:** a candle's fire is drawn to 44 m, a torch's to 125 m, a campfire's to 250 m, a
+  beacon's to 350 m (4000 s^1.5 units), fading out over the last quarter; the coals' glints and
+  the embers stay within 50 m.
+- **What it costs:** a campfire past 50 m is 134 triangles (14 of flame, 15 puffs of 8), 210
+  with its coals and embers near; all in the frame's one batch of effects, no draw call and no
+  texture of its own.
+- **By night** it cannot blow out to white: every colour is unlit and blended, and none is
+  white (the heart is 1.0, 0.86, 0.46). The valley has no night yet. The land's `light`
+  entities (250 at a campfire) are read by nothing on the land's ground, which is not baked; a
+  piece's lights are baked into its own lightmap only.
+
+Rejected: tongues as plain triangles (a crown of spikes on the Dungeon's braziers), smoke in the
+coals' grey at a third of its alpha (lost against the grey walls from 30 m), and a flame by the
+square of its size at 13.5 (a beacon's 1.7 m stood over the door's braziers like a bonfire).
+
 ## 14. The air of a map (2026-12-23, the start-phase campaign, WLD-1)
 
 Until now a map was drawn as its textures times its lightmap and nothing else: a sky that

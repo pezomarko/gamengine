@@ -4386,9 +4386,9 @@ impl App {
     }
 
     /// The fires of the map: in every forge (ITEMS.md 6.6), on every campfire (SKILLS.md
-    /// 5) and at every `gm_flame`, the coals' glow, flickering, and embers rising and dying
-    /// as they go; drawn every frame like the rest of the effects (LOOK.md 13.1: nothing
-    /// is kept).
+    /// 5) and at every `gm_flame`, drawn every frame like the rest of the effects (LOOK.md
+    /// 13.1: nothing is kept) by `fx::fire`: the coals' glow and embers, the flame and its
+    /// smoke (LOOK.md 13.16).
     pub(super) fn fires(&mut self, eye: Vec3) {
         let t = self.clock.started.elapsed().as_secs_f32();
         // A forge's bed of coals lies behind the mouth, a hand above the hearth's floor, as
@@ -4406,57 +4406,8 @@ impl App {
         // a third of a campfire's across, and a tongue where theirs are beds of coals.
         let flames = self.bsp.flames();
         let flames = flames.iter().map(|f| (f.origin, 0.0, f.size, 1.8 * f.size));
-        let beds: Vec<(Vec3, f32, f32, f32)> = forges.chain(camps).chain(flames).collect();
-        for (n, (bed, yaw, spread, tall)) in beds.into_iter().enumerate() {
-            // A fire smaller than a campfire has smaller glints and embers that rise less,
-            // by its size all the way down: a candle's flame (0.5) is a sixth of a
-            // campfire's (until 2026-12-26 nothing went under a third, and a candle's flame
-            // and its embers stood bigger than the candle, G4's report).
-            let small = (spread / 3.0).clamp(0.05, 1.0);
-            let facing = Vec3::new(yaw.cos(), yaw.sin(), 0.0);
-            let across = Vec3::new(-yaw.sin(), yaw.cos(), 0.0);
-            if (bed - eye).length() > 1600.0 {
-                continue;
-            }
-            let seed = n as f32 * 7.3;
-            for k in 0..7 {
-                let kf = k as f32;
-                let flicker = 0.6 + 0.4 * (t * (5.0 + kf * 0.7) + kf * 1.9 + seed).sin();
-                let at = bed
-                    + across * ((kf - 3.0) * spread)
-                    + facing * (((kf * 2.1 + seed).sin()) * spread * 1.3)
-                    + Vec3::Z * (tall * (3.0 - (kf - 3.0).abs()));
-                self.scene.fx.glint(
-                    at,
-                    (7.0 + 5.0 * flicker) * small,
-                    eye,
-                    [1.0, 0.55 + 0.25 * flicker, 0.12, 0.55 * flicker],
-                );
-            }
-            // Embers: each on its own loop up out of the mouth, drifting as it rises; a
-            // flame smaller than a torch's throws none.
-            for k in 0..if small < 0.3 { 0 } else { 6 } {
-                let kf = k as f32;
-                let phase = (t * 0.55 + kf * 0.17 + seed * 0.1).fract();
-                let rise = 70.0 * phase * small;
-                let sway = 6.0 * small * (t * 2.3 + kf * 2.7 + seed).sin();
-                let at = bed
-                    + across * ((kf - 2.5) * spread * 0.8 + sway)
-                    + facing * (spread + 14.0 * phase)
-                    + Vec3::Z * (6.0 + rise);
-                let life = (1.0 - phase).powi(2);
-                // A glow round a hotter middle, both fading to nothing at their edges.
-                // (Until 2026-12-25 a streak four units long and four across: a ribbon
-                // ends square, and a short wide one is a pale tile in the air, C-4.)
-                let r = (1.4 + 1.8 * life) * small.max(0.6);
-                for (r, ink) in [
-                    (r * 1.8, [1.0, 0.45, 0.08, 0.5 * life]),
-                    (r * 0.8, [1.0, 0.85, 0.45, 0.95 * life]),
-                ] {
-                    self.scene.fx.glint(at, r, eye, ink);
-                }
-            }
-        }
+        let beds: Vec<crate::fx::fire::Bed> = forges.chain(camps).chain(flames).collect();
+        crate::fx::fire::fires(&mut self.scene.fx, &beds, t, eye);
     }
 
     /// The own body's times of what it acts (MODELS.md 9.1): the running script's, as the

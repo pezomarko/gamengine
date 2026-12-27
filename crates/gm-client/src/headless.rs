@@ -186,6 +186,8 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         return crate::scene::bench::film(opts, set);
     }
 
+    // The map's fires, drawn every frame as the windowed client draws them (LOOK.md 13.16).
+    let fire_beds = crate::fx::fire::beds_of(&bsp);
     // Let the player settle on the floor, then sweep the camera like the windowed bench does.
     let mut sim = Sim::at(&bsp, opts.start);
     if let Some(land) = &land {
@@ -325,6 +327,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         crate::fx::blobs(ground, &avatars.shadows, camera, &mut renderer.fx);
         // The crowd's fight over them (`--crowd-fx`), and what the effects come to (LOOK.md 13.6).
         avatars.effects_made(n, &mut renderer.fx);
+        crate::fx::fire::fires(&mut renderer.fx, &fire_beds, time, camera);
         // A still picture is in its room's air at once (LOOK.md 14.7).
         renderer.air_at(camera, f32::INFINITY);
         let vp = view_proj(camera, cam_yaw, cam_pitch, w as f32 / h as f32);
