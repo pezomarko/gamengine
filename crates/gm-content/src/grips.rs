@@ -10,7 +10,8 @@ use std::path::Path;
 
 use glam::Vec3;
 use gm_core::sim::anim;
-use gm_model::grip::{CARRIED, GUARDED, Grip, Second, Shape, Stance};
+use gm_model::grip::{CARRIED, GUARDED, Grip, Palm, Second, Shape, Stance};
+use gm_model::stow::{Lay, Station};
 use serde::Deserialize;
 
 use crate::ContentError;
@@ -67,6 +68,71 @@ pub struct HoldRow {
     /// Where the weapon is held to guard and to parry: a stance in the same terms.
     #[serde(default)]
     pub guard: Option<StanceRow>,
+    /// How it lies when it is put away (LOOK.md 6.7).
+    #[serde(default)]
+    pub back: Option<BackRow>,
+    /// How the second hand holds what the hold's props are (`gm_model::grip::Second`).
+    #[serde(default)]
+    pub second: Option<SecondRow>,
+}
+
+/// How a thing lies on the back: its station, and its turns there.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BackRow {
+    #[serde(default)]
+    pub way: Laid,
+    /// From the upright, degrees.
+    #[serde(default)]
+    pub lean: Option<f32>,
+    /// About its own haft, degrees.
+    #[serde(default)]
+    pub roll: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Laid {
+    #[default]
+    Down,
+    Up,
+    Flat,
+}
+
+impl BackRow {
+    fn lay(self) -> Lay {
+        let (station, lean) = match self.way {
+            Laid::Down => (Station::Down, Lay::SLUNG.lean),
+            Laid::Up => (Station::Up, Lay::SLUNG.lean),
+            Laid::Flat => (Station::Flat, 0.0),
+        };
+        Lay {
+            station,
+            lean: self.lean.unwrap_or(lean),
+            roll: self.roll,
+        }
+    }
+}
+
+/// A hold's `second`: the second hand's way with a long haft.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SecondRow {
+    /// How far from the first hand it is carried, in breadths of the body's shoulders
+    /// (and no further than the prop's own `second`).
+    #[serde(default)]
+    pub apart: f32,
+    /// `"under"`: turned the other way than the first hand, its palm under the haft;
+    /// `"over"`: as the first hand; without: as the arm reaches nearest.
+    #[serde(default)]
+    pub palm: Option<String>,
+    /// The share of the spacing left when the hand has slid down to the first, in a blow.
+    #[serde(default = "whole")]
+    pub slide: f32,
+}
+
+fn whole() -> f32 {
+    1.0
 }
 
 /// A hold's stance: `at` the palm from the shoulder in arm lengths, `to` the haft's and
@@ -110,9 +176,9 @@ pub struct PropRow {
     /// The haft's radius there (the palm's without).
     #[serde(default)]
     pub radius2: Option<f32>,
-    /// Turned on the back beside the sheath's own lay, degrees about its X, then Y, then Z.
+    /// How it lies when it is put away, in place of its hold's.
     #[serde(default)]
-    pub back: Option<[f32; 3]>,
+    pub back: Option<BackRow>,
     /// Turned in the fist beside the hold's `turn` and `roll`, degrees.
     #[serde(default)]
     pub turn: f32,
@@ -249,12 +315,7 @@ impl Grips {
                 ));
             }
             let (palm, drop) = row.palm.map_or((0.0, 0.0), Reach::pair);
-            let back = row
-                .back
-                .unwrap_or_default()
-                .iter()
-                .all(|a| a.abs() <= 360.0);
-            let turns = row.roll.abs() <= 360.0 && row.turn.abs() <= 360.0 && back;
+            let turns = row.roll.abs() <= 360.0 && row.turn.abs() <= 360.0;
             if !(palm.abs() <= 64.0 && drop.abs() <= 16.0 && turns) {
                 problems.push(format!(
                     "{FILE}: {owner}: `palm` is within 64 units, `turn` and `roll` within a turn"
@@ -272,6 +333,15 @@ impl Grips {
                 }
             }
         }
+        let props = self.props.iter().map(|(k, r)| (k, r.back));
+        for (key, back) in props.chain(self.holds.iter().map(|(k, r)| (k, r.back))) {
+            let lay = back.map_or(Lay::SLUNG, BackRow::lay);
+            if !(0.0..=50.0).contains(&lay.lean) || lay.roll.abs() > 360.0 {
+                problems.push(format!(
+                    "{FILE}: {key}: on the back a thing leans 0 to 50 degrees and is rolled within a turn"
+                ));
+            }
+        }
         for (hold, row) in &self.holds {
             if !matches!(row.hand.as_deref(), None | Some("left") | Some("right")) {
                 problems.push(format!(
@@ -287,6 +357,18 @@ impl Grips {
                 ));
             }
             states(&row.two, &format!("hold {hold}"), &mut problems);
+            if let Some(second) = &row.second {
+                let palm = matches!(second.palm.as_deref(), None | Some("under" | "over"));
+                let sane = (0.0..=3.0).contains(&second.apart)
+                    && second.slide > 0.05
+                    && second.slide <= 1.0;
+                if !palm || !sane {
+                    problems.push(format!(
+                        "{FILE}: hold {hold}: `second` has `apart` within 3 breadths of the \
+                         shoulders, `palm` \"under\" or \"over\", `slide` within 0.05 to 1"
+                    ));
+                }
+            }
             for s in [&row.stance, &row.guard].into_iter().flatten() {
                 let unit =
                     |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
@@ -313,11 +395,24 @@ impl Grips {
         let mut unused = Vec::new();
         let second = row.second.map(|reach| {
             let (at, off) = reach.pair();
-            Second {
+            let fixed = Second::fixed(
                 at,
                 off,
-                radius: row.radius2.unwrap_or(row.radius),
-                states: states(&hold.two, "", &mut unused),
+                row.radius2.unwrap_or(row.radius),
+                states(&hold.two, "", &mut unused),
+            );
+            match &hold.second {
+                Some(way) => Second {
+                    apart: way.apart,
+                    palm: match way.palm.as_deref() {
+                        Some("under") => Palm::Under,
+                        Some("over") => Palm::Over,
+                        _ => Palm::Nearest,
+                    },
+                    slide: way.slide,
+                    ..fixed
+                },
+                None => fixed,
             }
         });
         let mut stance = |row: &Option<StanceRow>, held: u32| {
@@ -348,7 +443,7 @@ impl Grips {
             second,
             stance,
             guard,
-            back: row.back.map_or(Vec3::ZERO, Vec3::from),
+            back: (row.back.or(hold.back)).map_or(Lay::SLUNG, BackRow::lay),
         })
     }
 }

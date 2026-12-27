@@ -484,6 +484,20 @@ After a zone, the list is asked for again every second until no character is lis
 being in one (the zone's last save), behind the screen: buttons stay on meanwhile, the one
 that was shown stays shown, and a click on Play is made as soon as the list has come.
 
+**Where to begin (2026-12-27, HUB.md 3.12; the screen `begin`).** Play, and Begin on a new
+character, ask the hub for its zones before the way in. Where more than one zone that is open
+to all plays the map of the journey's first stage (the valley on the land beside today's Town),
+a card on wood asks "Where do you begin?": a row a place, its name on a button (`begin.place.N`)
+and its line of the words table under it (`place.<zone>`), in the hub's order, and Back
+(`begin.back`, Escape) to the characters. The place the character was last in has the keyboard
+(one that has been nowhere: the first); the arrows go from one to the next, Enter and a click
+begin there, and the entry names that zone. With one such place, with a hub that does not
+answer the list, on a command line that names the character, and for a character last seen in
+a zone that is none of them (a dungeon it lost its line in) no card is shown and the entry
+names no zone, as before. In the game a zone goes by its map's name wherever the journey's
+tables are read (a stage's `zone`), so the journey reads the same in both places; the Travel
+card and the menu's bar know the zone by its id.
+
 Rejected (2026-12-24): the selector's panels of 2026-10-09 (`STR 17  blows x1.28`, the
 kit's rows with `a swing of 72 u`, the ribbon `striker  |  water  |  action mode`): the
 review's top finding was that the first screens speak the engine's language (UX-01, CA-18).

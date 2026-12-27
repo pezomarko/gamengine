@@ -3015,6 +3015,13 @@ in_hands = "In hand: {a} and {b}."
 empty_handed = "Empty-handed."
 journey = "The journey"
 
+# where a character begins, asked after Play when the hub runs more than one place to begin
+# in: the valley on the land beside today's Town (front/begin.rs; CLIENT.md 4.2, HUB.md 3.12).
+# The rows are the places' own names and lines (place.<zone>).
+[ui.begin]
+title = "Where do you begin?"
+back = "Back"
+
 # ---------- creation, step 1: who are you? (front.rs:900-976; showcase.rs:118-160, 345-490) ----------
 [ui.create_body]
 title = "Who are you?"

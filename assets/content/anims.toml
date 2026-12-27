@@ -1094,10 +1094,16 @@ state = "blow"
 hold = "staff"
 clip = "slash"
 
-# A two-handed swinger: the greataxe, the greatsword, the claymore, the warhammer, the scythe.
+# A two-handed swinger: the greatsword and the claymore; and what has a long haft and a
+# heavy head: the greataxe, the warhammer, the scythe, the maul.
 [[play]]
 state = "blow"
 hold = "heavy"
+clip = "smash_two"
+
+[[play]]
+state = "blow"
+hold = "hafted"
 clip = "smash_two"
 
 [[play]]
@@ -1326,6 +1332,18 @@ legs = "idle"
 
 [[play]]
 state = "guard"
+hold = "hafted"
+clip = "block_two"
+legs = "idle"
+
+[[play]]
+state = "parry"
+hold = "hafted"
+clip = "block_two"
+legs = "idle"
+
+[[play]]
+state = "guard"
 hold = "staff"
 clip = "block_two"
 legs = "idle"
@@ -1478,7 +1496,8 @@ clip = "ward"
 [holds]
 blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]
 dagger = ["dagger"]
-heavy = ["greatsword", "claymore", "greataxe", "warhammer", "scythe", "maul"]
+heavy = ["greatsword", "claymore"]
+hafted = ["greataxe", "warhammer", "scythe", "maul"]
 spear = ["spear"]
 staff = ["staff", "thorn_staff"]
 wand = ["wand"]

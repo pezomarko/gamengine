@@ -27,13 +27,29 @@ use gm_model::manifest::{AvatarEntry, Manifest};
 use gm_model::raster::ModelSoup;
 use gm_model::rest::{self, Fit, Ground, Rest};
 use gm_model::rig::{self, BONES, bone};
-use gm_model::{Model, Pose, pose, skin_matrices};
+use gm_model::stow::{Back, Outline};
+use gm_model::{Model, Pose, skin_matrices};
 
 /// The client's frame.
 const DT: f32 = 1.0 / 60.0;
 /// A run and a walk, units a second.
 const RUN: f32 = 290.0;
 const WALK: f32 = 60.0;
+
+/// With this in the environment, the rows of `grips.toml` are read as they are now and laid
+/// over the bundle's (a stance, a second hand's point and way: not a prop's fit, nor which
+/// props a hold has): a number is tuned and counted without a build.
+const LIVE: &str = "GM_GRIPS_LIVE";
+
+/// The table's rows as the sources have them, in the place of the bundle's.
+fn live(set: &mut ClipSet, content: &Path) -> Result<()> {
+    let table = gm_content::grips::Grips::load(content)?;
+    for ((key, _), grip) in set.holds.iter().zip(&mut set.grips) {
+        let row = table.grip(key);
+        *grip = row.with_context(|| format!("grips.toml has no row for `{key}`"))?;
+    }
+    Ok(())
+}
 
 /// What is asked of `content grips`.
 pub struct Asked<'a> {
@@ -48,6 +64,8 @@ pub struct Asked<'a> {
     pub close: bool,
     /// On the back (LOOK.md 6.7), standing and running, in place of the stances in the hand.
     pub back: bool,
+    /// At rest on the ground (LOOK.md 13.15) from its four sides, and the way down to it.
+    pub rest: bool,
     /// `counts.tsv` alone.
     pub count_only: bool,
 }
@@ -61,6 +79,7 @@ struct Body {
     fit: Fit,
     hands: Hands,
     hull: Hull,
+    back: Back,
     closed: Mutex<hand::Solved>,
     solid: count::Solid,
 }
@@ -68,6 +87,7 @@ struct Body {
 struct Prop {
     model: Model,
     soup: ModelSoup,
+    outline: Outline,
     reach: (Vec3, Vec3),
     haft: count::Haft,
     points: Vec<Vec3>,
@@ -118,6 +138,9 @@ struct Stance {
     shots: Vec<(String, f32)>,
 }
 
+/// The hands of a body on the ground, and which of them has let go of what it put away.
+type OnGround = ([HandShape; 2], [bool; 2]);
+
 /// One drawn frame.
 struct Frame {
     skin: [Mat4; BONES],
@@ -125,6 +148,8 @@ struct Frame {
     left: Mat4,
     /// The right hand's prop is on the back.
     back: bool,
+    /// The body is on the ground, or on its way there or up.
+    laid: bool,
 }
 
 fn load(built: &Path, file: &str) -> Result<Model> {
@@ -137,7 +162,10 @@ impl World {
     fn load(asked: &Asked<'_>) -> Result<World> {
         let manifest = Manifest::decode(&std::fs::read(asked.built.join("manifest.gmc"))?)?;
         let clips = manifest.clips.as_ref().context("the bundle has no clips")?;
-        let set = ClipSet::decode(&std::fs::read(asked.built.join(&clips.file))?)?;
+        let mut set = ClipSet::decode(&std::fs::read(asked.built.join(&clips.file))?)?;
+        if std::env::var_os(LIVE).is_some() {
+            live(&mut set, asked.content)?;
+        }
         let pack = gm_content::load_dir(asked.content, TickRate::COMBAT)?;
         let looks = Looks::load_dir(asked.content)?;
         let bodies: Vec<String> = if asked.bodies.is_empty() {
@@ -322,11 +350,6 @@ impl World {
                     &quiet
                 };
                 let laid = rest.drawn(beat.state);
-                // (On the ground the hands are the resting pose's.)
-                let motion = &Motion {
-                    held: motion.held.filter(|_| !laid),
-                    ..*motion
-                };
                 let state = if laid {
                     Rest::under(beat.state)
                 } else {
@@ -336,73 +359,102 @@ impl World {
                 let hips = body.pivots[bone::HIPS].z;
                 let mut p =
                     animator.advance_motion(state, false, DT, moved, 0.0, hips, 0.0, motion);
+                let under = p;
                 if laid {
                     rest.lay(beat.state, DT, &mut p, |u, t| {
-                        (body.fit).resting(u, t, 0.0, weapon.on_arm(), &Ground::LEVEL)
+                        (body.fit).resting(u, t, 0.0, false, &Ground::LEVEL)
                     });
                 }
-                let sits = laid && rest.down();
-                let second = motion.held.is_some() && animator.second_on();
-                self.frame(body, weapon, &p, (stance.sheathed, sits, second))
+                let second = motion.held.is_some() && !laid && animator.second_on();
+                let stowed = (stance.sheathed || laid)
+                    .then(|| self.stowed(body, weapon, (&rest, &under), &mut p, stance.sheathed));
+                let station = |k: &String| self.grip(k).unwrap_or_default().back.station;
+                let free = |k: Option<&String>| laid && k.is_none_or(|k| rest.freed(station(k)));
+                let free = [free(Some(&weapon.right)), free(weapon.off.as_ref())];
+                let down = laid.then(|| (rest.hands(), free));
+                self.frame(body, weapon, &p, (stance.sheathed, down, second), stowed)
             })
             .collect()
     }
 
+    /// Where the props lie that are put away, or on their way there, the hands with them.
+    fn stowed(
+        &self,
+        body: &Body,
+        weapon: &Weapon,
+        (rest, under): (&Rest, &Pose),
+        p: &mut Pose,
+        sheathed: bool,
+    ) -> [Mat4; 2] {
+        let held = |key: &String, off: bool| rest::Held {
+            grip: self.grip(key).unwrap_or_default(),
+            outline: &self.props[key].outline,
+            off,
+            in_hand: !sheathed || off,
+        };
+        let held = [
+            Some(held(&weapon.right, false)),
+            weapon.off.as_ref().map(|k| held(k, true)),
+        ];
+        rest.put_away(p, under, (&body.rig(), &[&body.back]), &Ground::LEVEL, held)
+    }
+
     /// Where the props of a posed body are drawn: the client's own attaches. `second`: the
-    /// second hand is on a two-hander's haft (the player says so).
+    /// second hand is on a two-hander's haft (the player says so); `down`: the hands of a body
+    /// that is on the ground, and which of them has let go; `stowed`: where what is put
+    /// away lies.
     fn frame(
         &self,
         body: &Body,
         weapon: &Weapon,
         p: &Pose,
-        (sheathed, sits, second): (bool, bool, bool),
+        (sheathed, down, second): (bool, Option<OnGround>, bool),
+        stowed: Option<[Mat4; 2]>,
     ) -> Frame {
         // (The hands closed as the client closes them: MODELS.md 9.2. Round what they hold,
         // at its row's radius; a bow is the left hand's.)
-        let on_back = sheathed || sits;
-        let empty = if sits {
-            HandShape::Open
-        } else {
-            HandShape::Relaxed
-        };
+        let on_back = sheathed || down.is_some_and(|(_, free)| free[0]);
         let grip = self.grip(&weapon.right);
         let round = |radius: f32| HandShape::Round { radius };
-        let main = match on_back {
-            true => empty,
-            false => round(grip.map_or(HAFT, |g| g.radius)),
-        };
+        let main = round(grip.map_or(HAFT, |g| g.radius));
         let other = match grip.and_then(|g| g.second) {
             _ if weapon.on_arm() => round(HAFT),
-            Some(point) if second && !on_back => round(point.radius),
-            _ => empty,
+            Some(point) if second => round(point.radius),
+            _ => HandShape::Relaxed,
         };
-        let shapes = match grip.is_some_and(|g| g.left) {
-            true => [other, main],
-            false => [main, other],
-        };
+        let left = grip.is_some_and(|g| g.left);
+        let mut shapes = if left { [other, main] } else { [main, other] };
+        if sheathed {
+            shapes[usize::from(left)] = HandShape::Relaxed;
+        }
+        // (On the ground a hand that has let go is the resting pose's.)
+        if let Some((resting, free)) = down {
+            let free = if left { [true, free[0]] } else { free };
+            for ((shape, resting), free) in shapes.iter_mut().zip(resting).zip(free) {
+                if free {
+                    *shape = resting;
+                }
+            }
+        }
         let mut closed = body.closed.lock().expect("the hands");
         let p = hand::shaped_with(&mut closed, &body.hands, shapes, *p);
         drop(closed);
         let skin = skin_matrices(&body.pivots, body.model.bone_mask, &p);
         let rig = body.rig();
-        let right = if sits {
-            let reach = self.props[&weapon.right].reach;
-            rest::attach_back(&body.pivots, &skin, reach, false, &Ground::LEVEL)
-        } else if sheathed {
-            pose::prop_attach_back(&body.pivots, &skin)
-        } else {
-            let grip = grip.unwrap_or_default();
-            grip.attach(grip.hand(false), &rig, &skin)
-        };
-        // (On the back a prop has its own turn beside the sheath's lay, LOOK.md 6.7.)
-        let turned = grip.filter(|_| on_back);
-        let right = right * turned.map_or(Mat4::IDENTITY, |g| g.on_back());
         let off = weapon.off.as_ref().and_then(|k| self.grip(k));
+        let [right, left] = stowed.unwrap_or_else(|| {
+            let grip = grip.unwrap_or_default();
+            [
+                grip.attach(grip.hand(false), &rig, &skin),
+                off.unwrap_or_default().attach(true, &rig, &skin),
+            ]
+        });
         Frame {
-            left: off.unwrap_or_default().attach(true, &rig, &skin),
+            left,
             right,
             skin,
             back: on_back,
+            laid: stowed.is_some(),
         }
     }
 
@@ -453,6 +505,17 @@ impl World {
             vec![beat(anim::IDLE, 0.3, 0.0), beat(anim::SIT, 2.0, 0.0)],
             0.3,
             shot("rest", 2.0),
+        ));
+        all.push(plain(
+            "rise",
+            vec![
+                beat(anim::IDLE, 0.3, 0.0),
+                beat(anim::SIT, 1.0, 0.0),
+                beat(anim::RISE, rest::UP_SECS, 0.0),
+                beat(anim::IDLE, 0.3, 0.0),
+            ],
+            1.3,
+            vec![],
         ));
         all.push(plain("walk", vec![beat(anim::RUN, 2.0, WALK)], 0.6, vec![]));
         if let Some((key, ability)) = weapon.acts.first() {
@@ -604,6 +667,7 @@ impl Body {
             closed: Mutex::default(),
             solid: count::Solid::new(&soup, &pivots),
             hull: Hull::of_model(&model),
+            back: Back::of_model(&model),
             soup,
             pivots,
             model,
@@ -632,6 +696,7 @@ impl Prop {
         Prop {
             haft: count::Haft::new(&points),
             points,
+            outline: Outline::of_model(&model),
             reach,
             soup,
             model,
@@ -675,7 +740,7 @@ pub fn run(asked: &Asked<'_>) -> Result<()> {
     if asked.count_only {
         return Ok(());
     }
-    let sheets = draw::sheets(&world, asked.close, asked.back);
+    let sheets = draw::sheets(&world, draw::Shows::of(asked));
     let written = each(&sheets, |sheet| {
         let (name, rgba) = draw::sheet(&world, sheet);
         let png = gm_ingest::write::png(draw::WIDTH as u32, draw::HEIGHT as u32, &rgba);
@@ -709,41 +774,40 @@ mod tests {
     /// prop, a stance a hold, the second hand solved on each body and the haft seated on the palm
     /// (LOOK.md 6.3): over all weapons 10,032 frames in the head became 1,015, 26,442 in the
     /// trunk 6,032, and 26,752 with the left hand off 509. Against that before set these are
-    /// HIGHER, and are named so that nobody takes it for the rule: mace in the trunk 466 to 543,
-    /// hammer in the trunk 420 to 433, practice_sword in the trunk 6 to 11, crossbow in the trunk
-    /// 0 to 125, musket in the trunk 0 to 6, pistol in the trunk 0 to 5, greatsword in the head
-    /// 10 to 112, claymore in the head 0 to 59, claymore in the trunk 103 to 219, warhammer in
-    /// the head 1 to 11, warhammer in the trunk 37 to 65, scythe in the head 0 to 15, scythe in
-    /// the trunk 45 to 49. Both hands are on a great weapon through its whole blow now, which
-    /// draws it nearer in the wind-up, and its blade is in the head or the trunk for a few frames
-    /// more than it was in one hand; a body sitting down holds what it holds low until it is on
-    /// its back, through its lap for some frames; and a crossbow on a seated back lies as its new
-    /// model's box lays it.)
+    /// HIGHER, and are named so that nobody takes it for the rule: greatsword in the head 10 to
+    /// 102, claymore in the head 0 to 59 and in the trunk 103 to 212, warhammer in the head 1 to
+    /// 11 and in the trunk 37 to 44, scythe in the head 0 to 15, maul in the head 17 to 28. Both
+    /// hands are on a great weapon through its whole blow now, which draws it nearer in the
+    /// wind-up, and its blade is in the head or the trunk for a few frames more than it was in one
+    /// hand; the blow is a clip written for one hand, which the weapon's own path is to take the
+    /// place of. What has a long haft is carried in a mixed grip, the hands apart (EQUIPMENT.md
+    /// 3). What is put away, or on its way there or back, is in nobody since `gm_model::stow`
+    /// (LOOK.md 6.7): `nothing_put_away_is_in_the_ground_the_head_or_the_trunk`.)
     const CEILINGS: &[(&str, [usize; 4])] = &[
         ("sword", [71, 83, 0, 0]),
-        ("katana", [45, 36, 0, 0]),
-        ("axe", [115, 609, 0, 0]),
-        ("mace", [0, 543, 0, 0]),
-        ("hammer", [0, 433, 0, 0]),
-        ("practice_sword", [0, 11, 0, 0]),
-        ("bow", [0, 216, 0, 0]),
-        ("dagger", [26, 10, 0, 0]),
+        ("katana", [45, 23, 0, 0]),
+        ("axe", [115, 87, 0, 0]),
+        ("mace", [0, 0, 0, 0]),
+        ("hammer", [0, 0, 0, 0]),
+        ("practice_sword", [0, 0, 0, 0]),
+        ("bow", [0, 0, 0, 0]),
+        ("dagger", [26, 0, 0, 0]),
         ("focus", [0, 0, 0, 0]),
-        ("crossbow", [149, 125, 0, 0]),
-        ("musket", [0, 6, 0, 0]),
-        ("pistol", [0, 5, 0, 0]),
-        ("greatsword", [112, 1161, 0, 0]),
-        ("claymore", [59, 219, 0, 0]),
-        ("greataxe", [380, 862, 0, 0]),
-        ("warhammer", [11, 65, 0, 0]),
-        ("scythe", [15, 49, 0, 0]),
-        ("maul", [19, 578, 0, 0]),
-        ("shield", [0, 2, 0, 0]),
-        ("buckler", [0, 207, 0, 0]),
-        ("tower_shield", [10, 579, 0, 0]),
-        ("spear", [0, 2, 0, 0]),
-        ("staff", [3, 198, 0, 472]),
-        ("thorn_staff", [0, 33, 0, 37]),
+        ("crossbow", [0, 0, 0, 0]),
+        ("musket", [0, 0, 0, 0]),
+        ("pistol", [0, 0, 0, 0]),
+        ("greatsword", [102, 439, 0, 0]),
+        ("claymore", [59, 212, 0, 0]),
+        ("greataxe", [130, 31, 0, 0]),
+        ("warhammer", [11, 44, 0, 0]),
+        ("scythe", [15, 35, 0, 0]),
+        ("maul", [28, 104, 0, 0]),
+        ("shield", [0, 0, 0, 0]),
+        ("buckler", [0, 2, 0, 0]),
+        ("tower_shield", [10, 227, 0, 0]),
+        ("spear", [0, 0, 0, 0]),
+        ("staff", [0, 0, 0, 465]),
+        ("thorn_staff", [0, 0, 0, 32]),
         ("wand", [0, 0, 0, 0]),
     ];
     /// Frames a number may be over by: another machine's rounding.
@@ -759,6 +823,7 @@ mod tests {
             bodies: &[],
             close: false,
             back: false,
+            rest: false,
             count_only: true,
         })
         .expect("the bundle")
@@ -789,12 +854,49 @@ mod tests {
         assert!(over.is_empty(), "{}\n{all}", over.join("\n"));
     }
 
+    /// LOOK.md 6.7: on every body of the bundle that has arms, whatever it puts away, standing,
+    /// running, on its way to the ground, there and up again.
+    #[test]
+    fn nothing_put_away_is_in_the_ground_the_head_or_the_trunk() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let built = root.join("built/content");
+        let manifest = std::fs::read(built.join("manifest.gmc")).expect("the bundle");
+        let manifest = Manifest::decode(&manifest).expect("the bundle");
+        // (The dummy of the practice ground has none that hold.)
+        let looks = manifest.avatars.iter().filter(|a| a.key != "dummy");
+        let world = World::load(&Asked {
+            content: &root.join("content"),
+            built: &built,
+            out: Path::new(""),
+            weapons: &[],
+            bodies: &looks.map(|a| a.key.clone()).collect::<Vec<String>>(),
+            close: false,
+            back: false,
+            rest: false,
+            count_only: true,
+        })
+        .expect("the bundle");
+        assert!(world.bodies.len() >= 24, "{} bodies", world.bodies.len());
+        let away = |s: &Stance| s.sheathed || s.name == "rest" || s.name == "rise";
+        let rows = count::of(&world, away);
+        assert!(rows.len() > 24 * 25 * 2);
+        let wrong = |r: &&count::Row| r.head + r.trunk + r.ground > 0;
+        let wrong: Vec<String> = (rows.iter().filter(wrong))
+            .map(|r| {
+                let (body, weapon, stance) = (&r.body, &r.weapon, &r.stance);
+                let n = (r.head, r.trunk, r.ground);
+                format!("{body}, {weapon}, {stance}: {n:?} frames in head, trunk, ground")
+            })
+            .collect();
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
     #[test]
     fn a_blade_through_the_head_is_counted_and_one_before_it_is_not() {
         let world = official(&["sword".into(), "greataxe".into()]);
         let weapon = &world.weapons[0];
         for body in &world.bodies {
-            let mut frame = world.frame(body, weapon, &Pose::REST, (false, false, false));
+            let mut frame = world.frame(body, weapon, &Pose::REST, (false, None, false), None);
             let head = body.pivots[bone::HEAD] + Vec3::Z * 4.0;
             let judged = |frame: &Frame| count::judge(&world, body, weapon, true, frame);
             // The blade level and across, its middle in the head; and as far as an arm before.

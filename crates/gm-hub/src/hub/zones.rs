@@ -399,6 +399,9 @@ pub(super) async fn handoff(
     if to_zone == zone {
         return Err(HubError::Invalid(w(W::SaidTravelSameText).into()));
     }
+    // Where two zones play the map asked for, the traveller's home is the one meant.
+    let home = hub.db.character(character).await?.and_then(|r| r.home_zone);
+    let to_zone = hub.homeward(&zone, &to_zone, home.as_deref());
     // (The zone says whether its traveller is a browser.)
     hub.zone_open(&to_zone, web, character).await?;
     hub.gate(&to_zone, character).await?;
@@ -406,6 +409,7 @@ pub(super) async fn handoff(
     hub.db
         .begin_handoff(character, &zone, &to_zone, &state)
         .await?;
+    hub.at_home_in(character, &to_zone).await;
     let row = hub
         .db
         .character(character)
