@@ -26,6 +26,7 @@ mod snapshot;
 mod social;
 mod step;
 mod travel;
+mod water;
 pub mod words;
 use words::{W, w};
 
@@ -794,9 +795,10 @@ fn character_state(
     id: EntityId,
     slot: &HubSlot,
     fell_rest: &HashMap<EntityId, (Vec3, f32)>,
+    wading: &water::Wading,
 ) -> Option<CharacterState> {
     let p = zone.player(id)?;
-    let (position, yaw) = rest::saved_place(p, fell_rest);
+    let (position, yaw) = rest::saved_place(p, fell_rest, wading);
     // The build the character chose (MATRIX.md 9.1): in a team zone one it asked for is
     // worn at the next respawn, and is what it wears when it next enters anywhere.
     let build = p

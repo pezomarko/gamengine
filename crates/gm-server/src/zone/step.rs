@@ -28,6 +28,7 @@ impl Run {
         self.practice_bounds();
         self.expire_hires();
         self.lend_by_place();
+        self.deep_water();
         self.refresh_lag();
         self.phases.events += t_events.elapsed();
         self.simulate();
@@ -187,7 +188,7 @@ impl Run {
                 if slot.ghost_since.is_none()
                     && now.duration_since(slot.last_save) >= SAVE_EVERY
                     && let Some(state) =
-                        character_state(&self.zone, link, id, slot, &self.fell_rest)
+                        character_state(&self.zone, link, id, slot, &self.fell_rest, &self.wading)
                 {
                     slot.last_save = now;
                     let link = link.clone();
@@ -224,7 +225,7 @@ impl Run {
                 );
                 if let Some(slot) = slot
                     && let Some(state) =
-                        character_state(&self.zone, link, id, &slot, &self.fell_rest)
+                        character_state(&self.zone, link, id, &slot, &self.fell_rest, &self.wading)
                 {
                     let (link, tx) = (link.clone(), self.event_tx.clone());
                     let character = slot.character;
