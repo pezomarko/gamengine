@@ -811,6 +811,28 @@ musket's the same.) A long gun in one hand is a compromise until a two-handed ho
 `gm-tools content look KEY --out x.png` draws the mannequin holding a prop in nine stances
 from the front and from its right: the fitting room on paper (CONTENT.md 9).
 
+**The grip sheet and its count** (2026-12-27; the director: weapons "not grabbed by hand and
+moving through head when running and such"). `gm-tools content grips --out DIR` draws every
+weapon in the hands of every body of `bodies.toml`: idle, guard, the wind-up, the strike and
+the recovery of its primary, four moments of a run, and at rest; from the front, the side and
+behind, at 1920 x 1080 (`--close`: the holding hand near; `--back`: on the back). The bodies
+are the bundle's and move by the client's own road (`Animator::advance_motion` with the set's
+rows, `rest::Rest`, the attaches above), so what is wrong there is wrong in the game. Beside
+the sheets it writes `counts.tsv`, a line for each body, weapon and stance (the drawn ones, a
+walk, every ability of the weapon, its primary while running, the reload, the back), of 60
+frames a second: in how many the weapon is **more than 3 cm under the skin** of the head or of
+the trunk, and in how many a hand that should be on it is not, the pivot in the middle of the
+palm (`prop_r`, `prop_l`) **more than 6 cm** from the middle of the haft. Nothing in it names a
+body or a weapon: the bodies are the table's, the weapons those of `[holds]` and of the
+templates, what stands beside a shield is what a body starts with, and which weapons want the
+second hand is said by the content (a hold whose idle row is a `carry`: always but at rest and
+in a reload; another with `held = "two"`: in its hold's guard and in a blow). It does not see
+whether fingers close, and takes a quiver for part of the trunk.
+
+**The ceilings.** A test (`gm-tools`, `grips::tests`) holds the count, weapon by weapon, under
+what it was on the day it was made, and a weapon without a line there to nothing at all: lower
+the numbers when a grip is mended, never raise them.
+
 ### 6.4 The view model (first person)
 
 Counter-Strike's root (the director, 2026-10-03): in the FPS viewport the own body is not

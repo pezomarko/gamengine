@@ -5,7 +5,7 @@ use glam::Vec3;
 use gm_model::raster::ModelSoup;
 use gm_model::rig::{BONES, bone};
 
-use super::{Body, Frame, Stance, Weapon, World, each};
+use super::{Body, Frame, Prop, Stance, Weapon, World, each};
 
 /// Centimetres in a unit (32 to the metre).
 pub const CM: f32 = 100.0 / 32.0;
@@ -151,33 +151,55 @@ impl Solid {
         s
     }
 
-    /// How deep under the skin a point of the made body is; below 0 outside.
-    fn deep(&self, p: Vec3) -> f32 {
-        let row = ((p.z - self.low) / SLICE) as usize * CELLS;
-        let (a, b) = (self.across[row + cell(p.x)], self.ahead[row + cell(p.y)]);
-        (p.y - a[0]).min(a[1] - p.y).min(p.x - b[0]).min(b[1] - p.x)
+    /// How deep under the skin the deepest of some points is between two heights, once `to` has
+    /// brought them to the made body; below 0 outside.
+    fn deepest(&self, points: &[Vec3], to: glam::Mat4, lo: f32, hi: f32) -> f32 {
+        let (x, y, z, w) = (to.x_axis, to.y_axis, to.z_axis, to.w_axis);
+        let mut most = f32::MIN;
+        for p in points {
+            // (By hand: this is the count's whole cost, and the tools are built unoptimised.)
+            let at = x.z * p.x + y.z * p.y + z.z * p.z + w.z;
+            if at < lo || at >= hi {
+                continue;
+            }
+            let across = x.y * p.x + y.y * p.y + z.y * p.z + w.y;
+            if across > self.broad || across < -self.broad {
+                continue;
+            }
+            let ahead = x.x * p.x + y.x * p.y + z.x * p.z + w.x;
+            let row = ((at - self.low) / SLICE) as usize * CELLS;
+            let (a, b) = (
+                self.across[row + cell(ahead)],
+                self.ahead[row + cell(across)],
+            );
+            let deep = (across - a[0]).min(a[1] - across);
+            most = most.max(deep.min(ahead - b[0]).min(b[1] - ahead));
+        }
+        most
     }
 }
 
 /// The deepest any of a prop's points is in the head and in the trunk.
-fn inside(body: &Body, frame: &Frame, points: &[Vec3], attach: glam::Mat4) -> (f32, f32) {
+fn inside(body: &Body, frame: &Frame, prop: &Prop, attach: glam::Mat4) -> (f32, f32) {
     let (mut head, mut trunk) = (0.0f32, 0.0f32);
+    let (lo, hi) = prop.reach;
+    let (middle, round) = ((lo + hi) * 0.5, (hi - lo).length() * 0.5);
     for (part, lo, hi) in &body.solid.parts {
         // A prop's point in the bone's own space, where the body stands as it was made.
         let to = frame.skin[*part].inverse() * attach;
-        for p in points {
-            let p = to.transform_point3(*p);
-            if p.z < *lo || p.z >= *hi || p.y.abs() > body.solid.broad {
-                continue;
-            }
-            let deep = body.solid.deep(p);
-            let into = if *part == bone::HEAD {
-                &mut head
-            } else {
-                &mut trunk
-            };
-            *into = into.max(deep);
+        // (Most props are nowhere near most parts.)
+        let far = to.transform_point3(middle);
+        let past = (far.z + round < *lo) || (far.z - round > *hi);
+        if past || far.y.abs() - round > body.solid.broad {
+            continue;
         }
+        let deepest = body.solid.deepest(&prop.points, to, *lo, *hi);
+        let into = if *part == bone::HEAD {
+            &mut head
+        } else {
+            &mut trunk
+        };
+        *into = into.max(deepest);
     }
     (head, trunk)
 }
@@ -223,7 +245,7 @@ pub fn judge(world: &World, body: &Body, weapon: &Weapon, both: bool, frame: &Fr
     } else {
         (frame.right, frame.back)
     };
-    let (head, trunk) = inside(body, frame, &prop.points, attach);
+    let (head, trunk) = inside(body, frame, prop, attach);
     let to = attach.inverse();
     let hand = |left: bool| prop.haft.off(to.transform_point3(palm(body, frame, left)));
     // (A shield and a book have no haft: the arm goes through their straps.)

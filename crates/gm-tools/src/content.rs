@@ -108,7 +108,7 @@ pub enum ContentCmd {
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         slope: f32,
     },
-    /// Every weapon in the hands of the twelve bodies (LOOK.md 6.3), in each stance of its hold,
+    /// Every weapon in the hands of every body (LOOK.md 6.3), in each stance of its hold,
     /// from the front, the side and behind: sheets of 1920 x 1080 in a directory, and in
     /// `counts.tsv` how many frames of each clip it goes through the head or the trunk in, and
     /// how many a hand is off the haft in. Reads the built bundle: `content build` first.
@@ -123,12 +123,15 @@ pub enum ContentCmd {
         /// These props alone (`greataxe,spear`); none: every one a hold names.
         #[arg(long, value_delimiter = ',')]
         weapons: Vec<String>,
-        /// These bodies alone; one alone is drawn larger, its three sides on one sheet.
+        /// These bodies (or official looks) alone; one alone has its three sides on one sheet.
         #[arg(long, value_delimiter = ',')]
         bodies: Vec<String>,
         /// The holding hand near, in place of the whole body.
         #[arg(long)]
         close: bool,
+        /// On the back, standing and running, in place of in the hand.
+        #[arg(long, conflicts_with = "close")]
+        back: bool,
         /// No sheets.
         #[arg(long)]
         count_only: bool,
@@ -279,6 +282,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             weapons,
             bodies,
             close,
+            back,
             count_only,
         } => crate::grips::run(&crate::grips::Asked {
             content: &dir,
@@ -287,6 +291,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             weapons: &weapons,
             bodies: &bodies,
             close,
+            back,
             count_only,
         }),
         ContentCmd::Faces { built, out } => faces(&built, &out),

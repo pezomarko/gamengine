@@ -31,13 +31,21 @@ pub struct Sheet {
     name: String,
     title: String,
     close: bool,
+    back: bool,
 }
 
 /// A sheet a view for every four bodies; of a single body one sheet, a row a view.
-pub fn sheets(world: &World, close: bool) -> Vec<Sheet> {
+pub fn sheets(world: &World, close: bool, back: bool) -> Vec<Sheet> {
     let mut out = Vec::new();
-    let near = if close { "_close" } else { "" };
+    let near = match (close, back) {
+        (_, true) => "_back",
+        (true, _) => "_close",
+        _ => "",
+    };
     for (weapon, w) in world.weapons.iter().enumerate() {
+        if back && !(world.stances(&world.bodies[0], w).iter()).any(|s| s.sheathed) {
+            continue;
+        }
         let mut add = |rows: Vec<(usize, usize)>, what: String| {
             out.push(Sheet {
                 weapon,
@@ -45,6 +53,7 @@ pub fn sheets(world: &World, close: bool) -> Vec<Sheet> {
                 name: format!("{}_{what}{near}.png", w.key),
                 title: format!("{}: {what}", w.key).replace('_', " "),
                 close,
+                back,
             })
         };
         if let [only] = world.bodies.as_slice() {
@@ -232,7 +241,7 @@ pub fn sheet(world: &World, asked: &Sheet) -> (String, Vec<u8>) {
         let body = &world.bodies[*body];
         let mut column = 0;
         for stance in world.stances(body, weapon) {
-            if stance.shots.is_empty() {
+            if stance.shots.is_empty() || stance.sheathed != asked.back {
                 continue;
             }
             let frames = world.play(body, weapon, &stance);
