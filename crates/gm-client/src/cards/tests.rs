@@ -5,9 +5,9 @@ use gm_core::vocab::{DamageType, Guard, Mode, Status};
 use gm_net::control::{Acts, Advice, Did, OfSide, PartMix, TrialFailure, TrialResult, Wash};
 use gm_words::{W, lint, part, w};
 
-use super::death::{Blows, By, Rise, Row, Who};
+use super::death::{Blows, By, Own, Rise, Row, Who};
 use super::*;
-use crate::keys::{Platform, Style as Keys};
+use crate::keys::{Action, Platform, Style as Keys};
 use crate::notice::{HudLayout, Notices};
 use crate::ui::tests::{Recorder, SIZES, tidy};
 use crate::ui::{Key, PANEL_HIGH, UiInput, UiState};
@@ -177,6 +177,16 @@ fn guard(pack: &ContentPack, off_hand: Option<&str>) -> Option<Guard> {
     kit.guard_verb().cloned()
 }
 
+fn own(style: Keys, platform: Platform) -> Own<'static> {
+    Own {
+        cleanse: None,
+        guard: None,
+        kit: None,
+        style,
+        platform,
+    }
+}
+
 fn unlocked(pack: &ContentPack, cell: u8, key: Option<&str>) -> unlock::Facts {
     let kit = kit(pack, "elder", Mode::Rpg, "firebolt");
     let ability = key.map(|key| index(pack, key));
@@ -216,11 +226,11 @@ fn death_facts() -> death::Facts {
         tries: death::tries(
             Advice::Guard,
             "",
-            None,
             Some(&who),
-            guard(&pack(), None).as_ref(),
-            Keys::Rpg,
-            Platform::Native,
+            Own {
+                guard: guard(&pack(), None).as_ref(),
+                ..own(Keys::Rpg, Platform::Native)
+            },
         ),
         zone: "dungeon".to_string(),
         rise: Rise::In(2.4),
@@ -1540,16 +1550,13 @@ fn what_to_try_is_never_nothing_and_names_only_keys_one_has() {
                     let cleanses = [None, Some("Purify")].into_iter();
                     let hands = cleanses.flat_map(|c| guards.iter().map(move |g| (c, g.as_ref())));
                     for (cleanse, guard) in hands {
-                        let effect = "Bleeding";
-                        let lines = death::tries(
-                            advice,
-                            effect,
+                        let own = Own {
                             cleanse,
-                            Some(who),
                             guard,
-                            style,
-                            platform,
-                        );
+                            kit: guard.map(|_| Action::Item(3)),
+                            ..own(style, platform)
+                        };
+                        let lines = death::tries(advice, "Bleeding", Some(who), own);
                         assert!((1..=2).contains(&lines.len()), "{lines:?}");
                         for line in &lines {
                             let drawn = crate::words::caps(line, style, platform);
@@ -1564,44 +1571,88 @@ fn what_to_try_is_never_nothing_and_names_only_keys_one_has() {
         }
     }
     let venomer = creatures.iter().find(|w| w.name == "Venomer").unwrap();
-    let own = death::tries(
-        Advice::Cleanse,
-        "Bleeding",
-        Some("Purify"),
-        Some(venomer),
-        None,
-        Keys::Rpg,
-        Platform::Native,
-    );
+    let washes = Own {
+        cleanse: Some("Purify"),
+        ..own(Keys::Rpg, Platform::Native)
+    };
+    let own = death::tries(Advice::Cleanse, "Bleeding", Some(venomer), washes);
     assert!(own[0].starts_with("Your Purify"), "{own:?}");
 }
 
 #[test]
 fn a_guard_is_advised_the_way_its_own_words_say() {
     let pack = pack();
-    for (off_hand, own) in [
+    for (off_hand, key) in [
         (None, "parry"),
         (Some("shield_wall"), "shield_wall"),
         (Some("brace"), "brace"),
     ] {
         let guard = guard(&pack, off_hand);
-        let own = gm_words::find("ability", own, "line").expect("its words");
-        let taps = own.starts_with("Tap just before a blow lands");
-        assert!(taps || own.starts_with("Hold "), "{own}");
+        let says = gm_words::find("ability", key, "line").expect("its words");
+        let taps = says.starts_with("Tap just before a blow lands");
+        assert!(taps || says.starts_with("Hold "), "{says}");
         for (style, platform) in [
             (Keys::Action, Platform::Native),
             (Keys::Rpg, Platform::Browser),
             (Keys::Action, Platform::Touch),
             (Keys::Rpg, Platform::Touch),
         ] {
-            let tries =
-                |g| death::tries(Advice::Guard, "", None, None, g, style, platform).remove(0);
+            let tries = |guard| {
+                let own = Own {
+                    guard,
+                    ..own(style, platform)
+                };
+                death::tries(Advice::Guard, "", None, own).remove(0)
+            };
             let line = tries(guard.as_ref());
             let said = [" Hold ", " Tap ", " just before it lands."].map(|s| line.contains(s));
-            assert_eq!(said, [!taps, taps, taps], "{own} {platform:?}: {line}");
+            assert_eq!(said, [!taps, taps, taps], "{says} {platform:?}: {line}");
             assert_eq!(line.contains("{k.guard}"), platform != Platform::Touch);
-            assert_eq!(tries(None), w(W::AdviceDodgeHeavy));
+            assert_eq!(tries(None), w(W::TeachDodgeText));
         }
+    }
+}
+
+#[test]
+fn an_ordinary_blow_is_not_called_a_heavy_one() {
+    let pack = pack();
+    let parry = guard(&pack, None);
+    for guard in [None, parry.as_ref()] {
+        for platform in [Platform::Native, Platform::Browser, Platform::Touch] {
+            let own = Own {
+                guard,
+                ..own(Keys::Fps, platform)
+            };
+            let first = |advice| death::tries(advice, "", None, own).remove(0);
+            assert_eq!(first(Advice::Guard), w(W::TeachDodgeText));
+            assert_eq!(first(Advice::DodgeHeavy), w(W::AdviceDodgeHeavy));
+        }
+    }
+}
+
+#[test]
+fn the_bandages_key_is_the_one_of_the_cell_they_are_in() {
+    let said = |kit, style, platform| {
+        let own = Own {
+            kit,
+            ..own(style, platform)
+        };
+        let line = death::tries(Advice::UseKit, "", None, own).remove(0);
+        crate::words::caps(&line, style, platform)
+    };
+    for (cell, cap) in [(1, "F"), (2, "8"), (3, "9"), (4, "0")] {
+        for style in [Keys::Action, Keys::Rpg, Keys::Fps] {
+            let line = said(Some(Action::Item(cell)), style, Platform::Browser);
+            assert_eq!(line, format!("You still had bandages. {cap} uses one."));
+        }
+    }
+    for (cell, platform) in [
+        (Some(Action::Item(3)), Platform::Touch),
+        (None, Platform::Touch),
+        (None, Platform::Native),
+    ] {
+        let line = said(cell, Keys::Rpg, platform);
+        assert_eq!(line, w(W::AdviceNeverHealedTouch));
     }
 }
 
