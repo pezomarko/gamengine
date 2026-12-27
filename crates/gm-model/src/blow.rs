@@ -111,7 +111,7 @@ impl Blow {
     /// stance of one hand and a path of two differ). None for a path without keys.
     pub fn at(&self, phase: f32, both: bool, home: Option<&Stance>, shoulder: f32) -> Option<Led> {
         let two = self.two && both;
-        let keys = self.from_home(home, two, shoulder);
+        let keys = self.homed(home, two, shoulder);
         let keys = keys.as_deref().unwrap_or(&self.keys);
         let (first, last) = (keys.first()?, keys.last()?);
         let phase = phase.clamp(first.t, last.t);
@@ -170,7 +170,7 @@ impl Blow {
     /// path's first edge as it leaves, by the fade every change of stance has. Coming home
     /// the leading hand stays as far down the haft as the last key has it: it goes back up
     /// once the weapon is carried again.
-    fn from_home(&self, home: Option<&Stance>, two: bool, shoulder: f32) -> Option<Vec<Key>> {
+    fn homed(&self, home: Option<&Stance>, two: bool, shoulder: f32) -> Option<Vec<Key>> {
         let home = home?;
         let (first, last) = (self.keys.first()?, self.keys.last()?);
         // (A stance of one hand is measured from that hand's shoulder, one of two from the
