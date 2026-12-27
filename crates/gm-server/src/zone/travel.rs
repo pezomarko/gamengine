@@ -22,6 +22,14 @@ impl Run {
         if slot.ghost_since.is_some() {
             return;
         }
+        if !self.at_its_door(id, &to_zone) {
+            if let Some(s) = self.sessions.get(&id) {
+                let place = gm_words::in_sentence(&gm_content::words::place(&to_zone));
+                let why = words::said(W::SaidTravelAtTheDoorText, &[("place", (&place).into())]);
+                s.send_control(FromZone::TravelRefused(why));
+            }
+            return;
+        }
         let Some(state) = character_state(&self.zone, &link, id, slot, &self.fell_rest) else {
             return;
         };
@@ -41,6 +49,32 @@ impl Run {
             let result = link.handoff(character, state, to_zone, web).await;
             let _ = tx.send(ClientEvent::TravelResult { id, result }).await;
         });
+    }
+
+    /// Whether body `id` may travel to `to` from where it stands: on land, a zone behind a door
+    /// (a `gm_travel` of the land into it, or into the zone its id is a copy of: `dungeon` for
+    /// `dungeon-2`) is entered at that door, within its reach on the ground's plane as the
+    /// client's prompt is (W6's D6, WORLD.md 16); on a map, and into a zone the land has no
+    /// door to, from anywhere, as before.
+    pub(super) fn at_its_door(&self, id: EntityId, to: &str) -> bool {
+        let Some(land) = self.world.land() else {
+            return true;
+        };
+        let stem = to.split_once('-').map_or(to, |(stem, _)| stem);
+        let doors: Vec<gm_bsp::Travel> = gm_bsp::marks::travels_in(land.places())
+            .into_iter()
+            .filter(|t| t.to == to || t.to == stem)
+            .collect();
+        if doors.is_empty() {
+            return true;
+        }
+        let Some(p) = self.zone.player(id) else {
+            return false;
+        };
+        let at = p.mover.mv.origin.truncate();
+        doors
+            .iter()
+            .any(|t| t.origin.truncate().distance(at) <= t.radius)
     }
 
     /// `ClientEvent::TravelResult`.

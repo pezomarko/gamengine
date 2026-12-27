@@ -438,6 +438,16 @@ fn soft(x: f32) -> f32 {
     y.copysign(x)
 }
 
+/// Both ears as the one channel of a device that has one (SOUND.md 4; review RV3's F8): their
+/// sum at 0.707, so that a sound in the middle (each ear at 0.707 of it) is what it was told,
+/// through the soft clip again, so that two ears at the ceiling stay under it. (Until
+/// 2026-12-27 such a device played the left ear alone: what was to the right was 16 dB down
+/// or silent.)
+#[cfg(not(target_arch = "wasm32"))]
+pub fn one_ear(left: f32, right: f32) -> f32 {
+    soft((left + right) * std::f32::consts::FRAC_1_SQRT_2)
+}
+
 /// A pair of ears as a browser's one gain and one pan (SOUND.md 5; AIR.md 9.8). Its panner
 /// spreads a source of one channel by equal power, `(g cos x, g sin x)` with `x = (pan + 1)
 /// pi / 4`, so `g = hypot(left, right)` and `pan = (4 / pi) atan2(right, left) - 1` give

@@ -32,6 +32,42 @@ pub struct Land {
     /// How far right of a way's line its walkers keep (48 units: a body and a half), so
     /// that two who meet on it pass each other.
     pub lane: f32,
+    /// The ground's kinds (its palette's indices) that are a road's
+    /// (`gm_nav::tiles::ROAD_KINDS`): a newcomer's ways pay less along them, as the minds'.
+    pub road_kinds: Vec<u8>,
+}
+
+/// The grid a bot walks on a land as the zone's minds walk it (docs/WORLD.md 7): the land's
+/// tiles, built when a way first asks for them, seeded at its spawns and posts, cheaper along
+/// its roads. A bot builds its own: a tile takes a fifth of a second, and the bot stands while
+/// a way is planned (`journey.rs`).
+pub fn land_grid(land: &Arc<Land>) -> gm_ai::LandGrid {
+    let places: Vec<glam::Vec3> = land
+        .world
+        .places()
+        .iter()
+        .filter(|e| {
+            matches!(
+                e.classname(),
+                "gm_spawn" | "info_player_start" | "gm_creature"
+            )
+        })
+        .filter_map(|e| e.origin())
+        .collect();
+    let on = Arc::clone(land);
+    let ground = move |x: f32, y: f32| on.world.ground_at(x, y).map(|g| g.height);
+    let grid = gm_ai::LandGrid::new(land.world.ground().side(), places, Box::new(ground))
+        .expect("a land's tiles are a grid's: the zone refuses a land whose are not");
+    if land.road_kinds.is_empty() {
+        return grid;
+    }
+    let on = Arc::clone(land);
+    grid.with_roads(Box::new(move |x: f32, y: f32| {
+        on.world
+            .ground_at(x, y)
+            .and_then(|g| g.kind)
+            .is_some_and(|k| on.road_kinds.contains(&k))
+    }))
 }
 
 /// What a bot was told to do on the land; its world is too large to print.
@@ -44,6 +80,7 @@ impl std::fmt::Debug for Land {
             .field("pace", &self.pace)
             .field("walk_gap", &self.walk_gap)
             .field("lane", &self.lane)
+            .field("road_kinds", &self.road_kinds)
             .finish_non_exhaustive()
     }
 }
@@ -59,6 +96,7 @@ impl Land {
             pace: 1.0,
             walk_gap: 0.0,
             lane: 48.0,
+            road_kinds: Vec::new(),
         }
     }
 }

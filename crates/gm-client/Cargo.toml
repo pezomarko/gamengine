@@ -34,11 +34,12 @@ gm-nav = { workspace = true }
 gm-words = { workspace = true }
 web-time = "1.1.0"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# Land (WORLD.md 8): the native client's alone until its bytes in a browser are decided.
+# Land (WORLD.md 8): read from a directory natively, fetched tile by tile in a browser.
 gm-land = { workspace = true }
 # What the land wears (CONTENT.md 16): the table's types and its decoder, with the land.
 gm-content = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster = { workspace = true }
 gm-replay = { workspace = true }
 tokio = { workspace = true }

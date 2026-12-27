@@ -45,6 +45,7 @@ pub enum Word {
     /// The purse the action is paid from is empty; a fight goes on when it is not.
     NoStamina(Act, bool),
     NoMana(Act, bool),
+    NobodyHurt,
 }
 
 /// What a fight must know of the bodies beside where they are.
@@ -222,6 +223,8 @@ impl Rpg {
         self.walk = None;
         self.placed = None;
         self.cast = None;
+        self.pressed = None;
+        self.when_free = None;
         self.item = None;
         self.guard = false;
         self.navigator.clear();

@@ -167,8 +167,8 @@ gm_sun_color = "255 232 196"
 gm_fog_density = 0.000012
 gm_fog_color = "190 173 144"
 gm_ambience = "wind"
-gm_music = "none"                 # no piece of its own: the air alone (the client plays a zone's music by these keys, 2026-12-26)
-gm_danger = "danger-8 D2 A2 C2"   # the round of its fights
+gm_music = "quarry"               # its piece (MUSIC.md 17; "none", the air alone, until 2026-12-26: the client plays a zone's music by these keys)
+gm_danger = "danger-8 A2 E2 G2"   # the round of its fights, on its piece's three notes
 # its row of G3's light.csv (2026-12-26): the sun's strength and colour, the dome, the least light
 _sunlight = 230
 _sunlight_color = "255 232 196"

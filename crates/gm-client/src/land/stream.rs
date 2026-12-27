@@ -15,9 +15,15 @@
 //!   in that order.
 //! - **A start and an arrival** (the first frame, a body moved further in one frame than
 //!   it can run) load what the frame needs before it is shown, on every thread.
+//! - **In a browser** (WORLD.md 8, "The land in a browser") there are no threads and no
+//!   directory: the same jobs run on the frame's thread within the frame's budget, each
+//!   once the tiles it reads have come (`fetch`), and those are asked for in the jobs'
+//!   order, six at a time; a start waits for the tiles held at every step alone.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::{Arc, Condvar, Mutex, mpsc};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::mpsc;
+use std::sync::{Arc, Condvar, Mutex};
 
 use glam::Vec3;
 use gm_land::file::TileData;
@@ -47,9 +53,19 @@ const FASTEST: f32 = 1600.0;
 /// The most tiles a frame coarsens (review RV5, finding 1: a frame coarsened 1,218).
 const COARSEN_A_FRAME: u32 = 16;
 /// The threads that read and mesh tiles while the frames go on.
+#[cfg(not(target_arch = "wasm32"))]
 const WORKERS: usize = 2;
+/// How many jobs, the first first, a browser's frame looks through for one whose tiles
+/// have come, and asks the tiles of.
+#[cfg(target_arch = "wasm32")]
+const LOOK_AHEAD: usize = 24;
 /// Tiles read and kept for the next tile's neighbours and the next world, at the most.
 const RAW_KEPT: usize = 256;
+
+/// A frame's time for what the stream brings, milliseconds (one job at least): natively
+/// taking in what the threads made; in a browser making it too, in the same time
+/// (`Reach::budget_ms`).
+const BUDGET_MS: f32 = 2.0;
 
 /// The distances by which a land is held, units (WORLD.md 8). They are the adapter's and
 /// the frame's, never the land's: a larger land holds the same about the eye.
@@ -81,7 +97,7 @@ impl Reach {
             margin: side,
             ahead: 4.0,
             collider: COLLIDER,
-            budget_ms: 2.0,
+            budget_ms: BUDGET_MS,
         }
     }
 
@@ -180,6 +196,16 @@ pub struct Counts {
     pub arrivals: u32,
     /// The longest a frame spent taking in, milliseconds.
     pub longest_ms: f32,
+    /// In a browser, where the frame does the jobs: the longest a tile's mesh took, the
+    /// meshes' time together and how many, and the longest a world took, milliseconds.
+    #[cfg(target_arch = "wasm32")]
+    pub mesh_ms_max: f32,
+    #[cfg(target_arch = "wasm32")]
+    pub mesh_ms_sum: f32,
+    #[cfg(target_arch = "wasm32")]
+    pub meshes: u32,
+    #[cfg(target_arch = "wasm32")]
+    pub world_ms_max: f32,
 }
 
 enum Job {
@@ -190,12 +216,16 @@ enum Job {
 enum Done {
     Mesh([i32; 2], Level, Result<TileMesh, String>),
     World(Vec<[i32; 2]>, Result<Made, String>),
+    /// In a browser: a tile's solids prepared for the next world (`Prepared`).
+    #[cfg(target_arch = "wasm32")]
+    Prepared,
 }
 
 /// The jobs not begun, the first first, and whether the threads are to end.
 #[derive(Default)]
 struct Queue {
     jobs: Mutex<(VecDeque<Job>, bool)>,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     ready: Condvar,
 }
 
@@ -211,6 +241,16 @@ struct Raw {
 }
 
 impl Raw {
+    /// Whether the tile at `at` is kept.
+    #[cfg(target_arch = "wasm32")]
+    fn holds(&self, at: [i32; 2]) -> bool {
+        self.kept
+            .lock()
+            .expect("the kept tiles' lock")
+            .0
+            .contains_key(&at)
+    }
+
     /// The tile at `at`, read if it is not kept; none where the land does not list it.
     fn get(&self, making: &Making, at: [i32; 2]) -> Result<Option<RawTile>, String> {
         if !making.lists(at) {
@@ -264,9 +304,16 @@ impl Raw {
     }
 }
 
+/// Tiles that could not be read, with why.
+type Unread = Vec<([i32; 2], String)>;
+
+/// A tile read, or where it is and why it could not be.
+#[cfg(not(target_arch = "wasm32"))]
+type Readout = Result<RawTile, ([i32; 2], String)>;
+
 /// A world made, and the tiles of its window that could not be read (each left out: a
 /// wall at its side, as a tile not held is).
-type Made = (LandWorld, Vec<([i32; 2], String)>);
+type Made = (LandWorld, Unread);
 
 /// The world a body walks on, of the tiles `window` (each read through `get`; one that
 /// cannot be read is left out, review RV5, finding 3), the land's pieces, zones, water and
@@ -299,11 +346,72 @@ fn world_of(
     let manifest = &making.land.manifest;
     LandWorld::from_parts(Parts {
         tiles,
-        pieces: making.pieces.clone(),
+        pieces: making.pieces.lock().expect("the pieces' lock").clone(),
         zones: manifest.zones.clone(),
         waters: manifest.waters.clone(),
         places: making.places.clone(),
     })
+    .map(|w| (w.with_listed(making.listed.iter().copied()), unread))
+    .map_err(|e| format!("the land {}: {e}", making.name))
+}
+
+/// The tiles a job reads: a tile's and its neighbours' the land lists, or a world's.
+#[cfg(target_arch = "wasm32")]
+fn needs(making: &Making, job: &Job) -> Vec<[i32; 2]> {
+    match job {
+        Job::Mesh(at, _) => (-1..=1)
+            .flat_map(|dy| (-1..=1).map(move |dx| [at[0] + dx, at[1] + dy]))
+            .filter(|&t| making.lists(t))
+            .collect(),
+        Job::World(window) => window.clone(),
+    }
+}
+
+/// Whether a tile can be read now in a browser: kept, come, or failed to come.
+#[cfg(target_arch = "wasm32")]
+fn has(making: &Making, raw: &Raw, at: [i32; 2]) -> bool {
+    raw.holds(at) || making.land.ready(at)
+}
+
+/// The world of the tiles `window` as `world_of` makes it, of their solids prepared a tile
+/// at a time (a browser's: `Stream::run_ready`).
+#[cfg(target_arch = "wasm32")]
+fn world_prepared(
+    making: &Making,
+    window: &[[i32; 2]],
+    raw: &Raw,
+    prepared: &HashMap<[i32; 2], Arc<Vec<gm_land::Prepared>>>,
+) -> Result<Made, String> {
+    let mut tiles = Vec::with_capacity(window.len());
+    let mut solids = Vec::new();
+    let mut unread = Vec::new();
+    for &at in window {
+        match raw.get(making, at) {
+            Ok(Some(t)) => {
+                let data = TileData {
+                    kinds: t.1.kinds.clone(),
+                    ..TileData::default()
+                };
+                tiles.push((t.0.clone(), data));
+                if let Some(p) = prepared.get(&at) {
+                    solids.extend(p.iter().cloned());
+                }
+            }
+            Ok(None) => {}
+            Err(e) => unread.push((at, e)),
+        }
+    }
+    let manifest = &making.land.manifest;
+    LandWorld::from_prepared(
+        Parts {
+            tiles,
+            pieces: making.pieces.lock().expect("the pieces' lock").clone(),
+            zones: manifest.zones.clone(),
+            waters: manifest.waters.clone(),
+            places: making.places.clone(),
+        },
+        solids,
+    )
     .map(|w| (w.with_listed(making.listed.iter().copied()), unread))
     .map_err(|e| format!("the land {}: {e}", making.name))
 }
@@ -328,6 +436,26 @@ fn within(making: &Making, p: Vec3, radius: f64) -> Vec<[i32; 2]> {
     out
 }
 
+/// A job done: a tile meshed, or a world made.
+fn run(making: &Making, raw: &Raw, job: Job) -> Done {
+    match job {
+        Job::Mesh(at, level) => {
+            let meshed = raw.around(making, at).and_then(|around| {
+                let refs: Vec<&(Tile, TileData)> = around.iter().map(|t| t.as_ref()).collect();
+                making
+                    .mesh(at, level == Level::Coarse, &refs)
+                    .ok_or_else(|| format!("the land {} lists no tile {at:?}", making.name))
+            });
+            Done::Mesh(at, level, meshed)
+        }
+        Job::World(window) => {
+            let world = world_of(making, &window, |at| raw.get(making, at));
+            Done::World(window, world)
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn work(making: Arc<Making>, raw: Arc<Raw>, queue: Arc<Queue>, done: mpsc::Sender<Done>) {
     loop {
         let job = {
@@ -342,21 +470,7 @@ fn work(making: Arc<Making>, raw: Arc<Raw>, queue: Arc<Queue>, done: mpsc::Sende
                 jobs = queue.ready.wait(jobs).expect("the stream's queue");
             }
         };
-        let out = match job {
-            Job::Mesh(at, level) => {
-                let meshed = raw.around(&making, at).and_then(|around| {
-                    let refs: Vec<&(Tile, TileData)> = around.iter().map(|t| t.as_ref()).collect();
-                    making
-                        .mesh(at, level == Level::Coarse, &refs)
-                        .ok_or_else(|| format!("the land {} lists no tile {at:?}", making.name))
-                });
-                Done::Mesh(at, level, meshed)
-            }
-            Job::World(window) => {
-                let world = world_of(&making, &window, |at| raw.get(&making, at));
-                Done::World(window, world)
-            }
-        };
+        let out = run(&making, &raw, job);
         if done.send(out).is_err() {
             return;
         }
@@ -368,8 +482,22 @@ pub struct Stream {
     making: Arc<Making>,
     pub reach: Reach,
     queue: Arc<Queue>,
+    #[cfg(not(target_arch = "wasm32"))]
     done: mpsc::Receiver<Done>,
+    #[cfg(not(target_arch = "wasm32"))]
     workers: Vec<std::thread::JoinHandle<()>>,
+    /// In a browser: the tiles read (natively the threads' own), the tiles asked for and
+    /// not come, and when the failed were last given another chance.
+    #[cfg(target_arch = "wasm32")]
+    raw: Arc<Raw>,
+    #[cfg(target_arch = "wasm32")]
+    fetch: super::fetch::Fetch,
+    #[cfg(target_arch = "wasm32")]
+    retried: f64,
+    /// In a browser: the solids of the tiles a world holds or is to hold, prepared a tile
+    /// a frame (`gm_land::Prepared`), so that a world is made within a frame's budget.
+    #[cfg(target_arch = "wasm32")]
+    prepared: HashMap<[i32; 2], Arc<Vec<gm_land::Prepared>>>,
     /// What is held, at what level; what is asked and not come; what could not be read.
     held: HashMap<[i32; 2], Level>,
     asked: HashMap<[i32; 2], Level>,
@@ -386,6 +514,7 @@ pub struct Stream {
     pub counts: Counts,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Drop for Stream {
     fn drop(&mut self) {
         if let Ok(mut jobs) = self.queue.jobs.lock() {
@@ -401,24 +530,39 @@ impl Drop for Stream {
 
 impl Stream {
     pub(super) fn new(making: Making, reach: Reach) -> Stream {
+        #[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
         let making = Arc::new(making);
         let (raw, queue) = (Arc::new(Raw::default()), Arc::new(Queue::default()));
-        let (send, done) = mpsc::channel();
-        let workers = (0..WORKERS)
-            .filter_map(|k| {
-                let (m, r, q, s) = (making.clone(), raw.clone(), queue.clone(), send.clone());
-                std::thread::Builder::new()
-                    .name(format!("land {k}"))
-                    .spawn(move || work(m, r, q, s))
-                    .ok()
-            })
-            .collect();
+        #[cfg(not(target_arch = "wasm32"))]
+        let (done, workers) = {
+            let (send, done) = mpsc::channel();
+            let workers = (0..WORKERS)
+                .filter_map(|k| {
+                    let (m, r, q, s) = (making.clone(), raw.clone(), queue.clone(), send.clone());
+                    std::thread::Builder::new()
+                        .name(format!("land {k}"))
+                        .spawn(move || work(m, r, q, s))
+                        .ok()
+                })
+                .collect();
+            (done, workers)
+        };
         Stream {
             making,
             reach,
             queue,
+            #[cfg(not(target_arch = "wasm32"))]
             done,
+            #[cfg(not(target_arch = "wasm32"))]
             workers,
+            #[cfg(target_arch = "wasm32")]
+            raw,
+            #[cfg(target_arch = "wasm32")]
+            fetch: Default::default(),
+            #[cfg(target_arch = "wasm32")]
+            retried: 0.0,
+            #[cfg(target_arch = "wasm32")]
+            prepared: HashMap::new(),
             held: HashMap::new(),
             asked: HashMap::new(),
             failed: HashSet::new(),
@@ -436,6 +580,29 @@ impl Stream {
         &self.making
     }
 
+    /// The land's making, shared (a browser's fetch of a piece holds it).
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn making_shared(&self) -> Arc<Making> {
+        self.making.clone()
+    }
+
+    /// A piece that came (in a browser): held by every world made from now on, and the
+    /// world about the body made again before the other jobs.
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn piece_came(&mut self, piece: gm_land::Piece) {
+        self.making
+            .pieces
+            .lock()
+            .expect("the pieces' lock")
+            .push(piece);
+        if let Some(body) = self.last {
+            let window = within(&self.making, body, self.reach.collider + self.reach.margin);
+            let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
+            jobs.0.push_front(Job::World(window));
+            self.world_asked = true;
+        }
+    }
+
     /// How many tiles are held, and how many of them at every step.
     pub fn held(&self) -> (usize, usize) {
         let fine = self.held.values().filter(|&&l| l == Level::Fine).count();
@@ -450,7 +617,10 @@ impl Stream {
         let making = &self.making;
         // Read on every thread; where one tile fails, each is read again alone, and the
         // one that cannot be is left out (review RV5, finding 3).
-        let read = read_all(making, &window).unwrap_or_default();
+        #[cfg(target_arch = "wasm32")]
+        let read = read_kept(making, &self.raw, &window).unwrap_or_default();
+        #[cfg(not(target_arch = "wasm32"))]
+        let (read, _) = read_all(making, &window);
         let (world, unread) = world_of(making, &window, |at| match read.get(&at) {
             Some(t) => Ok(Some(t.clone())),
             None if making.lists(at) => making
@@ -485,37 +655,48 @@ impl Stream {
         }
         ask.sort_by_key(|at| (at[1], at[0]));
         ask.dedup();
+        #[cfg(target_arch = "wasm32")]
+        let read = read_kept(&self.making, &self.raw, &ask)?;
+        // What cannot be read is left out, said once, and not asked again (review RV6,
+        // finding 3: one damaged tile failed a start's and an arrival's whole load); a
+        // wanted tile that is itself unread is not meshed, a neighbour is as the land's edge.
+        #[cfg(not(target_arch = "wasm32"))]
+        let read = {
+            let (read, unread) = read_all(&self.making, &ask);
+            self.unread(unread);
+            read
+        };
         let making = &self.making;
-        let read = read_all(making, &ask)?;
         self.took.read_ms = began.elapsed().as_secs_f32() * 1000.0;
         let meshing = web_time::Instant::now();
-        let threads = std::thread::available_parallelism()
-            .map_or(4, |n| n.get())
-            .min(16);
-        let share = wanted.len().div_ceil(threads).max(1);
-        let meshes: Vec<TileMesh> = std::thread::scope(|scope| {
-            let jobs: Vec<_> = wanted
-                .chunks(share)
-                .map(|chunk| {
-                    let read = &read;
-                    scope.spawn(move || {
-                        chunk
-                            .iter()
-                            .filter_map(|&(at, level)| {
-                                let around: Vec<&(Tile, TileData)> = (-1..=1)
-                                    .flat_map(|dy| (-1..=1).map(move |dx| [at[0] + dx, at[1] + dy]))
-                                    .filter_map(|n| read.get(&n).map(|t| t.as_ref()))
-                                    .collect();
-                                making.mesh(at, level == Level::Coarse, &around)
-                            })
-                            .collect::<Vec<_>>()
-                    })
-                })
+        let mesh = |&(at, level): &([i32; 2], Level)| {
+            let around: Vec<&(Tile, TileData)> = (-1..=1)
+                .flat_map(|dy| (-1..=1).map(move |dx| [at[0] + dx, at[1] + dy]))
+                .filter_map(|n| read.get(&n).map(|t| t.as_ref()))
                 .collect();
-            jobs.into_iter()
-                .flat_map(|j| j.join().expect("a tile's mesh does not panic"))
-                .collect()
-        });
+            making.mesh(at, level == Level::Coarse, &around)
+        };
+        #[cfg(target_arch = "wasm32")]
+        let meshes: Vec<TileMesh> = wanted.iter().filter_map(mesh).collect();
+        #[cfg(not(target_arch = "wasm32"))]
+        let meshes: Vec<TileMesh> = {
+            let threads = std::thread::available_parallelism()
+                .map_or(4, |n| n.get())
+                .min(16);
+            let share = wanted.len().div_ceil(threads).max(1);
+            std::thread::scope(|scope| {
+                let jobs: Vec<_> = wanted
+                    .chunks(share)
+                    .map(|chunk| {
+                        let mesh = &mesh;
+                        scope.spawn(move || chunk.iter().filter_map(mesh).collect::<Vec<_>>())
+                    })
+                    .collect();
+                jobs.into_iter()
+                    .flat_map(|j| j.join().expect("a tile's mesh does not panic"))
+                    .collect()
+            })
+        };
         self.took.mesh_ms = meshing.elapsed().as_secs_f32() * 1000.0;
         for m in &meshes {
             let level = if m.coarse { Level::Coarse } else { Level::Fine };
@@ -542,6 +723,22 @@ impl Stream {
             self.velocity = Vec3::ZERO;
         }
         self.last = Some(body);
+        // In a browser what has come is handed over, and what failed is given another
+        // chance every second (a tile that failed is a wall where it lies until then).
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.fetch.take(&self.making.land);
+            let now = super::fetch::now();
+            if now - self.retried >= 1.0 {
+                self.retried = now;
+                let before = self.failed.len();
+                let files = &self.making.land;
+                self.failed.retain(|&at| !files.retry(at));
+                if self.failed.len() < before {
+                    self.planned = None;
+                }
+            }
+        }
         if let Some(fine) = shown.fine_to() {
             self.reach.fine = fine.min(self.reach.far);
         }
@@ -566,8 +763,10 @@ impl Stream {
             self.world_asked = true;
         }
 
-        // An arrival shows what its first frame needs: everything within reach, now.
-        if arrival {
+        // An arrival shows what its first frame needs: everything within reach, now. (In a
+        // browser nothing can be read now that has not come: the plan asks for it, the
+        // nearest first.)
+        if arrival && cfg!(not(target_arch = "wasm32")) {
             let missing: Vec<([i32; 2], Level)> = self
                 .reach
                 .wanted(&self.making.land.manifest, body, body)
@@ -606,7 +805,12 @@ impl Stream {
         // What has come, within the frame's budget.
         let mut took = 0;
         while took == 0 || began.elapsed().as_secs_f32() * 1000.0 < self.reach.budget_ms {
-            let Ok(done) = self.done.try_recv() else {
+            #[cfg(not(target_arch = "wasm32"))]
+            let next = self.done.try_recv().ok();
+            // In a browser the frame does the first job whose tiles have come.
+            #[cfg(target_arch = "wasm32")]
+            let next = self.run_ready();
+            let Some(done) = next else {
                 break;
             };
             took += 1;
@@ -651,6 +855,8 @@ impl Stream {
                     };
                     let inner = within(&self.making, body, self.reach.collider);
                     if inner.iter().all(has) {
+                        #[cfg(target_arch = "wasm32")]
+                        self.prepared.retain(|at, _| has(at));
                         self.world_holds = window;
                         self.counts.worlds += 1;
                         world = Some(w);
@@ -660,13 +866,95 @@ impl Stream {
                     self.world_asked = false;
                     log::warn!("{e}");
                 }
+                #[cfg(target_arch = "wasm32")]
+                Done::Prepared => {}
             }
         }
+        #[cfg(target_arch = "wasm32")]
+        self.ask_tiles();
         let spent = began.elapsed().as_secs_f32() * 1000.0;
         if !arrival {
             self.counts.longest_ms = self.counts.longest_ms.max(spent);
         }
         world
+    }
+
+    /// The first job of the first few whose tiles have all come (or failed to), done now.
+    #[cfg(target_arch = "wasm32")]
+    fn run_ready(&mut self) -> Option<Done> {
+        let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
+        let k = jobs.0.iter().take(LOOK_AHEAD).position(|j| {
+            needs(&self.making, j)
+                .iter()
+                .all(|&t| has(&self.making, &self.raw, t))
+        })?;
+        // A world waits where it is until each of its tiles' solids is prepared, a tile a
+        // job (a world of 29 tiles made at once took 9 to 29 ms in a browser).
+        if let Job::World(window) = &jobs.0[k]
+            && let Some(&at) = window.iter().find(|at| !self.prepared.contains_key(*at))
+        {
+            drop(jobs);
+            let began = web_time::Instant::now();
+            let solids = match self.raw.get(&self.making, at) {
+                Ok(Some(t)) => {
+                    t.1.solids
+                        .iter()
+                        .filter_map(|s| gm_land::Prepared::of(s.clone()).ok())
+                        .collect()
+                }
+                _ => Vec::new(),
+            };
+            self.prepared.insert(at, Arc::new(solids));
+            let ms = began.elapsed().as_secs_f32() * 1000.0;
+            self.counts.mesh_ms_max = self.counts.mesh_ms_max.max(ms);
+            return Some(Done::Prepared);
+        }
+        let job = jobs.0.remove(k)?;
+        drop(jobs);
+        let began = web_time::Instant::now();
+        let world = matches!(job, Job::World(_));
+        let done = match job {
+            Job::World(window) => {
+                let made = world_prepared(&self.making, &window, &self.raw, &self.prepared);
+                Done::World(window, made)
+            }
+            job => run(&self.making, &self.raw, job),
+        };
+        let ms = began.elapsed().as_secs_f32() * 1000.0;
+        let c = &mut self.counts;
+        if world {
+            c.world_ms_max = c.world_ms_max.max(ms);
+        } else {
+            c.mesh_ms_max = c.mesh_ms_max.max(ms);
+            c.mesh_ms_sum += ms;
+            c.meshes += 1;
+        }
+        Some(done)
+    }
+
+    /// The tiles the first few jobs read and that have not come, asked for in their order
+    /// while there is room.
+    #[cfg(target_arch = "wasm32")]
+    fn ask_tiles(&mut self) {
+        let jobs = self.queue.jobs.lock().expect("the stream's queue");
+        let files = &self.making.land;
+        for job in jobs.0.iter().take(LOOK_AHEAD) {
+            for t in needs(&self.making, job) {
+                if !self.fetch.room() {
+                    return;
+                }
+                if has(&self.making, &self.raw, t) || self.fetch.flying(t) || files.failing(t) {
+                    continue;
+                }
+                self.fetch.ask(files, t);
+            }
+        }
+    }
+
+    /// The jobs asked for and not done.
+    #[cfg(target_arch = "wasm32")]
+    pub fn waiting(&self) -> usize {
+        self.queue.jobs.lock().map_or(0, |j| j.0.len())
     }
 
     /// The tiles that could not be read (left out of the world, not meshed).
@@ -697,6 +985,20 @@ impl Stream {
         };
         if near.iter().all(holds) {
             return None;
+        }
+        // In a browser the world is made now only of tiles that have come; else it is
+        // asked for before every other job and made when they have.
+        #[cfg(target_arch = "wasm32")]
+        {
+            let window = within(&self.making, body, self.reach.collider + self.reach.margin);
+            if !window.iter().all(|&t| has(&self.making, &self.raw, t)) {
+                if !self.world_asked {
+                    let mut jobs = self.queue.jobs.lock().expect("the stream's queue");
+                    jobs.0.push_front(Job::World(window));
+                    self.world_asked = true;
+                }
+                return None;
+            }
         }
         match self.collider_about(body) {
             Ok(w) => Some(w),
@@ -776,13 +1078,30 @@ impl Stream {
 }
 
 /// The tiles `ask` (those the land lists) read on every thread, by their place.
-fn read_all(making: &Making, ask: &[[i32; 2]]) -> Result<HashMap<[i32; 2], RawTile>, String> {
+/// The tiles `ask` read in a browser, kept for the jobs after (what failed to come is left
+/// out: a wall where it lies, asked for again later).
+#[cfg(target_arch = "wasm32")]
+fn read_kept(
+    making: &Making,
+    raw: &Raw,
+    ask: &[[i32; 2]],
+) -> Result<HashMap<[i32; 2], RawTile>, String> {
+    Ok(ask
+        .iter()
+        .filter_map(|&at| raw.get(making, at).ok().flatten().map(|t| (at, t)))
+        .collect())
+}
+
+/// The tiles `ask` (those the land lists) read on every thread, by their place, and those
+/// that could not be read with why.
+#[cfg(not(target_arch = "wasm32"))]
+fn read_all(making: &Making, ask: &[[i32; 2]]) -> (HashMap<[i32; 2], RawTile>, Unread) {
     let ask: Vec<[i32; 2]> = ask.iter().copied().filter(|&at| making.lists(at)).collect();
     let threads = std::thread::available_parallelism()
         .map_or(4, |n| n.get())
         .min(16);
     let share = ask.len().div_ceil(threads).max(1);
-    let read: Result<Vec<Vec<RawTile>>, String> = std::thread::scope(|scope| {
+    let read: Vec<Vec<Readout>> = std::thread::scope(|scope| {
         let jobs: Vec<_> = ask
             .chunks(share)
             .map(|chunk| {
@@ -794,9 +1113,9 @@ fn read_all(making: &Making, ask: &[[i32; 2]]) -> Result<HashMap<[i32; 2], RawTi
                                 .land
                                 .tile(at)
                                 .map(|r| Arc::new((r.tile, r.data)))
-                                .map_err(|e| format!("the land {}: {e}", making.name))
+                                .map_err(|e| (at, format!("the land {}: {e}", making.name)))
                         })
-                        .collect::<Result<Vec<_>, _>>()
+                        .collect::<Vec<_>>()
                 })
             })
             .collect();
@@ -804,5 +1123,14 @@ fn read_all(making: &Making, ask: &[[i32; 2]]) -> Result<HashMap<[i32; 2], RawTi
             .map(|j| j.join().expect("a tile's reader does not panic"))
             .collect()
     });
-    Ok(read?.into_iter().flatten().map(|t| (t.0.at(), t)).collect())
+    let (mut kept, mut unread) = (HashMap::new(), Vec::new());
+    for r in read.into_iter().flatten() {
+        match r {
+            Ok(t) => {
+                kept.insert(t.0.at(), t);
+            }
+            Err(e) => unread.push(e),
+        }
+    }
+    (kept, unread)
 }

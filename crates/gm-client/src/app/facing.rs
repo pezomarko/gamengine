@@ -130,6 +130,10 @@ impl Facing {
         }
     }
 
+    pub(crate) fn yaw(&self) -> f32 {
+        self.yaw
+    }
+
     /// The stance to draw one in that the zone has in `anim` and that goes `travel`: its
     /// own, but for a runner's that breaks off for a moment.
     pub(crate) fn stance(&mut self, anim: u8, travel: Vec3, dt: f32) -> u8 {

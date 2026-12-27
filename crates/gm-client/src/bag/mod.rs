@@ -57,6 +57,9 @@ const STALL_SLOTS: usize = 12;
 /// answers is given up after `PATIENCE`.
 const ZONE_GAP: Duration = Duration::from_millis(1100);
 const PATIENCE: Duration = Duration::from_secs(12);
+/// How long after a stack of the bar was spent the inventory is asked for again: the hub
+/// hears of it from the zone.
+const SPENT_LOOK: Duration = Duration::from_millis(900);
 /// What stands beside the inventory's window (`Bag::frame_with`): drawn with what the
 /// inventory knows of the gear and the left edge of its window when that is up.
 pub type Beside<'b, C> =
@@ -129,7 +132,28 @@ enum Ask {
     /// The item bar (LOOK.md 3.2): the four cells' templates.
     Bar,
     /// Something that changes what is where; what to say when it is done.
-    Change(&'static str),
+    Change(Window, &'static str),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Window {
+    Pack,
+    Stall,
+}
+
+#[derive(Default)]
+pub struct Spent {
+    counts: Option<[u16; gm_core::sim::BAR_CELLS]>,
+    last: Option<Instant>,
+}
+
+impl Spent {
+    pub fn saw(&mut self, counts: [u16; gm_core::sim::BAR_CELLS], now: Instant) -> Option<Instant> {
+        if self.counts.replace(counts).is_some_and(|was| was != counts) {
+            self.last = Some(now);
+        }
+        self.last
+    }
 }
 
 struct Stall {
@@ -220,6 +244,7 @@ pub struct Bag {
     /// old, and nothing acts on it.
     old: [bool; 3],
     notice: String,
+    said_in: Window,
     /// The notice is a refusal.
     bad: bool,
     notice_ends: Option<Instant>,
@@ -237,10 +262,13 @@ pub struct Bag {
     wants: Wants,
     /// The bar's cells as last arranged, while the hub could not be told yet.
     bar_wanted: Option<Vec<Option<String>>>,
-    /// A stack was used from here: the inventory is asked for again at this time, when
-    /// the zone has had the time to take one off it.
+    /// The bar's count changed: the inventory is asked for again at this time, when the
+    /// zone has had the time to tell the hub.
     look_again: Option<Instant>,
     last_look: Option<Instant>,
+    opened: Instant,
+    spent: Option<Instant>,
+    room_beside: bool,
 }
 
 impl Bag {
@@ -263,6 +291,7 @@ impl Bag {
             filled: [0; 3],
             old: [false; 3],
             notice: String::new(),
+            said_in: Window::Pack,
             notice_ends: None,
             bad: false,
             buying: Asked::default(),
@@ -275,6 +304,9 @@ impl Bag {
             bar_wanted: None,
             look_again: None,
             last_look: None,
+            opened: now,
+            spent: None,
+            room_beside: false,
         }
     }
 
@@ -308,6 +340,28 @@ impl Bag {
     pub fn look_again(&mut self) {
         if !self.wearing.waiting() && self.asks.is_empty() {
             self.look_again = Some(self.now);
+        }
+    }
+
+    pub fn spent(&mut self, at: Instant) {
+        if self.spent.replace(at) == Some(at) || at + SPENT_LOOK <= self.opened {
+            return;
+        }
+        self.look_again.get_or_insert(at + SPENT_LOOK);
+        self.last_look = Some(at + SPENT_LOOK);
+    }
+
+    pub fn hears(&self, key: Key) -> bool {
+        match self.page {
+            Page::Inventory => true,
+            Page::Stall => key == Key::Inventory,
+            _ => false,
+        }
+    }
+
+    pub fn show_or_hide(&mut self) {
+        if self.page != Page::Stall || self.room_beside {
+            self.show_grid = !self.show_grid;
         }
     }
 
@@ -390,8 +444,13 @@ impl Bag {
         self.now = now;
         // The zone takes one request of a kind in a second and may drop what comes
         // sooner; a screen does not wait for ever for an answer that is not coming.
-        if self.buying.gave_up(now) || self.wearing.gave_up(now) {
-            self.say(w(W::SaidNoAnswerText), true);
+        for (gave_up, window) in [
+            (self.buying.gave_up(now), Window::Stall),
+            (self.wearing.gave_up(now), Window::Pack),
+        ] {
+            if gave_up {
+                self.say_in(window, w(W::SaidNoAnswerText), true);
+            }
         }
         if self.notice_ends.is_some_and(|at| now >= at) {
             self.notice.clear();
@@ -429,10 +488,12 @@ impl Bag {
     }
 
     /// What there is to say under a list: the last thing said (the answer to what was
-    /// done, or why it was not), and that a list may be out of date. `None`: nothing.
-    fn said(&self) -> Option<(String, ui::Ink)> {
+    /// done, or why it was not: in the window it was done in), and that a list may be out of
+    /// date. `None`: nothing.
+    fn said(&self, window: Window) -> Option<(String, ui::Ink)> {
         let waiting = !self.asks.is_empty() || self.buying.waiting() || self.wearing.waiting();
-        let mut said = match waiting {
+        let here = window == self.where_said();
+        let mut said = match waiting || !here {
             true => String::new(),
             false => self.notice.clone(),
         };
@@ -443,12 +504,25 @@ impl Bag {
             }
             said.push_str(w(W::UiInventoryStale));
         }
-        let ink = match (self.bad || stale, said.is_empty()) {
+        let ink = match (self.bad && here || stale, said.is_empty()) {
             (_, true) => return None,
             (true, _) => ui::Ink::Bad,
             (false, _) => ui::Ink::Good,
         };
         Some((said, ink))
+    }
+
+    fn where_said(&self) -> Window {
+        match self.page {
+            Page::Stall => self.said_in,
+            _ => Window::Pack,
+        }
+    }
+
+    fn unsay(&mut self, window: Window) {
+        if window == self.where_said() {
+            self.notice.clear();
+        }
     }
 
     /// Why nothing acts on what is shown now: something is being waited for, or a list

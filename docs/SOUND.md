@@ -684,7 +684,14 @@ at its own rate and format (`f32` or `i16`; anything else plays silently), askin
 **512-frame buffer** (11.6 ms at 44.1 kHz) and taking the device's own when refused;
 the callback renders exactly the frames it is handed, in blocks of a fixed scratch of
 8,192, as stereo spread over the device's channels (the rest get nothing); its meter
-scales what it measured to 512 frames. It renders from:
+scales what it measured to 512 frames. **A device of one channel gets both ears** (since
+2026-12-27, review RV3's F8): the two ears' sum at 0.707, so that a sound in the middle is
+what it was told, through the soft clip again, so that two ears at the ceiling stay under
+it. Until then it got the left ear alone: on a headset in call mode or a speakerphone what
+was to the right was 16 dB down (the wind's second voice) or silent (a hit hard right).
+Rejected: the two ears' mean (a sound in the middle 3 dB down, one hard to a side 6); the
+sum at 0.707 with no clip (two ears at the ceiling, 0.86 each, are 1.22 as one channel).
+It renders from:
 
 - **32 voices**, a fixed array: a patch, a cursor (fractional samples), a step (the
   patch's rate over the device's, times the pitch, clamped to 0.25–4), a gain for each
@@ -705,7 +712,12 @@ scales what it measured to 512 frames. It renders from:
   later (a step a sample), a later word starting a new line from where it is; told nothing,
   its gains go to nothing and it is empty. It reads its loop as the voices read patches: a step
   of its patch's rate over the device's times its pitch (0.25 to 4), the straight line between
-  two neighbours, the last joined to the first. The frame tells a voice only what changed:
+  two neighbours, the last joined to the first. Its cursor is a double (since 2026-12-27,
+  review RV3's F7; a single until then, which past 32,768 samples into a loop holds a 256th
+  of a sample: every step was rounded to that, and at 48,000 Hz a loop ran up to 5.9 cents
+  off its pitch, 23 at a pitch of a half, where a browser and the music's voices read by
+  doubles; a test holds each loop to a thousandth of a sample after ten seconds, where the
+  single was 244 samples off). The frame tells a voice only what changed:
   its first word and its word to go out at once; a voice that holds its loop only when a gain
   or its pitch has moved by more than a thousandth of itself, and no sooner than 20 ms after
   its last word (`TELL_SECS`, `HAIR` in `air.rs`; since 2026-12-26, review RV3). Until then
