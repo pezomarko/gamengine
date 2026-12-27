@@ -2697,6 +2697,27 @@ Rejected: heather with its bushes in large clumps and wide gaps (the gaps read a
 creeks drawn straight between knots (they read as paths) or pale (they read as roads); a
 marsh tile at 8 m (its creeks repeated as a pattern from the road: it is worn at 12 m).
 
+### 15.10 The downs' turf (2026-12-27, G10)
+
+The downs (`bo_downs`: Sea Cliffs' open ground, and under its chalk faces) wore the meadow
+tinted up to (1.9, 1.5, 1.45), which came out yellow; the pack's rough `grass`, tried at
+the most tint in place of it, came out darker and blotched (G9). They have a tile of their
+own. The pack is 54 tiles of 64; the country wears 30 of a land's 32.
+
+| Tile | Span | The recipe | Average | Flat colour | Direction |
+|---|---|---|---|---|---|
+| `turf` | 192 | grass grazed short over a pale grey-green ground lighter and darker in drifts of 128: blades 4 to 10 texels in three tones (`short_blades`, the ink run past each end), thyme, bird's-foot, eyebright and a few chalk specks dotted a texel wide; flattened over 96 texels, keeping 0.6 | 142 154 102 | `bo_downs` 150 160 96 | none |
+
+**Measured.** The pack grows by 174,776 bytes on a desktop (9,263,128 → 9,437,904, BC1,
+both levels) and 43,696 on a phone (2,315,888 → 2,359,584, ETC2, the base chain); the
+index by 154 (8,596 → 8,750); `base.wad` by 49,032 (3,094,684 → 3,143,716, 67 stand-ins).
+**Looked at** on the release client from three of Sea Cliffs' views (the arrival, the
+Beacon road, the downs' edge from River Mouth): the downs read as short pale turf, greyer
+and lighter than the fields and meadows beside them, with no pattern at 6 m.
+
+Rejected: the meadow paler still by its tint (a yellower green, not a grey one); the
+meadow's own blades (too long for grazed turf).
+
 ## 16. What the land wears (2026-12-26, the client track, K3)
 
 A land's tiles name a paint of its palette for every cell of ground (its kind) and two for

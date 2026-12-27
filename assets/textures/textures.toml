@@ -428,6 +428,14 @@ from = "rock_face, painted, made cream white, beds and flints drawn"
 licence = "CC0-1.0"
 pixels_sha256 = "71ecaa809d65bf66270cd9ce683fbe4f35e4a34d25791fa91aa675e163743869"
 
+[[tile]]
+name = "turf"
+span = 192
+source = "Drawn by scripts/art/textures.py, by the game's authors"
+from = "drawn by the script"
+licence = "CC0-1.0"
+pixels_sha256 = "e01201ca22f14e97cb855c04e01f177cd9d6432145c960408ccbacaf9acd9729"
+
 # Names maps used before there were tiles, and the tile each wears.
 [[alias]]
 name = "floor_stone"

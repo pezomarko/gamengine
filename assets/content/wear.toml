@@ -214,11 +214,12 @@ metres = 12.0
 macro_m = 61.0
 macro_k = 1.0
 
+# the downs: a turf of their own, drawn pale and short (G10, 2026-12-27); the meadow tinted
+# up to (1.9, 1.5, 1.45) came out yellow, and the pack's rough grass dark and blotched
 [[ground]]
 kind = "bo_downs"
-tile = "meadow"
+tile = "turf"
 metres = 6.0
-tint = [1.9, 1.5, 1.45]
 macro_m = 42.0
 
 # The six outer zones' (G3's table, taken in by G7)

@@ -815,6 +815,19 @@ def meander(seed, at, amp, width, soft=1.2):
     return blur(mask.convert("RGB"), soft).convert("L")
 
 
+def turf():
+    """Downland turf: grass grazed short, pale and grey-green, close set and low in contrast
+    (blades 4 to 10 texels, 5 to 12 cm at 6 m a repeat), lighter and darker in soft drifts
+    of 128 texels, with thyme, bird's-foot and eyebright dotted small and the chalk showing
+    through in a few pale specks."""
+    base = overlay(Image.new("RGB", (SIDE, SIDE), (140, 152, 100)), speckle(171, cell=128), 0.3)
+    out = short_blades(base, 172, (((124, 138, 88), 3600), ((150, 162, 106), 4200), ((174, 182, 128), 1400)),
+                       lean=12, reach=(4, 6), width=(4, 2))
+    out = flowers(out, 173, (((228, 226, 214), 70, 1), ((176, 138, 186), 60, 1), ((224, 200, 84), 40, 1),
+                             ((238, 238, 232), 50, 1)))
+    return flatten(out, 96, keep=0.6)
+
+
 def heather():
     """Heather moor: low bushes of fine foliage, olive to rust, close set over dark peat that
     shows between them, purple bloom in drifts over half of them."""
@@ -961,6 +974,7 @@ TILES = [
     ("marsh", 256, "ph_mud", "brown_mud, painted, greyed, mats, creeks and pans drawn", marsh),
     ("reeds", 256, "ours", "drawn by the script", reeds),
     ("chalk", 256, "ph_rock", "rock_face, painted, made cream white, beds and flints drawn", chalk),
+    ("turf", 192, "ours", "drawn by the script", turf),
 ]
 
 # The names the maps used before there were tiles, and what each wears now. The stand-in
