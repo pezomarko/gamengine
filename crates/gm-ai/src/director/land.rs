@@ -17,16 +17,25 @@
 //!   ([`Tiles::set_builds`]), and a tile nobody holds is one without a floor to them until a
 //!   renewal holds it (counted: [`LandStats::unheld`]). A tile of the pair takes a fifth of a
 //!   second to flood: one built inside a tick would stall the zone for everybody.
+//! - **Off the tick's thread** (2026-12-27, package K16). A renewal builds nothing itself: it
+//!   posts the tiles it picks as one job (a copy of the store, `Tiles::job`), and the next
+//!   renewal takes the results in, before its holds, waiting for them there if they are not
+//!   finished ([`LandStats::waits`]). With a worker ([`TileWorker`], the zone's) the job runs on
+//!   its thread; without one (gm-ai's tests, an offline harness) on the renewal's own when it
+//!   is posted. Either way a tile comes into use at the renewal after the one that picked it,
+//!   whatever a thread's speed (docs/WORLD.md 7, "As built: tiles built off the tick's thread").
 
 use std::cell::Cell;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use glam::Vec3;
 use gm_core::tick::Tick;
 use gm_core::trace::CollisionWorld;
-use gm_nav::tiles::{EDGE_COST, Hold, Land, TiledNav, Tiles, TilesError};
+use gm_nav::tiles::{EDGE_COST, Hold, Land, TileBuilt, TiledNav, Tiles, TilesError};
 use gm_nav::{Nav, Search};
+
+use super::worker::{TileWorker, Work};
 
 /// The ground's height under a point of the land (`gm_land::LandWorld::ground_at`): every
 /// cell of a tile is sought there for a floor.
@@ -80,10 +89,16 @@ pub struct LandStats {
     /// Tiles built for the posts at the start, and how long that took.
     pub built_for_posts: usize,
     pub posts_ms: f64,
-    /// Renewals, the tiles they built, and the longest one.
+    /// Renewals, the tiles they built (counted when taken in, the renewal after the one that
+    /// picked them), and the longest one (on the renewal's thread: a wait for the worker in it).
     pub renewals: u64,
     pub built_renewing: usize,
     pub renew_max_ms: f64,
+    /// Renewals that waited for the worker's build of the renewal before, the longest wait,
+    /// and the last renewal's (0 when it did not wait).
+    pub waits: u64,
+    pub wait_max_ms: f64,
+    pub wait_last_ms: f64,
     /// Tiles a mind's search asked for that nobody held, read as without a floor: what a
     /// renewal had not held yet (each search counts each such tile once).
     pub unheld: usize,
@@ -102,9 +117,9 @@ pub struct LandStats {
 pub struct LandGrid {
     tiles: Tiles,
     /// The places that seed the tiles they stand in: the spawns and the creatures' posts.
-    places: Vec<Vec3>,
-    ground: Box<Ground>,
-    roads: Option<Box<Roads>>,
+    places: Arc<Vec<Vec3>>,
+    ground: Arc<Ground>,
+    roads: Option<Arc<Roads>>,
     /// One hold a creature post (by creature), for as long as the zone runs.
     posts: Vec<Hold>,
     /// The holds of the bodies its minds are near, renewed each second.
@@ -112,7 +127,19 @@ pub struct LandGrid {
     renewed: Option<Tick>,
     /// The searches that gave up lately ([`GAVE_UP_MS`]).
     gave_up: Mutex<Vec<GaveUp>>,
+    /// Where a renewal's job is built: on the worker, or (none) on the renewal's thread.
+    worker: Option<TileWorker>,
+    /// The job the last renewal posted, taken in at the next.
+    posted: Option<Posted>,
     pub stats: LandStats,
+}
+
+/// A renewal's job, until the next renewal takes it in.
+enum Posted {
+    /// Built on the renewal's own thread when it was posted (no worker).
+    Built(TileBuilt),
+    /// On the worker.
+    Away,
 }
 
 impl LandGrid {
@@ -121,20 +148,29 @@ impl LandGrid {
     pub fn new(side: u32, places: Vec<Vec3>, ground: Box<Ground>) -> Result<LandGrid, TilesError> {
         Ok(LandGrid {
             tiles: Tiles::new(side)?,
-            places,
-            ground,
+            places: Arc::new(places),
+            ground: Arc::from(ground),
             roads: None,
             posts: Vec::new(),
             near: Vec::new(),
             renewed: None,
             gave_up: Mutex::new(Vec::new()),
+            worker: None,
+            posted: None,
             stats: LandStats::default(),
         })
     }
 
     /// The same grid, whose ways pay less along the land's roads (docs/WORLD.md 7, "Roads").
     pub fn with_roads(mut self, roads: Box<Roads>) -> LandGrid {
-        self.roads = Some(roads);
+        self.roads = Some(Arc::from(roads));
+        self
+    }
+
+    /// The same grid, whose renewals' tiles `worker` builds on its thread (a zone's), not the
+    /// renewal's own; the tiles and the ticks they come into use in are the same.
+    pub fn with_worker(mut self, worker: TileWorker) -> LandGrid {
+        self.worker = Some(worker);
         self
     }
 
@@ -147,7 +183,7 @@ impl LandGrid {
         Land {
             world,
             ground: &*self.ground,
-            places: &self.places,
+            places: &self.places[..],
             roads,
         }
     }
@@ -191,7 +227,7 @@ impl LandGrid {
     }
 
     pub(super) fn add_place(&mut self, at: Vec3) {
-        self.places.push(at);
+        Arc::make_mut(&mut self.places).push(at);
     }
 
     /// Hold the tiles round every post (`(post, radius)`), built now.
@@ -217,28 +253,37 @@ impl LandGrid {
     }
 
     /// The tiles round `bodies` (`(where, radius)`, nearest to a mind first) held anew, and
-    /// every tile nothing holds any more dropped. A renewal builds at most
-    /// [`BUILDS_A_RENEWAL`] tiles, for the bodies nearest to a mind first; a body whose tiles
-    /// are not all held yet keeps those that are and has the rest built at the next renewals.
+    /// every tile nothing holds any more dropped. First the tiles the renewal before picked are
+    /// taken in (waited for if the worker has not finished them). A renewal picks at most
+    /// [`BUILDS_A_RENEWAL`] tiles, for the bodies nearest to a mind first, and posts them as one
+    /// job, built off the tick's thread where there is a worker and taken in at the next
+    /// renewal; a body whose tiles are not all held keeps those that are and has the rest
+    /// built over the next renewals (docs/WORLD.md 7, "As built: tiles built off the tick's
+    /// thread").
     pub(super) fn renew(&mut self, world: &dyn CollisionWorld, now: Tick, bodies: &[(Vec3, f32)]) {
         let started = Instant::now();
         self.renewed = Some(now);
+        self.take_in();
         let mut holds = Vec::with_capacity(bodies.len());
-        let (mut budget, mut waiting) = (BUILDS_A_RENEWAL, 0);
-        {
-            let land = self.land(world);
-            for &(at, radius) in bodies {
-                let (hold, built, left) = self.tiles.hold_some(&land, at, radius, budget);
-                budget -= built;
-                if left > 0 {
-                    waiting += 1;
-                }
-                holds.push(hold);
+        let (mut picks, mut waiting): (Vec<[i32; 2]>, usize) = (Vec::new(), 0);
+        for &(at, radius) in bodies {
+            let (hold, missing) = self.tiles.hold_built(at, radius);
+            if !missing.is_empty() {
+                waiting += 1;
             }
+            for t in missing {
+                if picks.len() < BUILDS_A_RENEWAL && !picks.contains(&t) {
+                    picks.push(t);
+                }
+            }
+            holds.push(hold);
         }
         self.near = holds;
-        self.stats.built_renewing += BUILDS_A_RENEWAL - budget;
         self.tiles.drop_idle(KEEP_RENEWALS, KEEP_BYTES);
+        // Posted after the drop, so that the job's copy keeps no dropped tile alive.
+        if !picks.is_empty() {
+            self.post(world, picks);
+        }
         self.stats.renewals += 1;
         self.stats.bodies_held = bodies.len() - waiting;
         self.stats.bodies_waiting = waiting;
@@ -246,6 +291,46 @@ impl LandGrid {
             .stats
             .renew_max_ms
             .max(started.elapsed().as_secs_f64() * 1000.0);
+    }
+
+    /// `asks` posted as one job: to the worker, or built now on this thread.
+    fn post(&mut self, world: &dyn CollisionWorld, asks: Vec<[i32; 2]>) {
+        let job = self.tiles.job(asks);
+        self.posted = Some(match &self.worker {
+            Some(worker) => {
+                worker.post(Work {
+                    job,
+                    solids: world.fixture_boxes().to_vec(),
+                    places: Arc::clone(&self.places),
+                    ground: Arc::clone(&self.ground),
+                    roads: self.roads.clone(),
+                });
+                Posted::Away
+            }
+            None => Posted::Built(job.run(&self.land(world))),
+        });
+    }
+
+    /// The job the renewal before posted, into the store; the worker's waited for.
+    fn take_in(&mut self) {
+        self.stats.wait_last_ms = 0.0;
+        let built = match self.posted.take() {
+            None => return,
+            Some(Posted::Built(built)) => built,
+            Some(Posted::Away) => {
+                let worker = self.worker.as_ref().expect("a job away is the worker's");
+                let (built, waited) = worker.wait();
+                if let Some(w) = waited {
+                    let ms = w.as_secs_f64() * 1000.0;
+                    self.stats.waits += 1;
+                    self.stats.wait_last_ms = ms;
+                    self.stats.wait_max_ms = self.stats.wait_max_ms.max(ms);
+                }
+                built
+            }
+        };
+        self.stats.built_renewing += built.asks().len();
+        self.tiles.take(built);
     }
 
     /// Where a `MoveTo` to `point` goes, for companions standing at `from` (docs/WORLD.md 7,
