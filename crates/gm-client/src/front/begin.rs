@@ -120,7 +120,7 @@ impl Front {
             if ui.button(Id::n("begin.place", i), at, name) {
                 go = Some(i);
             }
-            if let Some(line) = find("place", place, "line") {
+            if let Some(line) = line_of(place) {
                 let under = Rect::new(inner.x, y + button + 2.0 * s, inner.w, 2.0 * text);
                 stage::para(ui, Style::Text, Ink::Dim, under, line);
             }
@@ -143,5 +143,16 @@ impl Front {
             self.enter(character, zone);
         }
         Action::None
+    }
+}
+
+/// What a place is to one about to begin there: the card's own line for it (the two the
+/// card knows are written as a pair, `ui.begin.line`), else the place's own line
+/// (CLIENT.md 4.2).
+fn line_of(zone: &str) -> Option<&'static str> {
+    match zone {
+        "monastery_valley" => Some(w(W::UiBeginLineMonasteryValley)),
+        "town" => Some(w(W::UiBeginLineTown)),
+        _ => find("place", zone, "line"),
     }
 }

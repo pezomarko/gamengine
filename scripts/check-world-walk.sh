@@ -13,27 +13,37 @@
 #
 # A leg is the loop from one cut to the next: each starts where the one before ends, its bot's
 # character set down there by the stack (`land-stack.sh place`), facing along the loop, and the
-# legs together are every point of it. A cut lies 300 m or more from every border and on no
+# legs together are every point of it but the last metres before a turning point (a walker
+# aims 4 m ahead along its way). A cut lies 300 m or more from every border and on no
 # stretch the loop walks twice (North Street out and back), so that each crossing is walked
 # inside one leg with a run at it. The run fails on:
 #  - a travel card or a handoff: a bot's session in a second zone process, or anything the
 #    zone hands it or asks of it (a travel ticket, a refusal, a scene, a kick);
-#  - a stall: in some 5 s of the game (the zone's ticks) the body covered less than half of
-#    what its running covers (its sheet's speed, (280 + 2 agility) times its frame's mobility:
+#  - a stall: in some 5 s, or in some 1 s, of the bot's own ticks (its prediction steps on
+#    its own clock, whether snapshots come or not) the body covered less than half of what
+#    its running covers (its sheet's speed, (280 + 2 agility) times its frame's mobility:
 #    290 to 330 units a second, 379 with every point in agility; its own steps as its
 #    prediction made them, a correction not counted; no stretch is let off, a gate's turn and
-#    a stair included: none is slower);
+#    a stair included: none is slower); or the zone stood still for it: it waited longer
+#    for a snapshot, by the wall, than budgets.toml [net] max_walk_snapshot_wait_ms, or a
+#    tick of the zone's took more of its own thread's time than [server]
+#    max_walk_tick_own_us (the mean and the p99 of a window do not see one long tick);
 #  - a loss of position: more corrections a minute than budgets.toml [net]
-#    max_walk_corrections_per_min (1; a lone walker on the country has 0); the hub's record
-#    after the bot left more than a unit from where it stood, or facing another way; a bot not
-#    set down where its leg begins (within 64 units);
-#  - a zone not named as it is entered: the zones the bot was told it stands in (the client's
-#    rule, `zone_said`: 4 m inside a line) are not those of the loop's `zone` column, in order;
+#    max_walk_corrections_per_min (1; a lone walker on the country has 0), or one larger than
+#    max_walk_correction_units; the hub's record after the bot left more than a unit from
+#    where it stood, or facing another way; a bot not set down where its leg begins (within
+#    64 units);
+#  - a zone not named as it is entered: the zones the bot was told it stands in (gm-bot's
+#    copy of the client's rule, `zone_said`: 4 m inside a line) are not those of the loop's
+#    `zone` column, in order;
 #  - the zone's tick over budgets.toml [server] in any report window while they walk;
-#  - a leg not walked to its end.
+#  - a leg not walked to its end, or walked short: less ground than 97% of its metres of loop
+#    (until 2026-12-27 a walker left the avenue into the Great Square for the way out of it
+#    and was done: review RV16).
 # It prints one table: per leg its metres, seconds, corrections, the zones it crossed with the
-# second of each crossing, the least ground covered in 5 s and the longest time between two
-# snapshots it received (ms; 15.6 is none missed at 64 Hz).
+# second of each crossing, the least ground covered in 5 s and in 1 s, the longest time
+# between two snapshots it received by their numbers (ms; 15.6 is none missed at 64 Hz) and
+# its longest wait for one by the wall.
 #
 # The capture and the crossings run no stack: the release client offline on the country,
 # headless and muted (a settings file of its own), walking the loop at a run (`--walk`). The
@@ -66,6 +76,9 @@ budget() { awk -v sec="[$1]" -v key="$2" '/^\[/{s=$1} s==sec && $1==key {print $
 MAX_MEAN="$(budget server max_tick_mean_us)"
 MAX_P99="$(budget server max_tick_p99_us)"
 CORR_MAX="$(budget net max_walk_corrections_per_min)"
+CORR_UNITS="$(budget net max_walk_correction_units)"
+WAIT_MAX="$(budget net max_walk_snapshot_wait_ms)"
+OWN_MAX="$(budget server max_walk_tick_own_us)"
 [[ -n "$MAX_MEAN" && -n "$MAX_P99" && -n "$CORR_MAX" ]] || { echo "FAIL: budgets.toml lacks a line the walk reads"; exit 1; }
 if [[ "${SKIP_BUILD:-}" != 1 ]]; then
   cargo build --release -p gm-hub -p gm-server -p gm-bot -p gm-tools --locked -q
@@ -354,21 +367,32 @@ while IFS=$'\t' read -r k from to at yaw zones name; do
   stall="$(awk -v r="$run" 'BEGIN{printf "%.0f", 0.5 * 5 * r}')"
   corr="$(field "$walked" corrections)"; unexpl="$(field "$walked" unexplained)"
   ground="$(field "$walked" ground_5s)"; gap="$(field "$walked" max_gap_ticks)"
+  ground1="$(field "$walked" ground_1s)"; wait_ms="$(field "$walked" snapshot_wait_ms)"
+  largest="$(field "$walked" max_correction)"
+  stall1="$(awk -v r="$run" 'BEGIN{printf "%.0f", 0.5 * r}')"
+  loop_m="$(awk -v a="$from" -v b="$to" 'BEGIN{printf "%.0f", b - a}')"
   told="$(field "$walked" zones)"; sessions="$(field "$walked" sessions)"
   asked="$(echo "$walked" | sed -n 's/.* asked=\[\(.*\)\]$/\1/p')"
   arrived="$(field "$place" arrived)"; left="$(field "$place" left)"
   left_yaw="$(echo "$place" | sed -n 's/.* left=[^ ]* yaw=\([^ ]*\).*/\1/p')"
   metres="$(awk -v t="$travelled" 'BEGIN{printf "%.0f", t / 32}')"
   crossed="$(echo "$told" | tr ',' '\n' | awk -F@ 'NR > 1 { printf "%s%s %ss", (n++ ? ", " : ""), $1, $2 }')"
-  table+=("$(printf '%-3s %-5s %6.0f..%-6.0f %6s %6s %3s (%s) %5s %5.0f  %s' "$k" "$name" "$from" "$to" "$metres" "$secs" "$corr" "$unexpl" \
-    "$ground" "$(awk -v g="$gap" 'BEGIN{print (g + 1) * 1000 / 64}')" "${crossed:-none}")")
+  table+=("$(printf '%-3s %-5s %6.0f..%-6.0f %6s %6s %3s (%s) %5s %5s %5.0f %7s  %s' "$k" "$name" "$from" "$to" "$metres" "$secs" "$corr" "$unexpl" \
+    "$ground" "$ground1" "$(awk -v g="$gap" 'BEGIN{print (g + 1) * 1000 / 64}')" "$wait_ms" "${crossed:-none}")")
   v() { verdicts+=("$1|leg $k ($name): $2"); }
-  v "$([[ "$(field "$walked" done)" == 1 ]] && echo 1)" "walked to its end, $metres m of $(awk -v a="$from" -v b="$to" 'BEGIN{printf "%.0f", b - a}') in $secs s"
+  v "$([[ "$(field "$walked" done)" == 1 ]] && echo 1)" "walked to its end, $metres m of $loop_m in $secs s"
+  v "$(awk -v m="$metres" -v l="$loop_m" 'BEGIN{print (m >= 0.97 * l) ? 1 : 0}')" \
+    "walked the whole of it: $metres m of its $loop_m m of loop (97% or more: none of it skipped)"
   v "$([[ "$sessions" == country:country && -z "$asked" ]] && echo 1)" "one zone process ($sessions), nothing handed or asked (${asked:-nothing})"
   v "$(awk -v g="$ground" -v m="$stall" -v r="${run:-0}" 'BEGIN{print (r > 0 && g >= m) ? 1 : 0}')" "no stall: the least ground in 5 s $ground units (half of its running at $run u/s: $stall)"
+  v "$(awk -v g="$ground1" -v m="$stall1" -v r="${run:-0}" 'BEGIN{print (r > 0 && g >= m) ? 1 : 0}')" "no stop: the least ground in 1 s $ground1 units (half of its running: $stall1)"
+  v "$(awk -v w="$wait_ms" -v m="$WAIT_MAX" 'BEGIN{print (w != "" && w <= m) ? 1 : 0}')" \
+    "the zone never stood still for it: the longest wait for a snapshot $wait_ms ms by the wall (at most $WAIT_MAX)"
   per_min="$(awk -v c="$corr" -v s="$secs" 'BEGIN{printf "%.2f", c / ((s > 1 ? s : 1) / 60)}')"
   v "$(awk -v r="$per_min" -v m="$CORR_MAX" 'BEGIN{print (r <= m) ? 1 : 0}')" \
     "corrections $corr in $secs s, $per_min a minute (at most $CORR_MAX; unexplained $unexpl)"
+  v "$(awk -v c="$largest" -v m="$CORR_UNITS" 'BEGIN{print (c != "" && c <= m) ? 1 : 0}')" \
+    "the largest correction $largest units (at most $CORR_UNITS)"
   v "$(awk -v a="$arrived" -v b="$at" 'BEGIN{split(a, p, ","); split(b, q, ","); print ((p[1]-q[1])^2 + (p[2]-q[2])^2 < 64^2) ? 1 : 0}')" \
     "set down where its leg begins ($arrived for $at)"
   v "$(awk -v a="$left" -v x="$rx" -v y="$ry" -v z="$rz" 'BEGIN{split(a, p, ","); print (sqrt((p[1]-x)^2 + (p[2]-y)^2 + (p[3]-z)^2) < 1.0) ? 1 : 0}')" \
@@ -382,14 +406,17 @@ done <"$OUT/legs.tsv"
 # The zone's tick in the report windows while they walked (30 s each, at least one player in).
 windows="$(clean "$GM_PLAY_DIR/log/country.log" | awk -v a="$began" -v b="$ended" \
   'substr($1, 1, 19) >= a && substr($1, 1, 19) <= b && / zone report / && !/ players=0 /' \
-  | sed -n 's/.* tick_us_mean=\([0-9.]*\) .* tick_us_p99=\([0-9.]*\) .*/\1 \2/p')"
-read -r n_win worst_mean worst_p99 <<<"$(echo "$windows" | awk 'NF { n++; if ($1 > m) m = $1; if ($2 > p) p = $2 } END { printf "%d %.0f %.0f", n, m, p }')"
+  | sed -n 's/.* tick_us_mean=\([0-9.]*\) .* tick_us_p99=\([0-9.]*\) tick_us_max=\([0-9.]*\) late_us_max=\([0-9.]*\) .* own_us_max=\([0-9.]*\) .* tiles_wait_ms=\([0-9.]*\) .*/\1 \2 \3 \4 \5 \6/p')"
+read -r n_win worst_mean worst_p99 worst_tick worst_late worst_own worst_tiles <<<"$(echo "$windows" | awk 'NF { n++; if ($1 > m) m = $1; if ($2 > p) p = $2; if ($3 > t) t = $3; if ($4 > l) l = $4; if ($5 > o) o = $5; if ($6 > w) w = $6 }
+  END { printf "%d %.0f %.0f %.0f %.0f %.0f %.0f", n, m, p, t, l, o, w }')"
 
 echo "world-walk: the country ($(basename "$LAND"), pin $want), $LEGS leg(s), port $PORT, load $load_before..$load_after"
-echo "leg name  metres of loop   walked  secs corr (unexpl) gr_5s gap_ms  zones crossed (second of the walk)"
+echo "leg name  metres of loop   walked  secs corr (unexpl) gr_5s gr_1s gap_ms wait_ms  zones crossed (second of the walk)"
 printf '%s\n' "${table[@]}"
 for x in "${verdicts[@]}"; do verdict "${x%%|*}" "${x#*|}"; done
 verdict "$(awk -v n="$n_win" -v m="$worst_mean" -v p="$worst_p99" -v mm="$MAX_MEAN" -v pp="$MAX_P99" \
   'BEGIN{print (n > 0 && m <= mm && p <= pp) ? 1 : 0}')" \
   "the zone's tick in $n_win windows while they walked: the worst mean ${worst_mean} us (line $MAX_MEAN), p99 ${worst_p99} us (line $MAX_P99)"
+verdict "$(awk -v n="$n_win" -v o="$worst_own" -v m="$OWN_MAX" 'BEGIN{print (n > 0 && o <= m) ? 1 : 0}')" \
+  "no tick of the zone's stood still: the longest took ${worst_own} us of its own thread's time (at most $OWN_MAX); by the wall ${worst_tick} us, the latest ${worst_late} us late, the longest wait for a tile ${worst_tiles} ms"
 exit $status
