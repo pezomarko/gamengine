@@ -834,7 +834,7 @@ fn a_land_with_a_planted_fault_of_each_kind_fails_its_checks() {
         "is refused",
         "seams:",
         "not of the step that holds it",
-        "counts: 2700 solids",
+        "counts: 2707 solids",
     ] {
         assert!(
             faults.iter().any(|f| f.contains(want)),

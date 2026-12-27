@@ -3203,6 +3203,15 @@ stand); the City's rest places left to the generator (two, 1.5 km apart). The ho
 B, decided, is a rule of the generator's (it reads the houses from `world-plan.json` and builds
 one solid a part); its table is kept outside the repository for the coder.
 
+**The tavern and the forge seen** (2026-12-27, package G8, after their first pictures at fifty
+paces). The client shades a face by its normal alone, so the tavern's door showed the back wall's
+inner face lit as the front and did not read as a door: the inside is lined dark (`bo_dark`,
+0.25 m on the back and side walls' inner faces) and the door reads as an opening. The plan's forge
+read as a long blank wall: an open lean-to on two posts against its south wall (14 by 7 m, roofed
+at 4 m) shelters the hearth (3 by 2 m, 1 m high) and its chimney to 13 m, which takes the place of
+the chimney on its ridge; the `gm_forge` stands before the hearth. Plain volumes in the forge's
+colours (`landmarks.csv`); the pair's drawn solids 2,708.
+
 **Who stands in the City** (2026-12-27, package G8): `people.csv` (the City's tables, read by
 people, not by the generator), a spot for each of the play stack's people (`scripts/dev/play.sh`):
 the Fine Goods seller, the keeper, the quartermaster, the armourer and the weaponsmith on the

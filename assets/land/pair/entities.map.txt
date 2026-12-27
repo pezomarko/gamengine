@@ -1963,7 +1963,7 @@
 }
 {
 "classname" "gm_forge"
-"origin" "-13358 5546 823"
+"origin" "-13352 5505 823"
 "angle" "278"
 }
 {

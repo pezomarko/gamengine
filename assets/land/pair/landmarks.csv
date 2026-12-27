@@ -123,11 +123,18 @@ Tavern,back wall,box,-6804,-2496,24,720,0,721,1001,bo_wall
 Tavern,front wall,box,-6380,-2708,24,296,0,721,1001,bo_wall
 Tavern,front wall,box,-6380,-2284,24,296,0,721,1001,bo_wall
 Tavern,door lintel,box,-6380,-2496,24,128,0,876,1001,bo_wall
+Tavern,inside,box,-6788,-2496,8,720,0,721,1001,bo_dark
+Tavern,inside,box,-6588,-2140,392,8,0,721,1001,bo_dark
+Tavern,inside,box,-6588,-2852,392,8,0,721,1001,bo_dark
 Tavern,walls,box,-6592,-2496,768,448,90,1001,1017,bo_slate
 Tavern,roof,gable along len,-6592,-2496,768,448,90,1017,1209,bo_slate
 Forge,walls,box,-14304,6528,2688,2112,8,783,1018,bo_wall
 Forge,roof,gable along len,-14304,6528,2688,2112,8,1018,1178,bo_slate
-Forge,chimney,box,-13505,6640,96,96,8,1018,1274,bo_stone
+Forge,hearth,box,-13360,5562,96,64,8,781,847,bo_stone
+Forge,chimney,box,-13361,5570,64,48,8,847,1231,bo_stone
+Forge,lean-to roof,box,-13349,5483,448,224,8,943,953,bo_slate
+Forge,lean-to post,box,-13547,5351,13,13,8,781,943,bo_timber
+Forge,lean-to post,box,-13123,5411,13,13,8,781,943,bo_timber
 Storehouse,walls,box,-30720,-11136,4320,2784,-5,599,1036,bo_wall
 Storehouse,roof,gable along len,-30720,-11136,4320,2784,-5,1036,1228,bo_slate
 South Bridge,deck,box,110,-25421,1664,640,-82.5,472,520,bo_curtain

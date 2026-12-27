@@ -49,10 +49,11 @@ pub struct Counts {
 
 pub const PAIR: Counts = Counts {
     tiles: 1482,
-    // 1,552 houses, 255 + 255 of the wall, 20 towers, 12 + 6 of the gates, 147 landmarks (the
-    // tavern's eight solids in the place of the drawn block's walls and roof: G8), 227 of the
+    // 1,552 houses, 255 + 255 of the wall, 20 towers, 12 + 6 of the gates, 154 landmarks (the
+    // tavern's eleven solids in the place of the drawn block's walls and roof, the forge's
+    // lean-to, hearth and chimney in the place of its chimney: G8), 227 of the
     // test's edge, 227 rocks.
-    solids: 2701,
+    solids: 2708,
     // 14,085 trunks and 63 colliders of props (G8's eleven sign posts in the City and before
     // the North Gate).
     unseen: 14_148,
@@ -77,11 +78,11 @@ pub const PAIR: Counts = Counts {
 /// replaces.
 pub const FIRST: Counts = Counts {
     tiles: 1482,
-    // The pair's 2,701 less the test edge's 26 West Pass rows; the valley's 1,140 of its
+    // The pair's 2,708 less the test edge's 26 West Pass rows; the valley's 1,140 of its
     // table's 1,170 rows (a roof on its walls' footprint one solid with them) less the 39
     // its dressing replaces (the Narrows' shut gate among them, which stays as its leaves'
     // collider, unseen), and its 96 weirs' sills.
-    solids: 3872,
+    solids: 3879,
     // The pair's 14,148; the valley's 22,911 trunks and bushes' boxes, its 14 props'
     // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate,
     // the 47 boxes of the dressing's placed models and the 724 of its strewn ones (rocks
@@ -130,11 +131,11 @@ const EDGE_M: f64 = 48.0;
 /// What the build `lake` counts (docs/WORLD.md 17): the first build's, the Narrows open, and
 /// Lake Country's table, places and water.
 pub const LAKE: Counts = Counts {
-    // The first build's 3,872, Lake Country's 24 (the Ferry House's 12 with its walls and
+    // The first build's 3,879, Lake Country's 24 (the Ferry House's 12 with its walls and
     // roof one solid, the East Tunnel's 7, the Beacon road's bridge 5); the Narrows' shut
     // block gives way to its two open leaves, which the dressing's leaves replace; the City's
     // three other gates' 12 shut boxes give way to their pieces.
-    solids: 3884,
+    solids: 3891,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
     unseen: 46_304,
@@ -163,12 +164,12 @@ pub const LAKE: Counts = Counts {
 
 /// What the build `country` counts (docs/WORLD.md 17).
 pub const COUNTRY: Counts = Counts {
-    // The first build's 3,872 less the test edge's 201 rows that stood beside the West Pass's
+    // The first build's 3,879 less the test edge's 201 rows that stood beside the West Pass's
     // (the beck's, the moor road gate's, the north-east corner's: W8 1.3), and the six zones'
     // 295 (their table's 293 rows, a house's walls and roof one solid, the Broken Bridge's and
     // the Sea Bridge's long parapets cut in lengths of 128 m), less the 12 shut boxes of the
     // three gates that stand as their pieces.
-    solids: 3954,
+    solids: 3961,
     unseen: 101_776,
     // The first build's, and the six zones' woods by rule: 63,827 more broadleaves.
     instances: &[
