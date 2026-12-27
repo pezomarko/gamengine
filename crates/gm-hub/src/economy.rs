@@ -10,7 +10,7 @@ use std::time::Duration;
 use gm_content::items::{ItemContent, MAX_EDGE_PER_MILLE, PLACES, Place};
 use gm_content::{item_words, words};
 use gm_core::matrix::Gear;
-use gm_hub_proto::protocol::{Essence, Journey, PLACE_NAMES};
+use gm_hub_proto::protocol::{Essence, Journey, PLACE_NAMES, TradeFault};
 use gm_words::{W, num, say, w};
 use sqlx::postgres::PgPool;
 use sqlx::{Postgres, Row, Transaction};
@@ -308,6 +308,7 @@ pub struct TradeSeen {
     pub with: String,
     /// Both play in one zone.
     pub together: bool,
+    pub failed: Option<TradeFault>,
     pub mine: TradeSide,
     pub theirs: TradeSide,
 }
@@ -2745,6 +2746,7 @@ impl Economy {
         let r = sqlx::query(
             "select t.a_character, t.b_character, t.a_coin, t.b_coin, t.a_accepted, t.b_accepted, \
              t.version, t.state, extract(epoch from (now() - t.changed_at))::float8 as age, \
+             case when t.failed_version = t.version then t.failed end as failed, \
              ca.name as a_name, cb.name as b_name, \
              (ca.location_kind = 'zone' and cb.location_kind = 'zone' \
               and ca.location_zone = cb.location_zone) as together \
@@ -2822,6 +2824,7 @@ impl Economy {
         let wait = (self.trade_cooldown.as_secs_f64() - age).max(0.0);
         let state: String = r.try_get("state").map_err(internal)?;
         let together: Option<bool> = r.try_get("together").map_err(internal)?;
+        let failed: Option<String> = r.try_get("failed").map_err(internal)?;
         let (a_name, b_name): (String, String) = (
             r.try_get("a_name").map_err(internal)?,
             r.try_get("b_name").map_err(internal)?,
@@ -2843,6 +2846,12 @@ impl Economy {
             wait_ms: (wait * 1000.0).ceil() as u32,
             with,
             together: together.unwrap_or(false),
+            failed: match failed.as_deref() {
+                Some("coin") => Some(TradeFault::Coin),
+                Some("room") => Some(TradeFault::Room),
+                Some("gone") => Some(TradeFault::Gone),
+                _ => None,
+            },
             mine,
             theirs,
         })
@@ -3034,7 +3043,7 @@ impl Economy {
                 from_b.push(id)
             }
         }
-        let mut problem: Option<EconError> = None;
+        let mut problem: Option<(&str, EconError)> = None;
         for (ids, holder) in [(&from_a, ha), (&from_b, hb)] {
             for &id in ids.iter() {
                 let h: Option<i64> =
@@ -3047,24 +3056,31 @@ impl Economy {
                         .transpose()
                         .map_err(internal)?;
                 if h != Some(holder) {
-                    problem = Some(EconError::State(w(W::SaidTradeItemGoneText).into()));
+                    let gone = EconError::State(w(W::SaidTradeItemGoneText).into());
+                    problem = Some(("gone", gone));
                 }
             }
         }
         let coin = |h: i64| locked.iter().find(|x| x.0 == h).map_or(0, |x| x.3);
         if coin(ha) < a_coin || coin(hb) < b_coin {
-            problem = Some(EconError::Insufficient);
+            problem = Some(("coin", EconError::Insufficient));
         }
         for (holder, incoming, outgoing) in [
             (ha, from_b.len(), from_a.len()),
             (hb, from_a.len(), from_b.len()),
         ] {
             if !has_room(&mut tx, holder, incoming as i64 - outgoing as i64).await? {
-                problem = Some(EconError::Full);
+                problem = Some(("room", EconError::Full));
             }
         }
-        if let Some(e) = problem {
+        if let Some((why, e)) = problem {
             Self::trade_touched(&mut tx, trade).await?;
+            sqlx::query("update trades set failed = $2, failed_version = version where id = $1")
+                .bind(trade)
+                .bind(why)
+                .execute(&mut *tx)
+                .await
+                .map_err(internal)?;
             tx.commit().await.map_err(internal)?;
             return Err(e);
         }

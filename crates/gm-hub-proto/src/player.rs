@@ -17,12 +17,12 @@ use gm_core::vocab::ArchetypeFrame;
 use crate::protocol::{
     BuildChoice, CharacterId, CharacterSummary, CraftTemplate, EconOp, EconReply, HubError,
     HubRequest, HubResponse, ItemId, ItemSummary, ListingSummary, ModelId, NameAnswer, SessionId,
-    TradeOffer, Ware, ZoneId, ZoneSummary, ZoneTicket,
+    TradeFault, TradeOffer, Ware, ZoneId, ZoneSummary, ZoneTicket,
 };
 
 /// The version of the players' messages; any change to them, or to a type they carry, is
 /// a new one.
-pub const PLAYER_VERSION: u8 = 20;
+pub const PLAYER_VERSION: u8 = 21;
 
 /// What a stream that speaks the players' messages begins with: the empty frame, then
 /// the version in a frame of its own.
@@ -233,6 +233,7 @@ pub enum PlayerEconReply {
         wait_ms: u32,
         with: String,
         together: bool,
+        failed: Option<TradeFault>,
         mine: TradeOffer,
         theirs: TradeOffer,
     },
@@ -360,6 +361,7 @@ impl TryFrom<EconReply> for PlayerEconReply {
                 wait_ms,
                 with,
                 together,
+                failed,
                 mine,
                 theirs,
             } => PlayerEconReply::TradeView {
@@ -368,6 +370,7 @@ impl TryFrom<EconReply> for PlayerEconReply {
                 wait_ms,
                 with,
                 together,
+                failed,
                 mine,
                 theirs,
             },

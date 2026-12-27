@@ -310,7 +310,8 @@ New in v7:
     cannot be accepted, whatever the hub's clock says.
 - **The hub's view** (`PlayerEcon::TradeView`) says the state (`open`, `committed`,
   `cancelled`), the version, the milliseconds until an accept is taken, the other's name,
-  whether both still play in one zone, and both offers in the hub's words (ITEMS.md 3.2).
+  whether both still play in one zone, why the last swap of these same offers was not done
+  (ECONOMY.md 6), and both offers in the hub's words (ITEMS.md 3.2).
   An item that is worn cannot be offered. The marks are kept by the client: a window that
   is opened again has agreed to nothing, and marks everything.
 - The marks are said in a word as well as in a colour (`new`, `changed`; `taken back`,
@@ -404,7 +405,10 @@ under the pointer, but that somebody who joins the party moves to its list.
 
 An invitation or a request to trade is also a line of the chat (`* Ana invites you to a
 party: P`), so that it is seen without the page; an invitation lapses after a minute, a
-request to trade after half of one.
+request to trade after half of one. The line in the corner lasts no longer than what it is
+about (`Social::is_over`): answered, lapsed, or with the trade's window open, it is gone. Its
+clock stands still behind a window, so that until 2026-12-27 "Ana wants to trade" came up again
+when the trade she had been answered with was over.
 
 ### 8.2 The party on the HUD
 
@@ -426,12 +430,13 @@ sent by **Set coin**. A thing's mark is a sign on its cell and a word in its tip
 The two lines above the buttons say what matters most at the moment: how it ended; that the
 other is not here any more; the hub's answer to the last thing done (which the next version of
 the offer clears, it was about the one before; the answer to one's own change stays through the
-version that change made, and why an accept was refused stays for as long as the same things and
-the same coin are offered on both sides); that the other changed the offer since it was looked
-at; how long until the offer can be accepted; that one's own accept waits for the other's; else
+version that change made); why both accepts came to nothing, said to both for as long as the same
+offers stand, but for the one who has accepted again and waits; that the other changed the offer
+since it was looked at; how long until the offer can be accepted; that one's own accept waits for the other's; else
 how a thing is offered. (2026-12-26: a swap that fails at the commit leaves both offers and makes
 a new version, ECONOMY.md 6, so its own reason, too little coin, no room or a thing that is gone,
-was cleared before anybody read it.) **Accept**, while off, says the same of itself. When it is
+was cleared before anybody read it. 2026-12-27: the reason is the hub's view's to say, so that
+whoever accepted first, often the very one who is short, reads it too.) **Accept**, while off, says the same of itself. When it is
 over only **Close** is left. The window's × and Escape cancel, as **Cancel** does. The window
 opens over an open chat line (which is dropped), and a second word of the same trade does not
 open it again.

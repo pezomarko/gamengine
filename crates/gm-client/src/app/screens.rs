@@ -1374,6 +1374,7 @@ impl App {
             .then(|| self.use_prompt().or_else(|| self.rest_prompt()))
             .flatten();
         self.screens.notices.prompt(prompt);
+        self.requests_over();
         self.lessons_frame(playing && !covered && self.screens.notices.card_up().is_none());
         let tally = self.tally_frame().filter(|_| playing);
         let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
