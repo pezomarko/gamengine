@@ -190,7 +190,8 @@ window's was until 2026-12-24.
 
 Server flags: `--content DIR` (default `assets/content`), `--default-build NAME` (default
 `blade`), `--hz 64|20`, `--report-secs N`, `--ticks N` (stop after N ticks),
-`--max-players N`, `--seed N`. The report line carries per-player UDP bytes/s in both
+`--max-players N`, `--seed N`, `--friendly` and `--no-friendly` (whether the whole zone is
+friendly ground, SKILLS.md 2.2; unsaid, a zone at the town's 20 a second is). The report line carries per-player UDP bytes/s in both
 directions (from QUIC's own counters), snapshot payload bytes/s, tick timing, starvation, hits
 and kills; the final report adds kills per team. `RUST_LOG=debug` shows joins, malformed
 datagrams and connection ends.
@@ -1376,7 +1377,7 @@ against the committed `.bsp` and `.lit` (above), and `map check` on every built 
 | `gm_creature` | `creature`, `encounter` (`name#2` is another post of trial `name`), `angle` | zone, `gm-ai`, bots (`Bsp::creature_posts()`) | posts |
 | `gm_stall_grid` | `cols`, `rows`, `pitch`, `tile`, `angle`, `base_x`, `base_y` | zone, bots (`Bsp::stall_grids()`) | the market: `origin` is the centre of the first tile, at most 512 tiles a map |
 | `gm_forge`, `gm_shrine`, `gm_campfire` | `gm_forge`: `angle` | zone and client (`Bsp::forge_posts()`, `Bsp::points()`) | the smithy (whose anvil sounds in bouts: SOUND.md 3.3); `E` cleanses; rest |
-| `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `fog_density`, `fog_color`, `music` (`holy`: the choir while the eye is inside, MUSIC.md 8.1), `ambience` (the kind of air inside the box, laid over the map's by the depth inside it, the larger box first) and `ambience_band` (the units of depth it comes in over: 512, 16 m, when left out; a door 192) (SOUND.md 3.3) | zone (practice, the journey's order), client (the corner's label `place.<key>.name`, the fog, the order), bots | places; one whose `key` is a journey stage's is that stage's room: its creatures keep to it, a `gm_fixture` names it as the room its party stands in, and on a map WITHOUT fixtures its box is a wall to who may not enter yet (START.md 5, "In order"; no map of the game is such a one since the dungeon has doors). It reaches from wall to wall at every way in, floor to ceiling, and overlaps no other stage's (`gm-ai/tests/maps.rs`) |
+| `gm_area` | `key`, `size` (`"X Y Z"`, a box about the origin), `practice` (1), `friendly` (1: friendly ground, SKILLS.md 2.2), `fog_density`, `fog_color`, `music` (`holy`: the choir while the eye is inside, MUSIC.md 8.1), `ambience` (the kind of air inside the box, laid over the map's by the depth inside it, the larger box first) and `ambience_band` (the units of depth it comes in over: 512, 16 m, when left out; a door 192) (SOUND.md 3.3) | zone (practice, the journey's order), client (the corner's label `place.<key>.name`, the fog, the order), bots | places; one whose `key` is a journey stage's is that stage's room: its creatures keep to it, a `gm_fixture` names it as the room its party stands in, and on a map WITHOUT fixtures its box is a wall to who may not enter yet (START.md 5, "In order"; no map of the game is such a one since the dungeon has doors). It reaches from wall to wall at every way in, floor to ceiling, and overlaps no other stage's (`gm-ai/tests/maps.rs`) |
 | `gm_goal` | `key`: a stage's key, `to:<zone>`, or a place of interest | client (the marker), zone | where to go; the area a stage's goal stands in is its room when no area bears the stage's key (the altar's) |
 | `gm_altar`, `gm_rack` | `gm_rack`: `family` | zone and client | the rite; a weapon to try |
 | `gm_fixture` (2026-12-25) | `key` (its name, unique in the map), `kind` (a row of the content's fixtures), `angle`, `scale` (1), `room` (the `gm_area` its party stands in), `marks` (a named set of a scene's marks, for a place with little room); a chest: `encounter` (the fight that guards it), `opens` (the `key` of the door its key is for) | `Bsp::fixtures()`, `gm_bsp::fixtures::placed`: the zone (`zone/fixtures.rs`), the client's prediction and the bots (`gm_net::client::ClientState::set_fixtures`), the offline harness of `gm-ai`, the scenes (START.md 5, "Doors") | a door or a chest: a thing with a state and parts that move. A door's origin is the middle of its sill on the plane it shuts, `angle` the way on (its party stands behind it); a chest's the middle of its footprint, `angle` its front. A fixture's place among the map's `gm_fixture`s is its number everywhere. **No brush stands for one**: what of it is solid, and when, is its kind's. The dungeon's generator derives every one from its rooms and stairs (`DOORS`, `CHESTS` in `dungeon.rs`): four doors, each in the mouth of the stair that leaves a room, and four chests, each by the door its key is for |
@@ -1823,6 +1824,20 @@ scripts/dev/land-stack.sh stop
 
 A client on it is the client's package ("the client online on land"): the zone's `Welcome`
 names the land by its directory's name (`pair`) and carries its hash.
+
+**The journey on land (2026-12-26, WORLD.md 16).** `start --journey` plays the first build as
+the journey's Town, beside today's: the zone's id and its map's name are `town` (the land is
+served from `target/land/town`, a link to `target/land/first`, built when missing), and the
+Dungeon and the Arena stand beside it as map zones with play.sh's doors. A new character
+arrives at the Gateway; `--people N` (any N > 0) stands play.sh's five sellers on the Green's
+stall grid. A client of the checkout finds the land under its default `--lands-dir`.
+
+```sh
+scripts/dev/land-stack.sh start --slot 22 --journey --fresh   # about 6 s with the sellers
+scripts/dev/land-stack.sh bot --slot 22 -- --user nova@bots.test --register --character Nova \
+  --body soldier --zone "" --behaviour wander --secs 6        # arrives at the Gateway
+scripts/dev/land-stack.sh stop --slot 22
+```
 
 `scripts/check-land-stack.sh` is the check of a return: the stack fresh in a directory of the
 run's own (`PORT`, 26440 by default, and the nineteen after it), a bot that logs in as a player

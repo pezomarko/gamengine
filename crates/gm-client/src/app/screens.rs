@@ -218,6 +218,12 @@ impl App {
         }
     }
 
+    pub(super) fn speak_to(&mut self, who: u32) {
+        if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) == Some(who) {
+            self.open_smithy(who);
+        }
+    }
+
     /// The smith's wares (ITEMS.md 6.6): of the smith with this entity id.
     pub(super) fn open_smithy(&mut self, smith: u32) {
         let manifest = self.content.manifest.as_ref();
@@ -290,6 +296,14 @@ impl App {
     /// already, shown or hidden. Beside my character's window it stays the keeper of
     /// what is worn while that is up (CLIENT.md 4.5).
     pub(super) fn open_inventory(&mut self) {
+        // At a stall the inventory stands beside what is for sale: `I` shows or hides it
+        // there, and the stall stays.
+        if let Some(bag) = &mut self.screens.bag
+            && bag.page == crate::bag::Page::Stall
+        {
+            bag.show_grid = !bag.show_grid;
+            return;
+        }
         if let Some(bag) = &mut self.screens.bag
             && bag.page == crate::bag::Page::Inventory
         {
@@ -502,7 +516,7 @@ impl App {
         // it is where Quit is).
         match key {
             Key::Enter if self.online.as_ref().is_some_and(|o| o.client.is_some()) => {
-                self.screens.chat.open = true;
+                self.screens.chat.open_line();
                 self.release_keys();
             }
             // In the RPG mode a waiting cast, then a target, is let go first (MODES.md
@@ -771,6 +785,7 @@ impl App {
             MenuAction::Leave => self.leave_zone(""),
             MenuAction::Quit => event_loop.exit(),
             MenuAction::Changed => self.apply_settings(),
+            MenuAction::Style(style) => self.ask_style(style),
             // The tap that pressed the button is a gesture the browser still honours.
             MenuAction::PageFullscreen => {
                 #[cfg(target_arch = "wasm32")]
@@ -1294,11 +1309,15 @@ impl App {
         let room = ui.free_of_windows(lanes.chat, least);
         match room.filter(|_| !self.chat_folds(&lanes)) {
             Some(room) => {
-                let ignored = &mut self.settings.ignored;
-                actions.said = self
-                    .screens
-                    .chat
-                    .frame_in(ui, ignored, room, lanes.chat_top);
+                let known = match self.screens.chat.open {
+                    true => self.online.as_ref().map(Online::known_names),
+                    false => None,
+                };
+                let (ignored, known) = (&mut self.settings.ignored, known.unwrap_or_default());
+                actions.said =
+                    self.screens
+                        .chat
+                        .frame_in(ui, ignored, &known, room, lanes.chat_top);
             }
             None => self.screens.chat.plate = None,
         }
@@ -1359,7 +1378,9 @@ impl App {
             .then(|| self.use_prompt().or_else(|| self.rest_prompt()))
             .flatten();
         self.screens.notices.prompt(prompt);
+        self.requests_over();
         self.lessons_frame(playing && !covered && self.screens.notices.card_up().is_none());
+        let tally = self.tally_frame().filter(|_| playing);
         let here = self.online.as_ref().map_or("", |o| o.zone_name.as_str());
         // On land the place is the land's zone the body stands in (WORLD.md 2.4): its
         // name is said in a banner on entering it, as a zone's is on arrival.
@@ -1398,6 +1419,7 @@ impl App {
         }
         let at = self.lanes_at(ui);
         let frame = crate::notice::Frame {
+            tally,
             time: self.clock.started.elapsed().as_secs_f32(),
             keys: self.style(),
             platform: self.hands().platform,
@@ -1627,6 +1649,34 @@ impl App {
     /// The menu when it is open and nothing is over it. (Without one, in the game, the
     /// corner's plate and the prompt at the thing in reach are the notices' lanes:
     /// `notice_lanes`.)
+    /// Whether the Controls page may offer another control style (`Offers::restyle`).
+    fn restyle(&self) -> Option<Option<&'static str>> {
+        let o = self.online.as_ref()?;
+        o.client.as_ref()?;
+        if self.session.hub.is_none() || self.session.character.is_none() {
+            return None;
+        }
+        let bound = o.hud.journey.as_ref().is_some_and(|j| j.bound);
+        Some(match bound {
+            true => Some(w(W::UiControlsStyleBound)),
+            false => o.build_link.why_off(Instant::now()),
+        })
+    }
+
+    /// The Controls page asked for another control style: the build as it is shown, in
+    /// that style, goes the way a change in my character's window goes (`character_act`
+    /// sends it when the zone will take it).
+    fn ask_style(&mut self, style: keys::Style) {
+        let Some(o) = &mut self.online else { return };
+        let Some(c) = &o.client else { return };
+        let build = &c.sheet.build;
+        let mut to = o.build_link.shown(build);
+        if to.mode != style {
+            to.mode = style;
+            o.build_link.change(to, build);
+        }
+    }
+
     pub(super) fn menu_screen<C: ui::Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -1649,6 +1699,10 @@ impl App {
                 .filter_map(|slot| kit.abilities.get(*slot as usize))
                 .any(crate::keys::dodges)
         });
+        // The control style's switch on the Controls page: where a character of the hub's
+        // is played, and why not now (MATRIX.md 25: bound by the rite, in a fight, an
+        // answer waited for).
+        let restyle = self.restyle();
         match &mut self.screens.menu {
             Some(_) if self.screens.bag.is_some() => {}
             Some(menu) => {
@@ -1677,6 +1731,7 @@ impl App {
                     style,
                     platform,
                     dash,
+                    restyle,
                 };
                 let place = crate::menu::Place {
                     here: self.online.as_ref().map_or("", |o| o.zone_name.as_str()),

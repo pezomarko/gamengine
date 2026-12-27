@@ -482,6 +482,21 @@ table (`creature.<key>.name`), its health as numbers beside the name and a bar u
 its elements as pictures with the name of a single one, "Weak to" and (a wide frame) "Shrugs
 off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word.
 
+**What ails it** (2026-12-26). Josip: "When character attacks enemy and puts debuff. I want
+to see that on or below or above his health bar, with duration and quick description".
+Under a foe's health stand the harmful statuses the zone says it has (`RenderEntity::status`),
+three at the most, in small print: the status's name, the time left, and what it does to
+it in a few words (`status.<key>.foe`, the table's line said of an enemy: "Burning 4 s ·
+Fire damage every second."), wrapped to two rows. **The time is the own hand's**: the zone
+sends that a body has a status, not for how long, so the client keeps, for every body the
+own hand hits, the harmful statuses its kit's moves put on whom they strike and the
+longest any of them lasts (`kit_puts`, `HudState::put`), and counts down from the blow. A
+status of somebody else's, or one whose time is over while the zone still says it is
+there, is told without a time; a boon is not told. The plate is as much higher. Under
+fingers there is none of it: the banner hangs under the plate there. Open: the time is
+the kit's longest, not the move's that struck (the zone's word of a blow does not name
+the move), and no status's layers are told.
+
 **One who is no foe** (3.7) is told and not weighed: the bronze frame, no elements and no
 "Weak to", and under the name what it is: what a townsman does (`person.<role>.line`), a
 person's body, a companion's role with its health in green. Somebody the zone draws in a look
@@ -571,7 +586,13 @@ line.
 stage's zone>` (`Bsp::goals`, read once a map: `HudMarks`). While it is in the frame: the
 skin's `waypoint` over it and a plate with the place and the metres. While it is not: a
 plate at the edge of the side it is on, with a chevron (behind the camera: the side it is
-on). Nothing within three metres. (The third place START.md 5 names, the first creature of
+on). Nothing where it is **here**, and the tracker, the journey's map and my character's window
+say "Here" by the same answer (`GoalFacts::here`): where `E` is pressed at it (a door or a chest,
+the altar, the shrine, the forge, a way out) from where `E` works, by the rule the prompt itself
+goes by; at a place, within three metres. (Until 2026-12-27 it was three metres of the mark for
+all of them. A door answers from 72 units of its middle, and the marks of the altar and of the
+town's ways out stand a step beside the thing: there it said "Here", and `E` did nothing.) (The
+third place START.md 5 names, the first creature of
 the stage's encounter, a client cannot find: the zone does not say which creature is of
 which encounter.) `HudState::way_to` holds a stage whose way was asked for (`App::lead_to`,
 CLIENT.md 4.5.2): the tracker and the way are then that stage's until it is passed. Since

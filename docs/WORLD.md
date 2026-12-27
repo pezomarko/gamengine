@@ -325,7 +325,9 @@ line), not at the line. The sun's direction is the country's, because shadows ar
 map's worldspawn has today (docs/HANDOVER.md 1.6: `gm_sky_zenith`, `gm_sky_horizon`,
 `_sunlight*`, `gm_sun_color`, `gm_fog_density`, `gm_fog_color`, `gm_ambience`), any key
 kept, so `Zone::worldspawn` hands them to the reader of a map's air
-(`gm_bsp::atmosphere::atmosphere_in`) unchanged. `LandWorld::zone_at` gives the first zone
+(`gm_bsp::atmosphere::atmosphere_in`) unchanged. (2026-12-26: `gm_friendly "1"` among them
+says the zone is friendly ground, SKILLS.md 2.2: the zone's keeper reads it,
+`ZoneWorld::friendly_at`; no land says it yet.) `LandWorld::zone_at` gives the first zone
 whose outline holds a point and the point's distance from that zone's line. Whether a
 point is inside is decided exactly (the point taken to 1/256 of a unit, each crossing of
 the outline by the sign of a product of whole numbers), so a point on the line two zones
@@ -936,6 +938,14 @@ zone on land, `position` and `yaw` are in the land's one frame), when a body can
 that place, by the rule above. A newcomer's first arrival is at the land's `first` spawns (the
 pair has none: there the places of `--arrive-at`, else the first spawn). On a map nothing
 changes: a saved position is resumed when it is open space, whoever stands there.
+A character that leaves while down is saved at the rest spot it would have got up at (the one
+nearest to where it fell when it fell), not where it fell (2026-12-26, review RV2, F5): it came
+back standing where it fell, with full pools.
+When the place is open ground and only a body is in the way, it stands beside it, at a free
+spot round it as arrivals are spread (below), facing as it faced, and goes to the rest place only
+when none is free within 640 units (2026-12-26, the architect's, review RV2, F6). Rejected: the
+rest place for a place another body stands on (until then the rule: the player lost the place,
+and after a zone's crash two saves up to 30 s old can overlap).
 
 **Arrivals spread (2026-12-25, package WS2; review RW2, F3).** An arrival on land with no place
 of its own is put at the first free spot near each spawn of its place in turn (gm-core's
@@ -1201,6 +1211,11 @@ bit.
   proposed in 13); beyond that the tiles unheld longest go first. Before, a body's tile was built
   again inside the tick at every visit near a mind; a real tile floods in 199 to 249 ms (the
   pair's four tiles of `gm-tools land nav`, release, load 3 to 7).
+  Since 2026-12-26 (review RV2, F7) a renewal floods the tiles it builds as the posts' are
+  flooded at the start, every door open and what is solid of a fixture whatever its state
+  (`Director::renew_tiles`, called by the zone before the minds think); until then it flooded
+  them against the doors as they stood, and a tile flooded while a door was shut had no way
+  through it until it was dropped. Latent: no land has a fixture yet.
 - **A mind's search on land stops at 20,000 nodes** (`MIND_EXPANSIONS`; a map's at 200,000,
   `gm_nav::MAX_EXPANSIONS`). A map's grid is a few thousand nodes and its table says at once
   that there is no way; the tiles held round a zone are hundreds of thousands and have no
@@ -1219,6 +1234,10 @@ bit.
   there are 469 searches and none gives up, as before. A way of more than 4,096 nodes is not
   found on land now. Rejected: a budget for each mind (five minds would be five budgets); the
   tiles' connected parts labelled at the build (the reviewer's later cure, a larger package).
+- **A land whose tile side the grid cannot take is refused when it is loaded** (2026-12-26,
+  review RV2, F8; `ZoneWorld::load_land`), with a sentence: gm-land takes any side to 65,536,
+  the grid multiples of 32 to 8,192. Until then the zone panicked at its start. The shipped
+  lands' tiles are 8,192 units.
 - **Where a tile is built.** At the start, for the posts; at a renewal, at most one tile a
   renewal (`BUILDS_A_RENEWAL`), for the bodies nearest a mind first: a body whose tiles are not
   all held keeps those that are and has the rest built at the next renewals (`Tiles::hold_some`).
@@ -1265,7 +1284,9 @@ venomers chase to 385 of their tether of 384; the sentinel (722) and the cutthro
 kits have Dash). 2026-12-26, on main's fights (merged): the east cutthroat dashed twice a second
 apart and slid to 416 units of its leash of 400 before it walked back (the sentinel 740), so the
 test allows a dash's slide, 64 units, past the leash. Rejected: stopping a dash at the leash,
-a change to the fighter that maps share. **A bolt** (the sentinel's crossbow, 800 units over the open ground) strikes
+a change to the fighter that maps share. Since 2026-12-26 (review RV2) the test asserts what the
+land needs, that the sentinel and the cutthroats stay on the ground their posts hold (the leash
+and the chase's margin, 256 units); how far a dash slides is the maps' fighter's. **A bolt** (the sentinel's crossbow, 800 units over the open ground) strikes
 its mark; the same shot across a hill 300 units high, the two at its feet, ends in the hill, as
 the line of sight does: a mind's sight and a bolt ask the land's collider as a map's ask the
 map's.
@@ -2015,6 +2036,13 @@ tile whose file cannot be read is left out of the world, a wall where it lies, s
 and the world is made of the rest; a neighbour that cannot be read is as the land's edge
 to a tile meshed beside it (one damaged tile stopped every world from being made, with a
 warning every frame, and kept its eight neighbours from being meshed).
+
+**A fall over a sloping cliff (2026-12-26, package K8).** A fall's sheet hung straight down
+from its edge, so over a cliff that slopes out under the lip it stood inside the rock and
+only its top showed, a blue notch (the Spring's 30 m fall, V35). Its foot now stands out
+from the edge as far as a straight sheet down to the lower water must to clear the ground
+under it, a quarter, a half and three quarters down (the nearest of none, half and all the
+way to where that water was found, and 64 and 128 units past it); a weir's stays upright.
 
 **Ground cover grown round the eye (2026-12-26, package K8; the orchestrator's decision of
 that day, CONTENT.md 17).** Tufts, tall grass, flowers, pebbles and mushrooms are no
@@ -3588,6 +3616,24 @@ solids; the 38 solids and 14 props the dressing replaces; the goal beyond the Na
 reference's rounding; the understorey at 150 a hectare where the table carries 40; the four
 check heights and two fixed points of Lake Country (bare in the first build); the fishpond's 30
 nodes raised at its kerb (the reference cuts them 0.70 to 1.04 m lower).
+
+**The journey on land** (2026-12-26, package K9; study W6 1, 5, 7 and 8, its nine decisions
+taken as it recommends). The newcomer's first half hour played in the valley, beside today's
+Town, which keeps working on `main` untouched until the switch-over: the switch is which stack is
+started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the words).
+- **The stack** (`scripts/dev/land-stack.sh start --journey`, BUILDING.md). The first build is
+  served under the zone id the journey names, `town`, and under the map name `town`: a trial's
+  `map` is read against the zone's map name (the hub's `zones.rs`, the zone's own), and a land's
+  map name is its directory's, so the stack serves `target/land/town`, a link to the first
+  build. W6's D8 (keep the id `town`) taken for the map name too; rejected: a flag for a land's
+  map name (a second name for one directory, and the client finds a land by the name its zone
+  gives), and the trials' `map` changed (rows the Town plays by). The Dungeon and the Arena stand
+  beside it as map zones, started with play.sh's doors. A new character arrives at the
+  Gateway's eight `first` spawns; the valley's people are its places (22 creatures stand: the
+  masters, the dummies, the smith, the two camps; the Captain waits for his row); play.sh's
+  five sellers are stood on the Green's stall grid and keep their stalls there. On land a
+  keeper of a stall keeps it at the land's market nearest to where newcomers arrive (the
+  Green's, not the City's 3 km off); a land's other bots walk or wander, as before.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 

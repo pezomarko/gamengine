@@ -1006,6 +1006,16 @@ pub enum FromClient {
     Use {
         fixture: u8,
     },
+    // v54 (MODES.md 17).
+    /// The weapon's homing upgrade is on, or off: the bolts of the first move follow whom
+    /// they were let go at. A player's own switch for now (a quest or a craft is to give
+    /// it); said on arrival and whenever it changes. Not answered.
+    Homing(bool),
+    // v55 (MATRIX.md 26).
+    /// The sender's body spares its own side, or no longer does: its blows, bolts, areas
+    /// and harmful statuses do nothing to who is no enemy of its. A player's own switch;
+    /// said on arrival and whenever it changes. Not answered.
+    Spare(bool),
 }
 
 /// What a game master may do to a running zone (GM.md 2): tune its timings, make a body

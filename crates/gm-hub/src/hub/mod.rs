@@ -1752,6 +1752,7 @@ async fn econ_op(
                 wait_ms: seen.wait_ms,
                 with: seen.with,
                 together: seen.together,
+                failed: seen.failed,
                 mine: trade_offer(items, &hub.cfg.content, &hands, seen.mine),
                 theirs: trade_offer(items, &hub.cfg.content, &hands, seen.theirs),
             })

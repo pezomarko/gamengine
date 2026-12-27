@@ -38,7 +38,7 @@ fn now_of(n: FixtureNow) -> Now {
 }
 
 /// The fixture `E` goes to for feet at `feet`: the nearest in reach that is no open door.
-fn at_hand(all: &Fixtures, feet: Vec3) -> Option<usize> {
+pub(super) fn at_hand(all: &Fixtures, feet: Vec3) -> Option<usize> {
     let way = |i: usize| all.is(i) == Some(FixtureIs::Door) && all.state(i) == Some(door::OPEN);
     let away = |i: &usize| (feet - all.placed()[*i].origin).truncate().length();
     (0..all.len())

@@ -1088,6 +1088,14 @@ pub const TRADE_OPEN: u8 = 0;
 pub const TRADE_COMMITTED: u8 = 1;
 pub const TRADE_CANCELLED: u8 = 2;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum TradeFault {
+    Coin,
+    Room,
+    Gone,
+    Limit,
+}
+
 /// The most characters in a party of people (PARTY.md 2).
 pub const PARTY_MAX: usize = 5;
 /// How long an invitation waits for its answer, seconds, and how many may wait for one
@@ -1210,14 +1218,15 @@ pub enum EconReply {
     },
     /// A trade as one of its two sees it (PARTY.md 6): whether it is still open
     /// (`TRADE_*`), the version an accept must name, the milliseconds until an accept
-    /// is taken, who the other is and whether both still play in one zone, and the two
-    /// offers.
+    /// is taken, who the other is and whether both still play in one zone, why the last
+    /// swap of these same offers was not done, and the two offers.
     TradeView {
         state: u8,
         version: i32,
         wait_ms: u32,
         with: String,
         together: bool,
+        failed: Option<TradeFault>,
         mine: TradeOffer,
         theirs: TradeOffer,
     },
@@ -1522,7 +1531,7 @@ pub struct TrialPass {
 /// carry); any change to them is a new one. A stream that speaks them begins with it, in
 /// a frame of one byte, and the hub answers with its own before anything else: zones,
 /// tools and bots of another build are told so instead of being garbled at.
-pub const HUB_VERSION: u8 = 37;
+pub const HUB_VERSION: u8 = 38;
 pub const HUB_PREAMBLE: [u8; 3] = [0, 1, HUB_VERSION];
 pub const HUB_BIDI_STREAMS: u32 = 1024;
 /// Password hashes running at once; more answer `Busy`.

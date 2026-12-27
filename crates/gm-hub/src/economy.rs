@@ -10,7 +10,7 @@ use std::time::Duration;
 use gm_content::items::{ItemContent, MAX_EDGE_PER_MILLE, PLACES, Place};
 use gm_content::{item_words, words};
 use gm_core::matrix::Gear;
-use gm_hub_proto::protocol::{Essence, Journey, PLACE_NAMES};
+use gm_hub_proto::protocol::{Essence, Journey, PLACE_NAMES, TradeFault};
 use gm_words::{W, num, say, w};
 use sqlx::postgres::PgPool;
 use sqlx::{Postgres, Row, Transaction};
@@ -308,6 +308,7 @@ pub struct TradeSeen {
     pub with: String,
     /// Both play in one zone.
     pub together: bool,
+    pub failed: Option<TradeFault>,
     pub mine: TradeSide,
     pub theirs: TradeSide,
 }
@@ -1145,6 +1146,35 @@ async fn absorb_stack(
             Ok(None)
         }
     }
+}
+
+async fn past_a_cap(
+    tx: &mut Tx<'_>,
+    (to, gives): (i64, &[i64]),
+    (from, gets): (i64, &[i64]),
+    stacks: &StackCaps,
+) -> Result<bool, EconError> {
+    let after = sqlx::query(
+        "select template, sum(quantity) as n from items \
+         where ((holder_id = $1 and id <> all($2)) or (holder_id = $3 and id = any($4))) \
+         and template in (select template from items where holder_id = $3 and id = any($4)) \
+         group by template",
+    )
+    .bind(to)
+    .bind(gives)
+    .bind(from)
+    .bind(gets)
+    .fetch_all(&mut **tx)
+    .await
+    .map_err(internal)?;
+    for r in after {
+        let template: String = r.try_get("template").map_err(internal)?;
+        let n: i64 = r.try_get("n").map_err(internal)?;
+        if stacks.get(&template).is_some_and(|s| n > i64::from(s.0)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 pub(crate) async fn create_item(
@@ -2745,6 +2775,7 @@ impl Economy {
         let r = sqlx::query(
             "select t.a_character, t.b_character, t.a_coin, t.b_coin, t.a_accepted, t.b_accepted, \
              t.version, t.state, extract(epoch from (now() - t.changed_at))::float8 as age, \
+             case when t.failed_version = t.version then t.failed end as failed, \
              ca.name as a_name, cb.name as b_name, \
              (ca.location_kind = 'zone' and cb.location_kind = 'zone' \
               and ca.location_zone = cb.location_zone) as together \
@@ -2822,6 +2853,7 @@ impl Economy {
         let wait = (self.trade_cooldown.as_secs_f64() - age).max(0.0);
         let state: String = r.try_get("state").map_err(internal)?;
         let together: Option<bool> = r.try_get("together").map_err(internal)?;
+        let failed: Option<String> = r.try_get("failed").map_err(internal)?;
         let (a_name, b_name): (String, String) = (
             r.try_get("a_name").map_err(internal)?,
             r.try_get("b_name").map_err(internal)?,
@@ -2843,6 +2875,13 @@ impl Economy {
             wait_ms: (wait * 1000.0).ceil() as u32,
             with,
             together: together.unwrap_or(false),
+            failed: match failed.as_deref() {
+                Some("coin") => Some(TradeFault::Coin),
+                Some("room") => Some(TradeFault::Room),
+                Some("gone") => Some(TradeFault::Gone),
+                Some("limit") => Some(TradeFault::Limit),
+                _ => None,
+            },
             mine,
             theirs,
         })
@@ -3034,7 +3073,7 @@ impl Economy {
                 from_b.push(id)
             }
         }
-        let mut problem: Option<EconError> = None;
+        let mut problem: Option<(&str, EconError)> = None;
         for (ids, holder) in [(&from_a, ha), (&from_b, hb)] {
             for &id in ids.iter() {
                 let h: Option<i64> =
@@ -3047,24 +3086,37 @@ impl Economy {
                         .transpose()
                         .map_err(internal)?;
                 if h != Some(holder) {
-                    problem = Some(EconError::State(w(W::SaidTradeItemGoneText).into()));
+                    let gone = EconError::State(w(W::SaidTradeItemGoneText).into());
+                    problem = Some(("gone", gone));
                 }
             }
         }
         let coin = |h: i64| locked.iter().find(|x| x.0 == h).map_or(0, |x| x.3);
         if coin(ha) < a_coin || coin(hb) < b_coin {
-            problem = Some(EconError::Insufficient);
+            problem = Some(("coin", EconError::Insufficient));
         }
         for (holder, incoming, outgoing) in [
             (ha, from_b.len(), from_a.len()),
             (hb, from_a.len(), from_b.len()),
         ] {
             if !has_room(&mut tx, holder, incoming as i64 - outgoing as i64).await? {
-                problem = Some(EconError::Full);
+                problem = Some(("room", EconError::Full));
             }
         }
-        if let Some(e) = problem {
+        for (to, gives, from, gets) in [(ha, &from_a, hb, &from_b), (hb, &from_b, ha, &from_a)] {
+            if past_a_cap(&mut tx, (to, gives), (from, gets), &self.stacks).await? {
+                let limit = EconError::State(w(W::SaidTradeLimitText).into());
+                problem = Some(("limit", limit));
+            }
+        }
+        if let Some((why, e)) = problem {
             Self::trade_touched(&mut tx, trade).await?;
+            sqlx::query("update trades set failed = $2, failed_version = version where id = $1")
+                .bind(trade)
+                .bind(why)
+                .execute(&mut *tx)
+                .await
+                .map_err(internal)?;
             tx.commit().await.map_err(internal)?;
             return Err(e);
         }
@@ -3091,8 +3143,8 @@ impl Economy {
         for (ids, to) in [(&from_a, hb), (&from_b, ha)] {
             for &id in ids.iter() {
                 // A stack goes onto the other's stack, up to the cap (MODES.md 11.1),
-                // judged on what the side holds after the whole swap; past it the trade is
-                // refused whole, nothing of it done.
+                // judged on what the side holds after the whole swap: `past_a_cap` has
+                // refused what goes past it, and this holds behind it, nothing of it done.
                 let template = row_template(&mut tx, id).await?;
                 let Some(cap) = self.stacks.get(&template).map(|s| s.0) else {
                     continue;

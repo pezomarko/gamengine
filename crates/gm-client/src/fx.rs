@@ -518,6 +518,9 @@ struct Tracer {
     /// zone's bolt met before its time was up (`heard`); and whether that was heard yet.
     met: bool,
     sounded: bool,
+    homes: bool,
+    follows: Option<u32>,
+    beside: Option<Vec3>,
 }
 
 impl Tracer {
@@ -536,6 +539,9 @@ impl Tracer {
             over: false,
             met: false,
             sounded: false,
+            homes: false,
+            follows: None,
+            beside: None,
             shot,
         }
     }
@@ -558,10 +564,34 @@ impl Tracer {
         (p - self.shot.from).length() / self.shot.vel.length().max(1.0)
     }
 
+    fn takes(&mut self, pos: Vec3, vel: Vec3) {
+        self.pos = pos;
+        self.shot.from = pos - vel * self.age;
+        self.shot.vel = vel;
+        self.shot.fall = 0.0;
+        self.bend = Vec3::ZERO;
+    }
+
+    fn rides(&mut self, pos: Vec3, vel: Vec3, dt: f32) {
+        let vel = if vel.length_squared() > 1.0 {
+            vel
+        } else {
+            self.shot.vel
+        };
+        let beside = self.beside.unwrap_or(self.pos - pos);
+        let beside = beside - beside.clamp_length_max(vel.length() * RIDE_CLOSES * dt);
+        self.beside = Some(beside);
+        let to = pos + beside;
+        self.end -= (to - self.pos).dot(vel) / vel.length_squared();
+        self.takes(to, vel);
+    }
+
     /// How long until it is drawn at `at`, a place on its way that it has not come to yet.
     fn until(&self, at: Vec3) -> Option<f32> {
         let there = self.time_to(at);
-        let on_its_way = (at - self.at(there)).length() < 24.0;
+        let turns = if self.homes { 0.5 } else { 0.0 };
+        let room = 24.0 + (at - self.pos).length() * turns;
+        let on_its_way = (at - self.at(there)).length() < room;
         (!self.over && on_its_way && there > self.age).then_some(there - self.age)
     }
 
@@ -588,6 +618,13 @@ impl Tracer {
             self.bent = (self.bent + dt / BEND_SECS).min(1.0);
         }
         let was = self.pos;
+        let followed = bodies.iter().find(|(id, _)| self.follows == Some(*id));
+        if let Some((_, cap)) = followed {
+            let vel = self.shot.vel + self.bend * self.bent;
+            self.age -= dt;
+            self.takes(was, gm_core::sim::home(vel, cap.center() - was, dt));
+            self.age += dt;
+        }
         let next = self.at(self.age.min(self.end));
         let wall = world.trace(Hull::Point, was, next).fraction;
         let mut met: Vec<(f32, u32)> = bodies
@@ -690,6 +727,7 @@ const SPARK_SECS: f32 = 0.22;
 const UNHEARD_SECS: f32 = 0.6;
 /// The zone's line is taken over this long, so that the bolt is never seen to jump to it.
 const BEND_SECS: f32 = 0.1;
+const RIDE_CLOSES: f32 = 0.5;
 /// An own bolt that ended is remembered this long: the zone's bolt of it still comes.
 const TRACER_KEPT_SECS: f32 = 2.0;
 const BURST_SECS: f32 = 0.35;
@@ -1161,6 +1199,20 @@ impl Effects {
         }
     }
 
+    pub fn it_homes(&mut self, follows: Option<u32>) {
+        if let Some(t) = self.tracers.last_mut() {
+            (t.homes, t.follows) = (true, follows);
+        }
+    }
+
+    pub fn ride(&mut self, tick: u32, id: u32, pos: Vec3, vel: Vec3) {
+        let dt = self.dt;
+        let mut of_it = self.tracers.iter_mut().filter(|t| t.shot.tick == tick);
+        if let Some(t) = of_it.find(|t| t.homes && !t.over && t.id == Some(id)) {
+            t.rides(pos, vel, dt);
+        }
+    }
+
     /// The own bolts in the air fly on by this frame's time, among the bodies as drawn.
     /// Returns where the drawn flights that ended on the world or on a body this frame
     /// ended, each with the client tick that let its bolt go (`Shot::tick`): the own bolts'
@@ -1232,6 +1284,7 @@ impl Effects {
                 let mut another = Tracer::new(first.shot.clone());
                 (another.pos, another.age, another.over) = (first.pos, first.age, first.over);
                 (another.hand, another.arrow) = (first.hand, first.arrow);
+                (another.homes, another.follows) = (first.homes, first.follows);
                 self.tracers.push(another);
                 self.tracers.len() - 1
             }

@@ -425,6 +425,33 @@ fn a_touch_device_is_offered_classic_first_and_the_others_say_why() {
 }
 
 #[test]
+fn a_letter_the_name_has_no_room_for_is_said() {
+    let full = "No more fits: 24 characters at most, and a letter with a mark counts for two.";
+    let mut run = newcomer(vec![]);
+    run.click("#create.next");
+    run.click("#create.next");
+    assert!(run.reads("A letter with a mark counts for two."));
+    for c in "Đurđica Šćepanović".chars() {
+        run.field("#create.name", &c.to_string());
+    }
+    assert_eq!(run.front.name, "Đurđica Šćepanović");
+    assert!(!run.reads(full), "{:?}", run.said());
+    run.field("#create.name", "Ž");
+    assert_eq!(run.front.name, "Đurđica Šćepanović");
+    assert!(run.reads(full), "{:?}", run.said());
+    run.field("#create.name", "a");
+    assert_eq!(run.front.name, "Đurđica Šćepanovića");
+    assert!(!run.reads(full), "{:?}", run.said());
+    run.field("#create.name", "a");
+    assert!(run.reads(full), "{:?}", run.said());
+    run.click("#create.back");
+    run.click("#create.next");
+    assert!(!run.reads(full), "{:?}", run.said());
+    run.key(Key::Backspace);
+    assert!(!run.reads(full), "{:?}", run.said());
+}
+
+#[test]
 fn the_name_is_checked_as_it_is_typed() {
     let mut run = newcomer(vec![]);
     run.click("#create.next");

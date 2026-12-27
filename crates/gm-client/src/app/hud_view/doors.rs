@@ -61,6 +61,7 @@ impl Step {
             at: p.origin + over,
             name: gm_words::capital(said::the(&p.key)),
             dist: (p.origin - me).length(),
+            here: all.in_reach(self.at(), facts::feet_of(me)),
         }
     }
 
@@ -136,6 +137,7 @@ pub(super) fn way_out(marks: &HudMarks, me: Vec3) -> Option<GoalFacts> {
             .unwrap_or(zone)
             .to_string(),
         dist: (goal.origin - me).length(),
+        here: marks.is_here(&goal.key, goal.origin, me),
     })
 }
 
@@ -303,6 +305,83 @@ mod tests {
         all.set(2, door::OPEN, Motion::NONE, 30);
         assert_eq!(step(&all, Some(1)), None);
         assert_eq!(step(&all, Some(2)), Some(Step::Locked(1, 0)));
+    }
+
+    fn built(map: &str) -> Bsp {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
+        Bsp::load(std::path::Path::new(&format!("{dir}/{map}.bsp"))).expect("the map is built")
+    }
+
+    fn round(at: Vec3) -> impl Iterator<Item = Vec3> {
+        let step = |i: i32| (i as f32 * 0.196_35).sin_cos();
+        (0..32).flat_map(move |i| {
+            let (y, x) = step(i);
+            (0..60).map(move |far| at + Vec3::new(x, y, 0.0) * (far * 4) as f32)
+        })
+    }
+
+    #[test]
+    fn a_door_is_here_where_e_opens_it() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+        let pack = gm_content::load_dir(std::path::Path::new(dir), crate::describe::RATE);
+        let pack = pack.expect("the content");
+        let placed = gm_bsp::fixtures::placed(&built("dungeon").fixtures(), &pack.fixtures);
+        let all = Fixtures::new(placed, &pack.fixtures);
+        assert_eq!(all.len(), 8);
+        let up = Vec3::Z * -Hull::Player.mins().z;
+        for i in 0..all.len() {
+            let p = &all.placed()[i];
+            let step = match all.is(i) {
+                Some(FixtureIs::Door) => Step::Door(i),
+                _ => Step::Chest(i),
+            };
+            let (mut near, mut waits) = (0, 0);
+            for feet in round(p.origin) {
+                let goal = step.goal(&all, feet + up);
+                let opens = crate::app::doors::at_hand(&all, feet) == Some(i);
+                assert_eq!(goal.here, opens, "{} from {}", p.key, feet - p.origin);
+                assert_eq!(goal.far().is_none(), opens, "{}", p.key);
+                near += opens as u32;
+                waits += (!opens && goal.dist <= facts::HERE_UNITS) as u32;
+            }
+            assert!(near > 0 && waits > 0, "{}: {near} {waits}", p.key);
+        }
+    }
+
+    #[test]
+    fn what_e_is_pressed_at_is_here_where_e_answers() {
+        let up = Vec3::Z * -Hull::Player.mins().z;
+        for (map, keys) in [
+            ("town", &["rite", "to:dungeon", "to:arena"][..]),
+            ("dungeon", &["rite", "shrine", "to:town"]),
+        ] {
+            let bsp = built(map);
+            let marks = HudMarks::of(&bsp);
+            for key in keys {
+                let goal = marks.goals.iter().find(|g| g.key == *key).expect(key);
+                let answers = |feet: Vec3| match key.strip_prefix("to:") {
+                    Some(zone) => bsp.door_at(feet).is_some_and(|door| door.to == zone),
+                    None => {
+                        let class = if *key == "rite" {
+                            "gm_altar"
+                        } else {
+                            "gm_shrine"
+                        };
+                        let by = |p: Vec3| gm_net::control::stall_in_reach(p.into(), feet.into());
+                        bsp.points(class).into_iter().any(by)
+                    }
+                };
+                let floor = goal.origin - up;
+                assert!(marks.is_here(key, goal.origin, goal.origin), "{map} {key}");
+                for feet in round(floor) {
+                    let here = marks.is_here(key, goal.origin, feet + up);
+                    assert_eq!(here, answers(feet), "{map} {key} from {}", feet - floor);
+                }
+            }
+        }
+        let marks = HudMarks::default();
+        let at = |x: f32| marks.is_here("gate", Vec3::ZERO, Vec3::X * x);
+        assert!(at(96.0) && !at(97.0), "a place is here within three metres");
     }
 
     #[test]

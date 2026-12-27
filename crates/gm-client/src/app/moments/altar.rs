@@ -54,7 +54,7 @@ impl App {
             Err(why) => {
                 match self.screens.cards.rite() {
                     Some((_, facts)) => facts.refuse(why),
-                    None => self.toast("rite", Tone::Bad, why),
+                    None => self.toast_here("rite", Tone::Bad, why),
                 }
                 return;
             }
@@ -70,7 +70,7 @@ impl App {
         }
         if !card.ready {
             let line = self.rite_missing();
-            self.toast("rite", Tone::Bad, line);
+            self.toast_here("rite", Tone::Bad, line);
             return;
         }
         let Some(facts) = self.rite_facts(&card) else {

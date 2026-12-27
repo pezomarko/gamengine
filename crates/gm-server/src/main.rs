@@ -40,6 +40,9 @@ struct Args {
     max_players: usize,
     seed: u64,
     wild: bool,
+    /// `--friendly`, `--no-friendly`: whether the whole zone is friendly ground; unsaid, a
+    /// zone at the town's rate is.
+    friendly: Option<bool>,
     arrive_at_entry: bool,
     squads: bool,
     recruits: Vec<String>,
@@ -70,7 +73,7 @@ struct Args {
 
 const USAGE: &str = "gm-server [--map PATH | --land DIR [--arrive-at PLACE,PLACE,...] [--posts ENTITIES] [--sky-k N] [--sky-far UNITS] [--sky-full N] [--sky-probe]] [--content DIR] [--default-build NAME] [--listen ADDR] \
 [--cert-out PATH] [--hz 64|20] [--report-secs N] [--ticks N] [--max-players N] [--seed N] \
-[--wild] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,...] \
+[--wild] [--friendly|--no-friendly] [--arrive-at-entry] [--squads] [--recruits BUILD,BUILD,...] \
 [--hub ADDR --hub-cert PATH --zone-id NAME --zone-secret S [--public-addr ADDR] \
 [--requires TRIAL,TRIAL,...]] \
 [--web-listen ADDR [--web-cert PEM --web-key PEM] [--web-url https://HOST:PORT] [--web-origin ORIGIN]... \
@@ -110,6 +113,7 @@ fn parse_args() -> Result<Args, String> {
         max_players: 64,
         seed: 1,
         wild: false,
+        friendly: None,
         arrive_at_entry: false,
         squads: false,
         recruits: Vec::new(),
@@ -198,6 +202,8 @@ fn parse_args() -> Result<Args, String> {
                     .map_err(|e| format!("--seed: {e}"))?
             }
             "--wild" => args.wild = true,
+            "--friendly" => args.friendly = Some(true),
+            "--no-friendly" => args.friendly = Some(false),
             "--arrive-at-entry" => args.arrive_at_entry = true,
             "--squads" => args.squads = true,
             "--recruits" => args.recruits = names(&value("--recruits")?),
@@ -467,6 +473,8 @@ async fn main() -> anyhow::Result<()> {
         default_build: args.default_build,
         hub,
         wild,
+        // A zone at the town's rate is a town (SKILLS.md 2.2), unless it is said otherwise.
+        friendly: args.friendly.unwrap_or(rate == TickRate::TOWN),
         arrive_at_entry: args.arrive_at_entry,
         arrive_at: args.arrive_at,
         sky: args.sky,

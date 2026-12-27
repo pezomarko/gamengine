@@ -525,6 +525,7 @@ impl Someone {
                 together,
                 mine,
                 theirs,
+                ..
             } => (state, version, wait_ms, with, together, mine, theirs),
             other => panic!("{other:?}"),
         }

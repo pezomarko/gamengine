@@ -118,11 +118,16 @@ pub struct Nearby {
     pub velocity: Vec3,
     pub team: u8,
     pub party: u32,
+    pub unhurt: bool,
+}
+
+pub fn other_side(mine: (u8, u32), its: (u8, u32)) -> bool {
+    its.0 != mine.0 || (its.0 == crate::sim::TEAM_WILD && its.1 != mine.1)
 }
 
 /// What the mover sees of the others this tick: the living bodies, and the mover's own
 /// team and party to tell an enemy from a friend (an enemy is on another team, or, in the
-/// wild where everybody is on one, in another party).
+/// wild where everybody is on one, in another party; one that nothing hurts is nobody's).
 #[derive(Clone, Copy, Debug)]
 pub struct Company<'a> {
     pub bodies: &'a [Nearby],
@@ -140,7 +145,7 @@ impl Company<'_> {
     };
 
     pub fn is_enemy(&self, b: &Nearby) -> bool {
-        b.team != self.team || (b.team == crate::sim::TEAM_WILD && b.party != self.party)
+        !b.unhurt && other_side((self.team, self.party), (b.team, b.party))
     }
 
     pub fn find(&self, id: u32) -> Option<&Nearby> {

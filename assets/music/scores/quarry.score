@@ -1,0 +1,94 @@
+# Quarry Hills. Composed 2026-12-26 (package MU3) for gamengine; how it was built is in the
+# composer's notes of that package (MUSIC.md 17). A aeolian, 4/4, 144 eighths a minute (a bar
+# is 3.33 s), 28 bars that repeat (93.3 s) and one bar that closes it when the piece comes to
+# rest.
+#
+#   intro  1-2    the cart: a plucked bare fifth, a quarter at a time; two taps of a hammer
+#                 under it; the drone enters in bar 2
+#   A      3-10   the tune: a flute, low, over the cart. Each bar climbs a bench (a third up, a
+#                 step up) and the next begins a step higher; the third reaches F, the mode's
+#                 dark note, over the pit (the ground's D); the fourth gives it back
+#   A2    11-18   the tune again with the celli under the cart, the thirds of the first two
+#                 chords in the second violins, a hammer in every bar
+#   B     19-22   the view south: the cart stands, the strings hold C and then G, the City's
+#                 bell is heard twice, far off, and the flute says the tune's last fall slowly
+#   A3    23-26   the tune's answer alone, which comes home
+#   coda  27-28   the cart alone, which is where bar 1 begins
+#   end    29     heard once, when the piece comes to rest: the cart's fifth rolled upward
+#
+# A fight is heard as the danger round (danger-8.score) laid over it on A, E and G. The
+# round's E sounds in its third and fourth bars: the piece has its F only in bars 5 and 13,
+# which are a round's first.
+
+piece   quarry
+centre  A
+mode    aeolian
+metre   4/4
+unit    1/8
+tempo   144
+gain    2
+loop    1 28
+plays   2
+rest    28
+danger  A2 E2 G2
+
+track lute    lute         base    gain  1.5  pan -0.30
+track hdrum   handdrum     base    gain  0    pan  0.25
+track flute   flute        base    gain  0    pan  0.00
+track bell    bell         base    gain -3    pan  0.30
+track vln     violins      base    gain  0    pan -0.35
+track vln2    violins      base    gain  0    pan -0.15
+track vla     violas       base    gain  0    pan  0.20
+track vc      celli        base    gain  0    pan  0.40
+track cb      basses       base    gain  0    pan  0.15
+
+== intro 1
+lute   | mp A2:2+ E3:2. A3:2. E3:2. | % |
+hdrum  | p r:5 A4 A4 r:1 | % |
+vln    | r:8 | pp E4:8 |
+vla    | r:8 | pp A3:8 |
+
+== A 3
+lute   | mp A2:2+ E3:2. A3:2. E3:2. | G2:2+ D3:2. G3:2. D3:2. | D3:2+ A3:2. D4:2. A3:2. | E3:2+ B3:2. E4:2. B3:2. |
+lute   | A2:2+ E3:2. A3:2. E3:2. | G2:2+ D3:2. G3:2. D3:2. | D3:2+ A3:2. D4:2. A3:2. | A2:2+ E3:2. A3:2. E3:2. |
+flute  | mp A4:3 C5:1 D5:4 | B4:3 D5:1 E5:4 | C5:3 E5:1 F5:4 | E5:6 r:2 |
+flute  | A4:3 C5:1 D5:4 | B4:3 D5:1 E5:4 | E5:2 C5:2 D5:2 B4:2 | A4:6 r:2 |
+hdrum  | pp r:8 | r:5 A4 A4 r:1 | r:8 | r:5 A4 A4 r:1 | r:8 | r:5 A4 A4 r:1 | r:8 | r:5 A4 A4 r:1 |
+vln    | p E4:8~ | E4:8 | r:8 | E4:8 | E4:8~ | E4:8 | E4:8~ | E4:8 |
+vla    | p A3:8~ | A3:8 | A3:8~ | A3:8 | A3:8~ | A3:8 | A3:8~ | A3:8 |
+
+== A2 11
+lute   | mp A2:2+ E3:2. A3:2. E3:2. | G2:2+ D3:2. G3:2. D3:2. | D3:2+ A3:2. D4:2. A3:2. | E3:2+ B3:2. E4:2. B3:2. |
+lute   | A2:2+ E3:2. A3:2. E3:2. | G2:2+ D3:2. G3:2. D3:2. | D3:2+ A3:2. D4:2. A3:2. | A2:2+ E3:2. A3:2. E3:2. |
+flute  | mf A4:3 C5:1 D5:4 | B4:3 D5:1 E5:4 | C5:3 E5:1 F5:4 | E5:6 r:2 |
+flute  | A4:3 C5:1 D5:4 | B4:3 D5:1 E5:4 | E5:2 C5:2 D5:2 B4:2 | A4:6 r:2 |
+hdrum  | pp r:5 A4 A4 r:1 | % | % | % | % | % | % | % |
+vln    | p E4:8~ | E4:8 | r:8 | E4:8 | E4:8~ | E4:8 | E4:8~ | E4:8 |
+vln2   | p C4:8 | B3:8 | r:8 | r:8 | C4:8 | B3:8 | r:8 | C4:8 |
+vla    | p A3:8~ | A3:8 | A3:8~ | A3:8 | A3:8~ | A3:8 | A3:8~ | A3:8 |
+vc     | p A2:8 | G2:8 | D3:8 | r:8 | A2:8 | G2:8 | D3:8 | A2:8 |
+cb     | r:8 | r:8 | r:8 | r:8 | p A1:8 | G1:8 | D2:8 | A1:8 |
+
+== B 19
+bell   | pp G3:8 | r:8 | G3:8 | r:8 |
+flute  | p r:2 E5:2 C5:4 | r:8 | r:2 D5:2 B4:4 | r:8 |
+vln    | pp E4:8~ | E4:8 | D4:8 | E4:8 |
+vla    | pp G3:8~ | G3:8 | G3:8~ | G3:8 |
+vc     | pp C3:8~ | C3:8 | G2:8 | B2:8 |
+cb     | pp C2:8~ | C2:8 | G1:8 | E2:8 |
+
+== A3 23
+lute   | mp A2:2+ E3:2. A3:2. E3:2. | G2:2+ D3:2. G3:2. D3:2. | D3:2+ A3:2. D4:2. A3:2. | A2:2+ E3:2. A3:2. E3:2. |
+flute  | mp A4:3 C5:1 D5:4 | B4:3 D5:1 E5:4 | E5:2 C5:2 D5:2 B4:2 | p A4:6 r:2 |
+vln    | p E4:8~ | E4:8 | E4:8~ | E4:6 r:2 |
+vla    | p A3:8~ | A3:8 | A3:8~ | A3:6 r:2 |
+vc     | p A2:8 | G2:8 | D3:8 | A2:6 r:2 |
+
+== coda 27
+lute   | mp A2:2+ E3:2. A3:2. E3:2. | p A2:2+ E3:2. A3:2. E3:2. |
+hdrum  | p r:5 A4 A4 r:1 | % |
+
+== end 29
+lute   | p A2+ E3 A3 E4:5 |
+vln    | pp E4:8 |
+vla    | pp A3:8 |
