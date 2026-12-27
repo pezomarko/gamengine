@@ -4170,6 +4170,29 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   each other (W6's second rider). Who passes through whom is the movement pass's, which the client
   predicts; it would need the flag on the wire, a change of the protocol for a later package.
   Until then two bodies at peace block each other as any two do.
+  2026-12-27 (package K13; review RV8, finding 4): a cleanse is no harm. The one check is asked
+  for a bane only (no boon and no cleanse), so a wash lands at peace, and under "No friendly
+  fire" too, where until now Purify and Healing Spring washed nobody but the caster.
+  2026-12-27 (package K13; review RV8, finding 2): a body at peace is no shield and no healer in
+  others' fights. Where a blow, a bolt or a harmful area chooses its targets, a body at peace with
+  its owner (or one not yet in) is passed over: it takes no place among a blow's targets or an
+  area's `max_targets`, and a bolt flies on through it. No help (a boon or a cleanse) passes
+  between a body at peace and one that hurt or was hurt by a person within `PVP_REST_MS` (five
+  minutes), either way. A body that only spares its own side ("No friendly fire") is not passed
+  over: a bolt still stops at the friend it meets (MATRIX.md 26).
+- **Not yet in** (2026-12-27, package K13; review RV10, finding 1). A session's body that has run
+  no frame yet is not hurt, takes no bane of another body's (a boon still lands, and so does a
+  bane the zone puts back, one it carried out of its last body), is nobody to a mind and is passed
+  through by every body; all of it ends with its first frame. From the Welcome to the first frame
+  its player has not seen the world: natively 0.3 s, in a browser on land seconds to tens of
+  seconds (the land is fetched first), and a bound character set down beside a camp was dead
+  before it. The zone's keeper says it of every session's arriving body, on a map as on land
+  (gm-core's `Player::waits`, `waiting()` while no frame has run); a test's or an offline game's
+  body is in from the start. The wait stays bounded by the session's first-input limit, 120 s,
+  after which the session ends as before; holding the first frame back gains nothing, the body
+  cannot act either. The client is not told: until the bit of the next package it predicts the
+  body as solid and is corrected if it walks into one. Rejected: the client sending a frame
+  before it has the world (it would then stand in a world it cannot see, the fault itself).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the
