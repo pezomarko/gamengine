@@ -1735,14 +1735,21 @@ for, so the steps that catch it up with the shooter's view (PROTOCOL.md 7.4) fol
 body as the shooter saw it. It goes round no wall: what stands between stops it. When the
 one it follows dies it flies on as a bolt like any other, and falls again.
 
-**What is seen.** The own bolt of the first move is not drawn from the hand while the
-switch is on (a line drawn ahead cannot turn after a runner): it is the zone's bolt, drawn
-as anybody's is, a round trip later. Its impact on a wall has no sound of its own then.
+**What is seen.** The own bolt leaves the hand at once, with the switch on as without it, and
+is one bolt to its end (since 2026-12-27; until then only the zone's was drawn, a round trip
+and the delay of all other bodies later, so that within some 11 m nothing flew). While the
+zone's bolt of the shot is not there to be shown, the drawn one turns by the zone's rule
+(`gm_core::sim::home`) after whom the client takes it to follow: the target the shot names,
+else the enemy its own picture has under the sight; with neither it flies straight. From then
+on it is drawn where the zone's is (`Effects::ride`), and a gap between the two closes at half
+the bolt's pace, so it never jumps. Its end, its impact and the wait of the hit's number for it
+are those of any own bolt (LOOK.md 13.8).
 
 Tests: `gm-core` (the turn: 3.75 degrees a tick at 64, its pace kept, straight back too;
 a crossbow's bolt let go at an enemy 1,500 units off who then runs aside is missed without
 the upgrade and lands with it, at the pace it left with; an ally under the sight is not
-followed), the client (the settings file, the box).
+followed), the client (the settings file, the box; one bolt in every frame from the hand to
+its end, without a jump, at delays of 5, 40 and 100 ms each way).
 
 Open: **not played in a zone**; a chain's later stages of the first move do not home;
 with the lock on and the upgrade on, every move of the action style is led at the locked
