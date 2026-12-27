@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v55 (no friendly fire, section 61; v54 the homing upgrade's switch, section 60; v53 the dungeon's doors and chests, section 59; v52 where a scene's words stand; the rite is a scene, section 58; v51 scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v57 (the zone's pace, section 63; v56 a stage's part in the content, section 62; v55 no friendly fire, section 61; v54 the homing upgrade's switch, section 60; v53 the dungeon's doors and chests, section 59; v52 where a scene's words stand; the rite is a scene, section 58; v51 scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -539,7 +539,7 @@ enum FromZone {
     BuyResult { listing: i64, result: Result<(), String> },   // the answer to StallBuy, always
     WearResult { item: i64, result: Result<(), String> },     // the answer to Wear / TakeOff, always
     Welcome { entity: u32, server_tick: u32, hz: u16, map: String, map_hash: u64 },
-    Content { pack: ContentPack, own: Build, team: u8, props: Vec<String>, worn: Worn },  // right after Welcome
+    Content { pack: ContentPack, own: Build, team: u8, props: Vec<String>, worn: Worn, pace: f32 },  // right after Welcome
     RespecResult(Result<(), String>),
     BuildApplied(Build),                       // the respawn switched the build
     TravelTicket { zone: String, addr: String, cert_der: Vec<u8>, token: Vec<u8>, web: Option<WebAddr> },
@@ -1877,3 +1877,19 @@ the `Content`; and a game master has `GmOp::Fixture`.
   to the other (17,097 bytes against 17,099 with today's content, "invalid utf8" both
   ways), so the number moves; the hub's two wires that carry the pack moved with it
   (`PLAYER_VERSION` 22, `HUB_VERSION` 39: HUB.md 3.8).
+
+## 63. Changes in v57 (the zone's pace, 2026-12-27)
+
+`PROTOCOL_VERSION` 57 (GM.md 2, `Pace`).
+
+- **`Content.pace: f32`** (last): how fast the zone runs by the wall clock, 0.5 to 1.5; 1 is
+  as authored. A tick is `1 / hz` seconds of the game whatever it says (`Welcome.hz`, 7.1) and
+  comes every `1 / (hz * pace)` seconds: 44.8 a second at 64 Hz and 0.7. Every client is told
+  it with the `Content` after `Welcome`, and by a new `Content` when a game master changes it.
+  The client keeps it and does not play at it yet.
+- **`GmOp::Pace(f32)`** (appended): a game master's change of it; refused outside the range.
+  `GmNews::Tuning` carries it as the last field of the `Tuning`.
+- **Times that a client's wall clock counts** are the wall's at any pace: `Returning.in_ms`
+  (told again when the pace changes under it) and `TrialResult.back` are what the wait takes
+  there. The lag
+  compensation of 7.4 reckons a half round trip in ticks as long as the zone makes them.

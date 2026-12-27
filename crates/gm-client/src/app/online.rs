@@ -59,6 +59,8 @@ pub(crate) struct Online {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) tuning: gm_core::tuning::Tuning,
     pub(super) gm_note: String,
+    /// How fast the zone runs by the wall clock, as it last told (GM.md 2); 1 = as authored.
+    pub(super) pace: f32,
     /// The party as the hub has it, and who asked what (PARTY.md 4).
     pub(super) social: Social,
     pub(super) kills: u32,
@@ -1081,6 +1083,7 @@ pub(super) fn online(
         #[cfg(not(target_arch = "wasm32"))]
         tuning: Default::default(),
         gm_note: String::new(),
+        pace: 1.0,
         kills: 0,
         deaths: 0,
         told: Default::default(),
@@ -1987,7 +1990,8 @@ impl App {
                 team,
                 props,
                 worn,
-            } => self.on_content(pack, own, team, props, worn),
+                pace,
+            } => self.on_content(pack, own, team, props, worn, pace),
             #[cfg(not(target_arch = "wasm32"))]
             FromZone::Gm(news) => self.on_gm_news(news),
             // A browser has no game master's page (GM.md 4) and says nothing of one.
@@ -2396,6 +2400,7 @@ impl App {
         team: u8,
         props: Vec<String>,
         worn: gm_core::build::Worn,
+        pace: f32,
     ) {
         let Some(o) = self.online.as_mut() else {
             return;
@@ -2407,6 +2412,10 @@ impl App {
         o.team = team;
         o.props = props;
         o.worn = worn;
+        if pace != o.pace {
+            log::info!("the zone's pace: {pace} (it was {})", o.pace);
+            o.pace = pace;
+        }
         o.build_name = o.build_name_of(&pack, &own);
         match &mut o.client {
             // Content tuned under the zone (GM.md 3): the same body on the new numbers;
@@ -2460,6 +2469,9 @@ impl App {
             GmNews::Tuning(t) => {
                 o.gm_note = if t.is_default() {
                     w(W::UiGmAsWritten).into()
+                } else if t.leaves_content() {
+                    let pace = gm_words::num::pct(t.pace);
+                    say(W::UiGmPaced, &[("pct", pace.as_str().into())])
                 } else {
                     let tempo = gm_words::num::signed_pct(t.tempo);
                     let set = t.abilities.len() as i64;
