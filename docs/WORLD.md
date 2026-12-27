@@ -4427,6 +4427,55 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   - a larger crane: true scale, and 18 m would still be 12 px from the Green;
   - a rest place for every 500 m: few and meaningful (W6 9.1);
   - a "Cloister" arm on S7: its path leaves 8 m from the post.
+- **Shapes of the valley that did not read** (2026-12-27, package G19; the generator's
+  `valley/shapes.rs`, each rule from a table of its own in `params.toml`, skipped without it).
+  - **The Old Quarry is a wound in a hill** (`[quarry_shape]`). The land gives the quarry a
+    slope of 1 in 20, so its faces were 5 to 9 m and seen edge on: from the Dungeon Road
+    520 m out the meadow before the pit hides everything under 284 m at the rim, and the rim's
+    own ground stood at 288 to 297 m (a sightline over the ground, metre by metre). Now a hill
+    is raised behind the arc of the rim that looks down the road to the Green (raise only,
+    before the quarry's cut; full from 75 to 140 degrees about the pit's middle, nothing at 55
+    and 160): level at 311 m out to 30 m from the rim, then down at 1 in 4 to the land. Its
+    back wall is cut in two lifts of 14 m with a bench 6 m wide at 297 m, the brink 19.8 m out
+    from the rim, 2.3 m before the crane (whose model now stands on it at 311 m). Every face of
+    the pit stands steep (3 in 1) from where W5's toe ended, the toe cut away, so a face is one
+    steep cell of the 4 m sheet and wears `bo_quarry`'s pale rock from foot to brink, the
+    benches its pale scree; a natural node more than 2 m over a quarry node beside it is the
+    quarry's too, so no face's top cell wears the dark `bo_rock`. From the road halfway the
+    back wall shows as a pale stepped band up to 30 px high and 410 px wide under the north
+    wood (1920 by 1080), where nothing showed; from the Green 20 by 200 px. What moved: 2,521 nodes raised (up to 21.5 m) and 523 lowered
+    (up to 3.0 m, the toes), all within x 1,824 to 2,320 and y 3,492 to 3,884 m; 692 cells of
+    another kind; the land 1,667 bytes smaller; wood.04 19 trees and 18 bushes fewer, 4
+    strewn rocks fewer (their tables and the counts follow). No solid moved but the crane's
+    model. The rest place r13 (at 50 degrees), the door, its spawns, the works and the floor's
+    things are where they were; `land check` reaches every place on first, lake and country.
+    Rejected: deepening the pit (from the road the meadow before it hides a deeper pit as
+    much); a new ground tile (the land wears 31 of its 32); one face of 28 m (a cliff, not a
+    quarry's benches).
+  - **The Dungeon's door reads from the quarry's mouth, and the way out from the door**
+    (`[door_way]`, after the cutting's cut, cut only). The Dungeon Road climbed from 252.0 m at
+    the quarry's mouth to a crest of 255.5 m where the cutting began and went down 3.5 m to the
+    door's sill: from the road the crest hid the door's front but its top (from the mouth,
+    137 m off, the top 3 m of its 9), and from the door (a character's eye at 254.2 m) it hid
+    the way out and the valley. The crest is cut away: the floor of the road and the cutting is
+    at most 252.5 m (at the door's spawns it was under that and stays), and the cutting opens
+    towards the road: as it was within 15 m of the door (6 m either side of the axis, sides 3
+    in 1, its front and spawns untouched), its floor widening to 14 m either side and its sides
+    laying back to 1 in 1 by 60 m from the door. The cart track leaves the new floor at 252.5 m
+    and climbs at 8% to its own profile (55 m on), W5's cut banks beside it. The door's whole
+    front now stands at the end of the cutting from S4 and from the mouth; from the door the
+    level floor runs out to the standards, and the slot over it, twice as wide (about 11
+    degrees), shows the valley's far side and its mountains. The near valley floor stays
+    under the floor's edge (500 m off it lies 20 m and more below the eye): seeing it would
+    need the road's profile lowered by about 10 m for 300 m, rejected. Rejected too: raising
+    the door's front (it does nothing for the view out of the door); a narrow head (6 m
+    either side keeps S4 and the standards where they stood, but leaves a slot of 6 degrees).
+    What moved: 356 nodes lowered (up to 6.4 m on the splayed east bank), none raised, all
+    within x 2,256 to 2,348 and y 3,280 to 3,436 m; 230 cells of another kind; the land 61
+    bytes larger; S4 (its post and three arms) and the two standards down with the ground to
+    the floor (84 and 100 units), x and y as they were; a rock of the meadows fewer. The
+    cutting's fixed point is 252.5 m, twenty check heights of the road into the cutting are
+    the land's.
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
