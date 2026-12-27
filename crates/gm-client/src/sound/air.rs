@@ -401,8 +401,11 @@ fn differs(was: &Told, is: &Told) -> bool {
 pub struct Air {
     /// A dump without the air (what the gate measures: SOUND.md 7) tells nothing.
     off: bool,
-    /// The kinds the map names, each whole (`murmur,wind`: both at 1).
+    /// The kinds the map names, each whole (`murmur,wind`: both at 1), and the word that
+    /// named them (the same word again changes nothing: an offline land says its zone's
+    /// every frame).
     kinds: Vec<(usize, f32)>,
+    said: String,
     rooms: Vec<Room>,
     things: Vec<Placed>,
     lines: Vec<Lines>,
@@ -433,6 +436,7 @@ impl Air {
         Air {
             off,
             kinds: Vec::new(),
+            said: String::new(),
             rooms: Vec::new(),
             things: Vec::new(),
             lines: Vec::new(),
@@ -467,6 +471,10 @@ impl Air {
     /// The map's word: a kind, `none`, or kinds with commas, each whole. A name no kind has is
     /// silent (the map check refuses it).
     pub fn named(&mut self, names: &str) {
+        if self.said == names && !self.said.is_empty() {
+            return;
+        }
+        self.said = names.to_string();
         self.kinds = names
             .split(',')
             .map(str::trim)
@@ -579,6 +587,7 @@ impl Air {
     /// its `STOP_SECS`, and a voice is taken again only once it is quiet.
     pub fn quiet(&mut self) {
         self.kinds.clear();
+        self.said.clear();
         self.rooms.clear();
         self.things.clear();
         self.lines.clear();

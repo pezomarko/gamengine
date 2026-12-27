@@ -600,6 +600,10 @@ and a bell rings by the world's clock.
   of those names, as on a map. Only the kinds change at a zone's edge (over the voices' 0.1 s
   line); the land's places are read as a map's (its map of nothing: their boxes, the pieces'
   flames and, since 2026-12-27, the `gm_sound`s and the running water).
+- **Offline sounds as online does** (2026-12-27): an `--offline` client places the air of its
+  map or land itself (no zone welcomes it): a map's kinds by its word or name, its boxes and
+  things, and on a land the kinds of the zone the body stands in as it walks. Until then an
+  offline run had no air at all. A dump still leaves the air out unless `GM_DUMP_AIR=1` (7).
 - **No air until the body is in** (2026-12-26, review RV3's F4): a frame with no body in
   the zone (a join's, a travel's, the front screens') hands the air no listener
   (`Sound::end_frame_out`), and the air then wants nothing: no bed, no thing, no one-shot,

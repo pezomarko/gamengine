@@ -1219,3 +1219,22 @@ fn running_water_is_heard_along_its_banks_from_its_loudest_point() {
     let away = Vec3::new(fast[100][0], 3000.0, 0.0);
     assert_eq!(level(&mut air, away), 0.0);
 }
+
+/// SOUND.md 3.3 (since 2026-12-27): an offline land says its zone's word every frame; the
+/// same word again changes nothing, and after a zone is left (`quiet`) it places its kinds
+/// again.
+#[test]
+fn the_same_word_again_changes_nothing_until_the_place_is_left() {
+    let mut air = Air::new(false);
+    air.named("vale");
+    let vale = air.kinds.clone();
+    assert_eq!(vale.len(), 1);
+    air.named("vale");
+    assert_eq!(air.kinds, vale);
+    air.named("wood");
+    assert_ne!(air.kinds, vale);
+    air.quiet();
+    assert!(air.kinds.is_empty());
+    air.named("wood");
+    assert_eq!(air.kinds.len(), 1, "placed again after the place was left");
+}
