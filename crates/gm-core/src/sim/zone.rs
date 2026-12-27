@@ -244,12 +244,18 @@ impl Player {
         })
     }
 
-    /// A client's body that has run no frame yet (docs/WORLD.md 16, "Not yet in"): its
-    /// player has not seen the world (a browser on land fetches it first, seconds long).
-    /// Until its first frame nothing hurts it or lays a bane on it, no mind sees it and
-    /// every body passes through it; the session's first-input limit bounds the wait.
+    /// A client's body whose client has sent no frame yet (docs/WORLD.md 16, "Not yet in"):
+    /// its player has not seen the world (a browser on land fetches it first, seconds long,
+    /// and sends nothing meanwhile). Until its first frame comes nothing hurts it or lays a
+    /// bane on it, no mind sees it and every body passes through it; the session's
+    /// first-input limit bounds the wait. The first frame that comes ends it, not the first
+    /// that runs: one frame sent again and again stays in the queue as its reserve and
+    /// never runs (review RV11, finding 1).
     pub fn waiting(&self) -> bool {
-        self.waits && self.driver == Driver::Client && self.executed_frames == 0
+        self.waits
+            && self.driver == Driver::Client
+            && self.executed_frames == 0
+            && self.queue.is_empty()
     }
 
     /// Whether the room one of the two is posted in is shut to the other, or a line that is
@@ -3690,6 +3696,35 @@ mod peace_tests {
             );
             assert_eq!(zone.passes_through(bound, companion), peace);
         }
+    }
+
+    /// Review RV11, finding 1: the wait ends with the first frame that comes. A client that
+    /// sends its one first frame again and again (it stays the reserve and never runs) is in
+    /// all the same, and a sword lands on it.
+    #[test]
+    fn one_frame_sent_again_and_again_lets_a_body_in() {
+        let pack = test_content::pack(RATE);
+        let (mut zone, ids) = zone_of(vec![
+            (phase2_build(&pack), Vec3::new(0.0, 0.0, Z), 0.0),
+            (phase2_build(&pack), Vec3::new(48.0, 0.0, Z), 180.0),
+        ]);
+        let (a, b) = (ids[0], ids[1]);
+        zone.set_waits(b, true);
+        assert!(zone.player(b).unwrap().waiting(), "nothing sent yet");
+        let world = BoxWorld::floor();
+        let second = RATE.ms_to_ticks(1_000);
+        for k in 0..RATE.ms_to_ticks(5_000) {
+            zone.queue_input(b, 1, press(180.0, 0), 0);
+            let p = zone.player(a).unwrap();
+            let t = p.last_input_tick + p.queued_frames() as u32 + 1;
+            let button = if k % second < 4 { buttons::PRIMARY } else { 0 };
+            zone.queue_input(a, t, press(0.0, button), 0);
+            zone.step(&world);
+        }
+        let p = zone.player(b).unwrap();
+        assert_eq!((p.executed_frames, p.queued_frames()), (0, 1));
+        assert!(!p.waiting(), "a frame came: it is in");
+        assert!(hurt(&zone, b) > 0, "and the sword lands");
     }
 
     /// A cleanse is no harm (review RV8, finding 4): it washes a creature's venom off a
