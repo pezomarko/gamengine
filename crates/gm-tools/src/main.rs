@@ -9,6 +9,7 @@ mod crouch;
 mod dungeon;
 mod fixtures;
 mod glb;
+mod grips;
 mod hubcli;
 mod kinds;
 mod land;

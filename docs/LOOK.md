@@ -811,6 +811,28 @@ musket's the same.) A long gun in one hand is a compromise until a two-handed ho
 `gm-tools content look KEY --out x.png` draws the mannequin holding a prop in nine stances
 from the front and from its right: the fitting room on paper (CONTENT.md 9).
 
+**The grip sheet and its count** (2026-12-27; the director: weapons "not grabbed by hand and
+moving through head when running and such"). `gm-tools content grips --out DIR` draws every
+weapon in the hands of every body of `bodies.toml`: idle, guard, the wind-up, the strike and
+the recovery of its primary, four moments of a run, and at rest; from the front, the side and
+behind, at 1920 x 1080 (`--close`: the holding hand near; `--back`: on the back). The bodies
+are the bundle's and move by the client's own road (`Animator::advance_motion` with the set's
+rows, `rest::Rest`, the attaches above), so what is wrong there is wrong in the game. Beside
+the sheets it writes `counts.tsv`, a line for each body, weapon and stance (the drawn ones, a
+walk, every ability of the weapon, its primary while running, the reload, the back), of 60
+frames a second: in how many the weapon is **more than 3 cm under the skin** of the head or of
+the trunk, and in how many a hand that should be on it is not, the pivot in the middle of the
+palm (`prop_r`, `prop_l`) **more than 6 cm** from the middle of the haft. Nothing in it names a
+body or a weapon: the bodies are the table's, the weapons those of `[holds]` and of the
+templates, what stands beside a shield is what a body starts with, and which weapons want the
+second hand is said by the content (a hold whose idle row is a `carry`: always but at rest and
+in a reload; another with `held = "two"`: in its hold's guard and in a blow). It does not see
+whether fingers close, and takes a quiver for part of the trunk.
+
+**The ceilings.** A test (`gm-tools`, `grips::tests`) holds the count, weapon by weapon, under
+what it was on the day it was made, and a weapon without a line there to nothing at all: lower
+the numbers when a grip is mended, never raise them.
+
 ### 6.4 The view model (first person)
 
 Counter-Strike's root (the director, 2026-10-03): in the FPS viewport the own body is not
@@ -1889,13 +1911,21 @@ and of the own squad while the own act was played. That special case went with t
 The owner: "resting sit should look better, similar to pirate king online, the more relaxed pose,
 1 foot forward, other bent, opposite arm resting on bent knee and the other arm behind the back,
 like leaning on it". Built to the pose of that game's sitting men: **the left leg stretched ahead
-on its heel, the right one bent with the knee up and the right hand hanging over it, the left arm
+on its heel, the right one bent with the knee up, the left hand lying on that knee, the right arm
 out behind with its palm on the ground, the back leaning on it**, the head level. (Until then a
 body sat with both knees up and its hands before them: now the kneel, 13.14.)
 
+**The hands changed places on 2026-12-27** (the owner: "right hand should be leaned on behind back
+and the left hand should be resting on right knee"); until then the left hand was the planted one
+and the right one hung over its own knee. The legs are as they were, but for the right one: its foot
+stands further ahead (0.38 of a leg, was 0.17) and its knee less out, and the chest is turned 24
+degrees to the arm it leans on (was 14), the left shoulder coming forward. Without these the left
+arm went through the chest on its way across: on the Brute 140 of the 167 vertices of the upper arm
+by the elbow, now none.
+
 - **It is solved, not posed** (`gm_model::rest`). `Fit` is measured once a model from its own
   joints and mesh: how far the skin stands off the joint at the seat, the sole, the heel, the palm
-  and the knee. The pose then puts each of them on the floor and bends the limbs to reach
+  and the knee (the hand is let down on it until the two skins meet). The pose then puts each of them on the floor and bends the limbs to reach
   (two-bone reaches), leaning the back until the arm just gets to the ground. On the eight bodies
   the four are within 0.2 units of it, by a test on the shipped meshes. A table of angles could do
   that for one body.
@@ -1909,9 +1939,10 @@ body sat with both knees up and its hands before them: now the kneel, 13.14.)
 - **It lives**: it breathes on the planted hand; now and then the head turns to something, stays
   on it and comes back, and the stretched foot rolls. Two slow waves of no common period, each
   body in its own time, so a squad that sat down together does not nod together.
-- **A shield is on the left arm out of a fight too** (6.7): such a body sits the other way round,
-  the shield on its knee, and leans on the free hand. Everybody else sits as above: which side is
-  one argument (`mirrored`), and no row of data asks for it yet.
+- **A shield is on the left arm out of a fight too** (6.7). Since 2026-12-27 such a body sits as
+  everybody does, for the hand leaned on is the free right one; its left hand hangs steeper, past
+  the knee, so that the shield stands outside it and not in the face (`rest::Way::Shield`).
+  `Way::Mirrored` is the pose the other way round, and nothing of the game asks for it.
 - **What it held is on its back** while it is down, whatever the zone says of it: a gunman's gun is
   never sheathed and a fighter's blade not for ten seconds (6.7), and an axe in the hand on the
   knee stood across its bearer's face. The own hands of First Person keep theirs.
