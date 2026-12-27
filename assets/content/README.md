@@ -145,7 +145,7 @@ ladder's (SKILLS.md 5) are passed by clearing: `yard` in the town, `gate`, `hall
 
 Every row may name what it looks and sounds like: an ability's `icon`, `prop` (held while
 it is the primary and nothing is worn) and `sound`; a template's `model` (a prop under
-`models/props/`), `icon`, `held`, `fit` and `fit_view`; a material's `icon` and `tint`; a
+`models/props/`), `icon` and `held` (how a prop is held is grips.toml's); a material's `icon` and `tint`; a
 creature's and a build's `model` and `icon`. `VERSION` holds the content's number;
 `LICENSES.md` names every file that is not ours. `gm-tools content check` resolves every
 link, `build` writes `assets/built/content/` (committed), `report` lists it all.

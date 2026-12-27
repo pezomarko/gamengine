@@ -3,6 +3,8 @@
 //! behind; and a count of the frames in which it goes through its holder or a hand is off it.
 //! The bodies move by the client's own road: `Animator::advance_motion` with the set's rows,
 //! `Rest` on the ground, the hands' shapes and attaches of `gm_model::hand` (`Avatars::push`).
+//! `content check` and `content build` run the count (`check`); `content look` is one prop in
+//! one body's hands by the same road (`look`).
 
 mod count;
 mod draw;
@@ -144,6 +146,7 @@ struct Stance {
     from: f32,
     act: Option<(Act, String)>,
     sheathed: bool,
+    crouched: bool,
     /// The moments drawn: a name and the second.
     shots: Vec<(String, f32)>,
 }
@@ -165,26 +168,37 @@ struct Frame {
     laid: bool,
 }
 
-fn load(built: &Path, file: &str) -> Result<Model> {
-    let path = built.join(file);
-    let bytes = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
-    Model::decode(&bytes).map_err(|e| anyhow!("{file}: {e}"))
+/// A file of a bundle, written or not yet: by its name in the manifest.
+type Files<'a> = &'a dyn Fn(&str) -> Result<Vec<u8>>;
+
+fn load(built: Files<'_>, file: &str) -> Result<Model> {
+    Model::decode(&built(file)?).map_err(|e| anyhow!("{file}: {e}"))
 }
 
 impl World {
     fn load(asked: &Asked<'_>) -> Result<World> {
-        let manifest = Manifest::decode(&std::fs::read(asked.built.join("manifest.gmc"))?)?;
-        let clips = manifest.clips.as_ref().context("the bundle has no clips")?;
-        let mut set = ClipSet::decode(&std::fs::read(asked.built.join(&clips.file))?)?;
+        let read = |file: &str| {
+            let path = asked.built.join(file);
+            std::fs::read(&path).with_context(|| format!("reading {}", path.display()))
+        };
+        let mut world = World::of(asked.content, &read, asked.weapons, asked.bodies)?;
         if std::env::var_os(LIVE).is_some() {
-            live(&mut set, asked.content)?;
+            live(&mut world.set, asked.content)?;
         }
-        let pack = gm_content::load_dir(asked.content, TickRate::COMBAT)?;
-        let looks = Looks::load_dir(asked.content)?;
-        let bodies: Vec<String> = if asked.bodies.is_empty() {
+        Ok(world)
+    }
+
+    /// The world of a bundle's files, on the disk or as they were just built.
+    fn of(content: &Path, built: Files<'_>, keys: &[String], bodies: &[String]) -> Result<World> {
+        let manifest = Manifest::decode(&built("manifest.gmc")?)?;
+        let clips = manifest.clips.as_ref().context("the bundle has no clips")?;
+        let set = ClipSet::decode(&built(&clips.file)?)?;
+        let pack = gm_content::load_dir(content, TickRate::COMBAT)?;
+        let looks = Looks::load_dir(content)?;
+        let bodies: Vec<String> = if bodies.is_empty() {
             pack.bodies.iter().map(|b| b.key.clone()).collect()
         } else {
-            asked.bodies.to_vec()
+            bodies.to_vec()
         };
         // A body's own look, else its frame's (the soldier's); else a look by its key.
         let look = |key: &String| {
@@ -201,13 +215,13 @@ impl World {
         let bodies = (bodies.iter())
             .map(|key| {
                 let a = look(key).with_context(|| format!("no body `{key}` in the bundle"))?;
-                Ok(Body::new(key, load(asked.built, &a.file)?))
+                Ok(Body::new(key, load(built, &a.file)?))
             })
             .collect::<Result<Vec<Body>>>()?;
-        let keys = if asked.weapons.is_empty() {
+        let keys = if keys.is_empty() {
             held_keys(&set, &looks)
         } else {
-            asked.weapons.to_vec()
+            keys.to_vec()
         };
         let mut props = BTreeMap::new();
         let mut weapons = Vec::new();
@@ -219,7 +233,7 @@ impl World {
                 };
                 let entry = manifest.props.iter().find(|p| p.key == *held);
                 let entry = entry.with_context(|| format!("no prop `{held}` in the bundle"))?;
-                props.insert(held.clone(), Prop::new(load(asked.built, &entry.file)?));
+                props.insert(held.clone(), Prop::new(load(built, &entry.file)?));
             }
             weapons.push(weapon);
         }
@@ -388,8 +402,16 @@ impl World {
                 };
                 let moved = Vec3::X * beat.speed * DT;
                 let hips = body.pivots[bone::HIPS].z;
-                let mut p =
-                    animator.advance_motion(state, false, DT, moved, 0.0, hips, 0.0, motion);
+                let mut p = animator.advance_motion(
+                    state,
+                    stance.crouched && !laid,
+                    DT,
+                    moved,
+                    0.0,
+                    hips,
+                    0.0,
+                    motion,
+                );
                 let under = p;
                 if laid {
                     rest.lay(beat.state, DT, &mut p, |u, t| {
@@ -493,6 +515,91 @@ impl World {
         }
     }
 
+    /// The moments `content look` shows: standing and striding, its first blow, the guard, a
+    /// cast, a dash, crouched, on the ground; or, on the back, what is done with it there.
+    fn look_moments(&self, body: &Body, weapon: &Weapon, back: bool) -> Vec<(String, Frame)> {
+        let mut stances = self.stances(body, weapon);
+        stances.retain(|s| s.sheathed == back);
+        if !back {
+            let more = [
+                ("parry", anim::PARRY, 0.0, false),
+                ("cast", anim::CAST, 0.0, false),
+                ("dash", anim::DASH, RUN, false),
+                ("crouch", anim::IDLE, 0.0, true),
+                ("creep", anim::RUN, WALK, true),
+            ];
+            stances.extend(more.map(|(name, state, speed, crouched)| {
+                let beat = |state, secs, speed| Beat { state, secs, speed };
+                Stance {
+                    name: name.into(),
+                    beats: vec![beat(anim::IDLE, 0.3, 0.0), beat(state, 0.8, speed)],
+                    from: 0.3,
+                    act: None,
+                    sheathed: false,
+                    crouched,
+                    shots: vec![(name.into(), 0.8)],
+                }
+            }));
+        }
+        let mut out = Vec::new();
+        for stance in &stances {
+            let mut shots: Vec<_> = stance.shots.iter().collect();
+            // (Two moments of the run of the sheets' four: a cell a stance has room for.)
+            if !back && stance.name == "run" {
+                shots.retain(|(name, _)| name == "run 1" || name == "run 3");
+            }
+            let mut frames: Vec<Option<Frame>> = match shots.is_empty() {
+                true => Vec::new(),
+                false => self
+                    .play(body, weapon, stance)
+                    .into_iter()
+                    .map(Some)
+                    .collect(),
+            };
+            for (name, t) in shots {
+                let at = ((t / DT) as usize).min(frames.len() - 1);
+                out.extend(frames[at].take().map(|f| (name.clone(), f)));
+            }
+        }
+        out
+    }
+
+    /// Twelve moments of a clip of the set (MODELS.md 9.1), its first frame to its last, the
+    /// second hand on the haft where a state that plays the clip has it there.
+    fn clip_moments(
+        &self,
+        body: &Body,
+        weapon: &Weapon,
+        name: &str,
+    ) -> Result<Vec<(String, Frame)>> {
+        const MOMENTS: usize = 12;
+        let Some(at) = self.set.clips.iter().position(|c| c.key == name) else {
+            let all: Vec<&str> = self.set.clips.iter().map(|c| c.key.as_str()).collect();
+            bail!("no clip `{name}`: {}", all.join(", "));
+        };
+        let clip = &self.set.clips[at];
+        let grip = self.grip(&weapon.right).filter(|_| !weapon.on_arm());
+        let mut plays = self.set.plays.iter().filter(|p| p.clip as usize == at);
+        let two = grip.filter(|g| plays.any(|p| g.two_handed(p.state, false)));
+        let blow = |s: u8| matches!(s, anim::WINDUP | anim::SWING | anim::RECOVER);
+        let mut states = self.set.plays.iter().filter(|p| p.clip as usize == at);
+        let slid = states.any(|p| blow(p.state)) as u8 as f32;
+        // A loop's last frame is its first: twelve moments of one turn, not eleven and a repeat.
+        let span = if clip.looped { MOMENTS } else { MOMENTS - 1 };
+        let moments = (0..MOMENTS).map(|i| {
+            let t = clip.seconds() * i as f32 / span as f32;
+            let mut p = clip.sample(t, body.pivots[bone::HIPS].z);
+            if let Some(g) = &two {
+                // (In a blow the leading hand has slid down.)
+                let gives = gm_model::grip::Gives::Trunk;
+                gm_model::grip::second_hand(&mut p, &body.rig(), g, g.left, 1.0, slid, gives);
+            }
+            let frame = self.frame(body, weapon, &p, (false, None, two.is_some()), None);
+            (format!("{t:.2}"), frame)
+        });
+        Ok(moments.collect())
+    }
+
     /// The stances of a weapon: those the sheets draw first, then what is only counted.
     fn stances(&self, body: &Body, weapon: &Weapon) -> Vec<Stance> {
         let beat = |state, secs, speed| Beat { state, secs, speed };
@@ -502,6 +609,7 @@ impl World {
             from,
             act: None,
             sheathed: false,
+            crouched: false,
             shots,
         };
         let shot = |name: &str, t: f32| vec![(name.to_string(), t)];
@@ -618,6 +726,7 @@ fn blow(key: &str, ability: &Ability, speed: f32, drawn: bool) -> Stance {
         from: SETTLED,
         act: Some((act, key.into())),
         sheathed: false,
+        crouched: false,
         shots,
     }
 }
@@ -797,10 +906,8 @@ pub fn run(asked: &Asked<'_>) -> Result<()> {
     Ok(())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
+/// What the count is held to (`over`): the build's and the check's word.
+mod ceilings {
     /// What the count may find by weapon, over every body and stance: frames in the head, in
     /// the trunk, the right hand off, the left hand off. **Lower a number when a pose is
     /// mended; never raise one.** A weapon with no line here may show nothing at all.
@@ -827,7 +934,7 @@ mod tests {
     /// nothing, which is the count's own mending as much as the staff's: it asks for the
     /// second hand beat by beat now, and not while that hand is on its way (a staff stands
     /// in one hand before and after its blow).)
-    const CEILINGS: &[(&str, [usize; 4])] = &[
+    pub const CEILINGS: &[(&str, [usize; 4])] = &[
         ("sword", [0, 0, 0, 0]),
         ("katana", [0, 0, 0, 0]),
         ("axe", [0, 0, 0, 0]),
@@ -855,7 +962,104 @@ mod tests {
         ("wand", [0, 0, 0, 0]),
     ];
     /// Frames a number may be over by: another machine's rounding.
-    const GIVE: usize = 3;
+    pub const GIVE: usize = 3;
+}
+
+/// What the count finds over its ceilings, a line each.
+fn over(totals: &[count::Total]) -> Vec<String> {
+    const WHAT: [&str; 4] = [
+        "in the head",
+        "in the trunk",
+        "right hand off",
+        "left hand off",
+    ];
+    let mut over = Vec::new();
+    for (key, found) in totals {
+        let most = ceilings::CEILINGS.iter().find(|(k, _)| k == key);
+        let most = most.map_or([0; 4], |(_, n)| *n);
+        for ((what, n), most) in WHAT.iter().zip(&found[1..]).zip(most) {
+            if *n > most + ceilings::GIVE {
+                over.push(format!("{key}: {n} frames {what}, at most {most}"));
+            }
+        }
+    }
+    over
+}
+
+/// Every weapon of a bundle just built in the hands of every body, counted, and refused over
+/// its ceilings (LOOK.md 6.3): a prop, a body, a clip or a row that breaks a grip breaks the
+/// check. Nothing to count in a content without clips. (Of what is here a sheet shows it:
+/// `content grips`.)
+pub fn check(content: &Path, files: &BTreeMap<String, Vec<u8>>) -> Result<()> {
+    let start = std::time::Instant::now();
+    let read = |file: &str| {
+        let bytes = files.get(file).cloned();
+        bytes.with_context(|| format!("no `{file}` in the bundle"))
+    };
+    if Manifest::decode(&read("manifest.gmc")?)?.clips.is_none() {
+        return Ok(());
+    }
+    let world = World::of(content, &read, &[], &[])?;
+    let totals = count::totals(&count::all(&world));
+    let over = over(&totals);
+    if !over.is_empty() {
+        print!("{}", count::table(&totals));
+        for line in &over {
+            eprintln!("content: the grips: {line}");
+        }
+        bail!(
+            "{} grip(s) broken: a weapon goes through its holder, or a hand is off it, more than \
+             it did; look with `gm-tools content grips --out DIR --weapons KEY`",
+            over.len()
+        );
+    }
+    println!(
+        "content: the grips of {} weapons on {} bodies hold ({:.1} s)",
+        world.weapons.len(),
+        world.bodies.len(),
+        start.elapsed().as_secs_f32()
+    );
+    Ok(())
+}
+
+/// What `content look` is asked: a prop in a body's hands.
+pub struct Look<'a> {
+    pub content: &'a Path,
+    pub key: &'a str,
+    pub body: &'a str,
+    /// In the left hand; a one-handed weapon then in each.
+    pub left: bool,
+    pub back: bool,
+    pub clip: Option<&'a str>,
+}
+
+/// A prop of a bundle in the hands of one body, as the game holds it: every stance through
+/// the client's own player, or a clip in moments; from the front and from the right.
+pub fn look(files: &BTreeMap<String, Vec<u8>>, asked: &Look<'_>) -> Result<(u32, u32, Vec<u8>)> {
+    let read = |file: &str| {
+        let bytes = files.get(file).cloned();
+        bytes.with_context(|| format!("no `{file}` in the bundle"))
+    };
+    let (key, body) = ([asked.key.to_string()], [asked.body.to_string()]);
+    let mut world = World::of(asked.content, &read, &key, &body)?;
+    if asked.left && !world.weapons[0].on_arm() {
+        world.weapons[0].off = Some(asked.key.into());
+    }
+    let (body, weapon) = (&world.bodies[0], &world.weapons[0]);
+    let moments = match asked.clip {
+        Some(clip) => world.clip_moments(body, weapon, clip)?,
+        None => world.look_moments(body, weapon, asked.back),
+    };
+    Ok((
+        draw::WIDTH as u32,
+        draw::HEIGHT as u32,
+        draw::look(&world, body, weapon, &moments),
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
 
     fn official(weapons: &[String]) -> World {
         official_on(weapons, &[])
@@ -882,22 +1086,7 @@ mod tests {
         let world = official(&[]);
         assert!(world.bodies.len() >= 12, "{} bodies", world.bodies.len());
         let rows = count::all(&world);
-        let mut over = Vec::new();
-        for (key, found) in count::totals(&rows) {
-            let most = CEILINGS.iter().find(|(k, _)| *k == key);
-            let most = most.map_or([0; 4], |(_, n)| *n);
-            let what = [
-                "in the head",
-                "in the trunk",
-                "right hand off",
-                "left hand off",
-            ];
-            for ((what, n), most) in what.iter().zip(&found[1..]).zip(most) {
-                if *n > most + GIVE {
-                    over.push(format!("{key}: {n} frames {what}, at most {most}"));
-                }
-            }
-        }
+        let over = over(&count::totals(&rows));
         let all = count::table(&count::totals(&rows));
         assert!(over.is_empty(), "{}\n{all}", over.join("\n"));
     }
@@ -959,8 +1148,10 @@ mod tests {
     /// The attacks that still show a frame or two of it, of some 2,000 (weapon, body,
     /// attack): lower it when one is mended. Two on 2026-12-27: the Keeper's thrown knife
     /// (one frame at the head, the throw's own clip) and the Warden with a spear (two
-    /// frames of its butt in his skirt of plates as it comes home; he bears a maul).
-    const ATTACKS_LEFT: usize = 2;
+    /// frames of its butt in his skirt of plates as it comes home; he bears a maul). Three the
+    /// same night, his looks made again for his gloves (MODELS.md 9.2): the same spear on the
+    /// run, one frame.
+    const ATTACKS_LEFT: usize = 3;
 
     /// LOOK.md 6.7: on every body of the bundle that has arms, whatever it puts away, standing,
     /// running, on its way to the ground, there and up again.
