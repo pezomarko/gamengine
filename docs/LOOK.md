@@ -493,14 +493,18 @@ the plate is as much higher. Under an indicator stand the whole seconds it still
 the client knows them**: the zone sends that a body has a status, not for how long, so the
 client keeps, for every body the own hand hits, the harmful statuses its kit's moves put on whom
 they strike and the longest any of them lasts (`kit_puts`, `HudState::put`), and counts down
-from the blow. A status of somebody else's, a boon, or one whose time is over while the zone
-still says it is there has no number. With a free pointer resting on an indicator (the Classic
-style, a finger held) a tip stands beside it, the bar's cells' own way: the name, "Harmful
-effect" or "Helpful effect" with the time left, and what it does to who has it
-(`status.<key>.foe`: "Slower with each layer; the third freezes it."). It hangs under the row's
-seconds and covers none of the row. On the record each is `hud.target.status.<key>`. Fingers
-have the row too: the banner, which hangs under this plate, is moved down by it where the plate
-has grown into its place (`HudPlaces::lanes`), under fingers and at a desk alike.
+from the blow. (The pulses of a burn are words of the own hand too, and a word that may be one,
+`a_pulse`, does not begin again a time that is counted already, `HudState::put_by`: until this
+day it did, and a burn stood at its first second until it was gone. So a blow that lands on a
+pulse's tick, one in ten in the town while the body burns, does not begin again what is there.)
+A status of somebody else's, a boon, or one whose time is over while the zone still says it is
+there has no number. With a free pointer resting on an indicator (the Classic style, a finger
+held) a tip stands beside it, the bar's cells' own way: the name, "Harmful effect" or "Helpful
+effect" with the time left, and what it does to who has it (`status.<key>.foe`: "Slower with
+each layer; the third freezes it."). It hangs under the row's seconds and covers none of the
+row. On the record each is `hud.target.status.<key>`. Fingers have the row too: the banner,
+which hangs under this plate, is moved down by it where the plate has grown into its place
+(`HudPlaces::lanes`), under fingers and at a desk alike.
 
 (From 2026-12-26 until then it was the harmful ones only, three at the most, as lines of small
 print, "Burning 4 s · Fire damage every second.", after Josip's "with duration and quick

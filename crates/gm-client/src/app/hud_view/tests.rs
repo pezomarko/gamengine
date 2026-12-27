@@ -1629,6 +1629,53 @@ fn what_is_on_a_body_is_what_the_zone_says_and_the_time_is_the_own_hand_s() {
     assert!(statuses_on(7, 0, &put, now, None).is_empty());
 }
 
+/// The time counts down from the blow: the pulses of the harm it put there, words of the own
+/// hand as well, do not begin it again; the next blow does.
+#[test]
+fn a_burn_s_own_pulses_do_not_begin_its_time_again() {
+    let rate = gm_core::tick::TickRate::TOWN;
+    let secs = |n: u32| std::time::Duration::from_secs(n as u64);
+    let begun = web_time::Instant::now();
+    let puts = [
+        (Status::Burn, 5 * rate.hz()),
+        (Status::Chill, 14 * rate.hz()),
+    ];
+    let burns = 1u32 << Status::Burn.index();
+    let both = burns | 1 << Status::Chill.index();
+    let mut hud = HudState::default();
+    let mut hit = |stamp: u32, mask: u32, at: u32| {
+        let word = crate::fx::Word {
+            stamp,
+            by: 1,
+            said: crate::fx::Said::Hit {
+                on: 7,
+                at: Vec3::ZERO,
+                amount: 1,
+                absorbed: 0,
+                matchup: None,
+                killed: false,
+            },
+        };
+        let now = begun + secs(at);
+        hud.put_by((7, &word), mask, &puts, rate, now);
+        let on = statuses_on(7, both, &hud.put, now, None);
+        on.iter().map(|on| on.left).collect::<Vec<_>>()
+    };
+    // The first blow, on a pulse's tick or not, begins both.
+    let whole = hit(rate.hz() * 10, 0, 0);
+    assert_eq!(whole, [Some(6), Some(15)]);
+    for second in 1..=4 {
+        let left = hit(rate.hz() * (10 + second), both, second);
+        assert_eq!(left, [Some(6 - second), Some(15 - second)]);
+    }
+    // The last pulse comes as the burn's time ends, or a little later: the chill goes on.
+    assert_eq!(hit(rate.hz() * 16, both, 6), [None, Some(9)]);
+    // A blow between two pulses begins both again.
+    assert_eq!(hit(rate.hz() * 16 + 7, both, 6), whole);
+    // One on a pulse's tick begins what the body did not have yet, and no more.
+    assert_eq!(hit(rate.hz() * 18, burns, 8), [Some(4), Some(15)]);
+}
+
 /// LOOK.md 3.7: nothing that follows the world lies under a plate that stands still: a
 /// name whose head is behind one stops at its edge or is not drawn, the way's mark goes
 /// beside it or becomes the plate at the frame's edge, and that covers no button.

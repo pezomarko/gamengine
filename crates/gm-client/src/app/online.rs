@@ -2859,6 +2859,7 @@ impl App {
             };
             o.told.push(word);
             self.own_struck(&word);
+            self.hud_put(&word);
         }
     }
 
