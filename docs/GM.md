@@ -46,7 +46,10 @@ period after it (`gm-server`'s `TickScheduler::set_pace`), so the zone neither j
 up for anything. Every client is told it in `Content` (`pace`), at its entry and at every
 change. What is a person's or a wire's time stays the wall's at any pace: the half round trip
 lag compensation reckons with, a reaction (ANTICHEAT.md 4.2), what the clients count down
-(`Returning.in_ms`, `TrialResult.back`). **The client does not play at it yet**: it keeps the number, and until it
+(`Returning.in_ms`, `TrialResult.back`). **Bots keep it** (2026-12-27): `gm-bot`'s loop sends
+one frame for every tick the zone makes, at the pace of the last `Content`; what its brains count
+in ticks is the game's time and stays. `gm-server/tests/pace.rs` holds zone and bots to it at 0.7,
+over a change of it, and on a bad line. **The client does not play at it yet**: it keeps the number, and until it
 steps its prediction as often as the zone does, a pace other than 1 is for trying only.
 
 A tuning is applied to the pack **as loaded** (`gm_core::tuning::Tuning::apply`), never to

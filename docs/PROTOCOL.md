@@ -1886,7 +1886,8 @@ the `Content`; and a game master has `GmOp::Fixture`.
   as authored. A tick is `1 / hz` seconds of the game whatever it says (`Welcome.hz`, 7.1) and
   comes every `1 / (hz * pace)` seconds: 44.8 a second at 64 Hz and 0.7. Every client is told
   it with the `Content` after `Welcome`, and by a new `Content` when a game master changes it.
-  The client keeps it and does not play at it yet.
+  The client keeps it and does not play at it yet; `gm-bot` steps at it (2026-12-27): the
+  tick under way stays due when it was, the next comes one new period after it, as in the zone.
 - **`GmOp::Pace(f32)`** (appended): a game master's change of it; refused outside the range.
   `GmNews::Tuning` carries it as the last field of the `Tuning`.
 - **Times that a client's wall clock counts** are the wall's at any pace: `Returning.in_ms`
