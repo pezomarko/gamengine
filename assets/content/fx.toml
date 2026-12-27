@@ -281,23 +281,21 @@ like = "base"
 
 [fx.cast]
 layers = [
-  { shape = "particles", at = "palm_r", n = 14, each = "mote", arc = "round", pitch = [-70, 70], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "32 -> 0 in", r = "2.2 -> 1", length = "5 -> 1.6", spin = 1.5, ink = ["water.C", "water"], alpha = [1, 0.7], fade = "0 -> 1 out", seed = 11 },
-  { shape = "particles", at = "palm_l", n = 14, each = "mote", arc = "round", pitch = [-70, 70], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "32 -> 0 in", r = "2.2 -> 1", length = "5 -> 1.6", spin = 1.5, ink = ["water.C", "water"], alpha = [1, 0.7], fade = "0 -> 1 out", seed = 12 },
-  { shape = "glint", at = "palm_r", r = "2 -> 9 out", ink = "water.C", alpha = 0.9 },
-  { shape = "glint", at = "palm_l", r = "2 -> 9 out", ink = "water.C", alpha = 0.9 },
+  { shape = "particles", at = "hands", n = 28, each = "mote", arc = "round", pitch = [-70, 70], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "32 -> 0 in", r = "2.2 -> 1", length = "5 -> 1.6", spin = 1.5, ink = ["water.C", "water"], alpha = [1, 0.7], fade = "0 -> 1 out", seed = 11 },
+  { shape = "glint", at = "hands", r = "2 -> 11 out", ink = "water.C", alpha = 0.9 },
 ]
 
 [fx.release]
 lasts = 0.75
 layers = [
-  { shape = "particles", at = "impact", off = [0, 0, 40], n = 36, each = "puff", arc = "row", pitch = [0, 8], born = 0.25, life = 0.5, out = "13 -> 0.8 x reach out", r = "0.04 x reach -> 0.17 x reach out limit 0 34", spin = 0.2, ink = ["water", "water"], alpha = [0.14, 0], fade = "1 -> 0 in", vary = [0.45, 0.35, 0.2], seed = 7 },
-  { shape = "particles", at = "impact", off = [0, 0, 40], n = 60, each = "puff", arc = "row", pitch = [0, 8], born = 0.25, life = 0.5, out = "13 -> 0.8 x reach out", r = "0.03 x reach -> 0.15 x reach out limit 0 30", spin = 0.2, ink = ["water.C", "water.C"], alpha = [0.2, 0], fade = "1 -> 0 in", vary = [0.45, 0.35, 0.2], seed = 1 },
-  { shape = "particles", at = "impact", off = [0, 0, 40], n = 18, each = "puff", arc = "row", pitch = [0, 5], born = 0.08, life = 0.28, out = "13 -> 0.5 x reach out", r = "0.02 x reach -> 0.09 x reach out limit 0 20", ink = ["water.C", "water.C"], alpha = [0.5, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0], seed = 8 },
-  { shape = "particles", at = "impact", off = [0, 0, 40], n = 96, each = "shard", arc = "row", pitch = [-4, 8], born = 0.14, life = 0.42, out = "13 -> reach out over 0.3", length = "34 -> 12", r = 1.4, fall = "0 -> 8 in", ink = ["water", "water.C"], alpha = [0, 0.95], fade = "1 -> 0 over 0.12 after 0.3", vary = [0.45, 0.5, 0], seed = 2 },
-  { shape = "particles", at = "impact", off = [0, 0, 40], n = 24, each = "shard", arc = "row", pitch = [-3, 6], born = 0.06, life = 0.4, out = "13 -> reach out over 0.28", length = "56 -> 20", r = 2.4, fall = "0 -> 5 in", ink = ["water", "water.C"], alpha = [0, 1], fade = "1 -> 0 over 0.1 after 0.3", vary = [0.2, 0.3, 0], seed = 6 },
-  { shape = "particles", at = "impact", off = [0, 0, 40], n = 40, each = "mote", arc = "row", pitch = [-4, 12], born = 0.18, life = 0.55, out = "13 -> 0.95 x reach out", r = 1.6, length = 4, spin = 2, fall = "0 -> 12 in", ink = ["water.C", "water"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.55, 0.5, 0.3], seed = 3 },
-  { shape = "particles", at = "impact", off = [0, 0, 40], n = 14, each = "mote", arc = "row", pitch = [2, 12], born = 0.05, life = 0.68, out = "13 -> 0.7 x reach out", r = "2 -> 0.6", length = "5 -> 1.5", spin = 1.2, fall = "0 -> 34 in", ink = ["water.C", "water"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.5, 0.3, 0], seed = 9 },
-  { shape = "glint", at = "impact", off = [13, 0, 40], r = "4 + 18 -> 0", ink = "water.C", fade = "1 -> 0 over 0.25" },
+  { shape = "particles", at = "hands", n = 36, each = "puff", arc = "row", pitch = [0, 8], born = 0.25, life = 0.5, out = "0 -> 0.8 x reach out", r = "0.04 x reach -> 0.17 x reach out limit 0 34", spin = 0.2, ink = ["water", "water"], alpha = [0.14, 0], fade = "1 -> 0 in", vary = [0.45, 0.35, 0.2], seed = 7 },
+  { shape = "particles", at = "hands", n = 60, each = "puff", arc = "row", pitch = [0, 8], born = 0.25, life = 0.5, out = "0 -> 0.8 x reach out", r = "0.03 x reach -> 0.15 x reach out limit 0 30", spin = 0.2, ink = ["water.C", "water.C"], alpha = [0.2, 0], fade = "1 -> 0 in", vary = [0.45, 0.35, 0.2], seed = 1 },
+  { shape = "particles", at = "hands", n = 18, each = "puff", arc = "row", pitch = [0, 5], born = 0.08, life = 0.28, out = "0 -> 0.5 x reach out", r = "0.02 x reach -> 0.09 x reach out limit 0 20", ink = ["water.C", "water.C"], alpha = [0.5, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0], seed = 8 },
+  { shape = "particles", at = "hands", n = 96, each = "shard", arc = "row", pitch = [-4, 8], born = 0.14, life = 0.42, out = "0 -> reach out over 0.3", length = "34 -> 12", r = 1.4, fall = "0 -> 8 in", ink = ["water", "water.C"], alpha = [0, 0.95], fade = "1 -> 0 over 0.12 after 0.3", vary = [0.45, 0.5, 0], seed = 2 },
+  { shape = "particles", at = "hands", n = 24, each = "shard", arc = "row", pitch = [-3, 6], born = 0.06, life = 0.4, out = "0 -> reach out over 0.28", length = "56 -> 20", r = 2.4, fall = "0 -> 5 in", ink = ["water", "water.C"], alpha = [0, 1], fade = "1 -> 0 over 0.1 after 0.3", vary = [0.2, 0.3, 0], seed = 6 },
+  { shape = "particles", at = "hands", n = 40, each = "mote", arc = "row", pitch = [-4, 12], born = 0.18, life = 0.55, out = "0 -> 0.95 x reach out", r = 1.6, length = 4, spin = 2, fall = "0 -> 12 in", ink = ["water.C", "water"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.55, 0.5, 0.3], seed = 3 },
+  { shape = "particles", at = "hands", n = 14, each = "mote", arc = "row", pitch = [2, 12], born = 0.05, life = 0.68, out = "0 -> 0.7 x reach out", r = "2 -> 0.6", length = "5 -> 1.5", spin = 1.2, fall = "0 -> 34 in", ink = ["water.C", "water"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.5, 0.3, 0], seed = 9 },
+  { shape = "glint", at = "hands", r = "4 + 18 -> 0", ink = "water.C", fade = "1 -> 0 over 0.25" },
 ]
 
 [fx.hit]

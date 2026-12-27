@@ -360,7 +360,7 @@ mod tests {
                 fx.begin(1.0 / 64.0);
                 // (The zone's area is there for its one pulse; what it left is the moment's.)
                 if n < 2 {
-                    fx.area(9, (FEET, YAW), length, None, true, of, &mut mesh);
+                    fx.area(9, (FEET, YAW), length, None, true, (of, None), &mut mesh);
                 }
                 fx.draw(EYE, &mut mesh);
                 fx.end();
@@ -467,7 +467,7 @@ mod tests {
         for of in [Of::Unknown, Of::acting(stomp + 1)] {
             let mut mesh = FxMesh::default();
             fx.begin(1.0 / 64.0);
-            fx.area(9, (FEET, YAW), 128.0, None, true, of, &mut mesh);
+            fx.area(9, (FEET, YAW), 128.0, None, true, (of, None), &mut mesh);
             fx.draw(EYE, &mut mesh);
             fx.end();
             let on_the_floor = |v: &&FxVertex| (v.pos[2] - FEET.z).abs() < 2.0;

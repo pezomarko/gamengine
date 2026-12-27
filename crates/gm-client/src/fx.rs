@@ -509,7 +509,23 @@ struct Moment {
     /// pose's points as they were when it was made (none: at rest), once the body was posed.
     owner: Option<u32>,
     points: Option<Option<Vec<Vec3>>>,
+    /// Made on the own prediction's tick, of an area the zone has not shown yet (`let_go`):
+    /// the body that let it go; taken away with a cast the zone turns out to have stopped.
+    early: Option<u32>,
 }
+
+/// An area a body's own prediction let go (`Effects::let_go`): its release is in the air
+/// already, and the zone's area of it, when it comes, makes no second one.
+struct LetGo {
+    by: u32,
+    of: Of,
+    age: f32,
+}
+
+/// How long the zone's area of a release drawn early is waited for: past it the area is
+/// taken for another cast's (a round trip and the others' delay are well under it, and no
+/// cooldown of an area is).
+const LET_GO_SECS: f32 = 1.0;
 
 /// A lasting beat of a body whose layers on its pose wait for the frame to pose it.
 struct Pending {
@@ -999,6 +1015,8 @@ pub struct Effects {
     /// built (`acting`), forgotten when the frame ends.
     acts: HashMap<u32, (Of, f32)>,
     areas: HashMap<u32, (f32, u64)>,
+    /// The areas let go early whose zone's area has not come yet.
+    let_go: Vec<LetGo>,
     /// Where each of the zone's bolts was first seen, when last, and for how long now: its
     /// streak reaches no further back than that.
     bolts: HashMap<u32, (Vec3, u64, f32)>,
@@ -1055,6 +1073,10 @@ impl Effects {
             }
             list.retain(|m| m.age < m.lasts);
         }
+        for l in &mut self.let_go {
+            l.age += dt;
+        }
+        self.let_go.retain(|l| l.age < LET_GO_SECS);
         self.tracers.retain(|t| t.age < t.end + TRACER_KEPT_SECS);
         for f in self.flashes.values_mut() {
             *f -= dt / FLASH_SECS;
@@ -1157,7 +1179,91 @@ impl Effects {
             lasts: self.book.lasts(look, &row),
             owner: owner.filter(|_| self.book.posed(look)),
             points: None,
+            early: None,
         });
+    }
+
+    /// An area is let go: the moment it lands (a spell's `release`; made by a bolt, that
+    /// bolt's `impact`), at its place, and, where it goes out from the body `by` itself
+    /// (`Book::afoot`), by that body too: the layers that stand on the body and its pose
+    /// (a breath from between the hands) are drawn there, its feet where the area lies.
+    fn released(&mut self, of: Of, place: Place, row: Row, ctx: Ctx, by: Option<u32>) {
+        let beat = if self.book.verb(of) == Some(PROJECTILE) {
+            Beat::Impact
+        } else {
+            Beat::Release
+        };
+        self.moment(beat, of, Maker::Verb(AREA), place, row, ctx, None);
+        if let Some(key) = by.filter(|_| beat == Beat::Release && self.book.afoot(of)) {
+            let body = Place {
+                body: true,
+                feet: place.at,
+                chest: chest_of(false),
+                afoot: true,
+                ..place
+            };
+            self.moment(beat, of, Maker::Verb(AREA), body, row, ctx, Some(key));
+        }
+    }
+
+    /// The body `by` lets an area go on this frame's predicted tick (the own body's: LOOK.md
+    /// 13.14, "At once"): its release is made now, where the body stands and the way it
+    /// faces, and the zone's area of it, a round trip later, makes none (`area`). `radius`
+    /// and `arc` as `area` takes them.
+    pub fn let_go(&mut self, by: u32, of: Of, lies: (Vec3, f32), radius: f32, harmful: bool) {
+        let made: Vec<usize> = self.moments.iter().map(Vec::len).collect();
+        let (place, row, ctx) = self.area_of(of, lies, radius, None, harmful);
+        self.released(of, place, row, ctx, Some(by));
+        for (list, from) in self.moments.iter_mut().zip(made) {
+            for m in &mut list[from..] {
+                m.early = Some(by);
+            }
+        }
+        self.let_go.retain(|l| !(l.by == by && l.of == of));
+        self.let_go.push(LetGo { by, of, age: 0.0 });
+    }
+
+    /// The zone stopped the cast of `by` before it was let go (a stagger, a refusal): what
+    /// its prediction drew early of it is taken away, and nothing waits for its area.
+    pub fn not_let_go(&mut self, by: u32, of: Of) {
+        if !self.let_go.iter().any(|l| l.by == by && l.of == of) {
+            return;
+        }
+        self.let_go.retain(|l| !(l.by == by && l.of == of));
+        for list in &mut self.moments {
+            list.retain(|m| m.early != Some(by));
+        }
+    }
+
+    /// Where an area lies and what its beats draw from: its place and the way it was cast,
+    /// its size and its cone's whole angle (the caller's, else what the book knows of the
+    /// row: all round for a disc, and for a row it does not know).
+    fn area_of(
+        &self,
+        of: Of,
+        lies: (Vec3, f32),
+        radius: f32,
+        arc: Option<f32>,
+        harmful: bool,
+    ) -> (Place, Row, Ctx) {
+        let place = Place {
+            at: lies.0,
+            // (`off` and the row's arc are about the way it was cast.)
+            yaw: lies.1,
+            ..Place::default()
+        };
+        let row = Row {
+            radius,
+            reach: radius,
+            arc_deg: arc.unwrap_or_else(|| self.book.arc(of)),
+            ..Row::default()
+        };
+        let ctx = Ctx {
+            side: Side::Foe,
+            harmful,
+            damage: self.book.bolt(of).0,
+        };
+        (place, row, ctx)
     }
 
     /// The bodies whose beats have layers standing on their pose this frame (LOOK.md
@@ -1409,7 +1515,9 @@ impl Effects {
             damage: self.book.bolt(of).0,
         };
         // A cast shows from its first tick, while it lasts (FEEL.md 1.1).
-        if f.anim == anim::CAST && cast > 0.0 {
+        // (To the moment it is let go: a body held in the cast after it, by its row's
+        // `recovery_ms`, gathers nothing more.)
+        if f.anim == anim::CAST && cast > 0.0 && since < cast {
             let row = Row {
                 cast,
                 ..Row::default()
@@ -1700,7 +1808,10 @@ impl Effects {
     /// bolt's `impact`: a burst). `lies` is where it lies and the way it was cast (a
     /// cone's own way, as the zone says it: a recipe's `arc = "row"` is about it), `arc`
     /// its cone's whole angle where the caller knows it; else what the book knows of the
-    /// ability's row (all round for a disc, and for a row it does not know).
+    /// ability's row (all round for a disc, and for a row it does not know). `by` is the
+    /// body that let it go, where the frame knows it: an area that goes out from that body
+    /// is released by it (`released`), and one its own prediction let go already (`let_go`)
+    /// is not released again.
     #[allow(clippy::too_many_arguments)]
     pub fn area(
         &mut self,
@@ -1709,35 +1820,28 @@ impl Effects {
         radius: f32,
         arc: Option<f32>,
         harmful: bool,
-        of: Of,
+        (of, by): (Of, Option<u32>),
         mesh: &mut FxMesh,
     ) {
         let frame = self.frame;
         let fresh = self.areas.get(&id).is_none_or(|(_, last)| last + 1 < frame);
-        let place = Place {
-            at: lies.0,
-            // (`off` and the row's arc are about the way it was cast.)
-            yaw: lies.1,
-            ..Place::default()
-        };
-        let row = Row {
-            radius,
-            reach: radius,
-            arc_deg: arc.unwrap_or_else(|| self.book.arc(of)),
-            ..Row::default()
-        };
-        let ctx = Ctx {
-            side: Side::Foe,
-            harmful,
-            damage: self.book.bolt(of).0,
-        };
+        let (place, row, ctx) = self.area_of(of, lies, radius, arc, harmful);
         let age = if fresh {
-            let beat = if self.book.verb(of) == Some(PROJECTILE) {
-                Beat::Impact
-            } else {
-                Beat::Release
-            };
-            self.moment(beat, of, Maker::Verb(AREA), place, row, ctx, None);
+            let early = self
+                .let_go
+                .iter()
+                .position(|l| Some(l.by) == by && l.of == of);
+            match early {
+                // (The zone's word of what was drawn early: it stays, whatever comes.)
+                Some(i) => {
+                    let l = self.let_go.remove(i);
+                    let moments = self.moments.iter_mut().flatten();
+                    for m in moments.filter(|m| m.early == Some(l.by)) {
+                        m.early = None;
+                    }
+                }
+                None => self.released(of, place, row, ctx, by),
+            }
             0.0
         } else {
             self.areas[&id].0 + self.dt
@@ -2392,8 +2496,13 @@ pub mod crowd {
                 }
                 if has(Kind::Area) && STANDING_IN.contains(&q) {
                     let (lies, arc) = ((m.feet, m.yaw), Some(AREA_ARC));
-                    fx.area(id, lies, AREA_RADIUS, arc, !friend, area, mesh);
+                    let of = (area, Some(m.key));
+                    fx.area(id, lies, AREA_RADIUS, arc, !friend, of, mesh);
                 }
+            }
+            // (No pose is drawn here: what a beat draws on one stands at rest.)
+            for key in fx.posing() {
+                fx.posed(key, None, eye, mesh);
             }
             fx.draw(eye, mesh);
             fx.end();
@@ -2904,7 +3013,7 @@ mod tests {
                 64.0,
                 None,
                 true,
-                Of::Unknown,
+                (Of::Unknown, None),
                 &mut mesh,
             );
             fx.end();
@@ -2924,7 +3033,7 @@ mod tests {
             64.0,
             None,
             true,
-            Of::Unknown,
+            (Of::Unknown, None),
             &mut mesh,
         );
         assert_eq!(fx.moments[2].len(), 2);
@@ -3437,7 +3546,7 @@ mod tests {
                     128.0,
                     None,
                     true,
-                    Of::Unknown,
+                    (Of::Unknown, None),
                     &mut mesh,
                 );
             }
@@ -3448,7 +3557,7 @@ mod tests {
                     64.0,
                     None,
                     false,
-                    Of::Unknown,
+                    (Of::Unknown, None),
                     &mut mesh,
                 );
             }

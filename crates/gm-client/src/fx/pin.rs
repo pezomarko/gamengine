@@ -132,7 +132,7 @@ impl Stage {
             radius,
             None,
             harmful,
-            Of::Unknown,
+            (Of::Unknown, None),
             &mut self.mesh,
         );
     }

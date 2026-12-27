@@ -869,6 +869,9 @@ pub enum Anchor {
     /// pivots).
     PalmL,
     PalmR,
+    /// Between its two palms, as its pose has them: where both hands hold one thing out
+    /// (a staff level before the chest), and what leaves the body from there.
+    Hands,
     /// A point of the table (`[[point]]`): of what a hand holds, as the pose has it.
     Point(String),
     /// A bolt's place now.
@@ -886,7 +889,7 @@ pub const OVER_UP: f32 = 66.0;
 pub const SPAWN_OFF: [f32; 3] = [16.0, -4.0, -2.0];
 
 impl Anchor {
-    pub const NAMED: [Anchor; 10] = [
+    pub const NAMED: [Anchor; 11] = [
         Anchor::Feet,
         Anchor::Chest,
         Anchor::Over,
@@ -894,6 +897,7 @@ impl Anchor {
         Anchor::Spawn,
         Anchor::PalmL,
         Anchor::PalmR,
+        Anchor::Hands,
         Anchor::Bolt,
         Anchor::Impact,
         Anchor::Hit,
@@ -908,6 +912,7 @@ impl Anchor {
             Anchor::Spawn => "spawn",
             Anchor::PalmL => "palm_l",
             Anchor::PalmR => "palm_r",
+            Anchor::Hands => "hands",
             Anchor::Point(key) => key,
             Anchor::Bolt => "bolt",
             Anchor::Impact => "impact",
@@ -939,7 +944,10 @@ impl Anchor {
 
     /// Whether it is read from the pose a body is drawn in.
     pub fn posed(&self) -> bool {
-        matches!(self, Anchor::PalmL | Anchor::PalmR | Anchor::Point(_))
+        matches!(
+            self,
+            Anchor::PalmL | Anchor::PalmR | Anchor::Hands | Anchor::Point(_)
+        )
     }
 }
 

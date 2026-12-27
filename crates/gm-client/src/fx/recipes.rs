@@ -71,9 +71,13 @@ struct Drawn {
     colour: [Colour; 2],
     /// The first ink's edge tone: a tongue's dark copy.
     dark: Colour,
-    /// The point of the pose it stands on (`Book::points`' place), when it stands on one.
+    /// The point of the pose it stands on (`Book::points`' place), when it stands on one;
+    /// `BETWEEN` for the middle between the two palms.
     pose: Option<u8>,
 }
+
+/// A layer's `pose` that is no point of its own: between the palms (`at = "hands"`).
+const BETWEEN: u8 = u8::MAX;
 
 /// Which of a beat's layers a call draws: those that stand on the body itself or on a
 /// place (drawn when the frame hands the thing over), or those that stand on its pose
@@ -106,6 +110,9 @@ struct Known {
     damage: Option<DamageType>,
     radius: f32,
     arc_deg: f32,
+    /// Its area goes out from the body itself (`self_feet`, `self_eyes`, a weapon's place),
+    /// not from where it is aimed or where something struck.
+    afoot: bool,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -130,6 +137,10 @@ pub struct Place {
     pub at: Vec3,
     pub vel: Vec3,
     pub flown: f32,
+    /// The row's `reach` is counted from the feet (an area the body lets go: the zone
+    /// measures it on the floor plan from there), so a layer that stands before the feet
+    /// has that much less of it to go, and ends where the area ends.
+    pub afoot: bool,
 }
 
 /// The recipes a client knows, and what it knows of the pack and its own kit.
@@ -211,6 +222,7 @@ impl Book {
                     let pose = match &layer.at {
                         Anchor::PalmL => Some(0),
                         Anchor::PalmR => Some(1),
+                        Anchor::Hands => Some(BETWEEN),
                         Anchor::Point(key) => {
                             Some(2 + m.points.iter().position(|p| &p.key == key)? as u8)
                         }
@@ -298,6 +310,8 @@ impl Book {
                                 _ => None,
                             })
                             .unwrap_or(360.0),
+                        afoot: verbs()
+                            .any(|v| matches!(v, Verb::AreaEffect(area) if area.from_the_body())),
                     }
                 })
                 .collect();
@@ -353,6 +367,12 @@ impl Book {
     /// ability and its area is one; else all round.
     pub fn arc(&self, of: Of) -> f32 {
         self.known(of).map_or(360.0, |k| k.arc_deg)
+    }
+
+    /// Whether the ability's area goes out from the body that lets it go: a breath, a
+    /// burst round the feet. What the client knows of the row; no for one it does not know.
+    pub fn afoot(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.afoot)
     }
 
     /// What `beat` draws for `of`, as a place among the book's looks: its row's recipe's,
@@ -480,11 +500,16 @@ impl Book {
             let (sin, cos) = place.yaw.to_radians().sin_cos();
             let (fwd, left) = (Vec3::new(cos, sin, 0.0), Vec3::new(-sin, cos, 0.0));
             let framed = |v: Vec3| place.feet + fwd * v.x + left * v.y + Vec3::Z * v.z;
+            let rest = |i: u8| self.points.get(i as usize).map_or(Vec3::ZERO, |p| p.2);
             let anchor = match (&l.at, d.pose, pass) {
+                (_, Some(BETWEEN), Pass::Posed(Some(points))) if points.len() >= 2 => {
+                    (points[0] + points[1]) * 0.5
+                }
+                (_, Some(BETWEEN), _) => framed((rest(0) + rest(1)) * 0.5),
                 (_, Some(i), Pass::Posed(Some(points))) if (i as usize) < points.len() => {
                     points[i as usize]
                 }
-                (_, Some(i), _) => framed(self.points.get(i as usize).map_or(Vec3::ZERO, |p| p.2)),
+                (_, Some(i), _) => framed(rest(i)),
                 (Anchor::Feet, ..) => place.feet,
                 (Anchor::Chest, ..) => place.feet + Vec3::Z * place.chest,
                 (Anchor::Over, ..) => place.feet + Vec3::Z * OVER_UP,
@@ -506,6 +531,17 @@ impl Book {
                 at + Vec3::Z * l.lift[1]
             } else {
                 at
+            };
+            // (An area's reach is the zone's, from the feet: see `Place::afoot`.)
+            let ahead = (anchor - place.feet).dot(fwd);
+            let nearer = Row {
+                reach: (row.reach - ahead).max(0.0),
+                ..*row
+            };
+            let row = if place.afoot && ahead > 0.0 {
+                &nearer
+            } else {
+                row
             };
             let value = |term: &Term| term.at(row, t, own);
             let half = row.arc_deg * 0.5;

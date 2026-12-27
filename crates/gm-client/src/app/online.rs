@@ -1134,6 +1134,9 @@ struct Predicted {
     own_travel: f32,
     /// The own scripts begun and stopped by the frame's ticks (`cues::OwnCast`).
     own_casts: Vec<(u32, crate::sound::cues::OwnCast)>,
+    /// The own scripts stopped before their end: the slot, the tick each began on, and
+    /// the last of the own ticks the zone had run when it was found stopped.
+    own_cut: Vec<(u8, u32, u32)>,
     rpg: bool,
     scripted: bool,
     dt: f32,
@@ -1419,6 +1422,7 @@ impl App {
         let own_anim = self.own_stance(&predicted, &seen);
         self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
+        self.own_areas(&predicted, &seen);
         self.marks(frame_dt, &predicted, &seen);
         self.thin_out(frame_dt, &seen);
         self.draw_doors(seen.at, seen.camera);
@@ -3101,6 +3105,7 @@ impl App {
         let mut own_ticks: Vec<u32> = Vec::new();
         let mut own_travel = 0.0_f32;
         let mut own_casts = Vec::new();
+        let mut own_cut = Vec::new();
         // Space dodges in the action mode (MODES.md 4.6): the kit's dash, while ready.
         let dodge = (c.sheet.kit.mode == gm_core::vocab::Mode::Action)
             .then(|| dodge_slot(&c.sheet.kit, &c.mover, c.tick))
@@ -3250,10 +3255,11 @@ impl App {
             let script = c.mover.script.map(|s| (s.ability, s.started, s.ends));
             if script.map(|s| (s.0, s.1)) != o.own_script.map(|s| (s.0, s.1)) {
                 use crate::sound::cues::OwnCast;
-                if let Some((slot, _, ends)) = o.own_script
+                if let Some((slot, began, ends)) = o.own_script
                     && gm_core::sim::tick_delta(c.tick, ends) < 0
                 {
                     own_casts.push((c.tick, OwnCast::Stopped(slot)));
+                    own_cut.push((slot, began, c.last_acked_input));
                 }
                 if let Some((slot, started, _)) = script {
                     own_casts.push((started, OwnCast::Began(slot)));
@@ -3303,6 +3309,7 @@ impl App {
             own_ticks,
             own_travel,
             own_casts,
+            own_cut,
             rpg,
             scripted,
             dt,
@@ -4062,6 +4069,9 @@ impl App {
     fn other_area(&mut self, e: gm_net::client::RenderEntity) {
         let me = self.online.as_ref().and_then(|o| o.client.as_ref());
         // Its ability: the own kit's slot the zone names, or what its owner last acted.
+        // And the body that let it go, as the effects know the bodies: one that goes out
+        // from that body is released on its pose (LOOK.md 13.14), and the own body's, drawn
+        // on the tick its prediction let it go (`own_areas`), is not released again.
         let (r, harmful, of) = match e.spawn {
             SpawnInfo::Area {
                 owner,
@@ -4070,12 +4080,12 @@ impl App {
                 harmful,
             } => {
                 let of = match me {
-                    Some(c) if owner == c.my_id => crate::fx::Of::Kit(def as u8),
-                    _ => self.scene.effects.acted(owner),
+                    Some(c) if owner == c.my_id => (crate::fx::Of::Kit(def as u8), Some(OWN)),
+                    _ => (self.scene.effects.acted(owner), Some(owner)),
                 };
                 (radius as f32, harmful, of)
             }
-            _ => (32.0, true, crate::fx::Of::Unknown),
+            _ => (32.0, true, (crate::fx::Of::Unknown, None)),
         };
         // (Its yaw is the way it was cast: a cone's own, PROTOCOL.md 5.)
         let (lies, fx) = ((e.pos, e.yaw), &mut self.scene.fx);
@@ -4406,6 +4416,51 @@ impl App {
                     });
                     self.scene.effects.it_homes(follows.map(|b| b.id));
                 }
+            }
+        }
+    }
+
+    /// An area the own body lets go out from itself (a breath, a burst round the feet) is
+    /// seen on the tick the prediction lets it go, where the body is drawn and the way it
+    /// faces, as its own bolt leaves the hand at once (LOOK.md 13.14, "At once"): the zone's
+    /// area of it shows a round trip and the others' delay later, and then releases nothing
+    /// more. One whose cast the zone turns out to have stopped before the tick it would
+    /// have gone on (a stagger, a refusal the prediction did not know of) is taken away.
+    fn own_areas(&mut self, predicted: &Predicted, seen: &Seen) {
+        use gm_core::vocab::Verb;
+        let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
+            return;
+        };
+        let kit = &c.sheet.kit;
+        for &(slot, began, acked) in &predicted.own_cut {
+            let unsaid = kit.abilities.get(slot as usize).is_some_and(|ab| {
+                ab.steps.iter().any(|s| {
+                    matches!(&s.verb, Verb::AreaEffect(ae) if ae.from_the_body())
+                        && gm_core::sim::tick_delta(acked, began.wrapping_add(s.at)) < 0
+                })
+            });
+            if unsaid {
+                let of = crate::fx::Of::Kit(slot);
+                self.scene.effects.not_let_go(OWN, of);
+            }
+        }
+        let feet = seen.centre + Vec3::Z * Hull::Player.mins().z;
+        for action in &predicted.own_actions {
+            if let gm_core::sim::Action::Area { ability, step, .. } = action
+                && let Some(ab) = kit.abilities.get(*ability as usize)
+                && let Some(Verb::AreaEffect(ae)) = ab.steps.get(*step as usize).map(|s| &s.verb)
+                && ae.from_the_body()
+                && ae.delay == 0
+            {
+                // (Where the zone lays it: `resolve_origin`.)
+                let at = match ae.origin {
+                    gm_core::vocab::Origin::SelfFeet => feet,
+                    _ => seen.eye,
+                };
+                let (of, lies) = (crate::fx::Of::Kit(*ability), (at, c.mover.yaw));
+                self.scene
+                    .effects
+                    .let_go(OWN, of, lies, ae.shape.extent(), ae.harmful());
             }
         }
     }
