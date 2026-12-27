@@ -295,6 +295,7 @@ what it is, in a clause at that place; there is no glossary window.
 | The thing | The one name, everywhere | Not | Said once |
 |---|---|---|---|
 | a key, a mouse button | what its cap on the bar says (`LMB`, `RMB`, `Shift`): `{k.*}` fills it, `words::cap` | "Left click", "Right button" | the first attack's lesson: "`LMB` (left mouse button) to attack it." |
+| the four arrow keys, where they all do one thing (the keyboard alone) | one cap, `Arrows`; "the arrow keys" in a sentence | `Left` `Right` `Up` `Down` in a row, or one of them for all | the first lesson: "The arrow keys turn the view." |
 | a control under a finger | what is written on it (Jump, Sit, Use, Menu), and "the bar at the bottom" for the row of pictures | `bar`, `second`, `tap` drawn as keys | the style's card and the Controls page, in sentences |
 | Space | **jump**; **dash** too, for a body that has Dash, while it is ready | "dodge" | the card of the Action style, one line; Controls, one line |
 | the move on `X` (Shift in Classic) | **your guard**, "guard it". What fills the cell keeps its own name on the cell: Parry, Shield Wall, Block | "block it, parry it" as the move | its cell in the Skills tab: "From your off hand. Nothing in it: Parry. A shield: Shield Wall. A spellbook: Block." |
