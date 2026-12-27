@@ -218,6 +218,12 @@ impl App {
         }
     }
 
+    pub(super) fn speak_to(&mut self, who: u32) {
+        if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) == Some(who) {
+            self.open_smithy(who);
+        }
+    }
+
     /// The smith's wares (ITEMS.md 6.6): of the smith with this entity id.
     pub(super) fn open_smithy(&mut self, smith: u32) {
         let manifest = self.content.manifest.as_ref();

@@ -56,7 +56,7 @@ pub struct Sides {
 
 impl Sides {
     pub(super) fn foe(&self, b: &Body) -> bool {
-        !self.others.contains(&b.id)
+        !b.unhurt && !self.others.contains(&b.id)
     }
 }
 
@@ -83,7 +83,7 @@ enum Place {
 }
 
 /// It hurts whoever it lands on.
-fn harms(ab: &Ability) -> bool {
+pub(super) fn harms(ab: &Ability) -> bool {
     ab.steps.iter().any(|s| match &s.verb {
         Verb::MeleeArc(arc) => arc.damage.amount > 0,
         Verb::Projectile(p) => p.damage.amount > 0,
@@ -230,6 +230,7 @@ impl Rpg {
     /// The orders at the target are let go.
     pub(super) fn stand(&mut self) {
         self.act = None;
+        self.visit = None;
         self.fight = false;
         self.chase = None;
         self.lane = None;

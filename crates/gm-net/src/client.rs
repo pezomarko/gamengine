@@ -336,8 +336,12 @@ impl ClientState {
         self.unhurt = ids.into_iter().collect();
     }
 
+    pub fn is_unhurt(&self, id: EntityId) -> bool {
+        self.unhurt.contains(&id)
+    }
+
     pub fn is_enemy(&self, id: EntityId, team: u8) -> bool {
-        !self.unhurt.contains(&id) && other_side((self.sheet.team, 0), (team, 0))
+        !self.is_unhurt(id) && other_side((self.sheet.team, 0), (team, 0))
     }
 
     /// The rooms of the map shut to the own body (`gm_bsp::shut_rooms`, from the journey the

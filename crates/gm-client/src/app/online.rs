@@ -315,6 +315,7 @@ pub(super) fn blow_bodies(
                     frame: crate::rpg::frame_of(frame),
                     crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
                     enemy: true,
+                    unhurt: false,
                 }
                 .capsule()
                 .scaled(size(e.id)),
@@ -2836,7 +2837,7 @@ impl App {
                 self.rpg.halt();
             }
         }
-        let mut word = None;
+        let (mut word, mut visits) = (None, None);
         let mut own_contact = None;
         while o.accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
             let (yaw, pitch) = match viewport {
@@ -2882,6 +2883,7 @@ impl App {
                 )
             });
             word = word.or(rpg_frame.and_then(|f| f.word));
+            visits = visits.or(rpg_frame.and_then(|f| f.visits));
             let input = if scripted {
                 let target = self
                     .scene
@@ -2994,6 +2996,9 @@ impl App {
         }
         if let Some(word) = word {
             self.say_of_order(word);
+        }
+        if let Some(who) = visits {
+            self.speak_to(who);
         }
         Some(Predicted {
             own_actions,
