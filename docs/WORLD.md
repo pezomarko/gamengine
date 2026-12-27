@@ -4364,6 +4364,22 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     the floor (84 and 100 units), x and y as they were; a rock of the meadows fewer. The
     cutting's fixed point is 252.5 m, twenty check heights of the road into the cutting are
     the land's.
+  - **The church from the court: the infirmary moved, no cut** (the architect's decision). G18
+    read "from the court the church is hidden by a grass bank". Measured, the land does not
+    hide it. From every point of the court but its north edge, the ground hides 0.8 to 1.2 m
+    of the west front's 18 m and 0.8 to 1.5 m of the tower's foot. Between the court and the
+    pad the land rises evenly (about 3.5%). The court's 2.4 m north bank hides the church only
+    from its own foot, where G18's picture was taken. What hid the tower from inside the gate
+    (all but its spire), and the front from the gate itself, was the infirmary behind the
+    guest hall. It now stands on the court's west side as W10 5.9 words it ("by the gate and
+    west of the court"): turned along y at (2,872, 3,390), its door to the court, its floor
+    the ground at its middle (279.76 m), clear of the precinct wall, the lodge and the barn.
+    From inside the gate (N11) the west front with its door and the whole tower now stand over
+    the court; from just inside the gate too, where neither showed. Nothing else moved: no
+    node, no count; the bot's walk from the Green to the altar still passes. Rejected: a cut
+    (a ramp, terraces, the court's level: under 1 m more of the church from the gate, and
+    the infirmary would rise with the court); moving the infirmary 10 m east (from the gate
+    itself the tower would stay behind it).
 
 ## 17. The country: the six outer zones (2026-12-26, package K6)
 
