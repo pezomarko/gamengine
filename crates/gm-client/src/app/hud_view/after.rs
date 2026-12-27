@@ -86,6 +86,14 @@ pub(super) fn goal(row: &AfterDef, here: &str, me: Vec3, marks: &HudMarks) -> Op
     })
 }
 
+pub(super) fn tally(hud: &HudState) -> Option<ShareFacts> {
+    let (a, b) = (hud.kills, hud.deaths);
+    (a + b > 0).then(|| ShareFacts {
+        line: say(W::StageAfterTally, &[("a", a.into()), ("b", b.into())]),
+        bar: None,
+    })
+}
+
 /// The objective's paper of it: in the place itself also how many the own hand felled there and
 /// how often the own body fell; on the way to the smith what he would make, and for how much.
 pub(super) fn tracker(
@@ -94,7 +102,7 @@ pub(super) fn tracker(
     at: On<'_>,
     goal: Option<&GoalFacts>,
 ) -> Option<TrackerFacts> {
-    let (here, fights) = (o.zone_name.as_str(), (o.kills, o.deaths));
+    let here = o.zone_name.as_str();
     let offer = match at {
         On::To(row) if row.key == "smith" => o.hud.smith.known.as_ref(),
         _ => None,
@@ -111,13 +119,7 @@ pub(super) fn tracker(
         On::Here(row) => TrackerFacts {
             title: named(row),
             task: word(&row.key, "here")?.to_string(),
-            share: (fights != (0, 0)).then(|| ShareFacts {
-                line: say(
-                    W::StageAfterTally,
-                    &[("a", fights.0.into()), ("b", fights.1.into())],
-                ),
-                bar: None,
-            }),
+            share: tally(&o.hud),
             ..TrackerFacts::default()
         },
         On::To(row) => TrackerFacts {
@@ -223,6 +225,24 @@ mod tests {
             key(on(&rows, &[], &["smith".into()], "town")),
             ("free", String::new())
         );
+    }
+
+    #[test]
+    fn the_arena_counts_since_one_came_to_it() {
+        let (me, foe) = (7, 9);
+        let mut hud = HudState::default();
+        let said = |hud: &HudState| tally(hud).map(|share| share.line);
+        hud.killed(Some(me), foe, 12);
+        hud.killed(None, foe, me);
+        assert_eq!(said(&hud), None);
+        hud.killed(Some(me), me, foe);
+        let first = "Kills since you came: 0. Deaths: 1.";
+        assert_eq!(said(&hud).as_deref(), Some(first));
+        hud.killed(Some(me), foe, me);
+        hud.killed(Some(me), me, me);
+        let then = "Kills since you came: 1. Deaths: 2.";
+        assert_eq!(said(&hud).as_deref(), Some(then));
+        assert_eq!(said(&hud.in_another_zone()), None);
     }
 
     #[test]
