@@ -377,6 +377,16 @@ into the sea was set down ten times in 20 s and told three times, and left 139 u
 the line, the largest correction 387 units. The land holds 317 waters of 8,982 outline
 points; a look costs a body on dry land one comparison a water.
 
+**Through the hub** (`scripts/check-land-water.sh`, 2026-12-27; BUILDING.md's stack on the
+country, a bot that logs in as a player does): set down on River Mouth's strand and walked
+into the sea, and on the lake's shore by the Ferry House and walked into the lake, it was
+told the sentence three times in each walk; it left the game 48 units under the sea
+(and 104 under the lake) and the hub's record held its dry place, 13 units over the sea's
+level (16 over the lake's); it came back 0.11 and 0.10 units from the record. The check
+fails when the bot is never told, when the record's feet stand deeper than the waist, and
+when the return is more than a unit from the record. Its two places are the built
+country's; a land whose shore has moved there fails it with "never told".
+
 Rejected: the shared mover meeting the deep line as a face (an invisible wall, and the
 client's prediction and the arena's pinned duels would have to follow it); swimming (a way
 of moving of its own: its clips, its fights, its balance are not this order); a lip raised
