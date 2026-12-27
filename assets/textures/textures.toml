@@ -282,7 +282,7 @@ span = 256
 source = "Drawn by scripts/art/textures.py, by the game's authors"
 from = "drawn by the script"
 licence = "CC0-1.0"
-pixels_sha256 = "f6ebb81f4268f0a28679d1ec6015110284c9cd70ab2e1480240adc97acfbc188"
+pixels_sha256 = "2facffd936bd2238382e26feb5058745bc311d0864d707f72deec94a87805ac5"
 
 [[tile]]
 name = "field_soil"

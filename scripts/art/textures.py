@@ -21,7 +21,7 @@ import math
 import os
 import sys
 
-from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps, ImageStat
 
 SIDE = 512
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -553,12 +553,44 @@ def flowers(im, seed, kinds):
     return im
 
 
+def short_blades(base, seed, layers, lean, reach, width):
+    """As `blades`, for blades a few texels wide: each blade's ink runs a texel and a half
+    past both of its ends, so that the softened mask never reaches past the ink (on a blade
+    of `blades`' widths that showed as a dark speck at every tip)."""
+    r = rng(seed)
+    for tone, count in layers:
+        layer = Image.new("RGB", (SIDE, SIDE), (0, 0, 0))
+        mask = Image.new("L", (SIDE, SIDE), 0)
+        inks, marks = ImageDraw.Draw(layer), ImageDraw.Draw(mask)
+        for _ in range(count):
+            x, y = r() * SIDE, r() * SIDE
+            dx, dy = (r() - 0.5) * lean, -(reach[0] + r() * reach[1])
+            shade = 0.85 + 0.3 * r()
+            ink = tuple(min(255, int(c * shade)) for c in tone)
+            n = math.hypot(dx, dy)
+            ex, ey = 1.5 * dx / n, 1.5 * dy / n
+            for ox in (-SIDE, 0, SIDE):
+                for oy in (-SIDE, 0, SIDE):
+                    inks.line([(x - ex + ox, y - ey + oy), (x + dx + ex + ox, y + dy + ey + oy)],
+                              fill=ink, width=width[0])
+                    marks.line([(x + ox, y + oy), (x + dx + ox, y + dy + oy)], fill=255, width=width[1])
+        base = Image.composite(layer, base, blur(mask.convert("RGB"), 0.8).convert("L"))
+    return base
+
+
 def meadow():
     """Pasture: `grass` in fresher tones over a greener ground, lighter, with clover and
-    buttercups here and there."""
+    buttercups here and there. Its blades are short and fine (G10, 2026-12-27): 9 to 24 cm
+    long and 3 to 6 cm wide at the meadow's 8 m a repeat, where they were 12 to 34 cm and
+    8 cm, which at a body's feet read as a field of yellow matchsticks; the palest tone is
+    fewer and less yellow. The whole is graded back to the old tile's mean, which the far
+    ground and every tint of the meadow are measured against."""
     base = overlay(Image.new("RGB", (SIDE, SIDE), (98, 118, 60)), speckle(83, cell=64), 0.35)
-    out = blades(base, 84, (((88, 114, 52), 1500), ((116, 146, 64), 1900), ((152, 168, 84), 800)))
-    return flowers(out, 85, (((236, 232, 214), 60, 2), ((232, 200, 52), 40, 2)))
+    out = short_blades(base, 84, (((88, 114, 52), 3000), ((116, 146, 64), 3800), ((144, 162, 80), 1120)),
+                       lean=15.4, reach=(5.6, 9.8), width=(5, 2))
+    out = flowers(out, 85, (((236, 232, 214), 60, 1), ((232, 200, 52), 40, 1)))
+    mean = ImageStat.Stat(out).mean
+    return grade(out, mul=tuple(w / m for w, m in zip((103.6, 125.6, 59.0), mean)))
 
 
 def field_soil():

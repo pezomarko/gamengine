@@ -2460,6 +2460,19 @@ The rest is not the table's, and is asked of the generator and the client:
 - a thinner fog for the valley: 0.000007 shows the bands and the snow at 2 km in a trial;
 - the far ring's normals from the full heights, and a bearing term for snow.
 
+**The meadow at the feet (2026-12-27, G10).** The meadow's blades were 12 to 34 cm long
+and 8 cm wide at its 8 m repeat, high in contrast, and at a body's height the bottom third
+of every outdoor frame was a field of yellow matchsticks. The tile is drawn again with
+short fine blades instead: 9 to 24 cm long, 3 to 6 cm wide, twice as many, the palest tone
+fewer and less yellow. The spread of its luminance falls from 22.6 to 15.5 in 255. The
+whole is graded back to the old tile's mean (103.6, 125.6, 59.0), so the far ground and
+every kind that wears the meadow tinted (the rough, the verge, the hills, the garden, the
+clearing) keep their colours. At 20 to 100 m the meadow reads as before, with no rows and
+no noise. The pack's sizes do not move (a tile is a fixed size in BC1 and ETC2).
+
+Rejected: the meadow at 6 m (G5: the gain was small, and its rows showed from the raised
+camera); a second, finer tile blended near the eye (a pass the drawing does not have).
+
 ### 15.6 What the country wears (2026-12-26, G3)
 
 The wear table of 15.5 widened to every kind and paint the City, Quarry Hills and the six
