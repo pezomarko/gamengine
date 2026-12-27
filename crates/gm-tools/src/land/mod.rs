@@ -1019,7 +1019,7 @@ fn valley_things(
     (replaced, hidden): (&[bool], &[u16]),
     extra: &[gm_land::Solid],
 ) -> Result<()> {
-    use valley::things::{Footprint, Rule, Stand, closing_top, platforms, solids};
+    use valley::things::{Footprint, Rule, Stand, closing_top, platforms, solids, way_out};
     let rule = Rule::of(v)?;
     let sheet = b.g.sheet;
     let table = solids(v, &|_, _, z0, z1| Ok((z0, z1)))?;
@@ -1058,7 +1058,20 @@ fn valley_things(
         .collect();
     let surf = &b.surf;
     let adjust = |r: &things::Row, fp: Footprint, z0: f64, z1: f64| -> Result<(f64, f64)> {
-        let top = closing_top(&sheet, heights, &rule, &fp, z1, &tops);
+        // The moves (G19, `[barrier_moves]`) on a way out of the valley where the barrier
+        // stands on gentle ground: its table's top no more than `moves_where_over_u` over the
+        // ground at its middle (the passes' floors, the gates' piers and block). On the
+        // climbing parts the table's own rule already stands it higher.
+        let gentle = z1 - surf.quarters(fp.c[0], fp.c[1]) / 4.0 <= rule.moves_where_over_u;
+        let top = closing_top(
+            &sheet,
+            heights,
+            &rule,
+            &fp,
+            z1,
+            &tops,
+            way_out(r.get("thing")?) && gentle,
+        );
         let foot = if r.get("part")? == "beam over the opening" {
             z0
         } else {
