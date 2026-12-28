@@ -329,13 +329,9 @@ impl Panel {
             What::Blow(_) => "Every weapon that plays it takes this way.",
         };
         let under = Rect::new(inner.x, row.y + h + 6.0 * s, inner.w, 0.0);
-        let used = ui.words(Style::Small, Ink::Dim, under, told);
-        if desk.what == What::Fist {
-            refused(
-                ui,
-                desk,
-                Rect::new(inner.x, under.y + used + 6.0 * s, inner.w, 0.0),
-            );
+        // (What the build would refuse has the place of the words, as long as it stands.)
+        if desk.what != What::Fist || !refused(ui, desk, under) {
+            ui.words(Style::Small, Ink::Dim, under, told);
         }
     }
 
@@ -755,10 +751,10 @@ fn recorded<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) {
 }
 
 /// What the content's build would refuse of the weapon as it is held now, as long as it stands.
-fn refused<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
+fn refused<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> bool {
     let s = ui.scale;
     let Some(first) = desk.refused_here().into_iter().next() else {
-        return;
+        return false;
     };
     let words = format!("The game cannot be built like this: {first}.");
     let used = ui.words(Style::Small, Ink::Bad, r, &words);
@@ -768,6 +764,7 @@ fn refused<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
             desk.take_thickness();
         }
     }
+    true
 }
 
 /// The camera's own buttons, down the left edge.

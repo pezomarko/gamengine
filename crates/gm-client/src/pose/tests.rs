@@ -1408,6 +1408,23 @@ fn what_the_build_would_refuse_is_said_when_it_is_set() {
     }
 }
 
+/// The way out of a wrong thickness stands inside the panel, and is pressed there.
+#[test]
+fn the_thickness_is_taken_by_hand() {
+    let mut desk = desk();
+    desk.set_what(What::Fist);
+    desk.set(Param::Round, 3.0);
+    let mut h = Hands::on(desk);
+    let button = h.state.find_id("pose.thickness").expect("the button").rect;
+    assert!(
+        button.y + button.h < SIZE.1 - 122.0 * 2.0 - 8.0,
+        "{button:?}"
+    );
+    h.click("pose.thickness");
+    assert!(h.desk.refused_here().is_empty() && !h.desk.said.1);
+    assert!(h.state.find_id("pose.thickness").is_none());
+}
+
 /// A number put back to what the file has, by its field or its slider, is the file's row again.
 #[test]
 fn a_number_put_back_is_the_saved_row_again() {

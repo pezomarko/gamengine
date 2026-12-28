@@ -932,7 +932,9 @@ impl Desk {
                 "the hand"
             };
             match off {
-                OffMesh::Nothing => format!("nothing of the {name} is where {hand} is"),
+                OffMesh::Nothing | OffMesh::Thick(..0.05) => {
+                    format!("nothing of the {name} is where {hand} is")
+                }
                 OffMesh::Aside(off) => format!(
                     "{hand} is {:.0} cm beside the middle of the {name} there",
                     off * CM
