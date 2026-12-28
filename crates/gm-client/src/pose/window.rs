@@ -2,6 +2,7 @@
 //! them. A frame takes what was done since the last, solves the three bodies anew, and
 //! draws them: a number that is dragged is seen in the frame it is dragged in.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -14,7 +15,7 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
 use super::bodies::{Body, Drawn};
-use super::desk::Desk;
+use super::desk::{Begun, Desk};
 use super::keys::{For, Keys, Press};
 use super::panel::{self, Panel};
 use super::table::Table;
@@ -180,8 +181,24 @@ impl Bench {
         let content = crate::install_root()
             .join(&self.opts.assets)
             .join("content");
-        let table = Table::open(&self.grips, &content)?;
-        let desk = Desk::new(table, set, moves::read(&content)?, bodies, FIRST)?;
+        let table = Table::open(&self.grips, self.opts.pose.anims.as_deref(), &content)?;
+        // (Their meshes too: a hand is held against its weapon's own.)
+        let mut meshes = BTreeMap::new();
+        for key in table.of().values().flatten() {
+            self.content.prop(key, |model| {
+                meshes.insert(key.clone(), model.clone());
+                Some(renderer.characters.add_model(&gpu, model))
+            });
+        }
+        let begun = Begun {
+            game_s: table.is_the_game_s(&content),
+            table,
+            set,
+            abilities: moves::read(&content)?,
+            bodies,
+            meshes,
+        };
+        let desk = Desk::new(begun, FIRST)?;
         Ok(Drawing {
             window,
             surface,
@@ -285,7 +302,7 @@ impl Bench {
     fn in_the_open(&self) -> bool {
         let at = self.input.cursor;
         let on = |s: &ui::Seen| s.id.is_some() && s.rect.contains(at);
-        self.free.contains(at) && !self.ui.seen.iter().any(on)
+        self.panel.list.is_none() && self.free.contains(at) && !self.ui.seen.iter().any(on)
     }
 
     fn press(&mut self, button: MouseButton) {
@@ -356,6 +373,12 @@ impl Bench {
     /// A key goes down, a person's or a script's: the bench's, or the field's that is
     /// written in.
     fn down(&mut self, code: KeyCode, repeat: bool, text: &str) {
+        if self
+            .panel
+            .listens(code, self.keys.shift, self.keys.ctrl, text, &mut self.input)
+        {
+            return;
+        }
         let writes = self.writes();
         match (self.keys).down(code, repeat, writes, &mut self.panel.leaves) {
             For::Bench(press) => self.act(press),
@@ -378,7 +401,7 @@ impl Bench {
             Key::Enter => KeyCode::Enter,
             Key::Escape => KeyCode::Escape,
             Key::Tab => KeyCode::Tab,
-            key if self.writes() => return self.input.keys.push(key),
+            key if self.writes() || self.panel.list.is_some() => return self.input.keys.push(key),
             _ => return,
         };
         self.down(code, false, "");
@@ -521,11 +544,11 @@ impl Bench {
         let row = panel::row_of(self.free, f32::from(scale));
         d.renderer.hud.begin((d.config.width, d.config.height));
         self.input.time = self.began.elapsed().as_secs_f32();
-        if self.free.contains(self.input.cursor) {
+        if self.free.contains(self.input.cursor) && self.panel.list.is_none() {
             self.camera.wheel(self.input.wheel);
         }
         let mut input = std::mem::take(&mut self.input);
-        let writes = self.writes();
+        let writes = self.writes() && self.panel.list.is_none();
         let Some(d) = &mut self.drawing else { return };
         if writes {
             Panel::letters(&mut input.text, &mut d.desk);

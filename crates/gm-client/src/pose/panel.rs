@@ -2,13 +2,18 @@
 //! numbers at the right, the time line at the bottom, the bodies in what is left. Everything
 //! a key does has a button too, and says its key.
 
+use winit::keyboard::KeyCode;
+
 use super::bodies::{GRAZE, PLACES};
+use super::chooser::Chooser;
 use super::desk::{Desk, Param, What};
+use super::plays::Kind;
+use super::strip;
 use super::view::{Camera, View};
 use crate::id;
 use crate::ui::{
-    BUTTON, Canvas, EDGE, FAINT, FOCUS, Field, Id, Ink, LAYER_INK, LAYER_PLATES, PICKED, Rect, Row,
-    Style, TEXT, Ui, UiInput,
+    BUTTON, Canvas, EDGE, FAINT, FOCUS, Field, Id, Ink, Key, LAYER_INK, LAYER_PLATES, PICKED, Rect,
+    Row, Style, TEXT, Ui, UiInput,
 };
 
 /// The bars at the top and at the bottom and the panel at the right, in dots.
@@ -17,7 +22,7 @@ const BOTTOM: f32 = 122.0;
 const RIGHT: f32 = 232.0;
 
 /// The bars' own wood: nothing of the bodies shows through it.
-const BAR: [f32; 4] = {
+pub const BAR: [f32; 4] = {
     let [r, g, b, _] = crate::ui::PLATE;
     [r, g, b, 1.0]
 };
@@ -43,6 +48,8 @@ pub struct Panel {
     /// The field that is written in is left at the end of this frame: what was written in
     /// the same frame is taken first.
     pub leaves: bool,
+    /// The list that is open over the bodies.
+    pub list: Option<Chooser>,
 }
 
 /// What is written in a number's field, as a number.
@@ -99,6 +106,33 @@ impl Panel {
         }
     }
 
+    /// A key that goes down while a list is open: the list's, and nobody else's. What the
+    /// bench itself does by Ctrl (save, undo) closes it first.
+    pub fn listens(
+        &mut self,
+        code: KeyCode,
+        shift: bool,
+        ctrl: bool,
+        text: &str,
+        input: &mut UiInput,
+    ) -> bool {
+        if self.list.is_none() {
+            return false;
+        }
+        if ctrl && matches!(code, KeyCode::KeyS | KeyCode::KeyZ | KeyCode::KeyY) {
+            self.list = None;
+            self.leaves = true;
+            return false;
+        }
+        match crate::app::toolkit_key(Some(code), shift, ctrl) {
+            Some(key) => input.keys.push(key),
+            None if ctrl && code == KeyCode::KeyA => input.keys.push(Key::PickAll),
+            None if ctrl => {}
+            None => input.text += text,
+        }
+        true
+    }
+
     /// The field that is written in is left: what stands in it was taken letter by letter,
     /// and what is no number is said.
     fn leave(&mut self, desk: &mut Desk) {
@@ -132,11 +166,20 @@ impl Panel {
         desk.pulled = input.down || self.field.is_some();
         let free = free_of((w, h), s);
         self.top(ui, desk, Rect::new(0.0, 0.0, w, TOP * s));
+        let under = Rect::new(0.0, TOP * s, free.w, strip::HIGH * s);
+        if let Some(list) = strip::opened(strip::frame(ui, desk, under), desk) {
+            // (The field that was written in is left; the list's own has the letters.)
+            self.leave(desk);
+            self.list = Some(list);
+        } else if let Some(list) = self.list.take() {
+            self.list = list.frame(ui, input, desk, free);
+            self.leaves |= self.list.is_none();
+        }
         self.numbers(
             ui,
             input,
             desk,
-            Rect::new(w - RIGHT * s, TOP * s, RIGHT * s, free.h),
+            Rect::new(w - RIGHT * s, TOP * s, RIGHT * s, h - (TOP + BOTTOM) * s),
         );
         self.bottom(
             ui,
@@ -144,8 +187,11 @@ impl Panel {
             desk,
             Rect::new(0.0, h - BOTTOM * s, w, BOTTOM * s),
         );
-        views(ui, camera, free);
-        names(ui, desk, free);
+        // (Under an open list there is nothing to press.)
+        if self.list.is_none() {
+            views(ui, camera, free);
+            names(ui, desk, free);
+        }
         if saved {
             let r = Rect::new(
                 free.x + free.w * 0.5 - 90.0 * s,
@@ -204,10 +250,11 @@ impl Panel {
         if desk.guards() {
             whats.push((What::Guard, "guard".into(), "Guard".into()));
         }
-        for (i, m) in desk.moves.iter().enumerate() {
-            let words = format!("Blow: {}", m.name.replace('_', " "));
-            whats.push((What::Blow(i), format!("blow_{}", m.name), words));
-        }
+        let place = match desk.what {
+            What::Blow(i) => i,
+            _ => 0,
+        };
+        whats.push((What::Blow(place), "movement".into(), "Movement".into()));
         let named: Vec<(&str, &str)> = (whats.iter())
             .map(|(_, key, words)| (key.as_str(), words.as_str()))
             .collect();
@@ -229,6 +276,9 @@ impl Panel {
         r: Rect,
     ) {
         let s = ui.scale;
+        if let (What::Blow(_), true) = (desk.what, desk.keys().is_empty()) {
+            return recorded(ui, desk, r);
+        }
         let title = match desk.what {
             What::Fist => "Grip in the fist".to_string(),
             What::Carry => "Carry".into(),
@@ -273,16 +323,19 @@ impl Panel {
                  shoulders' breadth (100%), and the second goes no farther than its own number."
             }
             What::Fist => "Along the weapon: from its butt towards its head.",
+            What::Blow(_) if desk.keys().len() == 1 => "One moment is a pose, held to 2.00.",
             What::Carry => "Where it is while nothing is done with it, standing and on the move.",
             What::Guard => "Where it is held to guard and to parry.",
-            What::Blow(_) => "Every weapon that strikes this blow takes this way.",
+            What::Blow(_) => "Every weapon that plays it takes this way.",
         };
         let under = Rect::new(inner.x, row.y + h + 6.0 * s, inner.w, 0.0);
-        ui.words(Style::Small, Ink::Dim, under, told);
-        if desk.moves.is_empty() {
-            let more = Rect::new(inner.x, under.y + 30.0 * s, inner.w, 0.0);
-            let words = "This weapon's blow is a recorded movement and is not set here.";
-            ui.words(Style::Small, Ink::Dim, more, words);
+        let used = ui.words(Style::Small, Ink::Dim, under, told);
+        if desk.what == What::Fist {
+            refused(
+                ui,
+                desk,
+                Rect::new(inner.x, under.y + used + 6.0 * s, inner.w, 0.0),
+            );
         }
     }
 
@@ -430,15 +483,21 @@ impl Panel {
         let s = ui.scale;
         let x_of = |share: f32| r.x + r.w * share;
         let share = |x: f32| (x - r.x) / r.w.max(1.0);
-        let blow = desk.strikes().is_some();
+        let kind = desk
+            .strikes()
+            .filter(|_| desk.counts())
+            .map(|m| m.player.kind);
+        let blow = kind.is_some();
         // The rail; darker where the game has let the blow go.
         ui.canvas.layer(LAYER_PLATES);
         ui.canvas.rect(r.x, r.y, r.w, r.h, crate::ui::WELL);
         let stops = desk.stops();
         ui.canvas.rect(r.x, r.y, r.w * stops, r.h, BUTTON);
-        let names: &[&str] = match blow {
-            true => &["0 Start", "1 The cut begins", "2 It is through", "3 End"],
-            false => &[],
+        let names: &[&str] = match kind {
+            Some(Kind::Blow) => &["0 Start", "1 The cut begins", "2 It is through", "3 End"],
+            Some(Kind::Cast) => &["0 Start", "1 The spell leaves", "2 It is through", "3 End"],
+            Some(Kind::Guard) => &["0 Start", "1 It is up", "2 Held to here", "3"],
+            None => &[],
         };
         for (i, name) in names.iter().enumerate() {
             let x = x_of(i as f32 / 3.0);
@@ -522,12 +581,12 @@ pub fn scale_of(size: (f32, f32)) -> u8 {
 /// Where the bodies have the frame to themselves, in pixels: a press here that is on no
 /// button turns the camera. (Handles on the weapon itself are to be asked before it is.)
 pub fn free_of((w, h): (f32, f32), s: f32) -> Rect {
-    let (top, low, right) = (TOP * s, BOTTOM * s, RIGHT * s);
+    let (top, low, right) = ((TOP + strip::HIGH) * s, BOTTOM * s, RIGHT * s);
     Rect::new(0.0, top, (w - right).max(1.0), (h - top - low).max(1.0))
 }
 
 /// What of a line of small words fits into `room`, the rest cut.
-fn fitting<C: Canvas>(ui: &Ui<'_, C>, words: &str, room: f32) -> String {
+pub fn fitting<C: Canvas>(ui: &Ui<'_, C>, words: &str, room: f32) -> String {
     let mut out = words.to_string();
     while !out.is_empty() && ui.measure(Style::Small, &out) > room {
         let kept = out.trim_end_matches('…').chars().count().saturating_sub(4);
@@ -596,8 +655,9 @@ fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
         desk.save();
     }
     if changed {
-        let rows = format!("Changed: {}", desk.table.changes().join(", "));
         let room = row.rest();
+        let rows = format!("Changed: {}", desk.changes());
+        let rows = fitting(ui, &rows, room.w - 12.0 * s);
         let y = room.y + (room.h - ui.line_of(Style::Small)) * 0.5;
         ui.text(Style::Small, Ink::Gold, room.x + 6.0 * s, y, &rows);
     }
@@ -637,25 +697,76 @@ fn lanes<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, track: Rect, low: f32) {
             said.push(format!("{far:.0} cm {between} the {name}"));
         }
     }
-    let what = match blow {
-        true => {
-            "Coloured: the weapon would be in that body there, and the game moves it out. \
-             The stronger, the farther."
-        }
-        false => {
-            "Coloured: the weapon is in that body there, or too near it, and the game leaves \
-             it so."
-        }
-    };
+    // (Both cases, always: whoever reads it at a carry goes on to a blow.)
+    let what = "Coloured: the weapon is in that body there, or too near it. A blow's or a cast's the \
+                game moves out, a carry's and a guard's stays.";
     ui.text(Style::Small, Ink::Dim, 8.0 * s, low, what);
-    if !said.is_empty() {
-        let words = format!(
-            "Weapon {}{}",
-            if blow { "moved " } else { "" },
-            said.join(", ")
-        );
+    let through = desk.words_through();
+    if !said.is_empty() || through.is_some() {
+        let words = through.unwrap_or_else(|| {
+            let moved = if blow { "moved " } else { "" };
+            format!("Weapon {moved}{}", said.join(", "))
+        });
+        let used = ui.measure(Style::Small, what) + 32.0 * s;
+        let words = fitting(ui, &words, ui.size().0 - used);
         let x = ui.size().0 - ui.measure(Style::Small, &words) - 12.0 * s;
         ui.text(Style::Small, Ink::Bad, x, low, &words);
+    }
+}
+
+/// The right side for a recorded movement: it has no numbers here.
+fn recorded<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) {
+    let s = ui.scale;
+    let mut inner = ui.panel(r, "");
+    let head = inner.cut_top(ui.line_of(Style::Head) + 4.0 * s);
+    ui.text(
+        Style::Head,
+        Ink::Gold,
+        head.x,
+        head.y,
+        "A recorded movement",
+    );
+    let what = desk
+        .strikes()
+        .map_or(String::new(), |m| desk.words_of_play(m));
+    let times = desk.strikes().and_then(|m| m.timed());
+    let times = times.map_or("A guard lasts as long as it is held.".into(), |a| {
+        let rest = match a.active > 0.0 {
+            true => format!(", {:.2} s through, {:.2} s after", a.active, a.recover),
+            false => String::new(),
+        };
+        format!("The game's times: {:.2} s of wind-up{rest}.", a.windup)
+    });
+    let all = [
+        format!("What you see is what the game plays: {what}."),
+        times,
+        "Its arms and body cannot be set here. Its legs can be another's: planted, or any from \
+         the list above."
+            .into(),
+        "To set it by hand press New from this: you get a movement of your own, measured from \
+         this one, played in its place."
+            .into(),
+    ];
+    let mut y = inner.y + 4.0 * s;
+    for words in all {
+        let at = Rect::new(inner.x, y, inner.w, 0.0);
+        y += ui.words(Style::Text, Ink::Dim, at, &words) + 8.0 * s;
+    }
+}
+
+/// What the content's build would refuse of the weapon as it is held now, as long as it stands.
+fn refused<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
+    let s = ui.scale;
+    let Some(first) = desk.refused_here().into_iter().next() else {
+        return;
+    };
+    let words = format!("The game cannot be built like this: {first}.");
+    let used = ui.words(Style::Small, Ink::Bad, r, &words);
+    if desk.thinks_wrong() {
+        let at = Rect::new(r.x, r.y + used + 4.0 * s, r.w, ui.button_height());
+        if ui.button(id!("pose.thickness"), at, "As thick as it is there") {
+            desk.take_thickness();
+        }
     }
 }
 

@@ -82,13 +82,22 @@ pub fn find<'a>(entries: &'a [(String, Item)], key: &str) -> Option<&'a Item> {
 pub struct Section {
     pub path: Vec<String>,
     pub entries: Vec<(String, Item)>,
-    /// The first byte of the line after its head.
+    /// The first byte of its head, and of the line after it.
+    pub head: usize,
     pub body: usize,
 }
 
 impl Section {
     pub fn get(&self, key: &str) -> Option<&Item> {
         find(&self.entries, key)
+    }
+
+    /// The first byte after its last line.
+    pub fn end(&self, text: &str) -> usize {
+        let last = self.entries.last().map(|(_, item)| item.span.end);
+        last.map_or(self.body, |at| {
+            text[at..].find('\n').map_or(text.len(), |n| at + n + 1)
+        })
     }
 }
 
@@ -105,12 +114,14 @@ pub fn read(text: &str) -> Result<Vec<Section>, String> {
         r.blank();
         let Some(b) = r.peek() else { return Ok(out) };
         if b == b'[' {
+            let head = r.at;
             let path = r.head()?;
             r.line_end()?;
             let body = r.at;
             out.push(Section {
                 path,
                 entries: Vec::new(),
+                head,
                 body,
             });
             continue;

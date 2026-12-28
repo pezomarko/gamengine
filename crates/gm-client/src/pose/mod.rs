@@ -1,19 +1,26 @@
 //! The pose bench (LOOK.md 6.9): `gm-client --pose`. Three bodies side by side with the same
 //! weapon in the same moment, and the numbers of `assets/content/grips.toml` that hold it
-//! there as sliders: the grip in the fist, the carry, the guard, the path of a blow. What is
+//! there as sliders: the grip in the fist, the carry, the guard, a movement of the weapon's
+//! own; and who plays which movement, on whose legs (`anims.toml`). What is
 //! changed is solved and drawn in the same frame by the game's own solver (`gm_model::anim`,
-//! `grip`, `blow`); Save writes the changed rows back into the table and touches nothing
-//! else of it. Offline, and the native client's alone.
+//! `grip`, `blow`); Save writes the changed rows back into the tables and touches nothing
+//! else of them. Offline, and a program of its own (`gm-pose`, `--features pose`): the
+//! players' client is not a byte larger for it.
 
 mod angles;
 mod bodies;
+mod chooser;
 mod desk;
 mod keys;
 mod moves;
+mod own;
 mod panel;
+mod plays;
+mod strip;
 mod table;
 #[cfg(test)]
 mod tests;
+mod through;
 mod toml;
 mod view;
 mod window;
@@ -36,6 +43,8 @@ pub struct Ask {
     pub check: bool,
     /// The table that is read and saved; the repo's (or the bundle's) own without.
     pub grips: Option<PathBuf>,
+    /// The one of who plays what; without, the one beside the grips' (`table::anims_of`).
+    pub anims: Option<PathBuf>,
 }
 
 pub fn run(opts: Options) -> Result<(), Error> {
@@ -58,10 +67,15 @@ fn check(opts: &Options) -> Result<(), Error> {
     let own = content.join(gm_content::grips::FILE);
     let set = crate::content::Content::load(&assets).take_clips();
     let set = set.ok_or(NO_CLIPS)?;
-    let table = table::Table::open(opts.pose.grips.as_deref().unwrap_or(&own), &content)?;
-    desk::fits(&table, &set)?;
-    moves::read(&content)?;
+    let grips = opts.pose.grips.as_deref().unwrap_or(&own);
+    let table = table::Table::open(grips, opts.pose.anims.as_deref(), &content)?;
+    let abilities = moves::read(&content)?;
+    // (What the content beside it lacks is named, and shown by nobody: the bench opens.)
+    let mut set = set;
+    for wrong in desk::lay(&mut set, &table, &table.rows, &abilities) {
+        println!("pose bench: not shown: {wrong}");
+    }
     let (holds, blows) = (table.rows.holds.len(), table.rows.blows.len());
-    println!("pose bench: ready, {holds} holds and {blows} blows");
+    println!("pose bench: ready, {holds} holds and {blows} movements");
     Ok(())
 }

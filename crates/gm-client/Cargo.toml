@@ -14,6 +14,17 @@ webgl = ["wgpu/webgl"]
 # What is drawn of every body, written to the file GM_TRACE_BODIES names (CLIENT.md 9.2):
 # a measuring build's, never a shipped one's.
 trace = []
+# The pose bench (LOOK.md 6.9), which is the program `gm-pose`: the players' client goes
+# without it. (The tests have it whatever the features are.)
+pose = []
+
+# The same source as the client (a link to main.rs: cargo asks for a file of its own), built
+# by `cargo build --release -p gm-client --features pose --bin gm-pose`.
+[[bin]]
+name = "gm-pose"
+path = "src/gm-pose.rs"
+required-features = ["pose"]
+test = false
 
 [dependencies]
 wgpu = { workspace = true }

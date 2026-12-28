@@ -4,7 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use glam::Vec3;
-use gm_content::grips::Grips;
+use gm_content::grips::{Grips, KeyRow};
+use gm_content::plays::PlayRow;
 use gm_model::Model;
 use gm_model::clips::ClipSet;
 use gm_model::manifest::Manifest;
@@ -12,9 +13,10 @@ use winit::keyboard::KeyCode;
 
 use super::angles::{angles_of, edge_of, kept, roll_of, to_of};
 use super::bodies::{Body, GRAZE};
-use super::desk::{Desk, FRAME, Param, What};
+use super::desk::{Begun, Desk, FRAME, Param, What};
 use super::keys::{For, Keys, Press};
-use super::table::{self, Saved, Table};
+use super::plays::{Kind, Player, Who};
+use super::table::{Saved, Table};
 use super::view::Camera;
 use super::{moves, panel, write};
 use crate::ui::tests::Recorder;
@@ -59,10 +61,22 @@ fn desk_on(path: &Path) -> Desk {
         let model = Model::decode(&built(&look.expect(key).file)).expect(key);
         Body::of_model(key, &model)
     });
-    let table = Table::open(path, &content()).expect("the table");
+    let table = Table::open(path, None, &content()).expect("the table");
     let abilities = moves::read(&content()).expect("the abilities");
-    let first = ["brute", "sorceress", "whelp"];
-    Desk::new(table, set, abilities, bodies.into(), first).expect("the bench")
+    let props = table.of().values().flatten();
+    let mesh = |key: &String| {
+        let bytes = built(&format!("props/{key}.gmm"));
+        (key.clone(), Model::decode(&bytes).expect(key))
+    };
+    let begun = Begun {
+        meshes: props.map(mesh).collect(),
+        game_s: table.is_the_game_s(&content()),
+        table,
+        set,
+        abilities,
+        bodies: bodies.into(),
+    };
+    Desk::new(begun, ["brute", "sorceress", "whelp"]).expect("the bench")
 }
 
 fn desk() -> Desk {
@@ -78,8 +92,9 @@ fn lines_apart(a: &str, b: &str) -> Vec<(String, String)> {
 
 #[test]
 fn the_reader_reads_the_table_as_gm_content_does() {
-    let anims = std::fs::read_to_string(content().join("anims.toml")).expect("anims.toml");
-    let mine = table::grips(&repo(), &anims).expect("the bench's reader");
+    let path = content().join("grips.toml");
+    let table = Table::open(&path, None, &content()).expect("the bench's reader");
+    let mine = table.with(&table.rows);
     let theirs = Grips::load(&content()).expect("gm-content's");
     assert_eq!(mine.holds, theirs.holds);
     assert_eq!(mine.blows, theirs.blows);
@@ -94,7 +109,7 @@ fn the_reader_reads_the_table_as_gm_content_does() {
 fn a_table_saved_unchanged_is_the_same_file() {
     let text = repo();
     let path = copy("same");
-    let mut table = Table::open(&path, &content()).expect("the table");
+    let mut table = Table::open(&path, None, &content()).expect("the table");
     assert_eq!(table.save(), Ok((Vec::new(), Saved::Nothing)));
     // And written whole, with nothing changed: no byte is touched.
     let out = write::written(&text, &table.saved, &table.rows).expect("written");
@@ -230,7 +245,7 @@ fn read_as_shown(path: &Path, desk: &Desk) {
     let shown: Vec<_> = shown.props.clone().into_iter().collect();
     assert_eq!(props, shown);
     assert!(!desk.table.changed());
-    Table::open(path, &content()).expect("the bench opens it again");
+    Table::open(path, None, &content()).expect("the bench opens it again");
 }
 
 /// The review's first finding: an edge taken, saved, undone and saved again stayed in the
@@ -323,7 +338,7 @@ fn a_list_of_any_shape_keeps_being_one() {
             }
             for new in [None, Some(0), Some(1), Some(2)] {
                 std::fs::write(&path, &text).expect("written");
-                let mut table = Table::open(&path, &content()).expect("the table");
+                let mut table = Table::open(&path, None, &content()).expect("the table");
                 let keys = &mut table.rows.blows.get_mut("thrust").expect("thrust").keys;
                 let mut i = 0;
                 keys.retain(|_| {
@@ -365,9 +380,9 @@ fn a_text_that_does_not_read_back_is_refused() {
     desk.set(Param::Forward, 30.0);
     let refused = |text: &str| desk.table.check(text).expect_err("refused");
     // The change is not in it.
-    assert!(refused(&text).starts_with("blow overhead would not be in the file"));
+    assert!(refused(&text).starts_with("movement overhead would not be in the file"));
     let broken = text.replacen("keys = [", "keys = [,", 1);
-    assert!(refused(&broken).starts_with("blow overhead cannot be written"));
+    assert!(refused(&broken).starts_with("movement overhead cannot be written"));
     let twice = text.replacen("\ntwo = true\nkeys", "\ntwo = true\ntwo = true\nkeys", 1);
     assert!(refused(&twice).contains("written twice"));
     // Rows that gm-content does not take, though the text has them as they are here.
@@ -402,7 +417,7 @@ fn a_file_somebody_else_changed_is_left_and_mine_goes_beside_it() {
     desk.set(Param::Forward, 31.0);
     desk.save();
     assert!(!desk.said.1, "{}", desk.said.0);
-    let table = Table::open(&mine, &content()).expect("mine");
+    let table = Table::open(&mine, None, &content()).expect("mine");
     assert_eq!(table.rows, desk.table.rows);
 }
 
@@ -418,7 +433,7 @@ fn a_table_that_is_gone_is_written_anew() {
         "{}",
         desk.said.0
     );
-    let table = Table::open(&path, &content()).expect("there again");
+    let table = Table::open(&path, None, &content()).expect("there again");
     assert_eq!(table.rows, desk.table.rows);
     // And with its whole directory; nothing need be changed for it to be missed.
     let dir = path.parent().expect("a directory").to_path_buf();
@@ -441,7 +456,7 @@ fn a_table_that_is_a_link_is_written_through_it() {
     desk.set(Param::Forward, 30.0);
     desk.save();
     assert!(!desk.said.1 && link.is_symlink(), "{}", desk.said.0);
-    let table = Table::open(&path, &content()).expect("the table");
+    let table = Table::open(&path, None, &content()).expect("the table");
     assert_eq!(table.rows, desk.table.rows);
 }
 
@@ -519,7 +534,8 @@ fn a_hand_moved_along_the_weapon_is_that_weapon_s_alone() {
     }
     let want = desk.table.rows.clone();
     desk.save();
-    assert!(!desk.said.1, "{}", desk.said.0);
+    // (So far along that the staff goes through a small body: that is said, and it is saved.)
+    assert!(desk.said.0.starts_with("Saved"), "{}", desk.said.0);
     read_as_shown(&path, &desk);
     let after = std::fs::read_to_string(&path).expect("the file");
     let gone: Vec<&str> = before.lines().filter(|l| !after.contains(l)).collect();
@@ -567,7 +583,7 @@ fn a_hand_moved_along_the_weapon_is_that_weapon_s_alone() {
 #[test]
 fn a_new_row_is_written_behind_the_others() {
     let path = copy("new");
-    let mut table = Table::open(&path, &content()).expect("the table");
+    let mut table = Table::open(&path, None, &content()).expect("the table");
     let row = table.rows.blows["thrust"].clone();
     table.rows.blows.insert("jab".into(), row);
     let row = table.rows.props["staff"].clone();
@@ -667,12 +683,18 @@ fn a_weapon_s_blows_are_those_the_game_strikes_with_it() {
     let mut of = |hold: &str, weapon: &str| {
         desk.take_hold(hold);
         desk.take_weapon(weapon);
-        let names: Vec<String> = desk.moves.iter().map(|m| m.name.clone()).collect();
+        let mut names: Vec<String> = Vec::new();
+        for m in &desk.moves {
+            if !m.name.is_empty() && !names.contains(&m.name) {
+                names.push(m.name.clone());
+            }
+        }
         names.join(" ")
     };
     assert_eq!(of("hafted", "greataxe"), "overhead");
     assert_eq!(of("hafted", "warhammer"), "overhead slam");
-    assert_eq!(of("hafted", "scythe"), "sweep");
+    // (Its Whirlwind goes by the hold's own blow, as the game plays it.)
+    assert_eq!(of("hafted", "scythe"), "sweep overhead");
     assert_eq!(of("hafted", "maul"), "overhead");
     assert_eq!(of("heavy", "claymore"), "overhead");
     assert_eq!(of("spear", "spear"), "thrust");
@@ -704,8 +726,22 @@ fn the_time_line_and_the_seconds_are_one() {
         desk.take_hold(&hold);
         for i in 0..desk.moves.len() {
             desk.set_what(What::Blow(i));
+            // (A recorded movement without both its marks has no moments between them, and a
+            // guard comes to the moment 2 and turns back.)
+            let Some((_, clip)) = desk.clip() else {
+                // (The body's own guard, that no row has.)
+                assert_eq!(desk.moves[i].player, desk.plain(Kind::Guard));
+                continue;
+            };
+            let marked = clip.mark(clip.strike).is_some() && clip.mark(clip.rest).is_some();
+            let guards = desk.moves[i].player.kind == Kind::Guard;
             for k in 0..=30 {
                 let share = k as f32 / 30.0;
+                // (What has no wind-up begins at its moment 1.)
+                let at_once = desk.moves[i].act.windup <= 0.0 && share < 0.34;
+                if !marked || at_once || (guards && share > 0.66) {
+                    continue;
+                }
                 desk.seek(share);
                 assert!((desk.cursor() - share).abs() < 2e-3, "{hold} {i} {share}");
             }
@@ -791,6 +827,9 @@ fn the_screen_holds_its_words() {
             ("blade", What::Carry),
             ("bow", What::Fist),
             ("staff", What::Fist),
+            ("staff", What::Guard),
+            ("shield", What::Blow(0)),
+            ("bow", What::Blow(0)),
         ] {
             desk.take_hold(hold);
             desk.take_weapon(if hold == "hafted" { "warhammer" } else { hold });
@@ -852,7 +891,7 @@ impl Hands {
 
     fn frame(&mut self) {
         let mut input = std::mem::take(&mut self.input);
-        if self.state.typing_in().is_some() {
+        if self.state.typing_in().is_some() && self.panel.list.is_none() {
             panel::Panel::letters(&mut input.text, &mut self.desk);
         }
         let scale = panel::scale_of(SIZE);
@@ -891,6 +930,10 @@ impl Hands {
     }
 
     fn down(&mut self, code: KeyCode, text: &str) {
+        let (shift, ctrl) = (self.keys.shift, self.keys.ctrl);
+        if (self.panel).listens(code, shift, ctrl, text, &mut self.input) {
+            return;
+        }
         let writes = self.state.typing_in().is_some();
         match (self.keys).down(code, false, writes, &mut self.panel.leaves) {
             For::Bench(press) => self.act(press),
@@ -1011,5 +1054,663 @@ fn every_control_stays_where_it_is_whatever_the_camera_does() {
         moved(&mut h.camera);
         h.frame();
         assert_eq!(places(&h), was, "{i}");
+    }
+}
+
+fn ability(key: &str, kind: Kind) -> Player {
+    Player {
+        who: Who::Ability(key.into()),
+        kind,
+    }
+}
+
+/// The bench on the staff's guard, in a directory of its own.
+fn at_the_staff_s_guard(name: &str) -> (PathBuf, Desk) {
+    let path = copy(name);
+    let mut desk = desk_on(&path);
+    desk.take_hold("staff");
+    desk.set_what(What::Guard);
+    (path, desk)
+}
+
+/// The owner's own case, start to finish: a staff's guard copied, moved, given to Frost Breath,
+/// its legs planted, saved; both tables read by gm-content, and nothing else of either is other.
+#[test]
+fn a_movement_of_his_own_is_made_given_planted_and_saved() {
+    let (path, mut desk) = at_the_staff_s_guard("own");
+    let guard = desk.table.rows.holds["staff"]
+        .guard
+        .clone()
+        .expect("a guard");
+    assert_eq!(desk.make("Ledeni dah!"), Ok(true));
+    let key = "ledeni_dah";
+    assert_eq!(desk.movement().as_deref(), Some(key));
+    let row = desk.table.rows.blows[key].clone();
+    assert_eq!(
+        (row.two, row.keys.len(), row.keys[0].t),
+        (guard.two, 1, 1.0)
+    );
+    assert_eq!((row.keys[0].at, row.keys[0].to), (guard.at, guard.to));
+    desk.set(Param::Up, 20.0);
+    let breath = ability("chill_wave", Kind::Cast);
+    desk.give(breath.clone(), Some(key));
+    assert_eq!(desk.player(), Some(breath.clone()));
+    desk.set_legs(Some("idle"));
+    assert_eq!(desk.movement().as_deref(), Some(key), "{}", desk.said.0);
+    desk.save();
+    assert!(!desk.said.1, "{}", desk.said.0);
+    assert!(!desk.table.changed());
+
+    // gm-content reads both: the grips with the one row more, the plays with the one row other.
+    let dir = path.parent().expect("a directory");
+    let now = Grips::load(dir).expect("the grips");
+    assert_eq!(now.problems(), Vec::<String>::new());
+    assert_eq!(now.blows[key], desk.table.rows.blows[key]);
+    let before = Grips::load(&content()).expect("the repo's");
+    assert_eq!(now.holds, before.holds);
+    let mut others = now.blows.clone();
+    others.remove(key);
+    assert_eq!(others, before.blows);
+    let read = |dir: &Path| {
+        let text = std::fs::read_to_string(dir.join("anims.toml")).expect("anims.toml");
+        (gm_content::plays::read(&text).expect("the rows"), text)
+    };
+    let ((was, old), (is, new)) = (read(&content()), read(dir));
+    assert_eq!(was.len(), is.len());
+    let sorted = |mut rows: Vec<PlayRow>| {
+        super::plays::in_order(&mut rows);
+        rows
+    };
+    for (a, b) in sorted(was).iter().zip(&sorted(is)) {
+        match a.ability.as_deref() {
+            Some("chill_wave") => {
+                // (Its recorded movement has no mark where the cast is through: the plain cast
+                // gives the movement its times.)
+                assert_eq!((b.clip.as_str(), b.legs.as_deref()), ("cast", Some("idle")));
+                assert_eq!(b.path.as_deref(), Some(key));
+            }
+            _ => assert_eq!(a, b),
+        }
+    }
+    let row = "ability = \"chill_wave\"\nclip = \"staff_burst\"\n";
+    let put = "ability = \"chill_wave\"\nclip = \"cast\"\nlegs = \"idle\"\npath = \"ledeni_dah\"\n";
+    assert_eq!(new, old.replace(row, put));
+    let grips = std::fs::read_to_string(&path).expect("the grips");
+    assert!(grips.starts_with(&repo()));
+
+    // Opened again it is all there, and one press gives the spell back what it had.
+    let mut again = desk_on(&path);
+    again.take_hold("staff");
+    again.look_at(breath);
+    assert_eq!(again.movement().as_deref(), Some(key));
+    assert_eq!(again.keys().len(), 1);
+    assert!(!again.is_the_game_s());
+    again.give_back();
+    assert_eq!(again.movement(), None);
+    assert!(again.is_the_game_s());
+    again.save();
+    assert_eq!(read(dir).1, old);
+}
+
+/// The bench resolves the rows as the build does: today's table is the built set's own.
+#[test]
+fn the_rows_are_the_built_set_s_own() {
+    let desk = desk();
+    let manifest = Manifest::decode(&built("manifest.gmc")).expect("the manifest");
+    let set = ClipSet::decode(&built(&manifest.clips.expect("clips").file)).expect("the clips");
+    let named = |set: &ClipSet| {
+        let of = |list: &[String], i: u16| list.get(usize::from(i)).cloned();
+        let row = |p: &gm_model::clips::Play| {
+            let who = (of(&set.abilities, p.ability), of(&set.models, p.model));
+            let plays = (p.clip, p.legs, p.path, p.speed, p.flags);
+            (p.state, p.hold, who, plays)
+        };
+        let mut all: Vec<_> = set.plays.iter().map(row).collect();
+        all.sort();
+        all
+    };
+    assert_eq!(named(&desk.set), named(&set));
+    assert_eq!(desk.set.holds, set.holds);
+}
+
+/// A player without a row of its own gets one, and loses it when it says nothing more; a hold's
+/// plain cast is both its rows; a guard is the parry too.
+#[test]
+fn a_player_without_a_row_gets_one_of_its_own() {
+    let path = copy("rows");
+    let mut desk = desk_on(&path);
+    desk.take_hold("staff");
+    let was = desk.table.rows.plays.clone();
+    // Frost Nova goes by the staff's casts: its row is the one the game picks for its time.
+    let nova = ability("frost_nova", Kind::Cast);
+    desk.look_at(nova.clone());
+    let recorded = desk.words_of_play(desk.strikes().expect("a player"));
+    desk.set_legs(Some("idle"));
+    let own = nova.rows(&desk.table.rows.plays);
+    assert_eq!(own.len(), 1);
+    assert!(own[0].hold == "any" && own[0].legs.as_deref() == Some("idle"));
+    assert_eq!(desk.words_of_play(desk.strikes().expect("it")), recorded);
+    desk.set_legs(None);
+    assert_eq!(desk.table.rows.plays, was);
+    // The hold's own.
+    for (kind, rows) in [(Kind::Cast, 2), (Kind::Guard, 2), (Kind::Blow, 1)] {
+        let plain = desk.plain(kind);
+        desk.give(plain.clone(), Some("overhead"));
+        let own = plain.rows(&desk.table.rows.plays);
+        assert_eq!(own.len(), rows, "{kind:?}");
+        assert!(own.iter().all(|r| r.path.as_deref() == Some("overhead")));
+        assert_eq!(desk.movement().as_deref(), Some("overhead"));
+        desk.give_back();
+        assert_eq!(desk.table.rows.plays, was, "{kind:?}");
+    }
+    // A bow has no guard in the table: a movement gives it one, with the block's times.
+    desk.take_hold("bow");
+    let guard = desk.plain(Kind::Guard);
+    desk.give(guard.clone(), Some("overhead"));
+    let own = guard.rows(&desk.table.rows.plays);
+    assert_eq!(own.len(), 2);
+    assert!(own.iter().all(|r| r.legs.as_deref() == Some("idle")));
+    desk.save();
+    assert!(!desk.said.1, "{}", desk.said.0);
+    desk.plays(None);
+    desk.give_back();
+    desk.save();
+    let text = |dir: &Path| std::fs::read_to_string(dir.join("anims.toml")).expect("anims");
+    let dir = path.parent().expect("a directory");
+    assert_eq!(text(dir), text(&content()));
+}
+
+/// He can call it something else and take it away again; whoever played it goes along.
+#[test]
+fn a_movement_is_renamed_and_taken_away() {
+    let (path, mut desk) = at_the_staff_s_guard("name");
+    let breath = ability("chill_wave", Kind::Cast);
+    desk.make("one").expect("made");
+    desk.give(breath.clone(), Some("one"));
+    let before = desk.table.rows.clone();
+    desk.rename("Two words").expect("renamed");
+    assert!(!desk.table.rows.blows.contains_key("one"));
+    let row = &breath.rows(&desk.table.rows.plays)[0];
+    assert_eq!(row.path.as_deref(), Some("two_words"));
+    // A name that is taken gets a number; one of nothing is refused.
+    assert!(desk.rename("...").is_err());
+    desk.rename("overhead").expect("renamed");
+    assert_eq!(desk.movement().as_deref(), Some("overhead_2"));
+    desk.save();
+    assert!(!desk.said.1, "{}", desk.said.0);
+    desk.take_away();
+    assert_eq!(
+        (desk.player(), desk.movement()),
+        (Some(breath.clone()), None)
+    );
+    let committed = repo();
+    desk.save();
+    assert!(!desk.said.1, "{}", desk.said.0);
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("the grips"),
+        committed
+    );
+    // Undone step by step, each says what it was.
+    desk.undo(false);
+    assert!(
+        desk.said.0.starts_with("Undone: the movement"),
+        "{}",
+        desk.said.0
+    );
+    assert_eq!(desk.movement().as_deref(), Some("overhead_2"));
+    desk.undo(false);
+    desk.undo(false);
+    assert_eq!(desk.table.rows, before);
+    // What the game came with stays, where the table is a copy.
+    desk.look_at(desk.plain(Kind::Blow));
+    assert_eq!(desk.movement().as_deref(), Some("sweep"));
+    assert!(desk.kept("sweep").is_some());
+    desk.take_away();
+    assert!(desk.table.rows.blows.contains_key("sweep"));
+}
+
+/// The legs of another recorded movement: the hips and the legs alone, on all three bodies.
+#[test]
+fn legs_are_another_s_and_nothing_else_is() {
+    use gm_model::rig::bone;
+    let mut desk = desk();
+    desk.take_hold("staff");
+    desk.look_at(ability("staff", Kind::Blow));
+    for path in [None, Some("sweep")] {
+        desk.plays(path);
+        desk.set_legs(None);
+        // (Where every fade between two parts is over.)
+        desk.seek(2.4 / 3.0);
+        let own = desk.drawn(false);
+        let m = desk.strikes().expect("a blow").clone();
+        for legs in ["idle", "kick", "walk"] {
+            desk.set_legs(Some(legs));
+            assert!((desk.moment() - 2.4).abs() < 2e-3, "{legs}");
+            let now = desk.drawn(false);
+            let other = desk.strikes().expect("a blow");
+            assert_eq!((other.act, other.end, other.stop), (m.act, m.end, m.stop));
+            for (a, b) in own.iter().zip(&now) {
+                let legs_moved = a.pose.rot[bone::THIGH_R].angle_between(b.pose.rot[bone::THIGH_R]);
+                assert!(legs_moved > 0.01, "{path:?} {legs}: {legs_moved}");
+                // (The trunk faces where it did, whichever way the hips under it stand.)
+                let facing = |d: &super::bodies::Drawn| {
+                    d.pose.rot[bone::HIPS] * d.pose.rot[bone::SPINE] * d.pose.rot[bone::CHEST]
+                };
+                let turned = facing(a).angle_between(facing(b)).to_degrees();
+                assert!(turned < 3.0, "{path:?} {legs}: {turned}");
+            }
+        }
+    }
+}
+
+/// A recorded movement copied: the weapon of the middle body is where it was, at the moments.
+#[test]
+fn a_recorded_movement_is_copied_by_eye() {
+    let mut desk = desk();
+    for (hold, key, kind) in [
+        ("staff", "chill_wave", Kind::Cast),
+        ("blade", "sword", Kind::Blow),
+        ("dagger", "dagger", Kind::Blow),
+    ] {
+        desk.take_hold(hold);
+        desk.look_at(ability(key, kind));
+        assert_eq!(desk.movement(), None);
+        let places = [0.5, 1.0, 1.5, 2.0];
+        let at = |desk: &mut Desk, saved: bool| {
+            places.map(|t| {
+                desk.seek(t / 3.0);
+                desk.drawn(saved)[1].right
+            })
+        };
+        let was = at(&mut desk, false);
+        assert_eq!(desk.make("mine"), Ok(false), "{}", desk.said.0);
+        assert!(desk.movement().is_some_and(|m| m.starts_with("mine")));
+        let now = at(&mut desk, false);
+        for (t, (a, b)) in places.iter().zip(was.iter().zip(&now)) {
+            for x in [0.0, 20.0] {
+                let of = |m: &glam::Mat4| m.transform_point3(Vec3::X * x);
+                let apart = of(a).distance(of(b));
+                // (Before the cut the way into it is a fade still, from another arm's bend.)
+                let most = if *t < 1.0 { 9.0 } else { 3.0 };
+                assert!(apart < most, "{key} {t} {x}: {apart} units");
+            }
+        }
+    }
+}
+
+/// A held pose does not move while it is held, on the way of a cast and of a guard.
+#[test]
+fn a_pose_of_one_moment_is_held() {
+    let (_, mut desk) = at_the_staff_s_guard("held");
+    desk.make("held").expect("made");
+    desk.give(desk.plain(Kind::Guard), Some("held"));
+    let at = |desk: &mut Desk, t: f32| {
+        desk.seek(t / 3.0);
+        desk.drawn(false)[1].right.w_axis
+    };
+    let first = at(&mut desk, 1.0);
+    for t in [1.2, 1.5, 1.9] {
+        let off = at(&mut desk, t) - first;
+        assert!(off.length() < 0.3, "{t}: {off}");
+    }
+    // Put another moment in: it is a movement, and what was held is still held.
+    let held = at(&mut desk, 1.5);
+    desk.seek(0.5 / 3.0);
+    desk.add();
+    let times: Vec<f32> = desk.keys().iter().map(|k| k.t).collect();
+    assert_eq!(times, [0.5, 1.0, 2.0]);
+    let off = at(&mut desk, 1.5) - held;
+    assert!(off.length() < 0.3, "{off}");
+}
+
+/// A hand where the weapon is not, or is not as thick as its number says, is told at once, and
+/// again by Save; the thickness can be taken from the weapon itself. (`gm-tools content build`
+/// refuses the same row: `gm_model::grip::off_convention`.)
+#[test]
+fn what_the_build_would_refuse_is_said_when_it_is_set() {
+    let path = copy("thick");
+    let mut desk = desk_on(&path);
+    let refuses = |desk: &Desk| {
+        let grips = desk.table.with(&desk.table.rows);
+        let grip = grips.grip("greataxe").expect("its row");
+        let shape = grips.shape("greataxe");
+        gm_model::grip::off_convention("greataxe", &desk.meshes["greataxe"], &grip, shape).len()
+    };
+    desk.set_what(What::Fist);
+    assert_eq!((desk.refused_here().len(), refuses(&desk)), (0, 0));
+    desk.set(Param::Round, 3.0);
+    assert_eq!(desk.refused_here().len(), refuses(&desk));
+    assert!(
+        desk.said.1 && desk.said.0.contains("cannot be built"),
+        "{}",
+        desk.said.0
+    );
+    desk.save();
+    assert!(
+        desk.said.1 && desk.said.0.contains("cannot be built"),
+        "{}",
+        desk.said.0
+    );
+    assert!(desk.thinks_wrong());
+    desk.take_thickness();
+    assert_eq!(
+        (desk.refused_here().len(), refuses(&desk)),
+        (0, 0),
+        "{}",
+        desk.said.0
+    );
+    // Past the head of the axe there is nothing to hold.
+    let end = desk.whole(Param::Along).1;
+    for share in 0..=10 {
+        desk.set(Param::Along, end * share as f32 / 10.0);
+        assert_eq!(desk.refused_here().len(), refuses(&desk), "{share}");
+        assert_eq!(desk.said.1, refuses(&desk) > 0, "{share}: {}", desk.said.0);
+    }
+}
+
+/// A number put back to what the file has, by its field or its slider, is the file's row again.
+#[test]
+fn a_number_put_back_is_the_saved_row_again() {
+    let mut desk = desk();
+    desk.take_hold("hafted");
+    desk.set_what(What::Blow(0));
+    for param in desk.params().iter().copied() {
+        for key in 0..desk.keys().len() {
+            desk.pick(key);
+            let Some(was) = desk.get(param) else { continue };
+            let shown = (was * 10.0).round() / 10.0;
+            let shown = if param == Param::When { was } else { shown };
+            let (lo, hi) = desk.range(param);
+            desk.set(
+                param,
+                if hi - was > was - lo {
+                    was + 5.0
+                } else {
+                    was - 5.0
+                },
+            );
+            desk.set(param, shown);
+            assert!(
+                !desk.table.changed(),
+                "{param:?} {key}: {:?}",
+                desk.table.changes()
+            );
+        }
+    }
+    desk.set_what(What::Fist);
+    for param in desk.params().iter().copied() {
+        let was = desk.get(param).expect("a number");
+        desk.set(param, was + 4.0);
+        desk.set(param, (was * 10.0).round() / 10.0);
+        assert!(!desk.table.changed(), "{param:?}");
+    }
+}
+
+/// Undo turns the bench to the row it changed, and says which.
+#[test]
+fn undo_shows_the_row_it_changed() {
+    let mut desk = desk();
+    desk.take_hold("heavy");
+    desk.set_what(What::Carry);
+    desk.set(Param::Up, -10.0);
+    desk.take_hold("blade");
+    desk.undo(false);
+    assert_eq!((desk.hold.as_str(), desk.what), ("heavy", What::Carry));
+    assert_eq!(desk.said.0, "Undone: the carry of heavy");
+    assert!(!desk.table.changed());
+}
+
+/// Tables that do not fit each other or the content open all the same: a movement that is gone,
+/// a weapon's row that is not there yet; and with grips alone, who plays what is the game's.
+#[test]
+fn tables_that_do_not_fit_open_and_say_so() {
+    let path = copy("fit");
+    let anims = path.with_file_name("anims.toml");
+    let edit = |path: &Path, from: &str, to: &str| {
+        let text = std::fs::read_to_string(path).expect("a table");
+        assert!(text.contains(from), "{from}");
+        std::fs::write(path, text.replacen(from, to, 1)).expect("written");
+    };
+    edit(&anims, "path = \"thrust\"", "path = \"gone\"");
+    edit(&path, "[prop.spear]\n", "[prop.pike]\n");
+    let mut desk = desk_on(&path);
+    assert!(desk.said.1);
+    let said = desk.said.0.clone();
+    assert!(
+        said.contains("gone") && said.contains("weapon spear"),
+        "{said}"
+    );
+    assert!(desk.weapons_of("spear").contains(&"spear".to_string()));
+    desk.save();
+    let now = Grips::load(path.parent().expect("a directory")).expect("the grips");
+    assert_eq!(now.problems(), Vec::<String>::new());
+    let theirs = Grips::load(&content()).expect("the repo's");
+    assert_eq!(now.props["spear"], theirs.props["spear"], "its fit with it");
+    // His own names, and no table of who plays what yet.
+    let mine = path.with_file_name("my-grips.toml");
+    std::fs::write(&mine, repo()).expect("written");
+    let mut desk = desk_on(&mine);
+    assert_eq!(
+        desk.table.anims_path(),
+        path.with_file_name("my-anims.toml")
+    );
+    desk.set(Param::Up, 50.0);
+    desk.save();
+    assert!(!desk.table.anims_path().exists());
+    desk.take_hold("staff");
+    desk.look_at(ability("chill_wave", Kind::Cast));
+    desk.set_legs(Some("idle"));
+    desk.save();
+    assert!(desk.table.anims_path().is_file(), "{}", desk.said.0);
+}
+
+/// Where either table was changed by somebody else, both go beside, as a pair.
+#[test]
+fn both_tables_go_beside_together() {
+    let (path, mut desk) = at_the_staff_s_guard("pair");
+    desk.make("mine").expect("made");
+    desk.give(ability("chill_wave", Kind::Cast), Some("mine"));
+    let anims = path.with_file_name("anims.toml");
+    let theirs = std::fs::read_to_string(&anims).expect("anims") + "# another hand\n";
+    std::fs::write(&anims, &theirs).expect("written");
+    desk.save();
+    assert!(
+        desk.said.0.starts_with("Saved beside it"),
+        "{}",
+        desk.said.0
+    );
+    assert_eq!(std::fs::read_to_string(&anims).expect("anims"), theirs);
+    assert_eq!(std::fs::read_to_string(&path).expect("grips"), repo());
+    let mine = desk_on(desk.table.path());
+    assert_eq!(mine.table.anims_path(), desk.table.anims_path());
+    assert_eq!(mine.table.rows, desk.table.rows);
+}
+
+/// The rows' text whatever its shape: rows changed, taken out and put in, one after another.
+#[test]
+fn a_text_of_who_plays_what_reads_back_whatever_is_changed() {
+    let text = "a = 1\n[[clip]]\nkey = \"x\"\n\n[[play]]\nstate = \"cast\"\nclip = \"x\"\n\n\n\
+                [[play]] # a word\nstate = \"blow\"\nability = \"y\"\nclip = \"x\"\nlegs = \"idle\" # why\n\
+                path = \"p\"\n\n# the holds\n[holds]\nstaff = [\"staff\"]";
+    let read = |t: &str| super::plays::rows(&super::toml::read(t).expect("a table")).expect("rows");
+    let rows = read(text);
+    let new = PlayRow {
+        state: "guard".into(),
+        hold: "staff".into(),
+        path: Some("q".into()),
+        ..rows[0].clone()
+    };
+    for bits in 0..32u32 {
+        let mut now = rows.clone();
+        let on = |b: u32| bits & (1 << b) != 0;
+        if on(0) {
+            now[0].legs = None;
+        }
+        if on(1) {
+            now[1].path = Some("q".into());
+            now[1].legs = Some("walk".into());
+        }
+        if on(2) {
+            now.remove(1);
+        }
+        if on(3) {
+            now.remove(0);
+        }
+        if on(4) {
+            now.push(new.clone());
+        }
+        super::plays::in_order(&mut now);
+        let out = super::plays::written(text, &now).expect("written");
+        assert_eq!(read(&out), now, "{bits}:\n{out}");
+        assert!(
+            out.contains("# the holds\n[holds]\nstaff"),
+            "{bits}:\n{out}"
+        );
+    }
+}
+
+/// The table he works on (the overhead of 2026-12-28, whose rise lays the weapon back over the
+/// head): the content's build refused it for the great sword, which the bench did not
+/// show. It says so now, whatever weapon is on the screen; of today's table it says nothing.
+#[test]
+fn a_weapon_that_is_not_shown_and_goes_through_is_told() {
+    let mut desk = desk();
+    let look = |desk: &mut Desk| {
+        desk.look(60.0);
+        desk.look(60.0);
+        assert!(desk.scan.done());
+        desk.words_through()
+    };
+    assert_eq!(look(&mut desk), None);
+    let keys = &mut desk.table.rows.blows.get_mut("overhead").expect("it").keys;
+    keys[0] = KeyRow {
+        t: 0.65,
+        at: [-0.13, 0.24, 0.8],
+        to: [-1.0, 0.0, 0.0],
+        edge: Some([0.0, 0.0, 1.0]),
+        turn: -18.0,
+        lean: -14.0,
+        slide: 0.22,
+    };
+    keys[2].t = 1.48;
+    desk.set(Param::Lean, -9.0);
+    let said = look(&mut desk).expect("it goes through");
+    assert!(
+        desk.weapon == "greataxe" && said.contains("Greatsword"),
+        "{said}"
+    );
+}
+
+/// The same with his hands: what is pressed and written, and what stands on the screen.
+#[test]
+fn a_movement_is_made_and_given_by_hand() {
+    let path = copy("hands");
+    let mut desk = desk_on(&path);
+    desk.take_hold("staff");
+    desk.set_what(What::Guard);
+    let mut h = Hands::on(desk);
+    let words = |h: &mut Hands, text: &str| {
+        for c in text.chars() {
+            h.down(KeyCode::F35, &c.to_string());
+            h.frame();
+        }
+    };
+    let shows = |h: &Hands, text: &str| h.state.shows(text);
+    h.click("pose.new");
+    // (The letters that are keys of the bench elsewhere are letters of the name.)
+    words(&mut h, "Snow x");
+    h.down(KeyCode::KeyN, "n");
+    h.frame();
+    h.down(KeyCode::Enter, "");
+    h.frame();
+    h.frame();
+    assert!(
+        h.desk.table.rows.blows.contains_key("snow_xn"),
+        "{}",
+        h.desk.said.0
+    );
+    assert!(!h.keys.compares);
+    // Who plays it is asked at once; Down and Enter pick.
+    assert!(shows(&h, "Who plays Snow xn?"));
+    words(&mut h, "cast staff nova");
+    assert!(shows(&h, "Frost Nova"));
+    assert!(!shows(&h, "Firebolt"));
+    h.down(KeyCode::Enter, "");
+    h.frame();
+    h.frame();
+    assert_eq!(h.desk.player(), Some(ability("frost_nova", Kind::Cast)));
+    assert_eq!(h.desk.movement().as_deref(), Some("snow_xn"));
+    assert!(h.panel.list.is_none() && h.state.typing_in().is_none());
+    // The legs one after another, and from the list by a click.
+    h.click("pose.stands.plus");
+    let after = h.desk.strikes().and_then(|m| m.legs);
+    h.click("pose.stands");
+    words(&mut h, "planted");
+    h.down(KeyCode::Enter, "");
+    h.frame();
+    h.frame();
+    let legs = h.desk.strikes().and_then(|m| m.legs).expect("legs");
+    assert!(h.desk.is_clip(legs, "idle") && Some(legs) != after);
+    // Escape closes a list and changes nothing; Ctrl+S closes it and saves.
+    let rows = h.desk.table.rows.clone();
+    h.click("pose.plays");
+    h.down(KeyCode::Escape, "");
+    h.frame();
+    assert!(h.panel.list.is_none() && h.desk.table.rows == rows);
+    h.click("pose.who");
+    h.ctrl(KeyCode::KeyS);
+    h.frame();
+    h.frame();
+    assert!(h.desk.said.0.starts_with("Saved"), "{}", h.desk.said.0);
+    assert!(h.panel.list.is_none() && !h.desk.table.changed());
+    // One press gives the spell back what the game has it play; the movement stays, for others.
+    h.click("pose.give_back");
+    assert_eq!(h.desk.movement(), None);
+    assert!(h.desk.table.rows.blows.contains_key("snow_xn"));
+}
+
+/// Every list stands on the screen with its words, at the window's sizes.
+#[test]
+fn the_lists_hold_their_words() {
+    use super::chooser::{Asks, Chooser};
+    let mut desk = desk();
+    desk.take_hold("staff");
+    desk.look_at(ability("chill_wave", Kind::Cast));
+    for size in [(1280.0, 720.0), (1920.0, 1080.0), (2560.0, 1440.0)] {
+        for asks in [
+            Asks::Who,
+            Asks::Plays,
+            Asks::Legs,
+            Asks::New,
+            Asks::Give("sweep".into()),
+        ] {
+            let mut canvas = Recorder::with_bundle(size.0, size.1);
+            let mut state = UiState::default();
+            let mut camera = Camera::new();
+            let mut bench = panel::Panel::default();
+            bench.list = Some(Chooser::new(asks.clone(), &desk));
+            let input = UiInput::default();
+            let scale = panel::scale_of(size);
+            let mut ui = Ui::begin_at(&mut canvas, &mut state, &input, "pose", 1.0, scale);
+            bench.frame(&mut ui, &input, &mut desk, &mut camera, false);
+            ui.end();
+            assert!(bench.list.is_some(), "{asks:?}");
+            assert_eq!(state.duplicate_ids, Vec::<String>::new());
+            assert_eq!(state.clipped, Vec::<String>::new());
+            let free = panel::free_of(size, f32::from(scale));
+            let lines = state.seen.iter().filter(|s| {
+                s.id.as_ref()
+                    .is_some_and(|i| i.as_str().starts_with("pose.list"))
+            });
+            let mut n = 0;
+            for seen in lines {
+                n += 1;
+                let r = seen.rect;
+                let inside = r.x >= free.x && r.x + r.w <= free.x + free.w;
+                let within = r.y >= free.y && r.y + r.h <= free.y + free.h + 0.5;
+                assert!(inside && within, "{size:?} {asks:?}: {seen:?}");
+            }
+            assert!(n > 2, "{asks:?}");
+        }
     }
 }

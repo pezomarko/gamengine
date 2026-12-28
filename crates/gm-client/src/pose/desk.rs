@@ -1,18 +1,22 @@
 //! What is on the bench: the weapon, what of it is set, the moment that is looked at, and
 //! the numbers with their undo. No window and no picture: the tests work here.
 
+use std::collections::BTreeMap;
+
 use glam::Vec3;
-use gm_content::grips::{HoldRow, KeyRow, PropRow, Reach};
+use gm_content::grips::{HELD_TO, HoldRow, KeyRow, PropRow, Reach, StanceRow};
 use gm_core::sim::anim;
-use gm_model::anim::Motion;
+use gm_model::Model;
 use gm_model::blow::PHASES;
-use gm_model::clips::ClipSet;
+use gm_model::clips::{ClipSet, NONE, Play, hold};
 use gm_model::grip::Grip;
 
 use super::angles;
 use super::bodies::{Arms, Body, CM, Doing, Marks, Scene};
-use super::moves::{self, Ability, Move};
+use super::moves::{Ability, Asked, Move};
+use super::plays::{Kind, Player, Who, nobody};
 use super::table::{Rows, Saved, Table, tidy};
+use super::through::Scan;
 
 /// What of a weapon is set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,7 +24,8 @@ pub enum What {
     Fist,
     Carry,
     Guard,
-    /// A blow, by its place among the weapon's own.
+    /// What one of the weapon's players plays (a blow, a cast, a guard), by its place among
+    /// them.
     Blow(usize),
 }
 
@@ -195,6 +200,32 @@ struct Nums {
     t: f32,
 }
 
+impl Nums {
+    fn of_key(k: &KeyRow) -> Nums {
+        Nums {
+            at: k.at,
+            to: k.to,
+            edge: k.edge,
+            turn: k.turn,
+            lean: k.lean,
+            slide: k.slide,
+            t: k.t,
+        }
+    }
+
+    fn of_stance(s: &StanceRow) -> Nums {
+        Nums {
+            at: s.at,
+            to: s.to,
+            edge: s.edge,
+            turn: s.turn,
+            lean: 0.0,
+            slide: 0.0,
+            t: 0.0,
+        }
+    }
+}
+
 /// Where the angles of a row were last set: a point straight out to the side has no up of
 /// its own, and the sliders must not jump there.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -218,16 +249,21 @@ const APART: f32 = 0.02;
 /// A run of small steps of one number within this many seconds is undone as one.
 const RUN: f32 = 0.8;
 const UNDOS: usize = 500;
-const NO_BLOW: &str = "Moments are a blow's: pick one of the blows at the top";
+const NO_BLOW: &str =
+    "Only a movement of the table has moments: a recorded one, a carry and a guard have none";
 
 pub struct Desk {
     pub table: Table,
     /// The bundle's clips with the rows as they are, and as the file has them.
-    set: ClipSet,
+    pub(super) set: ClipSet,
     saved: ClipSet,
-    /// The paths' names, by their place in the set.
-    names: Vec<String>,
-    abilities: Vec<Ability>,
+    pub(super) abilities: Vec<Ability>,
+    /// The weapons' own meshes, against which a hand's place is held.
+    pub(super) meshes: BTreeMap<String, Model>,
+    /// The table is the game's own of this machine, and no copy of it.
+    pub(super) game_s: bool,
+    /// A player that is looked at though the weapon does not have it.
+    pub(super) guest: Option<Player>,
     pub bodies: Vec<Body>,
     pub three: [usize; 3],
     pub hold: String,
@@ -251,7 +287,7 @@ pub struct Desk {
     pub playing: bool,
     pub looped: bool,
     pub speed: f32,
-    undo: Vec<Rows>,
+    pub(super) undo: Vec<Rows>,
     redo: Vec<Rows>,
     /// The number last changed, of which row, and when: what goes on is one step.
     last: Option<(Param, What, usize, f32)>,
@@ -261,54 +297,104 @@ pub struct Desk {
     now: f32,
     angles: Option<Angles>,
     pub marks: Marks,
+    pub(super) scan: Scan,
     /// What the bench last said, and whether it is bad news.
     pub said: (String, bool),
 }
 
-/// The rows of a table laid over the bundle's: the props' outlines are the bundle's own.
-fn lay(set: &mut ClipSet, table: &Table, rows: &Rows) -> Result<(), String> {
+/// The rows of a table laid over the bundle's: the props' outlines are the bundle's own. What
+/// of either the other has not is left as the bundle has it, and named.
+pub(super) fn lay(
+    set: &mut ClipSet,
+    table: &Table,
+    rows: &Rows,
+    abilities: &[Ability],
+) -> Vec<String> {
     let grips = table.with(rows);
-    for ((key, _), grip) in set.holds.iter().zip(&mut set.grips) {
-        let Some(row) = grips.grip(key) else {
-            return Err(format!("the table has no row for {key}"));
-        };
-        *grip = Grip {
-            outline: grip.outline,
-            ..row
-        };
+    let holds: Vec<&String> = grips.of.keys().collect();
+    let mut wrong = Vec::new();
+    for ((key, id), grip) in set.holds.iter_mut().zip(&mut set.grips) {
+        let of = grips
+            .hold_of(key)
+            .and_then(|h| holds.iter().position(|k| *k == h));
+        *id = of.map_or(hold::OTHER, |i| i as u8 + 1);
+        match grips.grip(key) {
+            Some(row) => {
+                *grip = Grip {
+                    outline: grip.outline,
+                    ..row
+                }
+            }
+            None => wrong.push(format!("weapon {key}: the table has no row for it")),
+        }
     }
     set.blows = grips.paths().into_iter().map(|(_, blow)| blow).collect();
-    Ok(())
+    let clips: Vec<&str> = set.clips.iter().map(|c| c.key.as_str()).collect();
+    let keys: Vec<&str> = abilities.iter().map(|a| a.key.as_str()).collect();
+    let (who, bad) = table.resolved(rows, &clips, &keys);
+    wrong.extend(bad);
+    (set.plays, set.abilities, set.models) = (who.plays, who.abilities, who.models);
+    // What nobody plays is played by nobody: a blow on planted legs, at a blow's own times.
+    let first = |state: u8| set.plays.iter().find(|p| p.state == state).copied();
+    let (Some(blow), Some(stands)) = (first(anim::WINDUP), first(anim::IDLE)) else {
+        return wrong;
+    };
+    for (i, name) in rows.blows.keys().enumerate() {
+        if rows.plays.iter().any(|r| r.path.as_ref() == Some(name)) {
+            continue;
+        }
+        set.abilities.push(nobody(name));
+        for state in [anim::WINDUP, anim::SWING, anim::RECOVER] {
+            set.plays.push(Play {
+                state,
+                hold: hold::ANY,
+                ability: set.abilities.len() as u16 - 1,
+                model: NONE,
+                legs: stands.clip,
+                path: i as u8,
+                flags: 0,
+                ..blow
+            });
+        }
+    }
+    wrong
 }
 
-/// Whether the table's blows are those the content was built with (a path is known there by
-/// its place among them).
-pub fn fits(table: &Table, set: &ClipSet) -> Result<(), String> {
-    match table.rows.blows.len() == set.blows.len() {
-        true => Ok(()),
-        false => Err("the table has other blows than the built content: build the content".into()),
-    }
+/// What the bench is opened with.
+pub struct Begun {
+    pub table: Table,
+    pub set: ClipSet,
+    pub abilities: Vec<Ability>,
+    pub bodies: Vec<Body>,
+    pub meshes: BTreeMap<String, Model>,
+    /// The table is the game's own of this machine.
+    pub game_s: bool,
 }
 
 impl Desk {
-    pub fn new(
-        table: Table,
-        mut set: ClipSet,
-        abilities: Vec<Ability>,
-        bodies: Vec<Body>,
-        first: [&str; 3],
-    ) -> Result<Desk, String> {
+    pub fn new(begun: Begun, first: [&str; 3]) -> Result<Desk, String> {
+        let Begun {
+            table,
+            mut set,
+            abilities,
+            bodies,
+            meshes,
+            game_s,
+        } = begun;
         if bodies.is_empty() {
             return Err("the content bundle has no bodies".into());
         }
-        fits(&table, &set)?;
-        lay(&mut set, &table, &table.rows)?;
+        let mut saved = set.clone();
+        lay(&mut saved, &table, &table.saved, &abilities);
+        let wrong = lay(&mut set, &table, &table.rows, &abilities);
         let at = |key: &str| bodies.iter().position(|b| b.key == key).unwrap_or(0);
         let mut desk = Desk {
-            names: table.rows.blows.keys().cloned().collect(),
-            saved: set.clone(),
+            saved,
             set,
             abilities,
+            meshes,
+            game_s,
+            guest: None,
             three: first.map(at),
             bodies,
             hold: String::new(),
@@ -333,33 +419,46 @@ impl Desk {
             now: 0.0,
             angles: None,
             marks: Marks::default(),
+            scan: Scan::default(),
             said: (String::new(), false),
             table,
         };
-        let begin = match desk.table.of().contains_key("hafted") {
-            true => "hafted".to_string(),
-            false => desk.holds().first().cloned().ok_or("the table is empty")?,
-        };
-        desk.take_hold(&begin);
+        let holds = desk.holds();
+        let begin = holds.iter().find(|h| *h == "hafted").or(holds.first());
+        let begin = begin.ok_or("the table has no hold with a weapon of this content")?;
+        desk.take_hold(&begin.clone());
         desk.set_what(What::Blow(0));
-        if !desk.table.mended.is_empty() {
-            let rows = desk.table.mended.join(", ");
-            let words = format!(
-                "{rows}: the edge was set at some moments only, which the game cannot read. \
-                 It is left to the wrist again: Save keeps that"
-            );
-            desk.say(words, true);
+        let mut words = desk.table.mended.clone();
+        if desk.table.changed() {
+            words.push("Save keeps that".into());
+        }
+        if !wrong.is_empty() {
+            let rows = wrong.join("; ");
+            words.push(format!(
+                "Not shown here, and left as it is in the file: {rows}"
+            ));
+        }
+        if !words.is_empty() {
+            desk.say(words.join(". "), true);
         }
         Ok(desk)
     }
 
     pub fn holds(&self) -> Vec<String> {
-        self.table.of().keys().cloned().collect()
+        let holds = self.table.of().keys().cloned();
+        holds.filter(|h| !self.weapons_of(h).is_empty()).collect()
+    }
+
+    /// The weapons of a hold: those that the content beside the bench has.
+    pub(super) fn weapons_of(&self, hold: &str) -> Vec<String> {
+        let all = self.table.of().get(hold).into_iter().flatten();
+        let there = |key: &&String| self.set.holds.iter().any(|(k, _)| k == *key);
+        all.filter(there).cloned().collect()
     }
 
     /// The weapons of the hold.
-    pub fn weapons(&self) -> &[String] {
-        self.table.of().get(&self.hold).map_or(&[], Vec::as_slice)
+    pub fn weapons(&self) -> Vec<String> {
+        self.weapons_of(&self.hold)
     }
 
     pub fn take_hold(&mut self, hold: &str) {
@@ -377,7 +476,7 @@ impl Desk {
     }
 
     pub fn next_weapon(&mut self, by: i32) {
-        if let Some(weapon) = around(self.weapons(), &self.weapon, by) {
+        if let Some(weapon) = around(&self.weapons(), &self.weapon, by) {
             self.take_weapon(&weapon);
         }
     }
@@ -396,23 +495,20 @@ impl Desk {
             right: beside.unwrap_or(weapon).to_string(),
             off: beside.map(|_| weapon.to_string()),
         };
-        let name = |m: &Move| m.name.clone();
-        let was = match self.what {
-            What::Blow(i) => self.moves.get(i).map(name),
-            _ => None,
-        };
-        self.moves = moves::of(&self.set, &self.names, &self.abilities, weapon);
+        let was = self.strikes().map(|m| (m.player.clone(), m.name.clone()));
+        self.guest = None;
+        self.list();
         let what = match (self.what, was) {
-            (What::Blow(_), was) => {
-                let same = self
-                    .moves
-                    .iter()
-                    .position(|m| Some(&m.name) == was.as_ref());
-                match (same, self.moves.is_empty()) {
-                    (Some(i), _) => What::Blow(i),
-                    (None, false) => What::Blow(0),
-                    (None, true) => What::Carry,
-                }
+            (What::Blow(_), Some((player, name))) => {
+                let same = |m: &Move| !name.is_empty() && m.name == name;
+                let plain = |m: &Move| {
+                    let holds = |p: &Player| matches!(p.who, Who::Hold(_));
+                    holds(&m.player) && holds(&player) && m.player.kind == player.kind
+                };
+                let first = (self.moves.iter().position(|m| m.player == player))
+                    .or_else(|| self.moves.iter().position(plain))
+                    .or_else(|| self.moves.iter().position(same));
+                What::Blow(first.unwrap_or(0))
             }
             (What::Guard, _) if self.hold_row().is_none_or(|h| h.guard.is_none()) => What::Carry,
             (what, _) => what,
@@ -420,10 +516,58 @@ impl Desk {
         self.set_what(what);
     }
 
+    /// How the set is asked for what the weapon's players play.
+    pub(super) fn asked<'a>(&'a self, names: &'a [String]) -> Asked<'a> {
+        let of = |key: &str| self.set.hold_of(key);
+        Asked {
+            set: &self.set,
+            names,
+            abilities: &self.abilities,
+            weapon: &self.weapon,
+            hold: &self.hold,
+            hands: (
+                of(&self.arms.right),
+                self.arms.off.as_deref().map_or(hold::EMPTY, of),
+            ),
+        }
+    }
+
+    /// What the weapon does, by the rows as they are now.
+    pub(super) fn list(&mut self) {
+        let names: Vec<String> = self.table.rows.blows.keys().cloned().collect();
+        let asked = self.asked(&names);
+        let mut players = asked.all();
+        if let Some(guest) = self.guest.clone().filter(|g| !players.contains(g)) {
+            players.push(guest);
+        }
+        let plays = &self.table.rows.plays;
+        let loose = names
+            .iter()
+            .filter(|n| !plays.iter().any(|r| r.path.as_ref() == Some(*n)));
+        players.extend(loose.map(|n| Player {
+            who: Who::Nobody(n.clone()),
+            kind: Kind::Blow,
+        }));
+        self.moves = players.iter().map(|p| asked.played(p)).collect();
+    }
+
+    /// The place of a player among what the weapon does.
+    pub(super) fn place_of(&self, player: &Player) -> Option<usize> {
+        self.moves.iter().position(|m| m.player == *player)
+    }
+
     /// What is set from here on; a blow is looked at where it lands.
     pub fn set_what(&mut self, what: What) {
         let what = match what {
             What::Blow(i) if i >= self.moves.len() => What::Carry,
+            // (A guard that plays a movement: the numbers of the hold's own are not played.)
+            What::Guard => {
+                let led = |m: &Move| m.player == self.plain(Kind::Guard) && m.path.is_some();
+                self.moves
+                    .iter()
+                    .position(led)
+                    .map_or(What::Guard, What::Blow)
+            }
             what => what,
         };
         self.what = what;
@@ -448,14 +592,22 @@ impl Desk {
             let lands = self.keys().iter().position(|k| (k.t - 1.0).abs() < NEAR);
             self.pick(lands.unwrap_or(0));
         }
-        self.marks.stale();
+        self.stale();
     }
 
-    fn hold_row(&self) -> Option<&HoldRow> {
+    /// The hold's own plain blow, cast or guard.
+    pub(super) fn plain(&self, kind: Kind) -> Player {
+        Player {
+            who: Who::Hold(self.hold.clone()),
+            kind,
+        }
+    }
+
+    pub(super) fn hold_row(&self) -> Option<&HoldRow> {
         self.table.rows.holds.get(&self.hold)
     }
 
-    fn prop_row(&self) -> Option<&PropRow> {
+    pub(super) fn prop_row(&self) -> Option<&PropRow> {
         self.table.rows.props.get(&self.weapon)
     }
 
@@ -498,6 +650,8 @@ impl Desk {
                 }
             }
             What::Carry | What::Guard => &Param::STANCE,
+            // (A recorded movement has no numbers here.)
+            What::Blow(_) if self.keys().is_empty() => &[],
             What::Blow(_) => &Param::KEY,
         }
     }
@@ -524,12 +678,12 @@ impl Desk {
     pub fn next_body(&mut self, place: usize, by: i32) {
         let n = self.bodies.len() as i32;
         self.three[place] = (self.three[place] as i32 + by).rem_euclid(n) as usize;
-        self.marks.stale();
+        self.stale();
     }
 
     pub fn run(&mut self, running: bool) {
         (self.running, self.moved) = (running, false);
-        self.marks.stale();
+        self.stale();
     }
 
     /// The bodies as they are now.
@@ -541,13 +695,18 @@ impl Desk {
     /// Look on at where the weapon had to be moved out of a body, for `secs` seconds.
     pub fn look(&mut self, secs: f32) {
         let mut marks = std::mem::take(&mut self.marks);
-        let long = if self.strikes().is_some() {
-            PHASES
-        } else {
-            HELD
-        };
+        let long = if self.clip().is_some() { PHASES } else { HELD };
         marks.look(&self.scene(false), self.shown(), long, secs);
         self.marks = marks;
+        if self.marks.settled() {
+            self.look_through(secs);
+        }
+    }
+
+    /// Something changed: the bodies are to be looked at again.
+    fn stale(&mut self) {
+        self.marks.stale();
+        self.scan.stale();
     }
 }
 
@@ -558,16 +717,21 @@ impl Desk {
         self.strikes().map_or((HELD, HELD), |m| (m.end, m.stop))
     }
 
-    fn clip(&self) -> Option<(&Move, &gm_model::clips::Clip)> {
+    /// What is played and the recorded movement whose marks are its moments: none of a
+    /// carry, nor of what has no recorded movement under it.
+    pub(super) fn clip(&self) -> Option<(&Move, &gm_model::clips::Clip)> {
         let m = self.strikes()?;
-        let motion = Motion {
-            clips: Some(&self.set),
-            hold: self.set.hold_of(&self.arms.right),
-            act: m.ability.is_some().then_some(m.act),
-            ability: m.ability.as_deref(),
-            ..Motion::NONE
-        };
-        Some((m, m.clip(&self.set, &motion)?))
+        Some((m, self.set.clips.get(m.clip?)?))
+    }
+
+    /// Whether a recorded movement of the set is the one of this key.
+    pub fn is_clip(&self, i: usize, key: &str) -> bool {
+        self.set.clips.get(i).is_some_and(|c| c.key == key)
+    }
+
+    /// Whether the time line counts moments.
+    pub fn counts(&self) -> bool {
+        self.clip().is_some()
     }
 
     /// Where the cursor stands, as a share of the time line: a blow's is counted in its
@@ -613,7 +777,7 @@ impl Desk {
         (self.playing, self.after) = (false, 0.0);
         self.t = t.clamp(0.0, end);
         // A cursor on one of the path's moments shows that one's numbers.
-        if self.strikes().is_some() {
+        if !self.keys().is_empty() {
             let moment = self.moment();
             let on = self.keys().iter().position(|k| (k.t - moment).abs() < NEAR);
             self.key = on.unwrap_or(self.key);
@@ -633,7 +797,7 @@ impl Desk {
             true => keys.iter().position(|k| k.t > moment + NEAR),
             false => keys.iter().rposition(|k| k.t < moment - NEAR),
         };
-        match (self.strikes().is_some(), to) {
+        match (self.counts(), to) {
             (true, Some(i)) => self.pick(i),
             (true, None) => self.seek_moment(if by > 0 { PHASES } else { 0.0 }),
             _ => {}
@@ -686,32 +850,60 @@ impl Desk {
 impl Desk {
     fn nums(&self) -> Option<Nums> {
         let hold = self.hold_row()?;
-        let stance = match self.what {
+        Some(match self.what {
             What::Fist => return None,
-            What::Carry => hold.stance.as_ref()?,
-            What::Guard => hold.guard.as_ref()?,
+            What::Carry => Nums::of_stance(hold.stance.as_ref()?),
+            What::Guard => Nums::of_stance(hold.guard.as_ref()?),
+            What::Blow(_) => Nums::of_key(self.keys().get(self.key)?),
+        })
+    }
+
+    /// The numbers the file has for the row that is shown; of a movement, each moment's.
+    fn nums_saved(&self) -> Vec<Nums> {
+        let saved = &self.table.saved;
+        let hold = saved.holds.get(&self.hold);
+        let stance = match self.what {
+            What::Fist => None,
+            What::Carry => hold.and_then(|h| h.stance.as_ref()),
+            What::Guard => hold.and_then(|h| h.guard.as_ref()),
             What::Blow(_) => {
-                let k = self.keys().get(self.key)?;
-                return Some(Nums {
-                    at: k.at,
-                    to: k.to,
-                    edge: k.edge,
-                    turn: k.turn,
-                    lean: k.lean,
-                    slide: k.slide,
-                    t: k.t,
-                });
+                let row = self.strikes().and_then(|m| saved.blows.get(&m.name));
+                return row.map_or(Vec::new(), |b| b.keys.iter().map(Nums::of_key).collect());
             }
         };
-        Some(Nums {
-            at: stance.at,
-            to: stance.to,
-            edge: stance.edge,
-            turn: stance.turn,
-            lean: 0.0,
-            slide: 0.0,
-            t: 0.0,
+        stance.map(Nums::of_stance).into_iter().collect()
+    }
+
+    /// A number of a row as it is shown.
+    fn shown_of(&self, n: &Nums, param: Param) -> Option<f32> {
+        let a = self.angles(n);
+        Some(match param {
+            Param::When => n.t,
+            Param::Forward => n.at[0] * 100.0,
+            Param::Outward => n.at[1] * 100.0,
+            Param::Up => n.at[2] * 100.0,
+            Param::PointUp => a.up,
+            Param::PointOut => a.out,
+            Param::Edge => n.edge.map(|_| a.roll)?,
+            Param::Turn => n.turn,
+            Param::Lean => n.lean,
+            Param::Slide => n.slide * 100.0,
+            _ => return None,
         })
+    }
+
+    /// The row as the file has it, where every number is put back to what is written there
+    /// (as near as a field shows it): an angle goes to a vector and back a hair beside it.
+    fn put_back(&self, n: Nums) -> Nums {
+        let near = |param: Param, was: &Nums| {
+            let most = if param == Param::When { 4e-3 } else { 0.05 };
+            match (self.shown_of(was, param), self.shown_of(&n, param)) {
+                (Some(a), Some(b)) => (a - b).abs() < most,
+                (a, b) => a.is_none() && b.is_none(),
+            }
+        };
+        let same = |was: &Nums| self.params().iter().all(|p| near(*p, was));
+        self.nums_saved().into_iter().find(same).unwrap_or(n)
     }
 
     fn put(&mut self, n: Nums) {
@@ -768,21 +960,7 @@ impl Desk {
                 _ => hold.roll,
             });
         }
-        let n = self.nums()?;
-        let a = self.angles(&n);
-        Some(match param {
-            Param::When => n.t,
-            Param::Forward => n.at[0] * 100.0,
-            Param::Outward => n.at[1] * 100.0,
-            Param::Up => n.at[2] * 100.0,
-            Param::PointUp => a.up,
-            Param::PointOut => a.out,
-            Param::Edge => n.edge.map(|_| a.roll)?,
-            Param::Turn => n.turn,
-            Param::Lean => n.lean,
-            Param::Slide => n.slide * 100.0,
-            _ => return None,
-        })
+        self.shown_of(&self.nums()?, param)
     }
 
     /// A number set, within what the table allows; the bodies stand in the moment it is of.
@@ -796,8 +974,9 @@ impl Desk {
         self.remember(param);
         if param.is_the_fist_s() {
             self.set_fist(param, value);
+            self.fist_back(param);
             self.changed();
-            return;
+            return self.tell_refused();
         }
         let Some(mut n) = self.nums() else { return };
         let mut a = self.angles(&n);
@@ -822,9 +1001,9 @@ impl Desk {
         }
         a.of = (n.to, n.edge);
         self.angles = Some(a);
-        self.put(n);
+        self.put(self.put_back(n));
         self.changed();
-        if self.strikes().is_some() {
+        if !self.keys().is_empty() {
             self.pick(self.key);
         }
     }
@@ -856,6 +1035,40 @@ impl Desk {
             }
             Param::FistTurn => hold.turn = tidy(value),
             _ => hold.roll = tidy(value),
+        }
+    }
+
+    /// A number of the grip in the fist put back to what the file has is the file's again.
+    fn fist_back(&mut self, param: Param) {
+        let saved = &self.table.saved;
+        let was = (saved.holds.get(&self.hold), saved.props.get(&self.weapon));
+        let hold = self.table.rows.holds.get_mut(&self.hold);
+        let row = self.table.rows.props.get_mut(&self.weapon);
+        let ((Some(was_hold), Some(was)), Some(hold), Some(row)) = (was, hold, row) else {
+            return;
+        };
+        let near = |a: f32, b: f32| (a - b).abs() * CM < 0.05;
+        let off = |r: &PropRow| (along(r.palm), r.second.map_or(0.0, |s| s.pair().0));
+        let ((palm, second), (palm_was, second_was)) = (off(row), off(was));
+        match param {
+            Param::Along | Param::Second => {
+                if near(palm, palm_was) {
+                    row.palm = was.palm;
+                    if near(second, second_was) {
+                        row.second = was.second;
+                    }
+                }
+            }
+            Param::Round if (row.radius - was.radius).abs() * 2.0 * CM < 0.05 => {
+                row.radius = was.radius;
+            }
+            Param::FistTurn if (hold.turn - was_hold.turn).abs() < 0.05 => {
+                hold.turn = was_hold.turn;
+            }
+            Param::FistRoll if (hold.roll - was_hold.roll).abs() < 0.05 => {
+                hold.roll = was_hold.roll;
+            }
+            _ => {}
         }
     }
 
@@ -943,6 +1156,9 @@ impl Desk {
     /// Another number for the keys.
     pub fn next_param(&mut self, by: i32) {
         let all = self.params();
+        if all.is_empty() {
+            return;
+        }
         let at = all.iter().position(|p| *p == self.param).unwrap_or(0) as i32;
         self.param = all[(at + by).rem_euclid(all.len() as i32) as usize];
     }
@@ -959,7 +1175,7 @@ impl Desk {
         self.last = Some((param, self.what, self.key, self.now));
     }
 
-    fn keep(&mut self) {
+    pub(super) fn keep(&mut self) {
         self.redo.clear();
         if self.undo.len() >= UNDOS {
             self.undo.remove(0);
@@ -995,12 +1211,19 @@ impl Desk {
         }
     }
 
-    fn changed(&mut self) {
+    pub(super) fn changed(&mut self) {
         self.said = Default::default();
-        if let Err(e) = lay(&mut self.set, &self.table, &self.table.rows) {
-            self.said = (e, true);
-        }
-        self.marks.stale();
+        self.lay_now();
+        self.stale();
+    }
+
+    pub(super) fn lay_now(&mut self) {
+        lay(
+            &mut self.set,
+            &self.table,
+            &self.table.rows,
+            &self.abilities,
+        );
     }
 
     pub fn undoes(&self) -> (bool, bool) {
@@ -1017,17 +1240,31 @@ impl Desk {
             let words = ["Nothing to undo", "Nothing to do again"][usize::from(forward)];
             return self.say(words, false);
         };
-        let now = std::mem::replace(&mut self.table.rows, rows);
+        let was = std::mem::replace(&mut self.table.rows, rows);
+        let row = self.differs(&was);
         if forward {
-            self.undo.push(now);
+            self.undo.push(was);
         } else {
-            self.redo.push(now);
+            self.redo.push(was);
         }
         self.last = None;
         self.changed();
-        if self.strikes().is_some() {
-            self.pick(self.key.min(self.keys().len().saturating_sub(1)));
+        let player = self.player();
+        self.list();
+        // (What is on the screen stays there, unless what came back is another row's.)
+        if let What::Blow(_) = self.what {
+            let i = player.and_then(|p| self.place_of(&p));
+            self.what = What::Blow(i.unwrap_or(usize::MAX));
         }
+        if let Some(row) = &row {
+            self.show(row);
+        }
+        if !self.keys().is_empty() {
+            self.pick(self.key.min(self.keys().len() - 1));
+        }
+        let what = row.map_or(String::new(), |r| format!(": {}", self.words_of_row(&r)));
+        let done = if forward { "Done again" } else { "Undone" };
+        self.say(format!("{done}{what}"), false);
     }
 
     /// The edge set by hand from here on, where it was left to the wrist: from where it is
@@ -1060,6 +1297,16 @@ impl Desk {
         }
         (self.key, self.t, self.param) = (key, t, Param::Edge);
         self.changed();
+        if let What::Blow(_) = what {
+            let whose = super::panel::words_of(&self.shown()[1].key);
+            self.say(
+                format!(
+                    "The edge is taken as the {whose} has it, at every moment: the other two turn \
+                     to it"
+                ),
+                false,
+            );
+        }
     }
 
     /// The edge handed back to the wrist, at every moment of a blow: whether it was taken
@@ -1090,6 +1337,9 @@ impl Desk {
             return self.say(NO_BLOW, true);
         };
         let keys = self.keys();
+        if keys.is_empty() {
+            return self.say(NO_BLOW, true);
+        }
         let taken = keys.iter().any(|k| (k.t - moment).abs() < APART - 1e-4);
         if taken || !(APART..=PHASES - APART).contains(&moment) || keys.len() >= 32 {
             self.said = (
@@ -1100,7 +1350,7 @@ impl Desk {
         }
         let edged = keys.iter().any(|k| k.edge.is_some());
         let at = keys.partition_point(|k| k.t < moment);
-        let path = self.strikes().and_then(|m| self.set.blows.get(m.path));
+        let path = self.strikes().and_then(|m| self.set.blows.get(m.path?));
         let led = path
             .zip(self.set.grip_of(&self.arms.right))
             .and_then(|(path, grip)| {
@@ -1116,6 +1366,15 @@ impl Desk {
             return self.say("This blow has no way to put a moment into", true);
         };
         let unit = |v: Vec3| angles::kept(v.normalize_or(Vec3::X));
+        // A held pose that gets a second moment: the one it was held to is a moment too, and
+        // nothing moves for it.
+        let held = match keys {
+            [one] if one.t < HELD_TO && (moment - HELD_TO).abs() >= APART => Some(KeyRow {
+                t: HELD_TO,
+                ..one.clone()
+            }),
+            _ => None,
+        };
         let row = KeyRow {
             t: moment,
             at: angles::kept(led.stance.at),
@@ -1128,12 +1387,26 @@ impl Desk {
         self.keep();
         if let Some(blow) = self.table.rows.blows.get_mut(&name) {
             blow.keys.insert(at, row);
+            if let Some(held) = held.clone() {
+                let to = blow.keys.partition_point(|k| k.t < HELD_TO);
+                blow.keys.insert(to, held);
+            }
         }
         self.changed();
+        let at = self.keys().iter().position(|k| k.t == moment).unwrap_or(at);
         self.pick(at);
+        self.say(
+            match held {
+                Some(_) => "It was one pose, held to 2.00: that is a moment of its own now",
+                None => {
+                    "A moment put in: the weapon's way just before and after it may shift a little"
+                }
+            },
+            false,
+        );
     }
 
-    fn shoulder(&self) -> f32 {
+    pub(super) fn shoulder(&self) -> f32 {
         self.shown()[1].rig().shoulder()
     }
 
@@ -1142,8 +1415,8 @@ impl Desk {
         let Some(name) = self.strikes().map(|m| m.name.clone()) else {
             return self.say(NO_BLOW, true);
         };
-        if self.keys().len() <= 2 {
-            self.said = ("A blow keeps two moments at the least".into(), true);
+        if self.keys().len() <= 1 {
+            self.said = ("A movement keeps one moment at the least".into(), true);
             return;
         }
         self.keep();
@@ -1156,15 +1429,23 @@ impl Desk {
     }
 
     pub fn save(&mut self) {
+        let rows = self.changes();
         let saved = self.table.save();
-        if let Ok((_, Saved::There | Saved::Anew | Saved::Beside)) = saved {
-            self.saved.grips = self.set.grips.clone();
-            self.saved.blows = self.set.blows.clone();
-        }
-        let path = self.table.path.display();
-        self.said = match saved {
+        // (Some of it may be in a file though not all of it is.)
+        lay(
+            &mut self.saved,
+            &self.table,
+            &self.table.saved,
+            &self.abilities,
+        );
+        let ok = saved.is_ok();
+        self.look_through(1.0);
+        let through = self.words_through();
+        let path = self.table.path().display();
+        let who = self.table.anims_path().display();
+        let mut said = match saved {
             Ok((_, Saved::Nothing)) => ("Nothing to save".into(), false),
-            Ok((rows, Saved::There)) => (format!("Saved {} in {path}", rows.join(", ")), false),
+            Ok((_, Saved::There)) => (format!("Saved {rows} in {path}"), false),
             Ok((_, Saved::Anew)) => {
                 let words = format!("Saved. The table was gone: it is written anew, whole, {path}");
                 (words, false)
@@ -1172,12 +1453,24 @@ impl Desk {
             Ok((_, Saved::Beside)) => {
                 let words = format!(
                     "Saved beside it: somebody else changed the table meanwhile and theirs is left. \
-                     Yours goes on in {path}"
+                     Yours goes on in {path} and {who}"
                 );
                 (words, true)
             }
             Err(e) => (format!("Not saved: {e}"), true),
         };
+        if let (true, Some(first)) = (ok, self.refused_now().first()) {
+            said = (
+                format!("Saved, but the game cannot be built with it: {first}"),
+                true,
+            );
+        } else if let (true, Some(words)) = (ok && !said.1, through) {
+            said = (
+                format!("Saved, but the game's build may refuse it. {words}"),
+                true,
+            );
+        }
+        self.said = said;
         if self.said.1 {
             log::error!("{}", self.said.0);
         } else {

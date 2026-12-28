@@ -1,5 +1,6 @@
-//! The grips' table as the bench holds it: read with the holds of `anims.toml`, changed in
-//! memory, and saved ([`super::write`] makes the text). What is saved is read back before it
+//! The two tables as the bench holds them: the grips' (how everything is held, and the
+//! movements) and `anims.toml` (who plays which, and the holds), changed in memory, and saved
+//! ([`super::write`], [`super::plays`] make the texts). What is saved is read back before it
 //! takes the old file's place, and nothing that somebody else wrote is written over.
 
 use std::collections::BTreeMap;
@@ -10,15 +11,20 @@ use gm_content::grips::{
     BackRow, BlowRow, Grips, HoldRow, KeyRow, KickRow, Laid, PropRow, Reach, SecondRow, StanceRow,
 };
 
+use gm_content::plays::{Names, PlayRow, Resolved};
+
+use super::plays::{self, Player};
 use super::toml::{self, Item, Section};
 use super::write::written;
 
-/// What the bench changes: the holds' rows, the weapons' own and the blows' paths.
+/// What the bench changes: the holds' rows, the weapons' own, the blows' paths, and who plays
+/// what (`anims.toml`'s rows, in the bench's order).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Rows {
     pub holds: BTreeMap<String, HoldRow>,
     pub props: BTreeMap<String, PropRow>,
     pub blows: BTreeMap<String, BlowRow>,
+    pub plays: Vec<PlayRow>,
 }
 
 /// The names of the rows of `now` that are not the same in `was`, and of those it lost.
@@ -35,36 +41,97 @@ fn apart<R: PartialEq>(
 }
 
 impl Rows {
-    fn of(grips: &Grips) -> Rows {
+    fn of(grips: &Grips, plays: Vec<PlayRow>) -> Rows {
         Rows {
             holds: grips.holds.clone(),
             props: grips.props.clone(),
             blows: grips.blows.clone(),
+            plays,
         }
     }
 
-    /// The names of the rows that differ from those of `was`.
-    pub fn apart(&self, was: &Rows) -> Vec<String> {
+    /// The names of the grips' rows that differ from those of `was`.
+    fn held_apart(&self, was: &Rows) -> Vec<String> {
         let mut out = apart("hold", &was.holds, &self.holds);
         out.extend(apart("weapon", &was.props, &self.props));
-        out.extend(apart("blow", &was.blows, &self.blows));
+        out.extend(apart("movement", &was.blows, &self.blows));
+        out
+    }
+
+    /// The names of all the rows that differ from those of `was`.
+    pub fn apart(&self, was: &Rows) -> Vec<String> {
+        let mut out = self.held_apart(was);
+        let gone = was.plays.iter().filter(|r| !self.plays.contains(r));
+        let new = self.plays.iter().filter(|r| !was.plays.contains(r));
+        for name in gone.chain(new).map(Player::key) {
+            if !out.contains(&name) {
+                out.push(name);
+            }
+        }
+        // (The same rows in another order among themselves.)
+        if out.is_empty() && self.plays != was.plays {
+            out.push("who plays what".into());
+        }
         out
     }
 }
 
+/// A file as it is written, and as the bench last read or wrote it.
+#[derive(Clone, Debug, Default)]
+struct Text {
+    path: PathBuf,
+    /// None: it is not there yet (and is written once something of it is changed).
+    file: Option<String>,
+    /// What the changes are written into: the file's, and what it lacked.
+    base: String,
+}
+
+/// What stands where a file is to be written.
+#[derive(Clone, Copy, PartialEq)]
+enum There {
+    AsItWas,
+    Gone,
+    Another,
+}
+
+impl Text {
+    fn there(&self) -> There {
+        let bytes = std::fs::read(end_of_links(&self.path));
+        match (bytes, &self.file) {
+            (Ok(bytes), Some(file)) if bytes == file.as_bytes() => There::AsItWas,
+            (Ok(_), _) => There::Another,
+            (Err(e), file) if e.kind() == ErrorKind::NotFound => match file {
+                Some(_) => There::Gone,
+                None => There::AsItWas,
+            },
+            (Err(_), _) => There::Another,
+        }
+    }
+
+    fn put(&mut self, text: String) -> Result<(), String> {
+        let to = end_of_links(&self.path);
+        put(&to, &text).map_err(|e| format!("{}: {e}", to.display()))?;
+        self.file = Some(text.clone());
+        self.base = text;
+        Ok(())
+    }
+}
+
 pub struct Table {
-    /// Where it is saved.
-    pub path: PathBuf,
-    /// The file as the bench last read or wrote it.
-    text: String,
-    /// The rows as the file has them.
+    /// The grips' table, and that of who plays what.
+    grips: Text,
+    anims: Text,
+    /// The rows as the files have them.
     pub saved: Rows,
     /// The rows as they are now.
     pub rows: Rows,
+    /// The rows of who plays what as the game has them (the content's own), and its movements.
+    pub game: Vec<PlayRow>,
+    pub theirs: Vec<String>,
     /// Which prop is of which hold.
     of: BTreeMap<String, Vec<String>>,
-    /// The blows of the file that named their edge at some moments only, which nothing
-    /// reads: their rows here leave it to the wrist.
+    /// What of the files could not be read as it stands, and what was done about it, a
+    /// sentence each.
     pub mended: Vec<String>,
 }
 
@@ -95,39 +162,152 @@ fn half_edged(row: &BlowRow) -> bool {
     edged != 0 && edged != row.keys.len()
 }
 
-impl Table {
-    /// The table at `path`, with the holds of the `anims.toml` beside it, or of `content`
-    /// where there is none beside it.
-    pub fn open(path: &Path, content: &Path) -> Result<Table, String> {
-        // (Whole: it is found again when the directory the bench was started in is gone.)
-        let path = std::path::absolute(path).unwrap_or(path.to_path_buf());
-        let text = read_file(&path)?;
-        let beside = path.with_file_name("anims.toml");
-        let anims = match beside.is_file() {
-            true => read_file(&beside)?,
-            false => read_file(&content.join("anims.toml"))?,
+/// The table of who plays what that goes with a table of grips: the one beside it, by its
+/// name (`my-grips.toml`, `my-anims.toml`).
+pub fn anims_of(grips: &Path) -> PathBuf {
+    let name = grips.file_name().unwrap_or_default().to_string_lossy();
+    match name.contains("grips") {
+        true => grips.with_file_name(name.replace("grips", "anims")),
+        false => grips.with_file_name(format!("anims-{name}")),
+    }
+}
+
+/// The sections of the game's own table that `text` lacks of what its holds name and of the
+/// movements that `plays` name, as they are written there; and their names.
+fn lacking(
+    text: &str,
+    own: &str,
+    of: &BTreeMap<String, Vec<String>>,
+    plays: &[PlayRow],
+) -> Result<(String, Vec<String>), String> {
+    let has = toml::read(text)?;
+    let Ok(theirs) = toml::read(own) else {
+        return Ok((String::new(), Vec::new()));
+    };
+    let (mut out, mut names) = (String::new(), Vec::new());
+    for s in theirs
+        .iter()
+        .filter(|s| !has.iter().any(|h| h.path == s.path))
+    {
+        let [kind, name] = s.path.as_slice() else {
+            continue;
         };
-        let bad = |e: String| format!("{}: {e}", path.display());
-        let mut grips = grips(&text, &anims).map_err(bad)?;
-        let saved = Rows::of(&grips);
-        // (The bench wrote such a table until 2026-12-28; whoever has one is not shut out.)
-        let mut mended = Vec::new();
-        for (name, row) in grips.blows.iter_mut().filter(|(_, row)| half_edged(row)) {
-            row.keys.iter_mut().for_each(|k| k.edge = None);
-            mended.push(name.clone());
+        let wanted = match kind.as_str() {
+            "hold" => of.contains_key(name),
+            "prop" => of.values().flatten().any(|p| p == name),
+            "blow" => plays.iter().any(|r| r.path.as_ref() == Some(name)),
+            _ => false,
+        };
+        if wanted {
+            out += &format!("\n{}", &own[s.head..s.end(own)]);
+            names.push(format!("{kind} {name}").replace("prop ", "weapon "));
         }
+    }
+    Ok((out, names))
+}
+
+impl Table {
+    /// The table at `path` with the one of who plays what: the one named, or the one beside
+    /// it, or the game's own where there is none yet. `content`: the game's own tables.
+    pub fn open(path: &Path, anims: Option<&Path>, content: &Path) -> Result<Table, String> {
+        // (Whole: it is found again when the directory the bench was started in is gone.)
+        let whole = |p: &Path| std::path::absolute(p).unwrap_or(p.to_path_buf());
+        let path = whole(path);
+        let anims = anims.map_or_else(|| anims_of(&path), whole);
+        let text = read_file(&path)?;
+        let own = read_file(&content.join(gm_content::plays::FILE))?;
+        let file = match anims.is_file() {
+            true => Some(read_file(&anims)?),
+            false => None,
+        };
+        let who = file.clone().unwrap_or_else(|| own.clone());
+        let bad = |e: String| format!("{}: {e}", path.display());
+        let bad_who = |e: String| format!("{}: {e}", anims.display());
+        let sections = toml::read(&who).map_err(bad_who)?;
+        let of = holds_of(&sections);
+        let plays = plays::rows(&sections).map_err(bad_who)?;
+        let game = plays::rows(&toml::read(&own)?)?;
+        let theirs = read_file(&content.join(gm_content::grips::FILE)).unwrap_or_default();
+        let (more, added) = lacking(&text, &theirs, &of, &plays).map_err(bad)?;
+        let line = if more.is_empty() || text.ends_with('\n') {
+            ""
+        } else {
+            "\n"
+        };
+        let base = format!("{text}{line}{more}");
+        let mut grips = grips(&base, of).map_err(bad)?;
+        let mut table = Table {
+            saved: Rows::of(&grips, plays.clone()),
+            rows: Rows::default(),
+            game,
+            theirs: rows_of(&theirs).map_or(Vec::new(), |r| r.blows.into_keys().collect()),
+            of: BTreeMap::new(),
+            mended: Vec::new(),
+            grips: Text {
+                path: path.clone(),
+                file: Some(text),
+                base,
+            },
+            anims: Text {
+                path: anims,
+                file,
+                base: who,
+            },
+        };
+        let plays = table.mend(&mut grips, plays, &added);
         let problems = grips.problems();
         if !problems.is_empty() {
             return Err(bad(problems.join("; ")));
         }
-        Ok(Table {
-            text,
-            saved,
-            rows: Rows::of(&grips),
-            of: grips.of,
-            mended,
-            path,
-        })
+        table.rows = Rows::of(&grips, plays);
+        table.of = grips.of;
+        Ok(table)
+    }
+
+    /// What of the files nothing can read, put right in the rows and said; what they lacked is
+    /// said too.
+    fn mend(&mut self, grips: &mut Grips, plays: Vec<PlayRow>, added: &[String]) -> Vec<PlayRow> {
+        if !added.is_empty() {
+            self.mended.push(format!(
+                "This table had no row yet for {}: the game's own is taken",
+                added.join(", ")
+            ));
+        }
+        // (The bench wrote such a table until 2026-12-28; whoever has one is not shut out.)
+        for (name, row) in grips.blows.iter_mut().filter(|(_, row)| half_edged(row)) {
+            row.keys.iter_mut().for_each(|k| k.edge = None);
+            self.mended.push(format!(
+                "{name}: the edge was set at some moments only, which the game cannot read. \
+                 It is left to the wrist again"
+            ));
+        }
+        let mut plays = plays;
+        for row in &mut plays {
+            if let Some(path) = row.path.take_if(|p| !grips.blows.contains_key(p)) {
+                self.mended.push(format!(
+                    "{}: its movement {path} is not in the grips' table; it plays the recorded \
+                     one",
+                    Player::key(row)
+                ));
+            }
+        }
+        plays
+    }
+
+    /// Where it is saved.
+    pub fn path(&self) -> &Path {
+        &self.grips.path
+    }
+
+    pub fn anims_path(&self) -> &Path {
+        &self.anims.path
+    }
+
+    /// Whether the table that is set is the game's own of this machine.
+    pub fn is_the_game_s(&self, content: &Path) -> bool {
+        let there = |p: &Path| std::fs::canonicalize(p).ok();
+        let own = there(&content.join(gm_content::grips::FILE));
+        own.is_some() && there(&self.grips.path) == own
     }
 
     /// The whole table with these rows in it.
@@ -154,51 +334,138 @@ impl Table {
         self.rows.apart(&self.saved)
     }
 
-    /// A text that is about to take the file's place, read back: refused where its rows are
-    /// not the bench's, or are none that gm-content takes. Whatever the writer does wrong,
-    /// the old file stays and the bench says so.
+    /// The rows of who plays what as a set has them, by gm-content's own rules; and what is
+    /// wrong with those it has not.
+    pub fn resolved(
+        &self,
+        rows: &Rows,
+        clips: &[&str],
+        abilities: &[&str],
+    ) -> (Resolved, Vec<String>) {
+        let holds: Vec<String> = self.of.keys().cloned().collect();
+        let paths: Vec<String> = rows.blows.keys().cloned().collect();
+        // (A look is only its key here: the bodies of the bench wear none.)
+        let models: Vec<&str> = rows
+            .plays
+            .iter()
+            .filter_map(|r| r.model.as_deref())
+            .collect();
+        let names = Names {
+            clips,
+            holds: &holds,
+            paths: &paths,
+            abilities,
+            models: &models,
+        };
+        let (mut out, mut wrong) = (Resolved::default(), Vec::new());
+        for row in &rows.plays {
+            if let Err(why) = out.add(row, &names) {
+                wrong.push(format!("{}: {why}", Player::key(row)));
+            }
+        }
+        (out, wrong)
+    }
+
+    /// A text of the grips that is about to take the file's place, read back: refused where its
+    /// rows are not the bench's, or are none that gm-content takes. Whatever the writer does
+    /// wrong, the old file stays and the bench says so.
     pub fn check(&self, text: &str) -> Result<(), String> {
-        let back = rows_of(text).map_err(|e| {
+        let mut back = rows_of(text).map_err(|e| {
             let rows = self.changes().join(", ");
             format!("{rows} cannot be written into this file ({e}); the file is as it was")
         })?;
-        let wrong = back.apart(&self.rows);
-        if !wrong.is_empty() {
-            let rows = wrong.join(", ");
-            return Err(format!(
-                "{rows} would not be in the file as it is here; the file is as it was"
-            ));
-        }
+        back.plays.clone_from(&self.rows.plays);
+        refused(&back.held_apart(&self.rows))?;
         match self.with(&back).problems().into_iter().next() {
             Some(first) => Err(first),
             None => Ok(()),
         }
     }
 
-    /// The changed rows written into the file; which, and where. Never over what somebody
-    /// else wrote there meanwhile, and never a text that does not read back as it is here.
+    /// The same of a text of who plays what: its rows are the bench's, everything else of it is
+    /// what it was, and every movement it names is there.
+    pub fn check_who(&self, text: &str) -> Result<(), String> {
+        let read = |text: &str| -> Result<(Vec<PlayRow>, Vec<String>), String> {
+            let sections = toml::read(text)?;
+            let others = plays::others(text, &sections);
+            let others = others.into_iter().map(str::to_string).collect();
+            Ok((plays::rows(&sections)?, others))
+        };
+        let (rows, others) = read(text)
+            .map_err(|e| format!("who plays what cannot be written into this file ({e})"))?;
+        let back = Rows {
+            plays: rows,
+            ..self.rows.clone()
+        };
+        refused(&back.apart(&self.rows))?;
+        if others != read(&self.anims.base)?.1 {
+            return Err(
+                "more of the file than who plays what would change; it is as it was".into(),
+            );
+        }
+        let lost = |r: &&PlayRow| {
+            let path = r.path.as_ref();
+            path.is_some_and(|p| !self.rows.blows.contains_key(p))
+        };
+        match back.plays.iter().find(lost) {
+            Some(row) => Err(format!("{}: its movement is gone", Player::key(row))),
+            None => Ok(()),
+        }
+    }
+
+    /// The changed rows written into the files; which, and where. Never over what somebody
+    /// else wrote there meanwhile, and never a text that does not read back as it is here. The
+    /// two files are one table: where either was changed by somebody else, both go beside.
     pub fn save(&mut self) -> Result<(Vec<String>, Saved), String> {
         let changes = self.changes();
-        let file = end_of_links(&self.path);
-        let there = std::fs::read(&file);
-        let gone = (there.as_ref()).is_err_and(|e| e.kind() == ErrorKind::NotFound);
+        let there = (self.grips.there(), self.anims.there());
+        let gone = [there.0, there.1].contains(&There::Gone);
+        // (Rows the file had none of are written with whatever is.)
+        let lacked = self.grips.file.as_ref() != Some(&self.grips.base);
         if changes.is_empty() && !gone {
             return Ok((changes, Saved::Nothing));
         }
-        let text = written(&self.text, &self.saved, &self.rows)?;
+        let text = written(&self.grips.base, &self.saved, &self.rows)?;
         self.check(&text)?;
-        let (to, saved) = match there {
-            _ if gone => (file, Saved::Anew),
-            Ok(bytes) if bytes == self.text.as_bytes() => (file, Saved::There),
-            _ => (free_name(&self.path), Saved::Beside),
-        };
-        put(&to, &text).map_err(|e| format!("{}: {e}", to.display()))?;
-        if saved == Saved::Beside {
-            self.path = to;
+        let who = plays::written(&self.anims.base, &self.rows.plays)?;
+        self.check_who(&who)?;
+        let beside = [there.0, there.1].contains(&There::Another);
+        if beside {
+            self.grips.path = free_name(&self.grips.path);
+            self.anims.path = anims_of(&self.grips.path);
         }
-        self.text = text;
-        self.saved = self.rows.clone();
+        // (The movements first: a table of who plays what never names one that is not there.)
+        let held = !self.rows.held_apart(&self.saved).is_empty();
+        if beside || held || lacked || there.0 == There::Gone {
+            self.grips.put(text)?;
+            let plays = std::mem::take(&mut self.saved.plays);
+            self.saved = Rows {
+                plays,
+                ..self.rows.clone()
+            };
+        }
+        if beside || self.rows.plays != self.saved.plays || there.1 == There::Gone {
+            let put = self.anims.put(who);
+            put.map_err(|e| format!("who plays what ({e}); the movements themselves are saved"))?;
+            self.saved.plays.clone_from(&self.rows.plays);
+        }
+        let saved = match (beside, gone) {
+            (true, _) => Saved::Beside,
+            (_, true) => Saved::Anew,
+            _ => Saved::There,
+        };
         Ok((changes, saved))
+    }
+}
+
+/// The rows a text would have otherwise than they are here.
+fn refused(wrong: &[String]) -> Result<(), String> {
+    match wrong {
+        [] => Ok(()),
+        rows => Err(format!(
+            "{} would not be in the file as it is here; the file is as it was",
+            rows.join(", ")
+        )),
     }
 }
 
@@ -219,7 +486,9 @@ fn end_of_links(path: &Path) -> PathBuf {
 fn free_name(path: &Path) -> PathBuf {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let name = |n: u32| path.with_file_name(format!("{stem}.mine-{n}.toml"));
-    let free = (1..).map(name).find(|p| !p.exists());
+    let free = (1..)
+        .map(name)
+        .find(|p| !p.exists() && !anims_of(p).exists());
     free.unwrap_or_else(|| name(0))
 }
 
@@ -269,22 +538,24 @@ fn rows_of(text: &str) -> Result<Rows, String> {
     Ok(out)
 }
 
-/// The whole table: its rows, with the holds of an `anims.toml`.
-pub fn grips(text: &str, anims: &str) -> Result<Grips, String> {
+/// The holds of an `anims.toml`, and the props of each.
+fn holds_of(sections: &[Section]) -> BTreeMap<String, Vec<String>> {
+    let all = sections.iter().filter(|s| s.path == ["holds"]);
+    let holds = all.flat_map(|s| &s.entries);
+    holds
+        .map(|(hold, props)| (hold.clone(), props.texts()))
+        .collect()
+}
+
+/// The grips' whole table: its rows, with the holds.
+fn grips(text: &str, of: BTreeMap<String, Vec<String>>) -> Result<Grips, String> {
     let rows = rows_of(text)?;
-    let mut out = Grips {
+    Ok(Grips {
         holds: rows.holds,
         props: rows.props,
         blows: rows.blows,
-        ..Grips::default()
-    };
-    let anims = toml::read(anims).map_err(|e| format!("anims.toml: {e}"))?;
-    for s in anims.iter().filter(|s| s.path == ["holds"]) {
-        for (hold, props) in &s.entries {
-            out.of.insert(hold.clone(), props.texts());
-        }
-    }
-    Ok(out)
+        of,
+    })
 }
 
 fn number(of: Option<&Item>) -> f32 {

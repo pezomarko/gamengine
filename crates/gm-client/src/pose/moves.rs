@@ -1,14 +1,16 @@
-//! What a weapon does that the bench can set: which blows of the table it strikes, by the
-//! content's own words (the abilities that name it, the rows of the clips that name a
-//! path), and how long each part of them lasts in the game.
+//! What a weapon does: which abilities are acted with it and what they and the hold's plain
+//! blow, cast and guard play, by the content's own words and the game's own choice
+//! (`gm_model::anim::row_of`), and how long each part of it lasts in the game.
 
 use std::path::Path;
 
 use gm_core::sim::anim;
 use gm_core::tick::TickRate;
-use gm_model::anim::{Act, Motion, clip_seconds, phase, row_of};
+use gm_model::anim::{Act, HOLD_RATE, Motion, clip_seconds, phase, row_of};
 use gm_model::blow::PHASES;
-use gm_model::clips::{Clip, ClipSet, NONE, hold};
+use gm_model::clips::{Clip, ClipSet, Play, hold};
+
+use super::plays::{Kind, Player, Who, nobody};
 
 use super::toml::{self, Item, Section};
 
@@ -16,10 +18,17 @@ use super::toml::{self, Item, Section};
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ability {
     pub key: String,
+    /// What the game calls it.
+    pub name: String,
     /// The weapon it is the blow of.
     pub own: Option<String>,
-    /// The props it is acted with: that one, and those it is the second move of.
+    /// The props it is acted with: that one, and those it is the second move, the spell or
+    /// the essence of. None: whatever is held.
     pub with: Vec<String>,
+    /// Nobody has it any more; a creature's alone; what the off hand or a parry does.
+    pub retired: bool,
+    pub creature: bool,
+    pub guards: bool,
     pub act: Act,
     /// A blow (its three parts); else a cast, over so many seconds after its start.
     pub melee: bool,
@@ -50,15 +59,18 @@ pub fn abilities(text: &str) -> Result<Vec<Ability>, String> {
 
 fn ability(s: &Section) -> Ability {
     let own = s.get("prop").and_then(Item::text).map(str::to_string);
-    let second = s.get("secondary_of").map(Item::texts).unwrap_or_default();
-    let retired = s.get("retired").is_some_and(Item::yes);
+    let of = |key: &str| s.get(key).map(Item::texts).unwrap_or_default();
+    let word = |key: &str| s.get(key).and_then(Item::text).unwrap_or("").to_string();
+    let others = ["secondary_of", "spell_of", "essence_of"].map(of).concat();
+    let yes = |key: &str| s.get(key).is_some_and(Item::yes);
     Ability {
-        key: s.get("key").and_then(Item::text).unwrap_or("").to_string(),
+        key: word("key"),
+        name: word("name"),
         own: own.clone(),
-        with: match retired {
-            true => Vec::new(),
-            false => own.into_iter().chain(second).collect(),
-        },
+        with: own.into_iter().chain(others).collect(),
+        retired: yes("retired"),
+        creature: yes("creature"),
+        guards: word("slot") == "guard",
         ..Ability::default()
     }
 }
@@ -93,16 +105,32 @@ pub fn read(content: &Path) -> Result<Vec<Ability>, String> {
     abilities(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// A blow of the table as one weapon strikes it.
+impl Ability {
+    pub fn kind(&self) -> Kind {
+        if self.melee { Kind::Blow } else { Kind::Cast }
+    }
+
+    pub fn is_of(&self, weapon: &str) -> bool {
+        !self.retired && !self.guards && self.with.iter().any(|w| w == weapon)
+    }
+}
+
+/// What a weapon does as one player of it plays it: a movement of the table or a recorded one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Move {
-    /// The path, by its place among the set's, and its name in the table.
-    pub path: usize,
+    pub player: Player,
+    /// The movement, by its place among the set's, and its name in the table; none and
+    /// nothing: a recorded one.
+    pub path: Option<usize>,
     pub name: String,
-    /// The ability that strikes it; none: the hold's own row, at its clip's own times.
+    /// The recorded movement under it, that gives the legs and the times, by its place among
+    /// the set's; none: the body's own pose (a guard without a row).
+    pub clip: Option<usize>,
+    /// The one that gives the hips and the legs instead.
+    pub legs: Option<usize>,
+    /// The ability the set is asked by (one of nobody's for a movement nobody plays).
     pub ability: Option<String>,
     pub act: Act,
-    pub melee: bool,
     /// Seconds from its start: where the clip is on the path's last moment, and where the
     /// game leaves it (a cast ends as it lands).
     pub end: f32,
@@ -117,22 +145,35 @@ impl Move {
     /// What the body is doing `t` seconds after the start, and since when.
     pub fn state(&self, t: f32) -> (u8, f32) {
         let a = self.act;
-        match (self.melee, t) {
-            (false, _) => (anim::CAST, t),
-            (true, t) if t < a.windup => (anim::WINDUP, t),
-            (true, t) if t < a.windup + a.active => (anim::SWING, t - a.windup),
-            (true, t) => (anim::RECOVER, t - a.windup - a.active),
+        match (self.player.kind, t) {
+            (Kind::Cast, _) => (anim::CAST, t),
+            (Kind::Guard, _) => (anim::GUARD, t),
+            (Kind::Blow, t) if t < a.windup => (anim::WINDUP, t),
+            (Kind::Blow, t) if t < a.windup + a.active => (anim::SWING, t - a.windup),
+            (Kind::Blow, t) => (anim::RECOVER, t - a.windup - a.active),
         }
+    }
+
+    /// The times the game knows of it: a guard has none.
+    pub fn timed(&self) -> Option<Act> {
+        (self.player.kind != Kind::Guard).then_some(self.act)
     }
 
     /// The path's moment `t` seconds after the start, 0 to 3.
     pub fn moment(&self, clip: &Clip, t: f32) -> f32 {
         let (state, t) = self.state(t);
-        phase(clip, clip_seconds(clip, state, t, Some(self.act)))
+        phase(clip, clip_seconds(clip, state, t, self.timed()))
     }
 
     /// The second of a moment: the first at which it is reached.
     pub fn second(&self, clip: &Clip, moment: f32) -> f32 {
+        if self.player.kind == Kind::Guard {
+            // (It is raised, and then drifts between the moments 1 and 2 as long as it lasts.)
+            let up = clip.mark(clip.strike).unwrap_or(clip.seconds());
+            let to = clip.mark(clip.rest).unwrap_or(up).max(up);
+            let held = (moment.min(LAST_OF_A_GUARD) - 1.0).max(0.0);
+            return up * moment.clamp(0.0, 1.0) + (to - up) * held / HOLD_RATE;
+        }
         let (mut before, mut there) = (0.0, LONGEST);
         for _ in 0..HALVINGS {
             let middle = (before + there) * 0.5;
@@ -143,62 +184,120 @@ impl Move {
         }
         if moment <= 0.0 { 0.0 } else { there }
     }
-
-    pub fn clip<'a>(&self, set: &'a ClipSet, motion: &Motion<'_>) -> Option<&'a Clip> {
-        let state = if self.melee { anim::WINDUP } else { anim::CAST };
-        set.clip_of(row_of(set, state, motion)?)
-    }
 }
 
-/// The blows of the table `weapon` strikes, its own first: each path once.
-pub fn of(set: &ClipSet, names: &[String], abilities: &[Ability], weapon: &str) -> Vec<Move> {
-    let mut out: Vec<Move> = Vec::new();
-    let mine = (abilities.iter()).filter(|a| a.with.iter().any(|w| w == weapon));
-    let mut mine: Vec<&Ability> = mine.collect();
-    mine.sort_by_key(|a| a.own.as_deref() != Some(weapon));
-    let plain = Ability {
-        melee: true,
-        ..Ability::default()
-    };
-    // (The hold's own row for a weapon that has no blow of its own.)
-    let armed = (mine.iter()).any(|a| a.melee && a.own.as_deref() == Some(weapon));
-    for a in mine.into_iter().chain((!armed).then_some(&plain)) {
-        let own = !a.key.is_empty();
-        let motion = Motion {
-            clips: Some(set),
-            hold: set.hold_of(weapon),
-            off: hold::EMPTY,
-            act: own.then_some(a.act),
-            ability: own.then_some(a.key.as_str()),
+/// The moment a guard comes to and turns back from.
+pub const LAST_OF_A_GUARD: f32 = 2.0;
+
+/// What a weapon's players are found by.
+pub struct Asked<'a> {
+    pub set: &'a ClipSet,
+    /// The paths' names, by their place in the set.
+    pub names: &'a [String],
+    pub abilities: &'a [Ability],
+    pub weapon: &'a str,
+    pub hold: &'a str,
+    /// What the two hands hold (`gm_model::clips::hold`).
+    pub hands: (u8, u8),
+}
+
+impl Asked<'_> {
+    /// How the set is asked for what a player plays.
+    pub fn motion<'m>(&'m self, ability: Option<&'m str>, act: Option<Act>) -> Motion<'m> {
+        Motion {
+            clips: Some(self.set),
+            hold: self.hands.0,
+            off: self.hands.1,
+            act,
+            ability,
             ..Motion::NONE
-        };
-        let state = if a.melee { anim::WINDUP } else { anim::CAST };
-        let row = row_of(set, state, &motion);
-        let Some((row, name)) = row.and_then(|r| Some((r, names.get(r.path as usize)?))) else {
-            continue;
-        };
-        let known = out.iter().any(|m| m.path == row.path as usize);
-        let (Some(clip), false) = (set.clip_of(row), known) else {
-            continue;
-        };
-        let mut made = Move {
-            path: row.path as usize,
-            name: name.clone(),
-            ability: (row.ability != NONE || own).then(|| a.key.clone()),
-            act: if own { a.act } else { own_times(clip) },
-            melee: a.melee,
-            end: 0.0,
-            stop: 0.0,
-        };
-        made.end = made.second(clip, PHASES - 1e-3);
-        let lasts = match a.melee {
-            true => made.act.windup + made.act.active + made.act.recover,
-            false => a.lasts.max(made.act.windup) + TickRate::COMBAT.dt(),
-        };
-        made.stop = lasts.min(made.end);
-        out.push(made);
+        }
     }
-    out
+
+    pub fn known(&self, key: &str) -> Option<&Ability> {
+        self.abilities.iter().find(|a| a.key == key)
+    }
+
+    /// The row a player plays today.
+    pub fn row(&self, player: &Player) -> Option<&Play> {
+        let own = player.ability().and_then(|key| self.known(key));
+        let loose = match &player.who {
+            Who::Nobody(path) => Some(nobody(path)),
+            _ => None,
+        };
+        let key = own.map(|a| a.key.as_str()).or(loose.as_deref());
+        let act = own.filter(|a| !a.guards).map(|a| a.act);
+        row_of(self.set, player.kind.state(), &self.motion(key, act))
+    }
+
+    pub fn played(&self, player: &Player) -> Move {
+        let row = self.row(player);
+        let of = |i: Option<u16>| i.map(usize::from).filter(|i| *i < self.set.clips.len());
+        let clip = of(row.map(|r| r.clip));
+        let path = (row.map(|r| usize::from(r.path))).filter(|p| *p < self.set.blows.len());
+        let own = player.ability().and_then(|key| self.known(key));
+        let recorded = clip.map(|i| &self.set.clips[i]);
+        let mut made = Move {
+            path,
+            name: path.map_or(String::new(), |p| self.names[p].clone()),
+            clip,
+            legs: of(row.map(|r| r.legs)),
+            ability: match &player.who {
+                Who::Ability(key) => Some(key.clone()),
+                Who::Hold(_) => None,
+                Who::Nobody(path) => Some(nobody(path)),
+            },
+            act: own.map_or_else(|| recorded.map_or(Act::default(), own_times), |a| a.act),
+            player: player.clone(),
+            end: super::desk::HELD,
+            stop: super::desk::HELD,
+        };
+        let Some(clip) = recorded else { return made };
+        let act = made.act;
+        (made.end, made.stop) = match (player.kind, own) {
+            (Kind::Guard, _) => {
+                let up = made.second(clip, LAST_OF_A_GUARD);
+                (up, up)
+            }
+            (Kind::Blow, _) => {
+                let end = made.second(clip, PHASES - 1e-3);
+                (end, end.min(act.windup + act.active + act.recover))
+            }
+            (Kind::Cast, Some(a)) => {
+                let end = made.second(clip, PHASES - 1e-3);
+                let lasts = a.lasts.max(act.windup) + TickRate::COMBAT.dt();
+                (end, end.min(lasts))
+            }
+            (Kind::Cast, None) => {
+                let end = made.second(clip, PHASES - 1e-3);
+                (end, end)
+            }
+        };
+        made
+    }
+
+    /// Everything the weapon does: its own abilities first, then those it is the second move or
+    /// the spell of, then what its hold plays for the rest.
+    pub fn all(&self) -> Vec<Player> {
+        let of = |a: &&Ability| a.is_of(self.weapon);
+        let mut mine: Vec<&Ability> = self.abilities.iter().filter(of).collect();
+        mine.sort_by_key(|a| a.own.as_deref() != Some(self.weapon));
+        let abilities = mine.iter().map(|a| Player {
+            who: Who::Ability(a.key.clone()),
+            kind: a.kind(),
+        });
+        let plain = [Kind::Blow, Kind::Cast, Kind::Guard].map(|kind| Player {
+            who: Who::Hold(self.hold.to_string()),
+            kind,
+        });
+        // (No plain blow of what the left arm wears, nor of a hold that never strikes one.)
+        let worn = self.hands.1 != hold::EMPTY;
+        let strikes = |p: &Player| !worn && self.row(p).is_some();
+        let plain = plain
+            .into_iter()
+            .filter(|p| p.kind != Kind::Blow || strikes(p));
+        abilities.chain(plain).collect()
+    }
 }
 
 /// A clip's own times, by its marks.

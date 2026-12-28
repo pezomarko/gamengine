@@ -55,7 +55,28 @@ fn reach(r: Reach) -> String {
 }
 
 /// Places of the text and what is written over them.
-type Edits = Vec<(Range<usize>, String)>;
+pub type Edits = Vec<(Range<usize>, String)>;
+
+/// The text with these written over their places; of those at one place the first stands first.
+pub fn laid(text: &str, mut edits: Edits) -> String {
+    // From the end to the front, so that the places before stay where they are.
+    edits.sort_by_key(|(at, _)| (at.start, at.end));
+    let mut out = text.to_string();
+    for (at, with) in edits.into_iter().rev() {
+        out.replace_range(at, &with);
+    }
+    out
+}
+
+/// A section that is taken out, with the blank lines before it.
+pub fn whole(text: &str, s: &Section) -> Range<usize> {
+    let before = text[..s.head].trim_end_matches(['\r', '\n']).len();
+    let line = text[before..s.head]
+        .find('\n')
+        .map_or(before, |n| before + n + 1);
+    let from = if before == 0 { 0 } else { line };
+    from..s.end(text)
+}
 
 /// The text with the rows `now` where it had the rows `was`.
 pub fn written(text: &str, was: &Rows, now: &Rows) -> Result<String, String> {
@@ -76,21 +97,23 @@ pub fn written(text: &str, was: &Rows, now: &Rows) -> Result<String, String> {
                     prop_edits(text, s, a, b, &mut edits);
                 }
             }
-            "blow" => {
-                if let (Some(a), Some(b)) = (was.blows.get(name), now.blows.get(name)) {
+            "blow" => match (was.blows.get(name), now.blows.get(name)) {
+                (Some(a), Some(b)) if a.two == b.two => {
                     let keys = s.get("keys").ok_or("a blow without `keys`")?;
                     keys_edits(text, keys.list(), (&a.keys, &b.keys), &mut edits);
                 }
-            }
+                // (Another movement under the same name: its text anew.)
+                (Some(_), Some(b)) => {
+                    let row = format!("{}\n", blow_text(name, b).trim_end());
+                    edits.push((s.head..s.end(text), row));
+                }
+                (Some(_), None) => edits.push((whole(text, s), String::new())),
+                (None, _) => {}
+            },
             _ => {}
         }
     }
-    // From the end to the front, so that the places before stay where they are.
-    edits.sort_by_key(|(at, _)| (at.start, at.end));
-    let mut out = text.to_string();
-    for (at, with) in edits.into_iter().rev() {
-        out.replace_range(at, &with);
-    }
+    let mut out = laid(text, edits);
     // Rows the file has none of, behind the others.
     let new = |kind: &str, name: &str| !sections.iter().any(|s| s.path == [kind, name]);
     let props = (now.props.iter()).filter(|(name, _)| new("prop", name));
@@ -271,7 +294,17 @@ fn paired(was: &[KeyRow], now: &[KeyRow]) -> Vec<(Option<usize>, Option<usize>)>
 
 fn keys_edits(text: &str, items: &[Item], (was, now): (&[KeyRow], &[KeyRow]), edits: &mut Edits) {
     let pairs = paired(was, now);
+    // (All of them new, a movement made anew under its name: the first stands in for the list.)
     let first = pairs.iter().find_map(|(i, j)| i.filter(|_| j.is_some()));
+    if first.is_none() && !now.is_empty() && !was.is_empty() {
+        for item in &items[1..] {
+            edits.push((taken_out(text, item), String::new()));
+        }
+        let rows: Vec<String> = now.iter().map(key_text).collect();
+        let between = format!(",\n{}", indent(text, items[0].span.start));
+        edits.push((items[0].span.clone(), rows.join(&between)));
+        return;
+    }
     let mut last: Option<usize> = None;
     let mut added: Vec<(Option<usize>, Vec<String>)> = Vec::new();
     for (i, j) in pairs {

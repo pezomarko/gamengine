@@ -6,15 +6,16 @@
 
 use glam::{Mat4, Vec3};
 use gm_core::sim::anim;
-use gm_model::anim::{Animator, Held, Motion};
+use gm_model::anim::{Animator, Held, Motion, splice};
 use gm_model::blow::{self, PHASES};
-use gm_model::clips::{ClipSet, hold};
+use gm_model::clips::{ClipSet, NONE, hold};
 use gm_model::grip::{self, Grip, Hull, Rig};
 use gm_model::hand::{HAFT, HandShape, Hands, Solved, shaped_with};
 use gm_model::rig::bone;
 use gm_model::{BONES, Pose, skin_matrices};
 
 use super::moves::Move;
+use super::plays::Kind;
 use crate::characters::ModelInfo;
 
 /// A run, units a second, as the grip sheets have it.
@@ -32,8 +33,8 @@ pub const GRAZE: f32 = 0.5;
 pub struct Body {
     pub key: String,
     pub slot: usize,
-    pivots: [Vec3; BONES],
-    mask: u64,
+    pub(super) pivots: [Vec3; BONES],
+    pub(super) mask: u64,
     hull: Hull,
     hands: Option<Hands>,
     solved: std::cell::RefCell<Solved>,
@@ -68,6 +69,19 @@ impl Body {
 
     fn hips(&self) -> f32 {
         self.pivots[bone::HIPS].z
+    }
+
+    /// The length of its arm, shoulder to palm, units.
+    pub fn arm(&self) -> f32 {
+        self.pivots[bone::UPPER_ARM_R].y.abs() / self.rig().shoulder().max(1e-3)
+    }
+
+    /// How its trunk stands in a pose: turned to its left and leaned forward, degrees.
+    pub fn trunk(&self, pose: &Pose) -> (f32, f32) {
+        let ahead = skin_matrices(&self.pivots, self.mask, pose)[bone::CHEST];
+        let ahead = ahead.transform_vector3(Vec3::X);
+        let lean = (-ahead.z).atan2(ahead.truncate().length());
+        (ahead.y.atan2(ahead.x).to_degrees(), lean.to_degrees())
     }
 
     pub fn rig(&self) -> Rig<'_> {
@@ -116,6 +130,18 @@ pub struct Drawn {
     pub palm: Vec3,
     /// Where that weapon's edge points: forward, outward, up.
     pub edge: Vec3,
+    /// The second hand is on it.
+    pub second: bool,
+}
+
+impl Drawn {
+    /// Where the right hand's weapon points and its edge does: forward, outward, up; `left`:
+    /// it is the left hand's.
+    pub fn lies(&self, left: bool) -> (Vec3, Vec3) {
+        let out = Vec3::new(1.0, if left { 1.0 } else { -1.0 }, 1.0);
+        let along = |axis: Vec3| self.right.transform_vector3(axis).normalize_or(axis) * out;
+        (along(Vec3::X), along(Vec3::Y))
+    }
 }
 
 impl Scene<'_> {
@@ -137,7 +163,7 @@ impl Scene<'_> {
             clips: Some(self.set),
             hold: self.set.hold_of(&self.arms.right),
             off: (self.arms.off.as_deref()).map_or(hold::EMPTY, |k| self.set.hold_of(k)),
-            act: strikes.map(|m| m.act),
+            act: strikes.and_then(Move::timed),
             ability: strikes.and_then(|m| m.ability.as_deref()),
             look: None,
             rigid: false,
@@ -181,7 +207,7 @@ impl Scene<'_> {
             Doing::Holds(_) => run(stands, t, &quiet),
             Doing::Strikes(m) => {
                 let (now, into) = m.state(t);
-                if m.melee {
+                if m.player.kind == Kind::Blow {
                     let parts = [(anim::WINDUP, m.act.windup), (anim::SWING, m.act.active)];
                     for (state, whole) in parts.into_iter().take_while(|p| p.0 != now) {
                         run(state, whole, &motion);
@@ -233,7 +259,46 @@ impl Scene<'_> {
             pose,
             right,
             off,
+            second,
         }
+    }
+
+    /// The recorded movement under what is played, at a moment of it, on the legs it has.
+    fn under(&self, body: &Body, m: &Move, at: f32) -> Option<Pose> {
+        let clip = self.set.clips.get(m.clip?)?;
+        let pose = clip.sample(clip_at(clip, at), body.hips());
+        let Some(legs) = m.legs.and_then(|i| self.set.clips.get(i)) else {
+            return Some(pose);
+        };
+        let at = match legs.mark(legs.strike) {
+            Some(_) => clip_at(legs, at),
+            None => m.second(clip, at),
+        };
+        Some(splice(&pose, &legs.sample(at, body.hips())))
+    }
+
+    /// Whether the hold's stance is laid over a recorded movement: it is not the ability's own,
+    /// and the stance is held in its state (what is aimed, through the shot).
+    fn keeps_its_stance(&self, m: &Move, grip: &Grip) -> bool {
+        let state = m.player.kind.state();
+        let right = self.set.hold_of(&self.arms.right);
+        let row = self
+            .set
+            .play(state, right, m.ability.as_deref(), None, None);
+        let own = row.is_some_and(|r| r.ability != NONE);
+        grip.carried(state) && !own
+    }
+
+    /// A recorded movement at a moment as it is played once its fade is over; none where the
+    /// hold's stance is laid over it.
+    pub fn recorded(&self, body: &Body, m: &Move, at: f32) -> Option<Drawn> {
+        let grip = self.grips().0?;
+        if self.keeps_its_stance(m, grip) {
+            return None;
+        }
+        let mut pose = self.under(body, m, at)?;
+        blow::keep_clear(&mut pose, &body.rig(), grip, grip.hand(false), 1.0);
+        Some(self.drawn(body, pose, false))
     }
 
     /// How far the weapon must be moved out of this body's head or trunk, centimetres,
@@ -251,33 +316,59 @@ impl Scene<'_> {
         let mut pose = match self.doing {
             Doing::Holds(_) => self.pose(body, at, 0.0).pose,
             Doing::Strikes(m) => {
-                let motion = self.motion(body);
-                let path = self.set.blows.get(m.path);
-                let Some((clip, path)) = m.clip(self.set, &motion).zip(path) else {
+                let Some(mut pose) = self.under(body, m, at) else {
                     return 0.0;
                 };
-                let (both, home) = (grip.second.is_some(), grip.stance.as_ref());
-                let Some(led) = path.at(at, both, home, rig.shoulder()) else {
-                    return 0.0;
-                };
-                let mut pose = clip.sample(clip_at(clip, at), body.hips());
-                blow::stand(&mut pose, led.lean);
-                grip::carry_unkept(&mut pose, &rig, grip, &led.stance, left, led.slide);
+                match m.path.and_then(|p| self.set.blows.get(p)) {
+                    Some(path) => {
+                        let (both, home) = (grip.second.is_some(), grip.stance.as_ref());
+                        let Some(led) = path.at(at, both, home, rig.shoulder()) else {
+                            return 0.0;
+                        };
+                        blow::stand(&mut pose, led.lean);
+                        grip::carry_unkept(&mut pose, &rig, grip, &led.stance, left, led.slide);
+                    }
+                    None if self.keeps_its_stance(m, grip) => return 0.0,
+                    None => {}
+                }
                 pose
             }
         };
+        self.out(body, &mut pose, grip, left)
+    }
+
+    /// How far the weapon is moved to take it out of a body in this pose, centimetres.
+    fn out(&self, body: &Body, pose: &mut Pose, grip: &Grip, left: bool) -> f32 {
+        let rig = body.rig();
         let ends = |pose: &Pose| {
             let skin = skin_matrices(&body.pivots, body.mask, pose);
             let m = grip.attach(left, &rig, &skin);
             [grip.outline.lo, 0.0, grip.outline.hi].map(|x| m.transform_point3(Vec3::X * x))
         };
-        let before = ends(&pose);
-        if !blow::keep_clear(&mut pose, &rig, grip, left, 1.0) {
+        let before = ends(pose);
+        if !blow::keep_clear(pose, &rig, grip, left, 1.0) {
             return 0.0;
         }
-        let after = ends(&pose);
+        let after = ends(pose);
         let far = before.iter().zip(&after).map(|(a, b)| a.distance(*b));
         far.fold(0.0, f32::max) * CM
+    }
+
+    /// How far a movement's weapon is still in the body as the game draws it, though the game
+    /// moves it out: what `gm-tools content build` counts and refuses. Centimetres, at a moment.
+    pub fn stays(&self, body: &Body, at: f32) -> f32 {
+        let (Doing::Strikes(m), Some(grip)) = (self.doing, self.grips().0) else {
+            return 0.0;
+        };
+        let Some(clip) = m.clip.and_then(|i| self.set.clips.get(i)) else {
+            return 0.0;
+        };
+        let t = m.second(clip, at);
+        if t > m.stop {
+            return 0.0;
+        }
+        let mut pose = self.pose(body, t, 0.0).pose;
+        self.out(body, &mut pose, grip, grip.hand(false))
     }
 }
 
