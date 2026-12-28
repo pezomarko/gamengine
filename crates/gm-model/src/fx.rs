@@ -691,6 +691,32 @@ pub enum Shape {
     /// So many particles, each born at the anchor in its turn and flying its own way out
     /// of it (inside the row's arc, or all round), for a life of its own.
     Particles,
+    /// A picture facing the eye, see-through, that flashes: what stands for the ability shown
+    /// large over the body that used it (a shield).
+    Emblem,
+}
+
+/// What an emblem shows: each a flat mesh of the client's (`fx/emblem.rs`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Picture {
+    /// A knight's shield: its field in the first colour, its rim and boss in the second.
+    #[default]
+    Shield,
+}
+
+impl Picture {
+    pub const ALL: [Picture; 1] = [Picture::Shield];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Picture::Shield => "shield",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Picture> {
+        Picture::ALL.into_iter().find(|p| p.name() == name)
+    }
 }
 
 /// What each particle of a layer is drawn as.
@@ -747,7 +773,7 @@ impl Each {
 }
 
 impl Shape {
-    pub const ALL: [Shape; 10] = [
+    pub const ALL: [Shape; 11] = [
         Shape::Sector,
         Shape::Band,
         Shape::Edges,
@@ -758,6 +784,7 @@ impl Shape {
         Shape::Tongue,
         Shape::Ring,
         Shape::Particles,
+        Shape::Emblem,
     ];
 
     pub fn name(self) -> &'static str {
@@ -772,6 +799,7 @@ impl Shape {
             Shape::Tongue => "tongue",
             Shape::Ring => "ring",
             Shape::Particles => "particles",
+            Shape::Emblem => "emblem",
         }
     }
 
@@ -856,6 +884,13 @@ impl Shape {
                 ("seed", false),
                 ("base", false),
                 ("spread", false),
+            ],
+            Shape::Emblem => &[
+                ("picture", true),
+                ("r", true),
+                ("out", false),
+                ("height", false),
+                ("flash", false),
             ],
         }
     }
@@ -1111,6 +1146,9 @@ pub const MAX_COPIES: u8 = 64;
 /// was (what a shard lies along), in seconds.
 pub const MAX_PARTICLES: u8 = 96;
 pub const PARTICLE_LAG: f32 = 0.03;
+/// The most flashes of an emblem, and how long one takes to come and to go, in seconds.
+pub const MAX_FLASHES: usize = 4;
+pub const FLASH_TIMES: (f32, f32) = (0.03, 0.13);
 /// The straight parts of a `bolt` (its fork has two more), and how long it keeps a shape.
 pub const BOLT_PARTS: u8 = 10;
 pub const BOLT_LAG: f32 = 0.1;
@@ -1193,6 +1231,11 @@ pub struct Layer {
     /// `spread = "disc"`: they begin all over the round inside `base`, evenly and from the
     /// middle out in the order of their births; else (`rim`) at `base` itself.
     pub disc: bool,
+    /// What an emblem shows, and when it flashes, in seconds of its beat (`MAX_FLASHES` at
+    /// most). `r` is half its height, `out` how far it stands from its anchor toward the
+    /// eye, `height` how far it has risen over it.
+    pub picture: Picture,
+    pub flash: Vec<f32>,
 }
 
 impl Layer {
@@ -1416,6 +1459,26 @@ impl Layer {
             },
         };
         let flight = Flight::parse(fields, beat)?;
+        let picture = match get("picture") {
+            None => Picture::default(),
+            Some(text) => Picture::named(text).ok_or_else(|| {
+                Problem::Value("picture", text.to_string(), "a picture of the emblems'")
+            })?,
+        };
+        let mut flash = Vec::new();
+        for text in list("flash") {
+            match number("flash", text)? {
+                at if (0.0..=MAX_LASTS).contains(&at) => flash.push(at),
+                at => return Err(Problem::Range("flash", at, "from 0 to 30 seconds")),
+            }
+        }
+        if flash.len() > MAX_FLASHES {
+            return Err(Problem::Value(
+                "flash",
+                list("flash").join(" | "),
+                "four moments at most",
+            ));
+        }
         let from = match get("from") {
             None => 0.0,
             Some(text) => match number("from", text)? {
@@ -1553,7 +1616,20 @@ impl Layer {
                     ));
                 }
             },
+            picture,
+            flash,
         })
+    }
+
+    /// How brightly an emblem flashes at the beat's time `t`: 0, up to 1 at each of its
+    /// moments, and back.
+    pub fn flashes(&self, t: f32) -> f32 {
+        let (comes, goes) = FLASH_TIMES;
+        let one = |at: &f32| match t - at {
+            d if d < 0.0 => 1.0 + d / comes,
+            d => 1.0 - d / goes,
+        };
+        self.flash.iter().map(one).fold(0.0, f32::max)
     }
 
     /// A term of a field: read, of numbers this beat's thing has, with a span to run over
@@ -2369,6 +2445,37 @@ mod tests {
         fields.retain(|(n, _)| !more.iter().any(|(m, _)| m == n));
         fields.extend(more.iter().copied().filter(|(_, v)| !v.is_empty()));
         fields
+    }
+
+    /// LOOK.md 13.14: an emblem says its picture and its size; its flashes come and go.
+    #[test]
+    fn an_emblem_reads_its_picture_and_flashes() {
+        let with = |more: &[(&'static str, &'static str)]| {
+            let mut l = vec![
+                ("shape", "emblem"),
+                ("at", "chest"),
+                ("ink", "a | a.C"),
+                ("r", "5 -> 40 over 0.6"),
+            ];
+            l.extend(more);
+            Layer::parse(&l, Beat::Release, true)
+        };
+        assert_eq!(with(&[]), Err(Problem::Missing("picture")));
+        assert!(with(&[("picture", "teapot")]).is_err());
+        let shield = ("picture", "shield");
+        assert!(with(&[shield, ("flash", "1 | 2 | 3 | 4 | 5")]).is_err());
+        assert!(with(&[shield, ("flash", "-1")]).is_err());
+        assert!(with(&[shield, ("n", "3")]).is_err());
+        let l = with(&[shield, ("flash", "0.35 | 0.6")]).expect("an emblem");
+        assert_eq!((l.shape, l.picture), (Shape::Emblem, Picture::Shield));
+        for (t, bright) in [(0.0, 0.0), (0.35, 1.0), (0.5, 0.0), (0.6, 1.0), (0.8, 0.0)] {
+            assert!(
+                (l.flashes(t) - bright).abs() < 1e-4,
+                "{t}: {}",
+                l.flashes(t)
+            );
+        }
+        assert!((0.3..0.7).contains(&l.flashes(0.4)));
     }
 
     /// A layer of particles reads its own fields, and says what is wrong with one.

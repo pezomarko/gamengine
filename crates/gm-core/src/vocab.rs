@@ -837,6 +837,13 @@ impl Ability {
                 .any(|s| matches!(s.verb, Verb::Projectile(_)))
     }
 
+    /// Whether all it does lands on its caster alone: every step a status on him. Such a one
+    /// has nobody to aim at (MODES.md 5.3).
+    pub fn on_the_caster_alone(&self) -> bool {
+        let his = |v: &Verb| matches!(v, Verb::ApplyStatus(st) if st.target == StatusTarget::Actor);
+        !self.steps.is_empty() && self.steps.iter().all(|s| his(&s.verb))
+    }
+
     /// The stack a shot draws on (GEAR.md 7, MODES.md 11.2): a firearm's `ammo`, else the
     /// ability's own; `None` for neither.
     pub fn ammo_stack(&self) -> Option<&str> {

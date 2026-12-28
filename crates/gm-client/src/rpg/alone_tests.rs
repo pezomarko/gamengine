@@ -361,9 +361,9 @@ fn a_heal_finds_the_most_hurt_and_leaves_the_enemy_picked() {
 #[test]
 fn with_a_mouse_a_key_waits_for_its_click_and_an_order_ends_the_wait() {
     let floor = BoxWorld::floor();
-    // (But for what goes off all round the body, which waits for nobody: run_tests.rs.)
+    // (But for what goes off all round the body or on it, which waits for nobody: run_tests.rs.)
     let bar = on_a_bar(&content(TickRate::TOWN)).into_iter();
-    for (skill, _) in bar.filter(|(_, ab)| How::of(ab) != How::Round) {
+    for (skill, _) in bar.filter(|(_, ab)| !matches!(How::of(ab), How::Round | How::Own)) {
         let mut a = Alone::new(&floor, &skill);
         a.rpg.only_keys(false);
         let foe = a.foe(300.0, 0.0);

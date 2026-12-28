@@ -397,7 +397,7 @@ impl Rpg {
 
     /// What the pointer would do where it is (MODES.md 5.5): the cursor says so.
     pub fn hover(&self, under: Option<&Body>) -> Hover {
-        if self.cast.is_some() {
+        if self.waits().is_some() {
             return Hover::Cast;
         }
         match under {
@@ -515,6 +515,13 @@ impl Rpg {
     /// A key with no target (MODES.md 5.3): the cast waits for a click to say where.
     pub fn wait_for_click(&mut self, act: Act) {
         self.cast = Some(act);
+    }
+
+    /// The cast that waits for its click, for whoever shows it. (Not one pressed since the last
+    /// tick: whether it waits at all is told by its row, and that is read in the tick. For one
+    /// frame the bar asked for a click that nothing waited for.)
+    pub fn waits(&self) -> Option<Act> {
+        self.cast.filter(|_| self.pressed.is_none())
     }
 
     /// The kit's slot an action names.

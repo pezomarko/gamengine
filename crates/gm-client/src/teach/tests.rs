@@ -984,6 +984,30 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
             assert_eq!(how(key), is, "{key}");
         }
     }
+    let goes = |key: &str| {
+        let def = pack.abilities.iter().find(|d| d.key == key);
+        w(How::goes(&def.expect("an ability").ability))
+    };
+    let six: [(&str, &[&str]); 7] = [
+        ("At a target", &["firebolt", "charge", "kick", "dispel"]),
+        (
+            "In front of you",
+            &["chill_wave", "flame_burst", "gust", "static", "sword_3"],
+        ),
+        (
+            "Around you",
+            &["briar_burst", "stomp", "whirlwind", "bellow"],
+        ),
+        ("At a place on the ground", &["arrow_rain", "sanctuary"]),
+        ("On yourself", &["haste", "will_of_steel", "fortify"]),
+        ("On your allies", &["mend"]),
+        ("Movement", &["dash", "leap", "blink"]),
+    ];
+    for (says, keys) in six {
+        for key in keys {
+            assert_eq!(goes(key), says, "{key}");
+        }
+    }
     let mut f = quiet();
     let says = |f: &Facts, how| w(reach(f, how)).to_string();
     assert_eq!(says(&f, How::Side), "Aim it at your side.");
@@ -992,6 +1016,7 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
     assert_eq!(says(&f, How::Aimed), "Then click an enemy.");
     // (What goes off all round him waits for no click, whoever is picked.)
     assert_eq!(says(&f, How::Round), "It works all round you.");
+    assert_eq!(says(&f, How::Own), "It works on you alone.");
     f.platform = Platform::Touch;
     assert_eq!(says(&f, How::Side), "Then tap where your side stands.");
 }

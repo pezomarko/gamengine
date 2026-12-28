@@ -1,5 +1,6 @@
 use gm_core::collide::BoxWorld;
 use gm_core::sim::yaw_toward;
+use gm_core::vocab::Status;
 
 use super::Act;
 use super::alone_tests::{Alone, CAMERA, KEY, off, way};
@@ -214,6 +215,7 @@ fn what_goes_off_round_the_body_goes_off_where_it_stands_whoever_is_picked() {
             let whole = [beside, far].map(|id| health(&a, id));
             a.astray = 0.0;
             a.rpg.key(KEY);
+            assert_eq!(a.rpg.waits(), None, "{what}: asks for a click");
             let f = a.step();
             assert_eq!((f.ability, f.forward, f.side), (1, 0.0, 0.0), "{what}");
             assert!(a.begun(), "{what}: at once");
@@ -228,6 +230,49 @@ fn what_goes_off_round_the_body_goes_off_where_it_stands_whoever_is_picked() {
             assert!((a.at() - from).length() < 0.5, "{what}: walked");
             assert!(health(&a, beside) < whole[0], "{what}: struck");
             assert_eq!(health(&a, far), whole[1], "{what}");
+            assert_eq!(a.rpg.target, picked.then_some(far), "{what}");
+            assert!(a.astray < 0.01, "{what}: {} astray", a.astray);
+        }
+    }
+}
+
+/// The director, 2026-12-28: "Let's also make quickening as self target", and Will of Steel. What
+/// lands on the caster alone goes off at the press: no click is waited for or asked for (not for
+/// one frame), no step, no turn, whoever is picked, with and without the mouse.
+#[test]
+fn what_lands_on_himself_alone_goes_off_at_the_press_whoever_is_picked() {
+    let floor = BoxWorld::floor();
+    let on_him = [
+        ("haste", Status::Haste),
+        ("will_of_steel", Status::Fortify),
+        ("fortify", Status::Fortify),
+        ("primal_rage", Status::Fury),
+        ("slip", Status::Stealth),
+        ("vanish", Status::Stealth),
+    ];
+    for (skill, status) in on_him {
+        for (alone, picked) in [(false, false), (false, true), (true, false), (true, true)] {
+            let what = format!("{skill}, alone {alone}, picked {picked}");
+            let mut a = Alone::new(&floor, skill);
+            a.rpg.only_keys(alone);
+            a.runs(0.2);
+            let far = a.foe(-500.0, 0.0);
+            a.rpg.target = picked.then_some(far);
+            let from = a.at();
+            let yaw = a.zone.player(a.me).unwrap().mover.yaw;
+            a.astray = 0.0;
+            a.rpg.key(KEY);
+            assert_eq!(a.rpg.waits(), None, "{what}: asks for a click");
+            let f = a.step();
+            assert_eq!((f.ability, f.forward, f.side), (1, 0.0, 0.0), "{what}");
+            assert_eq!((a.rpg.act, a.rpg.cast), (None, None), "{what}: waits");
+            for _ in 0..4 {
+                a.step();
+            }
+            let p = a.zone.player(a.me).unwrap();
+            assert!(p.mover.statuses.has(status), "{what}: is on him");
+            assert!(off(p.mover.yaw, yaw) < 0.5, "{what}: turned");
+            assert!((a.at() - from).length() < 0.5, "{what}: walked");
             assert_eq!(a.rpg.target, picked.then_some(far), "{what}");
             assert!(a.astray < 0.01, "{what}: {} astray", a.astray);
         }

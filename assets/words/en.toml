@@ -218,6 +218,18 @@ silenced = "Silenced"
 empty_item = "Empty"
 reloading = "Reloading"
 
+# ---------- where a skill goes, in the tip of its cell (docs/VOCABULARY.md 6.1) -
+# The director's six (2026-12-28); on yourself has two wordings. By the ability's own row
+# (gm-client teach.rs `Goes`), never by hand.
+[goes]
+target = "At a target"
+ahead = "In front of you"
+around = "Around you"
+place = "At a place on the ground"
+own = "On yourself"
+side = "On your allies"
+moves = "Movement"
+
 # ---------- words about skills ----------
 [skillword]
 skill = "Skill"
