@@ -883,6 +883,8 @@ pose_take() {
   # (The name is a folder's there and is read by a shell there.)
   [[ "$name" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || { echo "not sent: a take's folder is named in letters, digits, . _ and -: $name"; exit 1; }
   [[ -f "$dir/take.toml" ]] || { echo "not sent: no take.toml in $dir"; exit 1; }
+  # (One of the whole body has a clip beside its frames, and his own marks once it is there.)
+  ! /usr/bin/grep -q '^format = 2$' "$dir/take.toml" || { echo "not sent: that is a take of the whole body: scripts/dev/capture/take.sh ship $dir"; exit 1; }
   frames="$(sed -n 's/^frames *= *\([0-9]*\).*/\1/p' "$dir/take.toml" | head -1)"
   there="$(find "$dir/frames" -maxdepth 1 -name '[0-9]*.jpg' 2>/dev/null | wc -l)"
   [[ -n "$frames" && "$frames" -gt 0 && "$there" -ge "$frames" ]] || { echo "not sent: take.toml says ${frames:-no} frames and there are $there in $dir/frames"; exit 1; }
