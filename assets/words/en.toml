@@ -742,7 +742,7 @@ line = "Throw a knife without putting the dagger down."
 
 [ability.slam]
 name = "Ground Slam"
-line = "Smash the ground and hurt everything around you."
+line = "Smash the ground in front of you and hurt everything around the blow."
 
 [ability.staff_sweep]
 name = "Sweep"
@@ -897,7 +897,7 @@ line = "A stab that knocks the target down and leaves a deep, bleeding wound."
 
 [ability.arrow_rain]
 name = "Arrow Rain"
-line = "Arrows fall where you aim for a few seconds and slow whoever stays."
+line = "Shoot into the sky. A second later arrows fall where you aim, for four seconds, and slow whoever stays."
 
 [ability.venom_bolt]
 name = "Venom Bolt"

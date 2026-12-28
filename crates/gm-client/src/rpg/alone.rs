@@ -25,6 +25,13 @@ fn round(ab: &Ability, picked: bool) -> bool {
     How::of(ab) == How::Round && !carries(ab) && !(picked && ab.range > 0.0)
 }
 
+/// It strikes a round on the floor before the body (what is brought down on it): somebody
+/// picked is turned to and walked up to as with a cone; with nobody picked it needs no click,
+/// it goes off at once the way the body faces.
+fn before(ab: &Ability) -> bool {
+    How::of(ab) == How::Down
+}
+
 impl Hands {
     fn wish(&self) -> Vec3 {
         let (ahead, right) = yaw_vectors(self.camera);
@@ -88,7 +95,9 @@ impl Rpg {
             return;
         };
         let ab = &f.sheet.kit.abilities[slot as usize];
-        let here = ab.on_the_caster_alone() || round(ab, self.target.is_some());
+        let here = ab.on_the_caster_alone()
+            || round(ab, self.target.is_some())
+            || (before(ab) && self.target.is_none());
         if !self.keys_alone {
             self.when_free = here.then_some(act);
             if here {

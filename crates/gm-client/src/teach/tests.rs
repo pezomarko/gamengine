@@ -962,7 +962,7 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
         let def = pack.abilities.iter().find(|d| d.key == key);
         How::of(&def.expect("an ability").ability)
     };
-    let table: [(How, &[&str]); 9] = [
+    let table: [(How, &[&str]); 10] = [
         (How::Friend, &["mend"]),
         (How::Side, &["sanctuary"]),
         (How::Aimed, &["firebolt", "dispel", "charge"]),
@@ -975,6 +975,7 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
             How::Before,
             &["chill_wave", "flame_burst", "static", "gust"],
         ),
+        (How::Down, &["slam"]),
         (How::Round, &["purify", "frost_nova", "bellow", "whirlwind"]),
         (How::Own, &["haste", "slip", "will_of_steel"]),
         (How::Alone, &["dash", "leap", "blink"]),
@@ -992,7 +993,14 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
         ("At a target", &["firebolt", "charge", "kick", "dispel"]),
         (
             "In front of you",
-            &["chill_wave", "flame_burst", "gust", "static", "sword_3"],
+            &[
+                "chill_wave",
+                "flame_burst",
+                "gust",
+                "static",
+                "sword_3",
+                "slam",
+            ],
         ),
         (
             "Around you",

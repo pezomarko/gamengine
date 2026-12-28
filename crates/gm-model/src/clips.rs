@@ -83,6 +83,10 @@ pub mod play {
     pub const TWO_OVER: u8 = 8;
     /// With `TWO`: the second hand's palm is under the haft (see `TWO_OVER`).
     pub const TWO_UNDER: u8 = 16;
+    /// The whole body turns once about its upright axis, leftward (as a blow sweeps), over
+    /// the row's active part, from the clip's strike to its rest. Drawn only: the zone's
+    /// facing, the aim and the camera do not turn.
+    pub const SPIN: u8 = 32;
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -135,7 +139,8 @@ pub struct Play {
     /// idle, a keeper's): the key of an official look, as the zone names it (`Look.body`,
     /// CONTENT.md 3.2); `NONE`: anybody's.
     pub model: u16,
-    /// `play::OVER`, `play::CARRY`, `play::TWO` (with `TWO_OVER` or `TWO_UNDER`).
+    /// `play::OVER`, `play::CARRY`, `play::TWO` (with `TWO_OVER` or `TWO_UNDER`),
+    /// `play::SPIN`.
     pub flags: u8,
     /// The path the weapon takes while the row plays, an index into the set's `blows`
     /// (LOOK.md 6.8): the arms are solved onto it, the clip gives the legs and the trunk.

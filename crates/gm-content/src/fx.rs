@@ -751,8 +751,8 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and seven rows name a recipe of their
-        // own: the staff's second moves and Will of Steel (below).
+        // No verb's recipe draws a cast, and ten rows name a recipe of their
+        // own: the staff's second moves, Will of Steel and the three blows (below).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
@@ -761,12 +761,15 @@ like = "base"
             .collect();
         let seconds = [
             "stomp",
+            "slam",
             "flame_burst",
             "briar_burst",
             "gust",
             "chill_wave",
             "static",
+            "whirlwind",
             "will_of_steel",
+            "arrow_rain",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));
         // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).
@@ -827,6 +830,124 @@ like = "base"
         assert!(emblem.alpha.iter().all(|a| (0.4..=0.7).contains(a)));
         let fade = emblem.fade.expect("it fades");
         assert!(fade.at(&row, 0.6, 1.0) == 1.0 && fade.at(&row, 0.99, 1.0) < 0.05);
+    }
+
+    /// The beats of the shipped recipe `key`, with its whole pack.
+    fn shipped(key: &str) -> (Vec<BeatRow>, gm_core::build::ContentPack) {
+        let dir =
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+        let looks = crate::looks::Looks::load_dir(dir).unwrap();
+        let table = FxTable::load_dir(dir, &looks.abilities).unwrap_or_else(|p| panic!("{p:#?}"));
+        let recipe = table.get(key).expect("the row's recipe");
+        let pack = crate::load_dir(dir, gm_core::tick::TickRate::COMBAT).expect("content loads");
+        (recipe.beats.clone(), pack)
+    }
+
+    /// LOOK.md 13.14, the three blows (the director, 2026-12-28): nothing of them lies on the
+    /// floor as a shape of the ground, and Ground Slam names no element: its inks are its own
+    /// pale one and the spark's.
+    #[test]
+    fn the_three_blows_draw_no_ground() {
+        for (key, beats, inks) in [
+            ("slam", [Beat::Release, Beat::Hit], &["chalk", "spark"][..]),
+            (
+                "whirlwind",
+                [Beat::Strike, Beat::Hit],
+                &["steel", "spark", "dust"],
+            ),
+            ("arrow_rain", [Beat::Release, Beat::Hit], &["shaft", "dust"]),
+        ] {
+            let (recipe, _) = shipped(key);
+            let has: Vec<Beat> = recipe.iter().map(|b| b.beat).collect();
+            assert_eq!(has, beats, "{key}");
+            for layer in recipe.iter().flat_map(|b| &b.layers).map(|l| &l.layer) {
+                assert!(
+                    matches!(layer.shape, Shape::Particles | Shape::Glint) || layer.lift[0] > 30.0,
+                    "{key}: {:?} on the floor",
+                    layer.shape
+                );
+                for ink in &layer.ink {
+                    assert!(inks.contains(&ink.key.as_str()), "{key}: {}", ink.key);
+                }
+            }
+        }
+    }
+
+    /// LOOK.md 13.14, Arrow Rain ("shoot an arrow into the air and like a second later rain of
+    /// arrows hit the ground"): the recipe keeps the row's times. No arrow is down before the
+    /// row's `delay_ms`, the first are as it ends, one is landing in every quarter of a second
+    /// from there to its last tick, and more land within a tenth of each tick than in any
+    /// quarter between; all of them on the row's round, out of the sky, and gone by the end.
+    #[test]
+    fn arrow_rain_falls_when_the_row_strikes() {
+        use gm_core::vocab::{Shape as Area, Verb};
+        let (recipe, pack) = shipped("arrow_rain");
+        let ability = &pack.abilities[pack.find("arrow_rain").unwrap() as usize].ability;
+        let Verb::AreaEffect(area) = &ability.steps[0].verb else {
+            panic!("an area");
+        };
+        let secs = |ticks: u32| ticks as f32 / 64.0;
+        let (delay, every) = (secs(area.delay), secs(area.interval));
+        let last = delay + secs(area.duration);
+        let Area::Cylinder { radius, .. } = area.shape else {
+            panic!("a round");
+        };
+        let row = Row {
+            radius,
+            ..Row::default()
+        };
+        let beat = &recipe[0];
+        let lasts = beat.lasts.as_ref().unwrap().1.at(&row, 0.0, 0.0);
+        let falling: Vec<&Layer> = beat
+            .layers
+            .iter()
+            .map(|l| &l.layer)
+            .filter(|l| l.each == gm_model::fx::Each::Arrow && l.at == Anchor::Impact)
+            .collect();
+        // When each came down: the frame its way out has run to nothing.
+        let mut landed = vec![];
+        for layer in &falling {
+            for k in 0..layer.n {
+                let mut up = false;
+                for frame in 0..(lasts * 240.0) as u32 {
+                    let t = frame as f32 / 240.0;
+                    match layer.particle(k, &row, t) {
+                        Some(p) if p.out > 1.0 => {
+                            assert!(p.base <= radius && (60.0..90.0).contains(&p.pitch));
+                            assert!((p.way - 180.0).abs() < 15.0, "from the caster's side");
+                            up = true;
+                        }
+                        Some(_) if up => {
+                            landed.push(t);
+                            up = false;
+                        }
+                        _ => {}
+                    }
+                }
+                assert!(
+                    layer.particle(k, &row, lasts).is_none(),
+                    "cut off at its end"
+                );
+            }
+        }
+        let within = |from: f32, to: f32| landed.iter().filter(|t| (from..to).contains(*t)).count();
+        assert_eq!(within(0.0, delay - 0.06), 0, "{landed:?}");
+        let mut most_between = 0;
+        for tick in 0..5 {
+            let at = delay + tick as f32 * every;
+            assert!(within(at - 0.06, at + 0.14) >= 12, "tick {tick}");
+            if at < last {
+                for quarter in 1..4 {
+                    let from = at + quarter as f32 * 0.25 - 0.05;
+                    let some = within(from, from + 0.25);
+                    assert!(some >= 1 || quarter == 3, "none after {from}");
+                    most_between = most_between.max(within(from, from + 0.2));
+                }
+            }
+        }
+        assert!(most_between < 12, "{most_between}");
+        assert_eq!(within(last + 0.3, 30.0), 0);
+        assert!((80..=140).contains(&landed.len()), "{}", landed.len());
     }
 
     fn finished_cone(key: &str, inks: &[&str], lasts: [f32; 2]) {

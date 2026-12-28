@@ -278,7 +278,8 @@ margin is 1.2 (one matrix step and a little) where it was 1.5.
   `flame_burst` (Fire: a cone of 60, Burn), `briar_burst` (Grass: a cylinder of 40, Root
   0.8 s), `gust` (Air: a cone of 30, knockback 300), `staff_sweep` (no element: an arc of
   30 blunt, stagger 40), `pommel` (a sword's, a katana's and an axe's: 25 blunt, stagger
-  50, 1.5 s). The slam is the hammer's, the warhammer's and the mace's; the throwing
+  50, 1.5 s). The slam is the hammer's, the warhammer's and the mace's (since 2026-12-28 it strikes round where
+  the head lands, 44 units ahead, for 10); the throwing
   knife the dagger's. Numbers are the review's, **not yet tuned at the dummy**.
 - The presets: the frostweaver stores the nova as its secondary (what plays in nothing)
   and takes blink; the mender keeps sanctuary and haste; the ironclad takes fortify

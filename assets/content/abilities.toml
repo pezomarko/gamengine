@@ -810,24 +810,30 @@ apply_status = { status = "fortify", duration_ms = 8000, magnitude = 0.3, max_st
 
 # ---------- the shaman (MATRIX.md 17) ----------
 
-# The slam: the hammer brought down on the ground, a kick in every direction. A physical
-# area at the feet (blunt, so friendly fire as VOCABULARY.md 8 has it): the secondary of a
-# build that holds a hammer and fights in a crowd.
+# The slam: the hammer brought down on the ground before the body, a kick in every direction
+# from there. A physical area on the floor where the head lands (blunt): the secondary of a
+# build that holds a hammer and fights in a crowd. Since 2026-12-28 its middle is 44 units
+# ahead (where the head of a warhammer is seen to land), not the feet: so that nobody behind
+# the caster is struck its radius went from 96 to 56, and it reaches as far ahead as it did
+# (100 for 96). Damage 3 -> 10, the base hit of the heaviest weapon that carries it (hammer 9,
+# warhammer 10, mace 6).
 [[ability]]
 key = "slam"
 name = "Ground Slam"
+fx = "slam"
 slot = "secondary"
 secondary_of = ["hammer", "warhammer", "mace"]
 cooldown_ms = 4000
 stamina = 2
 move_scale = 0.4
 interrupt = "on_stagger"
+recovery_ms = 500
 [[ability.step]]
-at_ms = 250
+at_ms = 400
 [ability.step.area_effect]
-shape = { cylinder = { radius = 96, height = 64 } }
-origin = "self_feet"
-damage = { amount = 3, type = "blunt", knockback = 300, stagger = 40 }
+shape = { cylinder = { radius = 56, height = 64 } }
+origin = { ahead = 44 }
+damage = { amount = 10, type = "blunt", knockback = 300, stagger = 40 }
 falloff = "none"
 max_targets = 6
 requires_los = true
@@ -1506,10 +1512,15 @@ max_targets = 8
 requires_los = true
 exclude_actor = true
 
+# One turn of the whole body with the weapon held out (2026-12-28): the blade is round once in
+# its active part, 90 -> 240 ms with the recovery that much shorter, so that it is seen to go
+# round; no hold on a contact (40 -> 0), which would stop the turn behind its trail. Damage
+# 8 -> 10, the base hit of the heaviest that carries it (claymore 8, greatsword 10, scythe 8).
 [[ability]]
 key = "whirlwind"
 name = "Whirlwind"
 icon = "ab_whirlwind"
+fx = "whirlwind"
 slot = "active"
 spell_of = ["claymore", "greatsword", "scythe"]
 heavy = true
@@ -1519,7 +1530,7 @@ move_scale = 0.4
 interrupt = "on_stagger"
 [[ability.step]]
 at_ms = 0
-melee_arc = { reach = 96, arc = 360, half_height = 44, windup_ms = 250, active_ms = 90, recovery_ms = 450, damage = { amount = 8, type = "slash", knockback = 200, stagger = 30 }, max_targets = 6, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 40 }
+melee_arc = { reach = 96, arc = 360, half_height = 44, windup_ms = 250, active_ms = 240, recovery_ms = 300, damage = { amount = 10, type = "slash", knockback = 200, stagger = 30 }, max_targets = 6, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 0 }
 
 [[ability]]
 key = "deadeye"
@@ -1694,24 +1705,30 @@ apply_status = { status = "knockdown", duration_ms = 2000, magnitude = 1, target
 at_ms = 150
 apply_status = { status = "bleed", duration_ms = 10000, magnitude = 2, target = "hit" }
 
+# Shot into the sky at 400 ms, it comes down a second later and goes on for 4 s (its recipe
+# keeps these times: a test of gm-content holds the two together). A tick 3 -> 8 (2026-12-28), the
+# bow's own hit.
 [[ability]]
 key = "arrow_rain"
 name = "Arrow Rain"
 icon = "ab_arrow_rain"
+fx = "arrow_rain"
 slot = "active"
 essence_of = ["bow"]
 cooldown_ms = 35000
 stamina_share = 600
 move_scale = 0.5
 interrupt = "on_stagger"
+recovery_ms = 500
 [[ability.step]]
-at_ms = 300
+at_ms = 400
 [ability.step.area_effect]
 shape = { cylinder = { radius = 160, height = 128 } }
 origin = { aim = 700 }
+delay_ms = 1000
 duration_ms = 4000
 interval_ms = 1000
-damage = { amount = 3, type = "pierce", knockback = 0, stagger = 10 }
+damage = { amount = 8, type = "pierce", knockback = 0, stagger = 10 }
 effects = [ { status = "slow", duration_ms = 6000, magnitude = 0.3, target = "area" } ]
 falloff = "none"
 max_targets = 8

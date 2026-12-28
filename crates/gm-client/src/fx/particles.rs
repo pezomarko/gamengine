@@ -2,7 +2,7 @@
 //! `gm_model::fx::Layer::particle` has it at the beat's time (its lot's way out of the
 //! anchor, inside the row's arc or all round; nothing kept between frames), as a shard
 //! lying along its way, a mote or a puff facing the eye, a spike standing in the ground, a
-//! bolt broken at its joints. Unlit triangles of the effects'
+//! bolt broken at its joints, an arrow in flight or stuck. Unlit triangles of the effects'
 //! one draw, like every other shape.
 
 use glam::Vec3;
@@ -122,6 +122,45 @@ impl FxMesh {
     }
 }
 
+impl FxMesh {
+    /// An arrow from its nock at `tail` to its point at `head`: the shaft `half` either side
+    /// facing `eye`, the head a little wider, and two vanes across one another over the
+    /// last fifth of it.
+    pub fn arrow(&mut self, tail: Vec3, head: Vec3, half: f32, eye: Vec3, inks: [Rgba; 2]) {
+        let along = head - tail;
+        let long = along.length();
+        let side = along.cross(eye - head).normalize_or_zero();
+        if long < 1e-3 || side == Vec3::ZERO {
+            return;
+        }
+        let [shaft, vane] = inks;
+        let neck = head - along * (HEAD / long).min(0.5);
+        self.streak(tail, neck, half, eye, shaft, shaft);
+        let wide = side * (half * 2.2);
+        self.tri((neck - wide, shaft), (head, shaft), (neck + wide, shaft));
+        let across = along.cross(Vec3::Z).normalize_or(Vec3::Y);
+        let dim = |c: Rgba| [c[0] * SHADE, c[1] * SHADE, c[2] * SHADE, c[3]];
+        for (out, ink) in [
+            (across, vane),
+            (across.cross(along).normalize_or_zero(), dim(vane)),
+        ] {
+            let out = out * (half * VANE);
+            let (from, to) = (tail + along * 0.03, tail + along * 0.22);
+            self.quad(
+                (from + out, ink),
+                (to + out * 0.5, ink),
+                (to - out * 0.5, ink),
+                (from - out, ink),
+            );
+        }
+    }
+}
+
+/// How long an arrow's head is, in units, and how far its vanes stand out, in half-widths
+/// of the shaft.
+const HEAD: f32 = 3.0;
+const VANE: f32 = 3.2;
+
 /// How dark a spike's shaded half is, and how far aside a bolt's joints are pushed: a share
 /// of its length, from the one side to the other.
 const SHADE: f32 = 0.55;
@@ -163,7 +202,8 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
         }
         let (sin_yaw, cos_yaw) = p.yaw.to_radians().sin_cos();
         let (sin_pitch, cos_pitch) = p.pitch.to_radians().sin_cos();
-        let way = (fwd * cos_yaw + left * sin_yaw) * cos_pitch + Vec3::Z * sin_pitch;
+        let (sin_way, cos_way) = p.way.to_radians().sin_cos();
+        let way = (fwd * cos_way + left * sin_way) * cos_pitch + Vec3::Z * sin_pitch;
         let base = at + (fwd * cos_yaw + left * sin_yaw) * p.base;
         let place = |(out, fall): (f32, f32)| base + way * out - Vec3::Z * fall;
         let pos = place((p.out, p.fall));
@@ -181,6 +221,11 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
                 let long = if p.length > 0.0 { p.length } else { p.r };
                 mesh.mote(pos, (p.r, long), p.turn, eye, inks);
             }
+            // (Stuck, it stands as it came in.)
+            Each::Arrow => {
+                let along = (pos - place(p.was)).normalize_or(-way);
+                mesh.arrow(pos - along * p.length, pos, p.r, eye, inks);
+            }
             Each::Puff => mesh.puff(pos, p.r, p.turn, eye, inks),
             // (It sinks back the way it came.)
             Each::Spike if p.out > p.fall => {
@@ -197,13 +242,13 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
 
 #[cfg(test)]
 mod tests {
-    use gm_core::sim::test_content;
+    use gm_core::sim::{anim, test_content};
     use gm_core::tick::TickRate;
     use gm_core::vocab::{Shape, Verb};
 
     use super::super::recipes::tests::{EYE, at, book_of, drawn, ink_of, place};
     use super::super::recipes::{Of, Pass, shipped_manifest};
-    use super::super::{Effects, FxMesh, FxVertex};
+    use super::super::{Effects, Fighter, FxMesh, FxVertex, Side};
     use super::*;
 
     /// A layer of particles of an area's release, with `more` said of it.
@@ -800,5 +845,55 @@ mod tests {
             let flat = mesh.verts.iter().filter(on_the_floor).count();
             assert!(flat >= 96 && flat * 2 > mesh.verts.len(), "{flat}");
         }
+    }
+
+    /// LOOK.md 13.14, Arrow Rain: the arrows that go up are the body's own, made as its
+    /// wind-up ends and from its bow hand; the area's release is the rain, a second later, and
+    /// draws none of them. In between nothing is in the air and nothing is on the floor.
+    #[test]
+    fn arrows_go_up_from_the_bow_and_come_down_a_second_later() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let of = Of::acting(pack.find("arrow_rain").expect("the row") + 1);
+        let mut fx = Effects::default();
+        fx.know(Some(&shipped_manifest()), Some(&pack));
+        let there = FEET + Vec3::new(300.0, 0.0, 0.0);
+        let hand = FEET + Vec3::new(10.0, 6.0, 60.0);
+        let dt = 1.0 / 64.0;
+        let mut seen = vec![];
+        for n in 0..200 {
+            let mut mesh = FxMesh::default();
+            let t = n as f32 * dt;
+            fx.begin(dt);
+            fx.acting(7, of, 0.4);
+            fx.fighter(
+                &Fighter {
+                    key: 7,
+                    feet: FEET,
+                    chest: 40.0,
+                    yaw: 0.0,
+                    anim: if t < 0.9 { anim::CAST } else { anim::IDLE },
+                    swing: None,
+                    side: Side::Own,
+                    health: Some(100),
+                },
+                &mut mesh,
+            );
+            if (0.4..5.4).contains(&t) {
+                fx.area(9, (there, 0.0), 160.0, None, true, (of, Some(7)), &mut mesh);
+            }
+            fx.draw(EYE, &mut mesh);
+            for key in fx.posing() {
+                fx.posed(key, Some(&[hand; 8]), EYE, &mut mesh);
+            }
+            fx.end();
+            if !mesh.verts.is_empty() {
+                seen.push(t);
+            }
+        }
+        let some = |from: f32, to: f32| seen.iter().any(|t| (from..to).contains(t));
+        assert!((0.38..0.46).contains(&seen[0]), "{}", seen[0]);
+        assert!(some(0.6, 0.7) && !some(0.98, 1.1) && some(1.14, 1.2));
+        let after = seen.iter().filter(|t| **t > 1.2).count();
+        assert!(after > 120, "it goes on raining: {after} frames");
     }
 }

@@ -3105,12 +3105,15 @@ mod tests {
             .collect();
         let finished = [
             "stomp",
+            "slam",
             "flame_burst",
             "briar_burst",
             "gust",
             "chill_wave",
             "static",
+            "whirlwind",
             "will_of_steel",
+            "arrow_rain",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
@@ -3119,6 +3122,9 @@ mod tests {
             // (What a body puts on itself is let go at once and strikes nobody.)
             let has: &[&str] = match key {
                 "will_of_steel" => &["release"],
+                // (A blow's own beat; and what is struck or shot shows no gathering.)
+                "whirlwind" => &["strike", "hit"],
+                "slam" | "arrow_rain" => &["release", "hit"],
                 _ => &["cast", "release", "hit"],
             };
             assert_eq!(beats, has, "{key}");

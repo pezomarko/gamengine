@@ -417,6 +417,14 @@ off on the walk. It is told by the row (`How::Round` and no range; `rpg/alone.rs
 the key. A blade's whole turn, Whirlwind, has its reach: with nobody picked it spins at once, to
 somebody picked the body still walks up. The zone needed no change: it turns nobody for an ability
 without a range.)
+(2026-12-28: **what is brought down on the floor before the body** (`Origin::Ahead`: Ground Slam)
+goes at the one picked as a cone does: the body turns, and walks up only from farther than the
+far edge of its round. With nobody picked it differs from a cone: it asks for no click and goes
+off at once the way the body faces (`rpg/alone.rs`, `before`). It strikes round the place where
+the weapon lands, so nobody behind the body.)
+(2026-12-28, Arrow Rain, as it was and is: at the one picked the body turns, walks into range and
+shoots, and the rain is laid where they stand as the arrow leaves, 0.4 s after the press; with
+nobody picked it waits for a click on a place.)
 (2026-12-28: **so does what lands on the caster alone**: Quickening, Will of Steel, Harden, Slip,
 Vanish, Primal Rage. The rule is the row's shape, `Ability::on_the_caster_alone`: every step is a
 status with `target = "actor"`. No click, no walk, no turn, the target stays picked. The line that

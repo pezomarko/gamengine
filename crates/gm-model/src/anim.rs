@@ -512,6 +512,15 @@ fn own_two(i: &AnimInput, motion: &Motion<'_>) -> RowTwo {
     }
 }
 
+/// A pose with the whole body turned `by` degrees leftward about its upright axis.
+fn turned(p: &Pose, by: f32) -> Pose {
+    let about = rz(by);
+    let mut p = *p;
+    p.rot[HIPS] = (about * p.rot[HIPS]).normalize();
+    p.offset = about * p.offset;
+    p
+}
+
 /// Ground speeds (units a second) between which the stride takes over the legs of a
 /// stance: none of it under the first, all of it over the second.
 const STRIDE_UNDER: (f32, f32) = (40.0, 100.0);
@@ -811,6 +820,9 @@ pub struct Animator {
     row_two: bool,
     /// On a blow's path (LOOK.md 6.8): how far the path has the leading hand slid down.
     led: Option<f32>,
+    /// How far a row turns the whole body about its upright axis (`play::SPIN`), degrees
+    /// leftward: laid over the pose that is drawn, and in none that is faded from.
+    spun: f32,
 }
 
 /// A part of a blow that ran this share of its time was played out: the next part goes on
@@ -854,6 +866,7 @@ impl Animator {
             palm: None,
             row_two: false,
             led: None,
+            spun: 0.0,
         }
     }
 
@@ -1246,7 +1259,34 @@ impl Animator {
         };
         self.keep_clear(&input, motion);
         self.second_hand(&input, dt, motion);
-        self.current
+        self.spin(&input, dt, motion);
+        match self.spun {
+            0.0 => self.current,
+            by => turned(&self.current, by),
+        }
+    }
+
+    /// The turn of a row that spins the body (`play::SPIN`): once round over the blow's
+    /// active part, evenly, as its trail runs. A body that is stopped in it (killed, thrown
+    /// down) comes back to where it faces by the shorter way, over a fade's length.
+    fn spin(&mut self, i: &AnimInput, dt: f32, motion: &Motion<'_>) {
+        let row = motion.clips.and_then(|set| {
+            let play = row_of(set, i.state, motion)?;
+            let spins = play.flags & crate::clips::play::SPIN != 0;
+            set.clip_of(play).filter(|_| spins)
+        });
+        self.spun = match (row, i.state) {
+            (Some(clip), anim::SWING) => {
+                let at = phase(clip, clip_seconds(clip, i.state, i.t, motion.act));
+                360.0 * (at - 1.0).clamp(0.0, 1.0)
+            }
+            (Some(_), _) => 0.0,
+            (None, _) => {
+                let left = (self.spun + 180.0).rem_euclid(360.0) - 180.0;
+                let step = 180.0 * dt / FADE_SECS;
+                left.signum() * (left.abs() - step).max(0.0)
+            }
+        };
     }
 
     /// The stance changes: the fade from where the body is, the getting up after a

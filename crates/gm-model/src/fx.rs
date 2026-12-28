@@ -741,10 +741,21 @@ pub enum Each {
     /// its joints and with one fork; bent another way every `BOLT_LAG`: a spark's arc. Its
     /// tail in the first colour, its head in the second.
     Bolt,
+    /// An arrow `length` long and `r` either side at its shaft, lying the way it flies: the
+    /// shaft in the first colour, the fletching at its tail in the second. One that comes in
+    /// to where its way begins (`out` runs down to 0) and stays there stands stuck as it fell.
+    Arrow,
 }
 
 impl Each {
-    pub const ALL: [Each; 5] = [Each::Mote, Each::Shard, Each::Puff, Each::Spike, Each::Bolt];
+    pub const ALL: [Each; 6] = [
+        Each::Mote,
+        Each::Shard,
+        Each::Puff,
+        Each::Spike,
+        Each::Bolt,
+        Each::Arrow,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -753,6 +764,7 @@ impl Each {
             Each::Puff => "puff",
             Each::Spike => "spike",
             Each::Bolt => "bolt",
+            Each::Arrow => "arrow",
         }
     }
 
@@ -768,6 +780,7 @@ impl Each {
             Each::Puff => 18,
             Each::Spike => 6,
             Each::Bolt => (BOLT_PARTS as usize + 2) * 6,
+            Each::Arrow => 21,
         }
     }
 }
@@ -819,6 +832,7 @@ impl Shape {
                 ("sweep", false),
                 ("taper", false),
                 ("step", false),
+                ("turn", false),
             ],
             Shape::Band => &[
                 ("arc", true),
@@ -829,6 +843,7 @@ impl Shape {
                 ("step", false),
                 ("sweeps", false),
                 ("tip", false),
+                ("turn", false),
             ],
             Shape::Edges => &[("r", true), ("width", true)],
             Shape::Wall => &[("r", true), ("height", true)],
@@ -884,6 +899,9 @@ impl Shape {
                 ("seed", false),
                 ("base", false),
                 ("spread", false),
+                ("toward", false),
+                ("after", false),
+                ("every", false),
             ],
             Shape::Emblem => &[
                 ("picture", true),
@@ -1185,7 +1203,8 @@ pub struct Layer {
     pub n: u8,
     /// Where a ray begins, as a share of its length from the middle.
     pub from: f32,
-    /// How far the first ray is turned, in radians (the table says degrees).
+    /// How far the first ray, or the whole arc of a sector or a band, is turned leftward,
+    /// in radians (the table says degrees).
     pub turn: f32,
     /// Degrees of arc one segment of a sector or a band covers: 7.5, or 15 for the large.
     pub step: f32,
@@ -1218,6 +1237,14 @@ pub struct Layer {
     pub life: Term,
     /// Born again every `born`, each time on another way: a stream while its beat lasts.
     pub again: bool,
+    /// How long after the beat begins the first is born, in seconds.
+    pub after: f32,
+    /// With `again`, how long from one round of births to the next where it is not `born`
+    /// itself: a burst of them, and then a wait. 0: `born`.
+    pub every: f32,
+    /// Between which angles all their ways go, degrees left of the facing, wherever each
+    /// begins (rain on a slant, a volley); without, each its own way out of the middle.
+    pub toward: Option<[f32; 2]>,
     /// How far a particle has sunk under its way, over its life.
     pub fall: Term,
     /// The shares by which the particles differ, each by its lot: how far it flies, how
@@ -1601,6 +1628,9 @@ impl Layer {
             born: flight.born,
             life: flight.life,
             again: flight.again,
+            after: flight.after,
+            every: flight.every,
+            toward: flight.toward,
             fall: flight.fall,
             vary: flight.vary,
             seed: flight.seed,
@@ -1674,16 +1704,17 @@ impl Layer {
     /// terms run over its own life: `out` along its way, `fall` under it, `r` and `length`
     /// its size, `fade` its strength. By its lots it flies, is as large and lives up to
     /// `vary` less than the layer says: none flies farther than `out`. With a `base` its way
-    /// begins that far out from the anchor on the level, the same `yaw` round.
+    /// begins that far out from the anchor on the level, the same `yaw` round; with `toward`
+    /// it goes from there where they all go.
     pub fn particle(&self, k: u8, row: &Row, t: f32) -> Option<Particle> {
         let born = self.born.at(row, 0.0, 0.0).max(0.0);
         let birth = born * (k as f32 + lot(self.seed, k, 0, 0)) / self.n.max(1) as f32;
-        let since = t - birth;
+        let since = t - self.after - birth;
         if since < 0.0 {
             return None;
         }
         let (round, age) = if self.again {
-            let every = born.max(LEAST_SPAN);
+            let every = born.max(self.every).max(LEAST_SPAN);
             let round = (since / every).floor();
             (round as u32, since - round * every)
         } else {
@@ -1719,7 +1750,7 @@ impl Layer {
         let length = self.length.at(row, age, life) * size;
         let length = match self.each {
             Each::Shard | Each::Bolt => length.min(out.abs()),
-            Each::Mote | Each::Puff | Each::Spike => length,
+            Each::Mote | Each::Puff | Each::Spike | Each::Arrow => length,
         };
         let base = self.base.at(row, birth, born);
         let base = match self.disc {
@@ -1730,11 +1761,14 @@ impl Layer {
             base,
             bent: (age / BOLT_LAG) as u32,
             yaw,
+            way: self
+                .toward
+                .map_or(yaw, |[from, to]| from + (to - from) * lot(9)),
             pitch,
             out,
             fall,
             was: match self.each {
-                Each::Shard => at((age - PARTICLE_LAG).max(0.0)),
+                Each::Shard | Each::Arrow => at((age - PARTICLE_LAG).max(0.0)),
                 _ => (out, fall),
             },
             r: self.r.at(row, age, life) * size,
@@ -1749,7 +1783,7 @@ impl Layer {
     /// asks before it asks for each.
     pub fn spent(&self, row: &Row, t: f32) -> bool {
         let born = self.born.at(row, 0.0, 0.0).max(0.0);
-        !self.again && t >= born + self.life.at(row, 0.0, 0.0).max(LEAST_SPAN)
+        !self.again && t - self.after >= born + self.life.at(row, 0.0, 0.0).max(LEAST_SPAN)
     }
 
     /// The most vertices a layer of particles is drawn with in a frame: all of them alive.
@@ -1765,14 +1799,17 @@ impl Layer {
 /// its layer stands on.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Particle {
-    /// Its way: degrees left of the facing, and degrees over the level.
+    /// Where round the anchor its way begins (`base`) and, without a `toward`, goes:
+    /// degrees left of the facing.
     pub yaw: f32,
+    /// Its way: degrees left of the facing, and degrees over the level.
+    pub way: f32,
     pub pitch: f32,
     /// How far along its way it is, and how far it has sunk under it.
     pub out: f32,
     pub fall: f32,
-    /// The same `PARTICLE_LAG` before: what a shard lies along (a shard's alone: a mote's
-    /// and a puff's are where it is).
+    /// The same `PARTICLE_LAG` before: what a shard and an arrow lie along (the others' is
+    /// where they are).
     pub was: (f32, f32),
     /// Its size now: across, and along.
     pub r: f32,
@@ -1822,6 +1859,9 @@ struct Flight {
     born: Term,
     life: Term,
     again: bool,
+    after: f32,
+    every: f32,
+    toward: Option<[f32; 2]>,
     fall: Term,
     vary: [f32; 3],
     seed: u16,
@@ -1890,11 +1930,11 @@ impl Flight {
                 Problem::Value(
                     "each",
                     text.to_string(),
-                    "`mote`, `shard`, `puff`, `spike` or `bolt`",
+                    "`mote`, `shard`, `puff`, `spike`, `bolt` or `arrow`",
                 )
             })?,
         };
-        let long = matches!(each, Each::Shard | Each::Bolt);
+        let long = matches!(each, Each::Shard | Each::Bolt | Each::Arrow);
         if long && get("shape") == Some("particles") && get("length").is_none() {
             return Err(Problem::Missing("length"));
         }
@@ -1924,9 +1964,18 @@ impl Flight {
                 ));
             }
         };
-        if again && get("born").is_none() {
+        if (again || get("every").is_some()) && get("born").is_none() {
             return Err(Problem::Missing("born"));
         }
+        if get("every").is_some() && !again {
+            return Err(Problem::Missing("again"));
+        }
+        let secs = "seconds from 0 to 30";
+        let after = numbers("after", 1, (0.0, MAX_LASTS), secs)?[0];
+        let every = numbers("every", 1, (0.0, MAX_LASTS), secs)?[0];
+        let ways = "two numbers within a whole turn: between which degrees left of the facing";
+        let toward = numbers("toward", 2, (-360.0, 360.0), ways)?;
+        let toward = get("toward").map(|_| [toward[0], toward[1]]);
         let fall = match get("fall") {
             None => Term::constant(0.0),
             Some(text) => {
@@ -1949,6 +1998,9 @@ impl Flight {
             )?,
             life: Flight::time("life", get("life"), beat, LEAST_SPAN)?,
             again,
+            after,
+            every,
+            toward,
             fall,
             vary: [vary[0], vary[1], vary[2]],
             seed: match get("seed") {
@@ -2478,6 +2530,54 @@ mod tests {
         assert!((0.3..0.7).contains(&l.flashes(0.4)));
     }
 
+    /// LOOK.md 13.14, Arrow Rain: `after` holds the births back, `every` lets a round of them
+    /// come in one burst and wait, and with `toward` they all go one way from wherever on the
+    /// base each begins; an arrow needs its length and keeps it when it is down.
+    #[test]
+    fn a_rain_comes_after_its_time_in_bursts_and_one_way() {
+        let with = |more: &[(&'static str, &'static str)]| {
+            let mut l = vec![
+                ("shape", "particles"),
+                ("at", "impact"),
+                ("ink", "a | a.C"),
+                ("each", "arrow"),
+                ("arc", "round"),
+                ("n", "8"),
+                ("base", "100"),
+                ("spread", "disc"),
+                ("life", "0.5"),
+                ("out", "300 -> 0 over 0.2"),
+                ("r", "1"),
+            ];
+            l.extend(more);
+            Layer::parse(&l, Beat::Release, true)
+        };
+        assert_eq!(with(&[]), Err(Problem::Missing("length")));
+        let long = ("length", "28");
+        assert_eq!(
+            with(&[long, ("again", "true")]),
+            Err(Problem::Missing("born"))
+        );
+        let burst = [long, ("born", "0.1"), ("every", "1"), ("after", "0.7")];
+        assert_eq!(with(&burst), Err(Problem::Missing("again")));
+        for wrong in [("after", "-1"), ("toward", "5"), ("every", "31")] {
+            assert!(with(&[long, wrong]).is_err(), "{wrong:?}");
+        }
+        let mut whole = burst.to_vec();
+        whole.extend([("again", "true"), ("toward", "170 | 190")]);
+        let l = with(&whole).expect("a rain");
+        let there = |t: f32| (0..8).filter_map(|k| l.particle(k, &ROW, t)).count();
+        assert_eq!(
+            [0.0, 0.69, 1.0, 1.4, 1.69, 2.0].map(there),
+            [0, 0, 8, 0, 0, 8]
+        );
+        let ways: Vec<Particle> = (0..8).filter_map(|k| l.particle(k, &ROW, 1.05)).collect();
+        assert!(ways.iter().all(|p| (170.0..=190.0).contains(&p.way)));
+        assert!(ways.iter().any(|p| (p.yaw - p.way).abs() > 90.0));
+        assert!(ways.iter().all(|p| (p.out, p.length) == (0.0, 28.0)));
+        assert_eq!(l.particles_vertices(), 8 * Each::Arrow.vertices());
+    }
+
     /// A layer of particles reads its own fields, and says what is wrong with one.
     #[test]
     fn a_layer_of_particles_reads_and_says_what_is_wrong() {
@@ -2559,7 +2659,7 @@ mod tests {
         says(&[("length", "")], "no `length`, which this shape needs");
         says(
             &[("each", "star")],
-            "each `star` is not `mote`, `shard`, `puff`, `spike` or `bolt`",
+            "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt` or `arrow`",
         );
         says(
             &[("pitch", "9 | -6")],

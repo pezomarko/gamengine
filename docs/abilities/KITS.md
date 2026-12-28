@@ -133,7 +133,7 @@ cells.
 | Guard | Parry (`parry`) | window 150 | procedural (a bow has no guard row) | a keyed bow parry |
 | Body skill | Leap (`leap`) | at once | `draw` for one tick, then `air` | the library's unused `Jump_Start` and `Jump_Land` |
 | Weapon skill | Venom Cloud (`poison_cloud`) | cast 200 | `draw` | the true circle ahead; a cloud for 6 s |
-| Signature | Arrow Rain (`arrow_rain`) | cast 300 | `draw` | a keyed high draw; the true circle; falling needles |
+| Signature | Arrow Rain (`arrow_rain`) | cast 400, held 500, the rain 1 s later for 4 s (2026-12-28) | `draw_high` | a keyed high draw; the true circle; falling needles |
 
 First Person: the bow (and Volley), the Kick, Leap, Arrow Rain, the knife; Venom Cloud does not
 shoot.

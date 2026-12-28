@@ -167,7 +167,7 @@ fn area_place(ar: &AreaEffect, landed: bool) -> String {
         _ if landed => W::RulesThenArea,
         Origin::Aim { .. } => W::RulesAroundAim,
         Origin::Impact => W::RulesAroundImpact,
-        Origin::Weapon { .. } | Origin::SelfEyes => W::RulesAroundAhead,
+        Origin::Weapon { .. } | Origin::SelfEyes | Origin::Ahead { .. } => W::RulesAroundAhead,
         _ => W::RulesAroundYou,
     });
     say(key, &[("dist", num::metres(size).as_str().into())])
