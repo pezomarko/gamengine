@@ -8,6 +8,7 @@ pub mod cover;
 pub mod fixtures;
 pub mod fx;
 pub mod grips;
+pub mod held;
 pub mod item_words;
 pub mod items;
 pub mod looks;

@@ -96,5 +96,9 @@ opt-level = 2
 [profile.dev.package.gm-model]
 opt-level = 2
 
+# (And the grips' count, `gm_content::held`: the content's check, and the pose bench's tests.)
+[profile.dev.package.gm-content]
+opt-level = 2
+
 [profile.dev.package.gm-ingest]
 opt-level = 2
