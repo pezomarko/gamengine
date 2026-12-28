@@ -11,7 +11,7 @@
 
 use glam::Vec3;
 use gm_core::build::{ContentPack, Kit};
-use gm_core::vocab::{DamageType, Origin, StatusTarget, Verb};
+use gm_core::vocab::{DamageType, Origin, Status, StatusTarget, Verb};
 use gm_model::fx::{
     Anchor, Arc, BEATS, Beat, Chosen, EYE_UP, Inner, Layer, OVER_UP, Row, SPAWN_OFF, Shape, Term,
     Tone,
@@ -126,9 +126,8 @@ struct Known {
     ahead: f32,
     /// Its area is laid where its caster aims.
     aimed: bool,
-    /// How long what its area puts on the bodies it strikes lasts at the most, in the ticks
-    /// of the pack's zone.
-    holds: u32,
+    /// The statuses its areas put on whom they catch, a bit each.
+    lays: u32,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -181,6 +180,9 @@ pub struct Book {
     points: Vec<(bool, Vec3, Vec3)>,
     /// The looks that have a layer standing on the pose.
     posed: Vec<bool>,
+    /// The recipe of each status (`status/<key>`), by its bit: what a body that carries it
+    /// looks like.
+    statuses: Vec<Option<u16>>,
 }
 
 const WHITE: Tones = [[1.0; 3]; 3];
@@ -285,6 +287,10 @@ impl Book {
         for (v, name) in VERBS.iter().enumerate() {
             book.verbs[v] = index(&format!("verb/{name}")).map(|i| i as u16);
         }
+        book.statuses = Status::ALL
+            .iter()
+            .map(|s| index(&format!("status/{}", s.name())).map(|i| i as u16))
+            .collect();
         let rest = Vec3::from(PALM_REST);
         book.points = vec![
             (true, Vec3::ZERO, rest),
@@ -346,16 +352,14 @@ impl Book {
                             matches!(v, Verb::AreaEffect(area)
                                 if matches!(area.origin, Origin::Aim { .. }))
                         }),
-                        holds: verbs()
+                        lays: verbs()
                             .filter_map(|v| match v {
                                 Verb::AreaEffect(area) => Some(&area.effects),
                                 _ => None,
                             })
                             .flatten()
-                            .filter(|e| e.target != StatusTarget::Actor)
-                            .map(|e| e.duration)
-                            .max()
-                            .unwrap_or(0),
+                            .filter(|s| s.target != StatusTarget::Actor)
+                            .fold(0, |mask, s| mask | 1 << s.status.index()),
                     }
                 })
                 .collect();
@@ -429,16 +433,47 @@ impl Book {
         self.known(of).is_some_and(|k| k.aimed)
     }
 
-    /// How long what the ability's area puts on the bodies it strikes lasts at the most, in
-    /// ticks of the pack's zone (a town's are not an arena's); 0 where it puts nothing on them.
-    pub fn holds(&self, of: Of) -> u32 {
-        self.known(of).map_or(0, |k| k.holds)
-    }
-
     /// Whether all the ability does lands on its caster alone; no for one the client does not
     /// know.
     pub fn own(&self, of: Of) -> bool {
         self.known(of).is_some_and(|k| k.own)
+    }
+
+    /// The statuses its areas put on whom they catch, a bit each.
+    pub fn lays(&self, of: Of) -> u32 {
+        self.known(of).map_or(0, |k| k.lays)
+    }
+
+    /// The recipe of the status whose bit is `bit`, if it has one.
+    pub fn status(&self, bit: u8) -> Option<Of> {
+        (*self.statuses.get(bit as usize)?).map(Of::Recipe)
+    }
+
+    /// Whether the look shows an emblem: what stands for the ability goes with its body.
+    pub fn stands_for(&self, look: u16) -> bool {
+        let layers = self.looks.get(look as usize).map(|l| &l.layers);
+        layers.is_some_and(|l| l.iter().any(|d| d.layer.shape == Shape::Emblem))
+    }
+
+    /// What the `tint` layers of a look multiply the colours of its body by, at the beat's
+    /// time `t`.
+    pub fn tint(&self, look: u16, t: f32, own: f32, ctx: &Ctx) -> [f32; 3] {
+        let mut all = [1.0; 3];
+        let layers = self.looks.get(look as usize).map(|l| &l.layers);
+        for d in layers.into_iter().flatten() {
+            if d.layer.shape != Shape::Tint || d.layer.sides & ctx.side.bit() == 0 {
+                continue;
+            }
+            let rgb = match d.colour[0] {
+                Colour::Fixed(rgb) => rgb,
+                Colour::Chosen(chosen, tone) => self.tones(chosen, ctx)[tone as usize],
+            };
+            let fade = d.layer.fade.map_or(1.0, |f| f.at(&Row::default(), t, own));
+            for (a, k) in all.iter_mut().zip(d.layer.tinted(rgb, fade)) {
+                *a *= k;
+            }
+        }
+        all
     }
 
     /// What `beat` draws for `of`, as a place among the book's looks: its row's recipe's,
@@ -564,12 +599,7 @@ impl Book {
         pass: Pass,
         mesh: &mut FxMesh,
     ) {
-        let side = 1
-            << match ctx.side {
-                Side::Own => 0,
-                Side::Friend => 1,
-                Side::Foe => 2,
-            };
+        let side = ctx.side.bit();
         let Some(look) = self.looks.get(look as usize) else {
             return;
         };
@@ -843,7 +873,10 @@ impl Book {
                     };
                     super::particles::draw(mesh, l, row, t, &from, [rgb(0), rgb(1)]);
                 }
+                // (The body's, not the mesh's: `Book::tint`.)
+                Shape::Tint => {}
                 Shape::Emblem => {
+                    let centre = centre + fwd * value(&l.ahead);
                     let toward = (eye - centre).normalize_or(Vec3::X) * value(&l.out);
                     let at = centre + toward + Vec3::Z * value(&l.height);
                     let inks = [ink(0, whole), ink(1, whole)];

@@ -697,6 +697,9 @@ pub enum Shape {
     /// What a swung weapon leaves in the air: a ribbon through where its head has been in the
     /// last `life` seconds, as the pose had it in each frame, thinning and fading with its age.
     Swath,
+    /// No triangles: the acting body itself is drawn in the ink while the beat lasts, as much
+    /// as `alpha` and `fade` say (`tinted`): what a state does to the look of who is in it.
+    Tint,
 }
 
 /// What an emblem shows: each a flat mesh of the client's (`fx/emblem.rs`).
@@ -706,14 +709,18 @@ pub enum Picture {
     /// A knight's shield: its field in the first colour, its rim and boss in the second.
     #[default]
     Shield,
+    /// A tiger's head seen from the front, its jaws open: its coat in the first colour (what is
+    /// dark of it a shade of the same), what is white of it and its outline in the second.
+    Tiger,
 }
 
 impl Picture {
-    pub const ALL: [Picture; 1] = [Picture::Shield];
+    pub const ALL: [Picture; 2] = [Picture::Shield, Picture::Tiger];
 
     pub fn name(self) -> &'static str {
         match self {
             Picture::Shield => "shield",
+            Picture::Tiger => "tiger",
         }
     }
 
@@ -753,10 +760,14 @@ pub enum Each {
     /// the distance `coil` says, with leaves: a vine, a tendril round what stands there. The
     /// stalk in the first colour, its tip and the leaves in the second.
     Vine,
+    /// A tongue of flame lying along its way: broad near its foot, `r` either side, and
+    /// running out to a point `length` before it. Its heart in the first colour, its edge in
+    /// the second.
+    Flame,
 }
 
 impl Each {
-    pub const ALL: [Each; 7] = [
+    pub const ALL: [Each; 8] = [
         Each::Mote,
         Each::Shard,
         Each::Puff,
@@ -764,6 +775,7 @@ impl Each {
         Each::Bolt,
         Each::Arrow,
         Each::Vine,
+        Each::Flame,
     ];
 
     pub fn name(self) -> &'static str {
@@ -775,6 +787,7 @@ impl Each {
             Each::Bolt => "bolt",
             Each::Arrow => "arrow",
             Each::Vine => "vine",
+            Each::Flame => "flame",
         }
     }
 
@@ -792,12 +805,13 @@ impl Each {
             Each::Bolt => (BOLT_PARTS as usize + 2) * 6,
             Each::Arrow => 21,
             Each::Vine => (VINE_PARTS as usize + VINE_LEAVES as usize) * 6,
+            Each::Flame => 12,
         }
     }
 }
 
 impl Shape {
-    pub const ALL: [Shape; 12] = [
+    pub const ALL: [Shape; 13] = [
         Shape::Sector,
         Shape::Band,
         Shape::Edges,
@@ -810,6 +824,7 @@ impl Shape {
         Shape::Particles,
         Shape::Emblem,
         Shape::Swath,
+        Shape::Tint,
     ];
 
     pub fn name(self) -> &'static str {
@@ -826,6 +841,7 @@ impl Shape {
             Shape::Particles => "particles",
             Shape::Emblem => "emblem",
             Shape::Swath => "swath",
+            Shape::Tint => "tint",
         }
     }
 
@@ -921,10 +937,12 @@ impl Shape {
                 ("picture", true),
                 ("r", true),
                 ("out", false),
+                ("ahead", false),
                 ("height", false),
                 ("flash", false),
             ],
             Shape::Swath => &[("life", true), ("half", true), ("from", false)],
+            Shape::Tint => &[],
         }
     }
 
@@ -1288,6 +1306,8 @@ pub struct Layer {
     /// eye, `height` how far it has risen over it.
     pub picture: Picture,
     pub flash: Vec<f32>,
+    /// How far an emblem has gone the way the body faces.
+    pub ahead: Term,
 }
 
 impl Layer {
@@ -1674,6 +1694,7 @@ impl Layer {
             coil: flight.coil,
             picture,
             flash,
+            ahead: size("ahead")?,
         })
     }
 
@@ -1686,6 +1707,15 @@ impl Layer {
             d => 1.0 - d / goes,
         };
         self.flash.iter().map(one).fold(0.0, f32::max)
+    }
+
+    /// What a `tint` in the ink `rgb` multiplies the body's own colours by, at so much of its
+    /// strength: the ink at four times its light, so that a channel at a quarter leaves the
+    /// body's as it is, one over it lights it and one under it takes from it (a dark cloth
+    /// shows no colour that is not lit up in it).
+    pub fn tinted(&self, rgb: [f32; 3], strength: f32) -> [f32; 3] {
+        let k = (self.alpha[0] * strength).clamp(0.0, 1.0);
+        rgb.map(|c| 1.0 + (4.0 * c - 1.0) * k)
     }
 
     /// A term of a field: read, of numbers this beat's thing has, with a span to run over
@@ -1776,7 +1806,9 @@ impl Layer {
         let length = self.length.at(row, age, life) * size;
         let length = match self.each {
             Each::Shard | Each::Bolt => length.min(out.abs()),
-            Each::Mote | Each::Puff | Each::Spike | Each::Arrow | Each::Vine => length,
+            Each::Mote | Each::Puff | Each::Spike | Each::Arrow | Each::Vine | Each::Flame => {
+                length
+            }
         };
         let base = self.base.at(row, birth, born);
         let base = match self.disc {
@@ -1794,7 +1826,7 @@ impl Layer {
             out,
             fall,
             was: match self.each {
-                Each::Shard | Each::Arrow => at((age - PARTICLE_LAG).max(0.0)),
+                Each::Shard | Each::Arrow | Each::Flame => at((age - PARTICLE_LAG).max(0.0)),
                 _ => (out, fall),
             },
             r: self.r.at(row, age, life) * size,
@@ -1957,11 +1989,14 @@ impl Flight {
                 Problem::Value(
                     "each",
                     text.to_string(),
-                    "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow` or `vine`",
+                    "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine` or `flame`",
                 )
             })?,
         };
-        let long = matches!(each, Each::Shard | Each::Bolt | Each::Arrow | Each::Vine);
+        let long = matches!(
+            each,
+            Each::Shard | Each::Bolt | Each::Arrow | Each::Vine | Each::Flame
+        );
         if long && get("shape") == Some("particles") && get("length").is_none() {
             return Err(Problem::Missing("length"));
         }
@@ -2736,7 +2771,7 @@ mod tests {
         says(&[("length", "")], "no `length`, which this shape needs");
         says(
             &[("each", "star")],
-            "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow` or `vine`",
+            "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine` or `flame`",
         );
         says(
             &[("pitch", "9 | -6")],

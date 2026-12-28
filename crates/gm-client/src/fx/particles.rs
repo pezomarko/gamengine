@@ -26,6 +26,18 @@ impl FxMesh {
         self.tri((tail, tail_ink), (head, head_ink), (waist + side, head_ink));
     }
 
+    /// A tongue of flame from `foot` along `way` that faces `eye`, `half` either side a
+    /// quarter up it: the first colour in its heart, the second all round.
+    pub fn flame(&mut self, foot: Vec3, way: Vec3, half: f32, eye: Vec3, inks: [Rgba; 2]) {
+        let side = way.cross(eye - foot).normalize_or_zero() * half;
+        let heart = foot + way * 0.25;
+        let [hot, edge] = inks;
+        let round = [foot, heart - side, foot + way, heart + side];
+        for i in 0..4 {
+            self.tri((heart, hot), (round[i], edge), (round[(i + 1) % 4], edge));
+        }
+    }
+
     /// A diamond at `at` that faces `eye`, `half` across and `long` along its own axis,
     /// turned `turn` turns in the plane it faces the eye in: the first colour in its
     /// middle, the second at its four points.
@@ -220,6 +232,10 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
             Each::Mote => {
                 let long = if p.length > 0.0 { p.length } else { p.r };
                 mesh.mote(pos, (p.r, long), p.turn, eye, inks);
+            }
+            Each::Flame => {
+                let along = (pos - place(p.was)).normalize_or(way);
+                mesh.flame(pos, along * p.length, p.r, eye, inks);
             }
             // (Stuck, it stands as it came in.)
             Each::Arrow => {

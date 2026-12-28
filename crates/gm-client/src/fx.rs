@@ -13,7 +13,6 @@ use std::collections::HashMap;
 use glam::Vec3;
 use gm_core::geom::{Capsule, sweep_sphere_capsule};
 use gm_core::sim::anim;
-use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::DamageType;
 use gm_model::fx::{Beat, Row, Subject};
@@ -454,6 +453,17 @@ pub enum Side {
     Foe,
 }
 
+impl Side {
+    /// Its bit of a layer's `for`.
+    fn bit(self) -> u8 {
+        match self {
+            Side::Own => 1,
+            Side::Friend => 2,
+            Side::Foe => 4,
+        }
+    }
+}
+
 /// The wedge of a swing (VOCABULARY.md 5.1) and its times in seconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Swing {
@@ -523,15 +533,6 @@ struct Moment {
     with: Option<u32>,
 }
 
-/// What a struck body wears for as long as the ability that struck it holds it (LOOK.md
-/// 13.14: vines round the legs): its recipe's `mark` while it holds, then its `ends`.
-struct Held {
-    key: u32,
-    of: Of,
-    age: f32,
-    lasts: f32,
-}
-
 /// An area a body's own prediction let go (`Effects::let_go`): its release is in the air
 /// already, and the zone's area of it, when it comes, makes no second one.
 struct LetGo {
@@ -544,6 +545,48 @@ struct LetGo {
 /// taken for another cast's (a round trip and the others' delay are well under it, and no
 /// cooldown of an area is).
 const LET_GO_SECS: f32 = 1.0;
+
+/// A status a body is seen to carry (`Effects::carries`): for how long now, and the frame it
+/// was last seen in.
+struct Carried {
+    key: u32,
+    bit: u8,
+    age: f32,
+    frame: u64,
+}
+
+/// An area let go whose ability has a `caught` to show, and does no blow whose word would tell
+/// whom it caught: the statuses it lays say it, as the zone gives them to the bodies.
+struct Catch {
+    by: Option<u32>,
+    of: Of,
+    at: Vec3,
+    radius: f32,
+    lays: u32,
+    age: f32,
+}
+
+/// The statuses a body was seen to get, waiting for the area that laid them: the frame that
+/// has both may be told of either first.
+struct Gained {
+    key: u32,
+    bits: u32,
+    at: Vec3,
+    side: Side,
+    age: f32,
+}
+
+/// How long an area waits for the bodies it caught (the own one is drawn a round trip before
+/// the zone's word of them), and a body for the area; how far past its edge a body's middle
+/// may stand.
+const CATCH_SECS: f32 = 0.6;
+const GAINED_SECS: f32 = 0.2;
+const CATCH_ROOM: f32 = 40.0;
+/// A script that has let everything go by then is one of a tick or two: at once.
+pub const AT_ONCE: f32 = 0.05;
+/// An eye this near a body's own is inside it (the first person): what burns round a body that
+/// carries a status is not drawn before it.
+const EYE_INSIDE: f32 = 28.0;
 
 /// A lasting beat of a body whose layers on its pose wait for the frame to pose it.
 struct Pending {
@@ -1028,8 +1071,6 @@ pub struct Effects {
     /// The recipes the beats are drawn by (LOOK.md 13.14), and what the zone's pack and the
     /// own kit say of their abilities.
     book: Book,
-    /// The zone's ticks (`paced`); a fight's until it is told.
-    rate: Option<TickRate>,
     seen: HashMap<u32, Seen>,
     /// What each body acts this frame, and its cast's seconds: told while the scene is
     /// built (`acting`), forgotten when the frame ends.
@@ -1037,8 +1078,6 @@ pub struct Effects {
     areas: HashMap<u32, (f32, u64)>,
     /// The areas let go early whose zone's area has not come yet.
     let_go: Vec<LetGo>,
-    /// The bodies an ability holds, by its recipe's `mark`.
-    held: Vec<Held>,
     /// Where the weapons that leave a swath were drawn, oldest first (`posed`).
     swung: HashMap<u32, Vec<swath::Swung>>,
     /// Where each of the zone's bolts was first seen, when last, and for how long now: its
@@ -1059,6 +1098,13 @@ pub struct Effects {
     decals: Vec<Decal>,
     struck: Vec<Struck>,
     flashes: HashMap<u32, f32>,
+    /// The statuses with a look that bodies carry, what each body carried when it was last
+    /// seen, and what its colours are multiplied by for it, with the frame that said so.
+    carried: Vec<Carried>,
+    masks: HashMap<u32, (u32, u64)>,
+    tints: HashMap<u32, ([f32; 3], u64)>,
+    catches: Vec<Catch>,
+    gained: Vec<Gained>,
     frame: u64,
     dt: f32,
     /// 1 when the own body was just hurt, running down to 0: the frame's red edge.
@@ -1101,11 +1147,6 @@ impl Effects {
             l.age += dt;
         }
         self.let_go.retain(|l| l.age < LET_GO_SECS);
-        for h in &mut self.held {
-            h.age += dt;
-        }
-        // (One whose body has gone out of the frames is let go of a little after.)
-        self.held.retain(|h| h.age < h.lasts + 1.0);
         self.swung.retain(|_, places| {
             for s in places.iter_mut() {
                 s.age += dt;
@@ -1132,6 +1173,132 @@ impl Effects {
         self.struck
             .retain(|s| s.age < if s.arrow { STUCK_SECS } else { DUST_SECS });
         self.own_hurt = (self.own_hurt - dt * 3.0).max(0.0);
+        self.caught(dt);
+    }
+
+    /// Whom the areas let go lately caught, by the statuses the zone gave the bodies near
+    /// them: a `caught` of each, once.
+    fn caught(&mut self, dt: f32) {
+        for c in &mut self.catches {
+            c.age += dt;
+        }
+        self.catches.retain(|c| c.age < CATCH_SECS);
+        let mut found = Vec::new();
+        self.gained.retain_mut(|g| {
+            let laid = |c: &&Catch| {
+                let far = (g.at - c.at).truncate().length();
+                c.by != Some(g.key) && c.lays & g.bits != 0 && far < c.radius + CATCH_ROOM
+            };
+            let by = self.catches.iter().find(laid);
+            if let Some(c) = by {
+                found.push((c.of, g.at, g.side));
+            }
+            g.age += dt;
+            by.is_none() && g.age < GAINED_SECS
+        });
+        for (of, at, side) in found {
+            let place = Place {
+                at,
+                ..Place::default()
+            };
+            let ctx = Ctx {
+                side,
+                harmful: true,
+                damage: None,
+            };
+            let (maker, row) = (Maker::Verb(AREA), Row::default());
+            self.moment(Beat::Caught, of, maker, place, row, ctx, None);
+        }
+    }
+
+    /// A body of the frame carries the statuses of `mask`: each that has a recipe of its own
+    /// (`status/<key>`, LOOK.md 13.14) draws its `mark` on it while it is there, its `ends`
+    /// once as it goes, and their `tint`s are the body's (`tint`). Whoever put it on, and
+    /// whoever looks: the mask is the zone's word, the own body's its prediction's. Told once
+    /// a frame of every body alive, with `fighter`.
+    pub fn carries(&mut self, f: &Fighter, mask: u32, mesh: &mut FxMesh) {
+        let (frame, dt) = (self.frame, self.dt);
+        let (was, last) = self.masks.insert(f.key, (mask, frame)).unwrap_or((mask, 0));
+        let was = if last + 1 == frame { was } else { mask };
+        let place = Place {
+            body: true,
+            feet: f.feet,
+            chest: f.chest,
+            yaw: f.yaw,
+            ..Place::default()
+        };
+        if mask & !was != 0 {
+            self.gained.push(Gained {
+                key: f.key,
+                bits: mask & !was,
+                at: f.feet + Vec3::Z * f.chest,
+                side: f.side,
+                age: 0.0,
+            });
+        }
+        let ctx = Ctx {
+            side: f.side,
+            harmful: false,
+            damage: None,
+        };
+        let row = Row::default();
+        let mut tint = [1.0; 3];
+        let mut dye = |k: [f32; 3]| (0..3).for_each(|i| tint[i] *= k[i]);
+        let inside = (self.eye.get() - f.feet - Vec3::Z * gm_model::fx::EYE_UP).length();
+        for bit in 0..gm_core::vocab::Status::ALL.len() as u8 {
+            let (now, before) = (mask >> bit & 1 != 0, was >> bit & 1 != 0);
+            if !now && !before {
+                continue;
+            }
+            let Some(of) = self.book.status(bit) else {
+                continue;
+            };
+            let maker = Maker::First(PROJECTILE);
+            if !now {
+                let made = self.moments[0].len();
+                self.moment(Beat::Ends, of, maker, place, row, ctx, None);
+                for m in &mut self.moments[0][made..] {
+                    m.with = Some(f.key);
+                }
+                continue;
+            }
+            let of_it = |c: &&mut Carried| (c.key, c.bit) == (f.key, bit);
+            let age = match self.carried.iter_mut().find(of_it) {
+                Some(c) => {
+                    (c.age, c.frame) = (c.age + dt, frame);
+                    c.age
+                }
+                None => {
+                    self.carried.push(Carried {
+                        key: f.key,
+                        bit,
+                        age: 0.0,
+                        frame,
+                    });
+                    0.0
+                }
+            };
+            let Some(look) = self.book.find(of, Beat::Mark, maker) else {
+                continue;
+            };
+            dye(self.book.tint(look, age, 0.0, &ctx));
+            if inside > EYE_INSIDE {
+                let (eye, pass) = (self.eye.get(), Pass::Unposed);
+                self.book
+                    .draw(look, &place, &row, age, 0.0, &ctx, eye, pass, mesh);
+            }
+        }
+        for m in self.moments.iter().flatten() {
+            if m.with == Some(f.key) {
+                dye(self.book.tint(m.look, m.age, m.lasts, &m.ctx));
+            }
+        }
+        self.tints.insert(f.key, (tint, frame));
+    }
+
+    /// What the colours of a body are multiplied by for what it carries (`carries`).
+    pub fn tint(&self, key: u32) -> [f32; 3] {
+        self.tints.get(&key).map_or([1.0; 3], |(tint, _)| *tint)
     }
 
     /// The recipes of the bundle, resolved for the zone's pack when there is one (LOOK.md
@@ -1142,12 +1309,6 @@ impl Effects {
         pack: Option<&gm_core::build::ContentPack>,
     ) {
         self.book = Book::new(manifest, pack);
-    }
-
-    /// How fast the zone ticks: the pack's times are in its ticks, 64 a second in a fight and
-    /// 20 in a town.
-    pub fn paced(&mut self, rate: TickRate) {
-        self.rate = Some(rate);
     }
 
     /// The own kit, by the pack's ids of its slots (cheap when it has not changed).
@@ -1229,7 +1390,8 @@ impl Effects {
     /// The body `by` put on itself what its ability `of` gives its caster alone (a boon): the
     /// ability's `release`, on that body, which it goes with from there. The own body's is
     /// told by its prediction, on the tick of the press; another's by its cast's one tick
-    /// (`fighter`), where a frame samples it.
+    /// (`fighter`), where a frame samples it. One that is wound up first (a stance taken) is
+    /// told by `fighter` of every body, at the end of its wind-up.
     pub fn on_himself(&mut self, by: u32, of: Of, place: Place, side: Side) {
         let made = self.moments[2].len();
         let ctx = Ctx {
@@ -1264,6 +1426,17 @@ impl Effects {
             Beat::Release
         };
         self.moment(beat, of, Maker::Verb(AREA), place, row, ctx, None);
+        let caught = self.book.find(of, Beat::Caught, Maker::Verb(AREA));
+        if caught.is_some() {
+            self.catches.push(Catch {
+                by,
+                of,
+                at: place.at,
+                radius: row.radius,
+                lays: self.book.lays(of),
+                age: 0.0,
+            });
+        }
         if beat == Beat::Release && self.book.afoot(of) {
             let (sin, cos) = place.yaw.to_radians().sin_cos();
             let body = Place {
@@ -1273,7 +1446,11 @@ impl Effects {
                 afoot: true,
                 ..place
             };
+            let made = self.moments[2].len();
             self.moment(beat, of, Maker::Verb(AREA), body, row, ctx, by);
+            for m in &mut self.moments[2][made..] {
+                m.with = by.filter(|_| self.book.stands_for(m.look));
+            }
         }
     }
 
@@ -1390,23 +1567,10 @@ impl Effects {
         }
     }
 
-    /// A spark where a blow landed on the body `key`: one a blow (FEEL.md 3.5), by the `hit` of
-    /// what its striker last acted; and where that holds whom it strikes and its recipe has a
-    /// `mark`, the body wears it from here (`held`).
-    fn spark(&mut self, at: Vec3, key: u32) {
+    /// A spark where a blow landed: one a blow (FEEL.md 3.5), by the `hit` of what its
+    /// striker last acted.
+    fn spark(&mut self, at: Vec3) {
         let of = self.striker.take().unwrap_or_default();
-        let lasts = self.book.holds(of) as f32 * self.rate.unwrap_or(TickRate::COMBAT).dt();
-        let mark = self.book.find(of, Beat::Mark, Maker::First(MELEE));
-        if lasts > 0.0 && mark.is_some() {
-            self.held.retain(|h| h.key != key);
-            let age = 0.0;
-            self.held.push(Held {
-                key,
-                of,
-                age,
-                lasts,
-            });
-        }
         let place = Place {
             at,
             ..Place::default()
@@ -1450,7 +1614,7 @@ impl Effects {
     /// from the wound (LOOK.md 13.11) in gold, or "Blocked". `matchup`: how the blow's
     /// element met the body's (`Pop::matchup`).
     pub fn hit(&mut self, at: Vec3, key: u32, amount: u32, absorbed: u32, matchup: Option<bool>) {
-        self.spark(at, key);
+        self.spark(at);
         if amount > 0 {
             self.flashes.insert(key, 1.0);
         }
@@ -1475,7 +1639,7 @@ impl Effects {
         if amount == 0 {
             return;
         }
-        self.spark(chest, crate::avatars::OWN);
+        self.spark(chest);
         self.flashes.insert(crate::avatars::OWN, 1.0);
         self.own_hurt = 1.0;
         self.number(head, amount, Blow::Taken);
@@ -1500,7 +1664,7 @@ impl Effects {
     /// (LOOK.md 13.13). A blow all blocked has its spark alone; the fight is somebody
     /// else's.
     pub fn seen_hit(&mut self, at: Vec3, key: u32, amount: u32) {
-        self.spark(at, key);
+        self.spark(at);
         if amount > 0 {
             self.flashes.insert(key, 1.0);
             self.number(at, amount, Blow::Seen);
@@ -1619,8 +1783,14 @@ impl Effects {
                 m.place = place;
             }
         }
-        self.holding(f, place, mesh);
-        if entered && f.anim == anim::CAST && f.side != Side::Own && self.book.own(of) {
+        // (What takes its time is let go as its time is up, by the own body too; what goes at
+        // once the own body's prediction told, `on_himself`.)
+        let put_on = if cast > AT_ONCE {
+            looses
+        } else {
+            entered && f.anim == anim::CAST && f.side != Side::Own
+        };
+        if put_on && self.book.own(of) {
             self.on_himself(f.key, of, place, f.side);
         }
         // What is laid where the body aims is let go by the body too: the layers of its
@@ -1723,33 +1893,6 @@ impl Effects {
                 }
             }
             _ => {}
-        }
-    }
-
-    /// What holds the body `f` this frame (`held`): the `mark` of the ability that caught it,
-    /// round it where it stands, and its `ends` once its time is up. A dead body wears none.
-    fn holding(&mut self, f: &Fighter, place: Place, mesh: &mut FxMesh) {
-        let Some(i) = self.held.iter().position(|h| h.key == f.key) else {
-            return;
-        };
-        let Held { of, age, lasts, .. } = self.held[i];
-        let (row, maker) = (Row::default(), Maker::First(MELEE));
-        let ctx = Ctx {
-            side: f.side,
-            harmful: true,
-            damage: self.book.bolt(of).0,
-        };
-        if f.health == Some(0) || age >= lasts {
-            self.held.swap_remove(i);
-            let made = self.moments[0].len();
-            self.moment(Beat::Ends, of, maker, place, row, ctx, None);
-            for m in &mut self.moments[0][made..] {
-                m.with = Some(f.key);
-            }
-        } else if let Some(look) = self.book.find(of, Beat::Mark, maker) {
-            let (eye, pass) = (self.eye.get(), Pass::Unposed);
-            self.book
-                .draw(look, &place, &row, age, 0.0, &ctx, eye, pass, mesh);
         }
     }
 
@@ -2071,6 +2214,9 @@ impl Effects {
         let frame = self.frame;
         self.seen.retain(|_, s| s.frame == frame);
         self.acts.clear();
+        self.carried.retain(|c| c.frame == frame);
+        self.masks.retain(|_, (_, last)| *last == frame);
+        self.tints.retain(|_, (_, last)| *last == frame);
         self.areas.retain(|_, (_, last)| *last == frame);
         self.bolts.retain(|_, (_, last, _)| *last == frame);
     }

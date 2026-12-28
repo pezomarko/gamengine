@@ -36,6 +36,7 @@
 #                   how much of it is out, r half its width there, length how far along its way it
 #                   winds round once, coil [at the foot, from one winding up] how far from its way;
 #                   stalk and tip-and-leaf colour)
+#                   "flame" (a tongue: length, r near its foot; heart and edge colour)
 #            arc    "row": its way inside the row's arc about the facing; "round": all round;
 #                   each has a part of the arc of its own, so any n fills it evenly
 #            pitch  [least, most] degrees its way rises over the level (over 90: it leans back in)
@@ -53,9 +54,12 @@
 #                   by its lot (none flies farther than `out`)
 #            seed   what the lots are drawn by (the same seed, the same frame))
 #          emblem (a picture facing the eye, see-through: what stands for the ability, large:
-#            picture "shield" (its field in the first colour, its rim and boss in the second),
-#            r half its height, out how far from its anchor toward the eye, height how far it
-#            has risen, flash [seconds, ...]: the moments it flashes white, four at most)
+#            picture "shield" (its field in the first colour, its rim and boss in the second)
+#            or "tiger" (its coat in the first, its white and its outline in the second),
+#            r half its height, out how far from its anchor toward the eye, ahead how far the
+#            way the body faces, height how far it has risen, flash [seconds, ...]: the moments it flashes white, four at most)
+#          tint (no triangles: the body itself is drawn in the ink, alpha and fade as much of
+#            it: a channel of the ink at a quarter of its light leaves the body's, over it lights it)
 #          a sector or a band may say step = 15 (its segments; 7.5 without) and turn (degrees
 #          its whole arc is turned leftward: where a sweep begins); a band sweeps =
 #          "left", tip (degrees it thins to a point over at each end), and "along" in a term
@@ -668,15 +672,12 @@ layers = [
   { shape = "particles", at = "hit", n = 12, each = "mote", arc = "round", pitch = [0, 75], life = 0.46, out = "3 -> 40 out", fall = "0 -> 34 in", r = 2.2, length = 3, spin = 1.6, ink = ["rock", "rock.E"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.34", vary = [0.4, 0.5, 0.1], seed = 121 },
 ]
 
-# --- Rooted (2026-12-28): vines wound up round the legs of a body that is held, on one body for
-# --- as long as it is: `mark` grows them in 0.3 s and then holds them, however long; `ends`
-# --- withers them back into the ground in 0.3 s (the same vines: the same seed). An ability
-# --- whose recipe is `like` this one puts it on each body it strikes for as long as the row's
-# --- status lasts; a status may name it as well.
+# --- Root on a body, whoever put it there and for however long (2026-12-28): vines wound up
+# --- round its legs. `mark` grows them in 0.3 s and holds them, `ends` withers them back into the
+# --- ground in 0.3 s (the same vines: the same seed). Entangle's and Thorn Ring's roots both.
 
 [[fx]]
-key = "rooted"
-like = "base"
+key = "status/root"
 
 [fx.mark]
 layers = [
@@ -694,12 +695,11 @@ layers = [
 # --- Entangle (2026-12-28; the director: "similar to thorn ring, just vines instead of
 # --- spikes"): Thorn Ring's ground, but what comes up are vines: all over the row's disc, knee
 # --- and waist high in 0.3 s, winding as they grow and leaning in, with leaves; they sink back
-# --- after a second. On each body caught vines wind up round the legs for as long as the root
-# --- lasts (`rooted`).
+# --- after a second. What holds the legs of a body it caught is the root's (`status/root`).
 
 [[fx]]
 key = "entangle"
-like = "rooted"
+like = "base"
 
 [fx.cast]
 layers = [
@@ -783,4 +783,88 @@ lasts = 0.3
 layers = [
   { shape = "glint", at = "hit", r = "3 + 11 -> 0", ink = "steel.C", fade = "1 -> 0 over 0.16" },
   { shape = "particles", at = "hit", n = 11, each = "shard", arc = "round", pitch = [-30, 50], life = 0.26, out = "3 -> 36 out", length = "14 -> 4", r = 0.9, ink = ["steel", "steel.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 106 },
+]
+
+# --- Tiger Roar (2026-12-28; the director: "just need that tiger head emerge the same way shield
+# --- does for will of steel"): the head of its icon comes out of the chest at the roar, before
+# --- the body and up, its face to whoever looks, half again as large as the body at 0.5 s, flashes
+# --- twice and is gone by 1 s; it goes with the body. With it a ring of pressed air at the
+# --- height of the hips runs out to the row's radius in 0.3 s. A burst of amber on each body
+# --- the roar weakened (`caught`: it does no damage, so no word of a blow tells whom it
+# --- struck; the statuses it lays do). Nothing on the floor.
+
+[[ink]]
+key = "tiger"
+main = [236, 132, 26]
+core = [255, 226, 150]
+edge = [112, 52, 10]
+
+[[fx]]
+key = "tiger_roar"
+like = "base"
+
+[fx.release]
+lasts = 1.0
+layers = [
+  { shape = "particles", at = "impact", lift = 30, n = 60, each = "puff", arc = "round", pitch = [-1, 5], life = 0.42, out = "10 -> 0.94 x radius out over 0.3", r = "4 -> 15 out", spin = 0.3, ink = ["tiger.C", "tiger.C"], alpha = [0.3, 0], fade = "1 -> 0 in", vary = [0.05, 0.3, 0.1], seed = 107 },
+  { shape = "particles", at = "impact", lift = 30, n = 72, each = "shard", arc = "round", pitch = [-1, 5], life = 0.34, out = "10 -> radius out over 0.3", length = "34 -> 12", r = 0.8, ink = ["tiger.C", "tiger.C"], alpha = [0, 0.6], fade = "1 -> 0 over 0.12 after 0.2", vary = [0.06, 0.5, 0], seed = 108 },
+  { shape = "emblem", at = "chest", picture = "tiger", r = "4 -> 44 out over 0.45", ahead = "4 -> 34 out over 0.45", height = "0 -> 50 out over 0.45", ink = ["tiger", "tiger.C"], alpha = [0.55, 0.7], fade = "1 -> 0 over 0.25 after 0.7", flash = [0.25, 0.5] },
+]
+
+[fx.caught]
+lasts = 0.45
+layers = [
+  { shape = "glint", at = "hit", r = "4 + 14 -> 0", ink = "tiger.C", fade = "1 -> 0 over 0.2" },
+  { shape = "particles", at = "hit", n = 6, each = "puff", arc = "round", pitch = [-10, 60], life = 0.4, out = "2 -> 16 out", r = "4 -> 13 out", ink = ["tiger.C", "tiger"], alpha = [0.5, 0], fade = "1 -> 0", seed = 109 },
+  { shape = "particles", at = "hit", n = 12, each = "shard", arc = "round", pitch = [-20, 70], life = 0.32, out = "3 -> 36 out", length = "14 -> 5", r = 1.3, ink = ["tiger", "tiger.C"], alpha = [0.2, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 110 },
+]
+
+# --- Primal Rage (2026-12-28; the director: "some red color on caster, like caster is raging,
+# --- fire comes out of him"). As the weapon is at the top fire bursts out of the body: a red
+# --- flash, flames from the feet to over the head, embers thrown out, 0.6 s of it. While Fury
+# --- is on a body, whoever put it there, `status/fury` is what it looks like: its colours
+# --- are flushed red (`tint`), and a few thin flames and embers keep rising off it. Few: eight
+# --- bodies may rage at once (552 vertices each at the most).
+
+[[ink]]
+key = "rage"
+main = [236, 112, 96]
+core = [255, 120, 80]
+edge = [150, 14, 8]
+
+[[fx]]
+key = "primal_rage"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "feet", n = 14, each = "mote", arc = "round", pitch = [80, 90], base = 15, born = "0.8 x cast", life = "0.1 + 0.3 x cast", out = "4 -> 44 out", r = 1.2, length = 3, spin = 1, ink = ["fire.C", "fire"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.5, 0.4, 0.3], seed = 111 },
+]
+
+[fx.release]
+lasts = 0.7
+layers = [
+  { shape = "glint", at = "chest", lift = 4, r = "10 + 24 -> 0 out over 0.24", ink = "rage.C", alpha = 0.8, fade = "1 -> 0 over 0.24" },
+  { shape = "particles", at = "feet", n = 22, each = "puff", arc = "round", pitch = [74, 90], base = 13, born = 0.16, life = 0.5, out = "2 -> 92 out", r = "7 -> 17 out", spin = 0.5, ink = ["rage.E", "rage.E"], alpha = [0.6, 0], fade = "1 -> 0 in", vary = [0.4, 0.35, 0.2], seed = 112 },
+  { shape = "particles", at = "feet", n = 34, each = "puff", arc = "round", pitch = [76, 90], base = 12, born = 0.16, life = 0.42, out = "2 -> 88 out", r = "6 -> 12 out", spin = 0.7, ink = ["fire", "rage.E"], alpha = [0.7, 0], fade = "1 -> 0 in", vary = [0.5, 0.4, 0.2], seed = 113 },
+  { shape = "particles", at = "feet", n = 40, each = "flame", arc = "round", pitch = [80, 90], base = 13, born = 0.2, life = 0.38, out = "2 -> 80 out", length = "42 -> 18", r = "7 -> 2.5", ink = ["fire.C", "fire"], alpha = [0.95, 0.12], fade = "1 -> 0 over 0.2 after 0.16", vary = [0.5, 0.45, 0.2], seed = 114 },
+  { shape = "particles", at = "chest", n = 40, each = "mote", arc = "round", pitch = [-25, 60], born = 0.08, life = 0.55, out = "6 -> 74 out", r = "1.8 -> 0.8", length = "4 -> 1.6", fall = "0 -> -14 in", spin = 1.2, ink = ["fire.C", "fire"], alpha = [1, 0.85], fade = "1 -> 0 in", vary = [0.55, 0.5, 0.3], seed = 115 },
+]
+
+[[fx]]
+key = "status/fury"
+
+[fx.mark]
+layers = [
+  { shape = "tint", at = "feet", ink = "rage", alpha = 0.8, fade = "0 -> 1 over 0.25" },
+  { shape = "particles", at = "feet", n = 12, each = "puff", arc = "round", pitch = [82, 90], base = 11, born = 0.7, again = true, life = 0.6, out = "14 -> 74 out", r = "9 -> 3", spin = 0.4, ink = ["fire", "rage.E"], alpha = [0.7, 0], fade = "1 -> 0 in", vary = [0.6, 0.4, 0.3], seed = 116 },
+  { shape = "particles", at = "feet", n = 16, each = "flame", arc = "round", pitch = [84, 90], base = 12, born = 0.6, again = true, life = 0.45, out = "2 -> 62 out", length = "32 -> 14", r = "5.5 -> 2", ink = ["fire.C", "fire"], alpha = [0.8, 0.06], fade = "1 -> 0 in", vary = [0.6, 0.4, 0.2], seed = 117 },
+  { shape = "particles", at = "chest", n = 12, each = "mote", arc = "round", pitch = [55, 88], base = 9, born = 1.0, again = true, life = 0.9, out = "0 -> 54", r = "1.4 -> 0.6", length = "3.2 -> 1.4", spin = 0.8, ink = ["fire.C", "fire"], alpha = [1, 0.85], fade = "1 -> 0 in", vary = [0.5, 0.4, 0.3], seed = 118 },
+]
+
+[fx.ends]
+lasts = 0.5
+layers = [
+  { shape = "tint", at = "feet", ink = "rage", alpha = 0.8, fade = "1 -> 0 over 0.4" },
+  { shape = "particles", at = "chest", n = 10, each = "mote", arc = "round", pitch = [30, 88], base = 8, life = 0.5, out = "0 -> 34 out", r = "1.3 -> 0.5", length = "3 -> 1.2", spin = 0.8, ink = ["fire.C", "fire"], alpha = [1, 0.85], fade = "1 -> 0 in", vary = [0.5, 0.4, 0.3], seed = 119 },
 ]

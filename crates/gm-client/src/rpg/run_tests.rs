@@ -350,7 +350,8 @@ fn what_lands_on_himself_alone_goes_off_at_the_press_whoever_is_picked() {
             let f = a.step();
             assert_eq!((f.ability, f.forward, f.side), (1, 0.0, 0.0), "{what}");
             assert_eq!((a.rpg.act, a.rpg.cast), (None, None), "{what}: waits");
-            for _ in 0..4 {
+            // (Primal Rage is a stance taken: it lands 300 ms after the press.)
+            for _ in 0..if skill == "primal_rage" { 24 } else { 4 } {
                 a.step();
             }
             let p = a.zone.player(a.me).unwrap();

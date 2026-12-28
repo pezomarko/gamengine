@@ -95,6 +95,8 @@ pub struct Body {
     pub distance: f32,
     /// Just hit: 1 running down to 0, drawn as a flash of light on the body (LOOK.md 13).
     pub lit: f32,
+    /// What its colours are multiplied by for what it carries (`fx::Effects::tint`).
+    pub tint: [f32; 3],
     /// The prop it holds (LOOK.md 6), as a slot of the character renderer, when the
     /// bundle has it on the GPU.
     pub prop: Option<usize>,
@@ -113,6 +115,14 @@ pub struct Body {
     /// Out of a fight (LOOK.md 6.7): `prop` rests on the back at `prop_back` instead of
     /// in the right fist, and `off` beside it instead of in the left.
     pub sheathed: bool,
+}
+
+impl Body {
+    /// What its flush (`tint`) adds to its colours: a black cloth times anything stays black,
+    /// so a channel that is lit up is also given a little of its own.
+    fn glow(&self) -> [f32; 3] {
+        self.tint.map(|c| (c - 1.0).max(0.0) * 0.045)
+    }
 }
 
 /// Overlays in the body's places in the order given, and the bones they cover between
@@ -948,6 +958,8 @@ impl Avatars {
         boxes: &mut Vec<EntityDraw>,
     ) {
         let (slot, mut tint) = self.model_of(body);
+        tint = [0, 1, 2].map(|i| tint[i] * body.tint[i]);
+        let glow = body.glow();
         // Auras: a staggered or rooted body darkens, a hasted one brightens.
         let has = |s: Status| body.status & (1 << s.index()) != 0;
         if has(Status::Stagger) || has(Status::Root) {
@@ -1162,6 +1174,7 @@ impl Avatars {
                     world,
                     pose: Pose::default(),
                     tint: [1.0; 3],
+                    glow: [0.0; 3],
                     light,
                     attach: Some(attach),
                     hide: 0,
@@ -1181,6 +1194,7 @@ impl Avatars {
             world,
             pose,
             tint,
+            glow,
             light,
             attach: None,
             hide: if any { body.hide } else { 0 },
@@ -1194,6 +1208,7 @@ impl Avatars {
                     world,
                     pose,
                     tint,
+                    glow,
                     light,
                     attach: None,
                     hide: 0,
@@ -1298,6 +1313,7 @@ impl Avatars {
                 model,
                 distance: (origin - camera).length(),
                 lit: self.fight.as_ref().map_or(0.0, |f| f.lit(i as u32)),
+                tint: [1.0; 3],
                 prop: held(&self.crowd_props, i, self.crowd_prop),
                 off: held(&self.crowd_offs, i, self.crowd_off),
                 // The overlay was cut for the striker (`--worn`, LOOK.md 6.6): the
@@ -1707,6 +1723,7 @@ pub fn stall_keeper(stall: &gm_net::control::StallEntry, camera: Vec3) -> Body {
         model: stall.model,
         distance: (origin - camera).length(),
         lit: 0.0,
+        tint: [1.0; 3],
         prop: None,
         off: None,
         worn: [None; BODY_PLACES],

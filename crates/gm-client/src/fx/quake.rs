@@ -4,6 +4,7 @@
 use glam::Vec3;
 use gm_core::sim::{anim, test_content};
 use gm_core::tick::TickRate;
+use gm_core::vocab::Status;
 
 use super::recipes::tests::{EYE, at};
 use super::recipes::{Of, shipped_manifest};
@@ -12,17 +13,16 @@ use super::{Effects, Fighter, FxMesh, FxVertex, Side};
 const DT: f32 = 1.0 / 64.0;
 const FEET: Vec3 = Vec3::new(100.0, 50.0, 0.0);
 
-/// The effects of a client in a zone of `rate`, and the row `key` as a body acts it.
-fn client(key: &str, rate: TickRate) -> (Effects, Of) {
-    let pack = test_content::pack(rate);
+/// The effects of a client, and the row `key` as a body acts it.
+fn client(key: &str) -> (Effects, Of) {
+    let pack = test_content::pack(TickRate::COMBAT);
     let of = Of::acting(pack.find(key).expect("the row") + 1);
     let mut fx = Effects::default();
     fx.know(Some(&shipped_manifest()), Some(&pack));
-    fx.paced(rate);
     (fx, of)
 }
 
-fn body(feet: Vec3, health: u16) -> Fighter {
+fn body(feet: Vec3) -> Fighter {
     Fighter {
         key: 7,
         feet,
@@ -31,13 +31,13 @@ fn body(feet: Vec3, health: u16) -> Fighter {
         anim: anim::IDLE,
         swing: None,
         side: Side::Foe,
-        health: Some(health),
+        health: Some(90),
     }
 }
 
 /// The release of the row `key` where it lands, a frame at a time.
 fn released(key: &str, radius: f32) -> Vec<Vec<FxVertex>> {
-    let (mut fx, of) = client(key, TickRate::COMBAT);
+    let (mut fx, of) = client(key);
     (0..110)
         .map(|n| {
             let mut mesh = FxMesh::default();
@@ -95,45 +95,46 @@ fn the_vines_stand_all_over_the_disc_and_sink() {
     assert!(frames[by(1.5)..].iter().all(Vec::is_empty));
 }
 
-/// When the vines a blow of `key` put on a body of `health` were drawn, in seconds: the first
-/// and the last, on a body that is moved from its place half a second in; in a zone of `rate`.
-fn worn(key: &str, rate: TickRate, dies: f32) -> (f32, f32) {
-    let (mut fx, of) = client(key, rate);
-    let mut seen = vec![];
-    for n in 0..260 {
-        let t = n as f32 * DT;
-        let mut mesh = FxMesh::default();
-        fx.begin(DT);
-        let feet = if t < 0.5 { FEET } else { FEET + Vec3::X * 40.0 };
-        if n == 1 {
-            fx.hit_as(of);
-            fx.hit(FEET + Vec3::Z * 40.0, 7, 5, 0, None);
-        }
-        fx.fighter(&body(feet, if t < dies { 90 } else { 0 }), &mut mesh);
-        fx.draw(EYE, &mut mesh);
-        fx.end();
-        // (Low round the body: the spark and the number are at the wound.)
-        let round = |v: &&FxVertex| (at(v) - feet).truncate().length() < 24.0;
-        if t > 0.55 && mesh.verts.iter().filter(round).any(|v| v.pos[2] < 20.0) {
-            seen.push(t);
-        }
-    }
-    (
-        seen.first().copied().unwrap_or(0.0),
-        seen.last().copied().unwrap_or(0.0),
-    )
-}
-
-/// A body caught wears its vines, where it goes, for as long as the row's root lasts (2.5 s,
-/// in a town's ticks as in a fight's) and a third of a second to wither; one that dies loses
-/// them with its life; a blow that holds nobody leaves none.
+/// A rooted body, whoever rooted it, wears the vines round its legs from the moment the zone
+/// says so, where it goes, and for a third of a second more to wither: a root of 2.5 s and one
+/// ended early alike. A body with another status wears none, and Entangle's own blow puts
+/// none on: they are the root's, once.
 #[test]
-fn a_caught_body_wears_the_vines_as_long_as_it_is_held() {
-    for rate in [TickRate::COMBAT, TickRate::TOWN] {
-        let (first, last) = worn("entangle", rate, 9.0);
-        assert!(first < 0.6 && (2.6..3.05).contains(&last), "{first} {last}");
+fn a_rooted_body_wears_the_vines_until_its_root_ends() {
+    let bit = |s: Status| 1 << s as u32;
+    let worn = |mask: u32, ends: f32, blow: bool| {
+        let (mut fx, of) = client("entangle");
+        let mut seen = vec![];
+        for n in 0..230 {
+            let t = n as f32 * DT;
+            let mut mesh = FxMesh::default();
+            fx.begin(DT);
+            let feet = if t < 0.5 { FEET } else { FEET + Vec3::X * 40.0 };
+            if blow && n == 1 {
+                fx.hit_as(of);
+                fx.hit(FEET + Vec3::Z * 40.0, 7, 5, 0, None);
+            }
+            let body = body(feet);
+            fx.fighter(&body, &mut mesh);
+            fx.carries(&body, if t < ends { mask } else { 0 }, &mut mesh);
+            fx.draw(EYE, &mut mesh);
+            fx.end();
+            // (Low round the body: the spark and the number are at the wound.)
+            let round = |v: &&FxVertex| (at(v) - feet).truncate().length() < 26.0;
+            let low = mesh.verts.iter().filter(round).filter(|v| v.pos[2] < 20.0);
+            if t > 0.55 && low.count() > 0 {
+                seen.push(t);
+            }
+        }
+        (seen.first().copied(), seen.last().copied())
+    };
+    for ends in [2.5, 1.0] {
+        let (first, last) = worn(bit(Status::Root), ends, true);
+        assert!(first.is_some_and(|t| t < 0.6), "{first:?}");
+        assert!(
+            last.is_some_and(|t| (ends + 0.2..ends + 0.55).contains(&t)),
+            "{last:?}"
+        );
     }
-    let (_, last) = worn("entangle", TickRate::COMBAT, 1.0);
-    assert!((1.0..1.6).contains(&last), "{last}");
-    assert_eq!(worn("slam", TickRate::COMBAT, 9.0), (0.0, 0.0));
+    assert_eq!(worn(bit(Status::Slow), 2.5, true), (None, None));
 }
