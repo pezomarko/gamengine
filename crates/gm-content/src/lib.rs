@@ -534,6 +534,10 @@ enum OriginToml {
     Aim {
         aim: f32,
     },
+    /// On the floor this far before the body.
+    Ahead {
+        ahead: f32,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -1001,6 +1005,7 @@ impl Ctx {
             OriginToml::Weapon { weapon } => Origin::Weapon { offset: *weapon },
             OriginToml::Point { point } => Origin::Point(*point),
             OriginToml::Aim { aim } => Origin::Aim { range: *aim },
+            OriginToml::Ahead { ahead } => Origin::Ahead { distance: *ahead },
         })
     }
 
@@ -1993,6 +1998,8 @@ mod tests {
         };
         assert_eq!((range("chill_wave"), range("flame_burst")), (200.0, 220.0));
         assert_eq!((range("bellow"), range("briar_burst")), (0.0, 0.0));
+        // (A round before the body: to its far edge.)
+        assert_eq!(range("slam"), 44.0 + 56.0);
 
         // (A range the row names stands.)
         let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
@@ -2037,11 +2044,13 @@ mod tests {
             .collect();
         let seconds = [
             "stomp",
+            "slam",
             "flame_burst",
             "briar_burst",
             "gust",
             "chill_wave",
             "static",
+            "arrow_rain",
         ];
         assert_eq!(held, seconds);
 

@@ -163,6 +163,7 @@ fn classify(kit: &Kit, slot: u8) -> Option<ActiveUse> {
             };
             match a.origin {
                 Origin::Weapon { offset } => ActiveUse::Placed(offset[0] + radius * 0.5),
+                Origin::Ahead { distance } => ActiveUse::Placed(distance + radius * 0.5),
                 _ => ActiveUse::Burst(radius),
             }
         }

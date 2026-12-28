@@ -1002,6 +1002,68 @@ fn stomping_ironclad(pack: &ContentPack) -> Build {
     b
 }
 
+/// `Origin::Ahead` (VOCABULARY.md 4): the slam strikes round the point on the floor before
+/// the body the way it faces, and nobody behind it; a wall that is nearer stops the point
+/// short, a step down is followed, and past a ledge's edge it is level with the feet.
+#[test]
+fn a_slam_strikes_round_where_the_head_lands_and_nobody_behind() {
+    let pack = test_content::pack(RATE);
+    let mut slams = pack.build("shaman").unwrap().clone();
+    slams.secondary = pack.find("slam").unwrap();
+    let blade = || pack.build("blade").unwrap().clone();
+    let (world, mut zone, ids) = arena_with(vec![
+        (slams, Vec3::new(0.0, 0.0, REST_Z), 0.0),
+        (blade(), Vec3::new(48.0, 0.0, REST_Z), 180.0),
+        (blade(), Vec3::new(-32.0, 0.0, REST_Z), 0.0),
+    ]);
+    let quiet: Vec<_> = ids[1..]
+        .iter()
+        .map(|id| (*id, input(180.0, 0.0, 0)))
+        .collect();
+    let frames = |b| {
+        let mut all = vec![(ids[0], input(0.0, 0.0, b))];
+        all.extend(quiet.iter().cloned());
+        all
+    };
+    tick(&mut zone, &world, &frames(buttons::SECONDARY), 0);
+    run(&mut zone, &world, &frames(0), 24);
+    let lost = |zone: &Zone, id: u32| {
+        let p = zone.player(id).unwrap();
+        p.max_health() - p.health
+    };
+    assert_eq!(lost(&zone, ids[1]), 0, "before the 400 ms");
+    run(&mut zone, &world, &frames(0), 4);
+    assert!(lost(&zone, ids[1]) > 0);
+    assert_eq!(lost(&zone, ids[2]), 0, "a metre behind");
+
+    let floor = BoxWorld::floor();
+    let feet = Vec3::ZERO;
+    let at = floor_ahead(&floor, feet, 90.0, 44.0);
+    assert!((at - Vec3::new(0.0, 44.0, 0.0)).length() < 0.1, "{at}");
+    let mut walled = BoxWorld::floor();
+    walled.solids.push(Aabb::new(
+        Vec3::new(30.0, -100.0, 0.0),
+        Vec3::new(40.0, 100.0, 200.0),
+    ));
+    let at = floor_ahead(&walled, feet, 0.0, 44.0);
+    assert!((28.0..30.0).contains(&at.x) && at.z.abs() < 0.1, "{at}");
+    // From a platform's edge: down a stair of 16, level over a drop of 200.
+    for (down, z) in [(16.0, -16.0), (200.0, 0.0)] {
+        let mut ledge = BoxWorld::floor();
+        ledge.solids.clear();
+        ledge.solids.push(Aabb::new(
+            Vec3::new(-100.0, -100.0, -300.0),
+            Vec3::new(20.0, 100.0, 0.0),
+        ));
+        ledge.solids.push(Aabb::new(
+            Vec3::new(20.0, -100.0, -400.0),
+            Vec3::new(200.0, 100.0, -down),
+        ));
+        let at = floor_ahead(&ledge, feet, 0.0, 44.0);
+        assert!((at.z - z).abs() < 0.1, "{down}: {at}");
+    }
+}
+
 #[test]
 fn stomp_pulses_once_damages_and_slows_everyone_in_range() {
     let pack = test_content::pack(RATE);

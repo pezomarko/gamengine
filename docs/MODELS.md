@@ -586,7 +586,7 @@ it: a clip keyed on the right hand for what the left holds, the bow's draw). A p
 `across` the forearm (every haft, through the fist: LOOK.md 6.3) or `along` it (a gun's
 bore, over the fist that holds its stock), and `point` and `left_hand` are told which.
 (Since 2026-12-27 the second hand of a two-hander is solved on each body when it is drawn,
-EQUIPMENT.md 5.3, which goes over what `left_hand` wrote for the striker's skeleton. And an ability's own row may hold what the right hand holds in both hands whatever the hold's states say, its `two`: Frost Breath's, the same day.) **What the free library has no clip for is keyed this way on
+EQUIPMENT.md 5.3, which goes over what `left_hand` wrote for the striker's skeleton. And an ability's own row may hold what the right hand holds in both hands whatever the hold's states say, its `two`: Frost Breath's, the same day.) (2026-12-28: a blow's row may say `spin = true` (`play::SPIN`): over its active part the whole body is drawn turning once round, leftward and evenly. It is laid over the pose that is drawn and over nothing else: the zone's facing, the aim and the camera do not turn, and a body stopped in it comes back by the shorter way. The set's bytes keep their version: the flag is a free bit of the row's.) **What the free library has no clip for is keyed this way on
 the library's idle**: the kick, the bow's draw and loose, the armed idles.
 
 **The server owns the time** (`gm_model::anim::Animator::advance_motion`):
@@ -714,6 +714,9 @@ procedural pose for the same moments.
 | `ward_jolt` | `ward`'s held pose, the left arm keyed | no row yet (laid over the guard on a blocked blow, as `shield_jolt`) | the book knocked 3 u back toward her, the elbow bending, and back in 0.17 s |
 | `smash_two` | the heavy combo's last blow, left hand on the haft | a two-handed swinger's blow; the Warden's maul: its hips and legs alone since 2026-12-27, the trunk and both arms are the weapon's path's (`blow.overhead`, LOOK.md 6.8) | the Brute's greataxe goes up before the brow and down before the right hip, on the clip's leap and lunge |
 | `smash` | the same, one hand | **the drill**, the hammers' slam (the Soldier's overhead has `mighty`, his third stroke `cut`, since 2026-12-24) | the drill's 0.7 s is a long rise with the blade high over the head before it falls: it reads slow and heavy |
+| `ground_slam` | `smash` with the hips lowered and the knees bent under the blow | Ground Slam of a hammer and a mace (`hold = "blade"`), since 2026-12-28 | a head on a short haft stopped 7 to 20 units over the floor; now 3 to 6 at the strike, 32 to 40 ahead; a warhammer's (`smash`, both hands) reaches it as it is, 40 to 48 ahead |
+| `draw_high` | keyed on the idle, `draw` turned 60 degrees up | Arrow Rain, since 2026-12-28 | the trunk leans back and the head follows the arrow; the bow up at 60 degrees in both the draw and the loose |
+| `whirl` | keyed on the idle, 0.80 s, strike 0.25, rest 0.49; its row turns the body (`spin`) and holds in both hands | Whirlwind of the scythe, the claymore and the greatsword, since 2026-12-28 | coiled to the right with the weapon drawn back, then straight out before the body and level while the row turns it; its tip 38 to 52 units from the middle |
 | `cut` | the library's sword attack, his shield arm keyed (2026-12-24) | the sword's third stroke, the Downcut (the second stroke until 2026-12-24) | a cut down across the body with a step; unlike the first |
 | `thrust` | the cross punch, left hand on the shaft | no row since 2026-12-27 (was the spear's) | the spear's thrust is its weapon's path (`blow.thrust`, LOOK.md 6.8) on the side cut's lunging legs |
 | `jab` | the jab, mirrored, wrist pointed | the dagger | side on, the blade running on from the arm |

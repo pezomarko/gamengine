@@ -417,6 +417,11 @@ pub enum Origin {
     },
     /// The impact point of the projectile that triggered this effect.
     Impact,
+    /// On the floor this far before the body, the way it faces: where the head of what it
+    /// brings down lands (`sim::floor_ahead`).
+    Ahead {
+        distance: f32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -538,14 +543,15 @@ impl AreaEffect {
     pub fn from_the_body(&self) -> bool {
         matches!(
             self.origin,
-            Origin::SelfFeet | Origin::SelfEyes | Origin::Weapon { .. }
+            Origin::SelfFeet | Origin::SelfEyes | Origin::Weapon { .. } | Origin::Ahead { .. }
         )
     }
 
     /// How far a target-action with it reaches (MODES.md 5.3): where it is aimed, or, of a
     /// cone or a box from the body itself, the shape's own length, so that the body turns to
-    /// its target and need not walk up to it. `None`: it goes off all round the body or
-    /// where something struck, and nothing of it aims.
+    /// its target and need not walk up to it; of a round before the body, its
+    /// far edge. `None`: it goes off all round the body or where something struck, and nothing
+    /// of it aims.
     pub fn reach(&self) -> Option<f32> {
         match (self.origin, self.shape) {
             (Origin::Aim { range }, _) => Some(range),
@@ -557,6 +563,7 @@ impl AreaEffect {
                     half_extents: [x, y, _],
                 },
             ) => Some(x.min(y)),
+            (Origin::Ahead { distance }, shape) => Some(distance + shape.extent()),
             _ => None,
         }
     }
@@ -1024,7 +1031,10 @@ fn validate_verb(
             if p.radius < 0.0 {
                 return Err(err("projectile radius negative"));
             }
-            if matches!(p.spawn, Origin::Aim { .. } | Origin::Impact) {
+            if matches!(
+                p.spawn,
+                Origin::Aim { .. } | Origin::Impact | Origin::Ahead { .. }
+            ) {
                 return Err(err(
                     "a projectile spawns at the actor, not at an aim or impact",
                 ));
@@ -1052,6 +1062,11 @@ fn validate_verb(
                 && !(1.0..=limits::MAX_AIM_RANGE).contains(&range)
             {
                 return Err(err("aim range out of range"));
+            }
+            if let Origin::Ahead { distance } = a.origin
+                && !(0.0..=limits::MAX_MELEE_REACH).contains(&distance)
+            {
+                return Err(err("distance ahead outside 0..=160"));
             }
             if a.damage.is_none() && a.effects.is_empty() {
                 return Err(err("area effect does nothing"));

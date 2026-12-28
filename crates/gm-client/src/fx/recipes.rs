@@ -11,7 +11,7 @@
 
 use glam::Vec3;
 use gm_core::build::{ContentPack, Kit};
-use gm_core::vocab::{DamageType, Verb};
+use gm_core::vocab::{DamageType, Origin, Verb};
 use gm_model::fx::{
     Anchor, Arc, BEATS, Beat, Chosen, EYE_UP, Inner, Layer, OVER_UP, Row, SPAWN_OFF, Shape, Term,
     Tone,
@@ -115,6 +115,10 @@ struct Known {
     afoot: bool,
     /// All it does lands on its caster alone (`Ability::on_the_caster_alone`).
     own: bool,
+    /// How far before the body's feet its area lies (`ahead`), else 0.
+    ahead: f32,
+    /// Its area is laid where its caster aims.
+    aimed: bool,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -315,6 +319,19 @@ impl Book {
                         afoot: verbs()
                             .any(|v| matches!(v, Verb::AreaEffect(area) if area.from_the_body())),
                         own: d.ability.on_the_caster_alone(),
+                        ahead: verbs()
+                            .find_map(|v| match v {
+                                Verb::AreaEffect(area) => match area.origin {
+                                    Origin::Ahead { distance } => Some(distance),
+                                    _ => None,
+                                },
+                                _ => None,
+                            })
+                            .unwrap_or(0.0),
+                        aimed: verbs().any(|v| {
+                            matches!(v, Verb::AreaEffect(area)
+                                if matches!(area.origin, Origin::Aim { .. }))
+                        }),
                     }
                 })
                 .collect();
@@ -376,6 +393,16 @@ impl Book {
     /// burst round the feet. What the client knows of the row; no for one it does not know.
     pub fn afoot(&self, of: Of) -> bool {
         self.known(of).is_some_and(|k| k.afoot)
+    }
+
+    /// How far before the feet of the body the ability's area lies, when it goes out there.
+    pub fn ahead(&self, of: Of) -> f32 {
+        self.known(of).map_or(0.0, |k| k.ahead)
+    }
+
+    /// Whether the ability's area is laid where its caster aims, away from the body.
+    pub fn aimed(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.aimed)
     }
 
     /// Whether all the ability does lands on its caster alone; no for one the client does not
@@ -554,17 +581,16 @@ impl Book {
             };
             let value = |term: &Term| term.at(row, t, own);
             let half = row.arc_deg * 0.5;
+            let facing = place.yaw + l.turn.to_degrees();
             let angles = || match (l.arc, &l.sweep) {
                 (Arc::Round, _) => (0.0, 360.0),
-                (Arc::Row, None) => (place.yaw - half, place.yaw + half),
-                (Arc::Row, Some(sweep)) if l.leftward => (
-                    place.yaw + half - row.arc_deg * value(sweep),
-                    place.yaw + half,
-                ),
-                (Arc::Row, Some(sweep)) => (
-                    place.yaw - half,
-                    place.yaw - half + row.arc_deg * value(sweep),
-                ),
+                (Arc::Row, None) => (facing - half, facing + half),
+                (Arc::Row, Some(sweep)) if l.leftward => {
+                    (facing + half - row.arc_deg * value(sweep), facing + half)
+                }
+                (Arc::Row, Some(sweep)) => {
+                    (facing - half, facing - half + row.arc_deg * value(sweep))
+                }
             };
             // Where a copy stands, and which way is out from the anchor there: the copies
             // go round the anchor in the plane facing the eye, or on the floor.

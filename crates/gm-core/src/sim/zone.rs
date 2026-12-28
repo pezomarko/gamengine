@@ -2421,6 +2421,10 @@ impl Zone {
                 });
                 self.aim_point(world, p, range, ae.harmful() && !helps)
             }
+            (Origin::Ahead { distance }, None) => {
+                let feet = resolve_origin(p, Origin::SelfFeet, None);
+                super::floor_ahead(world, feet, p.mover.yaw, distance)
+            }
             (other, None) => resolve_origin(p, other, None),
         };
         let dir = p.area_dir();
@@ -3417,6 +3421,10 @@ fn resolve_origin(p: &Player, origin: Origin, impact: Option<Vec3>) -> Vec3 {
             eye + fwd * offset[0] + right * offset[1] + Vec3::Z * offset[2]
         }
         Origin::Point(pt) => Vec3::from(pt),
+        // (Without the world to trace in, level with the feet.)
+        Origin::Ahead { distance } => {
+            resolve_origin(p, Origin::SelfFeet, None) + yaw_vectors(p.mover.yaw).0 * distance
+        }
         // An aim is resolved against the world and the bodies (`Zone::aim_point`); where that
         // is not possible (a trigger), the impact or the eyes stand in.
         Origin::Aim { .. } | Origin::Impact => impact.unwrap_or(eye),

@@ -4442,6 +4442,7 @@ impl App {
             return;
         };
         let kit = &c.sheet.kit;
+        let world = &solid!(self);
         for &(slot, began, acked) in &predicted.own_cut {
             let unsaid = kit.abilities.get(slot as usize).is_some_and(|ab| {
                 ab.steps.iter().any(|s| {
@@ -4482,6 +4483,9 @@ impl App {
                 // (Where the zone lays it: `resolve_origin`.)
                 let at = match ae.origin {
                     gm_core::vocab::Origin::SelfFeet => feet,
+                    gm_core::vocab::Origin::Ahead { distance } => {
+                        gm_core::sim::floor_ahead(world, feet, c.mover.yaw, distance)
+                    }
                     _ => seen.eye,
                 };
                 let (of, lies) = (crate::fx::Of::Kit(*ability), (at, c.mover.yaw));

@@ -1227,9 +1227,10 @@ impl Effects {
         };
         self.moment(beat, of, Maker::Verb(AREA), place, row, ctx, None);
         if beat == Beat::Release && self.book.afoot(of) {
+            let (sin, cos) = place.yaw.to_radians().sin_cos();
             let body = Place {
                 body: true,
-                feet: place.at,
+                feet: place.at - Vec3::new(cos, sin, 0.0) * self.book.ahead(of),
                 chest: chest_of(false),
                 afoot: true,
                 ..place
@@ -1534,6 +1535,7 @@ impl Effects {
         }
         seen.health = f.health;
         let since = seen.since;
+        let looses = f.anim == anim::CAST && !entered && since >= cast && since - dt < cast;
         let place = Place {
             body: true,
             feet: f.feet,
@@ -1553,6 +1555,15 @@ impl Effects {
         }
         if entered && f.anim == anim::CAST && f.side != Side::Own && self.book.own(of) {
             self.on_himself(f.key, of, place, f.side);
+        }
+        // What is laid where the body aims is let go by the body too: the layers of its
+        // `release` that stand on a body or its pose (arrows leaving the bow for the sky) are
+        // drawn on this one as its wind-up ends. The place's own come with its area (`area`).
+        // (A row whose script ends there, without a `recovery_ms`, shows none.)
+        if looses && cast > 0.0 && self.book.aimed(of) {
+            let maker = Maker::Verb(AREA);
+            let row = Row::default();
+            self.moment(Beat::Release, of, maker, place, row, ctx, Some(f.key));
         }
         // A cast shows from its first tick, while it lasts (FEEL.md 1.1).
         // (To the moment it is let go: a body held in the cast after it, by its row's
