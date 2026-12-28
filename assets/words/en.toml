@@ -885,7 +885,7 @@ line = "You take far less damage and heal slowly for a while."
 
 [ability.earthshaker]
 name = "Earthshaker"
-line = "Everything around you is knocked down, then slowed for a long while."
+line = "Leap and smash the ground. Everyone around the blow falls, then is slow for a long while."
 
 [ability.tail_wind]
 name = "Tail Wind"

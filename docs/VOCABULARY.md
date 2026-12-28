@@ -214,7 +214,7 @@ recoveries (a dash, MODES.md 4.4) cuts it. `build::script_release` is the tick e
 left the body by (the last verb's own end); what a client shows of a cast (its gathering, its
 charge's sound) runs to that tick and not to the script's end. The staff's six
 second moves (Frost Breath, Flame Burst, Gust, Static Shock, Thorn Ring, Earth Pulse) hold
-500 ms, and since the same day so do Ground Slam and Arrow Rain.
+500 ms, and since the same day so do Ground Slam and Arrow Rain; Earthshaker holds 600.
 
 Examples (values illustrative, tuning happens in playtests):
 

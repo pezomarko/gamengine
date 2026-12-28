@@ -422,6 +422,10 @@ goes at the one picked as a cone does: the body turns, and walks up only from fa
 far edge of its round. With nobody picked it differs from a cone: it asks for no click and goes
 off at once the way the body faces (`rpg/alone.rs`, `before`). It strikes round the place where
 the weapon lands, so nobody behind the body.)
+(2026-12-28: **Earthshaker** is the second of these, 200 units round a point 44 ahead: nobody picked,
+at once as the body faces, and whoever stands within 156 behind it is struck too; one picked, the
+body turns and walks up only from farther than 244. **Entangle** is as Arrow Rain: laid under the one
+picked, or a click on a place.)
 (2026-12-28, Arrow Rain, as it was and is: at the one picked the body turns, walks into range and
 shoots, and the rain is laid where they stand as the arrow leaves, 0.4 s after the press; with
 nobody picked it waits for a click on a place.)

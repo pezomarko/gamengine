@@ -20,7 +20,11 @@ use gm_model::fx::{Beat, Row, Subject};
 mod emblem;
 pub mod fire;
 mod particles;
+#[cfg(test)]
+mod quake;
 pub mod recipes;
+mod swath;
+mod vine;
 pub use recipes::Of;
 use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};
 
@@ -1074,6 +1078,8 @@ pub struct Effects {
     areas: HashMap<u32, (f32, u64)>,
     /// The areas let go early whose zone's area has not come yet.
     let_go: Vec<LetGo>,
+    /// Where the weapons that leave a swath were drawn, oldest first (`posed`).
+    swung: HashMap<u32, Vec<swath::Swung>>,
     /// Where each of the zone's bolts was first seen, when last, and for how long now: its
     /// streak reaches no further back than that.
     bolts: HashMap<u32, (Vec3, u64, f32)>,
@@ -1141,6 +1147,13 @@ impl Effects {
             l.age += dt;
         }
         self.let_go.retain(|l| l.age < LET_GO_SECS);
+        self.swung.retain(|_, places| {
+            for s in places.iter_mut() {
+                s.age += dt;
+            }
+            places.retain(|s| s.age < swath::KEPT_SECS);
+            !places.is_empty()
+        });
         self.tracers.retain(|t| t.age < t.end + TRACER_KEPT_SECS);
         for f in self.flashes.values_mut() {
             *f -= dt / FLASH_SECS;
@@ -1523,8 +1536,22 @@ impl Effects {
     /// points it was made on.
     pub fn posed(&mut self, key: u32, points: Option<&[Vec3]>, eye: Vec3, mesh: &mut FxMesh) {
         let book = &self.book;
+        let looks = self.pending.iter().filter(|p| p.key == key).map(|p| p.look);
+        let made = self.moments.iter().flatten();
+        let made = made.filter(|m| m.owner == Some(key)).map(|m| m.look);
+        if let Some(points) = points.filter(|p| p.len() > recipes::TIP)
+            && looks.chain(made).any(|look| book.sweeps(look))
+        {
+            self.swung.entry(key).or_default().push(swath::Swung {
+                age: 0.0,
+                palm: points[1],
+                tip: points[recipes::TIP],
+            });
+        }
+        let swung = self.swung.get(&key).map_or(&[][..], Vec::as_slice);
         for p in self.pending.iter().filter(|p| p.key == key) {
             let pass = Pass::Posed(points);
+            book.swaths(p.look, (&p.row, p.t, p.own), &p.ctx, eye, swung, mesh);
             book.draw(
                 p.look, &p.place, &p.row, p.t, p.own, &p.ctx, eye, pass, mesh,
             );
@@ -1533,6 +1560,7 @@ impl Effects {
         for m in moments.filter(|m| m.owner == Some(key)) {
             let made = m.points.get_or_insert_with(|| points.map(<[Vec3]>::to_vec));
             let pass = Pass::Posed(made.as_deref());
+            book.swaths(m.look, (&m.row, m.age, m.lasts), &m.ctx, eye, swung, mesh);
             book.draw(
                 m.look, &m.place, &m.row, m.age, m.lasts, &m.ctx, eye, pass, mesh,
             );

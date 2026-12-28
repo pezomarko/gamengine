@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (20, 141, 30));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (23, 173, 30));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3106,6 +3106,7 @@ mod tests {
         let finished = [
             "stomp",
             "slam",
+            "entangle",
             "flame_burst",
             "briar_burst",
             "gust",
@@ -3115,6 +3116,7 @@ mod tests {
             "whirlwind",
             "primal_rage",
             "will_of_steel",
+            "earthshaker",
             "arrow_rain",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
@@ -3130,6 +3132,7 @@ mod tests {
                 // (A blow's own beat; and what is struck or shot shows no gathering.)
                 "whirlwind" => &["strike", "hit"],
                 "slam" | "arrow_rain" => &["release", "hit"],
+                // (The vines on whom Entangle roots are `status/root`'s.)
                 _ => &["cast", "release", "hit"],
             };
             assert_eq!(beats, has, "{key}");

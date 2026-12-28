@@ -246,6 +246,39 @@ fn what_is_brought_down_before_the_body_goes_at_the_one_picked_or_at_once() {
     }
 }
 
+/// Earthshaker (2026-12-28) is the same with a wide round: nobody picked, at once and where it
+/// stands, on who is near all round it; one picked within 244, turned to and struck from
+/// there, and walked up to only from farther.
+#[test]
+fn the_earthshaker_goes_off_at_once_or_walks_until_the_picked_one_is_in_it() {
+    let floor = BoxWorld::floor();
+    let mut a = Alone::new(&floor, "earthshaker");
+    a.runs(0.2);
+    let (from, ahead) = (a.at(), way(a.hands.faces));
+    let foes = [60.0, -80.0].map(|d| a.foe(ahead.x * d, ahead.y * d));
+    a.rpg.target = None;
+    let whole = foes.map(|id| health(&a, id));
+    a.rpg.key(KEY);
+    assert_eq!(a.rpg.waits(), None, "asks for a click");
+    assert_eq!(a.step().ability, 1, "at once");
+    a.runs(1.0);
+    assert!((a.at() - from).length() < 0.5, "walked");
+    assert!(foes.iter().zip(whole).all(|(id, w)| health(&a, *id) < w));
+    let left = way(CAMERA + 90.0);
+    for (far, walks) in [(180.0, false), (320.0, true)] {
+        let mut a = Alone::new(&floor, "earthshaker");
+        a.runs(0.2);
+        let foe = a.foe(left.x * far, left.y * far);
+        a.rpg.target = Some(foe);
+        let (from, whole) = (a.at(), health(&a, foe));
+        a.rpg.key(KEY);
+        assert_eq!(a.step().ability == 0, walks, "{far}: at once or not");
+        a.runs(2.0);
+        assert!(health(&a, foe) < whole, "{far}: struck");
+        assert_eq!((a.at() - from).length() > 8.0, walks, "{far}: walked");
+    }
+}
+
 /// The director, 2026-12-28, of Thorn Ring and what is like it: "as this is self targeted, we
 /// don't actually need target selected nor someone to be in range, just bam, around self". With
 /// nobody picked, with one picked far off, with and without the mouse: at once, where he

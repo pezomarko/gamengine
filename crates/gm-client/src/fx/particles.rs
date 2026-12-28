@@ -2,8 +2,8 @@
 //! `gm_model::fx::Layer::particle` has it at the beat's time (its lot's way out of the
 //! anchor, inside the row's arc or all round; nothing kept between frames), as a shard
 //! lying along its way, a mote or a puff facing the eye, a spike standing in the ground, a
-//! bolt broken at its joints, an arrow in flight or stuck. Unlit triangles of the effects'
-//! one draw, like every other shape.
+//! bolt broken at its joints, an arrow in flight or stuck, a vine (`vine.rs`). Unlit
+//! triangles of the effects' one draw, like every other shape.
 
 use glam::Vec3;
 use gm_model::fx::{BOLT_PARTS, Each, Layer, Row, lot};
@@ -248,6 +248,19 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
                 mesh.spike(base, base + way * (p.out - p.fall), p.r, eye, inks);
             }
             Each::Spike => {}
+            Each::Vine => {
+                let vine = super::vine::Vine {
+                    foot: base,
+                    way,
+                    grown: p.out - p.fall,
+                    winding: p.length,
+                    coil: l.coil,
+                    half: p.r,
+                    turn: p.turn,
+                    hand: if k % 2 == 0 { 1.0 } else { -1.0 },
+                };
+                mesh.vine(&vine, eye, inks);
+            }
             Each::Bolt => {
                 let lots = |i: u8| lot(l.seed, k, p.bent + 1, 32 + i);
                 mesh.bolt((pos - way * p.length, pos), p.r, eye, inks, lots);
