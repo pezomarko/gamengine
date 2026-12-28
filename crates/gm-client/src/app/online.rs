@@ -226,6 +226,10 @@ const PARRY_HOLD_MS: u32 = 60;
 /// than this; later, it is a bolt's or a pulse's, which hold nothing.
 const OWN_WORD_SECS: f32 = 1.0;
 
+/// What the log says of a zone whose map on this site is not the zone's.
+#[cfg(target_arch = "wasm32")]
+const OTHER_BUILD: &str = "this site's copy of the zone's map is another build";
+
 /// What a blow weighs, as the picture tells it (FEEL.md 3.6): heavy by its row's `heavy`
 /// or a wind-up of `HEAVY_WINDUP_SECS` or more in the zone's ticks (what a watcher sees
 /// coming); a shove by a knockback of `SHOVE_KNOCKBACK` or more (what the struck body takes).
@@ -1743,11 +1747,17 @@ impl App {
                 }
                 Err(Cut::Here)
             }
-            Some(Ok(ZoneWorld::NoMap(name, no_map))) => {
+            Some(Ok(world @ (ZoneWorld::NoMap(..) | ZoneWorld::OtherMap(_)))) => {
+                let (name, no_map, stale_map) = match world {
+                    ZoneWorld::NoMap(name, no_map) => (name, no_map, false),
+                    ZoneWorld::OtherMap(name) => (name, OTHER_BUILD.to_string(), true),
+                    _ => unreachable!("the arm's two"),
+                };
                 self.web.land_wanted = Some(LandWanted {
                     name,
                     hash: wanted,
                     no_map,
+                    stale_map,
                     since: Instant::now(),
                     opened: false,
                     told: false,
@@ -1777,13 +1787,12 @@ impl App {
                 Err(Cut::Here)
             }
             Some(result) => {
-                self.web.land_wanted = None;
+                let stale = self.web.land_wanted.take().is_some_and(|w| w.stale_map);
                 let (why, told) = match result {
+                    // Another build's map of the name and no land of it: the page is old.
+                    Err(e) if stale => (e, crate::front::OLD_COPY),
                     Err(e) => (e, W::UiWebDownloadFailed),
-                    Ok(_) => (
-                        "this site's copy of the zone's map is another build".into(),
-                        crate::front::OLD_COPY,
-                    ),
+                    Ok(_) => (OTHER_BUILD.into(), crate::front::OLD_COPY),
                 };
                 Err(self.zone_over(&why, w(told), event_loop))
             }
@@ -1964,7 +1973,8 @@ impl App {
                 // land's directory), opened about the body once its place is known
                 // (`await_zone_map`), checked against the zone's hash either way.
                 let fetched = match fetch_map(&assets, &map, Some(map_hash)).await {
-                    Ok((bsp, hash)) => Ok(ZoneWorld::Map(Box::new(bsp), hash)),
+                    Ok((bsp, hash)) if hash == map_hash => Ok(ZoneWorld::Map(Box::new(bsp), hash)),
+                    Ok(_) => Ok(ZoneWorld::OtherMap(map)),
                     Err(no_map) => Ok(ZoneWorld::NoMap(map, no_map)),
                 };
                 *slot.borrow_mut() = Some(fetched);

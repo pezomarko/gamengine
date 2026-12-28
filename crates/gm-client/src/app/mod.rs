@@ -574,6 +574,10 @@ enum ZoneWorld {
     /// No map of the name on the site, and why: it is a land's name (or nothing's), opened
     /// once the body's place is known (`await_zone_map`).
     NoMap(String, String),
+    /// A map of the name on the site that is not the zone's: the zone may run a land of that
+    /// name beside it (the journey's `town` on the first build, with the Town's map kept as
+    /// a test map), so the land is tried as for `NoMap`, as the native client tries it.
+    OtherMap(String),
 }
 
 /// A zone's land to open in a browser: its name, the zone's hash of it, why no map of the
@@ -584,6 +588,9 @@ struct LandWanted {
     name: String,
     hash: u64,
     no_map: String,
+    /// A map of the name is on the site, of another build: with no land of the name either,
+    /// the page is out of date.
+    stale_map: bool,
     since: Instant,
     opened: bool,
     told: bool,
