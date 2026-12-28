@@ -14,7 +14,7 @@ wait frames 3
 shot 70-characters-after-the-rite
 click #roster.play
 wait screen game
-expect #game.zone says "Town"
+expect #game.zone says "{TOWN}"
 sleep 1
 shot 71-hud-after-the-rite
 
