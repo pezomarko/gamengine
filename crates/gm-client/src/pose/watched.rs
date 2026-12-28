@@ -23,7 +23,9 @@ pub fn spawn(told: impl FnOnce(String) + Send + 'static, work: impl FnOnce() + S
             let told = TOLD.try_with(|t| t.try_borrow_mut().ok()?.take());
             let Ok(Some(told)) = told else { return };
             told(why(info));
-            // (What it held it holds on to: whoever is told asks no such thread again.)
+            // (Out of here it would end the program; and what it held it holds on to: whoever is
+            // told asks no such thread again. Where a panic unwinds, the thread ends by itself.)
+            #[cfg(panic = "abort")]
             loop {
                 std::thread::park();
             }
