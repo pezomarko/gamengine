@@ -14,7 +14,7 @@ wait frames 3
 shot 20-characters-in-town
 click #roster.play
 wait screen game
-expect #game.zone says "Town"
+expect #game.zone says "{TOWN}"
 sleep 1
 
 step the inventory

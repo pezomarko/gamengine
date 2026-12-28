@@ -70,7 +70,7 @@ The `.ui` files (their text, not places):
 
 | File, line | Today | At the switch-over |
 |---|---|---|
-| 10-arrive 63, 15-lessons 15, 20-panels 17, 30-yard 14, 31-rack 15, 35-master 15, 40-market 13, 45-signpost 14, 48-door 14, 49-doors 14, 50-dungeon 13, 54-gate-won 16, 60-geared 15, 65-rite 16, phone 67, web 36 | `expect #game.zone says "Town"` | `expect #game.zone says "Monastery Valley"` (place.town renamed) |
+| 10-arrive 63, 15-lessons 15, 20-panels 17, 30-yard 14, 31-rack 15, 35-master 15, 40-market 13, 45-signpost 14, 48-door 14, 49-doors 14, 50-dungeon 13, 54-gate-won 16, 60-geared 15, 65-rite 16, phone 67, web 36 | `expect #game.zone says "Town"` | `expect #game.zone says "Monastery Valley"` (place.town renamed). **2026-12-28:** the lines read `{TOWN}` now, filled by `stage.sh journey` from the stack (and 48-door `{CITY}`, "City": its place is in the City); nothing to edit at the switch-over |
 | 20-panels 11 | `expect "Last seen in the Town."` | `expect "Last seen in Monastery Valley."` |
 | 45-signpost 28 | `expect #travel.row.town says "You are here"` | unchanged (the id) |
 | 49-doors 40 | `go to gm_goal:to:town 60` | unchanged (the Dungeon's goal keeps `to:town`) |
