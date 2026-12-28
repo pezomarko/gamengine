@@ -120,13 +120,16 @@ class Tray:
 
         add("Open the pose bench", self.open_bench)
         line()
-        add(self.busy_words() if self.job else "Take the newest clip from the phone:")
+        # No grey heading over the rows: a grey line reads as "this cannot be done". Each row says
+        # the whole deed, and is grey only while a take is being made (the line above says so).
         good, wrong = rows(self.bench)
+        if self.job:
+            add(f"A take is being made: {self.busy_words()}")
         for row in good:
-            add(f"    {row[0]}", None if self.job else lambda row=row: self.take(row))
+            add(f"Take the phone's newest clip as: {row[0]}", None if self.job else lambda row=row: self.take(row))
         for words in wrong:
-            add(f"    {words}")
-        add("    Change this list (blows.txt)", lambda: self.look_at(HERE / "blows.txt"))
+            add(f"Not understood in blows.txt: {words}")
+        add("Change this list of blows (blows.txt)", lambda: self.look_at(HERE / "blows.txt"))
         line()
         add("What the last take said", self.last)
         add("The takes folder", lambda: self.look_at(self.bench / "takes"))
