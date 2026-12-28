@@ -23,9 +23,10 @@
 #   scripts/dev/play.sh web               serve the browser build against this hub on http://127.0.0.1:24510
 #   scripts/dev/play.sh push [USER@HOST]  the native client bundle of this build to a Linux machine's
 #                                         ~/Downloads/gamengine-client over ssh (default pezo@192.168.1.41)
-#   scripts/dev/play.sh pose [--fresh] [USER@HOST]   the pose bench (docs/LOOK.md 6.9) with the grips' table to that machine's
+#   scripts/dev/play.sh pose [--fresh] [USER@HOST]   the pose bench (docs/LOOK.md 6.9, gm-pose) with its two tables to that machine's
 #                                         ~/Downloads/gamengine-pose; a table worked on there is kept (--fresh: put aside at the next start)
-#   scripts/dev/play.sh pose-back [USER@HOST]   the table saved there, brought here, and its difference from the repo's
+#   scripts/dev/play.sh pose-back [--aside[=NAME]] [USER@HOST]   the tables saved there, brought here, and how they differ from
+#                                         the repo's (--aside: those that were put aside there)
 #   scripts/dev/play.sh run [START ARGS]  start, web, and stay: when a process of the stack dies, stop the rest and
 #                                         exit 1 (a supervisor starts it again: the unit of scripts/dev/cloud.sh)
 #   scripts/dev/play.sh revive            `people`, but whoever is still there is left alone (`run` does it every five minutes)
@@ -704,11 +705,12 @@ push() {
   echo "on $to:  ~/Downloads/gamengine-client/play"
 }
 
-# The pose bench for another Linux machine (docs/LOOK.md 6.9): the native client, the bodies,
-# the weapons and the clips, and the table that is set there. It has a directory of its own:
+# The pose bench for another Linux machine (docs/LOOK.md 6.9): the program gm-pose, the bodies,
+# the weapons and the clips, and the two tables that are set there. It has a directory of its own:
 # `push` empties the game's. There:
 #   pose            the launcher, which decides about everything below when it is started
-#   my-grips.toml   the table he works on; base-grips.toml: what it began as
+#   my-grips.toml   how weapons are held, and the movements; base-grips.toml: what it began as
+#   my-anims.toml   who plays which movement; base-anims.toml
 #   bundle/         the bench that is started; new/: one that was shipped since
 # A ship touches neither a table nor `bundle`: a bench may be open there, and it reads its
 # weapons from the bundle as they are picked (until 2026-12-28 a ship replaced the files
@@ -725,24 +727,26 @@ pose() {
   done
   to="${to:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}"
   local made="$D/pose/gamengine-pose" said
-  need_client
+  [[ -x "$B/gm-pose" ]] || { echo "missing $B/gm-pose: run  cargo build --release -p gm-client --features pose --bin gm-pose  first"; exit 1; }
+  # (The client of a ship before 2026-12-28 lay here under another name.)
+  rm -f "$made/gm-client"
   mkdir -p "$made/assets/maps" "$made/assets/content" "$made/assets/built" "$made/assets/textures"
-  ln -sfn "$B/gm-client" "$made/gm-client"
+  ln -sfn "$B/gm-pose" "$made/gm-pose"
   ln -sfn "$R/assets/built/content" "$made/assets/built/content"
   ln -sfn "$R/assets/textures/palette.lmp" "$made/assets/textures/palette.lmp"
   for f in grips anims abilities; do ln -sfn "$R/assets/content/$f.toml" "$made/assets/content/$f.toml"; done
-  # The client itself is asked whether it has the bench and whether the content fits it (one
-  # built from another branch was shipped without it, 2026-12-27).
-  said="$(cd "$made" && timeout 30 ./gm-client --pose-check 2>&1 </dev/null)"
+  # The bench itself is asked whether the content fits it (one built from another branch was
+  # shipped, 2026-12-27).
+  said="$(cd "$made" && timeout 30 ./gm-pose --pose-check 2>&1 </dev/null)"
   if [[ "$said" != *"pose bench: ready"* ]]; then
-    echo "not shipped: $B/gm-client does not open the pose bench on this content. It says:"
+    echo "not shipped: $B/gm-pose does not open the pose bench on this content. It says:"
     tail -n 3 <<<"$said" | cut -c1-300
-    echo "build it from the branch that has the bench:  cargo build --release -p gm-client"
+    echo "build it from the branch that has the bench:  cargo build --release -p gm-client --features pose --bin gm-pose"
     exit 1
   fi
   cat >"$made/pose" <<'EOF'
 #!/usr/bin/env bash
-# The pose bench on this machine's own table (made by scripts/dev/play.sh pose).
+# The pose bench on this machine's own tables (made by scripts/dev/play.sh pose).
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 HERE="$PWD"
 tell() { # what went wrong, on the screen too when no terminal shows it
@@ -760,29 +764,38 @@ if flock -n -x 9 && ! pgrep -f 'gm-client --pose --grips my-grips.toml' >/dev/nu
   if [[ -d new ]]; then
     rm -rf old && { [[ ! -d bundle ]] || mv bundle old; } && mv new bundle && rm -rf old
   fi
-  shipped=bundle/assets/content/grips.toml
-  if [[ -f fresh && -f my-grips.toml ]]; then
-    aside="$(date +%Y%m%d-%H%M%S).toml"
-    mv my-grips.toml "my-grips.$aside" && echo "the table worked on here was put aside as my-grips.$aside"
-    [[ -f base-grips.toml ]] && mv base-grips.toml "base-grips.$aside"
-  fi
+  # What the first ship left beside itself, which nothing reads since there is a bundle.
+  [[ -x bundle/gm-pose ]] && rm -rf ./gm-client ./assets
+  aside="$(date +%Y%m%d-%H%M%S).toml"
+  for t in grips anims; do
+    shipped="bundle/assets/content/$t.toml"
+    if [[ -f fresh && -f "my-$t.toml" ]]; then
+      mv "my-$t.toml" "my-$t.$aside" && echo "the table worked on here was put aside as my-$t.$aside"
+      [[ -f "base-$t.toml" ]] && mv "base-$t.toml" "base-$t.$aside"
+    fi
+    # A table nobody has worked on is renewed from the shipped one; a worked-on one is kept.
+    if [[ ! -f "my-$t.toml" ]] || cmp -s "my-$t.toml" "base-$t.toml" || cmp -s "my-$t.toml" "$shipped"; then
+      cp "$shipped" "my-$t.part" && cp "$shipped" "base-$t.toml" && mv "my-$t.part" "my-$t.toml"
+    fi
+  done
   rm -f fresh
-  # A table nobody has worked on is renewed from the shipped one; a worked-on one is kept.
-  if [[ ! -f my-grips.toml ]] || cmp -s my-grips.toml base-grips.toml || cmp -s my-grips.toml "$shipped"; then
-    cp "$shipped" my-grips.part && cp "$shipped" base-grips.toml && mv my-grips.part my-grips.toml
-  fi
 elif [[ ! -d bundle && -d new ]]; then
   mv new bundle
 elif [[ -d new ]]; then
   echo "a newer bench was shipped: it is started once every bench that is open here is closed"
 fi
 flock -s 9
-[[ -f my-grips.toml ]] || cp bundle/assets/content/grips.toml my-grips.toml
+for t in grips anims; do
+  [[ -f "my-$t.toml" ]] || cp "bundle/assets/content/$t.toml" "my-$t.toml"
+done
 cd bundle || { tell "The pose bench is not whole here: ship it again (play.sh pose)."; exit 1; }
-./gm-client --pose --grips "$HERE/my-grips.toml" "$@" 2>"$HERE/pose.log"
+# (Another table named here goes with its own of who plays what: OTHER-grips, OTHER-anims.)
+tables=(--grips "$HERE/my-grips.toml" --anims "$HERE/my-anims.toml")
+[[ " $* " == *" --grips "* ]] && tables=()
+./gm-pose --pose "${tables[@]}" "$@" 2>"$HERE/pose.log"
 code=$?
 if [[ $code != 0 ]]; then
-  tell "The pose bench ended with an error. What was saved is in $HERE/my-grips.toml.
+  tell "The pose bench ended with an error. What was saved is in $HERE/my-grips.toml and my-anims.toml.
 
 $(tail -n 4 "$HERE/pose.log" | cut -c1-400)
 
@@ -800,34 +813,66 @@ cd ~/Downloads && mkdir -p gamengine-pose && cd gamengine-pose || exit 1
 rm -rf new.part && mkdir new.part && tar xzf ../gamengine-pose.tar.gz --strip-components=1 -C new.part || exit 1
 rm -rf new && mv new.part new && cp new/pose pose.part && mv pose.part pose && ls -l pose || exit 1
 [[ -n "$FRESH" ]] && touch fresh
-if [[ ! -f my-grips.toml ]] || cmp -s my-grips.toml base-grips.toml || cmp -s my-grips.toml new/assets/content/grips.toml; then
-  echo "nobody has saved into the table there: it is the shipped one from the next start on"
+worked=""
+for t in grips anims; do
+  [[ ! -f "my-$t.toml" ]] || cmp -s "my-$t.toml" "base-$t.toml" || cmp -s "my-$t.toml" "new/assets/content/$t.toml" || worked+=" my-$t.toml"
+done
+if [[ -z "$worked" ]]; then
+  echo "nobody has saved into the tables there: they are the shipped ones from the next start on"
 elif [[ -n "$FRESH" ]]; then
-  echo "the table worked on there is put aside at the next start (my-grips.TIME.toml)"
+  echo "what was worked on there is put aside at the next start:$worked (as my-grips.TIME.toml, my-anims.TIME.toml)"
 else
-  echo "the table worked on there is kept (my-grips.toml); play.sh pose-back brings it, --fresh begins anew"
+  echo "what was worked on there is kept:$worked; play.sh pose-back brings it, --fresh begins anew"
 fi
 EOF
   echo "on $to:  ~/$POSE/pose   (a bench that is open there goes on as it is; the next start is this one)"
 }
 
-# His saved table, brought into the play directory, and how it differs from the repo's.
-# Nothing of the repo is changed: the last line says how to take it.
+# His saved tables, brought into the play directory, and how they differ from the repo's.
+# Nothing of the repo is changed: the last lines say how to take them. `--aside` brings the last
+# pair that was put aside there, `--aside=NAME` that one (my-grips.NAME.toml).
 pose_back() {
-  local from="${1:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}"
-  local mine="$R/assets/content/grips.toml" his="$D/pose/his-grips.toml" base="$D/pose/base-grips.toml"
+  local from="" aside="" of="" a t mine his base there
+  for a in "$@"; do
+    case "$a" in
+      --aside) aside=last ;;
+      --aside=*) aside="${a#--aside=}" ;;
+      -*) echo "pose-back: no such option: $a"; exit 2 ;;
+      *) from="$a" ;;
+    esac
+  done
+  from="${from:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}"
   mkdir -p "$D/pose"
-  scp -q "$from:$POSE/my-grips.toml" "$his" || { echo "no table was saved there yet (~/$POSE/my-grips.toml)"; exit 1; }
-  scp -q "$from:$POSE/base-grips.toml" "$base" || exit 1
-  if diff -u --label "the repo's grips.toml" --label "his" "$mine" "$his"; then
-    echo "his table is the repo's"
-  elif cmp -s "$mine" "$base"; then
-    echo "to take it:  cp $his $mine"
-  else
-    echo "the repo's table has changed since he began (the difference above has both); to take his rows into it:"
-    echo "  git merge-file $mine $base $his"
+  there="$(ssh "$from" "cd ~/$POSE && ls -1 my-grips.*.toml 2>/dev/null" </dev/null | sed -n 's/^my-grips\.\(.*\)\.toml$/\1/p' | sort)"
+  [[ "$aside" == last ]] && aside="$(/usr/bin/grep '^2' <<<"$there" | tail -1)"
+  if [[ -n "$aside" ]]; then
+    of=".$aside"
+    /usr/bin/grep -qxF -- "$aside" <<<"$there" || { echo "no table was put aside there as my-grips$of.toml; there are: ${there:-none}"; exit 1; }
+  elif [[ "$*" == *--aside* ]]; then
+    echo "no table was put aside there"; exit 1
   fi
-  echo "(the game plays it after:  cargo run -q -p gm-tools -- content build)"
+  for t in grips anims; do
+    mine="$R/assets/content/$t.toml" his="$D/pose/his-$t.toml" base="$D/pose/base-$t.toml"
+    rm -f "$his" "$base"
+    if ! scp -q "$from:$POSE/my-$t$of.toml" "$his"; then
+      [[ $t == anims ]] && { echo "== $t.toml: he has none of his own yet"; continue; }
+      echo "no table was saved there yet (~/$POSE/my-$t$of.toml)"; exit 1
+    fi
+    # (One that the bench saved beside another has no beginning of its own.)
+    scp -q "$from:$POSE/base-$t$of.toml" "$base" 2>/dev/null || scp -q "$from:$POSE/base-$t.toml" "$base" || exit 1
+    echo "== $t.toml"
+    if diff -u --label "the repo's $t.toml" --label "his" "$mine" "$his"; then
+      echo "his table is the repo's"
+    elif cmp -s "$mine" "$base"; then
+      echo "to take it:  cp $his $mine"
+    else
+      echo "the repo's table has changed since he began (the difference above has both); to take his rows into it:"
+      echo "  git merge-file $mine $base $his"
+    fi
+  done
+  echo "(take both: who plays what names the movements of the grips' table. The game plays them after:  cargo run -q -p gm-tools -- content build)"
+  [[ -n "$there" && -z "$aside" ]] && echo "(put aside there, --aside=NAME brings one: $(tr '\n' ' ' <<<"$there"))"
+  return 0
 }
 
 # The stack under a supervisor (the unit scripts/dev/cloud.sh writes): started with the

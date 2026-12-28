@@ -503,7 +503,10 @@ impl Desk {
                 let same = |m: &Move| !name.is_empty() && m.name == name;
                 let plain = |m: &Move| {
                     let holds = |p: &Player| matches!(p.who, Who::Hold(_));
-                    holds(&m.player) && holds(&player) && m.player.kind == player.kind
+                    let kind = player.kind;
+                    // (A hold's plain cast is not what a weapon is looked at for.)
+                    let same = m.player.kind == kind && kind != Kind::Cast;
+                    holds(&m.player) && holds(&player) && same
                 };
                 let first = (self.moves.iter().position(|m| m.player == player))
                     .or_else(|| self.moves.iter().position(plain))
@@ -591,6 +594,9 @@ impl Desk {
         if let What::Blow(_) = what {
             let lands = self.keys().iter().position(|k| (k.t - 1.0).abs() < NEAR);
             self.pick(lands.unwrap_or(0));
+            if self.keys().is_empty() && self.counts() {
+                self.seek_moment(1.0);
+            }
         }
         self.stale();
     }

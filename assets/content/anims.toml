@@ -42,8 +42,9 @@
 #                      for any hold, and both over everybody's rows; an ability's own row
 #                      wins over them all. A look without a row for a state plays
 #                      everybody's: a smith who is hit reels as anybody does
-#             legs     the hips and the legs are this other clip's, looped: a guard that
-#                      stands on the idle's legs
+#             legs     the hips and the legs are this other clip's: a guard that stands on
+#                      the idle's legs. One that goes round (`loop`) is played on through
+#                      all of a blow's parts; one with a `strike` strikes with the ability
 #             over     the clip's motion from its first frame is laid over the stance's
 #                      procedural pose (a flinch over the stagger)
 #             carry    on an idle row: the arms keep this clip's hold while the body

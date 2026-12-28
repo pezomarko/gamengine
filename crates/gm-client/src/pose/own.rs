@@ -400,12 +400,8 @@ impl Desk {
     fn played_anew(&mut self, player: &Player, rows: Vec<PlayRow>) {
         player.put(&mut self.table.rows.plays, rows);
         self.changed();
-        let moment = self.moment();
         self.list();
         self.look_at(player.clone());
-        if self.counts() {
-            self.seek(moment / blow::PHASES);
-        }
     }
 
     fn legs_now(&self) -> Option<String> {
@@ -468,8 +464,14 @@ impl Desk {
         if rows == player.rows(&self.table.rows.plays) {
             return;
         }
+        // (The bodies stay in the moment they are in: legs are compared.)
+        let (moment, key) = (self.moment(), self.key);
         self.keep();
         self.played_anew(&player, rows);
+        if self.counts() {
+            self.key = key;
+            self.seek(moment / blow::PHASES);
+        }
     }
 
     /// Whether what is looked at plays what the game has it play.
