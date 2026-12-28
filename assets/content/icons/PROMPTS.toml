@@ -459,6 +459,12 @@ motif = "a roaring tiger's head seen from the front, fangs bared"
 seed = 1
 
 [[icon]]
+key = "ab_whirlwind"
+kind = "spell"
+motif = "a reaper's war scythe with a long dark wooden shaft and one big curved blade of bright steel, whirling: behind the blade a broad pale crescent of motion sweeps round in a circle about the shaft"
+seed = 1
+
+[[icon]]
 key = "ab_deadeye"
 kind = "spell"
 motif = "an eye seen from the front whose pupil is a crosshair"
@@ -474,6 +480,12 @@ seed = 1
 key = "ab_primal_rage"
 kind = "signature"
 motif = "a clenched fist raised to the sky, wrapped in a flaring blood-red aura"
+seed = 1
+
+[[icon]]
+key = "ab_will_of_steel"
+kind = "signature"
+motif = "one large heater shield of polished pale blue steel seen straight from the front, a thick bright steel rim and one round steel boss in its middle, no emblem and no picture on it"
 seed = 1
 
 [[icon]]

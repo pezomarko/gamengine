@@ -88,7 +88,7 @@ impl Rpg {
             return;
         };
         let ab = &f.sheet.kit.abilities[slot as usize];
-        let here = round(ab, self.target.is_some());
+        let here = ab.on_the_caster_alone() || round(ab, self.target.is_some());
         if !self.keys_alone {
             self.when_free = here.then_some(act);
             if here {

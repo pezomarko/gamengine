@@ -417,6 +417,11 @@ off on the walk. It is told by the row (`How::Round` and no range; `rpg/alone.rs
 the key. A blade's whole turn, Whirlwind, has its reach: with nobody picked it spins at once, to
 somebody picked the body still walks up. The zone needed no change: it turns nobody for an ability
 without a range.)
+(2026-12-28: **so does what lands on the caster alone**: Quickening, Will of Steel, Harden, Slip,
+Vanish, Primal Rage. The rule is the row's shape, `Ability::on_the_caster_alone`: every step is a
+status with `target = "actor"`. No click, no walk, no turn, the target stays picked. The line that
+asks for a click also no longer shows for the one frame between a press and the tick that reads
+its row (`Rpg::waits`), which Thorn Ring's sheet had caught.)
 (2026-12-26: that line and the lesson that teaches the skill had a rule each and said opposite
 things: Frost Nova "click an enemy" over the bar and "Then click the ground" in the lesson, Seal
 of Silence the other way round. Both ask `teach.rs` `How::click` now. **An enemy** for what is

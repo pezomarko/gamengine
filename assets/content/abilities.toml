@@ -1509,6 +1509,7 @@ exclude_actor = true
 [[ability]]
 key = "whirlwind"
 name = "Whirlwind"
+icon = "ab_whirlwind"
 slot = "active"
 spell_of = ["claymore", "greatsword", "scythe"]
 heavy = true
@@ -1619,6 +1620,8 @@ apply_status = { status = "expose", duration_ms = 12000, magnitude = 1, target =
 [[ability]]
 key = "will_of_steel"
 name = "Will of Steel"
+icon = "ab_will_of_steel"
+fx = "will_of_steel"
 slot = "active"
 essence_of = ["claymore", "greatsword", "scythe"]
 cooldown_ms = 35000

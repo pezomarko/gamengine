@@ -1110,11 +1110,17 @@ fn cell_tip(o: &Online, c: &ClientState, pack: &ContentPack, cell: &HotbarCell) 
         }
         return lines;
     }
-    lines.push((cell_name(cell.kind).to_string(), ui::FAINT));
+    let def = pack.abilities.iter().find(|d| d.key == cell.ability);
+    let mut kind = cell_name(cell.kind).to_string();
+    if let Some(def) = def {
+        kind += w(W::RulesJoin);
+        kind += w(crate::teach::How::goes(&def.ability));
+    }
+    lines.push((kind, ui::FAINT));
     if let Some(line) = find("ability", &cell.ability, "line") {
         lines.push((line.to_string(), ui::TEXT));
     }
-    if let Some(def) = pack.abilities.iter().find(|d| d.key == cell.ability) {
+    if let Some(def) = def {
         let rules = crate::describe::rules_line(def, c.rate);
         if !rules.is_empty() {
             lines.push((rules, ui::FAINT));

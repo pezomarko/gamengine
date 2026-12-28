@@ -17,6 +17,7 @@ use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::DamageType;
 use gm_model::fx::{Beat, Row, Subject};
 
+mod emblem;
 pub mod fire;
 mod particles;
 pub mod recipes;
@@ -512,6 +513,9 @@ struct Moment {
     /// Made on the own prediction's tick, of an area the zone has not shown yet (`let_go`):
     /// the body that let it go; taken away with a cast the zone turns out to have stopped.
     early: Option<u32>,
+    /// The body it goes with, when it stands on a body and not where it was made (what a body
+    /// put on itself): its place is that body's in each frame.
+    with: Option<u32>,
 }
 
 /// An area a body's own prediction let go (`Effects::let_go`): its release is in the air
@@ -1180,7 +1184,34 @@ impl Effects {
             owner: owner.filter(|_| self.book.posed(look)),
             points: None,
             early: None,
+            with: None,
         });
+    }
+
+    /// The body `by` put on itself what its ability `of` gives its caster alone (a boon): the
+    /// ability's `release`, on that body, which it goes with from there. The own body's is
+    /// told by its prediction, on the tick of the press; another's by its cast's one tick
+    /// (`fighter`), where a frame samples it.
+    pub fn on_himself(&mut self, by: u32, of: Of, place: Place, side: Side) {
+        let made = self.moments[2].len();
+        let ctx = Ctx {
+            side,
+            harmful: false,
+            damage: None,
+        };
+        let maker = Maker::First(PROJECTILE);
+        self.moment(
+            Beat::Release,
+            of,
+            maker,
+            place,
+            Row::default(),
+            ctx,
+            Some(by),
+        );
+        for m in &mut self.moments[2][made..] {
+            m.with = Some(by);
+        }
     }
 
     /// An area is let go: the moment it lands (a spell's `release`; made by a bolt, that
@@ -1515,6 +1546,14 @@ impl Effects {
             harmful: true,
             damage: self.book.bolt(of).0,
         };
+        for m in &mut self.moments[2] {
+            if m.with == Some(f.key) {
+                m.place = place;
+            }
+        }
+        if entered && f.anim == anim::CAST && f.side != Side::Own && self.book.own(of) {
+            self.on_himself(f.key, of, place, f.side);
+        }
         // A cast shows from its first tick, while it lasts (FEEL.md 1.1).
         // (To the moment it is let go: a body held in the cast after it, by its row's
         // `recovery_ms`, gathers nothing more.)

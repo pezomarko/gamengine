@@ -113,6 +113,8 @@ struct Known {
     /// Its area goes out from the body itself (`self_feet`, `self_eyes`, a weapon's place),
     /// not from where it is aimed or where something struck.
     afoot: bool,
+    /// All it does lands on its caster alone (`Ability::on_the_caster_alone`).
+    own: bool,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -312,6 +314,7 @@ impl Book {
                             .unwrap_or(360.0),
                         afoot: verbs()
                             .any(|v| matches!(v, Verb::AreaEffect(area) if area.from_the_body())),
+                        own: d.ability.on_the_caster_alone(),
                     }
                 })
                 .collect();
@@ -373,6 +376,12 @@ impl Book {
     /// burst round the feet. What the client knows of the row; no for one it does not know.
     pub fn afoot(&self, of: Of) -> bool {
         self.known(of).is_some_and(|k| k.afoot)
+    }
+
+    /// Whether all the ability does lands on its caster alone; no for one the client does not
+    /// know.
+    pub fn own(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.own)
     }
 
     /// What `beat` draws for `of`, as a place among the book's looks: its row's recipe's,
@@ -737,6 +746,12 @@ impl Book {
                         eye,
                     };
                     super::particles::draw(mesh, l, row, t, &from, [rgb(0), rgb(1)]);
+                }
+                Shape::Emblem => {
+                    let toward = (eye - centre).normalize_or(Vec3::X) * value(&l.out);
+                    let at = centre + toward + Vec3::Z * value(&l.height);
+                    let inks = [ink(0, whole), ink(1, whole)];
+                    mesh.emblem(l.picture, at, value(&l.r), eye, inks, l.flashes(t));
                 }
             }
         }

@@ -42,6 +42,10 @@
 #            vary   [far, large, long]: the shares by which each is less than the layer says,
 #                   by its lot (none flies farther than `out`)
 #            seed   what the lots are drawn by (the same seed, the same frame))
+#          emblem (a picture facing the eye, see-through: what stands for the ability, large:
+#            picture "shield" (its field in the first colour, its rim and boss in the second),
+#            r half its height, out how far from its anchor toward the eye, height how far it
+#            has risen, flash [seconds, ...]: the moments it flashes white, four at most)
 #          a sector or a band may say step = 15 (its segments; 7.5 without); a band sweeps =
 #          "left", tip (degrees it thins to a point over at each end), and "along" in a term
 #          of its z (it runs along the arc, not over time); a glint or a tongue may stand n
@@ -545,4 +549,27 @@ lasts = 0.45
 layers = [
   { shape = "particles", at = "hit", n = 6, each = "puff", arc = "round", pitch = [-10, 60], life = 0.45, out = "2 -> 16 out", r = "5 -> 15 out", ink = ["dust.C", "earth"], alpha = [0.45, 0], fade = "1 -> 0", seed = 89 },
   { shape = "particles", at = "hit", n = 9, each = "puff", arc = "round", pitch = [0, 75], life = 0.42, out = "3 -> 30 out", fall = "0 -> 26 in", r = 1.9, spin = 1, ink = ["rock.C", "rock.E"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.3", vary = [0.4, 0.5, 0.1], seed = 90 },
+]
+
+# --- Will of Steel (2026-12-28; the director: "just like icon of armor or shield semi translucent
+# --- emerging from char, growing big and a flash or two"): the shield of its icon comes out of
+# --- the chest, a hand's size, stands taller than the body at 0.6 s (one body height and a
+# --- half), flashes at 0.35 and 0.6 s and is gone by 1 s. It goes with the body. A few pale
+# --- motes rise round the body with it. Nothing on the floor.
+
+[[ink]]
+key = "steel"
+main = [128, 164, 206]
+core = [214, 230, 246]
+edge = [70, 92, 122]
+
+[[fx]]
+key = "will_of_steel"
+like = "base"
+
+[fx.release]
+lasts = 1.0
+layers = [
+  { shape = "particles", at = "feet", n = 16, each = "mote", arc = "round", pitch = [82, 90], base = 17, born = 0.4, life = 0.55, out = "6 -> 58 out", r = 0.9, length = 2.2, ink = ["steel.C", "steel"], alpha = [0.9, 0.6], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.3], seed = 91 },
+  { shape = "emblem", at = "chest", picture = "shield", r = "4 -> 43 out over 0.6", out = "4 -> 26 out over 0.4", height = "0 -> 12 over 0.6", ink = ["steel", "steel.C"], alpha = [0.45, 0.65], fade = "1 -> 0 over 0.28 after 0.7", flash = [0.35, 0.6] },
 ]

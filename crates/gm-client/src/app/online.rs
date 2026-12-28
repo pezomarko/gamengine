@@ -4445,6 +4445,23 @@ impl App {
             }
         }
         let feet = seen.centre + Vec3::Z * Hull::Player.mins().z;
+        // What it puts on itself alone (LOOK.md 13.14) is the cast's own first tick.
+        for (_, cast) in &predicted.own_casts {
+            if let crate::sound::cues::OwnCast::Began(slot) = cast
+                && let Some(ab) = kit.abilities.get(*slot as usize)
+                && ab.on_the_caster_alone()
+            {
+                let place = crate::fx::recipes::Place {
+                    body: true,
+                    feet,
+                    chest: crate::fx::chest_of(c.mover.crouched),
+                    yaw: c.mover.yaw,
+                    ..Default::default()
+                };
+                let (of, side) = (crate::fx::Of::Kit(*slot), crate::fx::Side::Own);
+                self.scene.effects.on_himself(OWN, of, place, side);
+            }
+        }
         for action in &predicted.own_actions {
             if let gm_core::sim::Action::Area { ability, step, .. } = action
                 && let Some(ab) = kit.abilities.get(*ability as usize)

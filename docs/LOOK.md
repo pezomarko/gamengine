@@ -2242,7 +2242,7 @@ a strike needs no beat of its own: it is the floor's layers of `windup` or `cast
 
 | Field | Means |
 |---|---|
-| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27) |
+| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27); and `emblem` (a picture facing the eye, see-through, that flashes: `picture`, `r`, `out`, `height`, `flash`: "Will of Steel" below; since 2026-12-28) |
 | `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r`, `hands` (between the two palms) and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made for an area that goes out from the body itself, since 2026-12-28: below, "An area let go by the body") |
 | `off` | how far from its anchor it stands, in the body's frame: forward, left, up |
 | `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
@@ -2424,6 +2424,23 @@ time was not measured. Looked at on the stage at 1920x1080 in Classic
 (`/mnt/nvme/gm-build/campaign/shots/FOUR`) and changed for what was seen: the wind's streaks
 read as needles of ice until they were made fewer and clearer; the lightning as a net until its
 arcs were fewer and thinner; the stones as ice until they were squat and dark.
+
+**Will of Steel: the emblem** (2026-12-28; the director: "just like icon of armor or shield semi
+translucent emerging from char, growing big and a flash or two"). `shape = "emblem"` is what
+stands for an ability shown large over the body that used it: `picture` (`shield`, the only one so
+far), `r` half its height, `out` how far it stands from its anchor toward the eye, `height` how far
+it has risen, `flash` the seconds at which it goes near white (four at most, each up in 0.03 s and
+gone in 0.13), the first ink its field and the second its rim and boss. The effects have no
+texture, so a picture is a flat mesh (`fx/emblem.rs`, 252 vertices), drawn to the outline of the
+icon `ab_will_of_steel` and not from the icon's file. An eye nearer than twice `r` sees it thinner,
+one within `r` not at all: in the first person the own shield covers nothing.
+- The row `will_of_steel`: from 8 units high at the chest to 86 (a body and a half) in 0.6 s, the
+  field 0.45 and the rim 0.65, flashes at 0.35 and 0.6 s, gone by 1 s; 16 pale motes rise round the
+  body. Nothing on the floor.
+- An ability that lands on its caster alone has a `release` since then (`Effects::on_himself`):
+  layers on the body, which go with it as it walks. The own body's is made on the predicted tick;
+  another's by the one tick of its cast, so a frame that samples none of that tick shows none.
+  Quickening names no recipe and shows its status on the bar, as before.
 
 What it costs: a frame of the release is 3,432 vertices at most (1,144 triangles; the
 tests hold 3,600), a hit 204, the wind-up 360. Measured on 2026-12-27
