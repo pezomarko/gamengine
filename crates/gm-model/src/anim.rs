@@ -493,7 +493,7 @@ const STRIDE_UNDER: (f32, f32) = (40.0, 100.0);
 /// hips' with its spine's), whichever way the hips under it now stand: a guard authored
 /// in a crouch keeps its bladed chest on legs that stand, and a blow leans into its cut
 /// over legs that run.
-fn splice(upper: &Pose, lower: &Pose) -> Pose {
+pub fn splice(upper: &Pose, lower: &Pose) -> Pose {
     let mut p = *lower;
     p.rot[SPINE..=HAND_R].copy_from_slice(&upper.rot[SPINE..=HAND_R]);
     p.rot[SPINE] = (lower.rot[HIPS].inverse() * upper.rot[HIPS] * upper.rot[SPINE]).normalize();
@@ -504,7 +504,7 @@ fn splice(upper: &Pose, lower: &Pose) -> Pose {
 /// speed read from one frame's travel is smoothed over this long before it picks them.
 const SPEED_SMOOTH_SECS: f32 = 0.15;
 /// A guard is held by drifting through the clip's held part at this share of its speed.
-const HOLD_RATE: f32 = 0.5;
+pub const HOLD_RATE: f32 = 0.5;
 /// A recovery is played no faster than this against the clip's own speed: a short
 /// recovery is cut off by the next stance's fade, not sped into a snap.
 const RECOVER_MOST: f32 = 2.0;
@@ -742,6 +742,9 @@ pub struct Animator {
     state: u8,
     crouched: bool,
     t: f32,
+    /// Seconds since what the body does began: a blow's three parts are one (the clock of
+    /// the legs that another clip gives it).
+    whole: f32,
     cycle: f32,
     from: Pose,
     fade: f32,
@@ -800,6 +803,7 @@ impl Animator {
             state,
             crouched: false,
             t: 0.0,
+            whole: 0.0,
             cycle: 0.0,
             from: Pose::REST,
             // No fade on first sight: an entity appears in its pose.
@@ -941,7 +945,13 @@ impl Animator {
         let clip = set.clip_of(play)?;
         let mut p = clip.sample(clip_seconds(clip, i.state, i.t, motion.act), i.hips_z);
         if let Some(legs) = set.clips.get(play.legs as usize) {
-            p = splice(&p, &legs.sample(i.t, i.hips_z));
+            // (A clip that strikes strikes with the ability; one that does not is played on
+            // through all of a blow's parts.)
+            let at = match legs.mark(legs.strike) {
+                Some(_) => clip_seconds(legs, i.state, i.t, motion.act),
+                None => self.whole,
+            };
+            p = splice(&p, &legs.sample(at, i.hips_z));
         }
         if play.flags & crate::clips::play::OVER == 0 {
             return Some((p, true));
@@ -1165,6 +1175,7 @@ impl Animator {
         let dt = moving;
         let distance = moved.truncate().length();
         self.t += dt;
+        self.whole += dt;
         // The shot (LOOK.md 6.8): what is aimed kicks from the moment the bolt leaves.
         self.kick = self.kick.map(|t| t + dt).filter(|t| *t < KICK_MOST);
         let leaves = motion
@@ -1247,6 +1258,13 @@ impl Animator {
         }
         self.shot = false;
         self.t = 0.0;
+        let goes_on = matches!(
+            (self.state, state),
+            (anim::WINDUP, anim::SWING | anim::RECOVER) | (anim::SWING, anim::RECOVER)
+        );
+        if !goes_on {
+            self.whole = 0.0;
+        }
         self.state = state;
         self.crouched = crouched;
     }
@@ -2180,6 +2198,67 @@ mod tests {
             (stride - 4.0 * hips).abs() < 2.0,
             "a stride of {stride} units"
         );
+    }
+
+    /// A blow on another clip's legs: a clip that does not strike is played on through the
+    /// wind-up, the swing and the recovery (it does not begin again at each), and one that
+    /// strikes strikes with the ability.
+    #[test]
+    fn legs_of_another_clip_go_on_through_a_blow() {
+        let act = Act {
+            windup: 0.4,
+            active: 0.2,
+            recover: 0.4,
+        };
+        let turning = |looped: bool| {
+            let mut data = Vec::new();
+            for f in 0..60 {
+                let mut rot = [Quat::IDENTITY; crate::clips::DRIVEN];
+                rot[THIGH_R] = ry(f as f32);
+                data.extend(crate::clips::pack_frame(&rot, Vec3::ZERO));
+            }
+            Clip::new("legs", 60, looped, 0.0, data)
+        };
+        let mut set = made_up_set();
+        let clip = set.clips.len() as u16;
+        set.clips.push(turning(true));
+        let mut strikes = turning(false);
+        (strikes.key, strikes.strike, strikes.rest) = ("strikes".into(), 30, 40);
+        set.clips.push(strikes);
+        // The thigh's angle, degrees, `t` seconds into the blow.
+        let thigh = |legs: u16, t: f32| {
+            let mut set = set.clone();
+            set.plays.retain(|p| !anim::acts(p.state));
+            for state in [anim::WINDUP, anim::SWING, anim::RECOVER] {
+                set.plays.push(Play {
+                    legs,
+                    ..Play::plain(state, hold::ANY, 0, 0)
+                });
+            }
+            let motion = Motion {
+                clips: Some(&set),
+                act: Some(act),
+                ..Motion::NONE
+            };
+            let mut a = Animator::new(anim::IDLE);
+            let mut pose = Pose::REST;
+            for i in 0..(t * 100.0).round() as usize {
+                let state = match i {
+                    0..40 => anim::WINDUP,
+                    40..60 => anim::SWING,
+                    _ => anim::RECOVER,
+                };
+                pose = a.advance_motion(state, false, 0.01, Vec3::ZERO, 0.0, 30.0, 0.0, &motion);
+            }
+            pose.rot[THIGH_R].angle_between(Quat::IDENTITY).to_degrees()
+        };
+        // (Where the fades between the parts are over.)
+        for t in [0.3, 0.38, 0.95] {
+            let of = thigh(clip, t);
+            assert!((of - t * 60.0).abs() < 1.5, "{t}: {of}");
+        }
+        let lands = thigh(clip + 1, 0.4);
+        assert!((lands - 30.0).abs() < 1.5, "{lands}");
     }
 
     /// A row may take its legs from another clip, be laid over the procedural pose, and a

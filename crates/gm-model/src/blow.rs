@@ -103,7 +103,8 @@ pub const PHASES: f32 = 3.0;
 impl Blow {
     /// Where the weapon is at `phase` (0 to 3): through the keys, smoothly (each key's
     /// speed is that of the line between its neighbours, so a path of three keys is an arc
-    /// and not two lines), with the trunk's lean and the leading hand's slide there. `both`:
+    /// and not two lines; between two keys of the same numbers the weapon stands still), with
+    /// the trunk's lean and the leading hand's slide there. `both`:
     /// the weapon is held in two hands (it has a second point). **A path begins and ends
     /// where the weapon is carried**: at `home`, its hold's stance, when it has one (a great
     /// sword from its port, a staff from upright at the side), measured from the path's own
@@ -127,6 +128,11 @@ impl Blow {
                 &keys[k.saturating_sub(1)],
                 &keys[(k + 1).min(keys.len() - 1)],
             );
+            // (Beside a key that is the same as it, a key is a rest: nothing swings through.)
+            let same = |a: &Key, b: &Key| a.t != b.t && a.numbers() == b.numbers();
+            if same(before, &keys[k]) || same(&keys[k], after) {
+                return [0.0; KEY_NUMBERS];
+            }
             let over = (after.t - before.t).max(1e-6);
             let (p, n) = (before.numbers(), after.numbers());
             std::array::from_fn::<f32, KEY_NUMBERS, _>(|c| (n[c] - p[c]) / over)
@@ -700,5 +706,27 @@ mod tests {
         let (deep, out) = chest.holds(Vec3::new(0.0, -5.0, 48.0)).unwrap();
         assert!(deep > 1.0 && out.abs_diff_eq(Vec3::NEG_Y, 1e-4));
         assert_eq!(chest.holds(Vec3::new(0.0, -5.0, 51.0)), None);
+    }
+
+    /// Two moments of the same numbers are a rest: the weapon stands between them, and comes
+    /// and goes without a swing through.
+    #[test]
+    fn between_two_moments_of_the_same_numbers_the_weapon_stands() {
+        let one = key(1.0, [0.6, 0.2, 0.1], [1.0, 0.0, 0.2]);
+        let before = key(0.0, [0.3, 0.2, -0.7], [0.0, 0.0, 1.0]);
+        let blow = Blow {
+            two: false,
+            keys: vec![before, one, Key { t: 2.0, ..one }, Key { t: 3.0, ..before }],
+        };
+        let at = |t: f32| blow.at(t, false, None, 0.0).expect("a path").stance.at;
+        for i in 0..=20 {
+            let off = at(1.0 + i as f32 * 0.05) - at(1.0);
+            assert!(off.length() < 1e-5, "{i}: {off}");
+        }
+        // (Come to from below, and never over it.)
+        let highest = (0..=60)
+            .map(|i| at(i as f32 * 0.05).z)
+            .fold(f32::MIN, f32::max);
+        assert!((highest - 0.1).abs() < 1e-5, "{highest}");
     }
 }

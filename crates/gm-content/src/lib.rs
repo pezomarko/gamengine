@@ -11,6 +11,7 @@ pub mod grips;
 pub mod item_words;
 pub mod items;
 pub mod looks;
+pub mod plays;
 pub mod scenes;
 pub mod sounds;
 pub mod tuning;

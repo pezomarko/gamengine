@@ -20,6 +20,9 @@ use crate::items::Fit;
 
 pub const FILE: &str = "grips.toml";
 
+/// The moment a path of one key is held to.
+pub const HELD_TO: f32 = 2.0;
+
 /// The states a row may name.
 const STATES: [(&str, u8); 12] = [
     ("idle", anim::IDLE),
@@ -464,13 +467,20 @@ impl Grips {
 
     /// What is wrong with the blows' paths: their keys' count, order and numbers.
     fn path_problems(&self, problems: &mut Vec<String>) {
+        let most = gm_model::clips::limits::MAX_PATHS;
+        if self.blows.len() > most {
+            problems.push(format!(
+                "{FILE}: {} blows; at most {most}",
+                self.blows.len()
+            ));
+        }
         for (name, row) in &self.blows {
             let unit = |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
             let timed = row.keys.windows(2).all(|w| w[0].t < w[1].t);
             let within = (row.keys.iter()).all(|k| (0.0..=PHASES).contains(&k.t));
-            if row.keys.len() < 2 || row.keys.len() > 32 || !timed || !within {
+            if row.keys.is_empty() || row.keys.len() > 32 || !timed || !within {
                 problems.push(format!(
-                    "{FILE}: blow {name}: a path is 2 to 32 keys in the order of their times, \
+                    "{FILE}: blow {name}: a path is 1 to 32 keys in the order of their times, \
                      each `t` within 0 to {PHASES}"
                 ));
             }
@@ -498,6 +508,7 @@ impl Grips {
     }
 
     /// The paths for the bundle, in their names' order: what a play row's `path` indexes.
+    /// A path of one key is a pose: come to at the key's time and held to the moment 2.
     pub fn paths(&self) -> Vec<(String, Blow)> {
         let key = |k: &KeyRow| Key {
             t: k.t,
@@ -508,9 +519,14 @@ impl Grips {
             lean: k.lean,
             slide: k.slide,
         };
-        let blow = |row: &BlowRow| Blow {
-            two: row.two,
-            keys: row.keys.iter().map(key).collect(),
+        let blow = |row: &BlowRow| {
+            let mut keys: Vec<Key> = row.keys.iter().map(key).collect();
+            if let [pose] = keys[..]
+                && pose.t < HELD_TO
+            {
+                keys.push(Key { t: HELD_TO, ..pose });
+            }
+            Blow { two: row.two, keys }
         };
         (self.blows.iter())
             .map(|(name, row)| (name.clone(), blow(row)))
@@ -678,5 +694,31 @@ mod tests {
             "{problems}"
         );
         assert!(grips.grip("sword").is_none());
+    }
+
+    /// A path of one key is a pose (LOOK.md 6.9): it is come to at its time and held to the
+    /// moment 2; and none at all is refused.
+    #[test]
+    fn a_path_of_one_key_is_a_pose_that_is_held() {
+        let mut grips = committed();
+        let mut row = grips.blows["thrust"].clone();
+        row.keys.truncate(1);
+        row.keys[0].t = 1.0;
+        grips.blows.insert("held".into(), row.clone());
+        assert_eq!(grips.problems(), Vec::<String>::new());
+        let path = |grips: &Grips| {
+            let paths = grips.paths().into_iter();
+            paths.into_iter().find(|(n, _)| n == "held").expect("it").1
+        };
+        let held = path(&grips);
+        let times: Vec<f32> = held.keys.iter().map(|k| k.t).collect();
+        assert_eq!(times, [1.0, HELD_TO]);
+        assert_eq!(held.keys[0].at, held.keys[1].at);
+        row.keys[0].t = 2.5;
+        grips.blows.insert("held".into(), row.clone());
+        assert_eq!(path(&grips).keys.len(), 1);
+        row.keys.clear();
+        grips.blows.insert("held".into(), row);
+        assert!(grips.problems()[0].contains("a path is 1 to 32 keys"));
     }
 }
