@@ -23,7 +23,7 @@
 #   scripts/dev/play.sh web               serve the browser build against this hub on http://127.0.0.1:24510
 #   scripts/dev/play.sh push [USER@HOST]  the native client bundle of this build to a Linux machine's
 #                                         ~/Downloads/gamengine-client over ssh (default pezo@192.168.1.41)
-#   scripts/dev/play.sh pose [--fresh] [USER@HOST]   the pose bench (docs/LOOK.md 6.9, gm-pose) with its two tables to that machine's
+#   scripts/dev/play.sh pose [--fresh] [USER@HOST]   the pose bench (docs/LOOK.md 6.9, gm-pose) with its tables to that machine's
 #                                         ~/Downloads/gamengine-pose; a table worked on there is kept (--fresh: put aside at the next start)
 #   scripts/dev/play.sh pose-take DIR [USER@HOST]   one filmed take (a folder: take.toml, frames/0001.jpg and on) into takes/ beside
 #                                         those tables: the bench there lists it, one that is open too
@@ -713,6 +713,7 @@ push() {
 #   pose            the launcher, which decides about everything below when it is started
 #   my-grips.toml   how weapons are held, and the movements; base-grips.toml: what it began as
 #   my-anims.toml   who plays which movement; base-anims.toml
+#   my-skills.toml  what he set of the skills' speed and damage: there once he did, and no game's
 #   bundle/         the bench that is started; new/: one that was shipped since
 # A ship touches neither a table nor a take (`takes/`, pose-take below) nor `bundle`: a bench may be open there, and it reads its
 # weapons from the bundle as they are picked (until 2026-12-28 a ship replaced the files
@@ -790,6 +791,10 @@ if flock -n -x 9 && ! pgrep -f 'gm-client --pose --grips my-grips.toml' >/dev/nu
       cp "$shipped" "my-$t.part" && cp "$shipped" "base-$t.toml" && mv "my-$t.part" "my-$t.toml"
     fi
   done
+  # (None is shipped of what he set of the skills: there is nothing to renew it from.)
+  if [[ -f fresh && -f my-skills.toml && ! -f my-grips.toml.saving ]]; then
+    mv my-skills.toml "my-skills.$aside" && echo "what was set of the skills here was put aside as my-skills.$aside"
+  fi
   rm -f fresh
 elif [[ ! -d bundle && -d new ]]; then
   mv new bundle
@@ -855,10 +860,11 @@ worked=""
 for t in grips anims; do
   [[ ! -f "my-$t.toml" ]] || cmp -s "my-$t.toml" "base-$t.toml" || cmp -s "my-$t.toml" "new/assets/content/$t.toml" || worked+=" my-$t.toml"
 done
+[[ ! -f my-skills.toml ]] || worked+=" my-skills.toml"
 if [[ -z "$worked" ]]; then
   echo "nobody has saved into the tables there: they are the shipped ones from the next start on"
 elif [[ -n "$FRESH" ]]; then
-  echo "what was worked on there is put aside at the next start:$worked (as my-grips.TIME.toml, my-anims.TIME.toml)"
+  echo "what was worked on there is put aside at the next start:$worked (as my-grips.TIME.toml and so on)"
 else
   echo "what was worked on there is kept:$worked; play.sh pose-back brings it, --fresh begins anew"
 fi
@@ -889,6 +895,31 @@ rm -rf '.$name.old' && { [[ ! -d '$name' ]] || mv '$name' '.$name.old'; } && mv 
   echo "on $to:  ~/$POSE/takes/$name   ($frames frames; the bench lists it under Filmed takes)"
 }
 
+# What he set of the skills (my-skills.toml) beside what the game has: a line a number. A blow's
+# numbers stand in one line of abilities.toml, its cooldown in the skill's own.
+skills_apart() {
+  awk '
+    function of(line, key,   at) {
+      if (!match(line, "(^|[^a-z_])" key " *= *[0-9]+")) return ""
+      at = substr(line, RSTART, RLENGTH); sub(/.*= */, "", at); return at
+    }
+    { sub(/\r$/, "") }
+    FNR == NR && /^\[\[ability\]\]/ { skill = ""; next }
+    FNR == NR && skill == "" && /^key *=/ { skill = $0; gsub(/^key *= *"|".*$/, "", skill); next }
+    FNR == NR && /^cooldown_ms/ { game[skill, "cooldown_ms"] = of($0, "cooldown_ms"); next }
+    FNR == NR && /^melee_arc/ && !((skill, "damage") in game) {
+      for (i = split("windup_ms active_ms recovery_ms", keys, " "); i > 0; i--) game[skill, keys[i]] = of($0, keys[i])
+      game[skill, "damage"] = of($0, "amount"); next
+    }
+    FNR == NR { next }
+    /^\[/ { his = $0; gsub(/[][]/, "", his); next }
+    /^[a-z_]+ *=/ {
+      split($0, part, / *= */); was = game[his, part[1]]
+      if (was == "") was = "nothing"
+      printf "%s %s: %s in the game, his %s%s\n", his, part[1], was, part[2], (was == part[2] ? " (the same)" : "")
+    }' "$1" "$2"
+}
+
 # His saved tables, brought into the play directory, and how they differ from the repo's.
 # Nothing of the repo is changed: the last lines say how to take them, both at once: who plays
 # what names the movements of the grips' table. `--aside` brings the last pair that was put
@@ -905,7 +936,7 @@ pose_back() {
   done
   from="${from:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}"
   mkdir -p "$D/pose"
-  rm -f "$D"/pose/{his,base}-{grips,anims}.toml
+  rm -f "$D"/pose/{his,base}-{grips,anims,skills}.toml
   # What is there is asked first: a table that is not there is none of his; one that is there and
   # does not come is a failure, and then nothing is said of taking the other.
   all="$(ssh "$from" "cd ~/$POSE && ls -1" </dev/null)" || { echo "$from does not say what is in ~/$POSE: nothing was brought"; exit 1; }
@@ -932,6 +963,10 @@ pose_back() {
       echo "~/$POSE/my-$t$of.toml is there and could not be brought: take neither table; run this again"; exit 1
     fi
   done
+  if is_there "my-skills$of.toml" && ! scp -q "$from:$POSE/my-skills$of.toml" "$D/pose/his-skills.toml"; then
+    rm -f "$D"/pose/{his,base}-{grips,anims,skills}.toml
+    echo "~/$POSE/my-skills$of.toml is there and could not be brought: take no table; run this again"; exit 1
+  fi
   for t in grips ${anims:+anims}; do
     mine="$R/assets/content/$t.toml" his="$D/pose/his-$t.toml" base="$D/pose/base-$t.toml"
     echo "== $t.toml"
@@ -945,6 +980,13 @@ pose_back() {
     fi
   done
   [[ -n "$anims" ]] || echo "== anims.toml: he has none of his own (no such file there): nobody plays anything else"
+  echo "== the skills' speed and damage"
+  if [[ -f "$D/pose/his-skills.toml" ]]; then
+    skills_apart "$R/assets/content/abilities.toml" "$D/pose/his-skills.toml"
+    echo "(his numbers: $D/pose/his-skills.toml. The game does not read them: what is wanted goes into abilities.toml by hand)"
+  else
+    echo "he has set none"
+  fi
   if [[ ${#take[@]} -gt 0 ]]; then
     all="${take[0]}"
     # (One after the other whatever the first says: a merge with conflicts ends with an error.)

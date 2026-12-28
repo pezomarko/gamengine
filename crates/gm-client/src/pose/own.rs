@@ -32,13 +32,15 @@ pub enum Row {
     Own(String, What),
     Movement(String),
     Plays(Player),
+    /// A skill's numbers.
+    Skill(String),
 }
 
 /// A line of a list to pick from: what is picked, its words, what stands beside them.
 #[derive(Clone, Debug)]
-pub struct Line<T> {
+pub struct Line<T, const N: usize = 3> {
     pub pick: T,
-    pub cells: [String; 3],
+    pub cells: [String; N],
 }
 
 /// What a movement is called from here on, its key, and the word on a name that is taken.
@@ -122,6 +124,11 @@ impl Desk {
         }
     }
 
+    fn name_of_skill(&self, key: &str) -> String {
+        let known = self.abilities.iter().find(|a| a.key == key);
+        known.map_or(words_of(key), |a| a.name.clone())
+    }
+
     pub(super) fn words_of_row(&self, row: &Row) -> String {
         match row {
             Row::Hold(hold, What::Carry) => format!("the carry of {hold}"),
@@ -134,6 +141,7 @@ impl Desk {
             Row::Own(key, _) => format!("the {}'s own carry", words_of(key).to_lowercase()),
             Row::Movement(key) => format!("the movement {}", self.name_of(key)),
             Row::Plays(p) => format!("who plays, {}", self.words_of_player(p)),
+            Row::Skill(key) => format!("the speed and damage of {}", self.name_of_skill(key)),
         }
     }
 
@@ -142,6 +150,9 @@ impl Desk {
         let named = |row: String| {
             if let Some(key) = row.strip_prefix("movement ") {
                 return format!("movement {}", self.name_of(key));
+            }
+            if let Some(key) = row.strip_prefix("skill ") {
+                return format!("speed and damage of {}", self.name_of_skill(key));
             }
             let Some(key) = row.strip_prefix("who plays: ") else {
                 return row.replace('_', " ");
@@ -288,6 +299,10 @@ impl Desk {
         if let Some(key) = there.or_else(|| other.next()) {
             return Some(Row::Movement(key.clone()));
         }
+        let mut all = now.skills.keys().chain(was.skills.keys());
+        if let Some(key) = all.find(|k| now.skills.get(*k) != was.skills.get(*k)) {
+            return Some(Row::Skill(key.clone()));
+        }
         let all = now.plays.iter().chain(&was.plays);
         let mut other = all.filter(|r| !(now.plays.contains(r) && was.plays.contains(r)));
         other.find_map(player_of).map(Row::Plays)
@@ -331,6 +346,16 @@ impl Desk {
                 if let Some(player) = self.players_of(key).first() {
                     self.show(&Row::Plays(player.clone()));
                 }
+            }
+            Row::Skill(key) => {
+                if self.player().and_then(|p| p.ability().map(str::to_string)) != Some(key.clone())
+                {
+                    self.show(&Row::Plays(Player {
+                        who: Who::Ability(key.clone()),
+                        kind: Kind::Blow,
+                    }));
+                }
+                self.show_speed(true);
             }
             Row::Plays(player) => {
                 let weapon = match &player.who {
@@ -1013,7 +1038,7 @@ impl Desk {
 }
 
 /// Whether every word written is in one of the cells.
-pub(super) fn fits(narrowed: &str, cells: &[String; 3]) -> bool {
+pub(super) fn fits(narrowed: &str, cells: &[String]) -> bool {
     let all = cells.join(" ").to_lowercase();
     let mut words = narrowed.to_lowercase();
     words.make_ascii_lowercase();

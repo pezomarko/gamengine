@@ -1,6 +1,6 @@
-//! The two tables as the bench holds them: the grips' (how everything is held, and the
-//! movements) and `anims.toml` (who plays which, and the holds), changed in memory, and saved
-//! ([`super::write`], [`super::plays`] make the texts). What is saved is read back before it
+//! The tables as the bench holds them: the grips' (how everything is held, and the movements),
+//! `anims.toml` (who plays which, and the holds) and what was set of the skills, changed in
+//! memory, and saved ([`super::write`], [`super::plays`], [`super::skills`] make the texts). What is saved is read back before it
 //! takes the old file's place, and nothing that somebody else wrote is written over.
 
 use std::collections::BTreeMap;
@@ -13,19 +13,21 @@ use gm_content::grips::{
 
 use gm_content::plays::{Names, PlayRow, Resolved};
 
-use super::pair::{Failed, Pair, begun, end_of_links, forget, put};
+use super::pair::{FILES, Failed, Pair, begun, end_of_links, forget, put};
 use super::plays::{self, Player};
+use super::skills::{self, Change};
 use super::toml::{self, Item, Section};
 use super::write::written;
 
-/// What the bench changes: the holds' rows, the weapons' own, the blows' paths, and who plays
-/// what (`anims.toml`'s rows, in the bench's order).
+/// What the bench changes: the holds' rows, the weapons' own, the blows' paths, who plays what
+/// (`anims.toml`'s rows, in the bench's order), and what of the skills is not the game's.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Rows {
     pub holds: BTreeMap<String, HoldRow>,
     pub props: BTreeMap<String, PropRow>,
     pub blows: BTreeMap<String, BlowRow>,
     pub plays: Vec<PlayRow>,
+    pub skills: BTreeMap<String, Change>,
 }
 
 /// The names of the rows of `now` that are not the same in `was`, and of those it lost.
@@ -42,12 +44,13 @@ fn apart<R: PartialEq>(
 }
 
 impl Rows {
-    fn of(grips: &Grips, plays: Vec<PlayRow>) -> Rows {
+    fn of(grips: &Grips, plays: Vec<PlayRow>, skills: BTreeMap<String, Change>) -> Rows {
         Rows {
             holds: grips.holds.clone(),
             props: grips.props.clone(),
             blows: grips.blows.clone(),
             plays,
+            skills,
         }
     }
 
@@ -62,6 +65,7 @@ impl Rows {
     /// The names of all the rows that differ from those of `was`.
     pub fn apart(&self, was: &Rows) -> Vec<String> {
         let mut out = self.held_apart(was);
+        out.extend(apart("skill", &was.skills, &self.skills));
         let gone = was.plays.iter().filter(|r| !self.plays.contains(r));
         let new = self.plays.iter().filter(|r| !was.plays.contains(r));
         for name in gone.chain(new).map(Player::key) {
@@ -127,6 +131,8 @@ pub struct Table {
     /// The grips' table, and that of who plays what.
     grips: Text,
     anims: Text,
+    /// What was set of the skills: a file that is there only once something was.
+    skills: Text,
     /// The rows as the files have them.
     pub saved: Rows,
     /// The rows as they are now.
@@ -173,10 +179,24 @@ fn half_edged(row: &BlowRow) -> bool {
 /// The table of who plays what that goes with a table of grips: the one beside it, by its
 /// name (`my-grips.toml`, `my-anims.toml`).
 pub fn anims_of(grips: &Path) -> PathBuf {
+    named_like(grips, "anims")
+}
+
+/// And that of the skills (`my-skills.toml`). Beside the game's own tables it is called so too:
+/// it is none of them.
+pub fn skills_of(grips: &Path) -> PathBuf {
+    let path = named_like(grips, "skills");
+    match path.file_name().is_some_and(|name| name == "skills.toml") {
+        true => path.with_file_name("my-skills.toml"),
+        false => path,
+    }
+}
+
+fn named_like(grips: &Path, what: &str) -> PathBuf {
     let name = grips.file_name().unwrap_or_default().to_string_lossy();
     match name.contains("grips") {
-        true => grips.with_file_name(name.replace("grips", "anims")),
-        false => grips.with_file_name(format!("anims-{name}")),
+        true => grips.with_file_name(name.replace("grips", what)),
+        false => grips.with_file_name(format!("{what}-{name}")),
     }
 }
 
@@ -222,13 +242,20 @@ impl Table {
         let whole = |p: &Path| std::path::absolute(p).unwrap_or(p.to_path_buf());
         let path = whole(path);
         let anims = anims.map_or_else(|| anims_of(&path), whole);
-        let cut_off = Pair::finish([&path, &anims])?;
+        let skills = skills_of(&path);
+        let cut_off = Pair::finish([&path, &anims, &skills])?;
         let text = read_file(&path)?;
         let own = read_file(&content.join(gm_content::plays::FILE))?;
         let file = match anims.is_file() {
             true => Some(read_file(&anims)?),
             false => None,
         };
+        let set = match skills.is_file() {
+            true => Some(read_file(&skills)?),
+            false => None,
+        };
+        let read = skills::read(set.as_deref().unwrap_or_default());
+        let (numbers, odd) = read.map_err(|e| format!("{}: {e}", skills.display()))?;
         let who = file.clone().unwrap_or_else(|| own.clone());
         let bad = |e: String| format!("{}: {e}", path.display());
         let bad_who = |e: String| format!("{}: {e}", anims.display());
@@ -247,13 +274,16 @@ impl Table {
         let game_blows = rows_of(&theirs).map_or(BTreeMap::new(), |r| r.blows);
         let mut grips = grips(&base, of).map_err(bad)?;
         let mut table = Table {
-            saved: Rows::of(&grips, plays.clone()),
+            saved: Rows::of(&grips, plays.clone(), numbers.clone()),
             rows: Rows::default(),
             game,
             theirs: game_blows.keys().cloned().collect(),
             game_blows,
             of: BTreeMap::new(),
-            mended: cut_off.into_iter().chain(put_beside(&path)).collect(),
+            mended: (cut_off.into_iter())
+                .chain(put_beside(&path))
+                .chain(odd)
+                .collect(),
             grips: Text {
                 path: path.clone(),
                 file: Some(text),
@@ -264,13 +294,18 @@ impl Table {
                 file,
                 base: who,
             },
+            skills: Text {
+                path: skills,
+                base: set.clone().unwrap_or_default(),
+                file: set,
+            },
         };
         let plays = table.mend(&mut grips, plays, &added);
         let problems = grips.problems();
         if !problems.is_empty() {
             return Err(bad(problems.join("; ")));
         }
-        table.rows = Rows::of(&grips, plays);
+        table.rows = Rows::of(&grips, plays, numbers);
         table.of = grips.of;
         Ok(table)
     }
@@ -334,6 +369,10 @@ impl Table {
 
     pub fn anims_path(&self) -> &Path {
         &self.anims.path
+    }
+
+    pub fn skills_path(&self) -> &Path {
+        &self.skills.path
     }
 
     /// Whether the table that is set is the game's own of this machine.
@@ -446,13 +485,23 @@ impl Table {
         }
     }
 
+    /// A text of the skills that is about to take the file's place, read back.
+    fn check_skills(&self, text: &str) -> Result<(), String> {
+        let (skills, _) = skills::read(text)?;
+        let back = Rows {
+            skills,
+            ..self.rows.clone()
+        };
+        refused(&back.apart(&self.rows))
+    }
+
     /// The changed rows written into the files; which, and where. Never over what somebody
     /// else wrote there meanwhile, and never a text that does not read back as it is here. The
-    /// two files are one table: where either was changed by somebody else, both go beside.
+    /// files are one table: where one was changed by somebody else, all go beside.
     pub fn save(&mut self) -> Result<(Vec<String>, Saved), String> {
         let changes = self.changes();
-        let there = (self.grips.there(), self.anims.there());
-        let gone = [there.0, there.1].contains(&There::Gone);
+        let there = [&self.grips, &self.anims, &self.skills].map(Text::there);
+        let gone = there.contains(&There::Gone);
         // (Rows the file had none of are written with whatever is.)
         let lacked = self.grips.file.as_ref() != Some(&self.grips.base);
         if changes.is_empty() && !gone {
@@ -462,28 +511,45 @@ impl Table {
         self.check(&text)?;
         let who = plays::written(&self.anims.base, &self.rows.plays)?;
         self.check_who(&who)?;
-        let beside = [there.0, there.1].contains(&There::Another);
-        let paths = (self.grips.path.clone(), self.anims.path.clone());
+        let numbers = skills::written(&self.rows.skills);
+        self.check_skills(&numbers)?;
+        let beside = there.contains(&There::Another);
+        let paths = [&self.grips, &self.anims, &self.skills].map(|t| t.path.clone());
         if beside {
             self.grips.path = free_name(&self.grips.path);
             self.anims.path = anims_of(&self.grips.path);
+            self.skills.path = skills_of(&self.grips.path);
         }
         let held = !self.rows.held_apart(&self.saved).is_empty();
-        let grips = beside || held || lacked || there.0 == There::Gone;
-        let anims = beside || self.rows.plays != self.saved.plays || there.1 == There::Gone;
-        let done = match (grips, anims) {
-            (true, true) => self.put_both(text, who, beside),
-            (true, false) => self.grips.put(text),
-            _ => self.anims.put(who),
+        let grips = beside || held || lacked || there[0] == There::Gone;
+        let anims = beside || self.rows.plays != self.saved.plays || there[1] == There::Gone;
+        let set = self.rows.skills != self.saved.skills;
+        let skills = set || there[2] == There::Gone || beside && !self.rows.skills.is_empty();
+        let done = match (grips, anims, skills) {
+            (true, false, false) => self.grips.put(text),
+            (false, true, false) => self.anims.put(who),
+            (false, false, _) => self.skills.put(numbers),
+            _ => {
+                let now = [
+                    grips.then_some(text),
+                    anims.then_some(who),
+                    skills.then_some(numbers),
+                ];
+                self.put_all(now, beside)
+            }
         };
         if done.is_ok() {
-            // (A save of both that failed before this one is not to come after it.)
-            forget(&begun(&paths.0));
+            // (A save of all that failed before this one is not to come after it.)
+            forget(&begun(&paths[0]));
         }
         if let Err(e) = done {
             // (What was to go beside goes there with the next save, under a free name again.)
-            (self.grips.path, self.anims.path) = paths;
+            [self.grips.path, self.anims.path, self.skills.path] = paths;
             return Err(e);
+        }
+        if beside && !skills {
+            // (Nothing of it lies beside the new tables: theirs stays with theirs.)
+            self.skills.file = None;
         }
         self.saved.clone_from(&self.rows);
         let saved = match (beside, gone) {
@@ -494,41 +560,43 @@ impl Table {
         Ok((changes, saved))
     }
 
-    /// Both texts, as one save ([`super::pair`]). Where a movement goes, who plays what is first:
-    /// it never names one that is not there. Else the movements are.
-    fn put_both(&mut self, text: String, who: String, beside: bool) -> Result<(), String> {
-        let was = [&self.grips, &self.anims].map(|t| match beside {
+    /// More texts than one, as one save ([`super::pair`]). Where a movement goes, who plays what
+    /// is first: it never names one that is not there. Else the movements are.
+    fn put_all(&mut self, now: [Option<String>; FILES], beside: bool) -> Result<(), String> {
+        let was = [&self.grips, &self.anims, &self.skills].map(|t| match beside {
             true => None,
             false => std::fs::read_to_string(end_of_links(&t.path)).ok(),
         });
         let apart = |a: &Rows, b: &Rows| a.blows.keys().any(|k| !b.blows.contains_key(k));
         let goes = apart(&self.saved, &self.rows) && !apart(&self.rows, &self.saved);
-        let pair = Pair {
-            was,
-            now: [text, who],
-        };
-        let at = [self.grips.path.as_path(), self.anims.path.as_path()];
-        match pair.save(at, usize::from(goes)) {
+        let pair = Pair { was, now };
+        let at = [&self.grips, &self.anims, &self.skills].map(|t| t.path.as_path());
+        let order = if goes { [1, 0, 2] } else { [0, 1, 2] };
+        match pair.save(at, order) {
             Ok(()) => {
-                let [text, who] = pair.now;
-                self.grips.is(text);
-                self.anims.is(who);
+                let texts = [&mut self.grips, &mut self.anims, &mut self.skills];
+                for (to, text) in texts.into_iter().zip(pair.now) {
+                    if let Some(text) = text {
+                        to.is(text);
+                    }
+                }
                 Ok(())
             }
-            Err(Failed::AsTheyWere(e)) => Err(format!("{e}. Both tables are as they were")),
+            Err(Failed::AsTheyWere(e)) => Err(format!("{e}. The tables are as they were")),
             Err(Failed::Waits(e)) => Err(format!(
                 "{e}. Nothing of it is in the tables yet, but it could not be taken back: the \
                  next start of the bench writes it, unless you save again"
             )),
-            Err(Failed::Half(i, e)) => {
-                let [text, who] = pair.now;
-                match i {
-                    0 => self.grips.file = Some(text),
-                    _ => self.anims.file = Some(who),
+            Err(Failed::Half(new, e)) => {
+                let texts = [&mut self.grips, &mut self.anims, &mut self.skills];
+                for (i, (to, text)) in texts.into_iter().zip(pair.now).enumerate() {
+                    if new.contains(&i) {
+                        to.file = text;
+                    }
                 }
                 Err(format!(
-                    "{e}. One of the two tables is new and the other old: save again, or the \
-                     next start finishes it"
+                    "{e}. Some of the tables are new and some old: save again, or the next start \
+                     finishes it"
                 ))
             }
         }
@@ -563,7 +631,12 @@ fn refused(wrong: &[String]) -> Result<(), String> {
 /// A name beside `path` that no file has: `my-grips.mine-1.toml`.
 fn free_name(path: &Path) -> PathBuf {
     let names = (1..).map(|n| beside(path, n));
-    let mut free = names.filter(|p| !p.exists() && !anims_of(p).exists());
+    let taken = |p: &PathBuf| {
+        [p.clone(), anims_of(p), skills_of(p)]
+            .iter()
+            .any(|p| p.exists())
+    };
+    let mut free = names.filter(|p| !taken(p));
     free.next().unwrap_or_else(|| beside(path, 0))
 }
 

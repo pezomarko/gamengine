@@ -327,8 +327,8 @@ fn a_save_that_is_cut_off_is_finished_by_the_next_start() {
         std::fs::write(&path, grips).expect("grips");
         std::fs::write(path.with_file_name("anims.toml"), anims).expect("anims");
         // (What lies there while a save is under way: the file `Pair::save` begins with.)
-        let was = was.clone().map(Some);
-        pair::tests_begin(&path, was, now.clone());
+        let three = |[a, b]: [String; 2]| [Some(a), Some(b), None];
+        pair::tests_begin(&path, three(was.clone()), three(now.clone()));
     };
     for there in [[&was[0], &was[1]], [&now[0], &was[1]], [&was[0], &now[1]]] {
         write(there);

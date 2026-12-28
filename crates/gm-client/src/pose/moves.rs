@@ -6,6 +6,7 @@ use std::path::Path;
 
 use gm_core::sim::{anim, script_stances};
 use gm_core::tick::TickRate;
+use gm_core::vocab;
 use gm_model::anim::{Act, FADE_SECS, HOLD_RATE, Motion, clip_seconds, phase, row_of};
 use gm_model::blow::PHASES;
 use gm_model::clips::{Clip, ClipSet, Play, hold};
@@ -35,6 +36,11 @@ pub struct Ability {
     pub lasts: f32,
     /// The stance the game gives a body in each tick of it (`gm_core::sim::script_stances`).
     pub stances: Vec<u8>,
+    /// What the hand that holds the weapon strikes with.
+    pub primary: bool,
+    /// The zone's own script of it, and the ability its chain goes on with.
+    pub script: Option<vocab::Ability>,
+    pub then: Option<String>,
 }
 
 /// What the two hands can hold at once, by the content's own words (`held` of items.toml).
@@ -98,6 +104,7 @@ fn ability(s: &Section) -> Ability {
         retired: yes("retired"),
         creature: yes("creature"),
         guards: word("slot") == "guard",
+        primary: word("slot") == "primary",
         ..Ability::default()
     }
 }
@@ -136,6 +143,10 @@ pub fn read(content: &Path) -> Result<Vec<Ability>, String> {
             for a in &mut all {
                 let known = pack.abilities.iter().find(|d| d.key == a.key);
                 a.stances = known.map_or(Vec::new(), |d| script_stances(&d.ability));
+                a.script = known.map(|d| d.ability.clone());
+                let then = a.script.as_ref().and_then(|s| s.chain);
+                let then = then.and_then(|c| pack.abilities.get(usize::from(c.next)));
+                a.then = then.map(|d| d.key.clone());
             }
         }
         Err(e) => log::warn!("what the game shows of an ability is not told: {e}"),
@@ -361,8 +372,10 @@ impl Asked<'_> {
                 (up, up)
             }
             (Kind::Blow, _) => {
-                let end = made.second(clip, PHASES - 1e-3);
-                (end, end.min(act.windup + act.active + act.recover))
+                // (A way back that is longer than it was recorded: the body has come to its end
+                // and stands there until the skill is over.)
+                let whole = act.windup + act.active + act.recover;
+                (made.second(clip, PHASES - 1e-3).max(whole), whole)
             }
             (Kind::Cast, Some(a)) => {
                 let end = made.second(clip, PHASES - 1e-3);

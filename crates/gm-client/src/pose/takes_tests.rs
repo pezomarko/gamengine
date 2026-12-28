@@ -40,7 +40,7 @@ const FRAMES: [&str; 3] = [
 ];
 const COLOURS: [[u8; 3]; 3] = [[200, 30, 30], [30, 180, 40], [40, 40, 200]];
 
-const TAKE: &str = r#"
+pub(super) const TAKE: &str = r#"
 format = 1
 name = "overhead,  filmed"   # a comment
 like = "overhead"
@@ -66,7 +66,7 @@ fn bytes(hex: &str) -> Vec<u8> {
 }
 
 /// A take of nine frames, red, green, blue and again, beside a table.
-fn put(table: &Path, folder: &str, text: &str) -> PathBuf {
+pub(super) fn put(table: &Path, folder: &str, text: &str) -> PathBuf {
     let dir = table.with_file_name("takes").join(folder);
     std::fs::create_dir_all(dir.join("frames")).expect("a directory");
     std::fs::write(dir.join("take.toml"), text).expect("take.toml");

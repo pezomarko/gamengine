@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1399,8 +1399,41 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   the blow's parts. On the move they are the stride's.
 - **The time line is the ability's own**, in the game's seconds: moment 1 is where its wind-up
   ends or its spell leaves, 2 where it is through. A cast is let go a tick after its last step:
-  the dark part of the line is never seen in the game, and the screen says so. The times are
-  balance and are not set here.
+  the dark part of the line is never seen in the game, and the screen says so. A blow's
+  times can be set (the next point); a cast's are not set here.
+- **How fast and how hard a blow is** (2026-12-28; `pose/skills.rs`, `speed.rs`). The owner, of
+  his filmed overhead at the greataxe's 0.31, 0.09 and 0.50 s: "it's way sped up, can I fine tune
+  that because heavy weapons seem off like that", and then "adjust speeds, adjust DPSs … rough
+  estimates and then after doing simulations at some later points, we will fine tune". Over a
+  blow's numbers stand *Moments* and *Speed*. The second turns the panel over: *Wind-up*,
+  *Cut*, *After*, *Damage* (the hit's base amount) and *Cooldown* of the skill whose blow is
+  looked at, by its name (*Greataxe's own strike*) and with the weapons that have their own. The
+  times go in the server's steps, 1/64 s. The bodies, the time line and the build's count go by
+  them in the same frame; the moment that is looked at stays. A hold's plain blow is no skill and
+  has none.
+  - With a film beside the bodies its own three times stand under the numbers, *As filmed* sets
+    them (the nearest steps), and *Towards the film* any share of the way. The film
+    goes by the blow's parts as before, so that with *As filmed* it and the bodies go at one
+    speed through the wind-up and the cut. Not through a long way back: the game plays a recovery
+    no slower than its clip was recorded (`anim::clip_seconds`; 1.00 s for `smash_two`), then the
+    body stands until the skill is over. The panel says so where it is so.
+  - **The fight in a line**: *Greataxe: 54 blows a minute, 8.1 damage a second -> 22 blows a
+    minute, 3.3 damage a second*, the game's and his. The time between two blows is the zone's own
+    (`sim::mover`), held to it by a test that strikes with every weapon's strike: the cooldown
+    runs from the press; nothing begins while a script runs, and a step takes the press before it
+    ends the script, so the next blow begins at the later of the cooldown and one step after the
+    blow's end. A chain's next blow begins as soon as the cut before it is through, and the whole
+    chain is counted. One target, hit every time, struck again at once; without elements, gear,
+    crits, misses, stamina, statuses. A cooldown shorter than the blow is said in red. *Keep the
+    damage a second* sets the damage that gives the game's at the times that are set. *Every
+    weapon's strike* lists the primaries with both.
+  - Save writes what is not the game's, and only that, into a **third table beside the two**,
+    `my-skills.toml`, under `abilities.toml`'s own names (`[greataxe]`, `windup_ms = 968`): in the
+    one save with them. **Only the bench reads it**: `abilities.toml` is not written, and what is
+    wanted goes into it by hand (`pose-back` prints each number beside the game's). A ship leaves
+    it, `--fresh` puts it aside with the others. A slower blow has more frames in which a weapon
+    can be in its holder, and the count's ceilings are in frames: the bench says of its count *at
+    your times*.
 - **What the build says is what the bench says** (`pose/verdict.rs`). `gm-tools content build`
   counts the frames in which a weapon goes through its holder or a hand is off it, for every
   weapon on the twelve bodies, standing and running, in every stance, and refuses a table over

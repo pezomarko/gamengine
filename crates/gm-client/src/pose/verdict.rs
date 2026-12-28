@@ -15,6 +15,8 @@ use std::time::Instant;
 
 use gm_content::held::count::{self, Row};
 use gm_content::held::{Over, Weapon, World, ceilings, over};
+use gm_core::tick::TickRate;
+use gm_model::anim::Act;
 use gm_model::blow::Blow;
 use gm_model::clips::{ClipSet, NONE, Play, hold};
 use gm_model::grip::Grip;
@@ -45,7 +47,8 @@ enum Of {
 struct GoesBy {
     grips: [Option<Grip>; 2],
     plays: Vec<(Play, Option<String>, Option<Blow>)>,
-    acts: Vec<String>,
+    /// What it acts, and how long each part of that lasts.
+    acts: Vec<(String, Act)>,
     ways: Option<Ways>,
 }
 
@@ -86,7 +89,9 @@ impl Job {
                 off.and_then(|k| set.grip_of(k)).copied(),
             ],
             plays: plays.collect(),
-            acts: w.acts.iter().map(|(k, _)| k.clone()).collect(),
+            acts: (w.acts.iter())
+                .map(|(k, a)| (k.clone(), Act::of(a, TickRate::COMBAT.dt())))
+                .collect(),
             ways: self.ways.clone(),
         }
     }
@@ -285,7 +290,7 @@ impl Build {
         }
         let build = world.weapons.iter().enumerate().map(|(i, weapon)| Job {
             of: Of::Build(i),
-            weapon: weapon.clone(),
+            weapon: at_his_times(weapon, rows.abilities),
             ways: None,
         });
         let beside = beside::of(world, (rows.set, rows.holds), rows.abilities, &self.looked);
@@ -361,6 +366,19 @@ impl Build {
             false => Word::Refuses(all),
         }
     }
+}
+
+/// A weapon that acts its abilities as they are set here: a blow that takes longer is in more
+/// frames, and so is what of it is in a body.
+fn at_his_times(weapon: &Weapon, abilities: &[Ability]) -> Weapon {
+    let mut out = weapon.clone();
+    for (key, script) in &mut out.acts {
+        let known = abilities.iter().find(|a| a.key == *key);
+        if let Some(his) = known.and_then(|a| a.script.as_ref()) {
+            script.clone_from(his);
+        }
+    }
+    out
 }
 
 /// The bodies and the weapons that the build counts, out of its content and its bundle.
@@ -676,7 +694,11 @@ impl Desk {
                 );
                 return (words, News::Bad);
             }
-            return (format!("The game's build refuses this: {words}"), News::Bad);
+            let at = self.at_his_times();
+            return (
+                format!("The game's build refuses this{at}: {words}"),
+                News::Bad,
+            );
         }
         match self.build.word() {
             Word::Asked(share) => {
@@ -700,8 +722,18 @@ impl Desk {
             _ => {
                 let clean = self.build.beside() == Word::Takes;
                 let news = if clean { News::Good } else { News::Waits };
-                ("The game's build takes it".into(), news)
+                let at = self.at_his_times();
+                (format!("The game's build takes it{at}"), news)
             }
+        }
+    }
+
+    /// (The game has other times until they are put into its own table.)
+    fn at_his_times(&self) -> &'static str {
+        if self.has_his_times() {
+            " at your times"
+        } else {
+            ""
         }
     }
 

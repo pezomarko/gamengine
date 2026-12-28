@@ -21,6 +21,10 @@ mod own;
 mod pair;
 mod panel;
 mod plays;
+mod skills;
+#[cfg(test)]
+mod skills_tests;
+mod speed;
 mod strip;
 mod table;
 mod take;

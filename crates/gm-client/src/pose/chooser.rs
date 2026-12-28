@@ -23,6 +23,8 @@ pub enum Asks {
     Rename,
     /// Which filmed take to open.
     Take,
+    /// Every weapon's own strike, and what it is in a fight.
+    Strikes,
 }
 
 pub struct Chooser {
@@ -35,6 +37,31 @@ pub struct Chooser {
     pub takes: bool,
     /// Why it is not taken, as long as nothing else is written.
     pub wrong: Option<String>,
+}
+
+/// Where the columns of the strikes stand, of the list's width: whose, with what, the game's
+/// three numbers, his.
+const STRIKES: [f32; 8] = [0.0, 0.26, 0.42, 0.53, 0.63, 0.74, 0.84, 0.92];
+
+/// What stands over them, in two lines.
+fn headings<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect) {
+    let x = |i: usize| r.x + 4.0 * ui.scale + r.w * STRIKES[i];
+    let low = r.y + ui.line();
+    let over = [(2, "In the game"), (5, "As you set it")];
+    let each = ["Strike", "Weapon", "a minute", "damage", "a second"];
+    let his = [(5, "a min."), (6, "dam."), (7, "a sec.")];
+    let places: Vec<(f32, f32, Ink, &str)> = (over.into_iter())
+        .map(|(i, words)| (x(i), r.y, Ink::Gold, words))
+        .chain(
+            each.into_iter()
+                .enumerate()
+                .map(|(i, w)| (x(i), low, Ink::Dim, w)),
+        )
+        .chain(his.into_iter().map(|(i, w)| (x(i), low, Ink::Dim, w)))
+        .collect();
+    for (x, y, ink, words) in places {
+        ui.text(Style::Small, ink, x, y, words);
+    }
 }
 
 /// What the list's lines are when picked.
@@ -74,14 +101,18 @@ impl Chooser {
             Asks::Legs => "Whose hips and legs".into(),
             Asks::New => "A new movement of your own".into(),
             Asks::Rename => "Another name".into(),
+            Asks::Strikes => "Every weapon's own strike, the most damage a second first".into(),
             Asks::Take => "What you filmed: open one beside the bodies".into(),
         }
     }
 
     /// The lines, as the list shows them, and what each picks.
-    fn lines(&self, desk: &Desk) -> Vec<(Picked, [String; 3])> {
-        fn all<T>(lines: Vec<Line<T>>, pick: impl Fn(T) -> Picked) -> Vec<(Picked, [String; 3])> {
-            let line = |l: Line<T>| (pick(l.pick), l.cells);
+    fn lines(&self, desk: &Desk) -> Vec<(Picked, Vec<String>)> {
+        fn all<T, const N: usize>(
+            lines: Vec<Line<T, N>>,
+            pick: impl Fn(T) -> Picked,
+        ) -> Vec<(Picked, Vec<String>)> {
+            let line = |l: Line<T, N>| (pick(l.pick), l.cells.to_vec());
             lines.into_iter().map(line).collect()
         }
         match self.asks {
@@ -94,6 +125,7 @@ impl Chooser {
             Asks::Plays => all(desk.movements(&self.text), Picked::Key),
             Asks::Legs => all(desk.legs(&self.text), Picked::Key),
             Asks::Take => all(desk.takes_listed(&self.text), Picked::Take),
+            Asks::Strikes => all(desk.strikes_listed(&self.text), Picked::Who),
             Asks::New | Asks::Rename => Vec::new(),
         }
     }
@@ -160,7 +192,12 @@ impl Chooser {
             Style::Small,
             Ink::Dim,
             more,
-            "Write to narrow it. Up, Down and Enter, or a click, pick.",
+            match self.asks {
+                Asks::Strikes => {
+                    "A click shows one. One target, hit every time; guns without reloading."
+                }
+                _ => "Write to narrow it. Up, Down and Enter, or a click, pick.",
+            },
         );
         if self.text != before {
             self.at = 0;
@@ -168,14 +205,18 @@ impl Chooser {
         let lines = self.lines(desk);
         let last = lines.len().saturating_sub(1) as i32;
         self.at = (self.at as i32 + step).clamp(0, last) as usize;
-        let rows: Vec<Vec<String>> = lines.iter().map(|l| l.1.to_vec()).collect();
+        let rows: Vec<Vec<String>> = lines.iter().map(|l| l.1.clone()).collect();
         let list = id!("pose.list");
         // (A take's name says of what it is and when it was filmed: it is the longest here.)
-        let columns = match self.asks {
-            Asks::Take => [0.0, 0.55, 0.78],
-            _ => [0.0, 0.29, 0.68],
+        let columns: &[f32] = match self.asks {
+            Asks::Take => &[0.0, 0.55, 0.78],
+            Asks::Strikes => &STRIKES,
+            _ => &[0.0, 0.29, 0.68],
         };
-        ui.list(list.clone(), inner, &columns, &rows, &mut self.at);
+        if self.asks == Asks::Strikes {
+            headings(ui, inner.cut_top(2.0 * ui.line() + 2.0 * s));
+        }
+        ui.list(list.clone(), inner, columns, &rows, &mut self.at);
         let clicked = ui.row_over(&list).filter(|_| input.pressed);
         if lines.is_empty() {
             ui.canvas.layer(LAYER_INK);
@@ -193,6 +234,10 @@ impl Chooser {
     fn picks(&self, desk: &mut Desk, picked: Picked) -> Option<Chooser> {
         match (picked, &self.asks) {
             (Picked::Who(player), Asks::Give(key)) => desk.give(player, Some(key)),
+            (Picked::Who(player), Asks::Strikes) => {
+                desk.show(&super::own::Row::Plays(player));
+                desk.said = Default::default();
+            }
             (Picked::Who(player), _) => {
                 desk.look_at(player);
                 desk.said = Default::default();

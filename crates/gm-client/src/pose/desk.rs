@@ -17,6 +17,7 @@ use super::bodies::{Arms, Body, CM, Doing, Marks, Scene};
 use super::filmed::Showing;
 use super::moves::{Ability, Asked, Hands, Move};
 use super::plays::{Kind, Player, Who, nobody};
+use super::skills::{self, Shared, TICK};
 use super::table::{Rows, Saved, Table, tidy};
 use super::take::Takes;
 use super::verdict::{Build, News};
@@ -54,6 +55,14 @@ pub enum Param {
     Apart,
     FistTurn,
     FistRoll,
+    /// How long the skill's blow takes, part by part, and where that is between the game's times
+    /// and the film's; how hard it hits, and how long until it can be struck again.
+    Windup,
+    Cut,
+    After,
+    Share,
+    Damage,
+    Cooldown,
 }
 
 /// How a number is shown: its key (a widget's id), its words, its unit, its slider's ends
@@ -154,6 +163,12 @@ impl Param {
             Param::Apart => of("apart", "Hands apart", "%", (0.0, 300.0), 5.0),
             Param::FistTurn => of("fist_turn", "Turned in the palm", DEG, (-180.0, 180.0), 1.0),
             Param::FistRoll => of("fist_roll", "Rolled in the fist", DEG, (-180.0, 180.0), 1.0),
+            Param::Windup => of("windup", "Wind-up", " s", (TICK, 2.0), TICK),
+            Param::Cut => of("cut", "Cut", " s", (TICK, 1.0), TICK),
+            Param::After => of("after", "After", " s", (TICK, 2.0), TICK),
+            Param::Share => of("share", "Towards the film", "%", (0.0, 100.0), 5.0),
+            Param::Damage => of("damage", "Damage", "", (1.0, 60.0), 1.0),
+            Param::Cooldown => of("cooldown", "Cooldown", " s", (TICK, 4.0), TICK),
         }
     }
 }
@@ -168,6 +183,17 @@ impl Param {
     /// Of the grip in the fist: the weapon's own, and no other weapon's.
     pub fn is_the_weapon_s(self) -> bool {
         matches!(self, Param::Along | Param::Second | Param::Round)
+    }
+
+    /// Of the skill whose blow is looked at.
+    pub fn is_the_skill_s(self) -> bool {
+        self == Param::Damage || self == Param::Share || self.is_seconds()
+    }
+
+    /// Seconds, in the server's steps.
+    pub fn is_seconds(self) -> bool {
+        use Param::{After, Cooldown, Cut, Windup};
+        matches!(self, Windup | Cut | After | Cooldown)
     }
 
     /// Of the grip in the fist, which is not a stance's.
@@ -263,7 +289,12 @@ pub struct Desk {
     /// The bundle's clips with the rows as they are, and as the file has them.
     pub(super) set: ClipSet,
     saved: ClipSet,
+    /// The skills as they are set, and as the game has them.
     pub(super) abilities: Vec<Ability>,
+    pub(super) game_abilities: Vec<Ability>,
+    /// A blow's speed is set, and not its moments; and the share of the film's that was set.
+    pub(super) tempo: bool,
+    pub(super) shared: Option<Shared>,
     /// The weapons' own meshes, against which a hand's place is held.
     pub(super) meshes: BTreeMap<String, Model>,
     /// What the two hands can hold at once.
@@ -397,13 +428,14 @@ impl Desk {
         let Begun {
             table,
             mut set,
-            abilities,
+            abilities: game_abilities,
             bodies,
             meshes,
             hands,
             build,
             game_s,
         } = begun;
+        let abilities = skills::laid(&game_abilities, &table.rows.skills);
         if bodies.is_empty() {
             return Err("the content bundle has no bodies".into());
         }
@@ -415,6 +447,9 @@ impl Desk {
             saved,
             set,
             abilities,
+            game_abilities,
+            tempo: false,
+            shared: None,
             meshes,
             hands,
             game_s,
@@ -468,6 +503,20 @@ impl Desk {
             let rows = desk.wrong.join("; ");
             words.push(format!(
                 "Not shown here, and left as it is in the file: {rows}"
+            ));
+        }
+        let known = |key: &&String| {
+            let mut all = desk.abilities.iter();
+            all.any(|a| a.key == **key && a.numbers().is_some())
+        };
+        let lost: Vec<String> = (desk.table.rows.skills.keys())
+            .filter(|k| !known(k))
+            .cloned()
+            .collect();
+        if !lost.is_empty() {
+            let (lost, at) = (lost.join(", "), desk.table.skills_path().display());
+            words.push(format!(
+                "There is no blow here for {lost} of {at}: left as it is"
             ));
         }
         if !words.is_empty() {
@@ -688,6 +737,7 @@ impl Desk {
                 }
             }
             What::Carry | What::Guard => &Param::STANCE,
+            What::Blow(_) if self.sets_speed() => self.speed_params(),
             // (A recorded movement has no numbers here.)
             What::Blow(_) if self.keys().is_empty() => &[],
             What::Blow(_) => &Param::KEY,
@@ -991,6 +1041,9 @@ impl Desk {
 
     /// A number as it is shown; none where the row has it not (an edge left to the wrist).
     pub fn get(&self, param: Param) -> Option<f32> {
+        if param.is_the_skill_s() {
+            return self.get_of_skill(param);
+        }
         if param.is_the_fist_s() {
             let (hold, row) = (self.hold_row()?, self.prop_row()?);
             let butt = self.ends_of_it().0;
@@ -1014,6 +1067,9 @@ impl Desk {
             return;
         }
         self.param = param;
+        if param.is_the_skill_s() {
+            return self.set_of_skill(param, value);
+        }
         self.remember(param);
         if param.is_the_fist_s() {
             self.set_fist(param, value);
@@ -1122,6 +1178,7 @@ impl Desk {
                 let (butt, head) = self.ends_of_it();
                 (0.0, (head - butt) * CM)
             }
+            _ if param.is_the_skill_s() => self.whole_of_skill(param),
             _ => param.shown().range,
         }
     }
@@ -1207,7 +1264,7 @@ impl Desk {
     }
 
     /// The rows before a change kept for the undo; not again within a run of small steps.
-    fn remember(&mut self, param: Param) {
+    pub(super) fn remember(&mut self, param: Param) {
         let run = (self.last).is_some_and(|(p, what, key, at)| {
             let same = (p, what, key) == (param, self.what, self.key);
             same && (self.pulled || self.now - at < RUN)
@@ -1264,6 +1321,11 @@ impl Desk {
     }
 
     pub(super) fn lay_now(&mut self) {
+        let now = skills::laid(&self.game_abilities, &self.table.rows.skills);
+        let retimed = now != self.abilities;
+        // (The bodies stay in the moment they are in, whatever second it comes to.)
+        let moment = self.clip().map(|_| self.moment()).filter(|_| retimed);
+        self.abilities = now;
         self.wrong = lay(
             &mut self.set,
             &self.table,
@@ -1271,6 +1333,12 @@ impl Desk {
             &self.abilities,
         );
         self.build.stale();
+        if retimed {
+            self.list();
+        }
+        if let (Some(moment), Some((m, clip))) = (moment, self.clip()) {
+            self.t = m.second(clip, moment).min(m.end);
+        }
     }
 
     pub fn undoes(&self) -> (bool, bool) {
@@ -1295,8 +1363,9 @@ impl Desk {
             self.redo.push(was);
         }
         self.last = None;
-        self.changed();
+        // (By the list as it still is: laying the rows may make it anew.)
         let player = self.player();
+        self.changed();
         self.list();
         // (What is on the screen stays there, unless what came back is another row's.)
         if let What::Blow(_) = self.what {
@@ -1491,6 +1560,12 @@ impl Desk {
         );
         let path = self.table.path().display();
         let who = self.table.anims_path().display();
+        // (That one is there only where a skill has numbers of his.)
+        let skills = self.table.skills_path().file_name().unwrap_or_default();
+        let path = match self.table.rows.skills.is_empty() {
+            true => path.to_string(),
+            false => format!("{path} and {}", skills.to_string_lossy()),
+        };
         let (words, bad) = match saved {
             Ok((_, Saved::Nothing)) => return self.say("Nothing to save", false),
             Err(e) => {

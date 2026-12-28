@@ -8,6 +8,7 @@ use super::bodies::{GRAZE, PLACES};
 use super::chooser::{Asks, Chooser};
 use super::desk::{Desk, Param, What};
 use super::plays::Kind;
+use super::speed;
 use super::strip;
 use super::verdict::News;
 use super::view::{Camera, View};
@@ -357,21 +358,29 @@ impl Panel {
         r: Rect,
     ) {
         let s = ui.scale;
-        if let (What::Blow(_), true) = (desk.what, desk.keys().is_empty()) {
+        let speed = desk.sets_speed();
+        if let (What::Blow(_), true, false) = (desk.what, desk.keys().is_empty(), speed) {
             self.numbers = Scrolled::default();
             return recorded(ui, desk, r);
         }
         let title = match desk.what {
+            _ if speed => speed::whole(desk),
             What::Fist => "Grip in the fist".to_string(),
             What::Carry => "Carry".into(),
             What::Guard => "Guard".into(),
             What::Blow(_) => format!("Moment {} of {}", desk.key + 1, desk.keys().len()),
         };
         let mut inner = ui.panel(r, "");
-        let head = inner.cut_top(ui.line_of(Style::Head) + 4.0 * s);
-        ui.text(Style::Head, Ink::Gold, head.x, head.y, &title);
+        speed::head(ui, desk, &mut inner, &title);
         let h = ui.button_height();
-        if let What::Blow(_) = desk.what {
+        // (What was pressed there is on the panel from the next frame on.)
+        if speed {
+            speed::over(ui, desk, &mut inner);
+            if let Some(list) = speed::under(ui, desk, &mut inner) {
+                self.leave(desk);
+                self.list = Some(list);
+            }
+        } else if let What::Blow(_) = desk.what {
             let row = inner.cut_top(h + 6.0 * s);
             let row = Rect::new(row.x, row.y, row.w, h);
             let [a, b] = [0, 1].map(|i| Row::new(row, 6.0 * s).split(2)[i]);
@@ -401,23 +410,24 @@ impl Panel {
             inner.cut_top(used + 6.0 * s);
         }
         let high = ui.line() + 14.0 * s;
+        let beside = if speed { ui.line_of(Style::Small) } else { 0.0 };
         let heading = ui.line() + 8.0 * s;
         // Where each number stands under the first, and the lit one's place among them.
         let (mut at, mut whose, mut lit) = (0.0, None, None);
         let mut rows = Vec::new();
-        for param in desk.params() {
+        for param in desk.params().iter().filter(|p| p.is_the_skill_s() == speed) {
             let own = param.is_the_weapon_s();
             let named = desk.what == What::Fist && whose.replace(own) != Some(own);
             let top = at;
             at += if named { heading } else { 0.0 };
             rows.push((*param, named.then_some(own), top, at));
-            at += high + 2.0 * s;
+            at += high + beside + 2.0 * s;
             if *param == desk.param {
                 lit = Some((top, at));
             }
         }
         let what = match desk.what {
-            What::Blow(_) => What::Blow(0),
+            What::Blow(_) => What::Blow(usize::from(speed)),
             what => what,
         };
         let scrolled = &mut self.numbers;
@@ -491,8 +501,14 @@ impl Panel {
                 }
                 let at = Rect::new(view.x, top + y, view.w, high);
                 self.number(ui, input, desk, param, at);
+                if speed {
+                    let words = desk.beside_number(param);
+                    ui.text(Style::Small, Ink::Dim, at.x, at.y + high + s, &words);
+                }
             }
+            let about = speed::told(desk);
             let told = match desk.what {
+                _ if speed => about.as_str(),
                 What::Fist if desk.params().contains(&Param::Apart) => {
                     "Along the weapon: from its butt towards its head. The hands are apart by the \
                      shoulders' breadth (100%), and the second goes no farther than its own number."
@@ -555,6 +571,7 @@ impl Panel {
         let mut moved = value;
         let said = match param {
             Param::When => format!("{value:.2}"),
+            _ if param.is_seconds() => format!("{value:.2} s"),
             // (Their names take the line; the field has the number.)
             _ if param.is_the_weapon_s() => String::new(),
             _ => format!("{}{}", short(value), shown.unit),
@@ -601,6 +618,7 @@ impl Panel {
     ) {
         let at = |v: f32| match param {
             Param::When => format!("{v:.2}"),
+            _ if param.is_seconds() => format!("{v:.2}"),
             _ => short(v),
         };
         let now = desk.get(param).map_or(String::new(), at);
@@ -980,17 +998,10 @@ fn lanes<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, track: Rect, low: f32) {
 }
 
 /// The right side for a recorded movement: it has no numbers here.
-fn recorded<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) {
+fn recorded<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
     let s = ui.scale;
     let mut inner = ui.panel(r, "");
-    let head = inner.cut_top(ui.line_of(Style::Head) + 4.0 * s);
-    ui.text(
-        Style::Head,
-        Ink::Gold,
-        head.x,
-        head.y,
-        "A recorded movement",
-    );
+    speed::head(ui, desk, &mut inner, "Recorded");
     let what = desk
         .strikes()
         .map_or(String::new(), |m| desk.words_of_play(m));
@@ -1000,7 +1011,8 @@ fn recorded<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) {
             true => format!(", {:.2} s through, {:.2} s after", a.active, a.recover),
             false => String::new(),
         };
-        format!("The game's times: {:.2} s of wind-up{rest}.", a.windup)
+        let whose = if desk.is_set() { "Your" } else { "The game's" };
+        format!("{whose} times: {:.2} s of wind-up{rest}.", a.windup)
     });
     // (Never that it is played where it is not.)
     let plays = match desk.not_seen() {
@@ -1112,10 +1124,10 @@ fn film<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, column: Rect) {
     let (Some(at), Some((frame, seen))) = (at, desk.film()) else {
         return;
     };
-    let of = desk.filmed().map_or(0, |s| s.take.frames);
+    let (of, fps) = (desk.filmed()).map_or((0, 1.0), |s| (s.take.frames, s.take.fps));
     let y = column.y + column.h - (FILM_LOW - 4.0) * s;
     let line = ui.line_of(Style::Small);
-    let words = format!("Frame {} of {of}", frame + 1);
+    let words = format!("Frame {} of {of}, {:.2} s", frame + 1, frame as f32 / fps);
     ui.text(Style::Small, Ink::Bone, inner.x, y, &words);
     let words = "G: filmed, the game's";
     ui.text(Style::Small, Ink::Dim, inner.x, y + line, words);

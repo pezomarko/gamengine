@@ -192,12 +192,14 @@ fn act(
     a: &Ability,
     (stands, runs): (bool, bool),
 ) -> Option<Beside> {
-    let known = world.pack.abilities.iter().find(|d| d.key == a.key)?;
+    world.pack.abilities.iter().find(|d| d.key == a.key)?;
+    // (At the times it is set to.)
+    let script = a.script.clone()?;
     let kind = a.kind();
     (stands || runs).then(|| Beside {
         player: Player { who, kind },
         weapon: Weapon {
-            acts: vec![(key.to_string(), known.ability.clone())],
+            acts: vec![(key.to_string(), script)],
             ..weapon.clone()
         },
         ways: Ways { kind, stands, runs },

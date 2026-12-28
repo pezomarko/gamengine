@@ -1,9 +1,10 @@
-//! Two files that are one save. Who plays what names the movements of the grips' table, so one
-//! of them new and the other old is a table the game cannot read. Before either is touched both
-//! new texts are on the disk: in one file (`NAME.saving`), with what they take the place of, and
-//! each beside its table, read back. Then both take their places. Where the second cannot, the
-//! first goes back; where the bench ends between the two (a crash, a lost current), the next
-//! start finds the file and finishes the save.
+//! Files that are one save. Who plays what names the movements of the grips' table, so one
+//! of them new and the other old is a table the game cannot read; and the skills' numbers were
+//! set on those movements. Before any is touched all the new texts are on the disk: in one file
+//! (`NAME.saving`), with what they take the place of, and each beside its table, read back. Then
+//! they take their places one after the other. Where one cannot, those before it go back; where
+//! the bench ends between them (a crash, a lost current), the next start finds the file and
+//! finishes the save.
 
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -71,22 +72,25 @@ pub fn put(to: &Path, text: &str) -> Result<(), String> {
     Part::write(to, text)?.take_its_place()
 }
 
-/// Both tables: what they were (none: not there) and what they are to be.
+/// The tables: the grips', who plays what, the skills'.
+pub const FILES: usize = 3;
+
+/// What they were (none: not there) and what they are to be (none: it is not written).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pair {
-    pub was: [Option<String>; 2],
-    pub now: [String; 2],
+    pub was: [Option<String>; FILES],
+    pub now: [Option<String>; FILES],
 }
 
-/// How a save of both ended when it did not end well.
+/// How a save of them ended when it did not end well.
 pub enum Failed {
-    /// Both tables are as they were, and stay so.
+    /// All tables are as they were, and stay so.
     AsTheyWere(String),
-    /// Both are as they were, and what was to be written lies there and cannot be taken away:
+    /// All are as they were, and what was to be written lies there and cannot be taken away:
     /// the next start writes it.
     Waits(String),
-    /// The one of this place is new and could not be put back; the next start finishes it.
-    Half(usize, String),
+    /// Those of these places are new and could not be put back; the next start finishes it.
+    Half(Vec<usize>, String),
 }
 
 /// Where a save that is under way lies: beside the grips' table.
@@ -112,31 +116,41 @@ impl Pair {
             None => "-\n\n".into(),
         };
         let was = self.was.iter().map(|t| of(t.as_deref()));
-        let now = self.now.iter().map(|t| of(Some(t)));
+        let now = self.now.iter().map(|t| of(t.as_deref()));
         let all: String = was.chain(now).collect();
         format!("{HEAD}{all}{END}")
     }
 
-    /// One that is whole; none: it was not written to its end.
+    /// One that is whole; none: it was not written to its end. (Of two files, as the bench had
+    /// them until its skills' table: the third is not written.)
     fn read(text: &str) -> Option<Pair> {
-        let mut rest = text.strip_prefix(HEAD)?;
-        let mut next = || -> Option<Option<String>> {
+        fn next(rest: &mut &str) -> Option<Option<String>> {
             let (long, after) = rest.split_once('\n')?;
             let long = match long {
                 "-" => None,
                 long => Some(long.parse::<usize>().ok()?),
             };
             let of = after.get(..long.unwrap_or(0))?.to_string();
-            rest = after.get(long.unwrap_or(0)..)?.strip_prefix('\n')?;
+            *rest = after.get(long.unwrap_or(0)..)?.strip_prefix('\n')?;
             Some(long.map(|_| of))
+        }
+        let mut rest = text.strip_prefix(HEAD)?;
+        let mut all = Vec::new();
+        while rest != END {
+            all.push(next(&mut rest)?);
+        }
+        let (was, now) = match <[Option<String>; 6]>::try_from(all) {
+            Ok([a, b, c, d, e, f]) => ([a, b, c], [d, e, f]),
+            Err(two) => {
+                let [a, b, c, d] = <[Option<String>; 4]>::try_from(two).ok()?;
+                ([a, b, None], [Some(c?), Some(d?), None])
+            }
         };
-        let was = [next()?, next()?];
-        let now = [next()??, next()??];
-        (rest == END).then_some(Pair { was, now })
+        Some(Pair { was, now })
     }
 
-    /// Both into their places, `first` the one before the other.
-    pub fn save(&self, at: [&Path; 2], first: usize) -> Result<(), Failed> {
+    /// Those that are written into their places, in this order.
+    pub fn save(&self, at: [&Path; FILES], order: [usize; FILES]) -> Result<(), Failed> {
         let to = at.map(end_of_links);
         let under_way = begun(at[0]);
         let as_were = |e: String| match forget(&under_way) {
@@ -149,19 +163,25 @@ impl Pair {
             let words = format!("{}: it does not read back", under_way.display());
             return Err(as_were(words));
         }
-        let part = |i: usize| Part::write(&to[i], &self.now[i]);
-        let parts = part(0).and_then(|a| Ok([a, part(1)?]));
-        let parts = parts.map_err(as_were)?;
-        let second = 1 - first;
-        (parts[first].take_its_place()).map_err(as_were)?;
-        if let Err(e) = parts[second].take_its_place() {
-            let back = match &self.was[first] {
-                Some(text) => put(&to[first], text),
-                None => std::fs::remove_file(&to[first]).map_err(|e| e.to_string()),
+        let mut parts = Vec::new();
+        for i in order {
+            if let Some(text) = &self.now[i] {
+                parts.push((i, Part::write(&to[i], text).map_err(as_were)?));
+            }
+        }
+        for (n, (_, part)) in parts.iter().enumerate() {
+            let Err(e) = part.take_its_place() else {
+                continue;
             };
-            return Err(match back {
-                Ok(()) => as_were(e),
-                Err(_) => Failed::Half(first, e),
+            let back = |i: usize| match &self.was[i] {
+                Some(text) => put(&to[i], text),
+                None => std::fs::remove_file(&to[i]).map_err(|e| e.to_string()),
+            };
+            let new = parts[..n].iter().rev().map(|(i, _)| *i);
+            let left: Vec<usize> = new.filter(|i| back(*i).is_err()).collect();
+            return Err(match left.is_empty() {
+                true => as_were(e),
+                false => Failed::Half(left, e),
             });
         }
         forget(&under_way);
@@ -171,13 +191,13 @@ impl Pair {
     /// A save that was cut off finished, before the tables are read; what is to be said of it.
     /// Where it cannot be, that is an error: half of a pair is not worked on, the other half
     /// would be lost with the next save.
-    pub fn finish(at: [&Path; 2]) -> Result<Option<String>, String> {
+    pub fn finish(at: [&Path; FILES]) -> Result<Option<String>, String> {
         let under_way = begun(at[0]);
         let Ok(text) = std::fs::read_to_string(&under_way) else {
             return Ok(None);
         };
         let Some(pair) = Pair::read(&text) else {
-            // (Not whole: neither table was touched yet.)
+            // (Not whole: no table was touched yet.)
             forget(&under_way);
             return Ok(None);
         };
@@ -188,9 +208,11 @@ impl Pair {
         });
         let is =
             |i: usize, text: Option<&String>| matches!(&there[i], Ok(now) if now.as_ref() == text);
-        let new = [0, 1].map(|i| is(i, Some(&pair.now[i])));
-        let known = [0, 1].map(|i| new[i] || is(i, pair.was[i].as_ref()));
-        if known != [true, true] {
+        // (One that was not to be written is as it is to be.)
+        let of = |i: usize| pair.now[i].as_ref();
+        let new = [0, 1, 2].map(|i| of(i).is_none_or(|now| is(i, Some(now))));
+        let known = [0, 1, 2].map(|i| new[i] || is(i, pair.was[i].as_ref()));
+        if known != [true; FILES] {
             let left = under_way.with_extension("saving.left");
             let _ = std::fs::rename(&under_way, &left);
             return Ok(Some(format!(
@@ -199,26 +221,27 @@ impl Pair {
                 left.display()
             )));
         }
-        for i in [0, 1] {
+        for i in 0..FILES {
             if !new[i]
-                && let Err(e) = put(&end_of_links(at[i]), &pair.now[i])
+                && let Some(now) = of(i)
+                && let Err(e) = put(&end_of_links(at[i]), now)
             {
                 return Err(format!(
-                    "The last save was cut off between the two tables and cannot be finished yet \
+                    "The last save was cut off between the tables and cannot be finished yet \
                      ({e}). Nothing of it is lost: make that file and its folder writable, or \
                      room on the disk, and start the bench again"
                 ));
             }
         }
         forget(&under_way);
-        let words = "The last save was cut off between the two tables: it is finished now";
-        Ok((new != [true, true]).then(|| words.into()))
+        let words = "The last save was cut off between the tables: it is finished now";
+        Ok((new != [true; FILES]).then(|| words.into()))
     }
 }
 
 /// A save that is under way, as it lies there.
 #[cfg(test)]
-pub fn tests_begin(grips: &Path, was: [Option<String>; 2], now: [String; 2]) {
+pub fn tests_begin(grips: &Path, was: [Option<String>; FILES], now: [Option<String>; FILES]) {
     put(&begun(grips), &Pair { was, now }.text()).expect("written");
 }
 
@@ -238,23 +261,23 @@ mod tests {
         };
         let dir = std::env::temp_dir().join(format!("gm-pair-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("a directory");
-        let paths = ["grips.toml", "anims.toml"].map(|f| dir.join(f));
-        let at = [paths[0].as_path(), paths[1].as_path()];
+        let paths = ["grips.toml", "anims.toml", "skills.toml"].map(|f| dir.join(f));
+        let at = [0, 1, 2].map(|i| paths[i].as_path());
         for path in at {
             std::fs::write(path, "old").expect("written");
         }
         let under_way = begun(at[0]);
-        let was = || [0, 1].map(|_| Some("old".to_string()));
-        tests_begin(at[0], was(), ["one".into(), "one".into()]);
+        let all = |text: &str| [0, 1, 2].map(|_| Some(text.to_string()));
+        tests_begin(at[0], all("old"), all("one"));
         let pair = Pair {
-            was: was(),
-            now: ["two".into(), "two".into()],
+            was: all("old"),
+            now: all("two"),
         };
         may(&under_way, 0o444);
         may(&dir, 0o555);
-        let waits = pair.save(at, 0);
+        let waits = pair.save(at, [0, 1, 2]);
         may(&under_way, 0o644);
-        let as_were = pair.save(at, 0);
+        let as_were = pair.save(at, [0, 1, 2]);
         may(&dir, 0o755);
         assert!(matches!(waits, Err(Failed::Waits(_))));
         assert!(matches!(as_were, Err(Failed::AsTheyWere(_))));
@@ -267,11 +290,16 @@ mod tests {
     #[test]
     fn a_save_that_is_under_way_reads_back_or_is_none() {
         let pair = Pair {
-            was: [Some("a = 1\n".into()), None],
-            now: ["č = 2".into(), "\nend\n".into()],
+            was: [Some("a = 1\n".into()), None, None],
+            now: [Some("č = 2".into()), None, Some("\nend\n".into())],
         };
         let text = pair.text();
         assert_eq!(Pair::read(&text), Some(pair));
+        // One that a bench of two tables began.
+        let two = format!("{HEAD}1\na\n-\n\n1\nb\n2\ncc\n{END}");
+        let read = Pair::read(&two).expect("whole");
+        assert_eq!(read.was, [Some("a".into()), None, None]);
+        assert_eq!(read.now, [Some("b".into()), Some("cc".into()), None]);
         for to in 0..text.len() {
             let cut = text.get(..to);
             assert_eq!(cut.and_then(Pair::read), None, "{to}");
