@@ -21,8 +21,8 @@ use crate::sim::mover::{
 };
 use crate::sim::{
     CONTROL_WINDOW_MS, CREDIT_BURST, DRAIN_DEPTH, HISTORY_TICKS, MAX_FRAMES_PER_TICK,
-    MAX_QUEUED_FRAMES, MAX_REWIND_TICKS, PROJECTILE_OWNER_GRACE, RESERVE_FRAMES, RESPAWN_MS,
-    REST_MS, REWIND_ALLOWANCE_TICKS, deep_rest, tick_delta,
+    MAX_QUEUED_FRAMES, MAX_REWIND_TICKS, OWED_FORGIVEN, PROJECTILE_OWNER_GRACE, RESERVE_FRAMES,
+    RESPAWN_MS, REST_MS, REWIND_ALLOWANCE_TICKS, SILENCE_TICKS, deep_rest, tick_delta,
 };
 use crate::tick::{Tick, TickRate, ms_ticks};
 use crate::trace::{CollisionWorld, Contents, Hull};
@@ -129,8 +129,19 @@ pub struct Player {
     /// this one (ANTICHEAT.md 4.1).
     pub view_claimed: Tick,
     pub starved_ticks: u64,
+    /// The client's own frames that ran.
     pub executed_frames: u64,
     pub dropped_frames: u64,
+    /// The numbers of its clock the zone lived for it with an idle frame (PROTOCOL.md 4):
+    /// those its client was silent through, and those the client was past.
+    pub idle_frames: u64,
+    /// The ticks of the zone's the body has not lived and its client may still bring
+    /// (PROTOCOL.md 4): one more for a tick in which nothing ran, one fewer for each
+    /// number past the first that ran in one tick, `OWED_FORGIVEN` fewer for a tick in
+    /// which a frame of the client's ran. At `SILENCE_TICKS` the zone lives the ticks.
+    owed: f32,
+    /// The newest number the client has sent, in time or not; `None` before the first.
+    newest_input: Option<u32>,
     pub kills: u32,
     pub deaths: u32,
     /// Stagger build-up (MATRIX.md 7), server only.
@@ -269,6 +280,34 @@ impl Player {
 
     pub fn queued_frames(&self) -> usize {
         self.queue.len()
+    }
+
+    /// How far the newest number its client has sent is past the body's clock
+    /// (PROTOCOL.md 5, v59): 1 or more while the client's frames come in time (one waits
+    /// in reserve), 0 or less once the zone has lived a number the client had not brought.
+    /// 0 before the first frame.
+    pub fn input_margin(&self) -> i32 {
+        self.newest_input
+            .map_or(0, |n| tick_delta(n, self.last_input_tick))
+    }
+
+    /// The ticks of the zone's the body has not lived and may still be brought.
+    pub fn owed(&self) -> f32 {
+        self.owed
+    }
+
+    /// The account of one tick (PROTOCOL.md 4): `lived` numbers ran in it, one of them
+    /// the client's own or none.
+    fn settle(&mut self, lived: u32, own_ran: bool) {
+        if lived == 0 {
+            self.owed += 1.0;
+        } else {
+            self.owed -= (lived - 1) as f32;
+        }
+        if own_ran {
+            self.owed -= OWED_FORGIVEN;
+        }
+        self.owed = self.owed.max(0.0);
     }
 
     /// Whether it hurt another person or was hurt by one within `PVP_REST_MS` of `now`
@@ -838,6 +877,9 @@ impl Zone {
             homing: false,
             executed_frames: 0,
             dropped_frames: 0,
+            idle_frames: 0,
+            owed: 0.0,
+            newest_input: None,
             kills: 0,
             deaths: 0,
             stagger: 0.0,
@@ -1333,27 +1375,6 @@ impl Zone {
         }
     }
 
-    /// A client that has gone quiet (a page in a hidden tab, WEB.md 3.3). A client's body
-    /// lives by the client's frames, so without them its time stands still, and what it was
-    /// in the middle of would last: a dash's untouchable moment, a raised guard, a leap.
-    /// They end here and it comes down where it is. It stands, sees nothing of its own and
-    /// can be hurt as before; with the client's next frame it is the client's again.
-    pub fn quiet(&mut self, id: EntityId, world: &dyn CollisionWorld) {
-        let Some(p) = self.players.get_mut(&id) else {
-            return;
-        };
-        if !p.alive || p.ghost || p.driver != Driver::Client {
-            return;
-        }
-        p.mover.let_go();
-        let mv = &mut p.mover.mv;
-        let down = world.trace(mv.hull, mv.origin, mv.origin - Vec3::Z * QUIET_FALL);
-        if !down.start_solid && down.fraction < 1.0 {
-            mv.origin = down.end;
-        }
-        mv.velocity = Vec3::ZERO;
-    }
-
     pub fn remove_player(&mut self, id: EntityId) -> Option<Player> {
         // What it threw goes with it, as its swings do: a bolt or an area whose owner is gone
         // is asked of nobody's peace (a leaver's rain fell on a body at peace) and kept on
@@ -1477,6 +1498,9 @@ impl Zone {
         let Some(p) = self.players.get_mut(&id) else {
             return;
         };
+        if p.newest_input.is_none_or(|n| tick_delta(input_tick, n) > 0) {
+            p.newest_input = Some(input_tick);
+        }
         if (p.executed_frames > 0 || !p.queue.is_empty())
             && tick_delta(input_tick, p.last_input_tick) <= 0
         {
@@ -1681,16 +1705,48 @@ impl Zone {
                     }
                 }
             }
-            while allowed > 0 && executed < MAX_FRAMES_PER_TICK && p.credits >= 1.0 {
-                let Some((t, input, view, claimed)) = p.queue.pop_front() else {
-                    break;
+            // A client's body lives the numbers of its clock in order and skips none
+            // (PROTOCOL.md 4, 2026-12-28): the client's own frame for a number that came
+            // in time, the zone's idle one for a number the client is past or was silent
+            // through. Every number costs a credit, so the body's time is the zone's.
+            let ledger = p.driver == Driver::Client;
+            let silent = ledger && p.executed_frames > 0 && p.owed >= SILENCE_TICKS;
+            if silent {
+                allowed = allowed.max(1);
+            }
+            let mut own_ran = false;
+            while ledger && executed < MAX_FRAMES_PER_TICK && p.credits >= 1.0 {
+                let next = p.last_input_tick.wrapping_add(1);
+                let begun = p.executed_frames > 0;
+                let own = match p.queue.front().map(|f| f.0) {
+                    Some(t) if !begun || t == next => {
+                        if allowed == 0 {
+                            break;
+                        }
+                        allowed -= 1;
+                        p.queue.pop_front()
+                    }
+                    // The client is past this number: lost on the way, or never made.
+                    Some(_) => None,
+                    // Nothing of the client's at all: a silent body's tick, one a tick.
+                    None if silent && executed == 0 => None,
+                    None => break,
                 };
-                p.view_claimed = claimed;
-                allowed -= 1;
                 p.credits -= 1.0;
                 executed += 1;
+                let (t, input, view) = match own {
+                    Some((t, input, view, claimed)) => {
+                        p.view_claimed = claimed;
+                        p.executed_frames += 1;
+                        own_ran = true;
+                        (t, input, view)
+                    }
+                    None => {
+                        p.idle_frames += 1;
+                        (next, p.mover.idle_input(), now)
+                    }
+                };
                 p.last_input_tick = t;
-                p.executed_frames += 1;
                 if p.staged.is_some() {
                     // Held by a scene: the frame is consumed, and its yaw is not taken
                     // (a ghost's is: the zone turned this body).
@@ -1713,7 +1769,9 @@ impl Zone {
                         party: p.party,
                         camera_frames: true,
                     };
-                    p.target = input.target;
+                    if own.is_some() {
+                        p.target = input.target;
+                    }
                     step_mover(
                         &composite,
                         sheet,
@@ -1731,6 +1789,9 @@ impl Zone {
                     p.mover.pitch = input.pitch;
                     p.mover.buttons_prev = input.buttons;
                 }
+            }
+            if ledger && p.executed_frames > 0 {
+                p.settle(executed, own_ran);
             }
             // The stacks after (MODES.md 11.2, 11.3): a reload's rounds, a kit used, and
             // a kit use begun at full health refused before it heals nothing.
@@ -1781,7 +1842,9 @@ impl Zone {
             {
                 p.mover.use_until = None;
             }
-            if executed == 0 && p.driver == Driver::Client {
+            // (Starved: a tick in which none of the client's own frames ran, the zone's
+            // idle ones or not.)
+            if !own_ran && p.driver == Driver::Client {
                 p.starved_ticks += 1;
             }
             if p.alive
