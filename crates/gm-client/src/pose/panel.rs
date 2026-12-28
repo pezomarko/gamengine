@@ -14,7 +14,7 @@ use super::view::{Camera, View};
 use crate::id;
 use crate::ui::{
     BUTTON, Canvas, EDGE, FAINT, FOCUS, Field, Id, Ink, Key, LAYER_INK, LAYER_PLATES, PICKED, Rect,
-    Row, Style, TEXT, Ui, UiInput,
+    Row, Style, TEXT, Ui, UiInput, UiState, WELL,
 };
 
 /// The bars at the top and at the bottom and the panel at the right, in dots.
@@ -51,6 +51,32 @@ pub struct Panel {
     pub leaves: bool,
     /// The list that is open over the bodies.
     pub list: Option<Chooser>,
+    /// The numbers at the right, where the window has not the height for all of them.
+    numbers: Scrolled,
+}
+
+/// Numbers that are higher than their place: scrolled by the wheel over them, by the bar at
+/// their right, and by whoever lights another number with a key.
+#[derive(Default)]
+struct Scrolled {
+    /// How far down, and how high all of them were when they were last drawn, in pixels.
+    by: f32,
+    high: f32,
+    /// What of the frame they are seen in: a press beside it is not theirs.
+    sight: Option<Rect>,
+    /// The bar is in the hand, and where on its knob.
+    held: Option<f32>,
+    /// What they were of, and which of them was lit: another one that a key lit is brought
+    /// into sight.
+    of: Option<What>,
+    lit: Option<Param>,
+}
+
+impl Scrolled {
+    /// The pointer is on `r`, and on what is seen of it.
+    fn over(&self, r: Rect, input: &UiInput) -> bool {
+        r.contains(input.cursor) && self.sight.is_none_or(|v| v.contains(input.cursor))
+    }
 }
 
 /// What is written in a number's field, as a number.
@@ -284,7 +310,9 @@ impl Panel {
         }
     }
 
-    /// The numbers of what is picked, each as a slider, two small steps and a field.
+    /// The numbers of what is picked, each as a slider, two small steps and a field. What is
+    /// done with a movement's moments stands over them, always in sight; the numbers under it
+    /// are scrolled where the window has not the height for all of them.
     fn numbers<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -294,6 +322,7 @@ impl Panel {
     ) {
         let s = ui.scale;
         if let (What::Blow(_), true) = (desk.what, desk.keys().is_empty()) {
+            self.numbers = Scrolled::default();
             return recorded(ui, desk, r);
         }
         let title = match desk.what {
@@ -305,27 +334,10 @@ impl Panel {
         let mut inner = ui.panel(r, "");
         let head = inner.cut_top(ui.line_of(Style::Head) + 4.0 * s);
         ui.text(Style::Head, Ink::Gold, head.x, head.y, &title);
-        let high = ui.line() + 14.0 * s;
-        let mut y = inner.y;
-        let mut whose = None;
-        for param in desk.params() {
-            // (The grip in the fist: whose each number is stands over it.)
-            let own = param.is_the_weapon_s();
-            if desk.what == What::Fist && whose.replace(own) != Some(own) {
-                let words = match own {
-                    true => format!("Of the {} alone", words_of(&desk.weapon).to_lowercase()),
-                    false => format!("Of every weapon of the hold: {}", desk.hold),
-                };
-                ui.text(Style::Text, Ink::Gold, inner.x, y + 4.0 * s, &words);
-                y += ui.line() + 8.0 * s;
-            }
-            let at = Rect::new(inner.x, y, inner.w, high);
-            self.number(ui, input, desk, *param, at);
-            y += high + 2.0 * s;
-        }
         let h = ui.button_height();
-        let row = Rect::new(inner.x, y + 4.0 * s, inner.w, h);
         if let What::Blow(_) = desk.what {
+            let row = inner.cut_top(h + 6.0 * s);
+            let row = Rect::new(row.x, row.y, row.w, h);
             let [a, b] = [0, 1].map(|i| Row::new(row, 6.0 * s).split(2)[i]);
             if keyed(ui, id!("pose.add"), a, "Add here", "N", true) {
                 desk.add();
@@ -334,22 +346,122 @@ impl Panel {
                 desk.remove();
             }
         }
-        let told = match desk.what {
-            What::Fist if desk.params().contains(&Param::Apart) => {
-                "Along the weapon: from its butt towards its head. The hands are apart by the \
-                 shoulders' breadth (100%), and the second goes no farther than its own number."
+        let high = ui.line() + 14.0 * s;
+        let heading = ui.line() + 8.0 * s;
+        // Where each number stands under the first, and the lit one's place among them.
+        let (mut at, mut whose, mut lit) = (0.0, None, None);
+        let mut rows = Vec::new();
+        for param in desk.params() {
+            let own = param.is_the_weapon_s();
+            let named = desk.what == What::Fist && whose.replace(own) != Some(own);
+            let top = at;
+            at += if named { heading } else { 0.0 };
+            rows.push((*param, named.then_some(own), top, at));
+            at += high + 2.0 * s;
+            if *param == desk.param {
+                lit = Some((top, at));
             }
-            What::Fist => "Along the weapon: from its butt towards its head.",
-            What::Blow(_) if desk.keys().len() == 1 => "One moment is a pose, held to 2.00.",
-            What::Carry => "Where it is while nothing is done with it, standing and on the move.",
-            What::Guard => "Where it is held to guard and to parry.",
-            What::Blow(_) => "Every weapon that plays it takes this way.",
-        };
-        let under = Rect::new(inner.x, row.y + h + 6.0 * s, inner.w, 0.0);
-        // (What the build would refuse has the place of the words, as long as it stands.)
-        if desk.what != What::Fist || !refused(ui, desk, under) {
-            ui.words(Style::Small, Ink::Dim, under, told);
         }
+        let what = match desk.what {
+            What::Blow(_) => What::Blow(0),
+            what => what,
+        };
+        let scrolled = &mut self.numbers;
+        if scrolled.of.replace(what) != Some(what) {
+            scrolled.by = 0.0;
+        }
+        let most = (scrolled.high - inner.h).max(0.0).round();
+        if inner.contains(input.cursor) && input.wheel != 0.0 {
+            scrolled.by -= input.wheel * 3.0 * ui.line();
+        }
+        // (A number that a key lit; one that was pressed is where the hand is.)
+        if let Some((top, low)) = lit.filter(|_| scrolled.lit != Some(desk.param)) {
+            scrolled.by = scrolled.by.min(top).max(low - inner.h);
+        }
+        let bar = if most > 0.0 { 8.0 * s } else { 0.0 };
+        if most > 0.0 {
+            let rail = Rect::new(inner.x + inner.w - 5.0 * s, inner.y, 5.0 * s, inner.h);
+            let knob = (rail.h * rail.h / (rail.h + most))
+                .max(12.0 * s)
+                .min(rail.h);
+            let way = (rail.h - knob).max(1.0);
+            let _ = ui.pressed_on(&id!("pose.more"), rail, "More numbers");
+            if input.pressed && rail.contains(input.cursor) {
+                // (On the knob it is held where it is taken; beside it, the knob comes.)
+                let on = input.cursor.1 - (rail.y + way * scrolled.by.clamp(0.0, most) / most);
+                scrolled.held = Some(if (0.0..knob).contains(&on) {
+                    on
+                } else {
+                    knob * 0.5
+                });
+            }
+            if !input.down {
+                scrolled.held = None;
+            }
+            if let Some(on) = scrolled.held {
+                scrolled.by = (input.cursor.1 - on - rail.y) / way * most;
+            }
+            scrolled.by = scrolled.by.clamp(0.0, most).round();
+            ui.canvas.layer(LAYER_PLATES);
+            ui.canvas.rect(rail.x, rail.y, rail.w, rail.h, WELL);
+            let ink = if scrolled.held.is_some() {
+                FOCUS
+            } else {
+                FAINT
+            };
+            let y = (rail.y + way * scrolled.by / most).round();
+            ui.canvas.layer(LAYER_INK);
+            ui.canvas.rect(rail.x, y, rail.w, knob, ink);
+        } else {
+            (scrolled.by, scrolled.held) = (0.0, None);
+        }
+        let view = Rect::new(inner.x, inner.y, inner.w - bar, inner.h);
+        let top = view.y - scrolled.by;
+        scrolled.sight = Some(view);
+        let mut used = 0.0;
+        ui.clipped(view, |ui| {
+            for (param, named, heads, y) in rows {
+                // (The grip in the fist: whose each number is stands over it.)
+                if let Some(own) = named {
+                    let words = match own {
+                        true => format!("Of the {} alone", words_of(&desk.weapon).to_lowercase()),
+                        false => format!("Of every weapon of the hold: {}", desk.hold),
+                    };
+                    ui.text(
+                        Style::Text,
+                        Ink::Gold,
+                        view.x,
+                        top + heads + 4.0 * s,
+                        &words,
+                    );
+                }
+                let at = Rect::new(view.x, top + y, view.w, high);
+                self.number(ui, input, desk, param, at);
+            }
+            let told = match desk.what {
+                What::Fist if desk.params().contains(&Param::Apart) => {
+                    "Along the weapon: from its butt towards its head. The hands are apart by the \
+                     shoulders' breadth (100%), and the second goes no farther than its own number."
+                }
+                What::Fist => "Along the weapon: from its butt towards its head.",
+                What::Blow(_) if desk.keys().len() == 1 => "One moment is a pose, held to 2.00.",
+                What::Carry => {
+                    "Where it is while nothing is done with it, standing and on the move."
+                }
+                What::Guard => "Where it is held to guard and to parry.",
+                What::Blow(_) => "Every weapon that plays it takes this way.",
+            };
+            let under = Rect::new(view.x, top + at + 4.0 * s, view.w, 0.0);
+            // (What the build would refuse has the place of the words, as long as it stands.)
+            let refused = match desk.what {
+                What::Fist => refused(ui, desk, under),
+                _ => None,
+            };
+            let words = refused.unwrap_or_else(|| ui.words(Style::Small, Ink::Dim, under, told));
+            used = at + 4.0 * s + words;
+        });
+        self.numbers.high = used;
+        self.numbers.lit = Some(desk.param);
     }
 
     fn number<C: Canvas>(
@@ -367,7 +479,7 @@ impl Panel {
             let (x, y) = (r.x - 4.0 * s, r.y - 2.0 * s);
             ui.canvas.rect(x, y, r.w + 8.0 * s, r.h + 3.0 * s, PICKED);
         }
-        if input.pressed && r.contains(input.cursor) {
+        if input.pressed && self.numbers.over(r, input) {
             desk.param = param;
         }
         let (field_w, side, gap) = (52.0 * s, 14.0 * s, 3.0 * s);
@@ -438,7 +550,7 @@ impl Panel {
         };
         let now = desk.get(param).map_or(String::new(), at);
         if input.pressed {
-            let here = r.contains(input.cursor);
+            let here = self.numbers.over(r, input);
             match (&self.field, here) {
                 (Some((p, _)), false) if *p == param => self.leave(desk),
                 (Some((p, _)), true) if *p == param => {}
@@ -593,6 +705,19 @@ const DOTS: (f32, f32) = (960.0, 540.0);
 /// The whole scale at which the screen fits a frame of `size` pixels.
 pub fn scale_of(size: (f32, f32)) -> u8 {
     (size.0 / DOTS.0).min(size.1 / DOTS.1).clamp(1.0, 4.0) as u8
+}
+
+/// A frame of the bench's screen, at the scale it is laid out for. (The toolkit's own choice
+/// goes by the frame's height alone, for the game's HUD: a window on a screen of 2560 by 1440
+/// had three pixels a dot from it, 853 dots by 461, and a third of a moment's numbers under
+/// the time line with the buttons that put a moment in; 2026-12-28.)
+pub fn begin<'a, C: Canvas>(
+    canvas: &'a mut C,
+    state: &'a mut UiState,
+    input: &'a UiInput,
+) -> Ui<'a, C> {
+    let scale = scale_of(canvas.size());
+    Ui::begin_at(canvas, state, input, "pose", 1.0, scale)
 }
 
 /// Where the bodies have the frame to themselves, in pixels: a press here that is on no
@@ -805,21 +930,21 @@ fn recorded<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) {
     }
 }
 
-/// What the content's build would refuse of the weapon as it is held now, as long as it stands.
-fn refused<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> bool {
+/// What the content's build would refuse of the weapon as it is held now, as long as it
+/// stands, and how high that is said.
+fn refused<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<f32> {
     let s = ui.scale;
-    let Some(first) = desk.refused_here().into_iter().next() else {
-        return false;
-    };
+    let first = desk.refused_here().into_iter().next()?;
     let words = format!("The game cannot be built like this: {first}.");
-    let used = ui.words(Style::Small, Ink::Bad, r, &words);
+    let mut used = ui.words(Style::Small, Ink::Bad, r, &words);
     if desk.thinks_wrong() {
         let at = Rect::new(r.x, r.y + used + 4.0 * s, r.w, ui.button_height());
         if ui.button(id!("pose.thickness"), at, "As thick as it is there") {
             desk.take_thickness();
         }
+        used += 4.0 * s + at.h;
     }
-    true
+    Some(used)
 }
 
 /// The camera's own buttons, down the left edge.

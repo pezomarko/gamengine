@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1416,6 +1416,15 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   A fixed view (front, side, three-quarter, top) frames the three bodies with their weapons at
   the widest moment of what they do; it does so anew for another weapon, movement or body, and
   not while a number is pulled.
+- **The screen is laid out for 960 dots by 540 and is drawn at the largest whole scale that
+  gives it them** (`panel::scale_of`, `panel::begin`; 2026-12-28): two pixels a dot on 1920 by
+  1080 and in a window on 2560 by 1440. (Until then the toolkit chose, by the frame's height
+  alone as for the game's HUD: that window had three pixels a dot, 853 dots by 461, and the
+  last numbers of a moment lay under the time line with the buttons that put a moment in.) The
+  window opens as large as the screen has room for, unless `--size` asks for one. *Add here*
+  and *Take out* stand over a moment's numbers, always in sight. Numbers that are higher than
+  their place are scrolled: by the wheel over them, by the bar at their right, and by the key
+  that lights another one; a press where one of them lies out of sight is not its own.
 - **Undo turns the bench to the row it changes and names it.** A number put back to what the
   file has, as near as its field shows it, is the file's row again.
 - **Save writes the changed rows into the two tables and nothing else**: over the numbers' own

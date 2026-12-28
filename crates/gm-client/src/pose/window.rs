@@ -26,7 +26,7 @@ use crate::characters::{CharacterDraw, Veil};
 use crate::content::Content;
 use crate::render::{EntityDraw, Gpu, Renderer};
 use crate::script::{Event, UiScript, stage};
-use crate::ui::{self, Key, Rect, Ui, UiInput, UiState};
+use crate::ui::{self, Key, Rect, UiInput, UiState};
 use crate::{Error, Options};
 
 /// The bodies the bench opens with: a large one, a slight one, a small one.
@@ -161,9 +161,13 @@ fn bodies(
 impl Bench {
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<Drawing, Error> {
         let size = winit::dpi::PhysicalSize::new(self.opts.width, self.opts.height);
+        // (As large as the screen has room for, unless a size was asked for: at the least
+        // size the screen has a pixel a dot.)
+        let asked = std::env::args().any(|a| a == "--size");
         let window = Window::default_attributes()
             .with_title(NAME)
             .with_inner_size(size)
+            .with_maximized(!asked)
             .with_min_inner_size(winit::dpi::PhysicalSize::new(1280, 720));
         let window = Arc::new(event_loop.create_window(window)?);
         let instance =
@@ -566,7 +570,7 @@ impl Bench {
         if writes {
             Panel::letters(&mut input.text, &mut d.desk);
         }
-        let mut ui = Ui::begin_at(&mut d.renderer.hud, &mut self.ui, &input, "pose", 640.0, 0);
+        let mut ui = panel::begin(&mut d.renderer.hud, &mut self.ui, &input);
         self.panel.frame(
             &mut ui,
             &input,

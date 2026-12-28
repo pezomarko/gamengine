@@ -23,7 +23,7 @@ use super::verdict::{Build, world_of};
 use super::view::Camera;
 use super::{moves, panel, write};
 use crate::ui::tests::Recorder;
-use crate::ui::{Rect, Ui, UiInput, UiState};
+use crate::ui::{Rect, UiInput, UiState};
 
 pub(super) fn assets() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
@@ -834,7 +834,13 @@ fn a_weapon_put_through_the_head_is_marked() {
 #[test]
 fn the_screen_holds_its_words() {
     let mut desk = desk();
-    for size in [(1280.0, 720.0), (1920.0, 1080.0), (2560.0, 1440.0)] {
+    // (The fourth: a window as large as a screen of 2560 by 1440 has room for.)
+    for size in [
+        (1280.0, 720.0),
+        (1920.0, 1080.0),
+        (2560.0, 1440.0),
+        (2560.0, 1384.0),
+    ] {
         for (hold, what) in [
             ("hafted", What::Blow(1)),
             ("blade", What::Carry),
@@ -850,8 +856,7 @@ fn the_screen_holds_its_words() {
             let mut canvas = Recorder::with_bundle(size.0, size.1);
             let mut state = UiState::default();
             let input = UiInput::default();
-            let scale = panel::scale_of(size);
-            let mut ui = Ui::begin_at(&mut canvas, &mut state, &input, "pose", 1.0, scale);
+            let mut ui = panel::begin(&mut canvas, &mut state, &input);
             let mut camera = Camera::new();
             let mut bench = panel::Panel::default();
             bench.frame(&mut ui, &input, &mut desk, &mut camera, true);
@@ -871,6 +876,64 @@ fn the_screen_holds_its_words() {
             }
         }
     }
+}
+
+/// A window too low for a moment's ten numbers: they are scrolled, by the wheel over them, by
+/// the bar and by the key that lights another one. What puts a moment in stays in sight, and
+/// a press where a number lies out of sight is not that number's.
+#[test]
+fn the_numbers_scroll_in_a_low_window() {
+    let mut desk = desk();
+    desk.take_hold("hafted");
+    desk.take_weapon("warhammer");
+    desk.set_what(What::Blow(1));
+    assert_eq!(desk.params().len(), 10);
+    let mut h = Hands::on(desk);
+    let seen = |h: &Hands, id: &str| h.state.find_id(id).is_some();
+    // (As it is laid out for, all of them are there and nothing is scrolled.)
+    assert!(seen(&h, "pose.slider.slide") && !seen(&h, "pose.more"));
+    h.canvas = Recorder::with_bundle(1280.0, 480.0);
+    for _ in 0..2 {
+        h.frame();
+    }
+    for id in ["pose.more", "pose.add", "pose.remove", "pose.slider.when"] {
+        assert!(seen(&h, id), "{id}");
+    }
+    assert!(!seen(&h, "pose.slider.slide"));
+    let rail = h.state.find_id("pose.more").unwrap().rect;
+    // A press under them, where the last numbers would lie, lights none of them.
+    let lit = h.desk.param;
+    for under in 0..30 {
+        h.input.cursor = (rail.x - 150.0, rail.y + rail.h + under as f32);
+        (h.input.pressed, h.input.down) = (true, true);
+        h.frame();
+        h.input.released = true;
+        h.frame();
+        assert_eq!(h.desk.param, lit, "{under}");
+    }
+    // The wheel.
+    h.input.cursor = (rail.x - 150.0, rail.y + 20.0);
+    h.input.wheel = -100.0;
+    h.frame();
+    h.frame();
+    assert!(seen(&h, "pose.slider.slide") && !seen(&h, "pose.slider.when"));
+    assert!(seen(&h, "pose.add") && seen(&h, "pose.remove"));
+    // The key that lights another number brings it into sight.
+    while h.desk.param != Param::When {
+        h.desk.next_param(1);
+    }
+    h.frame();
+    assert!(seen(&h, "pose.slider.when") && !seen(&h, "pose.slider.slide"));
+    // The bar, taken at its foot and let go.
+    h.input.cursor = (rail.x + rail.w * 0.5, rail.y + rail.h - 1.0);
+    (h.input.pressed, h.input.down) = (true, true);
+    h.frame();
+    h.input.down = true;
+    h.frame();
+    h.input.released = true;
+    h.frame();
+    assert!(seen(&h, "pose.slider.slide") && !seen(&h, "pose.slider.when"));
+    assert_eq!(h.desk.param, Param::When);
 }
 
 /// The bench's screen with hands on it, without its window: what `window::Bench` does with a
@@ -907,9 +970,7 @@ impl Hands {
         if self.state.typing_in().is_some() && self.panel.list.is_none() {
             panel::Panel::letters(&mut input.text, &mut self.desk);
         }
-        let scale = panel::scale_of(SIZE);
-        let state = &mut self.state;
-        let mut ui = Ui::begin_at(&mut self.canvas, state, &input, "pose", 1.0, scale);
+        let mut ui = panel::begin(&mut self.canvas, &mut self.state, &input);
         let compares = self.keys.compares;
         (self.panel).frame(&mut ui, &input, &mut self.desk, &mut self.camera, compares);
         ui.end();
@@ -1691,14 +1752,13 @@ fn the_lists_hold_their_words() {
             let mut bench = panel::Panel::default();
             bench.list = Some(Chooser::new(asks.clone(), &desk));
             let input = UiInput::default();
-            let scale = panel::scale_of(size);
-            let mut ui = Ui::begin_at(&mut canvas, &mut state, &input, "pose", 1.0, scale);
+            let mut ui = panel::begin(&mut canvas, &mut state, &input);
             bench.frame(&mut ui, &input, &mut desk, &mut camera, false);
             ui.end();
             assert!(bench.list.is_some(), "{asks:?}");
             assert_eq!(state.duplicate_ids, Vec::<String>::new());
             assert_eq!(state.clipped, Vec::<String>::new());
-            let free = panel::free_of(size, f32::from(scale));
+            let free = panel::free_of(size, f32::from(panel::scale_of(size)));
             let lines = state.seen.iter().filter(|s| {
                 s.id.as_ref()
                     .is_some_and(|i| i.as_str().starts_with("pose.list"))
