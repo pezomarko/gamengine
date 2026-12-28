@@ -5023,6 +5023,45 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     Rejected: deepening the pit (from the road the meadow before it hides a deeper pit as
     much); a new ground tile (the land wears 31 of its 32); one face of 28 m (a cliff, not a
     quarry's benches).
+  - **The Old Quarry's top, and its faces' feet** (2026-12-27, package G25; `[quarry_shape]
+    crest_wave` and `talus`, `[scatter] quarry_top`, each skipped without its table). The
+    hill's top was a ruler's line over the back wall and bare, and every steep face met its
+    floor in a sawtooth. What holds now:
+    - *The top line is broken.* Humps over the crest along the brink, by the length along the
+      rim, from the land's integer noise: a slow wave of up to 7.0 m over 64 m and a roughness
+      of up to 1.5 m over 16 m (raise only; a hump stands to 24 m from the rim, then falls 1
+      in 2 to the hill's own top and back, which it meets 52 m out at the most). The amplitude
+      is by the picture: from the Dungeon Road 520 m out a metre is 1.25 px and the wall of
+      28 m 35 px, so a hump of 5 to 8 m is 6 to 10 px of it, and 11 to 18 px from 300 m. On
+      bearings 58 to 134 degrees (full from 76 to 118): from 144 wood.04 stands on the top to
+      the brink. Nothing within 8 m along the rim of the crane, whose stance stays 311.0 m.
+    - *A thin stand on the top.* 76 trees (the woods' oaks and broadleaves) and 121 of scrub
+      (bushes and young broadleaves) by the woods' draw and the trees' keep, on the hill
+      outside the rim to 80 m from it and not in a wood nor within 6 m of one: 45 in 100 cells
+      of 10 m by the brink to 80 in 100 at the back, where it meets wood.04; none within 7 m
+      (scrub 3 m) of a node of the quarry's, so no trunk hangs over a brink. The valley's
+      instances: 38,184 to 38,381 of the 65,536 a zone may hold.
+    - *An apron at the faces' feet.* Against the foot of each drawn line's face, on that
+      line's floor: 1.4 to 3.0 m high at the foot and 8 to 11 m out over the floor (two noises
+      along the line, so its outer edge is no line), hollow towards its toe, under 40 degrees
+      between any two of its nodes (a body walks it); raise only, after the faces and before the ways (a way or the
+      door's cutting cuts through it). None where the face behind stands under 2 m (the pit's
+      open south and east), and no corner of a cell of natural ground moves.
+    What moved: 181 nodes of the hill raised (the most 6.7 m, its steepest natural cell 30
+    degrees) and 673 of the floors (the most 2.8 m); none lowered; the country 7,848 bytes
+    larger. No tree, rock or thing that stood moved (one on the hill rose with its ground),
+    and no check height: the wave ends before the check
+    heights behind the wall (from 61.8 m out), and the apron leaves a gap of about 15 m at the
+    inner step's north-west foot, where the check heights' line across the quarry crosses it
+    (`talus.clear_m`). Rejected: the apron in the spoil's kind (`bo_scree`: from 250 m and
+    farther the client draws the ground at a coarser step and a darker apron 8 to 15 m wide
+    becomes a row of dark teeth along the wall's foot; it wears the quarry's rock,
+    `spoil_kind = false`); an apron narrower than two cells (single raised nodes, a row of
+    pyramids); humps on the hill's back as well (they would move the check heights there and
+    the wood's ground). The wave's seed is one of six in thirty that leave the strewn rocks'
+    table as it is (a hump's back is 27 degrees, and the slopes' rocks are strewn from 20).
+    Not cured: faces under about 4 m on the pit's east side keep their teeth (an apron a
+    third of such a face's height does not hide them), and so does the gap above.
   - **The Dungeon's door reads from the quarry's mouth, and the way out from the door**
     (`[door_way]`, after the cutting's cut, cut only). The Dungeon Road climbed from 252.0 m at
     the quarry's mouth to a crest of 255.5 m where the cutting began and went down 3.5 m to the

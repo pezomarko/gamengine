@@ -632,6 +632,100 @@ pub fn trees(
         }
         out.extend(under);
     }
+    // The Old Quarry's top (`[scatter] quarry_top`, G25): a thin stand on the hill behind the
+    // back wall and scrub under it, after every other rule (none of theirs moves for it).
+    if let (Ok(_), Some(top)) = (
+        v.param(&["scatter", "quarry_top"]),
+        super::shapes::HillTop::of(inp, v)?,
+    ) {
+        const T: [&str; 2] = ["scatter", "quarry_top"];
+        const WOOD_M: f64 = 6.0;
+        let pair = |path: &[&str]| -> Result<[f64; 2]> {
+            v.f64s(path)?
+                .try_into()
+                .map_err(|_| anyhow!("{}: two numbers", path.join(".")))
+        };
+        let across = pair(&[T[0], T[1], "across_m"])?;
+        let ts = seed("quarry_top")?;
+        // No tree where a node of the quarry's (a face, its brink) lies within `brink` metres.
+        let off_brink = |x: f64, y: f64, brink: f64| {
+            s.nodes_in([x - brink, x + brink, y - brink, y + brink])
+                .is_none_or(|([i0, i1], [j0, j1])| {
+                    (j0..=j1).all(|j| {
+                        (i0..=i1).all(|i| {
+                            g.tag[s.idx(i, j)] != tag::QUARRY
+                                || dist([s.x(i), s.y(j)], [x, y]) > brink
+                        })
+                    })
+                })
+        };
+        let bounds = top.bounds();
+        // One of a part's cells: its place by the rule's draw, kept by a chance that grows
+        // from the brink to the back of the top and thins to nothing with the arc's fades.
+        let part =
+            |name: &str, which: &str, seed: u64, near8: bool, others: &[P]| -> Result<Vec<Tree>> {
+                let (cell, brink, apart) = (
+                    v.f64(&[T[0], T[1], which, "cell_m"])?,
+                    v.f64(&[T[0], T[1], which, "brink_m"])?,
+                    v.f64(&[T[0], T[1], which, "apart_m"])?,
+                );
+                let chance = pair(&[T[0], T[1], which, "chance"])?;
+                let list = mix(v, &[T[0], T[1], which, "models"], &models)?;
+                let mut made: Vec<Tree> = Vec::new();
+                for i in (bounds[0] / cell).floor() as i64..=(bounds[1] / cell).floor() as i64 {
+                    for j in (bounds[2] / cell).floor() as i64..=(bounds[3] / cell).floor() as i64 {
+                        let [a, b, c, d] = draw(seed, i, j);
+                        let (x, y) = (
+                            cell * (i as f64 + 0.1 + 0.8 * a),
+                            cell * (j as f64 + 0.1 + 0.8 * b),
+                        );
+                        let Some((out, arc)) = top.out(x, y) else {
+                            continue;
+                        };
+                        let t = ((out - across[0]) / (across[1] - across[0])).clamp(0.0, 1.0);
+                        if out > across[1] || c >= arc * (chance[0] + (chance[1] - chance[0]) * t) {
+                            continue;
+                        }
+                        // Not in a wood, nor within `WOOD_M` of one (a wood's rocks keep off a
+                        // tree's foot: none of them moves for these).
+                        let by_wood =
+                            [(0.0, 0.0), (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)]
+                                .iter()
+                                .chain(&[(0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7)])
+                                .any(|(a, b)| in_wood(x + a * WOOD_M, y + b * WOOD_M));
+                        if by_wood || !keep.ok(x, y, near8, false) || !off_brink(x, y, brink) {
+                            continue;
+                        }
+                        if others.iter().any(|o| dist(*o, [x, y]) < apart) {
+                            continue;
+                        }
+                        let (m, sc) = pick(&list, seed, i, j);
+                        made.push(Tree {
+                            rule: name.to_string(),
+                            model: m,
+                            at: [x, y],
+                            scale: sc,
+                            yaw: 360.0 * d,
+                        });
+                    }
+                }
+                Ok(made)
+            };
+        // What stands there already (the meadow's oaks, the wood's edge beside it).
+        let mut stood: Vec<P> = out
+            .iter()
+            .filter(|t| {
+                (bounds[0]..=bounds[1]).contains(&t.at[0])
+                    && (bounds[2]..=bounds[3]).contains(&t.at[1])
+            })
+            .map(|t| t.at)
+            .collect();
+        let stand = part("quarry top", "stand", ts, true, &stood)?;
+        stood.extend(stand.iter().map(|t| t.at));
+        let scrub = part("quarry top scrub", "scrub", ts + 2, false, &stood)?;
+        out.extend(stand);
+        out.extend(scrub);
+    }
     Ok(Trees { models, trees: out })
 }
 
