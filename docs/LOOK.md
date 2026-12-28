@@ -2335,15 +2335,16 @@ skill writes rows:
 | Field | Means |
 |---|---|
 | `n` | how many, 1 to 96 a layer (`MAX_PARTICLES`); a beat that needs more writes another layer |
-| `each` | `mote` (a diamond facing the eye, `r` across and `length` long, turning `spin` turns a second: a crystal, a spark, a flake; 12 vertices), `shard` (a thin diamond lying along its way, `length` long and `r` either side of its waist, the first colour at its tail and the second at its head, never longer than it is far out, so that it grows out of its anchor: 6 vertices), `puff` (a six-sided round of radius `r` facing the eye, the first colour in its middle and the second at its rim: mist, smoke, dust; 18 vertices), and since 2026-12-28 `spike` (stands in the ground: `r` either side at its foot, its tip `out` less `fall` up its way, one half in the shade, the first colour at the foot; 6 vertices) and `bolt` (a streak `length` long broken at its joints, with a fork, in another shape every 0.1 s: lightning; two layers of one `seed`, a wide and a thin, are one arc with an edge; 72 vertices) and `arrow` (`length` long, `r` either side: the shaft and its head in the first colour, two crossed vanes in the second; whose `out` runs down to 0 comes in to where its way begins and stands stuck as it fell; 21 vertices) |
+| `each` | `mote` (a diamond facing the eye, `r` across and `length` long, turning `spin` turns a second: a crystal, a spark, a flake; 12 vertices), `shard` (a thin diamond lying along its way, `length` long and `r` either side of its waist, the first colour at its tail and the second at its head, never longer than it is far out, so that it grows out of its anchor: 6 vertices), `puff` (a six-sided round of radius `r` facing the eye, the first colour in its middle and the second at its rim: mist, smoke, dust; 18 vertices), and since 2026-12-28 `spike` (stands in the ground: `r` either side at its foot, its tip `out` less `fall` up its way, one half in the shade, the first colour at the foot; 6 vertices) and `bolt` (a streak `length` long broken at its joints, with a fork, in another shape every 0.1 s: lightning; two layers of one `seed`, a wide and a thin, are one arc with an edge; 72 vertices) and `arrow` (`length` long, `r` either side: the shaft and its head in the first colour, two crossed vanes in the second; whose `out` runs down to 0 comes in to where its way begins and stands stuck as it fell; 21 vertices) And `vine` (2026-12-28): a stalk as long as `out` says, `r` either side at its foot and thinning to its end, that winds once round its way every `length` units at the distances `coil` gives, from its foot to where it has wound once, half of them the other way round, with four leaves in the second colour; 108 vertices |
 | `arc` | `row`: its way lies inside the row's arc about the facing (a blow's, an area's cone); `round`: all round. Each particle has a part of the arc of its own and its lot's place inside it, so 5 fill it as evenly as 96, and those born one after another leave ways apart |
-| `pitch` | `[least, most]` degrees its way rises over the level |
+| `pitch` | `[least, most]` degrees its way rises over the level (since 2026-12-28 up to 135: past 90 it leans back over the anchor, so what stands on a disc leans in) |
 | `base` | (2026-12-28) how far from the anchor, on the level, its way begins, by the moment it is born: `0 -> radius over 0.3` with `born = 0.3` is a ring that runs outward |
 | `spread` | (2026-12-28) `disc`: they begin all over the round inside `base`, evenly, the middle first; `rim` (without it): at `base` itself |
 | `born` | they are born one after another over so long (seconds, or of the row's times: `0.7 x cast`); without it all at once |
 | `life` | how long each lives; the layer's terms run over the particle's OWN life, not the beat's |
 | `again` | `true`: born again every `born`, each round on other ways: a stream, for a beat that lasts (a wind-up, a cast, `stands`) |
 | `after`, `every` | (2026-12-28) seconds before the first is born; and with `again` the seconds from one round to the next where that is more than `born`: a burst and a wait |
+| `coil` | (2026-12-28) a `vine`'s two distances from its way: `[17, 9]` winds round a leg, `[0, 5]` waves |
 | `toward` | (2026-12-28) `[from, to]` degrees left of the facing: the ways of all go there, wherever on the `base` each begins (rain on a slant, a volley) |
 | `out` | how far along its way it is (`13 -> reach out over 0.3`: at the reach's end 0.3 s after it was born) |
 | `fall` | how far it has sunk under its way (`0 -> 30 in`: it drops as it dies) |
@@ -2464,6 +2465,29 @@ Rain "needs to shoot arrow into the air and like a second later rain of arrows h
   a little dust. The row's active part went from 90 to 240 ms for it, the recovery from 450 to 300,
   and its hold on a contact from 40 ms to none: it stopped the turn behind its trail.
 Seen on the stage at 1920x1080 on the Sorceress in the Classic style.
+
+**Earthshaker and Entangle** (2026-12-28; the director: "similar to ground slam but with more swoosh,
+VFX, jump swing hit ground and bigger impact radius"; "similar to thorn ring, just vines instead of
+spikes"). Nothing of them lies on the floor.
+- *The swath* (`shape = "swath"`, `at = "tip"`): the air a weapon's head has swept. The frame keeps
+  where the pose had the body's `palm_r` and `tip` (the far end of what the right hand holds, by the
+  weapon's own length: a third point beside the palms) for 0.6 s, and draws a sheet through those
+  places by a smooth way: `life` how long a place stays, `from` where on the haft the sheet begins
+  (0 the hand, 1 the head), `half` how wide its soft outer edge is. So it follows whatever the clip
+  does with whatever is held, where Whirlwind's crescent is a fixed arc. It stands in the beats of a
+  body whose pose is drawn; a body without one has none.
+- *Earthshaker* (`earthshaker`, 1.2 s): two swaths behind the head from the crouch to the ground;
+  where it lands, 44 units ahead of the feet, a white flash, a column of dust and stones, and three
+  fronts out to the row's 200, all there by 0.4 s: chalk, then broken earth, then dust; chips hop over
+  the disc; a small burst on each struck body. The own camera nods once, by the nod of a heavy blow
+  (`JOLT_GIVEN`): an own area that is brought down before the body and knocks down gives it.
+- *Entangle* (`entangle`, 1.45 s): 42 vines up all over the row's disc in 0.3 s, knee to waist high,
+  winding and leaning in, soil and leaves thrown; sunk back after a second.
+- *What holds a body* (`rooted`): five vines round the legs, grown in 0.3 s, held, withered in 0.3 s.
+  It is two beats, `mark` for as long as it holds and `ends`. An ability whose recipe has a `mark` and
+  whose area puts a status on others puts the `mark` on each body it strikes, for that status's own
+  time (`Effects::spark`, `Held`); nothing on the wire says so, so a root cut short by a cleanse is
+  drawn to its end. A status that names `rooted` itself would end with the status.
 
 What it costs: a frame of the release is 3,432 vertices at most (1,144 triangles; the
 tests hold 3,600), a hit 204, the wind-up 360. Measured on 2026-12-27

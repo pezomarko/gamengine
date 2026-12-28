@@ -215,6 +215,8 @@ Worn by choice, in no starter kit and with no creature: the hammer (Hammer, Hamm
 Slam, Entangle for Grass, Earthshaker), the warhammer, the axe (Axe, Pommel Strike, Tiger Roar,
 Primal Rage), the katana, the claymore, the scythe (with the greatsword's Whirlwind and Will of
 Steel), the pistol, and the retired Backstab. Closed last: nobody meets them on the journey.
+(2026-12-28: Earthshaker has its clips, `leap_smash` and `leap_smash_one`, and its recipe; Entangle
+has its recipe and keeps `bolt`, the left palm thrust out. Neither has a sound of its own yet.)
 
 ## 6. The order the table is closed in
 
