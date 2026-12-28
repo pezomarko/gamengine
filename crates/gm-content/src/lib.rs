@@ -2011,7 +2011,7 @@ mod tests {
 
     /// VOCABULARY.md 6: a row's `recovery_ms` holds the body in its script so long after
     /// the last verb is done (the breath is out, the pose is held), and past 2 s it is
-    /// refused. Frost Breath holds half a second; no other row says one.
+    /// refused. Frost Breath and Flame Burst hold half a second; no other row says one.
     #[test]
     fn a_row_s_recovery_is_time_after_its_last_step() {
         use gm_core::build::{script_commit, script_duration, script_release};
@@ -2035,11 +2035,11 @@ mod tests {
             .filter(|d| d.ability.recovery > 0)
             .map(|d| d.key.as_str())
             .collect();
-        assert_eq!(held, ["chill_wave"]);
+        assert_eq!(held, ["flame_burst", "chill_wave"]);
 
         let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
         let row = "\nrecovery_ms = 500\n";
-        assert_eq!(text.matches(row).count(), 1);
+        assert_eq!(text.matches(row).count(), 2);
         let compiled = |ms: u32| {
             let text = text.replace(row, &format!("\nrecovery_ms = {ms}\n"));
             let file: AbilitiesFile = toml::from_str(&text).unwrap();

@@ -307,3 +307,55 @@ layers = [
   { shape = "particles", at = "hit", n = 14, each = "shard", arc = "round", pitch = [-20, 70], life = 0.36, out = "3 -> 40 out", length = "14 -> 5", r = 1.6, fall = "0 -> 10 in", ink = ["water", "water.C"], alpha = [0, 0.95], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 5 },
   { shape = "glint", at = "hit", r = "4 + 14 -> 0", ink = "water.C", fade = "1 -> 0" },
 ]
+
+# --- Flame Burst (2026-12-28, the second skill finished one by one), built as Frost Breath is
+# --- and in as many triangles: nothing on the floor at any beat, the row's cone from between
+# --- the hands, none of its numbers repeated. Fire, not ice in another colour: it is hot at
+# --- the hands and red at its end (rolling puffs, deep red under orange under a pale core),
+# --- its licks (hot at the root, gone at the tip, where a shard of ice is all tip) and embers RISE (`fall` below nothing) where the ice sank, and a little dark
+# --- smoke is what is left of it, gone by 0.85 s.
+
+[[ink]]
+key = "fire"
+main = [240, 105, 25]
+core = [255, 220, 140]
+edge = [140, 30, 10]
+
+[[ink]]
+key = "smoke"
+main = [62, 56, 52]
+core = [160, 155, 150]
+edge = [32, 28, 26]
+
+[[fx]]
+key = "flame_burst"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "hands", n = 10, each = "puff", arc = "round", pitch = [-40, 70], born = "0.75 x cast", life = "0.08 + 0.25 x cast", out = "9 -> 1 in", r = "2 -> 8 out", spin = 0.4, ink = ["fire.C", "fire"], alpha = [0.7, 0], fade = "0 -> 1 out", seed = 21 },
+  { shape = "particles", at = "hands", n = 24, each = "mote", arc = "round", pitch = [-70, 40], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "30 -> 0 in", r = "1.5 -> 0.8", length = "4.5 -> 1.6", fall = "8 -> 0", spin = 0.6, ink = ["fire.C", "fire"], alpha = [1, 0.8], fade = "0 -> 1 out", seed = 22 },
+  { shape = "glint", at = "hands", r = "1 -> 5 out", ink = "fire.C", alpha = 0.8 },
+]
+
+[fx.release]
+lasts = 0.85
+layers = [
+  { shape = "particles", at = "hands", n = 16, each = "puff", arc = "row", pitch = [3, 12], born = 0.25, life = 0.6, out = "0 -> 0.8 x reach out", r = "0.03 x reach -> 0.12 x reach out limit 0 28", fall = "0 -> -18 in", spin = 0.2, ink = ["smoke.E", "smoke"], alpha = [0.6, 0], fade = "1 -> 0 in", vary = [0.35, 0.4, 0.1], seed = 23 },
+  { shape = "particles", at = "hands", n = 36, each = "puff", arc = "row", pitch = [0, 8], born = 0.22, life = 0.44, out = "0 -> 0.84 x reach out over 0.38", r = "0.04 x reach -> 0.14 x reach out limit 0 30", fall = "0 -> -12 in", spin = 0.5, ink = ["fire.E", "fire.E"], alpha = [0.5, 0], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 24 },
+  { shape = "particles", at = "hands", n = 52, each = "puff", arc = "row", pitch = [0, 8], born = 0.22, life = 0.38, out = "0 -> 0.86 x reach out over 0.32", r = "0.025 x reach -> 0.09 x reach out limit 0 20", fall = "0 -> -9 in", spin = 0.7, ink = ["fire", "fire"], alpha = [0.6, 0], fade = "1 -> 0 in", vary = [0.55, 0.45, 0.2], seed = 25 },
+  { shape = "particles", at = "hands", n = 28, each = "puff", arc = "row", pitch = [0, 6], born = 0.2, life = 0.28, out = "0 -> 0.6 x reach out", r = "0.02 x reach -> 0.075 x reach out limit 0 17", fall = "0 -> -5 in", spin = 0.6, ink = ["fire.C", "fire"], alpha = [0.8, 0], fade = "1 -> 0", vary = [0.55, 0.35, 0.1], seed = 26 },
+  { shape = "particles", at = "hands", n = 60, each = "shard", arc = "row", pitch = [-2, 9], born = 0.2, life = 0.34, out = "0 -> reach out over 0.3", length = "24 -> 9", r = "3 -> 1.4", fall = "0 -> -16 in", ink = ["fire.C", "fire"], alpha = [0.95, 0.08], fade = "1 -> 0 over 0.18 after 0.14", vary = [0.45, 0.5, 0.1], seed = 27 },
+  { shape = "particles", at = "hands", n = 16, each = "shard", arc = "row", pitch = [-1, 7], born = 0.06, life = 0.36, out = "0 -> reach out over 0.28", length = "36 -> 14", r = "5 -> 2", fall = "0 -> -10 in", ink = ["fire", "fire.E"], alpha = [0.9, 0.08], fade = "1 -> 0 over 0.14 after 0.2", vary = [0.2, 0.3, 0], seed = 28 },
+  { shape = "particles", at = "hands", n = 48, each = "mote", arc = "row", pitch = [0, 12], born = 0.2, life = 0.62, out = "0 -> 0.92 x reach out", r = "1.6 -> 0.7", length = "3.6 -> 1.4", fall = "0 -> -34 in", spin = 1, ink = ["fire.C", "fire"], alpha = [1, 0.85], fade = "1 -> 0 in", vary = [0.55, 0.5, 0.3], seed = 29 },
+  { shape = "glint", at = "hands", r = "3 + 9 -> 0", ink = "fire.C", fade = "1 -> 0 over 0.18" },
+]
+
+[fx.hit]
+lasts = 0.5
+layers = [
+  { shape = "particles", at = "hit", n = 7, each = "puff", arc = "round", pitch = [-20, 60], life = 0.4, out = "2 -> 16 out", r = "6 -> 16 out", fall = "0 -> -10 in", ink = ["fire.C", "fire"], alpha = [0.55, 0], fade = "1 -> 0", seed = 30 },
+  { shape = "particles", at = "hit", n = 10, each = "shard", arc = "round", pitch = [-10, 75], life = 0.32, out = "3 -> 34 out", length = "14 -> 5", r = 2.4, fall = "0 -> -10 in", ink = ["fire.C", "fire"], alpha = [0.95, 0.08], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 31 },
+  { shape = "particles", at = "hit", n = 8, each = "mote", arc = "round", pitch = [0, 70], life = 0.5, out = "3 -> 24 out", r = 1.3, length = 3, fall = "0 -> -20 in", spin = 1, ink = ["fire.C", "fire"], alpha = [1, 0.85], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.3], seed = 32 },
+  { shape = "glint", at = "hit", r = "4 + 10 -> 0", ink = "fire.C", fade = "1 -> 0 over 0.25" },
+]

@@ -1155,8 +1155,9 @@ mod tests {
     /// run, one frame. Four on 2026-12-28, when Frost Breath's own clip (`staff_breath`, made
     /// and counted on the players' twelve bodies before those looks) met them: the Warden with
     /// a staff, two frames of it in his trunk (21 cm at the deepest), with the row's recovery
-    /// or without. Not mended: nobody of his build breathes frost.
-    const ATTACKS_LEFT: usize = 4;
+    /// or without. Not mended: nobody of his build breathes frost. Five the same day: Flame
+    /// Burst plays the same clip, so it is the same two frames of the same body.
+    const ATTACKS_LEFT: usize = 5;
 
     /// LOOK.md 6.7: on every body of the bundle that has arms, whatever it puts away, standing,
     /// running, on its way to the ground, there and up again.

@@ -338,9 +338,14 @@ mod tests {
     /// `chill_wave` is a cone of `length` and `half` degrees either side let go from the
     /// feet; and that row as a body acts it.
     fn breather(length: f32, half: f32) -> (Effects, Of) {
+        caster("chill_wave", length, half)
+    }
+
+    /// The same for the row `key`.
+    fn caster(key: &str, length: f32, half: f32) -> (Effects, Of) {
         let mut pack = test_content::pack(TickRate::COMBAT);
         let i = pack.find("stomp").expect("an area of the test pack") as usize;
-        pack.abilities[i].key = "chill_wave".into();
+        pack.abilities[i].key = key.into();
         match &mut pack.abilities[i].ability.steps[0].verb {
             Verb::AreaEffect(area) => {
                 area.shape = Shape::Cone {
@@ -360,7 +365,12 @@ mod tests {
     /// on level ground, by the committed bundle's recipe (the row's own `fx`); by a body
     /// the frame does not know, so from between its hands as they rest.
     fn breath(length: f32, half: f32) -> Vec<Vec<FxVertex>> {
-        let (mut fx, of) = breather(length, half);
+        released("chill_wave", length, half)
+    }
+
+    /// The same for the row `key`.
+    fn released(key: &str, length: f32, half: f32) -> Vec<Vec<FxVertex>> {
+        let (mut fx, of) = caster(key, length, half);
         (0..56)
             .map(|n| {
                 let mut mesh = FxMesh::default();
@@ -605,8 +615,46 @@ mod tests {
         assert!(wide(20.0) < wide(35.0) * 0.75);
     }
 
+    /// Flame Burst (2026-12-28, the second row finished as Frost Breath was): the row's cone
+    /// in fire. No triangle flat or at the floor, no vertex bluer than it is red, the front
+    /// at the cone's end in about 0.3 s, nothing left by 0.85 s; and what burns out RISES,
+    /// where the ice sinks.
+    #[test]
+    fn flame_burst_is_a_cone_of_fire_that_rises() {
+        let high = |verts: &[FxVertex]| middle(verts).z - FEET.z;
+        for (length, half) in [(220.0_f32, 30.0_f32), (120.0, 20.0)] {
+            let frames = released("flame_burst", length, half);
+            let mut front_at = None;
+            for (n, verts) in frames.iter().enumerate() {
+                assert!(verts.len() <= MOST_VERTICES, "{} vertices", verts.len());
+                for tri in verts.chunks(3) {
+                    let z = [tri[0].pos[2], tri[1].pos[2], tri[2].pos[2]];
+                    let low = z.into_iter().fold(f32::MAX, f32::min);
+                    assert!(low > FEET.z + 1.0, "{length}: a vertex {low} at the floor");
+                    let flat = (z[0] - z[1]).abs() < 1e-3 && (z[1] - z[2]).abs() < 1e-3;
+                    assert!(!flat, "{length}: a flat triangle at {z:?}");
+                }
+                for v in verts {
+                    assert!(v.color[0] > v.color[2], "{:?}", v.color);
+                    let (far, outside) = in_the_cone(v, half);
+                    assert!(outside <= length * 0.2 && far <= length * 1.02);
+                    if far > length * 0.9 && front_at.is_none() {
+                        front_at = Some(n as f32 / 64.0);
+                    }
+                }
+            }
+            let front_at = front_at.expect("a front");
+            assert!((0.15..=0.35).contains(&front_at), "{length}: {front_at} s");
+            assert!(frames[55].is_empty(), "{length}: gone by 0.85 s");
+            let (at_first, at_last) = (high(&frames[2]), high(&frames[44]));
+            assert!(at_last > at_first + 12.0, "{at_first} then {at_last}");
+        }
+        let ice = breath(200.0, 35.0);
+        assert!(high(&ice[44]) < high(&released("flame_burst", 200.0, 35.0)[44]) - 12.0);
+    }
+
     /// The most vertices a frame of the release may have: every particle of its layers
-    /// (3,432 as the recipe stands: LOOK.md 13.14).
+    /// (3,432 in ice and 3,408 in fire as the recipes stand: LOOK.md 13.14).
     const MOST_VERTICES: usize = 3600;
 
     /// Every other area, another row's cone too, is drawn as it was: by its verb's recipe,

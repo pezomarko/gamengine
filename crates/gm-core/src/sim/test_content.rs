@@ -2357,7 +2357,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.5,
                 Interrupt::OnStagger,
                 vec![(
-                    200,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cone {
                             length: 220.0,
@@ -2367,10 +2367,10 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(6, Fire, 80.0, 15)),
+                        damage: Some(packet(8, Fire, 80.0, 15)),
                         effects: vec![status(
                             Status::Burn,
-                            5000,
+                            6000,
                             1.0,
                             StackRule::Refresh,
                             1,
@@ -3843,10 +3843,12 @@ pub fn pack(rate: TickRate) -> ContentPack {
         let i = id(&pack, key) as usize;
         pack.abilities[i].gun_melee = true;
     }
-    // An ability's own recovery (VOCABULARY.md 6), as content names it: the breath is held
-    // half a second after it leaves.
-    let held = id(&pack, "chill_wave") as usize;
-    pack.abilities[held].ability.recovery = rate.ms_to_ticks(500);
+    // An ability's own recovery (VOCABULARY.md 6), as content names it: the breath and the
+    // flame are held half a second after they leave.
+    for key in ["chill_wave", "flame_burst"] {
+        let held = id(&pack, key) as usize;
+        pack.abilities[held].ability.recovery = rate.ms_to_ticks(500);
+    }
     // The reach of a target-action (MODES.md 5.3), as the loader derives it: an arc's
     // reach, an area's (`AreaEffect::reach`), 600 for a bolt or its flight when that is less, or what
     // content names.

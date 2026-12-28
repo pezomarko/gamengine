@@ -593,6 +593,10 @@ now, as the bolt and the blast already were, and nothing is learned.
   were. The numbers are Claude's proposal. Content 88. Since 2026-12-28 the body holds the
   pose 500 ms after the breath has left (`recovery_ms`, VOCABULARY.md 6: staggered or dashed
   out of), and keeps turned to its target through the wind-up (MODES.md 5.3). Content 89.
+- **Flame Burst** since 2026-12-28, the second skill of the same pass, as the breath is: 8 fire
+  (a firebolt is 6) and the bolt's own Burn (6 s) on everybody in the cone, let go 400 ms after
+  the press, the pose held 500 ms after. The cone (220 units, 30 degrees to each side), 2.5 s
+  and 2 MP are as they were. The numbers are Claude's proposal. Content 90.
 - Not yet moved: vanish, poison cloud and entangle (nobody's but the presets'), war
   standard, the four techniques: 7.5. Content v26, protocol v31 (`Worn.spell`).
 
