@@ -3110,12 +3110,18 @@ mod tests {
             "gust",
             "chill_wave",
             "static",
+            "will_of_steel",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
             let recipe = m.recipe(key).expect(key);
             let beats: Vec<&str> = recipe.beats.iter().map(|b| b.beat.as_str()).collect();
-            assert_eq!(beats, ["cast", "release", "hit"], "{key}");
+            // (What a body puts on itself is let go at once and strikes nobody.)
+            let has: &[&str] = match key {
+                "will_of_steel" => &["release"],
+                _ => &["cast", "release", "hit"],
+            };
+            assert_eq!(beats, has, "{key}");
         }
         let file = Manifest::decode(&bundle.files["manifest.gmc"]).expect("it decodes");
         assert_eq!((&file.fx, &file.inks), (&m.fx, &m.inks));
