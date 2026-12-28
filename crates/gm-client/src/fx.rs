@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use glam::Vec3;
 use gm_core::geom::{Capsule, sweep_sphere_capsule};
 use gm_core::sim::anim;
+use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::DamageType;
 use gm_model::fx::{Beat, Row, Subject};
@@ -20,7 +21,11 @@ use gm_model::fx::{Beat, Row, Subject};
 mod emblem;
 pub mod fire;
 mod particles;
+#[cfg(test)]
+mod quake;
 pub mod recipes;
+mod swath;
+mod vine;
 pub use recipes::Of;
 use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};
 
@@ -516,6 +521,15 @@ struct Moment {
     /// The body it goes with, when it stands on a body and not where it was made (what a body
     /// put on itself): its place is that body's in each frame.
     with: Option<u32>,
+}
+
+/// What a struck body wears for as long as the ability that struck it holds it (LOOK.md
+/// 13.14: vines round the legs): its recipe's `mark` while it holds, then its `ends`.
+struct Held {
+    key: u32,
+    of: Of,
+    age: f32,
+    lasts: f32,
 }
 
 /// An area a body's own prediction let go (`Effects::let_go`): its release is in the air
@@ -1014,6 +1028,8 @@ pub struct Effects {
     /// The recipes the beats are drawn by (LOOK.md 13.14), and what the zone's pack and the
     /// own kit say of their abilities.
     book: Book,
+    /// The zone's ticks (`paced`); a fight's until it is told.
+    rate: Option<TickRate>,
     seen: HashMap<u32, Seen>,
     /// What each body acts this frame, and its cast's seconds: told while the scene is
     /// built (`acting`), forgotten when the frame ends.
@@ -1021,6 +1037,10 @@ pub struct Effects {
     areas: HashMap<u32, (f32, u64)>,
     /// The areas let go early whose zone's area has not come yet.
     let_go: Vec<LetGo>,
+    /// The bodies an ability holds, by its recipe's `mark`.
+    held: Vec<Held>,
+    /// Where the weapons that leave a swath were drawn, oldest first (`posed`).
+    swung: HashMap<u32, Vec<swath::Swung>>,
     /// Where each of the zone's bolts was first seen, when last, and for how long now: its
     /// streak reaches no further back than that.
     bolts: HashMap<u32, (Vec3, u64, f32)>,
@@ -1081,6 +1101,18 @@ impl Effects {
             l.age += dt;
         }
         self.let_go.retain(|l| l.age < LET_GO_SECS);
+        for h in &mut self.held {
+            h.age += dt;
+        }
+        // (One whose body has gone out of the frames is let go of a little after.)
+        self.held.retain(|h| h.age < h.lasts + 1.0);
+        self.swung.retain(|_, places| {
+            for s in places.iter_mut() {
+                s.age += dt;
+            }
+            places.retain(|s| s.age < swath::KEPT_SECS);
+            !places.is_empty()
+        });
         self.tracers.retain(|t| t.age < t.end + TRACER_KEPT_SECS);
         for f in self.flashes.values_mut() {
             *f -= dt / FLASH_SECS;
@@ -1110,6 +1142,12 @@ impl Effects {
         pack: Option<&gm_core::build::ContentPack>,
     ) {
         self.book = Book::new(manifest, pack);
+    }
+
+    /// How fast the zone ticks: the pack's times are in its ticks, 64 a second in a fight and
+    /// 20 in a town.
+    pub fn paced(&mut self, rate: TickRate) {
+        self.rate = Some(rate);
     }
 
     /// The own kit, by the pack's ids of its slots (cheap when it has not changed).
@@ -1321,8 +1359,22 @@ impl Effects {
     /// points it was made on.
     pub fn posed(&mut self, key: u32, points: Option<&[Vec3]>, eye: Vec3, mesh: &mut FxMesh) {
         let book = &self.book;
+        let looks = self.pending.iter().filter(|p| p.key == key).map(|p| p.look);
+        let made = self.moments.iter().flatten();
+        let made = made.filter(|m| m.owner == Some(key)).map(|m| m.look);
+        if let Some(points) = points.filter(|p| p.len() > recipes::TIP)
+            && looks.chain(made).any(|look| book.sweeps(look))
+        {
+            self.swung.entry(key).or_default().push(swath::Swung {
+                age: 0.0,
+                palm: points[1],
+                tip: points[recipes::TIP],
+            });
+        }
+        let swung = self.swung.get(&key).map_or(&[][..], Vec::as_slice);
         for p in self.pending.iter().filter(|p| p.key == key) {
             let pass = Pass::Posed(points);
+            book.swaths(p.look, (&p.row, p.t, p.own), &p.ctx, eye, swung, mesh);
             book.draw(
                 p.look, &p.place, &p.row, p.t, p.own, &p.ctx, eye, pass, mesh,
             );
@@ -1331,16 +1383,30 @@ impl Effects {
         for m in moments.filter(|m| m.owner == Some(key)) {
             let made = m.points.get_or_insert_with(|| points.map(<[Vec3]>::to_vec));
             let pass = Pass::Posed(made.as_deref());
+            book.swaths(m.look, (&m.row, m.age, m.lasts), &m.ctx, eye, swung, mesh);
             book.draw(
                 m.look, &m.place, &m.row, m.age, m.lasts, &m.ctx, eye, pass, mesh,
             );
         }
     }
 
-    /// A spark where a blow landed: one a blow (FEEL.md 3.5), by the `hit` of what its
-    /// striker last acted.
-    fn spark(&mut self, at: Vec3) {
+    /// A spark where a blow landed on the body `key`: one a blow (FEEL.md 3.5), by the `hit` of
+    /// what its striker last acted; and where that holds whom it strikes and its recipe has a
+    /// `mark`, the body wears it from here (`held`).
+    fn spark(&mut self, at: Vec3, key: u32) {
         let of = self.striker.take().unwrap_or_default();
+        let lasts = self.book.holds(of) as f32 * self.rate.unwrap_or(TickRate::COMBAT).dt();
+        let mark = self.book.find(of, Beat::Mark, Maker::First(MELEE));
+        if lasts > 0.0 && mark.is_some() {
+            self.held.retain(|h| h.key != key);
+            let age = 0.0;
+            self.held.push(Held {
+                key,
+                of,
+                age,
+                lasts,
+            });
+        }
         let place = Place {
             at,
             ..Place::default()
@@ -1384,7 +1450,7 @@ impl Effects {
     /// from the wound (LOOK.md 13.11) in gold, or "Blocked". `matchup`: how the blow's
     /// element met the body's (`Pop::matchup`).
     pub fn hit(&mut self, at: Vec3, key: u32, amount: u32, absorbed: u32, matchup: Option<bool>) {
-        self.spark(at);
+        self.spark(at, key);
         if amount > 0 {
             self.flashes.insert(key, 1.0);
         }
@@ -1409,7 +1475,7 @@ impl Effects {
         if amount == 0 {
             return;
         }
-        self.spark(chest);
+        self.spark(chest, crate::avatars::OWN);
         self.flashes.insert(crate::avatars::OWN, 1.0);
         self.own_hurt = 1.0;
         self.number(head, amount, Blow::Taken);
@@ -1434,7 +1500,7 @@ impl Effects {
     /// (LOOK.md 13.13). A blow all blocked has its spark alone; the fight is somebody
     /// else's.
     pub fn seen_hit(&mut self, at: Vec3, key: u32, amount: u32) {
-        self.spark(at);
+        self.spark(at, key);
         if amount > 0 {
             self.flashes.insert(key, 1.0);
             self.number(at, amount, Blow::Seen);
@@ -1548,11 +1614,12 @@ impl Effects {
             harmful: true,
             damage: self.book.bolt(of).0,
         };
-        for m in &mut self.moments[2] {
+        for m in self.moments.iter_mut().flatten() {
             if m.with == Some(f.key) {
                 m.place = place;
             }
         }
+        self.holding(f, place, mesh);
         if entered && f.anim == anim::CAST && f.side != Side::Own && self.book.own(of) {
             self.on_himself(f.key, of, place, f.side);
         }
@@ -1656,6 +1723,33 @@ impl Effects {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// What holds the body `f` this frame (`held`): the `mark` of the ability that caught it,
+    /// round it where it stands, and its `ends` once its time is up. A dead body wears none.
+    fn holding(&mut self, f: &Fighter, place: Place, mesh: &mut FxMesh) {
+        let Some(i) = self.held.iter().position(|h| h.key == f.key) else {
+            return;
+        };
+        let Held { of, age, lasts, .. } = self.held[i];
+        let (row, maker) = (Row::default(), Maker::First(MELEE));
+        let ctx = Ctx {
+            side: f.side,
+            harmful: true,
+            damage: self.book.bolt(of).0,
+        };
+        if f.health == Some(0) || age >= lasts {
+            self.held.swap_remove(i);
+            let made = self.moments[0].len();
+            self.moment(Beat::Ends, of, maker, place, row, ctx, None);
+            for m in &mut self.moments[0][made..] {
+                m.with = Some(f.key);
+            }
+        } else if let Some(look) = self.book.find(of, Beat::Mark, maker) {
+            let (eye, pass) = (self.eye.get(), Pass::Unposed);
+            self.book
+                .draw(look, &place, &row, age, 0.0, &ctx, eye, pass, mesh);
         }
     }
 

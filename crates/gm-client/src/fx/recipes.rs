@@ -11,7 +11,7 @@
 
 use glam::Vec3;
 use gm_core::build::{ContentPack, Kit};
-use gm_core::vocab::{DamageType, Origin, Verb};
+use gm_core::vocab::{DamageType, Origin, StatusTarget, Verb};
 use gm_model::fx::{
     Anchor, Arc, BEATS, Beat, Chosen, EYE_UP, Inner, Layer, OVER_UP, Row, SPAWN_OFF, Shape, Term,
     Tone,
@@ -19,6 +19,7 @@ use gm_model::fx::{
 use gm_model::manifest::Manifest;
 use gm_model::sound::{VERBS, verb_index};
 
+use super::swath::{KEPT_SECS, Swath, Swung};
 use super::{FxMesh, Rgba, Side};
 
 /// The verbs, as `gm_model::sound::VERBS` counts them.
@@ -78,6 +79,12 @@ struct Drawn {
 
 /// A layer's `pose` that is no point of its own: between the palms (`at = "hands"`).
 const BETWEEN: u8 = u8::MAX;
+/// The points every pose has before the table's: the palms, and the far end of what the
+/// right hand holds.
+const OWN_POINTS: usize = 3;
+pub const TIP: usize = 2;
+/// Where that end is at rest, in the body's frame: over the right shoulder.
+const TIP_REST: [f32; 3] = [-6.0, -10.0, 74.0];
 
 /// Which of a beat's layers a call draws: those that stand on the body itself or on a
 /// place (drawn when the frame hands the thing over), or those that stand on its pose
@@ -119,6 +126,9 @@ struct Known {
     ahead: f32,
     /// Its area is laid where its caster aims.
     aimed: bool,
+    /// How long what its area puts on the bodies it strikes lasts at the most, in the ticks
+    /// of the pack's zone.
+    holds: u32,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -165,8 +175,9 @@ pub struct Book {
     pack: Vec<Known>,
     /// The own kit's slots: the pack's id of each.
     kit: Vec<u16>,
-    /// The points of a pose the layers stand on: the left palm, the right palm, then the
-    /// table's (`[[point]]`): which hand's prop, where in the prop's space, where at rest.
+    /// The points of a pose the layers stand on: the left palm, the right palm, the far end
+    /// of what the right hand holds, then the table's (`[[point]]`): which hand's prop, where
+    /// in the prop's space, where at rest.
     points: Vec<(bool, Vec3, Vec3)>,
     /// The looks that have a layer standing on the pose.
     posed: Vec<bool>,
@@ -229,8 +240,10 @@ impl Book {
                         Anchor::PalmL => Some(0),
                         Anchor::PalmR => Some(1),
                         Anchor::Hands => Some(BETWEEN),
+                        Anchor::Tip => Some(TIP as u8),
                         Anchor::Point(key) => {
-                            Some(2 + m.points.iter().position(|p| &p.key == key)? as u8)
+                            let i = m.points.iter().position(|p| &p.key == key)?;
+                            Some((OWN_POINTS + i) as u8)
                         }
                         _ => None,
                     };
@@ -276,6 +289,7 @@ impl Book {
         book.points = vec![
             (true, Vec3::ZERO, rest),
             (false, Vec3::ZERO, rest * Vec3::new(1.0, -1.0, 1.0)),
+            (false, Vec3::ZERO, Vec3::from(TIP_REST)),
         ];
         let table = m.points.iter().take(64);
         book.points
@@ -332,6 +346,16 @@ impl Book {
                             matches!(v, Verb::AreaEffect(area)
                                 if matches!(area.origin, Origin::Aim { .. }))
                         }),
+                        holds: verbs()
+                            .filter_map(|v| match v {
+                                Verb::AreaEffect(area) => Some(&area.effects),
+                                _ => None,
+                            })
+                            .flatten()
+                            .filter(|e| e.target != StatusTarget::Actor)
+                            .map(|e| e.duration)
+                            .max()
+                            .unwrap_or(0),
                     }
                 })
                 .collect();
@@ -405,6 +429,12 @@ impl Book {
         self.known(of).is_some_and(|k| k.aimed)
     }
 
+    /// How long what the ability's area puts on the bodies it strikes lasts at the most, in
+    /// ticks of the pack's zone (a town's are not an arena's); 0 where it puts nothing on them.
+    pub fn holds(&self, of: Of) -> u32 {
+        self.known(of).map_or(0, |k| k.holds)
+    }
+
     /// Whether all the ability does lands on its caster alone; no for one the client does not
     /// know.
     pub fn own(&self, of: Of) -> bool {
@@ -444,6 +474,12 @@ impl Book {
             .collect()
     }
 
+    /// Whether the look has a swath: the frame remembers where the weapon was.
+    pub fn sweeps(&self, look: u16) -> bool {
+        let look = self.looks.get(look as usize);
+        look.is_some_and(|l| l.layers.iter().any(|d| d.layer.shape == Shape::Swath))
+    }
+
     /// How long a moment of the look stays, for the row's times.
     pub fn lasts(&self, look: u16, row: &Row) -> f32 {
         self.looks
@@ -477,6 +513,40 @@ impl Book {
     #[cfg(test)]
     pub fn shipped(pack: Option<&ContentPack>) -> Book {
         Book::new(Some(&shipped_manifest()), pack)
+    }
+
+    /// The swaths of a beat, through where the weapon has been (`swung`, oldest first): what
+    /// `draw` leaves to this, for it alone needs more than the frame's pose.
+    pub fn swaths(
+        &self,
+        look: u16,
+        (row, t, own): (&Row, f32, f32),
+        ctx: &Ctx,
+        eye: Vec3,
+        swung: &[Swung],
+        mesh: &mut FxMesh,
+    ) {
+        let layers = self.looks.get(look as usize).map(|l| &l.layers);
+        for d in layers.into_iter().flatten() {
+            let l = &d.layer;
+            let whole = l.fade.map_or(1.0, |f| f.at(row, t, own));
+            if l.shape != Shape::Swath || whole <= 0.0 {
+                continue;
+            }
+            let ink = |i: usize| -> Rgba {
+                let c = match d.colour[i] {
+                    Colour::Fixed(rgb) => rgb,
+                    Colour::Chosen(chosen, tone) => self.tones(chosen, ctx)[tone as usize],
+                };
+                [c[0], c[1], c[2], (whole * l.alpha[i]).clamp(0.0, 1.0)]
+            };
+            let how = Swath {
+                life: l.life.at(row, 0.0, 0.0).clamp(1e-3, KEPT_SECS),
+                half: l.half.at(row, t, own),
+                from: l.from,
+            };
+            mesh.swath(swung, &how, eye, [ink(0), ink(1)]);
+        }
     }
 
     /// One beat drawn: its layers in order, for the row's numbers, at the beat's time `t`
@@ -779,6 +849,8 @@ impl Book {
                     let inks = [ink(0, whole), ink(1, whole)];
                     mesh.emblem(l.picture, at, value(&l.r), eye, inks, l.flashes(t));
                 }
+                // (`swaths`: through the frames before this one.)
+                Shape::Swath => {}
             }
         }
     }
@@ -1507,8 +1579,12 @@ pub(crate) mod tests {
         ];
         let (book, look) = book_of("cast", None, &[head, palm, floor]);
         assert!(book.posed(look));
-        assert_eq!(book.points().len(), 3, "the palms and the table's point");
-        assert_eq!(book.points()[2], (false, Vec3::new(22.9, -7.9, 0.0)));
+        assert_eq!(
+            book.points().len(),
+            4,
+            "the palms, the tip, the table's point"
+        );
+        assert_eq!(book.points()[3], (false, Vec3::new(22.9, -7.9, 0.0)));
         let middles = |v: &[FxVertex]| -> Vec<Vec3> { v.chunks(12).map(|g| at(&g[0])).collect() };
         // When the frame hands the body over: what stands on the body alone.
         let unposed = drawn(&book, look, 0.0, 0.4, Pass::Unposed);
@@ -1517,10 +1593,11 @@ pub(crate) mod tests {
         let points = [
             Vec3::new(1.0, 2.0, 3.0),
             Vec3::new(4.0, 5.0, 6.0),
+            Vec3::ZERO,
             Vec3::new(7.0, 8.0, 9.0),
         ];
         let posed = drawn(&book, look, 0.0, 0.4, Pass::Posed(Some(&points)));
-        assert_eq!(middles(&posed), [points[2], points[0]]);
+        assert_eq!(middles(&posed), [points[3], points[0]]);
         // No pose: at rest in the body's frame (it faces +Y: forward +Y, left -X).
         let rest = drawn(&book, look, 0.0, 0.4, Pass::Posed(None));
         let feet = place().feet;
@@ -1558,7 +1635,7 @@ pub(crate) mod tests {
         fx.end();
         assert!(mesh.verts.is_empty() && fx.posing() == [4]);
         fx.posed(4, Some(&points), EYE, &mut mesh);
-        assert_eq!(middles(&mesh.verts), [points[2]]);
+        assert_eq!(middles(&mesh.verts), [points[3]]);
         // A moment (its strike) is made on the pose of its frame, and stays there.
         fx.begin(DT);
         fx.acting(4, of, 0.0);
@@ -1570,12 +1647,12 @@ pub(crate) mod tests {
         fx.end();
         let mut made = FxMesh::default();
         fx.posed(4, Some(&points), EYE, &mut made);
-        assert_eq!(middles(&made.verts), [points[2]]);
+        assert_eq!(middles(&made.verts), [points[3]]);
         fx.begin(DT);
-        let elsewhere = [Vec3::ZERO; 3];
+        let elsewhere = [Vec3::ZERO; 4];
         let mut later = FxMesh::default();
         assert_eq!(fx.posing(), [4]);
         fx.posed(4, Some(&elsewhere), EYE, &mut later);
-        assert_eq!(middles(&later.verts), [points[2]], "where it was made");
+        assert_eq!(middles(&later.verts), [points[3]], "where it was made");
     }
 }

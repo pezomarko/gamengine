@@ -870,10 +870,13 @@ requires_los = false
 exclude_actor = false
 
 # Entangle: vines out of the ground where the shaman aims. One pulse: grass damage and
-# Root for 1.5 s on everyone caught (the shaman is not).
+# Root for 2.5 s on everyone caught (the shaman is not). Damage 2 -> 10 (2026-12-28): the base
+# hit of the heaviest weapon that carries it (hammer 9, warhammer 10, mace 6), since it costs
+# focus and has a cooldown.
 [[ability]]
 key = "entangle"
 name = "Entangle"
+fx = "entangle"
 slot = "active"
 spell_of = ["hammer", "warhammer", "mace"]
 aspect = "grass"
@@ -886,7 +889,7 @@ at_ms = 300
 [ability.step.area_effect]
 shape = { cylinder = { radius = 112, height = 96 } }
 origin = { aim = 500 }
-damage = { amount = 2, type = "grass", knockback = 0, stagger = 10 }
+damage = { amount = 10, type = "grass", knockback = 0, stagger = 10 }
 effects = [ { status = "root", duration_ms = 2500, magnitude = 0, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 8
@@ -1642,21 +1645,29 @@ apply_status = { status = "fortify", duration_ms = 12000, magnitude = 0.35, targ
 [[ability.step]]
 apply_status = { status = "regen", duration_ms = 12000, magnitude = 1, target = "actor" }
 
+# Earthshaker, the hammers' signature: a leap, the weapon round over the head, and the ground
+# struck. Since 2026-12-28 it lands at 550 ms (was 300: the longest wind-up of the hammers', it
+# is seen coming) and is held 600; its middle is 44 units ahead, where the head comes down (was
+# the feet), its radius the same 200: it still reaches 156 behind the body. Damage 6 -> 10, the
+# base hit of the heaviest weapon that carries it (hammer 9, warhammer 10, mace 6). The leap is
+# the picture's alone: the zone's body stays where it stands.
 [[ability]]
 key = "earthshaker"
 name = "Earthshaker"
+fx = "earthshaker"
 slot = "active"
 essence_of = ["hammer", "warhammer", "mace"]
 cooldown_ms = 35000
 stamina_share = 600
 move_scale = 0.3
 interrupt = "on_stagger"
+recovery_ms = 600
 [[ability.step]]
-at_ms = 300
+at_ms = 550
 [ability.step.area_effect]
 shape = { cylinder = { radius = 200, height = 96 } }
-origin = "self_feet"
-damage = { amount = 6, type = "blunt", knockback = 150, stagger = 0 }
+origin = { ahead = 44 }
+damage = { amount = 10, type = "blunt", knockback = 150, stagger = 0 }
 effects = [
   { status = "knockdown", duration_ms = 1500, magnitude = 1, target = "area" },
   { status = "slow", duration_ms = 10000, magnitude = 0.3, target = "area" },

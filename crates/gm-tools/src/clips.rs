@@ -53,7 +53,8 @@ struct AnimsToml {
     holds: BTreeMap<String, Vec<String>>,
 }
 
-/// A `[[clip]]` row. `source`, `cut`, `mirror`, `turn`, `point`, `pose`, `left_hand` and `flip` are the
+/// A `[[clip]]` row. `source`, `cut`, `mirror`, `turn`, `point`, `pose`, `through`,
+/// `left_hand` and `flip` are the
 /// pipeline's (`scripts/art/clips.py`): where the motion is taken from and what is
 /// changed in it; the build reads the file the pipeline wrote.
 #[derive(Debug, Deserialize)]
@@ -72,6 +73,8 @@ struct ClipToml {
     point: Option<toml::Value>,
     #[allow(dead_code)]
     pose: Option<toml::Value>,
+    #[allow(dead_code)]
+    through: Option<toml::Value>,
     #[allow(dead_code)]
     left_hand: Option<toml::Value>,
     #[allow(dead_code)]
@@ -670,6 +673,8 @@ mod tests {
                 "draw_high",
                 "whirl",
                 "ground_slam",
+                "leap_smash",
+                "leap_smash_one",
                 "arms_folded",
                 "talk",
                 "akimbo",
@@ -760,6 +765,9 @@ mod tests {
             (Some("warhammer"), "slam", "smash"),
             (Some("hammer"), "slam", "ground_slam"),
             (Some("mace"), "slam", "ground_slam"),
+            (Some("warhammer"), "earthshaker", "leap_smash"),
+            (Some("hammer"), "earthshaker", "leap_smash_one"),
+            (Some("mace"), "earthshaker", "leap_smash_one"),
             (Some("bow"), "arrow_rain", "draw_high"),
             (Some("scythe"), "whirlwind", "whirl"),
             (Some("greatsword"), "whirlwind", "whirl"),
@@ -961,7 +969,8 @@ mod tests {
         let (set, _, _) = official();
         // The clips a body leaves the floor in, or goes down in: the rest keep a foot on it.
         // (The knockdown's `fall` throws the body up and back before it lands; Break Armor's
-        // turn, `round_cut`, hops: 4.8 u on the striker, 8.6 on the colossus.)
+        // turn, `round_cut`, hops: 4.8 u on the striker, 8.6 on the colossus; Earthshaker's two
+        // are a leap.)
         let off_the_floor = [
             "walk",
             "jog",
@@ -972,6 +981,8 @@ mod tests {
             "punch",
             "fall",
             "round_cut",
+            "leap_smash",
+            "leap_smash_one",
         ];
         for frame in rig::FRAMES {
             let hips = rig::rest_pivots(frame)[bone::HIPS].z;

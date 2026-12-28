@@ -2000,6 +2000,7 @@ mod tests {
         assert_eq!((range("bellow"), range("briar_burst")), (0.0, 0.0));
         // (A round before the body: to its far edge.)
         assert_eq!(range("slam"), 44.0 + 56.0);
+        assert_eq!(range("earthshaker"), 44.0 + 200.0);
 
         // (A range the row names stands.)
         let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
@@ -2052,7 +2053,10 @@ mod tests {
             "static",
             "arrow_rain",
         ];
-        assert_eq!(held, seconds);
+        // (The hammers' signature is held longer than the rest: 600 ms.)
+        let (longer, rest): (Vec<&str>, Vec<&str>) =
+            held.into_iter().partition(|key| *key == "earthshaker");
+        assert_eq!((longer, rest), (vec!["earthshaker"], seconds.to_vec()));
 
         let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
         let row = "\nrecovery_ms = 500\n";

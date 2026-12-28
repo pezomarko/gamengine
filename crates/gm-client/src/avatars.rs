@@ -151,6 +151,8 @@ struct Posed {
     pose: Pose,
     world: Mat4,
     held: [Mat4; 2],
+    /// How far from the grip what the right hand holds reaches, along its haft.
+    reach: f32,
 }
 
 /// A body as the grips are solved on it (LOOK.md 6.3): its own joints, hull and hands.
@@ -700,8 +702,9 @@ impl Avatars {
 
     /// The points of the pose the body `key` is drawn in this frame (LOOK.md 13.14): for each
     /// of `defs` (which hand's prop it is of, and where in the prop's own space; the first
-    /// two are the palms: the `prop_l` and `prop_r` pivots themselves) its place in the
-    /// world. None for a body not drawn this frame, or drawn as a mannequin of segments.
+    /// two are the palms: the `prop_l` and `prop_r` pivots themselves; the third the far end
+    /// of what the right hand holds) its place in the world. None for a body not drawn this
+    /// frame, or drawn as a mannequin of segments.
     pub fn points(
         &self,
         key: u32,
@@ -718,6 +721,7 @@ impl Avatars {
         let points = defs.iter().enumerate().map(|(i, (of_left, at))| match i {
             0 => palm(rig::bone::PROP_L).transform_point3(Vec3::ZERO),
             1 => palm(rig::bone::PROP_R).transform_point3(Vec3::ZERO),
+            crate::fx::recipes::TIP => right.transform_point3(Vec3::X * posed.reach),
             _ if *of_left => left.transform_point3(*at),
             _ => right.transform_point3(*at),
         });
@@ -1141,6 +1145,7 @@ impl Avatars {
             pose,
             world,
             held: held.unwrap_or_default(),
+            reach: grips[0].as_ref().map_or(0.0, |g| g.outline.hi),
         });
         self.shadows.push((feet, size));
         // The ground its cloth lies on (LOOK.md 13.15), as the world has it.

@@ -1993,7 +1993,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(2, Grass, 0.0, 10)),
+                        damage: Some(packet(10, Grass, 0.0, 10)),
                         effects: vec![status(
                             Status::Root,
                             2500,
@@ -3375,17 +3375,17 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.3,
                 Interrupt::OnStagger,
                 vec![(
-                    300,
+                    550,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cylinder {
                             radius: 200.0,
                             height: 96.0,
                         },
-                        origin: Origin::SelfFeet,
+                        origin: Origin::Ahead { distance: 44.0 },
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(6, Blunt, 150.0, 0)),
+                        damage: Some(packet(10, Blunt, 150.0, 0)),
                         effects: vec![
                             status(
                                 Status::Knockdown,
@@ -3866,6 +3866,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
         let held = id(&pack, key) as usize;
         pack.abilities[held].ability.recovery = rate.ms_to_ticks(500);
     }
+    let quake = id(&pack, "earthshaker") as usize;
+    pack.abilities[quake].ability.recovery = rate.ms_to_ticks(600);
     // The reach of a target-action (MODES.md 5.3), as the loader derives it: an arc's
     // reach, an area's (`AreaEffect::reach`), 600 for a bolt or its flight when that is less, or what
     // content names.
