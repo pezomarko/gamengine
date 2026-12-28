@@ -449,6 +449,46 @@ fn a_stance_names_the_ability_it_belongs_to_and_only_while_it_is_the_scripts() {
     );
 }
 
+/// LOOK.md 6.9: `script_stances` is what the zone gives, tick by tick, for every ability of the
+/// pack: a dash's own stance over its script's, and nothing of the script a tick after it.
+#[test]
+fn a_script_s_stances_are_the_zone_s() {
+    let pack = test_content::pack(RATE);
+    let mut dashed = 0;
+    for def in &pack.abilities {
+        let (world, mut zone, ids) = arena(&[(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+        let a = ids[0];
+        for _ in 0..5 {
+            tick(&mut zone, &world, &[(a, input(0.0, 0.0, 0))], 0);
+        }
+        let ability = def.ability.clone();
+        if ability.steps.is_empty() {
+            continue;
+        }
+        let stances = crate::sim::script_stances(&ability);
+        let player = zone.player_mut(a).unwrap();
+        let started = player.last_input_tick.wrapping_add(1);
+        player.sheet.kit.abilities[0] = ability;
+        player.mover.script = Some(crate::sim::mover::Script {
+            ability: 0,
+            started,
+            next_step: 0,
+            ends: started.wrapping_add(stances.len() as u32),
+            shot: 0,
+            target: 0,
+        });
+        dashed += usize::from(stances.contains(&anim::DASH));
+        for (at, stance) in stances.iter().enumerate() {
+            tick(&mut zone, &world, &[(a, input(0.0, 0.0, 0))], 0);
+            assert_eq!(zone.player(a).unwrap().anim, *stance, "{}, {at}", def.key);
+        }
+        tick(&mut zone, &world, &[(a, input(0.0, 0.0, 0))], 0);
+        let after = zone.player(a).unwrap().anim;
+        assert!(!anim::acts(after), "{}: {after}", def.key);
+    }
+    assert!(dashed >= 2, "{dashed}");
+}
+
 #[test]
 fn frames_run_exactly_once_and_are_rate_limited() {
     let (world, mut zone, ids) = arena(&[(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);

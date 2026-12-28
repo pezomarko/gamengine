@@ -3488,6 +3488,32 @@ pub fn script_anim(ability: &crate::vocab::Ability, elapsed: Tick) -> u8 {
     anim::CAST
 }
 
+/// The stance the zone gives a body for every tick of an ability's script, when nothing else
+/// comes over it: its own (`script_anim`), but the dash's while a step of it has the body
+/// dash, which goes before it (`compute_anim`). The bench of poses (LOOK.md 6.9) tells by it
+/// what of a movement is ever seen.
+pub fn script_stances(ability: &crate::vocab::Ability) -> Vec<u8> {
+    let dashes = |tick: Tick| {
+        // (The last begun is the one that runs; it is over with its own time.)
+        let begun = ability.steps.iter().filter(|s| s.at <= tick);
+        let mut last = begun.filter_map(|s| match s.verb {
+            Verb::MoveSelf(m) => match m.kind {
+                crate::vocab::MoveKind::Dash { duration, .. }
+                | crate::vocab::MoveKind::Charge { duration, .. } => Some(s.at + duration),
+                _ => None,
+            },
+            _ => None,
+        });
+        last.next_back().is_some_and(|until| tick < until)
+    };
+    (0..crate::build::script_duration(ability))
+        .map(|tick| match dashes(tick) {
+            true => anim::DASH,
+            false => script_anim(ability, tick),
+        })
+        .collect()
+}
+
 /// The ability a stance belongs to (`Player::acting`): the running script's, while the
 /// stance is the script's own.
 fn compute_acting(p: &Player) -> u16 {
