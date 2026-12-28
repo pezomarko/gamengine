@@ -31,6 +31,11 @@ refuses "There is no such clip" import --blow slam "$dir/gone.mp4"
 refuses "has 30 pictures a second" import --blow slam "$dir/slow.mp4"
 refuses "hold the phone upright" import --blow slam "$dir/lying.mp4"
 refuses "no video I can read" import --blow slam "$dir/words.mp4"
+refuses "Until when?" body --from 3 "$dir/slow.mp4"
+refuses "are seconds of the clip" body --to soon "$dir/slow.mp4"
+refuses 'no weapon "spoon"' body --weapon spoon "$dir/slow.mp4"
+refuses "Whose skill is it?" body --skill kick "$dir/slow.mp4"
+refuses "has 30 pictures a second" body --from 1 --to 3 "$dir/slow.mp4"
 refuses "Which take?" ship
 refuses "There is no take in" ship "$dir"
 # The phone, played by a script: silent, then with two clips, of which the newer is slow.
@@ -76,4 +81,4 @@ PATH="$dir/bin:$PATH" refuses "does not answer, or wants a password" tray-instal
 PATH="$dir/bin:$PATH" PC=up refuses "cannot reach $(id -un)@10.0.0.9 over ssh without a password" tray-install x@y
 PATH="$dir/bin:$PATH" PC=up refuses "There is no tray at" tray-remove x@y
 [[ ! -e "$dir/copied" ]] || { echo "something was copied to a PC that cannot call back" && bad=1; }
-((bad == 0)) && echo "the refusals: 20 of 20 in their words"
+((bad == 0)) && echo "the refusals: 25 of 25 in their words"

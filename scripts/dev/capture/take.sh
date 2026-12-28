@@ -7,6 +7,10 @@
 #       With --skill (an ability's key) the take is named WEAPON_SKILL (greataxe_parry).
 #   take.sh keep --weapon KEY --skill KEY [CLIP]
 #       the clip kept as film under that name in clips/, no take: for a skill that has no weapon's path.
+#   take.sh body [--from S --to S] [--weapon KEY --skill KEY] [CLIP]
+#       the body's own movement as a clip of the game (30 frames a second, 21 bones, clip.gmk), into
+#       bodies/: a turn, a kick, a dash, and the pipe where he holds one. --from and --to: seconds of
+#       the clip, half a second of standing still first; without them the movements are searched.
 #   take.sh ship DIR [USER@HOST] [--over]
 #       a take to the pose bench on his PC (default pezo@192.168.1.41): with `play.sh pose-take`
 #       where the tree has it ($GM_PLAY names another tree's play.sh), else as filmed-grips.toml and filmed-anims.toml beside his own tables,
@@ -58,9 +62,10 @@ ready() { # the image and the body model, once
 reader() { # ARG...: read.py's; its own words come through, what its libraries say goes to a log
   local mounts=(-v "$WORK:/work" -v "$HERE:/capture:ro" -v "$CACHE:/model:ro" -v "$GRIPS:/grips.toml:ro")
   [[ -z "${TAKES:-}" ]] || mounts+=(-v "$TAKES:/takes")
+  [[ -z "${ART:-}" ]] || mounts+=(-v "$ART:/art:ro")
   [[ -z "${TAKE:-}" ]] || mounts+=(-v "$TAKE:/take:ro")
   docker run --rm -i --init --network none -u "$(id -u):$(id -g)" "${mounts[@]}" \
-    -e PYTHONDONTWRITEBYTECODE=1 -e MPLCONFIGDIR=/tmp "$IMAGE" \
+    -e PYTHONDONTWRITEBYTECODE=1 -e MPLCONFIGDIR=/tmp -e OPENBLAS_NUM_THREADS=1 "$IMAGE" \
     python /capture/read.py "$@" 2>"$WORK/reader.log" && return
   local code=$?
   [[ $code == 3 || $code == 4 ]] || { echo "The reader broke off:" >&2; tail -n 5 "$WORK/reader.log" >&2; }
@@ -165,6 +170,25 @@ film() { # ARG...: ffmpeg, its decoder on the graphics chip where there is one
   no "The clip could not be read by ffmpeg."
 }
 
+pictures() { # CUT-ARG...: a work folder with the pictures of the clip's movements
+  ready
+  mkdir -p "$TAKES"
+  WORK="$(mktemp -d "${TMPDIR:-/tmp}/gm-take.XXXXXX")"
+  trap done_with_work EXIT
+  ffprobe -v error -select_streams v:0 -show_entries packet=pts_time -of csv=p=0 "$CLIP" >"$WORK/times.txt"
+  film -i "$CLIP" -filter_complex \
+    "split[a][b];[a]scale=180:320:flags=area,format=gray[s];[b]select='not(mod(n,30))',scale=540:960:flags=area,format=yuvj444p[p]" \
+    -map "[s]" -fps_mode passthrough -f rawvideo "$WORK/small.raw" \
+    -map "[p]" -fps_mode passthrough -q:v 2 "$WORK/probe%04d.jpg"
+  reader cut --fps "$FPS" "$@" || exit $?
+  local from long k=0
+  while read -r from long; do
+    film -ss "$from" -i "$CLIP" -t "$long" -vf scale=540:960:flags=area,format=yuvj444p \
+      -fps_mode passthrough -q:v 2 "$WORK/cut$(printf %02d "$k")-%04d.jpg"
+    k=$((k + 1))
+  done <"$WORK/cuts.txt"
+}
+
 import() {
   local blow="" view="" weapon="" skill="" name="" force="" stem began
   CLIP=""
@@ -198,23 +222,8 @@ import() {
     name="$(LC_ALL=C date -d "${DATE%-*}" "+%-d %b") ${DATE:9:2}:${DATE:11:2}"
     if [[ -n "$skill" ]]; then name="${weapon}_$skill, $name"; else name="${blow^}, filmed $name"; fi
   fi
-  ready
   TAKES="$HOME_OF/takes"
-  mkdir -p "$TAKES"
-  WORK="$(mktemp -d "${TMPDIR:-/tmp}/gm-take.XXXXXX")"
-  trap done_with_work EXIT
-  ffprobe -v error -select_streams v:0 -show_entries packet=pts_time -of csv=p=0 "$CLIP" >"$WORK/times.txt"
-  film -i "$CLIP" -filter_complex \
-    "split[a][b];[a]scale=180:320:flags=area,format=gray[s];[b]select='not(mod(n,30))',scale=540:960:flags=area,format=yuvj444p[p]" \
-    -map "[s]" -fps_mode passthrough -f rawvideo "$WORK/small.raw" \
-    -map "[p]" -fps_mode passthrough -q:v 2 "$WORK/probe%04d.jpg"
-  reader cut --fps "$FPS" || exit $?
-  local from long k=0
-  while read -r from long; do
-    film -ss "$from" -i "$CLIP" -t "$long" -vf scale=540:960:flags=area,format=yuvj444p \
-      -fps_mode passthrough -q:v 2 "$WORK/cut$(printf %02d "$k")-%04d.jpg"
-    k=$((k + 1))
-  done <"$WORK/cuts.txt"
+  pictures
   local args=(--fps "$FPS" --blow "$blow" --name "$name" --date "$DATE" --clip "$stem" --takes-name "$TAKES")
   [[ -z "$view" ]] || args+=(--view "$view")
   [[ -z "$weapon" ]] || args+=(--weapon "$weapon")
@@ -222,6 +231,44 @@ import() {
   [[ -z "$force" ]] || args+=(--force)
   reader fit "${args[@]}" || exit $?
   awk -v ns="$(($(date +%s%N) - began))" -v me="$HERE/take.sh" 'BEGIN { printf "Done in %.0f seconds. To his PC: %s ship TAKE\n", ns / 1e9, me }'
+}
+
+body() {
+  local from="" to="" weapon="" skill="" name stem began
+  CLIP=""
+  while (($#)); do
+    case "$1" in
+      --from | --to | --weapon | --skill)
+        (($# > 1)) || no "$1 needs a word after it."
+        printf -v "${1#--}" %s "$2"
+        shift 2
+        ;;
+      -*) no "I do not know $1. take.sh body [--from S --to S] [--weapon KEY --skill KEY] [CLIP]" ;;
+      *) [[ -z "$CLIP" ]] || no "One clip at a time: $CLIP, and $1?" && CLIP="$1" && shift ;;
+    esac
+  done
+  began="$(date +%s%N)"
+  local s
+  for s in "$from" "$to"; do
+    [[ -z "$s" || "$s" =~ ^[0-9]+([.][0-9]+)?$ ]] || no "--from and --to are seconds of the clip (12.5), not \"$s\"."
+  done
+  [[ -z "$from" || -n "$to" ]] || no "Until when? --from needs --to beside it."
+  [[ -z "$weapon" ]] || known_weapon "$weapon"
+  [[ -z "$skill" ]] || known_skill "$skill" "$weapon"
+  if [[ -z "$CLIP" ]]; then newest_clip; fi
+  [[ -f "$CLIP" ]] || no "There is no such clip: $CLIP"
+  look_at
+  stem="${CLIP##*/}"
+  shot_at "$CLIP"
+  name=body
+  [[ -z "$weapon" ]] || name="$weapon${skill:+_$skill}"
+  TAKES="$HOME_OF/bodies"
+  ART="$REPO/scripts/art"
+  local span=(--steps --early 0.4) # he is measured while he stands still before it
+  [[ -z "$to" ]] || span+=(--from "${from:-0}" --to "$to")
+  pictures "${span[@]}"
+  reader body --fps "$FPS" --name "$name" --date "$DATE" --clip "$stem" --takes-name "$TAKES" || exit $?
+  awk -v ns="$(($(date +%s%N) - began))" 'BEGIN { printf "Done in %.0f seconds.\n", ns / 1e9 }'
 }
 
 ship() {
@@ -311,14 +358,15 @@ tray_remove() {
 run_tests() {
   ready
   docker run --rm --network none -u "$(id -u):$(id -g)" -v "$HERE:/capture:ro" -v "$GRIPS:/grips.toml:ro" \
-    -v "$REPO/assets/content:/content:ro" -v "$REPO/assets/words:/words:ro" -v "$HERE/take.sh:/take.sh:ro" -e PYTHONDONTWRITEBYTECODE=1 -e MPLCONFIGDIR=/tmp \
-    -w /capture "$IMAGE" python -m unittest discover -s tests
+    -v "$REPO/assets/content:/content:ro" -v "$REPO/assets/words:/words:ro" -v "$HERE/take.sh:/take.sh:ro" -e PYTHONDONTWRITEBYTECODE=1 -e MPLCONFIGDIR=/tmp -e OPENBLAS_NUM_THREADS=1 \
+    -v "$REPO/scripts/art:/art:ro" -w /capture "$IMAGE" python -m unittest discover -s tests
   "$HERE/tests/words.sh"
 }
 
 case "${1:-}" in
   import) shift && import "$@" ;;
   keep) shift && keep "$@" ;;
+  body) shift && body "$@" ;;
   ship) shift && ship "$@" ;;
   tray-install) shift && tray_install "$@" ;;
   tray-remove) shift && tray_remove "$@" ;;

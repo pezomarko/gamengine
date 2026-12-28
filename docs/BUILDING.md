@@ -1990,6 +1990,7 @@ scripts/dev/capture/take.sh import --blow sweep --view front CLIP.mp4
 scripts/dev/capture/take.sh ship TAKE [USER@HOST]                      # to the bench on his PC
 scripts/dev/capture/take.sh tray-install [USER@HOST]                   # the same from an icon there
 scripts/dev/capture/take.sh tray-remove [USER@HOST]
+scripts/dev/capture/take.sh body --from 12 --to 15.4 CLIP.mp4          # the body's own movement
 scripts/dev/capture/take.sh test                                       # no phone, no footage
 ```
 
@@ -2024,6 +2025,22 @@ scripts/dev/capture/take.sh test                                       # no phon
 - **A skill without a weapon's path** in `anims.toml` (a kick, a parry, the sword's cuts) is *film
   only*: `take.sh keep --weapon KEY --skill KEY` puts the clip under that name into `clips/`, and no
   take is made.
+- **The body's own movement** (`take.sh body`, 2026-12-28): a clip of the game (`clip.gmk`, the format of
+  MODELS.md 9.1 through `scripts/art/clips.py`'s own writer, 30 frames a second), with `body.toml` (its
+  numbers) and `body.npz` (the points in space), in `$GM_CAPTURE_DIR/bodies/`. `--from` and `--to` are
+  seconds of the clip, with half a second of standing still first; without them the movements are
+  searched. Nothing plays it yet but a copy of the content that names it in `anims.toml`.
+  - `solid.py` solves all pictures of the movement at once for one body: one length a bone, the points
+    on their lines of sight as far as they were seen, standing heels and toes at rest on the floor, and
+    a smoothing that looks both ways in time (no lag). `haft.py` finds which way the pipe points.
+    `bones.py` turns that into rotations, keeps standing feet in their place, and brings a blade before
+    a trunk that is thicker than his.
+  - **Not known from the points, and left as the T-pose has it**: the clavicles, the toes, the fingers.
+    A forearm takes half of its hand's turn. The holding hand is turned by the pipe; the other by the
+    model's knuckles, roughly.
+  - **Taken for granted**: he stands upright while he stands still (this gives how far the phone looks
+    down), a leap was never tried, an arm that crosses the trunk crosses before it.
+  - **From the front is better than from the side**: beside the wall the far arm and leg are guessed.
 
 ## Development helper: independent reviews
 

@@ -351,6 +351,13 @@ def packed(frames):
     return out
 
 
+def written(frames, fps, stride=0.0):
+    """A clip's file: its head and the packed frames (`Clip::from_source` of gm-model reads it)."""
+    blob = b'GMKC' + struct.pack('<BBHf', 1, fps, len(frames), stride) + b''.join(frames)
+    assert len(blob) == 12 + len(frames) * FRAME_BYTES
+    return blob
+
+
 def main():
     table = tomllib.load(open(os.path.join(ROOT, 'assets/content/anims.toml'), 'rb'))
     want = set(sys.argv[1:])
@@ -403,8 +410,7 @@ def main():
         frames = packed(changed(frames, c, fps))
         if len(frames) > MOST_FRAMES:
             sys.exit(f'clips: {c["key"]}: {len(frames)} frames; a clip has at most {MOST_FRAMES}')
-        blob = b'GMKC' + struct.pack('<BBHf', 1, fps, len(frames), stride) + b''.join(frames)
-        assert len(blob) == 12 + len(frames) * FRAME_BYTES
+        blob = written(frames, fps, stride)
         path = os.path.join(ROOT, 'assets/content/anims', c['key'] + '.gmk')
         open(path, 'wb').write(blob)
         peak = max(range(len(speeds)), key=lambda i: speeds[i])
@@ -415,4 +421,5 @@ def main():
     print('CLIPS-DONE')
 
 
-main()
+if __name__ == '__main__':
+    main()

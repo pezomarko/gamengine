@@ -76,9 +76,10 @@ def walked_off(man, was, tall):
     return np.hypot(*(feet.mean(0) - was[list(body.ANKLES), :2].mean(0))) > 0.5 * _torso(was)
 
 
-def movements(share, men, at, fps, tall):
+def movements(share, men, at, fps, tall, steps=False):
     """[(first, last, ended still)] in frames, with the margins. `men`: the bodies in the few
-    pictures (k, 33, 6); `at`: their frames; `tall`: those pictures' height."""
+    pictures (k, 33, 6); `at`: their frames; `tall`: those pictures' height. `steps`: a movement
+    may end in another place and pose than it began in, wherever he is still next."""
     still = share < STILL
     man_at = lambda f: men[int(np.abs(at - f).argmin())]
     stands = [r for r in runs(still, STANDS * fps) if whole(man_at((r[0] + r[1]) / 2), tall)]
@@ -94,12 +95,12 @@ def movements(share, men, at, fps, tall):
         was = man_at(max(first, begin - 0.2 * fps))
         end, rested = min(len(share) - 1, int(begin + LONGEST * fps)), False
         for a, b in runs(still, RESTS * fps):
-            if a > begin + 0.3 * fps and a < end and as_before(man_at((a + b) / 2), was, tall):
+            if a > begin + 0.3 * fps and a < end and (steps or as_before(man_at((a + b) / 2), was, tall)):
                 end, rested = a, True
                 break
         for f, man, then in zip(at, men, men[1:]):  # (twice running: one reading may be wrong)
             gone = walked_off(man, was, tall) and walked_off(then, was, tall)
-            if begin + 0.5 * fps < f < end and gone:
+            if begin + 0.5 * fps < f < end and gone and not steps:
                 end, rested = int(f), False
                 break
         if share[begin:end].max() < BLOW:

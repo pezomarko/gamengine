@@ -1,6 +1,7 @@
 """What take.sh runs in the image: `cut` finds the movements of a clip, `fit` makes a take of each,
-`tables` puts a take's row into a copy of the pose bench's tables. Words for the man who filmed go
-to the screen in lines that take.sh passes on; a refusal ends with the code 3.
+`body` a clip of the game of each (the body's own movement), `tables` puts a take's row into a copy
+of the pose bench's tables. Words for the man who filmed go to the screen in lines that take.sh
+passes on; a refusal ends with the code 3.
 """
 import argparse
 import glob
@@ -38,7 +39,14 @@ def do_cut(a):
     n = min(len(small), len(times))
     men = body.find(files)
     at = np.arange(len(files)) * PROBES
-    found = cut.movements(cut.motion(small[:n], a.fps), men, at, a.fps, TALL)
+    if a.to is not None:  # (told where: nothing is searched)
+        b, e = (int(np.searchsorted(times[:n], t - 0.5 / a.fps)) for t in (a.from_ or 0, a.to))
+        if e - b < a.fps / 2 or b >= n - 1:
+            raise cut.Refused(f"The clip is {times[n - 1]:.1f} s long: there is no movement from {a.from_ or 0:g} to {a.to:g} s in it.")
+        found = [(b, min(e, n - 1), True)]
+    else:
+        found = cut.movements(cut.motion(small[:n], a.fps), men, at, a.fps, TALL, a.steps)
+        found = [(max(0, b - round(a.early * a.fps)), e, still) for b, e, still in found]
     pictures = [cv2.imread(f) for f in files]
     room = cut.empty_room(pictures, men)
     empty = room is not None
@@ -209,6 +217,22 @@ def do_fit(a):
         sys.exit(3)
 
 
+def do_body(a):
+    """The body's own movement: every movement of the clip a clip of the game."""
+    import filmed
+
+    clip = json.loads(Path(a.work, "clip.json").read_text())
+    made = 0
+    for k, start in enumerate(clip["from"]):
+        try:
+            filmed.one(a, k, start, _free(f"{a.takes}/{a.name}-{a.date}" + (f"-{k + 1}" if k else "")))
+            made += 1
+        except cut.Refused as no:
+            print(f"The movement from {start:.1f} s is no clip: {no}")
+    if not made:
+        sys.exit(3)
+
+
 def do_tables(a):
     """The shipped tables with the take's keys in the blow's place, as filmed-*.toml."""
     take = Path(a.take, "take.toml").read_text()
@@ -219,7 +243,7 @@ def do_tables(a):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("do", choices=("cut", "fit", "tables", "sum"))
+    p.add_argument("do", choices=("cut", "fit", "body", "tables", "sum"))
     p.add_argument("--work", default="/work")
     p.add_argument("--takes", default="/takes")
     p.add_argument("--takes-name", default="/takes")
@@ -232,13 +256,17 @@ def main():
     p.add_argument("--name")
     p.add_argument("--date")
     p.add_argument("--clip", default="a clip")
+    p.add_argument("--from", type=float, dest="from_")
+    p.add_argument("--to", type=float)
+    p.add_argument("--steps", action="store_true")
+    p.add_argument("--early", type=float, default=0)  # seconds more of him before a movement
     p.add_argument("--force", action="store_true")
     p.add_argument("--take", default="/take")
     a = p.parse_args()
     try:
         if a.do == "sum":  # is a filmed table still as it was made? (the bench saves into it)
             sys.exit(0 if table.untouched(sys.stdin.read()) else 4)
-        {"cut": do_cut, "fit": do_fit, "tables": do_tables}[a.do](a)
+        {"cut": do_cut, "fit": do_fit, "body": do_body, "tables": do_tables}[a.do](a)
     except cut.Refused as no:
         print(f"Not imported. {no}")
         sys.exit(3)
