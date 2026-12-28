@@ -10,18 +10,22 @@
 mod angles;
 mod bodies;
 mod chooser;
+mod copy;
 mod desk;
 mod keys;
 mod moves;
 mod own;
+mod pair;
 mod panel;
 mod plays;
 mod strip;
 mod table;
 #[cfg(test)]
 mod tests;
-mod through;
 mod toml;
+#[cfg(test)]
+mod truth;
+mod verdict;
 mod view;
 mod window;
 mod write;
@@ -75,6 +79,9 @@ fn check(opts: &Options) -> Result<(), Error> {
     for wrong in desk::lay(&mut set, &table, &table.rows, &abilities) {
         println!("pose bench: not shown: {wrong}");
     }
+    // (And what the build counts by: without it the bench cannot say what the build says.)
+    let built = assets.join(crate::content::DIR);
+    verdict::world_of(&content, &built).map_err(|e| format!("the build's count: {e}"))?;
     let (holds, blows) = (table.rows.holds.len(), table.rows.blows.len());
     println!("pose bench: ready, {holds} holds and {blows} movements");
     Ok(())

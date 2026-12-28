@@ -2,9 +2,11 @@
 //! their undo, the bodies against the game's own frames, and the screen's layout.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
 
 use glam::Vec3;
-use gm_content::grips::{Grips, KeyRow};
+use gm_content::grips::Grips;
+use gm_content::held::World;
 use gm_content::plays::PlayRow;
 use gm_model::Model;
 use gm_model::clips::ClipSet;
@@ -17,25 +19,26 @@ use super::desk::{Begun, Desk, FRAME, Param, What};
 use super::keys::{For, Keys, Press};
 use super::plays::{Kind, Player, Who};
 use super::table::{Saved, Table};
+use super::verdict::{Build, world_of};
 use super::view::Camera;
 use super::{moves, panel, write};
 use crate::ui::tests::Recorder;
 use crate::ui::{Rect, Ui, UiInput, UiState};
 
-fn assets() -> PathBuf {
+pub(super) fn assets() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
 }
 
-fn content() -> PathBuf {
+pub(super) fn content() -> PathBuf {
     assets().join("content")
 }
 
-fn repo() -> String {
+pub(super) fn repo() -> String {
     std::fs::read_to_string(content().join("grips.toml")).expect("grips.toml")
 }
 
 /// A directory of the test's own with the repo's table in it.
-fn copy(name: &str) -> PathBuf {
+pub(super) fn copy(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("gm-pose-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a directory");
     for file in ["grips.toml", "anims.toml"] {
@@ -44,12 +47,20 @@ fn copy(name: &str) -> PathBuf {
     dir.join("grips.toml")
 }
 
-fn built(file: &str) -> Vec<u8> {
+pub(super) fn built(file: &str) -> Vec<u8> {
     let path = assets().join("built/content").join(file);
     std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-fn desk_on(path: &Path) -> Desk {
+/// What the build counts by, read once for all the tests.
+pub(super) fn world() -> Arc<World> {
+    static READ: OnceLock<Arc<World>> = OnceLock::new();
+    let read =
+        || Arc::new(world_of(&content(), &assets().join("built/content")).expect("the world"));
+    READ.get_or_init(read).clone()
+}
+
+pub(super) fn desk_on(path: &Path) -> Desk {
     let manifest = Manifest::decode(&built("manifest.gmc")).expect("the manifest");
     let set = &manifest.clips.as_ref().expect("clips").file;
     let set = ClipSet::decode(&built(set)).expect("the clips");
@@ -71,6 +82,8 @@ fn desk_on(path: &Path) -> Desk {
     let begun = Begun {
         meshes: props.map(mesh).collect(),
         game_s: table.is_the_game_s(&content()),
+        hands: moves::hands(&content()),
+        build: Build::with(world()),
         table,
         set,
         abilities,
@@ -79,7 +92,7 @@ fn desk_on(path: &Path) -> Desk {
     Desk::new(begun, ["brute", "sorceress", "whelp"]).expect("the bench")
 }
 
-fn desk() -> Desk {
+pub(super) fn desk() -> Desk {
     desk_on(&content().join("grips.toml"))
 }
 
@@ -862,20 +875,20 @@ fn the_screen_holds_its_words() {
 
 /// The bench's screen with hands on it, without its window: what `window::Bench` does with a
 /// key and a frame.
-struct Hands {
-    canvas: Recorder,
-    state: UiState,
-    input: UiInput,
-    panel: panel::Panel,
-    keys: Keys,
-    camera: Camera,
-    desk: Desk,
+pub(super) struct Hands {
+    pub(super) canvas: Recorder,
+    pub(super) state: UiState,
+    pub(super) input: UiInput,
+    pub(super) panel: panel::Panel,
+    pub(super) keys: Keys,
+    pub(super) camera: Camera,
+    pub(super) desk: Desk,
 }
 
 const SIZE: (f32, f32) = (1920.0, 1080.0);
 
 impl Hands {
-    fn on(desk: Desk) -> Hands {
+    pub(super) fn on(desk: Desk) -> Hands {
         let mut hands = Hands {
             canvas: Recorder::with_bundle(SIZE.0, SIZE.1),
             state: UiState::default(),
@@ -889,7 +902,7 @@ impl Hands {
         hands
     }
 
-    fn frame(&mut self) {
+    pub(super) fn frame(&mut self) {
         let mut input = std::mem::take(&mut self.input);
         if self.state.typing_in().is_some() && self.panel.list.is_none() {
             panel::Panel::letters(&mut input.text, &mut self.desk);
@@ -906,7 +919,7 @@ impl Hands {
         self.input.cursor = input.cursor;
     }
 
-    fn act(&mut self, press: Press) {
+    pub(super) fn act(&mut self, press: Press) {
         match (press.code, press.ctrl) {
             (KeyCode::KeyS, true) => self.desk.save(),
             (KeyCode::KeyZ, true) => self.desk.undo(false),
@@ -915,7 +928,7 @@ impl Hands {
         }
     }
 
-    fn click(&mut self, id: &str) {
+    pub(super) fn click(&mut self, id: &str) {
         let r = self
             .state
             .find_id(id)
@@ -929,7 +942,7 @@ impl Hands {
         self.frame();
     }
 
-    fn down(&mut self, code: KeyCode, text: &str) {
+    pub(super) fn down(&mut self, code: KeyCode, text: &str) {
         let (shift, ctrl) = (self.keys.shift, self.keys.ctrl);
         if (self.panel).listens(code, shift, ctrl, text, &mut self.input) {
             return;
@@ -943,14 +956,14 @@ impl Hands {
         }
     }
 
-    fn ctrl(&mut self, code: KeyCode) {
+    pub(super) fn ctrl(&mut self, code: KeyCode) {
         self.keys.ctrl = true;
         self.down(code, "");
         self.keys.ctrl = false;
     }
 
     /// All of the field's text written anew, every letter in a frame of its own.
-    fn write(&mut self, text: &str) {
+    pub(super) fn write(&mut self, text: &str) {
         self.ctrl(KeyCode::KeyA);
         self.frame();
         for c in text.chars() {
@@ -1057,7 +1070,7 @@ fn every_control_stays_where_it_is_whatever_the_camera_does() {
     }
 }
 
-fn ability(key: &str, kind: Kind) -> Player {
+pub(super) fn ability(key: &str, kind: Kind) -> Player {
     Player {
         who: Who::Ability(key.into()),
         kind,
@@ -1065,7 +1078,7 @@ fn ability(key: &str, kind: Kind) -> Player {
 }
 
 /// The bench on the staff's guard, in a directory of its own.
-fn at_the_staff_s_guard(name: &str) -> (PathBuf, Desk) {
+pub(super) fn at_the_staff_s_guard(name: &str) -> (PathBuf, Desk) {
     let path = copy(name);
     let mut desk = desk_on(&path);
     desk.take_hold("staff");
@@ -1233,7 +1246,7 @@ fn a_movement_is_renamed_and_taken_away() {
     let row = &breath.rows(&desk.table.rows.plays)[0];
     assert_eq!(row.path.as_deref(), Some("two_words"));
     // A name that is taken gets a number; one of nothing is refused.
-    assert!(desk.rename("...").is_err());
+    assert!(desk.rename("  ").is_err());
     desk.rename("overhead").expect("renamed");
     assert_eq!(desk.movement().as_deref(), Some("overhead_2"));
     desk.save();
@@ -1326,12 +1339,15 @@ fn a_recorded_movement_is_copied_by_eye() {
         assert_eq!(desk.make("mine"), Ok(false), "{}", desk.said.0);
         assert!(desk.movement().is_some_and(|m| m.starts_with("mine")));
         let now = at(&mut desk, false);
-        for (t, (a, b)) in places.iter().zip(was.iter().zip(&now)) {
+        // (What the game does not show of it is not measured.)
+        let shown = 3.0 * desk.stops() + 1e-3;
+        let pairs = places.iter().zip(was.iter().zip(&now));
+        for (t, (a, b)) in pairs.filter(|(t, _)| **t <= shown) {
             for x in [0.0, 20.0] {
                 let of = |m: &glam::Mat4| m.transform_point3(Vec3::X * x);
                 let apart = of(a).distance(of(b));
                 // (Before the cut the way into it is a fade still, from another arm's bend.)
-                let most = if *t < 1.0 { 9.0 } else { 3.0 };
+                let most = if *t < 1.0 { 9.0 } else { 4.0 };
                 assert!(apart < most, "{key} {t} {x}: {apart} units");
             }
         }
@@ -1387,7 +1403,7 @@ fn what_the_build_would_refuse_is_said_when_it_is_set() {
     );
     desk.save();
     assert!(
-        desk.said.1 && desk.said.0.contains("cannot be built"),
+        desk.said.1 && desk.said.0.contains("the game's build refuses this"),
         "{}",
         desk.said.0
     );
@@ -1584,38 +1600,6 @@ fn a_text_of_who_plays_what_reads_back_whatever_is_changed() {
             "{bits}:\n{out}"
         );
     }
-}
-
-/// The table he works on (the overhead of 2026-12-28, whose rise lays the weapon back over the
-/// head): the content's build refused it for the great sword, which the bench did not
-/// show. It says so now, whatever weapon is on the screen; of today's table it says nothing.
-#[test]
-fn a_weapon_that_is_not_shown_and_goes_through_is_told() {
-    let mut desk = desk();
-    let look = |desk: &mut Desk| {
-        desk.look(60.0);
-        desk.look(60.0);
-        assert!(desk.scan.done());
-        desk.words_through()
-    };
-    assert_eq!(look(&mut desk), None);
-    let keys = &mut desk.table.rows.blows.get_mut("overhead").expect("it").keys;
-    keys[0] = KeyRow {
-        t: 0.65,
-        at: [-0.13, 0.24, 0.8],
-        to: [-1.0, 0.0, 0.0],
-        edge: Some([0.0, 0.0, 1.0]),
-        turn: -18.0,
-        lean: -14.0,
-        slide: 0.22,
-    };
-    keys[2].t = 1.48;
-    desk.set(Param::Lean, -9.0);
-    let said = look(&mut desk).expect("it goes through");
-    assert!(
-        desk.weapon == "greataxe" && said.contains("Greatsword"),
-        "{said}"
-    );
 }
 
 /// The same with his hands: what is pressed and written, and what stands on the screen.

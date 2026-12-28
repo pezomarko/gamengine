@@ -19,6 +19,7 @@ use super::desk::{Begun, Desk};
 use super::keys::{For, Keys, Press};
 use super::panel::{self, Panel};
 use super::table::Table;
+use super::verdict::Build;
 use super::view::{Camera, View};
 use super::{NAME, NO_CLIPS, moves};
 use crate::characters::{CharacterDraw, Veil};
@@ -178,9 +179,8 @@ impl Bench {
         let bodies = bodies(&mut self.content, &gpu, &mut renderer, &self.opts)?;
         let set = self.content.take_clips();
         let set = set.ok_or(NO_CLIPS)?;
-        let content = crate::install_root()
-            .join(&self.opts.assets)
-            .join("content");
+        let assets = crate::install_root().join(&self.opts.assets);
+        let content = assets.join("content");
         let table = Table::open(&self.grips, self.opts.pose.anims.as_deref(), &content)?;
         // (Their meshes too: a hand is held against its weapon's own.)
         let mut meshes = BTreeMap::new();
@@ -197,6 +197,8 @@ impl Bench {
             abilities: moves::read(&content)?,
             bodies,
             meshes,
+            hands: moves::hands(&content),
+            build: Build::of(&content, &assets.join(crate::content::DIR)),
         };
         let desk = Desk::new(begun, FIRST)?;
         Ok(Drawing {
@@ -540,8 +542,8 @@ impl Bench {
         }
         d.desk.tick(dt);
         // The panel first: what it changes is in this very picture.
-        self.free = panel::free_of(size, f32::from(scale));
-        let row = panel::row_of(self.free, f32::from(scale));
+        let free = panel::free_of(size, f32::from(scale));
+        self.free = panel::picture_of(free, f32::from(scale));
         d.renderer.hud.begin((d.config.width, d.config.height));
         self.input.time = self.began.elapsed().as_secs_f32();
         if self.free.contains(self.input.cursor) && self.panel.list.is_none() {
@@ -579,7 +581,8 @@ impl Bench {
         let took = solving.elapsed().as_secs_f32() * 1000.0;
         self.solved = (self.solved.0 + took, self.solved.1.max(took));
         d.desk.look(LOOK);
-        let vp = self.camera.sees(size, row);
+        self.camera.frames(&d.desk, self.free);
+        let vp = self.camera.sees(size, self.free);
         let draws = d.bodies(&mut self.content, &self.camera, &drawn);
         let floor = d.floor(&self.camera);
         let view = frame.texture.create_view(&Default::default());

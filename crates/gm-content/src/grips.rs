@@ -54,6 +54,10 @@ struct GripsToml {
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BlowRow {
+    /// What its maker calls it, where that is more than its key can say (a key has the letters
+    /// a to z alone): the pose bench's (LOOK.md 6.9), and nothing the game reads.
+    #[serde(default)]
+    pub name: Option<String>,
     /// Both hands are on the weapon through it, when the weapon has a second point.
     #[serde(default)]
     pub two: bool,

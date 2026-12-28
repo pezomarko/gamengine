@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1286,7 +1286,13 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   decides about the table: one nobody has saved into is renewed from the shipped one, a
   worked-on one is kept, or put aside under a name with the time after `pose --fresh`. Before
   it ships, `play.sh` asks the client itself (`--pose-check`: no window; whether it has the
-  bench and whether the content beside it fits).
+  bench and whether the content beside it fits, the build's count with it: every table of the
+  content is shipped). **A table has one bench**: the launcher starts no second on one that is
+  open and says so. A table named there (`pose --grips NAME`) is looked for where the launcher
+  was called, then beside it; one that a bench put beside (`my-grips.mine-1.toml`) and that was
+  saved later is named at the start. `pose-back` asks what is there first: a table that is
+  there and does not come is an error and nothing is said of taking the other; the last line
+  takes both.
 - **The grip in the fist** has the weapon's own numbers (its `[prop.KEY]` row) over those of
   every weapon of the hold, and says which are which. The weapon's: *Hand along the weapon*
   (`palm`) and *Second hand along the weapon* (`second`), both in centimetres from the butt
@@ -1310,8 +1316,18 @@ say who plays which movement. `crates/gm-client/src/pose/`.
 - **A recorded movement is seen** as the game plays it, on the same time line, and has no
   numbers here. **New from this** begins a movement of the owner's own as a copy of what is on
   the screen: a carry or a guard (one moment), a movement of the table (its moments), or a
-  recorded one, *by eye*: five moments of it measured on the middle body, the weapon where it
-  was there (the free arm is not copied). He names it; the key is made of the name.
+  recorded one, measured on the middle body (`pose/copy.rs`; the free arm is not copied): at
+  0.5, 1, 1.5, 2 and 2.5, and then, as long as the weapon's tip is over 8 cm off at some
+  instant the game shows, at the middle of the stretch it is off in, to 30 moments at the most.
+  The screen says how far the tip is off at the worst instant, on each of the three bodies.
+  Measured 2026-12-28 on the 46 copies the game shows: 7 cm at the median on the middle body
+  (13 to 17 with five moments); 31 stay within 10 cm. The others are the fast cuts, where a
+  solver of another arm draws a frame or two otherwise: the sword's 18 to 28 cm (91 to 165
+  before), Break Armor 113 cm for one frame of its wind-up. He names it, in any letters the
+  screen has: the bench makes the key (a to z), and where the key cannot say the name the row
+  keeps it (`name = "Čudna oluja"`, which the game does not read). A name another movement has
+  gets a number. **A rename moves no key** of what is saved, so nobody's tie hangs on it. Ctrl+S,
+  or a press beside the field, takes the name that is being written.
   What was looked at plays it at once; a copy of a carry or a guard is given to somebody from
   the list that opens. *Rename*, *Take away* (whoever played it plays what the game has it
   play); a movement the game came with keeps its name and its place in a copy of the table.
@@ -1323,6 +1339,13 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   row counts whatever is held; one that goes by its hold's gets a row of its own, and loses it
   when it says nothing more. A recorded movement without both its marks cannot time a path: the
   row then takes the plain cast's (blow's, block's) and keeps the old one's legs.
+- **What the game never shows is said**, in the list *For* opens and once it is picked: an
+  ability is asked for the stance the zone gives a body in every tick of it
+  (`gm_core::sim::script_stances`, held to the zone by a test). Where a dash has the body (Bull
+  Rush, Dash) or the cast is over before a body is about half on its way to it (Blink, Harden,
+  Leap, the guns: a tick), the time line is bright nowhere. A hold's plain guard or cast that
+  the left arm's own goes before (a shield, a book: `anim::row_of`) says with what it is not
+  seen.
 - **Legs**: under any of them, whose hips and legs: the recorded movement's own, *planted* (the
   idle's), or any other's, stepped through or picked. That is the row's `legs`: the hips and the
   legs and nothing else; the arms, the trunk and the head stay with the movement (without one,
@@ -1332,11 +1355,18 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   ends or its spell leaves, 2 where it is through. A cast is let go a tick after its last step:
   the dark part of the line is never seen in the game, and the screen says so. The times are
   balance and are not set here.
-- **Whatever weapon plays a movement**: when the time line's marks are done, every weapon that
-  plays it is looked at on the three bodies, and one that still goes through somebody though the
-  game moves it out is named (9 cm and more), at Save too: `gm-tools content build` counts such
-  frames on every body and refuses the table for more than three. The count is the word; this is
-  a warning before it.
+- **What the build says is what the bench says** (`pose/verdict.rs`). `gm-tools content build`
+  counts the frames in which a weapon goes through its holder or a hand is off it, for every
+  weapon on the twelve bodies, standing and running, in every stance, and refuses a table over
+  its ceilings (6.3). That count is `gm_content::held` and the bench runs the same code on the
+  rows as they are: at the start, and a quarter of a second after the last change, beside the
+  frames on half the cores, the weapon on the screen first, and only what a change touches
+  anew. A line under the time line has the word, always: *Checking* until it is back, *The
+  game's build takes it*, or in red *The game's build refuses this: Sword, 4,445 frames in the
+  trunk*, of a carry, a guard or a movement, on the screen or not. A hand beside its weapon and
+  a row that cannot be read are refused there too. Save writes at once and says the word
+  behind it: it is good news only when the build takes it. A test holds the two to each other,
+  frame for frame, on tables dragged at random; so did 100 tables put through the build itself.
 - **A change is seen in the frame it is made in.** Every picture is solved anew from the
   start of what the bodies do, by the game's own animator, clips and solver
   (`Animator::advance_motion`), in a few long steps: nothing is played up to the moment and
@@ -1353,13 +1383,18 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   much room as the long rise; it is darker where the game has let the blow go. A moment is
   picked by a press, moved by a drag, put in where the cursor stands with the numbers the path
   has there, and taken out. It is played once or in a loop, at full, half and quarter speed.
-- **Under it a lane a body** shows where the numbers would have the weapon in that body's head
-  or trunk (or nearer to them than it is kept): a blow's and a cast's weapon is moved out by the
+- **Under it a lane a body** is a guide to where on the time line the numbers would have the
+  weapon in that body's head or trunk (or nearer to them than it is kept). It is no verdict, and
+  red only for a weapon that the build refuses: a blow's and a cast's weapon is moved out by the
   game (`blow::keep_clear`), a carry's and a guard's is not. A line under the lanes says both,
   and by how much at the cursor. A moment put in changes the way just before and after it a
   little (a path's speeds go by its neighbours); an edge taken in hand in a blow is the middle
   body's, and the other two turn to it: the screen says both.
-- **What is pressed stays where it is**: no button, name or field moves with the camera.
+- **What is pressed stays where it is**: no button, name or field moves with the camera. The
+  picture has a part of the window to itself, and nothing of it is behind a panel or a button.
+  A fixed view (front, side, three-quarter, top) frames the three bodies with their weapons at
+  the widest moment of what they do; it does so anew for another weapon, movement or body, and
+  not while a number is pulled.
 - **Undo turns the bench to the row it changes and names it.** A number put back to what the
   file has, as near as its field shows it, is the file's row again.
 - **Save writes the changed rows into the two tables and nothing else**: over the numbers' own
@@ -1368,8 +1403,13 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   TOML reader). A field a row has not yet is put into it, one that was given back is taken
   out, a row the file has not is written behind the others. A number is written with four
   decimals at the most. No content is built and no version moves: `gm-tools content build`
-  is what brings the numbers into the game. The movements are written first, then who plays
-  them, so that no row names one that is not there.
+  is what brings the numbers into the game.
+- **The two tables are one save** (`pose/pair.rs`). Both new texts are on the disk, read back,
+  before either table is touched: in one file, `NAME.saving`, with what they take the place of,
+  and each beside its table. Then both take their places, the movements first, or who plays
+  them where a movement goes. Where the second cannot, the first goes back and *Not saved* says
+  that both are as they were; where the bench ends between the two, its next start finishes the
+  save and says so. A pair that an older bench left broken by a rename keeps its tie.
 - **Nothing is lost** (`pose/table.rs`). Before a new text takes the old file's place it is
   read back: where its rows are not the bench's, or gm-content's rules refuse them, the old
   file stays and the bench says which rows could not be saved. A table that is gone is written

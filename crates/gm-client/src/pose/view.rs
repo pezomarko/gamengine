@@ -4,7 +4,11 @@
 
 use glam::{Mat4, Vec3};
 
+use gm_model::rig::bone;
+use gm_model::skin_matrices;
+
 use super::bodies::Drawn;
+use super::desk::Desk;
 use crate::render::{fov_y_deg, view_proj_zoomed};
 use crate::ui::Rect;
 
@@ -64,7 +68,34 @@ pub struct Camera {
     shift: (f32, f32),
     /// Each body is moved so that its hand is in the middle of its place.
     pub hands: bool,
+    /// The view that was taken, until a hand turns, shifts or nears the camera: it frames what
+    /// is on the bench.
+    fixed: Option<View>,
+    /// What it was framed for.
+    framed: Option<Framed>,
+    /// How far apart the bodies stand in it, and the units it is tall: nearer, they come nearer
+    /// to each other.
+    base: (f32, f32),
 }
+
+/// What a fixed view is framed for: the weapon, what of it is set, the bodies, the picture's
+/// size. (Not the numbers: the picture stands still while one is pulled.)
+#[derive(Clone, Debug, PartialEq)]
+struct Framed {
+    weapon: String,
+    what: String,
+    three: [usize; 3],
+    running: bool,
+    size: (f32, f32),
+}
+
+/// So many places of a movement are looked at for its widest.
+const PLACES: usize = 13;
+/// The room left round what is framed, a share of it.
+const ROOM: f32 = 1.06;
+/// The flesh about a joint, and the skull over the head's, units.
+const FLESH: f32 = 4.0;
+const SKULL: f32 = 13.0;
 
 impl Camera {
     pub fn new() -> Camera {
@@ -74,12 +105,16 @@ impl Camera {
             tall: TALL,
             shift: (0.0, 0.0),
             hands: false,
+            fixed: None,
+            framed: None,
+            base: (APART, TALL),
         };
         camera.take(View::Quarter);
         camera
     }
 
     pub fn take(&mut self, view: View) {
+        (self.fixed, self.framed) = (Some(view), None);
         if view == View::Hand {
             self.hands = !self.hands;
             self.tall = if self.hands { HAND_TALL } else { TALL };
@@ -97,25 +132,96 @@ impl Camera {
         self.tall = if self.hands { HAND_TALL } else { TALL };
     }
 
+    /// A fixed view holds the three bodies with their weapons, at the widest moment of what they
+    /// do, in a picture of this size.
+    pub fn frames(&mut self, desk: &Desk, picture: Rect) {
+        if self.fixed.is_none() || self.hands {
+            return;
+        }
+        let framed = Framed {
+            weapon: desk.weapon.clone(),
+            what: format!("{:?} {:?}", desk.what, desk.movement()),
+            three: desk.three,
+            running: desk.running,
+            size: (picture.w, picture.h),
+        };
+        if self.framed.as_ref() == Some(&framed) {
+            return;
+        }
+        self.framed = Some(framed);
+        (self.tall, self.shift, self.base) = (TALL, (0.0, 0.0), (APART, TALL));
+        let (lo, hi) = self.reach(desk);
+        let (w, h) = ((hi.0 - lo.0) * ROOM, (hi.1 - lo.1) * ROOM);
+        let aspect = picture.w / picture.h.max(1.0);
+        self.tall = h.max(w / aspect).max(TALL);
+        // (What is left at the sides goes between them: each stands over its name, or as near
+        // to that as the outer two's weapons leave.)
+        let wide = self.tall * aspect;
+        let more = ((wide - w) * 0.5).min(wide / 3.0 - APART).max(0.0);
+        self.base = (APART + more, self.tall);
+        let (left, right) = (lo.0 - more, hi.0 + more);
+        let least = -wide * 0.5 - left * ROOM.sqrt();
+        let most = wide * 0.5 - right * ROOM.sqrt();
+        let across = if least <= most {
+            0.0f32.clamp(least, most)
+        } else {
+            (least + most) * 0.5
+        };
+        self.shift = (across, -(lo.1 + hi.1) * 0.5);
+    }
+
+    /// How far to the left and down, and to the right and up, of the row's middle the bodies and
+    /// what they hold are seen, units.
+    fn reach(&self, desk: &Desk) -> ((f32, f32), (f32, f32)) {
+        let (_, stop) = desk.long();
+        let moves = desk.strikes().is_some();
+        let turned = Mat4::from_rotation_z(self.turn.to_radians());
+        let (so, co) = self.over.to_radians().sin_cos();
+        let (back, up) = (Vec3::new(co, 0.0, so), Vec3::new(-so, 0.0, co));
+        let mut out = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
+        for place in 0..if moves { PLACES } else { 1 } {
+            let t = stop * place as f32 / (PLACES - 1) as f32;
+            let all = desk.outlines(t);
+            for (i, points) in all.iter().enumerate() {
+                let to = Mat4::from_translation(self.place(i as f32 - 1.0)) * turned;
+                for (p, about) in points {
+                    let p = to.transform_point3(*p) - Vec3::Z * MIDDLE;
+                    // (What is nearer to the camera is seen larger.)
+                    let near = OFF / (OFF - p.dot(back)).max(1.0);
+                    let (x, y) = (p.y * near, p.dot(up) * near);
+                    out.0 = (out.0.0.min(x - about), out.0.1.min(y - about));
+                    out.1 = (out.1.0.max(x + about), out.1.1.max(y + about));
+                }
+            }
+        }
+        out
+    }
+
     pub fn drag(&mut self, dx: f32, dy: f32) {
+        self.fixed = None;
         self.turn = (self.turn + dx * 0.4 + 180.0).rem_euclid(360.0) - 180.0;
         self.over = (self.over + dy * 0.3).clamp(-30.0, 89.0);
     }
 
     /// The row moved with the pointer, by pixels of a free part `high` pixels tall.
     pub fn pull(&mut self, dx: f32, dy: f32, high: f32) {
+        self.fixed = None;
         let unit = self.tall / high.max(1.0);
         self.shift.0 += dx * unit;
         self.shift.1 -= dy * unit;
     }
 
     pub fn wheel(&mut self, turns: f32) {
+        if turns != 0.0 {
+            self.fixed = None;
+        }
         self.tall = (self.tall * 0.88f32.powf(turns)).clamp(8.0, 400.0);
     }
 
     /// The place of the body `i` (-1, 0, 1) in the row.
     pub fn place(&self, i: f32) -> Vec3 {
-        let nearer = (APART * self.tall / TALL).clamp(NEAREST, APART);
+        let (apart, tall) = self.base;
+        let nearer = (apart * self.tall / tall).clamp(NEAREST, apart);
         Vec3::Y * (i * if self.hands { HANDS_APART } else { nearer })
     }
 
@@ -149,5 +255,36 @@ impl Camera {
         let rise = (my - size.1 * 0.5) * unit - self.shift.1;
         let eye = Vec3::Z * MIDDLE + back * OFF + Vec3::Y * right + up * rise;
         view_proj_zoomed(eye, 180.0, self.over, size.0 / size.1.max(1.0), zoom)
+    }
+}
+
+impl Desk {
+    /// Of each of the three bodies `t` seconds into what it does: points of it and of what it
+    /// holds, in its own space, and how much there is about each.
+    fn outlines(&self, t: f32) -> [Vec<(Vec3, f32)>; 3] {
+        let scene = self.scene(false);
+        self.shown().map(|body| {
+            let drawn = scene.pose(body, t, 0.0);
+            let skin = skin_matrices(&body.pivots, body.mask, &drawn.pose);
+            let joints = skin.iter().zip(&body.pivots).enumerate();
+            let mut out: Vec<(Vec3, f32)> = joints
+                .filter(|(i, _)| body.mask & (1 << i) != 0)
+                .map(|(i, (m, p))| {
+                    let about = if i == bone::HEAD { SKULL } else { FLESH };
+                    (m.transform_point3(*p), about)
+                })
+                .collect();
+            let off = drawn.off.zip(self.arms.off.as_ref());
+            for (at, key) in [(drawn.right, &self.arms.right)].into_iter().chain(off) {
+                let Some(o) = self.set.grip_of(key).map(|g| g.outline) else {
+                    continue;
+                };
+                // (How far it stands off its haft, at either end and between.)
+                let about = o.spans.iter().flatten().fold(0.0f32, |a, b| a.max(*b));
+                let along = [o.lo, (o.lo + o.hi) * 0.5, o.hi];
+                out.extend(along.map(|x| (at.transform_point3(Vec3::X * x), about)));
+            }
+            out
+        })
     }
 }

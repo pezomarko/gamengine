@@ -4,9 +4,9 @@
 
 use std::path::Path;
 
-use gm_core::sim::anim;
+use gm_core::sim::{anim, script_stances};
 use gm_core::tick::TickRate;
-use gm_model::anim::{Act, HOLD_RATE, Motion, clip_seconds, phase, row_of};
+use gm_model::anim::{Act, FADE_SECS, HOLD_RATE, Motion, clip_seconds, phase, row_of};
 use gm_model::blow::PHASES;
 use gm_model::clips::{Clip, ClipSet, Play, hold};
 
@@ -33,6 +33,33 @@ pub struct Ability {
     /// A blow (its three parts); else a cast, over so many seconds after its start.
     pub melee: bool,
     pub lasts: f32,
+    /// The stance the game gives a body in each tick of it (`gm_core::sim::script_stances`).
+    pub stances: Vec<u8>,
+}
+
+/// What the two hands can hold at once, by the content's own words (`held` of items.toml).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Hands {
+    /// The props of what is held in one hand, beside which the other can hold something.
+    pub one: Vec<String>,
+    /// The props of what the left arm wears.
+    pub left: Vec<String>,
+}
+
+/// What the hands can hold; nothing is known of it where the content is not whole.
+pub fn hands(content: &Path) -> Hands {
+    let looks = gm_content::looks::Looks::load_dir(content).unwrap_or_default();
+    let of = |held: &str| {
+        let all = looks.templates.iter().filter(|t| t.held == held);
+        let mut keys: Vec<String> = all.filter_map(|t| t.model.clone()).collect();
+        keys.sort();
+        keys.dedup();
+        keys
+    };
+    Hands {
+        one: of("either"),
+        left: of("left"),
+    }
 }
 
 /// The abilities of `abilities.toml`, in its order.
@@ -102,12 +129,43 @@ fn step(a: &mut Ability, s: &Section, first: bool) {
 pub fn read(content: &Path) -> Result<Vec<Ability>, String> {
     let path = content.join("abilities.toml");
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    abilities(&text).map_err(|e| format!("{}: {e}", path.display()))
+    let mut all = abilities(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    // (What the game shows of each is told by the game: of a content that is not whole nothing.)
+    match gm_content::load_dir(content, TickRate::COMBAT) {
+        Ok(pack) => {
+            for a in &mut all {
+                let known = pack.abilities.iter().find(|d| d.key == a.key);
+                a.stances = known.map_or(Vec::new(), |d| script_stances(&d.ability));
+            }
+        }
+        Err(e) => log::warn!("what the game shows of an ability is not told: {e}"),
+    }
+    Ok(all)
 }
 
 impl Ability {
     pub fn kind(&self) -> Kind {
         if self.melee { Kind::Blow } else { Kind::Cast }
+    }
+
+    /// From when to when the game draws its blow or its cast, seconds; none: all of it.
+    fn seen(&self) -> Option<Vec<(f32, f32)>> {
+        if self.stances.is_empty() {
+            return None;
+        }
+        let dt = TickRate::COMBAT.dt();
+        let mut out: Vec<(f32, f32)> = Vec::new();
+        for (tick, stance) in self.stances.iter().enumerate() {
+            if !anim::acts(*stance) {
+                continue;
+            }
+            let from = tick as f32 * dt;
+            match out.last_mut() {
+                Some(last) if (last.1 - from).abs() < dt * 0.5 => last.1 = from + dt,
+                _ => out.push((from, from + dt)),
+            }
+        }
+        Some(out)
     }
 
     pub fn is_of(&self, weapon: &str) -> bool {
@@ -135,6 +193,35 @@ pub struct Move {
     /// game leaves it (a cast ends as it lands).
     pub end: f32,
     pub stop: f32,
+    /// From when to when the game shows it, seconds.
+    pub seen: Vec<(f32, f32)>,
+    /// What the game shows of the ability instead, where that is nothing of this movement.
+    pub hidden: Option<Hidden>,
+}
+
+/// Why a movement is not seen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Hidden {
+    /// The body dashes while the ability goes on, and the game draws the dash; for so many
+    /// seconds beside it, it draws this.
+    Dash(f32),
+    /// It is shown for so many seconds, and over before a body has come to it from what it did.
+    Short(f32),
+}
+
+impl Hidden {
+    pub fn words(self) -> String {
+        match self {
+            Hidden::Dash(0.0) => "the game never shows it: the body dashes meanwhile".into(),
+            Hidden::Dash(secs) => format!(
+                "the body dashes meanwhile, and the game shows this for {secs:.2} s: too short to \
+                 be seen"
+            ),
+            Hidden::Short(secs) => {
+                format!("the game shows it for {secs:.2} s: too short to be seen")
+            }
+        }
+    }
 }
 
 /// How far a search for a moment's second goes, seconds, and in how many halvings.
@@ -251,6 +338,8 @@ impl Asked<'_> {
             player: player.clone(),
             end: super::desk::HELD,
             stop: super::desk::HELD,
+            seen: vec![(0.0, super::desk::HELD)],
+            hidden: None,
         };
         let Some(clip) = recorded else { return made };
         let act = made.act;
@@ -273,6 +362,27 @@ impl Asked<'_> {
                 (end, end)
             }
         };
+        made.seen = vec![(0.0, made.stop)];
+        let own = own.filter(|_| player.kind != Kind::Guard);
+        if let Some(mut seen) = own.and_then(Ability::seen) {
+            seen.retain(|(from, _)| *from < made.end);
+            seen.iter_mut().for_each(|(_, to)| *to = to.min(made.end));
+            // (A stance is faded to: what is over about when a body is half on its way to it was
+            // never on the screen.)
+            let longest = seen.iter().fold(0.0f32, |most, (a, b)| most.max(b - a));
+            if longest < FADE_SECS * 0.6 {
+                let dashes = own.is_some_and(|a| a.stances.contains(&anim::DASH));
+                made.hidden = Some(match dashes {
+                    true => Hidden::Dash(longest),
+                    false => Hidden::Short(longest),
+                });
+                // (Here it can be looked at all the same, from its start to its end.)
+                (made.seen, made.stop) = (Vec::new(), made.end);
+            } else {
+                made.stop = seen.last().map_or(made.stop, |(_, to)| *to);
+                made.seen = seen;
+            }
+        }
         made
     }
 

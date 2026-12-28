@@ -1,6 +1,7 @@
 //! What is on the bench: the weapon, what of it is set, the moment that is looked at, and
 //! the numbers with their undo. No window and no picture: the tests work here.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use glam::Vec3;
@@ -9,14 +10,14 @@ use gm_core::sim::anim;
 use gm_model::Model;
 use gm_model::blow::PHASES;
 use gm_model::clips::{ClipSet, NONE, Play, hold};
-use gm_model::grip::Grip;
+use gm_model::grip::{Grip, OffMesh};
 
 use super::angles;
 use super::bodies::{Arms, Body, CM, Doing, Marks, Scene};
-use super::moves::{Ability, Asked, Move};
+use super::moves::{Ability, Asked, Hands, Move};
 use super::plays::{Kind, Player, Who, nobody};
 use super::table::{Rows, Saved, Table, tidy};
-use super::through::Scan;
+use super::verdict::{Build, News};
 
 /// What of a weapon is set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -252,6 +253,9 @@ const UNDOS: usize = 500;
 const NO_BLOW: &str =
     "Only a movement of the table has moments: a recorded one, a carry and a guard have none";
 
+/// What is wrong with the hands of a grip, the second's or not.
+type OffHands = Vec<(bool, OffMesh)>;
+
 pub struct Desk {
     pub table: Table,
     /// The bundle's clips with the rows as they are, and as the file has them.
@@ -260,6 +264,8 @@ pub struct Desk {
     pub(super) abilities: Vec<Ability>,
     /// The weapons' own meshes, against which a hand's place is held.
     pub(super) meshes: BTreeMap<String, Model>,
+    /// What the two hands can hold at once.
+    pub(super) hands: Hands,
     /// The table is the game's own of this machine, and no copy of it.
     pub(super) game_s: bool,
     /// A player that is looked at though the weapon does not have it.
@@ -297,7 +303,14 @@ pub struct Desk {
     now: f32,
     angles: Option<Angles>,
     pub marks: Marks,
-    pub(super) scan: Scan,
+    /// The game's build, asked what it says of the rows as they are.
+    pub(super) build: Build,
+    /// What a save said, that waits for the build's word on it.
+    saves: Option<(String, bool)>,
+    /// What was found wrong with a weapon's grip on its mesh, and for which grip.
+    pub(super) off: RefCell<BTreeMap<String, (Grip, OffHands)>>,
+    /// The rows that nothing can be played by, and why.
+    pub(super) wrong: Vec<String>,
     /// What the bench last said, and whether it is bad news.
     pub said: (String, bool),
 }
@@ -367,6 +380,9 @@ pub struct Begun {
     pub abilities: Vec<Ability>,
     pub bodies: Vec<Body>,
     pub meshes: BTreeMap<String, Model>,
+    /// What the two hands can hold at once.
+    pub hands: Hands,
+    pub build: Build,
     /// The table is the game's own of this machine.
     pub game_s: bool,
 }
@@ -379,6 +395,8 @@ impl Desk {
             abilities,
             bodies,
             meshes,
+            hands,
+            build,
             game_s,
         } = begun;
         if bodies.is_empty() {
@@ -393,6 +411,7 @@ impl Desk {
             set,
             abilities,
             meshes,
+            hands,
             game_s,
             guest: None,
             three: first.map(at),
@@ -419,7 +438,10 @@ impl Desk {
             now: 0.0,
             angles: None,
             marks: Marks::default(),
-            scan: Scan::default(),
+            build,
+            saves: None,
+            off: RefCell::default(),
+            wrong,
             said: (String::new(), false),
             table,
         };
@@ -428,12 +450,14 @@ impl Desk {
         let begin = begin.ok_or("the table has no hold with a weapon of this content")?;
         desk.take_hold(&begin.clone());
         desk.set_what(What::Blow(0));
+        // (The build is asked of the table as it opens.)
+        desk.build.stale();
         let mut words = desk.table.mended.clone();
         if desk.table.changed() {
             words.push("Save keeps that".into());
         }
-        if !wrong.is_empty() {
-            let rows = wrong.join("; ");
+        if !desk.wrong.is_empty() {
+            let rows = desk.wrong.join("; ");
             words.push(format!(
                 "Not shown here, and left as it is in the file: {rows}"
             ));
@@ -704,15 +728,11 @@ impl Desk {
         let long = if self.clip().is_some() { PHASES } else { HELD };
         marks.look(&self.scene(false), self.shown(), long, secs);
         self.marks = marks;
-        if self.marks.settled() {
-            self.look_through(secs);
-        }
     }
 
     /// Something changed: the bodies are to be looked at again.
     fn stale(&mut self) {
         self.marks.stale();
-        self.scan.stale();
     }
 }
 
@@ -758,6 +778,15 @@ impl Desk {
     pub fn stops(&self) -> f32 {
         self.clip()
             .map_or(1.0, |(m, clip)| m.moment(clip, m.stop) / PHASES)
+    }
+
+    /// What of the time line the game shows, from share to share.
+    pub fn seen(&self) -> Vec<(f32, f32)> {
+        let Some((m, clip)) = self.clip() else {
+            return vec![(0.0, 1.0)];
+        };
+        let share = |t: f32| m.moment(clip, t) / PHASES;
+        m.seen.iter().map(|(a, b)| (share(*a), share(*b))).collect()
     }
 
     /// The cursor put at a share of the time line.
@@ -835,6 +864,7 @@ impl Desk {
     /// The clock, and what is played by it.
     pub fn tick(&mut self, dt: f32) {
         self.now += dt;
+        self.hear(dt);
         if !self.playing {
             return;
         }
@@ -1219,17 +1249,19 @@ impl Desk {
 
     pub(super) fn changed(&mut self) {
         self.said = Default::default();
+        self.saves = None;
         self.lay_now();
         self.stale();
     }
 
     pub(super) fn lay_now(&mut self) {
-        lay(
+        self.wrong = lay(
             &mut self.set,
             &self.table,
             &self.table.rows,
             &self.abilities,
         );
+        self.build.stale();
     }
 
     pub fn undoes(&self) -> (bool, bool) {
@@ -1437,6 +1469,7 @@ impl Desk {
         self.pick(key.min(self.keys().len() - 1));
     }
 
+    /// The rows into the files, whatever the build says of them; and then what it says.
     pub fn save(&mut self) {
         let rows = self.changes();
         let saved = self.table.save();
@@ -1447,13 +1480,14 @@ impl Desk {
             &self.table.saved,
             &self.abilities,
         );
-        let ok = saved.is_ok();
-        self.look_through(1.0);
-        let through = self.words_through();
         let path = self.table.path().display();
         let who = self.table.anims_path().display();
-        let mut said = match saved {
-            Ok((_, Saved::Nothing)) => ("Nothing to save".into(), false),
+        let (words, bad) = match saved {
+            Ok((_, Saved::Nothing)) => return self.say("Nothing to save", false),
+            Err(e) => {
+                log::error!("not saved: {e}");
+                return self.say(format!("Not saved: {e}"), true);
+            }
             Ok((_, Saved::There)) => (format!("Saved {rows} in {path}"), false),
             Ok((_, Saved::Anew)) => {
                 let words = format!("Saved. The table was gone: it is written anew, whole, {path}");
@@ -1466,24 +1500,41 @@ impl Desk {
                 );
                 (words, true)
             }
-            Err(e) => (format!("Not saved: {e}"), true),
         };
-        if let (true, Some(first)) = (ok, self.refused_now().first()) {
-            said = (
-                format!("Saved, but the game cannot be built with it: {first}"),
-                true,
-            );
-        } else if let (true, Some(words)) = (ok && !said.1, through) {
-            said = (
-                format!("Saved, but the game's build may refuse it. {words}"),
-                true,
-            );
+        log::info!("{words}");
+        self.saves = Some((words.clone(), bad));
+        self.said = (words, bad);
+        self.ask_the_build();
+        self.saved_is_answered();
+    }
+
+    /// The build's word on what was saved said behind it, once it is there. What was said since
+    /// is not taken off the screen (the word itself stands on it as long as it holds).
+    pub(super) fn saved_is_answered(&mut self) {
+        let Some((words, bad)) = self.saves.take() else {
+            return;
+        };
+        if !self.said.0.starts_with(&words) {
+            return;
         }
-        self.said = said;
-        if self.said.1 {
-            log::error!("{}", self.said.0);
-        } else {
-            log::info!("{}", self.said.0);
+        let (verdict, news) = self.says_the_build();
+        self.said = match news {
+            News::Bad => (verdict.replacen("The", "Saved, but the", 1), true),
+            // (A save that nobody could look at is no good news.)
+            _ => (format!("{words}. {verdict}"), bad || !self.build.answers()),
+        };
+        match news {
+            News::Waits if self.build.answers() => self.saves = Some((words, bad)),
+            _ => log::info!("{}", self.said.0),
+        }
+    }
+
+    /// The colour of what was last said: a save is good news once the build takes it.
+    pub fn said_news(&self) -> News {
+        match (self.said.1, &self.saves) {
+            (true, _) => News::Bad,
+            (_, Some(_)) => News::Waits,
+            _ => News::Good,
         }
     }
 }

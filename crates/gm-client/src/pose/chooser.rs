@@ -4,7 +4,6 @@
 
 use super::desk::Desk;
 use super::own::Line;
-use super::panel::words_of;
 use super::plays::Player;
 use crate::id;
 use crate::ui::{Canvas, Field, Ink, Key, LAYER_INK, Rect, Style, Ui, UiInput};
@@ -29,6 +28,10 @@ pub struct Chooser {
     text: String,
     at: usize,
     fresh: bool,
+    /// The name that is written is taken in the next frame: something else was pressed.
+    pub takes: bool,
+    /// Why it is not taken, as long as nothing else is written.
+    pub wrong: Option<String>,
 }
 
 /// What the list's lines are when picked.
@@ -40,7 +43,7 @@ enum Picked {
 impl Chooser {
     pub fn new(asks: Asks, desk: &Desk) -> Chooser {
         let text = match &asks {
-            Asks::Rename => desk.movement().map_or(String::new(), |k| words_of(&k)),
+            Asks::Rename => desk.movement().map_or(String::new(), |k| desk.name_of(&k)),
             _ => String::new(),
         };
         Chooser {
@@ -48,13 +51,20 @@ impl Chooser {
             text,
             at: 0,
             fresh: true,
+            takes: false,
+            wrong: None,
         }
     }
 
-    fn title(&self) -> String {
+    /// Whether a name is written, and nothing picked.
+    pub fn names(&self) -> bool {
+        matches!(self.asks, Asks::New | Asks::Rename)
+    }
+
+    fn title(&self, desk: &Desk) -> String {
         match &self.asks {
             Asks::Who => "Whose movement to look at".into(),
-            Asks::Give(key) => format!("Who plays {}?", words_of(key)),
+            Asks::Give(key) => format!("Who plays {}?", desk.name_of(key)),
             Asks::Plays => "Which movement it plays".into(),
             Asks::Legs => "Whose hips and legs".into(),
             Asks::New => "A new movement of your own".into(),
@@ -91,7 +101,7 @@ impl Chooser {
         free: Rect,
     ) -> Option<Chooser> {
         let s = ui.scale;
-        let named = matches!(self.asks, Asks::New | Asks::Rename);
+        let named = self.names();
         let (w, h) = match named {
             true => (330.0 * s, 104.0 * s),
             false => (590.0 * s, free.h - 12.0 * s),
@@ -111,14 +121,20 @@ impl Chooser {
             Ink::Gold,
             head.x,
             head.y + 2.0 * s,
-            &self.title(),
+            &self.title(desk),
         );
         let away = input.pressed && !r.contains(input.cursor);
-        if ui.button_key(&id!("pose.list.close"), close, "Close", "Esc", None) || away {
+        let closed = ui.button_key(&id!("pose.list.close"), close, "Close", "Esc", None);
+        // (A press beside it leaves it. A name that is written is taken then, as a number's
+        // field takes its number: only Esc and Close throw it away.)
+        let left = named && away && !self.text.trim().is_empty();
+        if closed || (away && !left) {
             return None;
         }
         if named {
-            return self.name(ui, desk, inner);
+            self.takes |= left;
+            let next = self.name(ui, input, desk, inner);
+            return next.filter(|list| !left || list.names());
         }
         let step = i32::from(ui.key(Key::Down)) - i32::from(ui.key(Key::Up))
             + 8 * (i32::from(ui.key(Key::PageDown)) - i32::from(ui.key(Key::PageUp)));
@@ -187,16 +203,31 @@ impl Chooser {
     fn name<C: Canvas>(
         mut self,
         ui: &mut Ui<'_, C>,
+        input: &UiInput,
         desk: &mut Desk,
         mut inner: Rect,
     ) -> Option<Chooser> {
         let s = ui.scale;
-        let enters = ui.key(Key::Enter);
+        let enters = ui.key(Key::Enter) || std::mem::take(&mut self.takes);
+        let before = self.text.clone();
         let mut row = inner.cut_top(ui.field_height() + 5.0 * s);
         row.h = ui.field_height();
         let makes = row.cut_right(84.0 * s);
         row.w -= 6.0 * s;
         self.written(ui, row, 28);
+        if self.text != before {
+            self.wrong = None;
+        }
+        let strange = |c: &char| !c.is_control() && !crate::font::has_glyph(*c);
+        if let Some(c) = input.text.chars().find(strange) {
+            let words = format!(
+                "The screen has no letter for one of those (U+{:04X})",
+                c as u32
+            );
+            self.wrong = Some(words);
+        } else if ui.text_dropped() {
+            self.wrong = Some("A name has 28 letters at the most".into());
+        }
         let words = match self.asks {
             Asks::New => "Make it",
             _ => "Name it",
@@ -210,9 +241,13 @@ impl Chooser {
             },
             _ => "Whoever plays it goes on playing it.".into(),
         };
+        let (ink, begins) = match &self.wrong {
+            Some(why) => (Ink::Bad, why.clone()),
+            None => (Ink::Dim, begins),
+        };
         ui.words(
             Style::Small,
-            Ink::Dim,
+            ink,
             Rect::new(inner.x, inner.y, inner.w, 0.0),
             &begins,
         );
@@ -228,7 +263,7 @@ impl Chooser {
             Ok(true) => (desk.movement()).map(|key| Chooser::new(Asks::Give(key), desk)),
             Ok(false) => None,
             Err(why) => {
-                desk.say(why, true);
+                self.wrong = Some(why);
                 Some(self)
             }
         }

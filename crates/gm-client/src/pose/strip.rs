@@ -5,7 +5,7 @@
 use super::chooser::{Asks, Chooser};
 use super::desk::{Desk, What};
 use super::own::PLANTED;
-use super::panel::{BAR, words_of};
+use super::panel::BAR;
 use super::plays::{Kind, Who};
 use crate::id;
 use crate::ui::{Canvas, Id, Ink, LAYER_PLATES, Rect, Row, Style, Ui};
@@ -139,19 +139,20 @@ fn told(desk: &Desk) -> [String; 2] {
         }
         (Some(key), _) => format!(
             "{}: played by {}.",
-            words_of(&key),
+            desk.name_of(&key),
             desk.played_by(&key).join(", ")
         ),
         (None, _) => {
             "Recorded: its moments are not set here. New from this begins one that is.".into()
         }
     };
-    let left = match m.player.kind {
-        Kind::Cast if desk.stops() < 0.99 => {
-            " Let go as the spell leaves (the dark part is not seen)."
+    let left = match (desk.not_seen(), m.player.kind) {
+        (Some(why), _) => format!(" But {why}."),
+        (_, Kind::Cast) if desk.stops() < 0.99 => {
+            " Let go as the spell leaves (the dark part is not seen).".into()
         }
-        Kind::Guard => " Held between the moments 1 and 2.",
-        _ => "",
+        (_, Kind::Guard) => " Held between the moments 1 and 2.".into(),
+        _ => String::new(),
     };
     let legs = m.legs.is_some_and(|i| desk.is_clip(i, PLANTED));
     let legs = match (legs, m.name.is_empty()) {

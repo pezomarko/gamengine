@@ -99,6 +99,9 @@ pub fn written(text: &str, was: &Rows, now: &Rows) -> Result<String, String> {
             }
             "blow" => match (was.blows.get(name), now.blows.get(name)) {
                 (Some(a), Some(b)) if a.two == b.two => {
+                    if a.name != b.name {
+                        name_edit(text, s, b.name.as_deref(), &mut edits);
+                    }
                     let keys = s.get("keys").ok_or("a blow without `keys`")?;
                     keys_edits(text, keys.list(), (&a.keys, &b.keys), &mut edits);
                 }
@@ -136,11 +139,35 @@ fn prop_text(name: &str, row: &PropRow) -> String {
     format!("[prop.{name}]\n{lines}")
 }
 
+/// A text as the table writes one.
+fn quoted(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// What a movement is called put in the place of what it was called, or taken out.
+fn name_edit(text: &str, s: &Section, name: Option<&str>, edits: &mut Edits) {
+    match (s.get("name"), name) {
+        (Some(item), Some(name)) => edits.push((item.span.clone(), quoted(name))),
+        (None, Some(name)) => {
+            edits.push((s.body..s.body, format!("name = {}\n", quoted(name))));
+        }
+        (Some(item), None) => {
+            let line = text[..item.span.start].rfind('\n').map_or(0, |n| n + 1);
+            let after = text[item.span.end..].find('\n');
+            let to = after.map_or(text.len(), |n| item.span.end + n + 1);
+            edits.push((line..to, String::new()));
+        }
+        (None, None) => {}
+    }
+}
+
 /// A blow that the file has not yet.
 fn blow_text(name: &str, row: &BlowRow) -> String {
     let keys = row.keys.iter().map(|k| format!("    {},\n", key_text(k)));
     let (two, keys) = (row.two, keys.collect::<String>());
-    format!("[blow.{name}]\ntwo = {two}\nkeys = [\n{keys}]\n")
+    let called = row.name.as_deref();
+    let called = called.map_or(String::new(), |n| format!("name = {}\n", quoted(n)));
+    format!("[blow.{name}]\n{called}two = {two}\nkeys = [\n{keys}]\n")
 }
 
 /// What of a weapon's row is set here, as it is written.

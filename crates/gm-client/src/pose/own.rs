@@ -3,28 +3,23 @@
 //! ability or to a hold's plain blow, cast or guard, and taken away again; a player keeps the
 //! recorded movement that it had, for its times and its legs.
 
-use glam::Vec3;
 use gm_content::grips::{BlowRow, KeyRow};
 use gm_content::plays::PlayRow;
-use gm_core::sim::anim;
-use gm_model::blow::{self, Led};
+use gm_core::sim::anim as stance;
+use gm_model::anim::{self, Motion};
+use gm_model::blow;
 use gm_model::clips::{ClipSet, Play, limits, play};
-use gm_model::grip::{Grip, OffMesh, Shape, Stance, off_mesh};
-use gm_model::rig::bone;
-use gm_model::skin_matrices;
+use gm_model::grip::{Grip, OffMesh, Shape, off_mesh};
 
-use super::angles::kept;
 use super::bodies::CM;
 use super::desk::{Desk, What};
-use super::moves::{Asked, Move};
+use super::moves::{Asked, Hidden, Move};
 use super::panel::words_of;
 use super::plays::{Kind, Player, Who};
 use super::table::{Rows, tidy};
 
 /// The recorded movement that stands: under it the legs are planted.
 pub const PLANTED: &str = "idle";
-/// The moments at which a recorded movement is copied.
-const COPIED: [f32; 5] = [0.5, 1.0, 1.5, 2.0, 2.5];
 /// The longest key a movement gets of its name.
 const LONGEST: usize = 40;
 
@@ -88,14 +83,22 @@ impl Desk {
                 known.map_or(words_of(key), |a| a.name.clone())
             }
             Who::Hold(hold) => format!("{}: plain {}", words_of(hold), player.kind.words()),
-            Who::Nobody(path) => format!("{} (nobody plays it)", words_of(path)),
+            Who::Nobody(path) => format!("{} (nobody plays it)", self.name_of(path)),
         }
+    }
+
+    /// What a movement is called: the name it was given, else its key's words.
+    pub fn name_of(&self, path: &str) -> String {
+        let row = self.table.rows.blows.get(path);
+        let row = row.or_else(|| self.table.saved.blows.get(path));
+        let given = row.and_then(|b| b.name.clone());
+        given.unwrap_or_else(|| words_of(path))
     }
 
     /// What a player plays, in words.
     pub fn words_of_play(&self, m: &Move) -> String {
         match m.clip {
-            _ if !m.name.is_empty() => words_of(&m.name),
+            _ if !m.name.is_empty() => self.name_of(&m.name),
             Some(i) => format!("recorded: {}", words_of(&self.set.clips[i].key)),
             None => "the body's own pose".into(),
         }
@@ -116,7 +119,7 @@ impl Desk {
             Row::Hold(hold, What::Guard) => format!("the guard of {hold}"),
             Row::Hold(hold, _) => format!("the grip in the fist of {hold}"),
             Row::Weapon(key) => format!("the hand on the {}", words_of(key).to_lowercase()),
-            Row::Movement(key) => format!("the movement {}", words_of(key)),
+            Row::Movement(key) => format!("the movement {}", self.name_of(key)),
             Row::Plays(p) => format!("who plays, {}", self.words_of_player(p)),
         }
     }
@@ -124,6 +127,9 @@ impl Desk {
     /// What is changed and not saved, in words.
     pub fn changes(&self) -> String {
         let named = |row: String| {
+            if let Some(key) = row.strip_prefix("movement ") {
+                return format!("movement {}", self.name_of(key));
+            }
             let Some(key) = row.strip_prefix("who plays: ") else {
                 return row.replace('_', " ");
             };
@@ -132,6 +138,63 @@ impl Desk {
         };
         let all: Vec<String> = self.table.changes().into_iter().map(named).collect();
         all.join(", ")
+    }
+
+    /// Why what is looked at is not seen in the game, or not always.
+    pub fn not_seen(&self) -> Option<String> {
+        let m = self.strikes()?;
+        let worn = || {
+            let worn = self.led_by_the_arm(m).join(" or a ");
+            let words = "on the left arm the game plays that one's own";
+            (!worn.is_empty()).then(|| format!("with a {worn} {words}"))
+        };
+        m.hidden.map(Hidden::words).or_else(worn)
+    }
+
+    /// What a player plays, with the same in a word or two before it.
+    fn seldom(&self, m: &Move) -> String {
+        let worn = self.led_by_the_arm(m);
+        let plays = self.words_of_play(m);
+        match m.hidden {
+            Some(Hidden::Dash(_)) => format!("not seen, a dash: {plays}"),
+            Some(Hidden::Short(secs)) => format!("not seen, {secs:.2} s: {plays}"),
+            None if worn.is_empty() => plays,
+            None => format!("not with a {}: {plays}", worn.join(" or a ")),
+        }
+    }
+
+    /// What of the left arm's has a guard or a cast of its own, which the game plays instead of
+    /// this one: asked of the game's own choice.
+    fn led_by_the_arm(&self, m: &Move) -> Vec<String> {
+        let Who::Hold(hold) = &m.player.who else {
+            return Vec::new();
+        };
+        let weapon = self.weapons_of(hold);
+        let weapon = weapon.iter().find(|w| self.hands.one.contains(w));
+        let (Some(weapon), Some(_)) = (weapon, m.path) else {
+            return Vec::new();
+        };
+        let mut out: Vec<String> = Vec::new();
+        for (key, id) in &self.set.holds {
+            let asked = Motion {
+                clips: Some(&self.set),
+                hold: self.set.hold_of(weapon),
+                off: *id,
+                ..Motion::NONE
+            };
+            let worn = self.hands.left.contains(key);
+            let row = || anim::row_of(&self.set, m.player.kind.state(), &asked);
+            if !worn || row().is_some_and(|r| Some(usize::from(r.path)) == m.path) {
+                continue;
+            }
+            let of = self.table.of().iter().find(|(_, all)| all.contains(key));
+            let name = of.map_or(key, |(hold, _)| hold);
+            let name = words_of(name).to_lowercase();
+            if !out.contains(&name) {
+                out.push(name);
+            }
+        }
+        out
     }
 
     /// Who plays a movement, in words; nothing for one that nobody does.
@@ -306,7 +369,7 @@ impl Desk {
         let mut out = Vec::new();
         for state in player.kind.states() {
             let id = match *state {
-                "parry" => anim::PARRY,
+                "parry" => stance::PARRY,
                 _ => player.kind.state(),
             };
             let found: Vec<&Play> = match &player.who {
@@ -345,7 +408,12 @@ impl Desk {
 
     /// The rows of a player that plays this movement (none: its recorded one) on these legs
     /// (none: the recorded movement's own).
-    fn rows_for(&self, player: &Player, path: Option<&str>, legs: Option<&str>) -> Vec<PlayRow> {
+    pub(super) fn rows_for(
+        &self,
+        player: &Player,
+        path: Option<&str>,
+        legs: Option<&str>,
+    ) -> Vec<PlayRow> {
         let (own, game) = (player.rows(&self.table.rows.plays), self.game_of(player));
         let inherited = self.inherited(player);
         let (free, last) = (game.is_empty(), inherited.clone());
@@ -404,7 +472,7 @@ impl Desk {
         self.look_at(player.clone());
     }
 
-    fn legs_now(&self) -> Option<String> {
+    pub(super) fn legs_now(&self) -> Option<String> {
         let legs = self.strikes()?.legs?;
         Some(self.set.clips[legs].key.clone())
     }
@@ -441,12 +509,17 @@ impl Desk {
         self.keep();
         self.played_anew(&player, rows);
         let who = self.words_of_player(&player);
-        let what = path.map_or("its recorded movement again".into(), words_of);
+        let what = path.map_or("its recorded movement again".into(), |p| self.name_of(p));
         let held = match player.who {
             Who::Ability(_) => ", whatever is held",
             _ => "",
         };
-        self.say(format!("{who} plays {what} now{held}"), false);
+        let words = format!("{who} plays {what} now{held}");
+        let hidden = self.strikes().is_some_and(|m| m.hidden.is_some());
+        match self.not_seen() {
+            Some(why) => self.say(format!("{words}, but {why}"), hidden),
+            None => self.say(words, false),
+        }
     }
 
     /// The hips and the legs of another recorded movement under what is looked at; none: its
@@ -508,8 +581,8 @@ impl Desk {
             What::Fist | What::Carry => format!("a copy of the carry of {}", self.hold),
             What::Guard => format!("a copy of the guard of {}", self.hold),
             What::Blow(_) => match self.strikes() {
-                Some(m) if !m.name.is_empty() => format!("a copy of {}", words_of(&m.name)),
-                Some(m) => format!("a copy, by eye, of the {}", self.words_of_play(m)),
+                Some(m) if !m.name.is_empty() => format!("a copy of {}", self.name_of(&m.name)),
+                Some(m) => format!("a copy, measured, of the {}", self.words_of_play(m)),
                 None => return Err("Nothing is on the screen to copy"),
             },
         })
@@ -523,7 +596,7 @@ impl Desk {
             What::Blow(_) => {
                 let m = self.strikes()?;
                 let row = self.table.rows.blows.get(&m.name);
-                return row.cloned().or_else(|| self.measured());
+                return row.cloned();
             }
         }?;
         let key = KeyRow {
@@ -536,21 +609,44 @@ impl Desk {
             slide: 0.0,
         };
         Some(BlowRow {
+            name: None,
             two: stance.two,
             keys: vec![key],
         })
     }
 
-    /// A key that no movement has: the name's, with a number behind it where it is taken.
-    fn free_key(&self, name: &str) -> Result<String, String> {
-        let key = key_of(name);
-        if key.is_empty() {
-            return Err("A name needs a letter or a digit".into());
-        }
-        let taken = |k: &String| self.table.rows.blows.contains_key(k);
-        let all = std::iter::once(key.clone()).chain((2..).map(|n| format!("{key}_{n}")));
-        let free = all.into_iter().find(|k| !taken(k));
-        free.ok_or("No name is free".into())
+    /// What a movement would be called and its key, `but` for the one it is of: any letters, and
+    /// a number behind a name that another movement has. The key has the letters it can.
+    fn named(&self, name: &str, but: Option<&str>) -> Result<(String, String), String> {
+        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut letters = name.chars();
+        let Some(first) = letters.next() else {
+            return Err("Write a name first: any letters".into());
+        };
+        // (With a large letter before it, as everything here is called.)
+        let name: String = first.to_uppercase().chain(letters).collect();
+        let others = self.table.rows.blows.keys();
+        let others: Vec<&String> = others.filter(|k| Some(k.as_str()) != but).collect();
+        let called: Vec<String> = (others.iter())
+            .map(|k| self.name_of(k).to_lowercase())
+            .collect();
+        let numbered = |of: &str, mark: &str| {
+            let of = of.to_string();
+            let more = format!("{of}{mark}");
+            std::iter::once(of).chain((2..).map(move |n| format!("{more}{n}")))
+        };
+        let mut names = numbered(&name, " ");
+        let free = names.find(|n| !called.contains(&n.to_lowercase()));
+        let name = free.unwrap_or(name);
+        let key = Some(key_of(&name)).filter(|k| !k.is_empty());
+        let key = key.unwrap_or("movement".into());
+        let free = numbered(&key, "_").find(|k| !others.contains(&k));
+        Ok((name, free.unwrap_or(key)))
+    }
+
+    /// The name a row keeps beside its key: none where the key says it.
+    fn beside(name: &str, key: &str) -> Option<String> {
+        (words_of(key) != name).then(|| name.to_string())
     }
 
     /// A movement of his own, begun as a copy of what is on the screen. It is played by whom
@@ -564,9 +660,18 @@ impl Desk {
                 "The game holds {most} movements: take one away first"
             ));
         }
-        let key = self.free_key(name)?;
-        let row = self.copied();
+        let (called, key) = self.named(name, None)?;
+        // (A recorded one is measured: how near the copy comes is told.)
+        let near = self.movement().is_none().then(|| self.measured()).flatten();
+        let row = near
+            .as_ref()
+            .map(|c| c.row.clone())
+            .or_else(|| self.copied());
         let row = row.ok_or("This hold is carried by the body's own pose: nothing to copy")?;
+        let row = BlowRow {
+            name: Self::beside(&called, &key),
+            ..row
+        };
         let player = match self.what {
             What::Blow(_) => self.player().filter(|p| !matches!(p.who, Who::Nobody(_))),
             _ => None,
@@ -593,8 +698,17 @@ impl Desk {
         let whose = player.as_ref().map_or("Nobody plays it yet".into(), |p| {
             format!("{} plays it now", self.words_of_player(p))
         });
+        let near = near.map_or(String::new(), |c| {
+            let bodies = self.shown().map(|b| words_of(&b.key));
+            let mut far: Vec<String> = Vec::new();
+            for (body, cm) in bodies.iter().zip(c.off) {
+                far.push(format!("the {body} {cm:.0} cm"));
+            }
+            let far = far.join(", ");
+            format!(" The weapon's tip is off the recorded one, at the worst: {far}.")
+        });
         self.say(
-            format!("{} is made: {shape}. {whose}", words_of(&key)),
+            format!("{} is made: {shape}. {whose}.{near}", self.name_of(&key)),
             false,
         );
         Ok(player.is_none())
@@ -618,6 +732,8 @@ impl Desk {
         theirs.then_some("This movement is the game's own: make one of your own from it")
     }
 
+    /// Another name. The key goes with it only while the movement is in no file yet: one that is
+    /// saved keeps its own, so that whoever plays it is not touched by it.
     pub fn rename(&mut self, name: &str) -> Result<(), String> {
         let was = self
             .movement()
@@ -625,13 +741,17 @@ impl Desk {
         if let Some(why) = self.kept(&was) {
             return Err(why.into());
         }
-        if key_of(name) == was {
+        let (called, key) = self.named(name, Some(&was))?;
+        if called == self.name_of(&was) {
+            self.say(format!("It is called {called} already"), false);
             return Ok(());
         }
-        let key = self.free_key(name)?;
+        let saved = self.table.saved.blows.contains_key(&was);
+        let key = if saved { was.clone() } else { key };
         let player = self.player();
         self.keep();
-        if let Some(row) = self.table.rows.blows.remove(&was) {
+        if let Some(mut row) = self.table.rows.blows.remove(&was) {
+            row.name = Self::beside(&called, &key);
             self.table.rows.blows.insert(key.clone(), row);
         }
         for row in &mut self.table.rows.plays {
@@ -645,7 +765,7 @@ impl Desk {
             Some(player) => self.look_at(player),
             None => self.show_loose(&key),
         }
-        self.say(format!("It is called {} now", words_of(&key)), false);
+        self.say(format!("It is called {called} now"), false);
         Ok(())
     }
 
@@ -660,6 +780,7 @@ impl Desk {
         }
         let here = self.player().filter(|p| !matches!(p.who, Who::Nobody(_)));
         let players = self.players_of(&key);
+        let called = self.name_of(&key);
         self.keep();
         self.table.rows.blows.remove(&key);
         for player in &players {
@@ -678,75 +799,13 @@ impl Desk {
         }
         let who: Vec<String> = players.iter().map(|p| self.words_of_player(p)).collect();
         let words = match who.is_empty() {
-            true => format!("{} is taken away", words_of(&key)),
+            true => format!("{called} is taken away"),
             false => format!(
-                "{} is taken away; {} plays what the game has it play",
-                words_of(&key),
+                "{called} is taken away; {} plays what the game has it play",
                 who.join(", ")
             ),
         };
         self.say(format!("{words}. Undo brings it back"), false);
-    }
-
-    /// A recorded movement as moments of the weapon, measured on the middle body: where its
-    /// grip is and where it points, how the trunk is turned and leaned. (By eye: the way
-    /// between the moments is the table's, and the other arm's is gone.)
-    fn measured(&self) -> Option<BlowRow> {
-        let (m, clip) = self.clip()?;
-        let body = self.shown()[1];
-        let grip = self.set.grip_of(&self.arms.right)?;
-        let left = grip.hand(false);
-        let scene = self.scene(false);
-        let two = scene.pose(body, m.second(clip, 1.0), 0.0).second && grip.second.is_some();
-        let mut keys: Vec<KeyRow> = Vec::new();
-        for t in COPIED {
-            // (Its beginning without the fade it is come to by: the movement will be faded to
-            // as well. From the cut on as it is drawn: a movement goes on there without one.)
-            let want = scene.recorded(body, m, t).filter(|_| t < 1.0);
-            let want = want.unwrap_or_else(|| scene.pose(body, m.second(clip, t), 0.0));
-            let (forward, edge) = want.lies(left);
-            let mut led = Led {
-                stance: Stance {
-                    at: Vec3::new(0.4, 0.2, -0.4),
-                    to: forward,
-                    edge,
-                    states: 0,
-                    two,
-                    turn: 0.0,
-                },
-                lean: 0.0,
-                slide: 0.0,
-            };
-            // (The solver itself is asked where a stance puts the palm, and the stance is
-            // moved by what is missing.)
-            let arm = body.arm();
-            let out = if left { 1.0 } else { -1.0 };
-            let (yaw, lean) = body.trunk(&want.pose);
-            for _ in 0..12 {
-                let mut pose = want.pose;
-                blow::lead(&mut pose, &body.rig(), grip, &led, left);
-                let skin = skin_matrices(&body.pivots, body.mask, &pose);
-                let hand = if left { bone::PROP_L } else { bone::PROP_R };
-                let palm = skin[hand].transform_point3(body.pivots[hand]);
-                let off = (want.palm - palm) / arm;
-                led.stance.at += Vec3::new(off.x, off.y * out, off.z);
-                let (yaw_now, lean_now) = body.trunk(&pose);
-                let turn = led.stance.turn + (yaw - yaw_now) * out;
-                led.stance.turn = turn.clamp(-75.0, 75.0);
-                led.lean = (led.lean + lean - lean_now).clamp(-75.0, 75.0);
-                led.stance.at = led.stance.at.clamp_length_max(1.29);
-            }
-            keys.push(KeyRow {
-                t,
-                at: kept(led.stance.at),
-                to: kept(led.stance.to),
-                edge: Some(kept(led.stance.edge)),
-                turn: tidy(led.stance.turn),
-                lean: tidy(led.lean),
-                slide: 0.0,
-            });
-        }
-        Some(BlowRow { two, keys })
     }
 }
 
@@ -770,7 +829,7 @@ impl Desk {
             };
             let plays = match &m.player.who {
                 Who::Nobody(_) => "nobody plays it".into(),
-                _ => self.words_of_play(m),
+                _ => self.seldom(m),
             };
             out.push(Line {
                 cells: [self.words_of_player(&m.player), of, plays],
@@ -798,8 +857,10 @@ impl Desk {
                     format!("{kind}, not {hands}: {with}")
                 }
             };
+            let m = asked.played(&pick);
+            let plays = self.seldom(&m);
             out.push(Line {
-                cells: [a.name.clone(), of, self.words_of_play(&asked.played(&pick))],
+                cells: [a.name.clone(), of, plays],
                 pick,
             });
         }
@@ -831,7 +892,7 @@ impl Desk {
             out.push(Line {
                 pick: Some(key.clone()),
                 cells: [
-                    words_of(key),
+                    self.name_of(key),
                     format!("{hands}, {moments}"),
                     match who.is_empty() {
                         true => "nobody plays it".into(),
@@ -904,10 +965,19 @@ impl Desk {
     }
 
     fn wrong_with(&self, weapon: &str) -> Vec<(bool, OffMesh)> {
-        let grip = self.grip_of(weapon).zip(self.meshes.get(weapon));
-        grip.map_or(Vec::new(), |((grip, shape), model)| {
-            off_mesh(model, grip, shape)
-        })
+        let Some(((grip, shape), model)) = self.grip_of(weapon).zip(self.meshes.get(weapon)) else {
+            return Vec::new();
+        };
+        // (It goes over the weapon's whole mesh and is asked in every frame: once a grip.)
+        let mut known = self.off.borrow_mut();
+        match known.get(weapon) {
+            Some((of, wrong)) if of == grip => wrong.clone(),
+            _ => {
+                let wrong = off_mesh(model, grip, shape);
+                known.insert(weapon.to_string(), (*grip, wrong.clone()));
+                wrong
+            }
+        }
     }
 
     /// The same in words.

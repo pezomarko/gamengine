@@ -9,6 +9,7 @@ use super::chooser::Chooser;
 use super::desk::{Desk, Param, What};
 use super::plays::Kind;
 use super::strip;
+use super::verdict::News;
 use super::view::{Camera, View};
 use crate::id;
 use crate::ui::{
@@ -18,7 +19,7 @@ use crate::ui::{
 
 /// The bars at the top and at the bottom and the panel at the right, in dots.
 const TOP: f32 = 34.0;
-const BOTTOM: f32 = 122.0;
+const BOTTOM: f32 = 128.0;
 const RIGHT: f32 = 232.0;
 
 /// The bars' own wood: nothing of the bodies shows through it.
@@ -27,15 +28,15 @@ pub const BAR: [f32; 4] = {
     [r, g, b, 1.0]
 };
 
-/// The room the camera's buttons take at the left of the bodies.
-const VIEWS: f32 = 96.0;
+/// The room the camera's buttons take at the left of the bodies, and the bodies' names under
+/// them.
+const VIEWS: f32 = 120.0;
+const NAMES: f32 = 32.0;
 
-/// The colours of the three bodies' lanes under the time line.
-const LANES: [[f32; 4]; 3] = [
-    [0.90, 0.10, 0.05, 1.0],
-    [0.95, 0.38, 0.03, 1.0],
-    [0.80, 0.08, 0.42, 1.0],
-];
+/// The colour of the bodies' lanes under the time line: a guide to where, and red only where
+/// the build refuses the weapon.
+const LANE: [f32; 4] = [0.30, 0.42, 0.55, 1.0];
+const LANE_BAD: [f32; 4] = [0.90, 0.10, 0.05, 1.0];
 
 /// What the hand holds on the panel, between frames.
 #[derive(Default)]
@@ -120,6 +121,15 @@ impl Panel {
             return false;
         }
         if ctrl && matches!(code, KeyCode::KeyS | KeyCode::KeyZ | KeyCode::KeyY) {
+            // (A name that is being written is taken first, then it is saved.)
+            if let Some(list) = self.list.as_mut().filter(|l| l.names()) {
+                if code != KeyCode::KeyS {
+                    list.wrong = Some("Enter makes it, Esc throws the name away".into());
+                    return true;
+                }
+                list.takes = true;
+                return false;
+            }
             self.list = None;
             self.leaves = true;
             return false;
@@ -165,6 +175,12 @@ impl Panel {
         // (What is written into a field is one step, as a pull at a slider is.)
         desk.pulled = input.down || self.field.is_some();
         let free = free_of((w, h), s);
+        // (Beside the picture there is wood: nothing of it is behind a button.)
+        let picture = picture_of(free, s);
+        ui.canvas.layer(LAYER_PLATES);
+        let high = free.h - picture.h;
+        (ui.canvas).rect(free.x, free.y, free.w - picture.w, free.h, BAR);
+        (ui.canvas).rect(picture.x, picture.y + picture.h, picture.w, high, BAR);
         self.top(ui, desk, Rect::new(0.0, 0.0, w, TOP * s));
         let under = Rect::new(0.0, TOP * s, free.w, strip::HIGH * s);
         if let Some(list) = strip::opened(strip::frame(ui, desk, under), desk) {
@@ -173,6 +189,7 @@ impl Panel {
             self.list = Some(list);
         } else if let Some(list) = self.list.take() {
             self.list = list.frame(ui, input, desk, free);
+            // (The keys that waited for a name are done now that it is taken.)
             self.leaves |= self.list.is_none();
         }
         self.numbers(
@@ -304,7 +321,7 @@ impl Panel {
             }
             let at = Rect::new(inner.x, y, inner.w, high);
             self.number(ui, input, desk, *param, at);
-            y += high + 3.0 * s;
+            y += high + 2.0 * s;
         }
         let h = ui.button_height();
         let row = Rect::new(inner.x, y + 4.0 * s, inner.w, h);
@@ -461,14 +478,17 @@ impl Panel {
         let track = Rect::new(left, row.y + h + 20.0 * s, r.w - left - 20.0 * s, 14.0 * s);
         self.track(ui, input, desk, track);
         let y = r.y + r.h - 13.0 * s;
-        lanes(ui, desk, track, y - 12.0 * s);
-        let (said, bad) = &desk.said;
+        lanes(ui, desk, track, y - 24.0 * s);
+        let (words, news) = desk.says_the_build();
+        let words = fitting(ui, &words, r.w - 16.0 * s);
+        ui.text(Style::Small, ink_of(news), 8.0 * s, y - 12.0 * s, &words);
+        let (said, _) = &desk.said;
         let help = "Left, Right: a frame (Shift: a moment)   Up, Down: the lit number (Shift: ten steps)   \
                     Page Up, Page Down: another number   Hold X: as saved";
         match said.is_empty() {
             true => ui.text(Style::Small, Ink::Dim, 8.0 * s, y, help),
             false => {
-                let ink = if *bad { Ink::Bad } else { Ink::Good };
+                let ink = ink_of(desk.said_news());
                 let said = fitting(ui, said, r.w - 16.0 * s);
                 ui.text(Style::Small, ink, 8.0 * s, y, &said)
             }
@@ -484,11 +504,13 @@ impl Panel {
             .filter(|_| desk.counts())
             .map(|m| m.player.kind);
         let blow = kind.is_some();
-        // The rail; darker where the game has let the blow go.
+        // The rail; darker where the game does not show it.
         ui.canvas.layer(LAYER_PLATES);
         ui.canvas.rect(r.x, r.y, r.w, r.h, crate::ui::WELL);
-        let stops = desk.stops();
-        ui.canvas.rect(r.x, r.y, r.w * stops, r.h, BUTTON);
+        for (from, to) in desk.seen() {
+            ui.canvas
+                .rect(x_of(from), r.y, r.w * (to - from), r.h, BUTTON);
+        }
         let names: &[&str] = match kind {
             Some(Kind::Blow) => &["0 Start", "1 The cut begins", "2 It is through", "3 End"],
             Some(Kind::Cast) => &["0 Start", "1 The spell leaves", "2 It is through", "3 End"],
@@ -561,9 +583,10 @@ impl Panel {
     }
 }
 
-/// Where in it the row of bodies has its middle: beside the camera's buttons.
-pub fn row_of(free: Rect, s: f32) -> Rect {
-    Rect::new(free.x + VIEWS * s, free.y, free.w - VIEWS * s, free.h)
+/// What of it the bodies are seen in: beside the camera's buttons and over the names.
+pub fn picture_of(free: Rect, s: f32) -> Rect {
+    let (w, h) = (free.w - VIEWS * s, free.h - NAMES * s);
+    Rect::new(free.x + VIEWS * s, free.y, w.max(1.0), h.max(1.0))
 }
 
 /// The dots the screen is laid out for.
@@ -659,6 +682,14 @@ fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
     }
 }
 
+fn ink_of(news: News) -> Ink {
+    match news {
+        News::Good => Ink::Good,
+        News::Bad => Ink::Bad,
+        News::Waits => Ink::Gold,
+    }
+}
+
 /// Under the time line, a lane a body: where the weapon had to be moved out of it, the
 /// farther the stronger; and in the line `low` what the lanes say, and how far it is here.
 fn lanes<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, track: Rect, low: f32) {
@@ -668,7 +699,11 @@ fn lanes<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, track: Rect, low: f32) {
     // (A blow's weapon is moved out by the game; a carry's and a guard's stays as it is.)
     let between = if blow { "out of" } else { "too near" };
     let mut said = Vec::new();
-    for (lane, ink) in LANES.iter().enumerate() {
+    let ink = match desk.refuses_this_weapon() {
+        true => LANE_BAD,
+        false => LANE,
+    };
+    for lane in 0..desk.marks.cm.first().map_or(0, |cm| cm.len()) {
         let y = track.y + track.h + (4.0 + 9.0 * lane as f32) * s;
         ui.canvas.layer(LAYER_PLATES);
         ui.canvas
@@ -694,19 +729,16 @@ fn lanes<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, track: Rect, low: f32) {
         }
     }
     // (Both cases, always: whoever reads it at a carry goes on to a blow.)
-    let what = "Coloured: the weapon is in that body there, or too near it. A blow's or a cast's the \
-                game moves out, a carry's and a guard's stays.";
+    let what = "Coloured, a guide: there the numbers have the weapon in that body, or near it. A blow's \
+                or a cast's the game moves out, a carry's and a guard's stays.";
     ui.text(Style::Small, Ink::Dim, 8.0 * s, low, what);
-    let through = desk.words_through();
-    if !said.is_empty() || through.is_some() {
-        let words = through.unwrap_or_else(|| {
-            let moved = if blow { "moved " } else { "" };
-            format!("Weapon {moved}{}", said.join(", "))
-        });
+    if !said.is_empty() {
+        let moved = if blow { "moved " } else { "" };
+        let words = format!("Weapon {moved}{}", said.join(", "));
         let used = ui.measure(Style::Small, what) + 32.0 * s;
         let words = fitting(ui, &words, ui.size().0 - used);
         let x = ui.size().0 - ui.measure(Style::Small, &words) - 12.0 * s;
-        ui.text(Style::Small, Ink::Bad, x, low, &words);
+        ui.text(Style::Small, Ink::Dim, x, low, &words);
     }
 }
 
@@ -791,7 +823,7 @@ fn names<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, free: Rect) {
     let s = ui.scale;
     let h = ui.button_height();
     let low = free.y + free.h - h - 6.0 * s;
-    let row = row_of(free, s);
+    let row = picture_of(free, s);
     for place in 0..3 {
         let w = 124.0 * s;
         let x = row.x + row.w * (place as f32 + 0.5) / 3.0 - w * 0.5;

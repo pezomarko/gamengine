@@ -4,7 +4,7 @@
 //! takes the old file's place, and nothing that somebody else wrote is written over.
 
 use std::collections::BTreeMap;
-use std::io::{ErrorKind, Write};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use gm_content::grips::{
@@ -13,6 +13,7 @@ use gm_content::grips::{
 
 use gm_content::plays::{Names, PlayRow, Resolved};
 
+use super::pair::{Failed, Pair, end_of_links, put};
 use super::plays::{self, Player};
 use super::toml::{self, Item, Section};
 use super::write::written;
@@ -110,10 +111,15 @@ impl Text {
 
     fn put(&mut self, text: String) -> Result<(), String> {
         let to = end_of_links(&self.path);
-        put(&to, &text).map_err(|e| format!("{}: {e}", to.display()))?;
+        put(&to, &text)?;
+        self.is(text);
+        Ok(())
+    }
+
+    /// It has this text now.
+    fn is(&mut self, text: String) {
         self.file = Some(text.clone());
         self.base = text;
-        Ok(())
     }
 }
 
@@ -214,6 +220,7 @@ impl Table {
         let whole = |p: &Path| std::path::absolute(p).unwrap_or(p.to_path_buf());
         let path = whole(path);
         let anims = anims.map_or_else(|| anims_of(&path), whole);
+        let cut_off = Pair::finish([&path, &anims]);
         let text = read_file(&path)?;
         let own = read_file(&content.join(gm_content::plays::FILE))?;
         let file = match anims.is_file() {
@@ -242,7 +249,7 @@ impl Table {
             game,
             theirs: rows_of(&theirs).map_or(Vec::new(), |r| r.blows.into_keys().collect()),
             of: BTreeMap::new(),
-            mended: Vec::new(),
+            mended: cut_off.into_iter().chain(put_beside(&path)).collect(),
             grips: Text {
                 path: path.clone(),
                 file: Some(text),
@@ -282,6 +289,7 @@ impl Table {
             ));
         }
         let mut plays = plays;
+        self.tie(grips, &mut plays);
         for row in &mut plays {
             if let Some(path) = row.path.take_if(|p| !grips.blows.contains_key(p)) {
                 self.mended.push(format!(
@@ -292,6 +300,27 @@ impl Table {
             }
         }
         plays
+    }
+
+    /// A rename that was cut off by a bench that did not finish its saves (until 2026-12-28):
+    /// one movement is named that is not there, and one of his own is there that nobody plays.
+    fn tie(&mut self, grips: &Grips, plays: &mut [PlayRow]) {
+        let named = |k: &String| plays.iter().any(|r| r.path.as_ref() == Some(k));
+        let own = |k: &&String| !self.theirs.contains(k) && !named(k);
+        let loose: Vec<&String> = grips.blows.keys().filter(own).collect();
+        let mut gone: Vec<String> = plays.iter().filter_map(|r| r.path.clone()).collect();
+        gone.retain(|p| !grips.blows.contains_key(p));
+        gone.dedup();
+        let ([one], [lost]) = (loose.as_slice(), gone.as_slice()) else {
+            return;
+        };
+        for row in plays.iter_mut().filter(|r| r.path.as_ref() == Some(lost)) {
+            row.path = Some(one.to_string());
+        }
+        self.mended.push(format!(
+            "The movement {lost} is not in the grips' table: who played it plays {one}, which \
+             nobody did (a rename that was cut off)"
+        ));
     }
 
     /// Where it is saved.
@@ -430,25 +459,25 @@ impl Table {
         let who = plays::written(&self.anims.base, &self.rows.plays)?;
         self.check_who(&who)?;
         let beside = [there.0, there.1].contains(&There::Another);
+        let paths = (self.grips.path.clone(), self.anims.path.clone());
         if beside {
             self.grips.path = free_name(&self.grips.path);
             self.anims.path = anims_of(&self.grips.path);
         }
-        // (The movements first: a table of who plays what never names one that is not there.)
         let held = !self.rows.held_apart(&self.saved).is_empty();
-        if beside || held || lacked || there.0 == There::Gone {
-            self.grips.put(text)?;
-            let plays = std::mem::take(&mut self.saved.plays);
-            self.saved = Rows {
-                plays,
-                ..self.rows.clone()
-            };
+        let grips = beside || held || lacked || there.0 == There::Gone;
+        let anims = beside || self.rows.plays != self.saved.plays || there.1 == There::Gone;
+        let done = match (grips, anims) {
+            (true, true) => self.put_both(text, who, beside),
+            (true, false) => self.grips.put(text),
+            _ => self.anims.put(who),
+        };
+        if let Err(e) = done {
+            // (What was to go beside goes there with the next save, under a free name again.)
+            (self.grips.path, self.anims.path) = paths;
+            return Err(e);
         }
-        if beside || self.rows.plays != self.saved.plays || there.1 == There::Gone {
-            let put = self.anims.put(who);
-            put.map_err(|e| format!("who plays what ({e}); the movements themselves are saved"))?;
-            self.saved.plays.clone_from(&self.rows.plays);
-        }
+        self.saved.clone_from(&self.rows);
         let saved = match (beside, gone) {
             (true, _) => Saved::Beside,
             (_, true) => Saved::Anew,
@@ -456,6 +485,56 @@ impl Table {
         };
         Ok((changes, saved))
     }
+
+    /// Both texts, as one save ([`super::pair`]). Where a movement goes, who plays what is first:
+    /// it never names one that is not there. Else the movements are.
+    fn put_both(&mut self, text: String, who: String, beside: bool) -> Result<(), String> {
+        let was = [&self.grips, &self.anims].map(|t| match beside {
+            true => None,
+            false => std::fs::read_to_string(end_of_links(&t.path)).ok(),
+        });
+        let apart = |a: &Rows, b: &Rows| a.blows.keys().any(|k| !b.blows.contains_key(k));
+        let goes = apart(&self.saved, &self.rows) && !apart(&self.rows, &self.saved);
+        let pair = Pair {
+            was,
+            now: [text, who],
+        };
+        let at = [self.grips.path.as_path(), self.anims.path.as_path()];
+        match pair.save(at, usize::from(goes)) {
+            Ok(()) => {
+                let [text, who] = pair.now;
+                self.grips.is(text);
+                self.anims.is(who);
+                Ok(())
+            }
+            Err(Failed::AsTheyWere(e)) => Err(format!("{e}. Both tables are as they were")),
+            Err(Failed::Half(i, e)) => {
+                let [text, who] = pair.now;
+                match i {
+                    0 => self.grips.file = Some(text),
+                    _ => self.anims.file = Some(who),
+                }
+                Err(format!(
+                    "{e}. One of the two tables is new and the other old: save again, or the \
+                     next start finishes it"
+                ))
+            }
+        }
+    }
+}
+
+/// The table that a bench put beside this one (`NAME.mine-1.toml`), where it was saved later.
+fn put_beside(path: &Path) -> Option<String> {
+    let when = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let last = (1..)
+        .map(|n| beside(path, n))
+        .take_while(|p| p.exists())
+        .last()?;
+    let later = when(&last)? > when(path)?;
+    later.then(|| {
+        let name = last.file_name().unwrap_or_default().to_string_lossy();
+        format!("Beside this table lies {name}, saved later than it: pose --grips {name} opens it")
+    })
 }
 
 /// The rows a text would have otherwise than they are here.
@@ -469,45 +548,16 @@ fn refused(wrong: &[String]) -> Result<(), String> {
     }
 }
 
-/// The file a path leads to, through whatever links: that one is written, and the link stays
-/// a link.
-fn end_of_links(path: &Path) -> PathBuf {
-    let mut at = path.to_path_buf();
-    for _ in 0..16 {
-        let Ok(to) = std::fs::read_link(&at) else {
-            break;
-        };
-        at = at.parent().unwrap_or(Path::new("")).join(to);
-    }
-    at
-}
-
 /// A name beside `path` that no file has: `my-grips.mine-1.toml`.
 fn free_name(path: &Path) -> PathBuf {
-    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    let name = |n: u32| path.with_file_name(format!("{stem}.mine-{n}.toml"));
-    let free = (1..)
-        .map(name)
-        .find(|p| !p.exists() && !anims_of(p).exists());
-    free.unwrap_or_else(|| name(0))
+    let names = (1..).map(|n| beside(path, n));
+    let mut free = names.filter(|p| !p.exists() && !anims_of(p).exists());
+    free.next().unwrap_or_else(|| beside(path, 0))
 }
 
-/// A file written whole: beside its place, onto the disk, then renamed. (A full disk or a
-/// lost current leaves the old one.)
-fn put(to: &Path, text: &str) -> std::io::Result<()> {
-    if let Some(dir) = to.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let part = to.with_extension("toml.part");
-    let done = std::fs::File::create(&part).and_then(|mut file| {
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        std::fs::rename(&part, to)
-    });
-    if done.is_err() {
-        let _ = std::fs::remove_file(&part);
-    }
-    done
+fn beside(path: &Path, n: u32) -> PathBuf {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    path.with_file_name(format!("{stem}.mine-{n}.toml"))
 }
 
 fn read_file(path: &Path) -> Result<String, String> {
@@ -657,6 +707,7 @@ fn key(of: &Item) -> Result<KeyRow, String> {
 fn blow(s: &Section) -> Result<BlowRow, String> {
     let keys = s.get("keys").map(Item::list).unwrap_or_default();
     Ok(BlowRow {
+        name: word(s.get("name")),
         two: s.get("two").is_some_and(Item::yes),
         keys: keys.iter().map(key).collect::<Result<_, _>>()?,
     })

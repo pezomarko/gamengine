@@ -353,23 +353,6 @@ impl Scene<'_> {
         let far = before.iter().zip(&after).map(|(a, b)| a.distance(*b));
         far.fold(0.0, f32::max) * CM
     }
-
-    /// How far a movement's weapon is still in the body as the game draws it, though the game
-    /// moves it out: what `gm-tools content build` counts and refuses. Centimetres, at a moment.
-    pub fn stays(&self, body: &Body, at: f32) -> f32 {
-        let (Doing::Strikes(m), Some(grip)) = (self.doing, self.grips().0) else {
-            return 0.0;
-        };
-        let Some(clip) = m.clip.and_then(|i| self.set.clips.get(i)) else {
-            return 0.0;
-        };
-        let t = m.second(clip, at);
-        if t > m.stop {
-            return 0.0;
-        }
-        let mut pose = self.pose(body, t, 0.0).pose;
-        self.out(body, &mut pose, grip, grip.hand(false))
-    }
 }
 
 /// The clip's own second at a moment of the path (`anim::phase` the other way).
