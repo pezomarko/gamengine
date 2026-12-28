@@ -8,6 +8,10 @@
 #       a take to the pose bench on his PC (default pezo@192.168.1.41): with `play.sh pose-take`
 #       where the tree has it ($GM_PLAY names another tree's play.sh), else as filmed-grips.toml and filmed-anims.toml beside his own tables,
 #       which are never touched. --over: also over filmed tables somebody has saved into since.
+#   take.sh tray-install [USER@HOST]
+#       an icon in the panel of his PC that does all of this without a terminal: the phone's newest
+#       clip (the phone at his PC or at this one) to a take in his bench. It starts with his login.
+#       Again: the newer program over the old, his blows.txt kept. tray-remove [USER@HOST] undoes it.
 #   take.sh test       the tests (no phone, no footage)
 # Clips and takes lie in $GM_CAPTURE_DIR (clips/, takes/), never in the repo. Needs docker, ffmpeg.
 set -euo pipefail
@@ -51,7 +55,7 @@ reader() { # ARG...: read.py's; its own words come through, what its libraries s
   local mounts=(-v "$WORK:/work" -v "$HERE:/capture:ro" -v "$CACHE:/model:ro" -v "$GRIPS:/grips.toml:ro")
   [[ -z "${TAKES:-}" ]] || mounts+=(-v "$TAKES:/takes")
   [[ -z "${TAKE:-}" ]] || mounts+=(-v "$TAKE:/take:ro")
-  docker run --rm -i --network none -u "$(id -u):$(id -g)" "${mounts[@]}" \
+  docker run --rm -i --init --network none -u "$(id -u):$(id -g)" "${mounts[@]}" \
     -e PYTHONDONTWRITEBYTECODE=1 -e MPLCONFIGDIR=/tmp "$IMAGE" \
     python /capture/read.py "$@" 2>"$WORK/reader.log" && return
   local code=$?
@@ -211,6 +215,41 @@ ship() {
   echo "  ~/$bench/pose --grips filmed-grips.toml --anims filmed-anims.toml"
 }
 
+TRAY="Downloads/gamengine-capture"
+
+tray_there() { # USER@HOST -> FAR, the way there
+  FAR=(ssh -o BatchMode=yes -o ConnectTimeout=8 "$1")
+  "${FAR[@]}" true || no "$1 does not answer, or wants a password. Nothing was changed."
+}
+
+tray_install() {
+  local to="${1:-pezo@192.168.1.41}" me main
+  tray_there "$to"
+  # (This machine as his PC sees it; the tray calls back over ssh, and only looks whether it can.)
+  # shellcheck disable=SC2016
+  me="$(id -un)@$("${FAR[@]}" 'echo "${SSH_CONNECTION%% *}"')"
+  "${FAR[@]}" "ssh -o BatchMode=yes -o ConnectTimeout=8 $me true" \
+    || no "$to cannot reach $me over ssh without a password, and the tray needs that. Nothing was changed."
+  # This tree's take.sh, and the main checkout's for the day this tree is gone.
+  main="$(git -C "$REPO" worktree list --porcelain | sed -n '1s/^worktree //p')"
+  WORK="$(mktemp -d "${TMPDIR:-/tmp}/gm-take.XXXXXX")"
+  trap done_with_work EXIT
+  printf '{"dev": "%s", "take_sh": ["%s", "%s"], "captures": "%s", "bench": "~/Downloads/gamengine-pose"}\n' \
+    "$me" "$HERE/take.sh" "$main/scripts/dev/capture/take.sh" "$HOME_OF" >"$WORK/where.json"
+  mkdir -p "$HOME_OF/clips"
+  local by=(rsync -a -e "ssh -o BatchMode=yes -o ConnectTimeout=8")
+  "${by[@]}" "$HERE"/tray/{tray.py,taking.py,idle.svg,working.svg,refused.svg} "$WORK/where.json" "$to:$TRAY/"
+  "${by[@]}" --ignore-existing "$HERE/tray/blows.txt" "$to:$TRAY/"
+  "${FAR[@]}" "python3 $TRAY/tray.py --install"
+}
+
+tray_remove() {
+  local to="${1:-pezo@192.168.1.41}"
+  tray_there "$to"
+  "${FAR[@]}" "[ -f $TRAY/tray.py ]" || no "There is no tray at $to:~/$TRAY."
+  "${FAR[@]}" "python3 $TRAY/tray.py --remove"
+}
+
 run_tests() {
   ready
   docker run --rm --network none -u "$(id -u):$(id -g)" -v "$HERE:/capture:ro" -v "$GRIPS:/grips.toml:ro" \
@@ -222,6 +261,8 @@ run_tests() {
 case "${1:-}" in
   import) shift && import "$@" ;;
   ship) shift && ship "$@" ;;
+  tray-install) shift && tray_install "$@" ;;
+  tray-remove) shift && tray_remove "$@" ;;
   test) run_tests ;;
   *) sed -n '2,/^set -/{/^#/s/^# \{0,1\}//p}' "$0" && exit 2 ;;
 esac

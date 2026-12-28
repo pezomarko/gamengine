@@ -1,0 +1,10 @@
+# The kinds of blow in the tray's menu, one a line:
+#   what the menu says | the movement | the weapon
+# The movement is a [blow.NAME] of the game's grips.toml (overhead, slam, sweep, thrust, pommel),
+# the weapon a [prop.NAME] (greataxe, warhammer, maul, greatsword, claymore, spear, staff, sword ...).
+# Save the file: the menu reads it each time it opens. A line with # before it is left out.
+Overhead for the Greataxe  | overhead | greataxe
+Overhead for the Warhammer | overhead | warhammer
+Sweep for the Greatsword   | sweep    | greatsword
+Thrust for the Spear       | thrust   | spear
+Slam for the Warhammer     | slam     | warhammer
