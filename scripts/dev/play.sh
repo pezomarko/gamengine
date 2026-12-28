@@ -752,7 +752,10 @@ pose() {
 CALLED="$PWD"
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 HERE="$PWD"
-tell() { # what went wrong, on the screen too when no terminal shows it
+tell() { # what went wrong, on the screen too when no terminal shows it; the launcher ends after it
+  # (Both locks are let go first: the box may stand behind another window for hours, and nothing
+  # is open here any more.)
+  exec 8>&- 9>&-
   echo "$1" >&2
   [[ -t 2 ]] && return
   if command -v zenity; then zenity --error --no-markup --text="$1"
@@ -811,8 +814,15 @@ for a in "$@"; do
 done
 # One bench a table: a second one would save beside the first, where no start looks for it.
 # (One that was started by a launcher until 2026-12-28 is looked for by its command line.)
+if [[ ! -f "$table" && ! -f "$table.saving" ]]; then
+  tell "There is no table here by this name: $table. Nothing was started."
+  exit 1
+fi
 whole="$(readlink -f "$table")"
-exec 8>>"$(dirname "$whole")/.${whole##*/}.open"
+if ! { exec 8>>"$(dirname "$whole")/.${whole##*/}.open"; } 2>/dev/null; then
+  tell "Nothing can be written in $(dirname "$whole"), where this table lies ($table): what is set could not be saved there. Copy the table into a folder of your own and open it there. Nothing was started."
+  exit 1
+fi
 if ! flock -n -x 8 || pgrep -f -- "gm-(pose|client) --pose --grips $table( |\$)" >/dev/null; then
   tell "The pose bench is open on this table already ($table): go on in its window. No second one was started."
   exit 1
@@ -885,7 +895,7 @@ pose_back() {
   fi
   is_there "my-grips$of.toml" || { echo "no table was saved there yet (~/$POSE/my-grips$of.toml)"; exit 1; }
   if is_there "my-grips$of.toml.saving"; then
-    echo "a save there was cut off between the two tables: start the bench there once, it finishes it; nothing was brought"; exit 1
+    echo "a save there was cut off between the two tables. This start of the bench there finishes it:  ~/$POSE/pose${aside:+ --grips my-grips$of.toml}   Nothing was brought; run this again after it"; exit 1
   fi
   is_there "my-anims$of.toml" || anims=""
   for t in grips ${anims:+anims}; do
