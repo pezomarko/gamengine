@@ -576,7 +576,7 @@ fn a_name_holds_any_letters() {
     for (name, key) in [
         ("Šećer i đon", "secer_i_don"),
         ("Удар", "movement"),
-        ("Ледяной", "movement_2"),
+        ("Ледяной 2", "movement_2"),
         ("a \"b\" \\ c", "a_b_c"),
         ("Swing", "swing"),
         ("Swing", "swing_2"),
@@ -599,6 +599,13 @@ fn a_name_holds_any_letters() {
     // To one that is taken: a number, and no second one.
     desk.rename("Удар").expect("renamed");
     assert_eq!(desk.name_of("swing_2"), "Удар 2");
+    assert!(
+        desk.said.0.contains("another movement's name"),
+        "{}",
+        desk.said.0
+    );
+    desk.rename("Swing").expect("renamed");
+    assert_eq!(desk.name_of("swing_2"), "Swing 2");
     desk.rename("Čekić").expect("renamed");
     assert_eq!(desk.movement().as_deref(), Some("swing_2"));
     desk.save();

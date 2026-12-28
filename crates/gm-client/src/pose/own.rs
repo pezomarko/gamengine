@@ -39,6 +39,13 @@ pub struct Line<T> {
     pub cells: [String; 3],
 }
 
+/// What a movement is called from here on, its key, and the word on a name that is taken.
+struct Named {
+    called: String,
+    key: String,
+    taken: String,
+}
+
 /// A name written by hand as a key of the table: small letters, digits, `_`.
 pub fn key_of(name: &str) -> String {
     let mut out = String::new();
@@ -617,7 +624,8 @@ impl Desk {
 
     /// What a movement would be called and its key, `but` for the one it is of: any letters, and
     /// a number behind a name that another movement has. The key has the letters it can.
-    fn named(&self, name: &str, but: Option<&str>) -> Result<(String, String), String> {
+    /// Whether it is another than the one that was written is told in words.
+    fn named(&self, name: &str, but: Option<&str>) -> Result<Named, String> {
         let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
         let mut letters = name.chars();
         let Some(first) = letters.next() else {
@@ -630,18 +638,33 @@ impl Desk {
         let called: Vec<String> = (others.iter())
             .map(|k| self.name_of(k).to_lowercase())
             .collect();
+        // (Behind Swing 2 comes Swing 3, not Swing 2 2.)
         let numbered = |of: &str, mark: &str| {
             let of = of.to_string();
-            let more = format!("{of}{mark}");
-            std::iter::once(of).chain((2..).map(move |n| format!("{more}{n}")))
+            let split = of.rsplit_once(mark);
+            let split = split.and_then(|(of, n)| Some((of.to_string(), n.parse::<u32>().ok()?)));
+            let (more, n) = split.unwrap_or((of.clone(), 1));
+            let mark = mark.to_string();
+            let more = (n.saturating_add(1)..).map(move |n| format!("{more}{mark}{n}"));
+            std::iter::once(of).chain(more)
         };
         let mut names = numbered(&name, " ");
         let free = names.find(|n| !called.contains(&n.to_lowercase()));
-        let name = free.unwrap_or(name);
-        let key = Some(key_of(&name)).filter(|k| !k.is_empty());
+        let free = free.unwrap_or(name.clone());
+        let taken = match free == name {
+            true => String::new(),
+            false => format!("{name} is another movement's name. "),
+        };
+        let name = free;
+        let lettered = |k: &String| k.contains(|c: char| c.is_ascii_lowercase());
+        let key = Some(key_of(&name)).filter(lettered);
         let key = key.unwrap_or("movement".into());
         let free = numbered(&key, "_").find(|k| !others.contains(&k));
-        Ok((name, free.unwrap_or(key)))
+        Ok(Named {
+            called: name,
+            key: free.unwrap_or(key),
+            taken,
+        })
     }
 
     /// The name a row keeps beside its key: none where the key says it.
@@ -660,7 +683,7 @@ impl Desk {
                 "The game holds {most} movements: take one away first"
             ));
         }
-        let (called, key) = self.named(name, None)?;
+        let Named { called, key, taken } = self.named(name, None)?;
         // (A recorded one is measured: how near the copy comes is told.)
         let near = self.movement().is_none().then(|| self.measured()).flatten();
         let row = near
@@ -713,7 +736,7 @@ impl Desk {
             None => whose,
         };
         self.say(
-            format!("{} is made: {shape}. {whose}.{near}", self.name_of(&key)),
+            format!("{taken}{called} is made: {shape}. {whose}.{near}"),
             hidden && player.is_some(),
         );
         Ok(player.is_none())
@@ -746,9 +769,9 @@ impl Desk {
         if let Some(why) = self.kept(&was) {
             return Err(why.into());
         }
-        let (called, key) = self.named(name, Some(&was))?;
+        let Named { called, key, taken } = self.named(name, Some(&was))?;
         if called == self.name_of(&was) {
-            self.say(format!("It is called {called} already"), false);
+            self.say(format!("{taken}It is called {called} already"), false);
             return Ok(());
         }
         let saved = self.table.saved.blows.contains_key(&was);
@@ -770,7 +793,7 @@ impl Desk {
             Some(player) => self.look_at(player),
             None => self.show_loose(&key),
         }
-        self.say(format!("It is called {called} now"), false);
+        self.say(format!("{taken}It is called {called} now"), false);
         Ok(())
     }
 
