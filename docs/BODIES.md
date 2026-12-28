@@ -614,6 +614,10 @@ now, as the bolt and the blast already were, and nothing is learned.
   cooldown and the two statuses are as they were, and so is every number of **Tiger Roar**.
   Ground Slam, Earthshaker and Entangle have icons of their own, Earth Pulse a new one (a ring
   of rock). Content 94.
+- **Earthshaker and Entangle** since 2026-12-28. Earthshaker lands 550 ms after the press (was 300)
+  and holds 600, round the point where the head lands, 44 units ahead (was the feet), radius 200 as
+  it was, and deals 10 (was 6). Entangle deals 10 (was 2); its 300 ms, 112 units and 2.5 s of root
+  are as they were. Both tens are the warhammer's base hit. Content 95, joined with the next as 97.
 - Not yet moved: vanish, poison cloud and entangle (nobody's but the presets'), war
   standard, the four techniques: 7.5. Content v26, protocol v31 (`Worn.spell`).
 

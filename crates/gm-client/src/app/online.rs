@@ -4482,6 +4482,7 @@ impl App {
                 self.scene.effects.on_himself(OWN, of, place, side);
             }
         }
+        let mut shakes = false;
         for action in &predicted.own_actions {
             if let gm_core::sim::Action::Area { ability, step, .. } = action
                 && let Some(ab) = kit.abilities.get(*ability as usize)
@@ -4501,7 +4502,19 @@ impl App {
                 self.scene
                     .effects
                     .let_go(OWN, of, lies, ae.shape.extent(), ae.harmful());
+                // (What is brought down on the ground so that bodies fall nods the view as a
+                // heavy blow of the own hand does, FEEL.md 3.6; once, whoever it struck.)
+                let falls =
+                    |e: &gm_core::vocab::ApplyStatus| e.status == gm_core::vocab::Status::Knockdown;
+                if matches!(ae.origin, gm_core::vocab::Origin::Ahead { .. })
+                    && ae.effects.iter().any(falls)
+                {
+                    shakes = true;
+                }
             }
+        }
+        if shakes && let Some(o) = self.online.as_mut() {
+            o.impulse.add(JOLT_GIVEN);
         }
     }
 

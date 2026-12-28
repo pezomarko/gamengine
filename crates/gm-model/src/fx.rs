@@ -694,6 +694,9 @@ pub enum Shape {
     /// A picture facing the eye, see-through, that flashes: what stands for the ability shown
     /// large over the body that used it (a shield).
     Emblem,
+    /// What a swung weapon leaves in the air: a ribbon through where its head has been in the
+    /// last `life` seconds, as the pose had it in each frame, thinning and fading with its age.
+    Swath,
     /// No triangles: the acting body itself is drawn in the ink while the beat lasts, as much
     /// as `alpha` and `fade` say (`tinted`): what a state does to the look of who is in it.
     Tint,
@@ -752,6 +755,11 @@ pub enum Each {
     /// shaft in the first colour, the fletching at its tail in the second. One that comes in
     /// to where its way begins (`out` runs down to 0) and stays there stands stuck as it fell.
     Arrow,
+    /// A living stalk grown out of the ground along its way, `out` less `fall` long, `r` either
+    /// side at its foot and thin at its tip, winding round its way once every `length` units at
+    /// the distance `coil` says, with leaves: a vine, a tendril round what stands there. The
+    /// stalk in the first colour, its tip and the leaves in the second.
+    Vine,
     /// A tongue of flame lying along its way: broad near its foot, `r` either side, and
     /// running out to a point `length` before it. Its heart in the first colour, its edge in
     /// the second.
@@ -759,13 +767,14 @@ pub enum Each {
 }
 
 impl Each {
-    pub const ALL: [Each; 7] = [
+    pub const ALL: [Each; 8] = [
         Each::Mote,
         Each::Shard,
         Each::Puff,
         Each::Spike,
         Each::Bolt,
         Each::Arrow,
+        Each::Vine,
         Each::Flame,
     ];
 
@@ -777,6 +786,7 @@ impl Each {
             Each::Spike => "spike",
             Each::Bolt => "bolt",
             Each::Arrow => "arrow",
+            Each::Vine => "vine",
             Each::Flame => "flame",
         }
     }
@@ -794,13 +804,14 @@ impl Each {
             Each::Spike => 6,
             Each::Bolt => (BOLT_PARTS as usize + 2) * 6,
             Each::Arrow => 21,
+            Each::Vine => (VINE_PARTS as usize + VINE_LEAVES as usize) * 6,
             Each::Flame => 12,
         }
     }
 }
 
 impl Shape {
-    pub const ALL: [Shape; 12] = [
+    pub const ALL: [Shape; 13] = [
         Shape::Sector,
         Shape::Band,
         Shape::Edges,
@@ -812,6 +823,7 @@ impl Shape {
         Shape::Ring,
         Shape::Particles,
         Shape::Emblem,
+        Shape::Swath,
         Shape::Tint,
     ];
 
@@ -828,6 +840,7 @@ impl Shape {
             Shape::Ring => "ring",
             Shape::Particles => "particles",
             Shape::Emblem => "emblem",
+            Shape::Swath => "swath",
             Shape::Tint => "tint",
         }
     }
@@ -918,6 +931,7 @@ impl Shape {
                 ("toward", false),
                 ("after", false),
                 ("every", false),
+                ("coil", false),
             ],
             Shape::Emblem => &[
                 ("picture", true),
@@ -927,6 +941,7 @@ impl Shape {
                 ("height", false),
                 ("flash", false),
             ],
+            Shape::Swath => &[("life", true), ("half", true), ("from", false)],
             Shape::Tint => &[],
         }
     }
@@ -957,6 +972,9 @@ pub enum Anchor {
     /// Between its two palms, as its pose has them: where both hands hold one thing out
     /// (a staff level before the chest), and what leaves the body from there.
     Hands,
+    /// The far end of what its right hand holds, as its pose has it: a hammer's head,
+    /// whatever its length.
+    Tip,
     /// A point of the table (`[[point]]`): of what a hand holds, as the pose has it.
     Point(String),
     /// A bolt's place now.
@@ -974,7 +992,7 @@ pub const OVER_UP: f32 = 66.0;
 pub const SPAWN_OFF: [f32; 3] = [16.0, -4.0, -2.0];
 
 impl Anchor {
-    pub const NAMED: [Anchor; 11] = [
+    pub const NAMED: [Anchor; 12] = [
         Anchor::Feet,
         Anchor::Chest,
         Anchor::Over,
@@ -983,6 +1001,7 @@ impl Anchor {
         Anchor::PalmL,
         Anchor::PalmR,
         Anchor::Hands,
+        Anchor::Tip,
         Anchor::Bolt,
         Anchor::Impact,
         Anchor::Hit,
@@ -998,6 +1017,7 @@ impl Anchor {
             Anchor::PalmL => "palm_l",
             Anchor::PalmR => "palm_r",
             Anchor::Hands => "hands",
+            Anchor::Tip => "tip",
             Anchor::Point(key) => key,
             Anchor::Bolt => "bolt",
             Anchor::Impact => "impact",
@@ -1031,7 +1051,7 @@ impl Anchor {
     pub fn posed(&self) -> bool {
         matches!(
             self,
-            Anchor::PalmL | Anchor::PalmR | Anchor::Hands | Anchor::Point(_)
+            Anchor::PalmL | Anchor::PalmR | Anchor::Hands | Anchor::Tip | Anchor::Point(_)
         )
     }
 }
@@ -1188,6 +1208,9 @@ pub const FLASH_TIMES: (f32, f32) = (0.03, 0.13);
 /// The straight parts of a `bolt` (its fork has two more), and how long it keeps a shape.
 pub const BOLT_PARTS: u8 = 10;
 pub const BOLT_LAG: f32 = 0.1;
+/// The parts a `vine` is bent at, and its leaves.
+pub const VINE_PARTS: u8 = 14;
+pub const VINE_LEAVES: u8 = 4;
 
 /// One layer of a beat, as read.
 #[derive(Clone, Debug, PartialEq)]
@@ -1276,6 +1299,8 @@ pub struct Layer {
     /// `spread = "disc"`: they begin all over the round inside `base`, evenly and from the
     /// middle out in the order of their births; else (`rim`) at `base` itself.
     pub disc: bool,
+    /// How far from its way a vine winds round it: at its foot, and from one winding up.
+    pub coil: [f32; 2],
     /// What an emblem shows, and when it flashes, in seconds of its beat (`MAX_FLASHES` at
     /// most). `r` is half its height, `out` how far it stands from its anchor toward the
     /// eye, `height` how far it has risen over it.
@@ -1666,6 +1691,7 @@ impl Layer {
                     ));
                 }
             },
+            coil: flight.coil,
             picture,
             flash,
             ahead: size("ahead")?,
@@ -1780,7 +1806,9 @@ impl Layer {
         let length = self.length.at(row, age, life) * size;
         let length = match self.each {
             Each::Shard | Each::Bolt => length.min(out.abs()),
-            Each::Mote | Each::Puff | Each::Spike | Each::Arrow | Each::Flame => length,
+            Each::Mote | Each::Puff | Each::Spike | Each::Arrow | Each::Vine | Each::Flame => {
+                length
+            }
         };
         let base = self.base.at(row, birth, born);
         let base = match self.disc {
@@ -1895,6 +1923,7 @@ struct Flight {
     fall: Term,
     vary: [f32; 3],
     seed: u16,
+    coil: [f32; 2],
 }
 
 impl Flight {
@@ -1960,19 +1989,23 @@ impl Flight {
                 Problem::Value(
                     "each",
                     text.to_string(),
-                    "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow` or `flame`",
+                    "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine` or `flame`",
                 )
             })?,
         };
-        let long = matches!(each, Each::Shard | Each::Bolt | Each::Arrow | Each::Flame);
+        let long = matches!(
+            each,
+            Each::Shard | Each::Bolt | Each::Arrow | Each::Vine | Each::Flame
+        );
         if long && get("shape") == Some("particles") && get("length").is_none() {
             return Err(Problem::Missing("length"));
         }
         let pitch = numbers(
             "pitch",
             2,
-            (-90.0, 90.0),
-            "two numbers within 90 degrees: the least and the most a way rises",
+            (-90.0, 135.0),
+            "two numbers from -90 to 135 degrees: the least and the most a way rises (over 90 \
+             it leans back over the middle)",
         )?;
         if pitch[0] > pitch[1] {
             return Err(Problem::Range("pitch", pitch[1], "no less than its first"));
@@ -2033,6 +2066,17 @@ impl Flight {
             toward,
             fall,
             vary: [vary[0], vary[1], vary[2]],
+            coil: match numbers(
+                "coil",
+                2,
+                (0.0, 64.0),
+                "two numbers from 0 to 64: how far from \
+                 its way it winds, at its foot and from one winding up",
+            )?[..]
+            {
+                [foot, on] => [foot, on],
+                _ => [0.0; 2],
+            },
             seed: match get("seed") {
                 None => 0,
                 Some(text) => text.parse::<u16>().map_err(|_| {
@@ -2608,6 +2652,44 @@ mod tests {
         assert_eq!(l.particles_vertices(), 8 * Each::Arrow.vertices());
     }
 
+    /// A vine reads how far from its way it winds, and leans past upright; a swath stands on
+    /// the point at the end of what the right hand holds, and needs its life and its width.
+    #[test]
+    fn a_vine_and_a_swath_read() {
+        let vine = [
+            ("shape", "particles"),
+            ("at", "impact"),
+            ("ink", "a"),
+            ("n", "5"),
+            ("each", "vine"),
+            ("life", "1"),
+            ("out", "0 -> 30 over 0.3"),
+            ("length", "16"),
+            ("r", "2"),
+            ("pitch", "92 | 118"),
+            ("coil", "17 | 9"),
+        ];
+        let read = layer(&vine, Beat::Release).expect("vines");
+        assert_eq!((read.each, read.coil), (Each::Vine, [17.0, 9.0]));
+        assert_eq!(read.particles_vertices(), 5 * 108);
+        let without: Vec<_> = vine.into_iter().filter(|f| f.0 != "length").collect();
+        assert!(layer(&without, Beat::Release).is_err(), "no length");
+        let swath = [
+            ("shape", "swath"),
+            ("at", "tip"),
+            ("ink", "a"),
+            ("life", "0.3"),
+            ("half", "9"),
+        ];
+        let read = layer(&swath, Beat::Cast).expect("a swath");
+        assert_eq!((read.shape, read.from), (Shape::Swath, 0.0));
+        assert_eq!((read.at.name(), read.at.posed()), ("tip", true));
+        for gone in ["life", "half"] {
+            let less: Vec<_> = swath.into_iter().filter(|f| f.0 != gone).collect();
+            assert!(layer(&less, Beat::Cast).is_err(), "no {gone}");
+        }
+    }
+
     /// A layer of particles reads its own fields, and says what is wrong with one.
     #[test]
     fn a_layer_of_particles_reads_and_says_what_is_wrong() {
@@ -2689,15 +2771,15 @@ mod tests {
         says(&[("length", "")], "no `length`, which this shape needs");
         says(
             &[("each", "star")],
-            "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow` or `flame`",
+            "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine` or `flame`",
         );
         says(
             &[("pitch", "9 | -6")],
             "pitch -6 is not no less than its first",
         );
         says(
-            &[("pitch", "0 | 120")],
-            "pitch `0 | 120` is not two numbers within 90",
+            &[("pitch", "0 | 140")],
+            "pitch `0 | 140` is not two numbers from -90 to 135 degrees",
         );
         says(&[("vary", "0.4")], "vary `0.4` is not three shares");
         says(

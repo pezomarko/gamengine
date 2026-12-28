@@ -759,8 +759,9 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and twelve rows name a recipe of their
-        // own: the staff's second moves, the axes' two, Will of Steel and the three blows (below).
+        // No verb's recipe draws a cast, and fourteen rows name a recipe of their
+        // own: the staff's second moves, the axes' two, Will of Steel, the three blows, and the
+        // hammers' leap and vines (below).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
@@ -770,6 +771,7 @@ like = "base"
         let seconds = [
             "stomp",
             "slam",
+            "entangle",
             "flame_burst",
             "briar_burst",
             "gust",
@@ -779,6 +781,7 @@ like = "base"
             "whirlwind",
             "primal_rage",
             "will_of_steel",
+            "earthshaker",
             "arrow_rain",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));
