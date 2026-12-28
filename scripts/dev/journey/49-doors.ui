@@ -11,7 +11,7 @@ click #login.submit
 wait screen characters
 click #roster.play
 wait screen game
-expect #game.zone says "Town"
+expect #game.zone says "{TOWN}"
 sleep 1
 
 step at the Dungeon's door
@@ -45,7 +45,7 @@ shot 49-way-out
 
 step out by them
 key E
-expect #game.zone says "Town"
+expect #game.zone says "{TOWN}"
 wait screen game
 sleep 1
 shot 49-town-again
