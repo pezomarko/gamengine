@@ -1074,6 +1074,7 @@ key = "flame_burst"
 sound = "flame_burst"
 name = "Flame Burst"
 icon = "ab_flame_burst"
+fx = "flame_burst"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "fire"
@@ -1081,13 +1082,18 @@ cooldown_ms = 2500
 focus = 2
 move_scale = 0.5
 interrupt = "on_stagger"
+# (The body holds the pose while the fire is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 200
+# (Finished as Frost Breath was: the pose is seen before the fire leaves; a firebolt is 6 and
+# burns 6 s, and this stands in for two of them every 2.5 s. 400, 500, 8 and 6000 are the
+# lead's numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cone = { length = 220, half_angle = 30 } }
 origin = "self_feet"
-damage = { amount = 6, type = "fire", knockback = 80, stagger = 15 }
-effects = [ { status = "burn", duration_ms = 5000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
+damage = { amount = 8, type = "fire", knockback = 80, stagger = 15 }
+effects = [ { status = "burn", duration_ms = 6000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 6
 requires_los = true

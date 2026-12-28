@@ -166,21 +166,21 @@ hold = "staff"
 clip = "staff_cast"
 # after = true            (once the animator has it: the coder's clips package)
 
-# The staff's cones: Flame Burst, Static Shock, Gust.
-[[play]]
-state = "cast"
-ability = "flame_burst"
-clip = "staff_burst"
-# after = true            (and on the two cones below)
-
-# Frost Breath has its own (2026-12-27): the staff held out across in both hands, both palms
-# over it as on a bar pushed out (`two`).
+# Frost Breath (2026-12-27) and Flame Burst (2026-12-28) have a clip of their own: the staff
+# held out across in both hands, both palms over it as on a bar pushed out (`two`).
 [[play]]
 state = "cast"
 ability = "chill_wave"
 clip = "staff_breath"
 two = "over"
 
+[[play]]
+state = "cast"
+ability = "flame_burst"
+clip = "staff_breath"
+two = "over"
+
+# The staff's other cones: Static Shock, Gust.
 [[play]]
 state = "cast"
 ability = "static"

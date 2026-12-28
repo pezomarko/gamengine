@@ -368,6 +368,11 @@ that is. A bolt that meets nothing is out of sight (and of hearing) long before 
 
 ### 1.2 Flame Burst (`flame_burst`)
 
+**Since 2026-12-28** (content 90) the row, the body and the world below are no longer what is
+played: an area at 400 ms, 8 fire, Burning 6 s, the pose held 500 ms after; the clip is
+`staff_breath`, the staff in both hands; nothing on the floor, a cone of flame from between the
+hands (LOOK.md 13.14). The sounds are as below, made for the 200 ms wind-up.
+
 **The row.** An area at 200 ms: a cone 220 u long, 30° each side of her view, from her feet;
 6 fire, knockback 80, stagger 15, no falloff; Burning 5 s; up to 6 bodies, in her sight, not
 herself; one pulse. Cooldown 2.5 s; 2 focus; cut by a stagger only; she moves at 0.5×. Her

@@ -223,7 +223,8 @@ model and the staff are not touched by those commits. The gm-tools test patch
 The owner, 2026-12-27: "character turns towards target, stands in casting pose (the pose will
 be 2 hands forward - in front of char, both hands holding onto weapon, shoulder width apart),
 that's wind up, then cast". Until then Frost Breath played `staff_burst`, one hand's sweep;
-that clip stays for Flame Burst, Static Shock and Gust.
+that clip stays for Static Shock and Gust (Flame Burst plays `staff_breath` too since
+2026-12-28, by a row of the same form).
 
 **The row and the clip** (`assets/content/anims.toml`; `clips.toml` beside this page is
 brought up to them):

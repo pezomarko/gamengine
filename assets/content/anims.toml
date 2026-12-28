@@ -302,7 +302,7 @@ pose = [
     { at = 1.10, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1) rz(20)" },
 ]
 
-# Flame Burst and the staff's other cones: the staff swept down from high over the right
+# Static Shock and Gust (Flame Burst too until 2026-12-28): the staff swept down from high over the right
 # shoulder to point ahead at chest height at the strike, the elbow bent a little and the
 # wrist turned no more than half way; then lowered to the idle's hold as the quick bolt is.
 [[clip]]
@@ -1314,20 +1314,21 @@ state = "cast"
 hold = "staff"
 clip = "staff_cast"
 
-# The staff's cones: Flame Burst, Static Shock, Gust.
-[[play]]
-state = "cast"
-ability = "flame_burst"
-clip = "staff_burst"
-
-# Frost Breath has its own: the staff held out across in both hands, both palms over it as
-# on a bar pushed out (`two`).
+# Frost Breath (2026-12-27) and Flame Burst (2026-12-28) have a clip of their own: the staff
+# held out across in both hands, both palms over it as on a bar pushed out (`two`).
 [[play]]
 state = "cast"
 ability = "chill_wave"
 clip = "staff_breath"
 two = "over"
 
+[[play]]
+state = "cast"
+ability = "flame_burst"
+clip = "staff_breath"
+two = "over"
+
+# The staff's other cones: Static Shock, Gust.
 [[play]]
 state = "cast"
 ability = "static"
