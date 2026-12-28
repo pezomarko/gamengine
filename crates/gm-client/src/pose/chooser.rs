@@ -5,7 +5,7 @@
 use super::desk::Desk;
 use super::own::Line;
 use super::plays::Player;
-use super::take::Take;
+use super::take::Either;
 use crate::id;
 use crate::ui::{Canvas, Field, Ink, Key, LAYER_INK, Rect, Style, Ui, UiInput};
 
@@ -69,7 +69,7 @@ enum Picked {
     Who(Player),
     Key(Option<String>),
     /// A take, by its place in the list, or why it cannot be opened.
-    Take(Result<Take, String>),
+    Take(Result<Either, String>),
 }
 
 impl Chooser {
@@ -244,7 +244,7 @@ impl Chooser {
             }
             (Picked::Key(legs), Asks::Legs) => desk.set_legs(legs.as_deref()),
             (Picked::Key(path), _) => desk.plays(path.as_deref()),
-            (Picked::Take(take), _) => match take.and_then(|take| desk.open_take(take)) {
+            (Picked::Take(take), _) => match take.and_then(|take| desk.open_either(take)) {
                 // (As with *New from this*: nobody plays it yet, and who does is asked.)
                 Ok(true) => {
                     let key = desk.movement()?;

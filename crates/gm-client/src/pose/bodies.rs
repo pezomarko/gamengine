@@ -8,7 +8,7 @@ use glam::{Mat4, Vec3};
 use gm_core::sim::anim;
 use gm_model::anim::{Animator, Held, Motion, splice};
 use gm_model::blow::{self, PHASES};
-use gm_model::clips::{ClipSet, NONE, hold};
+use gm_model::clips::{Clip, ClipSet, NONE, hold};
 use gm_model::grip::{self, Grip, Hull, Rig};
 use gm_model::hand::{HAFT, HandShape, Hands, Solved, shaped_with};
 use gm_model::rig::bone;
@@ -24,6 +24,8 @@ const RUN: f32 = 290.0;
 /// stand (or stride) as it does after a while.
 const STEP: f32 = 0.25;
 const SETTLE: usize = 3;
+/// How long before and after it holds it too a filmed left hand is on its way, seconds.
+const COMES: f32 = 0.12;
 /// Centimetres in a unit.
 pub const CM: f32 = 100.0 / 32.0;
 /// A weapon moved by less than this out of its holder was only grazing, centimetres.
@@ -67,7 +69,7 @@ impl Body {
         }
     }
 
-    fn hips(&self) -> f32 {
+    pub(super) fn hips(&self) -> f32 {
         self.pivots[bone::HIPS].z
     }
 
@@ -109,6 +111,16 @@ pub enum Doing<'a> {
     /// Carrying it, or holding it to guard.
     Holds(u8),
     Strikes(&'a Move),
+    /// His whole body's movement, as it was filmed.
+    Acts(&'a Acts),
+}
+
+/// A filmed movement of the whole body ([`super::acted`]).
+#[derive(Clone, Debug)]
+pub struct Acts {
+    pub clip: Clip,
+    /// From when to when the left hand is on the weapon too, seconds.
+    pub both: Vec<(f32, f32)>,
 }
 
 /// Everything a picture is made of but the body and the moment.
@@ -122,6 +134,7 @@ pub struct Scene<'a> {
 }
 
 /// A body as it is drawn: its pose, and where the two things it holds are, in its own space.
+#[derive(Clone)]
 pub struct Drawn {
     pub pose: Pose,
     pub right: Mat4,
@@ -157,7 +170,7 @@ impl Scene<'_> {
         let (right, off) = self.grips();
         let strikes = match self.doing {
             Doing::Strikes(m) => Some(m),
-            Doing::Holds(_) => None,
+            _ => None,
         };
         Motion {
             clips: Some(self.set),
@@ -182,6 +195,9 @@ impl Scene<'_> {
 
     /// The same by steps of so many seconds.
     pub fn pose_by(&self, step: f32, body: &Body, t: f32, after: f32) -> Drawn {
+        if let Doing::Acts(acts) = self.doing {
+            return self.acted(body, acts, t);
+        }
         let motion = self.motion(body);
         let quiet = Motion {
             act: None,
@@ -204,7 +220,7 @@ impl Scene<'_> {
         run(stands, SETTLE as f32 * STEP, &quiet);
         match self.doing {
             Doing::Holds(anim::GUARD) => run(anim::GUARD, SETTLE as f32 * STEP + t, &quiet),
-            Doing::Holds(_) => run(stands, t, &quiet),
+            Doing::Holds(_) | Doing::Acts(_) => run(stands, t, &quiet),
             Doing::Strikes(m) => {
                 let (now, into) = m.state(t);
                 if m.player.kind == Kind::Blow {
@@ -220,6 +236,25 @@ impl Scene<'_> {
             }
         }
         self.drawn(body, pose, animator.second_on())
+    }
+
+    /// His own movement as it was filmed, and nothing done to it but that the left hand is brought
+    /// to the weapon while his was on it: the clip has it there on the rig it was made on, and a
+    /// body with other arms misses by a little. (Not by the game's animator. That chooses anew in
+    /// every frame which way round the second hand lies on a haft, and moves a weapon out of its
+    /// holder a frame at a time: over a filmed overhead the left hand turned over within a frame up
+    /// to ten times, and the right one shook with the axe behind the back. 2026-12-28.)
+    fn acted(&self, body: &Body, acts: &Acts, t: f32) -> Drawn {
+        let mut pose = acts.clip.sample(t, body.hips());
+        let near = |(from, to): &(f32, f32)| (from - t).max(t - to).max(0.0);
+        let near = acts.both.iter().map(near).fold(f32::MAX, f32::min);
+        let on = 1.0 - (near / COMES).min(1.0);
+        let on = on * on * (3.0 - 2.0 * on);
+        let grip = self.grips().0.filter(|g| on > 0.0 && g.second.is_some());
+        if let Some(grip) = grip {
+            super::hands::both_on(&mut pose, body, grip, on);
+        }
+        self.drawn(body, pose, grip.is_some() && on > 0.5)
     }
 
     /// The hands closed round what they hold, as the client closes them (MODELS.md 9.2), and
@@ -317,7 +352,7 @@ impl Scene<'_> {
         };
         let rig = body.rig();
         let mut pose = match self.doing {
-            Doing::Holds(_) => self.pose(body, at, 0.0).pose,
+            Doing::Holds(_) | Doing::Acts(_) => self.pose(body, at, 0.0).pose,
             Doing::Strikes(m) => {
                 let Some(mut pose) = self.under(body, m, at) else {
                     return 0.0;

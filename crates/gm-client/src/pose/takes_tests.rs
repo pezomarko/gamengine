@@ -290,8 +290,8 @@ fn a_wrong_take_says_what_is_wrong() {
         "it does not say which way he faces",
     );
     says(
-        with("format = 1", "format = 2"),
-        "it is written in the format 2",
+        with("format = 1", "format = 3"),
+        "it is written in the format 3",
     );
     says(
         with("t = 1.00", "t = 2.50"),

@@ -7,7 +7,7 @@ use glam::{Mat4, Vec3};
 use gm_model::rig::bone;
 use gm_model::skin_matrices;
 
-use super::bodies::{Drawn, Scene};
+use super::bodies::{Body, Drawn, Scene};
 use super::desk::Desk;
 use crate::render::{fov_y_deg, view_proj_zoomed};
 use crate::ui::Rect;
@@ -91,6 +91,7 @@ struct Framed {
 
 /// So many places of a movement are looked at for its widest.
 const PLACES: usize = 13;
+const FILMED: usize = 61;
 /// The room left round what is framed, a share of it.
 const ROOM: f32 = 1.06;
 /// The flesh about a joint, and the skull over the head's, units.
@@ -148,8 +149,14 @@ impl Camera {
         }
         let framed = Framed {
             weapon: desk.weapon.clone(),
-            what: format!("{:?} {:?}", desk.what, desk.movement()),
-            three: desk.three,
+            what: match desk.acted() {
+                Some(a) => a.take.dir.display().to_string(),
+                None => format!("{:?} {:?}", desk.what, desk.movement()),
+            },
+            three: match desk.alone() {
+                true => [desk.actor.unwrap_or(0); 3],
+                false => desk.three,
+            },
             running: desk.running,
             size: (picture.w, picture.h),
         };
@@ -182,13 +189,18 @@ impl Camera {
     /// what they hold are seen, units.
     fn reach(&self, desk: &Desk) -> ((f32, f32), (f32, f32)) {
         let (_, stop) = desk.long();
-        let moves = desk.strikes().is_some();
+        // (A film's cut is short in it: it is looked at more closely.)
+        let (stop, places) = match desk.acted() {
+            Some(a) => (a.take.long(), FILMED),
+            None if desk.strikes().is_some() => (stop, PLACES),
+            None => (stop, 1),
+        };
         let turned = Mat4::from_rotation_z(self.turn.to_radians());
         let (so, co) = self.over.to_radians().sin_cos();
         let (back, up) = (Vec3::new(co, 0.0, so), Vec3::new(-so, 0.0, co));
         let mut out = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
-        for place in 0..if moves { PLACES } else { 1 } {
-            let t = stop * place as f32 / (PLACES - 1) as f32;
+        for place in 0..places {
+            let t = stop * place as f32 / (places.max(PLACES) - 1) as f32;
             let all = desk.outlines(t);
             for (i, points) in all.iter().enumerate() {
                 let to = Mat4::from_translation(self.place(i as f32 - 1.0)) * turned;
@@ -270,6 +282,13 @@ impl Desk {
     /// Of each of the three bodies `t` seconds into what it does: points of it and of what it
     /// holds, in its own space, and how much there is about each.
     fn outlines(&self, t: f32) -> [Vec<(Vec3, f32)>; 3] {
+        if self.alone() {
+            let both = [false, true].map(|against| self.acting(against, t));
+            let body = self.shown()[1];
+            let all = both.iter().flatten();
+            let points = all.flat_map(|d| self.outline(body, d)).collect();
+            return [Vec::new(), points, Vec::new()];
+        }
         // (The game's own beside a filmed one: the picture stands still when one takes the
         // other's place.)
         let mut all = self.outlines_of(&self.scene(false), t);
@@ -281,28 +300,30 @@ impl Desk {
     }
 
     fn outlines_of(&self, scene: &Scene<'_>, t: f32) -> [Vec<(Vec3, f32)>; 3] {
-        self.shown().map(|body| {
-            let drawn = scene.pose(body, t, 0.0);
-            let skin = skin_matrices(&body.pivots, body.mask, &drawn.pose);
-            let joints = skin.iter().zip(&body.pivots).enumerate();
-            let mut out: Vec<(Vec3, f32)> = joints
-                .filter(|(i, _)| body.mask & (1 << i) != 0)
-                .map(|(i, (m, p))| {
-                    let about = if i == bone::HEAD { SKULL } else { FLESH };
-                    (m.transform_point3(*p), about)
-                })
-                .collect();
-            let off = drawn.off.zip(self.arms.off.as_ref());
-            for (at, key) in [(drawn.right, &self.arms.right)].into_iter().chain(off) {
-                let Some(o) = self.set.grip_of(key).map(|g| g.outline) else {
-                    continue;
-                };
-                // (How far it stands off its haft, at either end and between.)
-                let about = o.spans.iter().flatten().fold(0.0f32, |a, b| a.max(*b));
-                let along = [o.lo, (o.lo + o.hi) * 0.5, o.hi];
-                out.extend(along.map(|x| (at.transform_point3(Vec3::X * x), about)));
-            }
-            out
-        })
+        (self.shown()).map(|body| self.outline(body, &scene.pose(body, t, 0.0)))
+    }
+
+    /// The same of one body as it is drawn.
+    fn outline(&self, body: &Body, drawn: &Drawn) -> Vec<(Vec3, f32)> {
+        let skin = skin_matrices(&body.pivots, body.mask, &drawn.pose);
+        let joints = skin.iter().zip(&body.pivots).enumerate();
+        let mut out: Vec<(Vec3, f32)> = joints
+            .filter(|(i, _)| body.mask & (1 << i) != 0)
+            .map(|(i, (m, p))| {
+                let about = if i == bone::HEAD { SKULL } else { FLESH };
+                (m.transform_point3(*p), about)
+            })
+            .collect();
+        let off = drawn.off.zip(self.arms.off.as_ref());
+        for (at, key) in [(drawn.right, &self.arms.right)].into_iter().chain(off) {
+            let Some(o) = self.set.grip_of(key).map(|g| g.outline) else {
+                continue;
+            };
+            // (How far it stands off its haft, at either end and between.)
+            let about = o.spans.iter().flatten().fold(0.0f32, |a, b| a.max(*b));
+            let along = [o.lo, (o.lo + o.hi) * 0.5, o.hi];
+            out.extend(along.map(|x| (at.transform_point3(Vec3::X * x), about)));
+        }
+        out
     }
 }

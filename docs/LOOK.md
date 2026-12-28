@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1377,6 +1377,36 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   for is said, and the take opens. Frames are decoded one at a time as they are come to and the
   last 24 kept (`zune-jpeg`, MIT, Apache-2.0 or Zlib; the bench's program alone has it).
   `scripts/dev/play.sh pose-take DIR` copies one take beside his tables; a ship leaves them.
+- **His whole body, filmed** (2026-12-28, evening; `pose/whole.rs`, `acted.rs`, `hands.rs`, `stage.rs`).
+  Of the takes above the owner said: "hand positions twirl when my weapon moves because only weapon
+  tracking without body on different body animations really can only lead to chaos". So a take has his
+  body in it: `take.toml` of the format 2, his movement as a clip of the game (`clip.gmk`) and the film's
+  pictures of the same stretch (docs/BUILDING.md, "filmed takes", has the format). The clip is read out of
+  the folder as the take is opened: no build, no table, no row of `anims.toml`.
+  - Under *Filmed takes* it stands before the others, the newest first, as *whole body and weapon*.
+    Opened, **one body** plays it, large, with the take's weapon in its hands, and the film stands beside
+    it in the same second. The bars say whose movement that is, and that nothing of it is in the game.
+    None of the buttons that set a table's rows is there; *Close the take* brings them back.
+  - The time line is the clip's seconds. *Play*, *Loop* and the speeds go from the one gold mark to the
+    other: they stand where the film has him begin and end, are dragged, or put where one stands
+    (*Starts here*, *Ends here*), and *As the film was read* puts them back. They are kept in the take's
+    folder (`marks.toml`), at once.
+  - *The game's* (G) puts on the body what the game plays of that skill today, by the game's own rows and
+    times, at its own speed from the start mark. A skill the game has not says so.
+  - **How the weapon is held is the take's too.** The owner has his right hand before the left on the great
+    axe; the game's `hafted` weapons have the left before the right. The bench lays the weapon into the
+    hands as he had it (`hands`, `both`), and says that the game does otherwise.
+  - **His movement is the clip's and not the animator's.** Played through `Animator` as a clip of a
+    two-handed blow, the greataxe film's left hand turned by 110 to 180 degrees within a sixtieth of a second,
+    three times on the Brute and over ten times on the Sorceress (`grip::second_hand` chooses in every frame
+    which way round it lies on the haft),
+    and the right one shook by up to 77 while the axe was behind the back (`blow::keep_clear`). So the pose
+    is sampled, and only the left hand is brought the rest of the way to the haft, smoothly
+    (`hands::both_on`). The price: **the weapon may go through the body**, and the panel says so.
+  - **What the game lacks for such a clip**, before one can be built in: a word of a clip on which hand is
+    before the other, and from when to when both are on it (`second` is the weapon's, for all it does); a
+    second hand that keeps the side it is on through a clip; a second hand in a cast (`two` has the blow's
+    states); a way out of the body that does not change sides from one frame to the next.
 - **One moment is a pose**: come to at its time and held to the moment 2 (`gm-content` makes the
   second key; between two moments of the same numbers a weapon stands still). A second moment
   put in makes the end of the hold a moment too, and nothing moves for it.
@@ -1544,6 +1574,7 @@ say who plays which movement. `crates/gm-client/src/pose/`.
 | W, R | the next weapon of the hold; running or standing |
 | F, S, Q, T, H | from the front, the side, three-quarter, the top; near the hand |
 | C, G | beside a film: the bodies seen as he was filmed; the game's own movement or his |
+| I, O | on a take of his whole body: it starts here, it ends here |
 | drag, wheel, middle button | turn the bodies, nearer, shift |
 
 The bodies turn each where it stands, and the camera stays before the row: from the side

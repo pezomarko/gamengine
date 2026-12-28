@@ -2,7 +2,8 @@
 //! tables, with `take.toml` and the frames of one movement as pictures. It says of which of
 //! the game's blows the movement is, which frames are the blow's parts 0 to 3, which way he
 //! faces, and has the movement's moments in the terms of `grips.toml`. Here it is found, read
-//! and held to its rules; whatever is wrong with one is a sentence, and the others go on.
+//! and held to its rules; whatever is wrong with one is a sentence, and the others go on. (One of
+//! the format 2 is his whole body: [`super::whole`].)
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -11,12 +12,13 @@ use gm_content::grips::{BlowRow, Grips};
 
 use super::table;
 use super::toml::{self, Item};
+use super::whole::{self, Whole};
 
 /// The folder of the takes, beside the grips' table.
 const FOLDER: &str = "takes";
 /// What says of a take what it is.
 const FILE: &str = "take.toml";
-/// The one way a take is written that this bench reads.
+/// The way a take of the weapon's path is written that this bench reads.
 const FORMAT: f32 = 1.0;
 /// The most letters of a name. (The bench cuts one that has no room where it stands.)
 const NAME: usize = 60;
@@ -54,11 +56,6 @@ impl Take {
         (from + (to - from) * on).round() as usize
     }
 
-    /// The file of a frame.
-    pub fn file(&self, frame: usize) -> PathBuf {
-        self.dir.join("frames").join(file_name(frame))
-    }
-
     /// Seconds he took for it.
     pub fn secs(&self) -> f32 {
         self.frames as f32 / self.fps
@@ -69,11 +66,23 @@ fn file_name(frame: usize) -> String {
     format!("{:04}.jpg", frame + 1)
 }
 
+/// The file of a frame, from 0, of the take in a folder.
+pub fn file(dir: &Path, frame: usize) -> PathBuf {
+    dir.join("frames").join(file_name(frame))
+}
+
+/// Of either sort: the weapon's path alone, or his whole body with it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Either {
+    Path(Take),
+    Whole(Box<Whole>),
+}
+
 /// A folder in `takes/`, and what is in it, or why it cannot be opened.
 #[derive(Clone, Debug)]
 pub struct Found {
     pub folder: String,
-    pub take: Result<Take, String>,
+    pub take: Result<Either, String>,
 }
 
 /// The takes beside a table.
@@ -118,9 +127,17 @@ impl Takes {
     pub fn read(&mut self, table: &Path, blows: &BTreeMap<String, BlowRow>) {
         let found = |dir: PathBuf| Found {
             folder: folder_name(&dir),
-            take: read(&dir, blows),
+            take: either(&dir, blows),
         };
         self.list = folders(table).into_iter().map(found).collect();
+        // (The whole bodies first, and of them the one that was filmed last.)
+        let day = |f: &Found| {
+            let at = f.folder.find("-20").map_or(0, |i| i + 1);
+            f.folder[at..].to_string()
+        };
+        let whole = |f: &Found| matches!(f.take, Ok(Either::Whole(_)));
+        self.list
+            .sort_by_cached_key(|f| (!whole(f), whole(f).then(|| std::cmp::Reverse(day(f)))));
     }
 
     /// What is wrong with those that cannot be opened, in one sentence each.
@@ -130,21 +147,61 @@ impl Takes {
     }
 }
 
-/// The take in a folder. `blows`: the movements there are.
-pub fn read(dir: &Path, blows: &BTreeMap<String, BlowRow>) -> Result<Take, String> {
+/// The words of the take in a folder, and how one is said to be no take.
+fn words_in(dir: &Path) -> Result<(String, impl Fn(String) -> String), String> {
     let called = folder_name(dir);
-    let bad = |why: String| format!("The take {called} cannot be opened: {why}");
+    let bad = move |why: String| format!("The take {called} cannot be opened: {why}");
     let text = std::fs::read_to_string(dir.join(FILE));
     let text = text.map_err(|e| bad(format!("its {FILE} cannot be read ({e})")))?;
-    let take = of_text(dir, &text).map_err(bad)?;
+    Ok((text, bad))
+}
+
+/// The take in a folder, of whichever sort it says it is.
+pub fn either(dir: &Path, blows: &BTreeMap<String, BlowRow>) -> Result<Either, String> {
+    let (text, bad) = words_in(dir)?;
+    let format = toml::read(&text).ok();
+    let format = format.and_then(|s| s[0].get("format").and_then(Item::num));
+    match format == Some(whole::FORMAT) {
+        true => whole::of_text(dir, &text)
+            .map(|take| Either::Whole(Box::new(take)))
+            .map_err(bad),
+        false => read(dir, blows).map(Either::Path),
+    }
+}
+
+/// The take of a weapon's path in a folder. `blows`: the movements there are.
+pub fn read(dir: &Path, blows: &BTreeMap<String, BlowRow>) -> Result<Take, String> {
+    let (text, bad) = words_in(dir)?;
+    let take = of_text(dir, &text).map_err(&bad)?;
     if !blows.contains_key(&take.like) {
         return Err(bad(format!(
             "it is of the movement \u{201c}{}\u{201d}, and there is none of that name",
             take.like
         )));
     }
-    all_there(&take).map_err(bad)?;
+    all_there(dir, take.frames).map_err(bad)?;
     Ok(take)
+}
+
+/// What a take says it is called, if the screen can have it.
+pub fn name_of(name: Option<String>) -> Result<String, String> {
+    let name = name.ok_or("it has no name")?;
+    if name.chars().count() > NAME {
+        return Err(format!("its name has more than {NAME} letters"));
+    }
+    Ok(name)
+}
+
+/// How many frames a take says it has, if it can have so many.
+pub fn frames_of(said: Option<f32>) -> Result<usize, String> {
+    let frames = count(said.unwrap_or(0.0)).unwrap_or(0);
+    if frames == 0 {
+        return Err("it has no frames".into());
+    }
+    if frames > MOST {
+        return Err(format!("it has {frames} frames; at most {MOST}"));
+    }
+    Ok(frames)
 }
 
 fn of_text(dir: &Path, text: &str) -> Result<Take, String> {
@@ -159,26 +216,19 @@ fn of_text(dir: &Path, text: &str) -> Result<Take, String> {
         Some(FORMAT) => {}
         Some(other) => {
             return Err(format!(
-                "it is written in the format {other}, and this bench reads {FORMAT}"
+                "it is written in the format {other}, and this bench reads {FORMAT} and {}: a newer \
+                 bench is needed",
+                whole::FORMAT
             ));
         }
         None => return Err("it does not say its format".into()),
     }
-    let name = words("name").ok_or("it has no name")?;
-    if name.chars().count() > NAME {
-        return Err(format!("its name has more than {NAME} letters"));
-    }
+    let name = name_of(words("name"))?;
     let like = words("like").ok_or("it does not say which movement it is of (like)")?;
     let show = words("show");
     let fps = number("fps").filter(|v| *v >= 1.0 && v.is_finite());
     let fps = fps.ok_or("it does not say how many frames a second it has (fps)")?;
-    let frames = whole(number("frames").unwrap_or(0.0)).unwrap_or(0);
-    if frames == 0 {
-        return Err("it has no frames".into());
-    }
-    if frames > MOST {
-        return Err(format!("it has {frames} frames; at most {MOST}"));
-    }
+    let frames = frames_of(number("frames"))?;
     let moments = moments(head.get("moments"), frames)?;
     let turn = turn(head.get("faces"))?;
     let (row, two) = row(&sections)?;
@@ -196,7 +246,7 @@ fn of_text(dir: &Path, text: &str) -> Result<Take, String> {
     })
 }
 
-fn whole(v: f32) -> Option<usize> {
+fn count(v: f32) -> Option<usize> {
     (v >= 0.0 && v.fract() == 0.0 && v < 1e6).then_some(v as usize)
 }
 
@@ -206,7 +256,7 @@ fn moments(of: Option<&Item>, frames: usize) -> Result<[usize; 4], String> {
         four.ok_or("its moments are not four frames (start, cut begins, cut is through, end)")?;
     let mut out = [0; 4];
     for (to, v) in out.iter_mut().zip(four) {
-        *to = whole(v).ok_or(format!("its moments are whole frames, and {v} is none"))?;
+        *to = count(v).ok_or(format!("its moments are whole frames, and {v} is none"))?;
     }
     let list = out.map(|m| m.to_string()).join(", ");
     if !out.windows(2).all(|w| w[0] < w[1]) {
@@ -267,15 +317,13 @@ fn plain(rule: &str) -> String {
 }
 
 /// Every frame is there.
-fn all_there(take: &Take) -> Result<(), String> {
-    let gone: Vec<usize> = (0..take.frames)
-        .filter(|i| !take.file(*i).is_file())
-        .collect();
+pub fn all_there(dir: &Path, frames: usize) -> Result<(), String> {
+    let gone: Vec<usize> = (0..frames).filter(|i| !file(dir, *i).is_file()).collect();
     let Some(first) = gone.first() else {
         return Ok(());
     };
     let first = file_name(*first);
-    let (n, all) = (gone.len(), take.frames);
+    let (n, all) = (gone.len(), frames);
     Err(match n {
         _ if n == all => format!("none of its {all} frames is there (frames/{first} and on)"),
         1 => format!("a frame is missing, frames/{first}"),

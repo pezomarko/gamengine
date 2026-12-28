@@ -14,6 +14,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
+use super::acted::Mark;
 use super::bodies::{Body, Drawn};
 use super::desk::{Begun, Desk};
 use super::film;
@@ -126,8 +127,8 @@ pub fn run(opts: Options, grips: PathBuf) -> Result<(), Error> {
         let each = all / n.max(1) as f32;
         log::info!("pose bench: {n} frames of {each:.1} ms{when}, {most:.0} ms at the most");
     }
-    let showing = bench.drawing.as_ref().and_then(|d| d.desk.showing.as_ref());
-    if let Some((n, all, most)) = showing.map(|s| s.film.cost) {
+    let cost = bench.drawing.as_ref().and_then(|d| d.desk.film_cost());
+    if let Some((n, all, most)) = cost {
         let each = all / n.max(1) as f32;
         log::info!(
             "pose bench: {n} frames of the film read, {each:.1} ms each, {most:.1} ms at the most"
@@ -298,13 +299,15 @@ impl Bench {
 
 /// The place that a letter the bench listens to has on the keyboard it is named after.
 fn letter(c: &str) -> Option<KeyCode> {
-    const LETTERS: [(&str, KeyCode); 14] = [
+    const LETTERS: [(&str, KeyCode); 16] = [
         ("a", KeyCode::KeyA),
         ("c", KeyCode::KeyC),
         ("f", KeyCode::KeyF),
         ("g", KeyCode::KeyG),
         ("h", KeyCode::KeyH),
+        ("i", KeyCode::KeyI),
         ("n", KeyCode::KeyN),
+        ("o", KeyCode::KeyO),
         ("q", KeyCode::KeyQ),
         ("r", KeyCode::KeyR),
         ("s", KeyCode::KeyS),
@@ -316,6 +319,30 @@ fn letter(c: &str) -> Option<KeyCode> {
     ];
     let known = LETTERS.iter().find(|(l, _)| c.eq_ignore_ascii_case(l));
     known.map(|(_, code)| *code)
+}
+
+/// What a key can do while a take of his whole body is on the bench: it is looked at and cut to
+/// its length, and no row is set.
+fn of_a_whole_take(code: KeyCode) -> bool {
+    use KeyCode as K;
+    matches!(
+        code,
+        K::ArrowLeft
+            | K::ArrowRight
+            | K::Space
+            | K::Digit2
+            | K::KeyW
+            | K::KeyF
+            | K::KeyS
+            | K::KeyQ
+            | K::KeyT
+            | K::KeyH
+            | K::KeyG
+            | K::KeyC
+            | K::KeyI
+            | K::KeyO
+            | K::Escape
+    )
 }
 
 /// What the hands do.
@@ -446,6 +473,13 @@ impl Bench {
         } = press;
         let (one, by) = if shift { (-1, 10.0) } else { (1, 1.0) };
         if ctrl {
+            if desk.alone() && matches!(code, KeyCode::KeyZ | KeyCode::KeyY) {
+                return desk.say(
+                    "Undo is of your tables, and a take of your whole body is on the bench: close \
+                     the take first",
+                    false,
+                );
+            }
             match code {
                 KeyCode::KeyZ => desk.undo(shift),
                 KeyCode::KeyY => desk.undo(true),
@@ -454,7 +488,21 @@ impl Bench {
             }
             return;
         }
+        if desk.alone() && !of_a_whole_take(code) {
+            return desk.say(
+                "That key sets a table's row, and a take of your whole body is on the bench: close \
+                 the take first",
+                false,
+            );
+        }
         match code {
+            KeyCode::KeyI | KeyCode::KeyO => {
+                let which = [Mark::Start, Mark::End][usize::from(code == KeyCode::KeyO)];
+                if let Some(t) = desk.acted().map(|a| a.t) {
+                    desk.mark(which, t);
+                    desk.keep_marks();
+                }
+            }
             KeyCode::ArrowLeft if shift => desk.jump(-1),
             KeyCode::ArrowRight if shift => desk.jump(1),
             KeyCode::ArrowLeft => desk.step(-1),
@@ -477,7 +525,7 @@ impl Bench {
             KeyCode::KeyQ => self.camera.take(View::Quarter),
             KeyCode::KeyT => self.camera.take(View::Top),
             KeyCode::KeyH => self.camera.take(View::Hand),
-            KeyCode::KeyG => desk.put_against(!desk.is_against()),
+            KeyCode::KeyG => desk.compares(!desk.is_against()),
             KeyCode::KeyC if desk.film_size().is_some() => desk.turn_as_filmed(),
             KeyCode::Escape => desk.said = (String::new(), false),
             _ => {}
@@ -668,7 +716,9 @@ impl Drawing {
         let off = self.desk.arms.off.as_deref().and_then(&mut slot);
         let mut out = Vec::new();
         let shown = self.desk.shown();
-        for ((world, body), d) in camera.stands(drawn).into_iter().zip(shown).zip(drawn) {
+        let alone = self.desk.alone();
+        let all = camera.stands(drawn).into_iter().zip(shown).zip(drawn);
+        for (_, ((world, body), d)) in all.enumerate().filter(|(i, _)| !alone || *i == 1) {
             let draw = |slot: usize, pose, attach: Option<Mat4>| CharacterDraw {
                 slot,
                 world,
@@ -697,7 +747,8 @@ impl Drawing {
         }
         let (sin, cos) = camera.turn.to_radians().sin_cos();
         let ahead = Vec3::new(cos, sin, 0.0);
-        for i in [-1.0, 0.0, 1.0] {
+        let alone = self.desk.alone();
+        for i in [-1.0, 0.0, 1.0].into_iter().filter(|i| !alone || *i == 0.0) {
             let at = camera.place(i) + Vec3::Z * 0.15;
             let fx = &mut self.renderer.fx;
             fx.disc(at, Vec3::Z, 11.0, [0.0, 0.0, 0.0, 0.35]);

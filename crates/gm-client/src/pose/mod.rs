@@ -7,6 +7,9 @@
 //! else of them. Offline, and a program of its own (`gm-pose`, `--features pose`): the
 //! players' client is not a byte larger for it.
 
+mod acted;
+#[cfg(test)]
+mod acted_tests;
 mod angles;
 mod beside;
 mod bodies;
@@ -15,6 +18,7 @@ mod copy;
 mod desk;
 mod film;
 mod filmed;
+mod hands;
 mod keys;
 mod moves;
 mod own;
@@ -25,6 +29,7 @@ mod skills;
 #[cfg(test)]
 mod skills_tests;
 mod speed;
+mod stage;
 mod strip;
 mod table;
 mod take;
@@ -38,6 +43,7 @@ mod truth;
 mod verdict;
 mod view;
 mod watched;
+mod whole;
 mod whose;
 mod window;
 mod write;

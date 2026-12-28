@@ -247,7 +247,8 @@ impl Hidden {
     }
 }
 
-/// How far a search for a moment's second goes, seconds, and in how many halvings.
+/// How far a search for a moment's second goes at the least, seconds, and in how many halvings.
+/// (A clip that is longer is searched to its end: a filmed one lasts up to twenty.)
 const LONGEST: f32 = 8.0;
 const HALVINGS: usize = 26;
 
@@ -284,7 +285,8 @@ impl Move {
             let held = (moment.min(LAST_OF_A_GUARD) - 1.0).max(0.0);
             return up * moment.clamp(0.0, 1.0) + (to - up) * held / HOLD_RATE;
         }
-        let (mut before, mut there) = (0.0, LONGEST);
+        let whole = self.act.windup + self.act.active + self.act.recover + clip.seconds();
+        let (mut before, mut there) = (0.0, LONGEST.max(whole));
         for _ in 0..HALVINGS {
             let middle = (before + there) * 0.5;
             match self.moment(clip, middle) >= moment {

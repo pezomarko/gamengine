@@ -9,6 +9,7 @@ use super::chooser::{Asks, Chooser};
 use super::desk::{Desk, Param, What};
 use super::plays::Kind;
 use super::speed;
+use super::stage;
 use super::strip;
 use super::verdict::News;
 use super::view::{Camera, View};
@@ -62,6 +63,8 @@ pub struct Panel {
     pub list: Option<Chooser>,
     /// The numbers at the right, where the window has not the height for all of them.
     numbers: Scrolled,
+    /// What of a whole-body take's time line is in the hand.
+    held: stage::Held,
 }
 
 /// Numbers that are higher than their place: scrolled by the wheel over them, by the bar at
@@ -123,7 +126,14 @@ fn choose<C: Canvas>(ui: &mut Ui<'_, C>, id: &Id, r: Rect, name: &str) -> i32 {
 }
 
 /// A button with the key that does the same.
-fn keyed<C: Canvas>(ui: &mut Ui<'_, C>, id: Id, r: Rect, words: &str, cap: &str, on: bool) -> bool {
+pub fn keyed<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    id: Id,
+    r: Rect,
+    words: &str,
+    cap: &str,
+    on: bool,
+) -> bool {
     let off = if on { None } else { Some("") };
     ui.button_key(&id, r, words, cap, off)
 }
@@ -222,7 +232,15 @@ impl Panel {
         (ui.canvas).rect(picture.x, picture.y + picture.h, picture.w, high, BAR);
         let films = self.top(ui, desk, Rect::new(0.0, 0.0, w, TOP * s));
         let under = Rect::new(0.0, TOP * s, free.w, strip::HIGH * s);
-        if let Some(list) = strip::opened(strip::frame(ui, desk, under).or(films), desk) {
+        let alone = desk.alone();
+        let asks = match alone {
+            true => {
+                stage::strip(ui, desk, under);
+                None
+            }
+            false => strip::frame(ui, desk, under),
+        };
+        if let Some(list) = strip::opened(asks.or(films), desk) {
             // (The field that was written in is left; the list's own has the letters.)
             self.leave(desk);
             self.list = Some(list);
@@ -231,18 +249,17 @@ impl Panel {
             // (The keys that waited for a name are done now that it is taken.)
             self.leaves |= self.list.is_none();
         }
-        self.numbers(
-            ui,
-            input,
-            desk,
-            Rect::new(w - RIGHT * s, TOP * s, RIGHT * s, h - (TOP + BOTTOM) * s),
-        );
-        self.bottom(
-            ui,
-            input,
-            desk,
-            Rect::new(0.0, h - BOTTOM * s, w, BOTTOM * s),
-        );
+        let right = Rect::new(w - RIGHT * s, TOP * s, RIGHT * s, h - (TOP + BOTTOM) * s);
+        let low = Rect::new(0.0, h - BOTTOM * s, w, BOTTOM * s);
+        // (A take of the whole body has no numbers, and its time line is the film's. It may have
+        // been opened or closed by this very frame.)
+        if desk.alone() {
+            stage::told(ui, desk, right);
+            stage::bottom(ui, input, desk, low, &mut self.held);
+        } else {
+            self.numbers(ui, input, desk, right);
+            self.bottom(ui, input, desk, low);
+        }
         // (Under an open list there is nothing to press.)
         if self.list.is_none() {
             views(ui, camera, free);
@@ -254,7 +271,7 @@ impl Panel {
         if let Some(turn) = desk.turns_as_filmed() {
             camera.as_filmed(turn);
         }
-        if saved {
+        if saved && !alone {
             let r = Rect::new(
                 free.x + free.w * 0.5 - 90.0 * s,
                 free.y + 8.0 * s,
@@ -271,7 +288,10 @@ impl Panel {
                 "As it was saved",
             );
         } else if desk.is_against() {
-            let words = format!("The game's own: {}", desk.film_is_of());
+            let words = match alone {
+                true => "The game's own".into(),
+                false => format!("The game's own: {}", desk.film_is_of()),
+            };
             let r = bodies_of(free, s, desk.film_size());
             let w = ui.measure(Style::Head, &words) + 24.0 * s;
             let at = Rect::new(r.x + (r.w - w) * 0.5, r.y + 8.0 * s, w, 20.0 * s);
@@ -303,6 +323,14 @@ impl Panel {
         match choose(ui, &id!("pose.weapon"), row.take(140.0 * s), &weapon) {
             0 => {}
             by => desk.next_weapon(by),
+        }
+        if desk.alone() {
+            let at = row.take_right(100.0 * s);
+            let films = ui.button(id!("pose.takes"), at, "Filmed takes");
+            if films {
+                desk.read_takes();
+            }
+            return films.then_some(Asks::Take);
         }
         let moving = row.take_right(130.0 * s);
         let mut running = usize::from(desk.running);
@@ -839,6 +867,17 @@ pub fn free_of((w, h): (f32, f32), s: f32) -> Rect {
     Rect::new(0.0, top, (w - right).max(1.0), (h - top - low).max(1.0))
 }
 
+/// As many whole words of `text` as fit a line of small ones, and what is left.
+pub fn short_line<'t, C: Canvas>(ui: &Ui<'_, C>, text: &'t str, room: f32) -> (String, &'t str) {
+    if ui.measure(Style::Small, text) <= room {
+        return (text.to_string(), "");
+    }
+    let spaces = text.match_indices(' ').map(|(i, _)| i);
+    let fits = |i: &usize| ui.measure(Style::Small, &text[..*i]) <= room;
+    let at = spaces.take_while(fits).last().unwrap_or(text.len());
+    (text[..at].to_string(), text[at..].trim_start())
+}
+
 /// What of a line of small words fits into `room`, the rest cut.
 pub fn fitting<C: Canvas>(ui: &Ui<'_, C>, words: &str, room: f32) -> String {
     let mut out = words.to_string();
@@ -855,28 +894,7 @@ pub fn fitting<C: Canvas>(ui: &Ui<'_, C>, words: &str, room: f32) -> String {
 fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
     let s = ui.scale;
     let mut row = Row::new(r, 6.0 * s);
-    let words = if desk.playing { "Stop" } else { "Play" };
-    if keyed(
-        ui,
-        id!("pose.play"),
-        row.take(76.0 * s),
-        words,
-        "Space",
-        true,
-    ) {
-        desk.play();
-    }
-    let mut looped = usize::from(desk.looped);
-    let ways = [("once", "Once"), ("loop", "Loop")];
-    if ui.segmented(&id!("pose.again"), row.take(92.0 * s), &ways, &mut looped) {
-        desk.looped = looped == 1;
-    }
-    const SPEEDS: [f32; 3] = [1.0, 0.5, 0.25];
-    let mut speed = SPEEDS.iter().position(|v| *v == desk.speed).unwrap_or(0);
-    let ways = [("full", "Full"), ("half", "Half"), ("quarter", "Quarter")];
-    if ui.segmented(&id!("pose.speed"), row.take(150.0 * s), &ways, &mut speed) {
-        desk.speed = SPEEDS[speed];
-    }
+    playing(ui, desk, &mut row);
     let (back, on) = desk.undoes();
     if keyed(
         ui,
@@ -917,6 +935,33 @@ fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
     }
 }
 
+/// Play, once or again, and how fast.
+pub fn playing<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, row: &mut Row) {
+    let s = ui.scale;
+    let words = if desk.playing { "Stop" } else { "Play" };
+    if keyed(
+        ui,
+        id!("pose.play"),
+        row.take(76.0 * s),
+        words,
+        "Space",
+        true,
+    ) {
+        desk.play();
+    }
+    let mut looped = usize::from(desk.looped);
+    let ways = [("once", "Once"), ("loop", "Loop")];
+    if ui.segmented(&id!("pose.again"), row.take(92.0 * s), &ways, &mut looped) {
+        desk.looped = looped == 1;
+    }
+    const SPEEDS: [f32; 3] = [1.0, 0.5, 0.25];
+    let mut speed = SPEEDS.iter().position(|v| *v == desk.speed).unwrap_or(0);
+    let ways = [("full", "Full"), ("half", "Half"), ("quarter", "Quarter")];
+    if ui.segmented(&id!("pose.speed"), row.take(150.0 * s), &ways, &mut speed) {
+        desk.speed = SPEEDS[speed];
+    }
+}
+
 /// The build's word, and behind it, in its own ink, that on what the build does not act. Both
 /// are always there: where the line has not room for all, each has a part of it.
 fn verdicts<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, y: f32) {
@@ -937,7 +982,7 @@ fn verdicts<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, y: f32) {
     }
 }
 
-fn ink_of(news: News) -> Ink {
+pub fn ink_of(news: News) -> Ink {
     match news {
         News::Good => Ink::Good,
         News::Bad => Ink::Bad,
@@ -1102,7 +1147,7 @@ fn film<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, column: Rect) {
     let mut against = usize::from(desk.is_against());
     let ways = [("film", "Filmed"), ("game", "The game's")];
     if ui.segmented(&id!("pose.film.who"), inner, &ways, &mut against) {
-        desk.put_against(against == 1);
+        desk.compares(against == 1);
     }
     let low = Rect::new(inner.x, inner.y + h + 4.0 * s, inner.w, h);
     let mut row = Row::new(low, 4.0 * s);
@@ -1124,7 +1169,7 @@ fn film<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, column: Rect) {
     let (Some(at), Some((frame, seen))) = (at, desk.film()) else {
         return;
     };
-    let (of, fps) = (desk.filmed()).map_or((0, 1.0), |s| (s.take.frames, s.take.fps));
+    let (of, fps) = desk.film_has().unwrap_or((0, 1.0));
     let y = column.y + column.h - (FILM_LOW - 4.0) * s;
     let line = ui.line_of(Style::Small);
     let words = format!("Frame {} of {of}, {:.2} s", frame + 1, frame as f32 / fps);
@@ -1161,6 +1206,10 @@ fn names<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, row: Rect) {
     let h = ui.button_height();
     let low = row.y + row.h + NAMES * s - h - 6.0 * s;
     for place in 0..3 {
+        // (One that is alone stands in the middle, and is every one of the three.)
+        if desk.alone() && place != 1 {
+            continue;
+        }
         let w = 124.0 * s;
         let x = row.x + row.w * (place as f32 + 0.5) / 3.0 - w * 0.5;
         let name = format!("{} {}", place + 1, words_of(&desk.shown()[place].key));

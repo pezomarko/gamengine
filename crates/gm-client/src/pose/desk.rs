@@ -12,6 +12,7 @@ use gm_model::blow::PHASES;
 use gm_model::clips::{ClipSet, NONE, Play, hold};
 use gm_model::grip::{Grip, OffMesh};
 
+use super::acted::Acted;
 use super::angles;
 use super::bodies::{Arms, Body, CM, Doing, Marks, Scene};
 use super::filmed::Showing;
@@ -349,6 +350,9 @@ pub struct Desk {
     /// The takes beside the tables, and the one that is open.
     pub takes: Takes,
     pub(super) showing: Option<Showing>,
+    /// The take of his whole body that is played in the place of all that, and on which body.
+    pub(super) acted: Option<Acted>,
+    pub(super) actor: Option<usize>,
 }
 
 /// The rows of a table laid over the bundle's: the props' outlines are the bundle's own. What
@@ -485,6 +489,8 @@ impl Desk {
             said: (String::new(), false),
             takes: Takes::default(),
             showing: None,
+            acted: None,
+            actor: None,
             table,
         };
         desk.takes.look(desk.table.path(), 0.0);
@@ -598,6 +604,7 @@ impl Desk {
             (what, _) => what,
         };
         self.set_what(what);
+        self.lay_acted();
     }
 
     /// How the set is asked for what the weapon's players play.
@@ -758,12 +765,24 @@ impl Desk {
         }
     }
 
+    /// The three bodies; the one that plays a take of the whole body is all of them.
     pub fn shown(&self) -> [&Body; 3] {
-        self.three.map(|i| &self.bodies[i])
+        let alone = self.actor.filter(|_| self.alone());
+        alone
+            .map_or(self.three, |i| [i; 3])
+            .map(|i| &self.bodies[i])
+    }
+
+    /// One body is on the bench, in the middle: it plays a take of his whole body.
+    pub fn alone(&self) -> bool {
+        self.acted.is_some()
     }
 
     /// The next body in one of the three places.
     pub fn next_body(&mut self, place: usize, by: i32) {
+        if self.alone() {
+            return self.next_actor(by);
+        }
         let n = self.bodies.len() as i32;
         self.three[place] = (self.three[place] as i32 + by).rem_euclid(n) as usize;
         self.stale();
@@ -776,6 +795,10 @@ impl Desk {
 
     /// The bodies as they are now.
     pub fn drawn(&self, saved: bool) -> [super::bodies::Drawn; 3] {
+        let against = self.is_against();
+        if let Some(drawn) = self.acted().and_then(|a| self.acting(against, a.t)) {
+            return [drawn.clone(), drawn.clone(), drawn];
+        }
         let game = self.game_scene().filter(|_| !saved && self.is_against());
         let scene = game.unwrap_or_else(|| self.scene(saved));
         self.shown().map(|b| scene.pose(b, self.t, self.after))
@@ -883,11 +906,17 @@ impl Desk {
 
     /// So many frames on, or back.
     pub fn step(&mut self, frames: i32) {
+        if self.alone() {
+            return self.step_acted(frames);
+        }
         self.stand_at(self.t + frames as f32 * FRAME);
     }
 
     /// The next of the path's moments, or the one before.
     pub fn jump(&mut self, by: i32) {
+        if self.alone() {
+            return self.jump_acted(by);
+        }
         let moment = self.moment();
         let keys = self.keys();
         let to = match by > 0 {
@@ -911,6 +940,9 @@ impl Desk {
     }
 
     pub fn play(&mut self) {
+        if self.alone() {
+            return self.play_acted();
+        }
         self.playing = !self.playing;
         if self.playing {
             let (_, stop) = self.long();
@@ -928,6 +960,9 @@ impl Desk {
         self.now += dt;
         self.takes.look(self.table.path(), self.now);
         self.hear(dt);
+        if self.alone() {
+            return self.act_on(dt);
+        }
         if !self.playing {
             return;
         }

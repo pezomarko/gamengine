@@ -11,7 +11,7 @@ use super::moves::{Asked, Move};
 use super::own::{Line, Row, fits};
 use super::panel::words_of;
 use super::plays::Who;
-use super::take::{Found, Take};
+use super::take::{Either, Found, Take};
 
 /// The take that is open.
 pub struct Showing {
@@ -47,14 +47,27 @@ impl Desk {
         }
     }
 
-    /// The takes as the list shows them: the name, whose movement it is, how long.
-    pub fn takes_listed(&self, narrowed: &str) -> Vec<Line<Result<Take, String>>> {
+    /// A take opened, of whichever sort. Whether it still has to be given to somebody.
+    pub fn open_either(&mut self, take: Either) -> Result<bool, String> {
+        match take {
+            Either::Path(take) => self.open_take(take),
+            Either::Whole(take) => self.open_whole(*take).map(|()| false),
+        }
+    }
+
+    /// The takes as the list shows them: the name, what of him it has, how long.
+    pub fn takes_listed(&self, narrowed: &str) -> Vec<Line<Result<Either, String>>> {
         let line = |found: &Found| {
             let cells = match &found.take {
-                Ok(take) => [
+                Ok(Either::Whole(take)) => [
                     Self::spelled(&take.name),
-                    format!("of {}", self.name_of(&take.like)),
-                    format!("{:.1} s, {} frames", take.secs(), take.frames),
+                    "whole body and weapon".into(),
+                    format!("{:.1} s", take.marks.1 - take.marks.0),
+                ],
+                Ok(Either::Path(take)) => [
+                    Self::spelled(&take.name),
+                    format!("weapon only, of {}", self.name_of(&take.like)),
+                    format!("{:.1} s", take.secs()),
                 ],
                 Err(_) => [
                     found.folder.clone(),
@@ -77,7 +90,8 @@ impl Desk {
     /// left it. Whether it still has to be given to somebody.
     pub fn open_take(&mut self, take: Take) -> Result<bool, String> {
         let mut film = Film::default();
-        let size = film.at(&take, 0)?.size;
+        let size = film.at(&take.dir, 0)?.size;
+        self.acted = None;
         let called = Self::spelled(&take.name);
         let blows = self.table.rows.blows.keys();
         let mut mine = blows.filter(|k| self.kept(k).is_none() && self.name_of(k) == called);
@@ -135,7 +149,7 @@ impl Desk {
     }
 
     /// The weapon a take is to be seen with put on the bodies, unless they hold it.
-    fn shown_with(&mut self, weapon: &str) -> Result<(), String> {
+    pub(super) fn shown_with(&mut self, weapon: &str) -> Result<(), String> {
         if self.weapon == weapon {
             return Ok(());
         }
@@ -151,7 +165,7 @@ impl Desk {
     }
 
     pub fn close_take(&mut self) {
-        self.showing = None;
+        (self.showing, self.acted) = (None, None);
     }
 
     /// The take whose movement is on the screen.
@@ -162,11 +176,27 @@ impl Desk {
 
     /// How large its frames are.
     pub fn film_size(&self) -> Option<(u32, u32)> {
-        self.filmed().map(|s| s.size)
+        let whole = self.acted().map(|a| a.size());
+        whole.or_else(|| self.filmed().map(|s| s.size))
+    }
+
+    /// How many frames it has, and how many a second.
+    pub fn film_has(&self) -> Option<(usize, f32)> {
+        let whole = self.acted().map(|a| (a.take.frames, a.take.fps));
+        whole.or_else(|| self.filmed().map(|s| (s.take.frames, s.take.fps)))
+    }
+
+    /// Frames read and decoded, their milliseconds, and the longest one's.
+    pub fn film_cost(&self) -> Option<(u32, f32, f32)> {
+        let whole = self.acted().map(|a| a.cost());
+        whole.or_else(|| self.showing.as_ref().map(|s| s.film.cost))
     }
 
     /// The take's frame, from 0, for the moment the bodies are in, and its picture.
     pub fn film(&mut self) -> Option<(usize, Seen)> {
+        if let Some(a) = &mut self.acted {
+            return Some(a.film());
+        }
         self.filmed()?;
         if self.showing.as_ref().is_some_and(|s| s.stale) {
             self.lay_the_game_s();
@@ -174,7 +204,7 @@ impl Desk {
         let moment = self.moment();
         let s = self.showing.as_mut()?;
         let frame = s.take.frame_of(moment);
-        Some((frame, s.film.at(&s.take, frame)))
+        Some((frame, s.film.at(&s.take.dir, frame)))
     }
 
     /// What the game plays where his is looked at: the rows of the player as the game has them,
@@ -227,11 +257,17 @@ impl Desk {
 
     /// The game's own movement is on the bodies.
     pub fn is_against(&self) -> bool {
+        if let Some(a) = &self.acted {
+            return a.is_against();
+        }
         self.filmed().is_some_and(|s| s.against)
     }
 
     /// The bodies put into the game's own movement, or into his again: the moment stays.
     pub fn put_against(&mut self, on: bool) {
+        if let Some(a) = &mut self.acted {
+            return a.put_against(on);
+        }
         if self.filmed().is_some()
             && let Some(s) = &mut self.showing
         {
@@ -247,12 +283,18 @@ impl Desk {
 
     /// How the bodies are turned to be seen as he was, once it is asked for.
     pub fn turns_as_filmed(&mut self) -> Option<f32> {
+        if let Some(a) = &mut self.acted {
+            return a.turns();
+        }
         self.filmed()?;
         let s = self.showing.as_mut()?;
         std::mem::take(&mut s.turns).then_some(s.take.turn)
     }
 
     pub fn turn_as_filmed(&mut self) {
+        if let Some(a) = &mut self.acted {
+            return a.turn();
+        }
         if let Some(s) = &mut self.showing {
             s.turns = true;
         }

@@ -3,6 +3,7 @@
 //! library: a frame is a JPEG file, and the only new thing the bench links is its decoder.)
 
 use std::collections::VecDeque;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -11,7 +12,7 @@ use zune_jpeg::zune_core::bytestream::ZCursor;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
 
-use super::take::Take;
+use super::take;
 use crate::render::Gpu;
 use crate::ui::Rect;
 
@@ -38,7 +39,8 @@ pub struct Film {
 }
 
 impl Film {
-    pub fn at(&mut self, take: &Take, frame: usize) -> Seen {
+    /// A frame, from 0, of the take in the folder `dir`.
+    pub fn at(&mut self, dir: &Path, frame: usize) -> Seen {
         if let Some(i) = self.kept.iter().position(|(f, _)| *f == frame)
             && let Some(kept) = self.kept.remove(i)
         {
@@ -47,7 +49,7 @@ impl Film {
             return seen;
         }
         let began = Instant::now();
-        let seen = read(take, frame).map(Arc::new);
+        let seen = read(dir, frame).map(Arc::new);
         let took = began.elapsed().as_secs_f32() * 1e3;
         self.cost = (self.cost.0 + 1, self.cost.1 + took, self.cost.2.max(took));
         if self.kept.len() >= KEPT {
@@ -58,8 +60,8 @@ impl Film {
     }
 }
 
-fn read(take: &Take, frame: usize) -> Result<Picture, String> {
-    let path = take.file(frame);
+fn read(dir: &Path, frame: usize) -> Result<Picture, String> {
+    let path = take::file(dir, frame);
     let bad = |why: String| {
         let file = path.file_name().unwrap_or_default().to_string_lossy();
         format!("The frame {file} of this take cannot be shown: {why}")
