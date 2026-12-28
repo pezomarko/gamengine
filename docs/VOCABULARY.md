@@ -223,6 +223,23 @@ Examples (values illustrative, tuning happens in playtests):
 | Dash | `MoveSelf::Dash{speed 900, 10 ticks}`; cost 25 stamina |
 | Healing circle | `AreaEffect{Cylinder r 128 h 96, duration 6 s, interval 1 s, effects: [ApplyStatus Regen]}` — heals enemies standing in it too |
 
+### 6.1 The six ways an ability goes (2026-12-28)
+
+What a player is told of where an ability goes is one of six, agreed with the director. The tip
+of a hotbar cell says it after the cell's kind ("Signature · On yourself"); it is read from the
+row's steps (`teach.rs`, `How::goes`), never written by hand.
+
+| Type | Rows |
+|---|---|
+| At a target | a bolt that harms, a charge, a blow that strikes one |
+| In front of you | a cone, an area before the body, a blow that strikes several |
+| Around you | an area at the feet, a blow of the whole turn |
+| At a place on the ground | an area that is aimed |
+| On yourself ("On your allies" for a bolt that mends) | every step a status on the actor; a guard |
+| Movement | any step that moves the body, but for a charge |
+
+What is on yourself goes off at the press, whoever is picked (MODES.md 5.3).
+
 ## 7. Tick order (server)
 
 1. Apply this tick's inputs: statuses expire, guard state, ability activations, script steps

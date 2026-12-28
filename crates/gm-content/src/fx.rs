@@ -751,8 +751,8 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and six rows name a recipe of their
-        // own: the staff's second moves (below).
+        // No verb's recipe draws a cast, and seven rows name a recipe of their
+        // own: the staff's second moves and Will of Steel (below).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
@@ -766,6 +766,7 @@ like = "base"
             "gust",
             "chill_wave",
             "static",
+            "will_of_steel",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));
         // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).
@@ -798,6 +799,34 @@ like = "base"
         let thorns = ["briar", "grass", "earth", "leaf"];
         finished("briar_burst", &thorns, [0.7, 0.45], "radius");
         finished("stomp", &["rock", "earth", "dust"], [0.7, 0.45], "radius");
+    }
+
+    /// LOOK.md 13.14, Will of Steel (the director, 2026-12-28): one emblem out of the chest,
+    /// half see-through, that grows from a hand's size to a body height and a half in 0.6 s,
+    /// flashes twice and is gone by a second; what else it has are motes, and nothing lies on
+    /// the floor.
+    #[test]
+    fn will_of_steel_shows_its_shield() {
+        let dir =
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+        let looks = crate::looks::Looks::load_dir(dir).unwrap();
+        let table = FxTable::load_dir(dir, &looks.abilities).unwrap_or_else(|p| panic!("{p:#?}"));
+        let recipe = table.get("will_of_steel").expect("the row's recipe");
+        let beats: Vec<Beat> = recipe.beats.iter().map(|b| b.beat).collect();
+        assert_eq!(beats, [Beat::Release]);
+        let beat = &recipe.beats[0];
+        let row = Row::default();
+        assert_eq!(beat.lasts.as_ref().unwrap().1.at(&row, 0.0, 0.0), 1.0);
+        let layers: Vec<&Layer> = beat.layers.iter().map(|l| &l.layer).collect();
+        let is = |s: Shape| layers.iter().filter(move |l| l.shape == s);
+        assert_eq!(is(Shape::Particles).count() + 1, layers.len());
+        let emblem = is(Shape::Emblem).next().expect("an emblem");
+        let high = |t: f32| 2.0 * emblem.r.at(&row, t, 1.0);
+        assert!(high(0.0) <= 10.0 && (80.0..=95.0).contains(&high(0.6)));
+        assert_eq!(emblem.flash, [0.35, 0.6]);
+        assert!(emblem.alpha.iter().all(|a| (0.4..=0.7).contains(a)));
+        let fade = emblem.fade.expect("it fades");
+        assert!(fade.at(&row, 0.6, 1.0) == 1.0 && fade.at(&row, 0.99, 1.0) < 0.05);
     }
 
     fn finished_cone(key: &str, inks: &[&str], lasts: [f32; 2]) {

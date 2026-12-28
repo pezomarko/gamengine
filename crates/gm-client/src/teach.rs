@@ -153,6 +153,28 @@ impl How {
         how
     }
 
+    /// The words for it in a tip: one of the six targeting types (VOCABULARY.md 6.1).
+    pub(crate) fn goes(ability: &gm_core::vocab::Ability) -> W {
+        use gm_core::vocab::{MoveKind, Verb};
+        let steps = || ability.steps.iter().map(|s| &s.verb);
+        // (A charge runs at somebody: that is a target.)
+        let moves = |v: &Verb| matches!(v, Verb::MoveSelf(go) if !matches!(go.kind, MoveKind::Charge { .. }));
+        let sweeps = |v: &Verb| matches!(v, Verb::MeleeArc(arc) if arc.max_targets > 1);
+        if steps().any(moves) {
+            return W::GoesMoves;
+        }
+        match How::of(ability) {
+            How::Close if steps().any(sweeps) => W::GoesAhead,
+            How::Close | How::Aimed => W::GoesTarget,
+            How::Before => W::GoesAhead,
+            How::Friend => W::GoesSide,
+            How::Place | How::Side => W::GoesPlace,
+            How::Round => W::GoesAround,
+            // (What is left moves nobody: a guard.)
+            How::Own | How::Alone => W::GoesOwn,
+        }
+    }
+
     pub(crate) fn click(self) -> Click {
         match self {
             How::Close | How::Before | How::Aimed => Click::Enemy,
@@ -632,8 +654,9 @@ fn reach(f: &Facts, how: How) -> W {
     let finger = f.platform == Platform::Touch;
     let classic = f.style == Style::Rpg;
     match (how, f.target) {
-        // (All round him: it waits for nobody and no click.)
+        // (All round him, or on himself: it waits for nobody and no click.)
         (How::Round, _) => W::TeachHintRound,
+        (How::Own, _) => W::TeachHintOwn,
         // Nobody is picked: the key waits for a click that says where.
         (how, None) if classic => to_click(how, finger),
         // Somebody is: it goes to him.
@@ -648,7 +671,6 @@ fn reach(f: &Facts, how: How) -> W {
         (How::Aimed | How::Place, _) => W::TeachHintAimed,
         (How::Friend, _) => W::TeachHintFriend,
         (How::Side, _) => W::TeachHintSide,
-        (How::Own, _) => W::TeachHintOwn,
         (How::Alone, _) => W::TeachHintAlone,
     }
 }

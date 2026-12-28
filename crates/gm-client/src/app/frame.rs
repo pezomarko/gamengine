@@ -1022,7 +1022,7 @@ impl App {
                         falls_short: self.scene.falls_short,
                         fingers,
                         hovered,
-                        waits: self.rpg.cast,
+                        waits: self.rpg.waits(),
                         pointer: cursor,
                     },
                 )

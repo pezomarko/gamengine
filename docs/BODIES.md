@@ -604,6 +604,9 @@ now, as the bolt and the blast already were, and nothing is learned.
   `stomp` stays). Shapes, cooldowns, mana, pushes and the other statuses are as they were. The
   Warden has the last of them among his skills, so his is as strong and as slow. Thorn Ring and
   Earth Pulse go off where the caster stands, whoever is picked (MODES.md 5.3). Content 91.
+- **Will of Steel and Quickening** since 2026-12-28: at the press, on yourself (MODES.md 5.3).
+  Will of Steel shows its shield (LOOK.md 13.14) and has its icon, Whirlwind has its own too.
+  No number of the three moved. Content 92.
 - Not yet moved: vanish, poison cloud and entangle (nobody's but the presets'), war
   standard, the four techniques: 7.5. Content v26, protocol v31 (`Worn.spell`).
 
