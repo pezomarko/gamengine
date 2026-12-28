@@ -667,6 +667,9 @@ mod tests {
                 "drink",
                 "kick",
                 "draw",
+                "draw_high",
+                "whirl",
+                "ground_slam",
                 "arms_folded",
                 "talk",
                 "akimbo",
@@ -709,7 +712,8 @@ mod tests {
         assert_eq!(blow(Some("smith")), blow(None));
         let bytes = set.encode().expect("a set the writer takes");
         assert_eq!(ClipSet::decode(&bytes).expect("and the reader"), set);
-        assert!(bytes.len() < 160 * 1024, "{} bytes", bytes.len());
+        // (167,343 on 2026-12-28, with the three blows' clips; the limit was 160 KiB.)
+        assert!(bytes.len() < 176 * 1024, "{} bytes", bytes.len());
         // A sword is a blade, a shield a shield, and what no list names is `other`.
         assert_ne!(set.hold_of("sword"), hold::OTHER);
         assert_eq!(set.hold_of("sword"), set.hold_of("katana"));

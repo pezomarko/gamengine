@@ -897,7 +897,7 @@ line = "A stab that knocks the target down and leaves a deep, bleeding wound."
 
 [ability.arrow_rain]
 name = "Arrow Rain"
-line = "Shoot into the sky. A second later arrows fall where you aim, for four seconds, and slow whoever stays."
+line = "Shoot into the sky. A second later arrows rain where you aim and slow whoever stays."
 
 [ability.venom_bolt]
 name = "Venom Bolt"
