@@ -16,7 +16,7 @@ webgl = ["wgpu/webgl"]
 trace = []
 # The pose bench (LOOK.md 6.9), which is the program `gm-pose`: the players' client goes
 # without it. (The tests have it whatever the features are.)
-pose = []
+pose = ["dep:zune-jpeg"]
 
 # The same source as the client (a link to main.rs: cargo asks for a file of its own), built
 # by `cargo build --release -p gm-client --features pose --bin gm-pose`.
@@ -60,6 +60,8 @@ bytes = { workspace = true }
 arboard = { version = "3.6", default-features = false, features = ["wayland-data-control"] }
 # The sound device (SOUND.md 4): the one crate sound needs; the mixer is our own.
 cpal = "0.18"
+# The frames of a filmed take (LOOK.md 6.9): the bench's alone.
+zune-jpeg = { workspace = true, optional = true }
 
 [build-dependencies]
 # What the land wears (CONTENT.md 16): its table read and encoded when the client is built
@@ -70,6 +72,8 @@ gm-content = { workspace = true }
 # The mixer's promise that its renderer allocates nothing is asserted, not hoped (SOUND.md 4);
 # in release tests too (its default feature would switch the assertion off there).
 assert_no_alloc = { version = "1.1", default-features = false }
+# (The tests have the bench whatever the features are.)
+zune-jpeg = { workspace = true }
 
 # The browser client (WEB.md 3): the browser is the transport, the timer and the file system.
 [target.'cfg(target_arch = "wasm32")'.dependencies]

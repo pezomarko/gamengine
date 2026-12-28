@@ -14,9 +14,11 @@ use gm_model::grip::{Grip, OffMesh};
 
 use super::angles;
 use super::bodies::{Arms, Body, CM, Doing, Marks, Scene};
+use super::filmed::Showing;
 use super::moves::{Ability, Asked, Hands, Move};
 use super::plays::{Kind, Player, Who, nobody};
 use super::table::{Rows, Saved, Table, tidy};
+use super::take::Takes;
 use super::verdict::{Build, News};
 
 /// What of a weapon is set.
@@ -313,6 +315,9 @@ pub struct Desk {
     pub(super) wrong: Vec<String>,
     /// What the bench last said, and whether it is bad news.
     pub said: (String, bool),
+    /// The takes beside the tables, and the one that is open.
+    pub takes: Takes,
+    pub(super) showing: Option<Showing>,
 }
 
 /// The rows of a table laid over the bundle's: the props' outlines are the bundle's own. What
@@ -443,8 +448,11 @@ impl Desk {
             off: RefCell::default(),
             wrong,
             said: (String::new(), false),
+            takes: Takes::default(),
+            showing: None,
             table,
         };
+        desk.takes.look(desk.table.path(), 0.0);
         let holds = desk.holds();
         let begin = holds.iter().find(|h| *h == "hafted").or(holds.first());
         let begin = begin.ok_or("the table has no hold with a weapon of this content")?;
@@ -718,7 +726,8 @@ impl Desk {
 
     /// The bodies as they are now.
     pub fn drawn(&self, saved: bool) -> [super::bodies::Drawn; 3] {
-        let scene = self.scene(saved);
+        let game = self.game_scene().filter(|_| !saved && self.is_against());
+        let scene = game.unwrap_or_else(|| self.scene(saved));
         self.shown().map(|b| scene.pose(b, self.t, self.after))
     }
 
@@ -733,6 +742,9 @@ impl Desk {
     /// Something changed: the bodies are to be looked at again.
     fn stale(&mut self) {
         self.marks.stale();
+        if let Some(s) = &mut self.showing {
+            s.stale = true;
+        }
     }
 }
 
@@ -807,7 +819,7 @@ impl Desk {
         self.stand_at(t.unwrap_or(0.0));
     }
 
-    fn stand_at(&mut self, t: f32) {
+    pub(super) fn stand_at(&mut self, t: f32) {
         let (end, _) = self.long();
         (self.playing, self.after) = (false, 0.0);
         self.t = t.clamp(0.0, end);
@@ -864,6 +876,7 @@ impl Desk {
     /// The clock, and what is played by it.
     pub fn tick(&mut self, dt: f32) {
         self.now += dt;
+        self.takes.look(self.table.path(), self.now);
         self.hear(dt);
         if !self.playing {
             return;
@@ -1244,6 +1257,8 @@ impl Desk {
     pub(super) fn changed(&mut self) {
         self.said = Default::default();
         self.saves = None;
+        // (What is changed is his: it is seen.)
+        self.put_against(false);
         self.lay_now();
         self.stale();
     }

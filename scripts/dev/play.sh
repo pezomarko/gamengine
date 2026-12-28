@@ -25,6 +25,8 @@
 #                                         ~/Downloads/gamengine-client over ssh (default pezo@192.168.1.41)
 #   scripts/dev/play.sh pose [--fresh] [USER@HOST]   the pose bench (docs/LOOK.md 6.9, gm-pose) with its two tables to that machine's
 #                                         ~/Downloads/gamengine-pose; a table worked on there is kept (--fresh: put aside at the next start)
+#   scripts/dev/play.sh pose-take DIR [USER@HOST]   one filmed take (a folder: take.toml, frames/0001.jpg and on) into takes/ beside
+#                                         those tables: the bench there lists it, one that is open too
 #   scripts/dev/play.sh pose-back [--aside[=NAME]] [USER@HOST]   the tables saved there, brought here, and how they differ from
 #                                         the repo's (--aside: those that were put aside there)
 #   scripts/dev/play.sh run [START ARGS]  start, web, and stay: when a process of the stack dies, stop the rest and
@@ -712,7 +714,7 @@ push() {
 #   my-grips.toml   how weapons are held, and the movements; base-grips.toml: what it began as
 #   my-anims.toml   who plays which movement; base-anims.toml
 #   bundle/         the bench that is started; new/: one that was shipped since
-# A ship touches neither a table nor `bundle`: a bench may be open there, and it reads its
+# A ship touches neither a table nor a take (`takes/`, pose-take below) nor `bundle`: a bench may be open there, and it reads its
 # weapons from the bundle as they are picked (until 2026-12-28 a ship replaced the files
 # under it, and took away a table that had nothing saved in it yet).
 POSE=Downloads/gamengine-pose
@@ -864,6 +866,29 @@ EOF
   echo "on $to:  ~/$POSE/pose   (a bench that is open there goes on as it is; the next start is this one)"
 }
 
+# One filmed take (docs/LOOK.md 6.9) beside his tables there. It arrives under a hidden name, which
+# the bench does not list, and takes its place whole; a take of the same name goes for it. Nothing
+# else there is touched, and no ship of the bench (`pose`) touches takes/.
+pose_take() {
+  local dir="${1:-}" to="${2:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}" name frames there
+  [[ -n "$dir" && "$dir" != -* && "$to" != -* ]] || { echo "which take: play.sh pose-take DIR [USER@HOST]"; exit 2; }
+  dir="$(cd "$dir" 2>/dev/null && pwd -P)" || { echo "no such folder: $1"; exit 1; }
+  name="${dir##*/}"
+  # (The name is a folder's there and is read by a shell there.)
+  [[ "$name" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || { echo "not sent: a take's folder is named in letters, digits, . _ and -: $name"; exit 1; }
+  [[ -f "$dir/take.toml" ]] || { echo "not sent: no take.toml in $dir"; exit 1; }
+  frames="$(sed -n 's/^frames *= *\([0-9]*\).*/\1/p' "$dir/take.toml" | head -1)"
+  there="$(find "$dir/frames" -maxdepth 1 -name '[0-9]*.jpg' 2>/dev/null | wc -l)"
+  [[ -n "$frames" && "$frames" -gt 0 && "$there" -ge "$frames" ]] || { echo "not sent: take.toml says ${frames:-no} frames and there are $there in $dir/frames"; exit 1; }
+  # shellcheck disable=SC2029  # (The two words are this side's.)
+  tar -cf - -C "$dir" take.toml frames | ssh "$to" "cd ~/$POSE || exit 1
+mkdir -p takes && cd takes || exit 1
+rm -rf '.$name.part' && mkdir '.$name.part' && tar -xf - -C '.$name.part' || { rm -rf '.$name.part'; exit 1; }
+rm -rf '.$name.old' && { [[ ! -d '$name' ]] || mv '$name' '.$name.old'; } && mv '.$name.part' '$name' && rm -rf '.$name.old'" ||
+    { echo "not sent: $to did not take it into ~/$POSE/takes (is the bench there? play.sh pose ships it)"; exit 1; }
+  echo "on $to:  ~/$POSE/takes/$name   ($frames frames; the bench lists it under Filmed takes)"
+}
+
 # His saved tables, brought into the play directory, and how they differ from the repo's.
 # Nothing of the repo is changed: the last lines say how to take them, both at once: who plays
 # what names the movements of the grips' table. `--aside` brings the last pair that was put
@@ -1008,5 +1033,6 @@ case "${1:-}" in
   push) shift; push "$@" ;;
   pose) shift; pose "$@" ;;
   pose-back) shift; pose_back "$@" ;;
-  *) sed -n '2,30p' "$0"; exit 2 ;;
+  pose-take) shift; pose_take "$@" ;;
+  *) sed -n '2,32p' "$0"; exit 2 ;;
 esac

@@ -7,7 +7,7 @@ use glam::{Mat4, Vec3};
 use gm_model::rig::bone;
 use gm_model::skin_matrices;
 
-use super::bodies::Drawn;
+use super::bodies::{Drawn, Scene};
 use super::desk::Desk;
 use crate::render::{fov_y_deg, view_proj_zoomed};
 use crate::ui::Rect;
@@ -130,6 +130,14 @@ impl Camera {
         };
         self.shift = (0.0, 0.0);
         self.tall = if self.hands { HAND_TALL } else { TALL };
+    }
+
+    /// The bodies turned as somebody was filmed: `turn` degrees from facing the camera, seen
+    /// from the height of his chest and framed as the fixed views are.
+    pub fn as_filmed(&mut self, turn: f32) {
+        self.hands = false;
+        self.take(View::Side);
+        self.turn = turn;
     }
 
     /// A fixed view holds the three bodies with their weapons, at the widest moment of what they
@@ -262,7 +270,17 @@ impl Desk {
     /// Of each of the three bodies `t` seconds into what it does: points of it and of what it
     /// holds, in its own space, and how much there is about each.
     fn outlines(&self, t: f32) -> [Vec<(Vec3, f32)>; 3] {
-        let scene = self.scene(false);
+        // (The game's own beside a filmed one: the picture stands still when one takes the
+        // other's place.)
+        let mut all = self.outlines_of(&self.scene(false), t);
+        if let Some(game) = self.game_scene() {
+            let more = self.outlines_of(&game, t);
+            all.iter_mut().zip(more).for_each(|(a, b)| a.extend(b));
+        }
+        all
+    }
+
+    fn outlines_of(&self, scene: &Scene<'_>, t: f32) -> [Vec<(Vec3, f32)>; 3] {
         self.shown().map(|body| {
             let drawn = scene.pose(body, t, 0.0);
             let skin = skin_matrices(&body.pivots, body.mask, &drawn.pose);

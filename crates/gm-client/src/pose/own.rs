@@ -638,17 +638,23 @@ impl Desk {
         })
     }
 
+    /// A name as it stands on the bench: with a large letter before it, as everything here is
+    /// called, and one space between its words.
+    pub(super) fn spelled(name: &str) -> String {
+        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        let mut letters = name.chars();
+        let first = letters.next().into_iter().flat_map(char::to_uppercase);
+        first.chain(letters).collect()
+    }
+
     /// What a movement would be called and its key, `but` for the one it is of: any letters, and
     /// a number behind a name that another movement has. The key has the letters it can.
     /// Whether it is another than the one that was written is told in words.
     fn named(&self, name: &str, but: Option<&str>) -> Result<Named, String> {
-        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
-        let mut letters = name.chars();
-        let Some(first) = letters.next() else {
+        let name = Self::spelled(name);
+        if name.is_empty() {
             return Err("Write a name first: any letters".into());
-        };
-        // (With a large letter before it, as everything here is called.)
-        let name: String = first.to_uppercase().chain(letters).collect();
+        }
         let others = self.table.rows.blows.keys();
         let others: Vec<&String> = others.filter(|k| Some(k.as_str()) != but).collect();
         let called: Vec<String> = (others.iter())
@@ -692,6 +698,16 @@ impl Desk {
     /// is looked at (a guard's copy by nobody yet: it was not the guard he meant to change).
     /// Whether it still has to be given to somebody.
     pub fn make(&mut self, name: &str) -> Result<bool, String> {
+        self.make_with(name, None)
+    }
+
+    /// The same, with the moments of a take in the place of the copied ones (and its word on
+    /// the second hand, where it has one).
+    pub(super) fn make_with(
+        &mut self,
+        name: &str,
+        film: Option<(&BlowRow, Option<bool>)>,
+    ) -> Result<bool, String> {
         self.begins_as()?;
         if self.table.rows.blows.len() >= limits::MAX_PATHS {
             let most = limits::MAX_PATHS;
@@ -709,7 +725,8 @@ impl Desk {
         let row = row.ok_or("This hold is carried by the body's own pose: nothing to copy")?;
         let row = BlowRow {
             name: Self::beside(&called, &key),
-            ..row
+            two: film.and_then(|(_, two)| two).unwrap_or(row.two),
+            keys: film.map_or(row.keys, |(film, _)| film.keys.clone()),
         };
         let player = match self.what {
             What::Blow(_) => self.player().filter(|p| !matches!(p.who, Who::Nobody(_))),
@@ -806,6 +823,11 @@ impl Desk {
             if row.path.as_deref() == Some(&was) {
                 row.path = Some(key.clone());
             }
+        }
+        if let Some(s) = &mut self.showing
+            && s.keys.contains(&was)
+        {
+            s.keys.push(key.clone());
         }
         self.changed();
         self.list();
@@ -991,7 +1013,7 @@ impl Desk {
 }
 
 /// Whether every word written is in one of the cells.
-fn fits(narrowed: &str, cells: &[String; 3]) -> bool {
+pub(super) fn fits(narrowed: &str, cells: &[String; 3]) -> bool {
     let all = cells.join(" ").to_lowercase();
     let mut words = narrowed.to_lowercase();
     words.make_ascii_lowercase();

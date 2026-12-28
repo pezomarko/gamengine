@@ -5,7 +5,7 @@
 use winit::keyboard::KeyCode;
 
 use super::bodies::{GRAZE, PLACES};
-use super::chooser::Chooser;
+use super::chooser::{Asks, Chooser};
 use super::desk::{Desk, Param, What};
 use super::plays::Kind;
 use super::strip;
@@ -32,6 +32,14 @@ pub const BAR: [f32; 4] = {
 /// them.
 const VIEWS: f32 = 120.0;
 const NAMES: f32 = 32.0;
+
+/// Beside a film: over it its buttons, under it its words, at its sides wood; the least width
+/// its buttons take, and what is left to the bodies' names.
+const FILM_TOP: f32 = 50.0;
+const FILM_LOW: f32 = 30.0;
+const FILM_SIDE: f32 = 6.0;
+const FILM_LEAST: f32 = 160.0;
+const BODIES: f32 = 384.0;
 
 /// The colour of the bodies' lanes under the time line: a guide to where, and red only where
 /// the build refuses the weapon.
@@ -203,13 +211,17 @@ impl Panel {
         let free = free_of((w, h), s);
         // (Beside the picture there is wood: nothing of it is behind a button.)
         let picture = picture_of(free, s);
+        let column = column_of(free, s, desk.film_size());
         ui.canvas.layer(LAYER_PLATES);
+        if let Some(c) = column {
+            (ui.canvas).rect(c.x, c.y, c.w, c.h, BAR);
+        }
         let high = free.h - picture.h;
         (ui.canvas).rect(free.x, free.y, free.w - picture.w, free.h, BAR);
         (ui.canvas).rect(picture.x, picture.y + picture.h, picture.w, high, BAR);
-        self.top(ui, desk, Rect::new(0.0, 0.0, w, TOP * s));
+        let films = self.top(ui, desk, Rect::new(0.0, 0.0, w, TOP * s));
         let under = Rect::new(0.0, TOP * s, free.w, strip::HIGH * s);
-        if let Some(list) = strip::opened(strip::frame(ui, desk, under), desk) {
+        if let Some(list) = strip::opened(strip::frame(ui, desk, under).or(films), desk) {
             // (The field that was written in is left; the list's own has the letters.)
             self.leave(desk);
             self.list = Some(list);
@@ -233,7 +245,13 @@ impl Panel {
         // (Under an open list there is nothing to press.)
         if self.list.is_none() {
             views(ui, camera, free);
-            names(ui, desk, free);
+            names(ui, desk, bodies_of(free, s, desk.film_size()));
+            if let Some(column) = column_of(free, s, desk.film_size()) {
+                film(ui, desk, column);
+            }
+        }
+        if let Some(turn) = desk.turns_as_filmed() {
+            camera.as_filmed(turn);
         }
         if saved {
             let r = Rect::new(
@@ -251,6 +269,15 @@ impl Panel {
                 r.y + 3.0 * s,
                 "As it was saved",
             );
+        } else if desk.is_against() {
+            let words = format!("The game's own: {}", desk.film_is_of());
+            let r = bodies_of(free, s, desk.film_size());
+            let w = ui.measure(Style::Head, &words) + 24.0 * s;
+            let at = Rect::new(r.x + (r.w - w) * 0.5, r.y + 8.0 * s, w, 20.0 * s);
+            ui.canvas.layer(LAYER_PLATES);
+            ui.canvas.rect(at.x, at.y, at.w, at.h, BUTTON);
+            let ink = (at.x + 12.0 * s, at.y + 3.0 * s);
+            ui.text(Style::Head, Ink::Gold, ink.0, ink.1, &words);
         }
         if std::mem::take(&mut self.leaves) {
             self.leave(desk);
@@ -259,7 +286,7 @@ impl Panel {
     }
 
     /// The weapon, and what of it is set.
-    fn top<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
+    fn top<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<Asks> {
         let s = ui.scale;
         ui.canvas.layer(LAYER_PLATES);
         ui.canvas.rect(r.x, r.y, r.w, r.h, BAR);
@@ -281,6 +308,14 @@ impl Panel {
         let ways = [("stands", "Standing"), ("runs", "Running")];
         if ui.segmented(&id!("pose.legs"), moving, &ways, &mut running) {
             desk.run(running == 1);
+        }
+        // (Only where there are takes: without any the screen is what it was.)
+        let films = desk.takes.any && {
+            let at = row.take_right(100.0 * s);
+            ui.button(id!("pose.takes"), at, "Filmed takes")
+        };
+        if films {
+            desk.read_takes();
         }
         let mut whats = vec![
             (
@@ -308,6 +343,7 @@ impl Panel {
         if ui.segmented(&id!("pose.what"), at, &named, &mut picked) {
             desk.set_what(whats[picked].0);
         }
+        films.then_some(Asks::Take)
     }
 
     /// The numbers of what is picked, each as a slider, two small steps and a field. What is
@@ -718,6 +754,45 @@ pub fn picture_of(free: Rect, s: f32) -> Rect {
     Rect::new(free.x + VIEWS * s, free.y, w.max(1.0), h.max(1.0))
 }
 
+/// What the bodies are seen in, with a film of this size beside them.
+pub fn bodies_of(free: Rect, s: f32, film: Option<(u32, u32)>) -> Rect {
+    let picture = picture_of(free, s);
+    let column = column_of(free, s, film).map_or(0.0, |c| c.w);
+    Rect::new(
+        picture.x,
+        picture.y,
+        (picture.w - column).max(1.0),
+        picture.h,
+    )
+}
+
+/// The film's place at the right of the bodies, with its buttons over it and its words under
+/// it: as wide as the film is at the height that is left, and never so wide that the bodies'
+/// names have no room.
+fn column_of(free: Rect, s: f32, film: Option<(u32, u32)>) -> Option<Rect> {
+    let (w, h) = film?;
+    let room = free.h - (FILM_TOP + FILM_LOW) * s;
+    let wide = room * w as f32 / h.max(1) as f32 + 2.0 * FILM_SIDE * s;
+    let most = (free.w - (VIEWS + BODIES) * s).max(FILM_LEAST * s);
+    let wide = wide.clamp(FILM_LEAST * s, most).round();
+    Some(Rect::new(free.x + free.w - wide, free.y, wide, free.h))
+}
+
+/// Where the film itself is drawn, in whole pixels.
+pub fn film_of(free: Rect, s: f32, film: Option<(u32, u32)>) -> Option<Rect> {
+    let column = column_of(free, s, film)?;
+    let (w, h) = film?;
+    let (w, h) = (w.max(1) as f32, h.max(1) as f32);
+    let room = (
+        column.w - 2.0 * FILM_SIDE * s,
+        column.h - (FILM_TOP + FILM_LOW) * s,
+    );
+    let by = (room.0 / w).min(room.1 / h).max(0.0);
+    let (w, h) = ((w * by).round().max(1.0), (h * by).round().max(1.0));
+    let x = column.x + ((column.w - w) * 0.5).round();
+    Some(Rect::new(x, column.y + FILM_TOP * s, w, h))
+}
+
 /// The dots the screen is laid out for.
 const DOTS: (f32, f32) = (960.0, 540.0);
 
@@ -1002,6 +1077,53 @@ fn refused_with_it<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> O
     Some(used + 4.0 * s + h)
 }
 
+/// A film's buttons and its words; the picture itself is drawn by the window (`film::Screen`).
+fn film<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, column: Rect) {
+    let s = ui.scale;
+    let h = ui.button_height();
+    let inner = Rect::new(
+        column.x + FILM_SIDE * s,
+        column.y + 4.0 * s,
+        column.w - 2.0 * FILM_SIDE * s,
+        h,
+    );
+    let mut against = usize::from(desk.is_against());
+    let ways = [("film", "Filmed"), ("game", "The game's")];
+    if ui.segmented(&id!("pose.film.who"), inner, &ways, &mut against) {
+        desk.put_against(against == 1);
+    }
+    let low = Rect::new(inner.x, inner.y + h + 4.0 * s, inner.w, h);
+    let mut row = Row::new(low, 4.0 * s);
+    if ui.button(id!("pose.film.close"), row.take_right(48.0 * s), "Close") {
+        return desk.close_take();
+    }
+    if keyed(
+        ui,
+        id!("pose.film.turn"),
+        row.rest(),
+        "Seen as filmed",
+        "C",
+        true,
+    ) {
+        desk.turn_as_filmed();
+    }
+    let free = Rect::new(0.0, column.y, column.x + column.w, column.h);
+    let at = film_of(free, s, desk.film_size());
+    let (Some(at), Some((frame, seen))) = (at, desk.film()) else {
+        return;
+    };
+    let of = desk.filmed().map_or(0, |s| s.take.frames);
+    let y = column.y + column.h - (FILM_LOW - 4.0) * s;
+    let line = ui.line_of(Style::Small);
+    let words = format!("Frame {} of {of}", frame + 1);
+    ui.text(Style::Small, Ink::Bone, inner.x, y, &words);
+    let words = "G: filmed, the game's";
+    ui.text(Style::Small, Ink::Dim, inner.x, y + line, words);
+    if let Err(why) = seen {
+        ui.words(Style::Small, Ink::Bad, Rect { h: 0.0, ..at }, &why);
+    }
+}
+
 /// The camera's own buttons, down the left edge.
 fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, free: Rect) {
     let s = ui.scale;
@@ -1022,11 +1144,10 @@ fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, free: Rect) {
 
 /// The bodies' names in a row at the foot of the picture, each with another before and after
 /// it: where they are whatever the camera does, as every button here is.
-fn names<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, free: Rect) {
+fn names<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, row: Rect) {
     let s = ui.scale;
     let h = ui.button_height();
-    let low = free.y + free.h - h - 6.0 * s;
-    let row = picture_of(free, s);
+    let low = row.y + row.h + NAMES * s - h - 6.0 * s;
     for place in 0..3 {
         let w = 124.0 * s;
         let x = row.x + row.w * (place as f32 + 0.5) / 3.0 - w * 0.5;

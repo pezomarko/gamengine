@@ -134,6 +134,8 @@ pub struct Table {
     /// The rows of who plays what as the game has them (the content's own), and its movements.
     pub game: Vec<PlayRow>,
     pub theirs: Vec<String>,
+    /// Those movements as the game has them, whatever this table made of them.
+    pub game_blows: BTreeMap<String, BlowRow>,
     /// Which prop is of which hold.
     of: BTreeMap<String, Vec<String>>,
     /// What of the files could not be read as it stands, and what was done about it, a
@@ -242,12 +244,14 @@ impl Table {
             "\n"
         };
         let base = format!("{text}{line}{more}");
+        let game_blows = rows_of(&theirs).map_or(BTreeMap::new(), |r| r.blows);
         let mut grips = grips(&base, of).map_err(bad)?;
         let mut table = Table {
             saved: Rows::of(&grips, plays.clone()),
             rows: Rows::default(),
             game,
-            theirs: rows_of(&theirs).map_or(Vec::new(), |r| r.blows.into_keys().collect()),
+            theirs: game_blows.keys().cloned().collect(),
+            game_blows,
             of: BTreeMap::new(),
             mended: cut_off.into_iter().chain(put_beside(&path)).collect(),
             grips: Text {
@@ -714,7 +718,7 @@ fn key(of: &Item) -> Result<KeyRow, String> {
     })
 }
 
-fn blow(s: &Section) -> Result<BlowRow, String> {
+pub(super) fn blow(s: &Section) -> Result<BlowRow, String> {
     let keys = s.get("keys").map(Item::list).unwrap_or_default();
     Ok(BlowRow {
         name: word(s.get("name")),

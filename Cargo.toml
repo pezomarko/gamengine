@@ -69,6 +69,8 @@ gltf = { version = "1.4.1", default-features = false, features = ["names", "util
 ktx2 = "0.5.0"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 walkdir = "2.5.0"
+# A JPEG decoder alone (MIT, Apache-2.0 or Zlib; one dependency, zune-core): a filmed take on the pose bench.
+zune-jpeg = "0.5.15"
 
 # testing
 criterion = "0.8.2"

@@ -16,6 +16,7 @@ use winit::window::{Window, WindowId};
 
 use super::bodies::{Body, Drawn};
 use super::desk::{Begun, Desk};
+use super::film;
 use super::keys::{For, Keys, Press};
 use super::panel::{self, Panel};
 use super::table::Table;
@@ -43,6 +44,7 @@ struct Drawing {
     gpu: Gpu,
     renderer: Renderer,
     desk: Desk,
+    film: film::Screen,
 }
 
 /// What the hand does to the camera.
@@ -123,6 +125,13 @@ pub fn run(opts: Options, grips: PathBuf) -> Result<(), Error> {
     for (when, (n, all, most)) in ["", " while the build was asked"].iter().zip(bench.paces) {
         let each = all / n.max(1) as f32;
         log::info!("pose bench: {n} frames of {each:.1} ms{when}, {most:.0} ms at the most");
+    }
+    let showing = bench.drawing.as_ref().and_then(|d| d.desk.showing.as_ref());
+    if let Some((n, all, most)) = showing.map(|s| s.film.cost) {
+        let each = all / n.max(1) as f32;
+        log::info!(
+            "pose bench: {n} frames of the film read, {each:.1} ms each, {most:.1} ms at the most"
+        );
     }
     match bench.failed {
         Some(e) => Err(e.into()),
@@ -213,7 +222,9 @@ impl Bench {
             build: Build::of(&content, &assets.join(crate::content::DIR)),
         };
         let desk = Desk::new(begun, FIRST)?;
+        let film = film::Screen::new(&gpu, config.format);
         Ok(Drawing {
+            film,
             window,
             surface,
             config,
@@ -287,9 +298,11 @@ impl Bench {
 
 /// The place that a letter the bench listens to has on the keyboard it is named after.
 fn letter(c: &str) -> Option<KeyCode> {
-    const LETTERS: [(&str, KeyCode); 12] = [
+    const LETTERS: [(&str, KeyCode); 14] = [
         ("a", KeyCode::KeyA),
+        ("c", KeyCode::KeyC),
         ("f", KeyCode::KeyF),
+        ("g", KeyCode::KeyG),
         ("h", KeyCode::KeyH),
         ("n", KeyCode::KeyN),
         ("q", KeyCode::KeyQ),
@@ -464,6 +477,8 @@ impl Bench {
             KeyCode::KeyQ => self.camera.take(View::Quarter),
             KeyCode::KeyT => self.camera.take(View::Top),
             KeyCode::KeyH => self.camera.take(View::Hand),
+            KeyCode::KeyG => desk.put_against(!desk.is_against()),
+            KeyCode::KeyC if desk.film_size().is_some() => desk.turn_as_filmed(),
             KeyCode::Escape => desk.said = (String::new(), false),
             _ => {}
         }
@@ -558,7 +573,7 @@ impl Bench {
         d.desk.tick(dt);
         // The panel first: what it changes is in this very picture.
         let free = panel::free_of(size, f32::from(scale));
-        self.free = panel::picture_of(free, f32::from(scale));
+        self.free = panel::bodies_of(free, f32::from(scale), d.desk.film_size());
         d.renderer.hud.begin((d.config.width, d.config.height));
         self.input.time = self.began.elapsed().as_secs_f32();
         if self.free.contains(self.input.cursor) && self.panel.list.is_none() {
@@ -591,6 +606,10 @@ impl Bench {
             released: std::mem::take(&mut self.late),
             ..Default::default()
         };
+        // (A take may have been opened or closed by this very frame. The game's own movement is
+        // laid with it, before anything is drawn or framed.)
+        let seen = d.desk.film();
+        self.free = panel::bodies_of(free, f32::from(scale), d.desk.film_size());
         let solving = Instant::now();
         let drawn = d.desk.drawn(self.keys.compares);
         let took = solving.elapsed().as_secs_f32() * 1000.0;
@@ -602,6 +621,13 @@ impl Bench {
         let floor = d.floor(&self.camera);
         let view = frame.texture.create_view(&Default::default());
         d.renderer.render(&d.gpu, &view, vp, &floor, &draws);
+        // (Under an open list there is no film: the list has the place.)
+        let at = panel::film_of(free, f32::from(scale), d.desk.film_size());
+        if let Some(at) = at.filter(|_| self.panel.list.is_none())
+            && let Some((_, Ok(picture))) = seen
+        {
+            d.film.draw(&d.gpu, &view, &picture, at);
+        }
         // (A picture is of a time line that has caught up with the numbers.)
         let grab = match &self.shot {
             Some(_) if d.desk.marks.settled() => Some(crate::shot::grab(&d.gpu, &frame.texture)),

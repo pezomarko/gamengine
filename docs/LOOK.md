@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1348,6 +1348,35 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   What was looked at plays it at once; a copy of a carry or a guard is given to somebody from
   the list that opens. *Rename*, *Take away* (whoever played it plays what the game has it
   play); a movement the game came with keeps its name and its place in a copy of the table.
+- **A film beside the bodies** (2026-12-28; `pose/take.rs`, `film.rs`, `filmed.rs`). The owner
+  films his own blows: "I wanted to see side by side, me vs animation". A **take** is a folder in
+  `takes/` beside the tables: `take.toml` and `frames/0001.jpg` and on, upright, every frame of
+  the movement. `take.toml` (format 1): `format`, `name`, `like` (the movement of the table it is
+  of), `fps`, `frames`, `moments` (the frames, from 0, of the blow's parts 0, 1, 2, 3), `faces`
+  (the way he faces in the picture: `"right"`, `"left"`, `"camera"`, `"away"`, or degrees from the
+  camera, 90 being right), `show` (may be left out: the `[prop.KEY]` it is shown with first), and
+  `[blow]`, a row as `grips.toml` has them (`two`, `keys`). How a clip becomes a take is not the
+  bench's business. *Filmed takes* at the top lists them by name, and is there only where there
+  are any (looked for every two seconds: one may be copied there while the bench is open).
+  Opening one takes its weapon in hand, turns to who plays `like` there, and makes a movement
+  exactly as *New from this* would, with the take's moments in the place of the copied ones: the
+  weapon that is looked at plays it, on the legs it had, and no other weapon does until it is
+  given it. No file changes before Save, and one Undo takes the opening back. A take whose
+  movement is there already (by its name) opens that one as he left it.
+  The film stands at the right of the bodies: the frame of the time line's moment, straight
+  between the four frames of `moments`, which is the clip stretched as the game stretches it. So
+  Play, a scrub and a step move both. *Seen as filmed* (C) turns the bodies to the side the camera
+  saw; opening does it too. *Filmed* and *The game's* (G) put the game's own `like`, as the
+  content has it whatever his table made of it, on the three bodies in the same moment and back;
+  a changed number puts his back, and the lanes and the numbers are his all the while. (One in the
+  other's place, and not both at once: with the film there is room for three bodies, and six
+  would each be half as large.) *Close* puts the film away; it is gone too while something else
+  is looked at. A wrong take (no frames, one missing, a text that cannot be read, no such `like`,
+  moments out of order, a row the table's rules refuse) is said in red with its folder's name when
+  the list opens, and a frame that is no picture in the film's place; a `show` there is no weapon
+  for is said, and the take opens. Frames are decoded one at a time as they are come to and the
+  last 24 kept (`zune-jpeg`, MIT, Apache-2.0 or Zlib; the bench's program alone has it).
+  `scripts/dev/play.sh pose-take DIR` copies one take beside his tables; a ship leaves them.
 - **One moment is a pose**: come to at its time and held to the moment 2 (`gm-content` makes the
   second key; between two moments of the same numbers a weapon stands still). A second moment
   put in makes the end of the hold a moment too, and nothing moves for it.
@@ -1481,6 +1510,7 @@ say who plays which movement. `crates/gm-client/src/pose/`.
 | 1, 2, 3; with Shift | another body in that place |
 | W, R | the next weapon of the hold; running or standing |
 | F, S, Q, T, H | from the front, the side, three-quarter, the top; near the hand |
+| C, G | beside a film: the bodies seen as he was filmed; the game's own movement or his |
 | drag, wheel, middle button | turn the bodies, nearer, shift |
 
 The bodies turn each where it stands, and the camera stays before the row: from the side
@@ -1494,9 +1524,12 @@ bodies that turns them is where they will be asked first.
 
 Release builds, 2026-12-28: the players' client 13,920,056 bytes (14,228,976 with the bench in it
 the day before), `gm-pose` 16,141,888 (14,466,736 before it had the build's count and the reader of the
-content's tables), which no gate counts. The browser builds hold none of it. The build's word on
+content's tables; 16,460,344 with the film beside the bodies, 211,376 of them its own, the JPEG
+decoder among them), which no gate counts. A frame of a take is read and decoded in 1.9 ms, 4.6 at the most, on four
+threads of the dev box, and the bench draws as many frames a second with it as without. The browser builds hold none of it. The build's word on
 all 25 weapons takes 2 to 3 s on 8 threads of the dev box, on one hold's under a second; the bench
-goes on meanwhile. Tests: `pose::tests`, `pose::truth`, `pose::pair`.
+goes on meanwhile. Tests: `pose::tests`, `pose::truth`, `pose::pair`,
+`pose::takes_tests`.
 
 ## 7. The purse: silver and gold
 

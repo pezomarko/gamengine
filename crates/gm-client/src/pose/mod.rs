@@ -13,6 +13,8 @@ mod bodies;
 mod chooser;
 mod copy;
 mod desk;
+mod film;
+mod filmed;
 mod keys;
 mod moves;
 mod own;
@@ -21,6 +23,9 @@ mod panel;
 mod plays;
 mod strip;
 mod table;
+mod take;
+#[cfg(test)]
+mod takes_tests;
 #[cfg(test)]
 mod tests;
 mod toml;

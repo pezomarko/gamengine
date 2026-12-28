@@ -1,0 +1,284 @@
+//! A filmed take (LOOK.md 6.9, "A film beside the bodies"): a folder in `takes/` beside the
+//! tables, with `take.toml` and the frames of one movement as pictures. It says of which of
+//! the game's blows the movement is, which frames are the blow's parts 0 to 3, which way he
+//! faces, and has the movement's moments in the terms of `grips.toml`. Here it is found, read
+//! and held to its rules; whatever is wrong with one is a sentence, and the others go on.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use gm_content::grips::{BlowRow, Grips};
+
+use super::table;
+use super::toml::{self, Item};
+
+/// The folder of the takes, beside the grips' table.
+const FOLDER: &str = "takes";
+/// What says of a take what it is.
+const FILE: &str = "take.toml";
+/// The one way a take is written that this bench reads.
+const FORMAT: f32 = 1.0;
+/// The most letters of a name. (The bench cuts one that has no room where it stands.)
+const NAME: usize = 60;
+/// The most frames: over a minute of 120 a second.
+const MOST: usize = 9999;
+/// How often the folder is looked at for takes, seconds.
+const LOOKS: f32 = 2.0;
+
+/// A take that is whole.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Take {
+    pub dir: PathBuf,
+    pub name: String,
+    /// The movement of the table that it is of.
+    pub like: String,
+    /// The weapon it is shown with at first, by its key; none: as *New from this* has it.
+    pub show: Option<String>,
+    pub fps: f32,
+    pub frames: usize,
+    /// The frames, from 0, of the blow's parts 0, 1, 2, 3.
+    pub moments: [usize; 4],
+    /// How the bodies are turned from facing the camera to be seen as he was, degrees.
+    pub turn: f32,
+    /// The moments of the movement; `two`, where the take says it.
+    pub row: BlowRow,
+    pub two: Option<bool>,
+}
+
+impl Take {
+    /// The frame, from 0, of a moment of the blow, 0 to 3: straight between those of its parts.
+    pub fn frame_of(&self, moment: f32) -> usize {
+        let part = (moment.max(0.0) as usize).min(2);
+        let on = (moment - part as f32).clamp(0.0, 1.0);
+        let (from, to) = (self.moments[part] as f32, self.moments[part + 1] as f32);
+        (from + (to - from) * on).round() as usize
+    }
+
+    /// The file of a frame.
+    pub fn file(&self, frame: usize) -> PathBuf {
+        self.dir.join("frames").join(file_name(frame))
+    }
+
+    /// Seconds he took for it.
+    pub fn secs(&self) -> f32 {
+        self.frames as f32 / self.fps
+    }
+}
+
+fn file_name(frame: usize) -> String {
+    format!("{:04}.jpg", frame + 1)
+}
+
+/// A folder in `takes/`, and what is in it, or why it cannot be opened.
+#[derive(Clone, Debug)]
+pub struct Found {
+    pub folder: String,
+    pub take: Result<Take, String>,
+}
+
+/// The takes beside a table.
+#[derive(Default)]
+pub struct Takes {
+    /// Whether there are any, broken or whole; and when that was asked.
+    pub any: bool,
+    asked: Option<f32>,
+    /// They, as they were when the list was opened.
+    pub list: Vec<Found>,
+}
+
+/// The folders of the takes, by their names. (One whose name begins with a point is being
+/// copied there.)
+fn folders(table: &Path) -> Vec<PathBuf> {
+    let there = table.with_file_name(FOLDER);
+    let all = std::fs::read_dir(there).into_iter().flatten().flatten();
+    let hidden = |p: &PathBuf| folder_name(p).starts_with('.');
+    let mut out: Vec<PathBuf> = all
+        .map(|e| e.path())
+        .filter(|p| p.is_dir() && !hidden(p))
+        .collect();
+    out.sort();
+    out
+}
+
+fn folder_name(dir: &Path) -> String {
+    let name = dir.file_name().unwrap_or_default();
+    name.to_string_lossy().into_owned()
+}
+
+impl Takes {
+    /// Whether there are takes, asked now and then: one may be copied there while the bench is
+    /// open.
+    pub fn look(&mut self, table: &Path, now: f32) {
+        if self.asked.is_none_or(|at| now - at >= LOOKS) {
+            (self.any, self.asked) = (!folders(table).is_empty(), Some(now));
+        }
+    }
+
+    /// All of them read anew.
+    pub fn read(&mut self, table: &Path, blows: &BTreeMap<String, BlowRow>) {
+        let found = |dir: PathBuf| Found {
+            folder: folder_name(&dir),
+            take: read(&dir, blows),
+        };
+        self.list = folders(table).into_iter().map(found).collect();
+    }
+
+    /// What is wrong with those that cannot be opened, in one sentence each.
+    pub fn wrong(&self) -> Vec<String> {
+        let wrong = self.list.iter().filter_map(|f| f.take.as_ref().err());
+        wrong.cloned().collect()
+    }
+}
+
+/// The take in a folder. `blows`: the movements there are.
+pub fn read(dir: &Path, blows: &BTreeMap<String, BlowRow>) -> Result<Take, String> {
+    let called = folder_name(dir);
+    let bad = |why: String| format!("The take {called} cannot be opened: {why}");
+    let text = std::fs::read_to_string(dir.join(FILE));
+    let text = text.map_err(|e| bad(format!("its {FILE} cannot be read ({e})")))?;
+    let take = of_text(dir, &text).map_err(bad)?;
+    if !blows.contains_key(&take.like) {
+        return Err(bad(format!(
+            "it is of the movement \u{201c}{}\u{201d}, and there is none of that name",
+            take.like
+        )));
+    }
+    all_there(&take).map_err(bad)?;
+    Ok(take)
+}
+
+fn of_text(dir: &Path, text: &str) -> Result<Take, String> {
+    let sections = toml::read(text).map_err(|e| format!("its {FILE} is not well written ({e})"))?;
+    let head = &sections[0];
+    let number = |key: &str| head.get(key).and_then(Item::num);
+    let words = |key: &str| {
+        let text = head.get(key).and_then(Item::text).map(str::trim);
+        text.filter(|t| !t.is_empty()).map(str::to_string)
+    };
+    match number("format") {
+        Some(FORMAT) => {}
+        Some(other) => {
+            return Err(format!(
+                "it is written in the format {other}, and this bench reads {FORMAT}"
+            ));
+        }
+        None => return Err("it does not say its format".into()),
+    }
+    let name = words("name").ok_or("it has no name")?;
+    if name.chars().count() > NAME {
+        return Err(format!("its name has more than {NAME} letters"));
+    }
+    let like = words("like").ok_or("it does not say which movement it is of (like)")?;
+    let show = words("show");
+    let fps = number("fps").filter(|v| *v >= 1.0 && v.is_finite());
+    let fps = fps.ok_or("it does not say how many frames a second it has (fps)")?;
+    let frames = whole(number("frames").unwrap_or(0.0)).unwrap_or(0);
+    if frames == 0 {
+        return Err("it has no frames".into());
+    }
+    if frames > MOST {
+        return Err(format!("it has {frames} frames; at most {MOST}"));
+    }
+    let moments = moments(head.get("moments"), frames)?;
+    let turn = turn(head.get("faces"))?;
+    let (row, two) = row(&sections)?;
+    Ok(Take {
+        dir: dir.to_path_buf(),
+        name,
+        like,
+        show,
+        fps,
+        frames,
+        moments,
+        turn,
+        row,
+        two,
+    })
+}
+
+fn whole(v: f32) -> Option<usize> {
+    (v >= 0.0 && v.fract() == 0.0 && v < 1e6).then_some(v as usize)
+}
+
+fn moments(of: Option<&Item>, frames: usize) -> Result<[usize; 4], String> {
+    let four = of.and_then(Item::nums::<4>);
+    let four =
+        four.ok_or("its moments are not four frames (start, cut begins, cut is through, end)")?;
+    let mut out = [0; 4];
+    for (to, v) in out.iter_mut().zip(four) {
+        *to = whole(v).ok_or(format!("its moments are whole frames, and {v} is none"))?;
+    }
+    let list = out.map(|m| m.to_string()).join(", ");
+    if !out.windows(2).all(|w| w[0] < w[1]) {
+        return Err(format!(
+            "its moments are out of order ({list}): each comes after the one before"
+        ));
+    }
+    if out[3] >= frames {
+        return Err(format!(
+            "its moments ({list}) go past its last frame, which is {}",
+            frames - 1
+        ));
+    }
+    Ok(out)
+}
+
+/// The way he faces in the picture, as the bodies are turned for it: a word, or degrees for
+/// what is between them (0 faces the camera, 90 the picture's right, -90 its left).
+fn turn(of: Option<&Item>) -> Result<f32, String> {
+    let word = of.and_then(Item::text);
+    let degrees = of.and_then(Item::num).filter(|v| v.abs() <= 180.0);
+    let known = match word {
+        Some("right") => Some(90.0),
+        Some("left") => Some(-90.0),
+        Some("camera") => Some(0.0),
+        Some("away") => Some(180.0),
+        _ => degrees,
+    };
+    known.ok_or(
+        "it does not say which way he faces: right, left, camera, away, or degrees from the \
+         camera (90 is right)"
+            .into(),
+    )
+}
+
+/// The movement's moments, by the table's own reader and held to the table's own rules.
+fn row(sections: &[toml::Section]) -> Result<(BlowRow, Option<bool>), String> {
+    let blow = sections.iter().find(|s| s.path == ["blow"]);
+    let blow = blow.ok_or("it has no movement ([blow])")?;
+    let row = table::blow(blow).map_err(|e| format!("its movement: {}", plain(&e)))?;
+    let alone = Grips {
+        holds: BTreeMap::new(),
+        props: BTreeMap::new(),
+        blows: BTreeMap::from([(FOLDER.to_string(), row.clone())]),
+        of: BTreeMap::new(),
+    };
+    if let Some(first) = alone.problems().first() {
+        // (Said there of a row of a file: here the take's own is the only one.)
+        let rule = first.split_once(FOLDER).map_or(first.as_str(), |(_, r)| r);
+        let rule = plain(rule.trim_start_matches([':', ',', ' ']));
+        return Err(format!("the game does not take its movement: {rule}"));
+    }
+    Ok((row, blow.get("two").map(Item::yes)))
+}
+
+fn plain(rule: &str) -> String {
+    rule.replace('`', "")
+}
+
+/// Every frame is there.
+fn all_there(take: &Take) -> Result<(), String> {
+    let gone: Vec<usize> = (0..take.frames)
+        .filter(|i| !take.file(*i).is_file())
+        .collect();
+    let Some(first) = gone.first() else {
+        return Ok(());
+    };
+    let first = file_name(*first);
+    let (n, all) = (gone.len(), take.frames);
+    Err(match n {
+        _ if n == all => format!("none of its {all} frames is there (frames/{first} and on)"),
+        1 => format!("a frame is missing, frames/{first}"),
+        _ => format!("{n} of its {all} frames are missing, the first is frames/{first}"),
+    })
+}

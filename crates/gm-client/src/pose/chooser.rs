@@ -5,6 +5,7 @@
 use super::desk::Desk;
 use super::own::Line;
 use super::plays::Player;
+use super::take::Take;
 use crate::id;
 use crate::ui::{Canvas, Field, Ink, Key, LAYER_INK, Rect, Style, Ui, UiInput};
 
@@ -20,6 +21,8 @@ pub enum Asks {
     /// The name of a new movement; another name for the one that is looked at.
     New,
     Rename,
+    /// Which filmed take to open.
+    Take,
 }
 
 pub struct Chooser {
@@ -38,6 +41,8 @@ pub struct Chooser {
 enum Picked {
     Who(Player),
     Key(Option<String>),
+    /// A take, by its place in the list, or why it cannot be opened.
+    Take(Result<Take, String>),
 }
 
 impl Chooser {
@@ -69,6 +74,7 @@ impl Chooser {
             Asks::Legs => "Whose hips and legs".into(),
             Asks::New => "A new movement of your own".into(),
             Asks::Rename => "Another name".into(),
+            Asks::Take => "What you filmed: open one beside the bodies".into(),
         }
     }
 
@@ -87,6 +93,7 @@ impl Chooser {
             }
             Asks::Plays => all(desk.movements(&self.text), Picked::Key),
             Asks::Legs => all(desk.legs(&self.text), Picked::Key),
+            Asks::Take => all(desk.takes_listed(&self.text), Picked::Take),
             Asks::New | Asks::Rename => Vec::new(),
         }
     }
@@ -163,7 +170,12 @@ impl Chooser {
         self.at = (self.at as i32 + step).clamp(0, last) as usize;
         let rows: Vec<Vec<String>> = lines.iter().map(|l| l.1.to_vec()).collect();
         let list = id!("pose.list");
-        ui.list(list.clone(), inner, &[0.0, 0.29, 0.68], &rows, &mut self.at);
+        // (A take's name says of what it is and when it was filmed: it is the longest here.)
+        let columns = match self.asks {
+            Asks::Take => [0.0, 0.55, 0.78],
+            _ => [0.0, 0.29, 0.68],
+        };
+        ui.list(list.clone(), inner, &columns, &rows, &mut self.at);
         let clicked = ui.row_over(&list).filter(|_| input.pressed);
         if lines.is_empty() {
             ui.canvas.layer(LAYER_INK);
@@ -174,11 +186,11 @@ impl Chooser {
         let Some((picked, ..)) = picked.and_then(|i| lines.into_iter().nth(i)) else {
             return Some(self);
         };
-        self.picks(desk, picked);
-        None
+        self.picks(desk, picked)
     }
 
-    fn picks(&self, desk: &mut Desk, picked: Picked) {
+    /// What was picked, done; and the list that is open after it.
+    fn picks(&self, desk: &mut Desk, picked: Picked) -> Option<Chooser> {
         match (picked, &self.asks) {
             (Picked::Who(player), Asks::Give(key)) => desk.give(player, Some(key)),
             (Picked::Who(player), _) => {
@@ -187,7 +199,17 @@ impl Chooser {
             }
             (Picked::Key(legs), Asks::Legs) => desk.set_legs(legs.as_deref()),
             (Picked::Key(path), _) => desk.plays(path.as_deref()),
+            (Picked::Take(take), _) => match take.and_then(|take| desk.open_take(take)) {
+                // (As with *New from this*: nobody plays it yet, and who does is asked.)
+                Ok(true) => {
+                    let key = desk.movement()?;
+                    return Some(Chooser::new(Asks::Give(key), desk));
+                }
+                Ok(false) => {}
+                Err(why) => desk.say(why, true),
+            },
         }
+        None
     }
 
     fn written<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, r: Rect, most: usize) {
