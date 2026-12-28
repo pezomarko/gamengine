@@ -1993,7 +1993,7 @@ scripts/dev/capture/take.sh test                                       # no phon
 
 - **To film**: 100 frames a second or more (S23: Pro Video, FHD 120, 1/500 s), the phone upright, the
   whole man and the raised pipe in the picture, still for a second before and after. The pipe has a
-  blue tip and a yellow butt; the room is empty for a moment at the clip's beginning or end.
+  blue tip and a yellow or blue butt; the room is empty for a moment at the clip's beginning or end.
 - **It reads** the whole clip only for where he stands still and moves (every frame small, four a
   second for the man), and follows the body (MediaPipe) and the marks (OpenCV) in those pieces alone.
   The moments come from the pipe's speed: `fit.py` names the shares.

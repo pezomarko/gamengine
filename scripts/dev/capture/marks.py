@@ -13,6 +13,7 @@ import os
 import cv2
 import numpy as np
 
+BLUE, YELLOW = 0, 1
 MOST = 6  # candidates kept of a colour in a picture
 LEAST = (0.05, 0.045)  # how much bluer, yellower than the room there a blot is to be a candidate
 MISS = 1.6  # what a picture without the mark costs: more than a poor candidate
@@ -132,38 +133,50 @@ def _way(ways, long):
     return out
 
 
-def follow(found, hands, long):
+def follow(found, hands, long, butt_is=YELLOW):
     """The tip and the butt in every picture, (n, 2) each, NaN where none is. `long`: the pipe's
     greatest length in the picture. The tip is a pipe's length from the hand at most, the butt
     less than half of it, and on the hand's other side."""
     tips, butts = [], []
-    for (blue, yellow), hand in zip(found, hands):
-        best = [max((c[3] for c in part), default=1) for part in (blue, yellow)]
+    for colours_of, hand in zip(found, hands):
+        blue, own = colours_of[BLUE], colours_of[butt_is]
+        best = [max((c[3] for c in part), default=1) for part in (blue, own)]
         dull = lambda c, k: 0.8 * (1 - c[3] / best[k])
         across = lambda t, b: np.dot(np.subtract(t[:2], hand), np.subtract(b[:2], hand)) / long**2
         pair = lambda t, b: 0.8 * max(0, _far(t, b) / long - 1.05) * 10 + max(0, across(t, b)) * 10
-        near = [b for b in yellow if _far(b, hand) < 0.5 * long]
+        near = [b for b in own if _far(b, hand) < 0.5 * long]
         tips.append([])
         for t in blue:
             far = _far(t, hand) / long
             if 0.1 < far < 1.1:
-                other = min([pair(t, b) for b in near] + [0.8])
-                tips[-1].append((t[0], t[1], dull(t, 0) + other + 10 * max(0, far - 1)))
+                other = min([pair(t, b) for b in near if b is not t] + [0.8])
+                # (With a blue butt too, what is close to the hand is likelier that.)
+                close = 2 * max(0, 0.4 - far) if butt_is == BLUE else 0
+                tips[-1].append((t[0], t[1], dull(t, 0) + other + 10 * max(0, far - 1) + close))
         butts.append([])
         for b in near:
-            other = min([pair(t, b) for t in blue if _far(t, hand) < 1.1 * long] + [0.8])
+            other = min([pair(t, b) for t in blue if t is not b and _far(t, hand) < 1.1 * long] + [0.8])
             butts[-1].append((b[0], b[1], dull(b, 1) + other))
     return _way(tips, long), _way(butts, long)
 
 
 def length_of(found, hands, reach):
-    """The pipe's length in the picture: the likeliest distance of a blue blot from a yellow one
-    that lies by the hand, over the pictures given (he stands still in them)."""
-    seen = []
-    for (tips, butts), hand in zip(found, hands):
-        near = [b for b in butts if _far(b, hand) < 0.5 * reach]
-        pairs = [(_strong(t) + _strong(b), _far(t, b)) for t in tips for b in near]
-        pairs = [p for p in pairs if p[1] > 0.15 * reach]
-        if pairs:
-            seen.append(max(pairs)[1])
-    return float(np.median(seen)) if seen else None
+    """(the pipe's length in the picture, the colour of its butt), from pictures in which he
+    stands still: the likeliest distance of a blue blot from a yellow one by the hand; where there
+    is no yellow one in most of them, from a blue one on the hand's other side. None: no pipe."""
+    for butt_is in (YELLOW, BLUE):
+        seen = []
+        for both, hand in zip(found, hands):
+            pairs = []
+            for b in both[butt_is]:
+                for t in both[BLUE]:
+                    apart, own, far = _far(t, b), _far(b, hand), _far(t, hand)
+                    # (Two of one colour: the hand is between them, nearer to the butt.)
+                    between = own < 0.6 * far and own + far < 1.15 * apart
+                    if apart > 0.15 * reach and own < 0.5 * reach and (butt_is == YELLOW or between):
+                        pairs.append((_strong(t) + _strong(b), apart))
+            if pairs:
+                seen.append(max(pairs)[1])
+        if len(seen) > 0.5 * len(found):
+            return float(np.median(seen)), butt_is
+    return None

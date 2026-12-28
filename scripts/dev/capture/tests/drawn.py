@@ -59,7 +59,7 @@ def room():
     return np.clip(r + rng.normal(0, 2, r.shape), 0, 255).astype(np.uint8)
 
 
-def draw(bare, who, fist, way, long, shade=1.0, hide=False):
+def draw(bare, who, fist, way, long, shade=1.0, hide=False, blue_butt=False):
     """The man and the pipe on the room; `way`: the haft's direction in the picture (x right,
     y down); `shade`: the light on the tip; `hide`: the tip is behind something."""
     img = bare.copy()
@@ -73,7 +73,7 @@ def draw(bare, who, fist, way, long, shade=1.0, hide=False):
     butt, tip = fist - way * GRIP * long, fist + way * (1 - GRIP) * long
     span = lambda a, b: (at(butt + (tip - butt) * a), at(butt + (tip - butt) * b))
     cv2.line(img, *span(0, 1), (120, 116, 112), 8)
-    cv2.line(img, *span(0, 0.11), (120, 215, 225), 10)
+    cv2.line(img, *span(0, 0.11), (130, 60, 30) if blue_butt else (120, 215, 225), 10)
     if not hide:
         cv2.line(img, *span(0.78, 0.86), (225, 230, 230), 8)
         cv2.line(img, *span(0.87, 1), tuple(int(c * shade) for c in (130, 60, 30)), 9)

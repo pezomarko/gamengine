@@ -115,13 +115,13 @@ def one(a, k, clip, row, job):
     reach = 1.4 * float(np.nanpercentile(arm, 95))
     hands = fit.fill(px[:, fit.FIST].mean(1))
     found = marks.read(files, room, hands, reach)
-    long = marks.length_of(found[: len(stood)], hands, reach)
-    if long is None:
+    pipe = marks.length_of(found[: len(stood)], hands, reach)
+    if pipe is None:
         raise cut.Refused(
-            "No blue tip and yellow butt by his hands while he stands still: the marks are what the "
+            "No blue tip and yellow or blue butt by his hands while he stands still: the marks are what the "
             "haft is read from."
         )
-    tip, butt = marks.follow(found, hands, long * 1.15)
+    tip, butt = marks.follow(found, hands, pipe[0] * 1.15, pipe[1])
     right = faces(stood)
     f = fit.fit(men, tip, butt, a.fps, row, a.blow, view, right)
     slant, by = (f.off_wall, "pipe") if view == "side" and np.isfinite(f.off_wall) else (None, "")

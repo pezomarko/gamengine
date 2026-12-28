@@ -117,6 +117,12 @@ class Row(unittest.TestCase):
 
 class Marks(unittest.TestCase):
     def test_a_dark_tip_and_a_blue_cloth(self):
+        self.check(marks.YELLOW)
+
+    def test_a_blue_butt(self):
+        self.check(marks.BLUE)
+
+    def check(self, colour):
         men, ways, longs = drawn.movement()
         bare = drawn.room()
         with tempfile.TemporaryDirectory() as d:
@@ -124,12 +130,13 @@ class Marks(unittest.TestCase):
             for i, (m, w, n) in enumerate(zip(men, ways, longs)):
                 files.append(f"{d}/{i:04d}.png")
                 shade = 0.45 if 90 < i < 120 else 1.0  # his own shadow
-                img = drawn.draw(bare, m, m[16, :2], w, n, shade, hide=130 <= i < 134)
+                img = drawn.draw(bare, m, m[16, :2], w, n, shade, 130 <= i < 134, colour == marks.BLUE)
                 cv2.imwrite(files[-1], img)
             hands = men[:, 16, :2]
             found = marks.read(files, bare, hands, 280)
-            long = marks.length_of(found[:30], hands, 280)
-            tip, butt = marks.follow(found, hands, long * 1.15)
+            long, butt_is = marks.length_of(found[:30], hands, 280)
+            tip, butt = marks.follow(found, hands, long * 1.15, butt_is)
+        self.assertEqual(butt_is, colour)
         self.assertAlmostEqual(long, drawn.PIPE * 0.88, delta=8)
         self.assertGreater(np.isfinite(tip[:, 0]).mean(), 0.93)
         self.assertGreater(np.isfinite(butt[:, 0]).mean(), 0.9)
@@ -256,7 +263,7 @@ class Take(unittest.TestCase):
     def test_no_marks(self):
         said, code, made, _, _ = self.run_fit(bare_pipe=True)
         self.assertEqual((code, made), (3, []))
-        self.assertIn("No blue tip and yellow butt by his hands", said)
+        self.assertIn("No blue tip and yellow or blue butt by his hands", said)
 
 
 if __name__ == "__main__":
