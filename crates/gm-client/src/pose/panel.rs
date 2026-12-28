@@ -765,8 +765,13 @@ fn recorded<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) {
         };
         format!("The game's times: {:.2} s of wind-up{rest}.", a.windup)
     });
+    // (Never that it is played where it is not.)
+    let plays = match desk.not_seen() {
+        Some(why) => format!("What you see is {what}; but {why}."),
+        None => format!("What you see is what the game plays: {what}."),
+    };
     let all = [
-        format!("What you see is what the game plays: {what}."),
+        plays,
         times,
         "Its arms and body cannot be set here. Its legs can be another's: planted, or any from \
          the list above."

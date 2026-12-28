@@ -146,13 +146,19 @@ fn told(desk: &Desk) -> [String; 2] {
             "Recorded: its moments are not set here. New from this begins one that is.".into()
         }
     };
-    let left = match (desk.not_seen(), m.player.kind) {
-        (Some(why), _) => format!(" But {why}."),
-        (_, Kind::Cast) if desk.stops() < 0.99 => {
-            " Let go as the spell leaves (the dark part is not seen).".into()
+    // (Why it is not seen has a line of its own, before what the legs are.)
+    if let Some(why) = desk.not_seen() {
+        let mut letters = why.chars();
+        let begins = letters.next().map(|c| c.to_ascii_uppercase());
+        let why: String = begins.into_iter().chain(letters).collect();
+        return [first, format!("{why}.")];
+    }
+    let left = match m.player.kind {
+        Kind::Cast if desk.stops() < 0.99 => {
+            " Let go as the spell leaves (the dark part is not seen)."
         }
-        (_, Kind::Guard) => " Held between the moments 1 and 2.".into(),
-        _ => String::new(),
+        Kind::Guard => " Held between the moments 1 and 2.",
+        _ => "",
     };
     let legs = m.legs.is_some_and(|i| desk.is_clip(i, PLANTED));
     let legs = match (legs, m.name.is_empty()) {

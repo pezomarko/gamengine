@@ -341,6 +341,11 @@ impl Desk {
         self.saved_is_answered();
     }
 
+    /// Whether the build is being asked just now.
+    pub fn asks_the_build(&self) -> bool {
+        self.build.run.is_some()
+    }
+
     /// Asked at once: what is saved wants its answer.
     pub(super) fn ask_the_build(&mut self) {
         self.build.ask(&self.set, &self.weapon);

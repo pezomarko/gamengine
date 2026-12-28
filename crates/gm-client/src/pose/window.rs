@@ -76,6 +76,9 @@ pub struct Bench {
     frames: u64,
     /// Milliseconds spent on solving the bodies: all of them, and the longest frame's.
     solved: (f32, f32),
+    /// The frames while the build was asked, their milliseconds, and the longest one's; and of
+    /// the others.
+    paces: [(u32, f32, f32); 2],
     failed: Option<String>,
 }
 
@@ -105,6 +108,7 @@ pub fn run(opts: Options, grips: PathBuf) -> Result<(), Error> {
         last: now,
         frames: 0,
         solved: (0.0, 0.0),
+        paces: Default::default(),
         failed: None,
     };
     let event_loop = EventLoop::new()?;
@@ -116,6 +120,10 @@ pub fn run(opts: Options, grips: PathBuf) -> Result<(), Error> {
         bench.solved.0 / bench.frames.max(1) as f32,
         bench.solved.1
     );
+    for (when, (n, all, most)) in ["", " while the build was asked"].iter().zip(bench.paces) {
+        let each = all / n.max(1) as f32;
+        log::info!("pose bench: {n} frames of {each:.1} ms{when}, {most:.0} ms at the most");
+    }
     match bench.failed {
         Some(e) => Err(e.into()),
         None => Ok(()),
@@ -520,9 +528,12 @@ impl Bench {
         let least = Duration::from_secs_f32(1.0 / FRAMES);
         std::thread::sleep(least.saturating_sub(self.last.elapsed()));
         let now = Instant::now();
-        let dt = (now - self.last).as_secs_f32().min(0.1);
+        let took = (now - self.last).as_secs_f32();
+        let dt = took.min(0.1);
         self.last = now;
         let Some(d) = &mut self.drawing else { return };
+        let pace = &mut self.paces[usize::from(d.desk.asks_the_build())];
+        *pace = (pace.0 + 1, pace.1 + took * 1e3, pace.2.max(took * 1e3));
         let frame = match d.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame) => frame,
             wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {

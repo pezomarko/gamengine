@@ -21,7 +21,7 @@ use super::table::Table;
 use super::tests::{
     Hands, ability, assets, at_the_staff_s_guard, built, content, copy, desk, desk_on, repo, world,
 };
-use super::verdict::{News, Word};
+use super::verdict::{Build, News, Word};
 use super::view::{Camera, View};
 
 fn plain(hold: &str, kind: Kind) -> Player {
@@ -192,6 +192,23 @@ fn a_carry_the_build_refuses_is_said_in_red() {
     assert_eq!(desk.said_news(), News::Good);
     assert!(desk.said.0.ends_with("The game's build takes it"));
     assert_eq!(desk.says_the_build().1, News::Good);
+}
+
+/// Where the build cannot be asked (a content that is not whole), it is said, and a save is no
+/// good news either.
+#[test]
+fn a_build_that_cannot_be_asked_is_no_good_news() {
+    let path = copy("nobody");
+    let mut desk = desk_on(&path);
+    let nowhere = path.with_file_name("nowhere");
+    desk.build = Build::of(&nowhere, &nowhere);
+    desk.nudge(Param::Forward, 2.0);
+    desk.save();
+    assert!(matches!(desk.heard(), Word::Nobody(_)));
+    assert!(!desk.table.changed());
+    assert_ne!(desk.said_news(), News::Good, "{}", desk.said.0);
+    assert!(desk.said.0.contains("cannot be asked"), "{}", desk.said.0);
+    assert_eq!(desk.says_the_build().1, News::Waits);
 }
 
 /// Findings 1 and 10: his overhead of 2026-12-28, which the build refuses for the great sword

@@ -707,9 +707,14 @@ impl Desk {
             let far = far.join(", ");
             format!(" The weapon's tip is off the recorded one, at the worst: {far}.")
         });
+        let hidden = self.strikes().is_some_and(|m| m.hidden.is_some());
+        let whose = match self.not_seen().filter(|_| player.is_some()) {
+            Some(why) => format!("{whose}, but {why}"),
+            None => whose,
+        };
         self.say(
             format!("{} is made: {shape}. {whose}.{near}", self.name_of(&key)),
-            false,
+            hidden && player.is_some(),
         );
         Ok(player.is_none())
     }
