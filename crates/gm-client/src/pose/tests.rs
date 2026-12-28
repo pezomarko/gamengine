@@ -1714,3 +1714,84 @@ fn the_lists_hold_their_words() {
         }
     }
 }
+
+/// Whatever is pressed in whatever order: nothing ends the bench, every table it saves opens
+/// again as it is on the screen, and all of it can be undone.
+#[test]
+fn any_walk_over_the_bench_saves_what_it_shows() {
+    let path = copy("walk");
+    let dir = path.parent().expect("a directory").to_path_buf();
+    let mut seed = 7u32;
+    let mut roll = |n: usize| {
+        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+        (seed >> 16) as usize % n
+    };
+    for walk in 0..12 {
+        for file in ["grips.toml", "anims.toml"] {
+            std::fs::copy(content().join(file), dir.join(file)).expect(file);
+        }
+        let mut desk = desk_on(&path);
+        let first = desk.table.rows.clone();
+        for step in 0..40 {
+            let done = roll(17);
+            match done {
+                0 => desk.next_hold(1 + roll(5) as i32),
+                1 => desk.next_weapon(1),
+                2 => desk.set_what([What::Fist, What::Carry, What::Guard][roll(3)]),
+                3 => {
+                    let all = desk.who("");
+                    let pick = all[roll(all.len())].pick.clone();
+                    desk.look_at(pick);
+                }
+                4 | 5 => {
+                    let _ = desk.make(["one", "two", "a b"][roll(3)]);
+                }
+                6 | 7 => {
+                    if let Some(key) = desk.movement() {
+                        let all = desk.who("");
+                        let pick = all[roll(all.len())].pick.clone();
+                        if !matches!(pick.who, Who::Nobody(_)) {
+                            desk.give(pick, Some(&key));
+                        }
+                    }
+                }
+                8 => desk.next_legs(1 + roll(9) as i32),
+                9 => desk.give_back(),
+                10 => desk.take_away(),
+                11 => {
+                    let _ = desk.rename(["three", "one"][roll(2)]);
+                }
+                12 => {
+                    desk.seek(roll(30) as f32 / 30.0);
+                    desk.add();
+                }
+                13 => desk.remove(),
+                14 => {
+                    let all = desk.params();
+                    if !all.is_empty() {
+                        let steps = roll(21) as f32 - 10.0;
+                        desk.nudge(all[roll(all.len())], steps);
+                    }
+                }
+                15 => desk.undo(roll(3) == 0),
+                _ => {
+                    desk.save();
+                    assert!(desk.said.0.starts_with("Saved") || desk.said.0.starts_with("Nothing"));
+                    let again = Table::open(&path, None, &content()).expect("it opens");
+                    assert_eq!(again.rows, desk.table.rows, "{walk} {step}");
+                    assert_eq!(again.mended, Vec::<String>::new());
+                }
+            }
+            let _ = desk.drawn(false);
+        }
+        let problems = desk.table.with(&desk.table.rows).problems();
+        assert_eq!(problems, Vec::<String>::new());
+        while desk.undoes().0 {
+            desk.undo(false);
+        }
+        assert_eq!(desk.table.rows, first, "{walk}");
+        desk.save();
+        let now = Table::open(&path, None, &content()).expect("it opens");
+        assert_eq!(now.rows, first, "{walk}");
+    }
+}

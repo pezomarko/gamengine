@@ -1265,6 +1265,9 @@ impl Desk {
         if let Some(row) = &row {
             self.show(row);
         }
+        if matches!(self.what, What::Blow(_)) && self.strikes().is_none() {
+            self.set_what(What::Carry);
+        }
         if !self.keys().is_empty() {
             self.pick(self.key.min(self.keys().len() - 1));
         }

@@ -1258,21 +1258,29 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
-instantly reflect changes." `gm-client --pose` is that: a window of the native client's own,
-offline, with three bodies in a row that hold the same weapon in the same moment (one row
-serves every body, so a large, a slight and a small one are seen together), and the numbers
-of `assets/content/grips.toml` that hold it there. `crates/gm-client/src/pose/`.
+instantly reflect changes." `gm-pose --pose` is that: a window of the native client's own
+code, offline, with three bodies in a row that hold the same weapon in the same moment (one row
+serves every body, so a large, a slight and a small one are seen together), the numbers
+of `assets/content/grips.toml` that hold it there, and the `[[play]]` rows of `anims.toml` that
+say who plays which movement. `crates/gm-client/src/pose/`.
 
-- **How it is started.** `gm-client --pose` sets the table of the repo (or the bundle) it
-  stands in; `--grips FILE.toml` another. The bodies, the weapons and the clips are the built
+- **A program of its own** (2026-12-28): `cargo build --release -p gm-client --features pose
+  --bin gm-pose`. It is the client's source with the bench in it; the players' client is built
+  without the feature and has none of it, not a byte (asked for `--pose`, it names `gm-pose`).
+  The tests have it whatever the features are.
+- **How it is started.** `gm-pose --pose` sets the tables of the repo (or the bundle) it
+  stands in; `--grips FILE.toml` another, `--anims FILE.toml` who plays what beside it (without:
+  the one of the same name, `my-grips.toml` and `my-anims.toml`; where there is none yet, the
+  game's own is read and the file is written with the first change to it). The bodies, the weapons and the clips are the built
   content's, the times of the blows `abilities.toml`'s. For the owner's PC:
-  `scripts/dev/play.sh pose` ships the bench with the table (there:
-  `~/Downloads/gamengine-pose/pose`), `scripts/dev/play.sh pose-back` brings his table back
-  and prints its difference from the repo's. What he has worked on there is not shipped over: a ship
+  `scripts/dev/play.sh pose` ships the bench with both tables (there:
+  `~/Downloads/gamengine-pose/pose`), `scripts/dev/play.sh pose-back` brings his tables back
+  and prints how they differ from the repo's and how to take them (`--aside`: a pair that was
+  put aside there). What he has worked on there is not shipped over: a ship
   touches no table and nothing an open bench reads (it lies in `new/` until the launcher,
   started with no bench open, puts it in the place of `bundle/`), and the launcher alone
   decides about the table: one nobody has saved into is renewed from the shipped one, a
@@ -1288,11 +1296,47 @@ of `assets/content/grips.toml` that hold it there. `crates/gm-client/src/pose/`.
   fist*. A hand that is moved leaves the other where it is on the haft: the table counts
   `second` from the palm, so both numbers of that row change. `gm-tools content build` holds
   the points to the weapon's mesh: a hand put where the haft is more than twice, or less than
-  half, as thick as the row says is refused there until the thickness is set too.
+  half, as thick as the row says is refused there. **The bench says so in the frame it is set**,
+  in red as long as it stands and again at Save, by the same rule (`gm_model::grip::off_mesh`),
+  and *As thick as it is there* takes the thickness from the weapon's own mesh, under both hands.
 - **What is set**: the grip in the fist (a hold's `turn`, `roll`), the carry (`stance`), the
-  guard, or a blow's moments (`[blow.NAME]`), for the hold and the weapon picked at the top.
-  Of the blows a weapon is offered those the game strikes with it, by the content's own rows;
-  a blow that is a recorded clip (6.8) has no path and is not set here.
+  guard, or a movement's moments (`[blow.NAME]`), for the hold and the weapon picked at the top.
+- **A player** is who plays a movement: an ability (its script says whether it is a blow or a
+  cast), or a hold's plain blow, cast or guard, which is what every ability without a row of
+  its own goes by. *For* lists them in the game's own names, the weapon's own first, then what
+  any weapon can, then those of other hands and creatures, each with what it plays today; what
+  is written narrows the list. The bench asks the game's own choice (`anim::row_of`), on rows
+  resolved by the code that builds the content (`gm_content::plays`).
+- **A recorded movement is seen** as the game plays it, on the same time line, and has no
+  numbers here. **New from this** begins a movement of the owner's own as a copy of what is on
+  the screen: a carry or a guard (one moment), a movement of the table (its moments), or a
+  recorded one, *by eye*: five moments of it measured on the middle body, the weapon where it
+  was there (the free arm is not copied). He names it; the key is made of the name.
+  What was looked at plays it at once; a copy of a carry or a guard is given to somebody from
+  the list that opens. *Rename*, *Take away* (whoever played it plays what the game has it
+  play); a movement the game came with keeps its name and its place in a copy of the table.
+- **One moment is a pose**: come to at its time and held to the moment 2 (`gm-content` makes the
+  second key; between two moments of the same numbers a weapon stands still). A second moment
+  put in makes the end of the hold a moment too, and nothing moves for it.
+- **Who plays what is a row of `anims.toml`**: *Plays* gives the player that is looked at
+  another movement or its recorded one, *Give it back* what the game has it play. An ability's
+  row counts whatever is held; one that goes by its hold's gets a row of its own, and loses it
+  when it says nothing more. A recorded movement without both its marks cannot time a path: the
+  row then takes the plain cast's (blow's, block's) and keeps the old one's legs.
+- **Legs**: under any of them, whose hips and legs: the recorded movement's own, *planted* (the
+  idle's), or any other's, stepped through or picked. That is the row's `legs`: the hips and the
+  legs and nothing else; the arms, the trunk and the head stay with the movement (without one,
+  with the recorded). One that strikes strikes with the ability, another is played on through
+  the blow's parts. On the move they are the stride's.
+- **The time line is the ability's own**, in the game's seconds: moment 1 is where its wind-up
+  ends or its spell leaves, 2 where it is through. A cast is let go a tick after its last step:
+  the dark part of the line is never seen in the game, and the screen says so. The times are
+  balance and are not set here.
+- **Whatever weapon plays a movement**: when the time line's marks are done, every weapon that
+  plays it is looked at on the three bodies, and one that still goes through somebody though the
+  game moves it out is named (9 cm and more), at Save too: `gm-tools content build` counts such
+  frames on every body and refuses the table for more than three. The count is the word; this is
+  a warning before it.
 - **A change is seen in the frame it is made in.** Every picture is solved anew from the
   start of what the bodies do, by the game's own animator, clips and solver
   (`Animator::advance_motion`), in a few long steps: nothing is played up to the moment and
@@ -1310,22 +1354,30 @@ of `assets/content/grips.toml` that hold it there. `crates/gm-client/src/pose/`.
   picked by a press, moved by a drag, put in where the cursor stands with the numbers the path
   has there, and taken out. It is played once or in a loop, at full, half and quarter speed.
 - **Under it a lane a body** shows where the numbers would have the weapon in that body's head
-  or trunk (or nearer to them than it is kept): a blow's weapon is moved out by the game
-  (`blow::keep_clear`), a carry's and a guard's is not. A line under the lanes says so, and by
-  how much at the cursor.
+  or trunk (or nearer to them than it is kept): a blow's and a cast's weapon is moved out by the
+  game (`blow::keep_clear`), a carry's and a guard's is not. A line under the lanes says both,
+  and by how much at the cursor. A moment put in changes the way just before and after it a
+  little (a path's speeds go by its neighbours); an edge taken in hand in a blow is the middle
+  body's, and the other two turn to it: the screen says both.
 - **What is pressed stays where it is**: no button, name or field moves with the camera.
-- **Save writes the changed rows into the table and nothing else**: over the numbers' own
+- **Undo turns the bench to the row it changes and names it.** A number put back to what the
+  file has, as near as its field shows it, is the file's row again.
+- **Save writes the changed rows into the two tables and nothing else**: over the numbers' own
   places in the text, so that every other byte, the comments too, stays (`pose/write.rs`, by
   a reader of its own that knows where each value stands, `pose/toml.rs`: the client links no
   TOML reader). A field a row has not yet is put into it, one that was given back is taken
   out, a row the file has not is written behind the others. A number is written with four
   decimals at the most. No content is built and no version moves: `gm-tools content build`
-  is what brings the numbers into the game.
+  is what brings the numbers into the game. The movements are written first, then who plays
+  them, so that no row names one that is not there.
 - **Nothing is lost** (`pose/table.rs`). Before a new text takes the old file's place it is
   read back: where its rows are not the bench's, or gm-content's rules refuse them, the old
   file stays and the bench says which rows could not be saved. A table that is gone is written
   anew; one that somebody else changed meanwhile is left, and the bench's goes beside it
-  (`NAME.mine-1.toml`), where the bench goes on. A link is written through. Closing asks
+  (`NAME.mine-1.toml`), where the bench goes on; where that is so of either table, both go, as a
+  pair. A link is written through. Tables that do not fit each other or the content open: a row
+  that is missing is taken from the game's own, a movement that is gone is played as recorded,
+  and what cannot be shown is named and left as it is. Closing asks
   whenever something is unsaved. A table with the edge at some moments only (the bench of
   2026-12-27 could write one) opens with the edge left to the wrist.
 - **A field that is written in** takes digits, a point or a comma and a minus, and says so of
@@ -1350,13 +1402,14 @@ of `assets/content/grips.toml` that hold it there. `crates/gm-client/src/pose/`.
 The bodies turn each where it stands, and the camera stays before the row: from the side
 three bodies in a row would hide one another. Rejected: a camera round the row (that is why);
 sliders over the vectors' own numbers (three that must be turned together to turn one thing);
-a copy of the solver that skips the animator (the bench would then show what the game does
-not). Not here yet: a hold's `view` (6.4: how it is held up into the first person), which the
+the bench behind a flag of the players' client (312,000 bytes of it, and 76,000 left under the
+gate, 2026-12-28); a copy of the solver that skips the animator (the bench would then show what the game does
+not). Not here yet: the feet, a free hand and the head set by hand; a hold's `view` (6.4: how it is held up into the first person), which the
 bench reads and keeps but does not set; handles on the weapon itself, drawn in the picture; the press on the
 bodies that turns them is where they will be asked first.
 
-The browser builds hold none of it; the native client is about 312,000 bytes larger by it
-(14,228,976 with it, measured 2026-12-28; 13,917,352 without, on main at 03c5eb7e, 2026-12-27).
+Release builds, 2026-12-28: the players' client 13,920,056 bytes (14,228,976 with the bench in it
+the day before), `gm-pose` 14,466,864, which no gate counts. The browser builds hold none of it.
 Tests: `pose::tests`.
 
 ## 7. The purse: silver and gold
