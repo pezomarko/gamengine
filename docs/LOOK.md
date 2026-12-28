@@ -1399,8 +1399,8 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   file has, as near as its field shows it, is the file's row again.
 - **Save writes the changed rows into the two tables and nothing else**: over the numbers' own
   places in the text, so that every other byte, the comments too, stays (`pose/write.rs`, by
-  a reader of its own that knows where each value stands, `pose/toml.rs`: the client links no
-  TOML reader). A field a row has not yet is put into it, one that was given back is taken
+  a reader of its own that knows where each value stands, `pose/toml.rs`: the players' client
+  links no TOML reader). A field a row has not yet is put into it, one that was given back is taken
   out, a row the file has not is written behind the others. A number is written with four
   decimals at the most. No content is built and no version moves: `gm-tools content build`
   is what brings the numbers into the game.
@@ -1449,8 +1449,10 @@ bench reads and keeps but does not set; handles on the weapon itself, drawn in t
 bodies that turns them is where they will be asked first.
 
 Release builds, 2026-12-28: the players' client 13,920,056 bytes (14,228,976 with the bench in it
-the day before), `gm-pose` 14,466,736, which no gate counts. The browser builds hold none of it.
-Tests: `pose::tests`.
+the day before), `gm-pose` 16,141,888 (14,466,736 before it had the build's count and the reader of the
+content's tables), which no gate counts. The browser builds hold none of it. The build's word on
+all 25 weapons takes 2 to 3 s on 8 threads of the dev box, on one hold's under a second; the bench
+goes on meanwhile. Tests: `pose::tests`, `pose::truth`, `pose::pair`.
 
 ## 7. The purse: silver and gold
 
