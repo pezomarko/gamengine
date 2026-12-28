@@ -8,6 +8,7 @@
 //! players' client is not a byte larger for it.
 
 mod angles;
+mod beside;
 mod bodies;
 mod chooser;
 mod copy;
@@ -27,6 +28,7 @@ mod toml;
 mod truth;
 mod verdict;
 mod view;
+mod watched;
 mod window;
 mod write;
 

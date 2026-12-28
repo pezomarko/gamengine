@@ -37,7 +37,7 @@ pub struct Body {
     pub(super) mask: u64,
     hull: Hull,
     hands: Option<Hands>,
-    solved: std::cell::RefCell<Solved>,
+    solved: std::sync::Mutex<Solved>,
 }
 
 impl Body {
@@ -242,7 +242,10 @@ impl Scene<'_> {
             [main, other]
         };
         let pose = match &body.hands {
-            Some(hands) => shaped_with(&mut body.solved.borrow_mut(), hands, shapes, pose),
+            Some(hands) => {
+                let mut solved = body.solved.lock().expect("no other thread panicked");
+                shaped_with(&mut solved, hands, shapes, pose)
+            }
             None => pose,
         };
         let rig = body.rig();

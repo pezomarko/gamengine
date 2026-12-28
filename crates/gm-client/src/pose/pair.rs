@@ -80,8 +80,11 @@ pub struct Pair {
 
 /// How a save of both ended when it did not end well.
 pub enum Failed {
-    /// Both tables are as they were.
+    /// Both tables are as they were, and stay so.
     AsTheyWere(String),
+    /// Both are as they were, and what was to be written lies there and cannot be taken away:
+    /// the next start writes it.
+    Waits(String),
     /// The one of this place is new and could not be put back; the next start finishes it.
     Half(usize, String),
 }
@@ -90,6 +93,16 @@ pub enum Failed {
 pub fn begun(grips: &Path) -> PathBuf {
     let name = grips.file_name().unwrap_or_default().to_string_lossy();
     grips.with_file_name(format!("{name}.saving"))
+}
+
+/// A save that is under way taken away: whether no start finishes it any more. (Where a folder
+/// lets nothing go, the file is emptied: one that is not whole is none.)
+pub fn forget(under_way: &Path) -> bool {
+    match std::fs::remove_file(under_way) {
+        Ok(()) => true,
+        Err(e) if e.kind() == ErrorKind::NotFound => true,
+        Err(_) => std::fs::File::create(under_way).is_ok(),
+    }
 }
 
 impl Pair {
@@ -124,46 +137,49 @@ impl Pair {
 
     /// Both into their places, `first` the one before the other.
     pub fn save(&self, at: [&Path; 2], first: usize) -> Result<(), Failed> {
-        let as_were = |e: String| Failed::AsTheyWere(e);
         let to = at.map(end_of_links);
         let under_way = begun(at[0]);
-        let done = |failed: Failed| {
-            let _ = std::fs::remove_file(&under_way);
-            failed
+        let as_were = |e: String| match forget(&under_way) {
+            true => Failed::AsTheyWere(e),
+            false => Failed::Waits(e),
         };
         put(&under_way, &self.text()).map_err(as_were)?;
         let back = std::fs::read_to_string(&under_way).ok();
         if back.and_then(|t| Pair::read(&t)).as_ref() != Some(self) {
             let words = format!("{}: it does not read back", under_way.display());
-            return Err(done(as_were(words)));
+            return Err(as_were(words));
         }
         let part = |i: usize| Part::write(&to[i], &self.now[i]);
         let parts = part(0).and_then(|a| Ok([a, part(1)?]));
-        let parts = parts.map_err(|e| done(as_were(e)))?;
+        let parts = parts.map_err(as_were)?;
         let second = 1 - first;
-        (parts[first].take_its_place()).map_err(|e| done(as_were(e)))?;
+        (parts[first].take_its_place()).map_err(as_were)?;
         if let Err(e) = parts[second].take_its_place() {
             let back = match &self.was[first] {
                 Some(text) => put(&to[first], text),
                 None => std::fs::remove_file(&to[first]).map_err(|e| e.to_string()),
             };
             return Err(match back {
-                Ok(()) => done(as_were(e)),
+                Ok(()) => as_were(e),
                 Err(_) => Failed::Half(first, e),
             });
         }
-        let _ = std::fs::remove_file(&under_way);
+        forget(&under_way);
         Ok(())
     }
 
     /// A save that was cut off finished, before the tables are read; what is to be said of it.
-    pub fn finish(at: [&Path; 2]) -> Option<String> {
+    /// Where it cannot be, that is an error: half of a pair is not worked on, the other half
+    /// would be lost with the next save.
+    pub fn finish(at: [&Path; 2]) -> Result<Option<String>, String> {
         let under_way = begun(at[0]);
-        let text = std::fs::read_to_string(&under_way).ok()?;
+        let Ok(text) = std::fs::read_to_string(&under_way) else {
+            return Ok(None);
+        };
         let Some(pair) = Pair::read(&text) else {
             // (Not whole: neither table was touched yet.)
-            let _ = std::fs::remove_file(&under_way);
-            return None;
+            forget(&under_way);
+            return Ok(None);
         };
         let there = at.map(|p| match std::fs::read_to_string(end_of_links(p)) {
             Ok(text) => Ok(Some(text)),
@@ -177,25 +193,26 @@ impl Pair {
         if known != [true, true] {
             let left = under_way.with_extension("saving.left");
             let _ = std::fs::rename(&under_way, &left);
-            return Some(format!(
+            return Ok(Some(format!(
                 "A save was cut off here and the tables were changed since: they are as they are, \
                  and what it was to write is in {}",
                 left.display()
-            ));
+            )));
         }
         for i in [0, 1] {
             if !new[i]
                 && let Err(e) = put(&end_of_links(at[i]), &pair.now[i])
             {
-                return Some(format!(
-                    "A save was cut off here and cannot be finished yet ({e}): start the bench \
-                     again once that is mended"
+                return Err(format!(
+                    "The last save was cut off between the two tables and cannot be finished yet \
+                     ({e}). Nothing of it is lost: make that file and its folder writable, or \
+                     room on the disk, and start the bench again"
                 ));
             }
         }
-        let _ = std::fs::remove_file(&under_way);
+        forget(&under_way);
         let words = "The last save was cut off between the two tables: it is finished now";
-        (new != [true, true]).then(|| words.into())
+        Ok((new != [true, true]).then(|| words.into()))
     }
 }
 
@@ -208,6 +225,44 @@ pub fn tests_begin(grips: &Path, was: [Option<String>; 2], now: [String; 2]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The third review's finding 5: a folder that takes nothing and lets nothing go, with an
+    /// older save in it. That both tables are as they were is said only where no start writes it.
+    #[cfg(unix)]
+    #[test]
+    fn a_save_that_cannot_be_taken_back_is_said_to_wait() {
+        use std::os::unix::fs::PermissionsExt;
+        let may = |path: &Path, mode: u32| {
+            let mode = std::fs::Permissions::from_mode(mode);
+            std::fs::set_permissions(path, mode).expect("a mode");
+        };
+        let dir = std::env::temp_dir().join(format!("gm-pair-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a directory");
+        let paths = ["grips.toml", "anims.toml"].map(|f| dir.join(f));
+        let at = [paths[0].as_path(), paths[1].as_path()];
+        for path in at {
+            std::fs::write(path, "old").expect("written");
+        }
+        let under_way = begun(at[0]);
+        let was = || [0, 1].map(|_| Some("old".to_string()));
+        tests_begin(at[0], was(), ["one".into(), "one".into()]);
+        let pair = Pair {
+            was: was(),
+            now: ["two".into(), "two".into()],
+        };
+        may(&under_way, 0o444);
+        may(&dir, 0o555);
+        let waits = pair.save(at, 0);
+        may(&under_way, 0o644);
+        let as_were = pair.save(at, 0);
+        may(&dir, 0o755);
+        assert!(matches!(waits, Err(Failed::Waits(_))));
+        assert!(matches!(as_were, Err(Failed::AsTheyWere(_))));
+        assert_eq!(Pair::finish(at), Ok(None));
+        for path in at {
+            assert_eq!(std::fs::read_to_string(path).expect("there"), "old");
+        }
+    }
 
     #[test]
     fn a_save_that_is_under_way_reads_back_or_is_none() {

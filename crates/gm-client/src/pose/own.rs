@@ -715,8 +715,10 @@ impl Desk {
             }
         }
         let shape = match one {
-            true => "one pose, held; put moments in and it moves",
-            false => "its moments can be moved, put in and taken out",
+            // (How near it is comes behind: there is one line for all of it.)
+            _ if near.is_some() => "",
+            true => ": one pose, held; put moments in and it moves",
+            false => ": its moments can be moved, put in and taken out",
         };
         let whose = player.as_ref().map_or("Nobody plays it yet".into(), |p| {
             format!("{} plays it now", self.words_of_player(p))
@@ -724,21 +726,23 @@ impl Desk {
         let near = near.map_or(String::new(), |c| {
             let bodies = self.shown().map(|b| words_of(&b.key));
             let mut far: Vec<String> = Vec::new();
-            for (body, cm) in bodies.iter().zip(c.off) {
-                far.push(format!("the {body} {cm:.0} cm"));
+            for (body, off) in bodies.iter().zip(c.off) {
+                far.push(format!("{body} {}", off.words()));
             }
-            let far = far.join(", ");
-            format!(" The weapon's tip is off the recorded one, at the worst: {far}.")
+            let (lasts, far) = (c.lasts, far.join("; "));
+            format!(" Its tip off the recorded one's, of {lasts:.2} s: {far}")
         });
         let hidden = self.strikes().is_some_and(|m| m.hidden.is_some());
         let whose = match self.not_seen().filter(|_| player.is_some()) {
             Some(why) => format!("{whose}, but {why}"),
             None => whose,
         };
-        self.say(
-            format!("{taken}{called} is made: {shape}. {whose}.{near}"),
-            hidden && player.is_some(),
-        );
+        // (Whose it is stands above the picture too: it is what a long line may lose.)
+        let words = match hidden || near.is_empty() {
+            true => format!("{taken}{called} is made{shape}. {whose}.{near}"),
+            false => format!("{taken}{called} is made{shape}.{near}. {whose}"),
+        };
+        self.say(words, hidden && player.is_some());
         Ok(player.is_none())
     }
 

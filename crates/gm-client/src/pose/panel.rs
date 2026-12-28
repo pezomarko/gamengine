@@ -479,9 +479,7 @@ impl Panel {
         self.track(ui, input, desk, track);
         let y = r.y + r.h - 13.0 * s;
         lanes(ui, desk, track, y - 24.0 * s);
-        let (words, news) = desk.says_the_build();
-        let words = fitting(ui, &words, r.w - 16.0 * s);
-        ui.text(Style::Small, ink_of(news), 8.0 * s, y - 12.0 * s, &words);
+        verdicts(ui, desk, y - 12.0 * s);
         let (said, _) = &desk.said;
         let help = "Left, Right: a frame (Shift: a moment)   Up, Down: the lit number (Shift: ten steps)   \
                     Page Up, Page Down: another number   Hold X: as saved";
@@ -679,6 +677,26 @@ fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
         let rows = fitting(ui, &rows, room.w - 12.0 * s);
         let y = room.y + (room.h - ui.line_of(Style::Small)) * 0.5;
         ui.text(Style::Small, Ink::Gold, room.x + 6.0 * s, y, &rows);
+    }
+}
+
+/// The build's word, and behind it, in its own ink, that on what the build does not act. Both
+/// are always there: where the line has not room for all, each has a part of it.
+fn verdicts<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, y: f32) {
+    let s = ui.scale;
+    let (left, gap) = (8.0 * s, 10.0 * s);
+    let room = ui.size().0 - 2.0 * left;
+    let (words, news) = desk.says_the_build();
+    let beside = desk.says_beside();
+    let more = beside.as_ref().map_or(0.0, |(words, _)| {
+        (ui.measure(Style::Small, words) + gap).min(room * 0.5)
+    });
+    let words = fitting(ui, &words, room - more);
+    ui.text(Style::Small, ink_of(news), left, y, &words);
+    if let Some((beside, news)) = beside {
+        let x = left + ui.measure(Style::Small, &words) + gap;
+        let beside = fitting(ui, &beside, left + room - x);
+        ui.text(Style::Small, ink_of(news), x, y, &beside);
     }
 }
 

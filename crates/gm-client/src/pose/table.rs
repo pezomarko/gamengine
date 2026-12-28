@@ -13,7 +13,7 @@ use gm_content::grips::{
 
 use gm_content::plays::{Names, PlayRow, Resolved};
 
-use super::pair::{Failed, Pair, end_of_links, put};
+use super::pair::{Failed, Pair, begun, end_of_links, forget, put};
 use super::plays::{self, Player};
 use super::toml::{self, Item, Section};
 use super::write::written;
@@ -220,7 +220,7 @@ impl Table {
         let whole = |p: &Path| std::path::absolute(p).unwrap_or(p.to_path_buf());
         let path = whole(path);
         let anims = anims.map_or_else(|| anims_of(&path), whole);
-        let cut_off = Pair::finish([&path, &anims]);
+        let cut_off = Pair::finish([&path, &anims])?;
         let text = read_file(&path)?;
         let own = read_file(&content.join(gm_content::plays::FILE))?;
         let file = match anims.is_file() {
@@ -472,6 +472,10 @@ impl Table {
             (true, false) => self.grips.put(text),
             _ => self.anims.put(who),
         };
+        if done.is_ok() {
+            // (A save of both that failed before this one is not to come after it.)
+            forget(&begun(&paths.0));
+        }
         if let Err(e) = done {
             // (What was to go beside goes there with the next save, under a free name again.)
             (self.grips.path, self.anims.path) = paths;
@@ -508,6 +512,10 @@ impl Table {
                 Ok(())
             }
             Err(Failed::AsTheyWere(e)) => Err(format!("{e}. Both tables are as they were")),
+            Err(Failed::Waits(e)) => Err(format!(
+                "{e}. Nothing of it is in the tables yet, but it could not be taken back: the \
+                 next start of the bench writes it, unless you save again"
+            )),
             Err(Failed::Half(i, e)) => {
                 let [text, who] = pair.now;
                 match i {

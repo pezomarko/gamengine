@@ -3,23 +3,28 @@
 //! `gm-tools content build` refuses a table by the same one). It takes seconds, so it runs beside
 //! the frames, on half the cores, and begins once a change has settled; until it is back the
 //! bench says that it is being asked, and nothing else. What a change does not touch is not
-//! counted again.
+//! counted again. What the build does not act of his movements ([`super::beside`]) is counted
+//! after it by the same code, and is a word of its own.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use gm_content::held::count::{self, Row};
-use gm_content::held::{Over, World, over};
+use gm_content::held::{Over, Weapon, World, ceilings, over};
 use gm_model::blow::Blow;
 use gm_model::clips::{ClipSet, NONE, Play, hold};
 use gm_model::grip::Grip;
 
+use super::beside::{self, Ways};
 use super::desk::Desk;
+use super::moves::Ability;
 use super::panel::words_of;
+use super::plays::Player;
+use super::watched;
 
 /// So long after the last change the count begins, seconds: a slider that is pulled is one.
 const SETTLED: f32 = 0.25;
@@ -27,16 +32,33 @@ const SETTLED: f32 = 0.25;
 /// The world the count is of, once it is read: the bodies, the weapons, the content's words.
 type Read = Arc<OnceLock<Result<Arc<World>, String>>>;
 
-/// Everything of a set that a weapon's count goes by: where this is the same, so is the count.
+/// What is counted together: a weapon as the build counts it (by its place), or with a player
+/// of his movement that the build does not act.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Of {
+    Build(usize),
+    Beside(Player, usize),
+}
+
+/// Everything of a set that a count goes by: where this is the same, so is the count.
 #[derive(Clone, Debug, PartialEq)]
 struct GoesBy {
     grips: [Option<Grip>; 2],
     plays: Vec<(Play, Option<String>, Option<Blow>)>,
+    acts: Vec<String>,
+    ways: Option<Ways>,
 }
 
-impl GoesBy {
-    fn of(set: &ClipSet, world: &World, weapon: usize) -> GoesBy {
-        let w = &world.weapons[weapon];
+/// A weapon in its stances: all of the build's, or those of some ways alone.
+struct Job {
+    of: Of,
+    weapon: Weapon,
+    ways: Option<Ways>,
+}
+
+impl Job {
+    fn goes_by(&self, set: &ClipSet) -> GoesBy {
+        let w = &self.weapon;
         let off = w.off.as_deref();
         let held = [
             hold::ANY,
@@ -64,25 +86,42 @@ impl GoesBy {
                 off.and_then(|k| set.grip_of(k)).copied(),
             ],
             plays: plays.collect(),
+            acts: w.acts.iter().map(|(k, _)| k.clone()).collect(),
+            ways: self.ways.clone(),
         }
+    }
+
+    /// How many stances it has on one body. (Which there are is the weapon's; how long they
+    /// last is the body's.)
+    fn stances(&self, world: &World) -> usize {
+        beside::stances(world, &world.bodies[0], &self.weapon, self.ways.as_ref()).len()
     }
 }
 
-/// A frame count that the build refuses, and where most of it is.
+/// A frame count that is too high, where most of it is, and (beside the build's own) of whom.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Refused {
     pub over: Over,
     pub body: String,
     pub stance: String,
+    pub who: Option<Player>,
 }
 
-/// A count that runs: the weapons it is of, by their places, and what has come back.
+/// Something that is being counted: what it goes by, how many rows it has, and those that came.
+struct Asked {
+    of: Of,
+    by: GoesBy,
+    whole: usize,
+    rows: Vec<Row>,
+}
+
+/// A count that runs: its jobs, by their places, and what has come back.
 struct Run {
     stop: Arc<AtomicBool>,
-    back: Receiver<(usize, Row)>,
-    asked: BTreeMap<usize, (GoesBy, usize, Vec<Row>)>,
-    came: usize,
-    all: usize,
+    back: Receiver<Result<(usize, Row), String>>,
+    asked: BTreeMap<usize, Asked>,
+    /// Of the build's and of what is beside it: the rows that came, and all.
+    came: [(usize, usize); 2],
     began: Instant,
 }
 
@@ -92,7 +131,12 @@ impl Drop for Run {
     }
 }
 
-/// What the build says.
+/// Which of the two words a count belongs to.
+fn part(of: &Of) -> usize {
+    usize::from(matches!(of, Of::Beside(..)))
+}
+
+/// What the build says; and what the same count says of what the build does not act.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Word {
     /// It is being asked: how much of the answer is there, of 1.
@@ -101,19 +145,37 @@ pub enum Word {
     Refuses(Vec<Refused>),
     /// It cannot be asked here, and why.
     Nobody(String),
+    /// It was asked and did not come to its end, and why.
+    Broke(String),
+}
+
+/// The rows as they are, whose words they are in, and what is looked at.
+pub struct Rows<'a> {
+    pub set: &'a ClipSet,
+    pub holds: &'a [String],
+    pub abilities: &'a [Ability],
+    /// The weapon whose answer is wanted first.
+    pub first: &'a str,
 }
 
 /// The build, asked.
 #[derive(Default)]
 pub struct Build {
     world: Read,
-    /// The last word on each weapon, and for what it was given.
-    known: BTreeMap<usize, (GoesBy, Vec<Refused>)>,
+    /// The last word on each count, and for what it was given.
+    known: BTreeMap<Of, (GoesBy, Vec<Refused>)>,
+    /// What of his the build does not act, as the rows were when it was last asked.
+    beside: Vec<Of>,
     run: Option<Run>,
-    /// What the rows are now has an answer in `known` for every weapon.
-    answered: bool,
+    /// What the rows are now has an answer in `known`: the build's, and all that is beside it.
+    answered: [bool; 2],
     /// Since when nothing was changed; none: it was asked since.
     settles: Option<f32>,
+    /// Why a count did not finish. (A thread of it may hold what the next one needs: there is
+    /// none until the bench is started again.)
+    broke: Option<String>,
+    /// The abilities that were looked at with weapons the game does not have them with.
+    looked: BTreeSet<(String, String)>,
 }
 
 impl Build {
@@ -121,10 +183,11 @@ impl Build {
     pub fn of(content: &Path, built: &Path) -> Build {
         let (content, built) = (content.to_path_buf(), built.to_path_buf());
         let build = Build::default();
-        let world = build.world.clone();
-        std::thread::spawn(move || {
-            let _ = world.set(world_of(&content, &built).map(Arc::new));
-        });
+        let (world, broke) = (build.world.clone(), build.world.clone());
+        watched::spawn(
+            move |why| _ = broke.set(Err(why)),
+            move || _ = world.set(world_of(&content, &built).map(Arc::new)),
+        );
         build
     }
 
@@ -138,78 +201,161 @@ impl Build {
 
     /// The rows changed: whatever is counted is of rows that are gone.
     pub fn stale(&mut self) {
-        (self.run, self.answered) = (None, false);
+        (self.run, self.answered) = (None, [false; 2]);
         self.settles = Some(0.0);
     }
 
-    /// A frame of `dt` seconds later; `set`: the rows as they are; `first`: the weapon that is
-    /// looked at, whose answer is wanted first.
-    fn on(&mut self, dt: f32, set: &ClipSet, first: &str) {
-        if let Some(run) = &mut self.run {
-            while let Ok((weapon, row)) = run.back.try_recv() {
-                run.came += 1;
-                let Some((_, of, rows)) = run.asked.get_mut(&weapon) else {
-                    continue;
-                };
-                rows.push(row);
-                if rows.len() == *of
-                    && let Some((by, _, rows)) = run.asked.remove(&weapon)
-                {
-                    self.known.insert(weapon, (by, refused(&rows)));
-                }
-            }
-            if run.asked.is_empty() {
-                let secs = run.began.elapsed().as_secs_f32();
-                log::info!(
-                    "the game's build was asked: {} stances in {secs:.2} s",
-                    run.all
-                );
-                (self.run, self.answered) = (None, true);
-            }
+    /// An ability that is looked at with these weapons, which the game does not have it with.
+    fn looks(&mut self, ability: &str, weapons: &[String]) {
+        let mut anew = false;
+        for weapon in weapons {
+            let pair = (ability.to_string(), weapon.clone());
+            anew |= self.looked.insert(pair);
         }
+        if anew {
+            self.stale();
+        }
+    }
+
+    #[cfg(test)]
+    pub fn has_looked(&self, ability: &str, weapon: &str) -> bool {
+        self.looked.contains(&(ability.into(), weapon.into()))
+    }
+
+    /// A frame of `dt` seconds later.
+    fn on(&mut self, dt: f32, rows: &Rows<'_>) {
+        self.take_what_came();
         if let Some(since) = &mut self.settles {
             *since += dt;
             if *since >= SETTLED {
-                self.ask(set, first);
+                self.ask(rows);
             }
+        }
+    }
+
+    fn take_what_came(&mut self) {
+        let Some(run) = &mut self.run else { return };
+        let broke = loop {
+            match run.back.try_recv() {
+                Ok(Ok((job, row))) => {
+                    let Some(asked) = run.asked.get_mut(&job) else {
+                        continue;
+                    };
+                    run.came[part(&asked.of)].0 += 1;
+                    asked.rows.push(row);
+                    if asked.rows.len() == asked.whole
+                        && let Some(Asked { of, by, rows, .. }) = run.asked.remove(&job)
+                    {
+                        let refused = refused(&of, &rows);
+                        self.known.insert(of, (by, refused));
+                    }
+                }
+                Ok(Err(why)) => break Some(why),
+                Err(TryRecvError::Empty) => break None,
+                // (Whoever counted is gone. All is well where all of it came.)
+                Err(TryRecvError::Disconnected) if run.asked.is_empty() => break None,
+                Err(TryRecvError::Disconnected) => break Some("it ended before its end".into()),
+            }
+        };
+        if let Some(why) = broke {
+            log::error!("the check did not finish: {why}");
+            (self.run, self.broke) = (None, Some(why));
+            return;
+        }
+        for (i, answered) in self.answered.iter_mut().enumerate() {
+            let (came, all) = run.came[i];
+            if came == all && !std::mem::replace(answered, true) && all > 0 {
+                let secs = run.began.elapsed().as_secs_f32();
+                let whose = ["the game's build was asked", "what it does not act"][i];
+                log::info!("{whose}: {all} stances, there after {secs:.2} s");
+            }
+        }
+        if run.asked.is_empty() {
+            self.run = None;
         }
     }
 
     /// Asked at once, without waiting for what else may be changed.
-    fn ask(&mut self, set: &ClipSet, first: &str) {
+    fn ask(&mut self, rows: &Rows<'_>) {
         let Some(Ok(world)) = self.world.get() else {
             return;
         };
-        if self.settles.take().is_none() {
+        if self.broke.is_some() || self.settles.take().is_none() {
             return;
         }
-        let mut asked = BTreeMap::new();
-        for weapon in 0..world.weapons.len() {
-            let by = GoesBy::of(set, world, weapon);
-            if self.known.get(&weapon).is_none_or(|(was, _)| *was != by) {
-                asked.insert(weapon, by);
-            }
-        }
-        self.answered = asked.is_empty();
-        self.run = (!asked.is_empty()).then(|| begin(world, set, asked, first));
+        let build = world.weapons.iter().enumerate().map(|(i, weapon)| Job {
+            of: Of::Build(i),
+            weapon: weapon.clone(),
+            ways: None,
+        });
+        let beside = beside::of(world, (rows.set, rows.holds), rows.abilities, &self.looked);
+        let place = |key: &str| world.weapons.iter().position(|w| w.key == key);
+        let beside = beside.into_iter().filter_map(|b| {
+            Some(Job {
+                of: Of::Beside(b.player, place(&b.weapon.key)?),
+                weapon: b.weapon,
+                ways: Some(b.ways),
+            })
+        });
+        let mut jobs: Vec<Job> = build.chain(beside).collect();
+        let beside = jobs.iter().map(|j| &j.of).filter(|of| part(of) == 1);
+        self.beside = beside.cloned().collect();
+        let known = &self.known;
+        jobs.retain(|job| {
+            let known = known.get(&job.of);
+            known.is_none_or(|(was, _)| *was != job.goes_by(rows.set))
+        });
+        // (The build's before what is beside it, and the weapon that is looked at first.)
+        jobs.sort_by_key(|job| (part(&job.of), job.weapon.key != rows.first));
+        self.answered = [0, 1].map(|i| jobs.iter().all(|job| part(&job.of) != i));
+        self.run = (!jobs.is_empty()).then(|| begin(world, rows.set, jobs));
     }
 
     /// Whether there will be an answer.
     pub fn answers(&self) -> bool {
-        !matches!(self.world.get(), Some(Err(_)))
+        self.broke.is_none() && !matches!(self.world.get(), Some(Err(_)))
     }
 
+    /// Whether an answer is still to come.
+    pub fn asks(&self) -> bool {
+        self.answered != [true; 2]
+    }
+
+    /// The build's own word.
     pub fn word(&self) -> Word {
+        self.word_of(0)
+    }
+
+    /// The word on what of his the build does not act.
+    pub fn beside(&self) -> Word {
+        self.word_of(1)
+    }
+
+    /// Whether the build acts a player where it stands, with every weapon that is counted beside.
+    fn acts_standing(&self, who: &Player) -> bool {
+        let known = self.known.iter().filter(|(of, _)| self.beside.contains(of));
+        let mut mine = known.filter(|(of, _)| matches!(of, Of::Beside(p, _) if p == who));
+        mine.all(|(_, (by, _))| by.ways.as_ref().is_some_and(|w| !w.stands))
+    }
+
+    fn word_of(&self, i: usize) -> Word {
+        if let Some(why) = &self.broke {
+            return Word::Broke(why.clone());
+        }
         match self.world.get() {
             Some(Err(why)) => return Word::Nobody(why.clone()),
-            Some(Ok(_)) if self.answered => {}
+            Some(Ok(_)) if self.answered[i] => {}
             _ => {
-                let run = self.run.as_ref();
-                return Word::Asked(run.map_or(0.0, |r| r.came as f32 / r.all.max(1) as f32));
+                let came = self.run.as_ref().map_or((0, 1), |r| r.came[i]);
+                return Word::Asked(came.0 as f32 / came.1.max(1) as f32);
             }
         }
-        let all = self.known.values().flat_map(|(_, refused)| refused);
-        let all: Vec<Refused> = all.cloned().collect();
+        let known = self.known.iter();
+        let known = known.filter(|(of, _)| match i {
+            0 => part(of) == 0,
+            _ => self.beside.contains(of),
+        });
+        let all: Vec<Refused> = known.flat_map(|(_, (_, r))| r.clone()).collect();
         match all.is_empty() {
             true => Word::Takes,
             false => Word::Refuses(all),
@@ -226,80 +372,121 @@ pub fn world_of(content: &Path, built: &Path) -> Result<World, String> {
     World::of(content, &read, &[], &[])
 }
 
-/// Every body in every stance with each of these weapons, the first one's before the others'.
-fn begin(world: &World, set: &ClipSet, asked: BTreeMap<usize, GoesBy>, first: &str) -> Run {
+/// Every body in every stance of each of these, in their order.
+fn begin(world: &World, set: &ClipSet, jobs: Vec<Job>) -> Run {
     let world = Arc::new(world.with(set.clone()));
-    let mut weapons: Vec<usize> = asked.keys().copied().collect();
-    weapons.sort_by_key(|w| world.weapons[*w].key != first);
-    // (Which stances there are is the weapon's; how long they last is the body's.)
-    let stances = |w: usize| world.stances(&world.bodies[0], &world.weapons[w]).len();
-    let of = |w: &usize| world.bodies.len() * stances(*w);
-    let mut items = Vec::new();
-    for w in &weapons {
+    let (mut items, mut asked, mut came) = (Vec::new(), BTreeMap::new(), [(0, 0); 2]);
+    for (i, job) in jobs.iter().enumerate() {
+        let stances = job.stances(&world);
         for body in 0..world.bodies.len() {
-            items.extend((0..stances(*w)).map(|stance| (*w, body, stance)));
+            items.extend((0..stances).map(|stance| (i, body, stance)));
         }
+        let whole = world.bodies.len() * stances;
+        came[part(&job.of)].1 += whole;
+        let one = Asked {
+            of: job.of.clone(),
+            by: job.goes_by(set),
+            whole,
+            rows: Vec::new(),
+        };
+        asked.insert(i, one);
     }
-    let asked = asked
-        .into_iter()
-        .map(|(w, by)| (w, (by, of(&w), Vec::new())))
-        .collect();
     let (to, back) = channel();
     let stop = Arc::new(AtomicBool::new(false));
-    let all = items.len();
-    let (items, next) = (Arc::new(items), Arc::new(AtomicUsize::new(0)));
+    let (items, jobs, next) = (
+        Arc::new(items),
+        Arc::new(jobs),
+        Arc::new(AtomicUsize::new(0)),
+    );
     // (Half the cores: the frames go on, and so does whatever else he has open.)
     let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
     for _ in 0..(cores / 2).max(1) {
-        let (world, items) = (world.clone(), items.clone());
+        let (world, items, jobs) = (world.clone(), items.clone(), jobs.clone());
         let (next, stop, to) = (next.clone(), stop.clone(), to.clone());
-        std::thread::spawn(move || count_on(&world, &items, (&next, &stop), &to));
+        let told = to.clone();
+        watched::spawn(
+            move |why| _ = told.send(Err(why)),
+            move || count_on(&world, (&items, &jobs), (&next, &stop), &to),
+        );
     }
     Run {
         stop,
         back,
         asked,
-        came: 0,
-        all,
+        came,
         began: Instant::now(),
     }
 }
 
 fn count_on(
     world: &World,
-    items: &[(usize, usize, usize)],
+    (items, jobs): (&[(usize, usize, usize)], &[Job]),
     (next, stop): (&AtomicUsize, &AtomicBool),
-    to: &Sender<(usize, Row)>,
+    to: &Sender<Result<(usize, Row), String>>,
 ) {
     while !stop.load(Ordering::Relaxed) {
-        let Some((w, body, stance)) = items.get(next.fetch_add(1, Ordering::Relaxed)) else {
+        let Some((at, body, stance)) = items.get(next.fetch_add(1, Ordering::Relaxed)) else {
             return;
         };
-        let (weapon, body) = (&world.weapons[*w], &world.bodies[*body]);
-        let stances = world.stances(body, weapon);
-        let row = count::row(world, body, weapon, &stances[*stance]);
-        if to.send((*w, row)).is_err() {
+        let (job, body) = (&jobs[*at], &world.bodies[*body]);
+        let stances = beside::stances(world, body, &job.weapon, job.ways.as_ref());
+        let row = count::row(world, body, &job.weapon, &stances[*stance]);
+        if to.send(Ok((*at, row))).is_err() {
             return;
         }
     }
 }
 
-/// What of a weapon's rows the build refuses, and the body and the stance with the most of it.
-fn refused(rows: &[Row]) -> Vec<Refused> {
-    let all = over(&count::totals(rows)).into_iter();
-    all.map(|over| {
+/// What of a count's rows is too much, and the body and the stance with the most of it: by the
+/// build's own ceilings, and beside it by none (a ceiling is one weapon's in the build's own
+/// stances), but for the frames that it lets go of any.
+fn refused(of: &Of, rows: &[Row]) -> Vec<Refused> {
+    let totals = count::totals(rows);
+    let (all, who) = match of {
+        Of::Build(_) => (over(&totals), None),
+        Of::Beside(who, _) => (over_nothing(&totals), Some(who)),
+    };
+    let all = all.into_iter().map(|over| {
         let of = |r: &&Row| match over.what {
-            "in the head" => r.head,
-            "in the trunk" => r.trunk,
-            "right hand off" => r.right,
+            IN_THE_HEAD => r.head,
+            IN_THE_TRUNK => r.trunk,
+            RIGHT_OFF => r.right,
             _ => r.left,
         };
         let most = rows.iter().max_by_key(of);
         let (body, stance) =
             most.map_or(Default::default(), |r| (r.body.clone(), r.stance.clone()));
-        Refused { over, body, stance }
-    })
-    .collect()
+        Refused {
+            over,
+            body,
+            stance,
+            who: who.cloned(),
+        }
+    });
+    all.collect()
+}
+
+const IN_THE_HEAD: &str = "in the head";
+const IN_THE_TRUNK: &str = "in the trunk";
+const RIGHT_OFF: &str = "right hand off";
+const LEFT_OFF: &str = "left hand off";
+
+fn over_nothing(totals: &[count::Total]) -> Vec<Over> {
+    let mut out = Vec::new();
+    for (weapon, found) in totals {
+        let what = [IN_THE_HEAD, IN_THE_TRUNK, RIGHT_OFF, LEFT_OFF];
+        for (what, frames) in what.into_iter().zip(&found[1..]) {
+            if *frames > ceilings::GIVE {
+                out.push(Over {
+                    weapon: weapon.clone(),
+                    what,
+                    frames: *frames,
+                    most: 0,
+                });
+            }
+        }
+    }
+    out
 }
 
 /// A number with its thousands apart: 4,445.
@@ -318,8 +505,8 @@ fn thousands(n: usize) -> String {
 /// A count in words: 4,445 frames in the trunk; and 70 in the head.
 fn frames(over: &Over, first: bool) -> String {
     let what = match over.what {
-        "right hand off" => "with the right hand off it",
-        "left hand off" => "with the left hand off it",
+        RIGHT_OFF => "with the right hand off it",
+        LEFT_OFF => "with the left hand off it",
         what => what,
     };
     let word = if first { "frames " } else { "" };
@@ -335,9 +522,39 @@ pub enum News {
 }
 
 impl Desk {
+    /// The rows as the build is asked of them.
+    fn asks<T>(&mut self, ask: impl FnOnce(&mut Build, &Rows<'_>) -> T) -> T {
+        let holds: Vec<String> = self.table.of().keys().cloned().collect();
+        let rows = Rows {
+            set: &self.set,
+            holds: &holds,
+            abilities: &self.abilities,
+            first: &self.weapon,
+        };
+        ask(&mut self.build, &rows)
+    }
+
+    /// What is on the screen is counted too where the game has it not: his movement for an
+    /// ability in the hands of a weapon that is not its, and of the others of that hold.
+    fn is_looked_at(&mut self) {
+        let Some(m) = self.strikes().filter(|m| m.path.is_some()) else {
+            return;
+        };
+        let known = self.abilities.iter();
+        let known = known
+            .clone()
+            .find(|a| Some(a.key.as_str()) == m.player.ability());
+        let any = |a: &Ability| a.with.is_empty() && !a.creature;
+        if let Some(a) = known.filter(|a| !any(a) && !a.with.contains(&self.weapon)) {
+            let key = a.key.clone();
+            self.build.looks(&key, &self.weapons());
+        }
+    }
+
     /// The build is heard, and asked again where something changed.
     pub(super) fn hear(&mut self, dt: f32) {
-        self.build.on(dt, &self.set, &self.weapon);
+        self.is_looked_at();
+        self.asks(|build, rows| build.on(dt, rows));
         self.saved_is_answered();
     }
 
@@ -348,15 +565,19 @@ impl Desk {
 
     /// Asked at once: what is saved wants its answer.
     pub(super) fn ask_the_build(&mut self) {
-        self.build.ask(&self.set, &self.weapon);
-        self.build.on(0.0, &self.set, &self.weapon);
+        self.is_looked_at();
+        self.asks(|build, rows| {
+            build.ask(rows);
+            build.on(0.0, rows);
+        });
     }
 
-    /// Wait for the build's word.
+    /// Wait for the build's word, and for that on what it does not act.
     #[cfg(test)]
     pub fn heard(&mut self) -> Word {
+        let asked = |word: Word| matches!(word, Word::Asked(_));
         self.ask_the_build();
-        while let Word::Asked(_) = self.build.word() {
+        while asked(self.build.word()) || asked(self.build.beside()) {
             std::thread::sleep(std::time::Duration::from_millis(2));
             self.ask_the_build();
         }
@@ -364,32 +585,42 @@ impl Desk {
         self.build.word()
     }
 
+    /// Counts that are too high in words, a weapon each: the one that is looked at first, then
+    /// the worst; of each the most frames first.
+    fn words_of_counts(&self, mut all: Vec<&Refused>) -> Vec<String> {
+        all.sort_by_key(|r| std::cmp::Reverse(r.over.frames));
+        let mut weapons: Vec<&str> = Vec::new();
+        for r in &all {
+            if !weapons.contains(&r.over.weapon.as_str()) {
+                weapons.push(&r.over.weapon);
+            }
+        }
+        weapons.sort_by_key(|w| *w != self.weapon);
+        let words = weapons.into_iter().map(|weapon| {
+            let of: Vec<&&Refused> = all.iter().filter(|r| r.over.weapon == weapon).collect();
+            let counts = of.iter().enumerate().map(|(i, r)| frames(&r.over, i == 0));
+            let counts: Vec<String> = counts.collect();
+            let stance = match (&of[0].who, of[0].stance.starts_with("running ")) {
+                (None, _) => self.words_of_stance(&of[0].stance),
+                (_, true) => "running".into(),
+                (_, false) => "standing".into(),
+            };
+            let (body, counts) = (words_of(&of[0].body), counts.join(" and "));
+            format!(
+                "{}, {counts} (most: the {body}, {stance})",
+                words_of(weapon)
+            )
+        });
+        words.collect()
+    }
+
     /// Everything the build refuses the table for, in words; the weapon that is looked at first.
     fn refusals(&self) -> Vec<String> {
         // (A hand beside its weapon, and a row it cannot read, are refused before it counts.)
         let mut out: Vec<String> = self.wrong.clone();
         out.extend(self.refused_now());
-        if let Word::Refuses(mut all) = self.build.word() {
-            // (The weapon that is looked at, then the worst; of each the most frames first.)
-            all.sort_by_key(|r| std::cmp::Reverse(r.over.frames));
-            let mut weapons: Vec<&str> = Vec::new();
-            for r in &all {
-                if !weapons.contains(&r.over.weapon.as_str()) {
-                    weapons.push(&r.over.weapon);
-                }
-            }
-            weapons.sort_by_key(|w| *w != self.weapon);
-            out.extend(weapons.into_iter().map(|weapon| {
-                let of: Vec<&Refused> = all.iter().filter(|r| r.over.weapon == weapon).collect();
-                let counts = of.iter().enumerate().map(|(i, r)| frames(&r.over, i == 0));
-                let counts: Vec<String> = counts.collect();
-                let (body, stance) = (words_of(&of[0].body), self.words_of_stance(&of[0].stance));
-                let counts = counts.join(" and ");
-                format!(
-                    "{}, {counts} (most: the {body}, {stance})",
-                    words_of(weapon)
-                )
-            }));
+        if let Word::Refuses(all) = self.build.word() {
+            out.extend(self.words_of_counts(all.iter().collect()));
         }
         out
     }
@@ -418,11 +649,12 @@ impl Desk {
                 let name = ability.map_or(words_of(key), |a| a.name.clone());
                 format!("{runs}{name}")
             }
-            known => known.into(),
+            known => format!("{runs}{known}"),
         }
     }
 
-    /// The build's word on the table as it is on the screen.
+    /// The build's word on the table as it is on the screen. Good news alone only where what it
+    /// does not act is in nobody either.
     pub fn says_the_build(&self) -> (String, News) {
         let refusals = self.refusals();
         if !refusals.is_empty() {
@@ -431,9 +663,9 @@ impl Desk {
         }
         match self.build.word() {
             Word::Asked(share) => {
-                let done = (share * 100.0).floor();
+                let done = percent(share);
                 (
-                    format!("Checking with the game's build: {done:.0}%"),
+                    format!("Checking with the game's build: {done}"),
                     News::Waits,
                 )
             }
@@ -441,15 +673,79 @@ impl Desk {
                 let words = format!("The game's build cannot be asked here ({why})");
                 (words, News::Waits)
             }
-            _ => ("The game's build takes it".into(), News::Good),
+            Word::Broke(why) => {
+                let words = format!(
+                    "The check did not finish, nothing is known of this table: start the bench \
+                     again, saving still works ({why})"
+                );
+                (words, News::Bad)
+            }
+            _ => {
+                let clean = self.build.beside() == Word::Takes;
+                let news = if clean { News::Good } else { News::Waits };
+                ("The game's build takes it".into(), news)
+            }
         }
     }
 
-    /// Whether the build refuses the weapon that is looked at.
-    pub fn refuses_this_weapon(&self) -> bool {
-        let Word::Refuses(all) = self.build.word() else {
-            return false;
+    /// The word on what plays a movement of his and the build does not act, where there is any
+    /// to say: a player each, the one that is looked at first.
+    pub fn says_beside(&self) -> Option<(String, News)> {
+        let mut all = match self.build.beside() {
+            Word::Asked(share) if !matches!(self.build.word(), Word::Asked(_)) => {
+                let words = format!("Checking what the build does not: {}", percent(share));
+                return Some((words, News::Waits));
+            }
+            Word::Refuses(all) => all,
+            _ => return None,
         };
-        all.iter().any(|r| r.over.weapon == self.weapon)
+        let mine = self.player();
+        all.sort_by_key(|r| std::cmp::Reverse(r.over.frames));
+        all.sort_by_key(|r| (r.who != mine, r.over.weapon != self.weapon));
+        let mut players: Vec<&Player> = Vec::new();
+        for who in all.iter().filter_map(|r| r.who.as_ref()) {
+            if !players.contains(&who) {
+                players.push(who);
+            }
+        }
+        let words = players.into_iter().map(|who| {
+            let of: Vec<&Refused> = all.iter().filter(|r| r.who.as_ref() == Some(who)).collect();
+            // (Where it acts it standing, only the run is not looked at.)
+            let runs = of.iter().all(|r| r.stance.starts_with("running "));
+            let acts = runs && self.build.acts_standing(who);
+            let on = if acts { " on the run" } else { "" };
+            let mut counts = self.words_of_counts(of);
+            let more = counts.len().saturating_sub(NAMED);
+            counts.truncate(NAMED);
+            let more = match more {
+                0 => String::new(),
+                1 => "; and one weapon more".into(),
+                n => format!("; and {n} weapons more"),
+            };
+            let (who, counts) = (self.words_of_player(who), counts.join("; "));
+            format!("The build does not check {who}{on}. {counts}{more}")
+        });
+        let words: Vec<String> = words.collect();
+        Some((words.join(". "), News::Bad))
     }
+
+    /// Whether what is looked at is in somebody: the weapon by the build's count, or in this
+    /// player's hands by that of what the build does not act.
+    pub fn refuses_this_weapon(&self) -> bool {
+        let is = |word: Word, who: Option<Player>| match word {
+            Word::Refuses(all) => all
+                .iter()
+                .any(|r| r.over.weapon == self.weapon && r.who == who),
+            _ => false,
+        };
+        let mine = self.player();
+        is(self.build.word(), None) || mine.is_some() && is(self.build.beside(), mine)
+    }
+}
+
+/// So many weapons of a player are named, and the rest counted.
+const NAMED: usize = 2;
+
+fn percent(share: f32) -> String {
+    format!("{:.0}%", (share * 100.0).floor())
 }

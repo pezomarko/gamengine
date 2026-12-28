@@ -338,6 +338,17 @@ fn a_save_that_is_cut_off_is_finished_by_the_next_start() {
         assert_eq!(both(&path), now);
         assert!(!begun.exists() && !again.table.changed());
     }
+    // Where it cannot be finished yet no half of it is opened, to be saved over; later it is.
+    write([&now[0], &was[1]]);
+    let stuck = path.with_file_name("anims.toml.part");
+    std::fs::create_dir_all(&stuck).expect("a directory");
+    let words = Table::open(&path, None, &content())
+        .err()
+        .expect("no table");
+    assert!(words.contains("cannot be finished yet"), "{words}");
+    std::fs::remove_dir(&stuck).expect("gone");
+    assert_eq!(desk_on(&path).table.rows, new);
+    assert_eq!(both(&path), now);
     // Where somebody changed a table since, it is left, and so is what was to be written.
     let theirs = now[0].clone() + "# another hand\n";
     write([&theirs, &was[1]]);
@@ -495,15 +506,15 @@ fn a_copy_stays_near_what_it_is_of() {
                 pairs.fold(0.0f32, |most, (x, y)| most.max(x[b].distance(y[b]))) * 100.0 / 32.0
             });
             let said = desk.said.0.clone();
-            assert!(said.contains("at the worst: the Brute"), "{said}");
+            assert!(said.contains(" s: Brute worst "), "{said}");
             let middle = said
-                .split("the Sorceress ")
+                .split("Sorceress worst ")
                 .nth(1)
                 .expect("the middle body");
             let middle: f32 = middle.split(' ').next().unwrap().parse().expect("cm");
             // (It is measured at more instants than here, and says the worst of them.)
             if m.hidden.is_none() {
-                assert!(off[1] < middle * 1.2 + 4.0, "{said} {off:?}");
+                assert!(off[1] < middle + 1.0, "{said} {off:?}");
                 far.push((
                     off[1],
                     format!("{player:?}: {off:?}, {}", desk.keys().len()),
@@ -528,6 +539,59 @@ fn a_copy_stays_near_what_it_is_of() {
         assert!(cut(key).is_some_and(|(cm, _)| *cm < 32.0), "{key}");
     }
     assert!(cut("chill_wave").is_some_and(|(cm, _)| *cm < 10.0));
+}
+
+/// The third review's finding 3: the number of a copy is its worst on each of the bodies, the
+/// first and the third too, standing and running, and it says for how long it is that far: held
+/// to a look at it 10,000 times a second.
+#[test]
+fn a_copy_s_number_is_its_worst_on_every_body() {
+    let mut desk = desk();
+    let cases = [
+        ("dagger", "dagger", "dagger", Kind::Blow, false),
+        ("dagger", "dagger", "throwing_knife", Kind::Cast, false),
+        ("blade", "sword", "break_armor", Kind::Blow, false),
+        ("hafted", "greataxe", "tiger_roar", Kind::Cast, true),
+    ];
+    for (hold, weapon, key, kind, running) in cases {
+        desk.take_hold(hold);
+        desk.take_weapon(weapon);
+        desk.run(running);
+        desk.look_at(ability(key, kind));
+        let copy = desk.measured().expect("a copy");
+        let steps = (copy.lasts * 10_000.0) as usize;
+        let tips = |desk: &Desk| -> Vec<[glam::Vec3; 3]> {
+            let grip = desk.set.grip_of(&desk.arms.right).expect("a grip");
+            let tip = glam::Vec3::X * grip.outline.hi;
+            let scene = desk.scene(false);
+            let at = |i: usize| copy.lasts * i as f32 / steps as f32;
+            let of = |i| {
+                let drawn = desk.shown().map(|b| scene.pose(b, at(i), 0.0).right);
+                drawn.map(|right| right.transform_point3(tip) * 100.0 / 32.0)
+            };
+            (0..=steps).map(of).collect()
+        };
+        let was = tips(&desk);
+        desk.make("mine").expect("made");
+        let now = tips(&desk);
+        let said = desk.said.0.clone();
+        desk.undo(false);
+        for body in 0..3 {
+            let far: Vec<f32> = (was.iter().zip(&now))
+                .map(|(a, b)| a[body].distance(b[body]))
+                .collect();
+            let worst = far.iter().fold(0.0f32, |most, cm| most.max(*cm));
+            let over = far.iter().filter(|cm| **cm > 10.0).count() as f32 / 10_000.0;
+            let off = copy.off[body];
+            println!("{key} {body}: {off:?}, seen {worst} {over}");
+            assert!(off.worst > worst - 0.5, "{key} {body}: {off:?} {worst}");
+            assert!(
+                (off.over - over).abs() < 2e-3,
+                "{key} {body}: {off:?} {over}"
+            );
+            assert!(said.contains(&off.words()), "{said} {off:?}");
+        }
+    }
 }
 
 /// The copies that are over 10 cm somewhere, of those the game shows: lower it when one is mended.
@@ -694,4 +758,156 @@ fn a_fixed_view_holds_the_bodies_and_their_weapons() {
             }
         }
     }
+}
+
+/// The frames of an ability with a weapon, by the count itself: the ability put among those the
+/// build acts with it. In the head and in the trunk, standing and running.
+fn acted(desk: &Desk, weapon: &str, ability: &str) -> [usize; 2] {
+    let mut world = world().with(desk.set.clone());
+    let known = world.pack.abilities.iter().find(|a| a.key == ability);
+    let known = known.expect(ability).ability.clone();
+    let mut weapons = (*world.weapons).clone();
+    weapons.retain(|w| w.key == weapon);
+    weapons[0].acts = vec![(ability.to_string(), known)];
+    world.weapons = std::sync::Arc::new(weapons);
+    let name = |s: &str| s.strip_prefix("running ").unwrap_or(s) == ability;
+    let rows = count::all(&world).into_iter().filter(|r| name(&r.stance));
+    rows.fold([0; 2], |[head, trunk], r| [head + r.head, trunk + r.trunk])
+}
+
+/// The third review's finding 1: his movement given to Whirlwind, which the build never acts
+/// with a great sword. In nobody: green, and nothing more is said. In somebody: the build still
+/// takes it, and that is no good news alone; what the same count finds is said in red, beside
+/// it and at Save, and as long as it is so.
+#[test]
+fn what_the_build_does_not_act_is_counted_and_said() {
+    let path = copy("unacted");
+    let mut desk = desk_on(&path);
+    desk.take_hold("heavy");
+    desk.look_at(ability("greatsword", Kind::Blow));
+    desk.make("mine").expect("made");
+    desk.give_back();
+    desk.give(ability("whirlwind", Kind::Blow), Some("mine"));
+    desk.save();
+    assert_eq!(desk.heard(), Word::Takes);
+    assert_eq!(acted(&desk, "greatsword", "whirlwind"), [0, 0]);
+    assert_eq!(desk.says_beside(), None);
+    assert_eq!(desk.says_the_build().1, News::Good);
+    assert_eq!(desk.said_news(), News::Good);
+    assert!(desk.said.0.ends_with("The game's build takes it"));
+    let clean = desk.table.rows.clone();
+    let mut dice = Dice(0x00BE_EF00_018B);
+    for key in 0..desk.keys().len() {
+        desk.pick(key);
+        drag(&mut desk, &mut dice, 45.0);
+    }
+    assert_ne!(desk.says_the_build().1, News::Good);
+    desk.save();
+    assert_eq!(desk.heard(), Word::Takes);
+    let there = build_of(path.parent().expect("a directory"));
+    assert_eq!(there, Vec::new(), "the build itself takes it");
+    let [head, trunk] = acted(&desk, "greatsword", "whirlwind");
+    assert!(head > 3 && trunk > 3, "{head} {trunk}");
+    let (said, news) = desk.says_beside().expect("a word");
+    let begins = "The build does not check Whirlwind. Greatsword, ";
+    assert!(said.starts_with(begins) && news == News::Bad, "{said}");
+    for count in [format!("{head} "), format!("{trunk} ")] {
+        assert!(said.contains(&count), "{head} {trunk}: {said}");
+    }
+    assert_ne!(desk.says_the_build().1, News::Good);
+    assert!(desk.refuses_this_weapon());
+    let begins = "Saved, and the game's build takes it, but the build does not check Whirlwind. ";
+    assert!(desk.said.0.starts_with(begins), "{}", desk.said.0);
+    assert_eq!(desk.said_news(), News::Bad);
+    // It stands beside another row too, and is gone with what it was of.
+    desk.take_hold("spear");
+    desk.heard();
+    assert!(
+        desk.says_beside()
+            .is_some_and(|w| w.0.contains("Whirlwind"))
+    );
+    assert!(!desk.refuses_this_weapon());
+    while desk.table.rows != clean {
+        desk.undo(false);
+    }
+    desk.save();
+    desk.heard();
+    assert_eq!((desk.says_beside(), desk.said_news()), (None, News::Good));
+}
+
+/// The same of what the build acts standing alone (a weapon's second ability on the run), of a
+/// hold's plain cast, and of a weapon the game has the ability not with, as it is looked at.
+#[test]
+fn everything_that_plays_his_movement_is_in_one_of_the_counts() {
+    let path = copy("ways");
+    let mut desk = desk_on(&path);
+    let world = world();
+    let of = |desk: &Desk, looked: &[(&str, &str)]| -> Vec<String> {
+        let holds: Vec<String> = desk.table.of().keys().cloned().collect();
+        let looked = looked.iter().map(|(a, w)| (a.to_string(), w.to_string()));
+        let rows = (&desk.set, holds.as_slice());
+        let all = super::beside::of(&world, rows, &desk.abilities, &looked.collect());
+        let words = |b: &super::beside::Beside| {
+            let (who, ways) = (desk.words_of_player(&b.player), &b.ways);
+            format!("{who}, {} {} {}", b.weapon.key, ways.stands, ways.runs)
+        };
+        all.iter().map(words).collect()
+    };
+    assert_eq!(of(&desk, &[]), Vec::<String>::new());
+    desk.take_hold("staff");
+    desk.set_what(What::Guard);
+    desk.make("mine").expect("made");
+    desk.give(ability("chill_wave", Kind::Cast), Some("mine"));
+    assert_eq!(of(&desk, &[]), ["Frost Breath, staff false true"]);
+    let sword = of(&desk, &[("chill_wave", "greatsword")]);
+    assert!(sword.contains(&"Frost Breath, greatsword true true".to_string()));
+    desk.give_back();
+    desk.give(plain("staff", Kind::Guard), Some("mine"));
+    let guards = of(&desk, &[]);
+    assert_eq!(guards.len(), 2, "{guards:?}");
+    assert!(guards[0].ends_with("staff false true"), "{guards:?}");
+    desk.undo(false);
+    // (A crossbow's own shot is its hold's plain cast, and the first the build acts: all of it is
+    // in the build's count. A great sword's abilities there are blows.)
+    desk.give(plain("gun", Kind::Cast), Some("mine"));
+    assert_eq!(of(&desk, &[]), Vec::<String>::new());
+    desk.undo(false);
+    desk.give(plain("heavy", Kind::Cast), Some("mine"));
+    let casts = ["greatsword", "claymore"].map(|w| format!("Heavy: plain cast, {w} true true"));
+    assert_eq!(of(&desk, &[]), casts);
+    desk.undo(false);
+    // One in whose place the game draws a dash is in nobody.
+    desk.give(ability("charge", Kind::Cast), Some("mine"));
+    assert_eq!(of(&desk, &[]), Vec::<String>::new());
+    // Looked at with what the game has it not with: counted with that, and with its hold's.
+    desk.take_hold("heavy");
+    desk.look_at(ability("chill_wave", Kind::Cast));
+    desk.give(ability("chill_wave", Kind::Cast), Some("mine"));
+    desk.heard();
+    assert!(desk.build.has_looked("chill_wave", "claymore"));
+}
+
+/// Finding 8: a count that breaks (a thread of it panics) ends, and that is said in red, on the
+/// screen and at Save; it is never asked for ever.
+#[test]
+fn a_count_that_does_not_finish_is_said_in_red() {
+    let path = copy("broke");
+    let mut desk = desk_on(&path);
+    let mut world = world().with(desk.set.clone());
+    world.props = Default::default();
+    desk.build = Build::with(world.into());
+    desk.build.stale();
+    desk.nudge(Param::Forward, 2.0);
+    desk.save();
+    assert!(matches!(desk.heard(), Word::Broke(_)));
+    let (said, news) = desk.says_the_build();
+    assert!(said.starts_with("The check did not finish"), "{said}");
+    assert_eq!((news, desk.said_news()), (News::Bad, News::Bad));
+    assert!(!desk.table.changed());
+    assert!(desk.said.0.contains("did not finish"), "{}", desk.said.0);
+    // The next change is not checked either, and no good news.
+    desk.nudge(Param::Forward, 2.0);
+    desk.save();
+    assert!(matches!(desk.heard(), Word::Broke(_)));
+    assert_eq!(desk.said_news(), News::Bad);
 }

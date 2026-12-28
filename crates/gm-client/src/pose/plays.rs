@@ -11,7 +11,7 @@ use super::toml::{self, Item, Section};
 use super::write::{Edits, laid, whole};
 
 /// What of a body's doings a player is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
     Blow,
     Cast,
@@ -46,7 +46,7 @@ impl Kind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Who {
     /// An ability's own, whatever is held.
     Ability(String),
@@ -57,7 +57,7 @@ pub enum Who {
 }
 
 /// Who plays, and what kind of thing it is.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Player {
     pub who: Who,
     pub kind: Kind,

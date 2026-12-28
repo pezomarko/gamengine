@@ -168,6 +168,18 @@ impl Ability {
         Some(out)
     }
 
+    /// Whether its blow or its cast is to be counted at all: not where the game draws the body's
+    /// dash instead. (The count acts all of it.)
+    pub fn is_shown(&self) -> bool {
+        !self.stances.contains(&anim::DASH) || self.longest() >= FADE_SECS * 0.6
+    }
+
+    /// The longest that the game draws it for at once, seconds.
+    fn longest(&self) -> f32 {
+        let seen = self.seen().unwrap_or_default();
+        seen.iter().fold(0.0f32, |most, (a, b)| most.max(b - a))
+    }
+
     pub fn is_of(&self, weapon: &str) -> bool {
         !self.retired && !self.guards && self.with.iter().any(|w| w == weapon)
     }

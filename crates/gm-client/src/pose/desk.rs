@@ -305,8 +305,8 @@ pub struct Desk {
     pub marks: Marks,
     /// The game's build, asked what it says of the rows as they are.
     pub(super) build: Build,
-    /// What a save said, that waits for the build's word on it.
-    saves: Option<(String, bool)>,
+    /// What a save said, that waits for the build's word on it; and what of that is said now.
+    saves: Option<(String, bool, String)>,
     /// What was found wrong with a weapon's grip on its mesh, and for which grip.
     pub(super) off: RefCell<BTreeMap<String, (Grip, OffHands)>>,
     /// The rows that nothing can be played by, and why.
@@ -1502,7 +1502,7 @@ impl Desk {
             }
         };
         log::info!("{words}");
-        self.saves = Some((words.clone(), bad));
+        self.saves = Some((words.clone(), bad, words.clone()));
         self.said = (words, bad);
         self.ask_the_build();
         self.saved_is_answered();
@@ -1511,21 +1511,37 @@ impl Desk {
     /// The build's word on what was saved said behind it, once it is there. What was said since
     /// is not taken off the screen (the word itself stands on it as long as it holds).
     pub(super) fn saved_is_answered(&mut self) {
-        let Some((words, bad)) = self.saves.take() else {
+        let Some((words, bad, now)) = self.saves.take() else {
             return;
         };
-        if !self.said.0.starts_with(&words) {
+        if self.said.0 != now {
             return;
         }
-        let (verdict, news) = self.says_the_build();
-        self.said = match news {
-            News::Bad => (verdict.replacen("The", "Saved, but the", 1), true),
+        let ((verdict, news), beside) = (self.says_the_build(), self.says_beside());
+        let (beside, more) = beside.map_or((String::new(), News::Good), |(b, news)| {
+            (format!(". {b}"), news)
+        });
+        let waits = self.build.answers() && self.build.asks();
+        self.said = match (news, more) {
+            // (A refusal is said as soon as it is known, whatever is counted still.)
+            (News::Bad, _) if self.build.answers() => {
+                let verdict = verdict.replacen("The", "Saved, but the", 1);
+                (format!("{verdict}{beside}"), true)
+            }
+            _ if waits => (format!("{words}. {verdict}{beside}"), bad),
+            (_, News::Bad) => {
+                let beside = beside.replacen(". The", ", but the", 1);
+                (
+                    format!("Saved, and the game's build takes it{beside}"),
+                    true,
+                )
+            }
             // (A save that nobody could look at is no good news.)
             _ => (format!("{words}. {verdict}"), bad || !self.build.answers()),
         };
-        match news {
-            News::Waits if self.build.answers() => self.saves = Some((words, bad)),
-            _ => log::info!("{}", self.said.0),
+        match waits {
+            true => self.saves = Some((words, bad, self.said.0.clone())),
+            false => log::info!("{}", self.said.0),
         }
     }
 

@@ -1319,11 +1319,15 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   recorded one, measured on the middle body (`pose/copy.rs`; the free arm is not copied): at
   0.5, 1, 1.5, 2 and 2.5, and then, as long as the weapon's tip is over 8 cm off at some
   instant the game shows, at the middle of the stretch it is off in, to 30 moments at the most.
-  The screen says how far the tip is off at the worst instant, on each of the three bodies.
-  Measured 2026-12-28 on the 46 copies the game shows: 7 cm at the median on the middle body
-  (13 to 17 with five moments); 31 stay within 10 cm. The others are the fast cuts, where a
-  solver of another arm draws a frame or two otherwise: the sword's 18 to 28 cm (91 to 165
-  before), Break Armor 113 cm for one frame of its wind-up. He names it, in any letters the
+  The screen says how far the tip is off at the worst instant on each of the three bodies,
+  standing or running as they are shown, and for how long it is over 10 cm: looked at 1,920
+  times a second, and more finely where either weapon jumps (one that is kept out of a body goes
+  from one side of it to the other in an instant, the copy's in another one). Measured
+  2026-12-28 on the 46 copies the game shows, standing, at 98 instants each: 7 cm at the median
+  on the middle body (13 to 17 with five moments); 31 stay within 10 cm. The others are the fast
+  cuts, where a solver of another arm draws a moment otherwise: Break Armor on the sword's three
+  bodies is 219, 194 and 188 cm off at its worst, and over 10 cm for 0.28, 0.07 and 0.09 s of
+  its 0.67. He names it, in any letters the
   screen has: the bench makes the key (a to z), and where the key cannot say the name the row
   keeps it (`name = "Čudna oluja"`, which the game does not read). A name another movement has
   gets a number. **A rename moves no key** of what is saved, so nobody's tie hangs on it. Ctrl+S,
@@ -1367,6 +1371,23 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   a row that cannot be read are refused there too. Save writes at once and says the word
   behind it: it is good news only when the build takes it. A test holds the two to each other,
   frame for frame, on tables dragged at random; so did 100 tables put through the build itself.
+- **What the build does not look at is said beside it** (`pose/beside.rs`, 2026-12-28). The
+  build acts with a weapon the abilities that are its own (`prop`, and its second moves), the
+  first of them alone on the run, and every guard standing: not Whirlwind, Fireball or Tiger
+  Roar, nor Frost Breath on the run. Whatever plays a movement that is not the game's own there
+  and is not in the build's count is counted after it by the same code, on the twelve bodies,
+  standing and running: an ability with every weapon the game has it with (one of no weapon with
+  all of them), a hold's plain blow, cast and guard with the hold's, and an ability that is
+  looked at with a weapon that is not its own with that hold's too. Over three frames of one
+  weapon it is said behind the build's word, in red: *The build does not check
+  Whirlwind. Greatsword, 25 frames in the head and 71 in the trunk (most: the Whelp, standing)*;
+  the same at Save. *The game's build takes it* is green only when neither count has anything.
+  Not counted: an ability in whose place the game draws a dash (Bull Rush), a movement nobody
+  plays, and a recorded movement whose hold's grip was changed.
+- **A check that breaks is said** (`pose/watched.rs`): the shipped program ends at a panic on
+  any thread, so a counting thread that panics tells why and stands still instead. The line says
+  in red that the check did not finish, at Save too, and nothing more is checked until the bench
+  is started again; the tables are saved as ever.
 - **A change is seen in the frame it is made in.** Every picture is solved anew from the
   start of what the bodies do, by the game's own animator, clips and solver
   (`Animator::advance_motion`), in a few long steps: nothing is played up to the moment and
@@ -1408,8 +1429,9 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   before either table is touched: in one file, `NAME.saving`, with what they take the place of,
   and each beside its table. Then both take their places, the movements first, or who plays
   them where a movement goes. Where the second cannot, the first goes back and *Not saved* says
-  that both are as they were; where the bench ends between the two, its next start finishes the
-  save and says so. A pair that an older bench left broken by a rename keeps its tie.
+  that both are as they were (or, where a folder does not let the begun save go either, that the
+  next start writes it); where the bench ends between the two, its next start finishes the save
+  and says so. Where it cannot yet, the bench does not open on half a pair, and says why. A pair that an older bench left broken by a rename keeps its tie.
 - **Nothing is lost** (`pose/table.rs`). Before a new text takes the old file's place it is
   read back: where its rows are not the bench's, or gm-content's rules refuse them, the old
   file stays and the bench says which rows could not be saved. A table that is gone is written

@@ -27,14 +27,82 @@ const MOST: usize = 30;
 const APART: f32 = 0.02;
 /// So often a moment is moved by what is missing where it is drawn.
 const ROUNDS: usize = 3;
-/// The tips are compared at so many instants of a second, and once more often at the end.
+/// The tips are compared at so many instants of a second while a copy is sought.
 const RATE: f32 = 240.0;
+/// Its last word is of so many, and of more wherever either tip goes farther than so many
+/// centimetres between two (a weapon that is kept out of a body jumps from one side of it to the
+/// other, and the copy's not in the same instant): down to so many seconds.
+const FINE: f32 = 1920.0;
+const JUMP: f32 = 1.5;
+const HAIR: f32 = 1.5e-5;
+/// Farther off than this a copy is not where the recorded one is, centimetres.
+pub const FAR: f32 = 10.0;
 
-/// A copy, and how far its weapon's tip is from the recorded one's at the worst instant on each
-/// of the three bodies, centimetres.
+/// A copy, and how far its weapon's tip is from the recorded one's on each of the three bodies,
+/// in the so many seconds that both last.
 pub struct Copied {
     pub row: BlowRow,
-    pub off: [f32; 3],
+    pub off: [Off; 3],
+    pub lasts: f32,
+}
+
+/// How far a copy is off on a body: at its worst instant, centimetres, and for how many seconds
+/// it is over `FAR`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Off {
+    pub worst: f32,
+    pub over: f32,
+}
+
+impl Off {
+    /// How far a point of the weapon is off between two scenes of a body, from the first of these
+    /// instants to the last.
+    fn on(body: &Body, scenes: [Scene<'_>; 2], tip: Vec3, at: &[f32]) -> Off {
+        let both = |t: f32| {
+            let drawn = scenes.map(|s| s.pose(body, t, 0.0).right);
+            (t, drawn.map(|right| right.transform_point3(tip) * CM))
+        };
+        let mut off = Off::default();
+        let mut before: Option<(f32, [Vec3; 2])> = None;
+        for t in at {
+            // (What is still to be looked at up to here, the next of it last.)
+            let mut ahead = vec![both(*t)];
+            while let Some(to) = ahead.last().copied() {
+                let from = before.unwrap_or(to);
+                let went = |i: usize| from.1[i].distance(to.1[i]);
+                let secs = to.0 - from.0;
+                if went(0).max(went(1)) > JUMP && secs > HAIR {
+                    ahead.push(both((from.0 + to.0) * 0.5));
+                    continue;
+                }
+                let far = |at: [Vec3; 2]| at[0].distance(at[1]);
+                off.goes(secs, (far(from.1), far(to.1)));
+                (before, _) = (Some(to), ahead.pop());
+            }
+        }
+        off
+    }
+
+    /// The stretch between two instants, so many seconds long, with what it is off at both.
+    fn goes(&mut self, secs: f32, (a, b): (f32, f32)) {
+        let (lo, hi) = (a.min(b), a.max(b));
+        self.worst = self.worst.max(hi);
+        self.over += match (lo > FAR, hi > FAR) {
+            (true, _) => secs,
+            (_, true) => secs * (hi - FAR) / (hi - lo),
+            _ => 0.0,
+        };
+    }
+
+    /// In words: the worst alone where that is near; else for how long it is not.
+    pub fn words(self) -> String {
+        let worst = format!("worst {:.0} cm", self.worst);
+        match self.over {
+            over if over <= 0.0 => worst,
+            over if over < 0.005 => format!("{worst}, over {FAR:.0} cm for under 0.01 s"),
+            over => format!("{worst}, over {FAR:.0} cm for {over:.2} s"),
+        }
+    }
 }
 
 /// The copy as the game would play it.
@@ -71,13 +139,17 @@ impl Desk {
             plain.1
         };
         copy.trial.put(self, &row)?;
-        let at = copy.instants(4.0 * RATE);
-        let off = self.shown().map(|body| {
-            let pairs = copy.tips(None, body, &at).into_iter();
-            let pairs = pairs.zip(copy.tips(Some(&copy.trial), body, &at));
-            pairs.fold(0.0f32, |most, (a, b)| most.max(a.distance(b))) * CM
+        let scenes = [self.scene(false), copy.trial.scene(self)];
+        let (tip, at) = (Vec3::X * grip.outline.hi, copy.instants(FINE));
+        // (A body a thread: the window waits for it.)
+        let off = std::thread::scope(|s| {
+            let at = &at;
+            let on = |body| s.spawn(move || Off::on(body, scenes, tip, at));
+            let all = self.shown().map(on);
+            all.map(|one| one.join().expect("it is measured"))
         });
-        Some(Copied { row, off })
+        let lasts = copy.long();
+        Some(Copied { row, off, lasts })
     }
 
     /// The rows as they would be with a movement played by whom is looked at.
