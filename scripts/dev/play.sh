@@ -734,7 +734,9 @@ pose() {
   ln -sfn "$B/gm-pose" "$made/gm-pose"
   ln -sfn "$R/assets/built/content" "$made/assets/built/content"
   ln -sfn "$R/assets/textures/palette.lmp" "$made/assets/textures/palette.lmp"
-  for f in grips anims abilities; do ln -sfn "$R/assets/content/$f.toml" "$made/assets/content/$f.toml"; done
+  # (All of its tables: the bench asks the build's own count what it says of the grips, and that
+  # goes by the bodies, the weapons and the abilities as the content has them.)
+  for f in "$R"/assets/content/*.toml; do ln -sfn "$f" "$made/assets/content/${f##*/}"; done
   # The bench itself is asked whether the content fits it (one built from another branch was
   # shipped, 2026-12-27).
   said="$(cd "$made" && timeout 30 ./gm-pose --pose-check 2>&1 </dev/null)"
@@ -747,6 +749,7 @@ pose() {
   cat >"$made/pose" <<'EOF'
 #!/usr/bin/env bash
 # The pose bench on this machine's own tables (made by scripts/dev/play.sh pose).
+CALLED="$PWD"
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 HERE="$PWD"
 tell() { # what went wrong, on the screen too when no terminal shows it
@@ -769,6 +772,10 @@ if flock -n -x 9 && ! pgrep -f 'gm-client --pose --grips my-grips.toml' >/dev/nu
   aside="$(date +%Y%m%d-%H%M%S).toml"
   for t in grips anims; do
     shipped="bundle/assets/content/$t.toml"
+    # (A save that was cut off between the two tables lies beside them until the bench has
+    # finished it: it goes aside with them, and nothing is renewed under it.)
+    [[ -f fresh && $t == grips && -f my-grips.toml.saving ]] && mv my-grips.toml.saving "my-grips.$aside.saving"
+    [[ -f my-grips.toml.saving ]] && continue
     if [[ -f fresh && -f "my-$t.toml" ]]; then
       mv "my-$t.toml" "my-$t.$aside" && echo "the table worked on here was put aside as my-$t.$aside"
       [[ -f "base-$t.toml" ]] && mv "base-$t.toml" "base-$t.$aside"
@@ -788,14 +795,33 @@ flock -s 9
 for t in grips anims; do
   [[ -f "my-$t.toml" ]] || cp "bundle/assets/content/$t.toml" "my-$t.toml"
 done
-cd bundle || { tell "The pose bench is not whole here: ship it again (play.sh pose)."; exit 1; }
-# (Another table named here goes with its own of who plays what: OTHER-grips, OTHER-anims.)
+# The table that is opened: his own, or one named here (its name is looked for where the launcher
+# was called, then beside it). Another table goes with its own of who plays what: OTHER-grips,
+# OTHER-anims.
 tables=(--grips "$HERE/my-grips.toml" --anims "$HERE/my-anims.toml")
-[[ " $* " == *" --grips "* ]] && tables=()
-./gm-pose --pose "${tables[@]}" "$@" 2>"$HERE/pose.log"
+table="$HERE/my-grips.toml" rest=() was=""
+for a in "$@"; do
+  if [[ "$was" == --grips || "$was" == --anims ]]; then
+    if [[ "$a" != /* ]]; then
+      if [[ -f "$CALLED/$a" ]]; then a="$CALLED/$a"; else a="$HERE/$a"; fi
+    fi
+    [[ "$was" == --grips ]] && table="$a" tables=()
+  fi
+  rest+=("$a") was="$a"
+done
+# One bench a table: a second one would save beside the first, where no start looks for it.
+# (One that was started by a launcher until 2026-12-28 is looked for by its command line.)
+whole="$(readlink -f "$table")"
+exec 8>>"$(dirname "$whole")/.${whole##*/}.open"
+if ! flock -n -x 8 || pgrep -f -- "gm-(pose|client) --pose --grips $table( |\$)" >/dev/null; then
+  tell "The pose bench is open on this table already ($table): go on in its window. No second one was started."
+  exit 1
+fi
+cd bundle || { tell "The pose bench is not whole here: ship it again (play.sh pose)."; exit 1; }
+./gm-pose --pose "${tables[@]}" "${rest[@]}" 2>"$HERE/pose.log"
 code=$?
 if [[ $code != 0 ]]; then
-  tell "The pose bench ended with an error. What was saved is in $HERE/my-grips.toml and my-anims.toml.
+  tell "The pose bench ended with an error. What was saved is in $table and the table of who plays what beside it.
 
 $(tail -n 4 "$HERE/pose.log" | cut -c1-400)
 
@@ -829,10 +855,11 @@ EOF
 }
 
 # His saved tables, brought into the play directory, and how they differ from the repo's.
-# Nothing of the repo is changed: the last lines say how to take them. `--aside` brings the last
-# pair that was put aside there, `--aside=NAME` that one (my-grips.NAME.toml).
+# Nothing of the repo is changed: the last lines say how to take them, both at once: who plays
+# what names the movements of the grips' table. `--aside` brings the last pair that was put
+# aside there, `--aside=NAME` that one (my-grips.NAME.toml).
 pose_back() {
-  local from="" aside="" of="" a t mine his base there
+  local from="" aside="" of="" a t mine his base there all take=() anims=1
   for a in "$@"; do
     case "$a" in
       --aside) aside=last ;;
@@ -843,7 +870,12 @@ pose_back() {
   done
   from="${from:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}"
   mkdir -p "$D/pose"
-  there="$(ssh "$from" "cd ~/$POSE && ls -1 my-grips.*.toml 2>/dev/null" </dev/null | sed -n 's/^my-grips\.\(.*\)\.toml$/\1/p' | sort)"
+  rm -f "$D"/pose/{his,base}-{grips,anims}.toml
+  # What is there is asked first: a table that is not there is none of his; one that is there and
+  # does not come is a failure, and then nothing is said of taking the other.
+  all="$(ssh "$from" "cd ~/$POSE && ls -1" </dev/null)" || { echo "$from does not say what is in ~/$POSE: nothing was brought"; exit 1; }
+  is_there() { /usr/bin/grep -qxF -- "$1" <<<"$all"; }
+  there="$(sed -n 's/^my-grips\.\(.*\)\.toml$/\1/p' <<<"$all" | sort)"
   [[ "$aside" == last ]] && aside="$(/usr/bin/grep '^2' <<<"$there" | tail -1)"
   if [[ -n "$aside" ]]; then
     of=".$aside"
@@ -851,26 +883,40 @@ pose_back() {
   elif [[ "$*" == *--aside* ]]; then
     echo "no table was put aside there"; exit 1
   fi
-  for t in grips anims; do
-    mine="$R/assets/content/$t.toml" his="$D/pose/his-$t.toml" base="$D/pose/base-$t.toml"
-    rm -f "$his" "$base"
-    if ! scp -q "$from:$POSE/my-$t$of.toml" "$his"; then
-      [[ $t == anims ]] && { echo "== $t.toml: he has none of his own yet"; continue; }
-      echo "no table was saved there yet (~/$POSE/my-$t$of.toml)"; exit 1
-    fi
+  is_there "my-grips$of.toml" || { echo "no table was saved there yet (~/$POSE/my-grips$of.toml)"; exit 1; }
+  if is_there "my-grips$of.toml.saving"; then
+    echo "a save there was cut off between the two tables: start the bench there once, it finishes it; nothing was brought"; exit 1
+  fi
+  is_there "my-anims$of.toml" || anims=""
+  for t in grips ${anims:+anims}; do
     # (One that the bench saved beside another has no beginning of its own.)
-    scp -q "$from:$POSE/base-$t$of.toml" "$base" 2>/dev/null || scp -q "$from:$POSE/base-$t.toml" "$base" || exit 1
+    base="base-$t$of.toml"
+    is_there "$base" || base="base-$t.toml"
+    if ! scp -q "$from:$POSE/my-$t$of.toml" "$D/pose/his-$t.toml" || ! scp -q "$from:$POSE/$base" "$D/pose/base-$t.toml"; then
+      rm -f "$D"/pose/{his,base}-{grips,anims}.toml
+      echo "~/$POSE/my-$t$of.toml is there and could not be brought: take neither table; run this again"; exit 1
+    fi
+  done
+  for t in grips ${anims:+anims}; do
+    mine="$R/assets/content/$t.toml" his="$D/pose/his-$t.toml" base="$D/pose/base-$t.toml"
     echo "== $t.toml"
     if diff -u --label "the repo's $t.toml" --label "his" "$mine" "$his"; then
       echo "his table is the repo's"
     elif cmp -s "$mine" "$base"; then
-      echo "to take it:  cp $his $mine"
+      take+=("cp $his $mine")
     else
-      echo "the repo's table has changed since he began (the difference above has both); to take his rows into it:"
-      echo "  git merge-file $mine $base $his"
+      echo "the repo's table has changed since he began (the difference above has both): his rows are merged into it"
+      take+=("git merge-file $mine $base $his")
     fi
   done
-  echo "(take both: who plays what names the movements of the grips' table. The game plays them after:  cargo run -q -p gm-tools -- content build)"
+  [[ -n "$anims" ]] || echo "== anims.toml: he has none of his own (no such file there): nobody plays anything else"
+  if [[ ${#take[@]} -gt 0 ]]; then
+    all="${take[0]}"
+    # (One after the other whatever the first says: a merge with conflicts ends with an error.)
+    [[ ${#take[@]} -gt 1 ]] && all+="; ${take[1]}"
+    echo "to take what he set (the game plays it after:  cargo run -q -p gm-tools -- content build):"
+    echo "  $all"
+  fi
   [[ -n "$there" && -z "$aside" ]] && echo "(put aside there, --aside=NAME brings one: $(tr '\n' ' ' <<<"$there"))"
   return 0
 }
