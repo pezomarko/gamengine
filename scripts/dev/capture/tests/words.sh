@@ -22,6 +22,10 @@ refuses() { # WORDS ARG...: take.sh ends with an error and says WORDS
 refuses "Which blow is it?" import "$dir/slow.mp4"
 refuses 'no blow "kick"' import --blow kick "$dir/slow.mp4"
 refuses 'no weapon "spoon"' import --blow slam --weapon spoon "$dir/slow.mp4"
+refuses "Whose skill is it?" import --blow slam --skill kick "$dir/slow.mp4"
+refuses "A skill's word is" import --blow slam --weapon maul --skill 'a b' "$dir/slow.mp4"
+refuses "Which skill is it?" keep --weapon maul "$dir/slow.mp4"
+refuses "no video I can read" keep --weapon maul --skill kick "$dir/words.mp4"
 refuses "--view is side or front" import --blow slam --view above "$dir/slow.mp4"
 refuses "There is no such clip" import --blow slam "$dir/gone.mp4"
 refuses "has 30 pictures a second" import --blow slam "$dir/slow.mp4"
@@ -45,6 +49,17 @@ chmod +x "$dir/bin/adb"
 PATH="$dir/bin:$PATH" refuses "The phone does not answer" import --blow slam
 PATH="$dir/bin:$PATH" PHONE="$dir/slow.mp4" refuses "has 30 pictures a second" import --blow slam
 cmp -s "$dir/slow.mp4" "$dir/none/clips/20270102_030405.mp4" || { echo "the newest clip was not copied" && bad=1; }
+# Kept as film: under the skill's name, once, a slow one too; another clip never lands on it.
+kept="$dir/none/clips/maul_kick-20270102-030405.mp4"
+for _ in 1 2; do
+  said="$(PATH="$dir/bin:$PATH" PHONE="$dir/slow.mp4" "$take" keep --weapon maul --skill kick)" || bad=1
+  [[ "$said" == *"No take was made: "*"Note: This clip has 30 pictures a second"*"Film: $kept" ]] \
+    || { echo "kept in other words: $said" && bad=1; }
+  cmp -s "$dir/slow.mp4" "$kept" || { echo "the film was not kept" && bad=1; }
+done
+cp "$dir/lying.mp4" "$dir/20270102_030405.mp4"
+refuses "another film of that name already" keep --weapon maul --skill kick "$dir/20270102_030405.mp4"
+cmp -s "$dir/slow.mp4" "$kept" || { echo "a film was written over" && bad=1; }
 # His PC, played by a script: silent; then it answers and cannot call back.
 cat >"$dir/bin/ssh" <<'SSH'
 #!/usr/bin/env bash
@@ -61,4 +76,4 @@ PATH="$dir/bin:$PATH" refuses "does not answer, or wants a password" tray-instal
 PATH="$dir/bin:$PATH" PC=up refuses "cannot reach $(id -un)@10.0.0.9 over ssh without a password" tray-install x@y
 PATH="$dir/bin:$PATH" PC=up refuses "There is no tray at" tray-remove x@y
 [[ ! -e "$dir/copied" ]] || { echo "something was copied to a PC that cannot call back" && bad=1; }
-((bad == 0)) && echo "the refusals: 15 of 15 in their words"
+((bad == 0)) && echo "the refusals: 20 of 20 in their words"

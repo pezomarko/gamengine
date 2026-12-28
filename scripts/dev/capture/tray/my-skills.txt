@@ -1,0 +1,12 @@
+# Your own lines for the tray's menu. An install never touches this file. It is read after
+# skills.txt beside it (the list made from the game's tables), and a line here wins over one there.
+#
+#   weapon | skill | movement
+#
+# The words are the game's keys, those in brackets in skills.txt; "every weapon" stands for all of
+# them. The movement is overhead, slam, sweep, thrust or pommel ([blow.NAME] of grips.toml), or
+# "film": the clip is kept as film and no take is made of it. Save the file: the menu reads it each
+# time it opens. A line with # before it does nothing; take the # away from one of these to try it:
+# sword        | sword       | overhead
+# greataxe     | Kick (kick) | thrust
+# every weapon | overhead    | overhead

@@ -54,6 +54,8 @@ def take(a, f, say, view, right, row):
     ]
     if a.weapon:
         lines.append(f"show = {json.dumps(a.weapon)}")
+    if a.skill:  # (the bench passes over what it does not know)
+        lines += [f"weapon = {json.dumps(a.weapon)}", f"skill = {json.dumps(a.skill)}"]
     lines += [f'faces = "{way}"', "", "[blow]"]
     if row.get("two"):
         lines.append("two = true")

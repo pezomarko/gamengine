@@ -20,6 +20,10 @@ LANDS_AT_ONE = ("slam",)
 STARTS, TURNS, THROUGH, RESTS = 0.075, 0.15, 0.20, 0.075
 SHORT = 0.06  # seconds a mark may be hidden before the hand is asked where the haft points
 LEAST_SPEED = 6.0  # pipe's lengths a second: a slower tip is no blow
+# Arm's lengths the hands go in the cut itself: less is no blow. His four filmed blows read 1.24 to
+# 1.49, the pipe turned about at the hip after one 0.02 (its marks, half hidden, jumped as fast as a
+# blow does); of the game's own rows the sweep's goes least, 0.38.
+LEAST_TRAVEL = 0.20
 
 
 @dataclass
@@ -30,6 +34,7 @@ class Fit:
     off_wall: float  # degrees he stood off the wall's line; NaN: could not be told
     filled: int
     from_hand: int
+    travel: float  # arm's lengths his hands go in the cut
     notes: list = field(default_factory=list)
 
 
@@ -111,7 +116,8 @@ def _first_under(v, peak, least):
 
 
 def moments(men, tip, butt, angle, fps, like, long):
-    """The frames of the blow's parts 0 to 3, from the tip's speed (a share of its fastest)."""
+    """The frames of the blow's parts 0 to 3, from the tip's speed (a share of its fastest); was
+    its end found; and the cut's first and last frame, which a cast's parts do not say."""
     fist = men[:, FIST, :2].mean(1)
     whole = fill(tip)
     v, hand = speed(whole, fps), speed(fist, fps)
@@ -130,11 +136,12 @@ def moments(men, tip, butt, angle, fps, like, long):
     peak = near.start + int(way[near].argmax())
     begins = max(start + 1, _last_under(way, peak, TURNS * way[near].max()))
     through = max(begins + 1, _first_under(v, top, THROUGH * v[top]))
+    cut = begins, through
     if like in LANDS_AT_ONE:
         lies = through + int(np.argmax(v[through:] > RESTS * v[top] * 1.5)) if through < len(v) - 2 else 0
         begins, through = through, max(through + 2, lies)
     end, back = _end(men, v, fist, through, start, v[top], fps)
-    return [start, begins, through, end], back
+    return [start, begins, through, end], back, cut
 
 
 def _first_start(v, top, fps):
@@ -177,19 +184,31 @@ def frame_of(moments, t):
     return round(moments[k] + (t - k) * (moments[k + 1] - moments[k]))
 
 
-def row_of(men, angle, seen, marks4, row, like, view, right, fps):
-    """The keys. `right`: 1 when he faces the picture's right (side view); in the front view the
-    outward of his right hand is the picture's left."""
+def hands(men, marks4, two):
+    """The fist from the shoulders' middle (from the right shoulder for a weapon of one hand) in
+    arm's lengths, right and down in the picture, of every frame."""
     px = men[..., :2]
     ends = lambda a, b: np.hypot(*(px[:, a] - px[:, b]).T)
     fist = px[:, FIST].mean(1)
     arm = ends(12, 14) + ends(14, 16) + np.hypot(*(px[:, 16] - fist).T)
     arm = np.percentile(arm[marks4[0] : marks4[3] + 1], 95)
+    return (fist - (px[:, body.SHOULDERS].mean(1) if two else px[:, 12])) / arm
+
+
+def travel(at, first, last):
+    """The way between the two places of `at`, `first` to `last`, that are furthest apart."""
+    way = smooth(at[first : last + 1], 2.0)
+    return float(max(np.hypot(*(way - p).T).max() for p in way))
+
+
+def row_of(men, at, angle, seen, marks4, row, like, view, right, fps):
+    """The keys. `at`: `hands`. `right`: 1 when he faces the picture's right (side view); in the
+    front view the outward of his right hand is the picture's left."""
+    px = men[..., :2]
     sho = px[:, body.SHOULDERS].mean(1)
     hip = px[:, body.HIPS].mean(1)
-    held = sho if row.get("two") else px[:, 12]
     across = right if view == "side" else -1
-    at = (fist - held) / arm * (across, -1)
+    at = at * (across, -1)
     lean = np.degrees(np.arctan2((sho - hip)[:, 0] * right, -(sho - hip)[:, 1]))
     k = max(1, round(0.025 * fps))
     middle = lambda a, i: np.median(a[max(0, i - k) : i + k + 1], axis=0)
@@ -236,11 +255,18 @@ def fit(men, tip, butt, fps, row, like, view, right):
     men = fill(men)
     long = float(np.nanpercentile(np.hypot(*(tip - butt).T), 80))
     angle, seen, hand = haft(men, tip, butt, fps)
-    four, back = moments(men, tip, butt, angle, fps, like, long)
-    keys = row_of(men, angle, seen, four, row, like, view, right, fps)
+    four, back, cut = moments(men, tip, butt, angle, fps, like, long)
+    at = hands(men, four, row.get("two"))
+    went = travel(at, *cut)
+    if went < LEAST_TRAVEL:
+        raise Refused(
+            "His hands stayed in one spot while the pipe turned (as when it is put away after a blow), and a "
+            "blow carries them along."
+        )
+    keys = row_of(men, at, angle, seen, four, row, like, view, right, fps)
     turned = off_the_wall(tip, butt, *four[1:3])
     own = slice(four[0], four[3] + 1)
-    out = Fit(four, keys, long, turned, int((~seen[own] & ~hand[own]).sum()), int(hand[own].sum()))
+    out = Fit(four, keys, long, turned, int((~seen[own] & ~hand[own]).sum()), int(hand[own].sum()), went)
     if not back:
         out.notes.append("he did not come back to where he began: its end is where the piece ends")
     return out

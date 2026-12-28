@@ -2,7 +2,8 @@
 """The takes' tray icon on his PC: shoot, press, look, shoot again (docs/BUILDING.md, "filmed takes").
 
   tray.py              the icon (one at a time)
-  tray.py take N       the N-th row of blows.txt taken from here, its steps printed; no bench opened
+  tray.py take WEAPON SKILL [CLIP]    a take from here, its steps printed, no bench opened; CLIP: one
+                       that lies on the dev box, instead of the phone's newest
   tray.py --install    starts with his login, and now; --remove undoes that and takes the files away
 
 `take.sh tray-install` and `tray-remove` on the dev box call the last two. The icon is GTK 3's
@@ -27,8 +28,9 @@ import taking
 
 HERE = Path(__file__).resolve().parent
 START = Path.home() / ".config/autostart/gamengine-capture.desktop"
-OURS = ("tray.py", "taking.py", "idle.svg", "working.svg", "refused.svg", "where.json", "blows.txt",
+OURS = ("tray.py", "taking.py", "idle.svg", "working.svg", "refused.svg", "where.json", "skills.txt",
         "last.txt", "tray.lock", "run.lock", "tray.log")
+MINE = "my-skills.txt"  # his own lines; no install and no removal touches them
 ENTRY = f"""[Desktop Entry]
 Type=Application
 Name=Filmed takes
@@ -52,12 +54,17 @@ def notice(head, body, bad=False):
         print(f"no notice could be shown: {e}", file=sys.stderr)
 
 
-def rows(bench):
-    try:
-        text = (HERE / "blows.txt").read_text()
-    except OSError as e:
-        return [], [f"blows.txt cannot be read ({e.strerror})"]
-    return taking.kinds(text, taking._known(bench))
+def skills(bench):
+    """The menu's weapons and their skills, and what is wrong with his lines."""
+    texts = []
+    for name in ("skills.txt", MINE):
+        try:
+            texts.append((HERE / name).read_text())
+        except FileNotFoundError:
+            texts.append("")
+        except (OSError, UnicodeDecodeError) as e:
+            return [], [f"{name} cannot be read ({e})"]
+    return taking.skills(*texts, taking._known(bench))
 
 
 # The icon
@@ -105,38 +112,49 @@ class Tray:
         self.menu.popup(None, None, self.Gtk.StatusIcon.position_menu, self.icon, button, at)
 
     def made_menu(self):
-        """Made anew each time: blows.txt may have changed."""
-        menu = self.Gtk.Menu()
+        """Made anew each time: his list may have changed. Nothing in it is grey but while a take is
+        being made, and then its first lines say so: a grey line with no reason reads as broken."""
+        top = self.Gtk.Menu()
 
-        def add(words, does=None):
+        def add(words, does=None, menu=top, more="", under=None):
             item = self.Gtk.MenuItem.new_with_label(words)
-            item.set_sensitive(does is not None)
-            if does:
+            item.set_sensitive(does is not None or under is not None)
+            if more:
+                item.set_tooltip_text(more)
+            if under is not None:
+                item.set_submenu(under)
+            elif does:
                 item.connect("activate", lambda _: does())
             menu.append(item)
 
-        def line():
+        def line(menu=top):
             menu.append(self.Gtk.SeparatorMenuItem())
 
         add("Open the pose bench", self.open_bench)
         line()
-        # No grey heading over the rows: a grey line reads as "this cannot be done". Each row says
-        # the whole deed, and is grey only while a take is being made (the line above says so).
-        good, wrong = rows(self.bench)
+        weapons, wrong = skills(self.bench)
         if self.job:
             add(f"A take is being made: {self.busy_words()}")
-        for row in good:
-            add(f"Take the phone's newest clip as: {row[0]}", None if self.job else lambda row=row: self.take(row))
-        for words in wrong:
-            add(f"Not understood in blows.txt: {words}")
-        add("Change this list of blows (blows.txt)", lambda: self.look_at(HERE / "blows.txt"))
+            add("The weapons can be pressed again when it is done.")
+        for _, name, has in weapons:
+            under = None if self.job else self.Gtk.Menu()
+            for k, s in enumerate(has if under is not None else []):
+                if s.every and k and not has[k - 1].every:
+                    line(under)
+                add(skill_words(s), lambda s=s: self.take(s), under, what_it_does(s))
+            add(name, under=under)
+        if not weapons and not wrong:
+            wrong = ["there is no list of skills: run take.sh tray-install on the dev box"]
         line()
+        for words in wrong:
+            add(f"Not understood: {words}", lambda: self.look_at(HERE / MINE))
+        add(f"Change this list ({MINE})", lambda: self.look_at(HERE / MINE))
         add("What the last take said", self.last)
         add("The takes folder", lambda: self.look_at(self.bench / "takes"))
         line()
         add("Quit" if not self.job else "Quit (the take that is being made is dropped)", self.quit)
-        menu.show_all()
-        return menu
+        top.show_all()
+        return top
 
     def busy_words(self):
         return f"{self.step} ... {time.monotonic() - self.since:.0f} s"
@@ -169,7 +187,7 @@ class Tray:
         window.add(frame)
         window.show_all()
 
-    def take(self, row):
+    def take(self, skill):
         if self.job:
             return
         self.job = taking.Taking(says=lambda step: self.GLib.idle_add(self.at_step, step))
@@ -177,7 +195,7 @@ class Tray:
         self.at_step("Beginning")
         self.icon.set_from_file(str(HERE / "working.svg"))
         self.GLib.timeout_add(1000, self.tick)
-        threading.Thread(target=self.work, args=(row,), daemon=True).start()
+        threading.Thread(target=self.work, args=(skill,), daemon=True).start()
 
     def at_step(self, step):
         self.step = step
@@ -189,25 +207,25 @@ class Tray:
             self.icon.set_tooltip_text(self.busy_words())
         return bool(self.job)
 
-    def work(self, row):
+    def work(self, skill):
         """Beside the window's own thread."""
         try:
-            names, line = self.job.whole(*row)
-            self.GLib.idle_add(self.done, names, line)
+            self.GLib.idle_add(self.done, self.job.whole(skill))
         except taking.Refused as e:
-            self.GLib.idle_add(self.refused, row[0], str(e))
+            self.GLib.idle_add(self.refused, skill.key, str(e))
         except Exception as e:  # whatever else: said, never a dead icon that looks busy
-            self.GLib.idle_add(self.refused, row[0], f"The tray itself failed: {type(e).__name__}: {e}")
+            self.GLib.idle_add(self.refused, skill.key, f"The tray itself failed: {type(e).__name__}: {e}")
 
-    def done(self, names, line):
+    def done(self, made):
         self.job = None
         self.icon.set_from_file(str(HERE / "idle.svg"))
-        self.icon.set_tooltip_text(f"The last take: {names[-1]}")
-        try:
-            taking.open_bench(self.bench)
-        except taking.Refused as e:
-            line = f"{line} {e}"
-        tell_done(names, line)
+        self.icon.set_tooltip_text(f"The last {'film' if made.film else 'take'}: {made.names[-1]}")
+        if not made.film:  # (a film is nothing the bench can show)
+            try:
+                taking.open_bench(self.bench)
+            except taking.Refused as e:
+                made = made._replace(line=f"{made.line} {e}")
+        tell_done(made)
 
     def refused(self, label, why):
         self.job = None
@@ -222,26 +240,43 @@ class Tray:
         return False
 
 
-def tell_done(names, line):
+def skill_words(s):
+    return f"{s.name} ({s.key})" + ("" if s.blow else ": film only")
+
+
+def what_it_does(s):
+    if s.blow:
+        return f"The phone's newest clip becomes the take {s.key}, laid over the game's movement “{s.blow}”."
+    return (
+        f"The phone's newest clip is kept as the film {s.key}. The game plays this skill by the body's "
+        "own clip, and only a weapon's path can be read from a film yet: no take is made."
+    )
+
+
+def tell_done(made):
+    names = made.names
+    if made.film:
+        return notice(f"Kept as film: {names[0]}", made.line)
     # (The bench reads the takes each time its list is opened: an open one needs no new start.)
     head = f"New take: {names[0]}" if len(names) == 1 else f"{len(names)} new takes: {'; '.join(names)}"
-    notice(head, f"{line}\nIn the pose bench press “Filmed takes”: it is in the list.")
+    notice(head, f"{made.line}\nIn the pose bench press “Filmed takes”: it is in the list.")
 
 
-def take_by_hand(n):
+def take_by_hand(weapon, skill, clip=None):
     began = time.monotonic()
     job = taking.Taking(says=lambda step: print(f"{time.monotonic() - began:5.1f} s  {step}", flush=True))
-    good, wrong = rows(job.bench)
+    weapons, wrong = skills(job.bench)
     print(*wrong, sep="\n", end="\n" if wrong else "")
-    if not 1 <= n <= len(good):
-        sys.exit(f"blows.txt has {len(good)} good rows.")
+    has = {s.key: s for _, _, its in weapons for s in its}
+    if f"{weapon}_{skill}" not in has:
+        sys.exit(f"The menu has no {weapon}_{skill}. It has: {' '.join(has)}")
     try:
-        names, line = job.whole(*good[n - 1])
+        made = job.whole(has[f"{weapon}_{skill}"], clip)
     except taking.Refused as e:
-        notice(f"No take: {good[n - 1][0]}", str(e), True)
+        notice(f"No take: {weapon}_{skill}", str(e), True)
         sys.exit(f"{time.monotonic() - began:5.1f} s  No take: {e}")
-    print(f"{time.monotonic() - began:5.1f} s  {'; '.join(names)}: {line}")
-    tell_done(names, line)
+    print(f"{time.monotonic() - began:5.1f} s  {'; '.join(made.names)}: {made.line}")
+    tell_done(made)
 
 
 # Put there and taken away
@@ -314,7 +349,7 @@ def remove():
         clips.rmdir()
     left = [p.name for p in HERE.iterdir()]
     if left:
-        print(f"The icon, its start with the login and its files are gone. Left in {HERE}, not the tray's: {' '.join(left)}")
+        print(f"The icon, its start with the login and its files are gone. Left in {HERE}, for they are yours: {' '.join(left)}")
     else:
         HERE.rmdir()
         print("The icon, its start with the login and its folder are gone. The takes and the bench are as they were.")
@@ -324,8 +359,8 @@ if __name__ == "__main__":
     match sys.argv[1:]:
         case []:
             show()
-        case ["take", n] if n.isdigit():
-            take_by_hand(int(n))
+        case ["take", weapon, skill, *clip] if len(clip) < 2:
+            take_by_hand(weapon, skill, *clip)
         case ["--install"]:
             install()
         case ["--remove"]:

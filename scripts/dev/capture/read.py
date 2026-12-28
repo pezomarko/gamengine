@@ -153,7 +153,8 @@ def one(a, k, clip, row, job):
             f"He stood about {slant:.0f} degrees off (read from his {by}): what one camera sees "
             f"is wrong by that much. Stand {where} and film it again, or add --force."
         )
-    base = f"{a.takes}/{a.blow}-{a.date}" + (f"-{k + 1}" if k else "")
+    called = f"{a.weapon}_{a.skill}" if a.skill else a.blow
+    base = f"{a.takes}/{called}-{a.date}" + (f"-{k + 1}" if k else "")
     out = _free(base)
     part = f"{a.takes}/.part-{os.path.basename(out)}"
     os.makedirs(f"{part}/frames")
@@ -227,6 +228,7 @@ def main():
     p.add_argument("--blow")
     p.add_argument("--view", choices=("side", "front"))
     p.add_argument("--weapon")
+    p.add_argument("--skill")
     p.add_argument("--name")
     p.add_argument("--date")
     p.add_argument("--clip", default="a clip")

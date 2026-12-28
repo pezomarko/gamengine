@@ -2005,14 +2005,25 @@ scripts/dev/capture/take.sh test                                       # no phon
 - **Everything runs in one image** (`Dockerfile` there, pinned, no network); the body model lies in
   `~/.cache/gm-capture/`. MediaPipe, its model and OpenCV are Apache 2.0. Nothing of it ships.
 - **Footage never enters the repo**: clips and takes lie in `$GM_CAPTURE_DIR`.
-- **The tray** (`tray/`, Python 3 with GTK 3, on his PC in `~/Downloads/gamengine-capture/`): a press
-  on a kind of blow finds the phone (his PC's adb, then the dev box's), runs `import` on the dev box
-  over ssh, puts the take into the bench's `takes/` under a name he does not have yet, opens the bench
-  if none is open, and shows a notice with the result or the refusal. An open bench reads the takes
-  each time *Filmed takes* is pressed. The menu's kinds of blow are the lines of `blows.txt` there; an
-  install over an older one keeps that file. `tray-remove` takes the icon, its start with the login
-  and its folder away. The tray calls the `take.sh` of the tree it was installed from, or the main
-  checkout's once that tree is gone. `python3 tray.py take N` there does a whole run in a terminal.
+- **A movement is no take** when his hands stay in one spot through its cut (`fit.LEAST_TRAVEL`): the
+  pipe turned about at the hip after a blow. It is said ("Movement 2 is no take: ...").
+- **The tray** (`tray/`, Python 3 with GTK 3, on his PC in `~/Downloads/gamengine-capture/`): its menu
+  is weapon, then skill, and a press says of what skill the phone's newest clip is. It finds the
+  phone (his PC's adb, then the dev box's), runs `import` on the dev box over ssh, puts the take into
+  the bench's `takes/` under a name he does not have yet, opens the bench if none is open, and shows a
+  notice with the result or the refusal. An open bench reads the takes each time *Filmed takes* is
+  pressed. `tray-remove` takes the icon, its start with the login and its files away, his own list
+  not. The tray calls the `take.sh` of the tree it was installed from, or the main checkout's once
+  that tree is gone. `python3 tray.py take WEAPON SKILL [CLIP]` there does a whole run in a terminal.
+- **The menu's list** is made from the game's tables at each `tray-install` (`skills.py` names the
+  rules) and lies beside the program as `skills.txt`: `weapon | skill | movement`. His own lines go
+  into `my-skills.txt`, which is read after it, wins over it and is touched by no install.
+- **A take is named `weapon_skill`** by the game's keys (`greataxe_parry`; the folder
+  `greataxe_parry-20261228-184815`), and its `take.toml` has both as `weapon` and `skill`, which the
+  bench passes over. `import --weapon KEY --skill KEY` does it.
+- **A skill without a weapon's path** in `anims.toml` (a kick, a parry, the sword's cuts) is *film
+  only*: `take.sh keep --weapon KEY --skill KEY` puts the clip under that name into `clips/`, and no
+  take is made.
 
 ## Development helper: independent reviews
 

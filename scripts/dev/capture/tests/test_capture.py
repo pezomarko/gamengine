@@ -2,6 +2,7 @@
 import argparse
 import contextlib
 import io
+import json
 import os
 import sys
 import tempfile
@@ -70,6 +71,20 @@ class Moments(unittest.TestCase):
         men = np.repeat(men[:1], n, 0)
         with self.assertRaisesRegex(cut.Refused, "not fast enough for a blow"):
             fit.fit(men, *ends(men, ways, longs), 120, ROWS["overhead"], "overhead", "side", 1)
+
+    def test_the_pipe_turned_about_at_the_hip_is_no_blow(self):
+        men, ways, longs = drawn.movement()
+        still = np.repeat(men[:1], len(men), 0)
+        tip, butt = ends(still, ways, longs)  # as fast as the blow, and the hands stay
+        for blow in ("overhead", "slam"):
+            with self.assertRaisesRegex(cut.Refused, "His hands stayed in one spot while the pipe turned"):
+                fit.fit(still, tip, butt, drawn.FPS, ROWS[blow], blow, "side", 1)
+        # The blow of the game whose hands go least, the sweep's, is well over it; so is this one.
+        keys = [k["at"][::2] for k in ROWS["sweep"]["keys"] if 1 <= k["t"] <= 2]
+        least = max(np.hypot(*np.subtract(a, b)) for a in keys for b in keys)
+        self.assertGreater(least, 1.5 * fit.LEAST_TRAVEL)
+        f = fit.fit(men, *ends(men, ways, longs), drawn.FPS, ROWS["overhead"], "overhead", "side", 1)
+        self.assertGreater(f.travel, 3 * fit.LEAST_TRAVEL)
 
     def test_a_slam_lands_at_its_moment_one(self):
         men, ways, longs = drawn.movement()
@@ -206,7 +221,7 @@ class Cutting(unittest.TestCase):
 class Take(unittest.TestCase):
     """The whole of `fit`, but for the body model."""
 
-    def run_fit(self, yaw=0.0, force=False, bare_pipe=False):
+    def run_fit(self, yaw=0.0, force=False, bare_pipe=False, skill=None, more=False):
         men, ways, longs = drawn.movement(yaw=yaw)
         bare = drawn.room()
         with tempfile.TemporaryDirectory() as d:
@@ -216,13 +231,20 @@ class Take(unittest.TestCase):
                 img = bare if bare_pipe else drawn.draw(bare, m, m[16, :2], w, n)
                 cv2.imwrite(f"{d}/cut00-{i + 1:04d}.jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 95])
             Path(d, "grips.toml").write_text(GRIPS)
-            Path(d, "clip.json").write_text('{"empty": true, "from": [5.0], "rested": [true]}')
+            clip = {"empty": True, "from": [5.0], "rested": [True]}
+            still = np.repeat(men[:1], len(men), 0)
+            if more:  # a second movement: the pipe turned about in hands that stay
+                clip = {"empty": True, "from": [5.0, 9.0], "rested": [True, True]}
+                for i, (m, w, n) in enumerate(zip(still, ways, longs)):
+                    cv2.imwrite(f"{d}/cut01-{i + 1:04d}.jpg", drawn.draw(bare, m, m[16, :2], w, n))
+            Path(d, "clip.json").write_text(json.dumps(clip))
+            find = lambda files, fps=0: still if "cut01" in files[0] else men
             a = argparse.Namespace(
                 work=d, takes=f"{d}/takes", takes_name="T", grips=f"{d}/grips.toml", fps=120, blow="overhead",
-                view=None, weapon="greataxe", name='A "test"', date="20261228-160302", clip="c.mp4", force=force,
+                view=None, weapon="greataxe", skill=skill, name='A "test"', date="20261228-160302", clip="c.mp4", force=force,
             )  # fmt: skip
             said, code = io.StringIO(), 0
-            with mock.patch.object(body, "find", lambda files, fps=0: men), contextlib.redirect_stdout(said):
+            with mock.patch.object(body, "find", find), contextlib.redirect_stdout(said):
                 try:
                     read.do_fit(a)
                 except SystemExit as end:
@@ -252,6 +274,18 @@ class Take(unittest.TestCase):
         self.assertTrue(table.untouched(filmed))
         self.assertFalse(table.untouched(filmed + "\n"))
         self.assertFalse(table.untouched(shipped))
+
+    def test_a_skill_s_take(self):
+        _, code, made, text, _ = self.run_fit(skill="parry")
+        self.assertEqual((code, made), (0, ["greataxe_parry-20261228-160302"]))
+        take = tomllib.loads(text)
+        self.assertEqual((take["weapon"], take["skill"], take["like"]), ("greataxe", "parry", "overhead"))
+        self.assertNotIn("skill", tomllib.loads(self.run_fit()[3]))
+
+    def test_the_handling_after_a_blow_is_said(self):
+        said, code, made, _, _ = self.run_fit(more=True)
+        self.assertEqual((code, made), (0, ["overhead-20261228-160302"]), said)
+        self.assertIn("Movement 2 (9.3 s) is no take: His hands stayed in one spot", said)
 
     def test_three_quarters_is_refused(self):
         said, code, made, _, _ = self.run_fit(yaw=50)

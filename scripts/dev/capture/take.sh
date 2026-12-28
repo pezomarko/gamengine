@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # One command from a clip on the phone to a take in the pose bench (docs/BUILDING.md, "Filmed takes").
-#   take.sh import --blow NAME [--view side|front] [--weapon KEY] [--name "..."] [--force] [CLIP]
+#   take.sh import --blow NAME [--view side|front] [--weapon KEY [--skill KEY]] [--name "..."] [--force] [CLIP]
 #       NAME: a [blow.NAME] of grips.toml (overhead, slam, sweep, thrust, pommel). No CLIP: the
 #       newest video on the phone (adb, read only). It cuts the clip to its movements (one take
 #       each), follows the body and the pipe's marks in those only, fits the row, and says what it did.
+#       With --skill (an ability's key) the take is named WEAPON_SKILL (greataxe_parry).
+#   take.sh keep --weapon KEY --skill KEY [CLIP]
+#       the clip kept as film under that name in clips/, no take: for a skill that has no weapon's path.
 #   take.sh ship DIR [USER@HOST] [--over]
 #       a take to the pose bench on his PC (default pezo@192.168.1.41): with `play.sh pose-take`
 #       where the tree has it ($GM_PLAY names another tree's play.sh), else as filmed-grips.toml and filmed-anims.toml beside his own tables,
@@ -11,7 +14,8 @@
 #   take.sh tray-install [USER@HOST]
 #       an icon in the panel of his PC that does all of this without a terminal: the phone's newest
 #       clip (the phone at his PC or at this one) to a take in his bench. It starts with his login.
-#       Again: the newer program over the old, his blows.txt kept. tray-remove [USER@HOST] undoes it.
+#       Again: the newer program over the old, and the menu's list (skills.txt) made anew from this
+#       tree's tables; his own lines (my-skills.txt) are kept. tray-remove [USER@HOST] undoes it.
 #   take.sh test       the tests (no phone, no footage)
 # Clips and takes lie in $GM_CAPTURE_DIR (clips/, takes/), never in the repo. Needs docker, ffmpeg.
 set -euo pipefail
@@ -99,6 +103,59 @@ look_at() { # the clip's numbers -> FPS; the refusals that need no picture
     || no "Not imported. The picture is $wide by $tall: hold the phone upright (9 by 16), so the raised pipe is in it."
 }
 
+known_weapon() { # KEY
+  /usr/bin/grep -qFx "[prop.$1]" "$GRIPS" \
+    || no "The game has no weapon \"$1\". It has: $(sed -n 's/^\[prop\.\([a-z0-9_]*\)\]$/\1/p' "$GRIPS" | paste -sd' ')"
+}
+
+known_skill() { # KEY WEAPON: a word of the game's sort (a skill that is planned may be filmed too)
+  [[ "$1" =~ ^[a-z0-9_]+$ ]] || no "A skill's word is small letters, digits and _, not \"$1\"."
+  [[ -n "$2" ]] || no "Whose skill is it? --skill needs --weapon beside it."
+}
+
+shot_at() { # CLIP -> DATE, 20261228-184815: by its name, else by its file
+  if [[ "${1##*/}" =~ (20[0-9]{6})_([0-9]{6}) ]]; then
+    DATE="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}"
+  else
+    DATE="$(date -r "$1" +%Y%m%d-%H%M%S)"
+  fi
+}
+
+keep() {
+  local weapon="" skill="" to why
+  CLIP=""
+  while (($#)); do
+    case "$1" in
+      --weapon | --skill)
+        (($# > 1)) || no "$1 needs a word after it."
+        printf -v "${1#--}" %s "$2"
+        shift 2
+        ;;
+      -*) no "I do not know $1. take.sh keep --weapon KEY --skill KEY [CLIP]" ;;
+      *) [[ -z "$CLIP" ]] || no "One clip at a time: $CLIP, and $1?" && CLIP="$1" && shift ;;
+    esac
+  done
+  [[ -n "$weapon" && -n "$skill" ]] || no "Which skill is it? take.sh keep --weapon KEY --skill KEY [CLIP]"
+  known_weapon "$weapon"
+  known_skill "$skill" "$weapon"
+  if [[ -z "$CLIP" ]]; then newest_clip; fi
+  [[ -f "$CLIP" ]] || no "There is no such clip: $CLIP"
+  why="$(look_at 2>&1)" || [[ "$why" == "Not imported. "* ]] || no "$why"
+  shot_at "$CLIP"
+  to="$HOME_OF/clips/${weapon}_$skill-$DATE.mp4"
+  mkdir -p "$HOME_OF/clips"
+  if [[ ! -e "$to" ]]; then
+    # (A second name of the one file: a clip has some hundred megabytes. A copy from another disk.)
+    ln "$(readlink -f "$CLIP")" "$to" 2>/dev/null || { cp "$CLIP" "$to.part" && mv "$to.part" "$to"; } \
+      || no "The clip could not be kept as $to."
+  elif ! cmp -s "$CLIP" "$to"; then
+    no "There is another film of that name already: $to"
+  fi
+  echo "No take was made: the game plays ${weapon}_$skill by the body's own clip, and only a weapon's path can be read from a film yet. Your clip is kept as film on the dev box."
+  [[ -z "$why" ]] || echo "Note: ${why#Not imported. }"
+  echo "Film: $to"
+}
+
 film() { # ARG...: ffmpeg, its decoder on the graphics chip where there is one
   local fast=()
   [[ -e /dev/dri/renderD128 && -z "${GM_CAPTURE_SOFT:-}" ]] && fast=(-hwaccel vaapi)
@@ -109,17 +166,17 @@ film() { # ARG...: ffmpeg, its decoder on the graphics chip where there is one
 }
 
 import() {
-  local blow="" view="" weapon="" name="" force="" date stem began
+  local blow="" view="" weapon="" skill="" name="" force="" stem began
   CLIP=""
   while (($#)); do
     case "$1" in
-      --blow | --view | --weapon | --name)
+      --blow | --view | --weapon | --skill | --name)
         (($# > 1)) || no "$1 needs a word after it."
         printf -v "${1#--}" %s "$2"
         shift 2
         ;;
       --force) force=1 && shift ;;
-      -*) no "I do not know $1. take.sh import --blow NAME [--view side|front] [--weapon KEY] [--name \"...\"] [--force] [CLIP]" ;;
+      -*) no "I do not know $1. take.sh import --blow NAME [--view side|front] [--weapon KEY [--skill KEY]] [--name \"...\"] [--force] [CLIP]" ;;
       *) [[ -z "$CLIP" ]] || no "One clip at a time: $CLIP, and $1?" && CLIP="$1" && shift ;;
     esac
   done
@@ -129,20 +186,18 @@ import() {
   [[ -n "$blow" ]] || no "Which blow is it? --blow with one of: $blows"
   [[ " $blows " == *" $blow "* ]] || no "The game has no blow \"$blow\". It has: $blows"
   [[ -z "$view" || "$view" == side || "$view" == front ]] || no "--view is side or front, not \"$view\"."
-  if [[ -n "$weapon" ]] && ! /usr/bin/grep -qFx "[prop.$weapon]" "$GRIPS"; then
-    no "The game has no weapon \"$weapon\". It has: $(sed -n 's/^\[prop\.\([a-z0-9_]*\)\]$/\1/p' "$GRIPS" | paste -sd' ')"
-  fi
+  [[ -z "$weapon" ]] || known_weapon "$weapon"
+  [[ -z "$skill" ]] || known_skill "$skill" "$weapon"
   ((${#name} <= 60)) || no "The name is longer than 60 letters."
   if [[ -z "$CLIP" ]]; then newest_clip; fi
   [[ -f "$CLIP" ]] || no "There is no such clip: $CLIP"
   look_at
   stem="${CLIP##*/}"
-  if [[ "$stem" =~ (20[0-9]{6})_([0-9]{6}) ]]; then
-    date="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}"
-  else
-    date="$(date -r "$CLIP" +%Y%m%d-%H%M%S)"
+  shot_at "$CLIP"
+  if [[ -z "$name" ]]; then
+    name="$(LC_ALL=C date -d "${DATE%-*}" "+%-d %b") ${DATE:9:2}:${DATE:11:2}"
+    if [[ -n "$skill" ]]; then name="${weapon}_$skill, $name"; else name="${blow^}, filmed $name"; fi
   fi
-  [[ -n "$name" ]] || name="${blow^}, filmed $(LC_ALL=C date -d "${date%-*}" "+%-d %b") ${date:9:2}:${date:11:2}"
   ready
   TAKES="$HOME_OF/takes"
   mkdir -p "$TAKES"
@@ -160,9 +215,10 @@ import() {
       -fps_mode passthrough -q:v 2 "$WORK/cut$(printf %02d "$k")-%04d.jpg"
     k=$((k + 1))
   done <"$WORK/cuts.txt"
-  local args=(--fps "$FPS" --blow "$blow" --name "$name" --date "$date" --clip "$stem" --takes-name "$TAKES")
+  local args=(--fps "$FPS" --blow "$blow" --name "$name" --date "$DATE" --clip "$stem" --takes-name "$TAKES")
   [[ -z "$view" ]] || args+=(--view "$view")
   [[ -z "$weapon" ]] || args+=(--weapon "$weapon")
+  [[ -z "$skill" ]] || args+=(--skill "$skill")
   [[ -z "$force" ]] || args+=(--force)
   reader fit "${args[@]}" || exit $?
   awk -v ns="$(($(date +%s%N) - began))" -v me="$HERE/take.sh" 'BEGIN { printf "Done in %.0f seconds. To his PC: %s ship TAKE\n", ns / 1e9, me }'
@@ -236,10 +292,12 @@ tray_install() {
   trap done_with_work EXIT
   printf '{"dev": "%s", "take_sh": ["%s", "%s"], "captures": "%s", "bench": "~/Downloads/gamengine-pose"}\n' \
     "$me" "$HERE/take.sh" "$main/scripts/dev/capture/take.sh" "$HOME_OF" >"$WORK/where.json"
+  python3 -B "$HERE/skills.py" "$REPO/assets/content" "$REPO/assets/words/en.toml" >"$WORK/skills.txt" \
+    || no "The menu's list could not be made from the game's tables. Nothing was changed."
   mkdir -p "$HOME_OF/clips"
   local by=(rsync -a -e "ssh -o BatchMode=yes -o ConnectTimeout=8")
-  "${by[@]}" "$HERE"/tray/{tray.py,taking.py,idle.svg,working.svg,refused.svg} "$WORK/where.json" "$to:$TRAY/"
-  "${by[@]}" --ignore-existing "$HERE/tray/blows.txt" "$to:$TRAY/"
+  "${by[@]}" "$HERE"/tray/{tray.py,taking.py,idle.svg,working.svg,refused.svg} "$WORK"/{where.json,skills.txt} "$to:$TRAY/"
+  "${by[@]}" --ignore-existing "$HERE/tray/my-skills.txt" "$to:$TRAY/"
   "${FAR[@]}" "python3 $TRAY/tray.py --install"
 }
 
@@ -253,13 +311,14 @@ tray_remove() {
 run_tests() {
   ready
   docker run --rm --network none -u "$(id -u):$(id -g)" -v "$HERE:/capture:ro" -v "$GRIPS:/grips.toml:ro" \
-    -v "$HERE/take.sh:/take.sh:ro" -e PYTHONDONTWRITEBYTECODE=1 -e MPLCONFIGDIR=/tmp \
+    -v "$REPO/assets/content:/content:ro" -v "$REPO/assets/words:/words:ro" -v "$HERE/take.sh:/take.sh:ro" -e PYTHONDONTWRITEBYTECODE=1 -e MPLCONFIGDIR=/tmp \
     -w /capture "$IMAGE" python -m unittest discover -s tests
   "$HERE/tests/words.sh"
 }
 
 case "${1:-}" in
   import) shift && import "$@" ;;
+  keep) shift && keep "$@" ;;
   ship) shift && ship "$@" ;;
   tray-install) shift && tray_install "$@" ;;
   tray-remove) shift && tray_remove "$@" ;;
