@@ -2388,6 +2388,23 @@ alone left gaps and clumps with few particles (each now has its own part of the 
 long shard's tail stood out of the caster's back at its birth (a shard now grows out of its
 anchor).
 
+**Flame Burst's recipe** (2026-12-28, `flame_burst`; the second row finished, built as the
+breath is: `hands`, `arc = "row"`, `out` in shares of `reach`, no `stands`, no `impact`). What
+makes it fire and not ice in another colour: it is hot at the hands and dark at its end, and
+its layers rise (`fall` below nothing) where the ice sinks.
+- *wind-up*: 10 puffs of flame grow between the hands and 24 embers are drawn in to them.
+- *release* (0.85 s): from the back, 16 puffs of dark smoke, 36 of deep red, 52 of orange and
+  28 of pale core, which end at 0.8, 0.84, 0.86 and 0.6 of the reach; 60 licks and 16 long
+  ones, hot at the root and gone at the tip, at the cone's end 0.3 s after they were born; 48
+  embers that rise 34 units and die. The flame is out by about 0.6 s, the smoke by 0.85 s.
+- *hit* (0.5 s): 7 puffs, 10 licks, 8 embers, a glint.
+- the inks are the identity's Fire (`fire`) and a dark `smoke`. 3,408 vertices of particles
+  at most, under the breath's 3,432; its cost in time was not measured.
+Looked at on the stage at 1920x1080 in Classic, 4 m to the right of a dummy
+(`/mnt/nvme/gm-build/campaign/shots/FLAME`), and changed for what was seen: licks drawn as the
+ice's shards are (clear tail, opaque head) read as orange blades, so their colours were turned
+about; the red puffs faded to pink over the floor, so they are the ink's dark edge.
+
 What it costs: a frame of the release is 3,432 vertices at most (1,144 triangles; the
 tests hold 3,600), a hit 204, the wind-up 360. Measured on 2026-12-27
 with this package's release client (the reference iGPU by `WGPU_POWER_PREF=low`, headless,

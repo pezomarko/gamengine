@@ -751,15 +751,15 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and one row names a recipe of its own: Frost
-        // Breath (below).
+        // No verb's recipe draws a cast, and two rows name a recipe of their own:
+        // Flame Burst and Frost Breath (below).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
             .iter()
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
-        assert_eq!(own, [("chill_wave", "chill_wave")]);
+        assert_eq!(own, ["flame_burst", "chill_wave"].map(|key| (key, key)));
         // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).
         let strike = table.beat("verb/melee_arc", Beat::Strike).unwrap();
         let sword = Row {
@@ -777,18 +777,24 @@ like = "base"
     /// particles and glints alone, in the water's ink; it has no beat that lies on the
     /// floor; its cone is the row's (every layer of the release flies inside the row's
     /// arc, and to a share of the row's reach); and a frame of it is no more than
-    /// `BREATH_VERTICES`.
+    /// `BREATH_VERTICES`. Flame Burst (2026-12-28) is held to the same in the fire's ink and
+    /// its smoke's, and what falls in the ice rises in the fire.
     #[test]
-    fn frost_breath_is_particles_in_the_row_s_cone() {
+    fn a_finished_cone_is_particles_in_the_row_s_cone() {
+        finished_cone("chill_wave", &["water"], [0.75, 0.45]);
+        finished_cone("flame_burst", &["fire", "smoke"], [0.85, 0.5]);
+    }
+
+    fn finished_cone(key: &str, inks: &[&str], [release, hit]: [f32; 2]) {
         let dir =
             std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
         let looks = crate::looks::Looks::load_dir(dir).unwrap();
         let table = FxTable::load_dir(dir, &looks.abilities).unwrap_or_else(|p| panic!("{p:#?}"));
-        let recipe = table.get("chill_wave").expect("Frost Breath's recipe");
+        let recipe = table.get(key).expect("the row's recipe");
         let beats: Vec<Beat> = recipe.beats.iter().map(|b| b.beat).collect();
         assert_eq!(beats, [Beat::Cast, Beat::Release, Beat::Hit]);
         for beat in [Beat::Stands, Beat::Impact, Beat::Windup] {
-            assert!(table.beat("chill_wave", beat).is_none(), "{beat:?}");
+            assert!(table.beat(key, beat).is_none(), "{key}: {beat:?}");
         }
         let mut most = 0;
         for beat in &recipe.beats {
@@ -801,7 +807,9 @@ like = "base"
                     beat.beat,
                     l.shape
                 );
-                assert!(l.ink.iter().all(|i| i.key == "water" && i.chosen.is_none()));
+                assert!(
+                    (l.ink.iter()).all(|i| inks.contains(&i.key.as_str()) && i.chosen.is_none())
+                );
                 let written = |field: &str| {
                     let found = row.fields.iter().find(|(name, _)| name == field);
                     found.map_or("", |(_, text)| text.as_str())
@@ -809,6 +817,8 @@ like = "base"
                 if beat.beat == Beat::Release && l.shape == Shape::Particles {
                     assert_eq!(l.arc, gm_model::fx::Arc::Row);
                     assert!(written("out").contains("reach"), "{}", written("out"));
+                    let rises = written("fall").contains("-> -");
+                    assert_eq!(rises, key == "flame_burst", "{}", written("fall"));
                 }
                 // (A glint is two triangles, or four with its core: twelve at most.)
                 vertices += l.particles_vertices().max(12);
@@ -817,23 +827,16 @@ like = "base"
         }
         assert!(
             (3000..=BREATH_VERTICES).contains(&most),
-            "{most} vertices at most"
+            "{key}: {most} vertices at most"
         );
-        let lasts = |beat| {
-            table
-                .beat("chill_wave", beat)
-                .unwrap()
-                .lasts
-                .as_ref()
-                .unwrap()
-        };
+        let lasts = |beat| table.beat(key, beat).unwrap().lasts.as_ref().unwrap();
         let row = Row::default();
-        assert_eq!(lasts(Beat::Release).1.at(&row, 0.0, 0.0), 0.75);
-        assert_eq!(lasts(Beat::Hit).1.at(&row, 0.0, 0.0), 0.45);
+        assert_eq!(lasts(Beat::Release).1.at(&row, 0.0, 0.0), release);
+        assert_eq!(lasts(Beat::Hit).1.at(&row, 0.0, 0.0), hit);
     }
 
-    /// The most vertices a frame of Frost Breath's release has (LOOK.md 13.14: 3,432 of
-    /// particles and its glint).
+    /// The most vertices a frame of Frost Breath's or Flame Burst's release has (LOOK.md
+    /// 13.14: 3,432 and 3,408 of particles, and the glint).
     const BREATH_VERTICES: usize = 3600;
 
     /// LOOK.md 13.14: a layer of particles is read from the table as the reader reads it,

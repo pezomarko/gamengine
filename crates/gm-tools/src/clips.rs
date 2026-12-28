@@ -725,7 +725,7 @@ mod tests {
             (Some("sword"), "illusion_slash", "wave_cut"),
             (Some("bow"), "bow", "draw"),
             (Some("staff"), "firebolt", "staff_bolt"),
-            (Some("staff"), "flame_burst", "staff_burst"),
+            (Some("staff"), "flame_burst", "staff_breath"),
             (Some("staff"), "fireball", "staff_cast"),
             (Some("staff"), "seal_of_silence", "staff_cast"),
             (Some("staff"), "chill_wave", "staff_breath"),

@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (8, 36, 15));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (9, 51, 17));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3103,10 +3103,13 @@ mod tests {
             .iter()
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
-        assert_eq!(own, [("chill_wave", "chill_wave")]);
-        let breath = m.recipe("chill_wave").expect("Frost Breath's recipe");
-        let beats: Vec<&str> = breath.beats.iter().map(|b| b.beat.as_str()).collect();
-        assert_eq!(beats, ["cast", "release", "hit"]);
+        let finished = ["flame_burst", "chill_wave"];
+        assert_eq!(own, finished.map(|key| (key, key)));
+        for key in finished {
+            let recipe = m.recipe(key).expect(key);
+            let beats: Vec<&str> = recipe.beats.iter().map(|b| b.beat.as_str()).collect();
+            assert_eq!(beats, ["cast", "release", "hit"], "{key}");
+        }
         let file = Manifest::decode(&bundle.files["manifest.gmc"]).expect("it decodes");
         assert_eq!((&file.fx, &file.inks), (&m.fx, &m.inks));
     }

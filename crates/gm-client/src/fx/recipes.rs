@@ -793,6 +793,9 @@ pub(crate) mod tests {
     /// and the Hammer's none.
     pub(crate) fn own_recipes() -> Manifest {
         let mut m = shipped_manifest();
+        // (In place of those the finished rows' recipes name already.)
+        m.inks
+            .retain(|i| !gm_model::fx::DAMAGES.contains(&i.key.as_str()));
         for (i, key) in gm_model::fx::DAMAGES.into_iter().enumerate() {
             m.inks.push(InkEntry {
                 key: key.into(),
