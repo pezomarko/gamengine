@@ -1113,6 +1113,16 @@ impl Fighter {
                     radius,
                     harmful: true,
                 } => near_hostiles(radius * 0.8) >= 1 && near_allies(me, radius) == 0,
+                // (Well within it: he steps back while it is drawn in.)
+                Use::Cone {
+                    length,
+                    arc,
+                    release,
+                } => {
+                    seen && d - t.radius() <= length * 0.8
+                        && self.aimed(eye, t.centre(), arc * 0.25)
+                        && !self.wedge_blocked(s, (length, arc, release), t, e.ally)
+                }
                 Use::Burst {
                     radius,
                     harmful: false,

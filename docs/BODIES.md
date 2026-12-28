@@ -585,6 +585,14 @@ now, as the bolt and the blast already were, and nothing is learned.
 - The two new cones (30 of the element, 20 focus, 4 s) are the Water and Electric
   staffs' second move; the frostweaver preset stores the chill wave as what plays in
   nothing and the nova among its own actives, so the arena's frostweaver is what it was.
+- **Frost Breath** (the chill wave) since 2026-12-27, the first skill of the director's one-by-one
+  pass ("3 water damage is like joke here ... it needs to at least match the base attack, ice
+  shard + potential status effect"): 8 water (a shard is 5) and the shard's own Chill on
+  everybody in the cone (6 s, the third stack freezes), let go 400 ms after the press so that
+  the pose is seen. The cone (200 units, 35 degrees to each side), 4 s and 2 MP are as they
+  were. The numbers are Claude's proposal. Content 88. Since 2026-12-28 the body holds the
+  pose 500 ms after the breath has left (`recovery_ms`, VOCABULARY.md 6: staggered or dashed
+  out of), and keeps turned to its target through the wind-up (MODES.md 5.3). Content 89.
 - Not yet moved: vanish, poison cloud and entangle (nobody's but the presets'), war
   standard, the four techniques: 7.5. Content v26, protocol v31 (`Worn.spell`).
 

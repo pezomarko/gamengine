@@ -336,8 +336,12 @@ pub(crate) struct AbilityToml {
     #[serde(default)]
     ammo: String,
     /// How far a target-action reaches (MODES.md 5.3); without it, a melee arc's reach,
-    /// an aimed area's range, or 600 for a bolt.
+    /// an aimed area's range, the length of a cone from the body, or 600 for a bolt.
     range: Option<f32>,
+    /// How long the script goes on after its last step (VOCABULARY.md 6): the body held
+    /// in the pose while what it let go is in the air. At most 2000.
+    #[serde(default)]
+    recovery_ms: u32,
     #[serde(default)]
     step: Vec<StepToml>,
 }
@@ -1315,10 +1319,7 @@ fn compile_ability(
             .find_map(|s| match &s.verb {
                 Verb::MeleeArc(m) => Some(m.reach),
                 Verb::Projectile(_) => Some(DEFAULT_BOLT_RANGE.min(flight)),
-                Verb::AreaEffect(ae) => match ae.origin {
-                    Origin::Aim { range } => Some(range),
-                    _ => None,
-                },
+                Verb::AreaEffect(ae) => ae.reach(),
                 _ => None,
             })
             .unwrap_or(0.0)
@@ -1349,6 +1350,7 @@ fn compile_ability(
             chain,
             firearm,
             range,
+            recovery: ctx.ticks(a.recovery_ms),
             heavy: a.heavy,
             ammo: a.ammo.clone(),
         },
@@ -1912,6 +1914,7 @@ mod tests {
             assert_eq!(a.ability.cooldown, b.ability.cooldown, "{}", a.key);
             assert_eq!(a.ability.move_scale, b.ability.move_scale, "{}", a.key);
             assert_eq!(a.ability.interrupt, b.ability.interrupt, "{}", a.key);
+            assert_eq!(a.ability.recovery, b.ability.recovery, "{}", a.key);
             assert_eq!(a.ability.heavy, b.ability.heavy, "{}", a.key);
             assert_eq!(a.ability.ammo, b.ability.ammo, "{}", a.key);
             assert_eq!(a.ability.chain, b.ability.chain, "{}", a.key);
@@ -1964,6 +1967,92 @@ mod tests {
             assert_eq!(range("crossbow"), DEFAULT_BOLT_RANGE);
             assert_eq!(range("musket"), 1500.0);
         }
+    }
+
+    /// MODES.md 5.3 (2026-12-27): a cone from the body reaches a target as far as it is
+    /// long, whatever its row is called; what goes off all round the body aims at nobody;
+    /// a range the row names stands.
+    #[test]
+    fn a_cone_from_the_body_reaches_as_far_as_it_is_long() {
+        let pack = load_dir(Path::new(DIR), TickRate::COMBAT).expect("content loads");
+        let mut cones = 0;
+        for def in &pack.abilities {
+            for step in &def.ability.steps {
+                if let Verb::AreaEffect(ae) = &step.verb
+                    && let Shape::Cone { length, .. } = ae.shape
+                {
+                    cones += 1;
+                    assert_eq!(def.ability.range, length, "{}", def.key);
+                }
+            }
+        }
+        assert!(cones >= 4, "{cones} cones looked at");
+        let range = |key: &str| {
+            let at = pack.find(key).unwrap() as usize;
+            pack.abilities[at].ability.range
+        };
+        assert_eq!((range("chill_wave"), range("flame_burst")), (200.0, 220.0));
+        assert_eq!((range("bellow"), range("briar_burst")), (0.0, 0.0));
+
+        // (A range the row names stands.)
+        let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
+        let key = "key = \"chill_wave\"\n";
+        assert!(text.contains(key));
+        let text = text.replace(key, &format!("{key}range = 120\n"));
+        let file: AbilitiesFile = toml::from_str(&text).unwrap();
+        let keys: Vec<String> = file.ability.iter().map(|a| a.key.clone()).collect();
+        let at = keys
+            .iter()
+            .position(|k| k == "chill_wave")
+            .expect("the row");
+        let named = compile_ability(&file.ability[at], at, &keys, TickRate::COMBAT).unwrap();
+        assert_eq!(named.ability.range, 120.0);
+    }
+
+    /// VOCABULARY.md 6: a row's `recovery_ms` holds the body in its script so long after
+    /// the last verb is done (the breath is out, the pose is held), and past 2 s it is
+    /// refused. Frost Breath holds half a second; no other row says one.
+    #[test]
+    fn a_row_s_recovery_is_time_after_its_last_step() {
+        use gm_core::build::{script_commit, script_duration, script_release};
+        let pack = load_dir(Path::new(DIR), TickRate::COMBAT).expect("content loads");
+        let breath = &pack.abilities[pack.find("chill_wave").unwrap() as usize].ability;
+        assert_eq!(breath.recovery, 32);
+        assert_eq!(
+            script_release(breath),
+            26,
+            "the 400 ms wind-up, and the breath"
+        );
+        assert_eq!(script_duration(breath), 26 + 32);
+        assert_eq!(
+            script_commit(breath),
+            26,
+            "what follows is cut as a recovery is"
+        );
+        let held: Vec<&str> = pack
+            .abilities
+            .iter()
+            .filter(|d| d.ability.recovery > 0)
+            .map(|d| d.key.as_str())
+            .collect();
+        assert_eq!(held, ["chill_wave"]);
+
+        let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
+        let row = "\nrecovery_ms = 500\n";
+        assert_eq!(text.matches(row).count(), 1);
+        let compiled = |ms: u32| {
+            let text = text.replace(row, &format!("\nrecovery_ms = {ms}\n"));
+            let file: AbilitiesFile = toml::from_str(&text).unwrap();
+            let keys: Vec<String> = file.ability.iter().map(|a| a.key.clone()).collect();
+            let at = keys.iter().position(|k| k == "chill_wave").unwrap();
+            compile_ability(&file.ability[at], at, &keys, TickRate::COMBAT)
+        };
+        let longest = compiled(2000).unwrap().ability;
+        assert_eq!(longest.recovery, 128);
+        assert!(longest.validate(TickRate::COMBAT).is_ok());
+        let refused = compiled(2100).unwrap().ability.validate(TickRate::COMBAT);
+        let refused = refused.unwrap_err().to_string();
+        assert!(refused.contains("recovery past 2 s"), "{refused}");
     }
 
     #[test]

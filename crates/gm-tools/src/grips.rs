@@ -279,17 +279,19 @@ impl World {
     fn asked(&self, weapon: &Weapon, stance: &Stance, beat: &Beat) -> bool {
         let sits = stance.beats.iter().any(|b| b.state == anim::SIT);
         let grip = self.grip(&weapon.key).filter(|g| g.second.is_some());
-        // (On a path, by the path's word: LOOK.md 6.8.)
-        let path = anim::acts(beat.state)
+        // (On a path, by the path's word: LOOK.md 6.8. In a row that holds it in both
+        // hands, `two` of a `[[play]]` row, by the row's: EQUIPMENT.md 5.3.)
+        let row = anim::acts(beat.state)
             .then(|| row_of(&self.set, beat.state, &self.motion(None, weapon, stance)))
-            .flatten()
-            .and_then(|row| self.set.blows.get(row.path as usize));
+            .flatten();
+        let path = row.and_then(|row| self.set.blows.get(row.path as usize));
+        let by_row = row.is_some_and(|row| row.flags & gm_model::clips::play::TWO != 0);
         !weapon.on_arm()
             && !sits
             && !stance.sheathed
             && grip.is_some_and(|g| match path {
                 Some(blow) => blow.two,
-                None => g.two_handed(beat.state, true),
+                None => by_row || g.two_handed(beat.state, true),
             })
     }
 
@@ -1150,8 +1152,11 @@ mod tests {
     /// (one frame at the head, the throw's own clip) and the Warden with a spear (two
     /// frames of its butt in his skirt of plates as it comes home; he bears a maul). Three the
     /// same night, his looks made again for his gloves (MODELS.md 9.2): the same spear on the
-    /// run, one frame.
-    const ATTACKS_LEFT: usize = 3;
+    /// run, one frame. Four on 2026-12-28, when Frost Breath's own clip (`staff_breath`, made
+    /// and counted on the players' twelve bodies before those looks) met them: the Warden with
+    /// a staff, two frames of it in his trunk (21 cm at the deepest), with the row's recovery
+    /// or without. Not mended: nobody of his build breathes frost.
+    const ATTACKS_LEFT: usize = 4;
 
     /// LOOK.md 6.7: on every body of the bundle that has arms, whatever it puts away, standing,
     /// running, on its way to the ground, there and up again.

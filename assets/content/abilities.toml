@@ -1391,6 +1391,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 key = "chill_wave"
 name = "Frost Breath"
 icon = "ab_chill_wave"
+fx = "chill_wave"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "water"
@@ -1398,12 +1399,17 @@ cooldown_ms = 4000
 focus = 2
 move_scale = 0.6
 interrupt = "on_stagger"
+# (The body holds the pose while the breath is out: the lead's decision, 2026-12-27.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 150
+# (The pose is seen before the breath leaves; one shard is 5, and this stands in for a shard
+# every 4 s: the lead's numbers, 2026-12-27. The chill is the shard's: the two stack to a Freeze.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cone = { length = 200, half_angle = 35 } }
 origin = "self_feet"
-damage = { amount = 3, type = "water", knockback = 100, stagger = 10 }
+damage = { amount = 8, type = "water", knockback = 100, stagger = 10 }
+effects = [ { status = "chill", duration_ms = 6000, magnitude = 0, max_stacks = 3, stacking = "extend", target = "area" } ]
 falloff = "none"
 max_targets = 6
 requires_los = true

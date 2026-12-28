@@ -758,6 +758,24 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
         Some(_) => m.lock_yaw = None,
         None => {}
     }
+    // A body that winds up an area it lets go out from itself at a target (a breath) keeps
+    // turned to that target until it is let go (MODES.md 5.3): it may walk meanwhile, at its
+    // `move_scale`, and the area leaves the way the body faces. From then on the turn
+    // stands as it was.
+    if let (Some(s), Some((_, until))) = (m.script, m.lock_yaw)
+        && s.target != 0
+        && let Some(ab) = kit.abilities.get(s.ability as usize)
+        && ab
+            .steps
+            .iter()
+            .skip(s.next_step as usize)
+            .any(|st| matches!(&st.verb, Verb::AreaEffect(ae) if ae.from_the_body()))
+        && let Some(b) = company.find(s.target)
+    {
+        let yaw = yaw_toward(m.mv.origin, b.centre);
+        m.lock_yaw = Some((yaw, until));
+        m.yaw = yaw;
+    }
     m.statuses.expire(now);
     // Taunted (MATRIX.md 8): the body is turned to whoever taunted it and held there,
     // tick by tick, while the taunt lasts and the taunter is in sight of the wire; the
@@ -1626,8 +1644,10 @@ fn try_activate<W: CollisionWorld + ?Sized>(
         && let Some(b) = company.find(input.target)
         && sees(world, m.eye(), b.centre, &b.bounds)
     {
+        // (Through the tick the script ends in: a script that ends with its last step, a
+        // cone's, lets it go in that very tick, and the frame's yaw is the camera's.)
         let yaw = yaw_toward(m.mv.origin, b.centre);
-        m.lock_yaw = Some((yaw, ends));
+        m.lock_yaw = Some((yaw, ends.wrapping_add(1)));
         m.yaw = yaw;
     }
     true

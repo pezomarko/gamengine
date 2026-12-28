@@ -1,0 +1,631 @@
+//! A layer of particles drawn (LOOK.md 13.14, `shape = "particles"`): each particle where
+//! `gm_model::fx::Layer::particle` has it at the beat's time (its lot's way out of the
+//! anchor, inside the row's arc or all round; nothing kept between frames), as a shard
+//! lying along its way, a mote or a puff facing the eye. Unlit triangles of the effects'
+//! one draw, like every other shape.
+
+use glam::Vec3;
+use gm_model::fx::{Each, Layer, Row};
+
+use super::{FxMesh, Rgba};
+
+impl FxMesh {
+    /// A thin diamond from `tail` to `head` that faces `eye`, `half` either side at its
+    /// waist, seven tenths of the way to its head: a shard flying head first.
+    pub fn shard(&mut self, tail: Vec3, head: Vec3, half: f32, eye: Vec3, inks: [Rgba; 2]) {
+        let along = head - tail;
+        let side = along.cross(eye - head);
+        if side.length_squared() < 1e-9 {
+            return;
+        }
+        let side = side.normalize() * half;
+        let waist = tail + along * 0.7;
+        let [tail_ink, head_ink] = inks;
+        self.tri((tail, tail_ink), (waist - side, head_ink), (head, head_ink));
+        self.tri((tail, tail_ink), (head, head_ink), (waist + side, head_ink));
+    }
+
+    /// A diamond at `at` that faces `eye`, `half` across and `long` along its own axis,
+    /// turned `turn` turns in the plane it faces the eye in: the first colour in its
+    /// middle, the second at its four points.
+    pub fn mote(
+        &mut self,
+        at: Vec3,
+        (half, long): (f32, f32),
+        turn: f32,
+        eye: Vec3,
+        inks: [Rgba; 2],
+    ) {
+        let to = (eye - at).normalize_or(Vec3::X);
+        let right = to.cross(Vec3::Z).normalize_or(Vec3::Y);
+        let up = right.cross(to).normalize_or(Vec3::Z);
+        let (sin, cos) = (turn * std::f32::consts::TAU).sin_cos();
+        let across = (right * cos + up * sin) * half;
+        let along = (up * cos - right * sin) * long;
+        let [middle, point] = inks;
+        for (p, q) in [
+            (across, along),
+            (along, -across),
+            (-across, -along),
+            (-along, across),
+        ] {
+            self.tri((at, middle), (at + p, point), (at + q, point));
+        }
+    }
+
+    /// A six-sided round of radius `r` at `at` that faces `eye`, turned `turn` turns: the
+    /// first colour in its middle, the second at its rim.
+    pub fn puff(&mut self, at: Vec3, r: f32, turn: f32, eye: Vec3, inks: [Rgba; 2]) {
+        let to = (eye - at).normalize_or(Vec3::X);
+        let right = to.cross(Vec3::Z).normalize_or(Vec3::Y);
+        let up = right.cross(to).normalize_or(Vec3::Z);
+        // (One turn's sine and cosine, and a sixth of a turn on for each next corner.)
+        let (sin, cos) = (turn * std::f32::consts::TAU).sin_cos();
+        let (first, sixth) = ((right * cos + up * sin) * r, (up * cos - right * sin) * r);
+        let corner = |k: usize| {
+            let (c, s) = SIXTHS[k % 6];
+            at + first * c + sixth * s
+        };
+        let [middle, rim] = inks;
+        for k in 0..6 {
+            self.tri((at, middle), (corner(k), rim), (corner(k + 1), rim));
+        }
+    }
+}
+
+/// The cosine and the sine of each sixth of a turn: a puff's corners.
+const SIXTHS: [(f32, f32); 6] = [
+    (1.0, 0.0),
+    (0.5, 0.866_025_4),
+    (-0.5, 0.866_025_4),
+    (-1.0, 0.0),
+    (-0.5, -0.866_025_4),
+    (0.5, -0.866_025_4),
+];
+
+/// Where a layer of particles is drawn from: its anchor, the forward and the left of the
+/// frame its ways are told in (the body's facing, an area's own), and the eye.
+#[derive(Clone, Copy)]
+pub struct From {
+    pub at: Vec3,
+    pub fwd: Vec3,
+    pub left: Vec3,
+    pub eye: Vec3,
+}
+
+/// The particles of the layer `l` at the beat's time `t`, out of `from`, in the layer's two
+/// colours `rgb` (each times its alpha and the particle's own fade).
+pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [[f32; 3]; 2]) {
+    if l.spent(row, t) {
+        return;
+    }
+    let From { at, fwd, left, eye } = *from;
+    for k in 0..l.n {
+        let Some(p) = l.particle(k, row, t) else {
+            continue;
+        };
+        if p.fade <= 0.0 {
+            continue;
+        }
+        let (sin_yaw, cos_yaw) = p.yaw.to_radians().sin_cos();
+        let (sin_pitch, cos_pitch) = p.pitch.to_radians().sin_cos();
+        let way = (fwd * cos_yaw + left * sin_yaw) * cos_pitch + Vec3::Z * sin_pitch;
+        let place = |(out, fall): (f32, f32)| at + way * out - Vec3::Z * fall;
+        let pos = place((p.out, p.fall));
+        let ink = |i: usize| -> Rgba {
+            let c = rgb[i];
+            [c[0], c[1], c[2], (p.fade * l.alpha[i]).clamp(0.0, 1.0)]
+        };
+        let inks = [ink(0), ink(1)];
+        match l.each {
+            Each::Shard => {
+                let along = (pos - place(p.was)).normalize_or(way);
+                mesh.shard(pos - along * p.length, pos, p.r, eye, inks);
+            }
+            Each::Mote => {
+                let long = if p.length > 0.0 { p.length } else { p.r };
+                mesh.mote(pos, (p.r, long), p.turn, eye, inks);
+            }
+            Each::Puff => mesh.puff(pos, p.r, p.turn, eye, inks),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gm_core::sim::test_content;
+    use gm_core::tick::TickRate;
+    use gm_core::vocab::{Shape, Verb};
+
+    use super::super::recipes::tests::{EYE, at, book_of, drawn, ink_of, place};
+    use super::super::recipes::{Of, Pass, shipped_manifest};
+    use super::super::{Effects, FxMesh, FxVertex};
+    use super::*;
+
+    /// A layer of particles of an area's release, with `more` said of it.
+    fn layer(more: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
+        let mut l = vec![
+            ("shape", "particles"),
+            ("at", "impact"),
+            ("ink", "fire | fire.C"),
+            ("life", "0.4"),
+        ];
+        l.extend(more.iter().copied());
+        l
+    }
+
+    fn frame(l: &[(&'static str, &'static str)], t: f32) -> Vec<FxVertex> {
+        let (book, look) = book_of("release", Some("0.6"), &[l]);
+        drawn(&book, look, t, 0.6, Pass::Unposed)
+    }
+
+    /// LOOK.md 13.14: a shard lies along its way out of the anchor, inside the row's arc
+    /// about the facing, its head as far out as `out` says at its age, its tail `length`
+    /// behind it in the first colour, its waist `r` either side.
+    #[test]
+    fn a_shard_lies_along_its_way_inside_the_row_s_arc() {
+        let shards = layer(&[
+            ("each", "shard"),
+            ("arc", "row"),
+            ("n", "8"),
+            ("out", "10 -> reach"),
+            ("length", "6"),
+            ("r", "1"),
+            ("alpha", "0 | 0.8"),
+            ("fade", "1 -> 0"),
+            ("seed", "7"),
+        ]);
+        let verts = frame(&shards, 0.2);
+        assert_eq!(verts.len(), 8 * 6, "two triangles a shard");
+        let anchor = place().at;
+        let fire = 3;
+        for s in verts.chunks(6) {
+            // (tail, waist, head), (tail, head, waist)
+            let (tail, waist, head, other) = (at(&s[0]), at(&s[1]), at(&s[2]), at(&s[5]));
+            assert_eq!((at(&s[3]), at(&s[4])), (tail, head));
+            let way = head - anchor;
+            // Half-way through its life: half-way from 10 to the row's reach of 72, level.
+            assert!(
+                (way.length() - 41.0).abs() < 1e-3 && way.z.abs() < 1e-3,
+                "{way:?}"
+            );
+            // The place faces +Y (yaw 90) and the row's arc is 90 degrees: within 45 of it.
+            let off = way.x.atan2(way.y).to_degrees();
+            assert!(off.abs() <= 45.0, "{off} degrees off the facing");
+            let along = head - tail;
+            assert!((along.length() - 6.0).abs() < 1e-3);
+            assert!(
+                along.normalize().dot(way.normalize()) > 0.9999,
+                "along its way"
+            );
+            // Its waist: seven tenths of the way to its head, `r` either side, facing the eye.
+            let middle = tail + along * 0.7;
+            for w in [waist, other] {
+                assert!(((w - middle).length() - 1.0).abs() < 1e-3);
+                assert!((w - middle).dot(along).abs() < 1e-3);
+                assert!((w - middle).dot(EYE - head).abs() < 1e-2);
+            }
+            // The tail in the first colour at its alpha, the rest in the second; both
+            // times the particle's fade, half-way down.
+            assert_eq!(s[0].color, [0.3, 0.25, 0.5, 0.0]);
+            assert_eq!(
+                ink_of(fire, 0),
+                [s[2].color[0], s[2].color[1], s[2].color[2]]
+            );
+            assert!((s[2].color[3] - 0.4).abs() < 1e-6 && s[1].color == s[2].color);
+        }
+        // The ways differ, and fill the arc.
+        let offs: Vec<f32> = verts
+            .chunks(6)
+            .map(|s| {
+                (at(&s[2]) - anchor)
+                    .x
+                    .atan2((at(&s[2]) - anchor).y)
+                    .to_degrees()
+            })
+            .collect();
+        let (lo, hi) = offs.iter().fold((90.0_f32, -90.0_f32), |(lo, hi), o| {
+            (lo.min(*o), hi.max(*o))
+        });
+        assert!(lo < -25.0 && hi > 25.0, "{offs:?}");
+        // The frame of a seed, wherever it is drawn: its first shard's head.
+        let first = at(&verts[2]) - anchor;
+        assert!(
+            (first - Vec3::from(FIRST_HEAD)).length() < 1e-2,
+            "{first:?}"
+        );
+        // Born one after another over `born`: not all of them are there at once; and
+        // after the last has lived, none.
+        let mut later = shards.clone();
+        later.push(("born", "0.3"));
+        let some = frame(&later, 0.1).len() / 6;
+        assert!((2..=4).contains(&some), "{some} born in the first third");
+        assert!(frame(&later, 0.71).is_empty());
+        // A shard longer than it is far out grows out of its anchor: no tail behind it.
+        let mut long = shards.clone();
+        long.retain(|(field, _)| *field != "length");
+        long.push(("length", "30"));
+        let v = frame(&long, 0.0);
+        assert_eq!(v.len(), 8 * 6);
+        for s in v.chunks(6) {
+            let (tail, head) = (at(&s[0]) - anchor, at(&s[2]) - anchor);
+            assert!(tail.length() < 1e-3 && (head.length() - 10.0).abs() < 1e-3);
+        }
+        // A shard that sinks points down its way.
+        let mut sinking = shards.clone();
+        sinking.push(("fall", "0 -> 30 in"));
+        let v = frame(&sinking, 0.3);
+        assert!(
+            v.chunks(6)
+                .all(|s| at(&s[2]).z < at(&s[0]).z && at(&s[2]).z < anchor.z)
+        );
+    }
+
+    /// (Filled from a run: the first shard's head from its anchor, seed 7 at 0.2 s.)
+    const FIRST_HEAD: [f32; 3] = [24.931393, 32.548817, 0.0];
+
+    /// A mote is a diamond facing the eye, `r` across and `length` long, turned by its lot
+    /// and its spin; a puff a six-sided round of radius `r`; all round, they leave every way.
+    #[test]
+    fn a_mote_and_a_puff_face_the_eye() {
+        let motes = layer(&[
+            ("each", "mote"),
+            ("n", "6"),
+            ("out", "20"),
+            ("r", "2"),
+            ("length", "5"),
+            ("spin", "1"),
+            ("alpha", "1 | 0.5"),
+        ]);
+        let verts = frame(&motes, 0.1);
+        assert_eq!(verts.len(), 6 * 12, "four triangles a mote");
+        let anchor = place().at;
+        let mut ways = Vec::new();
+        for m in verts.chunks(12) {
+            let (c, across, along) = (at(&m[0]), at(&m[1]) - at(&m[0]), at(&m[2]) - at(&m[0]));
+            assert!(((c - anchor).length() - 20.0).abs() < 1e-3 && (c.z - anchor.z).abs() < 1e-3);
+            assert!((across.length() - 2.0).abs() < 1e-3 && (along.length() - 5.0).abs() < 1e-3);
+            let to = (EYE - c).normalize();
+            assert!(across.dot(to).abs() < 1e-3 && along.dot(to).abs() < 1e-3);
+            assert!(across.dot(along).abs() < 1e-3);
+            assert_eq!((m[0].color[3], m[1].color[3]), (1.0, 0.5));
+            ways.push(
+                (c - anchor)
+                    .y
+                    .atan2((c - anchor).x)
+                    .to_degrees()
+                    .rem_euclid(360.0),
+            );
+        }
+        ways.sort_by(f32::total_cmp);
+        // All round: no two the same way, and no half of the round left empty.
+        assert!(ways.windows(2).all(|w| w[1] - w[0] > 10.0), "{ways:?}");
+        assert!(ways.windows(2).all(|w| w[1] - w[0] < 180.0) && ways[0] + 360.0 - ways[5] < 180.0);
+        // It turns: a moment later its points are elsewhere round its middle.
+        let later = frame(&motes, 0.2);
+        let turned = |v: &[FxVertex]| (at(&v[1]) - at(&v[0])).normalize();
+        assert!(turned(&verts).dot(turned(&later)) < 0.9);
+        let puffs = layer(&[
+            ("each", "puff"),
+            ("n", "5"),
+            ("out", "0 -> 30"),
+            ("r", "4 -> 12"),
+            ("alpha", "0.4 | 0"),
+            ("pitch", "20 | 60"),
+        ]);
+        let verts = frame(&puffs, 0.2);
+        assert_eq!(verts.len(), 5 * 18, "six triangles a puff");
+        for p in verts.chunks(18) {
+            let c = at(&p[0]);
+            // Half-way through: 15 out along a way that rises 20 to 60 degrees, radius 8.
+            assert!(((c - anchor).length() - 15.0).abs() < 1e-3);
+            let rise = ((c.z - anchor.z) / 15.0).asin().to_degrees();
+            assert!((20.0 - 1e-3..=60.0 + 1e-3).contains(&rise), "{rise}");
+            for tri in p.chunks(3) {
+                assert_eq!(
+                    (at(&tri[0]), tri[0].color[3], tri[1].color[3]),
+                    (c, 0.4, 0.0)
+                );
+                for rim in &tri[1..] {
+                    assert!(((at(rim) - c).length() - 8.0).abs() < 1e-3);
+                    assert!((at(rim) - c).dot((EYE - c).normalize()).abs() < 1e-3);
+                }
+            }
+        }
+    }
+
+    /// The effects of a client that knows the committed bundle's recipes and a pack whose
+    /// `chill_wave` is a cone of `length` and `half` degrees either side let go from the
+    /// feet; and that row as a body acts it.
+    fn breather(length: f32, half: f32) -> (Effects, Of) {
+        let mut pack = test_content::pack(TickRate::COMBAT);
+        let i = pack.find("stomp").expect("an area of the test pack") as usize;
+        pack.abilities[i].key = "chill_wave".into();
+        match &mut pack.abilities[i].ability.steps[0].verb {
+            Verb::AreaEffect(area) => {
+                area.shape = Shape::Cone {
+                    length,
+                    half_angle_deg: half,
+                }
+            }
+            other => panic!("the stomp is an area, not {other:?}"),
+        }
+        let mut fx = Effects::default();
+        fx.know(Some(&shipped_manifest()), Some(&pack));
+        (fx, Of::acting(i as u16 + 1))
+    }
+
+    /// Every frame of Frost Breath's release as a client draws it for an area of the zone:
+    /// a cone of `length` and `half` degrees either side, cast the way `YAW` from `FEET`
+    /// on level ground, by the committed bundle's recipe (the row's own `fx`); by a body
+    /// the frame does not know, so from between its hands as they rest.
+    fn breath(length: f32, half: f32) -> Vec<Vec<FxVertex>> {
+        let (mut fx, of) = breather(length, half);
+        (0..56)
+            .map(|n| {
+                let mut mesh = FxMesh::default();
+                fx.begin(1.0 / 64.0);
+                // (The zone's area is there for its one pulse; what it left is the moment's.)
+                if n < 2 {
+                    fx.area(9, (FEET, YAW), length, None, true, (of, None), &mut mesh);
+                }
+                fx.draw(EYE, &mut mesh);
+                fx.end();
+                mesh.verts
+            })
+            .collect()
+    }
+
+    /// One frame of `fx` for the body `key` on the pose `points`: what was drawn.
+    fn posed_frame(fx: &mut Effects, key: u32, points: Option<&[Vec3]>) -> Vec<FxVertex> {
+        let mut mesh = FxMesh::default();
+        fx.begin(1.0 / 64.0);
+        fx.draw(EYE, &mut mesh);
+        for k in fx.posing() {
+            assert_eq!(k, key);
+            fx.posed(k, points, EYE, &mut mesh);
+        }
+        fx.end();
+        mesh.verts
+    }
+
+    /// The middle of what was drawn.
+    fn middle(verts: &[FxVertex]) -> Vec3 {
+        verts.iter().map(at).sum::<Vec3>() / verts.len().max(1) as f32
+    }
+
+    /// The breath leaves from between the two hands of the body that breathes it, as its
+    /// pose has them in that frame (a tall body's higher than a boy's), and stays where it
+    /// was let go while the body moves on; its far end is the row's reach from the FEET,
+    /// however far before the body the hands are held.
+    #[test]
+    fn the_breath_leaves_from_between_the_hands_and_reaches_as_the_row() {
+        let way = Vec3::new(YAW.to_radians().cos(), YAW.to_radians().sin(), 0.0);
+        let left = Vec3::new(-way.y, way.x, 0.0);
+        for (ahead, up) in [(12.5_f32, 34.2_f32), (18.8, 43.6), (40.0, 60.0)] {
+            let mid = FEET + way * ahead + Vec3::Z * up;
+            let points = [mid + left * 9.0, mid - left * 9.0];
+            let (mut fx, of) = breather(200.0, 35.0);
+            let mut mesh = FxMesh::default();
+            fx.begin(1.0 / 64.0);
+            fx.area(9, (FEET, YAW), 200.0, None, true, (of, Some(7)), &mut mesh);
+            fx.draw(EYE, &mut mesh);
+            assert!(mesh.verts.is_empty(), "nothing before the body is posed");
+            assert_eq!(fx.posing(), [7]);
+            fx.posed(7, Some(&points), EYE, &mut mesh);
+            fx.end();
+            // Its first frame: everything is at the hands still.
+            let far = |v: &FxVertex| (at(v) - mid).length();
+            let most = mesh.verts.iter().map(far).fold(0.0, f32::max);
+            assert!(
+                !mesh.verts.is_empty() && most < 30.0,
+                "{most} from the hands"
+            );
+            // The body walks on: the breath stays where it was let go.
+            let moved = [points[0] + way * 50.0, points[1] + way * 50.0];
+            let (mut farthest, mut nearest) = (0.0_f32, f32::MAX);
+            for _ in 0..40 {
+                for v in posed_frame(&mut fx, 7, Some(&moved)) {
+                    let along = (at(&v) - FEET).dot(way);
+                    farthest = farthest.max(along);
+                    nearest = nearest.min(along);
+                }
+            }
+            assert!(
+                nearest > ahead - 20.0,
+                "{nearest} behind the hands at {ahead}"
+            );
+            assert!(
+                (180.0..=204.0).contains(&farthest),
+                "hands {ahead} ahead: the front at {farthest}, not the row's 200"
+            );
+        }
+        // A body that is not posed (out of the models' reach): from its hands at rest.
+        let (mut fx, of) = breather(200.0, 35.0);
+        let mut none = FxMesh::default();
+        fx.begin(1.0 / 64.0);
+        fx.area(9, (FEET, YAW), 200.0, None, true, (of, Some(7)), &mut none);
+        fx.posed(7, None, EYE, &mut none);
+        fx.end();
+        let rest = middle(&none.verts) - FEET;
+        assert!((10.0..25.0).contains(&rest.dot(way)) && (35.0..50.0).contains(&rest.z));
+        assert!(rest.dot(left).abs() < 3.0, "between the hands: {rest:?}");
+        // And a body the frame was not told: the same, with nobody to pose.
+        let first = &breath(200.0, 35.0)[0];
+        assert!((middle(first) - FEET - rest).length() < 1e-3);
+    }
+
+    /// The caster sees the breath at once: its own prediction lets it go (`let_go`), and
+    /// the zone's area of it, a round trip later, makes no second one; a cast the zone
+    /// stopped before that takes what was drawn away; and an early one nothing came for
+    /// is forgotten, so the next cast's area is released as any.
+    #[test]
+    fn the_own_breath_is_let_go_once() {
+        let count = |fx: &Effects| fx.moments.iter().map(Vec::len).sum::<usize>();
+        let (mut fx, of) = breather(200.0, 35.0);
+        fx.begin(1.0 / 64.0);
+        fx.let_go(7, of, (FEET, YAW), 200.0, true);
+        fx.end();
+        let made = count(&fx);
+        assert!(made > 0, "the release is in the air on the predicted tick");
+        let alone: Vec<usize> = {
+            let (mut fx, of) = breather(200.0, 35.0);
+            fx.begin(1.0 / 64.0);
+            fx.let_go(7, of, (FEET, YAW), 200.0, true);
+            fx.end();
+            (0..20)
+                .map(|_| posed_frame(&mut fx, 7, None).len())
+                .collect()
+        };
+        // Eight frames later the zone's area comes, for two frames: nothing more is drawn
+        // than without it, and nothing waits any longer.
+        for (n, want) in alone.iter().enumerate() {
+            let mut mesh = FxMesh::default();
+            fx.begin(1.0 / 64.0);
+            if n == 8 || n == 9 {
+                fx.area(9, (FEET, YAW), 200.0, None, true, (of, Some(7)), &mut mesh);
+            }
+            fx.draw(EYE, &mut mesh);
+            fx.posed(7, None, EYE, &mut mesh);
+            fx.end();
+            assert_eq!(mesh.verts.len(), *want, "frame {n}");
+            assert_eq!(count(&fx), made, "frame {n}: no second release");
+            assert_eq!(fx.let_go.is_empty(), n >= 8);
+        }
+        assert!(fx.moments.iter().flatten().all(|m| m.early.is_none()));
+        // Another body's area of the same row is its own.
+        let mut mesh = FxMesh::default();
+        fx.begin(1.0 / 64.0);
+        fx.let_go(7, of, (FEET, YAW), 200.0, true);
+        fx.area(10, (FEET, YAW), 200.0, None, true, (of, Some(8)), &mut mesh);
+        fx.end();
+        assert_eq!(count(&fx), made * 3);
+        assert_eq!(fx.let_go.len(), 1);
+        // The zone stopped the cast: the early release goes, the other body's stays.
+        fx.not_let_go(7, of);
+        assert_eq!(count(&fx), made * 2);
+        assert!(fx.let_go.is_empty());
+        fx.not_let_go(7, of);
+        assert_eq!(count(&fx), made * 2, "nothing of what the zone did show");
+        // An early release no area came for (the area was out of sight) is forgotten.
+        fx.begin(1.0 / 64.0);
+        fx.let_go(7, of, (FEET, YAW), 200.0, true);
+        fx.end();
+        for _ in 0..80 {
+            fx.begin(1.0 / 64.0);
+            fx.end();
+        }
+        assert!(fx.let_go.is_empty() && count(&fx) == 0);
+        fx.begin(1.0 / 64.0);
+        fx.area(11, (FEET, YAW), 200.0, None, true, (of, Some(7)), &mut mesh);
+        fx.end();
+        assert_eq!(count(&fx), made, "the next cast's area is released as any");
+    }
+
+    const FEET: Vec3 = Vec3::new(100.0, 50.0, 8.0);
+    const YAW: f32 = 30.0;
+
+    /// How far a vertex is from where the area lies, level; and how far outside the cone's
+    /// two sides it is (0 inside).
+    fn in_the_cone(v: &FxVertex, half: f32) -> (f32, f32) {
+        let rel = (at(v) - FEET).truncate();
+        let off = (rel.y.atan2(rel.x).to_degrees() - YAW + 540.0).rem_euclid(360.0) - 180.0;
+        let outside = match off.abs() - half {
+            over if over <= 0.0 => 0.0,
+            over if over >= 90.0 => rel.length(),
+            over => rel.length() * over.to_radians().sin(),
+        };
+        (rel.length(), outside)
+    }
+
+    /// The director, 2026-12-27: "real particles and animation, like [a] cone of ice
+    /// particles, going out defined range and disappearing", and no "ground trigonometry".
+    /// The row's recipe draws a cone of particles as wide as the row's cone and as long
+    /// as its length, whatever they are (the recipe scales by the row and repeats none of
+    /// its numbers): nothing lies on the floor at any moment, nothing is red, the front
+    /// is at the cone's end in about 0.3 s, and by 0.75 s nothing is left.
+    #[test]
+    fn frost_breath_is_a_cone_of_particles_and_nothing_on_the_floor() {
+        for (length, half) in [(200.0_f32, 35.0_f32), (120.0, 20.0), (256.0, 55.0)] {
+            let frames = breath(length, half);
+            let (mut farthest, mut most, mut front_at) = (0.0_f32, 0, None);
+            for (n, verts) in frames.iter().enumerate() {
+                most = most.max(verts.len());
+                for tri in verts.chunks(3) {
+                    // No triangle lies flat, and none is at the floor or under it.
+                    let z = [tri[0].pos[2], tri[1].pos[2], tri[2].pos[2]];
+                    let low = z.into_iter().fold(f32::MAX, f32::min);
+                    assert!(low > FEET.z + 1.0, "{length}: a vertex {low} at the floor");
+                    let flat = (z[0] - z[1]).abs() < 1e-3 && (z[1] - z[2]).abs() < 1e-3;
+                    assert!(!flat, "{length}: a flat triangle at {z:?}");
+                }
+                for v in verts {
+                    // The water's inks: more blue than red, and never the harm's orange.
+                    assert!(v.color[2] > v.color[0] && v.color[2] >= v.color[1]);
+                    let (far, outside) = in_the_cone(v, half);
+                    // Inside the cone but for a puff's own size, a share of the length.
+                    assert!(
+                        outside <= length * 0.2,
+                        "{length}/{half}: {outside} outside"
+                    );
+                    assert!(far <= length * 1.02, "{length}: a vertex {far} out");
+                    farthest = farthest.max(far);
+                    if far > length * 0.9 && front_at.is_none() {
+                        front_at = Some(n as f32 / 64.0);
+                    }
+                }
+            }
+            // The farthest reach is the cone's length within a tenth, there in about 0.3 s.
+            assert!(farthest >= length * 0.9, "{length}: reached {farthest}");
+            let front_at = front_at.expect("a front");
+            assert!(
+                (0.15..=0.35).contains(&front_at),
+                "{length}: the front at {front_at} s"
+            );
+            // A frame's vertices at most (LOOK.md 13.14: the recipe's count), many of them
+            // in the air at 0.3 s, thinning after, none left by 0.75 s.
+            assert!(most <= MOST_VERTICES, "{most} vertices in a frame");
+            let at = |secs: f32| frames[(secs * 64.0) as usize].len();
+            assert!(
+                at(0.3) > 1200 && at(0.6) < at(0.3) / 2,
+                "{} {}",
+                at(0.3),
+                at(0.6)
+            );
+            assert!(at(0.8) == 0 && frames[55].is_empty());
+        }
+        // The narrower cone is drawn narrower: what is seen is what hits.
+        let wide = |half: f32| {
+            let frames = breath(200.0, half);
+            frames[19]
+                .iter()
+                .map(|v| in_the_cone(v, 0.0).1)
+                .fold(0.0, f32::max)
+        };
+        assert!(wide(20.0) < wide(35.0) * 0.75);
+    }
+
+    /// The most vertices a frame of the release may have: every particle of its layers
+    /// (3,432 as the recipe stands: LOOK.md 13.14).
+    const MOST_VERTICES: usize = 3600;
+
+    /// Every other area, another row's cone too, is drawn as it was: by its verb's recipe,
+    /// flat on the floor where it lies (a row is taken one at a time: FEEL.md 4).
+    #[test]
+    fn another_row_s_area_lies_on_the_floor_as_before() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let stomp = pack.find("stomp").expect("an area of the test pack");
+        let mut fx = Effects::default();
+        fx.know(Some(&shipped_manifest()), Some(&pack));
+        for of in [Of::Unknown, Of::acting(stomp + 1)] {
+            let mut mesh = FxMesh::default();
+            fx.begin(1.0 / 64.0);
+            fx.area(9, (FEET, YAW), 128.0, None, true, (of, None), &mut mesh);
+            fx.draw(EYE, &mut mesh);
+            fx.end();
+            let on_the_floor = |v: &&FxVertex| (v.pos[2] - FEET.z).abs() < 2.0;
+            let flat = mesh.verts.iter().filter(on_the_floor).count();
+            assert!(flat >= 96 && flat * 2 > mesh.verts.len(), "{flat}");
+        }
+    }
+}

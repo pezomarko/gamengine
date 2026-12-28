@@ -24,6 +24,24 @@
 #          rays (n streaks out from a point, facing the eye: n, r, half, from or length, turn)
 #          tongue (a flame, facing the eye: height, half, dark its darker copy, lean)
 #          ring (n streaks end to end, facing the eye: n, r, half, turn, skip)
+#          particles (n of them, each born at the anchor in its turn and flying its own way
+#            out of it for a life of its own; nothing lies on the floor:
+#            each   "mote" (a diamond facing the eye, r across, length long, turning by spin),
+#                   "shard" (a thin diamond along its way: length, r; tail and head colour;
+#                   never longer than it is far out: it grows out of its anchor),
+#                   "puff" (a soft six-sided round facing the eye: r; middle and rim colour)
+#            arc    "row": its way inside the row's arc about the facing; "round": all round;
+#                   each has a part of the arc of its own, so any n fills it evenly
+#            pitch  [least, most] degrees its way rises over the level
+#            born   how long they are born over, one after another; life  how long each lives
+#                   (seconds, or of the row's times: "0.1 + 0.5 x cast")
+#            again  true: born again every `born`, on other ways (a stream, in a lasting beat)
+#            out    how far along its way; fall  how far sunk under it; r, length, fade:
+#                   terms over the particle's OWN life ("16 -> reach out": at the reach's end
+#                   as it dies)
+#            vary   [far, large, long]: the shares by which each is less than the layer says,
+#                   by its lot (none flies farther than `out`)
+#            seed   what the lots are drawn by (the same seed, the same frame))
 #          a sector or a band may say step = 15 (its segments; 7.5 without); a band sweeps =
 #          "left", tip (degrees it thins to a point over at each end), and "along" in a term
 #          of its z (it runs along the arc, not over time); a glint or a tongue may stand n
@@ -49,7 +67,9 @@
 #          "[C +] A [-> B] [lin|in|out|flare] [over SPAN] [after SPAN] [loop RATE]
 #           [limit LO HI] [flicker] [along]"
 #          A, B: a number, or "[k x] reach|radius|speed|windup|active|sweep|cast [least F]":
-#          the row's own numbers (sweep: the active time, a tenth of a second at least)
+#          the row's own numbers (sweep: the active time, a tenth of a second at least;
+#          reach: a blow's, and an area's where it lies: a cone's length, a disc's radius,
+#          as `arc = "row"` there is the cone's own angle about the way it was cast)
 #          SPAN: seconds, or one of the row's times; without `over`, the beat's own time
 
 # --- The inks of before the identity (docs/FEEL.md 5), as a vertex takes them. A kit's
@@ -236,3 +256,54 @@ like = "base"
 [[fx]]
 key = "verb/guard"
 like = "base"
+
+# --- The identity's inks (docs/abilities/identity.toml, FEEL.md 5), in sRGB: those a recipe
+# --- names so far.
+
+[[ink]]
+key = "water"
+main = [70, 145, 250]
+core = [215, 240, 255]
+edge = [20, 50, 140]
+
+# --- Frost Breath (2026-12-27, the first skill the director took one by one: "real particles
+# --- and animation", "proper vfx instead of ground trigonometry"). Nothing on the floor at
+# --- any beat. While it is wound up, frost is drawn in between the two hands on the staff
+# --- (`hands`: whichever body holds it) under a cold glint. Let go, a cone of ice leaves
+# --- from between the hands as wide as the row's cone and as far as its length, counted
+# --- from the feet as the zone counts it: shards at the front, there in 0.3 s; crystals
+# --- turning among them, some
+# --- sinking; a pale mist behind; all of it thinning, gone by 0.7 s. A burst of frost on
+# --- each body struck. It scales by the row (`reach`, `arc = "row"`) and repeats none of
+# --- its numbers.
+
+[[fx]]
+key = "chill_wave"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "hands", n = 28, each = "mote", arc = "round", pitch = [-70, 70], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "32 -> 0 in", r = "2.2 -> 1", length = "5 -> 1.6", spin = 1.5, ink = ["water.C", "water"], alpha = [1, 0.7], fade = "0 -> 1 out", seed = 11 },
+  { shape = "glint", at = "hands", r = "2 -> 11 out", ink = "water.C", alpha = 0.9 },
+]
+
+[fx.release]
+lasts = 0.75
+layers = [
+  { shape = "particles", at = "hands", n = 36, each = "puff", arc = "row", pitch = [0, 8], born = 0.25, life = 0.5, out = "0 -> 0.8 x reach out", r = "0.04 x reach -> 0.17 x reach out limit 0 34", spin = 0.2, ink = ["water", "water"], alpha = [0.14, 0], fade = "1 -> 0 in", vary = [0.45, 0.35, 0.2], seed = 7 },
+  { shape = "particles", at = "hands", n = 60, each = "puff", arc = "row", pitch = [0, 8], born = 0.25, life = 0.5, out = "0 -> 0.8 x reach out", r = "0.03 x reach -> 0.15 x reach out limit 0 30", spin = 0.2, ink = ["water.C", "water.C"], alpha = [0.2, 0], fade = "1 -> 0 in", vary = [0.45, 0.35, 0.2], seed = 1 },
+  { shape = "particles", at = "hands", n = 18, each = "puff", arc = "row", pitch = [0, 5], born = 0.08, life = 0.28, out = "0 -> 0.5 x reach out", r = "0.02 x reach -> 0.09 x reach out limit 0 20", ink = ["water.C", "water.C"], alpha = [0.5, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0], seed = 8 },
+  { shape = "particles", at = "hands", n = 96, each = "shard", arc = "row", pitch = [-4, 8], born = 0.14, life = 0.42, out = "0 -> reach out over 0.3", length = "34 -> 12", r = 1.4, fall = "0 -> 8 in", ink = ["water", "water.C"], alpha = [0, 0.95], fade = "1 -> 0 over 0.12 after 0.3", vary = [0.45, 0.5, 0], seed = 2 },
+  { shape = "particles", at = "hands", n = 24, each = "shard", arc = "row", pitch = [-3, 6], born = 0.06, life = 0.4, out = "0 -> reach out over 0.28", length = "56 -> 20", r = 2.4, fall = "0 -> 5 in", ink = ["water", "water.C"], alpha = [0, 1], fade = "1 -> 0 over 0.1 after 0.3", vary = [0.2, 0.3, 0], seed = 6 },
+  { shape = "particles", at = "hands", n = 40, each = "mote", arc = "row", pitch = [-4, 12], born = 0.18, life = 0.55, out = "0 -> 0.95 x reach out", r = 1.6, length = 4, spin = 2, fall = "0 -> 12 in", ink = ["water.C", "water"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.55, 0.5, 0.3], seed = 3 },
+  { shape = "particles", at = "hands", n = 14, each = "mote", arc = "row", pitch = [2, 12], born = 0.05, life = 0.68, out = "0 -> 0.7 x reach out", r = "2 -> 0.6", length = "5 -> 1.5", spin = 1.2, fall = "0 -> 34 in", ink = ["water.C", "water"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.5, 0.3, 0], seed = 9 },
+  { shape = "glint", at = "hands", r = "4 + 18 -> 0", ink = "water.C", fade = "1 -> 0 over 0.25" },
+]
+
+[fx.hit]
+lasts = 0.45
+layers = [
+  { shape = "particles", at = "hit", n = 6, each = "puff", arc = "round", pitch = [-20, 60], life = 0.45, out = "2 -> 16 out", r = "6 -> 18 out", ink = ["water.C", "water"], alpha = [0.35, 0], fade = "1 -> 0", seed = 4 },
+  { shape = "particles", at = "hit", n = 14, each = "shard", arc = "round", pitch = [-20, 70], life = 0.36, out = "3 -> 40 out", length = "14 -> 5", r = 1.6, fall = "0 -> 10 in", ink = ["water", "water.C"], alpha = [0, 0.95], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 5 },
+  { shape = "glint", at = "hit", r = "4 + 14 -> 0", ink = "water.C", fade = "1 -> 0" },
+]

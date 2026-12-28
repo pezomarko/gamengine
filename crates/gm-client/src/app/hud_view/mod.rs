@@ -257,6 +257,7 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     }
     if let Some(target) = &facts.target {
         hud_target(ui, target, &layout, still.target);
+        layout.target = still.target;
     }
     if let Some(tracker) = &facts.tracker {
         // Under a window's edge it would show half of a line: it steps back while one lies

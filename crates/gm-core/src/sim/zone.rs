@@ -28,8 +28,8 @@ use crate::tick::{Tick, TickRate, ms_ticks};
 use crate::trace::{CollisionWorld, Contents, Hull};
 use crate::vocab::{
     ApplyStatus, ArchetypeFrame, AreaEffect, Bypass, DamagePacket, DamageType, EntityId, Falloff,
-    Guard, Interrupt, MeleeArc, Origin, Projectile as ProjectileDef, Riposte, Shape, StackRule,
-    Status, StatusTarget, Trigger, Verb,
+    Guard, Interrupt, MeleeArc, Mode, Origin, Projectile as ProjectileDef, Riposte, Shape,
+    StackRule, Status, StatusTarget, Trigger, Verb,
 };
 
 /// A bolt this fast is a bullet (MODES.md 3.6): it leaves a mark where it meets the world.
@@ -225,6 +225,17 @@ fn gated<'a>(
 }
 
 impl Player {
+    /// The way a cone from this body opens (MODES.md 5.3): where the body faces, level. In
+    /// the Classic style the frame's pitch is a camera's or a click's, and a mind's is the
+    /// line from its eyes to its target's middle: a cone from the feet along either dips
+    /// into the floor, and misses who stands nearest. Who aims by the sight himself, in the
+    /// other two styles, has his cone go along it.
+    pub fn area_dir(&self) -> Vec3 {
+        let by_sight = self.driver == Driver::Client && self.sheet.kit.mode != Mode::Rpg;
+        let pitch = if by_sight { self.mover.pitch } else { 0.0 };
+        crate::sim::view_dir(self.mover.yaw, pitch)
+    }
+
     pub fn frame(&self) -> ArchetypeFrame {
         self.sheet.build.frame
     }
@@ -483,11 +494,7 @@ pub struct Area {
 impl Area {
     /// Largest extent, for the wire and for drawing.
     pub fn radius(&self) -> f32 {
-        match self.def.shape {
-            Shape::Sphere { radius } | Shape::Cylinder { radius, .. } => radius,
-            Shape::Cone { length, .. } => length,
-            Shape::Box { half_extents } => half_extents.iter().cloned().fold(0.0, f32::max),
-        }
+        self.def.shape.extent()
     }
 }
 
@@ -2364,10 +2371,7 @@ impl Zone {
                 },
                 Trigger::Area(ae) => {
                     let (origin, dir) = match self.players.get(&owner) {
-                        Some(p) => (
-                            resolve_origin(p, ae.origin, Some(impact)),
-                            p.mover.view_dir(),
-                        ),
+                        Some(p) => (resolve_origin(p, ae.origin, Some(impact)), p.area_dir()),
                         None => (impact, Vec3::X),
                     };
                     self.spawn_area(owner, 0, ae.clone(), stats, origin, dir);
@@ -2419,7 +2423,7 @@ impl Zone {
             }
             (other, None) => resolve_origin(p, other, None),
         };
-        let dir = p.mover.view_dir();
+        let dir = p.area_dir();
         self.spawn_area(owner, ability, ae, stats, origin, dir);
     }
 

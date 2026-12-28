@@ -124,6 +124,8 @@ every target after its damage, with `target: Allies` on those of them on the cas
 `target: Actor` lands on the caster once per pulse. The caster is
 a target like anyone else (a fireball at your feet burns you) unless `exclude_actor` is set,
 which content uses for shockwaves that originate at the caster's own feet. Areas ignore guards.
+A cone opens the way the actor faces: level in the Classic style and for a mind, along the sight
+in the other two (since 2026-12-27, MODES.md 5.3). A body is in it when its edge is, not its middle.
 The area is sent to clients as an entity (its origin and largest extent) for drawing only.
 
 ### 5.4 ApplyStatus
@@ -193,9 +195,20 @@ Ability {
   id, name, cost, cooldown,
   steps: [ { at: ticks, verb } ],   // relative to activation
   move_scale: 0..1,                  // movement multiplier while the script runs
-  interrupt: Never | OnDamage | OnStagger
+  interrupt: Never | OnDamage | OnStagger,
+  recovery: ticks                    // the script goes on so long after its last verb
 }
 ```
+
+**`recovery`** (2026-12-28, `recovery_ms` in a row; 0 where a row says none). A script ended
+with its last verb: a cone was let go and the body was free in the same tick, so a pose held
+"while the breath is out" could not be said. With a recovery the script lasts so much longer
+(`build::script_duration`): the body stays in its stance, turned to its target, at the row's
+`move_scale`, and begins nothing else. It is time after the commitment (`script_commit` is
+unchanged), so it ends as a blow's recovery does: a stagger ends it, and an ability that cuts
+recoveries (a dash, MODES.md 4.4) cuts it. `build::script_release` is the tick everything has
+left the body by (the last verb's own end); what a client shows of a cast (its gathering, its
+charge's sound) runs to that tick and not to the script's end. Frost Breath holds 500 ms.
 
 Examples (values illustrative, tuning happens in playtests):
 
@@ -240,7 +253,7 @@ vocabulary, each chosen with the character's build (`Build.mode`), never switche
 |---|---|---|---|
 | Gun | the eye ray, kicked by the firearm's pattern and rolled in its cone (MODES.md 3.3, 3.4) | full, crouch, jump; a walk | `Firearm` on a primary or secondary (magazine, reload, cycle, fire mode, recoil, cone, headshot, scope); the head band (MODES.md 3.5) |
 | Action | the camera ray resolved to a world point and re-aimed from the eyes, plus the magnet of a melee arc (`assist_deg`) | full; a dash that is untouchable (`iframes`) and cuts a recovery (`cancel_recovery`) | `Chain` on an ability (the next stage within a window); the statuses `Knockdown` and `Launched` under diminishing returns (MODES.md 4.5) |
-| RPG | the zone's, at the frame's `target`, when it is within the ability's `range` and in sight; else as the action mode without the magnet | full about the camera, or a walk the client makes of a click | `range` on every ability (a melee arc's reach, an aimed area's, a bolt's as content names it) |
+| RPG | the zone's, at the frame's `target`, when it is within the ability's `range` and in sight; else as the action mode without the magnet | full about the camera, or a walk the client makes of a click | `range` on every ability (a melee arc's reach, an aimed area's, a cone's length, a bolt's as content names it) |
 
 The tactical viewport was removed on 2026-10-06 (COMPANIONS.md 6); the command stance
 (section 15) keeps its key in every mode.
@@ -263,6 +276,7 @@ that scales with level (there are no levels). No ability-specific server code.
 | `Blink.distance` | 0–384 u |
 | `Ability.steps[].at` | 0–10 s |
 | `Ability.move_scale`, `Block.mitigation` | 0–1 |
+| `Ability.recovery` | 0–2 s |
 | `ApplyStatus.duration`, `max_stacks`, `Parry.window` | ≥ 1 |
 | `MeleeArc.assist_deg` | 0–90° |
 | `Ability.range` | 0–4096 u |
