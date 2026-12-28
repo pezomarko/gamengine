@@ -2452,7 +2452,7 @@ mod tests {
         says(&[("length", "")], "no `length`, which this shape needs");
         says(
             &[("each", "star")],
-            "each `star` is not `mote`, `shard` or `puff`",
+            "each `star` is not `mote`, `shard`, `puff`, `spike` or `bolt`",
         );
         says(
             &[("pitch", "9 | -6")],

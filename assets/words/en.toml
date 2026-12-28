@@ -754,7 +754,7 @@ line = "Lightning leaps from your hands at everyone in front of you and interrup
 
 [ability.stomp]
 name = "Earth Pulse"
-line = "A pulse of rock runs out through the ground around you. Everything near is hurt and slowed."
+line = "A pulse of rock runs out around you. Everything near is hurt and slowed."
 
 [ability.gust]
 name = "Gust"

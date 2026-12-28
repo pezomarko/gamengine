@@ -1035,13 +1035,13 @@ fn stomp_pulses_once_damages_and_slows_everyone_in_range() {
         &mut zone,
         &world,
         &[(a, input(0.0, 0.0, 0)), (b, idle), (c, idle)],
-        20,
+        28,
     );
     let pb = zone.player(b).unwrap();
-    // 4 ground x 0.8 (INT 5), Ground into Water is 1x, ward 0.02 * 5 = 0.10:
-    // 4 * 0.8 * 1 * 0.9 = 2.88; the Brute's Ground affinity x1.25 and the melee
-    // group's x0.75 on a spell (BODIES.md 7.3): 2.7 -> 3.
-    assert_eq!(pb.max_health() - pb.health, 3);
+    // 10 ground x 0.8 (INT 5), Ground into Water is 1x, ward 0.02 * 5 = 0.10:
+    // 10 * 0.8 * 1 * 0.9 = 7.2; the Brute's Ground affinity x1.25 and the melee
+    // group's x0.75 on a spell (BODIES.md 7.3): 6.75 -> 7.
+    assert_eq!(pb.max_health() - pb.health, 7);
     assert!(pb.mover.statuses.has(Status::Slow));
     assert!(
         (pb.mover.statuses.speed_scale() - 0.7).abs() < 1e-6,
@@ -2335,7 +2335,7 @@ fn gear_is_taken_when_a_blow_is_made_and_a_fight_is_damage() {
             &[(a, input(0.0, 0.0, buttons::SECONDARY)), (b, idle)],
             0,
         );
-        run(&mut zone, &world, &[(a, input(0.0, 0.0, 0)), (b, idle)], 20);
+        run(&mut zone, &world, &[(a, input(0.0, 0.0, 0)), (b, idle)], 28);
         let pb = zone.player(b).unwrap();
         pb.max_health() - pb.health
     };
@@ -2343,14 +2343,14 @@ fn gear_is_taken_when_a_blow_is_made_and_a_fight_is_damage() {
     let (mut hammer, mut robe) = (Gear::NONE, Gear::NONE);
     hammer.dealt[stone] = 250;
     robe.taken[stone] = 250;
-    // 2.88 x 0.9375 unrounded (the stomp test above): the Brute's Ground affinity x1.25
-    // and the melee group's x0.75 on a spell (BODIES.md 7.3): 2.7.
-    assert_eq!(stomp(Gear::NONE, Gear::NONE), 3);
-    assert_eq!(stomp(hammer, Gear::NONE), 3, "2.7 x 1.227 = 3.3");
-    assert_eq!(stomp(Gear::NONE, robe), 2, "2.7 / 1.227 = 2.2");
+    // 7.2 x 0.9375 unrounded (the stomp test above): the Brute's Ground affinity x1.25
+    // and the melee group's x0.75 on a spell (BODIES.md 7.3): 6.75.
+    assert_eq!(stomp(Gear::NONE, Gear::NONE), 7);
+    assert_eq!(stomp(hammer, Gear::NONE), 8, "6.75 x 1.227 = 8.3");
+    assert_eq!(stomp(Gear::NONE, robe), 6, "6.75 / 1.227 = 5.5");
     assert_eq!(
         stomp(sword, Gear::NONE),
-        3,
+        7,
         "a sword's edge is not a stomp's"
     );
 
