@@ -990,6 +990,8 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
     f.style = Style::Rpg;
     assert_eq!(says(&f, How::Side), "Then click where your side stands.");
     assert_eq!(says(&f, How::Aimed), "Then click an enemy.");
+    // (What goes off all round him waits for no click, whoever is picked.)
+    assert_eq!(says(&f, How::Round), "It works all round you.");
     f.platform = Platform::Touch;
     assert_eq!(says(&f, How::Side), "Then tap where your side stands.");
 }

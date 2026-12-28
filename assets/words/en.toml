@@ -750,11 +750,11 @@ line = "Thorns erupt around you and root enemies for a moment."
 
 [ability.static]
 name = "Static Shock"
-line = "A crackle of lightning in front of you."
+line = "Lightning leaps from your hands at everyone in front of you and interrupts them."
 
 [ability.stomp]
-name = "Stomp"
-line = "Shake the ground around you. Everything near is hurt and slowed."
+name = "Earth Pulse"
+line = "A pulse of rock runs out around you. Everything near is hurt and slowed."
 
 [ability.gust]
 name = "Gust"

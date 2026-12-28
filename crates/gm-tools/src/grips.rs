@@ -1156,8 +1156,11 @@ mod tests {
     /// and counted on the players' twelve bodies before those looks) met them: the Warden with
     /// a staff, two frames of it in his trunk (21 cm at the deepest), with the row's recovery
     /// or without. Not mended: nobody of his build breathes frost. Five the same day: Flame
-    /// Burst plays the same clip, so it is the same two frames of the same body.
-    const ATTACKS_LEFT: usize = 5;
+    /// Burst plays the same clip, so it is the same two frames of the same body. Nine the same
+    /// day, for the same two frames again: the staff's four other second moves play that clip
+    /// too. No fault is new, and no Warden holds a staff (his own Stomp is his maul's, by the
+    /// hold of the row): one mending of `staff_breath` on his frame would take six away.
+    const ATTACKS_LEFT: usize = 9;
 
     /// LOOK.md 6.7: on every body of the bundle that has arms, whatever it puts away, standing,
     /// running, on its way to the ground, there and up again.

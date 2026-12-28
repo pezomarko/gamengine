@@ -632,6 +632,8 @@ fn reach(f: &Facts, how: How) -> W {
     let finger = f.platform == Platform::Touch;
     let classic = f.style == Style::Rpg;
     match (how, f.target) {
+        // (All round him: it waits for nobody and no click.)
+        (How::Round, _) => W::TeachHintRound,
         // Nobody is picked: the key waits for a click that says where.
         (how, None) if classic => to_click(how, finger),
         // Somebody is: it goes to him.
@@ -646,7 +648,6 @@ fn reach(f: &Facts, how: How) -> W {
         (How::Aimed | How::Place, _) => W::TeachHintAimed,
         (How::Friend, _) => W::TeachHintFriend,
         (How::Side, _) => W::TeachHintSide,
-        (How::Round, _) => W::TeachHintRound,
         (How::Own, _) => W::TeachHintOwn,
         (How::Alone, _) => W::TeachHintAlone,
     }

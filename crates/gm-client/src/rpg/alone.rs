@@ -18,6 +18,13 @@ fn carries(ab: &Ability) -> bool {
     )
 }
 
+/// It goes off all round the body, so where the body stands and at once: it aims at nobody and
+/// has no reach to walk to. (A blade's whole turn has its reach, and is walked up with to
+/// somebody `picked`.)
+fn round(ab: &Ability, picked: bool) -> bool {
+    How::of(ab) == How::Round && !carries(ab) && !(picked && ab.range > 0.0)
+}
+
 impl Hands {
     fn wish(&self) -> Vec3 {
         let (ahead, right) = yaw_vectors(self.camera);
@@ -50,9 +57,11 @@ impl Field<'_> {
 
 impl Rpg {
     pub fn key(&mut self, act: Act) {
+        self.pressed = Some(act);
         if self.keys_alone {
-            self.pressed = Some(act);
-        } else if self.target.is_some() {
+            return;
+        }
+        if self.target.is_some() {
             self.ask(act);
         } else {
             self.wait_for_click(act);
@@ -79,11 +88,19 @@ impl Rpg {
             return;
         };
         let ab = &f.sheet.kit.abilities[slot as usize];
+        let here = round(ab, self.target.is_some());
+        if !self.keys_alone {
+            self.when_free = here.then_some(act);
+            if here {
+                (self.act, self.cast) = (None, None);
+            }
+            return;
+        }
         let picked = self
             .target
             .and_then(|t| f.bodies.iter().find(|b| b.id == t));
         let free = match How::of(ab).click() {
-            _ if carries(ab) && hands.walks() => true,
+            _ if here || (carries(ab) && hands.walks()) => true,
             Click::Friend => picked.is_none_or(|b| b.enemy),
             _ if self.target.is_some() => false,
             Click::Enemy => {
