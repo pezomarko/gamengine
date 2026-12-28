@@ -454,6 +454,7 @@ fn check_all(
         }
     };
     holes(view, &mut r);
+    gate_rows(&view.places, &mut r);
     gate_bars(&world, &mut r);
     match reach_with(
         view,
@@ -504,6 +505,9 @@ fn check_all(
 /// over the ground there.
 pub fn gate_bars(world: &LandWorld, r: &mut Report) {
     let gates = world.gates();
+    for fault in strange_insides(gates, world.zones()) {
+        r.fault(fault);
+    }
     for g in gates {
         let (lo, hi) = (g.bar.mins, g.bar.maxs);
         let along = if hi.x - lo.x >= hi.y - lo.y { 0 } else { 1 };
@@ -525,6 +529,56 @@ pub fn gate_bars(world: &LandWorld, r: &mut Report) {
             )),
             None => r.say(format!("gates: the bar of the gate {} is clear of the land", g.key)),
         }
+    }
+}
+
+/// A gate whose `inside` is written and names no zone of the land keeps nobody in, and
+/// nothing said so (review RV16, 3). One with no `inside` takes the zone its bar's middle
+/// stands in (docs/WORLD.md 16); where that is no zone it has none, and is a bar alone.
+fn strange_insides(gates: &[gm_land::gate::Gate], zones: &[Zone]) -> Vec<String> {
+    gates
+        .iter()
+        .filter(|g| !g.inside.is_empty() && !zones.iter().any(|z| z.key == g.inside))
+        .map(|g| {
+            format!(
+                "gates: the gate {} names the inside {:?}, which is no zone of the land",
+                g.key, g.inside
+            )
+        })
+        .collect()
+}
+
+/// Every `gm_gate` row of the land's places is a gate (review RV16, 3): the zone leaves a row
+/// without a key, an origin or a size of some depth on every axis out without a word
+/// (`gm_land::gate::gates_in`), and takes the first `MAX_GATES`; a row written wrong would
+/// shut nobody in and no check would say so.
+pub fn gate_rows(places: &[Entity], r: &mut Report) {
+    let rows: Vec<&Entity> = places
+        .iter()
+        .filter(|e| e.classname() == "gm_gate")
+        .collect();
+    for (k, e) in rows.iter().enumerate() {
+        let key = e.get("key").unwrap_or("");
+        let why = if key.is_empty() {
+            "it has no key"
+        } else if e.origin().is_none() {
+            "it has no origin"
+        } else if !e.vec3("size").is_some_and(|s| s.min_element() > 0.0) {
+            "its size has no depth on every axis"
+        } else {
+            continue;
+        };
+        r.fault(format!(
+            "gates: the gm_gate row {} ({key:?}) is no gate: {why}",
+            k + 1
+        ));
+    }
+    if rows.len() > gm_land::gate::MAX_GATES {
+        r.fault(format!(
+            "gates: {} gm_gate rows, and a land takes the first {}",
+            rows.len(),
+            gm_land::gate::MAX_GATES
+        ));
     }
 }
 
@@ -1501,17 +1555,44 @@ pub fn valley_shut(
         floor = valley_shut_with(view, world, v, FLOOR, &seeds)?;
     }
     let climb = valley_shut_with(view, world, v, AIR_CLIMB_NZ, &[])?;
+    // What the flood's "0 beyond" is worth (review RV16, 3). With no gate's row the flood
+    // bars the piers' boxes in the gates' place: the land itself shuts nobody in, and the
+    // line says so. Rows that are there and do not make the valley's two gates are a fault.
+    let rows = view
+        .places
+        .iter()
+        .filter(|e| e.classname() == "gm_gate")
+        .count();
+    let of_valley = world
+        .gates()
+        .iter()
+        .filter(|g| g.inside == "monastery_valley")
+        .count();
+    if rows == 0 {
+        r.say(
+            "the valley shut: NOT SHUT BY GATES: the land has no gm_gate row, and the flood \
+             bars the box of each gateway's piers in their place (the switch-over's rows, \
+             docs/world/switch-over/NOTES.md); until they are there a stack keeps nobody in"
+                .to_string(),
+        );
+    }
+    for fault in shut_faults(rows, of_valley, &floor) {
+        r.fault(fault);
+    }
     for (s, what) in [
         (&floor, "on gm-core's floors"),
         (&climb, "with the air's climb"),
     ] {
         r.say(format!(
             "the valley shut ({what}): from {} of its spawns, {} gateways barred, {} cells of \
-             {SHUT_CELL} u reached, {} of them within {SHUT_BY_LINE_M} m past its line, {} \
+             {SHUT_CELL} u reached ({} of the {} inside its line where a body stands), {} of \
+             them within {SHUT_BY_LINE_M} m past its line, {} \
              beyond it, in {} places of 64 m{}",
             s.seeds,
             s.bars,
             s.reached,
+            s.reached_inside,
+            s.standing,
             s.by_line,
             s.out,
             s.places.len(),
@@ -1582,6 +1663,37 @@ pub fn valley_shut(
         ));
     }
     Ok(())
+}
+
+/// What makes the shut valley's "0 beyond" worth nothing (review RV16, 3): gates' rows that
+/// are there and do not make the valley's two gates (`rows` of the land, `of_valley` of them
+/// gates whose inside is the valley; with no row the piers' boxes stand in and the check
+/// says so); no spawn to start from; a flood that reached under half of the cells inside the
+/// valley's line where a body stands: its spawns are shut in a pocket (on the first build it
+/// reaches 6,000,694 of 6,085,130).
+fn shut_faults(rows: usize, of_valley: usize, floor: &Shut) -> Vec<String> {
+    let mut faults = Vec::new();
+    if rows > 0 && of_valley < 2 {
+        faults.push(format!(
+            "the valley shut: the land has {rows} gm_gate rows and {of_valley} of them are \
+             gates whose inside is monastery_valley: its two gateways need one each"
+        ));
+    }
+    if floor.seeds == 0 {
+        faults.push(
+            "the valley shut: no spawn of the land lies in the valley where a body stands: \
+             the flood starts nowhere and proves nothing"
+                .to_string(),
+        );
+    } else if floor.reached_inside * 2 < floor.standing {
+        faults.push(format!(
+            "the valley shut: the flood reached {} of the {} cells inside the valley's line \
+             where a body stands, under half: its spawns are shut in a pocket, and it proves \
+             nothing of the rest",
+            floor.reached_inside, floor.standing
+        ));
+    }
+    faults
 }
 
 /// How often the shut valley's flood goes on from where a body slid on to a floor it had
@@ -1668,6 +1780,9 @@ pub struct Shut {
     /// Where a slide off reached ground ends on no floor (a cell's x and y): a low place
     /// between faces.
     pub lows: Vec<(f32, f32)>,
+    /// The cells inside the valley's line where a body stands, and those of them reached.
+    pub standing: usize,
+    pub reached_inside: usize,
     /// The flood's cells: the first's x and y, the count across, and which were reached.
     grid: (f32, f32, usize),
     seen: Vec<bool>,
@@ -1709,7 +1824,9 @@ pub fn valley_shut_with(
         .iter()
         .position(|z| z.key == "monastery_valley")
     else {
-        return Ok(Shut::default());
+        return Err(anyhow!(
+            "the valley shut: the land has no zone monastery_valley"
+        ));
     };
     let zone = &view.manifest.zones[k];
     let mut bars: Vec<[f32; 4]> = world
@@ -1935,6 +2052,10 @@ pub fn valley_shut_with(
         out: out.len(),
         places,
         lows: lows.into_iter().map(at).collect(),
+        standing: (0..nx * ny)
+            .filter(|&k| stand[k].is_finite() && inside(k))
+            .count(),
+        reached_inside: (0..nx * ny).filter(|&k| seen[k] && inside(k)).count(),
         grid: (x0, y0, nx),
         seen,
     })
@@ -3167,5 +3288,138 @@ mod low_tests {
             Low::Held(p) => panic!("held at {p}"),
             Low::Out => panic!("at rest on the face"),
         }
+    }
+}
+
+#[cfg(test)]
+mod shut_tests {
+    use super::*;
+
+    fn flood(seeds: usize, reached_inside: usize, standing: usize) -> Shut {
+        Shut {
+            seeds,
+            reached_inside,
+            standing,
+            ..Shut::default()
+        }
+    }
+
+    /// Review RV16, 3: what stood for "the valley is shut" was green with gates' rows that
+    /// are no gates, with no spawn, and with a flood shut in a pocket. Each is a fault; a
+    /// land with no row at all, the valley's two gates, and today's flood are none.
+    #[test]
+    fn an_empty_proof_of_the_shut_valley_is_a_fault() {
+        let whole = flood(140, 6_000_694, 6_085_130);
+        assert!(
+            shut_faults(0, 0, &whole).is_empty(),
+            "no row: the piers stand in"
+        );
+        assert!(
+            shut_faults(2, 2, &whole).is_empty(),
+            "the valley's two gates"
+        );
+        assert!(
+            shut_faults(3, 2, &whole).is_empty(),
+            "and a gate of another zone's"
+        );
+        for (rows, of_valley) in [(1, 1), (2, 1), (2, 0)] {
+            let faults = shut_faults(rows, of_valley, &whole);
+            assert_eq!(
+                faults.len(),
+                1,
+                "{rows} rows, {of_valley} of the valley: {faults:?}"
+            );
+            assert!(faults[0].contains("two gateways"), "{faults:?}");
+        }
+        let none = shut_faults(2, 2, &flood(0, 0, 6_085_130));
+        assert!(none.len() == 1 && none[0].contains("no spawn"), "{none:?}");
+        let pocket = shut_faults(2, 2, &flood(3, 40_000, 6_085_130));
+        assert!(
+            pocket.len() == 1 && pocket[0].contains("pocket"),
+            "{pocket:?}"
+        );
+        assert!(
+            shut_faults(2, 2, &flood(3, 3_042_565, 6_085_130)).is_empty(),
+            "half"
+        );
+    }
+
+    /// A gate whose `inside` names no zone of the land (a misspelling) is a fault; one that
+    /// names a zone, and one with no `inside` at all (a bar alone), are none.
+    #[test]
+    fn a_gate_that_names_no_zone_of_the_land_is_a_fault() {
+        let gate = |key: &str, inside: &str| gm_land::gate::Gate {
+            key: key.into(),
+            bar: gm_core::collide::Aabb::new(Vec3::ZERO, Vec3::ONE),
+            needs: String::new(),
+            inside: inside.into(),
+        };
+        let zones = [Zone {
+            key: "monastery_valley".into(),
+            outline: Vec::new(),
+            air: Vec::new(),
+        }];
+        let gates = [
+            gate("narrows", "monastery_valley"),
+            gate("pass", "monastery_vally"),
+            gate("door", ""),
+        ];
+        let faults = strange_insides(&gates, &zones);
+        assert_eq!(faults.len(), 1, "{faults:?}");
+        assert!(
+            faults[0].contains("gate pass") && faults[0].contains("monastery_vally"),
+            "{faults:?}"
+        );
+    }
+
+    /// A `gm_gate` row the zone would leave out without a word is a fault of the check, and
+    /// so is a seventeenth; a row that is a gate is none.
+    #[test]
+    fn a_gate_s_row_that_is_no_gate_is_a_fault() {
+        let row = |fields: &str| format!("{{\n\"classname\" \"gm_gate\"\n{fields}}}\n");
+        let good = row(
+            "\"key\" \"narrows\"\n\"inside\" \"monastery_valley\"\n\"origin\" \"0 0 72\"\n\"size\" \"16 256 144\"\n",
+        );
+        let text = [
+            good.clone(),
+            row(
+                "\"inside\" \"monastery_valley\"\n\"origin\" \"0 0 72\"\n\"size\" \"16 256 144\"\n",
+            ),
+            row("\"key\" \"pass\"\n\"size\" \"16 256 144\"\n"),
+            row("\"key\" \"pass\"\n\"origin\" \"0 0 72\"\n\"size\" \"16 0 144\"\n"),
+        ]
+        .concat();
+        let places = gm_bsp::entity::parse_entities(&text).unwrap();
+        let mut r = Report::default();
+        gate_rows(&places, &mut r);
+        assert_eq!(r.faults.len(), 3, "{:?}", r.faults);
+        assert!(
+            r.faults[0].contains("row 2") && r.faults[0].contains("no key"),
+            "{:?}",
+            r.faults
+        );
+        assert!(
+            r.faults[1].contains("row 3") && r.faults[1].contains("no origin"),
+            "{:?}",
+            r.faults
+        );
+        assert!(
+            r.faults[2].contains("row 4") && r.faults[2].contains("no depth"),
+            "{:?}",
+            r.faults
+        );
+        assert_eq!(
+            gm_land::gate::gates_in(&places).len(),
+            1,
+            "the zone takes the one"
+        );
+        let many = gm_bsp::entity::parse_entities(&good.repeat(17)).unwrap();
+        let mut r = Report::default();
+        gate_rows(&many, &mut r);
+        assert!(
+            r.faults.len() == 1 && r.faults[0].contains("17 gm_gate rows"),
+            "{:?}",
+            r.faults
+        );
     }
 }

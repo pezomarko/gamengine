@@ -369,7 +369,7 @@ fi
 hub_run() {
   : "${GM_TEST_DATABASE_URL:?--hub needs GM_TEST_DATABASE_URL (a Postgres this run wipes)}"
   local count=48 cache_mb=16 hp; draw_ports hp 6
-  [[ "${SKIP_BUILD:-}" == 1 ]] || cargo build --release -p gm-hub -p gm-tools --locked -q
+  [[ "${SKIP_BUILD:-}" == 1 ]] || cargo build --release -p gm-hub -p gm-ingest -p gm-tools --locked -q
   local avatars="target/avatars/$count"
   if [[ ! -f "$avatars/.stamp" || target/release/gm-tools -nt "$avatars/.stamp" ]]; then
     rm -rf "$avatars"; mkdir -p "$avatars"
@@ -394,6 +394,11 @@ hub_run() {
       ln -sfn first target/land/town
     fi
     town_world=(--land target/land/town); bot_world=(--land target/land/town)
+    # The site carries the land the zone runs on, under its name: a browser asks the site
+    # for the zone's map by name and then for the land of that name (WORLD.md 8).
+    # build-web.sh copies the country alone; the gate's site takes the first build as `town`
+    # here. (At the switch-over the site that is deployed must carry it: board card TB-84.)
+    ln -sfn "$ROOT/target/land/first" target/web/assets/lands/town
   fi
   target/release/gm-server "${town_world[@]}" --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
     "${link[@]}" --zone-id town --zone-secret "$tmp" --max-players $((count + 8)) --hz 20 --report-secs 5 \
@@ -434,15 +439,27 @@ hub_run() {
   # Second visit, same browser profile: most models come from the cache; then to the arena.
   timeout 180 node scripts/web-run.mjs --profile "$tmp/profile" --url "$base&seconds=24&travel-to=arena&travel-after=12" --seconds 24 --cache gm-models-v1 \
     ${CHROME:+--chrome "$CHROME"} "${soft[@]}" > "$tmp/browser-travel.log" 2>&1 || true
+  # LAND=1: on a land the Arena is entered at its gate in the City and from nowhere else
+  # (WORLD.md 16): the second visit, among the avatars at the Gateway, travels nowhere. A
+  # third, the character set down before the gate while it is away (the journey's part 48's
+  # spot), is the one that travels; the Arena's two verdicts below are read from it.
+  local arrived="$tmp/browser-travel.log"
+  if [[ "${LAND:-0}" == 1 ]]; then
+    arrived="$tmp/browser-gate.log"
+    target/release/gm-hub --database-url "$GM_TEST_DATABASE_URL" --place Webby town 24160,9600,1073 0 > "$tmp/place.log" 2>&1 \
+      || { tail -n 3 "$tmp/place.log"; echo "FAIL: the character was not set down before the Arena's gate"; status=1; }
+    timeout 180 node scripts/web-run.mjs --profile "$tmp/profile" --url "$base&seconds=24&travel-to=arena&travel-after=12" --seconds 24 --cache gm-models-v1 \
+      ${CHROME:+--chrome "$CHROME"} "${soft[@]}" > "$arrived" 2>&1 || true
+  fi
   local first second
   first="$(/usr/bin/grep -a '^GM-DONE' "$tmp/browser-town.log" | tail -1 || true)"
   second="$(/usr/bin/grep -a '^GM-DONE' "$tmp/browser-travel.log" | tail -1 || true)"
   if [[ -z "$first" || -z "$second" ]]; then
-    tail -8 "$tmp/browser-town.log" "$tmp/browser-travel.log"; echo "FAIL: the browser did not finish its visits through the hub"; status=1; return
+    tail -n 8 "$tmp/browser-town.log" "$tmp/browser-travel.log"; echo "FAIL: the browser did not finish its visits through the hub"; status=1; return
   fi
   echo "town: $first"; echo "town again, then the arena: $second"
-  if /usr/bin/grep -aq '^\[ERROR\]\|^EXCEPTION' "$tmp/browser-town.log" "$tmp/browser-travel.log"; then
-    echo "FAIL: the client logged an error through the hub: $(/usr/bin/grep -ah -m1 '^\[ERROR\]\|^EXCEPTION' "$tmp/browser-town.log" "$tmp/browser-travel.log" | head -1 | cut -c1-200)"; status=1
+  if /usr/bin/grep -aq '^\[ERROR\]\|^EXCEPTION' "$tmp/browser-town.log" "$tmp/browser-travel.log" "$arrived"; then
+    echo "FAIL: the client logged an error through the hub: $(/usr/bin/grep -ah -m1 '^\[ERROR\]\|^EXCEPTION' "$tmp/browser-town.log" "$tmp/browser-travel.log" "$arrived" | head -1 | cut -c1-200)"; status=1
   else
     echo "OK: the client logged no error in the town or on the way to the arena"
   fi
@@ -475,8 +492,9 @@ hub_run() {
   check_min "$(g "$in_town" cache_hits)" 20 "models served from the browser cache on the second visit"
   check_max "$(g "$second" cache_bytes)" "$cap" "cache bytes as the client counts them, second visit"
   check_max "$(g "$first" wasm_memory_bytes)" "$(budget web max_wasm_memory_bytes)" "wasm memory bytes in the town"
-  [[ "$(g "$second" zone)" == arena ]] && echo "OK: the browser travelled to the arena" \
-    || { echo "FAIL: the browser ended in zone '$(g "$second" zone)', not the arena"; status=1; }
+  local there; there="$(/usr/bin/grep -a '^GM-DONE' "$arrived" | tail -1 || true)"
+  [[ "$(g "$there" zone)" == arena ]] && echo "OK: the browser travelled to the arena" \
+    || { echo "FAIL: the browser ended in zone '$(g "$there" zone)', not the arena"; status=1; }
   sed 's/\x1b\[[0-9;]*m//g' "$tmp/arena.log" | /usr/bin/grep -a "player joined" | /usr/bin/grep -a "name=Webby .*web=true" > /dev/null \
     && echo "OK: the arena took the character from a WebTransport session" \
     || { echo "FAIL: the arena never saw Webby on a WebTransport session"; status=1; }

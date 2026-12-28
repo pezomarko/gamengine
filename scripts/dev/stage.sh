@@ -287,9 +287,9 @@ woman_of() {
 }
 
 # The journey: every part of scripts/dev/journey in order. A part is NN-name.ui, with
-# {EMAIL} {PASSWORD} {NAME} {MODE} {BODY} {BODY_NAME} {FACE} filled in ({FACE}: the face
+# {EMAIL} {PASSWORD} {NAME} {MODE} {BODY} {BODY_NAME} {FACE} {TOWN} {CITY} filled in ({FACE}: the face
 # pressed in creation's row, the body's own or a man's woman's; a line that begins @man is
-# a man's alone); before it runs, the lines
+# a man's alone, one that begins @land the land's journey stack's alone); before it runs, the lines
 # of journey.conf that begin with its number are done (what an operator does between two
 # sittings of a player: `place`, `before`, `counter`, `play give`, `play rite`, `sleep`).
 journey() {
@@ -313,8 +313,12 @@ journey() {
   local t0 part n failed=0; t0="$(now)"
   # (A slot whose stack plays the first build's land as `town`, land-stack.sh --journey, takes
   # the land's spots: journey-land.conf.)
-  local conf=journey.conf
-  [[ -f "$D/journey" && -s "$D/land" && "$(basename "$(cat "$D/land")")" == town ]] && conf=journey-land.conf
+  local conf=journey.conf town="Town" city="Town"
+  # ({TOWN} and {CITY} in a part: what the zone corner says where the journey's Town is, and
+  # where the Arena's gate is. On the land the corner names the land's region the body stands
+  # in, docs/WORLD.md 16, "A place says its name": the parts' places are in Monastery Valley,
+  # but for part 48's, before the Arena's gate in the City.)
+  [[ -f "$D/journey" && -s "$D/land" && "$(basename "$(cat "$D/land")")" == town ]] && { conf=journey-land.conf; town="Monastery Valley"; city="City"; }
   echo "journey: the operator's lines of $conf"
   for part in "$JOURNEY"/[0-9][0-9]-*.ui; do
     n="$(basename "$part")"; n="${n%%-*}"
@@ -337,10 +341,13 @@ journey() {
       esac
     done < <(/usr/bin/grep -v '^#' "$JOURNEY/$conf")
     sed -e "s/{EMAIL}/$email/g; s/{PASSWORD}/a stage password/g; s/{NAME}/$name/g; s/{MODE}/$MODE/g" \
-        -e "s/{BODY}/$BODY/g; s/{BODY_NAME}/$body_name/g; s/{FACE}/${woman:-$BODY}/g" "$part" >"$OUT/scripts/$(basename "$part")"
+        -e "s/{BODY}/$BODY/g; s/{BODY_NAME}/$body_name/g; s/{FACE}/${woman:-$BODY}/g; s/{TOWN}/$town/g; s/{CITY}/$city/g" "$part" >"$OUT/scripts/$(basename "$part")"
     # The lines of another mode are not this run's: `@rpg click ...` is kept for rpg alone;
     # so is `@man click ...` for a man.
     [[ -z "$woman" ]] || sed -i -e 's/^@man  *//' "$OUT/scripts/$(basename "$part")"
+    # (`@land ...`: a line of the land's journey stack alone, where the valley's places lie
+    # further apart than the Town's.)
+    [[ "$conf" != journey-land.conf ]] || sed -i -e 's/^@land  *//' "$OUT/scripts/$(basename "$part")"
     sed -i -e "s/^@$MODE  *//" -e '/^@[a-z]/d' "$OUT/scripts/$(basename "$part")"
     run_one "$OUT/scripts/$(basename "$part")" "$OUT" "$(basename "${part%.ui}")" || { failed=1; break; }
   done

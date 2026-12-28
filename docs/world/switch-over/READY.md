@@ -89,12 +89,12 @@ request 424, E6 and E7 with 427 (`docs/WORLD.md` 16).
 
 | # | Line | Status | Where, or what it waits for |
 |---|---|---|---|
-| 33 | `journey/*.ui` and `journey.conf`: parts 20, 30, 45, 48, 50, 54, 60, 70 | ready | PEOPLE 2; the 16 `#game.zone says "Town"` lines and 20-panels' "Last seen" with them. On the branch `journey-land.conf` is picked on land stacks (161e5893): written, never run |
+| 33 | `journey/*.ui` and `journey.conf`: parts 20, 30, 45, 48, 50, 54, 60, 70 | half | PEOPLE 2; the 16 `#game.zone says "Town"` lines and 20-panels' "Last seen" with them. On the branch `journey-land.conf` is picked on land stacks (161e5893): written, never run **Run 2026-12-28** on the land's journey stack: ten parts green (10, 15, 20, 30, 40, 45, 48, 49, 60, 65), five red (31, 35, 50, 54, 70): the last section. |
 | 34 | `journey.conf`: the `before` lines 31, 35, 49, 65 | on the branch | d4b61f2f: `stage.sh` `before` reads the land's places on a land stack; it put the altar's spot at 105352,115008,9465, yaw 0. Found: on the land `gm_rack =` finds the City's rack first, so part 31 must read `before {NAME} town gm_goal key=rack 56`. Was "waits" |
-| 35 | `check-items`, `check-party`, `check-smithy`, `check-look`, `check-web`: the land started, the spots | ready | PEOPLE 3; AT_FORGE to be seen once. On the branch each has a `LAND=1` switch (161e5893): written, never run |
-| 36 | `check-look.sh` 3: the offline crowd | half | 5cda1f5c (a work-in-progress commit): the crowd stands on the land's ground and step 3 has a `LAND=1` form. Not run: the picture, the two wasm clippy lines, the four browser sizes. Was "waits" |
+| 35 | `check-items`, `check-party`, `check-smithy`, `check-look`, `check-web`: the land started, the spots | ready | PEOPLE 3; AT_FORGE to be seen once. On the branch each has a `LAND=1` switch (161e5893): written, never run **Run 2026-12-28**, each once with `LAND=1`: green (check-web: all but the pointer, red in the Town's form on that machine too); the spot by the smith stood in the ground and is corrected: the last section. |
+| 36 | `check-look.sh` 3: the offline crowd | on main | 5cda1f5c (a work-in-progress commit): the crowd stands on the land's ground and step 3 has a `LAND=1` form. Not run: the picture, the two wasm clippy lines, the four browser sizes. Was "waits" **2026-12-28:** run with `LAND=1` (check-look 76 OK) and the picture seen: 48 armed bodies of the offline crowd stand on the Green's ground; the two wasm clippy lines and the browser sizes are green in every whole check. |
 | 37 | `check-web.sh`: the land page and the first frame | measure | the land page is on main (K10); `max_town_first_frame_ms` measured once on the land |
-| 38 | `check-sound.sh`: the offline walk on the Green; the windows re-read | ready | PEOPLE 3 (the start); the thresholds: measure. `LAND=1` on the branch, never run |
+| 38 | `check-sound.sh`: the offline walk on the Green; the windows re-read | ready | PEOPLE 3 (the start); the thresholds: measure. `LAND=1` on the branch, never run **Run 2026-12-28** with `LAND=1`: 15 OK. |
 | 39 | `check-journey.sh`: `map=town` [id]; `town_limit_s`; the altar part | measure | the id unchanged; the limit measured again with the walks to the door and the church |
 | 40 | `creation-steps.sh`: `wait screen game` with the land streaming in | measure | one run at the switch-over |
 | 41 | gm-server tests `items.rs`, `journey.rs`, `party.rs` on the land | on main | 2026-12-27, package K25, with the commit that carries this row. Every test that stands at a place of the Town has a second form, `on_the_land_*`, with the same body: the zone `town` on the court (`gm_bot::court`, read from a directory called `town`), the Town's form beside it unchanged in what it asserts. items 7 (the stall: weapon, kit, kit once offered; before a Yard dummy: no build in a fight, the squad's fight, the musket's two), journey 6 (the joiner, the Yard by a bot twice, the Rite twice, the newborn bot), party 1 (its town half; the Dungeon's half is a map's under either). All 14 green on the court; none is ignored. Two things a land form states of its own, both the land's written rules (`docs/WORLD.md` 16): one with no place of its own arrives at the `first` spawns (the Town: at an ordinary spawn), and the one who goes on into the Dungeon stands at its door. Not run on the first build: these forms need only the court |
@@ -143,6 +143,11 @@ is this page's reading of the reports, row by row.
 In the morning the same 56 stood: ready 17, waits 7, on main 7, unchanged 6, code 8,
 measure 5, doc 3, decide 3 (37 of 56 ready as data or done).
 
+On 2026-12-28 the land forms were run for the first time (the last section): row 36 went from
+"half" to "on main" and row 33 from "ready" to "half", and two things were found that no row
+held: the site must carry the land `town`, and a browser could not enter a zone on a land
+named as a map is.
+
 ## The order the switch-over applies and proves them
 
 The card World 7 (TB-84) holds this as eight steps, and they are these. **On main before
@@ -190,3 +195,54 @@ From the report of K19 (the package "what the switch-over needs ahead of it", en
   gm-hub -p gm-ai` (gm-bot and gm-hub whole, three gm-server tests, no gm-ai), and every
   `LAND=1` gate. The Town's forms of the six gates are textually unchanged and were not
   run again.
+
+## The land forms run for the first time (2026-12-28, board cards TB-83 and TB-138)
+
+On `main` 3f0e6914 with the branch `world/gates-on-the-land`, the first build's land as its
+pin (`0x32a7b51bccf489ca`), each gate once with `LAND=1`:
+
+| Gate | What it showed |
+|---|---|
+| `check-items.sh --desktop` | 21 OK |
+| `check-party.sh --desktop` | 30 OK |
+| `check-smithy.sh --desktop` | 7 OK, after the spot by the smith was lifted: at z 6505 it lay 13.7 units in the ground (the ground before the smithy is at 6493.5), and the zone set the character down at the Green's rest place |
+| `check-look.sh --desktop` | 76 OK; the offline crowd's picture taken and seen (row 36) |
+| `check-sound.sh` | 15 OK |
+| `check-web.sh --browser --software --hub` | 99 OK, 1 FAIL: the pointer after a click, which is red in the Town's form on that machine too (98 OK, 2 FAIL there; headless Chrome). On the machine's own GPU the WebGPU verdicts are red there as well: no adapter |
+
+**Found, and cured on that branch.**
+- *A browser could not enter the zone `town` on a land* ("This page is out of date"): the
+  site holds the Town's map under that name (row 48: it stays, as a test map), and the
+  browser client took a map of the zone's name of another build for the end, where the native
+  client asks for the land of that name. Now the browser asks too.
+- *The site must carry the land the zone runs on, under its name.* `scripts/build-web.sh`
+  copies the country alone. The gate's land form links the first build into its own site as
+  `town`; **the site that is deployed at the switch-over must carry it** (9.2 MB in 1,491
+  files on that day): a line of the card World 7.
+- `check-web.sh --hub` did not build the hub's ingest worker (every upload was refused on a
+  tree that had not built it), and its failure branch died on `tail -8` of two files before
+  its FAIL line. On a land the Arena is entered at its gate in the City alone, so the gate's
+  land form travels on a third visit, from before the gate.
+
+**The journey's parts on the land's journey stack** (`land-stack.sh start --journey`, then
+`stage.sh journey`; action, the Soldier). Green: 10, 15, 20, 30, 40, 45, 48, 49, 60, 65.
+What it took, for the land's stack alone: the corner's 16 lines read `{TOWN}`, which
+`stage.sh` fills ("Town" on a map's stack, "Monastery Valley" on the land's), and part 48's
+reads `{CITY}` ("City": its place is before the Arena's gate); part 15 walks to a dummy
+first (`@land go to "Training Dummy" 160`: a newcomer arrives at the Gateway some thirty
+metres from the Yard's dummies, and the first blow's lesson comes when one stands within a
+few steps); part 49's spot before the Dungeon's door is given 8 units up (`stage.sh before`
+puts a spot 1 unit over the thing's own height, which there is in the ground).
+Red, and left for step 5 of the order above (the journey recorded again):
+- 31 (the rack): the bow's shot at a dummy. From where the Town's steps leave the body, the
+  nearest dummy is the range's, straight behind the rack (rack 78881,69072; the range's
+  dummies 78977,69793 and north of it; the Yard's row 60 m west).
+- 35 (the master): three swings and no hit: the Town's Yard's steps.
+- 50, 54, 70 (the Dungeon twice, the Arena): they open the Travel card on the Green. On a
+  land a door is entered where it stands; part 49 stands at the Dungeon's door and is green.
+The Town's form of the whole journey, run after these changes on a map's stack: 15 parts
+green, 83 pictures.
+Rejected: making the five red parts green here (a red step in a land form is a finding for
+the switch-over, and their steps are the journey's recording, which step 5 does once per
+control style); `{TOWN}` written as the land's words in the parts themselves (the Town's
+stack plays the same files until the switch-over).

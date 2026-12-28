@@ -5220,6 +5220,22 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     valley's low places", 4): 1,375 cells, 9 held, behind the Dungeon's door; with the block
     behind the door 1,366 and none. The flood's count is 6,000,974 cells (23 fewer: the
     block's footprint).
+    2026-12-28 (board card TB-125; the cold review RV16, finding 3): "the valley shut, 0
+    beyond" was green while a stack shuts nobody in, and would have stayed green with the
+    gates' rows written wrong. What the line is worth is now said and held. With no
+    `gm_gate` row the check says **NOT SHUT BY GATES** (the piers' boxes stand in for the
+    bars; no land of `main` has a row: they are the switch-over's data). A `gm_gate` row the
+    zone would leave out without a word (no key, no origin, a size with no depth on an axis),
+    a seventeenth row, and a gate whose `inside` is written and names no zone of the land
+    (one with none takes the zone its bar stands in, as above) are faults; so are
+    rows that are there and do not make the valley's two gates, no spawn in the valley to
+    start from, and a flood that reaches under half of the cells inside the valley's line
+    where a body stands (its spawns shut in a pocket; it reaches 6,000,689 of 6,085,256 on
+    the country). A land with the valley's inputs and no zone `monastery_valley` is an error,
+    no longer a row of zeros. Rejected: a fault for a land with no gate's row at all (every
+    land of `main` would be red until the switch-over; the day its rows are written that
+    line becomes a fault: a line of the card World 7); a higher floor than half (a terrace
+    cut off on purpose would redden a rule that is about a pocket).
   - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
     package). The K18 harness walked out of every zone at four places on the world's edge.
     The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh

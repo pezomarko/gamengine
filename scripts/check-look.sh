@@ -306,7 +306,7 @@ pids+=("$!")
 # his hammer never was and the gate counted one prop of two. The smith stands at -640 -32:
 # gm-tools town.rs; the script below expects his hint.)
 BY_SMITH="-580,-32,25 180"
-[[ "${LAND:-0}" == 1 ]] && BY_SMITH="76279,74944,6505 180"
+[[ "${LAND:-0}" == 1 ]] && BY_SMITH="76279,74944,6520 180"
 provide() { # character
   local out="" placed=0
   for _ in $(seq 1 50); do
