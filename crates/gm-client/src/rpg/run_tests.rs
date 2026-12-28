@@ -193,3 +193,43 @@ fn a_cone_goes_at_the_one_picked_behind_another() {
         }
     }
 }
+
+/// The director, 2026-12-28, of Thorn Ring and what is like it: "as this is self targeted, we
+/// don't actually need target selected nor someone to be in range, just bam, around self". With
+/// nobody picked, with one picked far off, with and without the mouse: at once, where he
+/// stands, no step and no turn; it strikes who is near and leaves the one picked alone.
+#[test]
+fn what_goes_off_round_the_body_goes_off_where_it_stands_whoever_is_picked() {
+    let floor = BoxWorld::floor();
+    for skill in ["briar_burst", "stomp", "frost_nova"] {
+        for (alone, picked) in [(false, false), (false, true), (true, false), (true, true)] {
+            let what = format!("{skill}, alone {alone}, picked {picked}");
+            let mut a = Alone::new(&floor, skill);
+            a.rpg.only_keys(alone);
+            a.runs(0.2);
+            let beside = a.foe(0.0, 60.0);
+            let far = a.foe(-500.0, 0.0);
+            a.rpg.target = picked.then_some(far);
+            let (from, faces) = (a.at(), a.hands.faces);
+            let whole = [beside, far].map(|id| health(&a, id));
+            a.astray = 0.0;
+            a.rpg.key(KEY);
+            let f = a.step();
+            assert_eq!((f.ability, f.forward, f.side), (1, 0.0, 0.0), "{what}");
+            assert!(a.begun(), "{what}: at once");
+            assert_eq!((a.rpg.act, a.rpg.cast), (None, None), "{what}: waits");
+            for _ in 0..a.zone.rate.hz() {
+                a.step();
+                let p = a.zone.player(a.me).unwrap();
+                if p.mover.script.is_some() {
+                    assert!(off(p.mover.yaw, faces) < 0.5, "{what}: turned");
+                }
+            }
+            assert!((a.at() - from).length() < 0.5, "{what}: walked");
+            assert!(health(&a, beside) < whole[0], "{what}: struck");
+            assert_eq!(health(&a, far), whole[1], "{what}");
+            assert_eq!(a.rpg.target, picked.then_some(far), "{what}");
+            assert!(a.astray < 0.01, "{what}: {} astray", a.astray);
+        }
+    }
+}

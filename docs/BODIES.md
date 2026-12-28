@@ -597,6 +597,13 @@ now, as the bolt and the blast already were, and nothing is learned.
   (a firebolt is 6) and the bolt's own Burn (6 s) on everybody in the cone, let go 400 ms after
   the press, the pose held 500 ms after. The cone (220 units, 30 degrees to each side), 2.5 s
   and 2 MP are as they were. The numbers are Claude's proposal. Content 90.
+- **The staff's four others** since 2026-12-28, finished as those two: let go 400 ms after the
+  press (150 the cones, 250 the round ones), held 500 ms after. A second move deals its
+  element's bolt and 2, no less than 6: **Gust** 6 (was 3), **Static Shock** 7 (3) and the
+  spark's own Shock, **Thorn Ring** 6 (4), **Earth Pulse** 10 (4; "Stomp" until then, the key
+  `stomp` stays). Shapes, cooldowns, mana, pushes and the other statuses are as they were. The
+  Warden has the last of them among his skills, so his is as strong and as slow. Thorn Ring and
+  Earth Pulse go off where the caster stands, whoever is picked (MODES.md 5.3). Content 91.
 - Not yet moved: vanish, poison cloud and entangle (nobody's but the presets'), war
   standard, the four techniques: 7.5. Content v26, protocol v31 (`Worn.spell`).
 

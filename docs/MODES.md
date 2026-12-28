@@ -408,6 +408,15 @@ picture hangs at the pointer, on a plate: the system's cell cursor is a thin cro
 player pressed Mend seven times in a dark room without finding it. `hud_view/waits.rs`; under a
 finger the line alone. No rule changed: a second press waits on; Mend is a dart and never mends
 its caster; with somebody picked the key asks at him at once.)
+(2026-12-28: **what goes off all round the body waits for nobody**: Thorn Ring, Earth Pulse,
+Frost Nova, a bellow. The director: "as this is self targeted, we don't actually need target
+selected nor someone to be in range, just bam, around self". Until then such a key waited for a
+click with nobody picked, and with somebody picked the body walked up to them. Now it goes off at
+once where the body stands, facing as it did, whoever is picked; with a movement key held it goes
+off on the walk. It is told by the row (`How::Round` and no range; `rpg/alone.rs`, `round`), not by
+the key. A blade's whole turn, Whirlwind, has its reach: with nobody picked it spins at once, to
+somebody picked the body still walks up. The zone needed no change: it turns nobody for an ability
+without a range.)
 (2026-12-26: that line and the lesson that teaches the skill had a rule each and said opposite
 things: Frost Nova "click an enemy" over the bar and "Then click the ground" in the lesson, Seal
 of Silence the other way round. Both ask `teach.rs` `How::click` now. **An enemy** for what is

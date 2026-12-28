@@ -1328,16 +1328,32 @@ ability = "flame_burst"
 clip = "staff_breath"
 two = "over"
 
-# The staff's other cones: Static Shock, Gust.
+# The four others of the staff's second move (2026-12-28).
 [[play]]
 state = "cast"
 ability = "static"
-clip = "staff_burst"
+clip = "staff_breath"
+two = "over"
 
 [[play]]
 state = "cast"
 ability = "gust"
-clip = "staff_burst"
+clip = "staff_breath"
+two = "over"
+
+[[play]]
+state = "cast"
+ability = "briar_burst"
+clip = "staff_breath"
+two = "over"
+
+# (The staff's alone: the Warden stomps too, with a maul in his hands.)
+[[play]]
+state = "cast"
+hold = "staff"
+ability = "stomp"
+clip = "staff_breath"
+two = "over"
 
 # Empty hands flick with the right palm, the side the bolt leaves from; a long spell keeps the
 # long cast (a hold's own rows take the place of the rows for any hold).

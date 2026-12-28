@@ -707,16 +707,26 @@ pub enum Each {
     /// A soft six-sided round facing the eye, the first colour in its middle and the
     /// second at its rim: a puff of mist, of smoke, of dust.
     Puff,
+    /// A spike standing in the ground: from where its way begins, `r` either side there, to
+    /// a point at `out` less `fall` along it (it sinks back the way it came); one half of it
+    /// in the shade. The foot in the first colour, the tip in the second.
+    Spike,
+    /// A broken streak along its way, `length` long and `r` either side, bent at random at
+    /// its joints and with one fork; bent another way every `BOLT_LAG`: a spark's arc. Its
+    /// tail in the first colour, its head in the second.
+    Bolt,
 }
 
 impl Each {
-    pub const ALL: [Each; 3] = [Each::Mote, Each::Shard, Each::Puff];
+    pub const ALL: [Each; 5] = [Each::Mote, Each::Shard, Each::Puff, Each::Spike, Each::Bolt];
 
     pub fn name(self) -> &'static str {
         match self {
             Each::Mote => "mote",
             Each::Shard => "shard",
             Each::Puff => "puff",
+            Each::Spike => "spike",
+            Each::Bolt => "bolt",
         }
     }
 
@@ -730,6 +740,8 @@ impl Each {
             Each::Mote => 12,
             Each::Shard => 6,
             Each::Puff => 18,
+            Each::Spike => 6,
+            Each::Bolt => (BOLT_PARTS as usize + 2) * 6,
         }
     }
 }
@@ -842,6 +854,8 @@ impl Shape {
                 ("spin", false),
                 ("vary", false),
                 ("seed", false),
+                ("base", false),
+                ("spread", false),
             ],
         }
     }
@@ -1097,6 +1111,9 @@ pub const MAX_COPIES: u8 = 64;
 /// was (what a shard lies along), in seconds.
 pub const MAX_PARTICLES: u8 = 96;
 pub const PARTICLE_LAG: f32 = 0.03;
+/// The straight parts of a `bolt` (its fork has two more), and how long it keeps a shape.
+pub const BOLT_PARTS: u8 = 10;
+pub const BOLT_LAG: f32 = 0.1;
 
 /// One layer of a beat, as read.
 #[derive(Clone, Debug, PartialEq)]
@@ -1170,6 +1187,12 @@ pub struct Layer {
     pub vary: [f32; 3],
     /// What the lots are drawn by: another seed, other ways.
     pub seed: u16,
+    /// How far from the anchor, level, each particle's way begins: the term's value at the
+    /// moment of its birth, so that one that grows over the births is a ring running out.
+    pub base: Term,
+    /// `spread = "disc"`: they begin all over the round inside `base`, evenly and from the
+    /// middle out in the order of their births; else (`rim`) at `base` itself.
+    pub disc: bool,
 }
 
 impl Layer {
@@ -1518,6 +1541,18 @@ impl Layer {
             fall: flight.fall,
             vary: flight.vary,
             seed: flight.seed,
+            base: size("base")?,
+            disc: match get("spread") {
+                None | Some("rim") => false,
+                Some("disc") => true,
+                Some(other) => {
+                    return Err(Problem::Value(
+                        "spread",
+                        other.to_string(),
+                        "`rim` (at `base`) or `disc` (all over the round inside it)",
+                    ));
+                }
+            },
         })
     }
 
@@ -1562,7 +1597,8 @@ impl Layer {
     /// the whole round: any `n` fills it evenly) and `pitch` degrees over the level. Its
     /// terms run over its own life: `out` along its way, `fall` under it, `r` and `length`
     /// its size, `fade` its strength. By its lots it flies, is as large and lives up to
-    /// `vary` less than the layer says: none flies farther than `out`.
+    /// `vary` less than the layer says: none flies farther than `out`. With a `base` its way
+    /// begins that far out from the anchor on the level, the same `yaw` round.
     pub fn particle(&self, k: u8, row: &Row, t: f32) -> Option<Particle> {
         let born = self.born.at(row, 0.0, 0.0).max(0.0);
         let birth = born * (k as f32 + lot(self.seed, k, 0, 0)) / self.n.max(1) as f32;
@@ -1606,17 +1642,24 @@ impl Layer {
         // tail never lies behind it (through the body that breathes it).
         let length = self.length.at(row, age, life) * size;
         let length = match self.each {
-            Each::Shard => length.min(out.abs()),
-            Each::Mote | Each::Puff => length,
+            Each::Shard | Each::Bolt => length.min(out.abs()),
+            Each::Mote | Each::Puff | Each::Spike => length,
+        };
+        let base = self.base.at(row, birth, born);
+        let base = match self.disc {
+            true => base * ((k as f32 + lot(8)) / n as f32).sqrt(),
+            false => base,
         };
         Some(Particle {
+            base,
+            bent: (age / BOLT_LAG) as u32,
             yaw,
             pitch,
             out,
             fall,
             was: match self.each {
                 Each::Shard => at((age - PARTICLE_LAG).max(0.0)),
-                Each::Mote | Each::Puff => (out, fall),
+                _ => (out, fall),
             },
             r: self.r.at(row, age, life) * size,
             length,
@@ -1662,6 +1705,10 @@ pub struct Particle {
     pub fade: f32,
     /// How far it has turned, in turns.
     pub turn: f32,
+    /// How far from the anchor, level, its way begins.
+    pub base: f32,
+    /// Which of its shapes a bolt has now, counted from 0.
+    pub bent: u32,
 }
 
 /// How many parts of the arc apart two particles born one after another fly: the golden
@@ -1764,10 +1811,15 @@ impl Flight {
         let each = match get("each") {
             None => Each::Mote,
             Some(text) => Each::named(text).ok_or_else(|| {
-                Problem::Value("each", text.to_string(), "`mote`, `shard` or `puff`")
+                Problem::Value(
+                    "each",
+                    text.to_string(),
+                    "`mote`, `shard`, `puff`, `spike` or `bolt`",
+                )
             })?,
         };
-        if each == Each::Shard && get("shape") == Some("particles") && get("length").is_none() {
+        let long = matches!(each, Each::Shard | Each::Bolt);
+        if long && get("shape") == Some("particles") && get("length").is_none() {
             return Err(Problem::Missing("length"));
         }
         let pitch = numbers(

@@ -2335,9 +2335,11 @@ skill writes rows:
 | Field | Means |
 |---|---|
 | `n` | how many, 1 to 96 a layer (`MAX_PARTICLES`); a beat that needs more writes another layer |
-| `each` | `mote` (a diamond facing the eye, `r` across and `length` long, turning `spin` turns a second: a crystal, a spark, a flake; 12 vertices), `shard` (a thin diamond lying along its way, `length` long and `r` either side of its waist, the first colour at its tail and the second at its head, never longer than it is far out, so that it grows out of its anchor: 6 vertices), `puff` (a six-sided round of radius `r` facing the eye, the first colour in its middle and the second at its rim: mist, smoke, dust; 18 vertices) |
+| `each` | `mote` (a diamond facing the eye, `r` across and `length` long, turning `spin` turns a second: a crystal, a spark, a flake; 12 vertices), `shard` (a thin diamond lying along its way, `length` long and `r` either side of its waist, the first colour at its tail and the second at its head, never longer than it is far out, so that it grows out of its anchor: 6 vertices), `puff` (a six-sided round of radius `r` facing the eye, the first colour in its middle and the second at its rim: mist, smoke, dust; 18 vertices), and since 2026-12-28 `spike` (stands in the ground: `r` either side at its foot, its tip `out` less `fall` up its way, one half in the shade, the first colour at the foot; 6 vertices) and `bolt` (a streak `length` long broken at its joints, with a fork, in another shape every 0.1 s: lightning; two layers of one `seed`, a wide and a thin, are one arc with an edge; 72 vertices) |
 | `arc` | `row`: its way lies inside the row's arc about the facing (a blow's, an area's cone); `round`: all round. Each particle has a part of the arc of its own and its lot's place inside it, so 5 fill it as evenly as 96, and those born one after another leave ways apart |
 | `pitch` | `[least, most]` degrees its way rises over the level |
+| `base` | (2026-12-28) how far from the anchor, on the level, its way begins, by the moment it is born: `0 -> radius over 0.3` with `born = 0.3` is a ring that runs outward |
+| `spread` | (2026-12-28) `disc`: they begin all over the round inside `base`, evenly, the middle first; `rim` (without it): at `base` itself |
 | `born` | they are born one after another over so long (seconds, or of the row's times: `0.7 x cast`); without it all at once |
 | `life` | how long each lives; the layer's terms run over the particle's OWN life, not the beat's |
 | `again` | `true`: born again every `born`, each round on other ways: a stream, for a beat that lasts (a wind-up, a cast, `stands`) |
@@ -2404,6 +2406,24 @@ Looked at on the stage at 1920x1080 in Classic, 4 m to the right of a dummy
 (`/mnt/nvme/gm-build/campaign/shots/FLAME`), and changed for what was seen: licks drawn as the
 ice's shards are (clear tail, opaque head) read as orange blades, so their colours were turned
 about; the red puffs faded to pink over the floor, so they are the ink's dark edge.
+
+**The staff's four others** (2026-12-28, one package; rows `gust`, `static`, `briar_burst`,
+`stomp`). Two are cones from `hands`; two lie where the area does (`impact`, by the row's
+`radius`), so that they stay there when the caster walks on. No `stands`, nothing on the floor.
+- *Gust* (0.6 s): wind is seen by what it carries. 94 long streaks, nearly clear, at the cone's
+  end in 0.2 s; slivers turning as eddies; dust and 22 leaves tumbling. Nothing glows or sinks.
+- *Static Shock* (0.5 s): 16 forked `bolt`s from the hands, violet under a thin core nearly
+  white, struck three times in 0.3 s, each time in another shape; sparks at their ends.
+  A crackle of 8 on each body struck.
+- *Thorn Ring* (0.7 s): 168 `spike`s over the disc from the middle out, up in 0.15 s and sunk by
+  0.7, green with dark tips; clods, a little dust, leaves.
+- *Earth Pulse* (0.7 s; the key `stomp`): two fronts of dust, 0.14 s apart, run from the feet to
+  the radius in 0.3 s; behind each a ring of stones heaves up and sinks; chunks hop.
+Their releases have 2,556, 2,976, 2,424 and 3,432 vertices of particles at most; the cost in
+time was not measured. Looked at on the stage at 1920x1080 in Classic
+(`/mnt/nvme/gm-build/campaign/shots/FOUR`) and changed for what was seen: the wind's streaks
+read as needles of ice until they were made fewer and clearer; the lightning as a net until its
+arcs were fewer and thinner; the stones as ice until they were squat and dark.
 
 What it costs: a frame of the release is 3,432 vertices at most (1,144 triangles; the
 tests hold 3,600), a hit 204, the wind-up 360. Measured on 2026-12-27

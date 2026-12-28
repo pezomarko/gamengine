@@ -593,7 +593,9 @@ impl ClipSet {
         self.grips.get(i)
     }
 
-    /// The rows a stance plays: the acted ability's own when it has any; else the look's
+    /// The rows a stance plays: the acted ability's own when it has any for what is held (a
+    /// row of one hold is for nobody who holds another: a staff's Stomp is not the Warden's,
+    /// who has his maul in his hands) or for any hold; else the look's
     /// own for what it holds, else the look's for any hold; else the hold's own; else the
     /// rows for any hold.
     pub fn plays(
@@ -617,8 +619,10 @@ impl ClipSet {
         };
         let (acted, worn) = (index(&self.abilities, ability), index(&self.models, look));
         // (ability, model, hold): the first of these that has a row.
-        let want = if acted != NONE && any(acted, NONE, None) {
-            (acted, NONE, None)
+        let want = if acted != NONE && any(acted, NONE, Some(held)) {
+            (acted, NONE, Some(held))
+        } else if acted != NONE && any(acted, NONE, Some(hold::ANY)) {
+            (acted, NONE, Some(hold::ANY))
         } else if worn != NONE && any(NONE, worn, Some(held)) {
             (NONE, worn, Some(held))
         } else if worn != NONE && any(NONE, worn, Some(hold::ANY)) {
@@ -1131,6 +1135,16 @@ mod tests {
         town.plays.push(smith(hold::EMPTY, 0));
         assert_eq!(of(&town, hold::EMPTY, None, Some("smith")), Some((0, 0)));
         assert_eq!(of(&town, BLADE, None, Some("smith")), Some((1, 0)));
+        // An ability's row of one hold is for nobody who holds another.
+        let mut staff = set.clone();
+        for p in staff.plays.iter_mut().filter(|p| p.ability != NONE) {
+            p.hold = hold::EMPTY;
+        }
+        let acts = |held: u8| {
+            let row = staff.play(3, held, Some("drill"), None, None);
+            row.map(|p| p.ability != NONE)
+        };
+        assert_eq!((acts(hold::EMPTY), acts(BLADE)), (Some(true), Some(false)));
         let bytes = town.encode().unwrap();
         assert_eq!(ClipSet::decode(&bytes).unwrap(), town);
         // Of two clips a stance may play, the one whose own wind-up is nearest the
