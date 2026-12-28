@@ -125,7 +125,7 @@ started $town_pid "the town" "$tmp/town.log"
 BY_SMITH="-580,-32,25 180"
 AT_FORGE="-780,64,25 180"
 # (On the land: 72 east of the valley's smith facing him, and in his shed clear of the hearth.)
-[[ "${LAND:-0}" == 1 ]] && { BY_SMITH="76279,74944,6505 180"; AT_FORGE="76024,75002,6505 248"; }
+[[ "${LAND:-0}" == 1 ]] && { BY_SMITH="76279,74944,6520 180"; AT_FORGE="76024,75002,6505 248"; }
 # (The operator adds to the purse a new character arrives with, journey.toml [start],
 # START.md 4: nothing since 2026-12-24, so all of the 3 gold is the operator's.)
 PURSE=300
