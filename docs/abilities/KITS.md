@@ -117,8 +117,8 @@ First Person: the musket, the Kick, Fade, the knife.
 | Second move | Kick (`kick`) | 120/50/250 | `kick` (own) | blunt identity |
 | Guard | Parry (`parry`) | window 150 | `block_two` | |
 | Body skill | Bull Rush (`charge`) | charge 400 | procedural, then a 4-tick `cast` | a keyed shoulder charge ending in `bash`; a line telegraph |
-| Weapon skill | Tiger Roar (`tiger_roar`) | cast 200 | `bolt` | a keyed roar; the true circle |
-| Signature | Primal Rage (`primal_rage`) | at once | `cast` for one tick | gesture; the Fury aura |
+| Weapon skill | Tiger Roar (`tiger_roar`) | cast 200 | `bolt` | a keyed roar (the tiger's head and the ring in the air since 2026-12-28) |
+| Signature | Primal Rage (`primal_rage`) | cast 300, held 300, half pace (2026-12-28; at once before) | `rage_two` (`rage` with the axe) | (the stance, the fire and Fury's look since 2026-12-28) |
 
 First Person: the musket, the Kick, Bull Rush, the knife. His Ground element is in none of his
 cells.

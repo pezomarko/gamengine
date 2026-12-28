@@ -608,6 +608,12 @@ now, as the bolt and the blast already were, and nothing is learned.
 - **Will of Steel and Quickening** since 2026-12-28: at the press, on yourself (MODES.md 5.3).
   Will of Steel shows its shield (LOOK.md 13.14) and has its icon, Whirlwind has its own too.
   No number of the three moved. Content 92.
+- **Primal Rage** since 2026-12-28 is a stance: the weapon goes straight up and at 300 ms Fury
+  and Exposed land (they did at the press), 300 ms more to come down, at half pace meanwhile;
+  no blow and no stagger takes it back. It still goes off whoever is picked. Its price, its
+  cooldown and the two statuses are as they were, and so is every number of **Tiger Roar**.
+  Ground Slam, Earthshaker and Entangle have icons of their own, Earth Pulse a new one (a ring
+  of rock). Content 94.
 - Not yet moved: vanish, poison cloud and entangle (nobody's but the presets'), war
   standard, the four techniques: 7.5. Content v26, protocol v31 (`Worn.spell`).
 

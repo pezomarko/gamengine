@@ -589,6 +589,7 @@ impl App {
             model: None,
             distance: 0.0,
             lit: 0.0,
+            tint: [1.0; 3],
             prop: None,
             off: None,
             worn: [None; BODY_PLACES],
