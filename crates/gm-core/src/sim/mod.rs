@@ -13,6 +13,8 @@ pub mod test_content;
 mod zone;
 
 #[cfg(test)]
+mod clock_tests;
+#[cfg(test)]
 mod tests;
 
 pub use aim::floor_ahead;
@@ -51,6 +53,16 @@ pub const MAX_QUEUED_FRAMES: usize = 32;
 pub const RESERVE_FRAMES: usize = 1;
 /// Queue depth from which two frames run per tick to drain a burst.
 pub const DRAIN_DEPTH: usize = 4;
+/// The silence after which the zone lives a client body's ticks itself, with idle frames
+/// (PROTOCOL.md 4): as many ticks owed as the bucket holds credits. Up to that many the
+/// client can still bring and the ledger still run; a tick past them it could not have
+/// run in time whatever came, so the zone lives it.
+pub const SILENCE_TICKS: f32 = CREDIT_BURST;
+/// What of a body's owed ticks is forgiven for each tick in which a frame of its client's
+/// ran (PROTOCOL.md 4): a clock up to 1/64 slow, a way that grew longer and a client that
+/// held back a tick owe nothing after a while; a client that sends slowly to slow its
+/// body's time gains a sixty-fourth of it.
+pub const OWED_FORGIVEN: f32 = 1.0 / 64.0;
 /// A projectile ignores its owner's capsule this long after spawning (VOCABULARY.md 5.2).
 pub const PROJECTILE_OWNER_GRACE: Tick = 2;
 pub const RESPAWN_MS: u32 = 3000;

@@ -227,9 +227,6 @@ pub const INPUT_IDLE_SECS: u64 = 120;
 /// A client that has joined may take this long to send its first input: a browser fetches
 /// the zone's map after `Welcome` and predicts nothing until it has it.
 pub const FIRST_INPUT_SECS: u64 = 120;
-/// A client that has sent no input for this long has gone quiet: its body lets go of what it
-/// was doing (`Zone::quiet`) and stands, to be hurt like any other.
-pub const QUIET_SECS: u64 = 2;
 /// How long a kicked client has to read its `Kick` before the connection is closed.
 pub const KICK_GRACE: Duration = Duration::from_millis(500);
 
@@ -543,6 +540,7 @@ impl Session {
         let mut snap = Snapshot::new(tick);
         snap.baseline_tick = baseline_tick;
         snap.last_input_tick = me.last_input_tick;
+        snap.input_spare = spare_to_wire(me.input_margin());
         snap.own = own_state(me);
         // Room for what it is sent: every entry on a map (the PVS of an open map sends nearly
         // all), what the open sky chose on land (some 97 of 600 in a crowd). The history keeps
@@ -845,6 +843,12 @@ pub fn player_state(p: &Player, own: bool) -> EntityState {
         flags: f,
         status: p.mover.statuses.mask(),
     }
+}
+
+/// A body's input margin as the snapshot carries it (PROTOCOL.md 5, v59): the frames to
+/// spare beside the one in reserve, in a byte, the nearest it holds.
+pub fn spare_to_wire(margin: i32) -> i8 {
+    (margin - 1).clamp(i8::MIN as i32, i8::MAX as i32) as i8
 }
 
 /// The own block (PROTOCOL.md 5): resources and statuses relative to the acknowledged frame.
