@@ -2242,7 +2242,7 @@ a strike needs no beat of its own: it is the floor's layers of `windup` or `cast
 
 | Field | Means |
 |---|---|
-| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27); and `emblem` (a picture facing the eye, see-through, that flashes: `picture`, `r`, `out`, `height`, `flash`: "Will of Steel" below; since 2026-12-28) |
+| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27); and `emblem` (a picture facing the eye, see-through, that flashes: `picture`, `r`, `out`, `ahead`, `height`, `flash`: "Will of Steel" below; since 2026-12-28); and `tint` (no triangles: the body is drawn in the ink; "Tiger Roar and Primal Rage" below) |
 | `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r`, `hands` (between the two palms) and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made for an area that goes out from the body itself, since 2026-12-28: below, "An area let go by the body") |
 | `off` | how far from its anchor it stands, in the body's frame: forward, left, up |
 | `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
@@ -2429,8 +2429,8 @@ arcs were fewer and thinner; the stones as ice until they were squat and dark.
 
 **Will of Steel: the emblem** (2026-12-28; the director: "just like icon of armor or shield semi
 translucent emerging from char, growing big and a flash or two"). `shape = "emblem"` is what
-stands for an ability shown large over the body that used it: `picture` (`shield`, the only one so
-far), `r` half its height, `out` how far it stands from its anchor toward the eye, `height` how far
+stands for an ability shown large over the body that used it: `picture` (`shield`; `tiger`
+below), `r` half its height, `out` how far it stands from its anchor toward the eye, `height` how far
 it has risen, `flash` the seconds at which it goes near white (four at most, each up in 0.03 s and
 gone in 0.13), the first ink its field and the second its rim and boss. The effects have no
 texture, so a picture is a flat mesh (`fx/emblem.rs`, 252 vertices), drawn to the outline of the
@@ -2464,6 +2464,39 @@ Rain "needs to shoot arrow into the air and like a second later rain of arrows h
   a little dust. The row's active part went from 90 to 240 ms for it, the recovery from 450 to 300,
   and its hold on a contact from 40 ms to none: it stopped the turn behind its trail.
 Seen on the stage at 1920x1080 on the Sorceress in the Classic style.
+
+**Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
+same way shield does for will of steel"; "some red color on caster, like caster is raging, fire
+comes out of him, stance is something like just raising weapon straight up above the head").
+Nothing of them lies on the floor.
+- *Tiger Roar* (`tiger_roar`, 1 s): `picture = "tiger"`, the emblem's second (`fx/emblem.rs`, drawn
+  as a flat mesh after the icon `ab_tiger_roar`): out of the chest at the 200 ms, up and `ahead` (a
+  field of the emblem since then: units the way the body faces; `out` stays toward the eye), to 80
+  units high in 0.45 s, flashes at 0.25 and 0.5, gone by 1 s. It turns its face to whoever looks, as
+  the shield does, and whitens half as much in a flash: a head is known by what is dark in it. An
+  area whose release has an emblem goes with the body that let it go. A ring of pressed air, 30
+  units up, is at the row's radius in 0.3 s.
+- **`caught`, an area's beat for whom its status lands on.** The roar does no damage, so no hit says
+  whom it struck. A body near an area just let go that gets one of the statuses the area lays shows
+  the recipe's `caught`, once (`Effects::caught`): here a small amber burst.
+- *Primal Rage* (`primal_rage`): a few embers while the weapon goes up; at 300 ms, where the row's
+  statuses land, a red flash, flames from the feet to over the head, embers thrown out (0.7 s).
+  What is put on oneself after a wind-up is let go as the wind-up ends, for every body the same
+  (`Effects::fighter`).
+- **`status/<key>`: what a status looks like on whoever carries it** (`Effects::carries`). A recipe
+  of that name is drawn by the zone's own word of the body's statuses (the mask every client
+  has; no wire number moved), not by the cast: its `mark` while the status is there, its `ends`
+  once as it goes. A key that names no status fails the build. The first is `status/fury`: thin
+  flames and embers off the body for its 12 s (552 vertices at the most, for eight may rage at
+  once) and a `tint`.
+- **`shape = "tint"`** draws nothing: the body itself takes the ink, `alpha` and `fade` as much of
+  it. A channel at a quarter of its light leaves the body's as it is, over it lights it, under it
+  takes from it, and a lit channel is given a little of its own besides, for a black cloth times
+  anything stays black (`CharacterDraw::glow`). What it holds in its hands keeps its colours.
+- **`each = "flame"`**: a tongue along its way, broad near its foot, its heart in the first colour
+  and its edge in the second (12 vertices). Shards of ice in the fire's ink read as icicles.
+Seen on the stage at 1920x1080 on the Sorceress in the Classic style, from behind and from ahead,
+with the greataxe and the axe.
 
 What it costs: a frame of the release is 3,432 vertices at most (1,144 triangles; the
 tests hold 3,600), a hit 204, the wind-up 360. Measured on 2026-12-27

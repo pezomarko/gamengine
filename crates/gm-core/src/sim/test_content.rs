@@ -3290,11 +3290,11 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 40000,
                 0,
                 0,
-                1.0,
+                0.5,
                 Interrupt::Never,
                 vec![
                     (
-                        0,
+                        300,
                         Verb::ApplyStatus(status(
                             Status::Fury,
                             12000,
@@ -3306,7 +3306,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         )),
                     ),
                     (
-                        0,
+                        300,
                         Verb::ApplyStatus(status(
                             Status::Expose,
                             12000,
@@ -3866,6 +3866,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
         let held = id(&pack, key) as usize;
         pack.abilities[held].ability.recovery = rate.ms_to_ticks(500);
     }
+    let stance = id(&pack, "primal_rage") as usize;
+    pack.abilities[stance].ability.recovery = rate.ms_to_ticks(300);
     // The reach of a target-action (MODES.md 5.3), as the loader derives it: an arc's
     // reach, an area's (`AreaEffect::reach`), 600 for a bolt or its flight when that is less, or what
     // content names.

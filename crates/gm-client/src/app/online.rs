@@ -3876,25 +3876,25 @@ impl App {
                 let cast = cast_of(&d.ability, predicted.dt);
                 self.scene.effects.acting(e.id, of, cast);
             }
-            self.scene.effects.fighter(
-                &crate::fx::Fighter {
-                    key: e.id,
-                    feet: e.pos + feet_under,
-                    chest: crate::fx::chest_of(e.flags & gm_net::snapshot::flags::CROUCHED != 0)
-                        * size,
-                    yaw: e.yaw,
-                    anim: e.anim,
-                    swing,
-                    // (A stranger's swing hurts whom it meets, as a foe's does.)
-                    side: if side == BodySide::Friend {
-                        crate::fx::Side::Friend
-                    } else {
-                        crate::fx::Side::Foe
-                    },
-                    health: e.health,
+            let fighter = crate::fx::Fighter {
+                key: e.id,
+                feet: e.pos + feet_under,
+                chest: crate::fx::chest_of(e.flags & gm_net::snapshot::flags::CROUCHED != 0) * size,
+                yaw: e.yaw,
+                anim: e.anim,
+                swing,
+                // (A stranger's swing hurts whom it meets, as a foe's does.)
+                side: if side == BodySide::Friend {
+                    crate::fx::Side::Friend
+                } else {
+                    crate::fx::Side::Foe
                 },
-                &mut self.scene.fx,
-            );
+                health: e.health,
+            };
+            self.scene.effects.fighter(&fighter, &mut self.scene.fx);
+            self.scene
+                .effects
+                .carries(&fighter, e.status, &mut self.scene.fx);
             // What a Regen gave it, as the zone said: a number over its head, large
             // for the own hand's, small for another's (LOOK.md 13.8, 13.13); a crouched
             // head is lower (MODES.md 3.5).
@@ -3960,6 +3960,7 @@ impl App {
             model: o.names.get(&e.id).and_then(|n| n.2),
             distance: (e.pos - camera).length(),
             lit: self.scene.effects.flash(e.id),
+            tint: self.scene.effects.tint(e.id),
             prop: held_prop(&mut self.content, self.active.as_mut(), &o.props, look),
             off: off_prop(&mut self.content, self.active.as_mut(), &o.props, look),
             worn: worn.0,
@@ -4245,20 +4246,27 @@ impl App {
                 let cast = cast_of(ability, predicted.dt);
                 self.scene.effects.acting(OWN, of, cast);
             }
-            self.scene.effects.fighter(
-                &crate::fx::Fighter {
-                    key: OWN,
-                    feet: seen.centre + feet_under,
-                    // Under the eye in the first person, so the slash crosses the view.
-                    chest: crate::fx::chest_of(c.mover.crouched),
-                    yaw: c.mover.yaw,
-                    anim: own_anim,
-                    swing: own_script.and_then(|(ability, _)| swing_of(ability, predicted.dt)),
-                    side: crate::fx::Side::Own,
-                    health: Some(c.own_health.clamp(0, u16::MAX as i32) as u16),
-                },
-                &mut self.scene.fx,
-            );
+            let fighter = crate::fx::Fighter {
+                key: OWN,
+                feet: seen.centre + feet_under,
+                // Under the eye in the first person, so the slash crosses the view.
+                chest: crate::fx::chest_of(c.mover.crouched),
+                yaw: c.mover.yaw,
+                anim: own_anim,
+                swing: own_script.and_then(|(ability, _)| swing_of(ability, predicted.dt)),
+                side: crate::fx::Side::Own,
+                health: Some(c.own_health.clamp(0, u16::MAX as i32) as u16),
+            };
+            // (A dead body carries nothing to see.)
+            let mask = if c.own_alive {
+                c.mover.statuses.mask()
+            } else {
+                0
+            };
+            self.scene.effects.fighter(&fighter, &mut self.scene.fx);
+            self.scene
+                .effects
+                .carries(&fighter, mask, &mut self.scene.fx);
         }
         own_anim
     }
@@ -4461,6 +4469,7 @@ impl App {
             if let crate::sound::cues::OwnCast::Began(slot) = cast
                 && let Some(ab) = kit.abilities.get(*slot as usize)
                 && ab.on_the_caster_alone()
+                && cast_of(ab, predicted.dt) <= crate::fx::AT_ONCE
             {
                 let place = crate::fx::recipes::Place {
                     body: true,
@@ -4833,6 +4842,7 @@ impl App {
             model: o.names.get(&c.my_id).and_then(|n| n.2),
             distance: 0.0,
             lit: self.scene.effects.flash(OWN),
+            tint: self.scene.effects.tint(OWN),
             prop: held_prop(&mut self.content, self.active.as_mut(), &o.props, look),
             off: off_prop(&mut self.content, self.active.as_mut(), &o.props, look),
             worn: worn.0,

@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (17, 123, 28));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (20, 141, 30));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3111,7 +3111,9 @@ mod tests {
             "gust",
             "chill_wave",
             "static",
+            "tiger_roar",
             "whirlwind",
+            "primal_rage",
             "will_of_steel",
             "arrow_rain",
         ];
@@ -3122,6 +3124,9 @@ mod tests {
             // (What a body puts on itself is let go at once and strikes nobody.)
             let has: &[&str] = match key {
                 "will_of_steel" => &["release"],
+                "primal_rage" => &["cast", "release"],
+                // (Whom it struck is told by the status it left.)
+                "tiger_roar" => &["release", "caught"],
                 // (A blow's own beat; and what is struck or shot shows no gathering.)
                 "whirlwind" => &["strike", "hit"],
                 "slam" | "arrow_rain" => &["release", "hit"],

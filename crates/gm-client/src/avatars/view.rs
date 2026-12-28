@@ -123,6 +123,7 @@ impl Avatars {
     ) {
         let Some(prop) = body.prop else { return };
         let (slot, tint) = self.model_of(body);
+        let tint = [0, 1, 2].map(|i| tint[i] * body.tint[i]);
         let Some(info) = characters.info(slot) else {
             return;
         };
@@ -156,6 +157,11 @@ impl Avatars {
                 world,
                 pose,
                 tint,
+                glow: if attach.is_some() {
+                    [0.0; 3]
+                } else {
+                    body.glow()
+                },
                 light,
                 attach,
                 hide,
