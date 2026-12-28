@@ -1978,6 +1978,32 @@ is the composer's script that cut it from the libraries (MUSIC.md 4.3; Python wi
 scipy and pyworld, the libraries fetched as `assets/music/sources.toml` names them), and a new
 bank is committed with its new pin in `assets/music/bank.toml`.
 
+## Development helper: filmed takes (2026-12-28)
+
+`scripts/dev/capture/take.sh` makes a TAKE for the pose bench from a clip on a phone: a folder with
+`take.toml` (format 1) and every frame of the movement, whose `[blow]` is a row in the terms of
+`grips.toml` (LOOK.md 6.8).
+
+```sh
+scripts/dev/capture/take.sh import --blow overhead --weapon greataxe   # the phone's newest video
+scripts/dev/capture/take.sh import --blow sweep --view front CLIP.mp4
+scripts/dev/capture/take.sh ship TAKE [USER@HOST]                      # to the bench on his PC
+scripts/dev/capture/take.sh test                                       # no phone, no footage
+```
+
+- **To film**: 100 frames a second or more (S23: Pro Video, FHD 120, 1/500 s), the phone upright, the
+  whole man and the raised pipe in the picture, still for a second before and after. The pipe has a
+  blue tip and a yellow butt; the room is empty for a moment at the clip's beginning or end.
+- **It reads** the whole clip only for where he stands still and moves (every frame small, four a
+  second for the man), and follows the body (MediaPipe) and the marks (OpenCV) in those pieces alone.
+  The moments come from the pipe's speed: `fit.py` names the shares.
+- **One camera** gives forward and up from the side, outward and up from the front. The rest is the
+  game's own row's, and the take's comments say so. A side view more than 38 degrees off the wall
+  (from how much shorter the pipe gets in the cut) is refused without `--force`.
+- **Everything runs in one image** (`Dockerfile` there, pinned, no network); the body model lies in
+  `~/.cache/gm-capture/`. MediaPipe, its model and OpenCV are Apache 2.0. Nothing of it ships.
+- **Footage never enters the repo**: clips and takes lie in `$GM_CAPTURE_DIR`.
+
 ## Development helper: independent reviews
 
 `scripts/dev/gemini-review.py --prompt "..." --file docs/PROTOCOL.md --file crates/...` sends a

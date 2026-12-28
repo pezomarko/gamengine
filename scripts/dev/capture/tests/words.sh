@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# What take.sh refuses before it looks at a picture, in its own words (run by `take.sh test`).
+set -euo pipefail
+take="$(dirname "$(readlink -f "$0")")/../take.sh"
+dir="$(mktemp -d "${TMPDIR:-/tmp}/gm-words.XXXXXX")"
+trap 'find "$dir" -type f -delete; find "$dir" -depth -type d -empty -delete' EXIT
+export GM_CAPTURE_DIR="$dir/none"
+clip() { ffmpeg -nostdin -v error -y -f lavfi -i "testsrc2=size=$2:rate=$3:duration=0.5" "$dir/$1"; }
+clip slow.mp4 180x320 30
+clip lying.mp4 320x180 120
+echo "no film" >"$dir/words.mp4"
+bad=0
+refuses() { # WORDS ARG...: take.sh ends with an error and says WORDS
+  local words="$1" said
+  shift
+  if said="$("$take" "$@" 2>&1)"; then
+    echo "not refused: $*" && bad=1
+  elif [[ "$said" != *"$words"* ]]; then
+    echo "refused in other words ($*): $said" && bad=1
+  fi
+}
+refuses "Which blow is it?" import "$dir/slow.mp4"
+refuses 'no blow "kick"' import --blow kick "$dir/slow.mp4"
+refuses 'no weapon "spoon"' import --blow slam --weapon spoon "$dir/slow.mp4"
+refuses "--view is side or front" import --blow slam --view above "$dir/slow.mp4"
+refuses "There is no such clip" import --blow slam "$dir/gone.mp4"
+refuses "has 30 pictures a second" import --blow slam "$dir/slow.mp4"
+refuses "hold the phone upright" import --blow slam "$dir/lying.mp4"
+refuses "no video I can read" import --blow slam "$dir/words.mp4"
+refuses "Which take?" ship
+refuses "There is no take in" ship "$dir"
+# The phone, played by a script: silent, then with two clips, of which the newer is slow.
+mkdir "$dir/bin"
+cat >"$dir/bin/adb" <<'ADB'
+#!/usr/bin/env bash
+case "$1 ${2:-}" in
+  get-state*) [[ -n "${PHONE:-}" ]] ;;
+  "shell ls"*) printf '%s\r\n' /sdcard/DCIM/Camera/20270102_030405.mp4 /sdcard/DCIM/Camera/20260101_000000.mp4 ;;
+  "shell stat"*) stat -c %s "$PHONE" ;;
+  pull*) [[ "$2" == /sdcard/DCIM/Camera/20270102_030405.mp4 ]] && cp "$PHONE" "$3" ;;
+  *) echo "the phone was asked for more than reading: $*" >&2 && exit 1 ;;
+esac
+ADB
+chmod +x "$dir/bin/adb"
+PATH="$dir/bin:$PATH" refuses "The phone does not answer" import --blow slam
+PATH="$dir/bin:$PATH" PHONE="$dir/slow.mp4" refuses "has 30 pictures a second" import --blow slam
+cmp -s "$dir/slow.mp4" "$dir/none/clips/20270102_030405.mp4" || { echo "the newest clip was not copied" && bad=1; }
+((bad == 0)) && echo "the refusals: 12 of 12 in their words"
