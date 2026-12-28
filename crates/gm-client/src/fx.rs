@@ -1184,9 +1184,10 @@ impl Effects {
     }
 
     /// An area is let go: the moment it lands (a spell's `release`; made by a bolt, that
-    /// bolt's `impact`), at its place, and, where it goes out from the body `by` itself
+    /// bolt's `impact`), at its place, and, where it goes out from a body itself
     /// (`Book::afoot`), by that body too: the layers that stand on the body and its pose
-    /// (a breath from between the hands) are drawn there, its feet where the area lies.
+    /// (a breath from between the hands) are drawn there, its feet where the area lies; on
+    /// the pose of `by`, or at rest where the frame does not know the body.
     fn released(&mut self, of: Of, place: Place, row: Row, ctx: Ctx, by: Option<u32>) {
         let beat = if self.book.verb(of) == Some(PROJECTILE) {
             Beat::Impact
@@ -1194,7 +1195,7 @@ impl Effects {
             Beat::Release
         };
         self.moment(beat, of, Maker::Verb(AREA), place, row, ctx, None);
-        if let Some(key) = by.filter(|_| beat == Beat::Release && self.book.afoot(of)) {
+        if beat == Beat::Release && self.book.afoot(of) {
             let body = Place {
                 body: true,
                 feet: place.at,
@@ -1202,7 +1203,7 @@ impl Effects {
                 afoot: true,
                 ..place
             };
-            self.moment(beat, of, Maker::Verb(AREA), body, row, ctx, Some(key));
+            self.moment(beat, of, Maker::Verb(AREA), body, row, ctx, by);
         }
     }
 
@@ -1907,17 +1908,17 @@ impl Effects {
             }
         }
         for m in self.moments.iter().flatten() {
-            self.book.draw(
-                m.look,
-                &m.place,
-                &m.row,
-                m.age,
-                m.lasts,
-                &m.ctx,
-                eye,
-                Pass::Unposed,
-                mesh,
-            );
+            let draw = |pass, mesh: &mut FxMesh| {
+                self.book.draw(
+                    m.look, &m.place, &m.row, m.age, m.lasts, &m.ctx, eye, pass, mesh,
+                );
+            };
+            draw(Pass::Unposed, mesh);
+            // (An area let go by a body the frame was not told: no pose is asked for, and
+            // what stands on one is drawn at rest over where the area lies.)
+            if m.owner.is_none() && m.place.afoot {
+                draw(Pass::Posed(None), mesh);
+            }
         }
     }
 

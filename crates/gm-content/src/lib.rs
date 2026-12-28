@@ -1914,6 +1914,7 @@ mod tests {
             assert_eq!(a.ability.cooldown, b.ability.cooldown, "{}", a.key);
             assert_eq!(a.ability.move_scale, b.ability.move_scale, "{}", a.key);
             assert_eq!(a.ability.interrupt, b.ability.interrupt, "{}", a.key);
+            assert_eq!(a.ability.recovery, b.ability.recovery, "{}", a.key);
             assert_eq!(a.ability.heavy, b.ability.heavy, "{}", a.key);
             assert_eq!(a.ability.ammo, b.ability.ammo, "{}", a.key);
             assert_eq!(a.ability.chain, b.ability.chain, "{}", a.key);
@@ -2006,6 +2007,52 @@ mod tests {
             .expect("the row");
         let named = compile_ability(&file.ability[at], at, &keys, TickRate::COMBAT).unwrap();
         assert_eq!(named.ability.range, 120.0);
+    }
+
+    /// VOCABULARY.md 6: a row's `recovery_ms` holds the body in its script so long after
+    /// the last verb is done (the breath is out, the pose is held), and past 2 s it is
+    /// refused. Frost Breath holds half a second; no other row says one.
+    #[test]
+    fn a_row_s_recovery_is_time_after_its_last_step() {
+        use gm_core::build::{script_commit, script_duration, script_release};
+        let pack = load_dir(Path::new(DIR), TickRate::COMBAT).expect("content loads");
+        let breath = &pack.abilities[pack.find("chill_wave").unwrap() as usize].ability;
+        assert_eq!(breath.recovery, 32);
+        assert_eq!(
+            script_release(breath),
+            26,
+            "the 400 ms wind-up, and the breath"
+        );
+        assert_eq!(script_duration(breath), 26 + 32);
+        assert_eq!(
+            script_commit(breath),
+            26,
+            "what follows is cut as a recovery is"
+        );
+        let held: Vec<&str> = pack
+            .abilities
+            .iter()
+            .filter(|d| d.ability.recovery > 0)
+            .map(|d| d.key.as_str())
+            .collect();
+        assert_eq!(held, ["chill_wave"]);
+
+        let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
+        let row = "\nrecovery_ms = 500\n";
+        assert_eq!(text.matches(row).count(), 1);
+        let compiled = |ms: u32| {
+            let text = text.replace(row, &format!("\nrecovery_ms = {ms}\n"));
+            let file: AbilitiesFile = toml::from_str(&text).unwrap();
+            let keys: Vec<String> = file.ability.iter().map(|a| a.key.clone()).collect();
+            let at = keys.iter().position(|k| k == "chill_wave").unwrap();
+            compile_ability(&file.ability[at], at, &keys, TickRate::COMBAT)
+        };
+        let longest = compiled(2000).unwrap().ability;
+        assert_eq!(longest.recovery, 128);
+        assert!(longest.validate(TickRate::COMBAT).is_ok());
+        let refused = compiled(2100).unwrap().ability.validate(TickRate::COMBAT);
+        let refused = refused.unwrap_err().to_string();
+        assert!(refused.contains("recovery past 2 s"), "{refused}");
     }
 
     #[test]

@@ -268,9 +268,11 @@ edge = [20, 50, 140]
 
 # --- Frost Breath (2026-12-27, the first skill the director took one by one: "real particles
 # --- and animation", "proper vfx instead of ground trigonometry"). Nothing on the floor at
-# --- any beat. While it is wound up, frost is drawn in to both hands on the staff under a
-# --- cold glint. Let go, a cone of ice leaves the staff as wide as the row's cone and as far
-# --- as its length: shards at the front, there in 0.3 s; crystals turning among them, some
+# --- any beat. While it is wound up, frost is drawn in between the two hands on the staff
+# --- (`hands`: whichever body holds it) under a cold glint. Let go, a cone of ice leaves
+# --- from between the hands as wide as the row's cone and as far as its length, counted
+# --- from the feet as the zone counts it: shards at the front, there in 0.3 s; crystals
+# --- turning among them, some
 # --- sinking; a pale mist behind; all of it thinning, gone by 0.7 s. A burst of frost on
 # --- each body struck. It scales by the row (`reach`, `arc = "row"`) and repeats none of
 # --- its numbers.

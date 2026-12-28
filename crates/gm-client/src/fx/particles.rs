@@ -334,11 +334,10 @@ mod tests {
         }
     }
 
-    /// Every frame of Frost Breath's release as a client draws it for an area of the zone:
-    /// a cone of `length` and `half` degrees either side, cast the way `YAW` from `FEET`
-    /// on level ground, by the committed bundle's recipe (the row's own `fx`) and a pack
-    /// whose row has that cone.
-    fn breath(length: f32, half: f32) -> Vec<Vec<FxVertex>> {
+    /// The effects of a client that knows the committed bundle's recipes and a pack whose
+    /// `chill_wave` is a cone of `length` and `half` degrees either side let go from the
+    /// feet; and that row as a body acts it.
+    fn breather(length: f32, half: f32) -> (Effects, Of) {
         let mut pack = test_content::pack(TickRate::COMBAT);
         let i = pack.find("stomp").expect("an area of the test pack") as usize;
         pack.abilities[i].key = "chill_wave".into();
@@ -353,7 +352,15 @@ mod tests {
         }
         let mut fx = Effects::default();
         fx.know(Some(&shipped_manifest()), Some(&pack));
-        let of = Of::acting(i as u16 + 1);
+        (fx, Of::acting(i as u16 + 1))
+    }
+
+    /// Every frame of Frost Breath's release as a client draws it for an area of the zone:
+    /// a cone of `length` and `half` degrees either side, cast the way `YAW` from `FEET`
+    /// on level ground, by the committed bundle's recipe (the row's own `fx`); by a body
+    /// the frame does not know, so from between its hands as they rest.
+    fn breath(length: f32, half: f32) -> Vec<Vec<FxVertex>> {
+        let (mut fx, of) = breather(length, half);
         (0..56)
             .map(|n| {
                 let mut mesh = FxMesh::default();
@@ -367,6 +374,152 @@ mod tests {
                 mesh.verts
             })
             .collect()
+    }
+
+    /// One frame of `fx` for the body `key` on the pose `points`: what was drawn.
+    fn posed_frame(fx: &mut Effects, key: u32, points: Option<&[Vec3]>) -> Vec<FxVertex> {
+        let mut mesh = FxMesh::default();
+        fx.begin(1.0 / 64.0);
+        fx.draw(EYE, &mut mesh);
+        for k in fx.posing() {
+            assert_eq!(k, key);
+            fx.posed(k, points, EYE, &mut mesh);
+        }
+        fx.end();
+        mesh.verts
+    }
+
+    /// The middle of what was drawn.
+    fn middle(verts: &[FxVertex]) -> Vec3 {
+        verts.iter().map(at).sum::<Vec3>() / verts.len().max(1) as f32
+    }
+
+    /// The breath leaves from between the two hands of the body that breathes it, as its
+    /// pose has them in that frame (a tall body's higher than a boy's), and stays where it
+    /// was let go while the body moves on; its far end is the row's reach from the FEET,
+    /// however far before the body the hands are held.
+    #[test]
+    fn the_breath_leaves_from_between_the_hands_and_reaches_as_the_row() {
+        let way = Vec3::new(YAW.to_radians().cos(), YAW.to_radians().sin(), 0.0);
+        let left = Vec3::new(-way.y, way.x, 0.0);
+        for (ahead, up) in [(12.5_f32, 34.2_f32), (18.8, 43.6), (40.0, 60.0)] {
+            let mid = FEET + way * ahead + Vec3::Z * up;
+            let points = [mid + left * 9.0, mid - left * 9.0];
+            let (mut fx, of) = breather(200.0, 35.0);
+            let mut mesh = FxMesh::default();
+            fx.begin(1.0 / 64.0);
+            fx.area(9, (FEET, YAW), 200.0, None, true, (of, Some(7)), &mut mesh);
+            fx.draw(EYE, &mut mesh);
+            assert!(mesh.verts.is_empty(), "nothing before the body is posed");
+            assert_eq!(fx.posing(), [7]);
+            fx.posed(7, Some(&points), EYE, &mut mesh);
+            fx.end();
+            // Its first frame: everything is at the hands still.
+            let far = |v: &FxVertex| (at(v) - mid).length();
+            let most = mesh.verts.iter().map(far).fold(0.0, f32::max);
+            assert!(
+                !mesh.verts.is_empty() && most < 30.0,
+                "{most} from the hands"
+            );
+            // The body walks on: the breath stays where it was let go.
+            let moved = [points[0] + way * 50.0, points[1] + way * 50.0];
+            let (mut farthest, mut nearest) = (0.0_f32, f32::MAX);
+            for _ in 0..40 {
+                for v in posed_frame(&mut fx, 7, Some(&moved)) {
+                    let along = (at(&v) - FEET).dot(way);
+                    farthest = farthest.max(along);
+                    nearest = nearest.min(along);
+                }
+            }
+            assert!(
+                nearest > ahead - 20.0,
+                "{nearest} behind the hands at {ahead}"
+            );
+            assert!(
+                (180.0..=204.0).contains(&farthest),
+                "hands {ahead} ahead: the front at {farthest}, not the row's 200"
+            );
+        }
+        // A body that is not posed (out of the models' reach): from its hands at rest.
+        let (mut fx, of) = breather(200.0, 35.0);
+        let mut none = FxMesh::default();
+        fx.begin(1.0 / 64.0);
+        fx.area(9, (FEET, YAW), 200.0, None, true, (of, Some(7)), &mut none);
+        fx.posed(7, None, EYE, &mut none);
+        fx.end();
+        let rest = middle(&none.verts) - FEET;
+        assert!((10.0..25.0).contains(&rest.dot(way)) && (35.0..50.0).contains(&rest.z));
+        assert!(rest.dot(left).abs() < 3.0, "between the hands: {rest:?}");
+        // And a body the frame was not told: the same, with nobody to pose.
+        let first = &breath(200.0, 35.0)[0];
+        assert!((middle(first) - FEET - rest).length() < 1e-3);
+    }
+
+    /// The caster sees the breath at once: its own prediction lets it go (`let_go`), and
+    /// the zone's area of it, a round trip later, makes no second one; a cast the zone
+    /// stopped before that takes what was drawn away; and an early one nothing came for
+    /// is forgotten, so the next cast's area is released as any.
+    #[test]
+    fn the_own_breath_is_let_go_once() {
+        let count = |fx: &Effects| fx.moments.iter().map(Vec::len).sum::<usize>();
+        let (mut fx, of) = breather(200.0, 35.0);
+        fx.begin(1.0 / 64.0);
+        fx.let_go(7, of, (FEET, YAW), 200.0, true);
+        fx.end();
+        let made = count(&fx);
+        assert!(made > 0, "the release is in the air on the predicted tick");
+        let alone: Vec<usize> = {
+            let (mut fx, of) = breather(200.0, 35.0);
+            fx.begin(1.0 / 64.0);
+            fx.let_go(7, of, (FEET, YAW), 200.0, true);
+            fx.end();
+            (0..20)
+                .map(|_| posed_frame(&mut fx, 7, None).len())
+                .collect()
+        };
+        // Eight frames later the zone's area comes, for two frames: nothing more is drawn
+        // than without it, and nothing waits any longer.
+        for (n, want) in alone.iter().enumerate() {
+            let mut mesh = FxMesh::default();
+            fx.begin(1.0 / 64.0);
+            if n == 8 || n == 9 {
+                fx.area(9, (FEET, YAW), 200.0, None, true, (of, Some(7)), &mut mesh);
+            }
+            fx.draw(EYE, &mut mesh);
+            fx.posed(7, None, EYE, &mut mesh);
+            fx.end();
+            assert_eq!(mesh.verts.len(), *want, "frame {n}");
+            assert_eq!(count(&fx), made, "frame {n}: no second release");
+            assert_eq!(fx.let_go.is_empty(), n >= 8);
+        }
+        assert!(fx.moments.iter().flatten().all(|m| m.early.is_none()));
+        // Another body's area of the same row is its own.
+        let mut mesh = FxMesh::default();
+        fx.begin(1.0 / 64.0);
+        fx.let_go(7, of, (FEET, YAW), 200.0, true);
+        fx.area(10, (FEET, YAW), 200.0, None, true, (of, Some(8)), &mut mesh);
+        fx.end();
+        assert_eq!(count(&fx), made * 3);
+        assert_eq!(fx.let_go.len(), 1);
+        // The zone stopped the cast: the early release goes, the other body's stays.
+        fx.not_let_go(7, of);
+        assert_eq!(count(&fx), made * 2);
+        assert!(fx.let_go.is_empty());
+        fx.not_let_go(7, of);
+        assert_eq!(count(&fx), made * 2, "nothing of what the zone did show");
+        // An early release no area came for (the area was out of sight) is forgotten.
+        fx.begin(1.0 / 64.0);
+        fx.let_go(7, of, (FEET, YAW), 200.0, true);
+        fx.end();
+        for _ in 0..80 {
+            fx.begin(1.0 / 64.0);
+            fx.end();
+        }
+        assert!(fx.let_go.is_empty() && count(&fx) == 0);
+        fx.begin(1.0 / 64.0);
+        fx.area(11, (FEET, YAW), 200.0, None, true, (of, Some(7)), &mut mesh);
+        fx.end();
+        assert_eq!(count(&fx), made, "the next cast's area is released as any");
     }
 
     const FEET: Vec3 = Vec3::new(100.0, 50.0, 8.0);

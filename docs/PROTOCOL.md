@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v55 (no friendly fire, section 61; v54 the homing upgrade's switch, section 60; v53 the dungeon's doors and chests, section 59; v52 where a scene's words stand; the rite is a scene, section 58; v51 scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v57 (an ability's recovery in the pack, section 63; v56 a stage's part, section 62; v55 no friendly fire, section 61; v54 the homing upgrade's switch, section 60; v53 the dungeon's doors and chests, section 59; v52 where a scene's words stand; the rite is a scene, section 58; v51 scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -1878,3 +1878,16 @@ the `Content`; and a game master has `GmOp::Fixture`.
   to the other (17,097 bytes against 17,099 with today's content, "invalid utf8" both
   ways), so the number moves; the hub's two wires that carry the pack moved with it
   (`PLAYER_VERSION` 22, `HUB_VERSION` 39: HUB.md 3.8).
+
+## 63. Changes in v57 (an ability's own recovery, 2026-12-28)
+
+`PROTOCOL_VERSION` 57 (VOCABULARY.md 6, `recovery`).
+
+- **`Content.pack`**: an ability (`Ability`) carries its `recovery` in ticks after its
+  `range`. Nothing else of the message moved, but a pack of one build is misread by the
+  other, so the number moves, and the hub's two wires that carry the pack with it
+  (`PLAYER_VERSION` 23, `HUB_VERSION` 40: HUB.md 3.8). Bytes: none measured.
+- Nothing in a snapshot or an input changed. A body in its script's recovery is in the
+  script's stance (`CAST` for a spell), as it is through the wind-up: the stance byte and
+  the ability beside it say it, and a client that plays the row's clip holds its pose so
+  long. The own body's is predicted by the same rule (`script_duration`).

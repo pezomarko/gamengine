@@ -2243,7 +2243,7 @@ a strike needs no beat of its own: it is the floor's layers of `windup` or `cast
 | Field | Means |
 |---|---|
 | `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27) |
-| `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r` and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made by nothing yet: a seam for the kits) |
+| `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r`, `hands` (between the two palms) and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made for an area that goes out from the body itself, since 2026-12-28: below, "An area let go by the body") |
 | `off` | how far from its anchor it stands, in the body's frame: forward, left, up |
 | `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
 | `alpha` | how much it covers, 0 to 1; two for the two edges |
@@ -2299,7 +2299,30 @@ triangles of the same kind in the same draw, each held by a test of its geometry
   points of those whose beats stand on them (`Effects::posing`, `Avatars::points`) and draws
   those layers (`Effects::posed`): the glow is where the hand is in the frame that draws the
   hand. A body no pose is drawn for (the own one in the first person, one out of the models'
-  reach) has its points at rest. A moment keeps the points it was made on.
+  reach) has its points at rest. A moment keeps the points it was made on. `hands`
+  (2026-12-28) is the middle between the two palms as posed, at rest the middle of their two
+  rests: where both hands hold one thing out, on whichever body holds it.
+- **An area let go by the body** (2026-12-28; `AreaEffect::from_the_body`: its origin is the
+  body's feet, its eyes or its weapon, as a cone's and a stomp's are, and not a point aimed
+  at or a bolt's end). Its `release` is made twice, at the place and by the body that let it
+  go (`Effects::released`), and each draws the layers that stand on it: so a breath can
+  leave from `hands`, on the pose that body had in that frame, and stays where it left while
+  the body moves on. The zone still measures the area from the feet, so a layer that starts
+  ahead of them has its `reach` shortened by as much (`Place::afoot`): the far end of what
+  is drawn is the far end of what hits, on the floor plan, whatever the body's arms. An area
+  whose body the frame was not told is drawn from the hands at rest over where it lies.
+- **At once** (2026-12-28). The own body's area of that kind is released on the frame its
+  own prediction resolves the step (`App::own_areas`, `Effects::let_go`), where the drawn
+  body stands and the way it faces, as its stance and its bolts are (13.1, point 3); until
+  then it waited for the zone's area, 0.13 to 0.17 s after the wind-up ended on a local
+  stage. The zone's area of it, when it comes, releases nothing again (it is known by the
+  body and the ability; an early release nothing came for within a second is forgotten).
+  A cast the zone stopped before that tick (a stagger: the script is gone at a reconcile
+  with the zone not yet past the step) takes the early release away (`not_let_go`). An area
+  with a delay, or one placed away from the body, waits for the zone as before.
+- **A cast is drawn to its release** (2026-12-28): `cast` runs to the tick everything has
+  left the body (`build::script_release`), not through a row's `recovery_ms`, in which the
+  body holds its pose and gathers nothing. The cast's sound (`sound/sets.rs`) the same.
 
 **Particles** (2026-12-27; `gm_model::fx::Layer::particle`, `fx/particles.rs`). The
 director, of the first skill he took in hand: "Some real particles and animation, like 120
@@ -2340,12 +2363,12 @@ The cone is the row's: 70 degrees and 200 units ("if it's 70 even better": it st
 row's 35 either side, not 120), and the recipe writes neither number: every layer of the
 release has `arc = "row"` and an `out` in shares of `reach`, and the tests draw it for rows
 of 40 and 110 degrees, 120 and 256 units.
-- *wind-up* (`cast`, as long as the row's cast): 14 motes a hand are drawn in from 32 units
-  round each palm and a pale glint grows there. They stand on the pose (`palm_l`,
-  `palm_r`), so with the clip that holds the staff across before the chest they gather
-  between the hands, and on any body.
-- *release* (a moment of 0.75 s where the area lies, about the way it was cast, 40 units up
-  and 13 forward: between the hands of the held pose): 96 shards and 24 long ones leave
+- *wind-up* (`cast`, as long as the row's cast): 28 motes are drawn in from 32 units round
+  the middle between the hands (`hands`) and a pale glint grows there, on any body. (Until
+  2026-12-28 14 round each palm.)
+- *release* (a moment of 0.75 s, by the body that breathes, from `hands` as its pose has
+  them in that frame, about the way it was cast; until 2026-12-28 from the place, 40 units
+  up and 13 forward, which was the Sorceress's): 96 shards and 24 long ones leave
   over 0.14 s and are at the cone's end 0.3 s after they were born, then gone in 0.12 s;
   behind them 96 puffs of pale mist over 36 of blue and a dense white core of 18, growing
   to 0.15 of the reach and thinning to nothing by 0.75 s; 40 crystals that turn and sink,
@@ -2385,16 +2408,27 @@ not run: its fight acts the verbs' recipes, which are drawn as before to the bit
 hold), and the machine was not quiet; a fight whose areas are all this breath would stand
 at about 1.4 ms of its 1.5 by the same proportion (an estimate).
 
-What is not in it, and why. The breath leaves from where the area lies (the zone's truth
-for the cone), at a height written in the recipe: a moment stands where it was made and has
-no pose, so a body much taller or shorter than the Sorceress breathes from a little over or
-under its hands. The way it goes is the area's yaw on the wire, which is the caster's view
-until the rule's package makes it the body's facing; the recipe follows whichever the zone
-says. One's own wind-up is drawn as the key is pressed and the cone when the zone's area
-arrives: 0.13 to 0.17 s lay between them on a local stage (so it is with every area). And a
-`cast` is as long as the row's script: were a script made longer than its step to hold the
-body after it, the gathering would run on through the breath; `cast_of` would then have to
-give the step's time.
+What was not in it on 2026-12-27 and is since 2026-12-28 (the joined branch). The breath
+left from a height written in the recipe: it leaves from between the hands of the body that
+casts (`hands`, above). One's own cone was drawn when the zone's area arrived, 0.13 to 0.17
+s after the wind-up: it is released on the predicted tick ("At once", above). The gathering
+would have run on through a script made longer than its step: the row has such a script now
+(`recovery_ms = 500`, the body held in the pose while the breath thins) and the cast is
+drawn to its release. Looked at on the stage at 1920x1080 in Classic, 4 m to the right of a
+dummy and facing forward (`/mnt/nvme/gm-build/campaign/shots/FB/fb-join`): the body turns
+without a step, the staff comes out level in both hands with the frost gathering between
+them, the cone leaves the hands 0.44 s after the press's frame, is at the dummy by 0.55 s
+and gone by 1.05 s; the pose is held to 0.94 s and let go in 0.2 s. From a Brute's hands and
+a Whelp's the same (bodies made Water for the capture only). As another client sees it, the
+cone leaves the caster's hands in the frame the zone's area is first shown.
+
+What is still not in it. The glint where the breath leaves is one pale rhombus about the
+hands for 0.1 s, and reads as a flat shape from Classic's camera. The cone drawn is the
+row's angle from the hands, so it lies inside the zone's cone from the feet by the hands'
+distance (some 13 units a side at the far end with the arms out 19): what is seen hits, and
+a body at the very edge of the zone's cone is hit a little outside what is seen. The early
+release is the own body's only: another body's breath is drawn when the zone shows its
+area, as its bolts are.
 
 Not built, and what each waits for: the telegraphs' own shapes (teeth and dashes on a rim,
 the straight sides as standing bands, a line and a lane on the floor, a cone's true

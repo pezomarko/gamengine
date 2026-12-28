@@ -195,9 +195,20 @@ Ability {
   id, name, cost, cooldown,
   steps: [ { at: ticks, verb } ],   // relative to activation
   move_scale: 0..1,                  // movement multiplier while the script runs
-  interrupt: Never | OnDamage | OnStagger
+  interrupt: Never | OnDamage | OnStagger,
+  recovery: ticks                    // the script goes on so long after its last verb
 }
 ```
+
+**`recovery`** (2026-12-28, `recovery_ms` in a row; 0 where a row says none). A script ended
+with its last verb: a cone was let go and the body was free in the same tick, so a pose held
+"while the breath is out" could not be said. With a recovery the script lasts so much longer
+(`build::script_duration`): the body stays in its stance, turned to its target, at the row's
+`move_scale`, and begins nothing else. It is time after the commitment (`script_commit` is
+unchanged), so it ends as a blow's recovery does: a stagger ends it, and an ability that cuts
+recoveries (a dash, MODES.md 4.4) cuts it. `build::script_release` is the tick everything has
+left the body by (the last verb's own end); what a client shows of a cast (its gathering, its
+charge's sound) runs to that tick and not to the script's end. Frost Breath holds 500 ms.
 
 Examples (values illustrative, tuning happens in playtests):
 
@@ -265,6 +276,7 @@ that scales with level (there are no levels). No ability-specific server code.
 | `Blink.distance` | 0–384 u |
 | `Ability.steps[].at` | 0–10 s |
 | `Ability.move_scale`, `Block.mitigation` | 0–1 |
+| `Ability.recovery` | 0–2 s |
 | `ApplyStatus.duration`, `max_stacks`, `Parry.window` | ≥ 1 |
 | `MeleeArc.assist_deg` | 0–90° |
 | `Ability.range` | 0–4096 u |

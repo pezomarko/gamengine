@@ -2366,6 +2366,27 @@ mod tests {
             ("r", "2"),
         ];
         assert!(layer(&drawn_in, Beat::Cast).is_ok());
+        // Between the two hands: a body's anchor, read from its pose as a palm is, for
+        // what gathers there in a cast and for what leaves the body at its release.
+        let breath = |beat: Beat, out: &'static str| {
+            let l = [
+                ("shape", "particles"),
+                ("at", "hands"),
+                ("ink", "a"),
+                ("n", "8"),
+                ("life", "0.3"),
+                ("out", out),
+                ("r", "2"),
+            ];
+            layer(&l, beat).expect("from between the hands").at
+        };
+        for at in [
+            breath(Beat::Cast, "20 -> 0 in"),
+            breath(Beat::Release, "0 -> reach"),
+        ] {
+            assert_eq!((at.name(), at.posed()), ("hands", true));
+            assert_eq!(at.subject(), Subject::Body);
+        }
         let says = |more: &[(&'static str, &'static str)], what: &str| {
             let problem = layer(&shards(more), Beat::Release)
                 .expect_err(what)

@@ -4,6 +4,11 @@
 //! does it. The rule is the zone's alone: the mover knows no water, so a client predicts a
 //! walk into the deep as any walk and takes the setting down as a correction. On a map
 //! nothing here is asked.
+//!
+//! The same look and the same dry place serve a body held on no floor (docs/WORLD.md 4): one
+//! that rests in the air, wedged between faces too steep to stand on or pressed against
+//! one, is set down where it last stood. Since no face steeper than a floor is climbed on a
+//! land, such a body has no way out of its own.
 
 use std::collections::HashMap;
 
@@ -32,6 +37,16 @@ const WADE_MS: u32 = 1000;
 /// set down every second or so, and reads the sentence once in five.
 const TOLD_EVERY_MS: u32 = 5000;
 
+/// How long a body may rest on no floor before it is set down where it last stood, in the
+/// game's time. No jump and no fall rests: the top of a jump is passed in a frame.
+const HELD_MS: u32 = 3000;
+
+/// A body rests when two looks find it less than this apart (units; 4 units a second). One
+/// pressed into a face creeps up it at 0.5 to 2.4 units a second, one wedged does not move
+/// (its speed grows under gravity and takes it nowhere); the slowest slide down a face, at
+/// 70 degrees with forward held into it, goes 12 (review RV15, findings 1 and 2).
+const REST_U: f32 = 1.0;
+
 /// What the zone keeps of a body and the water.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Wade {
@@ -40,6 +55,11 @@ pub(super) struct Wade {
     pub(super) dry: Option<Vec3>,
     /// The zone's tick at the look that first found it deep; `None` while it is not.
     pub(super) deep_since: Option<u64>,
+    /// Where the last look found it, while it was on no floor.
+    was: Option<Vec3>,
+    /// The zone's tick at the look that first found it at rest on no floor; `None` while it
+    /// stands, moves or is deep.
+    pub(super) held_since: Option<u64>,
     /// The zone's tick at which its client was last told the water's sentence.
     told_at: Option<u64>,
 }
@@ -60,11 +80,12 @@ impl Wading {
         }
     }
 
-    /// Where a body that is deep is saved: its dry place (who leaves the game in the deep
-    /// comes back on the strand). `None` for a body that is not deep or has no dry place.
+    /// Where a body that is deep or held on no floor is saved: its dry place (who leaves the
+    /// game in the deep comes back on the strand). `None` for a body that is neither, or has
+    /// no dry place.
     pub(super) fn saved(&self, id: EntityId) -> Option<Vec3> {
         let w = self.bodies.get(&id)?;
-        w.deep_since.and(w.dry)
+        w.deep_since.or(w.held_since).and(w.dry)
     }
 }
 
@@ -78,18 +99,17 @@ impl Run {
         }
     }
 
-    /// One look, at the zone's tick `now` (docs/WORLD.md 2.3): every living body that is no
-    /// ghost and that no scene holds has its dry place remembered where it stands on ground
-    /// and is not deep, and one found deep at every look for [`WADE_MS`] is carried back.
+    /// One look, at the zone's tick `now` (docs/WORLD.md 2.3, 4): every living body that is
+    /// no ghost and that no scene holds has its dry place remembered where it stands on
+    /// ground and is not deep; one found deep at every look for [`WADE_MS`] is carried back,
+    /// and so is one found on no floor, where the look before found it, for [`HELD_MS`].
     pub(super) fn look_at_water(&mut self, now: u64) {
         let Some(land) = self.world.land() else {
             return;
         };
         let waters = land.waters();
-        if waters.is_empty() {
-            return;
-        }
         let wade = u64::from(self.rate.ms_to_ticks(WADE_MS));
+        let hold = u64::from(self.rate.ms_to_ticks(HELD_MS));
         let (zones, gates, hub_slots) = (land.zones(), land.gates(), &self.hub_slots);
         // Beyond a gate shut to the body: no dry place is taken there, so that this rule and
         // the gates' net (`keep_inside`) never throw a body back and forth.
@@ -106,28 +126,45 @@ impl Run {
         for p in self.zone.players() {
             let w = wading.bodies.entry(p.id).or_default();
             if !p.alive || p.ghost || p.staged.is_some() {
-                w.deep_since = None;
+                (w.deep_since, w.held_since, w.was) = (None, None, None);
                 continue;
             }
             let at = p.mover.mv.origin;
             let feet = at.z + p.mover.mv.hull.mins().z;
             if !deep_at(waters, &wading.bounds, at.x, at.y, feet) {
                 w.deep_since = None;
-                // (One that has not moved since the last look is asked nothing more.)
-                if p.mover.mv.on_ground && w.dry != Some(at) && !kept_out(p.id, at) {
-                    w.dry = Some(at);
+                if p.mover.mv.on_ground {
+                    (w.held_since, w.was) = (None, None);
+                    // (One that has not moved since the last look is asked nothing more.)
+                    if w.dry != Some(at) && !kept_out(p.id, at) {
+                        w.dry = Some(at);
+                    }
+                    continue;
+                }
+                // On no floor: at rest there, or on its way.
+                if w.was
+                    .replace(at)
+                    .is_none_or(|was| was.distance(at) >= REST_U)
+                {
+                    w.held_since = None;
+                    continue;
+                }
+                let since = *w.held_since.get_or_insert(now);
+                if now.saturating_sub(since) >= hold {
+                    back.push((p.id, at, p.mover.yaw, w.dry, W::SaidNoFootingText));
                 }
                 continue;
             }
+            (w.held_since, w.was) = (None, None);
             let since = *w.deep_since.get_or_insert(now);
             if now.saturating_sub(since) >= wade {
-                back.push((p.id, at, p.mover.yaw, w.dry));
+                back.push((p.id, at, p.mover.yaw, w.dry, W::SaidDeepWaterText));
             }
         }
         wading
             .bodies
             .retain(|id, _| self.zone.player(*id).is_some());
-        for (id, at, yaw, dry) in back {
+        for (id, at, yaw, dry, why) in back {
             let Some((to, yaw, how)) = self.set_down_spot(id, at, yaw, dry) else {
                 continue;
             };
@@ -136,13 +173,18 @@ impl Run {
                 from = format_args!("{:.0},{:.0},{:.0}", at.x, at.y, at.z),
                 to = format_args!("{:.0},{:.0},{:.0}", to.x, to.y, to.z),
                 how,
-                "deep water: carried back"
+                "{}",
+                if why == W::SaidDeepWaterText {
+                    "deep water: carried back"
+                } else {
+                    "no floor: set down where it last stood"
+                }
             );
             self.zone.put_at(id, to, yaw);
             let Some(wade) = self.wading.bodies.get_mut(&id) else {
                 continue;
             };
-            wade.deep_since = None;
+            (wade.deep_since, wade.held_since, wade.was) = (None, None, None);
             let quiet = u64::from(self.rate.ms_to_ticks(TOLD_EVERY_MS));
             if wade
                 .told_at
@@ -150,7 +192,7 @@ impl Run {
                 && let Some(s) = self.sessions.get(&id)
             {
                 wade.told_at = Some(now);
-                super::zone_line(s, w(W::SaidDeepWaterText));
+                super::zone_line(s, w(why));
             }
         }
     }
@@ -512,6 +554,113 @@ mod tests {
         let p = run.zone.player(id).unwrap();
         let saved = crate::zone::rest::saved_place(p, &run.fell_rest, &run.wading);
         assert_eq!(saved, (on(3000.0, 3000.0, 0.0), 2.0));
+    }
+
+    // ---------- held on no floor ----------
+
+    /// Review RV15's fold: a body at rest on no floor is set down where it last stood, with
+    /// no velocity, after three seconds and not before; while it is held it is saved there.
+    #[tokio::test]
+    async fn a_body_at_rest_on_no_floor_is_set_down_where_it_last_stood() {
+        let mut run = a_run(a_shore("held", false));
+        let floor = on(3000.0, 3000.0, 0.0);
+        let id = a_body(&mut run, floor);
+        stand(&mut run, id, floor, true);
+        let t = looks(&mut run, 0, 0.5);
+        // Wedged: in the air, where every look finds it again, its speed grown under gravity.
+        let wedged = on(3100.0, 3000.0, 40.0);
+        stand(&mut run, id, wedged, false);
+        run.zone.player_mut(id).unwrap().mover.mv.velocity = Vec3::new(0.0, 0.0, -2000.0);
+        let t = looks(&mut run, t, 3.0);
+        assert_eq!(at(&run, id), wedged);
+        assert_eq!(run.wading.saved(id), Some(floor), "saved where it stood");
+        looks(&mut run, t, 0.5);
+        let p = run.zone.player(id).unwrap();
+        assert_eq!(p.mover.mv.origin, floor);
+        assert_eq!(p.mover.mv.velocity, Vec3::ZERO);
+        assert_eq!(run.wading.saved(id), None);
+    }
+
+    /// What is on no floor and not at rest is left alone: a long fall, and the slowest slide
+    /// down a face (12 units a second, 3 between two looks).
+    #[tokio::test]
+    async fn a_fall_and_a_slow_slide_are_not_at_rest() {
+        let mut run = a_run(a_shore("slide", false));
+        let top = on(3000.0, 3000.0, 4000.0);
+        let beside = top + Vec3::X * 200.0;
+        let (a, b) = (a_body(&mut run, top), a_body(&mut run, beside));
+        let every = (run.rate.hz() as u64 / LOOKS_A_SECOND).max(1);
+        for k in 0..40u64 {
+            stand(&mut run, a, top - Vec3::Z * 90.0 * k as f32, false);
+            stand(&mut run, b, beside - Vec3::Z * 3.0 * k as f32, false);
+            run.look_at_water(k * every);
+        }
+        assert_eq!(at(&run, a), top - Vec3::Z * 90.0 * 39.0);
+        assert_eq!(at(&run, b), beside - Vec3::Z * 3.0 * 39.0);
+    }
+
+    /// A land of 8,192 units a side, level at 576 but for a pit at (2048, 2048): four faces
+    /// that fall 3 in 2 (56 degrees: no floor) to a point, 384 units from its rim each way
+    /// (review RV15's pit). One zone, the rest place `r1` at (3000, 3000).
+    fn a_pit(name: &str) -> ZoneWorld {
+        let dir = std::env::temp_dir().join(format!("gm-water-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // The ground's height in quarter units.
+        let q = |x: i64, y: i64| (6 * (x - 2048).abs().max((y - 2048).abs())).min(4 * 576) as i32;
+        let tiles = [[0, 0], [1, 0], [0, 1], [1, 1]]
+            .map(|at| {
+                (
+                    Tile::from_fn(at, 4096, 128, q).unwrap(),
+                    TileData::default(),
+                )
+            })
+            .to_vec();
+        Source {
+            side: 4096,
+            spacing: 128,
+            tiles,
+            zones: vec![Zone {
+                key: "monastery_valley".into(),
+                outline: vec![[0, 0], [8192, 0], [8192, 8192], [0, 8192]],
+                air: Vec::new(),
+            }],
+            places: "{\n\"classname\" \"gm_spawn\"\n\"rest\" \"r1\"\n\"origin\" \"3000 3000 616\"\n\"angle\" \"90\"\n}\n".into(),
+            ..Source::default()
+        }
+        .write(&dir)
+        .unwrap();
+        let (world, _) = ZoneWorld::load_land(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        world
+    }
+
+    /// The rule by the mover's own steps (review RV15, finding 1): a body that walks off
+    /// level ground into a pit of faces steeper than a floor slides to its point and rests
+    /// there on no floor, with no way out of its own; the zone sets it down on the ground it
+    /// left, where it stands.
+    #[tokio::test]
+    async fn a_body_in_a_pit_of_faces_is_set_down_on_the_ground_it_left() {
+        let mut run = a_run(a_pit("pit"));
+        let id = a_walker(&mut run, on(1400.0, 2048.0, 577.0));
+        // East over the rim (x 1664), two seconds; then it holds nothing.
+        let (t, walked) = walk(&mut run, id, 0, 2, |_| Some(0.0));
+        assert!(walked.set_down.is_empty(), "{walked:?}");
+        let (t, slid) = walk(&mut run, id, t, 2, |_| None);
+        let low = at(&run, id);
+        assert!(slid.set_down.is_empty(), "{slid:?}");
+        assert!(low.z < 576.0 - 200.0, "down in the pit: {low}");
+        assert!(!run.zone.player(id).unwrap().mover.mv.on_ground);
+        // Six seconds more with nothing held: set down once, and it stays where it is put.
+        let (_, held) = walk(&mut run, id, t, 6, |_| None);
+        assert_eq!(held.set_down.len(), 1, "{held:?}");
+        let to = held.set_down[0];
+        assert!(
+            to.x < 1664.0 && (to.z - 600.0).abs() < 1.0,
+            "on the level it left: {to}"
+        );
+        let p = run.zone.player(id).unwrap();
+        assert!(p.mover.mv.on_ground && p.mover.mv.origin.distance(to) < 1.0);
     }
 
     // ---------- walked by the mover ----------

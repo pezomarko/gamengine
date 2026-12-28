@@ -1152,8 +1152,11 @@ mod tests {
     /// (one frame at the head, the throw's own clip) and the Warden with a spear (two
     /// frames of its butt in his skirt of plates as it comes home; he bears a maul). Three the
     /// same night, his looks made again for his gloves (MODELS.md 9.2): the same spear on the
-    /// run, one frame.
-    const ATTACKS_LEFT: usize = 3;
+    /// run, one frame. Four on 2026-12-28, when Frost Breath's own clip (`staff_breath`, made
+    /// and counted on the players' twelve bodies before those looks) met them: the Warden with
+    /// a staff, two frames of it in his trunk (21 cm at the deepest), with the row's recovery
+    /// or without. Not mended: nobody of his build breathes frost.
+    const ATTACKS_LEFT: usize = 4;
 
     /// LOOK.md 6.7: on every body of the bundle that has arms, whatever it puts away, standing,
     /// running, on its way to the ground, there and up again.
