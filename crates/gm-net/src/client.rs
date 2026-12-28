@@ -1358,6 +1358,43 @@ mod tests {
         assert_eq!(at(15, true, 270.0), None);
     }
 
+    /// MODES.md 5.3, 2026-12-28: the prediction turns to the one picked as the zone does,
+    /// whoever stands between.
+    #[test]
+    fn a_breath_is_predicted_toward_the_one_picked_behind_another() {
+        use gm_core::build::Sheet;
+        use gm_core::vocab::Mode;
+        let world = BoxWorld::floor();
+        let pack = test_content::pack(TickRate::COMBAT);
+        let mut build = pack.build("frostweaver").unwrap().clone();
+        build.mode = Mode::Rpg;
+        let mut c = ClientState::new(1, TickRate::COMBAT, Sheet::new(build, &pack, 1));
+        let foe = |id, y| EntityState {
+            id,
+            spawn: SpawnInfo::Player {
+                frame: 1,
+                team: 2,
+                aspects: 1,
+            },
+            ..own_state(Vec3::new(0.0, y, 24.0), Vec3::ZERO, true, true)
+        };
+        let own = own_state(Vec3::new(0.0, 0.0, 24.0), Vec3::ZERO, true, true);
+        let s = snap(10, 0, 0, vec![own, foe(7, 90.0), foe(8, 186.0)]);
+        c.on_snapshot(&world, &s.encode(None)).unwrap();
+        for buttons in [0, buttons::SECONDARY, 0, 0] {
+            c.local_tick(
+                &world,
+                Input {
+                    buttons,
+                    target: 8,
+                    ..Default::default()
+                },
+            );
+        }
+        assert!(c.mover.script.is_some(), "begun");
+        assert!((c.mover.yaw - 90.0).abs() < 0.5, "{}", c.mover.yaw);
+    }
+
     #[test]
     fn a_classic_guard_is_predicted_toward_the_enemy_and_an_action_one_is_not() {
         use gm_core::build::Sheet;

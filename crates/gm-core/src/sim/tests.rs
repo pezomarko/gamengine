@@ -6460,6 +6460,130 @@ fn a_cone_follows_its_target_while_the_body_walks() {
     assert_eq!(hits(&zone, HitKind::Area), 1, "and the breath met it");
 }
 
+/// A breath pressed at a target on the left, the camera looking along +x: every yaw the body
+/// had from the press to the breath, and whether the target was met. `others` stand about
+/// (the caster is on team 1), `walls` are the map's.
+fn breathed_at(mark: Vec3, others: &[(u8, Vec3)], walls: &[(Vec3, Vec3)]) -> (Vec<f32>, bool) {
+    let pack = test_content::pack(RATE);
+    let mut world = BoxWorld::floor();
+    for (mins, maxs) in walls {
+        world.push(*mins, *maxs);
+    }
+    let mut zone = zone_with(vec![(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let at = Vec3::new(0.0, 0.0, REST_Z);
+    let me = zone.add_player_at(in_mode(&pack, "frostweaver", Mode::Rpg), 1, at, 0.0);
+    let mut stands = |team, at: Vec3| {
+        let sheet = Sheet::new(pack.build("blade").unwrap().clone(), &pack, team);
+        zone.add_body(sheet, at + Vec3::Z * REST_Z, 0.0, Driver::Mind)
+    };
+    for (team, at) in others {
+        stands(*team, *at);
+    }
+    let mark = stands(2, mark);
+    let frame = |buttons| Input {
+        target: mark,
+        ..input(0.0, 0.0, buttons)
+    };
+    run(&mut zone, &world, &[(me, frame(0))], 2);
+    tick(&mut zone, &world, &[(me, frame(buttons::SECONDARY))], 0);
+    let mut yaws = Vec::new();
+    for _ in 0..40 {
+        let m = &zone.player(me).unwrap().mover;
+        if m.script.is_some() {
+            yaws.push(m.yaw);
+        }
+        if hits(&zone, HitKind::Area) > 0 {
+            break;
+        }
+        tick(&mut zone, &world, &[(me, frame(0))], 0);
+    }
+    let met = zone.player(mark).unwrap().mover.statuses.has(Status::Chill);
+    (yaws, met)
+}
+
+/// The director, 2026-12-28: "dummy number 2 is selected, from my same position, so target is
+/// behind the first target, that fully disengages character facing target when using the
+/// skill". A body in the line is no wall: whoever stands between, at any distance the client
+/// presses from (95% of 200), the body turns to the one picked and the breath meets them.
+#[test]
+fn a_cone_goes_at_the_one_picked_whoever_stands_between() {
+    let left = |far: f32| Vec3::new(0.0, far, 0.0);
+    let mut wrong = Vec::new();
+    for far in [128.0, 160.0, 186.0, 189.0] {
+        for between in [
+            vec![],
+            vec![(2, left(far * 0.5))],
+            vec![(1, left(far * 0.5))],
+            vec![(2, left(48.0)), (2, left(90.0) + Vec3::X * 10.0)],
+        ] {
+            let (yaws, met) = breathed_at(left(far), &between, &[]);
+            assert!(yaws.len() > 20, "wound up: {yaws:?}");
+            let astray = yaws.iter().find(|y| (*y - 90.0).abs() > 1.0);
+            if astray.is_some() || !met {
+                wrong.push(format!("{far} off, {between:?}: {astray:?}, met {met}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The same for a blow and a bolt, and in the action mode for a target that is locked.
+#[test]
+fn a_blow_and_a_bolt_go_at_the_one_picked_past_a_body_too() {
+    let pack = test_content::pack(RATE);
+    let world = BoxWorld::floor();
+    for mode in [Mode::Rpg, Mode::Action] {
+        for (name, far) in [("blade", 70.0), ("frostweaver", 300.0)] {
+            let at = Vec3::new(0.0, 0.0, REST_Z);
+            let mut zone = zone_with(vec![(at, 0.0)]);
+            let me = zone.add_player_at(in_mode(&pack, name, mode), 1, at, 0.0);
+            let [_, mark] = [35.0, far].map(|y| {
+                let foe = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 2);
+                zone.add_body(foe, Vec3::new(0.0, y, REST_Z), 0.0, Driver::Mind)
+            });
+            run(&mut zone, &world, &[(me, input(0.0, 0.0, 0))], 2);
+            let press = Input {
+                target: mark,
+                ..input(0.0, 0.0, buttons::PRIMARY)
+            };
+            tick(&mut zone, &world, &[(me, press)], 0);
+            run(&mut zone, &world, &[(me, input(0.0, 0.0, 0))], 2);
+            let m = &zone.player(me).unwrap().mover;
+            assert!(m.script.is_some(), "{mode:?} {name}: begun");
+            assert!((m.yaw - 90.0).abs() < 1.0, "{mode:?} {name}: {}", m.yaw);
+        }
+    }
+}
+
+/// A wall is another matter: in Classic a press at a target it hides, or at one who is gone,
+/// does not begin and costs nothing, and never goes the camera's way.
+#[test]
+fn a_press_at_a_target_behind_a_wall_does_not_begin_in_classic() {
+    let pack = test_content::pack(RATE);
+    let mut world = BoxWorld::floor();
+    world.push(Vec3::new(-99.0, 60.0, 0.0), Vec3::new(99.0, 70.0, 200.0));
+    for (mode, begins) in [(Mode::Rpg, false), (Mode::Action, true)] {
+        for gone in [false, true] {
+            let at = Vec3::new(0.0, 0.0, REST_Z);
+            let mut zone = zone_with(vec![(at, 0.0)]);
+            let me = zone.add_player_at(in_mode(&pack, "frostweaver", mode), 1, at, 0.0);
+            let foe = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 2);
+            let foe = zone.add_body(foe, Vec3::new(0.0, 150.0, REST_Z), 0.0, Driver::Mind);
+            let press = |buttons| Input {
+                target: if gone { 9999 } else { foe },
+                ..input(0.0, 0.0, buttons)
+            };
+            run(&mut zone, &world, &[(me, press(0))], 2);
+            let focus = zone.player(me).unwrap().mover.focus;
+            tick(&mut zone, &world, &[(me, press(buttons::SECONDARY))], 0);
+            run(&mut zone, &world, &[(me, press(0))], 2);
+            let m = &zone.player(me).unwrap().mover;
+            assert_eq!(m.script.is_some(), begins, "{mode:?}, gone {gone}");
+            assert_eq!(m.focus < focus, begins, "{mode:?}, gone {gone}");
+        }
+    }
+}
+
 /// VOCABULARY.md 6, 2026-12-27: an ability's own `recovery_ms`. The breath leaves 400 ms
 /// after the press and the script goes on 500 ms more: the body stays turned to its
 /// target, nothing else begins, a stagger ends it, and a dash that cuts recoveries cuts

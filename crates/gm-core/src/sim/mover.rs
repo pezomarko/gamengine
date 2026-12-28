@@ -16,8 +16,10 @@ use crate::sim::{
 };
 use crate::status::Statuses;
 use crate::tick::{Tick, ms_ticks};
-use crate::trace::{CollisionWorld, Hull};
-use crate::vocab::{ArchetypeFrame, FireMode, Guard, MeleeArc, Mode, MoveKind, StatusTarget, Verb};
+use crate::trace::{CollisionWorld, Hull, Trace};
+use crate::vocab::{
+    Ability, ArchetypeFrame, FireMode, Guard, MeleeArc, Mode, MoveKind, StatusTarget, Verb,
+};
 
 /// Button bits (PROTOCOL.md 4). Movement direction is in the axes, not here.
 pub mod buttons {
@@ -641,7 +643,7 @@ fn holds_to_ground<W: CollisionWorld + ?Sized>(world: &W) -> bool {
 struct Held<'a, W: ?Sized>(&'a W);
 
 impl<W: CollisionWorld + ?Sized> CollisionWorld for Held<'_, W> {
-    fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> crate::trace::Trace {
+    fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
         let mut t = self.0.trace(hull, start, end);
         let n = t.plane_normal;
         let d = end - start;
@@ -657,6 +659,10 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for Held<'_, W> {
 
     fn point_contents(&self, hull: Hull, point: Vec3) -> crate::trace::Contents {
         self.0.point_contents(hull, point)
+    }
+
+    fn trace_walls(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        self.0.trace_walls(hull, start, end)
     }
 
     fn slide_steps_off(&self) -> bool {
@@ -1416,10 +1422,22 @@ const DUCK_DONE: f32 = 1e-3;
 /// the other bodies as solids: the trace stops a unit before the body's own `bounds`,
 /// wherever the line meets them, so the body itself is not in its own way.
 pub fn sees<W: CollisionWorld + ?Sized>(world: &W, eye: Vec3, centre: Vec3, bounds: &Aabb) -> bool {
+    let line = line_to(eye, centre, bounds);
+    line.start_solid || world.trace(Hull::Point, eye, line.end).fraction >= 1.0
+}
+
+/// The same past every body: only a wall or a shut door hides. It is what the client asks
+/// before it presses at a target (its world there holds no bodies), and so what the press
+/// asks too (MODES.md 5.3).
+fn sees_past_bodies<W: CollisionWorld + ?Sized>(world: &W, eye: Vec3, b: &Nearby) -> bool {
+    let line = line_to(eye, b.centre, &b.bounds);
+    line.start_solid || world.trace_walls(Hull::Point, eye, line.end).fraction >= 1.0
+}
+
+fn line_to(eye: Vec3, centre: Vec3, bounds: &Aabb) -> Trace {
     let skin = Vec3::splat(OWN_BOX_SKIN);
     let own = Aabb::new(bounds.mins - skin, bounds.maxs + skin);
-    let line = sweep_box(Hull::Point, eye, centre, &own);
-    line.start_solid || world.trace(Hull::Point, eye, line.end).fraction >= 1.0
+    sweep_box(Hull::Point, eye, centre, &own)
 }
 
 const OWN_BOX_SKIN: f32 = 1.0;
@@ -1507,6 +1525,55 @@ pub fn press_now<W: CollisionWorld + ?Sized>(
     }
 }
 
+/// Where a press at a target sends the body (`mark_of`).
+enum Mark {
+    /// Turned this way.
+    At(f32),
+    /// As the frame has it.
+    AsAimed,
+    /// Nowhere: the press does not begin.
+    Hidden,
+}
+
+/// The way to the target a press names (MODES.md 5.3): the body turns to it for the script,
+/// at any distance and whoever stands between. Range is the client's to judge before it
+/// presses (it walks until the target is within it); the zone does not re-judge it here, as
+/// its live picture and the client's interpolated one differ by a stride at the edge, and a
+/// press let go at the edge then swung the camera's way, beside the target (the director
+/// 2026-10-19). A body in the line did the same until 2026-12-28, as the client asks for a
+/// line past walls alone.
+///
+/// A target behind a wall or gone is not turned to. A player's frame in Classic carries the
+/// camera's yaw, which is nobody's aim: there such a press does not begin and costs nothing,
+/// but for what carries the body, which goes where the keys say.
+fn mark_of<W: CollisionWorld + ?Sized>(
+    world: &W,
+    mode: Mode,
+    m: &Mover,
+    ab: &Ability,
+    target: u32,
+    company: Company<'_>,
+) -> Mark {
+    if target == 0 || ab.range <= 0.0 {
+        return Mark::AsAimed;
+    }
+    let seen = company
+        .find(target)
+        .filter(|b| sees_past_bodies(world, m.eye(), b));
+    let carries =
+        |v: &Verb| matches!(v, Verb::MoveSelf(go) if !matches!(go.kind, MoveKind::Charge { .. }));
+    match seen {
+        Some(b) => Mark::At(yaw_toward(m.mv.origin, b.centre)),
+        None if mode == Mode::Rpg
+            && company.camera_frames
+            && !ab.steps.iter().any(|s| carries(&s.verb)) =>
+        {
+            Mark::Hidden
+        }
+        None => Mark::AsAimed,
+    }
+}
+
 /// Start the pressed slot's ability, or what its chain or its target make of it.
 #[allow(clippy::too_many_arguments)]
 fn try_activate<W: CollisionWorld + ?Sized>(
@@ -1534,6 +1601,10 @@ fn try_activate<W: CollisionWorld + ?Sized>(
         return false;
     }
     let ab = &kit.abilities[slot];
+    let mark = mark_of(world, kit.mode, m, ab, input.target, company);
+    if matches!(mark, Mark::Hidden) {
+        return false;
+    }
     if let Some(s) = m.script {
         // A script in its recovery is cut short by its chain's next stage or by a dash
         // that cancels (MODES.md 4.4); nothing else starts while one runs.
@@ -1633,20 +1704,9 @@ fn try_activate<W: CollisionWorld + ?Sized>(
         (Some(c), Some(next)) => Some((pressed_slot as u8, next, ends.wrapping_add(c.window))),
         _ => None,
     };
-    // A target-action (MODES.md 5.3): the body turns to its target for the script, when
-    // the target is in sight. Range is the client's to judge before it presses (it walks
-    // until the target is within it); the zone does not re-judge it here, as its live
-    // picture and the client's interpolated one differ by a stride at the edge, and a
-    // press let go at the edge then swung the camera's way, beside the target (the
-    // director 2026-10-19).
-    if input.target != 0
-        && ab.range > 0.0
-        && let Some(b) = company.find(input.target)
-        && sees(world, m.eye(), b.centre, &b.bounds)
-    {
-        // (Through the tick the script ends in: a script that ends with its last step, a
-        // cone's, lets it go in that very tick, and the frame's yaw is the camera's.)
-        let yaw = yaw_toward(m.mv.origin, b.centre);
+    // (Through the tick the script ends in: a script that ends with its last step, a
+    // cone's, lets it go in that very tick, and the frame's yaw is the camera's.)
+    if let Mark::At(yaw) = mark {
         m.lock_yaw = Some((yaw, ends.wrapping_add(1)));
         m.yaw = yaw;
     }
