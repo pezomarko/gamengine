@@ -453,6 +453,14 @@ impl FxTable {
                     VERBS.join(", ")
                 ));
             }
+            if let Some(status) = key.strip_prefix("status/")
+                && gm_core::vocab::Status::parse(status).is_none()
+            {
+                problems.push(format!(
+                    "{FILE}: recipe {key}: `{status}` is no status: a `status/` recipe is what a \
+                     body that carries one status looks like"
+                ));
+            }
             let like = match row.get("like") {
                 None => None,
                 Some(toml::Value::String(like)) => Some(like.clone()),
@@ -751,8 +759,8 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and ten rows name a recipe of their
-        // own: the staff's second moves, Will of Steel and the three blows (below).
+        // No verb's recipe draws a cast, and twelve rows name a recipe of their
+        // own: the staff's second moves, the axes' two, Will of Steel and the three blows (below).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
@@ -767,7 +775,9 @@ like = "base"
             "gust",
             "chill_wave",
             "static",
+            "tiger_roar",
             "whirlwind",
+            "primal_rage",
             "will_of_steel",
             "arrow_rain",
         ];
@@ -830,6 +840,45 @@ like = "base"
         assert!(emblem.alpha.iter().all(|a| (0.4..=0.7).contains(a)));
         let fade = emblem.fade.expect("it fades");
         assert!(fade.at(&row, 0.6, 1.0) == 1.0 && fade.at(&row, 0.99, 1.0) < 0.05);
+    }
+
+    /// LOOK.md 13.14, Tiger Roar and Primal Rage (the director, 2026-12-28): the tiger's head
+    /// comes out as the shield does and is gone by a second, its ring reaches the row's edge
+    /// in 0.3 s, and nothing of the two lies on the floor; what Fury looks like is the
+    /// status's own, lasts as long as it does and colours the body.
+    #[test]
+    fn the_roar_and_the_rage() {
+        let row = Row {
+            radius: 200.0,
+            ..Row::default()
+        };
+        for key in ["tiger_roar", "primal_rage", "status/fury"] {
+            for layer in shipped(key).0.iter().flat_map(|b| &b.layers) {
+                let flat = matches!(
+                    layer.layer.shape,
+                    Shape::Particles | Shape::Glint | Shape::Emblem | Shape::Tint
+                );
+                assert!(flat, "{key}: {:?}", layer.layer.shape);
+            }
+        }
+        let (roar, _) = shipped("tiger_roar");
+        assert_eq!(roar[0].beat, Beat::Release);
+        let layers = || roar[0].layers.iter().map(|l| &l.layer);
+        let head = layers().find(|l| l.shape == Shape::Emblem).expect("a head");
+        assert_eq!(head.picture, gm_model::fx::Picture::Tiger);
+        assert!(head.alpha.iter().all(|a| (0.4..=0.7).contains(a)));
+        assert!(head.fade.expect("it fades").at(&row, 0.99, 1.0) < 0.1);
+        for ring in layers().filter(|l| l.shape == Shape::Particles) {
+            assert!((185.0..=200.0).contains(&ring.out.at(&row, 0.3, 1.0)));
+            assert!(ring.lift[0] > 20.0);
+        }
+        let (fury, _) = shipped("status/fury");
+        let beats: Vec<Beat> = fury.iter().map(|b| b.beat).collect();
+        assert_eq!(beats, [Beat::Mark, Beat::Ends]);
+        assert!(fury[0].lasts.is_none());
+        for beat in &fury {
+            assert_eq!(beat.layers[0].layer.shape, Shape::Tint);
+        }
     }
 
     /// The beats of the shipped recipe `key`, with its whole pack.

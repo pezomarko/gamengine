@@ -820,6 +820,7 @@ apply_status = { status = "fortify", duration_ms = 8000, magnitude = 0.3, max_st
 [[ability]]
 key = "slam"
 name = "Ground Slam"
+icon = "ab_slam"
 fx = "slam"
 slot = "secondary"
 secondary_of = ["hammer", "warhammer", "mace"]
@@ -874,6 +875,7 @@ exclude_actor = false
 [[ability]]
 key = "entangle"
 name = "Entangle"
+icon = "ab_entangle"
 slot = "active"
 spell_of = ["hammer", "warhammer", "mace"]
 aspect = "grass"
@@ -1492,6 +1494,7 @@ projectile = { speed = 1200, gravity = 0, radius = 12, lifetime_ms = 375, damage
 key = "tiger_roar"
 name = "Tiger Roar"
 icon = "ab_tiger_roar"
+fx = "tiger_roar"
 slot = "active"
 spell_of = ["axe", "greataxe"]
 cooldown_ms = 15000
@@ -1615,17 +1618,26 @@ apply_status = { status = "expose", duration_ms = 12000, magnitude = 1, target =
 at_ms = 200
 apply_status = { status = "weaken", duration_ms = 12000, magnitude = 0.2, target = "hit" }
 
+# Timed since 2026-12-28 (the lead's numbers: it was one tick), so that the stance is stood in:
+# the weapon straight up at 300 ms, where both statuses land, and 300 more to come down. No
+# blow and no stagger takes it back.
 [[ability]]
 key = "primal_rage"
 name = "Primal Rage"
 icon = "ab_primal_rage"
+fx = "primal_rage"
 slot = "active"
 essence_of = ["axe", "greataxe"]
 cooldown_ms = 40000
 stamina_share = 600
+move_scale = 0.5
+interrupt = "never"
+recovery_ms = 300
 [[ability.step]]
+at_ms = 300
 apply_status = { status = "fury", duration_ms = 12000, magnitude = 0.3, target = "actor" }
 [[ability.step]]
+at_ms = 300
 apply_status = { status = "expose", duration_ms = 12000, magnitude = 1, target = "actor" }
 
 [[ability]]
@@ -1645,6 +1657,7 @@ apply_status = { status = "regen", duration_ms = 12000, magnitude = 1, target = 
 [[ability]]
 key = "earthshaker"
 name = "Earthshaker"
+icon = "ab_earthshaker"
 slot = "active"
 essence_of = ["hammer", "warhammer", "mace"]
 cooldown_ms = 35000
