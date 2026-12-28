@@ -1409,7 +1409,7 @@ bench reads and keeps but does not set; handles on the weapon itself, drawn in t
 bodies that turns them is where they will be asked first.
 
 Release builds, 2026-12-28: the players' client 13,920,056 bytes (14,228,976 with the bench in it
-the day before), `gm-pose` 14,466,864, which no gate counts. The browser builds hold none of it.
+the day before), `gm-pose` 14,466,736, which no gate counts. The browser builds hold none of it.
 Tests: `pose::tests`.
 
 ## 7. The purse: silver and gold
