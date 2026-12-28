@@ -767,6 +767,7 @@ pub fn apply_with(
     super::shapes::quarry_hill(g, inp, v, mv).context("the quarry's hill")?;
     quarry(g, inp, v, &vg)?;
     super::shapes::quarry_faces(g, inp, v, mv).context("the quarry's faces")?;
+    super::shapes::quarry_talus(g, inp, v, mv).context("the quarry's talus")?;
     roads(g, inp, &mut vg, None, None)?;
     level_areas(g, inp, v, &mut vg)?;
     super::shapes::door_way(g, v, &vg).context("the door's way")?;
