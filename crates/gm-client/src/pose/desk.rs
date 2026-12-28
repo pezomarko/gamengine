@@ -601,7 +601,7 @@ impl Desk {
         (self.playing, self.after, self.t, self.key) = (false, 0.0, 0.0, 0);
         // (Some holds are carried by the body's own pose where it stands: a wand, a book.
         // Their carry is seen on the move.)
-        let row = self.hold_row().and_then(|h| h.stance.as_ref());
+        let row = self.stance_row(false);
         let stands = row.is_none_or(|s| {
             let idle = |names: &Vec<String>| names.iter().any(|n| n == "idle");
             s.states.as_ref().is_none_or(idle)
@@ -885,11 +885,11 @@ impl Desk {
 /// The numbers.
 impl Desk {
     fn nums(&self) -> Option<Nums> {
-        let hold = self.hold_row()?;
+        self.hold_row()?;
         Some(match self.what {
             What::Fist => return None,
-            What::Carry => Nums::of_stance(hold.stance.as_ref()?),
-            What::Guard => Nums::of_stance(hold.guard.as_ref()?),
+            What::Carry => Nums::of_stance(self.stance_row(false)?),
+            What::Guard => Nums::of_stance(self.stance_row(true)?),
             What::Blow(_) => Nums::of_key(self.keys().get(self.key)?),
         })
     }
@@ -897,11 +897,10 @@ impl Desk {
     /// The numbers the file has for the row that is shown; of a movement, each moment's.
     fn nums_saved(&self) -> Vec<Nums> {
         let saved = &self.table.saved;
-        let hold = saved.holds.get(&self.hold);
         let stance = match self.what {
             What::Fist => None,
-            What::Carry => hold.and_then(|h| h.stance.as_ref()),
-            What::Guard => hold.and_then(|h| h.guard.as_ref()),
+            What::Carry => self.stance_saved(false),
+            What::Guard => self.stance_saved(true),
             What::Blow(_) => {
                 let row = self.strikes().and_then(|m| saved.blows.get(&m.name));
                 return row.map_or(Vec::new(), |b| b.keys.iter().map(Nums::of_key).collect());
@@ -960,12 +959,7 @@ impl Desk {
             }
             return;
         }
-        let hold = self.table.rows.holds.get_mut(&self.hold);
-        let stance = hold.and_then(|h| match what {
-            What::Guard => h.guard.as_mut(),
-            _ => h.stance.as_mut(),
-        });
-        if let Some(s) = stance {
+        if let Some(s) = self.stance_mut(what == What::Guard) {
             (s.at, s.to, s.edge, s.turn) = (n.at, n.to, n.edge, n.turn);
         }
     }
@@ -1525,7 +1519,12 @@ impl Desk {
         self.said = match (news, more) {
             // (A refusal is said as soon as it is known, whatever is counted still.)
             (News::Bad, _) if self.build.answers() => {
-                let verdict = verdict.replacen("The", "Saved, but the", 1);
+                // (What it takes of the weapon that is looked at stands first: a sentence
+                // of its own.)
+                let verdict = match verdict.starts_with("The game's build takes the ") {
+                    true => format!("Saved. {verdict}"),
+                    false => verdict.replacen("The", "Saved, but the", 1),
+                };
                 (format!("{verdict}{beside}"), true)
             }
             _ if waits => (format!("{words}. {verdict}{beside}"), bad),

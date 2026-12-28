@@ -697,6 +697,8 @@ fn prop(s: &Section) -> Result<PropRow, String> {
         back: back(s.get("back")),
         turn: number(s.get("turn")),
         roll: number(s.get("roll")),
+        stance: s.get("stance").map(stance).transpose()?,
+        guard: s.get("guard").map(stance).transpose()?,
     })
 }
 

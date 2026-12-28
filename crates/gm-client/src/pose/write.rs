@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use gm_content::grips::{BlowRow, HoldRow, KeyRow, PropRow, Reach};
+use gm_content::grips::{BlowRow, HoldRow, KeyRow, PropRow, Reach, StanceRow};
 
 use super::table::{Rows, tidy};
 use super::toml::{self, Item, Section};
@@ -44,6 +44,35 @@ fn key_text(k: &KeyRow) -> String {
         }
     }
     out + " }"
+}
+
+/// A carry or a guard as the table writes one, whole: a weapon's own, new to its row.
+fn stance_text(s: &StanceRow) -> String {
+    let mut out = format!("{{ at = {}, to = {}", vector(s.at), vector(s.to));
+    if let Some(edge) = s.edge {
+        out += &format!(", edge = {}", vector(edge));
+    }
+    if s.two {
+        out += ", two = true";
+    }
+    if s.turn != 0.0 {
+        out += &format!(", turn = {}", num(s.turn));
+    }
+    if let Some(states) = &s.states {
+        let names: Vec<String> = states.iter().map(|n| quoted(n)).collect();
+        out += &format!(", states = [{}]", names.join(", "));
+    }
+    out + " }"
+}
+
+/// The numbers of a carry or a guard that are set here, where they changed.
+fn stance_fields(a: &StanceRow, b: &StanceRow) -> [(&'static str, bool, Option<String>); 4] {
+    [
+        ("at", a.at != b.at, Some(vector(b.at))),
+        ("to", a.to != b.to, Some(vector(b.to))),
+        ("edge", a.edge != b.edge, b.edge.map(vector)),
+        ("turn", a.turn != b.turn, Some(num(b.turn))),
+    ]
 }
 
 /// A place along a haft, and how far off its axis where that is said.
@@ -133,8 +162,10 @@ pub fn written(text: &str, was: &Rows, now: &Rows) -> Result<String, String> {
 
 /// A weapon's row that the file has not yet.
 fn prop_text(name: &str, row: &PropRow) -> String {
-    let fields = prop_fields(row);
-    let lines = fields.into_iter().filter_map(|(key, v)| Some((key, v?)));
+    let own = [("stance", &row.stance), ("guard", &row.guard)];
+    let own = own.map(|(key, s)| (key, s.as_ref().map(stance_text)));
+    let fields = prop_fields(row).into_iter().chain(own);
+    let lines = fields.filter_map(|(key, v)| Some((key, v?)));
     let lines: String = lines.map(|(key, v)| format!("{key} = {v}\n")).collect();
     format!("[prop.{name}]\n{lines}")
 }
@@ -193,6 +224,26 @@ fn prop_edits(text: &str, s: &Section, was: &PropRow, now: &PropRow, edits: &mut
             None => edits.push((at..at, format!("{key} = {b}\n"))),
         }
     }
+    // Its own carry and guard: new to the row behind its last line, changed in their place,
+    // or taken out with their line.
+    let own = [
+        ("stance", &was.stance, &now.stance),
+        ("guard", &was.guard, &now.guard),
+    ];
+    let end = s.end(text);
+    for (key, a, b) in own {
+        match (s.get(key), a, b) {
+            (Some(item), Some(a), Some(b)) => field_edits(text, item, stance_fields(a, b), edits),
+            (Some(item), _, None) => edits.push((line_of(text, &item.span), String::new())),
+            (None, _, Some(b)) => {
+                let ended = end == 0 || text[..end].ends_with('\n');
+                let before = if ended { "" } else { "\n" };
+                let line = format!("{before}{key} = {}\n", stance_text(b));
+                edits.push((end..end, line));
+            }
+            _ => {}
+        }
+    }
 }
 
 fn hold_edits(text: &str, s: &Section, was: &HoldRow, now: &HoldRow, edits: &mut Edits) {
@@ -213,13 +264,7 @@ fn hold_edits(text: &str, s: &Section, was: &HoldRow, now: &HoldRow, edits: &mut
         let (Some(item), Some(a), Some(b)) = (s.get(key), a, b) else {
             continue;
         };
-        let fields = [
-            ("at", a.at != b.at, Some(vector(b.at))),
-            ("to", a.to != b.to, Some(vector(b.to))),
-            ("edge", a.edge != b.edge, b.edge.map(vector)),
-            ("turn", a.turn != b.turn, Some(num(b.turn))),
-        ];
-        field_edits(text, item, fields, edits);
+        field_edits(text, item, stance_fields(a, b), edits);
     }
     if let (Some(item), Some(a), Some(b)) = (s.get("second"), &was.second, &now.second) {
         let fields = [("apart", a.apart != b.apart, Some(num(b.apart)))];

@@ -215,6 +215,21 @@ pub struct StanceRow {
     pub states: Option<Vec<String>>,
 }
 
+/// What is wrong with a stance's numbers, whoever's it is.
+fn stance_problems(owner: &str, s: &StanceRow, problems: &mut Vec<String>) {
+    let unit = |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
+    let near = Vec3::from(s.at).length() <= 1.2 && s.turn.abs() <= 60.0;
+    if !unit(s.to) || s.edge.is_some_and(|e| !unit(e)) || !near {
+        problems.push(format!(
+            "{FILE}: {owner}: a stance's `to` and `edge` are directions, its `at` within the \
+             arm's reach (lengths of the arm), its `turn` within 60 degrees"
+        ));
+    }
+    if let Some(names) = &s.states {
+        states(names, &format!("{owner}: stance"), problems);
+    }
+}
+
 /// `[prop.KEY]`: what is one prop's own.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -244,6 +259,13 @@ pub struct PropRow {
     pub turn: f32,
     #[serde(default)]
     pub roll: f32,
+    /// Where it is carried, in place of its hold's stance: a weapon that is not carried as
+    /// the others of its hold are (a scythe's blade hangs down where an axe's bit is up).
+    #[serde(default)]
+    pub stance: Option<StanceRow>,
+    /// Where it is held to guard and to parry, in place of its hold's.
+    #[serde(default)]
+    pub guard: Option<StanceRow>,
 }
 
 impl Reach {
@@ -451,17 +473,24 @@ impl Grips {
             states(&row.two, &format!("hold {hold}"), &mut problems);
             problems.extend(way_problems(hold, row));
             for s in [&row.stance, &row.guard, &row.view].into_iter().flatten() {
-                let unit =
-                    |v: [f32; 3]| Vec3::from(v).length() > 0.1 && Vec3::from(v).length() < 10.0;
-                let near = Vec3::from(s.at).length() <= 1.2 && s.turn.abs() <= 60.0;
-                if !unit(s.to) || s.edge.is_some_and(|e| !unit(e)) || !near {
+                stance_problems(&format!("hold {hold}"), s, &mut problems);
+            }
+        }
+        // A prop's own carry and guard: stances as its hold's are, and in their place.
+        for (key, row) in &self.props {
+            let hold = self.hold_of(key).and_then(|h| self.holds.get(h));
+            let own = [
+                ("stance", &row.stance, hold.map(|h| h.stance.is_some())),
+                ("guard", &row.guard, hold.map(|h| h.guard.is_some())),
+            ];
+            for (name, s, held) in own {
+                let Some(s) = s else { continue };
+                stance_problems(&format!("prop {key}"), s, &mut problems);
+                if held == Some(false) {
                     problems.push(format!(
-                        "{FILE}: hold {hold}: a stance's `to` and `edge` are directions, its `at` \
-                         within the arm's reach (lengths of the arm), its `turn` within 60 degrees"
+                        "{FILE}: prop {key}: a `{name}` of its own is in the place of its \
+                         hold's, which has none"
                     ));
-                }
-                if let Some(names) = &s.states {
-                    states(names, &format!("hold {hold}: stance"), &mut problems);
                 }
             }
         }
@@ -566,8 +595,8 @@ impl Grips {
                 None => fixed,
             }
         });
-        let mut stance = |row: &Option<StanceRow>, held: u32| {
-            row.as_ref().map(|s| Stance {
+        let mut stance = |row: Option<&StanceRow>, held: u32| {
+            row.map(|s| Stance {
                 at: Vec3::from(s.at),
                 to: Vec3::from(s.to),
                 edge: s.edge.map_or(Vec3::ZERO, Vec3::from),
@@ -579,8 +608,11 @@ impl Grips {
                 turn: s.turn,
             })
         };
-        let view = stance(&hold.view, 0);
-        let (stance, guard) = (stance(&hold.stance, CARRIED), stance(&hold.guard, GUARDED));
+        let view = stance(hold.view.as_ref(), 0);
+        // (A prop's own carry and guard, where it has them, in the place of its hold's.)
+        let carried = row.stance.as_ref().or(hold.stance.as_ref());
+        let guarded = row.guard.as_ref().or(hold.guard.as_ref());
+        let (stance, guard) = (stance(carried, CARRIED), stance(guarded, GUARDED));
         Some(Grip {
             left: hold.hand.as_deref() == Some("left"),
             turn: hold.turn + row.turn,
@@ -681,6 +713,54 @@ mod tests {
         let grip = grips.grip("sword").unwrap();
         let wrong = gm_model::grip::off_convention("sword", &sword, &grip, Shape::Haft).join("\n");
         assert!(wrong.contains("its length is not along +X"), "{wrong}");
+    }
+
+    /// A weapon's own carry and guard stand in the place of its hold's, and are nobody
+    /// else's: the scythe's blade turned over leaves the great axe as it was.
+    #[test]
+    fn a_prop_s_own_carry_is_in_the_place_of_its_hold_s() {
+        let mut grips = committed();
+        let (axe, scythe) = (
+            grips.grip("greataxe").unwrap(),
+            grips.grip("scythe").unwrap(),
+        );
+        assert_eq!(axe.stance, scythe.stance, "the hold's, both");
+        let held = grips.holds["hafted"].stance.clone().expect("a carry");
+        let own = StanceRow {
+            edge: Some([0.0, -0.6, -0.8]),
+            ..held
+        };
+        grips.props.get_mut("scythe").unwrap().stance = Some(own);
+        assert_eq!(grips.problems(), Vec::<String>::new());
+        let turned = grips.grip("scythe").unwrap();
+        assert_eq!(turned.stance.unwrap().edge, Vec3::new(0.0, -0.6, -0.8));
+        assert_eq!(turned.stance.unwrap().states, scythe.stance.unwrap().states);
+        assert_eq!(turned.guard, scythe.guard, "its guard is the hold's still");
+        assert_eq!(grips.grip("greataxe").unwrap(), axe, "and the axe's is");
+        // Its numbers are held to what a hold's are.
+        grips
+            .props
+            .get_mut("scythe")
+            .unwrap()
+            .stance
+            .as_mut()
+            .unwrap()
+            .at = [3.0, 0.0, 0.0];
+        let problems = grips.problems().join("\n");
+        assert!(problems.contains("prop scythe: a stance's"), "{problems}");
+        // And it is in the place of one: a hold that has no guard gives its props none.
+        let mut grips = committed();
+        let unguarded = grips.holds.iter().find(|(_, h)| h.guard.is_none());
+        let (hold, _) = unguarded.expect("a hold without a guard");
+        let prop = grips.of[hold].first().expect("a prop of it").clone();
+        grips.props.get_mut(&prop).unwrap().guard = Some(held_of(&grips));
+        let problems = grips.problems().join("\n");
+        let said = format!("prop {prop}: a `guard` of its own is in the place of its hold's");
+        assert!(problems.contains(&said), "{problems}");
+    }
+
+    fn held_of(grips: &Grips) -> StanceRow {
+        grips.holds["hafted"].guard.clone().expect("a guard")
     }
 
     #[test]

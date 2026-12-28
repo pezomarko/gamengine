@@ -346,6 +346,24 @@ impl Panel {
                 desk.remove();
             }
         }
+        // A carry and a guard: whose they are, over their numbers and always in sight. One
+        // of a hold is every weapon's of it; a weapon can have its own.
+        if desk.shares() {
+            let row = inner.cut_top(h + 4.0 * s);
+            let row = Rect::new(row.x, row.y, row.w, h);
+            let alone = format!("{} alone", words_of(&desk.weapon));
+            let ways = [("hold", "As the others"), ("own", alone.as_str())];
+            let mut own = usize::from(desk.own() == Some(true));
+            if ui.segmented(&id!("pose.whose"), row, &ways, &mut own) {
+                match own {
+                    1 => desk.take_own(),
+                    _ => desk.give_own(),
+                }
+            }
+            let at = Rect::new(inner.x, inner.y, inner.w, 0.0);
+            let used = ui.words(Style::Small, Ink::Dim, at, &desk.words_of_whose());
+            inner.cut_top(used + 6.0 * s);
+        }
         let high = ui.line() + 14.0 * s;
         let heading = ui.line() + 8.0 * s;
         // Where each number stands under the first, and the lit one's place among them.
@@ -455,7 +473,8 @@ impl Panel {
             // (What the build would refuse has the place of the words, as long as it stands.)
             let refused = match desk.what {
                 What::Fist => refused(ui, desk, under),
-                _ => None,
+                What::Carry | What::Guard => refused_with_it(ui, desk, under),
+                What::Blow(_) => None,
             };
             let words = refused.unwrap_or_else(|| ui.words(Style::Small, Ink::Dim, under, told));
             used = at + 4.0 * s + words;
@@ -945,6 +964,42 @@ fn refused<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<f3
         used += 4.0 * s + at.h;
     }
     Some(used)
+}
+
+/// A carry or a guard that is fine on the weapon that is looked at and that the build refuses
+/// for another weapon of the hold, which has the same: said where it is set, with the two ways
+/// out of it. (The line under the time line names the frames.)
+fn refused_with_it<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<f32> {
+    let s = ui.scale;
+    let others = desk.refused_with_it();
+    let first = others.first()?.clone();
+    let what = if desk.what == What::Guard {
+        "guard"
+    } else {
+        "carry"
+    };
+    let this = words_of(&desk.weapon);
+    let named = super::whose::capital(&super::whose::listed(&others));
+    let (has, goes, its) = match others.len() {
+        1 => ("has", "goes", "its"),
+        _ => ("have", "go", "their"),
+    };
+    // (Short: the two ways out stand under it, and are in sight with all the numbers.)
+    let words = format!(
+        "Fine on the {this}. {named} {has} the same {what} and {goes} through {its} holder \
+         with it."
+    );
+    let used = ui.words(Style::Small, Ink::Bad, r, &words);
+    let h = ui.button_height();
+    let row = Rect::new(r.x, r.y + used + 4.0 * s, r.w, h);
+    let [a, b] = [0, 1].map(|i| Row::new(row, 6.0 * s).split(2)[i]);
+    if ui.button(id!("pose.alone"), a, &format!("{this} alone")) {
+        desk.take_own();
+    }
+    if ui.button(id!("pose.other"), b, &format!("Show {}", words_of(&first))) {
+        desk.turn_to(&first);
+    }
+    Some(used + 4.0 * s + h)
 }
 
 /// The camera's own buttons, down the left edge.

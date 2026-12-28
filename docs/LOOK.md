@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1307,6 +1307,19 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   and *As thick as it is there* takes the thickness from the weapon's own mesh, under both hands.
 - **What is set**: the grip in the fist (a hold's `turn`, `roll`), the carry (`stance`), the
   guard, or a movement's moments (`[blow.NAME]`), for the hold and the weapon picked at the top.
+- **Whose a carry and a guard are** (`pose/whose.rs`, 2026-12-28). A hold has one of each and
+  every weapon of the hold has it; the owner turned the scythe's edge over and read "the game's
+  build refuses this: Greataxe, 44 frames in the trunk", of a weapon he was not looking at
+  ("like wtf? very unintuitive"). So: **a weapon can have its own** (`[prop.KEY]`'s `stance`
+  and `guard`, in the place of its hold's; `gm_content::grips::Grips::grip` lays them, and
+  nothing after it knows the difference, a grip being a weapon's already). Over the numbers of
+  a carry and a guard stand *As the others* and *Scythe alone*, with the weapons that share
+  it by name. *Scythe alone* takes what is on the screen for the scythe, and what was changed
+  of the hold's and not saved goes with it: the others have the file's again. *As the others*
+  takes its own away. Where the build takes the weapon that is looked at and refuses another
+  for the same carry, the line says that (*The game's build takes the Scythe like this, but
+  not the Greataxe, which has the same carry: …*) and under the numbers stand the two ways
+  out, *Scythe alone* and *Show Greataxe*. A hold of one weapon has nothing to choose.
 - **A player** is who plays a movement: an ability (its script says whether it is a blow or a
   cast), or a hold's plain blow, cast or guard, which is what every ability without a row of
   its own goes by. *For* lists them in the game's own names, the weapon's own first, then what

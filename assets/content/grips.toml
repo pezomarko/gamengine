@@ -76,6 +76,9 @@
 #   radius2  the haft's radius there (the palm's without)
 #   turn, roll  beside its hold's, degrees (a musket's stock is held through the fist)
 #   back     how it lies on the back, in place of its hold's
+#   stance, guard  where it is carried, and held to guard, in place of its hold's (the
+#            same terms): a weapon that is not carried as the others of its hold are. Only
+#            where its hold has one
 #   kick    on a hold of what is aimed: what a shot does to its stance (LOOK.md 6.8):
 #           knocked `back` along the bore (lengths of the arm) and tipped `up` (degrees)
 #           at once, and let home over `secs`

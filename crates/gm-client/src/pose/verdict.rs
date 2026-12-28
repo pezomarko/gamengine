@@ -20,7 +20,7 @@ use gm_model::clips::{ClipSet, NONE, Play, hold};
 use gm_model::grip::Grip;
 
 use super::beside::{self, Ways};
-use super::desk::Desk;
+use super::desk::{Desk, What};
 use super::moves::Ability;
 use super::panel::words_of;
 use super::plays::Player;
@@ -659,6 +659,23 @@ impl Desk {
         let refusals = self.refusals();
         if !refusals.is_empty() {
             let words = refusals.join("; ");
+            // (What is looked at is fine, and what is refused is another weapon that has the
+            // same carry: said so, or the name of a weapon that is not on the screen is a riddle.)
+            let with_it = self.refused_with_it();
+            if !with_it.is_empty() {
+                let what = if self.what == What::Guard {
+                    "guard"
+                } else {
+                    "carry"
+                };
+                let has = if with_it.len() == 1 { "has" } else { "have" };
+                let (this, others) = (words_of(&self.weapon), super::whose::listed(&with_it));
+                let words = format!(
+                    "The game's build takes the {this} like this, but not {others}, which {has} \
+                     the same {what}: {words}"
+                );
+                return (words, News::Bad);
+            }
             return (format!("The game's build refuses this: {words}"), News::Bad);
         }
         match self.build.word() {

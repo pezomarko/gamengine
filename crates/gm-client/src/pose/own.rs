@@ -28,6 +28,8 @@ const LONGEST: usize = 40;
 pub enum Row {
     Hold(String, What),
     Weapon(String),
+    /// A weapon's own carry or guard.
+    Own(String, What),
     Movement(String),
     Plays(Player),
 }
@@ -126,6 +128,10 @@ impl Desk {
             Row::Hold(hold, What::Guard) => format!("the guard of {hold}"),
             Row::Hold(hold, _) => format!("the grip in the fist of {hold}"),
             Row::Weapon(key) => format!("the hand on the {}", words_of(key).to_lowercase()),
+            Row::Own(key, What::Guard) => {
+                format!("the {}'s own guard", words_of(key).to_lowercase())
+            }
+            Row::Own(key, _) => format!("the {}'s own carry", words_of(key).to_lowercase()),
             Row::Movement(key) => format!("the movement {}", self.name_of(key)),
             Row::Plays(p) => format!("who plays, {}", self.words_of_player(p)),
         }
@@ -265,8 +271,15 @@ impl Desk {
             return Some(Row::Hold(key.clone(), what));
         }
         let mut props = now.props.iter();
-        if let Some((key, _)) = props.find(|(key, row)| was.props.get(*key) != Some(row)) {
-            return Some(Row::Weapon(key.clone()));
+        if let Some((key, row)) = props.find(|(key, row)| was.props.get(*key) != Some(row)) {
+            let old = was.props.get(key);
+            return Some(
+                match old.map(|o| (o.stance == row.stance, o.guard == row.guard)) {
+                    Some((false, _)) => Row::Own(key.clone(), What::Carry),
+                    Some((_, false)) => Row::Own(key.clone(), What::Guard),
+                    _ => Row::Weapon(key.clone()),
+                },
+            );
         }
         let all = now.blows.keys().chain(was.blows.keys());
         let mut other = all.filter(|k| now.blows.get(*k) != was.blows.get(*k));
@@ -296,14 +309,17 @@ impl Desk {
                     self.set_what(*what);
                 }
             }
-            Row::Weapon(key) => {
+            Row::Weapon(key) | Row::Own(key, _) => {
                 if self.weapon != *key
                     && let Some(hold) = hold_of(self, key)
                 {
                     self.take_hold(&hold);
                     self.take_weapon(key);
                 }
-                self.set_what(What::Fist);
+                self.set_what(match row {
+                    Row::Own(_, what) => *what,
+                    _ => What::Fist,
+                });
             }
             Row::Movement(key) => {
                 if self.strikes().is_some_and(|m| m.name == *key) {
@@ -596,10 +612,10 @@ impl Desk {
     }
 
     fn copied(&self) -> Option<BlowRow> {
-        let hold = self.hold_row()?;
+        self.hold_row()?;
         let stance = match self.what {
-            What::Fist | What::Carry => hold.stance.as_ref(),
-            What::Guard => hold.guard.as_ref(),
+            What::Fist | What::Carry => self.stance_row(false),
+            What::Guard => self.stance_row(true),
             What::Blow(_) => {
                 let m = self.strikes()?;
                 let row = self.table.rows.blows.get(&m.name);

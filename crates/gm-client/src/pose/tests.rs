@@ -261,6 +261,158 @@ fn read_as_shown(path: &Path, desk: &Desk) {
     Table::open(path, None, &content()).expect("the bench opens it again");
 }
 
+/// The owner, 2026-12-28, of the scythe's edge turned over in its carry: "I get error the game
+/// refuses greataxe frame 44.... like wtf?" A hold's carry is every weapon's of the hold; a
+/// weapon that is carried otherwise has its own, which is its row's and nobody else's.
+#[test]
+fn a_weapon_has_a_carry_of_its_own() {
+    let path = copy("own-carry");
+    let before = repo();
+    let read = || std::fs::read_to_string(&path).expect("the file");
+    let mut desk = desk_on(&path);
+    desk.take_hold("hafted");
+    desk.take_weapon("scythe");
+    desk.set_what(What::Carry);
+    assert_eq!(desk.own(), Some(false));
+    assert_eq!(desk.sharers(), ["greataxe", "warhammer", "scythe", "maul"]);
+    let said = "One carry for the Greataxe, Warhammer, Scythe and Maul: set here, it is set for \
+                all of them.";
+    assert_eq!(desk.words_of_whose(), said);
+    let held = desk.table.rows.holds["hafted"].stance.clone();
+    let axe = desk.set.grip_of("greataxe").expect("its grip").stance;
+    // Turned over, the edge is every hafted weapon's: the hold's row.
+    desk.set(Param::Edge, 180.0);
+    assert_ne!(desk.table.rows.holds["hafted"].stance, held);
+    assert_ne!(desk.set.grip_of("greataxe").unwrap().stance, axe);
+    // Taken for the scythe alone it is the scythe's, as it is seen, and what was changed of
+    // the hold's goes with it: the others have what the file has.
+    desk.take_own();
+    assert_eq!(desk.own(), Some(true));
+    assert_eq!(desk.table.rows.holds["hafted"].stance, held);
+    assert_eq!(desk.set.grip_of("greataxe").unwrap().stance, axe);
+    assert_ne!(desk.set.grip_of("scythe").unwrap().stance, axe);
+    let turned = desk.get(Param::Edge).expect("an edge");
+    assert!((turned.abs() - 180.0).abs() < 0.5, "{turned}");
+    assert_eq!(desk.sharers(), ["greataxe", "warhammer", "maul"]);
+    let said = "The Scythe's own carry. The Greataxe, Warhammer and Maul keep theirs.";
+    assert_eq!(desk.words_of_whose(), said);
+    assert!(
+        desk.said
+            .0
+            .starts_with("The Scythe has a carry of its own now")
+    );
+    // What is set from here on is its own; its guard is the hold's still.
+    desk.set(Param::Up, -40.0);
+    assert_eq!(desk.table.rows.holds["hafted"].stance, held);
+    desk.set_what(What::Guard);
+    assert_eq!(desk.own(), Some(false));
+    desk.set_what(What::Carry);
+    // Saved: one line more in its row, behind the others, and nothing else.
+    desk.save();
+    assert!(!desk.said.1, "{}", desk.said.0);
+    let after = read();
+    assert_eq!(after.lines().count(), before.lines().count() + 1);
+    assert!(before.lines().all(|l| after.contains(l)));
+    let new: Vec<&str> = after.lines().filter(|l| !before.contains(l)).collect();
+    assert_eq!(new.len(), 1, "{new:?}");
+    assert!(new[0].starts_with("stance = { at = [0.34, 0.22, -0.4], to = ["));
+    assert!(new[0].ends_with(", two = true }"), "{}", new[0]);
+    let row = "back = { way = \"up\" }   # its blade over the shoulder\nstance = { at";
+    assert!(after.contains(row));
+    read_as_shown(&path, &desk);
+    // Changed and saved again: its numbers in their places.
+    desk.set(Param::Turn, 10.0);
+    desk.save();
+    assert!(read().contains(", two = true, turn = 10 }"));
+    read_as_shown(&path, &desk);
+    // Undo and redo know it by its name.
+    desk.undo(false);
+    assert_eq!(desk.said.0, "Undone: the scythe's own carry");
+    desk.undo(true);
+    // Given back, the line is gone again and the file is the repo's.
+    desk.give_own();
+    assert_eq!(desk.own(), Some(false));
+    assert!(
+        desk.said
+            .0
+            .starts_with("The Scythe has the carry of its hold again")
+    );
+    desk.save();
+    assert_eq!(read(), before);
+    read_as_shown(&path, &desk);
+    desk.undo(false);
+    assert_eq!(desk.own(), Some(true));
+    // A row the file has not yet takes its own carry with it.
+    let mut row = desk.table.rows.props["scythe"].clone();
+    row.guard = desk.table.rows.holds["hafted"].guard.clone();
+    desk.table.rows.props.insert("sickle".into(), row);
+    let text = write::written(&before, &desk.table.saved, &desk.table.rows).expect("a text");
+    let tail = &text[text.find("[prop.sickle]").expect("its row")..];
+    assert!(tail.contains("\nstance = { at = [") && tail.contains("\nguard = { at = ["));
+}
+
+/// The same on the screen: whose a carry is stands over its numbers, and where what is seen is
+/// fine and another weapon of the hold is not, the two ways out stand under them.
+#[test]
+fn whose_a_carry_is_is_chosen_on_the_screen() {
+    let mut desk = desk();
+    desk.take_hold("hafted");
+    desk.take_weapon("scythe");
+    desk.set_what(What::Carry);
+    desk.set(Param::Edge, 180.0);
+    desk.heard();
+    // The build's word: the scythe is taken, and the great axe is named as what it is.
+    let (said, news) = desk.says_the_build();
+    assert_eq!(news, super::verdict::News::Bad);
+    let begins = "The game's build takes the Scythe like this, but not the Greataxe, which has \
+                  the same carry: Greataxe, 44 frames in the trunk and 28 in the head";
+    assert!(said.starts_with(begins), "{said}");
+    assert_eq!(desk.refused_with_it(), ["greataxe"]);
+    let mut h = Hands::on(desk);
+    let seen = |h: &Hands, id: &str| h.state.find_id(id).is_some();
+    for id in [
+        "pose.whose.hold",
+        "pose.whose.own",
+        "pose.alone",
+        "pose.other",
+    ] {
+        assert!(seen(&h, id), "{id}");
+    }
+    // The great axe looked at: it is the one that is refused, and nothing is offered of it.
+    h.click("pose.other");
+    assert_eq!(
+        (h.desk.weapon.as_str(), h.desk.what),
+        ("greataxe", What::Carry)
+    );
+    assert!(h.desk.refused_with_it().is_empty());
+    let (said, _) = h.desk.says_the_build();
+    assert!(
+        said.starts_with("The game's build refuses this: Greataxe, 44 frames"),
+        "{said}"
+    );
+    h.frame();
+    assert!(!seen(&h, "pose.alone") && seen(&h, "pose.whose.own"));
+    // Kept for the scythe alone, the build takes all of it.
+    h.desk.turn_to("scythe");
+    h.frame();
+    h.click("pose.alone");
+    assert_eq!(h.desk.own(), Some(true));
+    assert_eq!(h.desk.heard(), super::verdict::Word::Takes);
+    assert_eq!(h.desk.says_the_build().0, "The game's build takes it");
+    h.frame();
+    assert!(!seen(&h, "pose.alone"));
+    // And handed back by the switch.
+    h.click("pose.whose.hold");
+    assert_eq!(h.desk.own(), Some(false));
+    h.click("pose.whose.own");
+    assert_eq!(h.desk.own(), Some(true));
+    // A hold of one weapon has nothing to choose.
+    h.desk.take_hold("spear");
+    h.desk.set_what(What::Carry);
+    h.frame();
+    assert!(!seen(&h, "pose.whose.own") && !h.desk.shares());
+}
+
 /// The review's first finding: an edge taken, saved, undone and saved again stayed in the
 /// file, and a moment put in then made a table that nothing reads.
 #[test]
