@@ -30,6 +30,7 @@ PIVOT = np.array(clips.PIVOTS, float)
 HIPS_UP = PIVOT[0][2]
 LEG = PIVOT[BONE["thigh_l"]][2] - PIVOT[BONE["foot_l"]][2]  # hip joint to ankle, the game's units
 PROP = np.array(clips.PROP["across"])  # where a blade points in the right hand
+FLIP = np.array([1.0, -1.0, 1.0])  # the same of the left one, whose thumb is to the tip as well
 FPS = 30  # every clip of the game has it
 X, Y, Z = np.eye(3)
 # The trunk's lean, shared: the hips take half of it, the spine all, the chest what is left, so
@@ -105,7 +106,7 @@ def turned(m, v):
 
 
 def share(m, part):
-    """A part of the turns `m`."""
+    """A part of the turns `m`: one for all, or each its own."""
     q = quat(m)
     q = np.where(q[..., 3:] < 0, -q, q)
     s = np.linalg.norm(q[..., :3], axis=-1)
@@ -205,7 +206,12 @@ def rotations(body, stood):
             tilt = solid._bell(tilt, 6.0)
             long = np.linalg.norm(tilt, axis=1)
             hand = low @ about(unit(tilt + 1e-12), 2 * np.arcsin(np.clip(long, 0, 1)))
+            if s == "l" and body.both is not None:  # (it is on the pipe too)
+                told["both"] = _held(body.both, 12, 5.0)
+                hand = _part_way(hand, _holding(p[:, TIP] - p[:, BUTT], palm, fore, True), told["both"])
         hand, told["wrist " + s] = _wrist(hand, low, out)
+        if s == "l" and "both" in told:  # (where a wrist is at its end the hand would snap round)
+            hand = low @ _calmed(np.swapaxes(low, 1, 2) @ hand, 5.0)
         # A forearm turns with its hand: half of the hand's turn about it lies in it.
         roll = twist(np.swapaxes(low, 1, 2) @ hand, out)
         roll = solid._bell(held(roll, np.radians(150)), 2.0)
@@ -226,12 +232,41 @@ def rotations(body, stood):
     return g, told
 
 
-def _holding(haft, palm, fore):
-    """The right hand round the pipe: a blade held as the game holds it lies along the pipe, and
-    the fingers' knuckles as near as that leaves to where his are."""
-    a = frame(PROP, -Y, "xy")
-    b = frame(haft, 0.5 * unit(palm) + 0.5 * unit(fore), "xy")
-    return b @ a.T
+def _calmed(m, wide):
+    """Turns over time through a bell of `wide` pictures."""
+    q = quat(m)
+    for i in range(1, len(q)):
+        q[i] *= np.sign(np.sum(q[i] * q[i - 1])) or 1.0
+    x, y, z, w = np.moveaxis(unit(solid._bell(q, wide)), -1, 0)
+    return about(unit(np.stack([x, y, z], -1) + 1e-12), 2 * np.arctan2(np.sqrt(x * x + y * y + z * z), w))
+
+
+def _part_way(a, b, w):
+    """The turns between `a` and `b`, by the weights `w` (n,)."""
+    return a @ share(np.swapaxes(a, 1, 2) @ b, w)
+
+
+def _holding(haft, palm, fore, left=False, wide=10.0):
+    """A hand round the pipe, its thumb to the tip: a blade held as the game holds it lies along the
+    pipe. How the hand lies round it, his knuckles and his forearm say, but not where one of them
+    points along it, and not in every picture: there the edge would turn over in a frame. So that is
+    taken as an angle from a direction that is carried along with the pipe, unwrapped, and smooth by
+    how well it is known (`wide`, pictures)."""
+    u, near = unit(haft), 0.5 * unit(palm) + 0.5 * unit(fore)
+    zero = np.zeros_like(u)
+    zero[0] = unit(across(near[0], u[0]) + 1e-6 * across(X + 0.5 * Z, u[0]))
+    step = least(u[:-1], u[1:])
+    for i in range(1, len(u)):
+        zero[i] = unit(across(step[i - 1] @ zero[i - 1], u[i]))
+    angle = np.arctan2(np.sum(np.cross(zero, near) * u, 1), np.sum(zero * near, 1))
+    sure = np.linalg.norm(across(near, u), axis=1) ** 2
+    last = angle[0]
+    for i in range(1, len(angle)):  # (unwrapped past what is hardly known: that says no way round)
+        angle[i] += 2 * np.pi * np.round((last - angle[i]) / (2 * np.pi))
+        last += (angle[i] - last) * min(1.0, 4 * sure[i])
+    angle = solid._bell(angle * sure, wide) / (solid._bell(sure, wide) + 1e-9)
+    a = frame(PROP * FLIP, Y, "xy") if left else frame(PROP, -Y, "xy")
+    return frame(u, turned(about(u, angle), zero), "xy") @ a.T
 
 
 def _wrist(hand, low, out):
@@ -266,19 +301,93 @@ def cleared(g):
         on = np.clip((WIDE + 2 - np.abs(np.sum(d * side, 1))) / 2, 0, 1) * (np.abs(high) < 0.55)
         need = np.maximum(need, on * (FRONT - np.sum(d * ahead, 1)))
     need = np.minimum(_over(need), 1.3 * FRONT)
-    a, b = BONE["upper_arm_r"], BONE["forearm_r"]
-    lengths = [np.linalg.norm(PIVOT[j] - PIVOT[i]) for i, j in ((a, b), (b, BONE["hand_r"]))]
-    to = at[:, BONE["hand_r"]] + need[:, None] * ahead - at[:, a]
-    long = np.clip(np.linalg.norm(to, axis=1), 2.0, 0.998 * sum(lengths))
-    u, elbow = unit(to), at[:, b] - at[:, a]
+    moved = need > 0.05
+    _reach(g, at, "r", at[:, BONE["hand_r"]] + need[:, None] * ahead, moved)
+    return need
+
+
+def _reach(g, at, s, to, where):
+    """The arm `s` bent so that its wrist is at `to`, the elbow on the side it was on, in the frames
+    `where`. `at`: the pivots. -> how far `to` is beyond the arm, the game's units (n,)."""
+    a, b = BONE["upper_arm_" + s], BONE["forearm_" + s]
+    out = 1.0 if s == "l" else -1.0
+    lengths = [np.linalg.norm(PIVOT[j] - PIVOT[i]) for i, j in ((a, b), (b, BONE["hand_" + s]))]
+    to = to - at[:, a]
+    far = np.linalg.norm(to, axis=1)
+    long = np.clip(far, 2.0, 0.998 * sum(lengths))
+    # (An elbow on the line from shoulder to wrist is on no side of it: there it hangs down and out,
+    # and it comes to that and goes from it smoothly.)
+    u, elbow = unit(to), at[:, b] - at[:, a] + 1.5 * turned(g[:, BONE["chest"]], [0, 0.5 * out, -1])
     along = (lengths[0] ** 2 - lengths[1] ** 2 + long**2) / (2 * long)
     off = np.sqrt(np.maximum(lengths[0] ** 2 - along**2, 0))
     knee = along[:, None] * u + off[:, None] * unit(across(elbow, u))
-    moved = need > 0.05
-    upper = least(-g[:, a][..., 1], knee) @ g[:, a]
-    lower = least(-g[:, b][..., 1], long[:, None] * u - knee) @ g[:, b]
-    g[moved, a], g[moved, b] = upper[moved], lower[moved]
-    return need
+    upper = least(out * g[:, a][..., 1], knee) @ g[:, a]
+    lower = least(out * g[:, b][..., 1], long[:, None] * u - knee) @ g[:, b]
+    g[where, a], g[where, b] = upper[where], lower[where]
+    return np.maximum(far - 0.998 * sum(lengths), 0)
+
+
+NEAREST = 3.4  # the least from palm to palm on a haft, the game's units: its fists are broad
+
+
+def both_on(g, body, told):
+    """While his left hand is on the pipe too, both hands of the game's body are where his were,
+    measured from the middle between the shoulders, and the left one is on the weapon as far from the
+    right one as his was. (The rig is a hand broader at the shoulders than he is: by the turns of his
+    arms alone its hands would pass each other and hold air.) What an arm is short of, its shoulder
+    comes forward for, as his does; what is short even so, the weapon comes to."""
+    apart = (body.hands[1] - body.hands[0]) * told["size"]
+    apart = np.sign(apart) * max(abs(apart), NEAREST)
+    w, p, zero = told["both"], body.at, np.zeros((len(g), 3))
+    on = w > 0.01
+    hand = {s: g[:, BONE["hand_" + s]] for s in "rl"}
+    grip = {"r": turned(hand["r"], -Y * PALM), "l": turned(hand["l"], Y * PALM)}  # wrist to palm
+    middle = lambda a, i, j: (a[:, i] + a[:, j]) / 2
+    his = (p[:, AT[16]] - middle(p, AT[11], AT[12])) * told["size"]
+
+    def wrists(at, right):
+        palm = right + grip["r"] + apart * turned(hand["r"], PROP)
+        return {"r": right, "l": palm - grip["l"]}
+
+    def bent(want):
+        at = placed(g, zero)
+        for s in "rl":
+            _shoulder(g, at, s, want[s], w)
+        at = placed(g, zero)
+        return at, np.stack([_reach(g.copy(), at, s, want[s], on) * w for s in "rl"])
+
+    at = placed(g, zero)
+    was = {s: at[:, BONE["hand_" + s]].copy() for s in "rl"}
+    right = middle(at, BONE["upper_arm_l"], BONE["upper_arm_r"]) + his
+    at, short = bent(wrists(at, right))
+    told["short"] = short.max(0)
+    for _ in range(3):
+        if short.max() < 0.05:
+            break
+        for s, of in zip("rl", short):
+            way = unit(at[:, BONE["upper_arm_" + s]] + 6.0 * g[:, BONE["chest"]][..., 0] - right)
+            right = right + _over(of)[:, None] * way
+        short = np.stack([_reach(g.copy(), at, s, to, on) * w for s, to in wrists(at, right).items()])
+    for s, to in wrists(at, right).items():
+        _reach(g, at, s, was[s] + w[:, None] * (to - was[s]), on)
+    told["hands"] = (body.hands[0] * told["size"], body.hands[0] * told["size"] + apart)
+
+
+FORWARD = np.radians(32)  # how far a shoulder comes round for a reach
+
+
+def _shoulder(g, at, s, to, w):
+    """The clavicle turned towards `to` by as little as brings the arm there, smoothly in time."""
+    c, a, b = (BONE[n + s] for n in ("clavicle_", "upper_arm_", "forearm_"))
+    long = sum(np.linalg.norm(PIVOT[j] - PIVOT[i]) for i, j in ((a, b), (b, BONE["hand_" + s])))
+    arm = at[:, a] - at[:, c]
+    axis = unit(np.cross(arm, to - at[:, c]) + 1e-9)
+    steps = np.linspace(0, 1, 12)
+    left = np.stack([np.linalg.norm(at[:, c] + turned(about(axis, np.full(len(g), k * FORWARD)), arm) - to, axis=1)
+                     for k in steps], 1)  # fmt: skip
+    enough = left < 0.97 * long
+    need = np.where(enough.any(1), steps[enough.argmax(1)], 1.0) * w
+    g[:, c] = about(axis, solid._bell(need, 4.0) * FORWARD) @ g[:, c]
 
 
 def placed(g, hips):
@@ -299,13 +408,12 @@ SOLE = np.array([HEEL, [BALL[0], 0, -PIVOT[BONE["foot_l"]][2]]])  # under the an
 UNDER = 0.025  # metres of his foot under the model's points of heel and toe
 
 
-def grounded(body, g):
+def grounded(body, g, size):
     """The hips' way, in the game's units, and the legs brought to feet that stand where his
     stand: the feet are put on the floor first, and hips and knees follow them.
     -> hips (n, 3), g, what is told (units)."""
     p = body.at.copy()
     p[..., 2] += UNDER - body.floor
-    size = LEG / (body.lengths["thigh"] + body.lengths["shin"])
     joints = (p[:, AT[23]] + p[:, AT[24]]) / 2 * size
     down = PIVOT[BONE["thigh_l"]] - PIVOT[0]
     hips = joints - turned(g[:, 0], down * Z)
@@ -347,7 +455,7 @@ def grounded(body, g):
         _leg(g, s, ankles[k] - joint)
         same = np.sum(was[..., 2] * g[:, BONE["thigh_" + s]][..., 2], -1)
         bent.append(np.degrees(np.arccos(np.clip(same, -1, 1))))
-    return hips, g, {"size": size, "stood": np.stack(stood, 1), "legs moved": np.stack(bent, 1)}
+    return hips, g, {"stood": np.stack(stood, 1), "legs moved": np.stack(bent, 1)}
 
 
 def runs(on):
@@ -356,10 +464,10 @@ def runs(on):
     return list(zip(edge[::2], edge[1::2]))
 
 
-def _held(on):
-    """1 where it is so, and smoothly to 0 before and after."""
-    wide = np.max(np.stack([np.pad(on.astype(float), 6)[i : i + len(on)] for i in range(13)]), 0)
-    return np.maximum(solid._bell(wide, 2.0), on)
+def _held(on, far=6, wide=2.0):
+    """1 where it is so, and smoothly to 0 before and after (`far` pictures and a bell of `wide`)."""
+    near = np.max(np.stack([np.pad(on.astype(float), far)[i : i + len(on)] for i in range(2 * far + 1)]), 0)
+    return np.maximum(solid._bell(near, wide), on)
 
 
 def _over(a):
@@ -392,9 +500,19 @@ def clip_of(body, stood, fps):
     r = about(Z, np.array(-head))
     turn = replace(body, at=body.at @ r.T)
     g, told = rotations(turn, stood)
+    told["size"] = LEG / (body.lengths["thigh"] + body.lengths["shin"])
+    if "both" in told:
+        both_on(g, turn, told)
     if np.isfinite(body.pipe):
         told["cleared"] = cleared(g)
-    hips, g, more = grounded(turn, g)
+        if "both" in told and told["cleared"].max() > 0.05:  # (the left hand goes with it)
+            at, w = placed(g, np.zeros((len(g), 3))), told["both"] * (told["cleared"] > 0.05)
+            left, right = (g[:, BONE["hand_" + s]] for s in "lr")
+            apart = told["hands"][1] - told["hands"][0]
+            to = at[:, BONE["hand_r"]] + turned(right, apart * PROP - Y * PALM) - turned(left, Y * PALM)
+            was = at[:, BONE["hand_l"]]
+            _reach(g, at, "l", was + w[:, None] * (to - was), w > 0.01)
+    hips, g, more = grounded(turn, g, told["size"])
     told.update(more, heading=head)
     start = np.median(hips[stood], axis=0) * [1, 1, 0]
     hips = hips - start

@@ -7,12 +7,14 @@
 #       With --skill (an ability's key) the take is named WEAPON_SKILL (greataxe_parry).
 #   take.sh keep --weapon KEY --skill KEY [CLIP]
 #       the clip kept as film under that name in clips/, no take: for a skill that has no weapon's path.
-#   take.sh body [--from S --to S] [--weapon KEY --skill KEY] [CLIP]
-#       the body's own movement as a clip of the game (30 frames a second, 21 bones, clip.gmk), into
-#       bodies/: a turn, a kick, a dash, and the pipe where he holds one. --from and --to: seconds of
-#       the clip, half a second of standing still first; without them the movements are searched.
+#   take.sh body [--from S --to S] [--weapon KEY [--skill KEY]] [--name "..."] [CLIP]
+#       a take of the whole body with what he holds (format 2): his movement as a clip of the game (30
+#       frames a second, 21 bones) and the film beside it. Any skill: a blow, a turn, a kick, a parry.
+#       --from and --to: seconds of the clip, half a second of standing still first; without them the
+#       movements are searched, one take each.
 #   take.sh ship DIR [USER@HOST] [--over]
-#       a take to the pose bench on his PC (default pezo@192.168.1.41): with `play.sh pose-take`
+#       a take to the pose bench on his PC (default pezo@192.168.1.41). One of the whole body goes into
+#       takes/ beside his tables, and nothing that is there is touched. A weapon's path: with `play.sh pose-take`
 #       where the tree has it ($GM_PLAY names another tree's play.sh), else as filmed-grips.toml and filmed-anims.toml beside his own tables,
 #       which are never touched. --over: also over filmed tables somebody has saved into since.
 #   take.sh tray-install [USER@HOST]
@@ -234,16 +236,16 @@ import() {
 }
 
 body() {
-  local from="" to="" weapon="" skill="" name stem began
+  local from="" to="" weapon="" skill="" name="" stem began
   CLIP=""
   while (($#)); do
     case "$1" in
-      --from | --to | --weapon | --skill)
+      --from | --to | --weapon | --skill | --name)
         (($# > 1)) || no "$1 needs a word after it."
         printf -v "${1#--}" %s "$2"
         shift 2
         ;;
-      -*) no "I do not know $1. take.sh body [--from S --to S] [--weapon KEY --skill KEY] [CLIP]" ;;
+      -*) no "I do not know $1. take.sh body [--from S --to S] [--weapon KEY [--skill KEY]] [--name \"...\"] [CLIP]" ;;
       *) [[ -z "$CLIP" ]] || no "One clip at a time: $CLIP, and $1?" && CLIP="$1" && shift ;;
     esac
   done
@@ -260,15 +262,44 @@ body() {
   look_at
   stem="${CLIP##*/}"
   shot_at "$CLIP"
-  name=body
-  [[ -z "$weapon" ]] || name="$weapon${skill:+_$skill}"
-  TAKES="$HOME_OF/bodies"
+  ((${#name} <= 60)) || no "The name is longer than 60 letters."
+  if [[ -z "$name" ]]; then
+    name="$weapon${skill:+_$skill}"
+    name="${name:-body}, $(LC_ALL=C date -d "${DATE%-*}" "+%-d %b") ${DATE:9:2}:${DATE:11:2}"
+  fi
+  TAKES="$HOME_OF/takes"
   ART="$REPO/scripts/art"
   local span=(--steps --early 0.4) # he is measured while he stands still before it
   [[ -z "$to" ]] || span+=(--from "${from:-0}" --to "$to")
   pictures "${span[@]}"
-  reader body --fps "$FPS" --name "$name" --date "$DATE" --clip "$stem" --takes-name "$TAKES" || exit $?
-  awk -v ns="$(($(date +%s%N) - began))" 'BEGIN { printf "Done in %.0f seconds.\n", ns / 1e9 }'
+  local args=(--fps "$FPS" --name "$name" --date "$DATE" --clip "$stem" --takes-name "$TAKES")
+  [[ -z "$weapon" ]] || args+=(--weapon "$weapon")
+  [[ -z "$skill" ]] || args+=(--skill "$skill")
+  reader body "${args[@]}" || exit $?
+  awk -v ns="$(($(date +%s%N) - began))" -v me="$HERE/take.sh" 'BEGIN { printf "Done in %.0f seconds. To his PC: %s ship TAKE\n", ns / 1e9, me }'
+}
+
+ship_body() { # DIR USER@HOST BENCH: a new folder in takes/ there; one of that name stays as it is
+  local name="${1##*/}" frames there
+  [[ "$name" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || no "A take's folder is named in letters, digits, . _ and -, not \"$name\"."
+  frames="$(sed -n 's/^frames *= *\([0-9]*\).*/\1/p' "$1/take.toml" | sed -n 1p)"
+  there="$(find "$1/frames" -maxdepth 1 -name '[0-9]*.jpg' 2>/dev/null | wc -l)"
+  [[ -f "$1/clip.gmk" && "${frames:-0}" -gt 0 && "$there" == "$frames" ]] \
+    || no "Not shipped: the take in $1 is not whole (take.toml says ${frames:-no} frames, $there are there)."
+  # (The bench does not look at a folder whose name begins with a point.)
+  # shellcheck disable=SC2029  # (The names are this side's.)
+  tar -cf - -C "$1" take.toml clip.gmk frames | ssh -o BatchMode=yes -o ConnectTimeout=8 "$2" "cd $3 2>/dev/null || exit 9
+    mkdir -p takes && cd takes || exit 1
+    [ ! -e '$name' ] || exit 7
+    mkdir '.$name.part.'\$\$ && tar -xf - -C '.$name.part.'\$\$ && mv -nT '.$name.part.'\$\$ '$name'" && {
+    echo "Shipped: $(sed -n 's/^name = //p' "$1/take.toml"). It is in his bench under Filmed takes."
+    return
+  }
+  case $? in
+    7) no "Not shipped: he has a take of that name already ($2:~/$3/takes/$name). It was left as it is." ;;
+    9) no "The pose bench is not at $2:~/$3." ;;
+    *) no "Not shipped: $2 did not take it, or does not answer." ;;
+  esac
 }
 
 ship() {
@@ -283,6 +314,7 @@ ship() {
   [[ -n "$dir" ]] || no "Which take? take.sh ship DIR [USER@HOST]"
   [[ -f "$dir/take.toml" ]] || no "There is no take in $dir (no take.toml)."
   dir="$(cd "$dir" && pwd)"
+  if /usr/bin/grep -q '^format = 2$' "$dir/take.toml"; then ship_body "$dir" "$to" "$bench" && return; fi
   local play="${GM_PLAY:-$REPO/scripts/dev/play.sh}"
   if /usr/bin/grep -qE '^ *pose-take\)' "$play" 2>/dev/null; then
     exec "$play" pose-take "$dir" "$to"

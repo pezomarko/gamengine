@@ -47,6 +47,8 @@ def do_cut(a):
     else:
         found = cut.movements(cut.motion(small[:n], a.fps), men, at, a.fps, TALL, a.steps)
         found = [(max(0, b - round(a.early * a.fps)), e, still) for b, e, still in found]
+        if a.steps:
+            found = _without_the_walk(found, men, at, a, times)
     pictures = [cv2.imread(f) for f in files]
     room = cut.empty_room(pictures, men)
     empty = room is not None
@@ -62,6 +64,27 @@ def do_cut(a):
     Path(a.work, "clip.json").write_text(json.dumps(clip))
     if n < len(small):
         print(f"({len(small) - n} pictures of the clip have no time of their own and were left out)")
+
+
+WALK = 1.2  # seconds after he began to move: who is on his way to the phone by then only walked
+
+
+def _without_the_walk(found, men, at, a, times):
+    """The movements without his way back to the phone: one that is nothing else is left out, and
+    said; one that runs into it ends where he sets out."""
+    out = []
+    for b, e, still in found:
+        begin = b + round((cut.BEFORE + a.early) * a.fps)
+        gone = cut.leaves(men, at, begin, e, TALL, a.fps)
+        if gone is None:
+            out.append((b, e, still))
+        elif gone - begin > WALK * a.fps:
+            out.append((b, gone, False))
+        else:
+            print(f"Left out, {times[begin]:.1f} s: you only walk to the phone there.")
+    if not out:
+        raise cut.Refused("After you stand still in this clip you only walk to the phone: there is no movement in it.")
+    return out
 
 
 def guess_view(men):
@@ -218,17 +241,18 @@ def do_fit(a):
 
 
 def do_body(a):
-    """The body's own movement: every movement of the clip a clip of the game."""
+    """The body and the weapon together: every movement of the clip a take of format 2."""
     import filmed
 
     clip = json.loads(Path(a.work, "clip.json").read_text())
     made = 0
+    called = "_".join(w for w in (a.weapon, a.skill) if w) or "body"
     for k, start in enumerate(clip["from"]):
         try:
-            filmed.one(a, k, start, _free(f"{a.takes}/{a.name}-{a.date}" + (f"-{k + 1}" if k else "")))
+            filmed.one(a, k, start, _free(f"{a.takes}/{called}-{a.date}-body" + (f"-{k + 1}" if k else "")))
             made += 1
         except cut.Refused as no:
-            print(f"The movement from {start:.1f} s is no clip: {no}")
+            print(f"Movement {k + 1} ({start + cut.BEFORE + a.early:.1f} s) is no take: {no}")
     if not made:
         sys.exit(3)
 

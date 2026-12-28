@@ -179,6 +179,104 @@ class Pipe(unittest.TestCase):
         self.assertLess(np.abs(px[60, 0] - tip[60]).max(), 1e-6)
 
 
+class BothHands(unittest.TestCase):
+    """A weapon of two hands: when the left one is on it, and that the game's body has it there."""
+
+    def setUp(self):
+        n = 240
+        self.cam = solid.Camera(0.7 * SIZE[1], (SIZE[0] / 2, SIZE[1] / 2), 0.0)
+        ahead = np.array([1.0, 0, 0.2]) / np.hypot(1, 0.2)
+        butt = np.tile([-0.3, 2.4, 0.0], (n, 1))
+        self.ends = np.stack([butt + 0.9 * ahead, butt], 1)
+        t = np.arange(n)
+        free = np.clip(np.abs(t - 120) - 60, 0, 40)[:, None] / 40 * [0, 0, -0.35]  # on it from 60 to 180
+        left = butt + 0.08 * ahead + free
+        self.men = np.ones((n, 33, 6))
+        for k in (15, 17, 19):
+            self.men[:, k, :2] = self.cam.seen(left)[0]
+
+    def on(self):
+        return solid.second_of(self.men, self.ends, self.cam, FPS)
+
+    def test_the_left_hand_is_seen_to_come_and_go(self):
+        on, share = self.on()
+        self.assertAlmostEqual(share * 0.9, 0.08, delta=0.01)
+        first, last = np.flatnonzero(on)[[0, -1]]
+        self.assertTrue(48 < first < 64 and 176 < last < 194, (first, last))
+        self.assertTrue(on[first:last].all())
+
+    def test_a_hidden_hand_holds_on(self):
+        self.men[90:150, 15, 2] = 0.1  # hidden through the cut, and guessed far off
+        self.men[90:150, 15:20, :2] += 200
+        on, _ = self.on()
+        self.assertTrue(on[64:176].all())
+
+    def test_a_hand_that_is_never_near_is_not_on_it(self):
+        self.men[:, 15:20, :2] += 200
+        self.assertIsNone(self.on())
+
+    def test_the_game_s_left_hand_is_on_the_weapon(self):
+        """His right hand is before the left on a pipe across him; the rig is broader than he is."""
+        n = 60
+        m = man(n)
+        way = bones.unit(np.array([0.2, 0.9, 0.3]))
+        right = np.array([0.45, -0.05, 1.15])
+        for k, at in ((16, right), (15, right - 0.17 * way)):
+            for j in (k, k + 2, k + 4):
+                m[:, j] = at
+        b = solved(m)
+        b.at[:, solid.TIP], b.at[:, solid.BUTT] = right + 0.6 * way, right - 0.25 * way
+        b.pipe, b.hands, b.both = 0.85, (0.25, 0.08), np.arange(n) >= 30
+        frames, told, _ = bones.clip_of(b, np.arange(n) < 20, FPS)
+        size = told["size"]
+        for k, both in ((2, False), (14, True)):
+            turns = {name: np.eye(3) for name in bones.BONE}
+            for name, parent in zip(bones.clips.BONES, bones.clips.PARENT):
+                x, y, z, w = frames[k][0][bones.BONE[name]]
+                own = bones.about(bones.unit(np.array([x, y, z]) + 1e-12), np.array(2 * np.arctan2(np.hypot(np.hypot(x, y), z), w)))
+                turns[name] = own if parent < 0 else turns[bones.clips.BONES[parent]] @ own
+            g = np.stack([turns[name] for name in bones.clips.BONES])[None]
+            at = bones.placed(g, np.zeros((1, 3)))[0]
+            palm = lambda s, out: at[bones.BONE["hand_" + s]] + turns["hand_" + s] @ (out * bones.Y * bones.PALM)
+            apart = palm("l", 1) - palm("r", -1)
+            along = turns["hand_r"] @ bones.PROP
+            off = np.linalg.norm(apart - apart @ along * along)
+            if both:
+                self.assertLess(off, 0.1)
+                self.assertAlmostEqual(float(apart @ along), -0.17 * size, delta=0.1)
+        self.assertAlmostEqual(told["hands"][0], 0.25 * size, delta=1e-6)
+
+
+class Moved(unittest.TestCase):
+    """A movement is judged by the body."""
+
+    def body(self, far):
+        at = np.zeros((200, solid.POINTS, 3))
+        at[:, solid.AT[16], 2] = far * np.clip((np.arange(200) - 60) / 60, 0, 1)
+        return at, np.arange(200) < 50
+
+    def test_where_it_begins_and_ends(self):
+        first, last = filmed.moved(*self.body(0.8), FPS)
+        self.assertTrue(38 < first < 62 and 118 < last < 160, (first, last))
+
+    def test_a_pipe_turned_in_a_still_hand_is_none(self):
+        with self.assertRaisesRegex(cut.Refused, "You hardly moved in it: your right hand went farthest, 6 cm"):
+            filmed.moved(*self.body(0.06), FPS)
+
+    def test_the_way_to_the_phone_is_left_out(self):
+        def men(size, x=100):
+            m = np.ones((33, 6))
+            m[:, :2] = x, 300
+            m[[11, 12], 1], m[[23, 24], 1], m[27:33, 1] = 300, 300 + 60 * size, 300 + 220 * size
+            return m
+
+        at = np.arange(0, 300, 30)
+        walks = [men(1)] * 2 + [men(1.0 + 0.2 * k, 100 + 15 * k) for k in range(8)]
+        gone = cut.leaves(walks, at, 30, 280, 960, FPS)
+        self.assertTrue(30 <= gone <= 90, gone)
+        self.assertIsNone(cut.leaves([men(1)] * 5 + [men(1, 160)] * 5, at, 30, 280, 960, FPS), "a step aside is a movement")
+
+
 def pictured(m, away=2.4, down=0.25):
     """A man of the room as `body` gives him: (n, 33, 6), seen by a camera that looks down."""
     cam = solid.Camera(solid.FOCAL * SIZE[1], (SIZE[0] / 2, SIZE[1] / 2), down)
@@ -264,20 +362,32 @@ class Whole(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             os.mkdir(f"{d}/out")
             cv2.imwrite(f"{d}/room.png", np.full((SIZE[1], SIZE[0], 3), 200, np.uint8))
-            a = argparse.Namespace(work=d, fps=FPS, takes=f"{d}/out", takes_name="there", name="sword_x", clip="a.mp4")
+            a = argparse.Namespace(work=d, fps=FPS, takes=f"{d}/out", takes_name="there", name="sword_x, 1 Jan", clip="a.mp4",
+                                   weapon="sword", skill="x", grips=f"{d}/grips.toml")
+            Path(d, "grips.toml").write_text("[prop.sword]\nradius = 1.0\n")
+            for i in range(n):
+                cv2.imwrite(f"{d}/cut00-{i + 1:04d}.jpg", np.full((16, 9, 3), i, np.uint8))
             with mock.patch.object(filmed.body, "find", lambda files, fps: men), \
                  mock.patch.object(filmed, "pipe_in", lambda *_: None), mock.patch("builtins.print") as told:
                 filmed.one(a, 0, 3.5, f"{d}/out/sword_x-1")
             self.assertEqual(sorted(os.listdir(f"{d}/out")), ["sword_x-1"])
-            self.assertEqual(sorted(os.listdir(f"{d}/out/sword_x-1")), ["body.npz", "body.toml", "clip.gmk"])
+            made = Path(d, "out/sword_x-1")
+            self.assertEqual(sorted(os.listdir(made)), ["body.npz", "clip.gmk", "frames", "take.toml"])
             import tomllib
 
-            row = tomllib.loads(Path(d, "out/sword_x-1/body.toml").read_text())
-            self.assertEqual((row["fps"], row["from"], row["pipe"]), (30, 3.5, 0))
-            self.assertEqual(row["frames"], len(bones.read(f"{d}/out/sword_x-1/clip.gmk")[1]))
+            row = tomllib.loads((made / "take.toml").read_text())
+            self.assertEqual((row["format"], row["name"], row["show"], row["skill"]), (2, "sword_x, 1 Jan", "sword", "x"))
+            self.assertEqual((row["film"]["from"], row["film"]["pipe"]), (3.5, 0))
+            self.assertNotIn("both", row)
+            # The film and the clip begin together and are as long as each other.
+            fps, frames = bones.read(made / row["body"])
+            self.assertEqual(len(os.listdir(made / "frames")), row["frames"])
+            self.assertAlmostEqual((row["frames"] - 1) / row["fps"], (len(frames) - 1) / fps, delta=1 / 30)
+            self.assertAlmostEqual(row["faces"], 0, delta=3)
+            self.assertTrue(0 < row["start"] < row["end"] < (len(frames) - 1) / fps + 0.02)
             words = " ".join(str(c.args[0]) for c in told.call_args_list)
             self.assertIn("No pipe was found", words)
-            self.assertIn("there/sword_x-1/clip.gmk", words)
+            self.assertIn("Take: there/sword_x-1", words)
 
 
 if __name__ == "__main__":

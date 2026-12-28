@@ -76,6 +76,25 @@ def walked_off(man, was, tall):
     return np.hypot(*(feet.mean(0) - was[list(body.ANKLES), :2].mean(0))) > 0.5 * _torso(was)
 
 
+def leaves(men, at, begin, end, tall, fps):
+    """The frame from which he goes to the phone (or out of the picture) in a movement, or None where
+    he does not: at its end he is not whole in the picture, or near; and he set out for it when his
+    feet were last where he had stood."""
+    inside = [(int(f), man) for f, man in zip(at, men) if begin - 0.3 * fps <= f <= end]
+    if len(inside) < 2 or not whole(inside[0][1], tall):
+        return None
+    was, last = inside[0][1], inside[-1][1]
+    if whole(last, tall) and _torso(last) < 1.35 * _torso(was):
+        return None
+    home = lambda man: whole(man, tall) and _far_off(man, was) < 0.35 * _torso(was)
+    return max(f for f, man in inside if man is was or home(man))
+
+
+def _far_off(man, was):
+    feet = [m[list(body.ANKLES), :2].mean(0) for m in (man, was)]
+    return np.hypot(*(feet[0] - feet[1]))
+
+
 def movements(share, men, at, fps, tall, steps=False):
     """[(first, last, ended still)] in frames, with the margins. `men`: the bodies in the few
     pictures (k, 33, 6); `at`: their frames; `tall`: those pictures' height. `steps`: a movement

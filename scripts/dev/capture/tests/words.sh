@@ -8,6 +8,7 @@ export GM_CAPTURE_DIR="$dir/none"
 clip() { ffmpeg -nostdin -v error -y -f lavfi -i "testsrc2=size=$2:rate=$3:duration=0.5" "$dir/$1"; }
 clip slow.mp4 180x320 30
 clip lying.mp4 320x180 120
+clip 20270102_030405.mp4 180x320 120
 echo "no film" >"$dir/words.mp4"
 bad=0
 refuses() { # WORDS ARG...: take.sh ends with an error and says WORDS
@@ -38,6 +39,10 @@ refuses "Whose skill is it?" body --skill kick "$dir/slow.mp4"
 refuses "has 30 pictures a second" body --from 1 --to 3 "$dir/slow.mp4"
 refuses "Which take?" ship
 refuses "There is no take in" ship "$dir"
+refuses "longer than 60 letters" body --name "$(printf 'x%.0s' {1..61})" "$dir/20270102_030405.mp4"
+mkdir "$dir/whole"
+printf 'format = 2\nname = "x"\nframes = 2\n' >"$dir/whole/take.toml"
+refuses "is not whole (take.toml says 2 frames, 0 are there)" ship "$dir/whole"
 # The phone, played by a script: silent, then with two clips, of which the newer is slow.
 mkdir "$dir/bin"
 cat >"$dir/bin/adb" <<'ADB'
@@ -62,7 +67,6 @@ for _ in 1 2; do
     || { echo "kept in other words: $said" && bad=1; }
   cmp -s "$dir/slow.mp4" "$kept" || { echo "the film was not kept" && bad=1; }
 done
-cp "$dir/lying.mp4" "$dir/20270102_030405.mp4"
 refuses "another film of that name already" keep --weapon maul --skill kick "$dir/20270102_030405.mp4"
 cmp -s "$dir/slow.mp4" "$kept" || { echo "a film was written over" && bad=1; }
 # His PC, played by a script: silent; then it answers and cannot call back.
@@ -81,4 +85,17 @@ PATH="$dir/bin:$PATH" refuses "does not answer, or wants a password" tray-instal
 PATH="$dir/bin:$PATH" PC=up refuses "cannot reach $(id -un)@10.0.0.9 over ssh without a password" tray-install x@y
 PATH="$dir/bin:$PATH" PC=up refuses "There is no tray at" tray-remove x@y
 [[ ! -e "$dir/copied" ]] || { echo "something was copied to a PC that cannot call back" && bad=1; }
-((bad == 0)) && echo "the refusals: 25 of 25 in their words"
+# A take of the whole body: into takes/ there, once; one of that name stays as it is.
+mkdir "$dir/whole/frames" "$dir/pc"
+touch "$dir/whole/clip.gmk" "$dir/whole/body.npz" "$dir/whole/frames/0001.jpg" "$dir/whole/frames/0002.jpg"
+# shellcheck disable=SC2016  # (The other script's own.)
+printf '#!/usr/bin/env bash\ncd "%s" && exec bash -c "${*: -1}"\n' "$dir/pc" >"$dir/bin/ssh"
+PATH="$dir/bin:$PATH" refuses "The pose bench is not at" ship "$dir/whole"
+mkdir -p "$dir/pc/Downloads/gamengine-pose"
+PATH="$dir/bin:$PATH" "$take" ship "$dir/whole" >/dev/null || { echo "a whole take was not shipped" && bad=1; }
+echo mine >"$dir/pc/Downloads/gamengine-pose/takes/whole/marks.toml"
+PATH="$dir/bin:$PATH" refuses "he has a take of that name already" ship "$dir/whole"
+there="$(cd "$dir/pc/Downloads/gamengine-pose/takes" && find . -type f | sort | paste -sd' ')"
+[[ "$there" == "./whole/clip.gmk ./whole/frames/0001.jpg ./whole/frames/0002.jpg ./whole/marks.toml ./whole/take.toml" ]] \
+  || { echo "shipped otherwise: $there" && bad=1; }
+((bad == 0)) && echo "the refusals: 29 of 29 in their words"

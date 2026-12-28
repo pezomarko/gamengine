@@ -1981,16 +1981,22 @@ bank is committed with its new pin in `assets/music/bank.toml`.
 ## Development helper: filmed takes (2026-12-28)
 
 `scripts/dev/capture/take.sh` makes a TAKE for the pose bench from a clip on a phone: a folder with
-`take.toml` (format 1) and every frame of the movement, whose `[blow]` is a row in the terms of
-`grips.toml` (LOOK.md 6.8).
+`take.toml` and the film's pictures of one movement. There are two sorts:
+
+- **the whole body with what he holds** (`body`, format 2, 2026-12-28 evening): his movement as a clip of
+  the game. This is how a take is made (the owner: a weapon's path alone over the game's own body "can
+  only lead to chaos"), of any skill, and what the tray makes;
+- **the weapon's path alone** (`import`, format 1), whose `[blow]` is a row in the terms of `grips.toml`
+  (LOOK.md 6.8), laid over the game's body.
 
 ```sh
-scripts/dev/capture/take.sh import --blow overhead --weapon greataxe   # the phone's newest video
+scripts/dev/capture/take.sh body --weapon greataxe --skill greataxe    # the phone's newest video
+scripts/dev/capture/take.sh body --from 12 --to 15.4 CLIP.mp4
+scripts/dev/capture/take.sh import --blow overhead --weapon greataxe   # the weapon's path alone
 scripts/dev/capture/take.sh import --blow sweep --view front CLIP.mp4
 scripts/dev/capture/take.sh ship TAKE [USER@HOST]                      # to the bench on his PC
 scripts/dev/capture/take.sh tray-install [USER@HOST]                   # the same from an icon there
 scripts/dev/capture/take.sh tray-remove [USER@HOST]
-scripts/dev/capture/take.sh body --from 12 --to 15.4 CLIP.mp4          # the body's own movement
 scripts/dev/capture/take.sh test                                       # no phone, no footage
 ```
 
@@ -2006,36 +2012,58 @@ scripts/dev/capture/take.sh test                                       # no phon
 - **Everything runs in one image** (`Dockerfile` there, pinned, no network); the body model lies in
   `~/.cache/gm-capture/`. MediaPipe, its model and OpenCV are Apache 2.0. Nothing of it ships.
 - **Footage never enters the repo**: clips and takes lie in `$GM_CAPTURE_DIR`.
-- **A movement is no take** when his hands stay in one spot through its cut (`fit.LEAST_TRAVEL`): the
-  pipe turned about at the hip after a blow. It is said ("Movement 2 is no take: ...").
+- **A movement is no take** of the weapon's path when his hands stay in one spot through its cut
+  (`fit.LEAST_TRAVEL`): the pipe turned about at the hip after a blow. (Seen from beside, a real slash
+  was refused by it.) A take of the body is judged by the body: refused where no hand, foot, hip nor his
+  head went 15 cm from where it began, and it says which went farthest. His way back to the phone is
+  left out of it.
 - **The tray** (`tray/`, Python 3 with GTK 3, on his PC in `~/Downloads/gamengine-capture/`): its menu
   is weapon, then skill, and a press says of what skill the phone's newest clip is. It finds the
-  phone (his PC's adb, then the dev box's), runs `import` on the dev box over ssh, puts the take into
+  phone (his PC's adb, then the dev box's), runs `body` on the dev box over ssh, puts the take into
   the bench's `takes/` under a name he does not have yet, opens the bench if none is open, and shows a
   notice with the result or the refusal. An open bench reads the takes each time *Filmed takes* is
   pressed. `tray-remove` takes the icon, its start with the login and its files away, his own list
   not. The tray calls the `take.sh` of the tree it was installed from, or the main checkout's once
   that tree is gone. `python3 tray.py take WEAPON SKILL [CLIP]` there does a whole run in a terminal.
 - **The menu's list** is made from the game's tables at each `tray-install` (`skills.py` names the
-  rules) and lies beside the program as `skills.txt`: `weapon | skill | movement`. His own lines go
-  into `my-skills.txt`, which is read after it, wins over it and is touched by no install.
+  rules) and lies beside the program as `skills.txt`: `weapon | skill`. His own lines go into
+  `my-skills.txt`, which is read after it and is touched by no install; the third part that his lines
+  had until 2026-12-28, evening (the movement a take was laid over), is passed over.
 - **A take is named `weapon_skill`** by the game's keys (`greataxe_parry`; the folder
-  `greataxe_parry-20261228-184815`), and its `take.toml` has both as `weapon` and `skill`, which the
-  bench passes over. `import --weapon KEY --skill KEY` does it.
-- **A skill without a weapon's path** in `anims.toml` (a kick, a parry, the sword's cuts) is *film
-  only*: `take.sh keep --weapon KEY --skill KEY` puts the clip under that name into `clips/`, and no
-  take is made.
-- **The body's own movement** (`take.sh body`, 2026-12-28): a clip of the game (`clip.gmk`, the format of
-  MODELS.md 9.1 through `scripts/art/clips.py`'s own writer, 30 frames a second), with `body.toml` (its
-  numbers) and `body.npz` (the points in space), in `$GM_CAPTURE_DIR/bodies/`. `--from` and `--to` are
-  seconds of the clip, with half a second of standing still first; without them the movements are
-  searched. Nothing plays it yet but a copy of the content that names it in `anims.toml`.
+  `greataxe_parry-20261228-184815-body`), and its `take.toml` has both as `weapon` and `skill`.
+- `take.sh keep --weapon KEY --skill KEY` puts a clip under that name into `clips/` and makes no take.
+- **A take of the whole body** (`take.sh body`) is a folder in `$GM_CAPTURE_DIR/takes/`, about a minute's
+  work a movement. `--from` and `--to` are seconds of the clip, with half a second of standing still
+  first; without them the movements are searched, one take each. `ship` puts it into `takes/` beside
+  the tables on his PC as a new folder, and never over one that is there. In it:
+  - `clip.gmk`: the movement, the format of MODELS.md 9.1 through `scripts/art/clips.py`'s own writer, 30
+    frames a second, 20 seconds at the most;
+  - `frames/0001.jpg` and on: the film of the same stretch, 60 pictures a second. **The first picture is the
+    clip's first moment**, so picture `n` (from 0) and the clip's second `n / fps` are one;
+  - `take.toml`: `format = 2`, `name`, `show` (the `[prop.KEY]` in his hands), `weapon`, `skill`, `body` (the
+    clip's file), `fps` and `frames` (of the pictures), `start` and `end` (seconds: where he begins to
+    move and is through), `faces` (degrees he stood turned from the camera, 90 the picture's right),
+    `hidden` (what the phone did not see of him, in a sentence), and where the weapon has two hands and he
+    held it so: `hands` (centimetres from the weapon's butt, the right one and the left one, on a body
+    of the game) and `both` (seconds, from and to, in pairs: the left hand is on it too). `[film]` and
+    `[bones]` are for whoever looks into it: which clip, from which second, his bones in metres;
+  - `body.npz`: the points in space, for the correcting of a pose; it is not shipped;
+  - `marks.toml`, where he has set the two marks in the bench himself. The bench writes it.
+- **How the body is read**:
   - `solid.py` solves all pictures of the movement at once for one body: one length a bone, the points
     on their lines of sight as far as they were seen, standing heels and toes at rest on the floor, and
     a smoothing that looks both ways in time (no lag). `haft.py` finds which way the pipe points.
     `bones.py` turns that into rotations, keeps standing feet in their place, and brings a blade before
     a trunk that is thicker than his.
-  - **Not known from the points, and left as the T-pose has it**: the clavicles, the toes, the fingers.
+  - **Two hands** (what the game holds in two: `second` in `grips.toml`): the left hand is on the pipe from
+    where it is seen at it until it is seen away from it, and stays on it while it is hidden. In that time
+    it is held to the pipe in the solving, and on the game's rig, which is a hand broader at the
+    shoulders than he is, both hands are put where his were from the middle of the shoulders; a shoulder
+    comes forward where an arm is too short.
+  - **The hand round the pipe**: the marks do not say how the pipe is turned about itself. His knuckles
+    and his forearm do, roughly, and not where one of them lies along it: the angle is smoothed there.
+  - **Not known from the points, and left as the T-pose has it**: the clavicles (but for that reach), the
+    toes, the fingers.
     A forearm takes half of its hand's turn. The holding hand is turned by the pipe; the other by the
     model's knuckles, roughly.
   - **Taken for granted**: he stands upright while he stands still (this gives how far the phone looks

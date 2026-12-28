@@ -1,8 +1,8 @@
 """What the tray's menu does, without a window: from the phone's newest clip to a take in the
 bench's `takes/`. Each step has a time limit and says its failure in plain words.
 
-It runs on his PC with Python alone. The clip is read, followed and fitted on the dev box, by
-`take.sh import` over ssh (his PC has four old cores); where that is, stands in `where.json`,
+It runs on his PC with Python alone. The clip is read and his body worked out on the dev box, by
+`take.sh body` over ssh (his PC has four old cores); where that is, stands in `where.json`,
 which `take.sh tray-install` writes.
 """
 
@@ -24,7 +24,7 @@ CAMERA = "/sdcard/DCIM/Camera"
 PLAIN = re.compile(r"[A-Za-z0-9_.-]+")
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3"]
 BUSY = 75
-# Seconds a step may take. (An import takes about 45; the first one after a change of its image
+# Seconds a step may take. (A take takes about 60 there; the first one after a change of its image
 # also builds that, a minute or two.)
 LIMITS = {"look": 20, "ask": 15, "pull": 180, "send": 180, "import": 300, "bring": 120}
 
@@ -34,16 +34,14 @@ class Refused(Exception):
 
 
 class Done(NamedTuple):
-    names: list  # of the takes, or of the one film
-    line: str  # what matters of it, in a sentence
-    film: bool = False  # kept as film: there is no take of it
+    names: list  # of the takes
+    line: str  # what matters of them, in a sentence
 
 
 # The menu's list
 
 
 EVERY = "every weapon"
-FILM = "film"
 KEY = re.compile(r"[a-z0-9_]+")
 
 
@@ -51,7 +49,6 @@ class Skill(NamedTuple):
     weapon: str
     skill: str
     name: str  # as the game shows it
-    blow: str | None  # the [blow.NAME] it is laid over; None: kept as film
     every: bool = False  # what a player has with any weapon
 
     @property
@@ -60,11 +57,10 @@ class Skill(NamedTuple):
 
 
 def _known(bench):
-    """The game's movements and weapons, from the bench's own table; None where there is none."""
+    """The game's weapons, from the bench's own table; None where there is none."""
     for table in ("bundle/assets/content/grips.toml", "my-grips.toml"):
         try:
-            grips = tomllib.loads((Path(bench) / table).read_text())
-            return set(grips["blow"]), set(grips["prop"])
+            return set(tomllib.loads((Path(bench) / table).read_text())["prop"])
         except (OSError, KeyError, tomllib.TOMLDecodeError):
             continue
     return None
@@ -77,26 +73,25 @@ def _named(cell):
 
 
 def _rows(text, known):
-    """The lines of a list -> [(weapon, its name, skill, its name, movement)], [what is wrong]."""
+    """The lines of a list -> [(weapon, its name, skill, its name)], [what is wrong]. (A third part,
+    the movement a take was laid over before 28 Dec 2026, evening, is passed over: his lines have it.)"""
     good, wrong = [], []
     for n, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.strip().startswith("#"):
             continue
         cells = [" ".join(c.split()) for c in line.split("|")]
-        if len(cells) != 3 or not all(cells):
-            wrong.append(f"Line {n}: it needs three parts with | between them")
+        if len(cells) not in (2, 3) or not all(cells):
+            wrong.append(f"Line {n}: it needs a weapon and a skill with | between them")
             continue
-        (weapon, called), (skill, name), blow = _named(cells[0]), _named(cells[1]), cells[2]
-        if weapon != EVERY and (not KEY.fullmatch(weapon) or (known and weapon not in known[1])):
+        (weapon, called), (skill, name) = _named(cells[0]), _named(cells[1])
+        if weapon != EVERY and (not KEY.fullmatch(weapon) or (known and weapon not in known)):
             wrong.append(f"Line {n}: the game has no weapon “{weapon}”")
         elif not KEY.fullmatch(skill):
             wrong.append(f"Line {n}: a skill's word is small letters, digits and _, not “{skill}”")
         elif len(weapon) + len(skill) > 40:
             wrong.append(f"Line {n}: the weapon and the skill are longer than 40 letters together")
-        elif blow != FILM and (not KEY.fullmatch(blow) or (known and blow not in known[0])):
-            wrong.append(f"Line {n}: the game has no movement “{blow}” (or write: {FILM})")
         else:
-            good.append((weapon, called, skill, name, None if blow == FILM else blow))
+            good.append((weapon, called, skill, name))
     return good, wrong
 
 
@@ -106,22 +101,21 @@ def _plain(key):
 
 def skills(made, own="", known=None):
     """The made list, and his own lines over it -> [(weapon, its name, [Skill])], what is wrong with
-    his lines. Of two lines for one skill the later wins, and one that names the weapon wins over
-    `every weapon`."""
+    his lines. Of two lines for one skill the later one's name is the skill's."""
     ours, broken = _rows(made, known)
     his, wrong = _rows(own, known)
     called, skill_names, has = {}, {}, {}
-    for weapon, name, skill, says, _ in ours + his:
+    for weapon, name, skill, says in ours + his:
         if weapon != EVERY:
             has.setdefault(weapon, {})
             called[weapon] = name or called.get(weapon) or _plain(weapon)
         skill_names[skill] = says or skill_names.get(skill) or _plain(skill)
     for lines in (ours, his):
-        for weapon, _, skill, _, blow in sorted(lines, key=lambda r: r[0] != EVERY):
+        for weapon, _, skill, _ in sorted(lines, key=lambda r: r[0] != EVERY):
             for w in has if weapon == EVERY else [weapon]:
                 old = has[w].get(skill)
                 every = old.every if old else weapon == EVERY
-                has[w][skill] = Skill(w, skill, skill_names[skill], blow, every)
+                has[w][skill] = Skill(w, skill, skill_names[skill], every)
     out = [(w, called[w], sorted(its.values(), key=lambda s: s.every)) for w, its in has.items()]
     return out, [f"skills.txt, {x[0].lower() + x[1:]}" for x in broken] + wrong
 
@@ -340,7 +334,7 @@ class Taking:
         return there + name
 
     def _rsync(self, step, a, b, late):
-        code, lines = self.run(step, ["rsync", "-a", "--timeout=15", "-e", shlex.join(SSH), a, b], late)
+        code, lines = self.run(step, ["rsync", "-a", "--timeout=15", "--exclude=body.npz", "-e", shlex.join(SSH), a, b], late)
         if code:
             said = lines[-1] if lines else f"rsync ended with {code}"
             raise Refused(self._no_dev() if code in (10, 12, 30, 35, 255) else f"The copy failed: {said}")
@@ -348,7 +342,7 @@ class Taking:
     # The import, on the dev box
 
     def _tool(self, phone, tool, *words):
-        """take.sh on the dev box, one at a time -> what its lines `Take: ` or `Film: ` name there."""
+        """take.sh on the dev box, one at a time -> what its lines `Take: ` name there."""
         # (The limit is kept there too: an import whose caller is gone ends by itself.)
         words = [tool, *words]
         command = (
@@ -362,7 +356,7 @@ class Taking:
             raise Refused("The dev box is still at the take before this one: press again in a minute.")
         if code in (124, 137):
             raise Refused("The dev box did not finish the take in time.")
-        made = [line[6:].strip() for line in lines if line.startswith(("Take: ", "Film: "))]
+        made = [line[6:].strip() for line in lines if line.startswith("Take: ")]
         if code or not made:
             why = [x for x in lines if x.startswith("Not imported") or " is no take: " in x]
             raise Refused(" ".join(why) or (lines[-1] if lines else f"The import ended with {code} and said nothing."))
@@ -371,14 +365,8 @@ class Taking:
     def imported(self, phone, tool, clip, skill):
         """-> the takes' folders there."""
         self.says("Making the take on the dev box (about a minute)")
-        words = ["--blow", skill.blow, "--weapon", skill.weapon, "--skill", skill.skill]
-        return self._tool(phone, tool, "import", *words, *([clip] if clip else []))
-
-    def kept(self, phone, tool, clip, skill):
-        """A skill no take can be made of: the clip kept under its name -> the film's file there."""
-        self.says("Keeping the film on the dev box")
         words = ["--weapon", skill.weapon, "--skill", skill.skill]
-        return self._tool(phone, tool, "keep", *words, *([clip] if clip else []))[0]
+        return self._tool(phone, tool, "body", *words, *([clip] if clip else []))
 
     # The take, beside the bench
 
@@ -434,10 +422,6 @@ class Taking:
         phone, here, tool = self.find(clip)
         if here:
             clip = self.fetch(phone)
-        if not skill.blow:
-            film = self.kept(phone, tool, clip, skill)
-            line = next((x for x in self.report if x.startswith("No take was made")), "")
-            return Done([a_new_name(skill.key, film.rsplit("/", 1)[-1], set())], line, True)
         made = self.imported(phone, tool, clip, skill)
         self.says("Bringing the take here")
         taken = names_there(self.bench)
@@ -462,16 +446,8 @@ def what_matters(report):
     lost = [x for x in report if " is no take: " in x]
     if lost:
         return " ".join(lost)
-    whole = "\n".join(report)
-    off = re.search(r"stood about (\d+) degrees off.*?(\(over \d+ is refused\))?\.?$", whole, re.M)
-    marks = re.search(r"tip (\d+)%, butt (\d+)%", whole)
-    notes = [x[6:].rstrip(".") for x in report if x.startswith("Note: ")]
-    said = [f"You stood about {off[1]} degrees off {off[2] or ''}".rstrip()] if off else []
-    if notes:
-        said += notes[:1]
-    elif marks:
-        said += [f"the tip was seen in {marks[1]}% of the pictures, the butt in {marks[2]}%"]
-    return "; ".join(said) + "." if said else ""
+    seen = [x[6:] for x in report if x.startswith("Seen: ")]
+    return seen[0] if seen else ""
 
 
 def _put_away(part):

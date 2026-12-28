@@ -141,7 +141,7 @@ class Tray:
             for k, s in enumerate(has if under is not None else []):
                 if s.every and k and not has[k - 1].every:
                     line(under)
-                add(skill_words(s), lambda s=s: self.take(s), under, what_it_does(s))
+                add(f"{s.name} ({s.key})", lambda s=s: self.take(s), under, what_it_does(s))
             add(name, under=under)
         if not weapons and not wrong:
             wrong = ["there is no list of skills: run take.sh tray-install on the dev box"]
@@ -219,12 +219,11 @@ class Tray:
     def done(self, made):
         self.job = None
         self.icon.set_from_file(str(HERE / "idle.svg"))
-        self.icon.set_tooltip_text(f"The last {'film' if made.film else 'take'}: {made.names[-1]}")
-        if not made.film:  # (a film is nothing the bench can show)
-            try:
-                taking.open_bench(self.bench)
-            except taking.Refused as e:
-                made = made._replace(line=f"{made.line} {e}")
+        self.icon.set_tooltip_text(f"The last take: {made.names[-1]}")
+        try:
+            taking.open_bench(self.bench)
+        except taking.Refused as e:
+            made = made._replace(line=f"{made.line} {e}")
         tell_done(made)
 
     def refused(self, label, why):
@@ -240,26 +239,15 @@ class Tray:
         return False
 
 
-def skill_words(s):
-    return f"{s.name} ({s.key})" + ("" if s.blow else ": film only")
-
-
 def what_it_does(s):
-    if s.blow:
-        return f"The phone's newest clip becomes the take {s.key}, laid over the game's movement “{s.blow}”."
-    return (
-        f"The phone's newest clip is kept as the film {s.key}. The game plays this skill by the body's "
-        "own clip, and only a weapon's path can be read from a film yet: no take is made."
-    )
+    return f"The phone's newest clip becomes the take {s.key}: your whole body with the weapon, and the film beside it."
 
 
 def tell_done(made):
     names = made.names
-    if made.film:
-        return notice(f"Kept as film: {names[0]}", made.line)
     # (The bench reads the takes each time its list is opened: an open one needs no new start.)
     head = f"New take: {names[0]}" if len(names) == 1 else f"{len(names)} new takes: {'; '.join(names)}"
-    notice(head, f"{made.line}\nIn the pose bench press “Filmed takes”: it is in the list.")
+    notice(head, f"{made.line}\nIn the pose bench press “Filmed takes”: whole bodies stand first in the list.")
 
 
 def take_by_hand(weapon, skill, clip=None):

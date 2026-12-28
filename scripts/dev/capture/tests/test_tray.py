@@ -20,8 +20,7 @@ import tray  # noqa: E402
 
 CONTENT = Path(os.environ.get("CONTENT", "/content"))
 WORDS = Path(os.environ.get("WORDS", "/words/en.toml"))
-AXE = taking.Skill("greataxe", "greataxe", "Greataxe", "overhead")
-KICK = taking.Skill("greataxe", "kick", "Kick", None, True)
+AXE = taking.Skill("greataxe", "greataxe", "Greataxe")
 
 # Each writes its call down. What it plays is a file in the test's folder ($W).
 STANDS = {
@@ -55,18 +54,11 @@ echo "take.sh $ANDROID_SERIAL $*" >>"$W/calls"
 [ -f "$W/import-slow" ] && sleep 1.5
 [ -f "$W/import-hangs" ] && exec sleep 30
 [ -f "$W/import-says" ] && { cat "$W/import-says"; exit 3; }
-what=$1
-while [ $# -gt 0 ]; do case "$1" in --weapon) weapon=$2 ;; --skill) skill=$2 ;; esac; shift; done
-if [ "$what" = keep ]; then
-  echo "Film: $GM_CAPTURE_DIR/clips/${weapon}_$skill-20270102-030405.mp4"
-  echo "No take was made: it is kept as film."
-  exit 0
-fi
 for t in $(cat "$W/made"); do
   mkdir -p "$GM_CAPTURE_DIR/takes/$t/frames"; echo x >"$GM_CAPTURE_DIR/takes/$t/frames/0001.jpg"
-  printf 'format = 1\\nname = "Overhead, filmed"\\nlike = "overhead"\\n' >"$GM_CAPTURE_DIR/takes/$t/take.toml"
-  echo "Marks found: tip 100%, butt 93%. Haft filled in between in 16 frames."
-  echo "View: side (guessed). He stood about 36 degrees off, by his pipe (over 38 is refused)."
+  printf 'format = 2\\nname = "greataxe_greataxe, filmed"\\n' >"$GM_CAPTURE_DIR/takes/$t/take.toml"
+  echo "Pipe: 86 cm; tip seen in 100% of the pictures, butt in 71%."
+  echo "Seen: Your arms and legs were in sight nearly all the time."
   echo "Take: $GM_CAPTURE_DIR/takes/$t"
 done
 """,
@@ -78,8 +70,7 @@ def made_list():
 
 
 def known():
-    grips = tomllib.loads((CONTENT / "grips.toml").read_text())
-    return set(grips["blow"]), set(grips["prop"])
+    return set(tomllib.loads((CONTENT / "grips.toml").read_text())["prop"])
 
 
 class TheList(unittest.TestCase):
@@ -92,14 +83,10 @@ class TheList(unittest.TestCase):
 
     def test_known_rows(self):
         self.assertEqual(self.wrong, [])
-        for key, blow in {
-            "greataxe greataxe": "overhead", "warhammer warhammer": "overhead", "greatsword greatsword": "overhead",
-            "spear spear": "thrust", "staff staff": "sweep", "scythe scythe": "sweep", "warhammer slam": "slam",
-            "sword pommel": "pommel", "greataxe kick": None, "greataxe parry": None, "spear dash": None,
-            "sword sword_2": None, "staff firebolt": None,
-        }.items():  # fmt: skip
+        for key in ("greataxe greataxe", "spear spear", "warhammer slam", "sword pommel", "greataxe kick", "spear dash",
+                    "sword sword_2", "staff firebolt"):
             weapon, skill = key.split()
-            self.assertEqual(self.has[weapon][skill].blow, blow, key)
+            self.assertIn(skill, self.has[weapon], key)
         self.assertEqual(self.has["greataxe"]["parry"].name, "Parry")
         self.assertEqual(self.has["greataxe"]["parry"].key, "greataxe_parry")
         self.assertEqual(self.has["greataxe"]["overhead"].name, "Mighty Strike", "the player's word, not the key")
@@ -129,8 +116,8 @@ class TheList(unittest.TestCase):
 
 
 class HisLines(unittest.TestCase):
-    MADE = "Axe (axe) | Axe (axe) | film\nMaul (maul) | Maul (maul) | slam\nevery weapon | Kick (kick) | film\n"
-    KNOWN = ({"slam", "thrust"}, {"axe", "maul", "shield"})
+    MADE = "Axe (axe) | Axe (axe)\nMaul (maul) | Maul (maul)\nevery weapon | Kick (kick)\n"
+    KNOWN = {"axe", "maul", "shield"}
 
     def has(self, own):
         weapons, wrong = taking.skills(self.MADE, own, self.KNOWN)
@@ -140,31 +127,29 @@ class HisLines(unittest.TestCase):
         text = (HERE.parent / "tray/my-skills.txt").read_text()
         self.assertEqual(self.has(text), self.has(""))
         # And each of its examples is a good line once the # is away.
-        tried = "\n".join(x[2:] for x in text.splitlines() if x.count("|") == 2 and not x.startswith("#  "))
+        tried = "\n".join(x[2:] for x in text.splitlines() if x.count("|") == 1 and not x.startswith("#  "))
         good, wrong = taking._rows(tried, known())
         self.assertEqual((len(good), wrong), (3, []))
 
-    def test_his_line_wins(self):
-        has, wrong = self.has("axe | axe | slam\nmaul | kick | thrust\nevery weapon | kick | slam\n")
+    def test_his_older_lines_still_do(self):
+        has, wrong = self.has("axe | axe | slam\nmaul | Boot (kick) | film\nevery weapon | taunt | spin\n")
         self.assertEqual(wrong, [])
-        self.assertEqual({k: s.blow for k, s in has.items()},
-                         {"axe_axe": "slam", "axe_kick": "slam", "maul_maul": "slam", "maul_kick": "thrust"})
-        self.assertEqual((has["maul_kick"].name, has["maul_kick"].every), ("Kick", True), "its name and place stay")
+        self.assertEqual(sorted(has), ["axe_axe", "axe_kick", "axe_taunt", "maul_kick", "maul_maul", "maul_taunt"])
+        self.assertEqual((has["maul_kick"].name, has["maul_kick"].every), ("Boot", True), "his name, its own place")
 
     def test_a_weapon_and_a_skill_of_his_own(self):
-        has, _ = self.has("Shield (shield) | shield_bash | film\n")
-        self.assertEqual((has["shield_shield_bash"].name, has["shield_shield_bash"].blow), ("Shield bash", None))
+        has, _ = self.has("Shield (shield) | shield_bash\n")
+        self.assertEqual(has["shield_shield_bash"].name, "Shield bash")
         self.assertIn("shield_kick", has)
 
     def test_wrong_lines_are_said_and_the_others_kept(self):
-        has, wrong = self.has("# a word\n\naxe | axe | spin\nspoon | axe | slam\naxe | axe\naxe | $x | slam\n"
-                              "axe | " + "f" * 40 + " | slam\naxe | axe | slam\n")
-        self.assertEqual(has["axe_axe"].blow, "slam")
-        for line, words in zip(wrong, ["Line 3: the game has no movement “spin”", "Line 4: the game has no weapon “spoon”",
-                                       "Line 5: it needs three parts", "Line 6: a skill's word is", "Line 7: the weapon and"],
+        has, wrong = self.has("# a word\n\naxe\nspoon | axe\naxe | \naxe | $x\naxe | " + "f" * 40 + "\naxe | taunt\n")
+        self.assertIn("axe_taunt", has)
+        for line, words in zip(wrong, ["Line 3: it needs a weapon and a skill", "Line 4: the game has no weapon “spoon”",
+                                       "Line 5: it needs a weapon", "Line 6: a skill's word is", "Line 7: the weapon and"],
                                strict=True):
             self.assertIn(words, line)
-        self.assertEqual(len(taking.skills("", "$x | a | slam")[1]), 1, "no table to ask: a shell's word is still none")
+        self.assertEqual(len(taking.skills("", "$x | a")[1]), 1, "no table to ask: a shell's word is still none")
 
 
 class Item:
@@ -213,12 +198,11 @@ class TheMenu(unittest.TestCase):
         self.assertEqual(words[-6:], ["-", "Change this list (my-skills.txt)", "What the last take said", "The takes folder", "-", "Quit"])
         under = menu[words.index("Greataxe")].under
         self.assertEqual(self.words(under)[:6], [
-            "Greataxe (greataxe_greataxe)", "Tiger Roar (greataxe_tiger_roar): film only",
-            "Primal Rage (greataxe_primal_rage): film only", "-", "Parry (greataxe_parry): film only",
-            "Block (greataxe_brace): film only",
+            "Greataxe (greataxe_greataxe)", "Tiger Roar (greataxe_tiger_roar)", "Primal Rage (greataxe_primal_rage)", "-",
+            "Parry (greataxe_parry)", "Block (greataxe_brace)",
         ])  # fmt: skip
         self.assertIn("becomes the take greataxe_greataxe", under[0].more)
-        self.assertIn("kept as the film greataxe_parry", under[4].more)
+        self.assertIn("becomes the take greataxe_parry: your whole body", under[4].more)
         for item in [*menu, *(i for m in menu if m.under is not None for i in m.under)]:
             self.assertTrue(item.can, f"grey: {item.words}")
             self.assertTrue(item.words is None or item.does or item.under, f"does nothing: {item.words}")
@@ -236,9 +220,9 @@ class TheMenu(unittest.TestCase):
         self.assertTrue(menu[0].can and menu[-1].can, "the bench and Quit stay")
 
     def test_a_wrong_line_can_be_pressed(self):
-        (self.here / "my-skills.txt").write_text("greataxe | greataxe | spin | x\n")
+        (self.here / "my-skills.txt").write_text("greataxe | greataxe | x | x\n")
         wrong = [i for i in self.tray.made_menu() if (i.words or "").startswith("Not understood")]
-        self.assertEqual([i.words for i in wrong], ["Not understood: Line 1: it needs three parts with | between them"])
+        self.assertEqual([i.words for i in wrong], ["Not understood: Line 1: it needs a weapon and a skill with | between them"])
         self.assertTrue(wrong[0].can and wrong[0].does)
 
     def test_no_list(self):
@@ -256,11 +240,10 @@ class Names(unittest.TestCase):
 
 class Matters(unittest.TestCase):
     def test_the_line_of_a_report(self):
-        stood = "View: side (as told). He stood about 36 degrees off, by his pipe (over 38 is refused)."
-        self.assertEqual(taking.what_matters([stood, "Note: no stillness after it."]),
-                         "You stood about 36 degrees off (over 38 is refused); no stillness after it.")
-        lost = "Movement 2 (9.0 s) is no take: He is not found."
-        self.assertEqual(taking.what_matters([stood, lost]), lost)
+        seen = "Seen: Hidden from the phone, so guessed there: your left arm in 90 of 400 pictures."
+        self.assertEqual(taking.what_matters(["Pipe: 86 cm.", seen]), seen[6:])
+        lost = "Movement 2 (9.0 s) is no take: You hardly moved in it."
+        self.assertEqual(taking.what_matters([seen, lost]), lost)
         self.assertEqual(taking.what_matters([]), "")
 
 
@@ -302,13 +285,13 @@ class Steps(unittest.TestCase):
 
     def test_the_phone_at_the_dev_box(self):
         self.put("phone-dev", "device")
-        names, line, _ = self.taking().whole(AXE)
+        names, line = self.taking().whole(AXE)
         self.assertEqual(names, ["greataxe_greataxe, 2 Jan 03:04"])
-        self.assertEqual(line, "You stood about 36 degrees off (over 38 is refused); the tip was seen in 100% of the pictures, the butt in 93%.")
+        self.assertEqual(line, "Your arms and legs were in sight nearly all the time.")
         self.assertEqual(self.said, ["Looking for the phone", "Making the take on the dev box (about a minute)", "Bringing the take here"])
         self.assertEqual(self.calls(), [
             "adb here devices", "ssh me@10.0.0.9", "adb dev devices", "ssh me@10.0.0.9",
-            "take.sh RF1 import --blow overhead --weapon greataxe --skill greataxe",
+            "take.sh RF1 body --weapon greataxe --skill greataxe",
             "rsync me@10.0.0.9:W/dev/takes/greataxe_greataxe-20270102-030405/ W/bench/takes/.greataxe_greataxe-20270102-030405.part/",
         ])
         put = self.w / "bench/takes/greataxe_greataxe-20270102-030405"
@@ -319,37 +302,27 @@ class Steps(unittest.TestCase):
         self.put("phone-here", "device")
         self.taking().whole(AXE)
         self.assertEqual(self.said[1:3], ["Copying the clip from the phone", "Sending the clip to the dev box"])
-        self.assertIn("take.sh RF1 import --blow overhead --weapon greataxe --skill greataxe W/dev/clips/20270102_030405.mp4", self.calls())
+        self.assertIn("take.sh RF1 body --weapon greataxe --skill greataxe W/dev/clips/20270102_030405.mp4", self.calls())
         self.assertEqual(list((self.w / "tray/clips").iterdir()), [], "no clip stays on his PC")
 
     def test_the_same_clip_again_has_another_name(self):
         self.put("phone-dev", "device")
         (self.w / "bench/my-grips.toml").write_text('[blow.x]\nname = "greataxe_greataxe, 2 Jan 03:04, no. 2"\n')
-        first, _, _ = self.taking().whole(AXE)
-        second, line, _ = self.taking().whole(AXE)
+        first, _ = self.taking().whole(AXE)
+        second, line = self.taking().whole(AXE)
         self.assertEqual(second, [first[0] + ", no. 3"], "the second is a movement in his table")
         self.assertIn("the same clip as a take you had", line)
         self.assertEqual(len(list((self.w / "bench/takes").iterdir())), 2)
 
-    def test_a_skill_without_a_path_is_kept_as_film(self):
-        self.put("phone-dev", "device")
-        made = self.taking().whole(KICK)
-        self.assertEqual(made, (["greataxe_kick, 2 Jan 03:04"], "No take was made: it is kept as film.", True))
-        self.assertEqual(self.calls()[-1], "take.sh RF1 keep --weapon greataxe --skill kick")
-        self.assertEqual(list((self.w / "bench/takes").iterdir()), [])
-        with mock.patch.object(tray, "notice") as notice:
-            tray.tell_done(made)
-        self.assertEqual(notice.call_args[0], ("Kept as film: greataxe_kick, 2 Jan 03:04", made.line))
-
     def test_a_clip_on_the_dev_box_needs_no_phone(self):
         self.taking().whole(AXE, "/there/x.mp4")
         self.assertFalse([c for c in self.calls() if "adb here" in c])
-        self.assertIn("take.sh  import --blow overhead --weapon greataxe --skill greataxe /there/x.mp4", self.calls())
+        self.assertIn("take.sh  body --weapon greataxe --skill greataxe /there/x.mp4", self.calls())
 
     def test_two_movements_in_a_clip_are_two_takes(self):
         self.put("phone-dev", "device")
         self.put("made", "greataxe_greataxe-20270102-030405 greataxe_greataxe-20270102-030405-2")
-        names, _, _ = self.taking().whole(AXE)
+        names, _ = self.taking().whole(AXE)
         self.assertEqual(names, ["greataxe_greataxe, 2 Jan 03:04", "greataxe_greataxe, 2 Jan 03:04, no. 2"])
 
     def test_what_stands_in_the_way_is_said(self):
@@ -358,7 +331,7 @@ class Steps(unittest.TestCase):
         self.refused("say yes on its screen")
         self.put("phone-dev", "device")
         for words in ("Not imported. This clip has 30 pictures a second and a blow needs 100",
-                      "Movement 1 (6.0 s) is no take: He stood about 48 degrees off",
+                      "Movement 1 (6.0 s) is no take: You hardly moved in it",
                       "Not imported. He never stands still"):
             self.put("import-says", f"The phone's newest clip: x.mp4\n{words}\n")
             self.refused(words)

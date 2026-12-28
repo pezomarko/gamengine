@@ -95,6 +95,8 @@ class Body:
     off: np.ndarray  # (n, POINTS): how far from its line of sight a point ended, metres
     pipe: float  # its length, metres; NaN without one
     marked: np.ndarray  # (n, 2): the tip's and the butt's mark was seen and believed
+    both: np.ndarray = None  # (n,): the left hand is on the pipe too; None: never, or not asked
+    hands: tuple = ()  # metres from the butt: the right fist, and the left where it is on it too
 
 
 def _mid(a, pair):
@@ -257,11 +259,48 @@ def _weight_of(sure):
     return np.clip((sure - 0.35) / (0.8 - 0.35), 0, 1) ** 2 + 0.0004
 
 
-def solve(men, stood, fps, size, marks=None):
+# The left hand is on the pipe too from where its middle is seen so near the pipe's line (metres)
+# until it is seen so far from it; for so long at the least (seconds), and off it for so long; no
+# farther up the pipe than so much of its length.
+ON_IT, OFF_IT, ON_FOR, OFF_FOR, UP_IT = 0.055, 0.075, 0.25, 0.6, 0.75
+
+
+def second_of(men, ends, cam, fps):
+    """The left hand on the pipe: (the frames, its share of the pipe from the butt), or None. Read in
+    the picture, where the hand is seen; where it is not, it does as when it was seen last or is next
+    (nearest in time): a hand that is hidden behind him through a cut holds on."""
+    (tip, _), (butt, deep) = cam.seen(ends[:, 0]), cam.seen(ends[:, 1])
+    hand, line = men[:, (15, 17, 19), :2].mean(1), tip - butt
+    long = np.maximum(np.hypot(*line.T), 1)
+    along = np.einsum("ij,ij->i", hand - butt, line) / long**2
+    off = np.abs(line[:, 0] * (hand - butt)[:, 1] - line[:, 1] * (hand - butt)[:, 0]) / long * deep / cam.focal
+    # (A pipe that points at the camera has no line: every hand is near it.)
+    told = np.flatnonzero((men[:, 15, 2] > SEEN) & np.isfinite(off) & (long * deep / cam.focal > 0.25))
+    if not len(told):
+        return None
+    on, now = np.zeros(len(men), bool), False
+    for i in told:
+        now = off[i] < (OFF_IT if now else ON_IT) and -0.06 < along[i] < UP_IT
+        on[i] = now
+    nearest = told[np.abs(np.arange(len(men))[:, None] - told[None]).argmin(1)]
+    on = on[nearest]
+    for want, least in ((False, OFF_FOR), (True, ON_FOR)):  # (what lasts a moment is a reading that shook)
+        edge = np.flatnonzero(np.diff(np.concatenate([[0], (on == want).astype(int), [0]])))
+        for a, b in zip(edge[::2], edge[1::2]):
+            if b - a < least * fps and (want or 0 < a and b < len(on)):
+                on[a:b] = not want
+    seen = on & np.isin(np.arange(len(men)), told)
+    if seen.sum() < 5:
+        return None
+    return on, float(np.clip(np.median(along[seen]), 0.03, UP_IT))
+
+
+def solve(men, stood, fps, size, marks=None, two=False):
     """The body in space. `men`: (n, 33, 6) of `body`; `stood`: the frames in which he stands
     still; `size`: the picture's; `marks`: (the blots a frame, the tip, the butt, the butt's
     colour) of the module `marks`, in the same pixels. The body is solved once by the model's
-    lengths, and again by those the picture gives, with the pipe where the first says the fist is."""
+    lengths, and again by those the picture gives, with the pipe where the first says the fist is.
+    `two`: what he films is held in two hands, so the left one is looked for on the pipe."""
     body = _solve(men, stood, fps, size)
     long = lengths_seen(men, body)
     pipe = None
@@ -280,7 +319,11 @@ def solve(men, stood, fps, size, marks=None):
         found, (0, butt_is), usual, fist, men[:, 16, 2], first, spine, side, body.camera, pipe, share, fps
     )
     ends = np.stack([fist + (1 - share) * pipe * way, fist - share * pipe * way], axis=1)
-    return _solve(men, stood, fps, size, long, (body.at, px, ends, pipe, share))
+    second = second_of(men, ends, body.camera, fps) if two else None
+    out = _solve(men, stood, fps, size, long, (body.at, px, ends, pipe, share, second))
+    out.hands = (share * pipe,) if second is None else (share * pipe, second[1] * pipe)
+    out.both = None if second is None else second[0]
+    return out
 
 
 def _usual(found, colour, end, stood):
@@ -314,7 +357,7 @@ def _solve(men, stood, fps, size, long=None, pipe=None, turns=14):
     sure[:, : len(KEPT)] = _weight_of(men[:, KEPT, 2])
     stick = np.nan
     if pipe is not None:
-        x, px[:, TIP:], stick, share = pipe[0].copy(), pipe[1], pipe[3], pipe[4]
+        x, px[:, TIP:], (stick, share) = pipe[0].copy(), pipe[1], pipe[3:5]
         x[:, TIP:] = pipe[2]
         sure[:, TIP:] = np.isfinite(px[:, TIP:, 0])
     px = np.where(np.isfinite(px), px, 0)
@@ -355,6 +398,8 @@ def _solve(men, stood, fps, size, long=None, pipe=None, turns=14):
         _floor(s, x, stands, floor)
         if pipe is not None:
             _hold(s, x, stick, share, pipe[2])
+            if pipe[5] is not None:
+                _grasp(s, x, (15, 17, 19), pipe[5][1], pipe[5][0] / 0.02**2)
         else:
             s.h[:, range(3 * TIP, 3 * POINTS), range(3 * TIP, 3 * POINTS)] += 1
         near, far = _time(s, x, bend, stands, fps)
@@ -457,10 +502,15 @@ def _hold(s, x, long, share, first):
         r = x[:, TIP, k] - x[:, BUTT, k] - (first[:, 0, k] - first[:, 1, k])
         s.add([(TIP, e), (BUTT, -e)], r, np.full(len(x), 1 / 0.06**2))
     _bone(s, x, (TIP, BUTT), long, 0.3 * LENGTH)
-    fist = fist_of(x)
+    _grasp(s, x, (16, 18, 20), share, np.full(len(x), 1 / 0.02**2))
+
+
+def _grasp(s, x, hand, share, held):
+    """The middle of a fist at its share of the pipe from the butt, held to it by `held` (n,)."""
+    fist = sum(x[:, AT[j]] for j in hand) / 3
     for k in range(3):
         e = np.zeros((len(x), 3))
         e[:, k] = 1
         r = x[:, BUTT, k] * (1 - share) + x[:, TIP, k] * share - fist[:, k]
-        parts = [(BUTT, e * (1 - share)), (TIP, e * share)] + [(AT[j], -e / 3) for j in (16, 18, 20)]
-        s.add(parts, r, np.full(len(x), 1 / 0.02**2))
+        parts = [(BUTT, e * (1 - share)), (TIP, e * share)] + [(AT[j], -e / 3) for j in hand]
+        s.add(parts, r, held)
