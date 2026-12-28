@@ -283,8 +283,9 @@ melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 350, active_ms
 # points until then; now what a caster weapon does, coloured by the body's element.
 [[ability]]
 key = "stomp"
-name = "Stomp"
+name = "Earth Pulse"
 icon = "ab_stomp"
+fx = "stomp"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "ground"
@@ -292,12 +293,16 @@ cooldown_ms = 6000
 focus = 2
 move_scale = 0.3
 interrupt = "on_stagger"
+# (The body holds the pose while it is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 250
+# (Finished as the staff's cones were: 400 and 500 as theirs; the stone is 8, and a second move
+# is its element's bolt and 2, no less than 6: 10. The lead's numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cylinder = { radius = 128, height = 96 } }
 origin = "self_feet"
-damage = { amount = 4, type = "ground", knockback = 200, stagger = 40 }
+damage = { amount = 10, type = "ground", knockback = 200, stagger = 40 }
 effects = [ { status = "slow", duration_ms = 6000, magnitude = 0.3, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 8
@@ -1104,6 +1109,7 @@ exclude_actor = true
 key = "briar_burst"
 name = "Thorn Ring"
 icon = "ab_briar_burst"
+fx = "briar_burst"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "grass"
@@ -1111,12 +1117,16 @@ cooldown_ms = 6000
 focus = 2
 move_scale = 0.3
 interrupt = "on_stagger"
+# (The body holds the pose while it is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 250
+# (Finished as the staff's cones were: 400 and 500 as theirs; the thorn is 4, and a second move
+# is its element's bolt and 2, no less than 6: 6. The lead's numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cylinder = { radius = 128, height = 96 } }
 origin = "self_feet"
-damage = { amount = 4, type = "grass", knockback = 60, stagger = 20 }
+damage = { amount = 6, type = "grass", knockback = 60, stagger = 20 }
 effects = [ { status = "root", duration_ms = 1000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 8
@@ -1128,6 +1138,7 @@ exclude_actor = true
 key = "gust"
 name = "Gust"
 icon = "ab_gust"
+fx = "gust"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "air"
@@ -1135,12 +1146,16 @@ cooldown_ms = 3000
 focus = 1
 move_scale = 0.6
 interrupt = "on_stagger"
+# (The body holds the pose while it is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 150
+# (Finished as the staff's other cones were: 400 and 500 as theirs; the dart is 4, and a second
+# move is its element's bolt and 2, no less than 6: 6. The lead's numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cone = { length = 200, half_angle = 35 } }
 origin = "self_feet"
-damage = { amount = 3, type = "air", knockback = 300, stagger = 10 }
+damage = { amount = 6, type = "air", knockback = 300, stagger = 10 }
 falloff = "none"
 max_targets = 6
 requires_los = true
@@ -1425,6 +1440,7 @@ exclude_actor = true
 key = "static"
 name = "Static Shock"
 icon = "ab_static"
+fx = "static"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "electric"
@@ -1432,12 +1448,18 @@ cooldown_ms = 4000
 focus = 2
 move_scale = 0.6
 interrupt = "on_stagger"
+# (The body holds the pose while it is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 150
+# (Finished as the staff's other cones were: 400 and 500 as theirs; the spark is 5, and a second
+# move is its element's bolt and 2, no less than 6: 7. The Shock is the spark's own. The lead's
+# numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cone = { length = 200, half_angle = 35 } }
 origin = "self_feet"
-damage = { amount = 3, type = "electric", knockback = 100, stagger = 10 }
+damage = { amount = 7, type = "electric", knockback = 100, stagger = 10 }
+effects = [ { status = "shock", duration_ms = 16, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 6
 requires_los = true

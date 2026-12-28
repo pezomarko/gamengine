@@ -1,11 +1,12 @@
 //! A layer of particles drawn (LOOK.md 13.14, `shape = "particles"`): each particle where
 //! `gm_model::fx::Layer::particle` has it at the beat's time (its lot's way out of the
 //! anchor, inside the row's arc or all round; nothing kept between frames), as a shard
-//! lying along its way, a mote or a puff facing the eye. Unlit triangles of the effects'
+//! lying along its way, a mote or a puff facing the eye, a spike standing in the ground, a
+//! bolt broken at its joints. Unlit triangles of the effects'
 //! one draw, like every other shape.
 
 use glam::Vec3;
-use gm_model::fx::{Each, Layer, Row};
+use gm_model::fx::{BOLT_PARTS, Each, Layer, Row, lot};
 
 use super::{FxMesh, Rgba};
 
@@ -71,7 +72,60 @@ impl FxMesh {
             self.tri((at, middle), (corner(k), rim), (corner(k + 1), rim));
         }
     }
+
+    /// A spike from `foot`, `half` either side there, to its point at `tip`, facing `eye`:
+    /// the half on its right in the shade.
+    pub fn spike(&mut self, foot: Vec3, tip: Vec3, half: f32, eye: Vec3, inks: [Rgba; 2]) {
+        let side = (tip - foot).cross(eye - foot).normalize_or_zero() * half;
+        let shade = |c: Rgba| [c[0] * SHADE, c[1] * SHADE, c[2] * SHADE, c[3]];
+        let [low, high] = inks;
+        self.tri((foot - side, low), (foot, low), (tip, high));
+        self.tri(
+            (foot, shade(low)),
+            (foot + side, shade(low)),
+            (tip, shade(high)),
+        );
+    }
+
+    /// A broken streak from `tail` to `head`, `half` either side: its joints and its fork are
+    /// pushed aside by `lots` (from 0 to under 1 for each number asked), in the plane that
+    /// faces `eye`.
+    pub fn bolt(
+        &mut self,
+        (tail, head): (Vec3, Vec3),
+        half: f32,
+        eye: Vec3,
+        inks: [Rgba; 2],
+        lots: impl Fn(u8) -> f32,
+    ) {
+        let along = head - tail;
+        let side = along.cross(eye - head).normalize_or_zero() * along.length();
+        let parts = BOLT_PARTS as f32;
+        let joint = |i: u8| {
+            let ends = i == 0 || i == BOLT_PARTS;
+            let aside = if ends { 0.0 } else { lots(i) - 0.5 };
+            tail + along * (i as f32 / parts) + side * (aside * BENT)
+        };
+        let ink = |u: f32| std::array::from_fn(|c| inks[0][c] + (inks[1][c] - inks[0][c]) * u);
+        for i in 0..BOLT_PARTS {
+            let (u, v) = (i as f32 / parts, (i + 1) as f32 / parts);
+            self.streak(joint(i), joint(i + 1), half, eye, ink(u), ink(v));
+        }
+        // (The fork leaves a joint in the middle, to either side.)
+        let at = 2 + (lots(20) * (BOLT_PARTS - 5) as f32) as u8;
+        let to = if lots(21) < 0.5 { -1.0 } else { 1.0 };
+        let (root, u) = (joint(at), at as f32 / parts);
+        let knee = root + along * 0.12 + side * (to * (0.05 + 0.08 * lots(22)));
+        let end = knee + along * 0.12 + side * (to * (0.08 * lots(23) - 0.01));
+        self.streak(root, knee, half * 0.7, eye, ink(u), ink(u));
+        self.streak(knee, end, half * 0.5, eye, ink(u), ink(1.0));
+    }
 }
+
+/// How dark a spike's shaded half is, and how far aside a bolt's joints are pushed: a share
+/// of its length, from the one side to the other.
+const SHADE: f32 = 0.55;
+const BENT: f32 = 0.13;
 
 /// The cosine and the sine of each sixth of a turn: a puff's corners.
 const SIXTHS: [(f32, f32); 6] = [
@@ -110,7 +164,8 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
         let (sin_yaw, cos_yaw) = p.yaw.to_radians().sin_cos();
         let (sin_pitch, cos_pitch) = p.pitch.to_radians().sin_cos();
         let way = (fwd * cos_yaw + left * sin_yaw) * cos_pitch + Vec3::Z * sin_pitch;
-        let place = |(out, fall): (f32, f32)| at + way * out - Vec3::Z * fall;
+        let base = at + (fwd * cos_yaw + left * sin_yaw) * p.base;
+        let place = |(out, fall): (f32, f32)| base + way * out - Vec3::Z * fall;
         let pos = place((p.out, p.fall));
         let ink = |i: usize| -> Rgba {
             let c = rgb[i];
@@ -127,6 +182,15 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
                 mesh.mote(pos, (p.r, long), p.turn, eye, inks);
             }
             Each::Puff => mesh.puff(pos, p.r, p.turn, eye, inks),
+            // (It sinks back the way it came.)
+            Each::Spike if p.out > p.fall => {
+                mesh.spike(base, base + way * (p.out - p.fall), p.r, eye, inks);
+            }
+            Each::Spike => {}
+            Each::Bolt => {
+                let lots = |i: u8| lot(l.seed, k, p.bent + 1, 32 + i);
+                mesh.bolt((pos - way * p.length, pos), p.r, eye, inks, lots);
+            }
         }
     }
 }
@@ -259,6 +323,67 @@ mod tests {
             v.chunks(6)
                 .all(|s| at(&s[2]).z < at(&s[0]).z && at(&s[2]).z < anchor.z)
         );
+    }
+
+    /// LOOK.md 13.14: spikes stand all over the round inside `base`, on the ground, each half
+    /// in the shade, and one that has sunk is not drawn; a `base` that grows over the births
+    /// is a ring that runs outward. A bolt goes from its tail to its head by its joints, in
+    /// the same shape for `BOLT_LAG` and in another after it.
+    #[test]
+    fn a_spike_stands_on_the_disc_and_a_bolt_is_broken() {
+        let spikes = layer(&[
+            ("each", "spike"),
+            ("n", "24"),
+            ("base", "50"),
+            ("spread", "disc"),
+            ("pitch", "70 | 90"),
+            ("out", "20"),
+            ("fall", "0 -> 40"),
+            ("r", "2"),
+        ]);
+        let anchor = place().at;
+        let verts = frame(&spikes, 0.0);
+        assert_eq!(verts.len(), 24 * 6);
+        let feet: Vec<Vec3> = verts.chunks(6).map(|s| at(&s[1]) - anchor).collect();
+        assert!(feet.iter().all(|f| f.z.abs() < 1e-3 && f.length() < 50.01));
+        let inner = feet.iter().filter(|f| f.length() < 25.0).count();
+        assert!((4..=8).contains(&inner), "a quarter of them: {inner}");
+        for s in verts.chunks(6) {
+            assert!(at(&s[2]).z - at(&s[1]).z > 18.0, "it stands");
+            assert!(s[3].color[0] < s[0].color[0], "a half in the shade");
+        }
+        assert!(frame(&spikes, 0.3).is_empty(), "sunk");
+        let ring = layer(&[
+            ("each", "mote"),
+            ("n", "24"),
+            ("base", "0 -> 60 over 0.3"),
+            ("born", "0.3"),
+            ("out", "0"),
+            ("r", "1"),
+        ]);
+        let front = |t: f32| {
+            let v = frame(&ring, t);
+            let far = v.iter().map(|v| (at(v) - anchor).truncate().length());
+            far.fold(0.0_f32, f32::max)
+        };
+        let (soon, late) = (front(0.1), front(0.29));
+        assert!((14.0..=22.0).contains(&soon) && (50.0..=62.0).contains(&late));
+
+        let bolts = layer(&[
+            ("each", "bolt"),
+            ("n", "1"),
+            ("out", "60"),
+            ("length", "60"),
+            ("r", "0.5"),
+        ]);
+        let shape = |t: f32| -> Vec<Vec3> { frame(&bolts, t).iter().map(at).collect() };
+        let bolt = shape(0.0);
+        assert_eq!(bolt.len(), Each::Bolt.vertices());
+        let way = bolt.iter().map(|p| (*p - anchor).length());
+        let (near, far) = way.fold((f32::MAX, 0.0_f32), |(lo, hi), d| (lo.min(d), hi.max(d)));
+        assert!(near < 1.0 && (59.0..=61.0).contains(&far), "{near} {far}");
+        assert_eq!(bolt, shape(0.05));
+        assert_ne!(bolt, shape(0.15));
     }
 
     /// (Filled from a run: the first shard's head from its anchor, seed 7 at 0.2 s.)

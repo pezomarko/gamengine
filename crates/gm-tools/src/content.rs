@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (9, 51, 17));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (13, 96, 25));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3103,7 +3103,14 @@ mod tests {
             .iter()
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
-        let finished = ["flame_burst", "chill_wave"];
+        let finished = [
+            "stomp",
+            "flame_burst",
+            "briar_burst",
+            "gust",
+            "chill_wave",
+            "static",
+        ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
             let recipe = m.recipe(key).expect(key);

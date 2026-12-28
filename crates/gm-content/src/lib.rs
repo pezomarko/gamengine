@@ -2035,11 +2035,19 @@ mod tests {
             .filter(|d| d.ability.recovery > 0)
             .map(|d| d.key.as_str())
             .collect();
-        assert_eq!(held, ["flame_burst", "chill_wave"]);
+        let seconds = [
+            "stomp",
+            "flame_burst",
+            "briar_burst",
+            "gust",
+            "chill_wave",
+            "static",
+        ];
+        assert_eq!(held, seconds);
 
         let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
         let row = "\nrecovery_ms = 500\n";
-        assert_eq!(text.matches(row).count(), 2);
+        assert_eq!(text.matches(row).count(), seconds.len());
         let compiled = |ms: u32| {
             let text = text.replace(row, &format!("\nrecovery_ms = {ms}\n"));
             let file: AbilitiesFile = toml::from_str(&text).unwrap();

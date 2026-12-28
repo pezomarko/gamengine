@@ -751,15 +751,23 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and two rows name a recipe of their own:
-        // Flame Burst and Frost Breath (below).
+        // No verb's recipe draws a cast, and six rows name a recipe of their
+        // own: the staff's second moves (below).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
             .iter()
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
-        assert_eq!(own, ["flame_burst", "chill_wave"].map(|key| (key, key)));
+        let seconds = [
+            "stomp",
+            "flame_burst",
+            "briar_burst",
+            "gust",
+            "chill_wave",
+            "static",
+        ];
+        assert_eq!(own, seconds.map(|key| (key, key)));
         // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).
         let strike = table.beat("verb/melee_arc", Beat::Strike).unwrap();
         let sword = Row {
@@ -778,14 +786,26 @@ like = "base"
     /// floor; its cone is the row's (every layer of the release flies inside the row's
     /// arc, and to a share of the row's reach); and a frame of it is no more than
     /// `BREATH_VERTICES`. Flame Burst (2026-12-28) is held to the same in the fire's ink and
-    /// its smoke's, and what falls in the ice rises in the fire.
+    /// its smoke's, and what falls in the ice rises in the fire. The staff's four others
+    /// (the same day) likewise; the two that go off round the body lie at its feet and
+    /// reach as far as the row's radius says.
     #[test]
     fn a_finished_cone_is_particles_in_the_row_s_cone() {
         finished_cone("chill_wave", &["water"], [0.75, 0.45]);
         finished_cone("flame_burst", &["fire", "smoke"], [0.85, 0.5]);
+        finished_cone("gust", &["air", "dust", "leaf"], [0.6, 0.35]);
+        finished_cone("static", &["lightning"], [0.5, 0.35]);
+        let thorns = ["briar", "grass", "earth", "leaf"];
+        finished("briar_burst", &thorns, [0.7, 0.45], "radius");
+        finished("stomp", &["rock", "earth", "dust"], [0.7, 0.45], "radius");
     }
 
-    fn finished_cone(key: &str, inks: &[&str], [release, hit]: [f32; 2]) {
+    fn finished_cone(key: &str, inks: &[&str], lasts: [f32; 2]) {
+        finished(key, inks, lasts, "reach");
+    }
+
+    /// `size`: the row's number that its release goes by, a cone's reach or a round's radius.
+    fn finished(key: &str, inks: &[&str], [release, hit]: [f32; 2], size: &str) {
         let dir =
             std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
         let looks = crate::looks::Looks::load_dir(dir).unwrap();
@@ -815,8 +835,12 @@ like = "base"
                     found.map_or("", |(_, text)| text.as_str())
                 };
                 if beat.beat == Beat::Release && l.shape == Shape::Particles {
-                    assert_eq!(l.arc, gm_model::fx::Arc::Row);
-                    assert!(written("out").contains("reach"), "{}", written("out"));
+                    let round = size == "radius";
+                    let arc = [gm_model::fx::Arc::Row, gm_model::fx::Arc::Round];
+                    assert_eq!(l.arc, arc[round as usize]);
+                    assert_eq!(l.at == gm_model::fx::Anchor::Impact, round);
+                    let far = [written("out"), written("base")];
+                    assert!(far.iter().any(|t| t.contains(size)), "{key}: {far:?}");
                     let rises = written("fall").contains("-> -");
                     assert_eq!(rises, key == "flame_burst", "{}", written("fall"));
                 }
@@ -826,7 +850,7 @@ like = "base"
             most = most.max(vertices);
         }
         assert!(
-            (3000..=BREATH_VERTICES).contains(&most),
+            (2000..=BREATH_VERTICES).contains(&most),
             "{key}: {most} vertices at most"
         );
         let lasts = |beat| table.beat(key, beat).unwrap().lasts.as_ref().unwrap();
@@ -835,8 +859,8 @@ like = "base"
         assert_eq!(lasts(Beat::Hit).1.at(&row, 0.0, 0.0), hit);
     }
 
-    /// The most vertices a frame of Frost Breath's or Flame Burst's release has (LOOK.md
-    /// 13.14: 3,432 and 3,408 of particles, and the glint).
+    /// The most vertices a frame of a finished skill's release has (LOOK.md 13.14: Frost
+    /// Breath's 3,432 of particles and the glint is the most there is).
     const BREATH_VERTICES: usize = 3600;
 
     /// LOOK.md 13.14: a layer of particles is read from the table as the reader reads it,

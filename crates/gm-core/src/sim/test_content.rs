@@ -827,14 +827,14 @@ pub fn pack(rate: TickRate) -> ContentPack {
             Some(Element::Ground),
             ability(
                 35,
-                "Stomp",
+                "Earth Pulse",
                 6000,
                 0,
                 2,
                 0.3,
                 Interrupt::OnStagger,
                 vec![(
-                    250,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cylinder {
                             radius: 128.0,
@@ -844,7 +844,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(4, Ground, 200.0, 40)),
+                        damage: Some(packet(10, Ground, 200.0, 40)),
                         effects: vec![status(
                             Status::Slow,
                             6000,
@@ -2399,7 +2399,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.3,
                 Interrupt::OnStagger,
                 vec![(
-                    250,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cylinder {
                             radius: 128.0,
@@ -2409,7 +2409,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(4, Grass, 60.0, 20)),
+                        damage: Some(packet(6, Grass, 60.0, 20)),
                         effects: vec![status(
                             Status::Root,
                             1000,
@@ -2441,7 +2441,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.6,
                 Interrupt::OnStagger,
                 vec![(
-                    150,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cone {
                             length: 200.0,
@@ -2451,7 +2451,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(3, Air, 300.0, 10)),
+                        damage: Some(packet(6, Air, 300.0, 10)),
                         effects: vec![],
                         falloff: Falloff::None,
                         max_targets: 6,
@@ -2922,7 +2922,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.6,
                 Interrupt::OnStagger,
                 vec![(
-                    150,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cone {
                             length: 200.0,
@@ -2932,8 +2932,16 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(3, Electric, 100.0, 10)),
-                        effects: vec![],
+                        damage: Some(packet(7, Electric, 100.0, 10)),
+                        effects: vec![status(
+                            Status::Shock,
+                            16,
+                            1.0,
+                            StackRule::Refresh,
+                            1,
+                            StatusTarget::Area,
+                            r,
+                        )],
                         falloff: Falloff::None,
                         max_targets: 6,
                         requires_los: true,
@@ -3843,9 +3851,16 @@ pub fn pack(rate: TickRate) -> ContentPack {
         let i = id(&pack, key) as usize;
         pack.abilities[i].gun_melee = true;
     }
-    // An ability's own recovery (VOCABULARY.md 6), as content names it: the breath and the
-    // flame are held half a second after they leave.
-    for key in ["chill_wave", "flame_burst"] {
+    // An ability's own recovery (VOCABULARY.md 6), as content names it: the
+    // staff's second moves are held half a second after they leave.
+    for key in [
+        "chill_wave",
+        "flame_burst",
+        "gust",
+        "static",
+        "briar_burst",
+        "stomp",
+    ] {
         let held = id(&pack, key) as usize;
         pack.abilities[held].ability.recovery = rate.ms_to_ticks(500);
     }

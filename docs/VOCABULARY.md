@@ -208,8 +208,9 @@ with its last verb: a cone was let go and the body was free in the same tick, so
 unchanged), so it ends as a blow's recovery does: a stagger ends it, and an ability that cuts
 recoveries (a dash, MODES.md 4.4) cuts it. `build::script_release` is the tick everything has
 left the body by (the last verb's own end); what a client shows of a cast (its gathering, its
-charge's sound) runs to that tick and not to the script's end. Frost Breath and Flame Burst
-hold 500 ms.
+charge's sound) runs to that tick and not to the script's end. The staff's six
+second moves (Frost Breath, Flame Burst, Gust, Static Shock, Thorn Ring, Earth Pulse) hold
+500 ms.
 
 Examples (values illustrative, tuning happens in playtests):
 

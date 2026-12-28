@@ -3700,7 +3700,7 @@ mod peace_tests {
                 &mut zone,
                 &[(a, press(0.0, buttons::SECONDARY)), (b, press(180.0, 0))],
                 &idle,
-                20,
+                28,
             );
             let slowed = zone.player(b).unwrap().mover.statuses.has(Status::Slow);
             assert_eq!(
@@ -4371,7 +4371,7 @@ mod peace_tests {
                 }
                 assert_eq!(zone.player(b).unwrap().waiting(), !in_yet);
                 let idle = [(a, press(0.0, 0))];
-                play(&mut zone, &[(a, press(0.0, button))], &idle, 20);
+                play(&mut zone, &[(a, press(0.0, button))], &idle, 28);
                 let slowed = zone.player(b).unwrap().mover.statuses.has(Status::Slow);
                 let touched = hurt(&zone, b) > 0 || slowed;
                 assert_eq!(touched, in_yet, "in yet {in_yet}, button {button}");
