@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (14, 98, 26));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (17, 123, 28));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3105,12 +3105,15 @@ mod tests {
             .collect();
         let finished = [
             "stomp",
+            "slam",
             "flame_burst",
             "briar_burst",
             "gust",
             "chill_wave",
             "static",
+            "whirlwind",
             "will_of_steel",
+            "arrow_rain",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
@@ -3119,6 +3122,9 @@ mod tests {
             // (What a body puts on itself is let go at once and strikes nobody.)
             let has: &[&str] = match key {
                 "will_of_steel" => &["release"],
+                // (A blow's own beat; and what is struck or shot shows no gathering.)
+                "whirlwind" => &["strike", "hit"],
+                "slam" | "arrow_rain" => &["release", "hit"],
                 _ => &["cast", "release", "hit"],
             };
             assert_eq!(beats, has, "{key}");

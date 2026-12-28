@@ -67,7 +67,7 @@ sounds). The sets ride in the bundle's manifest, not in the pack.
 | war_standard | active | — | two more squad slots (five companions); used: Fortify 15% for 8 s on every body within 256 u, enemies included |
 | maul | primary | — | 55 blunt through magic shields, 120° arc, 125 u reach (96 until the Warden was drawn 1.3 times his size, 2026-12-24), 550 ms windup, heavy knockback, one every 2 s |
 | quake | active | ground | a circle of 150 u under whatever is aimed at within 700 u; breaks 1.3 s later for 70 ground |
-| slam | secondary | — | the hammer on the ground: 96 u circle at the feet, 30 blunt, knockback 300, stagger 40, 4 s |
+| slam | secondary | — | the hammer on the ground: since 2026-12-28 a 56 u circle 44 u ahead, where its head lands (96 u at the feet before), 10 blunt (3), knockback 300, stagger 40, 4 s |
 | briar | active | grass | a patch of 140 u where the shaman aims (within 500 u) for 6 s: 8 grass a second on everyone in it, Regen 30/s on the shaman's own side in it; 35 focus, 14 s |
 | entangle | active | grass | a circle of 112 u where the shaman aims (within 500 u): 15 grass + Root 1.5 s; 25 focus, 14 s |
 | axe | primary | — | 70 slash, 80° arc, two targets, heavy knockback, 200/60/350 ms, 800 ms: a custom build's (EQUIPMENT.md 5.6) |

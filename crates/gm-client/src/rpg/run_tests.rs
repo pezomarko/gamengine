@@ -195,6 +195,57 @@ fn a_cone_goes_at_the_one_picked_behind_another() {
     }
 }
 
+/// Ground Slam (2026-12-28: "make the epicenter around the point where weapon hits the
+/// ground"): with nobody picked it asks for no click and goes off at once the way the body
+/// faces, with the mouse and by the keys alone, on who stands before it and not on who
+/// stands behind it; with somebody picked beside the body it turns to them where it stands,
+/// and from four metres off it walks up first.
+#[test]
+fn what_is_brought_down_before_the_body_goes_at_the_one_picked_or_at_once() {
+    let floor = BoxWorld::floor();
+    let skill = "slam";
+    for alone in [false, true] {
+        let mut a = Alone::new(&floor, skill);
+        a.rpg.only_keys(alone);
+        a.runs(0.2);
+        let (from, faces) = (a.at(), a.hands.faces);
+        let ahead = way(faces);
+        let foes = [48.0, -40.0].map(|d| a.foe(ahead.x * d, ahead.y * d));
+        a.rpg.target = None;
+        let whole = foes.map(|id| health(&a, id));
+        a.rpg.key(KEY);
+        assert_eq!(a.rpg.waits(), None, "alone {alone}: asks for a click");
+        let f = a.step();
+        assert_eq!(
+            (f.ability, f.forward, f.side),
+            (1, 0.0, 0.0),
+            "alone {alone}"
+        );
+        a.runs(1.0);
+        assert!((a.at() - from).length() < 0.5, "alone {alone}: walked");
+        assert!(health(&a, foes[0]) < whole[0], "alone {alone}: struck");
+        assert_eq!(health(&a, foes[1]), whole[1], "alone {alone}: behind it");
+    }
+    let left = way(CAMERA + 90.0);
+    for (far, walks) in [(70.0, false), (128.0, true)] {
+        let mut a = Alone::new(&floor, skill);
+        a.rpg.only_keys(false);
+        a.runs(0.2);
+        let foe = a.foe(left.x * far, left.y * far);
+        a.rpg.target = Some(foe);
+        let (from, whole) = (a.at(), health(&a, foe));
+        a.rpg.key(KEY);
+        assert_eq!(
+            a.step().ability == 0,
+            walks,
+            "{far}: pressed at once or not"
+        );
+        a.runs(1.4);
+        assert!(health(&a, foe) < whole, "{far}: struck");
+        assert_eq!((a.at() - from).length() > 8.0, walks, "{far}: walked");
+    }
+}
+
 /// The director, 2026-12-28, of Thorn Ring and what is like it: "as this is self targeted, we
 /// don't actually need target selected nor someone to be in range, just bam, around self". With
 /// nobody picked, with one picked far off, with and without the mouse: at once, where he

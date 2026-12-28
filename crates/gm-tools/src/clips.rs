@@ -108,6 +108,9 @@ struct PlayToml {
     two: Option<String>,
     /// The path the weapon takes while the row plays: a `[blow.NAME]` of grips.toml.
     path: Option<String>,
+    /// On a blow's row: the whole body turns once over the active part (`play::SPIN`).
+    #[serde(default)]
+    spin: bool,
 }
 
 fn any() -> String {
@@ -296,6 +299,9 @@ fn play_of(
     if row.carry && states != [anim::IDLE] {
         return Err("`carry` is an idle row's".into());
     }
+    if row.spin && !states.contains(&anim::SWING) {
+        return Err("`spin` is a blow's row's: it turns over the active part".into());
+    }
     let two = match row.two.as_deref() {
         None => 0,
         Some("hold") => clips::play::TWO,
@@ -305,6 +311,7 @@ fn play_of(
     };
     let flags = if row.over { clips::play::OVER } else { 0 }
         | if row.carry { clips::play::CARRY } else { 0 }
+        | if row.spin { clips::play::SPIN } else { 0 }
         | two;
     let path = match &row.path {
         Some(name) => {
@@ -660,6 +667,9 @@ mod tests {
                 "drink",
                 "kick",
                 "draw",
+                "draw_high",
+                "whirl",
+                "ground_slam",
                 "arms_folded",
                 "talk",
                 "akimbo",
@@ -702,7 +712,8 @@ mod tests {
         assert_eq!(blow(Some("smith")), blow(None));
         let bytes = set.encode().expect("a set the writer takes");
         assert_eq!(ClipSet::decode(&bytes).expect("and the reader"), set);
-        assert!(bytes.len() < 160 * 1024, "{} bytes", bytes.len());
+        // (167,343 on 2026-12-28, with the three blows' clips; the limit was 160 KiB.)
+        assert!(bytes.len() < 176 * 1024, "{} bytes", bytes.len());
         // A sword is a blade, a shield a shield, and what no list names is `other`.
         assert_ne!(set.hold_of("sword"), hold::OTHER);
         assert_eq!(set.hold_of("sword"), set.hold_of("katana"));
@@ -747,6 +758,11 @@ mod tests {
             (Some("spear"), "spear", "slash"),
             (Some("scythe"), "scythe", "slash"),
             (Some("warhammer"), "slam", "smash"),
+            (Some("hammer"), "slam", "ground_slam"),
+            (Some("mace"), "slam", "ground_slam"),
+            (Some("bow"), "arrow_rain", "draw_high"),
+            (Some("scythe"), "whirlwind", "whirl"),
+            (Some("greatsword"), "whirlwind", "whirl"),
             (Some("dagger"), "dagger", "jab"),
             (Some("dagger"), "dagger_2", "stab"),
             (Some("dagger"), "throwing_knife", "throw"),

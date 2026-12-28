@@ -63,7 +63,11 @@ wins and the code is wrong. Changes to either require changing both in the same 
   `Box{half_extents}`.
 - **Origin**: `SelfFeet`, `SelfEyes`, `Weapon{offset}` (forward, right, up in the actor's view
   frame), `Point`, `Aim{range}` (the spot on the floor the actor looks at, section 15; areas
-  only), `Impact` (where the triggering projectile hit).
+  only), `Impact` (where the triggering projectile hit), `Ahead{distance}` (2026-12-28; areas
+  only, at most 160: on the floor so far before the body, the way it faces, short of a wall that
+  is nearer; down a stair or a slope of 48 units, and level with the feet over a deeper drop.
+  `sim::floor_ahead`: the zone strikes there and the client draws there. A row says
+  `origin = { ahead = 44 }`; its range is the shape's far edge, `distance` and its radius).
 - **Falloff**: `None`, `Linear`, `InverseSquare`.
 
 Friendly fire is not a parameter. It is always on for every verb that deals damage.
@@ -210,7 +214,7 @@ recoveries (a dash, MODES.md 4.4) cuts it. `build::script_release` is the tick e
 left the body by (the last verb's own end); what a client shows of a cast (its gathering, its
 charge's sound) runs to that tick and not to the script's end. The staff's six
 second moves (Frost Breath, Flame Burst, Gust, Static Shock, Thorn Ring, Earth Pulse) hold
-500 ms.
+500 ms, and since the same day so do Ground Slam and Arrow Rain.
 
 Examples (values illustrative, tuning happens in playtests):
 

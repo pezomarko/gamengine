@@ -160,6 +160,11 @@ fn classify(ab: &Ability) -> Option<Use> {
                     radius,
                     harmful,
                 },
+                (Origin::Ahead { distance }, _) => Use::Placed {
+                    ahead: distance,
+                    radius,
+                    harmful,
+                },
                 (Origin::Aim { range }, _) => Use::Aimed {
                     range,
                     radius,

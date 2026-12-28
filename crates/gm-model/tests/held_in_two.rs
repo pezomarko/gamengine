@@ -261,3 +261,85 @@ fn frost_breath_is_held_in_both_hands_on_every_body() {
     assert!(frames > 2_000, "{frames} frames looked at");
     assert!(worst < 0.96, "{worst}");
 }
+
+/// `play::SPIN` (MODELS.md 9.1; the director, 2026-12-28: "scythe whirlwind needs some
+/// spinning"): in a wind-up the body faces its way, over the active part it turns once round
+/// leftward and evenly with what it holds level and out before it, and in the recovery it
+/// faces its way again; one that is stopped half way comes back by the shorter way.
+#[test]
+fn a_whirl_turns_the_whole_body_once_round() {
+    let set = set();
+    let (name, body) = bodies().swap_remove(0);
+    let pivots: [Vec3; BONES] = std::array::from_fn(|b| body.pivot(b));
+    let hands = Hands::of_model(&body);
+    let rig = Rig {
+        pivots: &pivots,
+        mask: body.bone_mask,
+        hull: Hull::of_model(&body),
+        hands: Some(hands),
+    };
+    let act = Act {
+        windup: 0.25,
+        active: 0.24,
+        recover: 0.3,
+    };
+    for weapon in ["scythe", "greatsword", "claymore"] {
+        let grip = set.grip_of(weapon).expect(weapon);
+        let motion = Motion {
+            clips: Some(&set),
+            hold: set.hold_of(weapon),
+            act: Some(act),
+            ability: Some("whirlwind"),
+            held: Some(Held {
+                rig,
+                right: Some(grip),
+                off: None,
+            }),
+            ..Motion::NONE
+        };
+        let hips = pivots[bone::HIPS].z;
+        let faces = |p: &Pose| {
+            let way = p.rot[bone::HIPS] * Vec3::X;
+            way.y.atan2(way.x).to_degrees()
+        };
+        let mut a = Animator::new(anim::IDLE);
+        let step = |a: &mut Animator, state| {
+            a.advance_motion(state, false, DT, Vec3::ZERO, 0.0, hips, 0.0, &motion)
+        };
+        for _ in 0..15 {
+            assert!(faces(&step(&mut a, anim::WINDUP)).abs() < 30.0);
+        }
+        let (mut turned, mut last, mut most) = (0.0_f32, None::<f32>, 0.0_f32);
+        for n in 0..14 {
+            let pose = step(&mut a, anim::SWING);
+            let now = faces(&pose);
+            if let Some(last) = last {
+                let by = (now - last + 180.0_f32).rem_euclid(360.0) - 180.0;
+                assert!(by > 0.0, "{name} {weapon}: back at {n}");
+                (turned, most) = (turned + by, most.max(by));
+            }
+            last = Some(now);
+            if n == 5 {
+                // Stopped here, a quarter to a half round: it is home soon, and not all round.
+                let mut stopped = a;
+                let quiet = Motion {
+                    ability: None,
+                    act: None,
+                    ..motion
+                };
+                for _ in 0..30 {
+                    let hurt = anim::STAGGER;
+                    let p =
+                        stopped.advance_motion(hurt, false, DT, Vec3::ZERO, 0.0, hips, 0.0, &quiet);
+                    let left = faces(&p);
+                    assert!(left > -40.0, "{name} {weapon}: {left}");
+                }
+            }
+        }
+        assert!((290.0..=370.0).contains(&turned), "{weapon}: {turned}");
+        assert!(most < 45.0, "{weapon}: a leap of {most}");
+        for _ in 0..18 {
+            assert!(faces(&step(&mut a, anim::RECOVER)).abs() < 35.0, "{weapon}");
+        }
+    }
+}

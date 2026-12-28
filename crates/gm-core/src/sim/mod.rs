@@ -15,6 +15,7 @@ mod zone;
 #[cfg(test)]
 mod tests;
 
+pub use aim::floor_ahead;
 pub use mover::{
     Action, CAST_ANIM_NONE, CREEP_SPEED, CROUCH_DROP, CROUCH_TUCK, Company, DUCK_SECS, Dash,
     GuardState, GunState, Input, ItemRefusal, Mover, Nearby, Press, RUN_SPEED, SCOPED_CONE, Script,

@@ -1907,17 +1907,17 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.4,
                 Interrupt::OnStagger,
                 vec![(
-                    250,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cylinder {
-                            radius: 96.0,
+                            radius: 56.0,
                             height: 64.0,
                         },
-                        origin: Origin::SelfFeet,
+                        origin: Origin::Ahead { distance: 44.0 },
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(3, Blunt, 300.0, 40)),
+                        damage: Some(packet(10, Blunt, 300.0, 40)),
                         effects: vec![],
                         falloff: Falloff::None,
                         max_targets: 6,
@@ -3061,14 +3061,14 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         half_height: 44.0,
                         timing: Timing {
                             windup: r.ms_to_ticks(250),
-                            active: r.ms_to_ticks(90),
-                            recovery: r.ms_to_ticks(450),
+                            active: r.ms_to_ticks(240),
+                            recovery: r.ms_to_ticks(300),
                         },
-                        damage: packet(8, Slash, 200.0, 30),
+                        damage: packet(10, Slash, 200.0, 30),
                         max_targets: 6,
                         cleave_falloff: 1.0,
                         parryable: true,
-                        hit_stop: r.ms_to_ticks(40),
+                        hit_stop: 0,
                         assist_deg: 0.0,
                     }),
                 )],
@@ -3530,17 +3530,17 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.5,
                 Interrupt::OnStagger,
                 vec![(
-                    300,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cylinder {
                             radius: 160.0,
                             height: 128.0,
                         },
                         origin: Origin::Aim { range: 700.0 },
-                        delay: 0,
+                        delay: r.ms_to_ticks(1000),
                         duration: r.ms_to_ticks(4000),
                         interval: r.ms_to_ticks(1000),
-                        damage: Some(packet(3, Pierce, 0.0, 10)),
+                        damage: Some(packet(8, Pierce, 0.0, 10)),
                         effects: vec![status(
                             Status::Slow,
                             6000,
@@ -3860,6 +3860,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
         "static",
         "briar_burst",
         "stomp",
+        "slam",
+        "arrow_rain",
     ] {
         let held = id(&pack, key) as usize;
         pack.abilities[held].ability.recovery = rate.ms_to_ticks(500);
