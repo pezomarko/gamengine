@@ -154,3 +154,42 @@ fn a_cone_is_breathed_from_where_one_stands_and_walked_to_only_from_beyond_it() 
         }
     }
 }
+
+/// The director, 2026-12-28: "dummy number 2 is selected, from my same position, so target
+/// is behind the first target, that fully disengages character facing target when using the
+/// skill". The Yard's dummies stand 96 apart in a row to his left; from 224 he walks in, from
+/// 186 he stands, and either way he breathes at the second.
+#[test]
+fn a_cone_goes_at_the_one_picked_behind_another() {
+    let floor = BoxWorld::floor();
+    let left = way(CAMERA + 90.0);
+    for skill in ["chill_wave", "flame_burst"] {
+        for (far, walks) in [(186.0, false), (224.0, true)] {
+            let what = format!("{skill} from {far}");
+            let mut a = Alone::new(&floor, skill);
+            a.rpg.only_keys(false);
+            a.runs(0.2);
+            let [_, second] = [far - 96.0, far].map(|d| a.foe(left.x * d, left.y * d));
+            a.rpg.target = Some(second);
+            let whole = health(&a, second);
+            a.rpg.key(KEY);
+            assert_eq!(
+                a.step().ability == 0,
+                walks,
+                "{what}: pressed at once or not"
+            );
+            for _ in 0..60 {
+                if a.begun() {
+                    break;
+                }
+                a.step();
+            }
+            assert!(a.begun(), "{what}: cast");
+            let there = a.zone.player(second).unwrap().mover.mv.origin;
+            let yaw = a.zone.player(a.me).unwrap().mover.yaw;
+            assert!(off(yaw, yaw_toward(a.at(), there)) < 0.5, "{what}: {yaw}");
+            a.runs(0.8);
+            assert!(health(&a, second) < whole, "{what}: struck");
+        }
+    }
+}

@@ -428,8 +428,27 @@ beside a target to the left or right (the director's bug). Now a target in sight
 to and led at, at any distance; only an aimed area still asks for its own range to be put
 under the target, else it goes where the body faces.
 
-**In sight** is one question everywhere (`gm_core::sim::sees`: a target-action's turn, the guard,
-the magnet of 4.2, Tab, the walk into range): a line from the eyes to the middle of the body, which
+**Whoever stands between, the body goes at the one picked** (2026-12-28). The director, of Frost
+Breath and Flame Burst in Classic, the camera forward and the Yard's dummies in a row to his left:
+"dummy number 2 is selected, from my same position, so target is behind the first target, that fully
+disengages character facing target when using the skill", and from 8 m "after getting in the range,
+it turns in camera direction and shoots, 90 degree in wrong direction". The client asks for a line
+past the walls before it presses; the press asked for one past the bodies too, found the first dummy
+in it, skipped the turn and left the frame's yaw, the camera's. (The distance was no cause: 5, 5.8
+and 9 m at one with nobody between always turned.) Now:
+
+- the turn asks what the client asked, a line that only a wall or a shut door hides
+  (`CollisionWorld::trace_walls`), for every ability with a range, blows and bolts too, in the zone
+  and in the client's prediction alike, and for the target locked in the action mode;
+- in Classic a player's press at a target that a wall does hide by then, or who is gone, does not
+  begin and costs nothing: the frame's yaw is the camera's and nobody's aim. (Such a press is a
+  target that slipped behind a corner in the last moment; pressed again, the body walks into sight.)
+  What carries the body (a dash, a leap) begins all the same and goes where the keys say; in the
+  action mode the press goes where the player aims, as before. Rejected: turning to a target behind
+  a wall, which would tell a changed client where a hidden body stands.
+
+**In sight** is one question everywhere (`gm_core::sim::sees`: the guard, the magnet of 4.2, Tab,
+the walk into range; a target-action's turn asks it past the bodies, above): a line from the eyes to the middle of the body, which
 ends a unit before that body's own box, wherever it meets it. A wall, a shut door or another body
 in between hides; the body never hides itself. (Until 2026-12-26 the line ended a fixed 20 units
 before the middle. The box is 32 by 32 and its corner 22.6 from the middle, more along a line that
