@@ -29,9 +29,9 @@ use gm_core::tick::{Tick, TickRate};
 use gm_core::trial::{Lens, TrialDef};
 use gm_core::vocab::{
     Ability, AbilityId, ApplyStatus, ArchetypeFrame, AreaEffect, Block, Bounce, Bypass, Chain,
-    Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Guard, Interrupt,
-    MeleeArc, Mode, MoveKind, MoveSelf, Origin, Parry, Projectile, Riposte, Shape, StackRule,
-    Status, StatusTarget, Step, Timing, Trigger, Verb,
+    Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Guard, Hurts,
+    Interrupt, MeleeArc, Mode, MoveKind, MoveSelf, Origin, Parry, Projectile, Riposte, Shape,
+    StackRule, Status, StatusTarget, Step, Timing, Trigger, Verb,
 };
 use serde::Deserialize;
 
@@ -588,6 +588,8 @@ struct AreaToml {
     #[serde(default)]
     interval_ms: u32,
     damage: Option<DamageToml>,
+    #[serde(default = "everyone_s")]
+    hurts: String,
     #[serde(default)]
     effects: Vec<StatusToml>,
     #[serde(default = "none_s")]
@@ -598,6 +600,10 @@ struct AreaToml {
     requires_los: bool,
     #[serde(default)]
     exclude_actor: bool,
+}
+
+fn everyone_s() -> String {
+    "everyone".into()
 }
 
 fn none_s() -> String {
@@ -1068,6 +1074,11 @@ impl Ctx {
             duration: self.ticks(a.duration_ms),
             interval: self.ticks(a.interval_ms),
             damage: a.damage.as_ref().map(|d| self.damage(d)).transpose()?,
+            hurts: match a.hurts.as_str() {
+                "everyone" => Hurts::Everyone,
+                "foes" => Hurts::Foes,
+                other => return self.err(format!("unknown side {other:?} for `hurts`")),
+            },
             effects: a
                 .effects
                 .iter()
@@ -2364,6 +2375,28 @@ melee_arc = { reach = 9999, arc = 90, windup_ms = 1, active_ms = 1, recovery_ms 
 "#;
         let e = load_str(bad, "", TickRate::COMBAT).unwrap_err();
         assert!(e.to_string().contains("x"), "{e}");
+        // Whom an area's damage is for is one of two words (VOCABULARY.md 5.3).
+        let area = |hurts: &str| {
+            let row = format!(
+                r#"
+[[ability]]
+key = "z"
+name = "Z"
+slot = "active"
+[[ability.step]]
+[ability.step.area_effect]
+shape = {{ sphere = {{ radius = 50 }} }}
+origin = "self_feet"
+damage = {{ amount = 1, type = "blunt" }}
+{hurts}
+"#
+            );
+            load_str(&row, "", TickRate::COMBAT).map_err(|e| e.to_string())
+        };
+        assert_eq!(area("").err(), None);
+        assert_eq!(area("hurts = \"foes\"").err(), None);
+        let e = area("hurts = \"allies\"").unwrap_err();
+        assert!(e.contains("allies") && e.contains("hurts"), "{e}");
         let unknown = r#"
 [[ability]]
 key = "y"

@@ -12,7 +12,7 @@ use crate::tick::TickRate;
 use crate::trial::{Lens, Round, TrialDef};
 use crate::vocab::{
     Ability, AbilityId, ApplyStatus, ArchetypeFrame, AreaEffect, Block, Bounce, Bypass, Chain,
-    Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Interrupt,
+    Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Hurts, Interrupt,
     MeleeArc, Mode, MoveKind, MoveSelf, Origin, Parry, Projectile, Riposte, Shape, StackRule,
     Status, StatusTarget, Step, Timing, Trigger, Verb,
 };
@@ -845,6 +845,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(10, Ground, 200.0, 40)),
+                        hurts: Hurts::Everyone,
                         effects: vec![status(
                             Status::Slow,
                             6000,
@@ -911,6 +912,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(3, Water, 60.0, 10)),
+                        hurts: Hurts::Everyone,
                         effects: vec![
                             status(
                                 Status::Chill,
@@ -988,6 +990,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(4, Electric, 80.0, 20)),
+                        hurts: Hurts::Everyone,
                         effects: vec![status(
                             Status::Shock,
                             16,
@@ -1086,6 +1089,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: r.ms_to_ticks(6000),
                         interval: r.ms_to_ticks(1000),
                         damage: None,
+                        hurts: Hurts::Everyone,
                         effects: vec![status(
                             Status::Bleed,
                             8000,
@@ -1140,6 +1144,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             duration: 0,
                             interval: 0,
                             damage: Some(packet(3, Fire, 120.0, 15)),
+                            hurts: Hurts::Everyone,
                             effects: vec![status(
                                 Status::Burn,
                                 8000,
@@ -1230,6 +1235,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: r.ms_to_ticks(10000),
                         interval: r.ms_to_ticks(1000),
                         damage: None,
+                        hurts: Hurts::Everyone,
                         effects: vec![
                             status(
                                 Status::Regen,
@@ -1285,6 +1291,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             duration: 0,
                             interval: 0,
                             damage: None,
+                            hurts: Hurts::Everyone,
                             effects: vec![status(
                                 Status::Fortify,
                                 12000,
@@ -1371,6 +1378,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             duration: 0,
                             interval: 0,
                             damage: Some(packet(7, Ground, 300.0, 60)),
+                            hurts: Hurts::Everyone,
                             effects: vec![],
                             falloff: Falloff::None,
                             max_targets: 8,
@@ -1862,6 +1870,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             duration: 0,
                             interval: 0,
                             damage: None,
+                            hurts: Hurts::Everyone,
                             effects: vec![status(
                                 Status::Taunt,
                                 4000,
@@ -1918,6 +1927,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(10, Blunt, 300.0, 40)),
+                        hurts: Hurts::Everyone,
                         effects: vec![],
                         falloff: Falloff::None,
                         max_targets: 6,
@@ -1952,6 +1962,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: r.ms_to_ticks(10000),
                         interval: r.ms_to_ticks(1000),
                         damage: Some(packet(1, Grass, 0.0, 0)),
+                        hurts: Hurts::Foes,
                         effects: vec![status(
                             Status::Regen,
                             1500,
@@ -1994,6 +2005,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(10, Grass, 0.0, 10)),
+                        hurts: Hurts::Everyone,
                         effects: vec![status(
                             Status::Root,
                             2500,
@@ -2368,6 +2380,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(8, Fire, 80.0, 15)),
+                        hurts: Hurts::Everyone,
                         effects: vec![status(
                             Status::Burn,
                             6000,
@@ -2410,6 +2423,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(6, Grass, 60.0, 20)),
+                        hurts: Hurts::Everyone,
                         effects: vec![status(
                             Status::Root,
                             1000,
@@ -2452,6 +2466,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(6, Air, 300.0, 10)),
+                        hurts: Hurts::Everyone,
                         effects: vec![],
                         falloff: Falloff::None,
                         max_targets: 6,
@@ -2891,6 +2906,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(8, Water, 100.0, 10)),
+                        hurts: Hurts::Everyone,
                         effects: vec![status(
                             Status::Chill,
                             6000,
@@ -2933,6 +2949,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(7, Electric, 100.0, 10)),
+                        hurts: Hurts::Everyone,
                         effects: vec![status(
                             Status::Shock,
                             16,
@@ -3012,6 +3029,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: None,
+                        hurts: Hurts::Everyone,
                         effects: vec![
                             status(
                                 Status::Weaken,
@@ -3190,6 +3208,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: None,
+                        hurts: Hurts::Everyone,
                         effects: vec![
                             status(
                                 Status::Cleanse,
@@ -3386,6 +3405,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(10, Blunt, 150.0, 0)),
+                        hurts: Hurts::Everyone,
                         effects: vec![
                             status(
                                 Status::Knockdown,
@@ -3439,6 +3459,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: None,
+                        hurts: Hurts::Everyone,
                         effects: vec![status(
                             Status::Haste,
                             12000,
@@ -3541,6 +3562,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: r.ms_to_ticks(4000),
                         interval: r.ms_to_ticks(1000),
                         damage: Some(packet(8, Pierce, 0.0, 10)),
+                        hurts: Hurts::Everyone,
                         effects: vec![status(
                             Status::Slow,
                             6000,
@@ -3638,6 +3660,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(5, Blunt, 0.0, 10)),
+                        hurts: Hurts::Everyone,
                         effects: vec![status(
                             Status::Silence,
                             8000,
@@ -3760,6 +3783,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             duration: 0,
                             interval: 0,
                             damage: Some(packet(8, Ground, 150.0, 40)),
+                            hurts: Hurts::Everyone,
                             effects: vec![],
                             falloff: Falloff::None,
                             max_targets: 8,

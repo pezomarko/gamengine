@@ -28,7 +28,7 @@ use crate::tick::{Tick, TickRate, ms_ticks};
 use crate::trace::{CollisionWorld, Contents, Hull};
 use crate::vocab::{
     ApplyStatus, ArchetypeFrame, AreaEffect, Bypass, DamagePacket, DamageType, EntityId, Falloff,
-    Guard, Interrupt, MeleeArc, Mode, Origin, Projectile as ProjectileDef, Riposte, Shape,
+    Guard, Hurts, Interrupt, MeleeArc, Mode, Origin, Projectile as ProjectileDef, Riposte, Shape,
     StackRule, Status, StatusTarget, Trigger, Verb,
 };
 
@@ -2637,6 +2637,19 @@ impl Zone {
         self.areas = keep;
     }
 
+    /// Whether the damage of `area` is for `target` (`Hurts`): the sides as a status for
+    /// `Allies` asks them (`apply_status`), turned round. An area whose caster has left the
+    /// zone has no other side.
+    fn area_hurts(&self, area: &Area, target: EntityId) -> bool {
+        match area.def.hurts {
+            Hurts::Everyone => true,
+            Hurts::Foes => match (self.players.get(&area.owner), self.players.get(&target)) {
+                (Some(o), Some(t)) => other_side((o.team(), o.party), (t.team(), t.party)),
+                _ => false,
+            },
+        }
+    }
+
     fn pulse_area(&mut self, world: &dyn CollisionWorld, area: &Area) {
         // Targets: capsules overlapping the shape, nearest first, bounded by max_targets.
         let mut targets: Vec<(f32, EntityId)> = Vec::new();
@@ -2670,7 +2683,8 @@ impl Zone {
             targets.truncate(area.def.max_targets as usize);
         }
         for (norm, id) in targets {
-            if let Some(packet) = area.def.damage {
+            let hurt = area.def.damage.filter(|_| self.area_hurts(area, id));
+            if let Some(packet) = hurt {
                 let falloff = match area.def.falloff {
                     Falloff::None => 1.0,
                     Falloff::Linear => (1.0 - norm).clamp(0.0, 1.0),
@@ -4115,8 +4129,7 @@ mod peace_tests {
         assert!(!mended([false, false], true), "368's switch on: as on main");
     }
 
-    /// Review RV11: the Briar Patch hurts everyone a little and feeds its own side more; a
-    /// mate at peace in it is fed (its thorn is refused where it lands).
+    /// Review RV11: a mate at peace in the Briar Patch is fed as the rest of the side is.
     #[test]
     fn a_briar_feeds_a_mate_at_peace() {
         let fed = |peace| helped("briar", true, peace, false, 4_000);
