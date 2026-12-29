@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body, with grip points of its own; a movement by hand, in keys; what two reviewers found)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body, with grip points of its own; a movement by hand, in keys; what two reviewers found; every action by name, a weapon's own walk, jog, parry and fall)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1268,6 +1268,41 @@ serves every body, so a large, a slight and a small one are seen together), the 
 of `assets/content/grips.toml` that hold it there, and the `[[play]]` rows of `anims.toml` that
 say who plays which movement. `crates/gm-client/src/pose/`.
 
+- **By name** (2026-12-29; `pose/actions.rs`, `pose/list.rs`, `pose/scroll.rs`). The owner: "first menu
+  list are weapons, submenus are skills for it ... not only skill name, but any action". The left column
+  is that menu: *1. Pick a weapon*, then *2. What the Staff does*: `staff_stand`, `staff_walk`,
+  `staff_jog`, `staff_sprint`, `staff_guard`, `staff_parry`, `staff_air`, its strikes
+  (`greataxe_greataxe`), the skills it can use (`greataxe_kick`), and everything else the game plays
+  (`staff_dash`, `_stagger`, `_down`, `_dead`, `_command`, `_use`, `_sit`; `_reload` of a gun). A name
+  is the file's in `my-moves/` that a weapon's own one has. A few letters find a line of any weapon, the
+  picked one's first (Ctrl+F; Up, Down and Enter).
+  - *Where the list comes from*: the states that a row of `anims.toml` may name
+    (`gm_content::plays::STATES`), a stride for every speed the table has one for, and the skills of
+    `abilities.toml` that go with the weapon or with any (not what empty hands and creatures strike
+    with). A test holds it to the rows of the table and to what the build acts when it counts.
+  - *Whose it is* stands on the line: *everybody's*, *every staff's*, *4 weapons'*, *the Spear's own*,
+    by the game's own choice of row. What he made his own has a gold mark and under it *not saved yet*,
+    *not in the game yet*, or of a skill that others have too *the game cannot play this per weapon
+    yet*.
+  - *Every line can be the weapon's own* on the whole body (*Make it the Staff's own*, then *A guard by
+    hand* and *A movement by hand* below). A walk, a jog, a sprint, a body in the air, a dash and a
+    command pose are one round of what the game draws on the middle body, under **one key that holds for
+    all of it, wherever the cursor stands**: a back is straightened once. *Key here* makes a second. A
+    parry (the 0.55 s of its window and of a miss), a fall, a death have an end and are keys from start
+    to end.
+  - *The other strides are the game's until he asks*: *Give it to walk and sprint too* lays the same
+    keys over those two rounds, at the same share of the stride, each a file of its own; one step of
+    Undo.
+  - *A wand and a book are carried by the body's own pose while it stands*: their stand has no numbers
+    and says where they begin, with the button that goes there.
+  - *The screen*: the list at the left, one large body (*All three* beside the views), its numbers at
+    the right with the picked joint first, the time line below; at the top the name of what is on the
+    bench, Undo, Redo, and *Save staff_jog* with what is not saved beside it. Nothing lies over the body
+    but the points and the name of the one under the pointer: what a point ran into is said at the
+    right. The four tabs, *Hold ‹ ›*, *Weapon ‹ ›* and *For* are gone; *Standing, Running* is left on a
+    guard, a blow and a cast, which are done in both. The side of a pose is scrolled where the window
+    has not the height for it (1920 by 1080), and says so.
+  - *The file* is as before; one that goes round though its name does not say so has `loop = true`.
 - **A program of its own** (2026-12-28): `cargo build --release -p gm-client --features pose
   --bin gm-pose`. It is the client's source with the bench in it; the players' client is built
   without the feature and has none of it, not a byte (asked for `--pose`, it names `gm-pose`).
@@ -1322,10 +1357,10 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   out, *Scythe alone* and *Show Greataxe*. A hold of one weapon has nothing to choose.
 - **A player** is who plays a movement: an ability (its script says whether it is a blow or a
   cast), or a hold's plain blow, cast or guard, which is what every ability without a row of
-  its own goes by. *For* lists them in the game's own names, the weapon's own first, then what
-  any weapon can, then those of other hands and creatures, each with what it plays today; what
-  is written narrows the list. The bench asks the game's own choice (`anim::row_of`), on rows
-  resolved by the code that builds the content (`gm_content::plays`).
+  its own goes by. Who plays a movement of the owner's is picked from a list in the game's own
+  names, the weapon's own first, then what any weapon can, then those of other hands and
+  creatures, each with what it plays today; what is written narrows it. The bench asks the
+  game's own choice (`anim::row_of`), on rows resolved by the code that builds the content (`gm_content::plays`).
 - **A recorded movement is seen** as the game plays it, on the same time line, and has no
   numbers here. **New from this** begins a movement of the owner's own as a copy of what is on
   the screen: a carry or a guard (one moment), a movement of the table (its moments), or a
@@ -1415,7 +1450,7 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   row counts whatever is held; one that goes by its hold's gets a row of its own, and loses it
   when it says nothing more. A recorded movement without both its marks cannot time a path: the
   row then takes the plain cast's (blow's, block's) and keeps the old one's legs.
-- **What the game never shows is said**, in the list *For* opens and once it is picked: an
+- **What the game never shows is said**, in the list at the left and once it is picked: an
   ability is asked for the stance the zone gives a body in every tick of it
   (`gm_core::sim::script_stances`, held to the zone by a test). Where a dash has the body (Bull
   Rush, Dash) or the cast is over before a body is about half on its way to it (Blink, Harden,
@@ -1526,9 +1561,9 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   picture has a part of the window to itself, and nothing of it is behind a panel or a button.
   A fixed view (front, side, three-quarter, top) frames the three bodies with their weapons at
   the widest moment of what they do; it does so anew for another weapon, movement or body, and
-  not while a number is pulled. The view that is on is lit; *Near the hand* is one of the five
+  not while a number is pulled. The view that is on is lit; *The hand* is one of the five
   and is on until another is pressed, which holds the whole again (2026-12-29; it had stayed on
-  behind *Three-quarter* and cut the heads and the feet off).
+  behind *Quarter* and cut the heads and the feet off).
 - **The screen is laid out for 960 dots by 540 and is drawn at the largest whole scale that
   gives it them** (`panel::scale_of`, `panel::begin`; 2026-12-28): two pixels a dot on 1920 by
   1080 and in a window on 2560 by 1440. (Until then the toolkit chose, by the frame's height
@@ -1540,8 +1575,8 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   that lights another one; a press where one of them lies out of sight is not its own.
 - **A guard by hand** (2026-12-29; `pose/posing.rs`, `pose/joints.rs`, `pose/points.rs`). The
   sliders of a guard place the weapon; the back came from a clip that eight weapons share, and
-  nothing here set it. *Make the Staff's own guard* begins one from what is seen (on *Carry*,
-  standing: *own way to stand*): one body, large, with eighteen points. A pale one bends the body
+  nothing here set it. *Make it the Staff's own* begins one from what is
+  seen: one body, large, with eighteen points. A pale one bends the body
   where it is, a blue one is pulled and its limb follows; Shift turns it round, Ctrl goes slower,
   Esc before it is let go puts it back. One drag is one step of Undo. The picked joint has three
   numbers besides, which arrow keys and fields set as any other.
@@ -1585,7 +1620,7 @@ say who plays which movement. `crates/gm-client/src/pose/`.
     everybody's is shown. Not here yet: the walk and the run, toes and fingers, a pose for every
     body of its own.
 - **A movement by hand** (2026-12-29; `gm_model::keyed::Track`, `pose/keying.rs`,
-  `pose/timeline.rs`). On *Movement*, with a blow or a skill picked, *Make the Staff's own ...* begins
+  `pose/timeline.rs`). With a blow or a skill picked, *Make it the Staff's own* begins
   a movement of the whole body in keys: the points of *A guard by hand*, on a time line in seconds.
   - *A key is the whole body at a second*, a diamond (hollow: it changes nothing). A point that is
     dragged changes the key at the cursor, or makes one there and says so; there is no button to
@@ -1664,7 +1699,7 @@ say who plays which movement. `crates/gm-client/src/pose/`.
     is acted by the count's own code in the carry's place, on the rows as they are, so that the
     carry's numbers move it; *Back to the carry* leaves it. A refusal of other weapons alone
     begins *This is not about the Staff*.
-  - *Running* says over the carry's numbers that they are the standing one's too.
+  - A stride says over the carry's numbers that they are the standing one's too.
   - Not done: a recorded movement is still copied with up to 30 moments (the kick has 29).
 - **A field that is written in** has its number picked by the click that enters it: what is typed
   stands in its place, and a second click puts the caret between the digits. It takes digits, a point or a comma and a minus, and says so of
@@ -1682,7 +1717,8 @@ say who plays which movement. `crates/gm-client/src/pose/`.
 | X, held | the bodies as the file has them |
 | Ctrl+S | save |
 | 1, 2, 3; with Shift | another body in that place |
-| W, R | the next weapon of the hold; running or standing |
+| W, R | the next weapon of the hold; running or standing, on a guard, a blow, a cast |
+| Ctrl+F | find a weapon's action by its name |
 | F, S, Q, T, H | from the front, the side, three-quarter, the top; near the hand |
 | C, G | beside a film: the bodies seen as he was filmed; the game's own movement or his |
 | I, O | on a take of his whole body: it starts here, it ends here |
@@ -1705,7 +1741,7 @@ decoder among them), which no gate counts. A frame of a take is read and decoded
 threads of the dev box, and the bench draws as many frames a second with it as without. The browser builds hold none of it. The build's word on
 all 25 weapons takes 2 to 3 s on 8 threads of the dev box, on one hold's under a second; the bench
 goes on meanwhile. Tests: `pose::tests`, `pose::truth`, `pose::pair`,
-`pose::takes_tests`, `pose::posing_tests`.
+`pose::takes_tests`, `pose::posing_tests`, `pose::actions_tests`.
 
 ## 7. The purse: silver and gold
 

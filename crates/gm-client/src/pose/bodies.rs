@@ -8,7 +8,7 @@ use glam::{Mat4, Vec3};
 use gm_core::sim::anim;
 use gm_model::anim::{Animator, HOLD_RATE, Held, Motion, row_of, splice};
 use gm_model::blow::{self, PHASES};
-use gm_model::clips::{Clip, ClipSet, NONE, hold};
+use gm_model::clips::{Clip, ClipSet, NONE, Play, hold};
 use gm_model::grip::{self, Grip, Hull, Rig};
 use gm_model::hand::{HAFT, HandShape, Hands, Solved, shaped_with};
 use gm_model::reach::{PULLS, Places, brought_near, brought_to};
@@ -120,11 +120,25 @@ pub struct Arms {
     pub off: Option<String>,
 }
 
+/// Something the body does that is no blow, cast or guard: a state of the game's
+/// (`gm_core::sim::anim`), and of a stride the speed its row is for, units a second.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Does {
+    pub state: u8,
+    pub speed: u16,
+}
+
+/// The states that have no clip and stand still: held poses, by a rule of the game's.
+const STILL: [u8; 2] = [anim::DASH, anim::COMMAND];
+/// What stands still goes round in this, seconds: it has to have some length.
+const STILL_FOR: f32 = 1.0;
+
 /// What the bodies are shown doing.
 #[derive(Clone, Copy, Debug)]
 pub enum Doing<'a> {
     /// Carrying it, or holding it to guard.
     Holds(u8),
+    Does(Does),
     Strikes(&'a Move),
     /// A movement of the whole body: his, as it was filmed, or a pose that was set by hand.
     Acts(&'a Acts),
@@ -236,8 +250,10 @@ impl Scene<'_> {
     /// stride's at the length of these legs, a guard's drift up and down. Where two of them go on
     /// at once, the round of both. None of what does not go round.
     pub fn round(&self, body: &Body) -> Option<f32> {
-        let Doing::Holds(state) = self.doing else {
-            return None;
+        let state = match self.doing {
+            Doing::Holds(state) => state,
+            Doing::Does(does) => return self.round_of(does, body),
+            _ => return None,
         };
         let motion = self.motion(body);
         let row = |state: u8| {
@@ -271,6 +287,30 @@ impl Scene<'_> {
         }
     }
 
+    /// The row a state of the body plays with what the hands hold.
+    pub fn row(&self, does: Does, body: &Body) -> Option<&Play> {
+        let motion = self.motion(body);
+        if does.state != anim::RUN {
+            return row_of(self.set, does.state, &motion);
+        }
+        let mut rows = self.set.plays(anim::RUN, motion.hold, None, None);
+        rows.find(|r| r.speed == does.speed)
+    }
+
+    /// The same of what the body does beside blows, casts and guards: a stride at the length of
+    /// these legs, a clip that goes round, a pose that stands still. None of what ends.
+    fn round_of(&self, does: Does, body: &Body) -> Option<f32> {
+        let clip = self.row(does, body).and_then(|r| self.set.clip_of(r));
+        match (does.state, clip) {
+            (anim::PARRY, _) => None,
+            (anim::RUN, Some(clip)) => {
+                Some(clip.stride * body.hips() / f32::from(does.speed.max(1)))
+            }
+            (_, Some(clip)) => clip.looped.then(|| clip.seconds()),
+            (state, None) => STILL.contains(&state).then_some(STILL_FOR),
+        }
+    }
+
     /// The body `t` seconds into what it does; `after`: so long after a blow was let go.
     pub fn pose(&self, body: &Body, t: f32, after: f32) -> Drawn {
         self.pose_by(STEP, body, t, after)
@@ -287,8 +327,12 @@ impl Scene<'_> {
             ability: None,
             ..motion
         };
-        let stands = if self.running { anim::RUN } else { anim::IDLE };
-        let speed = if self.running { RUN } else { 0.0 };
+        let speed = match self.doing {
+            Doing::Does(does) => f32::from(does.speed),
+            _ if self.running => RUN,
+            _ => 0.0,
+        };
+        let stands = if speed > 0.0 { anim::RUN } else { anim::IDLE };
         let mut animator = Animator::new(stands);
         let mut pose = Pose::REST;
         let mut run = |state: u8, secs: f32, motion: &Motion<'_>| {
@@ -304,6 +348,13 @@ impl Scene<'_> {
         match self.doing {
             Doing::Holds(anim::GUARD) => run(anim::GUARD, SETTLE as f32 * STEP + t, &quiet),
             Doing::Holds(_) | Doing::Acts(_) => run(stands, t, &quiet),
+            Doing::Does(does) if does.state == anim::RUN => run(stands, t, &quiet),
+            Doing::Does(does) => {
+                // (What goes round is seen as it goes on; what ends is seen from standing.)
+                let on = self.round_of(does, body).is_some();
+                let on = if on { SETTLE as f32 * STEP } else { 0.0 };
+                run(does.state, on + t, &quiet);
+            }
             Doing::Strikes(m) => {
                 let (now, into) = m.state(t);
                 if m.player.kind == Kind::Blow {
@@ -443,7 +494,7 @@ impl Scene<'_> {
         };
         let rig = body.rig();
         let mut pose = match self.doing {
-            Doing::Holds(_) | Doing::Acts(_) => self.pose(body, at, 0.0).pose,
+            Doing::Holds(_) | Doing::Does(_) | Doing::Acts(_) => self.pose(body, at, 0.0).pose,
             Doing::Strikes(m) => {
                 let Some(mut pose) = self.under(body, m, at) else {
                     return 0.0;

@@ -409,14 +409,14 @@ fn a_film_has_room_beside_the_bodies() {
             assert_eq!(state.clipped, Vec::<String>::new());
         }
         let s = f32::from(panel::scale_of(size));
-        let free = panel::free_of(size, s);
+        let free = panel::free_of(size, s, true);
         for film in [(540, 960), (960, 540), (9, 16)] {
             let at = panel::film_of(free, s, Some(film)).expect("a place");
             let bodies = panel::bodies_of(free, s, Some(film));
             let apart = bodies.x + bodies.w <= at.x && at.x + at.w <= free.x + free.w;
             assert!(apart && at.y + at.h <= free.y + free.h, "{size:?} {film:?}");
-            // (Three names of 124 dots.)
-            assert!(bodies.w >= 372.0 * s, "{size:?} {film:?}: {bodies:?}");
+            // (Three names of some 113 dots.)
+            assert!(bodies.w >= 352.0 * s, "{size:?} {film:?}: {bodies:?}");
             let shape = at.w / at.h - film.0 as f32 / film.1 as f32;
             assert!(shape.abs() < 0.01, "{size:?} {film:?}: {at:?}");
         }

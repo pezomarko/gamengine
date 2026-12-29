@@ -1,4 +1,4 @@
-//! The strip under the top bar: whose movement is looked at, which one it plays, whose legs
+//! The strip over the bodies: which movement is played by what is looked at, whose legs
 //! carry it, and what can be done with a movement of one's own. What the choices mean is said
 //! beside them.
 
@@ -11,7 +11,7 @@ use crate::id;
 use crate::ui::{Canvas, Id, Ink, LAYER_PLATES, Rect, Row, Style, Ui};
 
 /// Its height, dots.
-pub const HIGH: f32 = 50.0;
+pub const HIGH: f32 = 72.0;
 
 /// The strip drawn; what was pressed opens a list.
 pub fn frame<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<Asks> {
@@ -32,12 +32,13 @@ pub fn frame<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<
     let new = row.take_right(104.0 * s);
     let who = match (&shown, &loose) {
         (_, Some(_)) => "Nobody plays it: pick who".into(),
-        (Some(m), _) => format!("For: {}", desk.words_of_player(&m.player)),
-        (None, _) if desk.what == What::Guard => format!("For: {}: plain guard", desk.hold),
-        _ => "Look at a blow or a spell".into(),
+        _ => String::new(),
     };
-    if cut_button(ui, id!("pose.who"), row.take(206.0 * s), &who, None) {
-        asks = Some(loose.clone().map_or(Asks::Who, Asks::Give));
+    // (What the weapon does is picked by name at the left; who plays a movement of his, here.)
+    if let Some(key) = &loose
+        && cut_button(ui, id!("pose.who"), row.take(160.0 * s), &who, None)
+    {
+        asks = Some(Asks::Give(key.clone()));
     }
     let plays = match &shown {
         Some(m) if !m.name.is_empty() => format!("Plays: {}", desk.words_of_play(m)),
@@ -51,7 +52,7 @@ pub fn frame<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<
         (_, false) => Some("What the left arm wears plays recorded movements alone"),
         _ => None,
     };
-    if cut_button(ui, id!("pose.plays"), row.take(200.0 * s), &plays, off) {
+    if cut_button(ui, id!("pose.plays"), row.take(178.0 * s), &plays, off) {
         asks = Some(Asks::Plays);
     }
     let legs = row.rest();
@@ -62,7 +63,7 @@ pub fn frame<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<
             "This guard stands on the body's own legs. New from this makes one whose legs can be \
              picked",
         ),
-        _ => Some("The legs are a blow's, a cast's or a guard's: pick one with the first button"),
+        _ => Some("The legs are a blow's, a cast's or a guard's: pick one in the list at the left"),
     };
     let before = Rect::new(legs.x, legs.y, side, side);
     let after = Rect::new(legs.x + legs.w - side, legs.y, side, side);
@@ -103,6 +104,7 @@ fn own<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<Asks> 
     let mut asks = None;
     let movement = desk.movement();
     let witness = desk.told_of_witness();
+    let whole = r;
     let mut r = r;
     if witness.is_none() {
         let used = super::points::make_here(ui, desk, r);
@@ -111,6 +113,8 @@ fn own<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<Asks> 
     if desk.poses() {
         return None;
     }
+    // (What it is, in two lines under all that is pressed.)
+    let under = Rect::new(whole.x, r.y + r.h + 3.0 * s, whole.w, 0.0);
     let mut row = Row::new(r, 6.0 * s);
     if witness.is_some() {
         let at = row.take_right(110.0 * s);
@@ -135,7 +139,7 @@ fn own<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<Asks> 
             desk.give_back();
         }
     }
-    let room = row.rest();
+    let room = under;
     let line = ui.line_of(Style::Small);
     for (i, words) in witness
         .unwrap_or_else(|| told(desk))

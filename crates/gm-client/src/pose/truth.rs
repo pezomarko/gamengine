@@ -721,12 +721,12 @@ fn what_is_seen_is_on_the_time_line() {
 fn a_fixed_view_holds_the_bodies_and_their_weapons() {
     let mut desk = desk();
     let size = (1920.0, 1080.0);
-    let free = panel::free_of(size, 2.0);
+    let free = panel::free_of(size, 2.0, true);
     let picture = panel::picture_of(free, 2.0);
     let mut h = Hands::on(self::desk());
     for id in ["pose.view.front", "pose.view.hand", "pose.body.1.minus"] {
         let r = h.state.find_id(id).expect(id).rect;
-        let beside = r.x + r.w <= picture.x || r.y >= picture.y + picture.h;
+        let beside = r.y + r.h <= picture.y || r.y >= picture.y + picture.h;
         assert!(beside, "{id} {r:?} {picture:?}");
     }
     h.frame();

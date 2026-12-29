@@ -50,9 +50,9 @@ impl View {
         match self {
             View::Front => ("front", "Front", "F"),
             View::Side => ("side", "Side", "S"),
-            View::Quarter => ("quarter", "Three-quarter", "Q"),
+            View::Quarter => ("quarter", "Quarter", "Q"),
             View::Top => ("top", "Top", "T"),
-            View::Hand => ("hand", "Near the hand", "H"),
+            View::Hand => ("hand", "The hand", "H"),
         }
     }
 }
@@ -189,11 +189,7 @@ impl Camera {
         let (w, h) = ((hi.0 - lo.0) * ROOM, (hi.1 - lo.1) * ROOM);
         let aspect = picture.w / picture.h.max(1.0);
         // (One body by itself, to be taken by its joints, is as large as the picture has room for.)
-        let least = if desk.poses() && desk.single() {
-            0.0
-        } else {
-            TALL
-        };
+        let least = if desk.single() { 0.0 } else { TALL };
         self.tall = h.max(w / aspect).max(least);
         // (What is left at the sides goes between them: each stands over its name, or as near
         // to that as the outer two's weapons leave.)
@@ -218,7 +214,9 @@ impl Camera {
         // (A film's cut is short in it: it is looked at more closely.)
         let (stop, places) = match desk.acted() {
             Some(a) => (a.take.long(), FILMED),
-            None if desk.strikes().is_some() || desk.witness.is_some() => (stop, PLACES),
+            None if desk.strikes().is_some() || desk.done().is_some() || desk.witness.is_some() => {
+                (stop, PLACES)
+            }
             None => (stop, 1),
         };
         let turned = Mat4::from_rotation_z(self.turn.to_radians());
@@ -322,8 +320,12 @@ impl Desk {
     /// Of each of the three bodies `t` seconds into what it does: points of it and of what it
     /// holds, in its own space, and how much there is about each.
     fn outlines(&self, t: f32) -> [Vec<(Vec3, f32)>; 3] {
-        if let Some([_, one, _]) = self.posed_drawn(false) {
-            let points = self.outline(self.shown()[1], &one);
+        if self.single() && !self.alone() && self.witness.is_none() {
+            // (The one in the middle, all through what it does.)
+            let body = self.shown()[1];
+            let scenes = [Some(self.scene(false)), self.game_scene()];
+            let drawn = scenes.into_iter().flatten().map(|s| s.pose(body, t, 0.0));
+            let points = drawn.flat_map(|d| self.outline(body, &d)).collect();
             return [Vec::new(), points, Vec::new()];
         }
         if self.alone() {
@@ -335,7 +337,11 @@ impl Desk {
         }
         if let Some(drawn) = self.acted_out_at(false, t) {
             let bodies = self.shown();
-            return std::array::from_fn(|i| self.outline(bodies[i], &drawn[i]));
+            let there = |i: usize| i == 1 || !self.single();
+            return std::array::from_fn(|i| match there(i) {
+                true => self.outline(bodies[i], &drawn[i]),
+                false => Vec::new(),
+            });
         }
         // (The game's own beside a filmed one: the picture stands still when one takes the
         // other's place.)

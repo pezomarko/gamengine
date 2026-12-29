@@ -228,7 +228,8 @@ impl Bench {
             hands: moves::hands(&content),
             build: Build::of(&content, &assets.join(crate::content::DIR)),
         };
-        let desk = Desk::new(begun, FIRST)?;
+        let mut desk = Desk::new(begun, FIRST)?;
+        desk.posing.always = true;
         let film = film::Screen::new(&gpu, config.format);
         Ok(Drawing {
             film,
@@ -575,7 +576,7 @@ impl Bench {
             KeyCode::Digit2 => desk.next_body(1, one),
             KeyCode::Digit3 => desk.next_body(2, one),
             KeyCode::KeyW => desk.next_weapon(one),
-            KeyCode::KeyR => desk.run(!desk.running),
+            KeyCode::KeyR => desk.run_or_say(),
             KeyCode::KeyF => self.camera.take(View::Front),
             KeyCode::KeyS => self.camera.take(View::Side),
             KeyCode::KeyQ => self.camera.take(View::Quarter),
@@ -676,7 +677,7 @@ impl Bench {
         }
         d.desk.tick(dt);
         // The panel first: what it changes is in this very picture.
-        let free = panel::free_of(size, f32::from(scale));
+        let free = panel::free_of(size, f32::from(scale), d.desk.has_strip());
         self.free = panel::bodies_of(free, f32::from(scale), d.desk.film_size());
         d.renderer.hud.begin((d.config.width, d.config.height));
         self.input.time = self.began.elapsed().as_secs_f32();
@@ -686,7 +687,7 @@ impl Bench {
         d.desk
             .look_for_points(&self.camera, self.free, self.input.cursor, size);
         let mut input = std::mem::take(&mut self.input);
-        let writes = self.writes() && self.panel.list.is_none();
+        let writes = self.writes() && self.panel.list.is_none() && !self.panel.finds();
         let Some(d) = &mut self.drawing else { return };
         if writes {
             Panel::letters(&mut input.text, &mut d.desk);
@@ -712,6 +713,7 @@ impl Bench {
             released: std::mem::take(&mut self.late),
             ..Default::default()
         };
+        let free = panel::free_of(size, f32::from(scale), d.desk.has_strip());
         // (A take may have been opened or closed by this very frame. The game's own movement is
         // laid with it, before anything is drawn or framed.)
         let seen = d.desk.film();

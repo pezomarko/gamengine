@@ -236,6 +236,7 @@ fn track<C: Canvas>(
     let all = desk.own_keys().len();
     let words = match desk.stop_here() {
         _ if desk.playing => String::new(),
+        _ if desk.posed().is_some_and(|p| desk.holds_for_all(p)) => "Key 1: all".into(),
         Some(i) => format!("Key {} of {all}", i + 1),
         None => "Between keys".into(),
     };
@@ -428,6 +429,7 @@ fn told<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) {
     let does = match desk.action().as_deref() {
         Some("guard") => "still guards as everybody does",
         Some("stand") => "still stands as everybody does",
+        Some(_) if desk.done().is_some() => "still does it as everybody does",
         _ => "still plays its own movement",
     };
     let weapon = words_of(&desk.weapon);
@@ -474,7 +476,16 @@ fn how_it_goes(desk: &Desk) -> String {
     if desk.posed().is_some_and(Posed::goes_round) {
         let secs = format!("{long:.1}");
         let secs = secs.strip_suffix(".0").unwrap_or(&secs);
+        let steps = if desk.strides() {
+            "Two steps"
+        } else {
+            "It goes"
+        };
         return match desk.own_keys().len() {
+            1 if desk.done().is_some() => format!(
+                "{steps}, over again every {long:.2} s. One key: what you drag is so all the way \
+                 through. To change one moment of it alone, put the cursor there and press Key here."
+            ),
             1 => format!(
                 "One held pose that breathes and goes round every {secs} seconds: one key, drawn at \
                  its start and at its end. Put the cursor between them and drag a point: it goes to \
@@ -490,6 +501,10 @@ fn how_it_goes(desk: &Desk) -> String {
         true => format!(
             "It does not go round: played again and again it rests on its last moment for {PAUSE} s \
              before each start."
+        ),
+        false if desk.done().is_some() => format!(
+            "It takes {long:.2} s in the game, from standing: a key at its start and one at its end. \
+             Put the cursor between them and drag a point: that makes another."
         ),
         false => desk.words_of_times(),
     }

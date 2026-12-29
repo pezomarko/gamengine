@@ -481,7 +481,6 @@ fn the_screen_of_a_movement() {
     h.click("pose.own.make");
     assert!(h.desk.moves_by_hand(), "{}", h.desk.said.0);
     let ids = [
-        "pose.who",
         "pose.own.game",
         "pose.own.stand",
         "pose.own.give",
@@ -498,6 +497,7 @@ fn the_screen_of_a_movement() {
         "pose.save",
     ];
     for id in ids {
+        h.bring(id);
         let seen = h.state.find_id(id).unwrap_or_else(|| panic!("{id}"));
         let r = seen.rect;
         assert!(

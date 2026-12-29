@@ -10,6 +10,9 @@
 mod acted;
 #[cfg(test)]
 mod acted_tests;
+mod actions;
+#[cfg(test)]
+mod actions_tests;
 mod angles;
 mod answer;
 mod beside;
@@ -26,6 +29,7 @@ mod keying;
 #[cfg(test)]
 mod keying_tests;
 mod keys;
+mod list;
 mod moves;
 mod own;
 mod pair;
@@ -36,6 +40,7 @@ mod posed;
 mod posing;
 #[cfg(test)]
 mod posing_tests;
+mod scroll;
 mod skills;
 #[cfg(test)]
 mod skills_tests;

@@ -230,6 +230,8 @@ fn a_save_is_answered_at_its_button() {
     let near = (h.state.seen.iter())
         .find(|s| s.text.starts_with("Saved here"))
         .map(|s| s.rect);
+    // (Beside the undo, which stands beside it.)
+    let button = h.state.find_id("pose.undo").expect("the button");
     if let Some(at) = near {
         assert!((button.rect.x - at.x - at.w).abs() < 30.0);
     }
@@ -385,7 +387,13 @@ fn running_says_whose_its_numbers_are() {
     let mut h = Hands::on(desk());
     h.desk.set_what(What::Carry);
     h.frame();
-    assert!(!h.state.shows("Standing and Running are ONE setting"));
-    h.click("pose.legs.runs");
-    assert!(h.state.shows("Standing and Running are ONE setting"));
+    // A stand and a stride have pages of their own, and no switch.
+    assert!(h.state.find_id("pose.legs.runs").is_none());
+    let sprint = h.desk.quickest();
+    for what in [What::Carry, What::Does(sprint)] {
+        h.desk.set_what(what);
+        h.frame();
+        assert!(h.state.shows("Or only how the arms carry it"), "{what:?}");
+        assert!(h.state.shows("ONE setting"), "{what:?}");
+    }
 }

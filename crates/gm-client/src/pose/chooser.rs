@@ -13,8 +13,6 @@ use crate::ui::{Canvas, Field, Ink, Key, LAYER_INK, Rect, Style, Ui, UiInput};
 /// What is picked.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Asks {
-    /// Whom to look at.
-    Who,
     /// Who plays this movement from here on.
     Give(String),
     Plays,
@@ -99,7 +97,6 @@ impl Chooser {
 
     fn title(&self, desk: &Desk) -> String {
         match &self.asks {
-            Asks::Who => "Whose movement to look at".into(),
             Asks::Give(key) => format!("Who plays {}?", desk.name_of(key)),
             Asks::Plays => "Which movement it plays".into(),
             Asks::Legs => "Whose hips and legs".into(),
@@ -120,7 +117,6 @@ impl Chooser {
             lines.into_iter().map(line).collect()
         }
         match self.asks {
-            Asks::Who => all(desk.who(&self.text), Picked::Who),
             Asks::Give(_) => {
                 let mut lines = desk.who(&self.text);
                 lines.retain(|l| !matches!(l.pick.who, super::plays::Who::Nobody(_)));

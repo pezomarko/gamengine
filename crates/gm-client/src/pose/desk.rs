@@ -13,9 +13,10 @@ use gm_model::clips::{ClipSet, NONE, Play, hold};
 use gm_model::grip::{Grip, OffMesh};
 
 use super::acted::Acted;
+use super::actions::{Weapon, arms_of};
 use super::angles;
 use super::answer::{Answer, Kinds};
-use super::bodies::{Arms, Body, CM, Doing, Marks, Scene};
+use super::bodies::{Arms, Body, CM, Does, Doing, Marks, Scene};
 use super::filmed::Showing;
 use super::joints::Joint;
 use super::moves::{Ability, Asked, Hands, Move};
@@ -33,6 +34,8 @@ pub enum What {
     Fist,
     Carry,
     Guard,
+    /// Something else the body does: a walk, a parry, a fall.
+    Does(Does),
     /// What one of the weapon's players plays (a blow, a cast, a guard), by its place among
     /// them.
     Blow(usize),
@@ -421,6 +424,8 @@ pub struct Desk {
     saves: Option<(String, bool, String)>,
     /// What was found wrong with a weapon's grip on its mesh, and for which grip.
     pub(super) off: RefCell<BTreeMap<String, (Grip, OffHands)>>,
+    /// Everything every weapon does, until the tables change; empty: to be read anew.
+    pub(super) actions: RefCell<Vec<Weapon>>,
     /// The rows that nothing can be played by, and why.
     pub(super) wrong: Vec<String>,
     /// What the bench last said, and whether it is bad news.
@@ -573,6 +578,7 @@ impl Desk {
             build,
             saves: None,
             off: RefCell::default(),
+            actions: RefCell::default(),
             wrong,
             said: (String::new(), false),
             takes: Takes::default(),
@@ -647,14 +653,7 @@ impl Desk {
         self.take_weapon(&first.unwrap_or_default());
     }
 
-    /// The next of the holds, or of the hold's weapons, `by` places on.
-    pub fn next_hold(&mut self, by: i32) {
-        let holds = self.holds();
-        if let Some(hold) = around(&holds, &self.hold, by) {
-            self.take_hold(&hold);
-        }
-    }
-
+    /// The next of the hold's weapons, `by` places on.
     pub fn next_weapon(&mut self, by: i32) {
         if let Some(weapon) = around(&self.weapons(), &self.weapon, by) {
             self.take_weapon(&weapon);
@@ -666,16 +665,7 @@ impl Desk {
         self.weapon = weapon.to_string();
         // (Another weapon's numbers: a step of their own.)
         self.last = None;
-        // (What the left arm wears is carried beside a weapon of its own.)
-        let beside = match self.hold.as_str() {
-            "shield" => Some("sword"),
-            "focus" => Some("wand"),
-            _ => None,
-        };
-        self.arms = Arms {
-            right: beside.unwrap_or(weapon).to_string(),
-            off: beside.map(|_| weapon.to_string()),
-        };
+        self.arms = arms_of(&self.hold, weapon);
         let was = self.strikes().map(|m| (m.player.clone(), m.name.clone()));
         self.guest = None;
         self.list();
@@ -702,17 +692,25 @@ impl Desk {
 
     /// How the set is asked for what the weapon's players play.
     pub(super) fn asked<'a>(&'a self, names: &'a [String]) -> Asked<'a> {
+        self.asked_with(names, &self.hold, &self.weapon, &self.arms)
+    }
+
+    /// The same of another weapon than the one on the screen.
+    pub(super) fn asked_with<'a>(
+        &'a self,
+        names: &'a [String],
+        hold: &'a str,
+        weapon: &'a str,
+        arms: &Arms,
+    ) -> Asked<'a> {
         let of = |key: &str| self.set.hold_of(key);
         Asked {
             set: &self.set,
             names,
             abilities: &self.abilities,
-            weapon: &self.weapon,
-            hold: &self.hold,
-            hands: (
-                of(&self.arms.right),
-                self.arms.off.as_deref().map_or(hold::EMPTY, of),
-            ),
+            weapon,
+            hold,
+            hands: (of(&arms.right), arms.off.as_deref().map_or(hold::EMPTY, of)),
         }
     }
 
@@ -746,6 +744,9 @@ impl Desk {
             What::Blow(i) if i >= self.moves.len() => What::Carry,
             // (One of the weapon's own is before every other.)
             What::Guard if self.has_guard() => What::Guard,
+            // (Some holds are carried by the body's own pose where it stands: a wand, a book.
+            // Their carry is seen on the move.)
+            What::Carry if !self.carries_standing() => What::Does(self.quickest()),
             // (A guard that plays a movement: the numbers of the hold's own are not played.)
             What::Guard => {
                 let led = |m: &Move| m.player == self.plain(Kind::Guard) && m.path.is_some();
@@ -756,21 +757,30 @@ impl Desk {
             }
             what => what,
         };
+        self.put_what(what);
+    }
+
+    /// Whether what is held has a stance of its own while the body stands.
+    pub(super) fn carries_standing(&self) -> bool {
+        self.stance_row(false).is_none_or(|s| {
+            let idle = |names: &Vec<String>| names.iter().any(|n| n == "idle");
+            s.states.as_ref().is_none_or(idle)
+        })
+    }
+
+    /// The same, and just this.
+    pub(super) fn put_what(&mut self, what: What) {
         if self.what != what {
             self.posing.leaves();
         }
         (self.witness, self.seeks) = (None, None);
         self.what = what;
         (self.playing, self.after, self.t, self.key) = (false, 0.0, 0.0, 0);
-        // (Some holds are carried by the body's own pose where it stands: a wand, a book.
-        // Their carry is seen on the move.)
-        let row = self.stance_row(false);
-        let stands = row.is_none_or(|s| {
-            let idle = |names: &Vec<String>| names.iter().any(|n| n == "idle");
-            s.states.as_ref().is_none_or(idle)
-        });
-        let must = !stands && matches!(what, What::Fist | What::Carry);
-        if must && !self.running {
+        let must = what == What::Fist && !self.carries_standing();
+        if matches!(what, What::Carry | What::Does(_)) {
+            // (A stand stands, and a stride has a page of its own.)
+            (self.running, self.moved) = (false, false);
+        } else if must && !self.running {
             (self.running, self.moved) = (true, true);
         } else if !must && std::mem::take(&mut self.moved) {
             self.running = false;
@@ -847,8 +857,10 @@ impl Desk {
             What::Blow(_) if self.sets_speed() => self.speed_params(),
             _ if self.poses() => self.pose_params(),
             // (What has no guard of its hold is guarded with by the game's rule.)
-            What::Guard if self.stance_row(true).is_none() => &[],
-            What::Carry | What::Guard => &Param::STANCE,
+            What::Carry | What::Guard | What::Does(_) => match self.stance_here() {
+                Some(_) => &Param::STANCE,
+                None => &[],
+            },
             // (A recorded movement has no numbers here.)
             What::Blow(_) if self.keys().is_empty() => &[],
             What::Blow(_) => &Param::KEY,
@@ -865,6 +877,7 @@ impl Desk {
                 _ if own.is_some() => own.map_or(Doing::Holds(anim::GUARD), Doing::Acts),
                 (_, Some(m)) => Doing::Strikes(m),
                 (What::Guard, _) => Doing::Holds(anim::GUARD),
+                (What::Does(does), _) => Doing::Does(does),
                 _ => Doing::Holds(anim::IDLE),
             },
             running: self.running,
@@ -881,6 +894,13 @@ impl Desk {
             .map(|i| &self.bodies[i])
     }
 
+    /// Who plays what, or what a take is, stands over the bodies: of a movement of the tables, of a
+    /// guard, and of what is not the bench's own page. A pose of the whole body has it in the list.
+    pub fn has_strip(&self) -> bool {
+        let of_the_tables = matches!(self.what, What::Blow(_) | What::Guard) && !self.poses();
+        self.alone() || self.witness.is_some() || of_the_tables
+    }
+
     /// One body is on the bench, in the middle: it plays a take of his whole body.
     pub fn alone(&self) -> bool {
         self.acted.is_some()
@@ -894,6 +914,15 @@ impl Desk {
         let n = self.bodies.len() as i32;
         self.three[place] = (self.three[place] as i32 + by).rem_euclid(n) as usize;
         self.stale();
+    }
+
+    /// The key for it: what stands and what strides have pages of their own.
+    pub fn run_or_say(&mut self) {
+        if matches!(self.what, What::Carry | What::Does(_)) {
+            let words = "Running is by name in the list at the left: walk, jog, sprint";
+            return self.say(words, false);
+        }
+        self.run(!self.running);
     }
 
     pub fn run(&mut self, running: bool) {
@@ -965,8 +994,16 @@ impl Desk {
     fn held(&self) -> f32 {
         let own = || self.round();
         let everybodys = || self.round_of(self.shown()[1]);
+        let once = || Some(self.once(self.done()?, self.shown()[1]));
         let held = self.acts_out_for().or_else(own).or_else(everybodys);
+        let held = held.or_else(once);
         held.unwrap_or(HELD)
+    }
+
+    /// What is on the screen has an end: a parry, a fall.
+    fn ends(&self) -> bool {
+        let witness = self.witness.is_some();
+        !witness && self.done().is_some() && self.round_of(self.shown()[1]).is_none()
     }
 
     /// How long everybody's carry or guard takes to go round on a body.
@@ -1188,7 +1225,8 @@ impl Desk {
         let (_, stop) = self.long();
         let on = self.t + self.after + dt * self.speed;
         (self.t, self.after) = (on.min(stop), (on - stop).max(0.0));
-        let round = self.poses() || self.strikes().is_none() && self.witness.is_none();
+        let round =
+            self.poses() || self.strikes().is_none() && self.witness.is_none() && !self.ends();
         if round && self.looped {
             // (What is over the round is of the next one: no frame is dropped at the seam.)
             self.t = if stop > 0.0 { on.rem_euclid(stop) } else { 0.0 };
@@ -1196,7 +1234,7 @@ impl Desk {
             self.after = 0.0;
             return;
         }
-        let rest = if self.strikes().is_some() && !self.poses() {
+        let rest = if (self.strikes().is_some() || self.ends()) && !self.poses() {
             AFTER
         } else {
             0.0
@@ -1217,8 +1255,7 @@ impl Desk {
         self.hold_row()?;
         Some(match self.what {
             What::Fist => return None,
-            What::Carry => Nums::of_stance(self.stance_row(false)?),
-            What::Guard => Nums::of_stance(self.stance_row(true)?),
+            What::Carry | What::Guard | What::Does(_) => Nums::of_stance(self.stance_here()?),
             What::Blow(_) => match self.on_key() {
                 Some(key) => Nums::of_key(self.keys().get(key)?),
                 None => Nums::of_key(&self.row_here()?),
@@ -1231,8 +1268,9 @@ impl Desk {
         let saved = &self.table.saved;
         let stance = match self.what {
             What::Fist => None,
-            What::Carry => self.stance_saved(false),
-            What::Guard => self.stance_saved(true),
+            What::Carry | What::Guard | What::Does(_) => {
+                self.stood().and_then(|guard| self.stance_saved(guard))
+            }
             What::Blow(_) => {
                 let row = self.strikes().and_then(|m| saved.blows.get(&m.name));
                 return row.map_or(Vec::new(), |b| b.keys.iter().map(Nums::of_key).collect());
@@ -1291,7 +1329,8 @@ impl Desk {
             }
             return;
         }
-        if let Some(s) = self.stance_mut(what == What::Guard) {
+        let guard = self.stood() == Some(true);
+        if let Some(s) = self.stance_mut(guard) {
             (s.at, s.to, s.edge, s.turn) = (n.at, n.to, n.edge, n.turn);
         }
     }
@@ -1682,6 +1721,7 @@ impl Desk {
             &self.abilities,
         );
         self.build.stale();
+        self.actions.borrow_mut().clear();
         self.lay_poses();
         if retimed {
             self.list();
@@ -1828,7 +1868,8 @@ impl Desk {
         let unit = |v: Vec3| angles::kept(v.normalize_or(Vec3::X));
         Some(KeyRow {
             t,
-            at: angles::kept(led.stance.at),
+            // (Between two moments the way can bulge out over what the table allows a moment.)
+            at: angles::kept(led.stance.at.clamp_length_max(1.299)),
             to: unit(led.stance.to),
             edge: edged.then(|| unit(led.stance.edge)),
             turn: tidy(led.stance.turn),
@@ -1856,8 +1897,8 @@ impl Desk {
         }
         if !(APART..=PHASES - APART).contains(&moment) {
             return Err(format!(
-                "Here it is in the {}'s carry, where every movement begins and ends: set that \
-                 under Carry, or move the cursor in from the end",
+                "Here it is in the {}'s carry, where every movement begins and ends: set that on \
+                 its stand in the list, or move the cursor in from the end",
                 super::panel::words_of(&self.weapon)
             ));
         }

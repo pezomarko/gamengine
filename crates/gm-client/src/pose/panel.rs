@@ -1,5 +1,6 @@
-//! The bench's own screen, drawn with the client's toolkit: what is set at the top, its
-//! numbers at the right, the time line at the bottom, the bodies in what is left. Everything
+//! The bench's own screen, drawn with the client's toolkit: what is on it, its undo and its save at
+//! the top, every weapon and what it does by name at the left, its numbers at the right, the time
+//! line at the bottom, the body in what is left. Everything
 //! a key does has a button too, and says its key.
 
 use winit::keyboard::KeyCode;
@@ -7,8 +8,10 @@ use winit::keyboard::KeyCode;
 use super::bodies::{GRAZE, PLACES};
 use super::chooser::{Asks, Chooser};
 use super::desk::{Desk, Param, What};
+use super::list::List;
 use super::plays::Kind;
 use super::points;
+use super::scroll::Scroll;
 use super::speed;
 use super::stage;
 use super::strip;
@@ -25,6 +28,7 @@ use crate::ui::{
 const TOP: f32 = 34.0;
 const BOTTOM: f32 = 128.0;
 const RIGHT: f32 = 232.0;
+const LEFT: f32 = super::list::WIDE;
 /// A movement's ten numbers leave room for more words under them in so many dots.
 const ROOMY: f32 = 400.0;
 
@@ -34,9 +38,8 @@ pub const BAR: [f32; 4] = {
     [r, g, b, 1.0]
 };
 
-/// The room the camera's buttons take at the left of the bodies, and the bodies' names under
-/// them.
-const VIEWS: f32 = 120.0;
+/// The room the camera's buttons take over the bodies, and the bodies' names under them.
+const VIEWS: f32 = 26.0;
 const NAMES: f32 = 32.0;
 
 /// Beside a film: over it its buttons, under it its words, at its sides wood; the least width
@@ -45,7 +48,7 @@ const FILM_TOP: f32 = 50.0;
 const FILM_LOW: f32 = 30.0;
 const FILM_SIDE: f32 = 6.0;
 const FILM_LEAST: f32 = 160.0;
-const BODIES: f32 = 384.0;
+const BODIES: f32 = 352.0;
 
 /// The colour of the bodies' lanes under the time line: a guide to where, and red only where
 /// the build refuses the weapon.
@@ -70,6 +73,9 @@ pub struct Panel {
     /// What of a whole-body take's time line is in the hand, and of an own movement's.
     held: stage::Held,
     key: timeline::Held,
+    /// The weapons and what they do; and a pose's own side, where the window is low.
+    pub names: List,
+    pub(super) side: Scroll,
 }
 
 /// Numbers that are higher than their place: scrolled by the wheel over them, by the bar at
@@ -140,10 +146,11 @@ fn choose<C: Canvas>(ui: &mut Ui<'_, C>, id: &Id, r: Rect, name: &str) -> i32 {
     let side = r.h;
     let before = Rect::new(r.x, r.y, side, side);
     let after = Rect::new(r.x + r.w - side, r.y, side, side);
-    let (style, w) = (Style::Head, ui.measure(Style::Head, name));
+    let name = fitting_in(ui, Style::Head, name, r.w - 2.0 * side - 4.0 * ui.scale);
+    let (style, w) = (Style::Head, ui.measure(Style::Head, &name));
     let y = r.y + (r.h - ui.line_of(style)) * 0.5 + 3.0 * ui.scale;
     let x = r.x + ((r.w - w) * 0.5).max(side);
-    ui.text(style, Ink::Bone, x.round(), y.round(), name);
+    ui.text(style, Ink::Bone, x.round(), y.round(), &name);
     let back = ui.button(Id::of(id, "minus"), before, "‹");
     let on = ui.button(Id::of(id, "plus"), after, "›");
     i32::from(on) - i32::from(back)
@@ -163,6 +170,11 @@ pub fn keyed<C: Canvas>(
 }
 
 impl Panel {
+    /// Letters are for what is looked for by name, and not for a number.
+    pub fn finds(&self) -> bool {
+        self.names.finds
+    }
+
     /// The letters a frame brings a field that is written in: those of a number go on to it,
     /// and whoever wrote another is told.
     pub fn letters(text: &mut String, desk: &mut Desk) {
@@ -187,7 +199,7 @@ impl Panel {
         input: &mut UiInput,
     ) -> bool {
         if self.list.is_none() {
-            return false;
+            return self.names.listens(code, shift, ctrl, text, input);
         }
         if ctrl && matches!(code, KeyCode::KeyS | KeyCode::KeyZ | KeyCode::KeyY) {
             // (A name that is being written is taken first, then it is saved.)
@@ -243,7 +255,7 @@ impl Panel {
         }
         // (What is written into a field is one step, as a pull at a slider is.)
         desk.pulled = input.down || self.field.is_some();
-        let free = free_of((w, h), s);
+        let free = free_of((w, h), s, desk.has_strip());
         // (Beside the picture there is wood: nothing of it is behind a button.)
         let picture = picture_of(free, s);
         let column = column_of(free, s, desk.film_size());
@@ -251,18 +263,22 @@ impl Panel {
         if let Some(c) = column {
             (ui.canvas).rect(c.x, c.y, c.w, c.h, BAR);
         }
-        let high = free.h - picture.h;
-        (ui.canvas).rect(free.x, free.y, free.w - picture.w, free.h, BAR);
-        (ui.canvas).rect(picture.x, picture.y + picture.h, picture.w, high, BAR);
-        let films = self.top(ui, desk, Rect::new(0.0, 0.0, w, TOP * s));
-        let under = Rect::new(0.0, TOP * s, free.w, strip::HIGH * s);
+        let under = picture.y + picture.h;
+        (ui.canvas).rect(free.x, free.y, free.w, picture.y - free.y, BAR);
+        (ui.canvas).rect(free.x, under, free.w, free.y + free.h - under, BAR);
+        self.top(ui, desk, Rect::new(0.0, 0.0, w, TOP * s));
+        let column = Rect::new(0.0, TOP * s, LEFT * s, h - (TOP + BOTTOM) * s);
+        let films = self.names_and_takes(ui, input, desk, column);
+        // (What was pressed there may have put something else on the bench: the strip is of that.)
+        let under = Rect::new(free.x, TOP * s, free.w, strip::HIGH * s);
         let alone = desk.alone();
+        let there = free.y > under.y + s;
         let asks = match alone {
+            _ if !there || !desk.has_strip() => None,
             true => {
                 stage::strip(ui, desk, under);
                 None
             }
-            false if desk.poses() => points::strip(ui, desk, under),
             false => strip::frame(ui, desk, under),
         };
         if let Some(list) = strip::opened(asks.or(films), desk) {
@@ -294,7 +310,7 @@ impl Panel {
         }
         // (Under an open list there is nothing to press.)
         if self.list.is_none() {
-            views(ui, camera, desk, free);
+            views(ui, camera, desk, picture);
             names(ui, desk, bodies_of(free, s, desk.film_size()));
             if let Some(column) = column_of(free, s, desk.film_size()) {
                 film(ui, desk, column);
@@ -306,34 +322,27 @@ impl Panel {
         if let Some(turn) = desk.turns_as_filmed() {
             camera.as_filmed(turn);
         }
-        if saved && !alone {
-            let r = Rect::new(
-                free.x + free.w * 0.5 - 90.0 * s,
-                free.y + 8.0 * s,
-                180.0 * s,
-                20.0 * s,
-            );
+        // (What is seen in the place of what is set, over the body's name: nothing lies over the body.)
+        let instead = match (saved && !alone, desk.is_against()) {
+            (true, _) => Some("As it was saved".to_string()),
+            (_, true) if alone => Some("The game's own".into()),
+            (_, true) => Some(format!("The game's own: {}", desk.film_is_of())),
+            _ => None,
+        };
+        if let Some(words) = instead.filter(|_| self.list.is_none()) {
+            let r = bodies_of(free, s, desk.film_size());
+            let words = fitting_in(ui, Style::Head, &words, r.w - 24.0 * s);
+            let w = ui.measure(Style::Head, &words) + 24.0 * s;
+            let at = Rect::new(r.x + (r.w - w) * 0.5, r.y + r.h - 1.0 * s, w, 9.0 * s);
             ui.canvas.layer(LAYER_PLATES);
-            ui.canvas.rect(r.x, r.y, r.w, r.h, BUTTON);
+            ui.canvas.rect(at.x, at.y - 11.0 * s, at.w, 20.0 * s, BAR);
             ui.text(
                 Style::Head,
                 Ink::Gold,
-                r.x + 12.0 * s,
-                r.y + 3.0 * s,
-                "As it was saved",
+                at.x + 12.0 * s,
+                at.y - 8.0 * s,
+                &words,
             );
-        } else if desk.is_against() {
-            let words = match alone {
-                true => "The game's own".into(),
-                false => format!("The game's own: {}", desk.film_is_of()),
-            };
-            let r = bodies_of(free, s, desk.film_size());
-            let w = ui.measure(Style::Head, &words) + 24.0 * s;
-            let at = Rect::new(r.x + (r.w - w) * 0.5, r.y + 8.0 * s, w, 20.0 * s);
-            ui.canvas.layer(LAYER_PLATES);
-            ui.canvas.rect(at.x, at.y, at.w, at.h, BUTTON);
-            let ink = (at.x + 12.0 * s, at.y + 3.0 * s);
-            ui.text(Style::Head, Ink::Gold, ink.0, ink.1, &words);
         }
         if std::mem::take(&mut self.leaves) {
             self.leave(desk);
@@ -341,71 +350,74 @@ impl Panel {
         }
     }
 
-    /// The weapon, and what of it is set.
-    fn top<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<Asks> {
+    /// The left column: the weapons and what they do, and under them what he filmed.
+    fn names_and_takes<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        input: &UiInput,
+        desk: &mut Desk,
+        r: Rect,
+    ) -> Option<Asks> {
+        let s = ui.scale;
+        // (Only where there are takes: without any the screen is what it was.)
+        let films = desk.takes.any;
+        let low = if films {
+            ui.button_height() + 8.0 * s
+        } else {
+            0.0
+        };
+        // (Under an open list there is nothing to press.)
+        let quiet = UiInput {
+            cursor: input.cursor,
+            ..UiInput::default()
+        };
+        let input = if self.list.is_some() { &quiet } else { input };
+        let names = Rect::new(r.x, r.y, r.w, r.h - low);
+        self.names.frame(ui, input, desk, names);
+        if !films {
+            return None;
+        }
+        ui.canvas.layer(LAYER_PLATES);
+        ui.canvas.rect(r.x, r.y + r.h - low, r.w, low, BAR);
+        let at = Rect::new(
+            r.x + 8.0 * s,
+            r.y + r.h - low + 4.0 * s,
+            r.w - 16.0 * s,
+            ui.button_height(),
+        );
+        if !ui.button(id!("pose.takes"), at, "Filmed takes") {
+            return None;
+        }
+        desk.read_takes();
+        Some(Asks::Take)
+    }
+
+    /// The weapon and what of it is on the bench, by its name; and at the right undo, save, and what
+    /// is not saved yet.
+    fn top<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
         let s = ui.scale;
         ui.canvas.layer(LAYER_PLATES);
         ui.canvas.rect(r.x, r.y, r.w, r.h, BAR);
         let h = ui.button_height();
         let y = r.y + (r.h - h) * 0.5;
         let mut row = Row::new(Rect::new(8.0 * s, y, r.w - 16.0 * s, h), 8.0 * s);
-        let hold = format!("Hold: {}", desk.hold);
-        match choose(ui, &id!("pose.hold"), row.take(132.0 * s), &hold) {
-            0 => {}
-            by => desk.next_hold(by),
-        }
-        let weapon = words_of(&desk.weapon);
-        match choose(ui, &id!("pose.weapon"), row.take(140.0 * s), &weapon) {
-            0 => {}
-            by => desk.next_weapon(by),
-        }
-        if desk.alone() {
-            let at = row.take_right(100.0 * s);
-            let films = ui.button(id!("pose.takes"), at, "Filmed takes");
-            if films {
-                desk.read_takes();
-            }
-            return films.then_some(Asks::Take);
-        }
-        let moving = row.take_right(130.0 * s);
-        let mut running = usize::from(desk.running);
-        let ways = [("stands", "Standing"), ("runs", "Running")];
-        if ui.segmented(&id!("pose.legs"), moving, &ways, &mut running) {
-            desk.run(running == 1);
-        }
-        // (Only where there are takes: without any the screen is what it was.)
-        let films = desk.takes.any && {
-            let at = row.take_right(100.0 * s);
-            ui.button(id!("pose.takes"), at, "Filmed takes")
+        // (Which way the column at the left goes: to the weapons, or back to what this one does.)
+        let words = match self.names.weapons {
+            true => format!("What the {} does ›", words_of(&desk.weapon)),
+            false => "‹ All weapons".to_string(),
         };
-        if films {
-            desk.read_takes();
+        let at = row.take((LEFT - 16.0) * s);
+        let words = fitting_in(ui, Style::Text, &words, at.w - 12.0 * s);
+        if ui.button(id!("pose.weapons"), at, &words) {
+            self.names.open_weapons();
         }
-        let mut whats = vec![
-            (
-                What::Fist,
-                "fist".to_string(),
-                "Grip in the fist".to_string(),
-            ),
-            (What::Carry, "carry".into(), "Carry".into()),
-        ];
-        whats.push((What::Guard, "guard".into(), "Guard".into()));
-        let place = match desk.what {
-            What::Blow(i) => i,
-            _ => 0,
-        };
-        whats.push((What::Blow(place), "movement".into(), "Movement".into()));
-        let named: Vec<(&str, &str)> = (whats.iter())
-            .map(|(_, key, words)| (key.as_str(), words.as_str()))
-            .collect();
-        let mut picked = whats.iter().position(|w| w.0 == desk.what).unwrap_or(0);
+        if !desk.alone() {
+            files(ui, desk, &mut row);
+        }
         let room = row.rest();
-        let wide = (named.len() as f32 * 96.0 * s).min(room.w);
-        let at = Rect::new(room.x, room.y, wide, room.h);
-        if ui.segmented(&id!("pose.what"), at, &named, &mut picked) {
-            desk.set_what(whats[picked].0);
-        }
-        films.then_some(Asks::Take)
+        let name = fitting_in(ui, Style::Head, &desk.name_here(), room.w);
+        let y = room.y + (room.h - ui.line_of(Style::Head)) * 0.5 + 2.0 * s;
+        ui.text(Style::Head, Ink::Gold, room.x, y.round(), &name);
     }
 
     /// The numbers of what is picked, each as a slider, two small steps and a field. What is
@@ -427,8 +439,7 @@ impl Panel {
         let title = match desk.what {
             _ if speed => speed::whole(desk),
             What::Fist => "Grip in the fist".to_string(),
-            What::Carry => "Carry".into(),
-            What::Guard => "Guard".into(),
+            What::Carry | What::Guard | What::Does(_) => desk.name_here(),
             What::Blow(_) => title_of(desk),
         };
         let mut inner = ui.panel(r, "");
@@ -455,8 +466,26 @@ impl Panel {
         }
         // The whole body by hand, before what the numbers can.
         points::make(ui, desk, &mut inner);
+        if desk.params().is_empty() && desk.what == What::Carry {
+            return carried_by_the_body(ui, desk, inner);
+        }
         if desk.poses() && !speed {
             return;
+        }
+        // (Under the whole body: that these are of the arms alone, and where else they are.)
+        if desk.stood().is_some() && (desk.shares() || desk.done().is_some()) {
+            let words = match desk.stood() {
+                Some(true) => {
+                    "Or only how it is held, by numbers. Guard and parry have ONE setting:"
+                }
+                _ => {
+                    "Or only how the arms carry it, by numbers. Standing, walking and running have \
+                     ONE setting:"
+                }
+            };
+            let at = Rect::new(inner.x, inner.y, inner.w, 0.0);
+            let used = ui.words(Style::Small, Ink::Gold, at, words);
+            inner.cut_top(used + 3.0 * s);
         }
         // A carry and a guard: whose they are, over their numbers and always in sight. One
         // of a hold is every weapon's of it; a weapon can have its own.
@@ -476,13 +505,11 @@ impl Panel {
             let used = ui.words(Style::Small, Ink::Dim, at, &desk.words_of_whose());
             inner.cut_top(used + 6.0 * s);
         }
-        // (The switch over it looks like a choice of what is set.)
-        if desk.what == What::Carry && desk.running && desk.stance_row(false).is_some() {
-            let words = "Standing and Running are ONE setting: what you change here is the \
-                         standing one's too. The switch at the top only picks what you see.";
+        // (What the build would refuse of another weapon with the same: in sight before the numbers.)
+        if desk.stood().is_some() && !speed {
             let at = Rect::new(inner.x, inner.y, inner.w, 0.0);
-            let used = ui.words(Style::Small, Ink::Gold, at, words);
-            inner.cut_top(used + 6.0 * s);
+            let used = refused_with_it(ui, desk, at);
+            inner.cut_top(used.map_or(0.0, |used| used + 6.0 * s));
         }
         let high = ui.line() + 14.0 * s;
         let beside = if speed { ui.line_of(Style::Small) } else { 0.0 };
@@ -503,6 +530,8 @@ impl Panel {
         }
         let what = match desk.what {
             What::Blow(_) => What::Blow(usize::from(speed)),
+            // (The carry's numbers are the same ones on every one of its pages.)
+            What::Does(_) => What::Carry,
             what => what,
         };
         let scrolled = &mut self.numbers;
@@ -564,7 +593,13 @@ impl Panel {
                 if let Some(own) = named {
                     let words = match own {
                         true => format!("Of the {} alone", words_of(&desk.weapon).to_lowercase()),
-                        false => format!("Of every weapon of the hold: {}", desk.hold),
+                        false => match desk.weapons().len() {
+                            1 => format!(
+                                "Of the {} alone too",
+                                words_of(&desk.weapon).to_lowercase()
+                            ),
+                            n => format!("Of all {n} weapons held like it"),
+                        },
                     };
                     ui.text(
                         Style::Text,
@@ -597,22 +632,24 @@ impl Panel {
                 What::Blow(_) if desk.keys().len() == 1 => "One moment is a pose, held to 2.00.",
                 // (Where the window has not the height for it, the button says it alone.)
                 What::Blow(_) if inner.h > ROOMY * s && own.is_some() => &own_told,
-                What::Carry => {
+                What::Carry | What::Does(_) if desk.params().is_empty() => "",
+                What::Carry | What::Does(_) if desk.stood() == Some(false) => {
                     "Where it is while nothing is done with it: standing, and running too (one \
                      setting for both)."
                 }
                 What::Guard if desk.params().is_empty() => {
                     "Everybody guards with it by a rule of the game's: there are no numbers here."
                 }
-                What::Guard => "Where it is held to guard and to parry.",
+                What::Carry | What::Guard | What::Does(_) => {
+                    "Where it is held to guard and to parry."
+                }
                 What::Blow(_) => "Every weapon that plays it takes this way.",
             };
             let under = Rect::new(view.x, top + at + 4.0 * s, view.w, 0.0);
             // (What the build would refuse has the place of the words, as long as it stands.)
             let refused = match desk.what {
                 What::Fist => refused(ui, desk, under),
-                What::Carry | What::Guard => refused_with_it(ui, desk, under),
-                What::Blow(_) => None,
+                _ => None,
             };
             let words = refused.unwrap_or_else(|| ui.words(Style::Small, Ink::Dim, under, told));
             used = at + 4.0 * s + words;
@@ -881,10 +918,10 @@ impl Panel {
     }
 }
 
-/// What of it the bodies are seen in: beside the camera's buttons and over the names.
+/// What of it the bodies are seen in: under the camera's buttons and over the names.
 pub fn picture_of(free: Rect, s: f32) -> Rect {
-    let (w, h) = (free.w - VIEWS * s, free.h - NAMES * s);
-    Rect::new(free.x + VIEWS * s, free.y, w.max(1.0), h.max(1.0))
+    let h = free.h - (VIEWS + NAMES) * s;
+    Rect::new(free.x, free.y + VIEWS * s, free.w, h.max(1.0))
 }
 
 /// What the bodies are seen in, with a film of this size beside them.
@@ -906,7 +943,7 @@ fn column_of(free: Rect, s: f32, film: Option<(u32, u32)>) -> Option<Rect> {
     let (w, h) = film?;
     let room = free.h - (FILM_TOP + FILM_LOW) * s;
     let wide = room * w as f32 / h.max(1) as f32 + 2.0 * FILM_SIDE * s;
-    let most = (free.w - (VIEWS + BODIES) * s).max(FILM_LEAST * s);
+    let most = (free.w - BODIES * s).max(FILM_LEAST * s);
     let wide = wide.clamp(FILM_LEAST * s, most).round();
     Some(Rect::new(free.x + free.w - wide, free.y, wide, free.h))
 }
@@ -948,10 +985,13 @@ pub fn begin<'a, C: Canvas>(
 }
 
 /// Where the bodies have the frame to themselves, in pixels: a press here that is on no
-/// button turns the camera. (Handles on the weapon itself are to be asked before it is.)
-pub fn free_of((w, h): (f32, f32), s: f32) -> Rect {
-    let (top, low, right) = ((TOP + strip::HIGH) * s, BOTTOM * s, RIGHT * s);
-    Rect::new(0.0, top, (w - right).max(1.0), (h - top - low).max(1.0))
+/// button turns the camera. (Handles on the weapon itself are to be asked before it is.) `strip`:
+/// who plays what stands over them.
+pub fn free_of((w, h): (f32, f32), s: f32, strip: bool) -> Rect {
+    let strip = if strip { strip::HIGH } else { 0.0 };
+    let (top, low, left) = ((TOP + strip) * s, BOTTOM * s, LEFT * s);
+    let wide = w - left - RIGHT * s;
+    Rect::new(left, top, wide.max(1.0), (h - top - low).max(1.0))
 }
 
 /// As many whole words of `text` as fit a line of small ones, and what is left.
@@ -967,8 +1007,13 @@ pub fn short_line<'t, C: Canvas>(ui: &Ui<'_, C>, text: &'t str, room: f32) -> (S
 
 /// What of a line of small words fits into `room`, the rest cut.
 pub fn fitting<C: Canvas>(ui: &Ui<'_, C>, words: &str, room: f32) -> String {
+    fitting_in(ui, Style::Small, words, room)
+}
+
+/// The same in any style.
+pub fn fitting_in<C: Canvas>(ui: &Ui<'_, C>, style: Style, words: &str, room: f32) -> String {
     let mut out = words.to_string();
-    while !out.is_empty() && ui.measure(Style::Small, &out) > room {
+    while !out.is_empty() && ui.measure(style, &out) > room {
         let kept = out.trim_end_matches('…').chars().count().saturating_sub(4);
         out = out.chars().take(kept).chain(['…']).collect();
         if kept == 0 {
@@ -979,31 +1024,34 @@ pub fn fitting<C: Canvas>(ui: &Ui<'_, C>, words: &str, room: f32) -> String {
 }
 
 pub fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
-    let s = ui.scale;
-    let mut row = Row::new(r, 6.0 * s);
+    let mut row = Row::new(r, 6.0 * ui.scale);
     playing(ui, desk, &mut row);
-    let (back, on) = desk.undoes();
-    if keyed(
-        ui,
-        id!("pose.undo"),
-        row.take(88.0 * s),
-        "Undo",
-        "Ctrl Z",
-        back,
-    ) {
-        desk.undo(false);
+    let room = row.rest();
+    // (How the picture is turned, where there is room for it.)
+    let words = "Picture: drag beside the body turns it, the wheel brings it nearer, the middle \
+                 button moves it.";
+    let y = room.y + (room.h - ui.line_of(Style::Small)) * 0.5 + 1.0 * ui.scale;
+    let words = fitting(ui, words, room.w - 6.0 * ui.scale);
+    ui.text(Style::Small, Ink::Dim, room.x + 6.0 * ui.scale, y, &words);
+}
+
+/// What the save would write, on its button: `Save staff_jog`.
+fn saves(desk: &Desk) -> String {
+    let all = desk.table.changes();
+    match &all[..] {
+        [one] => match one.strip_prefix("own ") {
+            Some(name) => format!("Save {name}"),
+            None => "Save".into(),
+        },
+        [] => "Save".into(),
+        many => format!("Save {} changes", many.len()),
     }
-    if keyed(
-        ui,
-        id!("pose.redo"),
-        row.take(88.0 * s),
-        "Redo",
-        "Ctrl Y",
-        on,
-    ) {
-        desk.undo(true);
-    }
-    let save = row.take_right(110.0 * s);
+}
+
+/// Undo, redo and save at the right of a row, and beside them what is not saved or what the save
+/// answered; the row keeps the rest.
+fn files<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, row: &mut Row) {
+    let s = ui.scale;
     let changed = desk.table.changed();
     let answer = desk.answers_the_save().filter(|_| !changed);
     // (Where the answer stands there is nothing to add under the pointer.)
@@ -1012,29 +1060,58 @@ pub fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
         (_, Some(_)) => Some(""),
         _ => Some("Nothing to save: all of it is as in the files"),
     };
-    if ui.button_lead_key(&id!("pose.save"), save, "Save", "Ctrl S", off) {
+    let words = saves(desk);
+    let wide = ui.measure(Style::Head, &words) + 62.0 * s;
+    let save = row.take_right(wide.clamp(110.0 * s, 230.0 * s));
+    let words = fitting_in(ui, Style::Head, &words, save.w - 58.0 * s);
+    if ui.button_lead_key(&id!("pose.save"), save, &words, "Ctrl S", off) {
         desk.save();
     }
-    if changed {
-        let room = row.rest();
-        let rows = format!("Changed: {}", desk.changes());
-        let rows = fitting(ui, &rows, room.w - 12.0 * s);
-        let y = room.y + (room.h - ui.line_of(Style::Small)) * 0.5;
-        ui.text(Style::Small, Ink::Gold, room.x + 6.0 * s, y, &rows);
-    } else if let Some(answer) = answer {
-        // (Two lines against the button: the hand and the eye are there.)
-        let (room, line) = (row.rest(), ui.line_of(Style::Small));
-        let top = room.y + room.h * 0.5 - line;
-        for (i, (words, news)) in answer.into_iter().enumerate() {
-            let words = fitting(ui, &words, room.w - 12.0 * s);
-            let x = room.x + room.w - 6.0 * s - ui.measure(Style::Small, &words);
-            let ink = if news == News::Waits {
-                Ink::Dim
-            } else {
-                ink_of(news)
+    let (back, on) = desk.undoes();
+    let redo = row.take_right(80.0 * s);
+    if keyed(ui, id!("pose.redo"), redo, "Redo", "Ctrl Y", on) {
+        desk.undo(true);
+    }
+    let undo = row.take_right(80.0 * s);
+    if keyed(ui, id!("pose.undo"), undo, "Undo", "Ctrl Z", back) {
+        desk.undo(false);
+    }
+    // (Two lines against the buttons: the hand and the eye are there. The name of what is on the
+    // bench keeps its room.)
+    let name = ui.measure(Style::Head, &desk.name_here()) + 12.0 * s;
+    let room = row.rest().w - name;
+    let lines: Vec<(Ink, String)> = match answer {
+        Some(answer) => {
+            let ink = |news| match news {
+                News::Waits => Ink::Dim,
+                news => ink_of(news),
             };
-            ui.text(Style::Small, ink, x, top + line * i as f32, &words);
+            answer.map(|(words, news)| (ink(news), words)).into()
         }
+        None if changed => {
+            let rows = format!("Not saved: {}", desk.changes());
+            let (first, rest) = short_line(ui, &rows, room);
+            let two = [(Ink::Gold, first), (Ink::Gold, rest.to_string())];
+            two.into_iter()
+                .filter(|(_, words)| !words.is_empty())
+                .collect()
+        }
+        None => Vec::new(),
+    };
+    if lines.is_empty() || room < 60.0 * s {
+        return;
+    }
+    let lines: Vec<(Ink, String)> = lines
+        .into_iter()
+        .map(|(ink, words)| (ink, fitting(ui, &words, room)))
+        .collect();
+    let wide = lines.iter().map(|(_, w)| ui.measure(Style::Small, w));
+    let at = row.take_right(wide.fold(0.0, f32::max));
+    let line = ui.line_of(Style::Small);
+    let top = at.y + (at.h - line * lines.len() as f32) * 0.5;
+    for (i, (ink, words)) in lines.into_iter().enumerate() {
+        let x = at.x + at.w - ui.measure(Style::Small, &words);
+        ui.text(Style::Small, ink, x, top + line * i as f32, &words);
     }
 }
 
@@ -1121,7 +1198,9 @@ fn lanes<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, track: Rect, low: f32) {
         true => LANE_BAD,
         false => LANE,
     };
-    for lane in 0..desk.marks.cm.first().map_or(0, |cm| cm.len()) {
+    // (One body by itself has one lane: it is every one of the three.)
+    let many = if desk.single() { 1 } else { 3 };
+    for lane in 0..many {
         let y = track.y + track.h + (4.0 + 9.0 * lane as f32) * s;
         ui.canvas.layer(LAYER_PLATES);
         ui.canvas
@@ -1157,6 +1236,27 @@ fn lanes<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, track: Rect, low: f32) {
         let words = fitting(ui, &words, ui.size().0 - used);
         let x = ui.size().0 - ui.measure(Style::Small, &words) - 12.0 * s;
         ui.text(Style::Small, Ink::Dim, x, low, &words);
+    }
+}
+
+/// A stand that goes by the body's own pose: where the numbers of the carry are, a press away.
+fn carried_by_the_body<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, mut inner: Rect) {
+    let s = ui.scale;
+    let stride = desk.quickest();
+    let name = super::posed::key_of(&desk.weapon, &desk.word_of(stride));
+    let words = format!(
+        "Standing, the {} is held by the body's own pose: there are no numbers of a carry here. They \
+         begin when the body moves.",
+        words_of(&desk.weapon)
+    );
+    let used = ui.words(Style::Small, Ink::Dim, Rect { h: 0.0, ..inner }, &words);
+    inner.cut_top(used + 4.0 * s);
+    let at = Rect {
+        h: ui.button_height(),
+        ..inner
+    };
+    if ui.button(id!("pose.carry.moves"), at, &format!("Show {name}")) {
+        desk.set_what(What::Does(stride));
     }
 }
 
@@ -1225,7 +1325,7 @@ fn refused_with_it<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> O
     let s = ui.scale;
     let others = desk.refused_with_it();
     let first = others.first()?.clone();
-    let what = if desk.what == What::Guard {
+    let what = if desk.stood() == Some(true) {
         "guard"
     } else {
         "carry"
@@ -1301,14 +1401,22 @@ fn film<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, column: Rect) {
     }
 }
 
-/// The camera's own buttons, down the left edge.
-fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, desk: &mut Desk, free: Rect) {
+/// The camera's own buttons, in a row over the picture; and at its right whether what is looked at
+/// is seen standing or on the run, where it is done in both.
+fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, desk: &mut Desk, picture: Rect) {
     let s = ui.scale;
     let h = ui.button_height();
-    let mut y = free.y + 8.0 * s;
+    let at = Rect::new(
+        picture.x + 6.0 * s,
+        picture.y - h - 3.0 * s,
+        picture.w - 12.0 * s,
+        h,
+    );
+    let mut row = Row::new(at, 4.0 * s);
     for view in View::ALL {
         let (key, words, cap) = view.shown();
-        let at = Rect::new(free.x + 8.0 * s, y, 104.0 * s, h);
+        let wide = ui.measure(Style::Text, words) + 32.0 * s;
+        let at = row.take(wide.round());
         // (The one that is on is lit, as the picked one of a switch is.)
         let taken = match camera.is_on(view) {
             true => {
@@ -1320,14 +1428,21 @@ fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, desk: &mut Desk, fr
         if taken {
             camera.take(view);
         }
-        y += h + 4.0 * s;
     }
-    let words = "Turn: drag. Nearer: wheel. Move: middle button.";
-    let at = Rect::new(free.x + 10.0 * s, y + 2.0 * s, 104.0 * s, 0.0);
-    let used = ui.words(Style::Small, Ink::Dim, at, words);
-    if desk.poses() {
-        y += used + 10.0 * s;
-        points::how_many(ui, desk, Rect::new(free.x + 8.0 * s, y, 104.0 * s, h));
+    if desk.alone() {
+        return;
+    }
+    if desk.poses() || desk.posing.always {
+        points::how_many(ui, desk, row.take(66.0 * s));
+    }
+    if matches!(desk.what, What::Carry | What::Does(_)) {
+        return;
+    }
+    let mut running = usize::from(desk.running);
+    let ways = [("stands", "Standing"), ("runs", "Running")];
+    let at = row.take_right(116.0 * s);
+    if ui.segmented(&id!("pose.legs"), at, &ways, &mut running) {
+        desk.run(running == 1);
     }
 }
 
@@ -1342,7 +1457,7 @@ fn names<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, row: Rect) {
         if desk.single() && place != 1 {
             continue;
         }
-        let w = 124.0 * s;
+        let w = (124.0 * s).min(row.w / 3.0 - 4.0 * s);
         let x = row.x + row.w * (place as f32 + 0.5) / 3.0 - w * 0.5;
         let name = format!("{} {}", place + 1, words_of(&desk.shown()[place].key));
         let at = Rect::new(x.round(), low, w, h);

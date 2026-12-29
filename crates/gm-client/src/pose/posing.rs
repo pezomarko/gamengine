@@ -114,8 +114,10 @@ pub struct Posing {
     short: RefCell<Option<(Posed, f32, String)>>,
     /// Asked before something of it is thrown away: which press asked.
     pub asks: Option<Asks>,
-    /// One body, large; else all three.
+    /// One body, large; else all three. Of a pose of the weapon's own; `always`: of everybody's
+    /// too, which is how the window begins.
     pub large: bool,
+    pub always: bool,
     /// Which of the three has the points.
     on: usize,
     pub points: Vec<Point>,
@@ -170,6 +172,7 @@ impl Default for Posing {
             short: RefCell::default(),
             asks: None,
             large: true,
+            always: false,
             on: 1,
             points: Vec::new(),
             seen: Mat4::IDENTITY,
@@ -187,10 +190,11 @@ impl Desk {
     /// What the weapon does that is looked at, by the name its own one has: its guard, how it is
     /// held standing, or the blow or skill whose movement is on the screen. None of a movement
     /// that nobody plays.
-    fn does(&self) -> Option<String> {
+    pub(super) fn does(&self) -> Option<String> {
         match self.what {
             What::Guard => Some("guard".into()),
             What::Carry => Some("stand".into()),
+            What::Does(does) => Some(self.word_of(does)),
             What::Blow(_) => {
                 let m = self.strikes()?;
                 if m.player == self.plain(Kind::Guard) {
@@ -239,6 +243,8 @@ impl Desk {
         let hold = || Who::Hold(self.hold.clone());
         let (who, kind) = match action {
             "guard" | "stand" => return None,
+            // (A state of the body before a skill that is called so: a dash is the body's dash.)
+            word if self.does_of(word).is_some() => return None,
             "blow" => (hold(), Kind::Blow),
             "cast" => (hold(), Kind::Cast),
             key => {
@@ -266,7 +272,7 @@ impl Desk {
 
     /// One body alone is on the bench, in the middle.
     pub fn single(&self) -> bool {
-        self.alone() || self.poses() && self.posing.large
+        self.alone() || (self.poses() || self.posing.always) && self.posing.large
     }
 
     pub fn acts(&self, saved: bool) -> Option<&Acts> {
@@ -286,8 +292,7 @@ impl Desk {
     /// What an own one is called behind its weapon: `guard`, `Sweep`.
     pub fn words_of_action(&self, weapon: &str, action: &str) -> String {
         match action {
-            "guard" => "guard".into(),
-            "stand" => "standing pose".into(),
+            word if self.plain_name(word).is_some() => self.plain_name(word).unwrap_or_default(),
             "blow" => "plain blow".into(),
             "cast" => "plain cast".into(),
             key => {
@@ -318,7 +323,14 @@ impl Desk {
             return String::new();
         };
         let weapon = words_of(&self.weapon);
-        if !posed.goes_round() {
+        if let Some(a) = self.action_here().filter(|a| a.shared) {
+            return format!(
+                "For the {weapon} alone: every other weapon keeps the game's {}. The game cannot \
+                 play one per weapon yet: yours is seen on this bench.",
+                a.called
+            );
+        }
+        if !posed.goes_round() || self.done().is_some() {
             return format!(
                 "For the {weapon} alone, and for this alone: every other weapon and skill keeps \
                  its movement. The game does not play yours yet: it is seen on this bench."
@@ -471,7 +483,11 @@ impl Desk {
         let base = posed.laid(&self.set)?.base.map(|b| b.sample(t, hips));
         let key = Key::between(&base.unwrap_or(Pose::REST), pose, hips);
         let mut out = posed.clone();
-        let at = posed.at(t).unwrap_or_else(|at| {
+        let here = match self.holds_for_all(posed) {
+            true => Ok(0),
+            false => posed.at(t),
+        };
+        let at = here.unwrap_or_else(|at| {
             let before = at.checked_sub(1).or(posed.keys.len().checked_sub(1));
             let ease = before.map_or(Default::default(), |i| posed.keys[i].ease);
             let stop = Stop {
@@ -491,6 +507,14 @@ impl Desk {
             right: tidy(places.right),
         };
         Some(out)
+    }
+
+    /// The one key of a round that the game draws (a stride, a body in the air) is so in all of it,
+    /// wherever the cursor stands: a back is made straight for the whole run, and not in the moment
+    /// that happens to be looked at.
+    pub(super) fn holds_for_all(&self, posed: &Posed) -> bool {
+        let does = self.does_of(&posed.action);
+        posed.keys.len() == 1 && posed.looped && does.is_some()
     }
 
     fn written(&self, posed: &Posed, body: &Body, pose: &Pose, places: Places) -> Option<Posed> {
@@ -593,6 +617,9 @@ impl Desk {
         if self.poses() || self.set.clip(BASE).is_none() {
             return;
         }
+        if self.done().is_some() {
+            return self.make_of_state();
+        }
         if !super::posed::goes_round(&action) {
             return self.make_movement();
         }
@@ -608,6 +635,7 @@ impl Desk {
         let mut posed = Posed {
             weapon: self.weapon.clone(),
             action: action.clone(),
+            looped: true,
             base: Base::Game(BASE.into()),
             made_on: body.key.clone(),
             both: doing.second,
@@ -643,6 +671,9 @@ impl Desk {
             return;
         };
         self.posing.asks = None;
+        if self.done().is_some() {
+            return self.state_from_standing();
+        }
         if !posed.goes_round() {
             return self.begin_from_standing();
         }
@@ -932,7 +963,7 @@ impl Desk {
             // (In a movement a foot leaves the floor on purpose: it is told of the one that is set.)
             let lifted = |j: &Joint| {
                 let foot = matches!(j, Joint::Foot(_)) && self.posing.joint != Some(*j);
-                foot && self.moves_by_hand()
+                foot && (self.moves_by_hand() || self.strides())
             };
             for (joint, words) in tied.told(&pose) {
                 if lifted(&joint) {
@@ -1169,7 +1200,7 @@ impl Desk {
 
     /// The one body in a pose of the weapon's own, at the cursor.
     pub(super) fn posed_drawn(&self, saved: bool) -> Option<[Drawn; 3]> {
-        if !self.single() || self.alone() {
+        if !self.single() || self.alone() || !self.poses() {
             return None;
         }
         let drawn = self.scene(saved).pose(self.shown()[1], self.t, 0.0);

@@ -343,21 +343,32 @@ fn the_screen_says_whose_it_is() {
         let mut canvas = Recorder::with_bundle(size.0, size.1);
         let (mut state, input) = (UiState::default(), UiInput::default());
         let mut camera = Camera::new();
-        let free = panel::free_of(size, f32::from(panel::scale_of(size)));
+        let free = panel::free_of(size, f32::from(panel::scale_of(size)), false);
         let free = panel::bodies_of(free, f32::from(panel::scale_of(size)), None);
         camera.frames(desk, free);
         desk.look_for_points(&camera, free, (0.0, 0.0), size);
         let mut bench = panel::Panel::default();
-        let mut ui = panel::begin(&mut canvas, &mut state, &input);
-        bench.frame(&mut ui, &input, desk, &mut camera, false);
-        ui.end();
-        assert_eq!(state.duplicate_ids, Vec::<String>::new());
-        assert_eq!(state.clipped, Vec::<String>::new());
-        for seen in &state.seen {
+        // (Where the window is low the side is scrolled: what is seen at its top and at its foot.)
+        let mut all = Vec::new();
+        for wheel in [0.0, -100.0, 0.0] {
+            let input = UiInput {
+                cursor: (size.0 - 200.0, 500.0),
+                wheel,
+                ..input.clone()
+            };
+            let mut ui = panel::begin(&mut canvas, &mut state, &input);
+            bench.frame(&mut ui, &input, desk, &mut camera, false);
+            ui.end();
+            assert_eq!(state.duplicate_ids, Vec::<String>::new());
+            assert_eq!(state.clipped, Vec::<String>::new());
+            all.extend(state.seen.iter().cloned());
+        }
+        for seen in &all {
             let r = seen.rect;
             let inside = r.x >= -0.5 && r.y >= -0.5 && r.x + r.w <= size.0 + 0.5;
             assert!(inside && r.y + r.h <= size.1 + 0.5, "{size:?}: {seen:?}");
         }
+        state.seen = all;
         state
     };
     let sizes = [(1920.0, 1080.0), SIZE];

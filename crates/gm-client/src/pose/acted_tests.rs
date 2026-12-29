@@ -416,7 +416,7 @@ fn a_whole_take_is_opened_and_cut_by_hand() {
     assert!((to - 1.5).abs() < 0.02, "{to}");
     h.click("pose.film.who.game");
     assert!(h.desk.is_against() && h.state.shows("The game's own"));
-    h.click("pose.weapon.plus");
+    h.click("pose.weapon.maul");
     h.click("pose.film.who.film");
     let how = h.desk.words_of_acted()[1].clone();
     assert!(
@@ -424,7 +424,7 @@ fn a_whole_take_is_opened_and_cut_by_hand() {
         "{how}"
     );
     h.click("pose.take.close");
-    assert!(!h.desk.alone() && h.state.find_id("pose.who").is_some());
+    assert!(!h.desk.alone() && h.state.find_id("pose.plays").is_some());
     drawn_at_every_size(&path, &dir);
 }
 

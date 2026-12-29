@@ -66,7 +66,8 @@ pub struct Stop {
 /// One held pose, or a movement of several.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Posed {
-    /// The prop's key, and what it does: `guard`, `stand`, `blow`, `cast`, or a skill's key.
+    /// The prop's key, and what it does: `guard`, `stand`, `jog` or another state of the body,
+    /// `blow`, `cast`, or a skill's key.
     pub weapon: String,
     pub action: String,
     pub base: Base,
@@ -76,6 +77,8 @@ pub struct Posed {
     /// the weapon's grip says.
     pub both: bool,
     pub places: Places,
+    /// It goes round and round.
+    pub looped: bool,
     /// How long it is where nothing lies under it, seconds; else the clip says it.
     pub long: f32,
     /// Where its wind-up and its active part end, seconds.
@@ -100,7 +103,8 @@ pub fn same(a: f32, b: f32) -> bool {
     (a - b).abs() < STEP * 0.5
 }
 
-/// Whether what is done so goes round and round: its end is its beginning.
+/// Whether what is called so goes round and round: its end is its beginning. A file says so itself
+/// where its name does not.
 pub fn goes_round(action: &str) -> bool {
     matches!(action, "guard" | "stand" | "walk" | "run" | "sprint")
 }
@@ -162,7 +166,7 @@ impl Posed {
     }
 
     pub fn goes_round(&self) -> bool {
-        goes_round(&self.action)
+        self.looped
     }
 
     /// Its keys over what lies under them; none where the content has not that clip.
@@ -218,6 +222,9 @@ impl Posed {
             self.action,
             self.made_on,
         );
+        if self.looped != goes_round(&self.action) {
+            out += &format!("loop = {}   # it goes round and round\n", self.looped);
+        }
         if self.base == Base::Nothing {
             out += &format!("long = {:?}   # seconds\n", self.long);
         }
@@ -310,6 +317,10 @@ impl Posed {
         };
         let read = Posed {
             weapon: words("weapon")?,
+            looped: match head.get("loop") {
+                Some(item) => item.yes(),
+                None => goes_round(&words("action")?),
+            },
             action: words("action")?,
             base,
             made_on: words("made_on").unwrap_or_default(),
@@ -355,7 +366,7 @@ fn parts(sections: &[Section]) -> Result<(&Section, Option<&Section>, Vec<KeyLin
         (
             &[],
             &[
-                "format", "weapon", "action", "base", "made_on", "long", "strike", "rest",
+                "format", "weapon", "action", "base", "made_on", "loop", "long", "strike", "rest",
             ],
         ),
         (&["hold"], &["both", "left", "right"]),

@@ -785,7 +785,9 @@ impl Desk {
     /// How far the weapon is in a body, or too near it, at the worst of what is looked at, and in
     /// whom: of a carry and a guard, which the game draws as they are set. (A blow's it moves out.)
     pub fn too_near(&self) -> Option<(u32, String)> {
-        if self.strikes().is_some() || self.poses() || self.alone() {
+        // (Nor of a fall or a death, which no number of the carry's holds.)
+        let falls = self.done().is_some() && self.stood().is_none();
+        if falls || self.strikes().is_some() || self.poses() || self.alone() {
             return None;
         }
         let places = self.marks.cm.iter();

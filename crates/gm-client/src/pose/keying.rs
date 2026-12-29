@@ -11,7 +11,7 @@ use gm_model::reach::{Places, palm_on};
 use gm_model::{Pose, rig};
 use std::sync::Arc;
 
-use super::bodies::{Body, CM, Doing, Drawn, Scene};
+use super::bodies::{Body, CM, Does, Doing, Drawn, Scene};
 use super::desk::{Desk, FRAME};
 use super::joints::{Joint, Led, Pulled};
 use super::moves::Move;
@@ -96,6 +96,176 @@ impl Spread {
     }
 }
 
+/// Which second of the game a frame of a movement stands for.
+enum Seconds<'a> {
+    /// A blow's or a cast's, part by part.
+    Spread(&'a Spread),
+    /// So many frames for so many seconds, at one pace.
+    Even(usize, f32),
+}
+
+impl Seconds<'_> {
+    fn even(secs: f32) -> Seconds<'static> {
+        Seconds::Even(((secs / STEP).round() as usize).max(4), secs)
+    }
+
+    fn last(&self) -> usize {
+        match self {
+            Seconds::Spread(spread) => spread.frames[2],
+            Seconds::Even(last, _) => *last,
+        }
+    }
+
+    fn of(&self, frame: f32) -> f32 {
+        match self {
+            Seconds::Spread(spread) => spread.second(frame),
+            Seconds::Even(last, secs) => frame / *last as f32 * secs,
+        }
+    }
+}
+
+/// What the body does beside blows, casts and guards made the weapon's own: a stride, a parry, a
+/// fall.
+impl Desk {
+    /// The weapon has one of its own from here on: what the game draws of it, under one key.
+    pub(super) fn make_of_state(&mut self) {
+        self.playing = false;
+        if !self.begin_state_from_the_game() {
+            return;
+        }
+        let name = capital(&self.name_of_posed(&self.pose_key().unwrap_or_default()));
+        let how = match self.moves_by_hand() {
+            true => "A diamond is a pose at its second",
+            false => "One key holds for the whole round: what you drag is so in all of it",
+        };
+        self.say(
+            format!(
+                "{name}: it is what the game plays, until you drag a point. {how}. Save keeps it"
+            ),
+            false,
+        );
+    }
+
+    /// A state of the body as the game draws it with this weapon, on the middle body: one round of
+    /// what goes round, with a key at its start; else all of it, with one at either end.
+    fn state_of_the_game(&self, does: Does) -> Posed {
+        let body = self.shown()[1];
+        let scene = Scene {
+            doing: Doing::Does(does),
+            running: false,
+            ..self.scene(false)
+        };
+        let round = scene.round(body);
+        let seconds = Seconds::even(round.unwrap_or_else(|| self.once(does, body)));
+        let action = self.word_of(does);
+        let key = key_of(&self.weapon, &action);
+        let (base, both) = self.taken_of(Doing::Does(does), &seconds, body, &key);
+        let end = on_frame(seconds.last() as f32 * STEP);
+        let at = if round.is_some() {
+            vec![0.0]
+        } else {
+            vec![0.0, end]
+        };
+        let keys = at.into_iter().map(|t| Stop {
+            t,
+            ..Stop::default()
+        });
+        Posed {
+            action,
+            base,
+            both,
+            looped: round.is_some(),
+            long: 0.0,
+            keys: keys.collect(),
+            ..self.bare(body)
+        }
+    }
+
+    fn begin_state_from_the_game(&mut self) -> bool {
+        let Some(does) = self.done() else {
+            return false;
+        };
+        let posed = self.state_of_the_game(does);
+        self.begins_as_this(posed);
+        true
+    }
+
+    /// The body that stands with the weapon, for as long as the game's takes, and nothing under it.
+    pub(super) fn state_from_standing(&mut self) {
+        let Some(does) = self.done() else { return };
+        let game = self.state_of_the_game(does);
+        let long = match &game.base {
+            Base::File(_, clip) => on_frame(clip.seconds()),
+            _ => STEP * 4.0,
+        };
+        let stands = self.stands(true);
+        let body = self.shown()[1];
+        let ends = if game.looped {
+            vec![0.0]
+        } else {
+            vec![0.0, long]
+        };
+        let mut posed = Posed {
+            base: Base::Nothing,
+            both: stands.second,
+            long,
+            keys: Vec::new(),
+            ..game
+        };
+        for t in ends {
+            let now = self.written_at(&posed, body, &stands.pose, Places::default(), t);
+            posed = now.unwrap_or(posed);
+        }
+        self.begins_as_this(posed);
+        self.say(
+            "The body stands, and nothing of the game's movement lies under it: the legs do not go \
+             by themselves. Undo brings that back",
+            false,
+        );
+    }
+
+    /// The keys of this stride laid over the game's other ones, each a file of its own: what he
+    /// set is seen at a walk, a jog and a sprint.
+    pub fn give_to_the_strides(&mut self) {
+        let others = self.other_strides();
+        let Some(from) = self.posed().cloned().filter(|_| !others.is_empty()) else {
+            return;
+        };
+        let long = self.long().0.max(STEP);
+        let made: Vec<Posed> = others
+            .iter()
+            .map(|(does, _)| {
+                let mut other = self.state_of_the_game(*does);
+                let Base::File(_, clip) = &other.base else {
+                    return other;
+                };
+                // (The same share of the stride: the same foot is on the ground.)
+                let share = clip.seconds() / long;
+                let mut keys = from.keys.clone();
+                keys.iter_mut().for_each(|k| k.t = on_frame(k.t * share));
+                keys.dedup_by(|b, a| same(a.t, b.t));
+                (other.keys, other.both, other.places) = (keys, from.both, from.places);
+                other
+            })
+            .collect();
+        self.keep();
+        for posed in made {
+            self.begins(&posed);
+            self.table.rows.poses.insert(posed.key(), posed);
+        }
+        self.posed_anew();
+        let names: Vec<&str> = others.iter().map(|(_, name)| name.as_str()).collect();
+        self.say(
+            format!(
+                "{} have what you set here now. Press them in the list to see them; Save keeps all \
+                 of them, Undo takes them back",
+                names.join(" and ")
+            ),
+            false,
+        );
+    }
+}
+
 /// Where a movement begins.
 impl Desk {
     /// The movement on the screen is the weapon's own: keys in time that do not go round.
@@ -108,7 +278,7 @@ impl Desk {
         self.playing = false;
         if !self.begin_from_the_game() {
             return self.say(
-                "The game plays nothing here to begin from: pick another blow or skill with For",
+                "The game plays nothing here to begin from: pick another line of the list at the left",
                 true,
             );
         }
@@ -125,12 +295,17 @@ impl Desk {
     /// *The game's movement*: what the bench shows of it today is the base, with a key that changes
     /// nothing at each of its own moments.
     pub fn begin_from_the_game(&mut self) -> bool {
+        if self.done().is_some() {
+            return self.begin_state_from_the_game();
+        }
         let Some((m, clip)) = self.of_the_game() else {
             return false;
         };
         let spread = Spread::of(&m);
         let body = self.shown()[1];
-        let (base, both) = self.taken_of(&m, &spread, body);
+        let seconds = Seconds::Spread(&spread);
+        let key = self.pose_key().unwrap_or_default();
+        let (base, both) = self.taken_of(Doing::Strikes(&m), &seconds, body, &key);
         let moments: Vec<f32> = match self.table.rows.blows.get(&m.name) {
             Some(row) => row.keys.iter().map(|k| m.second(&clip, k.t)).collect(),
             // (A recorded one: in the middle of its wind-up, and at its marks.)
@@ -192,6 +367,7 @@ impl Desk {
     /// The row of the movement on the screen, without anything in it.
     fn bare(&self, body: &Body) -> Posed {
         Posed {
+            looped: false,
             weapon: self.weapon.clone(),
             action: self.action().unwrap_or_default(),
             base: Base::Nothing,
@@ -223,26 +399,38 @@ impl Desk {
 
     /// That movement as a clip, as one body is drawn in it, and whether the left hand is on the
     /// weapon for any of it.
-    fn taken_of(&self, m: &Move, spread: &Spread, body: &Body) -> (Base, bool) {
+    fn taken_of(
+        &self,
+        doing: Doing<'_>,
+        seconds: &Seconds<'_>,
+        body: &Body,
+        key: &str,
+    ) -> (Base, bool) {
         let scene = Scene {
-            doing: Doing::Strikes(m),
+            doing,
             running: false,
             ..self.scene(false)
         };
         let (mut data, mut both) = (Vec::new(), false);
-        let fits = spread.frames[2] * FINER < limits::MAX_FRAMES;
+        let last = seconds.last();
+        let fits = last * FINER < limits::MAX_FRAMES;
         let finer = if fits { FINER } else { 1 };
-        for frame in 0..=spread.frames[2] * finer {
-            let second = spread.second(frame as f32 / finer as f32);
+        for frame in 0..=last * finer {
+            let second = seconds.of(frame as f32 / finer as f32);
             let drawn = scene.pose(body, second, 0.0);
             both |= drawn.second;
             let mut turns = [glam::Quat::IDENTITY; DRIVEN];
             turns.copy_from_slice(&drawn.pose.rot[..DRIVEN]);
             data.extend_from_slice(&pack_frame(&turns, drawn.pose.offset / body.hips()));
         }
-        let key = self.pose_key().unwrap_or_default();
-        let clip = Clip::new(&key, RATE * finer as u8, false, 0.0, data);
-        (as_file(&key, &clip), both && self.holds_two())
+        // (A stride keeps the ground it covers: by that the game would play it.)
+        let stride = match doing {
+            Doing::Does(does) => scene.row(does, body).and_then(|r| self.set.clip_of(r)),
+            _ => None,
+        };
+        let stride = stride.map_or(0.0, |c| c.stride);
+        let clip = Clip::new(key, RATE * finer as u8, false, stride, data);
+        (as_file(key, &clip), both && self.holds_two())
     }
 
     /// Where the movement under a row has the left hand on the weapon, frame by frame, on the body
@@ -331,7 +519,8 @@ impl Desk {
                 self.words_of_action(&self.weapon, &action)
             )),
             None => Err(format!(
-                "A guard is set by hand: close the take, pick Guard, Make the {weapon}'s own guard"
+                "A guard is set by hand: press {} in the list, then Make it the {weapon}'s own",
+                key_of(&self.weapon, "guard")
             )),
         }
     }
@@ -512,6 +701,21 @@ impl Desk {
         if let Err(why) = self.has_room() {
             return self.say(why, true);
         }
+        if self.holds_for_all(&posed) {
+            // (It is so everywhere, and here too: from now on the two can be told apart.)
+            let mut now = posed.clone();
+            now.keys.push(Stop {
+                t: on_frame(self.t),
+                ..posed.keys[0].clone()
+            });
+            self.keep();
+            self.put_posed(now);
+            return self.say(
+                "A second key: from here on a drag changes the key at the cursor, and the body goes \
+                 from the one to the other and back",
+                false,
+            );
+        }
         let body = self.posed_body();
         let Some(pose) = self.pose_at(&posed, body, self.t) else {
             return;
@@ -668,10 +872,10 @@ impl Desk {
         }
         self.onto_a_key();
         self.keep();
-        let new = self.stop_here().is_none();
+        let many = self.own_keys().len();
         self.change_pose(Joint::Hips, |tied, was| by(was, tied.places));
-        let key = self.stop_here().map_or(0, |i| i + 1);
-        let words = match new {
+        let key = self.stop_here().map_or(1, |i| i + 1);
+        let words = match self.own_keys().len() > many {
             true => format!("{done}, as a new key at {:.2} s", self.t),
             false => format!("{done} into key {key}"),
         };
@@ -738,7 +942,8 @@ impl Desk {
 
     /// How long the game plays it, seconds.
     pub(super) fn game_long(&self) -> f32 {
-        self.strikes().map_or(0.0, |m| m.stop)
+        // (What is no blow and no cast has the seconds it was taken with.)
+        self.strikes().map_or(self.long().0, |m| m.stop)
     }
 
     /// The second of the movement that the game shows so long after its start.

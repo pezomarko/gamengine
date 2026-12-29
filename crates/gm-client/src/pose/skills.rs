@@ -524,7 +524,7 @@ impl Desk {
     pub fn whose_speed(&self) -> (String, String) {
         let Some(skill) = self.skill() else {
             let words = "A plain blow has no speed of its own: each weapon's strike has. Pick one \
-                         with For, over the bodies.";
+                         in the list at the left.";
             return ("No skill's".into(), words.into());
         };
         if skill.own.as_deref() != Some(&self.weapon) {

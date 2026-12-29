@@ -882,8 +882,13 @@ fn a_carry_seen_on_the_move_alone_is_shown_so() {
     desk.set_what(What::Carry);
     assert!(!desk.running);
     desk.take_hold("wand");
-    assert!(desk.running && desk.what == What::Carry);
+    // (It stands by the body's own pose: the numbers are seen on the quickest stride.)
+    let sprint = desk.quickest();
+    assert!(!desk.running && desk.what == What::Does(sprint));
+    assert_eq!(desk.name_here(), "wand_sprint");
+    assert!(desk.params().contains(&Param::Forward));
     desk.take_hold("heavy");
+    desk.set_what(What::Carry);
     assert!(!desk.running);
 }
 
@@ -1122,7 +1127,7 @@ impl Hands {
 
     pub(super) fn frame(&mut self) {
         let mut input = std::mem::take(&mut self.input);
-        if self.state.typing_in().is_some() && self.panel.list.is_none() {
+        if self.state.typing_in().is_some() && self.panel.list.is_none() && !self.panel.finds() {
             panel::Panel::letters(&mut input.text, &mut self.desk);
         }
         let mut ui = panel::begin(&mut self.canvas, &mut self.state, &input);
@@ -1144,7 +1149,26 @@ impl Hands {
         }
     }
 
+    /// A widget of the side brought into sight, by the wheel over it.
+    pub(super) fn bring(&mut self, id: &str) {
+        // (What the last press made higher or lower has its place from the next frame on.)
+        self.frame();
+        for wheel in [100.0, -8.0, -8.0, -8.0, -8.0] {
+            // (All of it: what is cut takes no press.)
+            let low = SIZE.1 - 300.0;
+            let there = self.state.find_id(id).map(|s| s.rect);
+            if there.is_some_and(|r| r.x < SIZE.0 - 470.0 || r.y + r.h < low || r.y > low + 40.0) {
+                return;
+            }
+            self.input.cursor = (SIZE.0 - 200.0, 500.0);
+            self.input.wheel = wheel;
+            self.frame();
+            self.frame();
+        }
+    }
+
     pub(super) fn click(&mut self, id: &str) {
+        self.bring(id);
         let r = self
             .state
             .find_id(id)
@@ -1875,7 +1899,7 @@ fn a_movement_is_made_and_given_by_hand() {
     h.down(KeyCode::Escape, "");
     h.frame();
     assert!(h.panel.list.is_none() && h.desk.table.rows == rows);
-    h.click("pose.who");
+    h.click("pose.stands");
     h.ctrl(KeyCode::KeyS);
     h.frame();
     h.frame();
@@ -1896,7 +1920,6 @@ fn the_lists_hold_their_words() {
     desk.look_at(ability("chill_wave", Kind::Cast));
     for size in [(1280.0, 720.0), (1920.0, 1080.0), (2560.0, 1440.0)] {
         for asks in [
-            Asks::Who,
             Asks::Plays,
             Asks::Legs,
             Asks::New,
@@ -1914,7 +1937,7 @@ fn the_lists_hold_their_words() {
             assert!(bench.list.is_some(), "{asks:?}");
             assert_eq!(state.duplicate_ids, Vec::<String>::new());
             assert_eq!(state.clipped, Vec::<String>::new());
-            let free = panel::free_of(size, f32::from(panel::scale_of(size)));
+            let free = panel::free_of(size, f32::from(panel::scale_of(size)), true);
             let lines = state.seen.iter().filter(|s| {
                 s.id.as_ref()
                     .is_some_and(|i| i.as_str().starts_with("pose.list"))
@@ -1952,7 +1975,13 @@ fn any_walk_over_the_bench_saves_what_it_shows() {
         for step in 0..40 {
             let done = roll(19);
             match done {
-                0 => desk.next_hold(1 + roll(5) as i32),
+                0 => {
+                    let all = desk.every_action().clone();
+                    let weapon = &all[roll(all.len())];
+                    let action = &weapon.actions[roll(weapon.actions.len())];
+                    desk.open_action(&weapon.key, &action.pick);
+                    assert_eq!(desk.name_here(), action.name);
+                }
                 1 => desk.next_weapon(1),
                 2 => desk.set_what([What::Fist, What::Carry, What::Guard][roll(3)]),
                 3 => {
@@ -1995,7 +2024,7 @@ fn any_walk_over_the_bench_saves_what_it_shows() {
                 17 if desk.poses() => {
                     desk.posing.joint = Some(Joint::ALL[roll(Joint::ALL.len())]);
                     desk.seek(roll(30) as f32 / 30.0);
-                    match roll(13) {
+                    match roll(14) {
                         0 => desk.begin_standing(),
                         1 => desk.drop_pose(),
                         2 => desk.reset_joint(),
@@ -2020,12 +2049,15 @@ fn any_walk_over_the_bench_saves_what_it_shows() {
                         11 if desk.moves_by_hand() => {
                             desk.begin_from_the_game();
                         }
+                        12 => desk.give_to_the_strides(),
                         _ => desk.nudge(Param::JointBend, roll(21) as f32 - 10.0),
                     }
                 }
                 _ => {
                     desk.save();
-                    assert!(desk.said.0.starts_with("Saved") || desk.said.0.starts_with("Nothing"));
+                    let said = &desk.said.0;
+                    let good = said.starts_with("Saved") || said.starts_with("Nothing");
+                    assert!(good, "{walk} {step}: {said}");
                     let again = Table::open(&path, None, &content()).expect("it opens");
                     assert_eq!(again.rows, desk.table.rows, "{walk} {step}");
                     assert_eq!(again.mended, Vec::<String>::new());

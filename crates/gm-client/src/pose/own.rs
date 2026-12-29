@@ -365,10 +365,10 @@ impl Desk {
                 }
                 let what = match action.as_str() {
                     "guard" => What::Guard,
-                    _ => What::Carry,
+                    word => self.does_of(word).map_or(What::Carry, What::Does),
                 };
                 if self.what != what {
-                    self.set_what(what);
+                    self.put_what(what);
                 }
             }
             Row::Movement(key) => {
@@ -661,7 +661,9 @@ impl Desk {
             return Err(WORN);
         }
         Ok(match self.what {
-            What::Fist | What::Carry => format!("a copy of the carry of {}", self.hold),
+            What::Fist | What::Carry | What::Does(_) => {
+                format!("a copy of the carry of {}", self.hold)
+            }
             What::Guard => format!("a copy of the guard of {}", self.hold),
             What::Blow(_) => match self.strikes() {
                 Some(m) if !m.name.is_empty() => format!("a copy of {}", self.name_of(&m.name)),
@@ -674,7 +676,7 @@ impl Desk {
     fn copied(&self) -> Option<BlowRow> {
         self.hold_row()?;
         let stance = match self.what {
-            What::Fist | What::Carry => self.stance_row(false),
+            What::Fist | What::Carry | What::Does(_) => self.stance_row(false),
             What::Guard => self.stance_row(true),
             What::Blow(_) => {
                 let m = self.strikes()?;

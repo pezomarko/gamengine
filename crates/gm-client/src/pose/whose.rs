@@ -6,6 +6,7 @@
 //! that no other has, its own strike above all.
 
 use gm_content::grips::StanceRow;
+use gm_core::sim::anim;
 
 use super::desk::{Desk, What};
 use super::panel::words_of;
@@ -45,13 +46,30 @@ fn stance_in<'a>(rows: &'a Rows, hold: &str, weapon: &str, guard: bool) -> Optio
 }
 
 impl Desk {
-    /// Whether what is looked at is a guard, a carry, or neither.
-    fn stood(&self) -> Option<bool> {
+    /// Whether what is looked at is held as a guard is, as a carry is, or by neither's numbers.
+    pub(super) fn stood(&self) -> Option<bool> {
         match self.what {
-            What::Carry => Some(false),
+            // (Standing, a wand and a book are carried by the body's own pose.)
+            What::Carry => self.carries_standing().then_some(false),
             What::Guard => Some(true),
+            What::Does(does) => {
+                let guard = does.state == anim::PARRY;
+                let row = self.stance_row(guard)?;
+                let grip = self.set.grip_of(&self.weapon)?;
+                let laid = grip.stance_in(does.state)?;
+                // (A parry along a path of its own goes by none of them.)
+                let scene = self.scene(false);
+                let path = scene.row(does, self.shown()[1]).map(|r| r.path);
+                let path = path.is_some_and(|p| usize::from(p) < self.set.blows.len());
+                (!path && glam::Vec3::from(row.at).abs_diff_eq(laid.at, 0.01)).then_some(guard)
+            }
             _ => None,
         }
+    }
+
+    /// The numbers that hold it in what is looked at: the carry's or the guard's.
+    pub(super) fn stance_here(&self) -> Option<&StanceRow> {
+        self.stance_row(self.stood()?)
     }
 
     /// The carry, or the guard, of the weapon on the screen.
