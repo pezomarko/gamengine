@@ -860,7 +860,7 @@ line = "A clap of thunder around you that hurts and interrupts."
 
 [ability.briar]
 name = "Briar Patch"
-line = "Briars grow where you aim. They tear at everyone in them and heal your side."
+line = "Briars grow where you aim. They tear at your foes and heal your side."
 
 [ability.fortify]
 name = "Harden"

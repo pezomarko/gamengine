@@ -128,6 +128,10 @@ struct Known {
     aimed: bool,
     /// The statuses its areas put on whom they catch, a bit each.
     lays: u32,
+    /// Every how many ticks an area of it that lies a while pulses; 0 for one that does not.
+    every: u32,
+    /// Its areas take the banes off whom they catch.
+    washes: bool,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -156,6 +160,9 @@ pub struct Place {
     /// measures it on the floor plan from there), so a layer that stands before the feet
     /// has that much less of it to go, and ends where the area ends.
     pub afoot: bool,
+    /// How much of it has gone, 0 to 1: an area that is over goes on being drawn while its
+    /// `ends` lasts, thinner and sunk by this.
+    pub gone: f32,
 }
 
 /// The recipes a client knows, and what it knows of the pack and its own kit.
@@ -360,6 +367,17 @@ impl Book {
                             .flatten()
                             .filter(|s| s.target != StatusTarget::Actor)
                             .fold(0, |mask, s| mask | 1 << s.status.index()),
+                        every: verbs()
+                            .find_map(|v| match v {
+                                Verb::AreaEffect(area) if area.duration > 0 => Some(area.interval),
+                                _ => None,
+                            })
+                            .unwrap_or(0),
+                        washes: verbs().any(|v| {
+                            matches!(v, Verb::AreaEffect(area)
+                                if area.effects.iter().any(|s| s.status == Status::Cleanse
+                                    && s.target != StatusTarget::Actor))
+                        }),
                     }
                 })
                 .collect();
@@ -442,6 +460,16 @@ impl Book {
     /// The statuses its areas put on whom they catch, a bit each.
     pub fn lays(&self, of: Of) -> u32 {
         self.known(of).map_or(0, |k| k.lays)
+    }
+
+    /// Every how many ticks the ability's area pulses while it lies (0: it does not).
+    pub fn every(&self, of: Of) -> u32 {
+        self.known(of).map_or(0, |k| k.every)
+    }
+
+    /// Whether the ability's area takes the banes off whom it catches.
+    pub fn washes(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.washes)
     }
 
     /// The recipe of the status whose bit is `bit`, if it has one.
@@ -615,6 +643,9 @@ impl Book {
             // (A particle's fade runs over its own life: `particles::draw` asks for it.)
             let fade = match l.shape {
                 Shape::Particles => None,
+                _ if place.gone > 0.0 => {
+                    Some(l.fade.map_or(1.0, |f| f.at(row, t, own)) * (1.0 - place.gone))
+                }
                 _ => l.fade.map(|f| f.at(row, t, own)),
             };
             if fade.is_some_and(|f| f <= 0.0) {
@@ -870,6 +901,7 @@ impl Book {
                         fwd,
                         left,
                         eye,
+                        gone: place.gone.clamp(0.0, 1.0),
                     };
                     super::particles::draw(mesh, l, row, t, &from, [rgb(0), rgb(1)]);
                 }

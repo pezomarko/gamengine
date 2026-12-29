@@ -102,6 +102,15 @@ impl Rpg {
             self.when_free = here.then_some(act);
             if here {
                 (self.act, self.cast) = (None, None);
+            } else if How::of(ab) == How::Side
+                && self
+                    .act
+                    .is_some_and(|(a, t)| a == act && f.bodies.iter().any(|b| b.id == t && b.enemy))
+            {
+                // (What is laid for the own side is not laid under the foe who is picked: a
+                // click says where, as with nobody picked.)
+                self.act = None;
+                self.wait_for_click(act);
             }
             return;
         }

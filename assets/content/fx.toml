@@ -14,7 +14,10 @@
 #          `lasts`, how long what it draws stays.
 #   beat   windup recovery cast travel mark open stands   last as long as what they dress;
 #          strike release impact impact_body hit caught pulse ends cut refused parried whiff
-#          are moments. `stands` is an area on the floor while it is there.
+#          are moments. `stands` is an area on the floor while it is there; an area that lies a
+#          while has a `pulse` at each of its row's pulses after the first (the first is its
+#          `release`), and when it is over an `ends`, while which what stood there goes on
+#          being drawn, thinner and (spikes, vines, briars) sunk into the ground.
 # A layer: { shape, at, ink, alpha, fade, for, lift, and the shape's own fields }
 #   shape  sector (a flat piece of ring: arc, r, r0 or width, sweep, taper)
 #          band (standing on an arc: arc, r, z = [foot, top], sweep, taper)
@@ -36,12 +39,16 @@
 #                   how much of it is out, r half its width there, length how far along its way it
 #                   winds round once, coil [at the foot, from one winding up] how far from its way;
 #                   stalk and tip-and-leaf colour)
+#                   "briar" (a vine's stalk with thorns and few leaves: the same fields; wood and
+#                   tip-and-leaf colour, its thorns paler than the wood)
 #                   "flame" (a tongue: length, r near its foot; heart and edge colour)
 #            arc    "row": its way inside the row's arc about the facing; "round": all round;
 #                   each has a part of the arc of its own, so any n fills it evenly
 #            pitch  [least, most] degrees its way rises over the level (over 90: it leans back in)
 #            born   how long they are born over, one after another; life  how long each lives
-#                   (seconds, or of the row's times: "0.1 + 0.5 x cast")
+#                   (seconds, or of the row's times: "0.1 + 0.5 x cast"; 30, the most there is,
+#                   is as long as its beat lasts: what stands while an area lies)
+#            sway   [degrees, times a second]: how far its way swings to and fro about its foot
 #            again  true: born again every `born`, on other ways (a stream, in a lasting beat)
 #            after  seconds before the first is born;  every  with again: seconds from round to
 #                   round when it is more than `born` (bursts)
@@ -54,8 +61,9 @@
 #                   by its lot (none flies farther than `out`)
 #            seed   what the lots are drawn by (the same seed, the same frame))
 #          emblem (a picture facing the eye, see-through: what stands for the ability, large:
-#            picture "shield" (its field in the first colour, its rim and boss in the second)
-#            or "tiger" (its coat in the first, its white and its outline in the second),
+#            picture "shield" (its field in the first colour, its rim and boss in the second),
+#            "tiger" (its coat in the first, its white and its outline in the second)
+#            or "boot" (its leather in the first, its wing and its outline in the second),
 #            r half its height, out how far from its anchor toward the eye, ahead how far the
 #            way the body faces, height how far it has risen, flash [seconds, ...]: the moments it flashes white, four at most)
 #          tint (no triangles: the body itself is drawn in the ink, alpha and fade as much of
@@ -867,4 +875,168 @@ lasts = 0.5
 layers = [
   { shape = "tint", at = "feet", ink = "rage", alpha = 0.8, fade = "1 -> 0 over 0.4" },
   { shape = "particles", at = "chest", n = 10, each = "mote", arc = "round", pitch = [30, 88], base = 8, life = 0.5, out = "0 -> 34 out", r = "1.3 -> 0.5", length = "3 -> 1.2", spin = 0.8, ink = ["fire.C", "fire"], alpha = [1, 0.85], fade = "1 -> 0 in", vary = [0.5, 0.4, 0.3], seed = 119 },
+]
+
+# --- Quickening (2026-12-29; the director: "just those shoes with wings icon, similar will of
+# --- steel"): the winged boot of its icon comes out of the chest as the shield does, white and
+# --- pale gold, flashes twice and is gone by 1 s; a few pale streaks of wind and motes rise
+# --- round the feet with it. It goes with the body. Nothing on the floor.
+
+[[ink]]
+key = "haste"
+main = [232, 190, 104]
+core = [255, 250, 230]
+edge = [150, 104, 40]
+
+[[fx]]
+key = "haste"
+like = "base"
+
+[fx.release]
+lasts = 1.0
+layers = [
+  { shape = "particles", at = "feet", n = 12, each = "shard", arc = "round", pitch = [70, 86], base = 15, born = 0.45, life = 0.45, out = "6 -> 62 out", length = "20 -> 8", r = 0.7, ink = ["haste", "haste.C"], alpha = [0, 0.8], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.3], seed = 132 },
+  { shape = "particles", at = "feet", n = 14, each = "mote", arc = "round", pitch = [80, 90], base = 17, born = 0.4, life = 0.55, out = "4 -> 52 out", r = 0.9, length = 2.2, ink = ["haste.C", "haste"], alpha = [0.9, 0.6], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.3], seed = 133 },
+  { shape = "emblem", at = "chest", picture = "boot", r = "4 -> 38 out over 0.6", out = "4 -> 26 out over 0.4", height = "0 -> 19 over 0.6", ink = ["haste", "haste.C"], alpha = [0.5, 0.65], fade = "1 -> 0 over 0.28 after 0.7", flash = [0.35, 0.6] },
+]
+
+# --- Regen on a body, whoever put it there and for however long (2026-12-29): a few soft green
+# --- motes that rise along it. Light enough to be worn for the whole of a fight by a squad.
+
+[[fx]]
+key = "status/regen"
+
+[fx.mark]
+layers = [
+  { shape = "particles", at = "feet", n = 9, each = "mote", arc = "round", pitch = [84, 90], base = 15, born = 1.5, again = true, life = 1.3, out = "8 -> 66", r = "2.6 -> 1.2", length = "4.2 -> 2", spin = 0.4, ink = ["grass.C", "grass"], alpha = [0.95, 0.55], fade = "1 -> 0 flare", vary = [0.35, 0.35, 0.15], seed = 134 },
+  { shape = "particles", at = "feet", n = 4, each = "puff", arc = "round", pitch = [84, 90], base = 11, born = 1.6, again = true, life = 1.4, out = "10 -> 54", r = "5 -> 8", spin = 0.1, ink = ["grass", "grass"], alpha = [0.24, 0], fade = "1 -> 0 flare", vary = [0.3, 0.3, 0.1], seed = 135 },
+]
+
+# --- A cleanse that took something off a body (2026-12-29): a short white glint on it. An
+# --- area whose row cleanses says when, a bane the body no longer carries says whom.
+
+[[fx]]
+key = "status/cleanse"
+
+[fx.caught]
+lasts = 0.4
+layers = [
+  { shape = "glint", at = "hit", r = "5 + 0 -> 22 out", ink = "water.C", alpha = 0.9, fade = "1 -> 0 in" },
+  { shape = "particles", at = "hit", n = 10, each = "mote", arc = "round", pitch = [-30, 80], life = 0.4, out = "4 -> 30 out", r = "1.4 -> 0.6", length = "4 -> 1.6", ink = ["water.C", "water.C"], alpha = [1, 0.7], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 136 },
+]
+
+# --- Briar Patch (2026-12-29; the director: "similar to the entangle"): Entangle's ground, but
+# --- what comes up is a thicket that stays: thorny canes, woodier and darker than its vines, to
+# --- the knee all over the row's disc, swaying a little for as long as the patch lies. At each
+# --- pulse thorns flick up and bits of leaf hop; on whom it hurts a burst at the legs; when it
+# --- is over it all sinks back (`ends`). Nothing on the floor.
+
+[[ink]]
+key = "thicket"
+main = [62, 104, 44]
+core = [122, 150, 72]
+edge = [30, 56, 24]
+
+[[ink]]
+key = "bramble"
+main = [86, 62, 40]
+core = [150, 122, 84]
+edge = [44, 32, 22]
+
+[[fx]]
+key = "briar"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "hands", n = 24, each = "mote", arc = "round", pitch = [-70, 40], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "30 -> 0 in", r = "1.8 -> 0.9", length = "4.5 -> 2", spin = 1.2, ink = ["grass.C", "grass"], alpha = [1, 0.8], fade = "0 -> 1 out", seed = 137 },
+  { shape = "glint", at = "hands", r = "1 -> 7 out", ink = "grass.C", alpha = 0.7 },
+]
+
+[fx.release]
+lasts = 0.75
+layers = [
+  { shape = "particles", at = "impact", n = 32, each = "puff", arc = "round", pitch = [40, 80], base = "0.94 x radius", spread = "disc", born = 0.16, life = 0.55, out = "0 -> 16 out", r = "5 -> 16 out", spin = 0.2, ink = ["earth.C", "earth"], alpha = [0.4, 0], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.3], seed = 138 },
+  { shape = "particles", at = "impact", n = 36, each = "mote", arc = "round", pitch = [50, 88], base = "0.94 x radius", spread = "disc", born = 0.16, life = 0.45, out = "0 -> 26 out over 0.3", fall = "0 -> 30 in", r = 1.5, length = 1.9, spin = 2, ink = ["earth", "earth.E"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.3", vary = [0.5, 0.5, 0.3], seed = 139 },
+  { shape = "particles", at = "impact", n = 24, each = "mote", arc = "round", pitch = [40, 86], base = "0.9 x radius", spread = "disc", born = 0.16, life = 0.55, out = "0 -> 44 out", fall = "0 -> 32 in", r = 1.8, length = 4.4, spin = 1.6, ink = ["leaf.C", "leaf"], alpha = [1, 0.95], fade = "1 -> 0 over 0.18 after 0.36", vary = [0.5, 0.35, 0.2], seed = 140 },
+]
+
+[fx.stands]
+layers = [
+  { shape = "particles", at = "impact", n = 24, each = "briar", arc = "round", pitch = [48, 72], base = "0.94 x radius", spread = "disc", born = 0.18, life = 30, out = "0 -> 40 out over 0.3", length = 46, coil = [0, 7], sway = [3, 0.35], r = 2.5, ink = ["bramble", "thicket"], alpha = [1, 1], vary = [0.3, 0.3, 0], seed = 141 },
+  { shape = "particles", at = "impact", n = 22, each = "briar", arc = "round", pitch = [100, 132], base = "0.98 x radius", spread = "disc", born = 0.2, life = 30, out = "0 -> 34 out over 0.28", length = 38, coil = [0, 6], sway = [4, 0.45], r = 2.1, ink = ["bramble.E", "thicket"], alpha = [1, 1], vary = [0.35, 0.3, 0], seed = 142 },
+  { shape = "particles", at = "impact", n = 36, each = "spike", arc = "round", pitch = [52, 86], base = "0.96 x radius", spread = "disc", born = 0.2, life = 30, out = "0 -> 15 out over 0.16", r = 1.8, ink = ["bramble", "bramble.C"], alpha = [1, 1], vary = [0.5, 0.4, 0], seed = 143 },
+]
+
+[fx.pulse]
+lasts = 0.6
+layers = [
+  { shape = "particles", at = "impact", n = 26, each = "spike", arc = "round", pitch = [60, 88], base = "0.94 x radius", spread = "disc", born = 0.08, life = 0.34, out = "0 -> 26 out over 0.09", fall = "0 -> 28 in over 0.2 after 0.13", r = 1.7, ink = ["bramble", "bramble.C"], alpha = [1, 1], vary = [0.4, 0.3, 0], seed = 144 },
+  { shape = "particles", at = "impact", n = 16, each = "mote", arc = "round", pitch = [50, 86], base = "0.9 x radius", spread = "disc", lift = 12, born = 0.1, life = 0.46, out = "0 -> 24 out over 0.3", fall = "0 -> 30 in", r = 1.6, length = 4, spin = 1.6, ink = ["leaf.C", "leaf"], alpha = [1, 0.95], fade = "1 -> 0 over 0.14 after 0.32", vary = [0.5, 0.35, 0.2], seed = 145 },
+]
+
+[fx.ends]
+lasts = 0.4
+layers = [
+  { shape = "particles", at = "impact", n = 24, each = "mote", arc = "round", pitch = [-10, 50], base = "0.92 x radius", spread = "disc", lift = 20, life = 0.4, out = "0 -> 9 out", fall = "0 -> 20 in", r = 1.6, length = 3.8, spin = 1.2, ink = ["briar.C", "briar"], alpha = [1, 0.9], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 146 },
+]
+
+[fx.hit]
+lasts = 0.45
+layers = [
+  { shape = "particles", at = "hit", lift = -20, n = 9, each = "shard", arc = "round", pitch = [-10, 70], life = 0.34, out = "3 -> 28 out", length = "11 -> 4", r = 1.4, fall = "0 -> 10 in", ink = ["bramble.C", "bramble"], alpha = [0.9, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 147 },
+  { shape = "particles", at = "hit", lift = -20, n = 9, each = "mote", arc = "round", pitch = [0, 70], life = 0.45, out = "3 -> 26 out", r = 1.6, length = 4, fall = "0 -> 20 in", spin = 1.6, ink = ["leaf.C", "leaf"], alpha = [1, 0.95], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 148 },
+]
+
+# --- Healing Spring (2026-12-29; the director: "similar to the entangle"): water wells up at the
+# --- middle, a low spring that bubbles to the knee for as long as the area lies, its drops
+# --- falling back in short arcs; a thin mist lies over the row's disc and pale motes rise all
+# --- over it, thickest along its edge: they say where it ends. At each pulse a ripple of drops
+# --- hops outward once. Whom it heals wears `status/regen`; whom it washes shows
+# --- `status/cleanse`. When it is over it thins and is gone (`ends`). Nothing on the floor.
+
+[[ink]]
+key = "spring"
+main = [52, 158, 206]
+core = [186, 236, 240]
+edge = [22, 92, 140]
+
+[[fx]]
+key = "sanctuary"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "hands", n = 24, each = "mote", arc = "round", pitch = [-70, 40], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "30 -> 0 in", r = "1.8 -> 0.9", length = "4.5 -> 2", spin = 1.2, ink = ["spring.C", "spring"], alpha = [1, 0.8], fade = "0 -> 1 out", seed = 149 },
+  { shape = "glint", at = "hands", r = "1 -> 7 out", ink = "spring.C", alpha = 0.7 },
+]
+
+[fx.release]
+lasts = 0.8
+layers = [
+  { shape = "particles", at = "impact", n = 48, each = "puff", arc = "round", pitch = [56, 88], base = 8, spread = "disc", born = 0.12, life = 0.62, out = "2 -> 76 out", fall = "0 -> 70 in", r = 2.7, ink = ["spring", "spring.C"], alpha = [0.4, 1], fade = "1 -> 0 over 0.16 after 0.46", vary = [0.5, 0.4, 0.2], seed = 150 },
+  { shape = "particles", at = "impact", n = 36, each = "puff", arc = "round", pitch = [3, 9], life = 0.7, out = "6 -> 0.94 x radius out over 0.5", r = "6 -> 22 out", spin = 0.2, ink = ["spring.C", "spring"], alpha = [0.4, 0], fade = "1 -> 0 in", vary = [0.06, 0.3, 0.15], seed = 151 },
+]
+
+[fx.stands]
+layers = [
+  { shape = "particles", at = "impact", n = 26, each = "puff", arc = "round", pitch = [0, 16], base = "0.92 x radius", spread = "disc", lift = 5, born = 3.2, again = true, life = 3.1, out = "0 -> 14", r = "20 -> 34", spin = 0.05, ink = ["spring.C", "spring"], alpha = [0.17, 0], fade = "1 -> 0 flare", vary = [0.4, 0.3, 0.1], seed = 152 },
+  { shape = "particles", at = "impact", n = 14, each = "puff", arc = "round", pitch = [78, 90], base = 12, spread = "disc", born = 0.6, again = true, life = 0.58, out = "0 -> 17 out", fall = "0 -> 7 in", r = "9 -> 6", spin = 0.3, ink = ["spring.C", "spring"], alpha = [0.75, 0.3], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.1], seed = 153 },
+  { shape = "particles", at = "impact", n = 56, each = "puff", arc = "round", pitch = [64, 88], base = 11, spread = "disc", born = 0.72, again = true, life = 0.7, out = "2 -> 82", fall = "0 -> 80 in", r = 3.2, ink = ["spring", "spring.C"], alpha = [0.4, 1], fade = "1 -> 0 over 0.12 after 0.56", vary = [0.45, 0.4, 0.1], seed = 154 },
+  { shape = "particles", at = "impact", n = 28, each = "puff", arc = "round", pitch = [50, 80], base = 10, spread = "disc", born = 0.64, again = true, life = 0.62, out = "2 -> 54", fall = "0 -> 50 in", r = 3.6, ink = ["spring.C", "spring.C"], alpha = [1, 0.8], fade = "1 -> 0 over 0.12 after 0.48", vary = [0.45, 0.4, 0.1], seed = 155 },
+  { shape = "particles", at = "impact", n = 34, each = "puff", arc = "round", pitch = [82, 90], base = "0.9 x radius", spread = "disc", born = 2.4, again = true, life = 2.2, out = "4 -> 46", r = "2.6 -> 1.4", spin = 0.3, ink = ["spring", "spring.C"], alpha = [1, 0.7], fade = "1 -> 0 flare", vary = [0.45, 0.4, 0.2], seed = 156 },
+  { shape = "particles", at = "impact", n = 48, each = "puff", arc = "round", pitch = [84, 90], base = "0.98 x radius", born = 2.0, again = true, life = 1.8, out = "2 -> 28", r = "2.7 -> 1.4", spin = 0.3, ink = ["spring.C", "spring"], alpha = [1, 0.75], fade = "1 -> 0 flare", vary = [0.5, 0.35, 0.2], seed = 157 },
+]
+
+[fx.pulse]
+lasts = 0.95
+layers = [
+  { shape = "particles", at = "impact", n = 64, each = "puff", arc = "round", pitch = [60, 86], base = "10 + 0 -> 0.92 x radius over 0.6", born = 0.6, lift = 3, life = 0.3, out = "0 -> 14 out over 0.2", fall = "0 -> 16 in", r = 2.4, ink = ["spring", "spring.C"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.1], seed = 158 },
+  { shape = "particles", at = "impact", n = 40, each = "puff", arc = "round", pitch = [2, 6], life = 0.66, out = "10 -> 0.95 x radius over 0.62", r = 1.7, lift = 4, ink = ["spring.C", "spring.C"], alpha = [0, 0.7], fade = "1 -> 0 in", vary = [0.05, 0.4, 0], seed = 159 },
+]
+
+[fx.ends]
+lasts = 0.4
+layers = [
+  { shape = "particles", at = "impact", n = 18, each = "puff", arc = "round", pitch = [30, 80], base = 9, spread = "disc", life = 0.4, out = "2 -> 22 out", fall = "0 -> 26 in", r = 2.8, ink = ["spring.C", "spring"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 160 },
 ]

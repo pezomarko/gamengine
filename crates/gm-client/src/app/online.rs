@@ -2478,6 +2478,7 @@ impl App {
         self.scene
             .effects
             .know(self.content.manifest.as_ref(), o.pack.as_ref());
+        self.scene.effects.paced(o.rate);
         self.keep_fixtures();
     }
 

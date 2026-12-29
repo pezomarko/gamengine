@@ -236,6 +236,159 @@ const PARTS: [Part; 23] = [
         &[(0.68, -0.5), (0.64, -0.62), (0.54, -0.36)],
     ),
 ];
+/// A point of the boot, as it lies in the icon `ab_haste` drawn 400 to a side, in half heights.
+const fn boot(x: f32, y: f32) -> (f32, f32) {
+    ((x - 208.0) / 148.0, (197.0 - y) / 148.0)
+}
+/// The boot's outline, from the front of its cuff round by the heel and the sole.
+const BOOT: [(f32, f32); 14] = [
+    boot(95.0, 118.0),
+    boot(158.0, 84.0),
+    boot(220.0, 62.0),
+    boot(235.0, 130.0),
+    boot(244.0, 205.0),
+    boot(290.0, 240.0),
+    boot(284.0, 258.0),
+    boot(230.0, 290.0),
+    boot(122.0, 346.0),
+    boot(56.0, 332.0),
+    boot(62.0, 300.0),
+    boot(118.0, 262.0),
+    boot(150.0, 200.0),
+    boot(128.0, 165.0),
+];
+/// A part of the boot: whether it is of the second colour, that colour's shade, how much more it
+/// covers than the colour does, and its corners (convex). Drawn in this order over one another.
+type Piece = (bool, f32, f32, &'static [(f32, f32)]);
+const PIECES: [Piece; 9] = [
+    // The shaft, the foot and the toe.
+    (
+        false,
+        1.0,
+        1.0,
+        &[
+            boot(95.0, 118.0),
+            boot(220.0, 62.0),
+            boot(235.0, 130.0),
+            boot(244.0, 205.0),
+            boot(150.0, 200.0),
+            boot(128.0, 165.0),
+        ],
+    ),
+    (
+        false,
+        0.9,
+        1.0,
+        &[
+            boot(150.0, 200.0),
+            boot(244.0, 205.0),
+            boot(290.0, 240.0),
+            boot(225.0, 274.0),
+            boot(118.0, 262.0),
+        ],
+    ),
+    (
+        false,
+        0.9,
+        1.0,
+        &[
+            boot(118.0, 262.0),
+            boot(225.0, 274.0),
+            boot(121.0, 331.0),
+            boot(58.0, 318.0),
+            boot(62.0, 300.0),
+        ],
+    ),
+    // The sole and the heel.
+    (
+        false,
+        0.35,
+        1.5,
+        &[
+            boot(58.0, 318.0),
+            boot(121.0, 331.0),
+            boot(122.0, 346.0),
+            boot(56.0, 332.0),
+        ],
+    ),
+    (
+        false,
+        0.35,
+        1.5,
+        &[
+            boot(121.0, 331.0),
+            boot(225.0, 274.0),
+            boot(230.0, 290.0),
+            boot(122.0, 346.0),
+        ],
+    ),
+    (
+        false,
+        0.35,
+        1.5,
+        &[
+            boot(225.0, 274.0),
+            boot(290.0, 240.0),
+            boot(284.0, 258.0),
+            boot(230.0, 290.0),
+        ],
+    ),
+    // The cuff, and the strap over the instep.
+    (
+        false,
+        0.5,
+        1.3,
+        &[
+            boot(95.0, 118.0),
+            boot(220.0, 62.0),
+            boot(224.0, 82.0),
+            boot(104.0, 135.0),
+        ],
+    ),
+    (
+        false,
+        0.5,
+        1.3,
+        &[
+            boot(146.0, 208.0),
+            boot(244.0, 212.0),
+            boot(250.0, 222.0),
+            boot(140.0, 220.0),
+        ],
+    ),
+    // The wing's shoulder.
+    (
+        true,
+        1.0,
+        1.4,
+        &[
+            boot(220.0, 216.0),
+            boot(228.0, 150.0),
+            boot(258.0, 112.0),
+            boot(276.0, 128.0),
+            boot(262.0, 178.0),
+        ],
+    ),
+];
+/// The wing's feathers, each from its quill to its tip, the longest first; the streaks of air
+/// behind the heel the same way.
+const FEATHERS: [[(f32, f32); 2]; 6] = [
+    [boot(244.0, 146.0), boot(328.0, 46.0)],
+    [boot(246.0, 158.0), boot(338.0, 88.0)],
+    [boot(244.0, 170.0), boot(330.0, 124.0)],
+    [boot(240.0, 182.0), boot(316.0, 154.0)],
+    [boot(234.0, 194.0), boot(298.0, 180.0)],
+    [boot(226.0, 206.0), boot(276.0, 200.0)],
+];
+const STREAKS: [[(f32, f32); 2]; 3] = [
+    [boot(296.0, 236.0), boot(368.0, 186.0)],
+    [boot(292.0, 262.0), boot(374.0, 212.0)],
+    [boot(238.0, 304.0), boot(326.0, 262.0)],
+];
+/// Half how wide a feather and a streak are, and how wide the light along the outline.
+const FEATHER: f32 = 0.085;
+const STREAK: f32 = 0.028;
+const LINE: f32 = 0.035;
 /// What a flash adds to how much the picture covers, and how near white it brings it.
 const FLASH_COVERS: f32 = 0.35;
 const FLASH_WHITE: f32 = 0.75;
@@ -274,6 +427,7 @@ impl FxMesh {
             Picture::Shield => self.shield(p, [field, rim], flash),
             // (A head is known by what is dark in it: a flash leaves half of that.)
             Picture::Tiger => self.tiger(p, [field, rim], flash * 0.5),
+            Picture::Boot => self.boot(p, [field, rim], flash),
         }
     }
 
@@ -321,6 +475,68 @@ impl FxMesh {
 }
 
 impl FxMesh {
+    fn boot(&mut self, p: impl Fn(f32, f32) -> Vec3, [leather, white]: [Rgba; 2], flash: f32) {
+        let ink = |light: bool, shade: f32, more: f32| {
+            let mut ink = flashed(if light { white } else { leather }, shade, flash);
+            ink[3] = (ink[3] * more).min(1.0);
+            ink
+        };
+        // A blade from `a` to `b`, widest at `waist` of the way: one half a shade darker.
+        let blade = |mesh: &mut FxMesh, [a, b]: [(f32, f32); 2], half, waist: f32, inks| {
+            let (x, y) = (b.0 - a.0, b.1 - a.1);
+            let k: f32 = half / (x * x + y * y).sqrt();
+            let mid = (a.0 + x * waist, a.1 + y * waist);
+            let [lit, dim]: [Rgba; 2] = inks;
+            let (root, tip) = (p(a.0, a.1), p(b.0, b.1));
+            let (up, down) = (
+                p(mid.0 - y * k, mid.1 + x * k),
+                p(mid.0 + y * k, mid.1 - x * k),
+            );
+            mesh.tri((root, lit), (up, lit), (tip, lit));
+            mesh.tri((root, dim), (tip, dim), (down, dim));
+        };
+        let streak = ink(true, 1.0, 0.8);
+        for way in STREAKS {
+            blade(self, way, STREAK, 0.25, [streak, streak]);
+        }
+        for &(light, shade, more, corners) in &PIECES[..8] {
+            let ink = ink(light, shade, more);
+            let at = |i: usize| (p(corners[i].0, corners[i].1), ink);
+            for i in 1..corners.len() - 1 {
+                self.tri(at(0), at(i), at(i + 1));
+            }
+        }
+        // The light along the outline: what the boot is known by against anything behind it.
+        let line = ink(true, 1.0, 1.0);
+        for i in 0..BOOT.len() {
+            let (a, b) = (BOOT[i], BOOT[(i + 1) % BOOT.len()]);
+            let (x, y) = (b.0 - a.0, b.1 - a.1);
+            let k = LINE / (x * x + y * y).sqrt();
+            let out = |q: (f32, f32)| p(q.0 - y * k, q.1 + x * k);
+            self.quad(
+                (p(a.0, a.1), line),
+                (p(b.0, b.1), line),
+                (out(b), line),
+                (out(a), line),
+            );
+        }
+        for way in FEATHERS {
+            blade(
+                self,
+                way,
+                FEATHER,
+                0.6,
+                [ink(true, 1.1, 1.5), ink(true, 0.72, 1.5)],
+            );
+        }
+        let (_, shade, more, shoulder) = PIECES[8];
+        let ink = ink(true, shade, more);
+        let at = |i: usize| (p(shoulder[i].0, shoulder[i].1), ink);
+        for i in 1..shoulder.len() - 1 {
+            self.tri(at(0), at(i), at(i + 1));
+        }
+    }
+
     fn tiger(&mut self, p: impl Fn(f32, f32) -> Vec3, [coat, white]: [Rgba; 2], flash: f32) {
         for (side, half) in [(-1.0, COAT_HALVES.0), (1.0, COAT_HALVES.1)] {
             let (skin, edge) = (flashed(coat, half, flash), flashed(white, 1.0, flash));
@@ -405,6 +621,35 @@ mod tests {
         let most = |d: Vec3| ways.iter().map(|w| w.dot(d)).fold(0.0_f32, f32::max);
         assert!((most(right) - most(-right)).abs() < 1e-2);
         assert!((60.0..=85.0).contains(&(most(up) + most(-up))));
+        assert!(mesh.verts.len() < 1000, "{}", mesh.verts.len());
+    }
+
+    /// The winged boot stands the same way, twice `r` high from its sole to its cuff, its toe to
+    /// the left of who looks and its wing to the right, the wing the lightest of it.
+    #[test]
+    fn a_winged_boot_faces_the_eye() {
+        let eye = Vec3::new(200.0, -60.0, 120.0);
+        let mut mesh = FxMesh::default();
+        mesh.emblem(Picture::Boot, AT, 40.0, eye, INKS, 0.0);
+        let to = (eye - AT).normalize();
+        let right = Vec3::Z.cross(to).normalize();
+        let up = to.cross(right);
+        let ways: Vec<Vec3> = mesh.verts.iter().map(|v| Vec3::from(v.pos) - AT).collect();
+        assert!(ways.iter().all(|w| w.dot(to).abs() < 1e-3));
+        let most = |d: Vec3| ways.iter().map(|w| w.dot(d)).fold(0.0_f32, f32::max);
+        assert!((76.0..=88.0).contains(&(most(up) + most(-up))));
+        let toe = ways
+            .iter()
+            .min_by(|a, b| a.dot(right).total_cmp(&b.dot(right)));
+        assert!(toe.unwrap().dot(up) < -20.0, "its toe is down on the left");
+        let light = |v: &super::super::FxVertex| v.color[0];
+        let lightest = mesh.verts.iter().map(light).fold(0.0_f32, f32::max);
+        let wing = mesh
+            .verts
+            .iter()
+            .zip(&ways)
+            .filter(|(v, _)| light(v) == lightest);
+        assert!(wing.into_iter().all(|(_, w)| w.dot(right) > 0.0));
         assert!(mesh.verts.len() < 1000, "{}", mesh.verts.len());
     }
 
