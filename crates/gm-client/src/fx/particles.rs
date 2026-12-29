@@ -196,6 +196,24 @@ pub struct From {
     pub fwd: Vec3,
     pub left: Vec3,
     pub eye: Vec3,
+    /// How much of what the beat draws has gone (`Place::gone`): what stands in the ground
+    /// sinks into it, everything else thins.
+    pub gone: f32,
+}
+
+/// The way of the particle `k` at the beat's time `t`, swayed as the layer says: to and fro in
+/// a direction and at a moment of its own.
+fn swayed(l: &Layer, k: u8, t: f32, way: Vec3) -> Vec3 {
+    let [far, often] = l.sway;
+    if far == 0.0 {
+        return way;
+    }
+    let tau = std::f32::consts::TAU;
+    let across = way.cross(Vec3::Z).normalize_or(Vec3::X);
+    let over = across.cross(way);
+    let (sin, cos) = (lot(l.seed, k, 0, 10) * tau).sin_cos();
+    let bent = far.to_radians().tan() * ((t * often + lot(l.seed, k, 0, 11)) * tau).sin();
+    (way + (across * cos + over * sin) * bent).normalize_or(way)
 }
 
 /// The particles of the layer `l` at the beat's time `t`, out of `from`, in the layer's two
@@ -204,7 +222,16 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
     if l.spent(row, t) {
         return;
     }
-    let From { at, fwd, left, eye } = *from;
+    let From {
+        at,
+        fwd,
+        left,
+        eye,
+        gone,
+    } = *from;
+    let stays = 1.0 - gone;
+    let rooted = matches!(l.each, Each::Spike | Each::Vine | Each::Briar);
+    let thins = if rooted { 1.0 } else { stays };
     for k in 0..l.n {
         let Some(p) = l.particle(k, row, t) else {
             continue;
@@ -216,12 +243,18 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
         let (sin_pitch, cos_pitch) = p.pitch.to_radians().sin_cos();
         let (sin_way, cos_way) = p.way.to_radians().sin_cos();
         let way = (fwd * cos_way + left * sin_way) * cos_pitch + Vec3::Z * sin_pitch;
+        let way = swayed(l, k, t, way);
         let base = at + (fwd * cos_yaw + left * sin_yaw) * p.base;
         let place = |(out, fall): (f32, f32)| base + way * out - Vec3::Z * fall;
         let pos = place((p.out, p.fall));
         let ink = |i: usize| -> Rgba {
             let c = rgb[i];
-            [c[0], c[1], c[2], (p.fade * l.alpha[i]).clamp(0.0, 1.0)]
+            [
+                c[0],
+                c[1],
+                c[2],
+                (p.fade * thins * l.alpha[i]).clamp(0.0, 1.0),
+            ]
         };
         let inks = [ink(0), ink(1)];
         match l.each {
@@ -245,21 +278,25 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
             Each::Puff => mesh.puff(pos, p.r, p.turn, eye, inks),
             // (It sinks back the way it came.)
             Each::Spike if p.out > p.fall => {
-                mesh.spike(base, base + way * (p.out - p.fall), p.r, eye, inks);
+                let tall = (p.out - p.fall) * stays;
+                mesh.spike(base, base + way * tall, p.r, eye, inks);
             }
             Each::Spike => {}
-            Each::Vine => {
+            Each::Vine | Each::Briar => {
                 let vine = super::vine::Vine {
                     foot: base,
                     way,
-                    grown: p.out - p.fall,
+                    grown: (p.out - p.fall) * stays,
                     winding: p.length,
                     coil: l.coil,
                     half: p.r,
                     turn: p.turn,
                     hand: if k % 2 == 0 { 1.0 } else { -1.0 },
                 };
-                mesh.vine(&vine, eye, inks);
+                match l.each {
+                    Each::Briar => mesh.briar(&vine, eye, inks),
+                    _ => mesh.vine(&vine, eye, inks),
+                }
             }
             Each::Bolt => {
                 let lots = |i: u8| lot(l.seed, k, p.bent + 1, 32 + i);

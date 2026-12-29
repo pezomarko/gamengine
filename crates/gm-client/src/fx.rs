@@ -14,7 +14,7 @@ use glam::Vec3;
 use gm_core::geom::{Capsule, sweep_sphere_capsule};
 use gm_core::sim::anim;
 use gm_core::trace::{CollisionWorld, Hull};
-use gm_core::vocab::DamageType;
+use gm_core::vocab::{DamageType, Status};
 use gm_model::fx::{Beat, Row, Subject};
 
 mod emblem;
@@ -23,6 +23,8 @@ mod particles;
 #[cfg(test)]
 mod quake;
 pub mod recipes;
+#[cfg(test)]
+mod stay;
 mod swath;
 mod vine;
 pub use recipes::Of;
@@ -531,7 +533,36 @@ struct Moment {
     /// The body it goes with, when it stands on a body and not where it was made (what a body
     /// put on itself): its place is that body's in each frame.
     with: Option<u32>,
+    /// The end of an area: the look of what stood there and for how long it had, which goes on
+    /// being drawn, thinner and sunk, while the end lasts.
+    stood: Option<(u16, f32)>,
 }
+
+/// An area that lies in the zone, as it was first seen: what it is of and who laid it, where
+/// and how large, for how long now and the frame it was last seen in.
+struct Lies {
+    of: Of,
+    by: Option<u32>,
+    place: Place,
+    row: Row,
+    ctx: Ctx,
+    /// Seconds from one of its pulses to the next, 0 for one that does not pulse.
+    every: f32,
+    age: f32,
+    frame: u64,
+}
+
+impl Lies {
+    /// How far from one of its pulses it is, in seconds.
+    fn off_pulse(&self) -> f32 {
+        let since = self.age.rem_euclid(self.every.max(1e-3));
+        since.min(self.every - since)
+    }
+}
+
+/// How near one of an area's pulses, in seconds, the zone's word of a blow is to be that
+/// pulse's: the word and the area are drawn by one clock, a few frames apart at the most.
+const PULSE_NEAR: f32 = 0.15;
 
 /// An area a body's own prediction let go (`Effects::let_go`): its release is in the air
 /// already, and the zone's area of it, when it comes, makes no second one.
@@ -563,14 +594,19 @@ struct Catch {
     at: Vec3,
     radius: f32,
     lays: u32,
+    /// It took the banes off whom it caught.
+    washes: bool,
     age: f32,
 }
 
-/// The statuses a body was seen to get, waiting for the area that laid them: the frame that
+/// The statuses a body was seen to get, or a bane it was seen to lose, waiting for the area
+/// that laid them or washed it off: the frame that
 /// has both may be told of either first.
 struct Gained {
     key: u32,
     bits: u32,
+    /// It lost a bane, and gained none.
+    washed: bool,
     at: Vec3,
     side: Side,
     age: f32,
@@ -1075,7 +1111,9 @@ pub struct Effects {
     /// What each body acts this frame, and its cast's seconds: told while the scene is
     /// built (`acting`), forgotten when the frame ends.
     acts: HashMap<u32, (Of, f32)>,
-    areas: HashMap<u32, (f32, u64)>,
+    areas: HashMap<u32, Lies>,
+    /// How many of the zone's ticks a second is (`paced`).
+    hz: f32,
     /// The areas let go early whose zone's area has not come yet.
     let_go: Vec<LetGo>,
     /// Where the weapons that leave a swath were drawn, oldest first (`posed`).
@@ -1089,7 +1127,7 @@ pub struct Effects {
     /// The beats of this frame whose layers stand on a pose (`posed` draws them).
     pending: Vec<Pending>,
     /// Whose blow the next word shown is (`hit_of`): what it last acted.
-    striker: Option<Of>,
+    striker: Option<(Option<u32>, Of)>,
     /// Where the eye was when the last frame's effects were drawn: what a body's beat
     /// faces, whose layers are drawn before the frame's eye is told.
     eye: std::cell::Cell<Vec3>,
@@ -1101,7 +1139,7 @@ pub struct Effects {
     /// The statuses with a look that bodies carry, what each body carried when it was last
     /// seen, and what its colours are multiplied by for it, with the frame that said so.
     carried: Vec<Carried>,
-    masks: HashMap<u32, (u32, u64)>,
+    masks: HashMap<u32, (u32, u64, Side)>,
     tints: HashMap<u32, ([f32; 3], u64)>,
     catches: Vec<Catch>,
     gained: Vec<Gained>,
@@ -1184,17 +1222,25 @@ impl Effects {
         }
         self.catches.retain(|c| c.age < CATCH_SECS);
         let mut found = Vec::new();
+        let clean = self.book.status(Status::Cleanse.index());
         self.gained.retain_mut(|g| {
-            let laid = |c: &&Catch| {
-                let far = (g.at - c.at).truncate().length();
-                c.by != Some(g.key) && c.lays & g.bits != 0 && far < c.radius + CATCH_ROOM
+            let near = |c: &&Catch| (g.at - c.at).truncate().length() < c.radius + CATCH_ROOM;
+            let laid = |c: &&Catch| c.by != Some(g.key) && c.lays & g.bits != 0;
+            let by = self.catches.iter().filter(near).find(laid);
+            // (A wash is seen on whoever it cleaned, the caster too, and looks the same
+            // whatever washed him. It cleans its caster's side: what a foe of the caster's lost
+            // there had run out.)
+            let foe = |side: Side| side == Side::Foe;
+            let ours = |c: &Catch| {
+                let caster = c.by.and_then(|by| self.masks.get(&by));
+                caster.is_none_or(|(_, _, side)| foe(*side) == foe(g.side))
             };
-            let by = self.catches.iter().find(laid);
-            if let Some(c) = by {
-                found.push((c.of, g.at, g.side));
-            }
+            let mut near_ones = self.catches.iter().filter(near);
+            let washed = g.washed && near_ones.any(|c| c.washes && ours(c));
+            found.extend(by.map(|c| (c.of, g.at, g.side)));
+            found.extend(clean.filter(|_| washed).map(|of| (of, g.at, g.side)));
             g.age += dt;
-            by.is_none() && g.age < GAINED_SECS
+            by.is_none() && !washed && g.age < GAINED_SECS
         });
         for (of, at, side) in found {
             let place = Place {
@@ -1218,7 +1264,8 @@ impl Effects {
     /// a frame of every body alive, with `fighter`.
     pub fn carries(&mut self, f: &Fighter, mask: u32, mesh: &mut FxMesh) {
         let (frame, dt) = (self.frame, self.dt);
-        let (was, last) = self.masks.insert(f.key, (mask, frame)).unwrap_or((mask, 0));
+        let had = self.masks.insert(f.key, (mask, frame, f.side));
+        let (was, last) = had.map_or((mask, 0), |(was, last, _)| (was, last));
         let was = if last + 1 == frame { was } else { mask };
         let place = Place {
             body: true,
@@ -1227,10 +1274,12 @@ impl Effects {
             yaw: f.yaw,
             ..Place::default()
         };
-        if mask & !was != 0 {
+        let washed = was & !mask & banes() != 0;
+        if mask & !was != 0 || washed {
             self.gained.push(Gained {
                 key: f.key,
                 bits: mask & !was,
+                washed,
                 at: f.feet + Vec3::Z * f.chest,
                 side: f.side,
                 age: 0.0,
@@ -1311,6 +1360,11 @@ impl Effects {
         self.book = Book::new(manifest, pack);
     }
 
+    /// How many ticks a second the zone runs: what the times of the pack's rows are told in.
+    pub fn paced(&mut self, rate: gm_core::tick::TickRate) {
+        self.hz = rate.hz() as f32;
+    }
+
     /// The own kit, by the pack's ids of its slots (cheap when it has not changed).
     pub fn kit(&mut self, kit: &gm_core::build::Kit) {
         self.book.kit(kit);
@@ -1344,12 +1398,12 @@ impl Effects {
     /// The next word shown is of a blow of the body `striker`: its spark is drawn by the
     /// recipe of what that body last acted.
     pub fn hit_of(&mut self, striker: u32) {
-        self.striker = Some(self.acted(striker));
+        self.striker = Some((Some(striker), self.acted(striker)));
     }
 
     /// The next word shown is of a blow of the ability `of`.
     pub fn hit_as(&mut self, of: Of) {
-        self.striker = Some(of);
+        self.striker = Some((None, of));
     }
 
     /// A moment of `beat` is made: by the recipe of `of`, else of the verb that makes it;
@@ -1384,6 +1438,7 @@ impl Effects {
             points: None,
             early: None,
             with: None,
+            stood: None,
         });
     }
 
@@ -1427,16 +1482,7 @@ impl Effects {
         };
         self.moment(beat, of, Maker::Verb(AREA), place, row, ctx, None);
         let caught = self.book.find(of, Beat::Caught, Maker::Verb(AREA));
-        if caught.is_some() {
-            self.catches.push(Catch {
-                by,
-                of,
-                at: place.at,
-                radius: row.radius,
-                lays: self.book.lays(of),
-                age: 0.0,
-            });
-        }
+        self.catching(by, of, place.at, row.radius, caught.is_some());
         if beat == Beat::Release && self.book.afoot(of) {
             let (sin, cos) = place.yaw.to_radians().sin_cos();
             let body = Place {
@@ -1451,6 +1497,23 @@ impl Effects {
             for m in &mut self.moments[2][made..] {
                 m.with = by.filter(|_| self.book.stands_for(m.look));
             }
+        }
+    }
+
+    /// An area of `of` pulses at `at`: whom it catches is told by what the bodies near it get
+    /// (`shows`: its recipe has a `caught` for that) or lose.
+    fn catching(&mut self, by: Option<u32>, of: Of, at: Vec3, radius: f32, shows: bool) {
+        let washes = self.book.washes(of);
+        if shows || washes {
+            self.catches.push(Catch {
+                by,
+                of,
+                at,
+                radius,
+                lays: if shows { self.book.lays(of) } else { 0 },
+                washes,
+                age: 0.0,
+            });
         }
     }
 
@@ -1570,7 +1633,19 @@ impl Effects {
     /// A spark where a blow landed: one a blow (FEEL.md 3.5), by the `hit` of what its
     /// striker last acted.
     fn spark(&mut self, at: Vec3) {
-        let of = self.striker.take().unwrap_or_default();
+        let (by, of) = self.striker.take().unwrap_or_default();
+        // (What its striker laid down a while ago strikes at its pulses, whatever that body
+        // does since: the word of a blow does not say which of the two it was.)
+        let pulsed = |l: &&Lies| {
+            let far = (at - l.place.at).truncate().length();
+            by.is_some()
+                && l.by == by
+                && l.ctx.harmful
+                && l.every > 0.0
+                && l.off_pulse() < PULSE_NEAR
+                && far < l.row.radius + CATCH_ROOM
+        };
+        let of = self.areas.values().find(pulsed).map_or(of, |l| l.of);
         let place = Place {
             at,
             ..Place::default()
@@ -2112,8 +2187,15 @@ impl Effects {
         mesh: &mut FxMesh,
     ) {
         let frame = self.frame;
-        let fresh = self.areas.get(&id).is_none_or(|(_, last)| last + 1 < frame);
+        let fresh = self.areas.get(&id).is_none_or(|l| l.frame + 1 < frame);
+        // (Another's is known by what its caster last acted, and he acts on while it lies: it
+        // stays what it was when first seen.)
+        let of = match self.areas.get(&id) {
+            Some(l) if !fresh && l.of != Of::Unknown => l.of,
+            _ => of,
+        };
         let (place, row, ctx) = self.area_of(of, lies, radius, arc, harmful);
+        let every = self.book.every(of) as f32 / self.hz.max(1.0);
         let age = if fresh {
             let early = self
                 .let_go
@@ -2132,9 +2214,25 @@ impl Effects {
             }
             0.0
         } else {
-            self.areas[&id].0 + self.dt
+            let before = self.areas[&id].age;
+            let age = before + self.dt;
+            if every > 0.0 && (age / every).floor() > (before / every).floor() {
+                self.catching(by, of, place.at, row.radius, false);
+                self.moment(Beat::Pulse, of, Maker::Verb(AREA), place, row, ctx, None);
+            }
+            age
         };
-        self.areas.insert(id, (age, frame));
+        let lies = Lies {
+            of,
+            by,
+            place,
+            row,
+            ctx,
+            every,
+            age,
+            frame,
+        };
+        self.areas.insert(id, lies);
         if let Some(look) = self.book.find(of, Beat::Stands, Maker::Verb(AREA)) {
             self.book.draw(
                 look,
@@ -2194,12 +2292,34 @@ impl Effects {
                 }
             }
         }
+        // (What lay there until the last frame and does not in this one: its end is made as the
+        // frame ends, and begins here.)
+        for l in self.areas.values().filter(|l| l.frame != self.frame) {
+            for (beat, t) in [(Beat::Stands, l.age), (Beat::Ends, 0.0)] {
+                let ends = self.book.find(l.of, Beat::Ends, Maker::Verb(AREA));
+                let look = self.book.find(l.of, beat, Maker::Verb(AREA));
+                if let Some(look) = look.filter(|_| ends.is_some()) {
+                    let (place, row, pass) = (&l.place, &l.row, Pass::Unposed);
+                    self.book
+                        .draw(look, place, row, t, 0.0, &l.ctx, eye, pass, mesh);
+                }
+            }
+        }
         for m in self.moments.iter().flatten() {
             let draw = |pass, mesh: &mut FxMesh| {
                 self.book.draw(
                     m.look, &m.place, &m.row, m.age, m.lasts, &m.ctx, eye, pass, mesh,
                 );
             };
+            if let Some((stood, age)) = m.stood {
+                let place = Place {
+                    gone: m.age / m.lasts.max(1e-3),
+                    ..m.place
+                };
+                let (t, pass) = (age + m.age, Pass::Unposed);
+                self.book
+                    .draw(stood, &place, &m.row, t, 0.0, &m.ctx, eye, pass, mesh);
+            }
             draw(Pass::Unposed, mesh);
             // (An area let go by a body the frame was not told: no pose is asked for, and
             // what stands on one is drawn at rest over where the area lies.)
@@ -2215,9 +2335,17 @@ impl Effects {
         self.seen.retain(|_, s| s.frame == frame);
         self.acts.clear();
         self.carried.retain(|c| c.frame == frame);
-        self.masks.retain(|_, (_, last)| *last == frame);
+        self.masks.retain(|_, (_, last, _)| *last == frame);
         self.tints.retain(|_, (_, last)| *last == frame);
-        self.areas.retain(|_, (_, last)| *last == frame);
+        let over = self.areas.extract_if(|_, l| l.frame != frame);
+        for l in over.map(|(_, l)| l).collect::<Vec<_>>() {
+            let (maker, made) = (Maker::Verb(AREA), self.moments[0].len());
+            self.moment(Beat::Ends, l.of, maker, l.place, l.row, l.ctx, None);
+            let stood = self.book.find(l.of, Beat::Stands, maker);
+            for m in &mut self.moments[0][made..] {
+                m.stood = stood.map(|look| (look, l.age));
+            }
+        }
         self.bolts.retain(|_, (_, last, _)| *last == frame);
     }
 
@@ -2225,6 +2353,15 @@ impl Effects {
     pub fn flash(&self, key: u32) -> f32 {
         self.flashes.get(&key).copied().unwrap_or(0.0).max(0.0)
     }
+}
+
+/// The statuses a cleanse takes off, a bit each.
+fn banes() -> u32 {
+    let kept = |s: &&Status| !s.is_boon() && !s.is_instant();
+    Status::ALL
+        .iter()
+        .filter(kept)
+        .fold(0, |m, s| m | 1 << s.index())
 }
 
 /// What an own bolt left where it met the world: a breath of dust, never smaller on the screen

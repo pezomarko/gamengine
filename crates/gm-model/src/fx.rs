@@ -135,6 +135,12 @@ impl Beat {
         }
     }
 
+    /// Whether it is a moment of what stays a while, on a body (a status) or at a place (an
+    /// area): each of its pulses, and its end.
+    pub fn of_a_stay(self) -> bool {
+        matches!(self, Beat::Pulse | Beat::Ends)
+    }
+
     /// Whether it is a beat of a blow: its wind-up, its strike, its recovery.
     pub fn of_a_blow(self) -> bool {
         matches!(self, Beat::Windup | Beat::Strike | Beat::Recovery)
@@ -223,7 +229,9 @@ impl Unit {
             Unit::Reach => beat.has_an_arc(),
             Unit::Windup | Unit::Active | Unit::Sweep => beat.of_a_blow(),
             Unit::Cast => matches!(beat, Beat::Cast | Beat::Cut),
-            Unit::Radius => matches!(beat.subject(), Subject::Bolt | Subject::Place),
+            Unit::Radius => {
+                matches!(beat.subject(), Subject::Bolt | Subject::Place) || beat.of_a_stay()
+            }
             Unit::Speed => beat.subject() == Subject::Bolt,
         }
     }
@@ -712,15 +720,19 @@ pub enum Picture {
     /// A tiger's head seen from the front, its jaws open: its coat in the first colour (what is
     /// dark of it a shade of the same), what is white of it and its outline in the second.
     Tiger,
+    /// A boot in profile, its toe to the left, with one wing at the ankle: its leather in the
+    /// first colour, the wing, its outline and the streaks behind it in the second.
+    Boot,
 }
 
 impl Picture {
-    pub const ALL: [Picture; 2] = [Picture::Shield, Picture::Tiger];
+    pub const ALL: [Picture; 3] = [Picture::Shield, Picture::Tiger, Picture::Boot];
 
     pub fn name(self) -> &'static str {
         match self {
             Picture::Shield => "shield",
             Picture::Tiger => "tiger",
+            Picture::Boot => "boot",
         }
     }
 
@@ -760,6 +772,9 @@ pub enum Each {
     /// the distance `coil` says, with leaves: a vine, a tendril round what stands there. The
     /// stalk in the first colour, its tip and the leaves in the second.
     Vine,
+    /// A cane of a briar: a vine's stalk with thorns standing off it all along and few leaves.
+    /// The wood in the first colour (its thorns paler), the tip and the leaves in the second.
+    Briar,
     /// A tongue of flame lying along its way: broad near its foot, `r` either side, and
     /// running out to a point `length` before it. Its heart in the first colour, its edge in
     /// the second.
@@ -767,7 +782,7 @@ pub enum Each {
 }
 
 impl Each {
-    pub const ALL: [Each; 8] = [
+    pub const ALL: [Each; 9] = [
         Each::Mote,
         Each::Shard,
         Each::Puff,
@@ -775,6 +790,7 @@ impl Each {
         Each::Bolt,
         Each::Arrow,
         Each::Vine,
+        Each::Briar,
         Each::Flame,
     ];
 
@@ -787,6 +803,7 @@ impl Each {
             Each::Bolt => "bolt",
             Each::Arrow => "arrow",
             Each::Vine => "vine",
+            Each::Briar => "briar",
             Each::Flame => "flame",
         }
     }
@@ -805,6 +822,9 @@ impl Each {
             Each::Bolt => (BOLT_PARTS as usize + 2) * 6,
             Each::Arrow => 21,
             Each::Vine => (VINE_PARTS as usize + VINE_LEAVES as usize) * 6,
+            Each::Briar => {
+                (BRIAR_PARTS as usize + BRIAR_LEAVES as usize) * 6 + BRIAR_THORNS as usize * 3
+            }
             Each::Flame => 12,
         }
     }
@@ -932,6 +952,7 @@ impl Shape {
                 ("after", false),
                 ("every", false),
                 ("coil", false),
+                ("sway", false),
             ],
             Shape::Emblem => &[
                 ("picture", true),
@@ -1196,6 +1217,8 @@ pub enum Inner {
 /// rows' own check holds their numbers; this one holds a factor to sense).
 pub const MAX_UNITS: f32 = 4096.0;
 pub const ROW_MOST: f32 = 256.0;
+/// The longest time a table says. A particle that lives so long lives as long as its beat
+/// does: what stands while an area lies, or while a status is worn.
 pub const MAX_LASTS: f32 = 30.0;
 pub const MAX_COPIES: u8 = 64;
 /// The most particles of one layer, and how long before now a particle is asked where it
@@ -1211,6 +1234,10 @@ pub const BOLT_LAG: f32 = 0.1;
 /// The parts a `vine` is bent at, and its leaves.
 pub const VINE_PARTS: u8 = 14;
 pub const VINE_LEAVES: u8 = 4;
+/// The same of a `briar`, and its thorns.
+pub const BRIAR_PARTS: u8 = 8;
+pub const BRIAR_LEAVES: u8 = 3;
+pub const BRIAR_THORNS: u8 = 7;
 
 /// One layer of a beat, as read.
 #[derive(Clone, Debug, PartialEq)]
@@ -1301,6 +1328,9 @@ pub struct Layer {
     pub disc: bool,
     /// How far from its way a vine winds round it: at its foot, and from one winding up.
     pub coil: [f32; 2],
+    /// How far a particle's way sways to and fro about where its way begins, in degrees, and
+    /// how many times a second, each by its own lot: what stands in a wind.
+    pub sway: [f32; 2],
     /// What an emblem shows, and when it flashes, in seconds of its beat (`MAX_FLASHES` at
     /// most). `r` is half its height, `out` how far it stands from its anchor toward the
     /// eye, `height` how far it has risen over it.
@@ -1340,9 +1370,12 @@ impl Layer {
         // (A particle's ramps run over its own life: a span whatever the beat.)
         let lasts = lasts || shape == Shape::Particles;
         let at = get("at").ok_or(Problem::Missing("at"))?;
-        // (A release is an area landing at its place, or a bolt leaving a body: either's.)
+        // (A release is an area landing at its place, or a bolt leaving a body: either's. So
+        // are a pulse and an end: a status's on its bearer, an area's where it lies.)
         let stands = |a: &Anchor| {
-            a.subject() == beat.subject() || (beat == Beat::Release && a.subject() == Subject::Body)
+            a.subject() == beat.subject()
+                || (beat == Beat::Release && a.subject() == Subject::Body)
+                || (beat.of_a_stay() && a.subject() == Subject::Place)
         };
         let at = Anchor::named(at)
             .filter(stands)
@@ -1692,6 +1725,7 @@ impl Layer {
                 }
             },
             coil: flight.coil,
+            sway: flight.sway,
             picture,
             flash,
             ahead: size("ahead")?,
@@ -1778,7 +1812,7 @@ impl Layer {
         };
         let lot = |i: u8| lot(self.seed, k, round, i);
         let life = (self.life.at(row, 0.0, 0.0) * (1.0 - self.vary[2] * lot(1))).max(LEAST_SPAN);
-        if age >= life {
+        if age >= life && life < MAX_LASTS {
             return None;
         }
         // Each has a part of the arc of its own, and its lot's place inside it: the arc is
@@ -1806,9 +1840,13 @@ impl Layer {
         let length = self.length.at(row, age, life) * size;
         let length = match self.each {
             Each::Shard | Each::Bolt => length.min(out.abs()),
-            Each::Mote | Each::Puff | Each::Spike | Each::Arrow | Each::Vine | Each::Flame => {
-                length
-            }
+            Each::Mote
+            | Each::Puff
+            | Each::Spike
+            | Each::Arrow
+            | Each::Vine
+            | Each::Briar
+            | Each::Flame => length,
         };
         let base = self.base.at(row, birth, born);
         let base = match self.disc {
@@ -1841,7 +1879,8 @@ impl Layer {
     /// asks before it asks for each.
     pub fn spent(&self, row: &Row, t: f32) -> bool {
         let born = self.born.at(row, 0.0, 0.0).max(0.0);
-        !self.again && t - self.after >= born + self.life.at(row, 0.0, 0.0).max(LEAST_SPAN)
+        let life = self.life.at(row, 0.0, 0.0).max(LEAST_SPAN);
+        !self.again && life < MAX_LASTS && t - self.after >= born + life
     }
 
     /// The most vertices a layer of particles is drawn with in a frame: all of them alive.
@@ -1924,6 +1963,7 @@ struct Flight {
     vary: [f32; 3],
     seed: u16,
     coil: [f32; 2],
+    sway: [f32; 2],
 }
 
 impl Flight {
@@ -1989,13 +2029,13 @@ impl Flight {
                 Problem::Value(
                     "each",
                     text.to_string(),
-                    "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine` or `flame`",
+                    "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar` or `flame`",
                 )
             })?,
         };
         let long = matches!(
             each,
-            Each::Shard | Each::Bolt | Each::Arrow | Each::Vine | Each::Flame
+            Each::Shard | Each::Bolt | Each::Arrow | Each::Vine | Each::Briar | Each::Flame
         );
         if long && get("shape") == Some("particles") && get("length").is_none() {
             return Err(Problem::Missing("length"));
@@ -2075,6 +2115,16 @@ impl Flight {
             )?[..]
             {
                 [foot, on] => [foot, on],
+                _ => [0.0; 2],
+            },
+            sway: match numbers(
+                "sway",
+                2,
+                (0.0, 30.0),
+                "two numbers from 0 to 30: degrees, and times a second",
+            )?[..]
+            {
+                [far, often] => [far, often],
                 _ => [0.0; 2],
             },
             seed: match get("seed") {
@@ -2674,6 +2724,21 @@ mod tests {
         assert_eq!(read.particles_vertices(), 5 * 108);
         let without: Vec<_> = vine.into_iter().filter(|f| f.0 != "length").collect();
         assert!(layer(&without, Beat::Release).is_err(), "no length");
+        // A briar is read the same; what lives the longest time lives as long as its beat;
+        // and an area's pulse and its end stand where it lies.
+        let briar = vine.map(|(f, v)| match f {
+            "each" => (f, "briar"),
+            "life" => (f, "30"),
+            "ink" => ("sway", "3 | 0.4"),
+            _ => (f, v),
+        });
+        let briar: Vec<_> = briar.into_iter().chain([("ink", "a")]).collect();
+        let read = layer(&briar, Beat::Stands).expect("briars");
+        assert_eq!((read.each, read.sway), (Each::Briar, [3.0, 0.4]));
+        let row = Row::default();
+        assert!(!read.spent(&row, 500.0) && read.particle(0, &row, 500.0).is_some());
+        assert!(layer(&vine, Beat::Ends).is_ok() && layer(&vine, Beat::Pulse).is_ok());
+        assert!(layer(&vine, Beat::Mark).is_err(), "a status has no place");
         let swath = [
             ("shape", "swath"),
             ("at", "tip"),
@@ -2771,7 +2836,7 @@ mod tests {
         says(&[("length", "")], "no `length`, which this shape needs");
         says(
             &[("each", "star")],
-            "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine` or `flame`",
+            "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar` or `flame`",
         );
         says(
             &[("pitch", "9 | -6")],

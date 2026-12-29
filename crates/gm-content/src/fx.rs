@@ -759,9 +759,9 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and fourteen rows name a recipe of their
-        // own: the staff's second moves, the axes' two, Will of Steel, the three blows, and the
-        // hammers' leap and vines (below).
+        // No verb's recipe draws a cast, and seventeen rows name a recipe of their
+        // own: the staff's second moves, the axes' two, Will of Steel, the three blows, the
+        // hammers' leap and vines, Quickening, Briar Patch and Healing Spring (below).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
@@ -770,7 +770,10 @@ like = "base"
             .collect();
         let seconds = [
             "stomp",
+            "haste",
+            "sanctuary",
             "slam",
+            "briar",
             "entangle",
             "flame_burst",
             "briar_burst",
@@ -843,6 +846,90 @@ like = "base"
         assert!(emblem.alpha.iter().all(|a| (0.4..=0.7).contains(a)));
         let fade = emblem.fade.expect("it fades");
         assert!(fade.at(&row, 0.6, 1.0) == 1.0 && fade.at(&row, 0.99, 1.0) < 0.05);
+    }
+
+    /// LOOK.md 13.14, Quickening (the director, 2026-12-29: "those shoes with wings icon,
+    /// similar will of steel"): the boot comes out as the shield does, to its size, flashes
+    /// twice as it does and is gone by a second.
+    #[test]
+    fn quickening_shows_its_boot() {
+        let emblem = |key: &str| {
+            let (beats, _) = shipped(key);
+            assert_eq!(beats.len(), 1, "{key}");
+            assert_eq!(beats[0].beat, Beat::Release, "{key}");
+            let layers = beats[0].layers.iter().map(|l| l.layer.clone());
+            let (emblems, rest): (Vec<Layer>, Vec<Layer>) =
+                layers.partition(|l| l.shape == Shape::Emblem);
+            assert_eq!(emblems.len(), 1, "{key}");
+            assert!(rest.iter().all(|l| l.shape == Shape::Particles), "{key}");
+            emblems.into_iter().next().unwrap()
+        };
+        let (boot, shield) = (emblem("haste"), emblem("will_of_steel"));
+        assert_eq!(boot.picture, gm_model::fx::Picture::Boot);
+        assert_eq!(boot.flash, shield.flash);
+        let row = Row::default();
+        for t in [0.0, 0.3, 0.6, 0.9] {
+            let (b, s) = (boot.r.at(&row, t, 1.0), shield.r.at(&row, t, 1.0));
+            assert!((0.8..=1.0).contains(&(b / s)), "{t}: {b} of {s}");
+            let fades = [&boot, &shield].map(|l| l.fade.expect("it fades").at(&row, t, 1.0));
+            assert_eq!(fades[0], fades[1], "{t}");
+        }
+    }
+
+    /// LOOK.md 13.14, Briar Patch and Healing Spring (the director, 2026-12-29: "similar to the
+    /// entangle"): particles and glints alone, in their own inks; what stands does so without a
+    /// time of its own (the row's is the area's); all of it over the row's radius; a sign of
+    /// life at each pulse, and 0.4 s of going when it is over.
+    #[test]
+    fn a_patch_and_a_spring_stand_on_their_rows_time() {
+        for (key, inks) in [
+            (
+                "briar",
+                &["briar", "bramble", "thicket", "grass", "earth", "leaf"][..],
+            ),
+            ("sanctuary", &["spring", "grass", "water"][..]),
+        ] {
+            let (beats, pack) = shipped(key);
+            let names: Vec<Beat> = beats.iter().map(|b| b.beat).collect();
+            for beat in [
+                Beat::Cast,
+                Beat::Release,
+                Beat::Stands,
+                Beat::Pulse,
+                Beat::Ends,
+            ] {
+                assert!(names.contains(&beat), "{key}: {beat:?}");
+            }
+            assert_eq!(names.contains(&Beat::Hit), key == "briar");
+            for beat in &beats {
+                let mut vertices = 0;
+                for row in &beat.layers {
+                    let l = &row.layer;
+                    assert!(matches!(l.shape, Shape::Particles | Shape::Glint), "{key}");
+                    let own = |i: &str| inks.contains(&i);
+                    assert!(l.ink.iter().all(|i| own(&i.key)), "{key}: {:?}", l.ink);
+                    vertices += l.particles_vertices().max(12);
+                }
+                assert!(vertices <= 4800, "{key} {:?}: {vertices}", beat.beat);
+                let lasts = beat
+                    .lasts
+                    .as_ref()
+                    .map(|l| l.1.at(&Row::default(), 0.0, 0.0));
+                match beat.beat {
+                    Beat::Stands => assert_eq!(lasts, None, "{key}"),
+                    Beat::Ends => assert_eq!(lasts, Some(0.4), "{key}"),
+                    // (Over before the next.)
+                    Beat::Pulse => assert!(lasts.is_some_and(|s| s < 1.0), "{key}"),
+                    _ => {}
+                }
+            }
+            let row = &pack.abilities[pack.find(key).expect(key) as usize].ability;
+            let lies = row.steps.iter().any(|s| match &s.verb {
+                gm_core::vocab::Verb::AreaEffect(a) => a.duration > a.interval && a.interval > 0,
+                _ => false,
+            });
+            assert!(lies, "{key} lies a while");
+        }
     }
 
     /// LOOK.md 13.14, Tiger Roar and Primal Rage (the director, 2026-12-28): the tiger's head

@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (23, 173, 30));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (28, 206, 34));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3105,7 +3105,10 @@ mod tests {
             .collect();
         let finished = [
             "stomp",
+            "haste",
+            "sanctuary",
             "slam",
+            "briar",
             "entangle",
             "flame_burst",
             "briar_burst",
@@ -3125,7 +3128,10 @@ mod tests {
             let beats: Vec<&str> = recipe.beats.iter().map(|b| b.beat.as_str()).collect();
             // (What a body puts on itself is let go at once and strikes nobody.)
             let has: &[&str] = match key {
-                "will_of_steel" => &["release"],
+                "will_of_steel" | "haste" => &["release"],
+                // (Areas that lie a while; the spring strikes nobody.)
+                "briar" => &["cast", "release", "hit", "pulse", "ends", "stands"],
+                "sanctuary" => &["cast", "release", "pulse", "ends", "stands"],
                 "primal_rage" => &["cast", "release"],
                 // (Whom it struck is told by the status it left.)
                 "tiger_roar" => &["release", "caught"],

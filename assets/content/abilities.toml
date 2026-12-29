@@ -354,6 +354,7 @@ key = "haste"
 sound = "haste"
 name = "Quickening"
 icon = "ab_haste"
+fx = "haste"
 slot = "active"
 cooldown_ms = 20000
 focus = 3
@@ -495,6 +496,7 @@ on_hit = [ { status = { status = "regen", duration_ms = 8000, magnitude = 5, max
 key = "sanctuary"
 name = "Healing Spring"
 icon = "ab_sanctuary"
+fx = "sanctuary"
 slot = "active"
 essence_of = ["wand"]
 cooldown_ms = 40000
@@ -840,15 +842,17 @@ max_targets = 6
 requires_los = true
 exclude_actor = true
 
-# The briar: a patch of thorns where the shaman aims, for 6 s. Everyone in it takes grass
-# every second (friendly fire, as every packet), and the shaman's own side in it has Regen
-# 30/s besides (`target = "allies"`, VOCABULARY.md 5.4): the thorns hurt everyone a little
-# and feed their own side more. Measured down from 60/s and 15 a pulse (MATRIX.md 17): eight
-# shamans keep a whole team under one Regen the whole fight, and the patch is the build.
+# The briar: a patch of thorns where the caster aims, for 10 s. Whoever in it is not of the
+# caster's side takes grass every second (`hurts = "foes"`, VOCABULARY.md 5.3; until
+# 2026-12-29 the thorns hurt the caster and his side too), and the caster and his side have
+# Regen in it (`target = "allies"`, 5.4). Measured down from 60/s and 15 a pulse of the old
+# scale (MATRIX.md 17): eight shamans keep a whole team under one Regen the whole fight, and
+# the patch is the build.
 [[ability]]
 key = "briar"
 name = "Briar Patch"
 icon = "ab_briar"
+fx = "briar"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "grass"
@@ -864,6 +868,7 @@ origin = { aim = 500 }
 duration_ms = 10000
 interval_ms = 1000
 damage = { amount = 1, type = "grass", knockback = 0, stagger = 0 }
+hurts = "foes"
 effects = [ { status = "regen", duration_ms = 1500, magnitude = 3, max_stacks = 1, stacking = "refresh", target = "allies" } ]
 falloff = "none"
 max_targets = 8

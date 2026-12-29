@@ -323,6 +323,53 @@ fn what_goes_off_round_the_body_goes_off_where_it_stands_whoever_is_picked() {
 /// The director, 2026-12-28: "Let's also make quickening as self target", and Will of Steel. What
 /// lands on the caster alone goes off at the press: no click is waited for or asked for (not for
 /// one frame), no step, no turn, whoever is picked, with and without the mouse.
+/// VOCABULARY.md 6.1, "at a place on the ground": Briar Patch and Healing Spring go under the
+/// one who is picked, walked up to where he is out of range, and wait for a click with nobody
+/// picked. The spring is for the own side: with a foe picked it waits for the click too, and
+/// the foe stays picked.
+#[test]
+fn a_patch_goes_under_the_one_picked_and_a_spring_not_under_a_foe() {
+    let floor = BoxWorld::floor();
+    let lands = |a: &mut Alone| {
+        (0..200).find_map(|_| {
+            a.step();
+            a.zone.areas().first().map(|area| area.origin)
+        })
+    };
+    for (skill, friend, far, goes) in [
+        ("briar", false, 300.0, true),
+        ("briar", false, 700.0, true),
+        ("sanctuary", true, 300.0, true),
+        ("sanctuary", true, 700.0, true),
+        ("sanctuary", false, 300.0, false),
+    ] {
+        let what = format!("{skill}, a friend {friend}, {far} away");
+        let mut a = Alone::new(&floor, skill);
+        a.rpg.only_keys(false);
+        let id = match friend {
+            true => a.friend(far, 0.0, 0.5),
+            false => a.foe(far, 0.0),
+        };
+        a.rpg.target = Some(id);
+        a.rpg.key(KEY);
+        let there = lands(&mut a);
+        assert_eq!(there.is_some(), goes, "{what}: {there:?}");
+        assert_eq!(a.rpg.waits(), (!goes).then_some(KEY), "{what}");
+        assert_eq!(a.rpg.target, Some(id), "{what}");
+        if let Some(at) = there {
+            assert!((at.x - far).abs() < 3.0, "{what}: {at}");
+            assert_eq!(a.at().x > 30.0, far > 500.0, "{what}: {}", a.at());
+        }
+    }
+    for skill in ["briar", "sanctuary"] {
+        let mut a = Alone::new(&floor, skill);
+        a.rpg.only_keys(false);
+        a.rpg.key(KEY);
+        assert_eq!(lands(&mut a), None, "{skill}");
+        assert_eq!(a.rpg.waits(), Some(KEY), "{skill}");
+    }
+}
+
 #[test]
 fn what_lands_on_himself_alone_goes_off_at_the_press_whoever_is_picked() {
     let floor = BoxWorld::floor();

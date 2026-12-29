@@ -8,7 +8,7 @@ use crate::matrix::{Aspects, Attributes, Element};
 use crate::sim::test_content::{self, phase2_build};
 use crate::tick::TickRate;
 use crate::trace::Hull;
-use crate::vocab::{ArchetypeFrame, DamageType, EntityId, Mode, Status};
+use crate::vocab::{ArchetypeFrame, DamageType, EntityId, Hurts, Mode, Status, Verb};
 
 pub(super) const REST_Z: f32 = 24.0;
 const RATE: TickRate = TickRate::COMBAT;
@@ -4857,27 +4857,19 @@ fn a_frostweavers_shard_lands_on_a_walking_target_seen_a_round_trip_ago() {
     );
 }
 
-/// MATRIX.md 8, 16: a bellow taunts every enemy in earshot and no ally. A taunted body
-/// is turned to the roarer and held there whatever its frames say, until the taunt is
-/// out; the second within ten seconds lasts half (MODES.md 4.5).
-#[test]
-fn a_briar_hurts_everyone_in_it_and_feeds_only_its_own_side() {
-    // MATRIX.md 17, VOCABULARY.md 5.4: the briar's packets are friendly fire like every
-    // packet; its Regen is `target = "allies"`, the shaman's side alone, the shaman too.
+/// What a body's health lost or won over a patch of the briar whose damage hits `hurts`, laid
+/// over the caster, one of its side and a foe, each hurt to begin with: (how many ticks of a
+/// blow of an area it took, whether it had Regen, by how much its health moved).
+fn in_a_briar(hurts: Hurts) -> [(usize, bool, i32); 3] {
     let world = BoxWorld::floor();
-    let spawns = vec![
-        Spawn {
-            origin: Vec3::new(0.0, 0.0, REST_Z),
-            yaw: 0.0,
-            team: 1,
-        },
-        Spawn {
-            origin: Vec3::new(0.0, 0.0, REST_Z),
-            yaw: 0.0,
-            team: 2,
-        },
-    ];
-    let mut zone = Zone::new(RATE, 1, spawns, test_content::pack(RATE));
+    let mut pack = test_content::pack(RATE);
+    let row = pack.find("briar").unwrap() as usize;
+    for step in &mut pack.abilities[row].ability.steps {
+        if let Verb::AreaEffect(area) = &mut step.verb {
+            area.hurts = hurts;
+        }
+    }
+    let mut zone = Zone::new(RATE, 1, Vec::new(), pack);
     let shaman = zone.content.build("shaman").unwrap().clone();
     let blade = zone.content.build("blade").unwrap().clone();
     let caster = zone.add_player_at(shaman, 1, Vec3::new(0.0, 0.0, REST_Z), 0.0);
@@ -4885,6 +4877,12 @@ fn a_briar_hurts_everyone_in_it_and_feeds_only_its_own_side() {
     // sanctuary's test above); a circle of 140 u holds all three.
     let ally = zone.add_player_at(blade.clone(), 1, Vec3::new(80.0, 60.0, REST_Z), 0.0);
     let enemy = zone.add_player_at(blade, 2, Vec3::new(80.0, -60.0, REST_Z), 0.0);
+    let all = [caster, ally, enemy];
+    let begins = all.map(|id| {
+        let p = zone.player_mut(id).unwrap();
+        p.health -= 30;
+        p.health
+    });
     let still = input(0.0, 0.0, 0);
     // The patch is placed when the cast's step fires (300 ms in), where the caster looks
     // then: the caster keeps looking down.
@@ -4894,31 +4892,67 @@ fn a_briar_hurts_everyone_in_it_and_feeds_only_its_own_side() {
     };
     // The briar is the shaman's second active, after the Sorceress's haste.
     let cast = Input { ability: 2, ..down };
-    tick(
-        &mut zone,
-        &world,
-        &[(caster, cast), (ally, still), (enemy, still)],
-        0,
-    );
-    run(
-        &mut zone,
-        &world,
-        &[(caster, down), (ally, still), (enemy, still)],
-        40,
-    );
-    assert_eq!(zone.areas().len(), 1, "the briar stands");
-    assert!(
-        hits(&zone, HitKind::Area) >= 3,
-        "the thorns hurt all three: {} area hits, the patch at {:?}",
-        hits(&zone, HitKind::Area),
-        zone.areas()[0].origin
-    );
-    let has = |id: EntityId| zone.player(id).unwrap().mover.statuses.has(Status::Regen);
-    assert!(has(ally), "the ally in the patch has Regen");
-    assert!(has(caster), "the shaman in its own patch too");
-    assert!(!has(enemy), "the enemy in it has none");
+    let mut was = all.map(|_| (0, false));
+    for t in 0..RATE.ms_to_ticks(3_800) {
+        let mine = if t == 0 { cast } else { down };
+        zone.events.clear();
+        tick(
+            &mut zone,
+            &world,
+            &[(caster, mine), (ally, still), (enemy, still)],
+            t,
+        );
+        for (id, was) in all.into_iter().zip(&mut was) {
+            let blow = |e: &&ZoneEvent| matches!(e, ZoneEvent::Hit { target, kind: HitKind::Area, .. } if *target == id);
+            was.0 += zone.events.iter().filter(blow).count();
+            was.1 |= zone.player(id).unwrap().mover.statuses.has(Status::Regen);
+        }
+    }
+    let now = all.map(|id| zone.player(id).unwrap().health);
+    std::array::from_fn(|i| (was[i].0, was[i].1, now[i] - begins[i]))
 }
 
+/// MATRIX.md 17, VOCABULARY.md 5.3, 5.4 (the director, 2026-12-29: "fix briar patch self
+/// inflicting damage and ally damage"): the briar's thorns are for the foes, its Regen for the
+/// caster and the caster's side. An area that does not say whom it hurts hurts everyone.
+#[test]
+fn a_briar_hurts_the_foes_and_feeds_its_own_side() {
+    let pack = test_content::pack(RATE);
+    let says = |key: &str| {
+        let row = &pack.abilities[pack.find(key).unwrap() as usize].ability;
+        row.steps.iter().find_map(|s| match &s.verb {
+            Verb::AreaEffect(area) => Some(area.hurts),
+            _ => None,
+        })
+    };
+    assert_eq!(says("briar"), Some(Hurts::Foes));
+    assert_eq!(says("slam"), Some(Hurts::default()));
+    let [caster, ally, enemy] = in_a_briar(Hurts::Foes);
+    for (who, own) in [("the caster", caster), ("its mate", ally)] {
+        assert_eq!((own.0, own.1), (0, true), "{who} is fed and not torn");
+        assert!(own.2 >= 6, "{who}: {} healed in three seconds", own.2);
+    }
+    assert_eq!((enemy.0, enemy.1), (4, false), "a foe is torn and not fed");
+    assert!(enemy.2 < 0, "{}", enemy.2);
+    // As every area was before the word, and is without it.
+    let everyone = in_a_briar(Hurts::Everyone);
+    assert_eq!(
+        everyone.map(|b| b.0),
+        [4, 4, 4],
+        "the thorns tear all three"
+    );
+    assert_eq!(everyone.map(|b| b.1), [true, true, false]);
+    assert!(everyone[0].2 < caster.2 && everyone[1].2 < ally.2);
+    assert_eq!(everyone[2], enemy);
+    // In the wild everybody is of one team and the parties are the sides: a person's own is
+    // his id, a creature's, a dummy's too, is 0; so a dummy is a foe, and a lent squad is not.
+    let (person, dummy) = ((TEAM_WILD, 7), (TEAM_WILD, 0));
+    assert!(other_side(person, dummy) && !other_side(person, (TEAM_WILD, 7)));
+}
+
+/// MATRIX.md 8, 16: a bellow taunts every enemy in earshot and no ally. A taunted body
+/// is turned to the roarer and held there whatever its frames say, until the taunt is
+/// out; the second within ten seconds lasts half (MODES.md 4.5).
 #[test]
 fn a_bellow_turns_enemies_to_the_roarer_and_not_allies() {
     let world = BoxWorld::floor();

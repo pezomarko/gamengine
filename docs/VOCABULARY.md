@@ -117,17 +117,21 @@ by id.
 A volume that pulses.
 
 Parameters: `shape`, `origin`, `delay`, `duration` (0 = one instant pulse), `interval`, `damage`
-(optional), `effects: [ApplyStatus]`, `falloff`, `max_targets`, `requires_los`, `exclude_actor`.
+(optional), `hurts` (`Everyone`, what a row that says nothing means, | `Foes`), `effects: [ApplyStatus]`, `falloff`, `max_targets`, `requires_los`, `exclude_actor`.
 
 Resolution: first pulse at `delay`, then every `interval` until `duration`. Targets are the
 capsules overlapping the shape, nearest first up to `max_targets`; with `requires_los`, a trace
 from the origin to the capsule centre must also be clear. Damage is scaled by `falloff` from the
 centre (`Linear` = 1 − d/r, `InverseSquare` = (1 − d/r)²). `effects` with `target: Area` land on
 every target after its damage, with `target: Allies` on those of them on the caster's side
-(the caster among them; MATRIX.md 17's briar hurts everyone and feeds its own side);
+(the caster among them; MATRIX.md 17's briar);
 `target: Actor` lands on the caster once per pulse. The caster is
 a target like anyone else (a fireball at your feet burns you) unless `exclude_actor` is set,
-which content uses for shockwaves that originate at the caster's own feet. Areas ignore guards.
+which content uses for shockwaves that originate at the caster's own feet. `hurts = "foes"`
+(2026-12-29, the director: "fix briar patch self inflicting damage and ally damage") keeps the
+damage, never the `effects`, to those not of the caster's side: `Allies`' own test turned round, so
+the caster, the team and in the wild the party take none, and a creature or a dummy does. Its
+owner gone, it hurts nobody. The briar is the one row that says it. Areas ignore guards.
 A cone opens the way the actor faces: level in the Classic style and for a mind, along the sight
 in the other two (since 2026-12-27, MODES.md 5.3). A body is in it when its edge is, not its middle.
 The area is sent to clients as an entity (its origin and largest extent) for drawing only.
@@ -136,8 +140,8 @@ The area is sent to clients as an entity (its origin and largest extent) for dra
 
 Parameters: `status`, `duration`, `magnitude`, `max_stacks`, `stacking` (`Refresh` |
 `Extend` | `Independent`), `target` (`Actor` | `Hit` | `Area` | `Allies`), `dispellable`.
-`Allies` is `Area` kept to the caster's side (team, or party among the wild): damage never
-checks sides (section 8), a status may, as `Taunt` lands on enemies only (MATRIX.md 8).
+`Allies` is `Area` kept to the caster's side (team, or party among the wild): damage does not
+check sides unless its area says so (`hurts`, 5.3; section 8), a status may, as `Taunt` lands on enemies only (MATRIX.md 8).
 
 Initial status set: `Slow`, `Haste`, `Root`, `Bleed`, `Burn`, `Chill` (stacks to `Freeze`),
 `Shock` (interrupts), `Silence`, `Stagger`, `Fortify`, `Weaken`, `Expose` (grants `ARMOR`
@@ -261,7 +265,8 @@ What is on yourself goes off at the press, whoever is picked (MODES.md 5.3).
 
 ## 8. Friendly fire and collision
 
-Damage never checks team, party, guild or alliance (PLAN.md 4.4). Collision: player-player
+Damage never checks team, party, guild or alliance (PLAN.md 4.4), but for an area whose row says
+`hurts = "foes"` (5.3, since 2026-12-29). Collision: player-player
 capsule sweeps always; projectiles collide with every capsule except the shooter's own for the
 first 2 ticks. Team-kill statistics feed the reputation ledger. A body that begins a step
 inside another body is not held by it for that step (PROTOCOL.md 7.5): overlap is an accident

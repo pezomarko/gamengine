@@ -101,7 +101,7 @@ impl<'w> Alone<'w> {
         self.zone.add_body(sheet, at, 180.0, Driver::Mind)
     }
 
-    fn friend(&mut self, x: f32, y: f32, left: f32) -> u32 {
+    pub fn friend(&mut self, x: f32, y: f32, left: f32) -> u32 {
         let sheet = soldier(&self.pack, "dash", 1);
         let whole = sheet.derived.health;
         let at = Vec3::new(x, y, 24.0);

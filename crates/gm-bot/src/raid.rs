@@ -12,7 +12,7 @@ use gm_core::build::ContentPack;
 use gm_core::collide::Aabb;
 use gm_core::fixture::{FixtureKind, FixtureWorld, Fixtures};
 use gm_core::sim::Input;
-use gm_core::vocab::{ArchetypeFrame, EntityId, Verb};
+use gm_core::vocab::{ArchetypeFrame, AreaEffect, EntityId, Verb};
 use gm_net::client::{ClientState, RenderEntity};
 use gm_net::control::{self, BodyKind, FromClient, Journey, SquadEntry};
 use gm_net::snapshot::SpawnInfo;
@@ -358,18 +358,19 @@ impl Raid {
                     radius,
                     harmful,
                 } => {
-                    // The own kit says whether an own shockwave spares its caster.
-                    let spares_owner = owner == me
-                        && client
-                            .sheet
-                            .kit
-                            .abilities
-                            .get(def as usize)
-                            .is_some_and(|ab| {
-                                ab.steps.iter().any(
-                                    |st| matches!(&st.verb, Verb::AreaEffect(a) if a.exclude_actor),
-                                )
-                            });
+                    // The own kit says whether an own shockwave spares its caster, and an
+                    // own patch the caster's side.
+                    let mine = client.sheet.kit.abilities.get(def as usize);
+                    let says = |what: fn(&AreaEffect) -> bool| {
+                        owner == me
+                            && mine.is_some_and(|ab| {
+                                ab.steps
+                                    .iter()
+                                    .any(|st| matches!(&st.verb, Verb::AreaEffect(a) if what(a)))
+                            })
+                    };
+                    let spares_owner = says(|a| a.exclude_actor);
+                    let spares_side = says(AreaEffect::spares_its_side);
                     self.areas.push(AreaSight {
                         id: e.id,
                         pos: e.pos,
@@ -377,6 +378,7 @@ impl Raid {
                         owner,
                         harmful,
                         spares_owner,
+                        spares_side,
                     });
                 }
                 SpawnInfo::Projectile { .. } => {}
