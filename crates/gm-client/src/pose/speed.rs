@@ -20,12 +20,16 @@ pub fn head<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect, ti
     let h = ui.button_height();
     // (No higher than the title alone: a moment's ten numbers have just the room on 1920 by 1080.)
     let row = inner.cut_top(ui.line_of(Style::Head) + 4.0 * s);
-    ui.text(Style::Head, Ink::Gold, row.x, row.y, title);
     if !desk.is_a_blow() {
+        ui.text(Style::Head, Ink::Gold, row.x, row.y, title);
         return;
     }
+    let mut title = title.to_string();
+    while ui.measure(Style::Head, &title) > row.w - (SIDES + 4.0) * s && title.pop().is_some() {}
+    ui.text(Style::Head, Ink::Gold, row.x, row.y, &title);
     let at = Rect::new(row.x + row.w - SIDES * s, row.y, SIDES * s, h);
-    let ways = [("moments", "Moments"), ("speed", "Speed")];
+    let first = if desk.poses() { "Keys" } else { "Moments" };
+    let ways = [("moments", first), ("speed", "Speed")];
     let mut side = usize::from(desk.sets_speed());
     if ui.segmented(&id!("pose.side"), at, &ways, &mut side) {
         desk.show_speed(side == 1);

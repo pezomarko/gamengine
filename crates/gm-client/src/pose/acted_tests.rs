@@ -484,3 +484,48 @@ fn a_long_clip_is_searched_to_its_end() {
         assert!((at - second).abs() < 0.02, "{moment}: {at}");
     }
 }
+
+/// An opened take made the weapon's own: between its marks it is the film to the frame, its keys
+/// change nothing yet, its marks stand about its fastest moment, and one that is there is asked for.
+#[test]
+fn a_take_is_made_the_weapon_s_own() {
+    let (mut desk, dir) = opened("own", WHOLE);
+    let film: Vec<_> = (0..=60)
+        .map(|i| desk.acting(false, 0.5 + i as f32 / 30.0).expect("his").pose)
+        .collect();
+    assert!(!desk.has_own_of_take());
+    desk.make_of_take();
+    assert!(!desk.alone() && desk.moves_by_hand(), "{}", desk.said.0);
+    let posed = desk.posed().cloned().expect("a row");
+    assert_eq!(posed.key(), "greataxe_greataxe");
+    assert!((desk.long().0 - 2.0).abs() < 1e-3);
+    assert_eq!(posed.keys.len(), 9);
+    assert!(posed.keys.iter().all(|k| k.is_bare()) && posed.places.left.is_some());
+    // (Here the left hand is on it from its start: one setting for all of a movement. In the film it
+    // comes to it at 1.0 s, half a second later, and is gone at 2.0.)
+    for (i, was) in film.iter().enumerate().take(45).skip(15) {
+        let now = &desk.drawn_at(i as f32 / 30.0).pose;
+        for b in 0..gm_model::clips::DRIVEN {
+            let far = now.rot[b].angle_between(was.rot[b]).to_degrees();
+            assert!(far < 3.0, "{i} {b}: {far}");
+        }
+    }
+    let [strike, rest] = posed.marks.expect("marks");
+    assert!(strike > 0.0 && strike < rest && rest < 2.0);
+    // Saved, and there again.
+    desk.save();
+    assert!(!desk.said.1, "{}", desk.said.0);
+    let path = desk.table.path().to_path_buf();
+    assert_eq!(
+        desk_on(&path).table.rows.poses.get("greataxe_greataxe"),
+        Some(&posed)
+    );
+    // Opened once more: there is one already.
+    let take = whole(&desk, &dir).expect("it is whole");
+    desk.open_whole(take).expect("it opens");
+    assert!(desk.has_own_of_take());
+    // One without a skill of the game's says why it cannot be.
+    let (mut desk, _) = opened("own-not", &WHOLE.replace("skill = \"greataxe\"\n", ""));
+    desk.make_of_take();
+    assert!(desk.alone() && desk.said.1 && desk.said.0.contains("skill"));
+}

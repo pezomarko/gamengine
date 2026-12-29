@@ -6,7 +6,7 @@
 
 use glam::{EulerRot, Mat4, Quat, Vec3};
 use gm_model::grip::{Grip, Rig};
-use gm_model::reach::{Chain, Limb, PULLS, Places, both_on, second_place};
+use gm_model::reach::{Chain, Limb, PULLS, Places, brought_near, brought_to, palm_and, second_at};
 use gm_model::rig::bone;
 use gm_model::{BONES, Pose, skin_matrices};
 
@@ -140,6 +140,21 @@ pub struct Tied<'a> {
     pub places: Places,
     /// The left hand is on the weapon.
     pub both: bool,
+    /// Where the movement under the pose has it at this moment.
+    led: Option<Led>,
+}
+
+/// Where a movement has the left hand at a moment, in the weapon's own space, and how far that one
+/// is on the weapon there, 0 to 1 (it comes to it and leaves it).
+pub type Led = (Vec3, f32);
+
+/// Where the left hand belongs on the weapon, and how firmly: the pose's own place for it before
+/// the movement's, and that before the grip's.
+pub fn left_at(rig: &Rig<'_>, own: &Grip, places: Places, led: Option<Led>) -> Option<Led> {
+    let at = second_at(rig, &places.grip(own), places.along(own, rig))?;
+    Some(led.map_or((at, 1.0), |(led, on)| {
+        (Vec3::new(places.left.unwrap_or(led.x), led.y, led.z), on)
+    }))
 }
 
 /// A pose that came of a drag, and what is to be said of it at the point.
@@ -181,12 +196,37 @@ impl<'a> Tied<'a> {
             along: places.along(own, &rig),
             places,
             both,
+            led: None,
         }
+    }
+
+    /// Over a movement that has the left hand there at this moment: where it is not on the weapon,
+    /// it is a free one.
+    pub fn led(mut self, led: Option<Led>) -> Tied<'a> {
+        self.led = led;
+        self.both &= led.is_none_or(|(_, on)| on >= 0.5);
+        self
+    }
+
+    /// The same body with the hands elsewhere on the weapon.
+    fn held_at(&self, places: Places) -> Tied<'a> {
+        Tied {
+            led: self.led,
+            ..Tied::new(self.rig, self.own, self.both, places)
+        }
+    }
+
+    /// Where the left hand belongs, in the weapon's own space.
+    fn left_at(&self) -> Option<Led> {
+        left_at(&self.rig, self.own, self.places, self.led)
     }
 
     /// The left hand brought to its place on the weapon, as the bodies are drawn.
     pub fn brought(&self, pose: &mut Pose, pulls: usize) -> f32 {
-        both_on(pose, &self.rig, &self.grip, self.along, 1.0, pulls)
+        self.left_at().map_or(0.0, |(at, on)| match self.led {
+            Some(_) => brought_near(pose, &self.rig, &self.grip, at, on, pulls),
+            None => brought_to(pose, &self.rig, &self.grip, at, on, pulls),
+        })
     }
 
     /// As it is held, for whoever lays a hand on it.
@@ -241,6 +281,9 @@ impl<'a> Tied<'a> {
     pub fn along_it(&self, left: bool) -> f32 {
         if left == self.leads() {
             return self.grip.palm;
+        }
+        if let (Some(_), Some((at, _))) = (self.led, self.left_at()) {
+            return at.x;
         }
         let second = self.grip.second;
         let along = self
@@ -579,7 +622,7 @@ impl<'a> Tied<'a> {
     fn with(&self, left: bool, place: f32) -> Tied<'a> {
         let mut places = self.places;
         places.put(left, Some(place));
-        Tied::new(self.rig, self.own, self.both, places)
+        self.held_at(places)
     }
 
     /// Where a hand may be along the weapon beside the other one, and what is said at either end
@@ -592,7 +635,7 @@ impl<'a> Tied<'a> {
              {leads} hand's blue point."
         );
         // (Where the weapon's own grip has the hands is never too near.)
-        let own = Tied::new(self.rig, self.own, self.both, Places::default());
+        let own = self.held_at(Places::default());
         let (place, apart) = (own.along_it(left), own.along_it(true) - own.along_it(false));
         let mut out = [
             ((o.lo + END).min(place), ends.clone()),
@@ -666,7 +709,7 @@ impl<'a> Tied<'a> {
     /// A hand back where the weapon's grip has it, and it is the grip's again; or as near to that
     /// as it goes.
     pub fn given_back(&self, was: &Pose, left: bool) -> Pulled {
-        let place = Tied::new(self.rig, self.own, self.both, Places::default()).along_it(left);
+        let place = self.held_at(Places::default()).along_it(left);
         let mut out = self.slid(was, left, place);
         if out.told.is_none() {
             out.places.put(left, None);
@@ -761,7 +804,7 @@ impl<'a> Tied<'a> {
             }
             Joint::Hand(_) | Joint::Tip => {
                 take(&arms.concat());
-                let tied = Tied::new(self.rig, self.own, self.both, places);
+                let tied = self.held_at(places);
                 let short = match self.both {
                     true => tied.brought(&mut now, PULLS),
                     false => 0.0,
@@ -801,7 +844,8 @@ impl<'a> Tied<'a> {
     pub fn told(&self, pose: &Pose) -> Vec<(Joint, String)> {
         let (skin, mut out) = (self.skin(pose), Vec::new());
         if self.both
-            && let Some((palm, place)) = second_place(&self.rig, &skin, &self.grip, self.along)
+            && let Some((at, _)) = self.left_at()
+            && let Some((palm, place)) = palm_and(&self.rig, &skin, &self.grip, at)
         {
             let far = palm.distance(place);
             if far > 0.6 {

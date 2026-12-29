@@ -347,17 +347,23 @@ impl Desk {
                 });
             }
             Row::Posed(key) => {
-                let Some((weapon, action)) = key.rsplit_once('_') else {
+                let Some((weapon, action)) = self.parts_of(key) else {
                     return;
                 };
                 if self.weapon != weapon
-                    && let Some(hold) = hold_of(self, weapon)
+                    && let Some(hold) = hold_of(self, &weapon)
                 {
                     self.take_hold(&hold);
-                    self.take_weapon(weapon);
+                    self.take_weapon(&weapon);
                 }
                 self.running = false;
-                let what = match action {
+                if let Some(player) = self.player_of_own(&action) {
+                    if self.player().as_ref() != Some(&player) {
+                        self.look_at(player);
+                    }
+                    return;
+                }
+                let what = match action.as_str() {
                     "guard" => What::Guard,
                     _ => What::Carry,
                 };

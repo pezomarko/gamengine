@@ -1,15 +1,17 @@
 //! A weapon's own pose for something it does, set by hand on the whole body (LOOK.md 6.9, "A guard
 //! by hand"), as a file of its own: `my-moves/staff_guard.toml` beside his tables. That the file is
 //! there is all it takes: it stands in the place of what the tables have for that weapon. It holds
-//! a clip of the game and how each bone is turned away from it; no picture and no film.
+//! what it is laid over (a clip of the game, one in a file beside it, or nothing) and, in one key or
+//! in several in time, how each bone is turned away from that; no picture and no film.
 
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use glam::{Quat, Vec3};
-use gm_model::clips::DRIVEN;
-use gm_model::keyed::Key;
+use gm_model::clips::{Clip, ClipSet, DRIVEN};
+use gm_model::keyed::{Ease, Key, Timed, Track};
 use gm_model::reach::Places;
 use gm_model::rig;
 
@@ -18,29 +20,68 @@ use super::toml::{self, Item, Section};
 
 /// The way such a file is written that this bench writes and reads.
 const FORMAT: f32 = 1.0;
-/// What stands before the key of a clip of the game.
+/// What stands before the key of a clip of the game, and before the name of one beside the file.
 const GAME: &str = "game:";
+const FILE: &str = "file:";
+const NOTHING: &str = "none";
 /// The body moves no farther from where its clip has it than this, hips' heights.
 const FAR: f32 = 4.0;
+/// Keys stand on the frames of the bench: no nearer to each other than one, seconds.
+pub const STEP: f32 = 1.0 / 60.0;
+/// So many keys, and so long, at the most.
+pub const MOST: usize = 64;
+const LONGEST: f32 = 20.0;
+/// The largest clip's file.
+const LARGEST: u64 = 1 << 20;
+/// What a key's way on to the next one is called in the file, and on the screen.
+pub const EASES: [(Ease, &str, &str); 3] = [
+    (Ease::Smooth, "smooth", "Smooth"),
+    (Ease::Straight, "straight", "Straight"),
+    (Ease::Hold, "hold", "Hold"),
+];
 
-/// One held pose: numbers as they are written, so that what is read back is the same.
+/// What the keys are laid over.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Base {
+    /// A clip of the game, by its key.
+    Game(String),
+    /// One that lies beside the file, by its name there: what the bench showed, or a film's.
+    File(String, Arc<Clip>),
+    /// Nothing: the keys are whole poses.
+    Nothing,
+}
+
+/// A key: numbers as they are written, so that what is read back is the same.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Stop {
+    /// Seconds of the movement, on a frame.
+    pub t: f32,
+    pub ease: Ease,
+    /// The body's offset beside the clip's, hips' heights; the bones that are turned, by name,
+    /// each a turn vector in degrees.
+    pub offset: [f32; 3],
+    pub turns: BTreeMap<String, [f32; 3]>,
+}
+
+/// One held pose, or a movement of several.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Posed {
-    /// The prop's key, and what it does: `guard`, `stand`.
+    /// The prop's key, and what it does: `guard`, `stand`, `blow`, `cast`, or a skill's key.
     pub weapon: String,
     pub action: String,
-    /// The clip of the game it stands on.
-    pub base: String,
+    pub base: Base,
     /// The body it was set on.
     pub made_on: String,
     /// The left hand is on the weapon too; and where along it this pose has the hands, whatever
     /// the weapon's grip says.
     pub both: bool,
     pub places: Places,
-    /// The body's offset beside the clip's, hips' heights; the bones that are turned, by name,
-    /// each a turn vector in degrees.
-    pub offset: [f32; 3],
-    pub turns: BTreeMap<String, [f32; 3]>,
+    /// How long it is where nothing lies under it, seconds; else the clip says it.
+    pub long: f32,
+    /// Where its wind-up and its active part end, seconds.
+    pub marks: Option<[f32; 2]>,
+    /// In the order of their seconds; one at the least.
+    pub keys: Vec<Stop>,
 }
 
 /// The number as it is written: so many decimals and no more.
@@ -49,12 +90,22 @@ fn tidy(v: f32, places: i32) -> f32 {
     ((f64::from(v) * by).round() / by) as f32 + 0.0
 }
 
-impl Posed {
-    /// Its name, which is its file's.
-    pub fn key(&self) -> String {
-        key_of(&self.weapon, &self.action)
-    }
+/// The nearest frame's second, as it is written.
+pub fn on_frame(t: f32) -> f32 {
+    tidy((t / STEP).round() * STEP, 4)
+}
 
+/// Two seconds are of the same frame.
+pub fn same(a: f32, b: f32) -> bool {
+    (a - b).abs() < STEP * 0.5
+}
+
+/// Whether what is done so goes round and round: its end is its beginning.
+pub fn goes_round(action: &str) -> bool {
+    matches!(action, "guard" | "stand" | "walk" | "run" | "sprint")
+}
+
+impl Stop {
     pub fn as_key(&self) -> Key {
         let mut key = Key::NOTHING;
         for (name, turn) in &self.turns {
@@ -79,67 +130,146 @@ impl Posed {
         }
     }
 
+    /// It changes nothing of what lies under it.
+    pub fn is_bare(&self) -> bool {
+        self.offset == [0.0; 3] && self.turns.is_empty()
+    }
+}
+
+/// A movement ready to be asked for its pose at a second.
+pub struct Laid<'a> {
+    pub base: Option<&'a Clip>,
+    keys: Vec<Timed>,
+    pub secs: f32,
+    looped: bool,
+}
+
+impl Laid<'_> {
+    pub fn track(&self) -> Track<'_> {
+        Track {
+            base: self.base,
+            keys: &self.keys,
+            secs: self.secs,
+            looped: self.looped,
+        }
+    }
+}
+
+impl Posed {
+    /// Its name, which is its file's.
+    pub fn key(&self) -> String {
+        key_of(&self.weapon, &self.action)
+    }
+
+    pub fn goes_round(&self) -> bool {
+        goes_round(&self.action)
+    }
+
+    /// Its keys over what lies under them; none where the content has not that clip.
+    pub fn laid<'a>(&'a self, set: &'a ClipSet) -> Option<Laid<'a>> {
+        let base = match &self.base {
+            Base::Game(key) => Some(set.clip(key)?),
+            Base::File(_, clip) => Some(clip.as_ref()),
+            Base::Nothing => None,
+        };
+        let keys = self.keys.iter().map(|k| Timed {
+            t: k.t,
+            ease: k.ease,
+            key: k.as_key(),
+        });
+        Some(Laid {
+            base,
+            keys: keys.collect(),
+            secs: base.map_or(self.long, Clip::seconds),
+            looped: self.goes_round(),
+        })
+    }
+
+    /// The key at a second; else where among them one would stand.
+    pub fn at(&self, t: f32) -> Result<usize, usize> {
+        match self.keys.iter().position(|k| same(k.t, t)) {
+            Some(i) => Ok(i),
+            None => Err(self.keys.partition_point(|k| k.t < t)),
+        }
+    }
+
+    /// One key that is there from the start: a held pose, and no movement.
+    fn is_held(&self) -> bool {
+        matches!(&self.keys[..], [k] if k.t == 0.0 && k.ease == Ease::Smooth)
+    }
+
     pub fn written(&self) -> String {
         let three = |v: &[f32; 3]| format!("[{:?}, {:?}, {:?}]", v[0], v[1], v[2]);
+        let base = match &self.base {
+            Base::Game(key) => format!("{GAME}{key}"),
+            Base::File(name, _) => format!("{FILE}{name}"),
+            Base::Nothing => NOTHING.into(),
+        };
+        let does = match self.action.as_str() {
+            "guard" | "stand" => self.action.clone(),
+            other => super::panel::words_of(other),
+        };
         let mut out = format!(
-            "# The {}'s own {}, set in the pose bench on the whole body. The game does not read it \
-             yet.\nformat = 1\nweapon = \"{}\"\naction = \"{}\"\nbase = \"{GAME}{}\"\nmade_on = \
-             \"{}\"\n\n[hold]\nboth = {}\n",
+            "# The {}'s own {does}, set in the pose bench on the whole body. The game does not read it \
+             yet.\nformat = 1\nweapon = \"{}\"\naction = \"{}\"\nbase = \"{base}\"\nmade_on = \
+             \"{}\"\n",
             super::panel::words_of(&self.weapon),
-            self.action,
             self.weapon,
             self.action,
-            self.base,
             self.made_on,
-            self.both
         );
+        if self.base == Base::Nothing {
+            out += &format!("long = {:?}   # seconds\n", self.long);
+        }
+        if let Some([strike, rest]) = self.marks {
+            out += &format!(
+                "strike = {strike:?}   # seconds: the wind-up ends\nrest = {rest:?}   # the active \
+                 part ends\n"
+            );
+        }
+        out += &format!("\n[hold]\nboth = {}\n", self.both);
         for (name, place) in [("left", self.places.left), ("right", self.places.right)] {
             if let Some(place) = place {
                 out += &format!("{name} = {place:?}   # units along the weapon\n");
             }
         }
-        out += &format!(
-            "\n[[key]]\nmove = {}   # beside the clip's, hips' heights\n\n[key.turn]   # away from the \
-             clip's: a turn vector, degrees\n",
-            three(&self.offset)
-        );
-        for name in rig::NAMES {
-            if let Some(turn) = self.turns.get(name) {
-                out += &format!("{name} = {}\n", three(turn));
+        let (moved, turned) = match self.base {
+            Base::Nothing => ("hips' heights", "from the body at rest"),
+            _ => ("beside the clip's, hips' heights", "away from the clip's"),
+        };
+        for key in &self.keys {
+            out += "\n[[key]]\n";
+            if !self.is_held() {
+                let ease = EASES.iter().find(|e| e.0 == key.ease).map_or("", |e| e.1);
+                out += &format!("t = {:?}\nease = \"{ease}\"\n", key.t);
+            }
+            out += &format!(
+                "move = {}   # {moved}\n\n[key.turn]   # {turned}: a turn vector, degrees\n",
+                three(&key.offset)
+            );
+            for name in rig::NAMES {
+                if let Some(turn) = key.turns.get(name) {
+                    out += &format!("{name} = {}\n", three(turn));
+                }
             }
         }
         out
     }
 
-    /// A file's text; what it says beyond what this bench knows is refused, and not lost by a save.
+    /// A file's text, of one that needs no clip beside it.
+    #[cfg(test)]
     pub fn read(text: &str) -> Result<Posed, String> {
+        Posed::read_with(text, |name| Err(format!("{name} is not beside it")))
+    }
+
+    /// A file's text; what it says beyond what this bench knows is refused, and not lost by a save.
+    /// `clip`: the movement beside it that has this name.
+    pub fn read_with(
+        text: &str,
+        clip: impl Fn(&str) -> Result<Arc<Clip>, String>,
+    ) -> Result<Posed, String> {
         let sections = toml::read(text)?;
-        let known: [(&[&str], &[&str]); 4] = [
-            (&[], &["format", "weapon", "action", "base", "made_on"]),
-            (&["hold"], &["both", "left", "right"]),
-            (&["key"], &["move"]),
-            (&["key", "turn"], &rig::NAMES[..DRIVEN]),
-        ];
-        let mut found: [Option<&Section>; 4] = [None; 4];
-        for s in &sections {
-            let at = known.iter().position(|(path, _)| s.path == *path);
-            let at = at.ok_or_else(|| format!("[{}] is not known here", s.path.join(".")))?;
-            if found[at].replace(s).is_some() {
-                return Err(format!(
-                    "[{}] is there twice, and this bench knows one held pose",
-                    s.path.join(".")
-                ));
-            }
-            if let Some((key, _)) = s
-                .entries
-                .iter()
-                .find(|(k, _)| !known[at].1.contains(&k.as_str()))
-            {
-                return Err(format!("{key} is not known here"));
-            }
-        }
-        let [head, hold, key, turn] = found;
-        let head = head.ok_or("it is empty")?;
+        let (head, hold, keys) = parts(&sections)?;
         if head.get("format").and_then(Item::num) != Some(FORMAT) {
             return Err("it is written in another format, and this bench reads 1".into());
         }
@@ -149,49 +279,194 @@ impl Posed {
                 .ok_or(format!("it does not say its {key}"))
         };
         let base = words("base")?;
-        let base = base.strip_prefix(GAME).ok_or(format!(
-            "its base is {base}, and is to be a clip of the game"
-        ))?;
-        let three = |item: &Item, name: &str| {
-            let v = item.nums::<3>().filter(|v| v.iter().all(|v| v.is_finite()));
-            v.ok_or(format!("{name} is to be three numbers"))
+        let base = match (base.strip_prefix(GAME), base.strip_prefix(FILE)) {
+            (Some(key), _) => Base::Game(key.to_string()),
+            (_, Some(name)) if name.contains(['/', '\\']) || name.starts_with('.') => {
+                return Err(format!("its base is {name}, and is to lie beside it"));
+            }
+            (_, Some(name)) => Base::File(name.to_string(), clip(name)?),
+            _ if base == NOTHING => Base::Nothing,
+            _ => {
+                return Err(format!(
+                    "its base is {base}, and is to be a clip of the game, a file beside it or none"
+                ));
+            }
         };
-        let offset = match key.and_then(|k| k.get("move")) {
-            Some(item) => three(item, "move")?,
-            None => [0.0; 3],
+        let place = |name: &str| number(hold.and_then(|h| h.get(name)), name);
+        let long = number(head.get("long"), "long")?;
+        let long = match (&base, long) {
+            (Base::Nothing, Some(v)) if (STEP * 2.0..=LONGEST).contains(&v) => v,
+            (Base::Nothing, _) => return Err("it does not say how long it is (long)".into()),
+            (_, None) => 0.0,
+            _ => return Err("it says how long it is, and so does its base".into()),
         };
-        if Vec3::from(offset).length() > FAR {
-            return Err("its body is moved out of the picture (move)".into());
-        }
-        let mut turns = BTreeMap::new();
-        for (name, item) in turn.map_or(&[][..], |t| &t.entries) {
-            turns.insert(name.clone(), three(item, name)?);
-        }
-        let place = |name: &str| {
-            let place = hold.and_then(|h| h.get(name)).map(|p| {
-                let p = p.num().filter(|v| v.is_finite());
-                p.ok_or(format!("{name} is to be a number"))
-            });
-            place.transpose()
+        let marks = match (
+            number(head.get("strike"), "strike")?,
+            number(head.get("rest"), "rest")?,
+        ) {
+            (Some(strike), Some(rest)) if 0.0 < strike && strike < rest => Some([strike, rest]),
+            (None, None) => None,
+            _ => return Err("strike and rest are to be two seconds, one after the other".into()),
         };
-        Ok(Posed {
+        let read = Posed {
             weapon: words("weapon")?,
             action: words("action")?,
-            base: base.to_string(),
+            base,
             made_on: words("made_on").unwrap_or_default(),
             both: hold.and_then(|h| h.get("both")).is_some_and(Item::yes),
             places: Places {
                 left: place("left")?,
                 right: place("right")?,
             },
-            offset,
-            turns,
-        })
+            long,
+            marks,
+            keys: stops(&keys)?,
+        };
+        let end = match &read.base {
+            Base::File(_, clip) => clip.seconds(),
+            Base::Nothing => read.long,
+            // (The game's own clip is asked when it is laid.)
+            Base::Game(_) => LONGEST,
+        };
+        let last = read.keys.last().map_or(0.0, |k| k.t);
+        let last = read.marks.map_or(last, |m| last.max(m[1]));
+        match last <= end + STEP {
+            true => Ok(read),
+            false => Err(format!("something of it stands at {last}, after its end")),
+        }
     }
 }
 
+/// A number, where it is there; and refused where it is something else.
+fn number(item: Option<&Item>, name: &str) -> Result<Option<f32>, String> {
+    let number = item.map(|p| {
+        let p = p.num().filter(|v| v.is_finite());
+        p.ok_or(format!("{name} is to be a number"))
+    });
+    number.transpose()
+}
+
+/// A key's own lines and those of its turns.
+type KeyLines<'a> = (&'a Section, Option<&'a Section>);
+
+/// The head, the hands and the keys of a file; and nothing else is in it.
+fn parts(sections: &[Section]) -> Result<(&Section, Option<&Section>, Vec<KeyLines<'_>>), String> {
+    let known: [(&[&str], &[&str]); 4] = [
+        (
+            &[],
+            &[
+                "format", "weapon", "action", "base", "made_on", "long", "strike", "rest",
+            ],
+        ),
+        (&["hold"], &["both", "left", "right"]),
+        (&["key"], &["t", "ease", "move"]),
+        (&["key", "turn"], &rig::NAMES[..DRIVEN]),
+    ];
+    let (mut head, mut hold, mut keys) = (None, None, Vec::<KeyLines<'_>>::new());
+    for s in sections {
+        let path = s.path.join(".");
+        let at = known.iter().position(|(path, _)| s.path == *path);
+        let at = at.ok_or_else(|| format!("[{path}] is not known here"))?;
+        let mut lines = s.entries.iter();
+        if let Some((key, _)) = lines.find(|(k, _)| !known[at].1.contains(&k.as_str())) {
+            return Err(format!("{key} is not known here"));
+        }
+        let twice = match at {
+            0 => head.replace(s).is_some(),
+            1 => hold.replace(s).is_some(),
+            2 => {
+                keys.push((s, None));
+                false
+            }
+            _ => {
+                let key = keys.last_mut();
+                let key = key.ok_or("[key.turn] stands before any [[key]]")?;
+                key.1.replace(s).is_some()
+            }
+        };
+        if twice {
+            return Err(format!("[{path}] is there twice"));
+        }
+    }
+    Ok((head.ok_or("it is empty")?, hold, keys))
+}
+
+fn stops(lines: &[KeyLines<'_>]) -> Result<Vec<Stop>, String> {
+    let three = |item: &Item, name: &str| {
+        let v = item.nums::<3>().filter(|v| v.iter().all(|v| v.is_finite()));
+        v.ok_or(format!("{name} is to be three numbers"))
+    };
+    let mut out: Vec<Stop> = Vec::new();
+    for (key, turn) in lines {
+        let mut stop = Stop {
+            t: number(key.get("t"), "t")?.unwrap_or(0.0),
+            ..Stop::default()
+        };
+        if let Some(word) = key.get("ease") {
+            let known = EASES.iter().find(|e| Some(e.1) == word.text());
+            stop.ease = known.ok_or("ease is to be smooth, straight or hold")?.0;
+        }
+        if let Some(item) = key.get("move") {
+            stop.offset = three(item, "move")?;
+        }
+        if Vec3::from(stop.offset).length() > FAR {
+            return Err("its body is moved out of the picture (move)".into());
+        }
+        for (name, item) in turn.map_or(&[][..], |t| &t.entries) {
+            stop.turns.insert(name.clone(), three(item, name)?);
+        }
+        let before = out.last().map_or(-STEP, |k| k.t);
+        if stop.t < before + STEP * 0.5 {
+            return Err(format!(
+                "a [[key]] at {} stands at or before the one before it",
+                stop.t
+            ));
+        }
+        out.push(stop);
+    }
+    if out.is_empty() {
+        out.push(Stop::default());
+    }
+    match out.len() <= MOST {
+        true => Ok(out),
+        false => Err(format!("it has more than {MOST} keys")),
+    }
+}
+
+/// `staff_guard`; and `staff_sweep` of the skill that is called so already.
 pub fn key_of(weapon: &str, action: &str) -> String {
-    format!("{weapon}_{action}")
+    match action
+        .strip_prefix(weapon)
+        .is_some_and(|rest| rest.starts_with('_'))
+    {
+        true => action.to_string(),
+        false => format!("{weapon}_{action}"),
+    }
+}
+
+/// The name of the file for a movement that lies beside a pose's: the same movement has the same,
+/// another one never takes its place.
+pub fn name_of_base(key: &str, clip: &Clip) -> String {
+    let hash = clip.to_source().iter().fold(0x811c_9dc5u32, |h, b| {
+        (h ^ u32::from(*b)).wrapping_mul(0x0100_0193)
+    });
+    format!("{key}-{hash:08x}.gmk")
+}
+
+/// The movement of this name in a folder.
+fn beside(dir: &Path, name: &str) -> Result<Arc<Clip>, String> {
+    let path = dir.join(name);
+    let size = std::fs::metadata(&path).map_or(0, |m| m.len());
+    if size > LARGEST {
+        return Err(format!("{name} is larger than any movement"));
+    }
+    let bytes = std::fs::read(&path)
+        .map_err(|e| format!("its movement {name} is to lie beside it, and does not ({e})"))?;
+    let key = name.strip_suffix(".gmk").unwrap_or(name);
+    let key: String = key.chars().take(gm_model::clips::limits::MAX_KEY).collect();
+    let clip = Clip::from_source(&key, &bytes);
+    clip.map(Arc::new)
+        .map_err(|e| format!("its movement {name} is not whole ({e})"))
 }
 
 fn driven(name: &str) -> Option<usize> {
@@ -222,7 +497,8 @@ impl Folder {
         for path in paths {
             let name = path.file_stem().unwrap_or_default().to_string_lossy();
             let read = std::fs::read_to_string(&path).map_err(|e| e.to_string());
-            let read = read.and_then(|text| Ok((Posed::read(&text)?, text)));
+            let clip = |name: &str| beside(&folder.dir, name);
+            let read = read.and_then(|text| Ok((Posed::read_with(&text, clip)?, text)));
             let read = read.and_then(|(posed, text)| match posed.key() == *name {
                 true => Ok((posed, text)),
                 false => Err(format!("it is of {}, and not named so", posed.key())),
@@ -273,7 +549,16 @@ impl Folder {
             return Ok(());
         };
         let text = now.written();
-        if Posed::read(&text).as_ref() != Ok(now) {
+        // (The movement under it first: a pose whose file is there is whole.)
+        if let Base::File(name, clip) = &now.base
+            && beside(&self.dir, name).ok().as_deref() != Some(clip)
+        {
+            let put = std::fs::create_dir_all(&self.dir)
+                .and_then(|()| std::fs::write(self.dir.join(name), clip.to_source()));
+            put.map_err(|e| format!("{}: {e}", self.dir.join(name).display()))?;
+        }
+        let read = Posed::read_with(&text, |name| beside(&self.dir, name));
+        if read.as_ref() != Ok(now) {
             return Err(format!(
                 "{} would not read back as it is here; it is as it was",
                 path.display()

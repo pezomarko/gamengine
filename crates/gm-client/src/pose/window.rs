@@ -38,6 +38,9 @@ const FIRST: [&str; 3] = ["brute", "sorceress", "whelp"];
 const LOOK: f32 = 0.004;
 /// The most frames a second.
 const FRAMES: f32 = 120.0;
+/// The colours of the keys before and after the cursor, and the share of them that is drawn.
+const GHOSTS: [[f32; 3]; 2] = [[0.35, 0.65, 1.5], [1.5, 0.85, 0.3]];
+const DIM: f32 = 0.35;
 
 struct Drawing {
     window: Arc<Window>,
@@ -302,19 +305,21 @@ impl Bench {
 
 /// The place that a letter the bench listens to has on the keyboard it is named after.
 fn letter(c: &str) -> Option<KeyCode> {
-    const LETTERS: [(&str, KeyCode); 16] = [
+    const LETTERS: [(&str, KeyCode); 18] = [
         ("a", KeyCode::KeyA),
         ("c", KeyCode::KeyC),
         ("f", KeyCode::KeyF),
         ("g", KeyCode::KeyG),
         ("h", KeyCode::KeyH),
         ("i", KeyCode::KeyI),
+        ("m", KeyCode::KeyM),
         ("n", KeyCode::KeyN),
         ("o", KeyCode::KeyO),
         ("q", KeyCode::KeyQ),
         ("r", KeyCode::KeyR),
         ("s", KeyCode::KeyS),
         ("t", KeyCode::KeyT),
+        ("v", KeyCode::KeyV),
         ("w", KeyCode::KeyW),
         ("x", KeyCode::KeyX),
         ("y", KeyCode::KeyY),
@@ -529,6 +534,8 @@ impl Bench {
                 KeyCode::KeyZ => desk.undo(shift),
                 KeyCode::KeyY => desk.undo(true),
                 KeyCode::KeyS if !repeat => desk.save(),
+                KeyCode::KeyC if desk.poses() => desk.copy_pose(),
+                KeyCode::KeyV if desk.poses() && !repeat => desk.paste_pose(),
                 _ => {}
             }
             return;
@@ -541,6 +548,10 @@ impl Bench {
             );
         }
         match code {
+            KeyCode::KeyO if desk.poses() && !repeat => {
+                desk.posing.ghosts = !desk.posing.ghosts;
+            }
+            KeyCode::KeyM if desk.poses() && !repeat => desk.mirror_pose(),
             KeyCode::KeyI | KeyCode::KeyO => {
                 let which = [Mark::Start, Mark::End][usize::from(code == KeyCode::KeyO)];
                 if let Some(t) = desk.acted().map(|a| a.t) {
@@ -712,7 +723,8 @@ impl Bench {
         d.desk.look(LOOK);
         self.camera.frames(&d.desk, self.free);
         let vp = self.camera.sees(size, self.free);
-        let draws = d.bodies(&mut self.content, &self.camera, &drawn);
+        let before = self.camera.before_all(size, self.free);
+        let draws = d.bodies(&mut self.content, &self.camera, &drawn, before);
         let floor = d.floor(&self.camera);
         let view = frame.texture.create_view(&Default::default());
         d.renderer.render(&d.gpu, &view, vp, &floor, &draws);
@@ -755,6 +767,7 @@ impl Drawing {
         content: &mut Content,
         camera: &Camera,
         drawn: &[Drawn; 3],
+        before: Mat4,
     ) -> Vec<CharacterDraw> {
         let characters = &mut self.renderer.characters;
         let gpu = &self.gpu;
@@ -764,11 +777,17 @@ impl Drawing {
         let mut out = Vec::new();
         let shown = self.desk.shown();
         let alone = self.desk.single();
+        // (The body itself is before the keys beside it, wherever they are: they are seen round it.)
+        let ghosts = self.desk.ghosts();
+        let nearer = match ghosts.iter().any(Option::is_some) {
+            true => before,
+            false => Mat4::IDENTITY,
+        };
         let all = camera.stands(drawn).into_iter().zip(shown).zip(drawn);
         for (_, ((world, body), d)) in all.enumerate().filter(|(i, _)| !alone || *i == 1) {
             let draw = |slot: usize, pose, attach: Option<Mat4>| CharacterDraw {
                 slot,
-                world,
+                world: nearer * world,
                 pose,
                 tint: [1.0; 3],
                 light: [1.15; 3],
@@ -783,6 +802,31 @@ impl Drawing {
                     out.push(draw(slot, Default::default(), Some(at)));
                 }
             }
+        }
+        // (The keys on either side of the cursor, dim: the one before blue, the one after amber.)
+        let (body, world) = (shown[1], camera.stands(drawn)[1]);
+        for (ghost, tint) in ghosts.into_iter().zip(GHOSTS) {
+            let Some(d) = ghost else { continue };
+            let thing = |slot: usize, at: Mat4| (slot, Default::default(), Some(at));
+            let things = [
+                right.map(|slot| thing(slot, d.right)),
+                off.zip(d.off).map(|(slot, at)| thing(slot, at)),
+            ];
+            let all = [Some((body.slot, d.pose, None))].into_iter().chain(things);
+            out.extend(all.flatten().map(|(slot, pose, attach)| CharacterDraw {
+                slot,
+                world,
+                pose,
+                tint,
+                light: [1.0; 3],
+                attach,
+                hide: 0,
+                veil: Veil {
+                    drawn: DIM,
+                    near: 0.0,
+                },
+                ground: Vec4::ZERO,
+            }));
         }
         out
     }

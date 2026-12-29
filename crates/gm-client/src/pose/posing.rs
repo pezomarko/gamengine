@@ -1,24 +1,25 @@
 //! A weapon's own guard (its own standing) on the bench, set on the whole body by its joints
 //! (LOOK.md 6.9, "A guard by hand"): made from what is seen, dragged, put back, taken away again,
 //! with the bench's own undo and save. The game does not read it yet, and the bench says so.
+//! What stands in time, a movement of several keys, is [`super::keying`]'s.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use glam::{Mat4, Vec2, Vec3};
 use gm_core::sim::anim;
-use gm_model::clips::ClipSet;
+use gm_model::Pose;
 use gm_model::grip::Grip;
-use gm_model::keyed::{Key, bake};
+use gm_model::keyed::Key;
 use gm_model::reach::{PULLS, Places};
-use gm_model::{Pose, clips::Clip};
 
 use super::bodies::{Acts, Body, CM, Doing, Drawn, Scene};
 use super::desk::{Desk, Param, What};
-use super::joints::{Joint, Pulled, Tied};
+use super::joints::{Joint, Led, Pulled, Tied};
 use super::panel::words_of;
 use super::plays::Kind;
-use super::posed::{Posed, key_of};
+use super::plays::{Player, Who};
+use super::posed::{Base, Posed, Stop, key_of, on_frame};
 use super::table::Rows;
 use super::view::Camera;
 use super::whose::{capital, listed};
@@ -108,10 +109,11 @@ pub struct Posing {
     grab: Option<Grab>,
     /// What the last change ran into, and at which point.
     ran_into: Option<(Joint, String)>,
-    /// On which bodies the left hand is short of the weapon, in words, and for which row.
-    short: RefCell<Option<(Posed, String)>>,
-    /// Asked whether it is to be taken away.
-    pub asks: bool,
+    /// On which bodies the left hand is short of the weapon, in words, and for which row
+    /// and second.
+    short: RefCell<Option<(Posed, f32, String)>>,
+    /// Asked before something of it is thrown away: which press asked.
+    pub asks: Option<Asks>,
     /// One body, large; else all three.
     pub large: bool,
     /// Which of the three has the points.
@@ -119,17 +121,39 @@ pub struct Posing {
     pub points: Vec<Point>,
     seen: Mat4,
     size: (f32, f32),
+    /// Seconds of the game into a movement that is played.
+    pub(super) clock: f32,
+    /// The keys before and after the cursor are seen, dim.
+    pub ghosts: bool,
+    /// The pose that was copied, and how high its hips stood.
+    pub(super) copied: Option<(Pose, f32)>,
+    /// The key that this change made, where it is not there from before: its second.
+    pub(super) made: Option<f32>,
+}
+
+/// What throws keys away, and is asked first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asks {
+    /// The whole of it: everybody's is back.
+    Away,
+    /// Begun anew from what the game plays.
+    Game,
+    /// Begun anew from standing.
+    Stand,
+    /// Put in the place of the one there is: a filmed take's movement.
+    Film,
 }
 
 impl Posing {
     /// What the last change ran into is said no longer: that change is not what is seen.
     pub(super) fn lets_go(&mut self) {
-        self.ran_into = None;
+        (self.ran_into, self.made) = (None, None);
     }
 
     /// Another thing is looked at: nothing of this one is in the hand.
     pub fn leaves(&mut self) {
-        (self.joint, self.grab, self.ran_into, self.asks) = (None, None, None, false);
+        (self.joint, self.grab, self.ran_into, self.asks) = (None, None, None, None);
+        self.made = None;
         self.points.clear();
     }
 }
@@ -144,54 +168,85 @@ impl Default for Posing {
             grab: None,
             ran_into: None,
             short: RefCell::default(),
-            asks: false,
+            asks: None,
             large: true,
             on: 1,
             points: Vec::new(),
             seen: Mat4::IDENTITY,
             size: (1.0, 1.0),
+            clock: 0.0,
+            ghosts: true,
+            copied: None,
+            made: None,
         }
     }
 }
 
-fn base_of<'a>(set: &'a ClipSet, posed: &Posed) -> Option<&'a Clip> {
-    set.clip(&posed.base)
-}
-
-fn acts_of(set: &ClipSet, posed: &Posed) -> Option<Acts> {
-    let clip = bake(base_of(set, posed)?, Some(&posed.as_key()));
-    Some(Acts {
-        both: match posed.both {
-            // (Always: the clip goes round and round.)
-            true => vec![(0.0, f32::MAX)],
-            false => Vec::new(),
-        },
-        clip,
-        places: posed.places,
-    })
-}
-
 /// Which it is.
 impl Desk {
-    /// What the weapon on the screen can have a pose of its own for, where that is looked at: its
-    /// guard, and how it is held standing. (On the run the legs run: not yet.)
-    pub fn action(&self) -> Option<&'static str> {
+    /// What the weapon does that is looked at, by the name its own one has: its guard, how it is
+    /// held standing, or the blow or skill whose movement is on the screen. None of a movement
+    /// that nobody plays.
+    fn does(&self) -> Option<String> {
         match self.what {
-            _ if self.running || self.alone() => None,
-            What::Guard => Some("guard"),
-            What::Carry => Some("stand"),
+            What::Guard => Some("guard".into()),
+            What::Carry => Some("stand".into()),
             What::Blow(_) => {
-                let plain = self.plain(Kind::Guard);
-                self.strikes()
-                    .filter(|m| m.player == plain)
-                    .map(|_| "guard")
+                let m = self.strikes()?;
+                if m.player == self.plain(Kind::Guard) {
+                    return Some("guard".into());
+                }
+                match (&m.player.who, m.player.kind) {
+                    (_, Kind::Guard) | (Who::Nobody(_), _) => None,
+                    (Who::Ability(key), _) => Some(key.clone()),
+                    (Who::Hold(_), Kind::Blow) => Some("blow".into()),
+                    (Who::Hold(_), Kind::Cast) => Some("cast".into()),
+                }
             }
             What::Fist => None,
         }
     }
 
+    /// The same where it can have one of its own now. (On the run the legs run: not yet.)
+    pub fn action(&self) -> Option<String> {
+        self.does().filter(|_| !self.running && !self.alone())
+    }
+
     pub(super) fn pose_key(&self) -> Option<String> {
-        self.action().map(|a| key_of(&self.weapon, a))
+        self.action().map(|a| key_of(&self.weapon, &a))
+    }
+
+    /// The weapon and the action of an own one, by its key.
+    pub(super) fn parts_of(&self, key: &str) -> Option<(String, String)> {
+        let poses = [&self.table.rows.poses, &self.table.saved.poses];
+        if let Some(posed) = poses.iter().find_map(|p| p.get(key)) {
+            return Some((posed.weapon.clone(), posed.action.clone()));
+        }
+        // (One that was there and is not: the longest weapon that the key begins with.)
+        let weapons = self.table.of().values().flatten();
+        let of = weapons.filter(|w| {
+            let rest = key.strip_prefix(w.as_str());
+            rest.is_some_and(|rest| rest.starts_with('_'))
+        });
+        let weapon = of.max_by_key(|w| w.len())?;
+        let whole = self.abilities.iter().any(|a| a.key == key);
+        let action = if whole { key } else { &key[weapon.len() + 1..] };
+        Some((weapon.clone(), action.to_string()))
+    }
+
+    /// Who plays what an own one is for: none of a guard and of a way to stand.
+    pub(super) fn player_of_own(&self, action: &str) -> Option<Player> {
+        let hold = || Who::Hold(self.hold.clone());
+        let (who, kind) = match action {
+            "guard" | "stand" => return None,
+            "blow" => (hold(), Kind::Blow),
+            "cast" => (hold(), Kind::Cast),
+            key => {
+                let known = self.abilities.iter().find(|a| a.key == key)?;
+                (Who::Ability(key.into()), known.kind())
+            }
+        };
+        Some(Player { who, kind })
     }
 
     /// The weapon's own pose, where it is on the screen.
@@ -214,7 +269,7 @@ impl Desk {
         self.alone() || self.poses() && self.posing.large
     }
 
-    pub(super) fn acts(&self, saved: bool) -> Option<&Acts> {
+    pub fn acts(&self, saved: bool) -> Option<&Acts> {
         let of = match saved {
             true => &self.posing.saved,
             false => &self.posing.now,
@@ -228,21 +283,33 @@ impl Desk {
         (secs > super::desk::FRAME).then_some(secs)
     }
 
+    /// What an own one is called behind its weapon: `guard`, `Sweep`.
+    pub fn words_of_action(&self, weapon: &str, action: &str) -> String {
+        match action {
+            "guard" => "guard".into(),
+            "stand" => "standing pose".into(),
+            "blow" => "plain blow".into(),
+            "cast" => "plain cast".into(),
+            key => {
+                let known = self.abilities.iter().find(|a| a.key == key);
+                let named = known.filter(|a| a.own.as_deref() != Some(weapon));
+                match (known, named) {
+                    (_, Some(a)) => a.name.clone(),
+                    // (The weapon's strike has the weapon's own name.)
+                    (Some(_), None) => "blow".into(),
+                    _ => words_of(key),
+                }
+            }
+        }
+    }
+
     /// `the Staff's own guard`.
     pub fn name_of_posed(&self, key: &str) -> String {
-        let rows = &self.table;
-        let posed = rows.rows.poses.get(key).or(rows.saved.poses.get(key));
-        posed.map_or_else(
-            || words_of(key),
-            |p| {
-                let does = if p.action == "stand" {
-                    "standing pose"
-                } else {
-                    &p.action
-                };
-                format!("the {}'s own {does}", words_of(&p.weapon))
-            },
-        )
+        let Some((weapon, action)) = self.parts_of(key) else {
+            return words_of(key);
+        };
+        let does = self.words_of_action(&weapon, &action);
+        format!("the {}'s own {does}", words_of(&weapon))
     }
 
     /// Whose it is, and that the game does not have it yet.
@@ -250,6 +317,13 @@ impl Desk {
         let Some(posed) = self.posed() else {
             return String::new();
         };
+        let weapon = words_of(&self.weapon);
+        if !posed.goes_round() {
+            return format!(
+                "For the {weapon} alone, and for this alone: every other weapon and skill keeps \
+                 its movement. The game does not play yours yet: it is seen on this bench."
+            );
+        }
         let mut others = self.weapons();
         others.retain(|w| *w != self.weapon);
         let others = match others.is_empty() {
@@ -262,17 +336,41 @@ impl Desk {
             "way to stand"
         };
         format!(
-            "Of the {} alone. {others} everybody's {what}. The game does not play it yet: it is seen \
-             on this bench.",
-            words_of(&self.weapon)
+            "Of the {weapon} alone. {others} everybody's {what}. The game does not play it yet: it \
+             is seen on this bench."
         )
+    }
+
+    /// A pose or a movement of a row, ready to be played.
+    fn acts_of(&self, posed: &Posed) -> Option<Acts> {
+        let laid = posed.laid(&self.set)?;
+        let marks = posed.marks.map(|[strike, rest]| (strike, rest));
+        let clip = laid.track().bake(&posed.key(), marks);
+        let led = match posed.both {
+            true => self.led_by(posed),
+            false => Vec::new(),
+        };
+        Some(Acts {
+            both: match posed.both {
+                // (Always: what of it is off the weapon, the movement under it says.)
+                true => vec![(0.0, f32::MAX)],
+                false => Vec::new(),
+            },
+            fps: match &posed.base {
+                Base::File(_, base) => f32::from(base.fps),
+                _ => 0.0,
+            },
+            clip,
+            places: posed.places,
+            led,
+        })
     }
 
     /// Every pose baked anew, after the rows or the grips changed.
     pub(super) fn lay_poses(&mut self) {
         let lay = |rows: &Rows| {
             let all = rows.poses.iter();
-            all.filter_map(|(k, p)| Some((k.clone(), acts_of(&self.set, p)?)))
+            all.filter_map(|(k, p)| Some((k.clone(), self.acts_of(p)?)))
                 .collect()
         };
         let (now, saved) = (lay(&self.table.rows), lay(&self.table.saved));
@@ -281,6 +379,11 @@ impl Desk {
             let began = self.posing.began.entry(key.clone());
             began.or_insert_with(|| posed.clone());
         }
+    }
+
+    /// A row begins like this: what a joint is put back to.
+    pub(super) fn begins(&mut self, posed: &Posed) {
+        self.posing.began.insert(posed.key(), posed.clone());
     }
 
     /// The poses alone are others than they were.
@@ -293,12 +396,7 @@ impl Desk {
 
     /// Its own pose is not what is seen: the bodies run, and it is one of standing.
     pub fn runs_without(&self) -> Option<String> {
-        let action = match self.what {
-            What::Guard => "guard",
-            What::Carry => "stand",
-            _ => return None,
-        };
-        let key = key_of(&self.weapon, action);
+        let key = key_of(&self.weapon, &self.does()?);
         let has = self.running && !self.alone() && self.table.rows.poses.contains_key(&key);
         has.then(|| {
             format!(
@@ -310,43 +408,81 @@ impl Desk {
     }
 
     /// The body that is set, of the three.
-    fn posed_body(&self) -> &Body {
+    pub(super) fn posed_body(&self) -> &Body {
         self.shown()[self.posing.on]
     }
 }
 
 /// The pose of one body, and the row it is written into.
 impl Desk {
-    fn grip_in_hand(&self) -> Grip {
+    pub(super) fn grip_in_hand(&self) -> Grip {
         let grip = self.set.grip_of(&self.arms.right);
         grip.copied().unwrap_or_default()
     }
 
-    fn tied<'a>(&self, body: &'a Body, grip: &'a Grip, posed: &Posed) -> Tied<'a> {
-        Tied::new(body.rig(), grip, posed.both, posed.places)
+    /// Where the movement under the row that is on the screen has the left hand at a second.
+    fn led(&self, posed: &Posed, t: f32) -> Option<Led> {
+        let acts = self.posing.now.get(&posed.key())?;
+        acts.led_at(t)
     }
 
-    /// A pose of a row on a body, where its clip begins, with the hands on the weapon as they are
-    /// drawn.
-    fn pose_of(&self, posed: &Posed, body: &Body) -> Option<Pose> {
-        let hips = body.hips();
-        let mut pose = posed
-            .as_key()
-            .over(&base_of(&self.set, posed)?.sample(0.0, hips), hips);
-        let grip = self.grip_in_hand();
-        let tied = self.tied(body, &grip, posed);
-        if tied.both {
-            tied.brought(&mut pose, PULLS);
+    /// The hands of a row on the weapon at a second of it.
+    pub(super) fn tied_at<'a>(
+        &self,
+        body: &'a Body,
+        grip: &'a Grip,
+        posed: &Posed,
+        t: f32,
+    ) -> Tied<'a> {
+        Tied::new(body.rig(), grip, posed.both, posed.places).led(self.led(posed, t))
+    }
+
+    fn tied<'a>(&self, body: &'a Body, grip: &'a Grip, posed: &Posed) -> Tied<'a> {
+        self.tied_at(body, grip, posed, self.t)
+    }
+
+    /// A pose of a row on a body at a second of it, with the hands on the weapon as they are drawn.
+    pub(super) fn pose_at(&self, posed: &Posed, body: &Body, t: f32) -> Option<Pose> {
+        let mut pose = posed.laid(&self.set)?.track().pose(t, body.hips());
+        if posed.both {
+            let grip = self.grip_in_hand();
+            self.tied_at(body, &grip, posed, t)
+                .brought(&mut pose, PULLS);
         }
         Some(pose)
     }
 
-    /// The row with a pose of the body `body` in it.
-    fn written(&self, posed: &Posed, body: &Body, pose: &Pose, places: Places) -> Option<Posed> {
+    /// The same at the cursor.
+    fn pose_of(&self, posed: &Posed, body: &Body) -> Option<Pose> {
+        self.pose_at(posed, body, self.t)
+    }
+
+    /// The row with a pose of the body `body` in it at a second: in the key that stands there, or
+    /// in one that is put there.
+    pub(super) fn written_at(
+        &self,
+        posed: &Posed,
+        body: &Body,
+        pose: &Pose,
+        places: Places,
+        t: f32,
+    ) -> Option<Posed> {
         let hips = body.hips();
-        let base = base_of(&self.set, posed)?.sample(0.0, hips);
+        let base = posed.laid(&self.set)?.base.map(|b| b.sample(t, hips));
+        let key = Key::between(&base.unwrap_or(Pose::REST), pose, hips);
         let mut out = posed.clone();
-        out.put(&Key::between(&base, pose, hips));
+        let at = posed.at(t).unwrap_or_else(|at| {
+            let before = at.checked_sub(1).or(posed.keys.len().checked_sub(1));
+            let ease = before.map_or(Default::default(), |i| posed.keys[i].ease);
+            let stop = Stop {
+                t: on_frame(t),
+                ease,
+                ..Stop::default()
+            };
+            out.keys.insert(at, stop);
+            at
+        });
+        out.keys[at].put(&key);
         out.made_on.clone_from(&body.key);
         // (To a hundredth of a unit, as it is written.)
         let tidy = |place: Option<f32>| place.map(|p| (p * 100.0).round() / 100.0);
@@ -357,10 +493,14 @@ impl Desk {
         Some(out)
     }
 
+    fn written(&self, posed: &Posed, body: &Body, pose: &Pose, places: Places) -> Option<Posed> {
+        self.written_at(posed, body, pose, places, self.t)
+    }
+
     /// The row of what is on the screen set to `posed`, and seen.
-    fn put_posed(&mut self, posed: Posed) {
+    pub(super) fn put_posed(&mut self, posed: Posed) {
         let key = posed.key();
-        if let Some(acts) = acts_of(&self.set, &posed) {
+        if let Some(acts) = self.acts_of(&posed) {
             self.posing.now.insert(key.clone(), acts);
         }
         self.table.rows.poses.insert(key, posed);
@@ -368,28 +508,78 @@ impl Desk {
         self.marks.stale();
     }
 
-    /// What came of a change to the pose on the screen, put into its row.
-    fn take_pulled(&mut self, joint: Joint, pulled: &Pulled) {
-        let Some(posed) = self.posed().cloned() else {
+    /// What came of a change to the pose on the screen, put into its row: into the key at the
+    /// cursor, or into a new one there. `was`: the row before the hand took hold of it.
+    fn take_pulled(&mut self, was: &Posed, joint: Joint, pulled: &Pulled) {
+        let body = self.posed_body();
+        let Some(posed) = self.written(was, body, &pulled.pose, pulled.places) else {
             return;
         };
-        let body = self.posed_body();
-        if let Some(posed) = self.written(&posed, body, &pulled.pose, pulled.places) {
-            self.put_posed(posed);
+        if posed.keys.len() > super::posed::MOST {
+            let why = self.has_room().err().unwrap_or_default();
+            self.posing.ran_into = Some((joint, why));
+            return;
+        }
+        let posed = self.the_others_slide(was, posed);
+        let made = (posed.keys.len() > was.keys.len()).then_some(self.t);
+        self.put_posed(posed);
+        self.posing.made = made;
+        if let Some(t) = made {
+            self.say(
+                format!(
+                    "New key at {t:.2} s: your change is in it, and the keys beside it are as they \
+                     were. Undo takes it back"
+                ),
+                false,
+            );
         }
         self.posing.ran_into = pulled.told.clone().map(|t| (joint, t));
     }
 
-    /// The pose on the screen changed by `by`: one step of the undo, unless it goes on.
-    fn change_pose(&mut self, joint: Joint, by: impl FnOnce(&Tied<'_>, &Pose) -> Pulled) {
-        let Some(posed) = self.posed() else { return };
+    /// The hand that leads the weapon was slid along it, and that is one setting for all of the
+    /// movement: at every other key it slides too, and the weapon stays there as well.
+    fn the_others_slide(&self, was: &Posed, mut now: Posed) -> Posed {
+        let grip = self.grip_in_hand();
+        let place = now.places.of(grip.left);
+        if place == was.places.of(grip.left) || now.keys.len() < 2 {
+            return now;
+        }
         let body = self.posed_body();
-        let Some(was) = self.pose_of(posed, body) else {
+        for t in was.keys.iter().map(|k| k.t) {
+            if super::posed::same(t, self.t) {
+                continue;
+            }
+            let Some(pose) = self.pose_at(was, body, t) else {
+                continue;
+            };
+            let tied = self.tied_at(body, &grip, was, t);
+            let slid = match place {
+                Some(place) => tied.slid(&pose, grip.left, place),
+                None => tied.given_back(&pose, grip.left),
+            };
+            now = self
+                .written_at(&now, body, &slid.pose, now.places, t)
+                .unwrap_or(now);
+        }
+        now
+    }
+
+    /// The pose on the screen changed by `by`: one step of the undo, unless it goes on.
+    pub(super) fn change_pose(
+        &mut self,
+        joint: Joint,
+        by: impl FnOnce(&Tied<'_>, &Pose) -> Pulled,
+    ) {
+        let Some(posed) = self.posed().cloned() else {
+            return;
+        };
+        let body = self.posed_body();
+        let Some(was) = self.pose_of(&posed, body) else {
             return;
         };
         let grip = self.grip_in_hand();
-        let pulled = by(&self.tied(body, &grip, posed), &was);
-        self.take_pulled(joint, &pulled);
+        let pulled = by(&self.tied(body, &grip, &posed), &was);
+        self.take_pulled(&posed, joint, &pulled);
     }
 }
 
@@ -403,6 +593,9 @@ impl Desk {
         if self.poses() || self.set.clip(BASE).is_none() {
             return;
         }
+        if !super::posed::goes_round(&action) {
+            return self.make_movement();
+        }
         self.playing = false;
         self.posing.on = 1;
         let body = self.shown()[1];
@@ -414,22 +607,23 @@ impl Desk {
         };
         let mut posed = Posed {
             weapon: self.weapon.clone(),
-            action: action.into(),
-            base: BASE.into(),
+            action: action.clone(),
+            base: Base::Game(BASE.into()),
             made_on: body.key.clone(),
             both: doing.second,
             places: Places::default(),
-            offset: [0.0; 3],
-            turns: BTreeMap::new(),
+            long: 0.0,
+            marks: None,
+            keys: vec![Stop::default()],
         };
-        if let Some(now) = self.written(&posed, body, &doing.pose, posed.places) {
+        if let Some(now) = self.written_at(&posed, body, &doing.pose, posed.places, 0.0) {
             posed = now;
         }
         self.keep();
         self.posing.began.insert(key, posed.clone());
         self.put_posed(posed);
         self.posing.joint = Some(Joint::Chest);
-        (self.posing.ran_into, self.posing.asks) = (None, false);
+        (self.posing.ran_into, self.posing.asks) = (None, None);
         if action == "guard" {
             self.set_what(What::Guard);
         }
@@ -445,35 +639,49 @@ impl Desk {
 
     /// The trunk and the legs of the standing body under the weapon as it is held.
     pub fn begin_standing(&mut self) {
-        let Some(posed) = self.posed().cloned() else {
+        let Some(mut posed) = self.posed().cloned() else {
             return;
         };
-        let body = self.posed_body();
-        // (As this weapon is held standing, where it has a pose of its own for that.)
-        let own = key_of(&self.weapon, "stand");
-        let own = self
-            .posing
-            .now
-            .get(&own)
-            .filter(|_| posed.action != "stand");
-        let scene = Scene {
-            doing: own.map_or(Doing::Holds(anim::IDLE), Doing::Acts),
-            running: false,
-            ..self.scene(false)
-        };
-        let stands = scene.pose(body, 0.0, 0.0).pose;
+        self.posing.asks = None;
+        if !posed.goes_round() {
+            return self.begin_from_standing();
+        }
+        let stands = self.stands(posed.action != "stand").pose;
         self.keep();
+        if posed.keys.len() > 1 {
+            // (One held pose again: the one at the cursor.)
+            let at = posed.at(self.t).unwrap_or(0);
+            posed.keys = vec![Stop {
+                t: 0.0,
+                ..posed.keys[at].clone()
+            }];
+            self.put_posed(posed);
+        }
+        self.stand_at(0.0);
         self.change_pose(Joint::Hand(true), |tied, was| {
             tied.standing_as(was, &stands)
         });
         if let Some(now) = self.posed().cloned() {
-            self.posing.began.insert(posed.key(), now);
+            self.begins(&now);
         }
         self.say(
             "The body stands upright, the weapon before it as it was and the hands where they were \
              on it. Go on from here, or press Undo",
             false,
         );
+    }
+
+    /// The body as it stands with the weapon, on the body that is set; `own`: as this weapon's own
+    /// pose has it, where there is one.
+    pub(super) fn stands(&self, own: bool) -> Drawn {
+        let key = key_of(&self.weapon, "stand");
+        let own = self.posing.now.get(&key).filter(|_| own);
+        let scene = Scene {
+            doing: own.map_or(Doing::Holds(anim::IDLE), Doing::Acts),
+            running: false,
+            ..self.scene(false)
+        };
+        scene.pose(self.shown()[1], 0.0, 0.0)
     }
 
     /// The weapon's own pose taken away: it has everybody's again.
@@ -486,7 +694,7 @@ impl Desk {
         self.table.rows.poses.remove(&key);
         self.posing.now.remove(&key);
         self.posing.began.remove(&key);
-        (self.posing.joint, self.posing.ran_into, self.posing.asks) = (None, None, false);
+        (self.posing.joint, self.posing.ran_into, self.posing.asks) = (None, None, None);
         let what = self.what;
         self.set_what(what);
         self.say(
@@ -507,34 +715,43 @@ impl Desk {
             return;
         }
         self.keep();
-        let body = self.posed_body();
-        if both && let Some(mut pose) = self.pose_of(&posed, body) {
+        posed.both = both;
+        // (A movement of the game's that has the hand on the weapon has it lie there its own way.)
+        if self.led_by(&posed).is_empty() {
+            for t in posed.keys.iter().map(|k| k.t).collect::<Vec<_>>() {
+                posed = self.hand_at(posed, t, both);
+            }
+        }
+        if !both {
+            // (The right hand stays where it is; the left one has no place on it now.)
+            posed.places.left = None;
+        }
+        self.posing.lets_go();
+        self.put_posed(posed);
+    }
+
+    /// The key at a second with the left hand laid on the weapon, or as it is without it.
+    fn hand_at(&self, posed: Posed, t: f32, both: bool) -> Posed {
+        let (body, grip) = (self.posed_body(), self.grip_in_hand());
+        let was = Posed {
+            both: !both,
+            ..posed.clone()
+        };
+        let Some(mut pose) = self.pose_at(&was, body, t) else {
+            return posed;
+        };
+        let mut places = posed.places;
+        if both {
             // (Which way it lies on the haft: as the game would have it, once; then it is his.)
             use gm_model::grip::{Gives, second_hand};
-            let grip = self.grip_in_hand();
-            let tied = Tied::new(body.rig(), &grip, true, posed.places);
-            let places = tied.clear();
-            second_hand(
-                &mut pose,
-                &body.rig(),
-                tied.held(),
-                false,
-                1.0,
-                0.0,
-                Gives::Weapon,
-            );
-            posed = self.written(&posed, body, &pose, places).unwrap_or(posed);
-        } else if let Some(pose) = self.pose_of(&posed, body) {
-            // (The right hand stays where it is; the left one has no place on it now.)
-            let places = Places {
-                left: None,
-                ..posed.places
-            };
-            posed = self.written(&posed, body, &pose, places).unwrap_or(posed);
+            let rig = body.rig();
+            let tied = Tied::new(rig, &grip, true, places);
+            places = tied.clear();
+            let held = tied.held();
+            second_hand(&mut pose, &rig, held, false, 1.0, 0.0, Gives::Weapon);
         }
-        posed.both = both;
-        self.posing.ran_into = None;
-        self.put_posed(posed);
+        let now = self.written_at(&posed, body, &pose, places, t);
+        now.unwrap_or(posed)
     }
 
     /// The poses that changed into their files; what is said of it, and whether it is bad news.
@@ -581,8 +798,23 @@ impl Desk {
         let (Some(joint), Some(key)) = (self.posing.joint, self.pose_key()) else {
             return;
         };
-        let Some(began) = self.posing.began.get(&key).cloned() else {
+        let Some(posed) = self.posed().cloned() else {
             return;
+        };
+        // (Over a movement of the game's: what that one has there, without any key.)
+        let bare = match posed.base {
+            Base::File(..) => Some(Posed {
+                keys: vec![Stop::default()],
+                ..posed.clone()
+            }),
+            _ => None,
+        };
+        let began = self.posing.began.get(&key).filter(|b| b.base == posed.base);
+        let Some(began) = bare.clone().or(began.cloned()) else {
+            return self.say(
+                "What this began as is no more: Undo goes back step by step",
+                true,
+            );
         };
         let Some(other) = self.pose_of(&began, self.posed_body()) else {
             return;
@@ -592,8 +824,11 @@ impl Desk {
         self.change_pose(joint, |tied, was| tied.as_in(was, &other, places, joint));
         // (Where it is stopped on its way, that is said at its point.)
         if self.posing.ran_into.is_none() {
-            let words = format!("The {} is as it was when this pose began", joint.named().1);
-            self.say(words, false);
+            let when = match bare {
+                Some(_) => "as the movement under your keys has it here",
+                None => "as it was when this began",
+            };
+            self.say(format!("The {} is {when}", joint.named().1), false);
         }
     }
 
@@ -661,6 +896,7 @@ impl Desk {
         let grip = self.grip_in_hand();
         let rig = self.posed_body().rig();
         let tied = Tied::new(rig, &grip, posed.both, Places::default());
+        let tied = tied.led(self.led(posed, self.t));
         let place = (tied.along_it(left) - grip.outline.lo) * CM;
         Some((place, posed.places.of(left).is_some()))
     }
@@ -693,7 +929,15 @@ impl Desk {
                 // (Where the weapon's own grip has it, the page of that says it.)
                 posed.places.of(*left).is_some() && self.slides(*left)
             });
+            // (In a movement a foot leaves the floor on purpose: it is told of the one that is set.)
+            let lifted = |j: &Joint| {
+                let foot = matches!(j, Joint::Foot(_)) && self.posing.joint != Some(*j);
+                foot && self.moves_by_hand()
+            };
             for (joint, words) in tied.told(&pose) {
+                if lifted(&joint) {
+                    continue;
+                }
                 if out.iter().all(|(j, _)| *j != joint) {
                     out.push((joint, words));
                 }
@@ -710,7 +954,10 @@ impl Desk {
             return String::new();
         };
         let mut known = self.posing.short.borrow_mut();
-        if let Some((_, words)) = known.as_ref().filter(|(of, _)| of == posed) {
+        if let Some((_, _, words)) = known
+            .as_ref()
+            .filter(|(of, t, _)| of == posed && *t == self.t)
+        {
             return words.clone();
         }
         let grip = self.grip_in_hand();
@@ -731,7 +978,7 @@ impl Desk {
                 listed(&short)
             ),
         };
-        *known = Some((posed.clone(), words.clone()));
+        *known = Some((posed.clone(), self.t, words.clone()));
         words
     }
 
@@ -832,6 +1079,7 @@ impl Desk {
         let Some(joint) = self.point_at(at, near) else {
             return false;
         };
+        self.onto_a_key();
         let (Some(posed), body) = (self.posed(), self.posed_body()) else {
             return false;
         };
@@ -857,7 +1105,7 @@ impl Desk {
         if self.posing.joint.replace(joint) != Some(joint) {
             self.posing.ran_into = None;
         }
-        self.posing.asks = false;
+        (self.posing.asks, self.posing.made) = (None, None);
         true
     }
 
@@ -883,16 +1131,20 @@ impl Desk {
         if !std::mem::replace(&mut grab.moved, true) {
             grab.redo = self.keep();
         }
-        let Some(posed) = self.posed() else { return };
+        // (Everything of the row as it was at the press: a key is made once, however long the pull.)
+        let key = self.pose_key().unwrap_or_default();
+        let Some(posed) = grab.rows.poses.get(&key).cloned() else {
+            return;
+        };
         let grip = self.grip_in_hand();
         let rig = self.posed_body().rig();
-        let tied = Tied::new(rig, &grip, posed.both, grab.places);
+        let tied = Tied::new(rig, &grip, posed.both, grab.places).led(self.led(&posed, self.t));
         let to = match tied.slid_by(grab.joint) {
             true => grab.along(tied.haft(&grab.was)),
             false => grab.beside(),
         };
         let pulled = tied.pull(&grab.was, grab.joint, to, grab.round);
-        self.take_pulled(grab.joint, &pulled);
+        self.take_pulled(&posed, grab.joint, &pulled);
         self.posing.grab = Some(grab);
     }
 
@@ -915,7 +1167,7 @@ impl Desk {
         true
     }
 
-    /// The bodies, a pose of the weapon's own standing still where its clip begins unless played.
+    /// The one body in a pose of the weapon's own, at the cursor.
     pub(super) fn posed_drawn(&self, saved: bool) -> Option<[Drawn; 3]> {
         if !self.single() || self.alone() {
             return None;

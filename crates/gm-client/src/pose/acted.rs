@@ -113,6 +113,8 @@ impl Desk {
             clip: take.clip.clone(),
             both: take.both.clone(),
             places: Default::default(),
+            led: Vec::new(),
+            fps: 0.0,
         };
         (set, acts)
     }
@@ -380,6 +382,11 @@ impl Desk {
 }
 
 impl Acted {
+    /// What the game plays of the skill, or why there is nothing.
+    pub(super) fn game(&self) -> Result<&(ClipSet, Move), &str> {
+        self.game.as_ref().map_err(String::as_str)
+    }
+
     pub fn is_against(&self) -> bool {
         self.against
     }

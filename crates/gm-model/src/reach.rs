@@ -17,6 +17,9 @@ const OUT: f32 = 3.0;
 const STRAIGHT: f32 = 0.998;
 /// So often the weapon may come to a left arm that is too short for it.
 pub const PULLS: usize = 3;
+/// Off its place by less than the first it is left there, by more than the second it is brought
+/// whole, units (a millimetre, a centimetre).
+const NEAR: (f32, f32) = (0.03, 0.32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Limb {
@@ -193,22 +196,45 @@ impl Places {
     }
 }
 
-/// Where the left palm is, and where on the weapon it belongs: `along` the haft from the right
-/// one, units, or where the grip has it on this body.
+/// Where on the weapon the second hand belongs, in the weapon's own space: `along` the haft from
+/// the right one, units, or where the grip has it on this body.
+pub fn second_at(rig: &Rig<'_>, grip: &Grip, along: Option<f32>) -> Option<Vec3> {
+    let second = grip.second.filter(|_| !grip.left)?;
+    let along = along.unwrap_or_else(|| second.along(rig, 0.0));
+    Some(Vec3::new(grip.palm + along, second.off, 0.0))
+}
+
+/// Where the left palm is, and where a place of the weapon's space is in the body's.
+pub fn palm_and(
+    rig: &Rig<'_>,
+    skin: &[Mat4; BONES],
+    grip: &Grip,
+    place: Vec3,
+) -> Option<(Vec3, Vec3)> {
+    let second = grip.second.filter(|_| !grip.left)?;
+    let place = grip.attach(false, rig, skin).transform_point3(place);
+    // (The haft lies on the palm: its middle is so much out of it.)
+    let palm = skin[bone::PROP_L].transform_point3(rig.pivots[bone::PROP_L])
+        + skin[bone::HAND_L].transform_vector3(rig.seat(true, second.radius));
+    Some((palm, place))
+}
+
+/// Where the left palm is, and where on the weapon it belongs ([`second_at`]).
 pub fn second_place(
     rig: &Rig<'_>,
     skin: &[Mat4; BONES],
     grip: &Grip,
     along: Option<f32>,
 ) -> Option<(Vec3, Vec3)> {
-    let second = grip.second.filter(|_| !grip.left)?;
-    let along = along.unwrap_or_else(|| second.along(rig, 0.0));
-    let place = Vec3::new(grip.palm + along, second.off, 0.0);
-    let place = grip.attach(false, rig, skin).transform_point3(place);
-    // (The haft lies on the palm: its middle is so much out of it.)
-    let palm = skin[bone::PROP_L].transform_point3(rig.pivots[bone::PROP_L])
-        + skin[bone::HAND_L].transform_vector3(rig.seat(true, second.radius));
-    Some((palm, place))
+    palm_and(rig, skin, grip, second_at(rig, grip, along)?)
+}
+
+/// Where the left palm is in the weapon's own space.
+pub fn palm_on(rig: &Rig<'_>, pose: &Pose, grip: &Grip) -> Option<Vec3> {
+    let skin = skin_matrices(rig.pivots, rig.mask, pose);
+    let (palm, _) = palm_and(rig, &skin, grip, Vec3::ZERO)?;
+    let to = grip.attach(false, rig, &skin).inverse();
+    Some(to.transform_point3(palm))
 }
 
 /// The left hand of a right-handed body brought to its place on the weapon by `weight`, turned as
@@ -222,9 +248,24 @@ pub fn both_on(
     weight: f32,
     pulls: usize,
 ) -> f32 {
+    second_at(rig, grip, along).map_or(0.0, |at| brought_to(pose, rig, grip, at, weight, pulls))
+}
+
+/// The same to a place of the weapon's own space.
+pub fn brought_to(
+    pose: &mut Pose,
+    rig: &Rig<'_>,
+    grip: &Grip,
+    at: Vec3,
+    weight: f32,
+    pulls: usize,
+) -> f32 {
+    if weight <= 0.0 {
+        return 0.0;
+    }
     for pull in 0..=pulls {
         let skin = skin_matrices(rig.pivots, rig.mask, pose);
-        let Some((palm, place)) = second_place(rig, &skin, grip, along) else {
+        let Some((palm, place)) = palm_and(rig, &skin, grip, at) else {
             return 0.0;
         };
         let left = Chain::of(rig, &skin, Limb::ArmL);
@@ -239,6 +280,34 @@ pub fn both_on(
         right.bend(pose, right.at[2] + way * short, right.end());
     }
     0.0
+}
+
+/// The same where the hand is there already but for a hair, as a movement that is played has it:
+/// that arm is left as it is, elbow and all, and the farther the hand is off, the more is solved.
+pub fn brought_near(
+    pose: &mut Pose,
+    rig: &Rig<'_>,
+    grip: &Grip,
+    at: Vec3,
+    weight: f32,
+    pulls: usize,
+) -> f32 {
+    let skin = skin_matrices(rig.pivots, rig.mask, pose);
+    let Some((palm, place)) = palm_and(rig, &skin, grip, at) else {
+        return 0.0;
+    };
+    let share = ((palm.distance(place) - NEAR.0) / (NEAR.1 - NEAR.0)).clamp(0.0, 1.0);
+    if share <= 0.0 {
+        return 0.0;
+    }
+    let was = *pose;
+    let short = brought_to(pose, rig, grip, at, weight, pulls);
+    for limb in [Limb::ArmL, Limb::ArmR] {
+        for b in limb.bones().1 {
+            pose.rot[b] = was.rot[b].slerp(pose.rot[b], share).normalize();
+        }
+    }
+    short
 }
 
 #[cfg(test)]

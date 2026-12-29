@@ -195,7 +195,10 @@ fn a_drag_is_one_step_and_goes_back_to_the_byte() {
     assert!((desk.get(Param::JointBend).expect("a number") - 4.0).abs() < 0.1);
     desk.reset_joint();
     let (now, was) = (desk.posed().cloned(), first.clone());
-    let (now, was) = (now.expect("a row").as_key(), was.expect("a row").as_key());
+    let (now, was) = (
+        now.expect("a row").keys[0].as_key(),
+        was.expect("a row").keys[0].as_key(),
+    );
     for b in [bone::SPINE, bone::CHEST, bone::HEAD] {
         assert!(now.turn[b].angle_between(was.turn[b]).to_degrees() < 0.2);
     }
@@ -247,7 +250,7 @@ fn whatever_is_dragged_the_rest_holds() {
                         assert!(says, "{what}: {} cm off, {told:?}", now.off);
                     }
                     let all = desk.posed().expect("a row");
-                    assert!(all.turns.values().flatten().all(|v| v.is_finite()));
+                    assert!(all.keys[0].turns.values().flatten().all(|v| v.is_finite()));
                     desk.undo(false);
                 }
             }
@@ -311,7 +314,7 @@ fn the_files_are_read_and_none_is_lost() {
     // No key at all is the clip itself.
     let bare = "format = 1\nweapon = \"staff\"\naction = \"guard\"\nbase = \"game:idle\"\n";
     let bare = Posed::read(bare).expect("it reads");
-    assert_eq!(bare.as_key(), gm_model::keyed::Key::NOTHING);
+    assert_eq!(bare.keys[0].as_key(), gm_model::keyed::Key::NOTHING);
     std::fs::write(dir.join("sword_guard.toml"), format!("{text}\n[[key]]\n")).expect("a file");
     std::fs::write(dir.join("axe_guard.toml"), &text).expect("a file");
     let (_, all, odd) = Folder::open(dir.clone());

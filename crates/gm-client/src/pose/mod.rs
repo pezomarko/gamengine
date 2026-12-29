@@ -22,6 +22,9 @@ mod filmed;
 #[cfg(test)]
 mod fixes_tests;
 mod joints;
+mod keying;
+#[cfg(test)]
+mod keying_tests;
 mod keys;
 mod moves;
 mod own;
@@ -45,6 +48,7 @@ mod take;
 mod takes_tests;
 #[cfg(test)]
 mod tests;
+mod timeline;
 mod toml;
 #[cfg(test)]
 mod truth;

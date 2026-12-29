@@ -17,8 +17,10 @@ use super::angles::{angles_of, edge_of, kept, roll_of, to_of};
 use super::bodies::{Body, GRAZE};
 use super::desk::{Begun, Desk, FRAME, Param, What};
 use super::joints::Joint;
+use super::keying::Part;
 use super::keys::{For, Keys, Press};
 use super::plays::{Kind, Player, Who};
+use super::posed::EASES;
 use super::table::{Saved, Table};
 use super::verdict::{Build, world_of};
 use super::view::Camera;
@@ -1992,10 +1994,32 @@ fn any_walk_over_the_bench_saves_what_it_shows() {
                 16 => desk.make_pose(),
                 17 if desk.poses() => {
                     desk.posing.joint = Some(Joint::ALL[roll(Joint::ALL.len())]);
-                    match roll(4) {
+                    desk.seek(roll(30) as f32 / 30.0);
+                    match roll(13) {
                         0 => desk.begin_standing(),
                         1 => desk.drop_pose(),
                         2 => desk.reset_joint(),
+                        3 => desk.add_key(),
+                        4 => desk.copy_pose(),
+                        5 => desk.paste_pose(),
+                        6 => desk.mirror_pose(),
+                        7 => desk.set_ease(EASES[roll(3)].0),
+                        8 => {
+                            let at = roll(desk.own_keys().len());
+                            desk.keep();
+                            desk.move_key(at, roll(30) as f32 / 30.0);
+                        }
+                        9 => {
+                            desk.keep();
+                            desk.set_part(
+                                [Part::Strike, Part::Rest][roll(2)],
+                                roll(30) as f32 / 30.0,
+                            );
+                        }
+                        10 => desk.hold_both(roll(2) == 0),
+                        11 if desk.moves_by_hand() => {
+                            desk.begin_from_the_game();
+                        }
                         _ => desk.nudge(Param::JointBend, roll(21) as f32 - 10.0),
                     }
                 }

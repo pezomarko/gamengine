@@ -101,9 +101,17 @@ pub fn frame<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<
 fn own<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<Asks> {
     let s = ui.scale;
     let mut asks = None;
-    let mut row = Row::new(r, 6.0 * s);
     let movement = desk.movement();
     let witness = desk.told_of_witness();
+    let mut r = r;
+    if witness.is_none() {
+        let used = super::points::make_here(ui, desk, r);
+        r.cut_left(if used > 0.0 { used + 8.0 * s } else { 0.0 });
+    }
+    if desk.poses() {
+        return None;
+    }
+    let mut row = Row::new(r, 6.0 * s);
     if witness.is_some() {
         let at = row.take_right(110.0 * s);
         if ui.button(id!("pose.show.back"), at, "Back to the carry") {

@@ -12,6 +12,7 @@ use super::points;
 use super::speed;
 use super::stage;
 use super::strip;
+use super::timeline;
 use super::verdict::News;
 use super::view::{Camera, View};
 use crate::id;
@@ -24,6 +25,8 @@ use crate::ui::{
 const TOP: f32 = 34.0;
 const BOTTOM: f32 = 128.0;
 const RIGHT: f32 = 232.0;
+/// A movement's ten numbers leave room for more words under them in so many dots.
+const ROOMY: f32 = 400.0;
 
 /// The bars' own wood: nothing of the bodies shows through it.
 pub const BAR: [f32; 4] = {
@@ -64,8 +67,9 @@ pub struct Panel {
     pub list: Option<Chooser>,
     /// The numbers at the right, where the window has not the height for all of them.
     numbers: Scrolled,
-    /// What of a whole-body take's time line is in the hand.
+    /// What of a whole-body take's time line is in the hand, and of an own movement's.
     held: stage::Held,
+    key: timeline::Held,
 }
 
 /// Numbers that are higher than their place: scrolled by the wheel over them, by the bar at
@@ -258,10 +262,7 @@ impl Panel {
                 stage::strip(ui, desk, under);
                 None
             }
-            false if desk.poses() => {
-                points::strip(ui, desk, under);
-                None
-            }
+            false if desk.poses() => points::strip(ui, desk, under),
             false => strip::frame(ui, desk, under),
         };
         if let Some(list) = strip::opened(asks.or(films), desk) {
@@ -281,8 +282,12 @@ impl Panel {
             stage::told(ui, desk, right);
             stage::bottom(ui, input, desk, low, &mut self.held);
         } else if desk.poses() {
-            self.posed_side(ui, input, desk, right);
-            self.posed_bottom(ui, desk, low);
+            match desk.sets_speed() {
+                true => self.numbers(ui, input, desk, right),
+                false => self.posed_side(ui, input, desk, right),
+            }
+            // (What was pressed there may have taken it away.)
+            timeline::bottom(ui, input, desk, low, &mut self.key);
         } else {
             self.numbers(ui, input, desk, right);
             self.bottom(ui, input, desk, low);
@@ -450,7 +455,7 @@ impl Panel {
         }
         // The whole body by hand, before what the numbers can.
         points::make(ui, desk, &mut inner);
-        if desk.poses() {
+        if desk.poses() && !speed {
             return;
         }
         // A carry and a guard: whose they are, over their numbers and always in sight. One
@@ -577,6 +582,11 @@ impl Panel {
                 }
             }
             let about = speed::told(desk);
+            let own = points::told_of_make(desk);
+            let own_told = format!(
+                "Every weapon that plays it takes this way. {}",
+                own.as_deref().unwrap_or_default()
+            );
             let told = match desk.what {
                 _ if speed => about.as_str(),
                 What::Fist if desk.params().contains(&Param::Apart) => {
@@ -585,6 +595,8 @@ impl Panel {
                 }
                 What::Fist => "Along the weapon: from its butt towards its head.",
                 What::Blow(_) if desk.keys().len() == 1 => "One moment is a pose, held to 2.00.",
+                // (Where the window has not the height for it, the button says it alone.)
+                What::Blow(_) if inner.h > ROOMY * s && own.is_some() => &own_told,
                 What::Carry => {
                     "Where it is while nothing is done with it: standing, and running too (one \
                      setting for both)."
@@ -1170,9 +1182,11 @@ fn recorded<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
         Some(why) => format!("What you see is {what}; but {why}."),
         None => format!("What you see is what the game plays: {what}."),
     };
+    let own = points::told_of_make(desk);
     let all = [
         plays,
         times,
+        own.unwrap_or_default(),
         "Its arms and body cannot be set here. Its legs can be another's: planted, or any from \
          the list above."
             .into(),

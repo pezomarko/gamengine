@@ -6,15 +6,16 @@
 
 use glam::{Mat4, Vec3};
 use gm_core::sim::anim;
-use gm_model::anim::{Animator, Held, Motion, splice};
+use gm_model::anim::{Animator, HOLD_RATE, Held, Motion, row_of, splice};
 use gm_model::blow::{self, PHASES};
 use gm_model::clips::{Clip, ClipSet, NONE, hold};
 use gm_model::grip::{self, Grip, Hull, Rig};
 use gm_model::hand::{HAFT, HandShape, Hands, Solved, shaped_with};
-use gm_model::reach::{PULLS, Places, both_on};
+use gm_model::reach::{PULLS, Places, brought_near, brought_to};
 use gm_model::rig::bone;
 use gm_model::{BONES, Pose, skin_matrices};
 
+use super::joints::{Led, left_at};
 use super::moves::Move;
 use super::plays::Kind;
 use crate::characters::ModelInfo;
@@ -138,6 +139,22 @@ pub struct Acts {
     pub both: Vec<(f32, f32)>,
     /// Where along the weapon the hands are, where it is not where its grip has them.
     pub places: Places,
+    /// Where the movement under it has the left hand on the weapon, a frame of so many a second
+    /// after the other: it may slide, come and go. None: it is where the grip has it.
+    pub led: Vec<Led>,
+    pub fps: f32,
+}
+
+impl Acts {
+    /// Where the movement under it has the left hand at a second.
+    pub fn led_at(&self, t: f32) -> Option<Led> {
+        let last = self.led.len().checked_sub(1)?;
+        let f = (t.max(0.0) * self.fps).min(last as f32);
+        let i = f as usize;
+        let ((a, on), (b, goes)) = (self.led[i], self.led[(i + 1).min(last)]);
+        let share = f - i as f32;
+        Some((a.lerp(b, share), on + (goes - on) * share))
+    }
 }
 
 /// Everything a picture is made of but the body and the moment.
@@ -215,6 +232,45 @@ impl Scene<'_> {
         }
     }
 
+    /// How long a carry or a guard takes to be again what it was, seconds: the breath's round, a
+    /// stride's at the length of these legs, a guard's drift up and down. Where two of them go on
+    /// at once, the round of both. None of what does not go round.
+    pub fn round(&self, body: &Body) -> Option<f32> {
+        let Doing::Holds(state) = self.doing else {
+            return None;
+        };
+        let motion = self.motion(body);
+        let row = |state: u8| {
+            let row = row_of(self.set, state, &motion)?;
+            Some((row, self.set.clip_of(row)?))
+        };
+        let looped = |clip: &Clip| clip.looped.then(|| clip.seconds());
+        let stride = self.running.then(|| {
+            let rows = self.set.plays(anim::RUN, motion.hold, None, None);
+            let row = rows.filter(|r| f32::from(r.speed) <= RUN);
+            let clip = row
+                .max_by_key(|r| r.speed)
+                .and_then(|r| self.set.clip_of(r));
+            clip.map(|c| c.stride * body.hips() / RUN)
+        });
+        let (legs, over) = match state {
+            // (What has no clip to guard with stands still, by a rule.)
+            anim::GUARD if row(anim::GUARD).is_none() => (stride.flatten(), None),
+            anim::GUARD => {
+                let (row, clip) = row(anim::GUARD)?;
+                let held = clip.mark(clip.strike).zip(clip.mark(clip.rest));
+                let drift = held.map(|(up, to)| 2.0 * (to - up) / HOLD_RATE);
+                let legs = self.set.clips.get(usize::from(row.legs)).and_then(looped);
+                (stride.unwrap_or(legs), drift)
+            }
+            _ => (stride.unwrap_or_else(|| looped(row(anim::IDLE)?.1)), None),
+        };
+        match (legs, over) {
+            (Some(legs), Some(over)) => Some(common(legs, over)),
+            (one, other) => one.or(other).filter(|secs| *secs > STEP * 0.25),
+        }
+    }
+
     /// The body `t` seconds into what it does; `after`: so long after a blow was let go.
     pub fn pose(&self, body: &Body, t: f32, after: f32) -> Drawn {
         self.pose_by(STEP, body, t, after)
@@ -277,13 +333,19 @@ impl Scene<'_> {
         let near = acts.both.iter().map(near).fold(f32::MAX, f32::min);
         let on = 1.0 - (near / COMES).min(1.0);
         let on = on * on * (3.0 - 2.0 * on);
-        let grip = self.grips().0.filter(|g| on > 0.0 && g.second.is_some());
-        if let Some(grip) = grip {
-            let along = acts.places.along(grip, &body.rig());
+        let grip = self.grips().0.filter(|_| on > 0.0);
+        let there =
+            grip.and_then(|g| left_at(&body.rig(), g, acts.places, acts.led_at(t)).zip(Some(g)));
+        let mut firmly = 0.0;
+        if let Some(((at, led), grip)) = there {
+            firmly = on * led;
             let grip = acts.places.grip(grip);
-            both_on(&mut pose, &body.rig(), &grip, along, on, PULLS);
+            match acts.led.is_empty() {
+                true => brought_to(&mut pose, &body.rig(), &grip, at, firmly, PULLS),
+                false => brought_near(&mut pose, &body.rig(), &grip, at, firmly, PULLS),
+            };
         }
-        self.drawn(body, pose, grip.is_some() && on > 0.5)
+        self.drawn(body, pose, firmly > 0.5)
     }
 
     /// The hands closed round what they hold, as the client closes them (MODELS.md 9.2), and
@@ -433,6 +495,19 @@ fn clip_at(clip: &gm_model::clips::Clip, moment: f32) -> f32 {
         m if m < 2.0 => strike + (rest - strike) * (m - 1.0),
         m => rest + (end - rest) * (m - 2.0),
     }
+}
+
+/// The least time in which `one` goes round whole and `other` does too, or as nearly as it gets in
+/// so many rounds.
+fn common(one: f32, other: f32) -> f32 {
+    const MOST: usize = 24;
+    let off = |n: usize| {
+        let rounds = n as f32 * one / other;
+        (rounds - rounds.round()).abs() * other + if rounds < 0.5 { other } else { 0.0 }
+    };
+    let near = (1..=MOST).find(|n| off(*n) < 0.004);
+    let best = || (1..=MOST).min_by(|a, b| off(*a).total_cmp(&off(*b)));
+    near.or_else(best).unwrap_or(1) as f32 * one
 }
 
 /// So many places along the time line are looked at for a weapon in its holder.

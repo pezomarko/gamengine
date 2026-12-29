@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body, with grip points of its own; what two reviewers found)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body, with grip points of its own; a movement by hand, in keys; what two reviewers found)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1578,12 +1578,48 @@ say who plays which movement. `crates/gm-client/src/pose/`.
     touched. A file that was changed meanwhile goes beside it (`.other-1`), one that is taken away
     is put aside (`.taken-away-1`), one this bench cannot read is named and left. `play.sh pose`
     leaves the folder alone, `--fresh` puts it aside, `pose-back` brings it.
-  - *Played, it goes round with its clip* (2.5 s for `idle`) and the line under the picture says so,
-    and that it has no keyframes. (Until 2026-12-29 it was cut at 2 s: 8 degrees and up to 7 cm in one
-    frame. Everybody's carry and guard are still cut there.)
+  - *Played, it goes round with its clip* (2.5 s for `idle`). It is one key, a diamond at the start of
+    the time line and at its end; a point dragged elsewhere on it makes a second, and the body sways
+    between them. (Until 2026-12-29 it was cut at 2 s: 8 degrees and up to 7 cm in one frame.)
   - *The game does not play it.* The bench says so in the place of the build's word. On the run
-    everybody's is shown. Not here yet: more than one moment, the walk and the run, toes and
-    fingers, a mirror, a pose for every body of its own.
+    everybody's is shown. Not here yet: the walk and the run, toes and fingers, a pose for every
+    body of its own.
+- **A movement by hand** (2026-12-29; `gm_model::keyed::Track`, `pose/keying.rs`,
+  `pose/timeline.rs`). On *Movement*, with a blow or a skill picked, *Make the Staff's own ...* begins
+  a movement of the whole body in keys: the points of *A guard by hand*, on a time line in seconds.
+  - *A key is the whole body at a second*, a diamond (hollow: it changes nothing). A point that is
+    dragged changes the key at the cursor, or makes one there and says so; there is no button to
+    record. Keys stand on sixtieths of a second. *Key here*, *Take out*, a diamond dragged in time
+    (a frame from its neighbours), *Copy pose* and *Paste* (in any of a weapon's own), *Mirror body
+    and legs* (the weapon stays before the shoulders, in the hands that hold it). Every one is a step
+    of Undo.
+  - *Where it begins.* *The game's movement*: what the bench shows of the skill on the middle body is
+    taken as a clip (120 frames a second, so that a cut of 60 ms has its way) and lies beside the
+    pose's file; the keys are corrections over it, set at its own moments and changing nothing at
+    first. A corrected key changes nothing before the key before it nor after the key after it.
+    *Standing*: nothing lies under the keys, two of them stand at the start and the end, and between
+    keys the body goes through and does not stop (a cubic that never swings beyond a key; there a
+    key's pace hangs on its neighbours, so a change is felt a little into the next stretch). Work is
+    thrown away only after a question.
+  - *How it goes on from a key*: smooth, straight, hold. Over a clip smooth is slow at both ends.
+  - *The skill's time*: two gold marks, where the wind-up ends and where the cut is over (a cast has
+    the first alone). Play stretches the parts to the skill's own times by the game's own function
+    (`anim::clip_seconds`), and the line under it says both.
+  - *The keys on either side are seen dim*, the one before blue, the one after amber, round the body and
+    never over it; a switch and O put them off.
+  - *The left hand* follows the movement under the keys: it comes to the haft, slides on it and leaves
+    it as the game has it. *Left hand on it* and each hand's place are one setting for all of it.
+  - *A filmed take* of the whole body has *Make it the Greataxe's own blow*: what is between its two
+    marks is the movement under the keys, one every quarter of a second. The gold marks are a guess
+    about the weapon's fastest moment.
+  - *The file*: `[[key]]` has `t` and `ease`, the head `base` (`game:KEY`, `file:NAME.gmk` beside it, or
+    `none` with `long`), `strike` and `rest`. A file of one key is written and read as before.
+- **What goes round closes** (2026-12-29). A guard, a carry and a stride are played on their own round:
+  the breath's 2.5 s, a stride at the length of each body's legs, a guard's drift and breath together
+  (10 s). (All were cut at 2 s: 5 degrees standing, 85 running.) Of a weapon's own the key at the start
+  is the end's too and the last goes on into it; where what lies under the keys does not close, the
+  bench names the bone and by how much. What does not go round rests 0.4 s before it begins again,
+  and says so.
 - **Undo turns the bench to the row it changes and names it.** A number put back to what the
   file has, as near as its field shows it, is the file's row again.
 - **Save writes the changed rows into the two tables and nothing else**: over the numbers' own

@@ -488,6 +488,16 @@ impl Clip {
         Ok(clip)
     }
 
+    /// The clip as such a file: what [`Clip::from_source`] reads.
+    pub fn to_source(&self) -> Vec<u8> {
+        let mut out = CLIP_MAGIC.to_vec();
+        out.extend_from_slice(&[1, self.fps]);
+        out.extend_from_slice(&(self.frames() as u16).to_le_bytes());
+        out.extend_from_slice(&self.stride.to_le_bytes());
+        out.extend_from_slice(&self.data);
+        out
+    }
+
     fn validate(&self) -> Result<(), ClipError> {
         let frames = self.frames();
         if self.key.is_empty() || self.key.len() > limits::MAX_KEY {
@@ -536,6 +546,16 @@ impl Clip {
         let at = DRIVEN * 6;
         let part = |k: usize| i16::from_le_bytes([b[at + k * 2], b[at + k * 2 + 1]]) as f32;
         (rot, Vec3::new(part(0), part(1), part(2)) / OFFSET_ONE)
+    }
+
+    /// Its last frame, which `sample` never gives of a loop (its first is there in its place), for
+    /// a body whose hips are 1 high.
+    pub fn last(&self) -> Pose {
+        let (rot, offset) = self.frame(self.frames().saturating_sub(1));
+        let mut pose = Pose::REST;
+        pose.rot[..DRIVEN].copy_from_slice(&rot);
+        pose.offset = offset;
+        pose
     }
 
     /// The pose `seconds` into the clip for a body whose hips stand `hips_z` high: between
@@ -1195,6 +1215,7 @@ mod tests {
         assert_eq!(read.frames(), 5);
         assert_eq!(read.stride, 1.5);
         assert_eq!(read.data, clip.data);
+        assert_eq!(read.to_source(), file);
         assert!(Clip::from_source("turning", &file[..file.len() - 3]).is_err());
         file.push(0);
         assert!(Clip::from_source("turning", &file).is_err());

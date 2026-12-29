@@ -395,9 +395,11 @@ pub struct Desk {
     moved: bool,
     /// Seconds into what the bodies do; and after a blow was let go.
     pub t: f32,
-    after: f32,
+    pub(super) after: f32,
     /// Where it was begun to be played from.
-    from: f32,
+    pub(super) from: f32,
+    /// So many whole rounds were played of what goes round.
+    rounds: u32,
     pub playing: bool,
     pub looped: bool,
     pub speed: f32,
@@ -556,6 +558,7 @@ impl Desk {
             t: 0.0,
             after: 0.0,
             from: 0.0,
+            rounds: 0,
             playing: false,
             looped: true,
             speed: 1.0,
@@ -821,8 +824,10 @@ impl Desk {
 
     /// The moments of the blow that is set.
     pub fn keys(&self) -> &[KeyRow] {
+        // (The weapon's own has keys of its own, and none of the table's.)
         let row = self
             .strikes()
+            .filter(|_| !self.poses())
             .and_then(|m| self.table.rows.blows.get(&m.name));
         row.map_or(&[], |b| b.keys.as_slice())
     }
@@ -839,11 +844,11 @@ impl Desk {
                     None => &Param::ONE,
                 }
             }
+            What::Blow(_) if self.sets_speed() => self.speed_params(),
             _ if self.poses() => self.pose_params(),
             // (What has no guard of its hold is guarded with by the game's rule.)
             What::Guard if self.stance_row(true).is_none() => &[],
             What::Carry | What::Guard => &Param::STANCE,
-            What::Blow(_) if self.sets_speed() => self.speed_params(),
             // (A recorded movement has no numbers here.)
             What::Blow(_) if self.keys().is_empty() => &[],
             What::Blow(_) => &Param::KEY,
@@ -911,7 +916,8 @@ impl Desk {
         }
         let game = self.game_scene().filter(|_| !saved && self.is_against());
         let scene = game.unwrap_or_else(|| self.scene(saved));
-        self.shown().map(|b| scene.pose(b, self.t, self.after))
+        self.shown()
+            .map(|b| scene.pose(b, self.in_its_round(b), self.after))
     }
 
     /// Look on at where the weapon had to be moved out of a body, for `secs` seconds.
@@ -922,7 +928,11 @@ impl Desk {
             return self.seek_the_worst();
         }
         let mut marks = std::mem::take(&mut self.marks);
-        let long = if self.clip().is_some() { PHASES } else { HELD };
+        let long = if self.clip().is_some() {
+            PHASES
+        } else {
+            self.held()
+        };
         marks.look(&self.scene(false), self.shown(), long, secs);
         self.marks = marks;
         self.seek_the_worst();
@@ -949,17 +959,40 @@ impl Desk {
         strikes.map_or((held, held), |m| (m.end, m.stop))
     }
 
-    /// How long what is no blow is played before it begins again: a pose of a weapon's own for as
-    /// long as its clip goes round, so that it goes on without a jump.
+    /// How long what is no blow is played before it begins again: one of a weapon's own for as long
+    /// as it is, everybody's for as long as what is under it goes round, so that it goes on without
+    /// a jump.
     fn held(&self) -> f32 {
         let own = || self.round();
-        self.acts_out_for().or_else(own).unwrap_or(HELD)
+        let everybodys = || self.round_of(self.shown()[1]);
+        let held = self.acts_out_for().or_else(own).or_else(everybodys);
+        held.unwrap_or(HELD)
+    }
+
+    /// How long everybody's carry or guard takes to go round on a body.
+    fn round_of(&self, body: &Body) -> Option<f32> {
+        match self.witness {
+            Some(_) => None,
+            None => self.scene(false).round(body),
+        }
+    }
+
+    /// The second a body is in while everybody's carry or guard is played on and on: each goes
+    /// round in its own time (a stride by the length of the legs).
+    fn in_its_round(&self, body: &Body) -> f32 {
+        let round = match self.rounds {
+            0 => None,
+            _ => self.round_of(body),
+        };
+        round.map_or(self.t, |round| {
+            (self.held() * self.rounds as f32 + self.t).rem_euclid(round)
+        })
     }
 
     /// What is played and the recorded movement whose marks are its moments: none of a
     /// carry, nor of what has no recorded movement under it.
     pub(super) fn clip(&self) -> Option<(&Move, &gm_model::clips::Clip)> {
-        let m = self.strikes()?;
+        let m = self.strikes().filter(|_| !self.poses())?;
         Some((m, self.set.clips.get(m.clip?)?))
     }
 
@@ -1022,9 +1055,15 @@ impl Desk {
 
     pub(super) fn stand_at(&mut self, t: f32) {
         let (end, _) = self.long();
-        (self.playing, self.after) = (false, 0.0);
-        // (A held pose is set where its clip begins.)
-        self.t = if self.poses() { 0.0 } else { t.clamp(0.0, end) };
+        (self.playing, self.after, self.rounds) = (false, 0.0, 0);
+        self.t = t.clamp(0.0, end);
+        if self.poses() {
+            // (Keys stand on frames, and so does the hand that sets them.)
+            let was = std::mem::replace(&mut self.t, 0.0);
+            self.t = super::posed::on_frame(was).min(end);
+            // (What a change ran into was said of the moment it was made in.)
+            self.posing.lets_go();
+        }
         // A cursor on one of the path's moments shows that one's numbers.
         self.key = self.nearest().unwrap_or(self.key);
     }
@@ -1077,6 +1116,9 @@ impl Desk {
         if self.alone() {
             return self.jump_acted(by);
         }
+        if self.poses() {
+            return self.jump_to_a_key(by);
+        }
         let moment = self.moment();
         let keys = self.keys();
         let to = match by > 0 {
@@ -1105,7 +1147,14 @@ impl Desk {
         }
         self.playing = !self.playing;
         if self.poses() && !self.playing {
-            return self.stand_at(0.0);
+            // (One held pose is set where it begins: stopped in the middle of a breath, the next
+            // drag would make a second key of it that nobody asked for.)
+            let held = self.own_keys().len() < 2 && !self.moves_by_hand();
+            return self.stand_at(if held { 0.0 } else { self.t });
+        }
+        if self.moves_by_hand() {
+            self.from = self.t;
+            return self.starts_by_hand();
         }
         if !self.playing && self.after <= 0.0 {
             // (Where it was stopped is where the numbers are of.)
@@ -1133,12 +1182,17 @@ impl Desk {
         if !self.playing {
             return;
         }
+        if self.moves_by_hand() {
+            return self.goes_on_by_hand(dt * self.speed);
+        }
         let (_, stop) = self.long();
         let on = self.t + self.after + dt * self.speed;
         (self.t, self.after) = (on.min(stop), (on - stop).max(0.0));
-        if self.poses() && self.looped {
+        let round = self.poses() || self.strikes().is_none() && self.witness.is_none();
+        if round && self.looped {
             // (What is over the round is of the next one: no frame is dropped at the seam.)
             self.t = if stop > 0.0 { on.rem_euclid(stop) } else { 0.0 };
+            self.rounds += u32::from(on >= stop);
             self.after = 0.0;
             return;
         }
@@ -1686,6 +1740,9 @@ impl Desk {
         if matches!(self.what, What::Blow(_)) && self.strikes().is_none() {
             self.set_what(What::Carry);
         }
+        if self.poses() {
+            self.stand_at(self.t);
+        }
         // (A moment that came or went: the cursor stays where it is, in the same picture.)
         match self.keys().len() {
             0 => {}
@@ -1846,6 +1903,9 @@ impl Desk {
 
     /// *Add here*.
     pub fn add(&mut self) {
+        if self.poses() {
+            return self.add_key();
+        }
         let (at, ends) = match self.put_in() {
             Ok(done) => done,
             Err(why) => return self.say(why, true),
@@ -1869,6 +1929,9 @@ impl Desk {
 
     /// The picked moment taken out.
     pub fn remove(&mut self) {
+        if self.poses() {
+            return self.take_key_out();
+        }
         let Some(name) = self.strikes().map(|m| m.name.clone()) else {
             return self.say(NO_BLOW, true);
         };

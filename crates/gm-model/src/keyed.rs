@@ -1,14 +1,19 @@
 //! A pose set by hand over a clip (LOOK.md 6.9, "A guard by hand"): how each bone is turned away
 //! from what the clip has it do, and how far the body is moved. The clip goes on under it: a body
-//! that breathes still breathes. What is baked of the two is a clip like any other.
+//! that breathes still breathes. Several of them in time ([`Track`], "A movement by hand") are a
+//! movement: the clip's own motion corrected from key to key, or the keys' poses alone where there
+//! is no clip. What is baked of the two is a clip like any other.
 
 use glam::{Quat, Vec3};
 
-use crate::clips::{Clip, DRIVEN, pack_frame};
+use crate::clips::{Clip, DRIVEN, NO_MARK, limits, pack_frame};
 use crate::pose::Pose;
+use crate::rig::NAMES;
 
 /// A turn smaller than this is none, radians (half of the least that a bench writes down).
 const LEAST: f32 = 1e-4;
+/// What a movement of several keys is baked at, frames a second (more where its clip has more).
+pub const RATE: u8 = 60;
 
 /// The turns, each in its bone's own frame behind the clip's, and the body's offset beside the
 /// clip's in hips' heights.
@@ -73,6 +78,240 @@ pub fn bake(base: &Clip, key: Option<&Key>) -> Clip {
     out
 }
 
+/// How a movement goes on from a key to the next one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Ease {
+    /// Slowly off and slowly in, over a clip; without one it goes through the keys and rests at the
+    /// first and the last alone.
+    #[default]
+    Smooth,
+    /// At one pace.
+    Straight,
+    /// It stays, and is at the next at once.
+    Hold,
+}
+
+/// A key at its second.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Timed {
+    pub t: f32,
+    pub ease: Ease,
+    pub key: Key,
+}
+
+/// Keys in time, over a clip or over nothing.
+#[derive(Clone, Copy, Debug)]
+pub struct Track<'a> {
+    /// The movement that is corrected; none: the keys are whole poses, from the body at rest.
+    pub base: Option<&'a Clip>,
+    /// In the order of their seconds, and at least one.
+    pub keys: &'a [Timed],
+    pub secs: f32,
+    /// It goes round: the last key goes on to the first, across the end.
+    pub looped: bool,
+}
+
+/// A turn as the shortest vector there is of it.
+fn vector(q: Quat) -> Vec3 {
+    let q = if q.w < 0.0 { -q } else { q };
+    q.to_scaled_axis()
+}
+
+/// The pace at a key between two stretches, a number at a time: nothing where it turns back there,
+/// and never so much that it would swing beyond a key (the harmonic mean, after Fritsch and
+/// Carlson).
+fn pace(before: Vec3, after: Vec3) -> Vec3 {
+    let one = |a: f32, b: f32| match a * b > 0.0 {
+        true => 2.0 * a * b / (a + b),
+        false => 0.0,
+    };
+    Vec3::new(
+        one(before.x, after.x),
+        one(before.y, after.y),
+        one(before.z, after.z),
+    )
+}
+
+/// How fast a turn's vector grows at `at` while the body turns by `pace` in its own frame.
+fn grows(at: Vec3, pace: Vec3) -> Vec3 {
+    let angle = at.length();
+    let share = match angle < 1e-2 {
+        true => 1.0 / 12.0,
+        false => 1.0 / (angle * angle) - 1.0 / (2.0 * angle * (angle * 0.5).tan()),
+    };
+    pace + at.cross(pace) * 0.5 + at.cross(at.cross(pace)) * share
+}
+
+/// From nothing to `to` in the share `u` of a stretch, that begins and ends at these paces (each
+/// for the whole of the stretch).
+fn cubic(to: Vec3, begins: Vec3, ends: Vec3, u: f32) -> Vec3 {
+    let (u2, u3) = (u * u, u * u * u);
+    to * (3.0 * u2 - 2.0 * u3) + begins * (u3 - 2.0 * u2 + u) + ends * (u3 - u2)
+}
+
+impl Track<'_> {
+    /// The key whose stretch a second is in, the next one, and the share of the stretch that is over.
+    fn stretch(&self, t: f32) -> (usize, usize, f32) {
+        let n = self.keys.len();
+        let t = match self.looped && self.secs > 0.0 {
+            true => t.rem_euclid(self.secs),
+            false => t,
+        };
+        let i = self.keys.iter().rposition(|k| k.t <= t + 1e-5);
+        let (i, t) = match i {
+            Some(i) => (i, t),
+            None if self.looped => (n - 1, t + self.secs),
+            None => return (0, 0, 0.0),
+        };
+        if i + 1 == n && !self.looped {
+            return (i, i, 0.0);
+        }
+        let share = (t - self.keys[i].t) / self.long(i).max(1e-6);
+        (i, (i + 1) % n, share.clamp(0.0, 1.0))
+    }
+
+    /// How long the stretch after a key is.
+    fn long(&self, i: usize) -> f32 {
+        let next = self.keys.get(i + 1).map(|k| k.t);
+        next.unwrap_or(self.keys[0].t + self.secs) - self.keys[i].t
+    }
+
+    /// How fast it goes at a key without a clip: `from` gives the way of the stretch after a key.
+    fn pace_at(&self, i: usize, way: &impl Fn(usize) -> Vec3) -> Vec3 {
+        let n = self.keys.len();
+        if !self.looped && (i == 0 || i + 1 == n) {
+            return Vec3::ZERO;
+        }
+        let of = |i: usize| match self.keys[i].ease {
+            Ease::Hold => Vec3::ZERO,
+            _ => way(i) / self.long(i).max(1e-6),
+        };
+        pace(of((i + n - 1) % n), of(i))
+    }
+
+    /// The correction (without a clip: the pose, from the body at rest) at a second.
+    pub fn key(&self, t: f32) -> Key {
+        if self.keys.len() < 2 {
+            return self.keys.first().map_or(Key::NOTHING, |k| k.key);
+        }
+        let n = self.keys.len();
+        let (i, j, u) = self.stretch(t);
+        let (a, b) = (&self.keys[i], &self.keys[j].key);
+        if u <= 0.0 || a.ease == Ease::Hold || a.key == *b {
+            return if u >= 1.0 { *b } else { a.key };
+        }
+        let goes = self.base.is_none() && a.ease == Ease::Smooth;
+        let share = match a.ease {
+            Ease::Straight => u,
+            _ => u * u * (3.0 - 2.0 * u),
+        };
+        let mut out = a.key;
+        for (bone, turn) in out.turn.iter_mut().enumerate() {
+            let way = |i: usize| {
+                let next = &self.keys[(i + 1) % n].key;
+                vector(self.keys[i].key.turn[bone].inverse() * next.turn[bone])
+            };
+            let to = way(i);
+            let by = match goes {
+                true => {
+                    let long = self.long(i);
+                    let ends = grows(to, self.pace_at(j, &way) * long);
+                    cubic(to, self.pace_at(i, &way) * long, ends, u)
+                }
+                false => to * share,
+            };
+            if by != Vec3::ZERO {
+                *turn = (*turn * Quat::from_scaled_axis(by)).normalize();
+            }
+        }
+        let way = |i: usize| self.keys[(i + 1) % n].key.offset - self.keys[i].key.offset;
+        out.offset += match goes {
+            true => {
+                let long = self.long(i);
+                let (begins, ends) = (self.pace_at(i, &way), self.pace_at(j, &way));
+                cubic(way(i), begins * long, ends * long, u)
+            }
+            false => way(i) * share,
+        };
+        out
+    }
+
+    /// The body at a second, its hips `hips` high.
+    pub fn pose(&self, t: f32, hips: f32) -> Pose {
+        let base = self.base.map_or(Pose::REST, |b| b.sample(t, hips));
+        self.key(t).over(&base, hips)
+    }
+
+    /// The whole of it as a clip, with the seconds where its wind-up and its active part end. One
+    /// key, or none that changes anything, leaves the clip its own frames.
+    pub fn bake(&self, name: &str, marks: Option<(f32, f32)>) -> Clip {
+        let same = self.keys.iter().all(|k| k.key == self.keys[0].key);
+        let mut out = match self.base {
+            Some(base) if same => bake(base, self.keys.first().map(|k| &k.key)),
+            _ => self.frames(name),
+        };
+        if let Some((strike, rest)) = marks {
+            let last = out.frames().saturating_sub(1) as u16;
+            let at = |t: f32| (t * f32::from(out.fps)).round().max(0.0) as u16;
+            let strike = at(strike).min(last.saturating_sub(1));
+            (out.strike, out.rest) = (strike, at(rest).clamp(strike + 1, last));
+        } else if self.base.is_none() {
+            (out.strike, out.rest) = (NO_MARK, NO_MARK);
+        }
+        out
+    }
+
+    fn frames(&self, name: &str) -> Clip {
+        let own = self.base.map_or(RATE, |b| b.fps);
+        // (A long film keeps its own rate: more frames than a clip may have help nobody.)
+        let fits = self.secs * f32::from(RATE) + 1.0 <= limits::MAX_FRAMES as f32;
+        let fps = if fits { RATE.max(own) } else { own };
+        let last = ((self.secs * f32::from(fps)).round() as usize).clamp(1, limits::MAX_FRAMES - 1);
+        let mut data = Vec::new();
+        for i in 0..=last {
+            let t = i as f32 / f32::from(fps);
+            // (The end of what goes round is the clip's own last frame, not its first again.)
+            let base = match self.base {
+                Some(b) if i == last => b.last(),
+                Some(b) => b.sample(t, 1.0),
+                None => Pose::REST,
+            };
+            let pose = self.key(t).over(&base, 1.0);
+            let mut rot = [Quat::IDENTITY; DRIVEN];
+            rot.copy_from_slice(&pose.rot[..DRIVEN]);
+            data.extend_from_slice(&pack_frame(&rot, pose.offset));
+        }
+        let (key, stride) = self.base.map_or((name, 0.0), |b| (&b.key, b.stride));
+        Clip::new(key, fps, self.looped, stride, data)
+    }
+}
+
+/// Where the end of a clip is not its beginning: the bone that is turned the most between its last
+/// frame and its first, and by how much, degrees.
+pub fn seam(clip: &Clip) -> (usize, f32) {
+    let (first, last) = (clip.sample(0.0, 1.0), clip.last());
+    let far = |b: usize| first.rot[b].angle_between(last.rot[b]).to_degrees();
+    let all = (0..DRIVEN).map(|b| (b, far(b)));
+    all.max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((0, 0.0))
+}
+
+/// The pose with left and right exchanged.
+pub fn mirrored(pose: &Pose) -> Pose {
+    let mut out = *pose;
+    for (b, name) in NAMES.iter().enumerate() {
+        let twin = match name.rsplit_once('_') {
+            Some((of, "l")) => format!("{of}_r"),
+            Some((of, "r")) => format!("{of}_l"),
+            _ => name.to_string(),
+        };
+        let twin = NAMES.iter().position(|n| *n == twin).unwrap_or(b);
+        let q = pose.rot[twin];
+        out.rot[b] = Quat::from_xyzw(-q.x, q.y, -q.z, q.w);
+    }
+    out.offset.y = -pose.offset.y;
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -122,5 +361,132 @@ mod tests {
         let (a, b) = (clip.sample(0.5, hips), out.sample(0.5, hips));
         assert!(a.rot[bone::SPINE].angle_between(b.rot[bone::SPINE]) < 1e-3);
         assert!(((b.offset - a.offset) - Vec3::new(2.0, -1.0, -3.0)).length() < 0.01);
+    }
+
+    fn turned(t: f32, ease: Ease, degrees: f32) -> Timed {
+        let mut key = Key::NOTHING;
+        key.turn[bone::CHEST] = Quat::from_rotation_y(degrees.to_radians());
+        key.offset = Vec3::X * degrees * 0.001;
+        Timed { t, ease, key }
+    }
+
+    fn off(a: &Pose, b: &Pose) -> f32 {
+        let turned = (0..DRIVEN).map(|i| a.rot[i].angle_between(b.rot[i]));
+        turned.fold(0.0f32, f32::max).to_degrees() + a.offset.distance(b.offset)
+    }
+
+    #[test]
+    fn keys_that_change_nothing_are_the_clip_and_a_changed_one_stays_between_its_neighbours() {
+        let mut base = clip();
+        base.looped = false;
+        let mut keys = [0.0, 0.2, 0.5, 0.8, 1.0].map(|t| turned(t, Ease::Smooth, 0.0));
+        let track = |keys: &[Timed]| {
+            let track = Track {
+                base: Some(&base),
+                keys,
+                secs: 1.0,
+                looped: false,
+            };
+            track.bake("own", None)
+        };
+        assert_eq!(track(&keys), base);
+        keys[2] = turned(0.5, Ease::Smooth, 30.0);
+        let out = track(&keys);
+        assert_eq!((out.fps, out.frames()), (RATE, 61));
+        for i in 0..=60 {
+            let t = i as f32 / 60.0;
+            let far = off(&out.sample(t, 32.0), &base.sample(t, 32.0));
+            match (0.2..=0.8).contains(&t) {
+                false => assert!(far < 0.02, "{t}: {far}"),
+                true => assert!(far < 32.0, "{t}: {far}"),
+            }
+        }
+        let far = off(&out.sample(0.5, 32.0), &base.sample(0.5, 32.0));
+        assert!((far - 30.96).abs() < 0.1, "{far}");
+        // Two that are changed alike are one change, and it does not come and go between them.
+        keys[3].key = keys[2].key;
+        let out = track(&keys);
+        let far = off(&out.sample(0.65, 32.0), &base.sample(0.65, 32.0));
+        assert!((far - 30.96).abs() < 0.1, "{far}");
+    }
+
+    /// Without a clip it goes through its keys, does not rest at one it goes through, and does not
+    /// swing beyond one.
+    #[test]
+    fn plain_keys_go_through_and_never_beyond() {
+        let keys = [(0.0, 0.0), (0.3, 20.0), (0.6, 80.0), (1.0, 80.0)];
+        let mut keys = keys.map(|(t, by)| turned(t, Ease::Smooth, by));
+        let at = |keys: &[Timed], t: f32| {
+            let track = Track {
+                base: None,
+                keys,
+                secs: 1.0,
+                looped: false,
+            };
+            let q = track.pose(t, 32.0).rot[bone::CHEST];
+            vector(q).y.to_degrees()
+        };
+        for k in &keys {
+            assert!((at(&keys, k.t) - vector(k.key.turn[bone::CHEST]).y.to_degrees()).abs() < 0.01);
+        }
+        let mut was = -0.01;
+        for i in 0..=100 {
+            let now = at(&keys, i as f32 * 0.01);
+            assert!(now >= was - 0.01 && now < 80.01, "{i}: {was} {now}");
+            was = now;
+        }
+        let pace = (at(&keys, 0.31) - at(&keys, 0.29)) / 0.02;
+        assert!(pace > 50.0, "{pace}");
+        assert!((at(&keys, 0.05) - at(&keys, 0.0)) / 0.05 < 30.0);
+        // Straight, and held until the next.
+        keys[1].ease = Ease::Straight;
+        assert!((at(&keys, 0.45) - 50.0).abs() < 0.01);
+        keys[1].ease = Ease::Hold;
+        assert!((at(&keys, 0.59) - 20.0).abs() < 0.01 && (at(&keys, 0.6) - 80.0).abs() < 0.01);
+    }
+
+    /// What goes round: the end is the beginning, over a clip and without one, and it goes across
+    /// the end as it goes across any other moment.
+    #[test]
+    fn what_goes_round_has_no_seam() {
+        let mut data = Vec::new();
+        for i in 0..=30 {
+            let mut rot = [Quat::IDENTITY; DRIVEN];
+            let round = i as f32 / 30.0 * std::f32::consts::TAU;
+            rot[bone::SPINE] = Quat::from_rotation_y(0.05 * round.sin());
+            data.extend_from_slice(&pack_frame(&rot, Vec3::ZERO));
+        }
+        let base = Clip::new("round", 30, true, 0.0, data);
+        for (base, first) in [(Some(&base), 0.0), (None, 0.0), (None, 0.2)] {
+            let keys = [
+                turned(first, Ease::Smooth, 10.0),
+                turned(0.4, Ease::Smooth, -20.0),
+                turned(0.8, Ease::Smooth, 0.0),
+            ];
+            let track = Track {
+                base,
+                keys: &keys,
+                secs: 1.0,
+                looped: true,
+            };
+            let out = track.bake("own", None);
+            assert!(out.looped && seam(&out).1 < 0.05, "{:?}", seam(&out));
+            let step = |t: f32| off(&out.sample(t, 32.0), &out.sample(t + 1.0 / 60.0, 32.0));
+            let most = (0..60).map(|i| step(i as f32 / 60.0)).fold(0.0, f32::max);
+            assert!(most < 4.0, "{most}");
+        }
+    }
+
+    #[test]
+    fn a_pose_mirrored_twice_is_itself() {
+        let mut pose = Pose::REST;
+        pose.rot[bone::UPPER_ARM_L] = Quat::from_euler(glam::EulerRot::XYZ, 0.3, -0.2, 0.9);
+        pose.rot[bone::HEAD] = Quat::from_rotation_z(0.4);
+        pose.offset = Vec3::new(1.0, 2.0, 3.0);
+        let other = mirrored(&pose);
+        assert_eq!(other.offset, Vec3::new(1.0, -2.0, 3.0));
+        assert!(other.rot[bone::HEAD].angle_between(Quat::from_rotation_z(-0.4)) < 1e-3);
+        assert!(other.rot[bone::UPPER_ARM_L].angle_between(Quat::IDENTITY) < 1e-3);
+        assert_eq!(mirrored(&other), pose);
     }
 }

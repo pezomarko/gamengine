@@ -1,11 +1,14 @@
 //! The bench's screen while a weapon's own pose is on it (LOOK.md 6.9, "A guard by hand"): the
 //! points on the body, whose the pose is, and the picked joint with its numbers. The numbers of
-//! everybody's guard move nothing then: they are gone, and it is said why.
+//! everybody's guard move nothing then: they are gone, and it is said why. Its keys in time are
+//! under the picture ([`super::timeline`]).
 
+use super::chooser::Asks as Opens;
 use super::desk::{Desk, Param};
 use super::joints::Joint;
-use super::panel::{BAR, Panel, fitting, ink_of, words_of};
-use super::posing::NEAR;
+use super::panel::{BAR, Panel, fitting, words_of};
+use super::posing::{Asks, NEAR};
+use super::speed;
 use super::whose::capital;
 use crate::id;
 use crate::ui::{
@@ -23,22 +26,47 @@ const SAID: f32 = 178.0;
 
 /// `your own guard`: what the button on everybody's makes.
 fn makes(desk: &Desk) -> Option<(String, String)> {
-    let does = match desk.action()? {
-        "guard" => "guard",
-        _ => "way to stand",
-    };
+    let action = desk.action().filter(|_| !desk.sets_speed())?;
     let this = words_of(&desk.weapon);
-    Some((
-        format!("Make the {this}'s own {does}"),
-        match does {
-            "guard" => format!(
+    let (does, told) = match action.as_str() {
+        "guard" => (
+            "guard".to_string(),
+            format!(
                 "The whole body: drag its joints (back, head, arms, legs). For the {this} alone; \
                  everybody's guard stays as it is."
             ),
-            // (A carry has the build's word on the hold's other weapons under its numbers.)
-            _ => String::new(),
-        },
-    ))
+        ),
+        // (A carry has the build's word on the hold's other weapons under its numbers.)
+        "stand" => ("way to stand".into(), String::new()),
+        other => (
+            desk.words_of_action(&desk.weapon, other),
+            format!(
+                "A movement of the whole body: stop it anywhere, drag a joint, and that is a key. \
+                 It begins as what you see. For the {this} alone."
+            ),
+        ),
+    };
+    Some((format!("Make the {this}'s own {does}"), told))
+}
+
+/// On everybody's movement: the button that makes the weapon's own, at the left of the row under
+/// whose movement it is; how wide it is.
+pub fn make_here<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> f32 {
+    let Some((words, _)) = makes(desk).filter(|_| desk.strikes().is_some()) else {
+        return 0.0;
+    };
+    let wide = ui.measure(Style::Head, &words) + 16.0 * ui.scale;
+    let at = Rect::new(r.x, r.y, wide.min(r.w * 0.5), r.h);
+    if ui.button_lead(&id!("pose.own.make"), at, &words, None) {
+        desk.make_pose();
+    }
+    at.w
+}
+
+/// The same in words, where a movement is told of.
+pub fn told_of_make(desk: &Desk) -> Option<String> {
+    let (words, told) = makes(desk).filter(|_| desk.strikes().is_some())?;
+    Some(format!("{words} (over the bodies). {told}"))
 }
 
 /// On everybody's guard (carry): the button that makes the weapon's own, and what it gives.
@@ -55,7 +83,7 @@ pub fn make<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect) {
         }
         return;
     }
-    let Some((words, told)) = makes(desk) else {
+    let Some((words, told)) = makes(desk).filter(|_| desk.strikes().is_none()) else {
         return;
     };
     let row = inner.cut_top(ui.button_height() + 3.0 * s);
@@ -72,8 +100,9 @@ pub fn make<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect) {
     }
 }
 
-/// The strip under the top bar: what is on the body, and what a hand does to it.
-pub fn strip<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
+/// The strip under the top bar: what is on the body, and what a hand does to it. A movement of one
+/// skill has the list of the others at its right, as everybody's has.
+pub fn strip<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) -> Option<Opens> {
     let s = ui.scale;
     ui.canvas.layer(LAYER_PLATES);
     ui.canvas.rect(r.x, r.y, r.w, r.h, BAR);
@@ -81,17 +110,73 @@ pub fn strip<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
     let name = capital(&name.unwrap_or_default());
     let x = r.x + 8.0 * s;
     ui.text(Style::Head, Ink::Gold, x, r.y + 5.0 * s, &name);
+    let moves = desk.moves_by_hand();
+    let mut opens = None;
+    if let Some(m) = desk.strikes().filter(|_| moves) {
+        let at = Rect::new(
+            r.x + r.w - 214.0 * s,
+            r.y + 3.0 * s,
+            206.0 * s,
+            ui.button_height(),
+        );
+        let words = format!("For: {}", desk.words_of_player(&m.player));
+        let words = ui.fit_text(at.w - 10.0 * s, &words);
+        if ui.button(id!("pose.who"), at, &words) {
+            opens = Some(Opens::Who);
+        }
+    }
+    let second = match moves {
+        true => {
+            "A diamond on the time line is a key: the whole body at that second (hollow: \
+             nothing changed there). Stop anywhere, drag a point: a new key. Shift: turn it round. Ctrl: \
+             slower. Esc: put it back."
+        }
+        false => {
+            "Shift and drag: turn it round. Ctrl: slower. Esc, or the right button, before you let \
+             go: put it back."
+        }
+    };
     let words = [
         "Drag a point. Pale: it bends the body there. Blue: it is pulled, and the arm or the leg \
          follows. Green, beside a fist: that hand slides along the weapon, and the weapon stays.",
-        "Shift and drag: turn it round. Ctrl: slower. Esc, or the right button, before you let go: \
-         put it back.",
+        second,
     ];
     let line = ui.line_of(Style::Small);
     for (i, words) in words.iter().enumerate() {
         let words = fitting(ui, words, r.w - 16.0 * s);
         let y = r.y + 7.0 * s + ui.button_height() + line * i as f32;
         ui.text(Style::Small, Ink::Dim, x, y, &words);
+    }
+    opens
+}
+
+/// What is thrown away by a press, asked before it is; and the two answers.
+fn asked(desk: &Desk, asks: Asks) -> (String, [(&'static str, &'static str); 2]) {
+    let keys = match desk.own_keys().len() {
+        1 => "Your pose is".to_string(),
+        n => format!("All {n} keys are"),
+    };
+    let keep = ("keep", "Keep it");
+    match asks {
+        Asks::Away if desk.moves_by_hand() => (
+            format!(
+                "Take it away? {keys} gone, and the game's movement is back. Undo brings yours."
+            ),
+            [("away", "Take it away"), keep],
+        ),
+        Asks::Away => (
+            "Take this pose away? The weapon has everybody's again.".into(),
+            [("away", "Take it away"), keep],
+        ),
+        Asks::Game => (
+            format!("Begin again from the game's movement? {keys} thrown away. Undo brings them."),
+            [("away", "Begin again"), keep],
+        ),
+        Asks::Film => (String::new(), [("away", "Put it there"), keep]),
+        Asks::Stand => (
+            format!("Begin again from standing? {keys} thrown away. Undo brings them."),
+            [("away", "Begin again"), keep],
+        ),
     }
 }
 
@@ -121,6 +206,77 @@ fn does(joint: Joint, both: bool) -> &'static str {
     }
 }
 
+/// Small words, and the room under them.
+fn say<C: Canvas>(ui: &mut Ui<'_, C>, inner: &mut Rect, ink: Ink, words: &str, gap: f32) {
+    let at = Rect::new(inner.x, inner.y, inner.w, 0.0);
+    let used = ui.words(Style::Small, ink, at, words);
+    inner.cut_top(used + gap * ui.scale);
+}
+
+/// What it begins from and what takes it away; and the question before keys are thrown away.
+fn begins_anew<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect) {
+    let (s, h, moves) = (ui.scale, ui.button_height(), desk.moves_by_hand());
+    let button = |ui: &mut Ui<'_, C>, inner: &mut Rect, words: [(&str, &str); 2]| {
+        let row = inner.cut_top(h + 5.0 * s);
+        let row = Rect::new(row.x, row.y, row.w, h);
+        let mut row = Row::new(row, 6.0 * s);
+        let cells = [row.take(118.0 * s), row.rest()];
+        [0, 1].map(|i| {
+            let (key, words) = words[i];
+            ui.button(Id::of("pose.own", key), cells[i], words)
+        })
+    };
+    let begins = |desk: &mut Desk, asks: Asks| match asks {
+        Asks::Away => desk.drop_pose(),
+        Asks::Game => {
+            desk.begin_from_the_game();
+        }
+        Asks::Stand => desk.begin_standing(),
+        Asks::Film => desk.make_of_take(),
+    };
+    // (What throws away more than it says is asked first; what throws nothing away is done.)
+    let wants = |desk: &mut Desk, asks: Asks| match asks == Asks::Away || desk.has_work() {
+        true => desk.posing.asks = Some(asks),
+        false => begins(desk, asks),
+    };
+    if let Some(asks) = desk.posing.asks {
+        let (words, ways) = asked(desk, asks);
+        say(ui, inner, Ink::Gold, &words, 4.0);
+        match button(ui, inner, ways) {
+            [true, _] => begins(desk, asks),
+            [_, true] => desk.posing.asks = None,
+            _ => {}
+        }
+    } else if moves {
+        say(ui, inner, Ink::Bone, &desk.words_of_base(), 4.0);
+        let ways = [("game", "The game's movement"), ("stand", "Standing")];
+        match button(ui, inner, ways) {
+            [true, _] => wants(desk, Asks::Game),
+            [_, true] => wants(desk, Asks::Stand),
+            _ => {}
+        }
+        let words = "The game's: it goes on under your keys, and each changes it from the key \
+                     before to the key after. Standing: nothing goes on under them.";
+        say(ui, inner, Ink::Dim, words, 5.0);
+        let row = inner.cut_top(h + 7.0 * s);
+        let at = Rect::new(row.x, row.y, row.w, h);
+        if ui.button(id!("pose.own.give"), at, "Take it away: as everybody's") {
+            desk.posing.asks = Some(Asks::Away);
+        }
+    } else {
+        let ways = [("stand", "Begin from standing"), ("give", "As everybody's")];
+        match button(ui, inner, ways) {
+            [true, _] => wants(desk, Asks::Stand),
+            [_, true] => wants(desk, Asks::Away),
+            _ => {}
+        }
+        let words = "Begin from standing: the body stands up, the hands stay where they hold \
+                     the weapon. As everybody's: this pose is taken away, and everybody's \
+                     numbers (fist, points, edge), which move nothing here, are back.";
+        say(ui, inner, Ink::Dim, words, 6.0);
+    }
+}
+
 impl Panel {
     /// The right side: whose it is, what is done with the whole of it, the picked joint.
     pub(super) fn posed_side<C: Canvas>(
@@ -132,51 +288,19 @@ impl Panel {
     ) {
         let s = ui.scale;
         let h = ui.button_height();
-        let title = match desk.action() {
-            Some("guard") => format!("{}'s own guard", words_of(&desk.weapon)),
-            _ => format!("{}'s own standing", words_of(&desk.weapon)),
+        let moves = desk.moves_by_hand();
+        let action = desk.action().unwrap_or_default();
+        let title = match action.as_str() {
+            "guard" => format!("{}'s own guard", words_of(&desk.weapon)),
+            "stand" => format!("{}'s own standing", words_of(&desk.weapon)),
+            other => format!("Own {}", desk.words_of_action(&desk.weapon, other)),
         };
         let mut inner = ui.panel(r, "");
         self.sees_all_of(inner);
-        let row = inner.cut_top(ui.line_of(Style::Head) + 4.0 * s);
-        ui.text(Style::Head, Ink::Gold, row.x, row.y, &title);
-        let say = |ui: &mut Ui<'_, C>, inner: &mut Rect, ink: Ink, words: &str, gap: f32| {
-            let at = Rect::new(inner.x, inner.y, inner.w, 0.0);
-            let used = ui.words(Style::Small, ink, at, words);
-            inner.cut_top(used + gap * s);
-        };
+        speed::head(ui, desk, &mut inner, &title);
+        inner.cut_top(if moves { 4.0 * s } else { 0.0 });
         say(ui, &mut inner, Ink::Dim, &desk.words_of_posed(), 6.0);
-        let button = |ui: &mut Ui<'_, C>, inner: &mut Rect, words: [(&str, &str); 2]| {
-            let row = inner.cut_top(h + 5.0 * s);
-            let row = Rect::new(row.x, row.y, row.w, h);
-            let mut row = Row::new(row, 6.0 * s);
-            let cells = [row.take(118.0 * s), row.rest()];
-            [0, 1].map(|i| {
-                let (key, words) = words[i];
-                ui.button(Id::of("pose.own", key), cells[i], words)
-            })
-        };
-        if desk.posing.asks {
-            let words = "Take this pose away? The weapon has everybody's again.";
-            say(ui, &mut inner, Ink::Gold, words, 4.0);
-            let ways = [("away", "Take it away"), ("keep", "Keep it")];
-            match button(ui, &mut inner, ways) {
-                [true, _] => desk.drop_pose(),
-                [_, true] => desk.posing.asks = false,
-                _ => {}
-            }
-        } else {
-            let ways = [("stand", "Begin from standing"), ("give", "As everybody's")];
-            match button(ui, &mut inner, ways) {
-                [true, _] => desk.begin_standing(),
-                [_, true] => desk.posing.asks = true,
-                _ => {}
-            }
-            let words = "Begin from standing: the body stands up, the hands stay where they hold \
-                         the weapon. As everybody's: this pose is taken away, and everybody's \
-                         numbers (fist, points, edge), which move nothing here, are back.";
-            say(ui, &mut inner, Ink::Dim, words, 6.0);
-        }
+        begins_anew(ui, desk, &mut inner);
         let Some(both) = desk.posed().map(|p| p.both) else {
             return;
         };
@@ -214,6 +338,8 @@ impl Panel {
         for (at, words) in desk.told_of_points() {
             let words = match at == joint {
                 true => words,
+                // (It stands at its own point already.)
+                false if moves => continue,
                 false => format!("{}: {words}", capital(at.named().1)),
             };
             say(ui, &mut inner, Ink::Gold, &words, 4.0);
@@ -241,18 +367,24 @@ impl Panel {
             None => format!("Hand on the {weapon}"),
         };
         ui.text(Style::Head, Ink::Bone, row.x, row.y, &title);
-        let what = match desk.action() {
-            Some("guard") => "guard",
-            _ => "way to stand",
+        let words = match desk.action().as_deref() {
+            Some("guard" | "stand") | None => {
+                let what = match desk.action().as_deref() {
+                    Some("guard") => "guard",
+                    _ => "way to stand",
+                };
+                format!(
+                    "In this {what} alone. Grip in the fist stays the {weapon}'s for everything \
+                     else. Or drag the green point beside a fist."
+                )
+            }
+            _ => "One place each, all through it. Or drag a green point.".into(),
         };
-        let words = format!(
-            "In this {what} alone. Grip in the fist stays the {weapon}'s for everything else. Or drag \
-             the green point beside a fist."
-        );
         let at = Rect::new(inner.x, inner.y, inner.w, 0.0);
         let used = ui.words(Style::Small, Ink::Dim, at, &words);
         inner.cut_top(used + 5.0 * s);
         let (high, h) = (ui.line() + 14.0 * s, ui.button_height());
+        let mut back = Vec::new();
         for (param, left) in [Some(first), hands[1]].into_iter().flatten() {
             let row = inner.cut_top(high + 3.0 * s);
             let at = Rect::new(row.x, row.y, row.w, high);
@@ -260,73 +392,41 @@ impl Panel {
             let Some((place, own)) = desk.grip_s_place(left) else {
                 continue;
             };
+            let id = Id::of("pose.own.place", if left { "left" } else { "right" });
+            let led = desk.is_led(left);
+            let (words, off) = match (own, led) {
+                (true, true) => ("As the movement has it".to_string(), None),
+                (true, _) => (format!("As the weapon's: {place:.0} cm"), None),
+                (_, true) => ("It is as the movement has it".into(), Some("")),
+                _ => ("It is as the weapon's".into(), Some("")),
+            };
+            if desk.moves_by_hand() {
+                // (A movement has more to show: nothing where there is nothing to give back, and
+                // both hands' ways back in one row.)
+                let hand = if left { "Left" } else { "Right" };
+                let words = match led {
+                    true => format!("{hand} as it was"),
+                    false => format!("{hand} to {place:.0} again"),
+                };
+                back.extend(own.then_some((id, words, left)));
+                continue;
+            }
             let row = inner.cut_top(h + 7.0 * s);
             let at = Rect::new(row.x, row.y, row.w, h);
-            let id = Id::of("pose.own.place", if left { "left" } else { "right" });
-            let (words, off) = match own {
-                true => (format!("As the weapon's: {place:.0} cm"), None),
-                false => ("It is as the weapon's".to_string(), Some("")),
-            };
             if ui.button_or(id, at, &words, off) {
                 desk.give_place(left);
             }
         }
-        inner.cut_top(3.0 * s);
-    }
-
-    /// Under the picture: no time line, for it is one held pose; and that the game has it not.
-    pub(super) fn posed_bottom<C: Canvas>(&self, ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
-        let s = ui.scale;
-        ui.canvas.layer(LAYER_PLATES);
-        ui.canvas.rect(r.x, r.y, r.w, r.h, BAR);
-        let row = Rect::new(8.0 * s, r.y + 6.0 * s, r.w - 16.0 * s, ui.button_height());
-        super::panel::buttons(ui, desk, row);
-        let line = ui.line_of(Style::Small);
-        let (room, mut y) = (r.w - 16.0 * s, row.y + row.h + 10.0 * s);
-        let mut say = |ui: &mut Ui<'_, C>, ink: Ink, words: &str| {
-            let words = fitting(ui, words, room);
-            ui.text(Style::Small, ink, 8.0 * s, y, &words);
-            y += line + 2.0 * s;
-        };
-        let what = desk.action().unwrap_or("guard");
-        let what = if what == "guard" { "guards" } else { "stands" };
-        let round = desk.round().map_or(String::new(), |secs| {
-            let secs = format!("{secs:.1}");
-            let secs = secs.strip_suffix(".0").unwrap_or(&secs);
-            format!(" and goes round every {secs} seconds")
-        });
-        let words = format!(
-            "One held pose that breathes{round}: it has no keyframes and no time line. Play shows it; \
-             stop to take hold of a point again."
-        );
-        say(ui, Ink::Bone, &words);
-        let others = desk.told_of_others();
-        if !others.is_empty() {
-            say(ui, Ink::Gold, &others);
-        } else if let Some(words) = desk.told_of_flesh() {
-            say(ui, Ink::Dim, &words);
-        }
-        let words = format!(
-            "Not in the game yet: there the {} still {what} as everybody does. Save keeps your pose \
-             in a file of its own.",
-            words_of(&desk.weapon)
-        );
-        say(ui, Ink::Gold, &words);
-        // (The build's word is on the tables: it says nothing of this pose.)
-        let (words, news) = desk.says_the_build();
-        let good = news == super::verdict::News::Good;
-        let ink = if good { Ink::Dim } else { ink_of(news) };
-        say(ui, ink, &format!("The tables, without this pose: {words}"));
-        let y = r.y + r.h - 13.0 * s;
-        let help = "Up, Down: the lit number (Shift: ten steps)   Page Up, Page Down: another number   \
-                    Hold X: as saved";
-        match desk.said.0.is_empty() {
-            true => ui.text(Style::Small, Ink::Dim, 8.0 * s, y, help),
-            false => {
-                let said = fitting(ui, &desk.said.0, room);
-                ui.text(Style::Small, ink_of(desk.said_news()), 8.0 * s, y, &said)
+        if !back.is_empty() {
+            let row = inner.cut_top(h + 5.0 * s);
+            let row = Row::new(Rect::new(row.x, row.y, row.w, h), 6.0 * s).split(back.len());
+            for (at, (id, words, left)) in row.into_iter().zip(back) {
+                if ui.button(id, at, &words) {
+                    desk.give_place(left);
+                }
             }
-        };
+        }
+        inner.cut_top(3.0 * s);
     }
 }
 
@@ -392,8 +492,9 @@ pub fn draw<C: Canvas>(ui: &mut Ui<'_, C>, input: &UiInput, desk: &Desk, free: R
         dot(ui, p.at, large * s, ink);
     }
     let at_of = |joint: Joint| points.iter().find(|p| p.joint == joint).map(|p| p.at);
-    // (The name of what is under the pointer, or in the hand.)
-    let named = hot.or(desk.posing.joint);
+    // (The name of what is under the pointer, or in the hand. What is picked and let go of has its
+    // name at the side: a plate here is in the way of the body.)
+    let named = hot.or(desk.posing.joint.filter(|_| desk.grabs()));
     let mut taken: Vec<Rect> = Vec::new();
     let mut plate = |ui: &mut Ui<'_, C>, at: (f32, f32), ink: Ink, style: Style, words: &str| {
         let wide = ui.measure(style, words).min(SAID * s) + 10.0 * s;

@@ -5,6 +5,7 @@
 use super::acted::Mark;
 use super::desk::Desk;
 use super::panel::{BAR, fitting, ink_of, keyed, playing, short_line};
+use super::posing::Asks;
 use crate::id;
 use crate::ui::{
     BUTTON, Canvas, EDGE, FOCUS, Id, Ink, LAYER_INK, LAYER_PLATES, Rect, Row, Style, TEXT, Ui,
@@ -98,9 +99,52 @@ pub fn told<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
         desk.unmark();
     }
     y += h + 10.0 * s;
+    y = own(ui, desk, inner, y);
+    if desk.acted().is_none() {
+        return;
+    }
     for words in desk.told_of_acted() {
         y = say(ui, y, Style::Text, Ink::Dim, &words) + 7.0 * s;
     }
+}
+
+/// What makes the take a movement that can be set, and what that is. Where the weapon has one of its
+/// own already it is asked first. Where the next thing goes.
+fn own<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: Rect, y: f32) -> f32 {
+    let (s, h) = (ui.scale, ui.button_height());
+    let at = Rect::new(inner.x, y, inner.w, h);
+    let under = |y: f32| Rect::new(inner.x, y, inner.w, 0.0);
+    if desk.posing.asks == Some(Asks::Film) {
+        let words = "The weapon has a movement of its own for this already. Put this one in its \
+                     place? Undo brings the other back.";
+        let y = y + ui.words(Style::Small, Ink::Gold, under(y), words) + 4.0 * s;
+        let row = Rect::new(inner.x, y, inner.w, h);
+        let [a, b] = [0, 1].map(|i| Row::new(row, 6.0 * s).split(2)[i]);
+        if ui.button(id!("pose.take.own.yes"), a, "Put it there") {
+            desk.make_of_take();
+        } else if ui.button(id!("pose.take.own.no"), b, "Keep it") {
+            desk.posing.asks = None;
+        }
+        return y + h + 10.0 * s;
+    }
+    let (words, why) = match desk.makes_of_take() {
+        Ok(words) => (words, None),
+        Err(why) => ("Make it the weapon's own".to_string(), Some(why)),
+    };
+    let words = ui.fit_text(at.w - 10.0 * s, &words);
+    if ui.button_lead(&id!("pose.take.own"), at, &words, why.as_deref()) {
+        match desk.has_own_of_take() {
+            true => desk.posing.asks = Some(Asks::Film),
+            false => desk.make_of_take(),
+        }
+    }
+    let words = why.unwrap_or_else(|| {
+        "What is between the two marks, with keys to correct it by: stop it anywhere, drag a joint. \
+         The film goes on under them."
+            .into()
+    });
+    let y = y + h + 3.0 * s;
+    y + ui.words(Style::Small, Ink::Dim, under(y), &words) + 8.0 * s
 }
 
 /// The time line in seconds, with the two marks, and what plays it.

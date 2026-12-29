@@ -99,6 +99,9 @@ const ROOM: f32 = 1.06;
 /// The flesh about a joint, and the skull over the head's, units.
 const FLESH: f32 = 4.0;
 const SKULL: f32 = 13.0;
+/// How near to the eye a thing is brought that is to be before all others, a share of its way:
+/// more than two bodies and their weapons are deep.
+const BEFORE: f32 = 0.75;
 
 impl Camera {
     pub fn new() -> Camera {
@@ -281,15 +284,10 @@ impl Camera {
         })
     }
 
-    /// What the camera sees, with the row in the middle of `free`, in a frame
-    /// of `size` pixels.
-    pub fn sees(&self, size: (f32, f32), free: Rect) -> Mat4 {
+    /// Where the eye is, and how much of the frame a unit is, for a frame of `size` pixels with the
+    /// row in the middle of `free`.
+    fn stood(&self, size: (f32, f32), free: Rect) -> (Vec3, f32) {
         let unit = self.tall / free.h.max(1.0);
-        let whole = unit * size.1;
-        let half = (fov_y_deg().to_radians() * 0.5).tan();
-        // (`view_proj_zoomed` divides the angle, not its tangent.)
-        let angle = 2.0 * (whole * 0.5 / OFF).atan();
-        let zoom = (2.0 * half.atan()) / angle;
         let (so, co) = self.over.to_radians().sin_cos();
         let back = Vec3::new(co, 0.0, so);
         let up = Vec3::new(-so, 0.0, co);
@@ -297,6 +295,25 @@ impl Camera {
         let right = (size.0 * 0.5 - mx) * unit - self.shift.0;
         let rise = (my - size.1 * 0.5) * unit - self.shift.1;
         let eye = Vec3::Z * MIDDLE + back * OFF + Vec3::Y * right + up * rise;
+        (eye, unit * size.1)
+    }
+
+    /// What brings a thing nearer to the eye and leaves it where it is seen and as large: it is
+    /// before whatever else is there.
+    pub fn before_all(&self, size: (f32, f32), free: Rect) -> Mat4 {
+        let (eye, _) = self.stood(size, free);
+        let nearer = Mat4::from_scale(Vec3::splat(BEFORE));
+        Mat4::from_translation(eye) * nearer * Mat4::from_translation(-eye)
+    }
+
+    /// What the camera sees, with the row in the middle of `free`, in a frame
+    /// of `size` pixels.
+    pub fn sees(&self, size: (f32, f32), free: Rect) -> Mat4 {
+        let (eye, whole) = self.stood(size, free);
+        let half = (fov_y_deg().to_radians() * 0.5).tan();
+        // (`view_proj_zoomed` divides the angle, not its tangent.)
+        let angle = 2.0 * (whole * 0.5 / OFF).atan();
+        let zoom = (2.0 * half.atan()) / angle;
         view_proj_zoomed(eye, 180.0, self.over, size.0 / size.1.max(1.0), zoom)
     }
 }
