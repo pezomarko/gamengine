@@ -7,6 +7,7 @@ use super::actions::{Action, Group, Pick};
 use super::desk::Desk;
 use super::panel::{BAR, fitting_in, words_of};
 use super::scroll::Scroll;
+use super::shelf::{ONLY, Shelved};
 use crate::id;
 use crate::ui::{
     Canvas, FAINT, FOCUS, Field, Id, Ink, Key, LAYER_INK, LAYER_PLATES, PICKED, Rect, Style, Ui,
@@ -17,6 +18,8 @@ use crate::ui::{
 pub const WIDE: f32 = 204.0;
 /// Found lines of other weapons are shown up to so many: who wants more writes more.
 const MOST: usize = 60;
+/// The mark before what he filmed.
+const FILM: [f32; 4] = [0.55, 0.72, 0.92, 1.0];
 /// A dot before what is the weapon's own.
 const MARK: f32 = 5.0;
 
@@ -31,6 +34,8 @@ pub struct List {
     /// The line that Enter opens, among those found.
     at: usize,
     scroll: Scroll,
+    /// A take was to be given when it was last drawn.
+    gave: bool,
     /// What was on the bench when it was last drawn: another line is brought into sight.
     seen: String,
 }
@@ -43,6 +48,7 @@ impl Default for List {
             finds: false,
             found: false,
             at: 0,
+            gave: false,
             scroll: Scroll::default(),
             seen: String::new(),
         }
@@ -59,6 +65,8 @@ struct Line {
     more: String,
     own: bool,
     picked: bool,
+    /// Small and set in, under the line it belongs to: what he filmed of it.
+    small: bool,
     does: Does,
 }
 
@@ -67,7 +75,26 @@ enum Does {
     /// A heading: nothing.
     Nothing,
     Weapon(String),
-    Open(String, Pick),
+    Open(String, Action),
+    /// The newest film of a line; one film by its folder; and one to be given to a line.
+    Newest(String),
+    Film(String),
+    Give(String),
+    /// Not given after all; given to nothing any more.
+    Keep,
+    Back(String),
+}
+
+/// A small line under another.
+fn small(id: Id, name: String, more: &str, does: Does) -> Line {
+    Line {
+        id,
+        name,
+        more: more.into(),
+        small: true,
+        does,
+        ..heading("")
+    }
 }
 
 fn heading(words: &str) -> Line {
@@ -78,6 +105,7 @@ fn heading(words: &str) -> Line {
         more: String::new(),
         own: false,
         picked: false,
+        small: false,
         does: Does::Nothing,
     }
 }
@@ -128,34 +156,120 @@ impl List {
             },
             more,
             own: own.is_some(),
-            does: Does::Open(weapon.to_string(), a.pick.clone()),
+            small: false,
+            does: Does::Open(weapon.to_string(), a.clone()),
         }
     }
 
-    fn weapons_of(desk: &Desk) -> Vec<Line> {
+    /// A line of the list with what he filmed of it under it.
+    fn lines_of(desk: &Desk, weapon: &str, a: &Action, here: &str) -> Vec<Line> {
+        let mut out = vec![List::line(desk, weapon, a, here)];
+        if let Some(words) = desk
+            .words_of_films(&a.name)
+            .filter(|_| desk.gives.is_none())
+        {
+            let does = Does::Newest(a.name.clone());
+            out.push(small(Id::of("pose.filmed", &a.name), words, "", does));
+            if a.name == here {
+                out.extend(List::each_film(desk.films_of(&a.name)));
+            }
+        }
+        out
+    }
+
+    /// Of the line on the bench every other take of it too; and of those without a body, whose page
+    /// has no place for it, the way to give them to another line.
+    fn each_film(all: &[Shelved]) -> Vec<Line> {
         let mut out = Vec::new();
+        for (i, film) in all.iter().enumerate() {
+            if i > 0 {
+                let does = Does::Film(film.folder.clone());
+                let id = Id::of("pose.film.of", &film.film);
+                out.push(small(id, film.when.clone(), film.has, does));
+            }
+            if film.has == ONLY {
+                let id = Id::of("pose.give", &film.film);
+                let does = Does::Give(film.film.clone());
+                out.push(Line {
+                    own: true,
+                    ..small(id, "Give it to another ...".into(), "", does)
+                });
+            }
+        }
+        out
+    }
+
+    /// What he filmed that is on no line, each with the way to give it to one.
+    fn loose_films(desk: &Desk) -> Vec<Line> {
+        let all = &desk.shelves.loose;
+        if all.is_empty() || desk.gives.is_some() {
+            return Vec::new();
+        }
+        let mut out = vec![heading("Filmed, not given to an action yet")];
+        for film in all {
+            let does = Does::Film(film.folder.clone());
+            let id = Id::of("pose.loose", &film.film);
+            out.push(small(id, Desk::spelled(&film.name), film.has, does));
+            let does = Does::Give(film.film.clone());
+            let id = Id::of("pose.give", &film.film);
+            out.push(Line {
+                own: true,
+                ..small(id, "Give it to ...".into(), "", does)
+            });
+        }
+        out
+    }
+
+    /// Over the lines while a take is given: which, and the ways out of it.
+    fn giving(desk: &Desk) -> Vec<Line> {
+        let Some(film) = &desk.gives else {
+            return Vec::new();
+        };
+        let words = "Not now: leave it as it is".to_string();
+        let mut out = vec![small(id!("pose.give.keep"), words, "", Does::Keep)];
+        if desk.is_given(film) {
+            let words = "Take it back from what you gave it to".to_string();
+            let does = Does::Back(film.clone());
+            out.push(small(id!("pose.give.back"), words, "", does));
+        }
+        out
+    }
+
+    fn weapons_of(desk: &Desk) -> Vec<Line> {
+        let mut out = List::giving(desk);
         for w in desk.every_action().iter() {
             let own = w.actions.iter().filter(|a| desk.own_of(&a.name).is_some());
             let own = own.count();
             out.push(Line {
                 id: Id::of("pose.weapon", &w.key),
                 name: words_of(&w.key),
-                whose: match own {
-                    0 => String::new(),
-                    n => format!("{n} your own"),
+                whose: {
+                    let films = w.actions.iter().map(|a| desk.films_of(&a.name).len());
+                    let words = [
+                        (own, "your own".to_string()),
+                        match films.sum::<usize>() {
+                            1 => (1, "take".into()),
+                            n => (n, "takes".into()),
+                        },
+                    ];
+                    let words = words.into_iter().filter(|(n, _)| *n > 0);
+                    let words = words.map(|(n, words)| format!("{n} {words}"));
+                    words.collect::<Vec<_>>().join(", ")
                 },
                 more: String::new(),
                 own: own > 0,
                 picked: w.key == desk.weapon,
+                small: false,
                 does: Does::Weapon(w.key.clone()),
             });
         }
+        out.extend(List::loose_films(desk));
         out
     }
 
     fn actions_of(desk: &Desk) -> Vec<Line> {
         let here = desk.name_here();
-        let mut out = Vec::new();
+        let mut out = List::giving(desk);
         let mut under: Option<Group> = None;
         let all = desk.every_action();
         let mine = all.iter().filter(|w| w.key == desk.weapon);
@@ -164,7 +278,7 @@ impl List {
             if under.replace(a.group) != Some(a.group) {
                 out.push(heading(a.group.words()));
             }
-            out.push(List::line(desk, &desk.weapon, &a, &here));
+            out.extend(List::lines_of(desk, &desk.weapon, &a, &here));
         }
         out
     }
@@ -178,7 +292,7 @@ impl List {
         let (mine, others): (Vec<_>, Vec<_>) = all.iter().partition(|w| w.key == desk.weapon);
         for w in &mine {
             let found = w.actions.iter().filter(|a| fits(&typed, a));
-            out.extend(found.map(|a| List::line(desk, &w.key, a, &here)));
+            out.extend(found.flat_map(|a| List::lines_of(desk, &w.key, a, &here)));
         }
         let loose = desk.loose_ones();
         let loose = loose.iter().filter(|a| fits(&typed, a));
@@ -193,7 +307,7 @@ impl List {
         out.extend(
             found
                 .take(MOST)
-                .map(|(w, a)| List::line(desk, &w.key, a, "")),
+                .flat_map(|(w, a)| List::lines_of(desk, &w.key, a, "")),
         );
         out
     }
@@ -233,7 +347,7 @@ impl List {
         self.weapons = !self.weapons;
     }
 
-    fn clear(&mut self) {
+    pub(super) fn clear(&mut self) {
         (self.text, self.finds, self.at) = (String::new(), false, 0);
         self.scroll.rewind();
         self.seen.clear();
@@ -279,9 +393,18 @@ impl List {
         let field = Rect::new(field.x, field.y, field.w - 4.0 * s, ui.field_height());
         self.field(ui, input, field);
         let finds = !self.text.trim().is_empty();
+        let gives = desk.gives.is_some();
+        if gives && !std::mem::replace(&mut self.gave, gives) {
+            // (From the first of the two steps on.)
+            self.clear();
+            self.weapons = true;
+        }
+        self.gave = gives;
         let title = match (finds, self.weapons) {
-            (true, _) => "Found: press one".to_string(),
-            (_, true) => "1. Pick a weapon".into(),
+            _ if gives && (finds || !self.weapons) => "Give it to: press a line".into(),
+            _ if gives => "Give it to: pick a weapon".into(),
+            (true, _) => "Found: press one".into(),
+            (_, true) => "1. Pick a weapon".to_string(),
             _ => format!("2. What the {} does", words_of(&desk.weapon)),
         };
         let row = inner.cut_top(ui.line_of(Style::Head) + 1.0 * s);
@@ -299,12 +422,34 @@ impl List {
                 self.clear();
                 self.weapons = false;
             }
-            Some(Does::Open(weapon, pick)) => {
-                desk.open_action(&weapon, &pick);
+            Some(Does::Open(weapon, a)) => {
+                if let Some(film) = desk.gives.clone()
+                    && let Err(why) = desk.give_film(&film, &weapon, &a)
+                {
+                    return desk.say(why, true);
+                }
+                let said = desk.gives.take().map(|_| desk.said.clone());
+                desk.open_action(&weapon, &a.pick);
+                desk.said = said.unwrap_or_default();
                 self.weapons = false;
                 if finds {
                     self.clear();
                 }
+            }
+            Some(does) => self.of_a_film(desk, does),
+            None => {}
+        }
+    }
+
+    fn of_a_film(&mut self, desk: &mut Desk, does: Does) {
+        match does {
+            Does::Newest(line) => desk.open_newest(&line),
+            Does::Film(folder) => desk.open_shelved(&folder),
+            Does::Give(film) => desk.gives = Some(film),
+            Does::Keep => desk.gives = None,
+            Does::Back(film) => {
+                desk.take_film_back(&film);
+                desk.gives = None;
             }
             _ => {}
         }
@@ -352,12 +497,27 @@ impl List {
         let beside: Vec<bool> = lines
             .iter()
             .map(|l| {
-                let name = ui.measure(Style::Text, &l.name);
+                let style = if l.small { Style::Small } else { Style::Text };
+                let name = ui.measure(style, &l.name);
                 name + ui.measure(Style::Small, &l.whose) + 12.0 * s < wide
             })
             .collect();
         let under = |ui: &Ui<'_, C>, l: &Line, beside: bool| -> Vec<String> {
             let mut out = Vec::new();
+            if l.small {
+                // (All of it in small lines, the name's own first.)
+                let words = match l.more.is_empty() {
+                    true => l.name.clone(),
+                    false => format!("{}: {}", l.name, l.more),
+                };
+                let mut left = words.as_str();
+                while !left.is_empty() {
+                    let (line, rest) = super::panel::short_line(ui, left, wide - 18.0 * s);
+                    out.push(line);
+                    left = rest;
+                }
+                return out;
+            }
             if !beside && !l.whose.is_empty() {
                 out.push(l.whose.clone());
             }
@@ -376,6 +536,7 @@ impl List {
             .collect();
         let high = |i: usize| match lines[i].does {
             Does::Nothing => small + 7.0 * s,
+            _ if lines[i].small => small * all[i].len() as f32 + 3.0 * s,
             _ => text + 1.0 * s + small * all[i].len() as f32,
         };
         let mut tops = vec![0.0];
@@ -389,11 +550,14 @@ impl List {
             None => String::new(),
         };
         let shows = lit.or_else(|| {
-            let other = now != self.seen && !finds;
+            // (While a take is given the way out of it stands first, and stays in sight.)
+            let other = now != self.seen && !finds && !self.gave;
             lines.iter().position(|l| l.picked).filter(|_| other)
         });
         if let Some(i) = shows {
-            self.scroll.show(tops[i], tops[i + 1], r.h);
+            // (With what he filmed of it, which stands under it.)
+            let under = lines[i + 1..].iter().take_while(|l| l.small).count();
+            self.scroll.show(tops[i], tops[i + 1 + under], r.h);
         }
         if !finds {
             self.seen = now;
@@ -445,6 +609,25 @@ fn line<C: Canvas>(
         ui.canvas.rect(r.x, r.y, 2.0 * s, r.h, ink);
     }
     let x = r.x + 5.0 * s;
+    if l.small {
+        // (Of a film: a little frame before it, with the holes at its sides.)
+        let (x, y) = (x + 9.0 * s, r.y + 3.0 * s);
+        let words = if l.own { x } else { x + 10.0 * s };
+        if !l.own {
+            ui.canvas.layer(LAYER_INK);
+            ui.canvas.rect(x, y, 7.0 * s, 6.0 * s, FILM);
+            for at in [y + s, y + 4.0 * s] {
+                ui.canvas.rect(x + s, at, s, s, BAR);
+                ui.canvas.rect(x + 5.0 * s, at, s, s, BAR);
+            }
+        }
+        let ink = if l.own { Ink::Gold } else { Ink::Bone };
+        for (i, line) in under.iter().enumerate() {
+            let y = r.y + 1.0 * s + ui.line_of(Style::Small) * i as f32;
+            ui.text(Style::Small, ink, words, y, line);
+        }
+        return spot.pressed;
+    }
     let line = ui.line_of(Style::Text);
     if l.own {
         let y = (r.y + line * 0.5 - MARK * 0.5 * s).round();

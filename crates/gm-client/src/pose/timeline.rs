@@ -18,6 +18,8 @@ use crate::ui::{
 /// The part of a blow that hurts, on the line.
 const CUT: [f32; 4] = [0.20, 0.13, 0.04, 1.0];
 const RING: [f32; 4] = [0.05, 0.04, 0.03, 1.0];
+/// Where a hand turns over within a frame.
+const LEAP: [f32; 4] = [0.98, 0.50, 0.10, 1.0];
 /// So near a key the cursor that is pulled along the line stands on it, dots.
 const NEAR: f32 = 4.0;
 
@@ -121,13 +123,19 @@ fn tools<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
     ) {
         desk.mirror_pose();
     }
+    if desk.can_propose() {
+        let at = row.take(84.0 * s);
+        if ui.button(id!("pose.key.propose"), at, "Propose keys") {
+            desk.propose_keys();
+        }
+    }
     if desk.own_keys().len() < 2 {
         return;
     }
-    let mut ghosts = usize::from(!desk.posing.ghosts);
+    let mut ghosts = usize::from(!desk.sees_keys_beside());
     let ways = [("on", "Ghosts"), ("off", "None")];
     if ui.segmented(&id!("pose.ghosts"), row.take(88.0 * s), &ways, &mut ghosts) {
-        desk.posing.ghosts = ghosts == 0;
+        desk.posing.ghosts = Some(ghosts == 0);
     }
     ways_on(ui, desk, &mut row);
 }
@@ -212,12 +220,19 @@ fn track<C: Canvas>(
     let _ = ui.pressed_on(&id!("pose.time"), r, "Time");
     let on_mark = marks.and_then(|m| parts(ui, input, r, m, cast, x_of, *held));
     let on_key = diamonds(ui, input, desk, r, x_of);
+    let on_leap = leaps(ui, input, desk, r, x_of);
+    desk.posing.leap = on_leap.filter(|_| on_key.is_none());
     if input.pressed {
         *held = match (on_mark, on_key) {
             (Some(part), _) => Held::Mark(part, input.cursor.0, false),
             (_, Some(at)) => {
                 desk.go_to(at);
                 Held::Key(at, input.cursor.0, false)
+            }
+            _ if desk.posing.leap.is_some() => {
+                let t = on_leap.and_then(|i| desk.leaps().get(i)).map(|l| l.t);
+                desk.stand_at(t.unwrap_or(desk.t));
+                Held::Nothing
             }
             _ if r.contains(input.cursor) => Held::Cursor,
             _ => Held::Nothing,
@@ -412,6 +427,37 @@ fn diamonds<C: Canvas>(
     on.map(|(i, _)| i)
 }
 
+/// The marks under the keys where a hand or the weapon turns over within one frame, and the one the
+/// pointer is on.
+fn leaps<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    input: &UiInput,
+    desk: &Desk,
+    r: Rect,
+    x_of: impl Fn(f32) -> f32,
+) -> Option<usize> {
+    let s = ui.scale;
+    let mut on = None;
+    for (i, leap) in desk.leaps().iter().enumerate() {
+        let x = x_of(leap.t);
+        let body = Rect::new(x - 4.0 * s, r.y + r.h - 5.0 * s, 8.0 * s, 9.0 * s);
+        let words = format!("At {:.2} s {}", leap.t, leap.words());
+        let spot = ui.spot(&Id::n("pose.leap", i + 1), body, &words, false);
+        if spot.hot {
+            on = Some(i);
+        }
+        ui.canvas.layer(LAYER_INK);
+        let ink = if spot.hot { TEXT } else { LEAP };
+        // (A small arrow from below: it hides neither the line nor a key.)
+        for row in 0..5 {
+            let half = row as f32 * 0.8 * s;
+            let y = r.y + r.h - 1.0 * s + row as f32 * s;
+            (ui.canvas).rect((x - half).round(), y, (half * 2.0).max(s), s, ink);
+        }
+    }
+    on.filter(|_| r.y < input.cursor.1)
+}
+
 /// What is to be known of it, under the line: how it is played, that the game has it not, and what
 /// was last said.
 fn told<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) {
@@ -433,6 +479,8 @@ fn told<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) {
         _ => "still plays its own movement",
     };
     let weapon = words_of(&desk.weapon);
+    said.extend(desk.told_of_haste().map(|w| (Ink::Bad, w)));
+    said.extend(desk.told_of_leaps().map(|w| (Ink::Gold, w)));
     said.push((
         Ink::Gold,
         format!(

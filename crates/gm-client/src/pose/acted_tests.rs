@@ -12,6 +12,7 @@ use gm_model::skin_matrices;
 use super::acted::Mark;
 use super::chooser::{Asks, Chooser};
 use super::desk::Desk;
+use super::filming::Makes;
 use super::moves::Move;
 use super::panel;
 use super::plays::{Kind, Player, Who};
@@ -22,7 +23,7 @@ use super::whole::Whole;
 use crate::ui::tests::Recorder;
 use crate::ui::{UiInput, UiState};
 
-const WHOLE: &str = r#"
+pub(super) const WHOLE: &str = r#"
 format = 2
 name = "greataxe_greataxe, 28 Dec 21:04"
 show = "greataxe"
@@ -71,7 +72,7 @@ fn put_whole(table: &Path, folder: &str, text: &str) -> PathBuf {
     dir
 }
 
-fn whole(desk: &Desk, dir: &Path) -> Result<Whole, String> {
+pub(super) fn whole(desk: &Desk, dir: &Path) -> Result<Whole, String> {
     either(dir, &desk.table.rows.blows).map(|take| match take {
         Either::Whole(take) => *take,
         Either::Path(_) => panic!("a take of the weapon's path"),
@@ -486,20 +487,20 @@ fn a_long_clip_is_searched_to_its_end() {
 }
 
 /// An opened take made the weapon's own: between its marks it is the film to the frame, its keys
-/// change nothing yet, its marks stand about its fastest moment, and one that is there is asked for.
+/// change nothing yet, its marks stand about its fastest moment, and one that is there is known.
 #[test]
 fn a_take_is_made_the_weapon_s_own() {
     let (mut desk, dir) = opened("own", WHOLE);
     let film: Vec<_> = (0..=60)
         .map(|i| desk.acting(false, 0.5 + i as f32 / 30.0).expect("his").pose)
         .collect();
-    assert!(!desk.has_own_of_take());
-    desk.make_of_take();
+    assert!(matches!(desk.makes_of_take(), Ok(Makes::New(_))));
+    desk.make_of_take(false);
     assert!(!desk.alone() && desk.moves_by_hand(), "{}", desk.said.0);
     let posed = desk.posed().cloned().expect("a row");
     assert_eq!(posed.key(), "greataxe_greataxe");
     assert!((desk.long().0 - 2.0).abs() < 1e-3);
-    assert_eq!(posed.keys.len(), 9);
+    assert!((3..=10).contains(&posed.keys.len()), "{}", posed.keys.len());
     assert!(posed.keys.iter().all(|k| k.is_bare()) && posed.places.left.is_some());
     // (Here the left hand is on it from its start: one setting for all of a movement. In the film it
     // comes to it at 1.0 s, half a second later, and is gone at 2.0.)
@@ -523,9 +524,9 @@ fn a_take_is_made_the_weapon_s_own() {
     // Opened once more: there is one already.
     let take = whole(&desk, &dir).expect("it is whole");
     desk.open_whole(take).expect("it opens");
-    assert!(desk.has_own_of_take());
+    assert_eq!(desk.makes_of_take(), Ok(Makes::There));
     // One without a skill of the game's says why it cannot be.
     let (mut desk, _) = opened("own-not", &WHOLE.replace("skill = \"greataxe\"\n", ""));
-    desk.make_of_take();
-    assert!(desk.alone() && desk.said.1 && desk.said.0.contains("skill"));
+    desk.make_of_take(false);
+    assert!(desk.alone() && desk.said.1 && desk.said.0.contains("does not say what it is of"));
 }

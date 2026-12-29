@@ -18,10 +18,12 @@ use super::angles;
 use super::answer::{Answer, Kinds};
 use super::bodies::{Arms, Body, CM, Does, Doing, Marks, Scene};
 use super::filmed::Showing;
+use super::filming::{Today, Under};
 use super::joints::Joint;
 use super::moves::{Ability, Asked, Hands, Move};
 use super::plays::{Kind, Player, Who, nobody};
 use super::posing::Posing;
+use super::shelf::{Given, Shelves};
 use super::skills::{self, Shared, TICK};
 use super::table::{Rows, Saved, Table, tidy};
 use super::take::Takes;
@@ -433,6 +435,14 @@ pub struct Desk {
     /// The takes beside the tables, and the one that is open.
     pub takes: Takes,
     pub(super) showing: Option<Showing>,
+    /// Which line of the list each is on, and what he gave to one.
+    pub(super) shelves: Shelves,
+    pub(super) given: Given,
+    /// The film under the movement on the screen, and what the game plays of that today.
+    pub(super) under: Option<Under>,
+    pub(super) today: Option<Today>,
+    /// The take that is to be given to a line: the list at the left asks which.
+    pub gives: Option<String>,
     /// The take of his whole body that is played in the place of all that, and on which body.
     pub(super) acted: Option<Acted>,
     pub(super) actor: Option<usize>,
@@ -583,6 +593,11 @@ impl Desk {
             said: (String::new(), false),
             takes: Takes::default(),
             showing: None,
+            shelves: Shelves::default(),
+            given: Given::open(table.path()),
+            under: None,
+            today: None,
+            gives: None,
             acted: None,
             actor: None,
             posing: Posing::default(),
@@ -591,16 +606,22 @@ impl Desk {
             answer: None,
             table,
         };
-        desk.takes.look(desk.table.path(), 0.0);
         desk.lay_poses();
         let holds = desk.holds();
         let begin = holds.iter().find(|h| *h == "hafted").or(holds.first());
         let begin = begin.ok_or("the table has no hold with a weapon of this content")?;
         desk.take_hold(&begin.clone());
+        desk.look_for_takes(0.0);
         desk.set_what(What::Blow(0));
         // (The build is asked of the table as it opens.)
         desk.build.stale();
         let mut words = desk.table.mended.clone();
+        if let Some(why) = &desk.given.wrong {
+            words.push(format!(
+                "{} is left as it is, and no take is given to anything: {why}",
+                desk.given.file()
+            ));
+        }
         if desk.table.changed() {
             words.push("Save keeps that".into());
         }
@@ -1211,7 +1232,10 @@ impl Desk {
     /// The clock, and what is played by it.
     pub fn tick(&mut self, dt: f32) {
         self.now += dt;
-        self.takes.look(self.table.path(), self.now);
+        self.look_for_takes(self.now);
+        self.look_for_film();
+        self.look_for_leaps();
+        self.look_for_today();
         self.hear(dt);
         if self.alone() {
             return self.act_on(dt);
@@ -1722,6 +1746,7 @@ impl Desk {
         );
         self.build.stale();
         self.actions.borrow_mut().clear();
+        self.today = None;
         self.lay_poses();
         if retimed {
             self.list();

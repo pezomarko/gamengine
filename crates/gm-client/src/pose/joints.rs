@@ -142,6 +142,8 @@ pub struct Tied<'a> {
     pub both: bool,
     /// Where the movement under the pose has it at this moment.
     led: Option<Led>,
+    /// And how far it is on it, 0 to 1, where the movement says when alone.
+    share: f32,
 }
 
 /// Where a movement has the left hand at a moment, in the weapon's own space, and how far that one
@@ -197,7 +199,16 @@ impl<'a> Tied<'a> {
             places,
             both,
             led: None,
+            share: 1.0,
         }
+    }
+
+    /// Of a movement that has the left hand on the weapon for a part of its time: how far it is
+    /// there at this moment.
+    pub fn by(mut self, share: f32) -> Tied<'a> {
+        self.share = share;
+        self.both &= share >= 0.5;
+        self
     }
 
     /// Over a movement that has the left hand there at this moment: where it is not on the weapon,
@@ -212,6 +223,7 @@ impl<'a> Tied<'a> {
     fn held_at(&self, places: Places) -> Tied<'a> {
         Tied {
             led: self.led,
+            share: self.share,
             ..Tied::new(self.rig, self.own, self.both, places)
         }
     }
@@ -223,7 +235,8 @@ impl<'a> Tied<'a> {
 
     /// The left hand brought to its place on the weapon, as the bodies are drawn.
     pub fn brought(&self, pose: &mut Pose, pulls: usize) -> f32 {
-        self.left_at().map_or(0.0, |(at, on)| match self.led {
+        let there = self.left_at().map(|(at, on)| (at, on * self.share));
+        there.map_or(0.0, |(at, on)| match self.led {
             Some(_) => brought_near(pose, &self.rig, &self.grip, at, on, pulls),
             None => brought_to(pose, &self.rig, &self.grip, at, on, pulls),
         })

@@ -159,6 +159,15 @@ pub struct Acts {
     pub fps: f32,
 }
 
+/// How far a left hand is on a weapon at a second, 0 to 1, that is on it from and to: it is on its
+/// way before and after.
+pub fn share_of(both: &[(f32, f32)], t: f32) -> f32 {
+    let near = |(from, to): &(f32, f32)| (from - t).max(t - to).max(0.0);
+    let near = both.iter().map(near).fold(f32::MAX, f32::min);
+    let on = 1.0 - (near / COMES).min(1.0);
+    on * on * (3.0 - 2.0 * on)
+}
+
 impl Acts {
     /// Where the movement under it has the left hand at a second.
     pub fn led_at(&self, t: f32) -> Option<Led> {
@@ -380,10 +389,7 @@ impl Scene<'_> {
     /// to ten times, and the right one shook with the axe behind the back. 2026-12-28.)
     fn acted(&self, body: &Body, acts: &Acts, t: f32) -> Drawn {
         let mut pose = acts.clip.sample(t, body.hips());
-        let near = |(from, to): &(f32, f32)| (from - t).max(t - to).max(0.0);
-        let near = acts.both.iter().map(near).fold(f32::MAX, f32::min);
-        let on = 1.0 - (near / COMES).min(1.0);
-        let on = on * on * (3.0 - 2.0 * on);
+        let on = share_of(&acts.both, t);
         let grip = self.grips().0.filter(|_| on > 0.0);
         let there =
             grip.and_then(|g| left_at(&body.rig(), g, acts.places, acts.led_at(t)).zip(Some(g)));

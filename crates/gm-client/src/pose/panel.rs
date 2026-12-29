@@ -8,6 +8,7 @@ use winit::keyboard::KeyCode;
 use super::bodies::{GRAZE, PLACES};
 use super::chooser::{Asks, Chooser};
 use super::desk::{Desk, Param, What};
+use super::filming::With;
 use super::list::List;
 use super::plays::Kind;
 use super::points;
@@ -76,6 +77,8 @@ pub struct Panel {
     /// The weapons and what they do; and a pose's own side, where the window is low.
     pub names: List,
     pub(super) side: Scroll,
+    /// The side of an opened take, scrolled the same.
+    take: Scroll,
 }
 
 /// Numbers that are higher than their place: scrolled by the wheel over them, by the bar at
@@ -295,7 +298,7 @@ impl Panel {
         // (A take of the whole body has no numbers, and its time line is the film's. It may have
         // been opened or closed by this very frame.)
         if desk.alone() {
-            stage::told(ui, desk, right);
+            stage::told(ui, input, desk, right, &mut self.take);
             stage::bottom(ui, input, desk, low, &mut self.held);
         } else if desk.poses() {
             match desk.sets_speed() {
@@ -310,8 +313,10 @@ impl Panel {
         }
         // (Under an open list there is nothing to press.)
         if self.list.is_none() {
-            views(ui, camera, desk, picture);
-            names(ui, desk, bodies_of(free, s, desk.film_size()));
+            // (With a film they are over the bodies alone: it has buttons of its own.)
+            let size = desk.film_size();
+            views(ui, camera, desk, bodies_of(free, s, size), size.is_some());
+            names(ui, desk, camera, bodies_of(free, s, desk.film_size()));
             if let Some(column) = column_of(free, s, desk.film_size()) {
                 film(ui, desk, column);
             }
@@ -385,7 +390,11 @@ impl Panel {
             r.w - 16.0 * s,
             ui.button_height(),
         );
-        if !ui.button(id!("pose.takes"), at, "Filmed takes") {
+        let words = match desk.shelves.loose.len() {
+            0 => "Filmed takes".into(),
+            n => format!("Filmed takes ({n} not given)"),
+        };
+        if !ui.button(id!("pose.takes"), at, &words) {
             return None;
         }
         desk.read_takes();
@@ -1364,6 +1373,9 @@ fn film<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, column: Rect) {
         column.w - 2.0 * FILM_SIDE * s,
         h,
     );
+    if desk.poses() {
+        return film_under(ui, desk, column, inner);
+    }
     let mut against = usize::from(desk.is_against());
     let ways = [("film", "Filmed"), ("game", "The game's")];
     if ui.segmented(&id!("pose.film.who"), inner, &ways, &mut against) {
@@ -1384,6 +1396,45 @@ fn film<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, column: Rect) {
     ) {
         desk.turn_as_filmed();
     }
+    under_the_film(ui, desk, column, "G: filmed, the game's");
+}
+
+/// The same of the film under a movement of his own: who is seen with the corrected body.
+fn film_under<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, column: Rect, inner: Rect) {
+    let s = ui.scale;
+    let all = [With::Ghost, With::Beside, With::Game, With::Nothing];
+    let mut with = all.iter().position(|w| *w == desk.posing.with).unwrap_or(0);
+    let ways = [
+        ("ghost", "Ghost"),
+        ("beside", "Beside"),
+        ("game", "Game"),
+        ("nothing", "Off"),
+    ];
+    if ui.segmented(&id!("pose.with"), inner, &ways, &mut with) {
+        desk.see_with(all[with]);
+    }
+    let low = Rect::new(inner.x, inner.y + inner.h + 4.0 * s, inner.w, inner.h);
+    let mut row = Row::new(low, 4.0 * s);
+    if ui.button(id!("pose.film.away"), row.take_right(40.0 * s), "Hide") {
+        desk.posing.film = false;
+        return;
+    }
+    let id = id!("pose.film.turn");
+    if keyed(ui, id, row.rest(), "Seen as filmed", "C", true) {
+        desk.turn_as_filmed();
+    }
+    let words = match desk.posing.with {
+        With::Ghost => "Green: you, as filmed",
+        With::Beside => "At the left: as filmed",
+        With::Game => "At the left: the game's",
+        With::Nothing => "The corrected body alone",
+    };
+    under_the_film(ui, desk, column, words);
+}
+
+fn under_the_film<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, column: Rect, more: &str) {
+    let s = ui.scale;
+    let x = column.x + FILM_SIDE * s;
     let free = Rect::new(0.0, column.y, column.x + column.w, column.h);
     let at = film_of(free, s, desk.film_size());
     let (Some(at), Some((frame, seen))) = (at, desk.film()) else {
@@ -1393,9 +1444,8 @@ fn film<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, column: Rect) {
     let y = column.y + column.h - (FILM_LOW - 4.0) * s;
     let line = ui.line_of(Style::Small);
     let words = format!("Frame {} of {of}, {:.2} s", frame + 1, frame as f32 / fps);
-    ui.text(Style::Small, Ink::Bone, inner.x, y, &words);
-    let words = "G: filmed, the game's";
-    ui.text(Style::Small, Ink::Dim, inner.x, y + line, words);
+    ui.text(Style::Small, Ink::Bone, x, y, &words);
+    ui.text(Style::Small, Ink::Dim, x, y + line, more);
     if let Err(why) = seen {
         ui.words(Style::Small, Ink::Bad, Rect { h: 0.0, ..at }, &why);
     }
@@ -1403,7 +1453,13 @@ fn film<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, column: Rect) {
 
 /// The camera's own buttons, in a row over the picture; and at its right whether what is looked at
 /// is seen standing or on the run, where it is done in both.
-fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, desk: &mut Desk, picture: Rect) {
+fn views<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    camera: &mut Camera,
+    desk: &mut Desk,
+    picture: Rect,
+    filmed: bool,
+) {
     let s = ui.scale;
     let h = ui.button_height();
     let at = Rect::new(
@@ -1432,10 +1488,17 @@ fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, desk: &mut Desk, pi
     if desk.alone() {
         return;
     }
-    if desk.poses() || desk.posing.always {
+    let room = |row: &Row, wide: f32| !filmed || row.rest().w >= wide * s;
+    if (desk.poses() || desk.posing.always) && room(&row, 66.0) {
         points::how_many(ui, desk, row.take(66.0 * s));
     }
-    if matches!(desk.what, What::Carry | What::Does(_)) {
+    if desk.poses() && desk.has_film() && !desk.posing.film {
+        let at = row.take(76.0 * s);
+        if ui.button(id!("pose.film.show"), at, "Show the film") {
+            desk.posing.film = true;
+        }
+    }
+    if matches!(desk.what, What::Carry | What::Does(_)) || !room(&row, 116.0) {
         return;
     }
     let mut running = usize::from(desk.running);
@@ -1448,7 +1511,7 @@ fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, desk: &mut Desk, pi
 
 /// The bodies' names in a row at the foot of the picture, each with another before and after
 /// it: where they are whatever the camera does, as every button here is.
-fn names<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, row: Rect) {
+fn names<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, camera: &Camera, row: Rect) {
     let s = ui.scale;
     let h = ui.button_height();
     let low = row.y + row.h + NAMES * s - h - 6.0 * s;
@@ -1458,7 +1521,20 @@ fn names<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, row: Rect) {
             continue;
         }
         let w = (124.0 * s).min(row.w / 3.0 - 4.0 * s);
-        let x = row.x + row.w * (place as f32 + 0.5) / 3.0 - w * 0.5;
+        let mut x = row.x + row.w * (place as f32 + 0.5) / 3.0 - w * 0.5;
+        if desk.stands_beside() {
+            // (Two stand there, each over its own name.)
+            let under = |i: f32| {
+                let at = camera.sees(ui.size(), row).project_point3(camera.place(i));
+                (at.x + 1.0) * 0.5 * ui.size().0
+            };
+            let (left, here) = (under(-1.0), under(0.0));
+            let words = desk.words_of_companion();
+            let wide = ui.measure(Style::Head, words);
+            let left = (left - wide * 0.5).clamp(row.x + 4.0 * s, row.x + row.w * 0.5);
+            ui.text(Style::Head, Ink::Bone, left, low + 3.0 * s, words);
+            x = (here - w * 0.5).clamp(left + wide + 8.0 * s, row.x + row.w - w);
+        }
         let name = format!("{} {}", place + 1, words_of(&desk.shown()[place].key));
         let at = Rect::new(x.round(), low, w, h);
         match choose(ui, &Id::n("pose.body", place + 1), at, &name) {

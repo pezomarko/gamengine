@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use gm_content::grips::{BlowRow, Grips};
 
@@ -82,6 +83,8 @@ pub enum Either {
 #[derive(Clone, Debug)]
 pub struct Found {
     pub folder: String,
+    /// The weapon and the skill he filmed it for, by its own words.
+    pub of: Option<(String, String)>,
     pub take: Result<Either, String>,
 }
 
@@ -91,6 +94,8 @@ pub struct Takes {
     /// Whether there are any, broken or whole; and when that was asked.
     pub any: bool,
     asked: Option<f32>,
+    /// The folders as they were then, and when the words of each were last written.
+    there: Vec<(PathBuf, Option<SystemTime>)>,
     /// They, as they were when the list was opened.
     pub list: Vec<Found>,
 }
@@ -116,17 +121,26 @@ fn folder_name(dir: &Path) -> String {
 
 impl Takes {
     /// Whether there are takes, asked now and then: one may be copied there while the bench is
-    /// open.
-    pub fn look(&mut self, table: &Path, now: f32) {
-        if self.asked.is_none_or(|at| now - at >= LOOKS) {
-            (self.any, self.asked) = (!folders(table).is_empty(), Some(now));
+    /// open. Whether there are others than before.
+    pub fn look(&mut self, table: &Path, now: f32) -> bool {
+        if self.asked.is_some_and(|at| now - at < LOOKS) {
+            return false;
         }
+        let written = |dir: &PathBuf| std::fs::metadata(dir.join(FILE)).ok()?.modified().ok();
+        let there = folders(table).into_iter().map(|dir| {
+            let when = written(&dir);
+            (dir, when)
+        });
+        let there: Vec<_> = there.collect();
+        (self.any, self.asked) = (!there.is_empty(), Some(now));
+        std::mem::replace(&mut self.there, there) != self.there
     }
 
     /// All of them read anew.
     pub fn read(&mut self, table: &Path, blows: &BTreeMap<String, BlowRow>) {
         let found = |dir: PathBuf| Found {
             folder: folder_name(&dir),
+            of: filmed_for(&dir),
             take: either(&dir, blows),
         };
         self.list = folders(table).into_iter().map(found).collect();
@@ -145,6 +159,22 @@ impl Takes {
         let wrong = self.list.iter().filter_map(|f| f.take.as_ref().err());
         wrong.cloned().collect()
     }
+}
+
+/// The folder of this name among the takes beside a table.
+pub fn folder_in(table: &Path, folder: &str) -> PathBuf {
+    table.with_file_name(FOLDER).join(folder)
+}
+
+/// What a take was filmed for, whether it can be opened or not.
+fn filmed_for(dir: &Path) -> Option<(String, String)> {
+    let text = std::fs::read_to_string(dir.join(FILE)).ok()?;
+    let sections = toml::read(&text).ok()?;
+    let words = |key: &str| {
+        let text = sections[0].get(key).and_then(Item::text);
+        text.filter(|t| !t.is_empty()).map(str::to_string)
+    };
+    Some((words("weapon")?, words("skill")?))
 }
 
 /// The words of the take in a folder, and how one is said to be no take.

@@ -41,6 +41,7 @@ impl Desk {
     pub fn read_takes(&mut self) {
         let path = self.table.path().to_path_buf();
         self.takes.read(&path, &self.table.rows.blows);
+        self.shelve();
         let wrong = self.takes.wrong();
         if !wrong.is_empty() {
             self.say(wrong.join(". "), true);
@@ -48,11 +49,15 @@ impl Desk {
     }
 
     /// A take opened, of whichever sort. Whether it still has to be given to somebody.
+    /// (As it is on the disk now: its marks may be others than when the list was read.)
     pub fn open_either(&mut self, take: Either) -> Result<bool, String> {
-        match take {
-            Either::Path(take) => self.open_take(take),
-            Either::Whole(take) => self.open_whole(*take).map(|()| false),
-        }
+        let dir = match &take {
+            Either::Path(take) => &take.dir,
+            Either::Whole(take) => &take.dir,
+        };
+        let folder = dir.file_name().unwrap_or_default();
+        let folder = folder.to_string_lossy().into_owned();
+        self.open_film(&folder)
     }
 
     /// The takes as the list shows them: the name, what of him it has, how long.
@@ -177,13 +182,19 @@ impl Desk {
     /// How large its frames are.
     pub fn film_size(&self) -> Option<(u32, u32)> {
         let whole = self.acted().map(|a| a.size());
-        whole.or_else(|| self.filmed().map(|s| s.size))
+        let under = || self.film_under().map(|(_, size)| size);
+        whole
+            .or_else(under)
+            .or_else(|| self.filmed().map(|s| s.size))
     }
 
     /// How many frames it has, and how many a second.
     pub fn film_has(&self) -> Option<(usize, f32)> {
         let whole = self.acted().map(|a| (a.take.frames, a.take.fps));
-        whole.or_else(|| self.filmed().map(|s| (s.take.frames, s.take.fps)))
+        let under = || self.film_under().map(|(t, _)| (t.frames, t.fps));
+        whole
+            .or_else(under)
+            .or_else(|| self.filmed().map(|s| (s.take.frames, s.take.fps)))
     }
 
     /// Frames read and decoded, their milliseconds, and the longest one's.
@@ -196,6 +207,9 @@ impl Desk {
     pub fn film(&mut self) -> Option<(usize, Seen)> {
         if let Some(a) = &mut self.acted {
             return Some(a.film());
+        }
+        if self.poses() {
+            return self.picture_under();
         }
         self.filmed()?;
         if self.showing.as_ref().is_some_and(|s| s.stale) {
@@ -286,6 +300,9 @@ impl Desk {
         if let Some(a) = &mut self.acted {
             return a.turns();
         }
+        if std::mem::take(&mut self.posing.turns) {
+            return self.film_under().map(|(take, _)| take.turn);
+        }
         self.filmed()?;
         let s = self.showing.as_mut()?;
         std::mem::take(&mut s.turns).then_some(s.take.turn)
@@ -294,6 +311,10 @@ impl Desk {
     pub fn turn_as_filmed(&mut self) {
         if let Some(a) = &mut self.acted {
             return a.turn();
+        }
+        if self.poses() {
+            self.posing.turns = true;
+            return;
         }
         if let Some(s) = &mut self.showing {
             s.turns = true;

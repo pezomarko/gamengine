@@ -165,11 +165,12 @@ impl Camera {
             what: match desk.acted() {
                 Some(a) => a.take.dir.display().to_string(),
                 None => format!(
-                    "{:?} {:?} {} {}",
+                    "{:?} {:?} {} {} {}",
                     desk.what,
                     desk.movement(),
                     desk.single(),
-                    desk.witness.is_some()
+                    desk.witness.is_some(),
+                    desk.stands_beside()
                 ),
             },
             three: match (desk.alone(), desk.single()) {
@@ -326,7 +327,9 @@ impl Desk {
             let scenes = [Some(self.scene(false)), self.game_scene()];
             let drawn = scenes.into_iter().flatten().map(|s| s.pose(body, t, 0.0));
             let points = drawn.flat_map(|d| self.outline(body, &d)).collect();
-            return [Vec::new(), points, Vec::new()];
+            let beside = self.companion_at(t).filter(|_| self.stands_beside());
+            let beside = beside.map(|d| self.outline(body, &d)).unwrap_or_default();
+            return [beside, points, Vec::new()];
         }
         if self.alone() {
             let both = [false, true].map(|against| self.acting(against, t));

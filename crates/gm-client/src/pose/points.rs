@@ -5,6 +5,7 @@
 
 use super::desk::{Desk, Param};
 use super::joints::Joint;
+use super::keying::Part;
 use super::panel::{Panel, words_of};
 use super::posing::{Asks, NEAR};
 use super::speed;
@@ -34,7 +35,7 @@ fn makes(desk: &Desk) -> Option<(String, String)> {
 }
 
 /// The same words where there is room for them.
-fn that_fit<C: Canvas>(ui: &Ui<'_, C>, words: String, room: f32) -> String {
+pub fn that_fit<C: Canvas>(ui: &Ui<'_, C>, words: String, room: f32) -> String {
     match ui.measure(Style::Head, &words) + 10.0 * ui.scale <= room {
         true => words,
         false => "Make it its own".into(),
@@ -180,7 +181,7 @@ fn begins_anew<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect)
             desk.begin_from_the_game();
         }
         Asks::Stand => desk.begin_standing(),
-        Asks::Film => desk.make_of_take(),
+        Asks::Film => desk.make_of_take(false),
     };
     // (What throws away more than it says is asked first; what throws nothing away is done.)
     let wants = |desk: &mut Desk, asks: Asks| match asks == Asks::Away || desk.has_work() {
@@ -196,6 +197,21 @@ fn begins_anew<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect)
             _ => {}
         }
     } else if moves {
+        if let Some(why) = desk.film_is_gone() {
+            let words = format!(
+                "The film itself cannot be shown: {why}. The movement is whole without it."
+            );
+            say(ui, inner, Ink::Gold, &words, 4.0);
+        } else if desk.words_of_cut().is_some() {
+            let row = inner.cut_top(h + 3.0 * s);
+            let at = Rect::new(row.x, row.y, row.w, h);
+            if ui.button(id!("pose.own.film"), at, "Open the take under it") {
+                desk.open_take_under();
+                return;
+            }
+            let words = "To cut it elsewhere, or to put another take under your keys: they stay.";
+            say(ui, inner, Ink::Dim, words, 6.0);
+        }
         say(ui, inner, Ink::Bone, &desk.words_of_base(), 4.0);
         let ways = [("game", "The game's movement"), ("stand", "Standing")];
         match button(ui, inner, ways) {
@@ -237,6 +253,66 @@ fn begins_anew<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect)
 fn title<C: Canvas>(ui: &mut Ui<'_, C>, inner: &mut Rect, words: &str) {
     let row = inner.cut_top(ui.line_of(Style::Head) + 2.0 * ui.scale);
     ui.text(Style::Head, Ink::Bone, row.x, row.y, words);
+}
+
+/// Of a blow or a skill: where it cuts, how fast it goes by, and what can be done where that is too
+/// fast to be seen.
+fn the_time<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect) {
+    let Some(parts) = desk.parts_of_time() else {
+        return;
+    };
+    let (s, h) = (ui.scale, ui.button_height());
+    title(ui, inner, "How fast it goes by");
+    let cast = parts.len() == 1;
+    for (name, his, game) in parts {
+        let words = match his > 0.0 && game > 0.0 {
+            true => format!(
+                "{}: {his:.2} s here, {game:.2} s played: {:.1} times as fast.",
+                capital(name),
+                his / game
+            ),
+            false => format!("{}: {his:.2} s here.", capital(name)),
+        };
+        say(ui, inner, Ink::Dim, &words, 0.0);
+    }
+    inner.cut_top(4.0 * s);
+    let row = inner.cut_top(h + 5.0 * s);
+    let row = Rect::new(row.x, row.y, row.w, h);
+    let cells = Row::new(row, 6.0 * s).split(if cast { 1 } else { 2 });
+    let first = if cast {
+        "It leaves here"
+    } else {
+        "It cuts from here"
+    };
+    if ui.button(id!("pose.part.here.strike"), cells[0], first) {
+        desk.mark_here(Part::Strike);
+    }
+    if !cast && ui.button(id!("pose.part.here.rest"), cells[1], "To here") {
+        desk.mark_here(Part::Rest);
+    }
+    let Some(words) = desk.told_of_haste() else {
+        inner.cut_top(3.0 * s);
+        return;
+    };
+    say(ui, inner, Ink::Gold, &words, 4.0);
+    if desk.has_an_unseen_end() {
+        let row = inner.cut_top(h + 4.0 * s);
+        let at = Rect::new(row.x, row.y, row.w, h);
+        if ui.button(
+            id!("pose.part.end"),
+            at,
+            "Let it end where the game leaves it",
+        ) {
+            desk.end_where_it_is_left();
+        }
+    }
+    if desk.is_a_blow() {
+        let row = inner.cut_top(h + 7.0 * s);
+        let at = Rect::new(row.x, row.y, row.w, h);
+        if ui.button(id!("pose.part.speed"), at, "Set how fast the skill is") {
+            desk.show_speed(true);
+        }
+    }
 }
 
 /// On a stride of his own: the other strides are the game's until he gives them the same.
@@ -323,11 +399,28 @@ impl Panel {
         if desk.posing.asks.is_some() {
             begins_anew(ui, desk, inner);
         }
+        let s = ui.scale;
         let Some(both) = desk.posed().map(|p| p.both) else {
             return;
         };
         self.joint(ui, input, desk, both, inner);
+        if let Some(words) = desk.words_of_here() {
+            say(ui, inner, Ink::Bone, &words, 4.0);
+            let his = desk.stop_here().filter(|i| !desk.own_keys()[*i].is_bare());
+            if his.is_some() {
+                let row = inner.cut_top(ui.button_height() + 7.0 * s);
+                let at = Rect::new(row.x, row.y, row.w, ui.button_height());
+                let words = match desk.posed().is_some_and(|p| p.cut.is_some()) {
+                    true => "This pose as the film has it",
+                    false => "This pose as the game has it",
+                };
+                if ui.button(id!("pose.key.clear"), at, words) {
+                    desk.clear_key();
+                }
+            }
+        }
         self.hands(ui, input, desk, both, inner);
+        the_time(ui, desk, inner);
         if desk.strides() {
             to_the_strides(ui, desk, inner);
         }
@@ -431,7 +524,10 @@ impl Panel {
                     desk.name_here()
                 )
             }
-            true => "One place each, all through it. Or drag a green point.".into(),
+            true => match desk.words_of_both() {
+                Some(words) => format!("One place each, all through it. {words}"),
+                None => "One place each, all through it. Or drag a green point.".into(),
+            },
         };
         let at = Rect::new(inner.x, inner.y, inner.w, 0.0);
         let used = ui.words(Style::Small, Ink::Dim, at, &words);
@@ -453,6 +549,14 @@ impl Panel {
                 (_, true) => ("It is as the movement has it".into(), Some("")),
                 _ => ("It is as the weapon's".into(), Some("")),
             };
+            if desk.words_of_cut().is_some() {
+                // (Of a film: where he had it.)
+                if let Some((cm, false)) = desk.place_as_filmed(left) {
+                    let hand = if left { "Left" } else { "Right" };
+                    back.push((id, format!("{hand} to {cm:.0}, as filmed"), left));
+                }
+                continue;
+            }
             if desk.moves_by_hand() {
                 // (A movement has more to show: nothing where there is nothing to give back, and
                 // both hands' ways back in one row.)
@@ -475,7 +579,10 @@ impl Panel {
             let row = Row::new(Rect::new(row.x, row.y, row.w, h), 6.0 * s).split(back.len());
             for (at, (id, words, left)) in row.into_iter().zip(back) {
                 if ui.button(id, at, &words) {
-                    desk.give_place(left);
+                    match desk.words_of_cut() {
+                        Some(_) => desk.hand_as_filmed(left),
+                        None => desk.give_place(left),
+                    }
                 }
             }
         }

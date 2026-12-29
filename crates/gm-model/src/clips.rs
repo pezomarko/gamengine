@@ -526,6 +526,15 @@ impl Clip {
         self.data.len() / FRAME_BYTES
     }
 
+    /// The frames from `first` to `last`, both of them too, to the byte: a clip with an end, without
+    /// marks and without ground of its own.
+    pub fn cut(&self, first: usize, last: usize) -> Clip {
+        let end = self.frames();
+        let (first, last) = (first.min(end), (last + 1).clamp(first.min(end), end));
+        let data = self.data[first * FRAME_BYTES..last * FRAME_BYTES].to_vec();
+        Clip::new(&self.key, self.fps, false, 0.0, data)
+    }
+
     /// The clip's own length in seconds: its last frame's time.
     pub fn seconds(&self) -> f32 {
         (self.frames().saturating_sub(1)) as f32 / self.fps.max(1) as f32

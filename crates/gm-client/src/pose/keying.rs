@@ -11,7 +11,7 @@ use gm_model::reach::{Places, palm_on};
 use gm_model::{Pose, rig};
 use std::sync::Arc;
 
-use super::bodies::{Body, CM, Does, Doing, Drawn, Scene};
+use super::bodies::{Body, Does, Doing, Drawn, Scene};
 use super::desk::{Desk, FRAME};
 use super::joints::{Joint, Led, Pulled};
 use super::moves::Move;
@@ -34,7 +34,7 @@ const HALVINGS: usize = 24;
 /// more than a clip may have: a cut is over in four of theirs, and the weapon goes metres in it.
 const FINER: usize = 2;
 /// What the name of a movement has in it that came out of a film.
-const FILMED: &str = "-film";
+pub const FILMED: &str = "-film";
 
 /// Which of a movement's two marks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -365,7 +365,7 @@ impl Desk {
     }
 
     /// The row of the movement on the screen, without anything in it.
-    fn bare(&self, body: &Body) -> Posed {
+    pub(super) fn bare(&self, body: &Body) -> Posed {
         Posed {
             looped: false,
             weapon: self.weapon.clone(),
@@ -374,13 +374,15 @@ impl Desk {
             made_on: body.key.clone(),
             both: false,
             places: Places::default(),
+            when: Vec::new(),
+            cut: None,
             long: STEP,
             marks: None,
             keys: Vec::new(),
         }
     }
 
-    fn begins_as_this(&mut self, posed: Posed) {
+    pub(super) fn begins_as_this(&mut self, posed: Posed) {
         self.keep();
         self.posing.lets_go();
         self.posing.asks = None;
@@ -471,7 +473,9 @@ impl Desk {
         match posed.base {
             Base::Nothing => "Under your keys: nothing. Begin anew from:".into(),
             Base::File(ref name, _) if name.contains(FILMED) => {
-                "Under your keys: your own movement, as you were filmed. Begin anew from:".into()
+                let film = self.words_of_cut();
+                let film = film.unwrap_or("your own movement, as you were filmed".into());
+                format!("Under your keys: {film}. Begin anew from:")
             }
             _ => format!(
                 "Under your keys: the game's movement, as the {} does it. Begin anew from:",
@@ -504,122 +508,9 @@ impl Desk {
     }
 }
 
-/// A filmed take's movement made the weapon's own.
+/// What the parts that make a movement of something ask.
 impl Desk {
-    /// What the button on an opened take makes, or why it makes nothing.
-    pub fn makes_of_take(&self) -> Result<String, String> {
-        let take = self.acted().ok_or("No take is open")?;
-        let (_, m) = take.game().map_err(|why| {
-            format!("{why}: a movement is made for a skill of the game, so that it has its times")
-        })?;
-        let weapon = words_of(&self.weapon);
-        match self.action_of(m) {
-            Some(action) => Ok(format!(
-                "Make it the {weapon}'s own {}",
-                self.words_of_action(&self.weapon, &action)
-            )),
-            None => Err(format!(
-                "A guard is set by hand: press {} in the list, then Make it the {weapon}'s own",
-                key_of(&self.weapon, "guard")
-            )),
-        }
-    }
-
-    fn action_of(&self, m: &Move) -> Option<String> {
-        let key = m.player.ability()?;
-        (m.player.kind != Kind::Guard).then(|| key.to_string())
-    }
-
-    /// The weapon has one of its own for the skill that was filmed.
-    pub fn has_own_of_take(&self) -> bool {
-        let action = self.acted().and_then(|a| self.action_of(&a.game().ok()?.1));
-        let key = action.map(|a| key_of(&self.weapon, &a));
-        key.is_some_and(|key| self.table.rows.poses.contains_key(&key))
-    }
-
-    /// The open take from its start mark to its end mark is the movement under the keys of the
-    /// weapon's own, with a key that changes nothing every quarter of a second: one that is
-    /// corrected leaves the rest of the film as it was.
-    pub fn make_of_take(&mut self) {
-        self.posing.asks = None;
-        if let Err(why) = self.makes_of_take() {
-            return self.say(why, true);
-        }
-        let Some((take, m)) =
-            (self.acted()).and_then(|a| Some((a.take.clone(), a.game().ok()?.1.clone())))
-        else {
-            return;
-        };
-        let (from, to) = take.marks;
-        let fps = f32::from(take.clip.fps);
-        let last = (((to - from) * fps).round() as usize).max(4);
-        let (mut data, mut tips) = (Vec::new(), Vec::new());
-        for i in 0..=last {
-            let t = from + i as f32 / fps;
-            let pose = take.clip.sample(t, 1.0);
-            let mut turns = [glam::Quat::IDENTITY; DRIVEN];
-            turns.copy_from_slice(&pose.rot[..DRIVEN]);
-            data.extend_from_slice(&pack_frame(&turns, pose.offset));
-            tips.extend(self.acting(false, t).map(|d| self.end_of(&d)));
-        }
-        let clip = Clip::new("filmed", take.clip.fps, false, 0.0, data);
-        let long = clip.seconds();
-        let action = self.action_of(&m).unwrap_or_default();
-        let key = format!("{}{FILMED}", key_of(&self.weapon, &action));
-        let places = self.places_of(take.hands.filter(|_| !take.both.is_empty()));
-        // (Where it lands nobody has said: a guess about the weapon's fastest moment, as wide as the
-        // skill's active part is in the skill.)
-        let steps = tips.windows(2).map(|w| w[0].distance(w[1])).enumerate();
-        let fastest = steps.max_by(|a, b| a.1.total_cmp(&b.1)).map_or(0, |s| s.0);
-        let share = (m.act.active / m.stop.max(0.1)).clamp(0.02, 0.5);
-        let strike = (fastest as f32 / fps).clamp(STEP, long - 3.0 * STEP);
-        let rest = (strike + share * long).clamp(strike + STEP, long - STEP);
-        let actor = self.actor.unwrap_or(self.three[1]);
-        self.three[1] = actor;
-        self.close_take();
-        self.run(false);
-        self.look_at(m.player.clone());
-        let step = (long / (MOST as f32 * 0.5)).max(0.25);
-        let keys = (0..).map(|i| i as f32 * step);
-        let keys = keys.take_while(|t| *t < long - step * 0.5).chain([long]);
-        let posed = Posed {
-            base: as_file(&key, &clip),
-            both: !take.both.is_empty() && self.holds_two(),
-            places,
-            marks: Some([on_frame(strike), on_frame(rest)]),
-            keys: keys
-                .map(|t| Stop {
-                    t: on_frame(t),
-                    ..Stop::default()
-                })
-                .collect(),
-            long: 0.0,
-            ..self.bare(&self.bodies[actor])
-        };
-        self.begins_as_this(posed);
-        let name = self.name_of_posed(&self.pose_key().unwrap_or_default());
-        self.say(
-            format!(
-                "{} is your filmed movement now. The two gold marks are a guess at where it lands \
-                 and is over: put them right",
-                capital(&name)
-            ),
-            false,
-        );
-    }
-
-    /// Two places in centimetres from the weapon's foot, the right hand's and the left's.
-    fn places_of(&self, hands: Option<(f32, f32)>) -> Places {
-        let o = self.grip_in_hand().outline;
-        let place = |cm: f32| (o.lo + cm / CM).clamp(o.lo, o.hi.max(o.lo));
-        let tidy = |v: f32| (v * 100.0).round() / 100.0;
-        hands.map_or(Places::default(), |(right, left)| Places {
-            right: Some(tidy(place(right))),
-            left: Some(tidy(place(left))),
-        })
-    }
-
-    fn end_of(&self, drawn: &Drawn) -> glam::Vec3 {
+    pub(super) fn end_of(&self, drawn: &Drawn) -> glam::Vec3 {
         let hi = self.grip_in_hand().outline.hi;
         drawn.right.transform_point3(glam::Vec3::X * hi)
     }
@@ -882,6 +773,11 @@ impl Desk {
         self.say(words, false);
     }
 
+    pub fn sees_keys_beside(&self) -> bool {
+        let film = self.posed().is_some_and(|p| p.cut.is_some());
+        self.posing.ghosts.unwrap_or(!film)
+    }
+
     /// The keys before and after the cursor as they are drawn beside the body, the one before
     /// first; none while it plays.
     pub fn ghosts(&self) -> [Option<Drawn>; 2] {
@@ -889,7 +785,7 @@ impl Desk {
         let Some(posed) = self.posed().filter(|p| p.keys.len() > 1) else {
             return none;
         };
-        if !self.posing.ghosts || self.playing || !self.single() || self.alone() {
+        if !self.sees_keys_beside() || self.playing || !self.single() || self.alone() {
             return none;
         }
         let n = posed.keys.len();
@@ -992,33 +888,6 @@ impl Desk {
         }
     }
 
-    /// How its parts come to the skill's own times, in a line.
-    pub fn words_of_times(&self) -> String {
-        let (Some(m), Some([strike, rest])) = (self.strikes(), self.posed().and_then(|p| p.marks))
-        else {
-            return String::new();
-        };
-        let part = |yours: f32, game: f32| match (yours - game).abs() < 0.02 {
-            true => format!("{game:.2} s"),
-            false => format!("{game:.2} s (yours: {yours:.2})"),
-        };
-        let act = m.act;
-        if self.is_a_cast() {
-            return format!(
-                "Play keeps the skill's own time, as the game would: the spell leaves after {}. Drag \
-                 its gold mark to where it leaves in your movement.",
-                part(strike, act.windup)
-            );
-        }
-        format!(
-            "Play keeps the skill's own times, as the game would: wind-up {}, cut {}, after it {}. \
-             Drag the two gold marks to where they are in your movement.",
-            part(strike, act.windup),
-            part(rest - strike, act.active),
-            part(self.long().0 - rest, act.recover)
-        )
-    }
-
     /// Where the end of what goes round is not its beginning, and what makes it so.
     pub fn told_of_seam(&self) -> Option<String> {
         let posed = self.posed().filter(|p| p.goes_round())?;
@@ -1046,6 +915,6 @@ impl Desk {
     /// Where the weapon's end is, centimetres, for whoever measures it.
     #[cfg(test)]
     pub fn tip(&self, drawn: &Drawn) -> glam::Vec3 {
-        self.end_of(drawn) * CM
+        self.end_of(drawn) * super::bodies::CM
     }
 }

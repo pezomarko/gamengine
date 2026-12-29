@@ -60,7 +60,7 @@ impl Desk {
             self.actor = Some(first.unwrap_or(self.three[1]));
         }
         let (set, acts) = self.laid_with(&take);
-        let game = self.game_plays(&take);
+        let game = self.game_plays(take.skill.as_deref());
         self.said = Default::default();
         if let Some(lacks) = lacks {
             self.say(lacks, true);
@@ -91,7 +91,7 @@ impl Desk {
             return;
         };
         (a.set, a.acts) = self.laid_with(&a.take);
-        a.game = self.game_plays(&a.take);
+        a.game = self.game_plays(a.take.skill.as_deref());
         a.against &= a.game.is_ok();
         self.acted = Some(a);
     }
@@ -120,15 +120,21 @@ impl Desk {
     }
 
     /// What the game plays of the skill today: its own rows and times, whatever is set here.
-    fn game_plays(&self, take: &Whole) -> Result<(ClipSet, Move), String> {
-        let Some(skill) = &take.skill else {
+    pub(super) fn game_plays(&self, skill: Option<&str>) -> Result<(ClipSet, Move), String> {
+        let Some(skill) = skill else {
             return Err(
                 "This take does not say which skill it is: there is nothing of the game's \
                         to compare it with"
                     .into(),
             );
         };
-        let known = self.game_abilities.iter().find(|a| a.key == *skill);
+        if self.does_of(skill).is_some() {
+            return Err(format!(
+                "What the game plays of it is on the line {} of the list: here is your film alone",
+                super::posed::key_of(&self.weapon, skill)
+            ));
+        }
+        let known = self.game_abilities.iter().find(|a| a.key == skill);
         let known = known.ok_or(format!(
             "The game has no skill \u{201c}{}\u{201d} yet: there is nothing to compare this with",
             words_of(skill)
@@ -152,7 +158,7 @@ impl Desk {
             false => known.kind(),
         };
         let played = asked.played(&Player {
-            who: Who::Ability(skill.clone()),
+            who: Who::Ability(skill.to_string()),
             kind,
         });
         Ok((set, played))
@@ -382,9 +388,10 @@ impl Desk {
 }
 
 impl Acted {
-    /// What the game plays of the skill, or why there is nothing.
-    pub(super) fn game(&self) -> Result<&(ClipSet, Move), &str> {
-        self.game.as_ref().map_err(String::as_str)
+    /// Its folder in `takes/`.
+    pub(super) fn folder(&self) -> String {
+        let name = self.take.dir.file_name().unwrap_or_default();
+        name.to_string_lossy().into_owned()
     }
 
     pub fn is_against(&self) -> bool {

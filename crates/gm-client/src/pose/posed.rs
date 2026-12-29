@@ -63,6 +63,15 @@ pub struct Stop {
     pub turns: BTreeMap<String, [f32; 3]>,
 }
 
+/// The take that a movement was cut out of, for whoever wants the film beside it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cut {
+    /// Its folder in `takes/`.
+    pub folder: String,
+    /// The second of the take's clip that is the movement's first.
+    pub from: f32,
+}
+
 /// One held pose, or a movement of several.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Posed {
@@ -77,6 +86,11 @@ pub struct Posed {
     /// the weapon's grip says.
     pub both: bool,
     pub places: Places,
+    /// From when to when the left hand is on it, seconds, as he was filmed; empty: always, or as the
+    /// movement under the keys has it.
+    pub when: Vec<(f32, f32)>,
+    /// The film under the keys, where it is one.
+    pub cut: Option<Cut>,
     /// It goes round and round.
     pub looped: bool,
     /// How long it is where nothing lies under it, seconds; else the clip says it.
@@ -222,6 +236,13 @@ impl Posed {
             self.action,
             self.made_on,
         );
+        if let Some(cut) = &self.cut {
+            out += &format!(
+                "film = \"{}\"   # in takes/: the base was cut out of it\nfilm_from = {:?}   # the \
+                 second of it that is the first here\n",
+                cut.folder, cut.from
+            );
+        }
         if self.looped != goes_round(&self.action) {
             out += &format!("loop = {}   # it goes round and round\n", self.looped);
         }
@@ -239,6 +260,14 @@ impl Posed {
             if let Some(place) = place {
                 out += &format!("{name} = {place:?}   # units along the weapon\n");
             }
+        }
+        if !self.when.is_empty() {
+            let each = self.when.iter().map(|(a, b)| format!("[{a:?}, {b:?}]"));
+            let each: Vec<String> = each.collect();
+            out += &format!(
+                "when = [{}]   # seconds, from and to: the left hand is on it\n",
+                each.join(", ")
+            );
         }
         let (moved, turned) = match self.base {
             Base::Nothing => ("hips' heights", "from the body at rest"),
@@ -315,7 +344,17 @@ impl Posed {
             (None, None) => None,
             _ => return Err("strike and rest are to be two seconds, one after the other".into()),
         };
+        let cut = match (
+            words("film").ok(),
+            number(head.get("film_from"), "film_from")?,
+        ) {
+            (Some(folder), Some(from)) => Some(Cut { folder, from }),
+            (None, None) => None,
+            _ => return Err("film and film_from are to be there both, or neither".into()),
+        };
         let read = Posed {
+            cut,
+            when: whens(hold.and_then(|h| h.get("when")))?,
             weapon: words("weapon")?,
             looped: match head.get("loop") {
                 Some(item) => item.yes(),
@@ -357,6 +396,19 @@ fn number(item: Option<&Item>, name: &str) -> Result<Option<f32>, String> {
     number.transpose()
 }
 
+/// Pairs of seconds, each from and to.
+fn whens(item: Option<&Item>) -> Result<Vec<(f32, f32)>, String> {
+    let all = item.map_or(&[][..], Item::list).iter();
+    let pair = |item: &Item| {
+        let two = item
+            .nums::<2>()
+            .filter(|[a, b]| a.is_finite() && b.is_finite() && a <= b);
+        let two = two.map(|[a, b]| (a, b));
+        two.ok_or("when is to be pairs of seconds, from and to".to_string())
+    };
+    all.map(pair).collect()
+}
+
 /// A key's own lines and those of its turns.
 type KeyLines<'a> = (&'a Section, Option<&'a Section>);
 
@@ -366,10 +418,20 @@ fn parts(sections: &[Section]) -> Result<(&Section, Option<&Section>, Vec<KeyLin
         (
             &[],
             &[
-                "format", "weapon", "action", "base", "made_on", "loop", "long", "strike", "rest",
+                "format",
+                "weapon",
+                "action",
+                "base",
+                "made_on",
+                "loop",
+                "long",
+                "strike",
+                "rest",
+                "film",
+                "film_from",
             ],
         ),
-        (&["hold"], &["both", "left", "right"]),
+        (&["hold"], &["both", "left", "right", "when"]),
         (&["key"], &["t", "ease", "move"]),
         (&["key", "turn"], &rig::NAMES[..DRIVEN]),
     ];

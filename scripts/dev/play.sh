@@ -715,6 +715,7 @@ push() {
 #   my-anims.toml   who plays which movement; base-anims.toml
 #   my-skills.toml  what he set of the skills' speed and damage: there once he did, and no game's
 #   my-moves/       a weapon's own guard and the like, set by hand on the whole body: a file each
+#   my-takes.toml   which of his filmed takes he gave to which action; the takes are in takes/
 #   bundle/         the bench that is started; new/: one that was shipped since
 # A ship touches neither a table nor a pose set by hand nor a take (`takes/`, pose-take below) nor `bundle`: a bench may be open there, and it reads its
 # weapons from the bundle as they are picked (until 2026-12-28 a ship replaced the files
@@ -944,7 +945,7 @@ pose_back() {
   done
   from="${from:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}"
   mkdir -p "$D/pose"
-  rm -f "$D"/pose/{his,base}-{grips,anims,skills}.toml
+  rm -f "$D"/pose/{his,base}-{grips,anims,skills}.toml "$D/pose/his-takes.toml"
   # What is there is asked first: a table that is not there is none of his; one that is there and
   # does not come is a failure, and then nothing is said of taking the other.
   all="$(ssh "$from" "cd ~/$POSE && ls -1" </dev/null)" || { echo "$from does not say what is in ~/$POSE: nothing was brought"; exit 1; }
@@ -983,6 +984,10 @@ pose_back() {
       echo "~/$POSE/my-moves$of is there and could not be brought: take nothing; run this again"; exit 1
     fi
   fi
+  # Which take he gave to which action: a file of its own, beside those poses.
+  if is_there my-takes.toml && ! scp -q "$from:$POSE/my-takes.toml" "$D/pose/his-takes.toml"; then
+    echo "~/$POSE/my-takes.toml is there and could not be brought: run this again"; exit 1
+  fi
   for t in grips ${anims:+anims}; do
     mine="$R/assets/content/$t.toml" his="$D/pose/his-$t.toml" base="$D/pose/base-$t.toml"
     echo "== $t.toml"
@@ -1010,6 +1015,7 @@ pose_back() {
   else
     echo "he has set none"
   fi
+  [[ ! -f "$D/pose/his-takes.toml" ]] || echo "== which take he gave to which action: $D/pose/his-takes.toml"
   if [[ ${#take[@]} -gt 0 ]]; then
     all="${take[0]}"
     # (One after the other whatever the first says: a merge with conflicts ends with an error.)

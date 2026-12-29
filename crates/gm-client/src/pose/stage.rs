@@ -4,8 +4,12 @@
 
 use super::acted::Mark;
 use super::desk::Desk;
+use super::filming::Makes;
 use super::panel::{BAR, fitting, ink_of, keyed, playing, short_line};
+use super::points::that_fit;
 use super::posing::Asks;
+use super::scroll::Scroll;
+use super::shelf::film_of;
 use crate::id;
 use crate::ui::{
     BUTTON, Canvas, EDGE, FOCUS, Id, Ink, LAYER_INK, LAYER_PLATES, Rect, Row, Style, TEXT, Ui,
@@ -59,15 +63,31 @@ pub fn strip<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
 }
 
 /// The right side: which take it is, where it begins and ends, and what is to be known of it.
-pub fn told<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
-    let s = ui.scale;
+/// (Scrolled where the window is low.)
+pub fn told<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    input: &UiInput,
+    desk: &mut Desk,
+    r: Rect,
+    scroll: &mut Scroll,
+) {
     let inner = ui.panel(r, "");
-    let Some((name, t, marked)) = desk.acted().map(|a| {
+    let (view, top) = scroll.place(ui, input, id!("pose.take.more"), inner);
+    ui.clipped(view, |ui| {
+        let all = Rect::new(view.x, top, view.w, view.h);
+        if let Some(low) = of_the_take(ui, desk, all) {
+            scroll.is(low - top);
+        }
+    });
+}
+
+/// The same from the top of `inner` on, and where it ends; none once the take is closed by it.
+fn of_the_take<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: Rect) -> Option<f32> {
+    let s = ui.scale;
+    let (name, t, marked) = desk.acted().map(|a| {
         let marked = a.take.marks != a.take.moves;
         (a.take.name.clone(), a.t, marked)
-    }) else {
-        return;
-    };
+    })?;
     let mut y = inner.y;
     let say = |ui: &mut Ui<'_, C>, y: f32, style: Style, ink: Ink, words: &str| {
         y + ui.words(style, ink, Rect::new(inner.x, y, inner.w, 0.0), words)
@@ -100,51 +120,181 @@ pub fn told<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
     }
     y += h + 10.0 * s;
     y = own(ui, desk, inner, y);
-    if desk.acted().is_none() {
-        return;
+    desk.acted()?;
+    y = of_which_line(ui, desk, inner, y);
+    if desk.acted().is_none_or(|a| a.take.name != name) {
+        return None;
     }
     for words in desk.told_of_acted() {
         y = say(ui, y, Style::Text, Ink::Dim, &words) + 7.0 * s;
     }
+    Some(y)
 }
 
-/// What makes the take a movement that can be set, and what that is. Where the weapon has one of its
-/// own already it is asked first. Where the next thing goes.
+/// What makes the take a movement that can be set, and what that is. What would throw keys away is
+/// asked first. Where the next thing goes.
 fn own<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: Rect, y: f32) -> f32 {
     let (s, h) = (ui.scale, ui.button_height());
-    let at = Rect::new(inner.x, y, inner.w, h);
-    let under = |y: f32| Rect::new(inner.x, y, inner.w, 0.0);
+    let row = |y: f32| Rect::new(inner.x, y, inner.w, h);
+    let say = |ui: &mut Ui<'_, C>, y: f32, ink: Ink, words: &str| {
+        let at = Rect::new(inner.x, y, inner.w, 0.0);
+        y + ui.words(Style::Small, ink, at, words)
+    };
+    let makes = desk.makes_of_take();
+    let keys = |n: usize| match n {
+        1 => "1 key of yours is".to_string(),
+        n => format!("{n} keys of yours are"),
+    };
     if desk.posing.asks == Some(Asks::Film) {
-        let words = "The weapon has a movement of its own for this already. Put this one in its \
-                     place? Undo brings the other back.";
-        let y = y + ui.words(Style::Small, Ink::Gold, under(y), words) + 4.0 * s;
-        let row = Rect::new(inner.x, y, inner.w, h);
-        let [a, b] = [0, 1].map(|i| Row::new(row, 6.0 * s).split(2)[i]);
-        if ui.button(id!("pose.take.own.yes"), a, "Put it there") {
-            desk.make_of_take();
-        } else if ui.button(id!("pose.take.own.no"), b, "Keep it") {
+        let his = match makes {
+            Ok(Makes::Instead(n) | Makes::Anew(n)) => n,
+            _ => 0,
+        };
+        let words = format!(
+            "Begin anew from this take? {} thrown away. Undo brings them back.",
+            keys(his)
+        );
+        let y = say(ui, y, Ink::Gold, &words) + 4.0 * s;
+        let [a, b] = [0, 1].map(|i| Row::new(row(y), 6.0 * s).split(2)[i]);
+        if ui.button(id!("pose.take.own.yes"), a, "Begin anew") {
+            desk.make_of_take(false);
+        } else if ui.button(id!("pose.take.own.no"), b, "Keep them") {
             desk.posing.asks = None;
         }
         return y + h + 10.0 * s;
     }
-    let (words, why) = match desk.makes_of_take() {
-        Ok(words) => (words, None),
-        Err(why) => ("Make it the weapon's own".to_string(), Some(why)),
+    let name = desk.line_here().unwrap_or_default();
+    let lead = |ui: &mut Ui<'_, C>, words: &str, off: Option<&str>| {
+        let words = that_fit(ui, words.to_string(), inner.w);
+        ui.button_lead(&id!("pose.take.own"), row(y), &words, off)
     };
-    let words = ui.fit_text(at.w - 10.0 * s, &words);
-    if ui.button_lead(&id!("pose.take.own"), at, &words, why.as_deref()) {
-        match desk.has_own_of_take() {
-            true => desk.posing.asks = Some(Asks::Film),
-            false => desk.make_of_take(),
+    let low = y + h + 3.0 * s;
+    match makes {
+        Err(why) => {
+            lead(ui, "Make it the weapon's own", Some(&why));
+            say(
+                ui,
+                low,
+                Ink::Gold,
+                &format!("It cannot be made its own: {why}."),
+            ) + 6.0 * s
+        }
+        Ok(Makes::New(words)) => {
+            if lead(ui, &words, None) {
+                desk.make_of_take(false);
+            }
+            let words = "What is between the two marks, under keys that correct it: stop it \
+                         anywhere, drag a joint. The film stays beside it.";
+            say(ui, low, Ink::Dim, words) + 8.0 * s
+        }
+        Ok(Makes::There) => {
+            if lead(ui, "Back to your keys", None) {
+                desk.close_take();
+                desk.open_line(&name);
+                return y;
+            }
+            let words = format!("This very cut is under the keys of {name} already.");
+            say(ui, low, Ink::Dim, &words) + 8.0 * s
+        }
+        Ok(Makes::Instead(his)) => {
+            if lead(ui, "Use this take instead", None) {
+                desk.make_of_take(true);
+                return y;
+            }
+            let words = match his {
+                0 => format!(
+                    "It takes the place of the film under {name}. No key of yours is there."
+                ),
+                n => format!(
+                    "It takes the place of the film under {name}. {} kept at the same share of \
+                     the movement, and it is said how far from this film.",
+                    keys(n)
+                ),
+            };
+            let y = say(ui, low, Ink::Dim, &words) + 4.0 * s;
+            if ui.button(id!("pose.take.anew"), row(y), "Begin anew from this take") {
+                match his {
+                    0 => desk.make_of_take(false),
+                    _ => desk.posing.asks = Some(Asks::Film),
+                }
+            }
+            y + h + 8.0 * s
+        }
+        Ok(Makes::Anew(his)) => {
+            if lead(ui, "Put it in its place", None) {
+                match his {
+                    0 => desk.make_of_take(false),
+                    _ => desk.posing.asks = Some(Asks::Film),
+                }
+            }
+            let words = match his {
+                0 => format!(
+                    "{name} is your own already, but not from a film. This takes its place."
+                ),
+                n => format!(
+                    "{name} is your own already, but not from a film: what you set there ({n} \
+                     {}) corrects something else, and would be thrown away. It is asked first.",
+                    if n == 1 { "key" } else { "keys" }
+                ),
+            };
+            say(ui, low, Ink::Dim, &words) + 8.0 * s
         }
     }
-    let words = why.unwrap_or_else(|| {
-        "What is between the two marks, with keys to correct it by: stop it anywhere, drag a joint. \
-         The film goes on under them."
-            .into()
-    });
-    let y = y + h + 3.0 * s;
-    y + ui.words(Style::Small, Ink::Dim, under(y), &words) + 8.0 * s
+}
+
+/// Which line of the list the take is on and whose word that is, the way to give it to another, and
+/// the other takes of that line. Where the next thing goes.
+fn of_which_line<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: Rect, y: f32) -> f32 {
+    let (s, h) = (ui.scale, ui.button_height());
+    let Some(folder) = desk.acted().map(|a| a.folder()) else {
+        return y;
+    };
+    let film = film_of(&folder).to_string();
+    let line = desk.line_of_take();
+    let words = match (&line, desk.is_given(&film)) {
+        (Some(line), true) => format!("You gave it to {line}."),
+        (Some(line), false) => format!("Filmed for {line}, by its name."),
+        (None, _) => "It is given to no action yet.".into(),
+    };
+    let at = Rect::new(inner.x, y, inner.w, 0.0);
+    let mut y = y + ui.words(Style::Small, Ink::Bone, at, &words) + 3.0 * s;
+    let words = if line.is_some() {
+        "Give it to another ..."
+    } else {
+        "Give it to ..."
+    };
+    if ui.button(
+        id!("pose.take.give"),
+        Rect::new(inner.x, y, inner.w, h),
+        words,
+    ) {
+        desk.gives = Some(film.clone());
+    }
+    y += h + 8.0 * s;
+    let others = line.map_or(Vec::new(), |line| desk.films_of(&line).to_vec());
+    if others.len() < 2 {
+        return y;
+    }
+    let at = Rect::new(inner.x, y, inner.w, 0.0);
+    y += ui.words(
+        Style::Small,
+        Ink::Bone,
+        at,
+        "All takes of it, the newest first:",
+    ) + 3.0 * s;
+    for other in others.iter().take(6) {
+        let here = other.film == film;
+        let words = format!("{}, {}", other.when, other.has);
+        let words = ui.fit_text(inner.w - 10.0 * s, &words);
+        let at = Rect::new(inner.x, y, inner.w, h);
+        let off = here.then_some("It is the one on the bench");
+        if ui.button_or(Id::of("pose.take.other", &other.film), at, &words, off) {
+            desk.open_shelved(&other.folder);
+            return y;
+        }
+        y += h + 3.0 * s;
+    }
+    y + 6.0 * s
 }
 
 /// The time line in seconds, with the two marks, and what plays it.

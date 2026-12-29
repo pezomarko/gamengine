@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body, with grip points of its own; a movement by hand, in keys; what two reviewers found; every action by name, a weapon's own walk, jog, parry and fall)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body, with grip points of its own; a movement by hand, in keys; what two reviewers found; every action by name, a weapon's own walk, jog, parry and fall; a filmed take on its line and as the weapon's own)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1644,11 +1644,56 @@ say who plays which movement. `crates/gm-client/src/pose/`.
     never over it; a switch and O put them off.
   - *The left hand* follows the movement under the keys: it comes to the haft, slides on it and leaves
     it as the game has it. *Left hand on it* and each hand's place are one setting for all of it.
-  - *A filmed take* of the whole body has *Make it the Greataxe's own blow*: what is between its two
-    marks is the movement under the keys, one every quarter of a second. The gold marks are a guess
-    about the weapon's fastest moment.
   - *The file*: `[[key]]` has `t` and `ease`, the head `base` (`game:KEY`, `file:NAME.gmk` beside it, or
     `none` with `long`), `strike` and `rest`. A file of one key is written and read as before.
+- **A filmed take on its line** (2026-12-29; `pose/shelf.rs`). The owner: "take a few shots, import from
+  phone, let me check manually, re shoot, assigne all movements to skills".
+  - *By its own words*: a take's `weapon` and `skill` are a line of the list, and under `greataxe_greataxe`
+    stands *1 take, 28 Dec 21:04: whole body* (or *3 takes, last ...*, or *weapon only*). A press opens
+    the newest; an opened take has the others of its line at the right. The two folders of one film (the
+    weapon's path and, with `-body`, the whole body) are one take, and the body goes first.
+  - *Given*: a take whose words name no line stands under the weapons as *Filmed, not given to an action
+    yet*, with *Give it to ...*: the list then asks for the weapon and the line. An opened take has the
+    same button. What was given is `my-takes.toml` beside the tables (`[[take]]`: `film`, `weapon`,
+    `action`), written at once; no file of a take is written, renamed or moved. A file the bench cannot
+    read is left as it is, and said.
+  - *What cannot be*: a take of the weapon alone has no body: it opens on the game's body as before, and
+    says so and what helps (film it once more). What goes round (a stand, a guard, a stride) cannot be
+    a film, which has an end; a blow, a cast, a skill, a parry, a fall can. The reason stands under the
+    button.
+- **From the film** (2026-12-29; `pose/filming.rs`, `pose/extremes.rs`, `Clip::cut`). *Make it the
+  Greataxe's own* on an opened take of the whole body.
+  - *The film stays whole under the keys*: the clip's own frames from mark to mark, to the byte, with his
+    hands where they were on the weapon and from when to when both were on it. Without a key it is the
+    take exactly (a test, on every body). Cut down to eight plain keys it would miss the film by 33 to 47
+    cm: so the keys are corrections, and one changes nothing before the key before it nor after the key
+    after it.
+  - *Beside it* stands the film, in step, and by a switch over it the body as he was filmed (*Ghost*: green
+    behind the corrected one, only where the two differ; *Beside*) or what the game plays today (*Game*, or
+    G), at the same moment of the skill. *Hide* puts the film away.
+  - *Whose it is* is said at the right for the cursor's place: the film as it was; a key of his and how many
+    centimetres it is from the film, and at what; or the way to or from one. *This pose as the film has it*
+    empties a key.
+  - *Hollow diamonds where to look*: up to eight, where the pose is farthest from what lies between the
+    others (ten points of the body, and half of the way of the weapon's end). They change nothing.
+    *Propose keys* finds them anew at any time and leaves every key of his, and those beside it, up to
+    which it reaches; it is there over the game's movements too.
+  - *Orange arrows*: there a hand (or the hand with the weapon) turns by more than 30 degrees within one
+    sixtieth of a second of the movement. The pointer or the cursor on one says which and by how much.
+  - *Its time*: the gold marks begin where the weapon comes to half its greatest pace and where it falls
+    under it again. That is a guess, and it says so; *It cuts from here*, *To here* or a drag put them right.
+    Play stretches wind-up and cut to the skill's times, so a blow filmed slowly plays at the game's pace,
+    and the line says both (*wind-up filmed 1.93 s, played 0.31*). It warns of a pose that is played for
+    less than two frames. What comes after the cut the game plays at most twice as fast (`RECOVER_MOST`):
+    what is over before it is shown is said in seconds, and *Let it end where the game leaves it* cuts it
+    off.
+  - *Another take, or another cut*: *Use this take instead* leaves his keys, each at its share of the
+    wind-up, the cut and the rest, and says how far each is from the new film. Of the same film they stay at
+    their pictures, and the marks too. *Begin anew* and a take over keys that came of no film throw them
+    away: that is asked first, with how many. Every one is a step of Undo.
+  - *The file* has `film` (the take's folder) and `film_from` (the second of it that is the first here), and
+    `[hold]` `when` (pairs of seconds: the left hand is on it). The movement lies beside it as ever: a take
+    that is gone takes the film away and nothing else. An older bench refuses such a file and leaves it.
 - **What goes round closes** (2026-12-29). A guard, a carry and a stride are played on their own round:
   the breath's 2.5 s, a stride at the length of each body's legs, a guard's drift and breath together
   (10 s). (All were cut at 2 s: 5 degrees standing, 85 running.) Of a weapon's own the key at the start
@@ -1720,7 +1765,7 @@ say who plays which movement. `crates/gm-client/src/pose/`.
 | W, R | the next weapon of the hold; running or standing, on a guard, a blow, a cast |
 | Ctrl+F | find a weapon's action by its name |
 | F, S, Q, T, H | from the front, the side, three-quarter, the top; near the hand |
-| C, G | beside a film: the bodies seen as he was filmed; the game's own movement or his |
+| C, G | beside a film: the bodies seen as he was filmed; the game's own movement or his (on a movement from a film: the game's beside it) |
 | I, O | on a take of his whole body: it starts here, it ends here |
 | drag, wheel, middle button | turn the bodies, nearer, shift |
 | drag a point; with Shift, with Ctrl | on a pose by hand: bend or pull it; turn it round; slower |

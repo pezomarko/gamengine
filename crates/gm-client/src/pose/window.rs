@@ -41,6 +41,9 @@ const FRAMES: f32 = 120.0;
 /// The colours of the keys before and after the cursor, and the share of them that is drawn.
 const GHOSTS: [[f32; 3]; 2] = [[0.35, 0.65, 1.5], [1.5, 0.85, 0.3]];
 const DIM: f32 = 0.35;
+/// And of the body as he was filmed, behind the corrected one.
+const FILMED: [f32; 3] = [0.75, 1.5, 0.85];
+const FILMED_DIM: f32 = 0.6;
 
 struct Drawing {
     window: Arc<Window>,
@@ -550,7 +553,7 @@ impl Bench {
         }
         match code {
             KeyCode::KeyO if desk.poses() && !repeat => {
-                desk.posing.ghosts = !desk.posing.ghosts;
+                desk.posing.ghosts = Some(!desk.sees_keys_beside());
             }
             KeyCode::KeyM if desk.poses() && !repeat => desk.mirror_pose(),
             KeyCode::KeyI | KeyCode::KeyO => {
@@ -582,9 +585,10 @@ impl Bench {
             KeyCode::KeyQ => self.camera.take(View::Quarter),
             KeyCode::KeyT => self.camera.take(View::Top),
             KeyCode::KeyH => self.camera.take(View::Hand),
+            KeyCode::KeyG if desk.poses() => desk.sees_the_game(),
             KeyCode::KeyG => desk.compares(!desk.is_against()),
             KeyCode::KeyC if desk.film_size().is_some() => desk.turn_as_filmed(),
-            KeyCode::Escape => desk.said = (String::new(), false),
+            KeyCode::Escape => (desk.said, desk.gives) = (Default::default(), None),
             _ => {}
         }
     }
@@ -781,7 +785,8 @@ impl Drawing {
         let alone = self.desk.single();
         // (The body itself is before the keys beside it, wherever they are: they are seen round it.)
         let ghosts = self.desk.ghosts();
-        let nearer = match ghosts.iter().any(Option::is_some) {
+        let companion = self.desk.companion();
+        let nearer = match ghosts.iter().chain([&companion]).any(Option::is_some) {
             true => before,
             false => Mat4::IDENTITY,
         };
@@ -806,9 +811,21 @@ impl Drawing {
             }
         }
         // (The keys on either side of the cursor, dim: the one before blue, the one after amber.)
-        let (body, world) = (shown[1], camera.stands(drawn)[1]);
-        for (ghost, tint) in ghosts.into_iter().zip(GHOSTS) {
-            let Some(d) = ghost else { continue };
+        let (body, there) = (shown[1], camera.stands(drawn)[1]);
+        let mut all: Vec<_> = (ghosts.into_iter().zip(GHOSTS))
+            .filter_map(|(ghost, tint)| Some((ghost?, tint, there, DIM)))
+            .collect();
+        // (And who is seen with it: dim in its place, or whole at its left.)
+        if let Some(d) = companion {
+            all.push(match self.desk.stands_beside() {
+                true => {
+                    let at = camera.stands(&[d.clone(), drawn[1].clone(), drawn[2].clone()])[0];
+                    (d, [1.0; 3], at, 1.0)
+                }
+                false => (d, FILMED, there, FILMED_DIM),
+            });
+        }
+        for (d, tint, world, share) in all {
             let thing = |slot: usize, at: Mat4| (slot, Default::default(), Some(at));
             let things = [
                 right.map(|slot| thing(slot, d.right)),
@@ -820,11 +837,11 @@ impl Drawing {
                 world,
                 pose,
                 tint,
-                light: [1.0; 3],
+                light: if share < 1.0 { [1.0; 3] } else { [1.15; 3] },
                 attach,
                 hide: 0,
                 veil: Veil {
-                    drawn: DIM,
+                    drawn: share,
                     near: 0.0,
                 },
                 ground: Vec4::ZERO,

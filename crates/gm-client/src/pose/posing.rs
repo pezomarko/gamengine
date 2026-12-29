@@ -13,8 +13,10 @@ use gm_model::grip::Grip;
 use gm_model::keyed::Key;
 use gm_model::reach::{PULLS, Places};
 
-use super::bodies::{Acts, Body, CM, Doing, Drawn, Scene};
+use super::bodies::{Acts, Body, CM, Doing, Drawn, Scene, share_of};
 use super::desk::{Desk, Param, What};
+use super::extremes::Leap;
+use super::filming::With;
 use super::joints::{Joint, Led, Pulled, Tied};
 use super::panel::words_of;
 use super::plays::Kind;
@@ -125,10 +127,20 @@ pub struct Posing {
     size: (f32, f32),
     /// Seconds of the game into a movement that is played.
     pub(super) clock: f32,
-    /// The keys before and after the cursor are seen, dim.
-    pub ghosts: bool,
+    /// The keys before and after the cursor are seen, dim, or not, once he said so; else they are
+    /// where no film is under the keys (there the filmed body is seen, and they would hide it).
+    pub ghosts: Option<bool>,
     /// The pose that was copied, and how high its hips stood.
     pub(super) copied: Option<(Pose, f32)>,
+    /// The film of a movement stands beside it, and who is seen with the body; the body is to be
+    /// turned as he was filmed.
+    pub film: bool,
+    pub with: With,
+    pub(super) turns: bool,
+    /// Where a hand turns over within a frame, and of which row that was found; the one the pointer
+    /// is on.
+    pub(super) leaps: Option<(Posed, Vec<Leap>)>,
+    pub leap: Option<usize>,
     /// The key that this change made, where it is not there from before: its second.
     pub(super) made: Option<f32>,
 }
@@ -178,8 +190,13 @@ impl Default for Posing {
             seen: Mat4::IDENTITY,
             size: (1.0, 1.0),
             clock: 0.0,
-            ghosts: true,
+            ghosts: None,
             copied: None,
+            film: true,
+            with: With::default(),
+            turns: false,
+            leaps: None,
+            leap: None,
             made: None,
         }
     }
@@ -354,16 +371,17 @@ impl Desk {
     }
 
     /// A pose or a movement of a row, ready to be played.
-    fn acts_of(&self, posed: &Posed) -> Option<Acts> {
+    pub(super) fn acts_of(&self, posed: &Posed) -> Option<Acts> {
         let laid = posed.laid(&self.set)?;
         let marks = posed.marks.map(|[strike, rest]| (strike, rest));
         let clip = laid.track().bake(&posed.key(), marks);
-        let led = match posed.both {
+        let led = match posed.both && posed.when.is_empty() {
             true => self.led_by(posed),
             false => Vec::new(),
         };
         Some(Acts {
             both: match posed.both {
+                true if !posed.when.is_empty() => posed.when.clone(),
                 // (Always: what of it is off the weapon, the movement under it says.)
                 true => vec![(0.0, f32::MAX)],
                 false => Vec::new(),
@@ -446,7 +464,12 @@ impl Desk {
         posed: &Posed,
         t: f32,
     ) -> Tied<'a> {
-        Tied::new(body.rig(), grip, posed.both, posed.places).led(self.led(posed, t))
+        let on = match posed.when.is_empty() {
+            true => 1.0,
+            false => share_of(&posed.when, t),
+        };
+        let tied = Tied::new(body.rig(), grip, posed.both, posed.places);
+        tied.led(self.led(posed, t)).by(on)
     }
 
     fn tied<'a>(&self, body: &'a Body, grip: &'a Grip, posed: &Posed) -> Tied<'a> {
@@ -640,6 +663,8 @@ impl Desk {
             made_on: body.key.clone(),
             both: doing.second,
             places: Places::default(),
+            when: Vec::new(),
+            cut: None,
             long: 0.0,
             marks: None,
             keys: vec![Stop::default()],
@@ -748,7 +773,8 @@ impl Desk {
         self.keep();
         posed.both = both;
         // (A movement of the game's that has the hand on the weapon has it lie there its own way.)
-        if self.led_by(&posed).is_empty() {
+        // (And a film's from when to when.)
+        if posed.when.is_empty() && self.led_by(&posed).is_empty() {
             for t in posed.keys.iter().map(|k| k.t).collect::<Vec<_>>() {
                 posed = self.hand_at(posed, t, both);
             }
@@ -1168,8 +1194,11 @@ impl Desk {
             return;
         };
         let grip = self.grip_in_hand();
-        let rig = self.posed_body().rig();
-        let tied = Tied::new(rig, &grip, posed.both, grab.places).led(self.led(&posed, self.t));
+        let posed_there = Posed {
+            places: grab.places,
+            ..posed.clone()
+        };
+        let tied = self.tied_at(self.posed_body(), &grip, &posed_there, self.t);
         let to = match tied.slid_by(grab.joint) {
             true => grab.along(tied.haft(&grab.was)),
             false => grab.beside(),
