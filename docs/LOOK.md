@@ -2345,6 +2345,7 @@ skill writes rows:
 | `again` | `true`: born again every `born`, each round on other ways: a stream, for a beat that lasts (a wind-up, a cast, `stands`) |
 | `after`, `every` | (2026-12-28) seconds before the first is born; and with `again` the seconds from one round to the next where that is more than `born`: a burst and a wait |
 | `coil` | (2026-12-28) a `vine`'s two distances from its way: `[17, 9]` winds round a leg, `[0, 5]` waves |
+| `sway` | (2026-12-29) `[degrees, times a second]`: how far its way swings to and fro about its foot |
 | `toward` | (2026-12-28) `[from, to]` degrees left of the facing: the ways of all go there, wherever on the `base` each begins (rain on a slant, a volley) |
 | `out` | how far along its way it is (`13 -> reach out over 0.3`: at the reach's end 0.3 s after it was born) |
 | `fall` | how far it has sunk under its way (`0 -> 30 in`: it drops as it dies) |
@@ -2431,7 +2432,7 @@ arcs were fewer and thinner; the stones as ice until they were squat and dark.
 **Will of Steel: the emblem** (2026-12-28; the director: "just like icon of armor or shield semi
 translucent emerging from char, growing big and a flash or two"). `shape = "emblem"` is what
 stands for an ability shown large over the body that used it: `picture` (`shield`; `tiger`
-below), `r` half its height, `out` how far it stands from its anchor toward the eye, `height` how far
+and `boot` below), `r` half its height, `out` how far it stands from its anchor toward the eye, `height` how far
 it has risen, `flash` the seconds at which it goes near white (four at most, each up in 0.03 s and
 gone in 0.13), the first ink its field and the second its rim and boss. The effects have no
 texture, so a picture is a flat mesh (`fx/emblem.rs`, 252 vertices), drawn to the outline of the
@@ -2443,7 +2444,7 @@ one within `r` not at all: in the first person the own shield covers nothing.
 - An ability that lands on its caster alone has a `release` since then (`Effects::on_himself`):
   layers on the body, which go with it as it walks. The own body's is made on the predicted tick;
   another's by the one tick of its cast, so a frame that samples none of that tick shows none.
-  Quickening names no recipe and shows its status on the bar, as before.
+  (Quickening has its own since 2026-12-29, below.)
 
 **Three blows** (2026-12-28; the director: the slam "with the earth pulse like, just not ground,
 more neutral blow, and make the epicenter around the point where weapon hits the ground"; Arrow
@@ -2486,6 +2487,34 @@ spikes"). Nothing of them lies on the floor.
 - *What holds a body* (`status/root`; the mechanism is told below): five vines round the legs, grown
   in 0.3 s, held for as long as the zone says the body is rooted, withered in 0.3 s. Whoever rooted
   it: Thorn Ring's second shows them too, and a root ended early ends them.
+
+**Quickening, Briar Patch and Healing Spring** (2026-12-29; the director: "quickening we can do
+just those shoes with wings icon, similar will of steel, Briar patch and healing spring also need
+improvements, similar to the entangle"). Nothing of them lies on the floor.
+- *Quickening* (`haste`, 1 s): `picture = "boot"`, the emblem's third, after the icon `ab_haste`: a
+  pale gold boot with a white wing and three streaks behind its heel, out of the chest as the
+  shield, at its times and flashes; pale streaks and motes rise round the feet.
+- *Briar Patch* (`briar`): 46 thorny canes over the row's disc in 0.3 s, knee height, browner and
+  darker than Entangle's vines, few leaves, and short thorns between them; they sway as long as the
+  patch lies. At each pulse thorns flick up and leaves hop; a foe it hurts has a green-brown burst
+  at the legs; in 0.4 s after it all has sunk. 5,514 vertices in its fullest frame, more than a
+  breath's 3,600: it is a thicket that stands and not a moment (chosen, not measured on a slow
+  machine).
+- *Healing Spring* (`sanctuary`): water that wells up in the middle to the knee, round drops and
+  no shards (which read as ice), a thin mist over the disc, motes over it and along its edge; at
+  each pulse a ripple of drops runs out to the edge; gone in 0.4 s.
+- **An area that lies a while** has beats of its own: `stands` as before, whose particles may live
+  as long as it does (`life = 30`, the most there is, means that; `sway = [degrees, times a second]`
+  swings them about their foot), a `pulse` at each of the row's pulses after the first (the first is
+  its `release`), counted from when it was first seen, and an `ends`, for whose `lasts` what stood is
+  drawn on, thinner and, what grows out of the ground, sinking. The times are the row's
+  and the zone's; the recipe writes none twice. An area keeps the recipe it was first seen with:
+  another's is known by what its caster last acted, so one who comes later may see another's.
+- **`status/regen`**: a few green motes up the body as long as it mends, whatever mends it;
+  **`status/cleanse`** (its beat `caught`): a white glint on a body of the caster's side that lost a
+  bane at a pulse of an area that cleanses (Purify's too). A bane that ran out by itself at that
+  very moment shows it as well: the wire does not say why it went.
+- **`each = "briar"`**: a vine's stalk with seven thorns and three leaves (87 vertices).
 
 **Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
 same way shield does for will of steel"; "some red color on caster, like caster is raging, fire

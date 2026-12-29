@@ -456,6 +456,8 @@ it does not know goes on to the next: one stream, one notice.
   57 (PROTOCOL.md 63).
   2026-12-28: an area of the pack may lie ahead of the body (VOCABULARY.md 4), and the three moved
   once more: `PLAYER_VERSION` 24, `HUB_VERSION` 41, `PROTOCOL_VERSION` 58 (PROTOCOL.md 64).
+  2026-12-29: an area of the pack says whom it hurts (VOCABULARY.md 5.3): `PLAYER_VERSION` 25,
+  `HUB_VERSION` 42, `PROTOCOL_VERSION` 60 (PROTOCOL.md 66).
 - `CharacterSummary.last_zone` is the zone the saved position belongs to (3.2).
 - `Enter` with an empty zone name tries, in order: the zone the character was last in; its
   home (3.12, since 2026-12-27); the hub's `--start-zone ID`; the zone called `town`; every other

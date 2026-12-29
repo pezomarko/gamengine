@@ -622,7 +622,11 @@ Done:
   are friendly fire like every packet (VOCABULARY.md 8). The director asked for a patch that
   "regens allies and bleeds enemies"; Bleed is physical and would ignore the Grass of the
   matrix, so the patch ticks grass damage instead, and the only side a status may check is
-  the one the Taunt already checks (section 8);
+  the one the Taunt already checks (section 8). 2026-12-29, his word again ("fix briar patch
+  self inflicting damage and ally damage"): the patch's damage is for foes alone
+  (`hurts = "foes"`, VOCABULARY.md 5.3); its caster and the caster's side in it take none and
+  are fed as before. No other row changed, and no number; what is measured below is from
+  before;
 - the Keeper stocks the hammer where it stocked the crossbow (no preset's since section
   15); the bot's counter-pick: against Water the shaman now (Grass 2x in, Water 0.5x back)
   over the frostweaver, and a frostweaver re-specs to it; against Grass the shade.
