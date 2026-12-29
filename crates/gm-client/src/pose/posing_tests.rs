@@ -572,3 +572,60 @@ fn the_file_has_where_the_hands_are() {
     let now = lies(&again);
     assert!(moved(&lay.0, &now.0) < 1e-3 && moved(&lay.1, &now.1) < 1e-3);
 }
+
+/// How far the bodies are turned, degrees, and the weapon's end moved, centimetres, between two
+/// moments of what is played.
+fn between(desk: &mut Desk, from: f32, to: f32) -> (f32, f32) {
+    let mut at = |t: f32| {
+        desk.t = t;
+        desk.drawn(false)
+    };
+    let (a, b) = (at(from), at(to));
+    let end = |d: &super::bodies::Drawn| d.right.transform_point3(Vec3::X * 20.0);
+    let each = a.iter().zip(&b).map(|(a, b)| {
+        let turned = (0..21).map(|i| a.pose.rot[i].angle_between(b.pose.rot[i]));
+        let turned = turned.fold(0.0, f32::max).to_degrees();
+        (turned, end(a).distance(end(b)) * CM)
+    });
+    each.fold((0.0, 0.0), |all, one| (all.0.max(one.0), all.1.max(one.1)))
+}
+
+/// Played round and round it breathes on. (It was played for 2 seconds of a clip that goes round in
+/// 2.5: 8 degrees and 7 cm in one frame.) The clip's own last frame is 0.4 degrees beside its first:
+/// less than its longest step from frame to frame, 0.7.
+#[test]
+fn a_held_pose_goes_round_without_a_jump() {
+    for weapon in ["staff", "greataxe", "sword"] {
+        for what in [What::Guard, What::Carry] {
+            let mut desk = guard_on(&place("round"), weapon);
+            desk.set_what(what);
+            desk.make_pose();
+            assert!(desk.poses());
+            let round = desk.set.clip("idle").expect("the clip").seconds();
+            assert_eq!(desk.long(), (round, round));
+            // (A hair before the end: at the end itself the clip is at its first frame already.)
+            let (turned, moved) = between(&mut desk, round - 1e-4, 0.0);
+            assert!(
+                turned < 0.7 && moved < 0.5,
+                "{weapon} {what:?}: {turned}, {moved} cm"
+            );
+            // As it is played, frame by frame, over the seam twice.
+            let dt = 1.0 / 60.0;
+            desk.stand_at(0.0);
+            desk.play();
+            for _ in 0..(round * 2.2 / dt) as usize {
+                let was = desk.t;
+                desk.tick(dt);
+                let now = desk.t;
+                let gone = (now - was).rem_euclid(round);
+                assert!((gone - dt).abs() < 1e-3, "{was} to {now}");
+                let (turned, moved) = between(&mut desk, was, now);
+                desk.t = now;
+                assert!(
+                    turned < 0.8 && moved < 0.8,
+                    "{weapon} {what:?} at {was}: {turned}, {moved} cm"
+                );
+            }
+        }
+    }
+}

@@ -945,12 +945,15 @@ impl Desk {
     /// Seconds of the whole time line, and where the game stops.
     pub fn long(&self) -> (f32, f32) {
         let held = self.held();
-        self.strikes().map_or((held, held), |m| (m.end, m.stop))
+        let strikes = self.strikes().filter(|_| !self.poses());
+        strikes.map_or((held, held), |m| (m.end, m.stop))
     }
 
-    /// How long what is no blow is played before it begins again.
+    /// How long what is no blow is played before it begins again: a pose of a weapon's own for as
+    /// long as its clip goes round, so that it goes on without a jump.
     fn held(&self) -> f32 {
-        self.acts_out_for().unwrap_or(HELD)
+        let own = || self.round();
+        self.acts_out_for().or_else(own).unwrap_or(HELD)
     }
 
     /// What is played and the recorded movement whose marks are its moments: none of a
@@ -1133,7 +1136,17 @@ impl Desk {
         let (_, stop) = self.long();
         let on = self.t + self.after + dt * self.speed;
         (self.t, self.after) = (on.min(stop), (on - stop).max(0.0));
-        let rest = if self.strikes().is_some() { AFTER } else { 0.0 };
+        if self.poses() && self.looped {
+            // (What is over the round is of the next one: no frame is dropped at the seam.)
+            self.t = if stop > 0.0 { on.rem_euclid(stop) } else { 0.0 };
+            self.after = 0.0;
+            return;
+        }
+        let rest = if self.strikes().is_some() && !self.poses() {
+            AFTER
+        } else {
+            0.0
+        };
         if self.after <= rest {
             return;
         }

@@ -1578,6 +1578,9 @@ say who plays which movement. `crates/gm-client/src/pose/`.
     touched. A file that was changed meanwhile goes beside it (`.other-1`), one that is taken away
     is put aside (`.taken-away-1`), one this bench cannot read is named and left. `play.sh pose`
     leaves the folder alone, `--fresh` puts it aside, `pose-back` brings it.
+  - *Played, it goes round with its clip* (2.5 s for `idle`) and the line under the picture says so,
+    and that it has no keyframes. (Until 2026-12-29 it was cut at 2 s: 8 degrees and up to 7 cm in one
+    frame. Everybody's carry and guard are still cut there.)
   - *The game does not play it.* The bench says so in the place of the build's word. On the run
     everybody's is shown. Not here yet: more than one moment, the walk and the run, toes and
     fingers, a mirror, a pose for every body of its own.

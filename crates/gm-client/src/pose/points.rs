@@ -290,12 +290,16 @@ impl Panel {
         };
         let what = desk.action().unwrap_or("guard");
         let what = if what == "guard" { "guards" } else { "stands" };
-        say(
-            ui,
-            Ink::Bone,
-            "One held pose, so there is no time line. Play shows it breathing; stop to take hold \
-             of a point again.",
+        let round = desk.round().map_or(String::new(), |secs| {
+            let secs = format!("{secs:.1}");
+            let secs = secs.strip_suffix(".0").unwrap_or(&secs);
+            format!(" and goes round every {secs} seconds")
+        });
+        let words = format!(
+            "One held pose that breathes{round}: it has no keyframes and no time line. Play shows it; \
+             stop to take hold of a point again."
         );
+        say(ui, Ink::Bone, &words);
         let others = desk.told_of_others();
         if !others.is_empty() {
             say(ui, Ink::Gold, &others);

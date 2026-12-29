@@ -222,6 +222,12 @@ impl Desk {
         of.get(&self.pose_key()?)
     }
 
+    /// How long the pose on the screen takes to go round, seconds: its clip's own round.
+    pub fn round(&self) -> Option<f32> {
+        let secs = self.acts(false)?.clip.seconds();
+        (secs > super::desk::FRAME).then_some(secs)
+    }
+
     /// `the Staff's own guard`.
     pub fn name_of_posed(&self, key: &str) -> String {
         let rows = &self.table;
