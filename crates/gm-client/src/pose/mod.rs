@@ -18,13 +18,18 @@ mod copy;
 mod desk;
 mod film;
 mod filmed;
-mod hands;
+mod joints;
 mod keys;
 mod moves;
 mod own;
 mod pair;
 mod panel;
 mod plays;
+mod points;
+mod posed;
+mod posing;
+#[cfg(test)]
+mod posing_tests;
 mod skills;
 #[cfg(test)]
 mod skills_tests;

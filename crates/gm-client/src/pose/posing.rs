@@ -1,0 +1,811 @@
+//! A weapon's own guard (its own standing) on the bench, set on the whole body by its joints
+//! (LOOK.md 6.9, "A guard by hand"): made from what is seen, dragged, put back, taken away again,
+//! with the bench's own undo and save. The game does not read it yet, and the bench says so.
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
+use glam::{Mat4, Vec3};
+use gm_core::sim::anim;
+use gm_model::clips::ClipSet;
+use gm_model::grip::Grip;
+use gm_model::keyed::{Key, bake};
+use gm_model::{Pose, clips::Clip};
+
+use super::bodies::{Acts, Body, Doing, Drawn, Scene};
+use super::desk::{Desk, Param, What};
+use super::joints::{Joint, Pulled, Tied};
+use super::panel::words_of;
+use super::plays::Kind;
+use super::posed::{Posed, key_of};
+use super::table::Rows;
+use super::view::Camera;
+use super::whose::{capital, listed};
+use crate::ui::Rect;
+
+/// The clip such a pose stands on: the standing body, which breathes.
+const BASE: &str = "idle";
+/// So near a point the pointer takes it, dots.
+pub const NEAR: f32 = 9.0;
+/// A turn by the pointer (Shift), degrees a pixel; and how much slower Ctrl goes.
+const ROUND: f32 = 0.35;
+const SLOW: f32 = 0.25;
+
+/// A point of the body that is seen, and where in the window, pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Point {
+    pub joint: Joint,
+    pub at: (f32, f32),
+}
+
+/// A point in the hand: everything is solved from where it was taken.
+struct Grab {
+    joint: Joint,
+    /// The rows and the pose as they were, and the steps that could be done again.
+    rows: Rows,
+    redo: Vec<Rows>,
+    was: Pose,
+    along: Option<f32>,
+    from: Vec3,
+    /// How the body's space comes into the window, and the window's size.
+    seen: Mat4,
+    size: (f32, f32),
+    /// How far the pointer went, pixels, and how far round, radians.
+    by: (f32, f32),
+    round: f32,
+    moved: bool,
+}
+
+/// What the bench keeps of all that beside the rows.
+pub struct Posing {
+    /// The poses baked, of the rows as they are and as the files have them.
+    now: BTreeMap<String, Acts>,
+    saved: BTreeMap<String, Acts>,
+    /// What each began as: where a joint is put back to.
+    began: BTreeMap<String, Posed>,
+    pub joint: Option<Joint>,
+    grab: Option<Grab>,
+    /// What the last change ran into, and at which point.
+    ran_into: Option<(Joint, String)>,
+    /// On which bodies the left hand is short of the weapon, in words, and for which row.
+    short: RefCell<Option<(Posed, String)>>,
+    /// Asked whether it is to be taken away.
+    pub asks: bool,
+    /// One body, large; else all three.
+    pub large: bool,
+    /// Which of the three has the points.
+    on: usize,
+    pub points: Vec<Point>,
+    seen: Mat4,
+    size: (f32, f32),
+}
+
+impl Posing {
+    /// What the last change ran into is said no longer: that change is not what is seen.
+    pub(super) fn lets_go(&mut self) {
+        self.ran_into = None;
+    }
+
+    /// Another thing is looked at: nothing of this one is in the hand.
+    pub fn leaves(&mut self) {
+        (self.joint, self.grab, self.ran_into, self.asks) = (None, None, None, false);
+        self.points.clear();
+    }
+}
+
+impl Default for Posing {
+    fn default() -> Posing {
+        Posing {
+            now: BTreeMap::new(),
+            saved: BTreeMap::new(),
+            began: BTreeMap::new(),
+            joint: None,
+            grab: None,
+            ran_into: None,
+            short: RefCell::default(),
+            asks: false,
+            large: true,
+            on: 1,
+            points: Vec::new(),
+            seen: Mat4::IDENTITY,
+            size: (1.0, 1.0),
+        }
+    }
+}
+
+fn base_of<'a>(set: &'a ClipSet, posed: &Posed) -> Option<&'a Clip> {
+    set.clip(&posed.base)
+}
+
+fn acts_of(set: &ClipSet, posed: &Posed) -> Option<Acts> {
+    let clip = bake(base_of(set, posed)?, Some(&posed.as_key()));
+    let palm = set.grip_of(&posed.weapon).map_or(0.0, |g| g.palm);
+    Some(Acts {
+        both: match posed.both {
+            // (Always: the clip goes round and round.)
+            true => vec![(0.0, f32::MAX)],
+            false => Vec::new(),
+        },
+        clip,
+        along: posed.left.map(|l| l - palm),
+    })
+}
+
+/// Which it is.
+impl Desk {
+    /// What the weapon on the screen can have a pose of its own for, where that is looked at: its
+    /// guard, and how it is held standing. (On the run the legs run: not yet.)
+    pub fn action(&self) -> Option<&'static str> {
+        match self.what {
+            _ if self.running || self.alone() => None,
+            What::Guard => Some("guard"),
+            What::Carry => Some("stand"),
+            What::Blow(_) => {
+                let plain = self.plain(Kind::Guard);
+                self.strikes()
+                    .filter(|m| m.player == plain)
+                    .map(|_| "guard")
+            }
+            What::Fist => None,
+        }
+    }
+
+    pub(super) fn pose_key(&self) -> Option<String> {
+        self.action().map(|a| key_of(&self.weapon, a))
+    }
+
+    /// The weapon's own pose, where it is on the screen.
+    pub fn posed(&self) -> Option<&Posed> {
+        self.table.rows.poses.get(&self.pose_key()?)
+    }
+
+    pub fn poses(&self) -> bool {
+        self.posed().is_some()
+    }
+
+    /// The weapon has a guard of its own, whatever is on the screen.
+    pub(super) fn has_guard(&self) -> bool {
+        let poses = &self.table.rows.poses;
+        poses.contains_key(&key_of(&self.weapon, "guard"))
+    }
+
+    /// One body alone is on the bench, in the middle.
+    pub fn single(&self) -> bool {
+        self.alone() || self.poses() && self.posing.large
+    }
+
+    pub(super) fn acts(&self, saved: bool) -> Option<&Acts> {
+        let of = match saved {
+            true => &self.posing.saved,
+            false => &self.posing.now,
+        };
+        of.get(&self.pose_key()?)
+    }
+
+    /// `the Staff's own guard`.
+    pub fn name_of_posed(&self, key: &str) -> String {
+        let rows = &self.table;
+        let posed = rows.rows.poses.get(key).or(rows.saved.poses.get(key));
+        posed.map_or_else(
+            || words_of(key),
+            |p| {
+                let does = if p.action == "stand" {
+                    "standing pose"
+                } else {
+                    &p.action
+                };
+                format!("the {}'s own {does}", words_of(&p.weapon))
+            },
+        )
+    }
+
+    /// Whose it is, and that the game does not have it yet.
+    pub fn words_of_posed(&self) -> String {
+        let Some(posed) = self.posed() else {
+            return String::new();
+        };
+        let mut others = self.weapons();
+        others.retain(|w| *w != self.weapon);
+        let others = match others.is_empty() {
+            true => "Every other weapon keeps".into(),
+            false => format!("{} and every other weapon keep", capital(&listed(&others))),
+        };
+        let what = if posed.action == "guard" {
+            "guard"
+        } else {
+            "way to stand"
+        };
+        format!(
+            "Of the {} alone. {others} everybody's {what}. The game does not play it yet: it is seen \
+             on this bench.",
+            words_of(&self.weapon)
+        )
+    }
+
+    /// Every pose baked anew, after the rows or the grips changed.
+    pub(super) fn lay_poses(&mut self) {
+        let lay = |rows: &Rows| {
+            let all = rows.poses.iter();
+            all.filter_map(|(k, p)| Some((k.clone(), acts_of(&self.set, p)?)))
+                .collect()
+        };
+        let (now, saved) = (lay(&self.table.rows), lay(&self.table.saved));
+        (self.posing.now, self.posing.saved) = (now, saved);
+        for (key, posed) in &self.table.rows.poses {
+            let began = self.posing.began.entry(key.clone());
+            began.or_insert_with(|| posed.clone());
+        }
+    }
+
+    /// The poses alone are others than they were.
+    pub(super) fn posed_anew(&mut self) {
+        self.said = Default::default();
+        self.posing.lets_go();
+        self.lay_poses();
+        self.marks.stale();
+    }
+
+    /// Its own pose is not what is seen: the bodies run, and it is one of standing.
+    pub fn runs_without(&self) -> Option<String> {
+        let action = match self.what {
+            What::Guard => "guard",
+            What::Carry => "stand",
+            _ => return None,
+        };
+        let key = key_of(&self.weapon, action);
+        let has = self.running && !self.alone() && self.table.rows.poses.contains_key(&key);
+        has.then(|| {
+            format!(
+                "{} is one of standing. On the run you see everybody's, and these numbers are \
+                 everybody's.",
+                capital(&self.name_of_posed(&key))
+            )
+        })
+    }
+
+    /// The body that is set, of the three.
+    fn posed_body(&self) -> &Body {
+        self.shown()[self.posing.on]
+    }
+}
+
+/// The pose of one body, and the row it is written into.
+impl Desk {
+    fn grip_in_hand(&self) -> Grip {
+        let grip = self.set.grip_of(&self.arms.right);
+        grip.copied().unwrap_or_default()
+    }
+
+    fn tied<'a>(&self, body: &'a Body, grip: &'a Grip, posed: &Posed) -> Tied<'a> {
+        Tied {
+            rig: body.rig(),
+            grip,
+            both: posed.both,
+            along: posed.left.map(|l| l - grip.palm),
+        }
+    }
+
+    /// A pose of a row on a body, where its clip begins, with the hands on the weapon as they are
+    /// drawn.
+    fn pose_of(&self, posed: &Posed, body: &Body) -> Option<Pose> {
+        let hips = body.hips();
+        let mut pose = posed
+            .as_key()
+            .over(&base_of(&self.set, posed)?.sample(0.0, hips), hips);
+        let grip = self.grip_in_hand();
+        let tied = self.tied(body, &grip, posed);
+        if tied.both {
+            use gm_model::reach::{PULLS, both_on};
+            both_on(&mut pose, &tied.rig, &grip, tied.along, 1.0, PULLS);
+        }
+        Some(pose)
+    }
+
+    /// The row with a pose of the body `body` in it.
+    fn written(
+        &self,
+        posed: &Posed,
+        body: &Body,
+        pose: &Pose,
+        along: Option<f32>,
+    ) -> Option<Posed> {
+        let hips = body.hips();
+        let base = base_of(&self.set, posed)?.sample(0.0, hips);
+        let mut out = posed.clone();
+        out.put(&Key::between(&base, pose, hips));
+        out.made_on.clone_from(&body.key);
+        let palm = self.grip_in_hand().palm;
+        // (To a hundredth of a unit, as it is written.)
+        out.left = along.map(|a| ((a + palm) * 100.0).round() / 100.0);
+        Some(out)
+    }
+
+    /// The row of what is on the screen set to `posed`, and seen.
+    fn put_posed(&mut self, posed: Posed) {
+        let key = posed.key();
+        if let Some(acts) = acts_of(&self.set, &posed) {
+            self.posing.now.insert(key.clone(), acts);
+        }
+        self.table.rows.poses.insert(key, posed);
+        self.said = Default::default();
+        self.marks.stale();
+    }
+
+    /// What came of a change to the pose on the screen, put into its row.
+    fn take_pulled(&mut self, joint: Joint, pulled: &Pulled) {
+        let Some(posed) = self.posed().cloned() else {
+            return;
+        };
+        let body = self.posed_body();
+        if let Some(posed) = self.written(&posed, body, &pulled.pose, pulled.along) {
+            self.put_posed(posed);
+        }
+        self.posing.ran_into = pulled.told.clone().map(|t| (joint, t));
+    }
+
+    /// The pose on the screen changed by `by`: one step of the undo, unless it goes on.
+    fn change_pose(&mut self, joint: Joint, by: impl FnOnce(&Tied<'_>, &Pose) -> Pulled) {
+        let Some(posed) = self.posed() else { return };
+        let body = self.posed_body();
+        let Some(was) = self.pose_of(posed, body) else {
+            return;
+        };
+        let grip = self.grip_in_hand();
+        let pulled = by(&self.tied(body, &grip, posed), &was);
+        self.take_pulled(joint, &pulled);
+    }
+}
+
+/// What is done with the whole of it.
+impl Desk {
+    /// The weapon has a pose of its own from here on: the one that is seen.
+    pub fn make_pose(&mut self) {
+        let (Some(action), Some(key)) = (self.action(), self.pose_key()) else {
+            return;
+        };
+        if self.poses() || self.set.clip(BASE).is_none() {
+            return;
+        }
+        self.playing = false;
+        self.posing.on = 1;
+        let body = self.shown()[1];
+        let scene = self.scene(false);
+        let doing = match scene.doing {
+            // (A guard that plays a movement: where it is held.)
+            Doing::Strikes(m) => scene.pose(body, m.stop, 0.0),
+            _ => scene.pose(body, 0.0, 0.0),
+        };
+        let mut posed = Posed {
+            weapon: self.weapon.clone(),
+            action: action.into(),
+            base: BASE.into(),
+            made_on: body.key.clone(),
+            both: doing.second,
+            left: None,
+            offset: [0.0; 3],
+            turns: BTreeMap::new(),
+        };
+        if let Some(now) = self.written(&posed, body, &doing.pose, None) {
+            posed = now;
+        }
+        self.keep();
+        self.posing.began.insert(key, posed.clone());
+        self.put_posed(posed);
+        self.posing.joint = Some(Joint::Chest);
+        (self.posing.ran_into, self.posing.asks) = (None, false);
+        if action == "guard" {
+            self.set_what(What::Guard);
+        }
+        let name = self.name_of_posed(&self.pose_key().unwrap_or_default());
+        self.say(
+            format!(
+                "This is {name} now, begun as what you saw. Drag its points; Save keeps it. \
+                 Everybody's is as it was"
+            ),
+            false,
+        );
+    }
+
+    /// The trunk and the legs of the standing body under the weapon as it is held.
+    pub fn begin_standing(&mut self) {
+        let Some(posed) = self.posed().cloned() else {
+            return;
+        };
+        let body = self.posed_body();
+        // (As this weapon is held standing, where it has a pose of its own for that.)
+        let own = key_of(&self.weapon, "stand");
+        let own = self
+            .posing
+            .now
+            .get(&own)
+            .filter(|_| posed.action != "stand");
+        let scene = Scene {
+            doing: own.map_or(Doing::Holds(anim::IDLE), Doing::Acts),
+            running: false,
+            ..self.scene(false)
+        };
+        let stands = scene.pose(body, 0.0, 0.0).pose;
+        self.keep();
+        self.change_pose(Joint::Hand(true), |tied, was| {
+            tied.standing_as(was, &stands)
+        });
+        if let Some(now) = self.posed().cloned() {
+            self.posing.began.insert(posed.key(), now);
+        }
+        self.say(
+            "The body stands upright, and the weapon is before it as it was. Go on from here, or \
+             press Undo",
+            false,
+        );
+    }
+
+    /// The weapon's own pose taken away: it has everybody's again.
+    pub fn drop_pose(&mut self) {
+        let Some(key) = self.pose_key().filter(|_| self.poses()) else {
+            return;
+        };
+        let name = self.name_of_posed(&key);
+        self.keep();
+        self.table.rows.poses.remove(&key);
+        self.posing.now.remove(&key);
+        self.posing.began.remove(&key);
+        (self.posing.joint, self.posing.ran_into, self.posing.asks) = (None, None, false);
+        let what = self.what;
+        self.set_what(what);
+        self.say(
+            format!(
+                "{} is taken away: everybody's is back. Undo brings it again; Save makes it last",
+                capital(&name)
+            ),
+            false,
+        );
+    }
+
+    /// The second hand put on the weapon, or let go of it.
+    pub fn hold_both(&mut self, both: bool) {
+        let Some(mut posed) = self.posed().cloned().filter(|p| p.both != both) else {
+            return;
+        };
+        if both && !self.holds_two() {
+            return;
+        }
+        self.keep();
+        let body = self.posed_body();
+        if both && let Some(mut pose) = self.pose_of(&posed, body) {
+            // (Which way it lies on the haft: as the game would have it, once; then it is his.)
+            use gm_model::grip::{Gives, second_hand};
+            let grip = self.grip_in_hand();
+            second_hand(
+                &mut pose,
+                &body.rig(),
+                &grip,
+                false,
+                1.0,
+                0.0,
+                Gives::Weapon,
+            );
+            posed = self.written(&posed, body, &pose, None).unwrap_or(posed);
+        } else if let Some(pose) = self.pose_of(&posed, body) {
+            posed = self.written(&posed, body, &pose, None).unwrap_or(posed);
+        }
+        posed.both = both;
+        self.posing.ran_into = None;
+        self.put_posed(posed);
+    }
+
+    /// The poses that changed into their files; what is said of it, and whether it is bad news.
+    pub(super) fn save_poses(&mut self) -> Option<(String, bool)> {
+        let (now, was) = (&self.table.rows.poses, &self.table.saved.poses);
+        let mut keys: Vec<&String> = now.keys().chain(was.keys()).collect();
+        keys.retain(|k| now.get(*k) != was.get(*k));
+        keys.sort();
+        keys.dedup();
+        let said = keys.into_iter().map(|k| {
+            let (name, path) = (self.name_of_posed(k), self.table.pose_path(k));
+            match now.contains_key(k) {
+                true => format!("{name} in {}", path.display()),
+                false => format!("{name} is no more, and its file is put aside"),
+            }
+        });
+        let said: Vec<String> = said.collect();
+        if said.is_empty() {
+            return None;
+        }
+        Some(match self.table.save_poses() {
+            Ok(_) => (
+                format!(
+                    "Saved {}. The game does not play it yet",
+                    said.join(", and ")
+                ),
+                false,
+            ),
+            Err(e) => {
+                log::error!("not saved: {e}");
+                (format!("Not saved: {e}"), true)
+            }
+        })
+    }
+
+    /// Whether the weapon has a place for the left hand, and the left hand is free for it.
+    pub fn holds_two(&self) -> bool {
+        let grip = self.set.grip_of(&self.arms.right);
+        self.arms.off.is_none() && grip.is_some_and(|g| g.second.is_some() && !g.left)
+    }
+
+    /// The picked joint as the pose began.
+    pub fn reset_joint(&mut self) {
+        let (Some(joint), Some(key)) = (self.posing.joint, self.pose_key()) else {
+            return;
+        };
+        let Some(began) = self.posing.began.get(&key).cloned() else {
+            return;
+        };
+        let Some(other) = self.pose_of(&began, self.posed_body()) else {
+            return;
+        };
+        let along = began.left.map(|l| l - self.grip_in_hand().palm);
+        self.keep();
+        self.change_pose(joint, |tied, was| tied.as_in(was, &other, along, joint));
+        self.say(
+            format!("The {} is as it was when this pose began", joint.named().1),
+            false,
+        );
+    }
+
+    /// The numbers the picked joint has.
+    pub(super) fn joint_params(&self) -> &'static [Param] {
+        let joint = self.posing.joint;
+        match joint.is_some_and(|j| self.angles_of(j).is_some()) {
+            true => &Param::JOINT,
+            false => &[],
+        }
+    }
+
+    fn angles_of(&self, joint: Joint) -> Option<[f32; 3]> {
+        let (posed, body) = (self.posed()?, self.posed_body());
+        let grip = self.grip_in_hand();
+        let pose = self.pose_of(posed, body)?;
+        self.tied(body, &grip, posed).angles(&pose, joint)
+    }
+
+    pub(super) fn get_of_joint(&self, param: Param) -> Option<f32> {
+        let of = Param::JOINT.iter().position(|p| *p == param)?;
+        Some(self.angles_of(self.posing.joint?)?[of])
+    }
+
+    pub(super) fn set_of_joint(&mut self, param: Param, value: f32) {
+        let of = Param::JOINT.iter().position(|p| *p == param);
+        let (Some(joint), Some(of)) = (self.posing.joint, of) else {
+            return;
+        };
+        let Some(mut to) = self.angles_of(joint) else {
+            return;
+        };
+        to[of] = value;
+        self.remember(param);
+        self.change_pose(joint, |tied, was| tied.turned(was, joint, to));
+    }
+
+    /// What is to be said at the points: what the last change ran into first.
+    pub fn told_of_points(&self) -> Vec<(Joint, String)> {
+        let mut out: Vec<(Joint, String)> = self.posing.ran_into.iter().cloned().collect();
+        let Some(posed) = self.posed() else {
+            return Vec::new();
+        };
+        let (body, grip) = (self.posed_body(), self.grip_in_hand());
+        if let Some(pose) = self.pose_of(posed, body) {
+            for (joint, words) in self.tied(body, &grip, posed).told(&pose) {
+                if out.iter().all(|(j, _)| *j != joint) {
+                    out.push((joint, words));
+                }
+            }
+        }
+        out
+    }
+
+    /// On which of all the bodies the left hand does not reach the weapon in this pose; empty where
+    /// it does on every one.
+    pub fn told_of_others(&self) -> String {
+        let Some(posed) = self.posed().filter(|_| !self.grabs()) else {
+            return String::new();
+        };
+        let mut known = self.posing.short.borrow_mut();
+        if let Some((_, words)) = known.as_ref().filter(|(of, _)| of == posed) {
+            return words.clone();
+        }
+        let grip = self.grip_in_hand();
+        let short = self.bodies.iter().filter_map(|body| {
+            let pose = self.pose_of(posed, body)?;
+            let told = self.tied(body, &grip, posed).told(&pose);
+            let short = told.iter().any(|(j, _)| *j == Joint::Hand(true));
+            short.then(|| body.key.clone())
+        });
+        let short: Vec<String> = short.collect();
+        let words = match short.len() {
+            0 => String::new(),
+            n => format!(
+                "The left hand does not reach the weapon on {} of the {} bodies: {}. Nearer to the \
+                 chest it does.",
+                n,
+                self.bodies.len(),
+                listed(&short)
+            ),
+        };
+        *known = Some((posed.clone(), words.clone()));
+        words
+    }
+
+    /// How far the weapon is in each body that is shown, in words; none where it is clear of them.
+    pub fn told_of_flesh(&self) -> Option<String> {
+        let at = self.marks.cm.first()?;
+        let mut said: Vec<String> = Vec::new();
+        for (body, cm) in self.shown().iter().zip(at) {
+            let words = format!("{cm:.0} cm too near the {}", words_of(&body.key));
+            if *cm >= super::bodies::GRAZE && !said.contains(&words) {
+                said.push(words);
+            }
+        }
+        (!said.is_empty()).then(|| {
+            format!(
+                "The weapon is {}: it goes into the body or its clothes there.",
+                said.join(", ")
+            )
+        })
+    }
+}
+
+/// The points in the window, and the hand on them.
+impl Desk {
+    /// Where the points are seen, on the body nearest to the pointer.
+    pub fn look_for_points(
+        &mut self,
+        camera: &Camera,
+        free: Rect,
+        cursor: (f32, f32),
+        size: (f32, f32),
+    ) {
+        if self.posing.grab.is_none() {
+            self.posing.points.clear();
+        }
+        let Some(posed) = self.posed().filter(|_| !self.playing) else {
+            return;
+        };
+        let grip = self.grip_in_hand();
+        let drawn = self.drawn(false);
+        let stands = camera.stands(&drawn);
+        let to_window = |m: &Mat4, p: Vec3| {
+            let p = m.project_point3(p);
+            ((p.x + 1.0) * 0.5 * size.0, (1.0 - p.y) * 0.5 * size.1)
+        };
+        let seen = stands.map(|world| camera.sees(size, free) * world);
+        let mut on = if self.single() { 1 } else { self.posing.on };
+        if !self.single() && self.posing.grab.is_none() && free.contains(cursor) {
+            let far = |i: &usize| (to_window(&seen[*i], Vec3::Z * 30.0).0 - cursor.0).abs();
+            on = (0..3)
+                .min_by(|a, b| far(a).total_cmp(&far(b)))
+                .unwrap_or(on);
+        }
+        let body = self.shown()[on];
+        let tied = self.tied(body, &grip, posed);
+        let points = Joint::ALL.into_iter().filter(|j| tied.has(*j));
+        let points = points.map(|joint| Point {
+            joint,
+            at: to_window(&seen[on], tied.place(&drawn[on].pose, joint)),
+        });
+        let points = points.filter(|p| free.contains(p.at)).collect();
+        (self.posing.points, self.posing.on) = (points, on);
+        (self.posing.seen, self.posing.size) = (seen[on], size);
+    }
+
+    /// The point the pointer would take.
+    pub fn point_at(&self, at: (f32, f32), near: f32) -> Option<Joint> {
+        let far = |p: &Point| (p.at.0 - at.0).hypot(p.at.1 - at.1);
+        let all = self.posing.points.iter().filter(|p| far(p) <= near);
+        all.min_by(|a, b| far(a).total_cmp(&far(b)))
+            .map(|p| p.joint)
+    }
+
+    /// A point taken; whether there was one.
+    pub fn grab(&mut self, at: (f32, f32), near: f32) -> bool {
+        let Some(joint) = self.point_at(at, near) else {
+            return false;
+        };
+        let (Some(posed), body) = (self.posed(), self.posed_body()) else {
+            return false;
+        };
+        let Some(was) = self.pose_of(posed, body) else {
+            return false;
+        };
+        let grip = self.grip_in_hand();
+        let tied = self.tied(body, &grip, posed);
+        let grab = Grab {
+            joint,
+            from: tied.place(&was, joint),
+            along: tied.along,
+            was,
+            rows: self.table.rows.clone(),
+            redo: Vec::new(),
+            seen: self.posing.seen,
+            size: self.posing.size,
+            by: (0.0, 0.0),
+            round: 0.0,
+            moved: false,
+        };
+        self.posing.grab = Some(grab);
+        if self.posing.joint.replace(joint) != Some(joint) {
+            self.posing.ran_into = None;
+        }
+        self.posing.asks = false;
+        true
+    }
+
+    pub fn grabs(&self) -> bool {
+        self.posing.grab.is_some()
+    }
+
+    /// The pointer moved by so many pixels with a point in the hand.
+    pub fn pull(&mut self, by: (f32, f32), round: bool, slow: bool) {
+        let Some(mut grab) = self.posing.grab.take() else {
+            return;
+        };
+        let pace = if slow { SLOW } else { 1.0 };
+        match round {
+            true => grab.round += (by.0 * ROUND * pace).to_radians(),
+            false => grab.by = (grab.by.0 + by.0 * pace, grab.by.1 + by.1 * pace),
+        }
+        // (A hand is never quite still: a press alone is no change.)
+        if !grab.moved && grab.by.0.hypot(grab.by.1) < 2.0 && grab.round == 0.0 {
+            self.posing.grab = Some(grab);
+            return;
+        }
+        if !std::mem::replace(&mut grab.moved, true) {
+            grab.redo = self.keep();
+        }
+        // (In the plane through the point that faces the camera.)
+        let at = grab.seen.project_point3(grab.from);
+        let to = at
+            + Vec3::new(
+                grab.by.0 * 2.0 / grab.size.0,
+                -grab.by.1 * 2.0 / grab.size.1,
+                0.0,
+            );
+        let to = grab.seen.inverse().project_point3(to);
+        let Some(posed) = self.posed() else { return };
+        let grip = self.grip_in_hand();
+        let tied = Tied {
+            along: grab.along,
+            ..self.tied(self.posed_body(), &grip, posed)
+        };
+        let pulled = tied.pull(&grab.was, grab.joint, to, grab.round);
+        self.take_pulled(grab.joint, &pulled);
+        self.posing.grab = Some(grab);
+    }
+
+    /// The point let go.
+    pub fn drop_point(&mut self) {
+        self.posing.grab = None;
+    }
+
+    /// The point put back to where it was taken; whether one was in the hand.
+    pub fn put_point_back(&mut self) -> bool {
+        let Some(grab) = self.posing.grab.take() else {
+            return false;
+        };
+        if grab.moved {
+            self.table.rows = grab.rows;
+            self.not_kept(grab.redo);
+            self.posed_anew();
+            self.say("Put back", false);
+        }
+        true
+    }
+
+    /// The bodies, a pose of the weapon's own standing still where its clip begins unless played.
+    pub(super) fn posed_drawn(&self, saved: bool) -> Option<[Drawn; 3]> {
+        if !self.single() || self.alone() {
+            return None;
+        }
+        let drawn = self.scene(saved).pose(self.shown()[1], self.t, 0.0);
+        Some([drawn.clone(), drawn.clone(), drawn])
+    }
+}

@@ -16,8 +16,10 @@ use super::acted::Acted;
 use super::angles;
 use super::bodies::{Arms, Body, CM, Doing, Marks, Scene};
 use super::filmed::Showing;
+use super::joints::Joint;
 use super::moves::{Ability, Asked, Hands, Move};
 use super::plays::{Kind, Player, Who, nobody};
+use super::posing::Posing;
 use super::skills::{self, Shared, TICK};
 use super::table::{Rows, Saved, Table, tidy};
 use super::take::Takes;
@@ -64,6 +66,10 @@ pub enum Param {
     Share,
     Damage,
     Cooldown,
+    /// How the picked joint of a weapon's own pose is turned.
+    JointBend,
+    JointTurn,
+    JointLean,
 }
 
 /// How a number is shown: its key (a widget's id), its words, its unit, its slider's ends
@@ -108,6 +114,7 @@ impl Param {
         Param::Edge,
         Param::Turn,
     ];
+    pub(super) const JOINT: [Param; 3] = [Param::JointBend, Param::JointTurn, Param::JointLean];
     const KEY: [Param; 10] = [
         Param::When,
         Param::Forward,
@@ -170,6 +177,9 @@ impl Param {
             Param::Share => of("share", "Towards the film", "%", (0.0, 100.0), 5.0),
             Param::Damage => of("damage", "Damage", "", (1.0, 60.0), 1.0),
             Param::Cooldown => of("cooldown", "Cooldown", " s", (TICK, 4.0), TICK),
+            Param::JointBend => of("joint_bend", "Bent forward", DEG, (-90.0, 90.0), 1.0),
+            Param::JointTurn => of("joint_turn", "Turned to its left", DEG, (-90.0, 90.0), 1.0),
+            Param::JointLean => of("joint_lean", "Leaned to its right", DEG, (-90.0, 90.0), 1.0),
         }
     }
 }
@@ -189,6 +199,11 @@ impl Param {
     /// Of the skill whose blow is looked at.
     pub fn is_the_skill_s(self) -> bool {
         self == Param::Damage || self == Param::Share || self.is_seconds()
+    }
+
+    /// Of a joint of the body.
+    pub fn is_a_joint_s(self) -> bool {
+        Param::JOINT.contains(&self)
     }
 
     /// Seconds, in the server's steps.
@@ -353,6 +368,8 @@ pub struct Desk {
     /// The take of his whole body that is played in the place of all that, and on which body.
     pub(super) acted: Option<Acted>,
     pub(super) actor: Option<usize>,
+    /// The weapons' own poses on the screen, and the hand on their points.
+    pub posing: Posing,
 }
 
 /// The rows of a table laid over the bundle's: the props' outlines are the bundle's own. What
@@ -491,9 +508,11 @@ impl Desk {
             showing: None,
             acted: None,
             actor: None,
+            posing: Posing::default(),
             table,
         };
         desk.takes.look(desk.table.path(), 0.0);
+        desk.lay_poses();
         let holds = desk.holds();
         let begin = holds.iter().find(|h| *h == "hafted").or(holds.first());
         let begin = begin.ok_or("the table has no hold with a weapon of this content")?;
@@ -569,6 +588,7 @@ impl Desk {
     }
 
     pub fn take_weapon(&mut self, weapon: &str) {
+        self.posing.leaves();
         self.weapon = weapon.to_string();
         // (Another weapon's numbers: a step of their own.)
         self.last = None;
@@ -600,7 +620,6 @@ impl Desk {
                     .or_else(|| self.moves.iter().position(same));
                 What::Blow(first.unwrap_or(0))
             }
-            (What::Guard, _) if self.hold_row().is_none_or(|h| h.guard.is_none()) => What::Carry,
             (what, _) => what,
         };
         self.set_what(what);
@@ -651,6 +670,8 @@ impl Desk {
     pub fn set_what(&mut self, what: What) {
         let what = match what {
             What::Blow(i) if i >= self.moves.len() => What::Carry,
+            // (One of the weapon's own is before every other.)
+            What::Guard if self.has_guard() => What::Guard,
             // (A guard that plays a movement: the numbers of the hold's own are not played.)
             What::Guard => {
                 let led = |m: &Move| m.player == self.plain(Kind::Guard) && m.path.is_some();
@@ -661,6 +682,9 @@ impl Desk {
             }
             what => what,
         };
+        if self.what != what {
+            self.posing.leaves();
+        }
         self.what = what;
         (self.playing, self.after, self.t, self.key) = (false, 0.0, 0.0, 0);
         // (Some holds are carried by the body's own pose where it stands: a wand, a book.
@@ -743,6 +767,9 @@ impl Desk {
                     None => &Param::ONE,
                 }
             }
+            _ if self.poses() => self.joint_params(),
+            // (What has no guard of its hold is guarded with by the game's rule.)
+            What::Guard if self.stance_row(true).is_none() => &[],
             What::Carry | What::Guard => &Param::STANCE,
             What::Blow(_) if self.sets_speed() => self.speed_params(),
             // (A recorded movement has no numbers here.)
@@ -753,10 +780,12 @@ impl Desk {
 
     /// What the bodies are drawn from; `saved`: as the file has it.
     pub fn scene(&self, saved: bool) -> Scene<'_> {
+        let own = self.acts(saved);
         Scene {
             set: if saved { &self.saved } else { &self.set },
             arms: &self.arms,
             doing: match (self.what, self.strikes()) {
+                _ if own.is_some() => own.map_or(Doing::Holds(anim::GUARD), Doing::Acts),
                 (_, Some(m)) => Doing::Strikes(m),
                 (What::Guard, _) => Doing::Holds(anim::GUARD),
                 _ => Doing::Holds(anim::IDLE),
@@ -768,7 +797,9 @@ impl Desk {
     /// The three bodies; the one that plays a take of the whole body is all of them.
     pub fn shown(&self) -> [&Body; 3] {
         let alone = self.actor.filter(|_| self.alone());
+        let one = self.single().then_some(self.three[1]);
         alone
+            .or(one)
             .map_or(self.three, |i| [i; 3])
             .map(|i| &self.bodies[i])
     }
@@ -798,6 +829,9 @@ impl Desk {
         let against = self.is_against();
         if let Some(drawn) = self.acted().and_then(|a| self.acting(against, a.t)) {
             return [drawn.clone(), drawn.clone(), drawn];
+        }
+        if let Some(drawn) = self.posed_drawn(saved) {
+            return drawn;
         }
         let game = self.game_scene().filter(|_| !saved && self.is_against());
         let scene = game.unwrap_or_else(|| self.scene(saved));
@@ -895,7 +929,8 @@ impl Desk {
     pub(super) fn stand_at(&mut self, t: f32) {
         let (end, _) = self.long();
         (self.playing, self.after) = (false, 0.0);
-        self.t = t.clamp(0.0, end);
+        // (A held pose is set where its clip begins.)
+        self.t = if self.poses() { 0.0 } else { t.clamp(0.0, end) };
         // A cursor on one of the path's moments shows that one's numbers.
         if !self.keys().is_empty() {
             let moment = self.moment();
@@ -944,6 +979,9 @@ impl Desk {
             return self.play_acted();
         }
         self.playing = !self.playing;
+        if self.poses() && !self.playing {
+            return self.stand_at(0.0);
+        }
         if self.playing {
             let (_, stop) = self.long();
             self.from = self.t;
@@ -1079,6 +1117,9 @@ impl Desk {
         if param.is_the_skill_s() {
             return self.get_of_skill(param);
         }
+        if param.is_a_joint_s() {
+            return self.get_of_joint(param);
+        }
         if param.is_the_fist_s() {
             let (hold, row) = (self.hold_row()?, self.prop_row()?);
             let butt = self.ends_of_it().0;
@@ -1104,6 +1145,9 @@ impl Desk {
         self.param = param;
         if param.is_the_skill_s() {
             return self.set_of_skill(param, value);
+        }
+        if param.is_a_joint_s() {
+            return self.set_of_joint(param, value);
         }
         self.remember(param);
         if param.is_the_fist_s() {
@@ -1237,7 +1281,9 @@ impl Desk {
             let butt = self.ends_of_it().0;
             return within((-64.0 - butt) * CM, (64.0 - butt) * CM);
         }
-        let Some(n) = self.nums() else { return whole };
+        let Some(n) = self.nums().filter(|_| !param.is_a_joint_s()) else {
+            return whole;
+        };
         let blow = self.strikes().is_some();
         let axis = match param {
             Param::Forward => 0,
@@ -1300,23 +1346,39 @@ impl Desk {
 
     /// The rows before a change kept for the undo; not again within a run of small steps.
     pub(super) fn remember(&mut self, param: Param) {
+        let of = self.param_of();
         let run = (self.last).is_some_and(|(p, what, key, at)| {
-            let same = (p, what, key) == (param, self.what, self.key);
+            let same = (p, what, key) == (param, self.what, of);
             same && (self.pulled || self.now - at < RUN)
         });
         if !run {
             self.keep();
         }
-        self.last = Some((param, self.what, self.key, self.now));
+        self.last = Some((param, self.what, of, self.now));
     }
 
-    pub(super) fn keep(&mut self) {
-        self.redo.clear();
+    /// Of which row's moment, or of which joint, the numbers are.
+    fn param_of(&self) -> usize {
+        let joint = self.posing.joint.filter(|_| self.poses());
+        let joint = joint.and_then(|j| Joint::ALL.iter().position(|a| *a == j));
+        joint.unwrap_or(self.key)
+    }
+
+    /// The last step of the undo taken off again, as if it had not been.
+    pub(super) fn not_kept(&mut self, redo: Vec<Rows>) {
+        self.undo.pop();
+        self.redo = redo;
+    }
+
+    /// The rows as they are kept for the undo; what could be done again until now.
+    pub(super) fn keep(&mut self) -> Vec<Rows> {
+        let redo = std::mem::take(&mut self.redo);
         if self.undo.len() >= UNDOS {
             self.undo.remove(0);
         }
         self.undo.push(self.table.rows.clone());
         self.last = None;
+        redo
     }
 
     /// The hand let go of a slider: what comes next is a step of its own.
@@ -1349,6 +1411,7 @@ impl Desk {
     pub(super) fn changed(&mut self) {
         self.said = Default::default();
         self.saves = None;
+        self.posing.lets_go();
         // (What is changed is his: it is seen.)
         self.put_against(false);
         self.lay_now();
@@ -1368,6 +1431,7 @@ impl Desk {
             &self.abilities,
         );
         self.build.stale();
+        self.lay_poses();
         if retimed {
             self.list();
         }
@@ -1392,6 +1456,11 @@ impl Desk {
         };
         let was = std::mem::replace(&mut self.table.rows, rows);
         let row = self.differs(&was);
+        let tables = Rows {
+            poses: was.poses.clone(),
+            ..self.table.rows.clone()
+        };
+        let same = tables == was;
         if forward {
             self.undo.push(was);
         } else {
@@ -1400,7 +1469,11 @@ impl Desk {
         self.last = None;
         // (By the list as it still is: laying the rows may make it anew.)
         let player = self.player();
-        self.changed();
+        // (A pose alone came back: the tables are as they were, and the build is not asked again.)
+        match same {
+            true => self.posed_anew(),
+            false => self.changed(),
+        }
         self.list();
         // (What is on the screen stays there, unless what came back is another row's.)
         if let What::Blow(_) = self.what {
@@ -1584,8 +1657,11 @@ impl Desk {
 
     /// The rows into the files, whatever the build says of them; and then what it says.
     pub fn save(&mut self) {
+        let poses = self.save_poses();
+        // (What a pose that could not be written says is said last: the tables are saved anyway.)
         let rows = self.changes();
         let saved = self.table.save();
+        self.lay_poses();
         // (Some of it may be in a file though not all of it is.)
         lay(
             &mut self.saved,
@@ -1602,7 +1678,10 @@ impl Desk {
             false => format!("{path} and {}", skills.to_string_lossy()),
         };
         let (words, bad) = match saved {
-            Ok((_, Saved::Nothing)) => return self.say("Nothing to save", false),
+            Ok((_, Saved::Nothing)) => {
+                let (words, bad) = poses.unwrap_or(("Nothing to save".into(), false));
+                return self.say(words, bad);
+            }
             Err(e) => {
                 log::error!("not saved: {e}");
                 return self.say(format!("Not saved: {e}"), true);
@@ -1619,6 +1698,10 @@ impl Desk {
                 );
                 (words, true)
             }
+        };
+        let (words, bad) = match poses {
+            Some((said, wrong)) => (format!("{said}. {words}"), bad || wrong),
+            None => (words, bad),
         };
         log::info!("{words}");
         self.saves = Some((words.clone(), bad, words.clone()));

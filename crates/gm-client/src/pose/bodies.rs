@@ -11,6 +11,7 @@ use gm_model::blow::{self, PHASES};
 use gm_model::clips::{Clip, ClipSet, NONE, hold};
 use gm_model::grip::{self, Grip, Hull, Rig};
 use gm_model::hand::{HAFT, HandShape, Hands, Solved, shaped_with};
+use gm_model::reach::{PULLS, both_on};
 use gm_model::rig::bone;
 use gm_model::{BONES, Pose, skin_matrices};
 
@@ -111,16 +112,19 @@ pub enum Doing<'a> {
     /// Carrying it, or holding it to guard.
     Holds(u8),
     Strikes(&'a Move),
-    /// His whole body's movement, as it was filmed.
+    /// A movement of the whole body: his, as it was filmed, or a pose that was set by hand.
     Acts(&'a Acts),
 }
 
-/// A filmed movement of the whole body ([`super::acted`]).
+/// A movement of the whole body: a filmed one ([`super::acted`]), or a held pose set by hand
+/// ([`super::posing`]).
 #[derive(Clone, Debug)]
 pub struct Acts {
     pub clip: Clip,
     /// From when to when the left hand is on the weapon too, seconds.
     pub both: Vec<(f32, f32)>,
+    /// Where along the weapon it is, units from the right palm; none: where the grip has it.
+    pub along: Option<f32>,
 }
 
 /// Everything a picture is made of but the body and the moment.
@@ -252,7 +256,7 @@ impl Scene<'_> {
         let on = on * on * (3.0 - 2.0 * on);
         let grip = self.grips().0.filter(|g| on > 0.0 && g.second.is_some());
         if let Some(grip) = grip {
-            super::hands::both_on(&mut pose, body, grip, on);
+            both_on(&mut pose, &body.rig(), grip, acts.along, on, PULLS);
         }
         self.drawn(body, pose, grip.is_some() && on > 0.5)
     }

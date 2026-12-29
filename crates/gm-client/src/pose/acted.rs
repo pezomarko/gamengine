@@ -112,6 +112,7 @@ impl Desk {
         let acts = Acts {
             clip: take.clip.clone(),
             both: take.both.clone(),
+            along: None,
         };
         (set, acts)
     }

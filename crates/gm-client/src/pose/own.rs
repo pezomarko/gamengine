@@ -34,6 +34,8 @@ pub enum Row {
     Plays(Player),
     /// A skill's numbers.
     Skill(String),
+    /// A weapon's own pose, by its file's name.
+    Posed(String),
 }
 
 /// A line of a list to pick from: what is picked, its words, what stands beside them.
@@ -141,6 +143,7 @@ impl Desk {
             Row::Own(key, _) => format!("the {}'s own carry", words_of(key).to_lowercase()),
             Row::Movement(key) => format!("the movement {}", self.name_of(key)),
             Row::Plays(p) => format!("who plays, {}", self.words_of_player(p)),
+            Row::Posed(key) => self.name_of_posed(key),
             Row::Skill(key) => format!("the speed and damage of {}", self.name_of_skill(key)),
         }
     }
@@ -153,6 +156,9 @@ impl Desk {
             }
             if let Some(key) = row.strip_prefix("skill ") {
                 return format!("speed and damage of {}", self.name_of_skill(key));
+            }
+            if let Some(key) = row.strip_prefix("own ") {
+                return self.name_of_posed(key);
             }
             let Some(key) = row.strip_prefix("who plays: ") else {
                 return row.replace('_', " ");
@@ -270,6 +276,10 @@ impl Desk {
     /// The first row in which the rows now differ from `was`.
     pub(super) fn differs(&self, was: &Rows) -> Option<Row> {
         let now = &self.table.rows;
+        let mut all = now.poses.keys().chain(was.poses.keys());
+        if let Some(key) = all.find(|k| now.poses.get(*k) != was.poses.get(*k)) {
+            return Some(Row::Posed(key.clone()));
+        }
         for (key, row) in &now.holds {
             let Some(old) = was.holds.get(key).filter(|old| *old != row) else {
                 continue;
@@ -336,6 +346,25 @@ impl Desk {
                     _ => What::Fist,
                 });
             }
+            Row::Posed(key) => {
+                let Some((weapon, action)) = key.rsplit_once('_') else {
+                    return;
+                };
+                if self.weapon != weapon
+                    && let Some(hold) = hold_of(self, weapon)
+                {
+                    self.take_hold(&hold);
+                    self.take_weapon(weapon);
+                }
+                self.running = false;
+                let what = match action {
+                    "guard" => What::Guard,
+                    _ => What::Carry,
+                };
+                if self.what != what {
+                    self.set_what(what);
+                }
+            }
             Row::Movement(key) => {
                 if self.strikes().is_some_and(|m| m.name == *key) {
                     return;
@@ -385,7 +414,7 @@ impl Desk {
 
     /// What a player plays put on the screen, whether the weapon has it or not.
     pub fn look_at(&mut self, player: Player) {
-        if player == self.plain(Kind::Guard) && self.guards() {
+        if player == self.plain(Kind::Guard) && (self.guards() || self.has_guard()) {
             return self.set_what(What::Guard);
         }
         if self.place_of(&player).is_none() {

@@ -16,6 +16,7 @@ use winit::keyboard::KeyCode;
 use super::angles::{angles_of, edge_of, kept, roll_of, to_of};
 use super::bodies::{Body, GRAZE};
 use super::desk::{Begun, Desk, FRAME, Param, What};
+use super::joints::Joint;
 use super::keys::{For, Keys, Press};
 use super::plays::{Kind, Player, Who};
 use super::table::{Saved, Table};
@@ -1946,7 +1947,7 @@ fn any_walk_over_the_bench_saves_what_it_shows() {
         let mut desk = desk_on(&path);
         let first = desk.table.rows.clone();
         for step in 0..40 {
-            let done = roll(17);
+            let done = roll(19);
             match done {
                 0 => desk.next_hold(1 + roll(5) as i32),
                 1 => desk.next_weapon(1),
@@ -1987,6 +1988,16 @@ fn any_walk_over_the_bench_saves_what_it_shows() {
                     }
                 }
                 15 => desk.undo(roll(3) == 0),
+                16 => desk.make_pose(),
+                17 if desk.poses() => {
+                    desk.posing.joint = Some(Joint::ALL[roll(Joint::ALL.len())]);
+                    match roll(4) {
+                        0 => desk.begin_standing(),
+                        1 => desk.drop_pose(),
+                        2 => desk.reset_joint(),
+                        _ => desk.nudge(Param::JointBend, roll(21) as f32 - 10.0),
+                    }
+                }
                 _ => {
                     desk.save();
                     assert!(desk.said.0.starts_with("Saved") || desk.said.0.starts_with("Nothing"));

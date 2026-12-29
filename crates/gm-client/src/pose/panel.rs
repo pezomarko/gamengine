@@ -8,6 +8,7 @@ use super::bodies::{GRAZE, PLACES};
 use super::chooser::{Asks, Chooser};
 use super::desk::{Desk, Param, What};
 use super::plays::Kind;
+use super::points;
 use super::speed;
 use super::stage;
 use super::strip;
@@ -238,6 +239,10 @@ impl Panel {
                 stage::strip(ui, desk, under);
                 None
             }
+            false if desk.poses() => {
+                points::strip(ui, desk, under);
+                None
+            }
             false => strip::frame(ui, desk, under),
         };
         if let Some(list) = strip::opened(asks.or(films), desk) {
@@ -256,16 +261,22 @@ impl Panel {
         if desk.alone() {
             stage::told(ui, desk, right);
             stage::bottom(ui, input, desk, low, &mut self.held);
+        } else if desk.poses() {
+            self.posed_side(ui, input, desk, right);
+            self.posed_bottom(ui, desk, low);
         } else {
             self.numbers(ui, input, desk, right);
             self.bottom(ui, input, desk, low);
         }
         // (Under an open list there is nothing to press.)
         if self.list.is_none() {
-            views(ui, camera, free);
+            views(ui, camera, desk, free);
             names(ui, desk, bodies_of(free, s, desk.film_size()));
             if let Some(column) = column_of(free, s, desk.film_size()) {
                 film(ui, desk, column);
+            }
+            if desk.poses() && !saved {
+                points::draw(ui, input, desk, bodies_of(free, s, desk.film_size()));
             }
         }
         if let Some(turn) = desk.turns_as_filmed() {
@@ -354,9 +365,7 @@ impl Panel {
             ),
             (What::Carry, "carry".into(), "Carry".into()),
         ];
-        if desk.guards() {
-            whats.push((What::Guard, "guard".into(), "Guard".into()));
-        }
+        whats.push((What::Guard, "guard".into(), "Guard".into()));
         let place = match desk.what {
             What::Blow(i) => i,
             _ => 0,
@@ -418,6 +427,11 @@ impl Panel {
             if keyed(ui, id!("pose.remove"), b, "Take out", "Del", true) {
                 desk.remove();
             }
+        }
+        // The whole body by hand, before what the numbers can.
+        points::make(ui, desk, &mut inner);
+        if desk.poses() {
+            return;
         }
         // A carry and a guard: whose they are, over their numbers and always in sight. One
         // of a hold is every weapon's of it; a weapon can have its own.
@@ -546,6 +560,9 @@ impl Panel {
                 What::Carry => {
                     "Where it is while nothing is done with it, standing and on the move."
                 }
+                What::Guard if desk.params().is_empty() => {
+                    "Everybody guards with it by a rule of the game's: there are no numbers here."
+                }
                 What::Guard => "Where it is held to guard and to parry.",
                 What::Blow(_) => "Every weapon that plays it takes this way.",
             };
@@ -563,7 +580,15 @@ impl Panel {
         self.numbers.lit = Some(desk.param);
     }
 
-    fn number<C: Canvas>(
+    /// Nothing of the side is scrolled: a press anywhere on it is on what is seen.
+    pub(super) fn sees_all_of(&mut self, r: Rect) {
+        self.numbers = Scrolled {
+            sight: Some(r),
+            ..Scrolled::default()
+        };
+    }
+
+    pub(super) fn number<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
         input: &UiInput,
@@ -891,7 +916,7 @@ pub fn fitting<C: Canvas>(ui: &Ui<'_, C>, words: &str, room: f32) -> String {
     out
 }
 
-fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
+pub fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
     let s = ui.scale;
     let mut row = Row::new(r, 6.0 * s);
     playing(ui, desk, &mut row);
@@ -1182,7 +1207,7 @@ fn film<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, column: Rect) {
 }
 
 /// The camera's own buttons, down the left edge.
-fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, free: Rect) {
+fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, desk: &mut Desk, free: Rect) {
     let s = ui.scale;
     let h = ui.button_height();
     let mut y = free.y + 8.0 * s;
@@ -1196,7 +1221,11 @@ fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, free: Rect) {
     }
     let words = "Turn: drag. Nearer: wheel. Move: middle button.";
     let at = Rect::new(free.x + 10.0 * s, y + 2.0 * s, 104.0 * s, 0.0);
-    ui.words(Style::Small, Ink::Dim, at, words);
+    let used = ui.words(Style::Small, Ink::Dim, at, words);
+    if desk.poses() {
+        y += used + 10.0 * s;
+        points::how_many(ui, desk, Rect::new(free.x + 8.0 * s, y, 104.0 * s, h));
+    }
 }
 
 /// The bodies' names in a row at the foot of the picture, each with another before and after
@@ -1207,7 +1236,7 @@ fn names<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, row: Rect) {
     let low = row.y + row.h + NAMES * s - h - 6.0 * s;
     for place in 0..3 {
         // (One that is alone stands in the middle, and is every one of the three.)
-        if desk.alone() && place != 1 {
+        if desk.single() && place != 1 {
             continue;
         }
         let w = 124.0 * s;

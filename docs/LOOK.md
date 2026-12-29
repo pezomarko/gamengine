@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1530,6 +1530,36 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   and *Take out* stand over a moment's numbers, always in sight. Numbers that are higher than
   their place are scrolled: by the wheel over them, by the bar at their right, and by the key
   that lights another one; a press where one of them lies out of sight is not its own.
+- **A guard by hand** (2026-12-29; `pose/posing.rs`, `pose/joints.rs`, `pose/points.rs`). The
+  sliders of a guard place the weapon; the back came from a clip that eight weapons share, and
+  nothing here set it. *Make the Staff's own guard* begins one from what is seen (on *Carry*,
+  standing: *own way to stand*): one body, large, with sixteen points. A pale one bends the body
+  where it is, a blue one is pulled and its limb follows; Shift turns it round, Ctrl goes slower,
+  Esc before it is let go puts it back. One drag is one step of Undo. The picked joint has three
+  numbers besides, which arrow keys and fields set as any other.
+  - *What follows what* is a fixed order and no general solver. Everything is solved from the pose
+    at the press. The feet stay where they stand (hips that ask too much of straight legs sink), the
+    head goes on looking where it looks, the weapon goes along with the shoulders and keeps its
+    direction, the left hand stays on it. The right hand and the weapon's end lead the weapon; it
+    stops at the last place both arms reach. The left hand slides along it, or is let go of it.
+    A limb is `gm_model::reach`: an elbow stays on its side.
+  - *It says what stops it, at the point*: a back that bends no farther, both arms at their end, a
+    foot off the floor and by how much, a left hand short of the weapon; and under the picture on
+    which of all the bodies that hand does not reach.
+  - *Whose it is*: that weapon's alone; the others of the hold keep everybody's. The sliders of
+    everybody's guard are gone while it stands, with a sentence why. *Begin from standing* puts the
+    standing trunk and legs under the weapon as it is held, *Reset* gives a joint what it had when
+    the pose began (or was opened), *As everybody's* takes the pose away, after asking.
+  - *The file* is `my-moves/staff_guard.toml` beside his tables, one a pose (`pose/posed.rs`): the
+    weapon, what it does, a clip of the game under it (`game:idle`: he goes on breathing), and how
+    each bone is turned away from that clip, a turn vector in degrees. Without a key it is the clip
+    exactly (`gm_model::keyed`). Save writes it by itself, no table is touched. A file that was
+    changed meanwhile goes beside it (`.other-1`), one that is taken away is put aside
+    (`.taken-away-1`), one this bench cannot read is named and left. `play.sh pose` leaves the
+    folder alone, `--fresh` puts it aside, `pose-back` brings it.
+  - *The game does not play it.* The bench says so in the place of the build's word. On the run
+    everybody's is shown. Not here yet: more than one moment, the walk and the run, toes and
+    fingers, a mirror, a pose for every body of its own.
 - **Undo turns the bench to the row it changes and names it.** A number put back to what the
   file has, as near as its field shows it, is the file's row again.
 - **Save writes the changed rows into the two tables and nothing else**: over the numbers' own
@@ -1576,15 +1606,16 @@ say who plays which movement. `crates/gm-client/src/pose/`.
 | C, G | beside a film: the bodies seen as he was filmed; the game's own movement or his |
 | I, O | on a take of his whole body: it starts here, it ends here |
 | drag, wheel, middle button | turn the bodies, nearer, shift |
+| drag a point; with Shift, with Ctrl | on a pose by hand: bend or pull it; turn it round; slower |
+| Esc, the right button | with a point in the hand: put it back |
 
 The bodies turn each where it stands, and the camera stays before the row: from the side
 three bodies in a row would hide one another. Rejected: a camera round the row (that is why);
 sliders over the vectors' own numbers (three that must be turned together to turn one thing);
 the bench behind a flag of the players' client (312,000 bytes of it, and 76,000 left under the
 gate, 2026-12-28); a copy of the solver that skips the animator (the bench would then show what the game does
-not). Not here yet: the feet, a free hand and the head set by hand; a hold's `view` (6.4: how it is held up into the first person), which the
-bench reads and keeps but does not set; handles on the weapon itself, drawn in the picture; the press on the
-bodies that turns them is where they will be asked first.
+not). Not here yet: a hold's `view` (6.4: how it is held up into the first person), which the
+bench reads and keeps but does not set.
 
 Release builds, 2026-12-28: the players' client 13,920,056 bytes (14,228,976 with the bench in it
 the day before), `gm-pose` 16,141,888 (14,466,736 before it had the build's count and the reader of the
@@ -1593,7 +1624,7 @@ decoder among them), which no gate counts. A frame of a take is read and decoded
 threads of the dev box, and the bench draws as many frames a second with it as without. The browser builds hold none of it. The build's word on
 all 25 weapons takes 2 to 3 s on 8 threads of the dev box, on one hold's under a second; the bench
 goes on meanwhile. Tests: `pose::tests`, `pose::truth`, `pose::pair`,
-`pose::takes_tests`.
+`pose::takes_tests`, `pose::posing_tests`.
 
 ## 7. The purse: silver and gold
 

@@ -15,6 +15,7 @@ use gm_content::plays::{Names, PlayRow, Resolved};
 
 use super::pair::{FILES, Failed, Pair, begun, end_of_links, forget, put};
 use super::plays::{self, Player};
+use super::posed::{Folder, Posed, folder_of};
 use super::skills::{self, Change};
 use super::toml::{self, Item, Section};
 use super::write::written;
@@ -28,6 +29,8 @@ pub struct Rows {
     pub blows: BTreeMap<String, BlowRow>,
     pub plays: Vec<PlayRow>,
     pub skills: BTreeMap<String, Change>,
+    /// The weapons' own poses, by weapon and action: no table's, each a file (`my-moves/`).
+    pub poses: BTreeMap<String, Posed>,
 }
 
 /// The names of the rows of `now` that are not the same in `was`, and of those it lost.
@@ -51,6 +54,7 @@ impl Rows {
             blows: grips.blows.clone(),
             plays,
             skills,
+            poses: BTreeMap::new(),
         }
     }
 
@@ -66,6 +70,7 @@ impl Rows {
     pub fn apart(&self, was: &Rows) -> Vec<String> {
         let mut out = self.held_apart(was);
         out.extend(apart("skill", &was.skills, &self.skills));
+        out.extend(apart("own", &was.poses, &self.poses));
         let gone = was.plays.iter().filter(|r| !self.plays.contains(r));
         let new = self.plays.iter().filter(|r| !was.plays.contains(r));
         for name in gone.chain(new).map(Player::key) {
@@ -133,6 +138,8 @@ pub struct Table {
     anims: Text,
     /// What was set of the skills: a file that is there only once something was.
     skills: Text,
+    /// The weapons' own poses.
+    folder: Folder,
     /// The rows as the files have them.
     pub saved: Rows,
     /// The rows as they are now.
@@ -265,6 +272,7 @@ impl Table {
         let game = plays::rows(&toml::read(&own)?)?;
         let theirs = read_file(&content.join(gm_content::grips::FILE)).unwrap_or_default();
         let (more, added) = lacking(&text, &theirs, &of, &plays).map_err(bad)?;
+        let (folder, poses, unread) = Folder::open(folder_of(&path));
         let line = if more.is_empty() || text.ends_with('\n') {
             ""
         } else {
@@ -283,6 +291,7 @@ impl Table {
             mended: (cut_off.into_iter())
                 .chain(put_beside(&path))
                 .chain(odd)
+                .chain(unread)
                 .collect(),
             grips: Text {
                 path: path.clone(),
@@ -294,6 +303,7 @@ impl Table {
                 file,
                 base: who,
             },
+            folder,
             skills: Text {
                 path: skills,
                 base: set.clone().unwrap_or_default(),
@@ -306,6 +316,8 @@ impl Table {
             return Err(bad(problems.join("; ")));
         }
         table.rows = Rows::of(&grips, plays, numbers);
+        table.saved.poses.clone_from(&poses);
+        table.rows.poses = poses;
         table.of = grips.of;
         Ok(table)
     }
@@ -373,6 +385,11 @@ impl Table {
 
     pub fn skills_path(&self) -> &Path {
         &self.skills.path
+    }
+
+    /// The file of a weapon's own pose.
+    pub fn pose_path(&self, key: &str) -> PathBuf {
+        self.folder.path(key)
     }
 
     /// Whether the table that is set is the game's own of this machine.
@@ -495,11 +512,32 @@ impl Table {
         refused(&back.apart(&self.rows))
     }
 
+    /// The weapons' own poses that changed, each into its file; which. They are no table's: a
+    /// table that cannot be written does not hold them up.
+    pub fn save_poses(&mut self) -> Result<Vec<String>, String> {
+        let (now, was) = (&self.rows.poses, &self.saved.poses);
+        let mut keys: Vec<String> = now.keys().chain(was.keys()).cloned().collect();
+        keys.retain(|k| now.get(k) != was.get(k));
+        keys.sort();
+        keys.dedup();
+        for key in &keys {
+            let posed = self.rows.poses.get(key);
+            self.folder.save(key, posed)?;
+            match posed {
+                Some(posed) => self.saved.poses.insert(key.clone(), posed.clone()),
+                None => self.saved.poses.remove(key),
+            };
+        }
+        Ok(keys)
+    }
+
     /// The changed rows written into the files; which, and where. Never over what somebody
     /// else wrote there meanwhile, and never a text that does not read back as it is here. The
     /// files are one table: where one was changed by somebody else, all go beside.
     pub fn save(&mut self) -> Result<(Vec<String>, Saved), String> {
-        let changes = self.changes();
+        let mut changes = self.changes();
+        // (The poses are files of their own: `save_poses`.)
+        changes.retain(|c| !c.starts_with("own "));
         let there = [&self.grips, &self.anims, &self.skills].map(Text::there);
         let gone = there.contains(&There::Gone);
         // (Rows the file had none of are written with whatever is.)
@@ -551,7 +589,15 @@ impl Table {
             // (Nothing of it lies beside the new tables: theirs stays with theirs.)
             self.skills.file = None;
         }
+        let poses = std::mem::take(&mut self.saved.poses);
         self.saved.clone_from(&self.rows);
+        self.saved.poses = poses;
+        if beside {
+            // (The bench goes on with the new tables, and the poses go with them.)
+            self.folder = Folder::open(folder_of(&self.grips.path)).0;
+            self.saved.poses.clear();
+            self.save_poses()?;
+        }
         let saved = match (beside, gone) {
             (true, _) => Saved::Beside,
             (_, true) => Saved::Anew,

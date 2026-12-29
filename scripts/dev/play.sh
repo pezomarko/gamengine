@@ -24,11 +24,11 @@
 #   scripts/dev/play.sh push [USER@HOST]  the native client bundle of this build to a Linux machine's
 #                                         ~/Downloads/gamengine-client over ssh (default pezo@192.168.1.41)
 #   scripts/dev/play.sh pose [--fresh] [USER@HOST]   the pose bench (docs/LOOK.md 6.9, gm-pose) with its tables to that machine's
-#                                         ~/Downloads/gamengine-pose; a table worked on there is kept (--fresh: put aside at the next start)
+#                                         ~/Downloads/gamengine-pose; a table worked on there and the poses set by hand (my-moves/) are kept (--fresh: put aside at the next start)
 #   scripts/dev/play.sh pose-take DIR [USER@HOST]   one filmed take (a folder: take.toml, frames/0001.jpg and on) into takes/ beside
 #                                         those tables: the bench there lists it, one that is open too
 #   scripts/dev/play.sh pose-back [--aside[=NAME]] [USER@HOST]   the tables saved there, brought here, and how they differ from
-#                                         the repo's (--aside: those that were put aside there)
+#                                         the repo's (--aside: those that were put aside there); and my-moves/, the poses set by hand
 #   scripts/dev/play.sh run [START ARGS]  start, web, and stay: when a process of the stack dies, stop the rest and
 #                                         exit 1 (a supervisor starts it again: the unit of scripts/dev/cloud.sh)
 #   scripts/dev/play.sh revive            `people`, but whoever is still there is left alone (`run` does it every five minutes)
@@ -714,8 +714,9 @@ push() {
 #   my-grips.toml   how weapons are held, and the movements; base-grips.toml: what it began as
 #   my-anims.toml   who plays which movement; base-anims.toml
 #   my-skills.toml  what he set of the skills' speed and damage: there once he did, and no game's
+#   my-moves/       a weapon's own guard and the like, set by hand on the whole body: a file each
 #   bundle/         the bench that is started; new/: one that was shipped since
-# A ship touches neither a table nor a take (`takes/`, pose-take below) nor `bundle`: a bench may be open there, and it reads its
+# A ship touches neither a table nor a pose set by hand nor a take (`takes/`, pose-take below) nor `bundle`: a bench may be open there, and it reads its
 # weapons from the bundle as they are picked (until 2026-12-28 a ship replaced the files
 # under it, and took away a table that had nothing saved in it yet).
 POSE=Downloads/gamengine-pose
@@ -795,6 +796,10 @@ if flock -n -x 9 && ! pgrep -f 'gm-client --pose --grips my-grips.toml' >/dev/nu
   if [[ -f fresh && -f my-skills.toml && ! -f my-grips.toml.saving ]]; then
     mv my-skills.toml "my-skills.$aside" && echo "what was set of the skills here was put aside as my-skills.$aside"
   fi
+  # (Nor of the poses he set by hand, a file each: they are his alone, and no ship touches them.)
+  if [[ -f fresh && -d my-moves && ! -f my-grips.toml.saving ]]; then
+    mv my-moves "my-moves.${aside%.toml}" && echo "the poses set by hand here were put aside as my-moves.${aside%.toml}"
+  fi
   rm -f fresh
 elif [[ ! -d bundle && -d new ]]; then
   mv new bundle
@@ -861,6 +866,7 @@ for t in grips anims; do
   [[ ! -f "my-$t.toml" ]] || cmp -s "my-$t.toml" "base-$t.toml" || cmp -s "my-$t.toml" "new/assets/content/$t.toml" || worked+=" my-$t.toml"
 done
 [[ ! -f my-skills.toml ]] || worked+=" my-skills.toml"
+[[ -z "$(ls my-moves 2>/dev/null)" ]] || worked+=" my-moves/"
 if [[ -z "$worked" ]]; then
   echo "nobody has saved into the tables there: they are the shipped ones from the next start on"
 elif [[ -n "$FRESH" ]]; then
@@ -969,6 +975,14 @@ pose_back() {
     rm -f "$D"/pose/{his,base}-{grips,anims,skills}.toml
     echo "~/$POSE/my-skills$of.toml is there and could not be brought: take no table; run this again"; exit 1
   fi
+  # His poses set by hand, a file each: whole, into a folder of this time (an older one stays).
+  local moves=""
+  if is_there "my-moves$of"; then
+    moves="$D/pose/his-moves-$(date +%Y%m%d-%H%M%S)"
+    if ! scp -q -r "$from:$POSE/my-moves$of" "$moves"; then
+      echo "~/$POSE/my-moves$of is there and could not be brought: take nothing; run this again"; exit 1
+    fi
+  fi
   for t in grips ${anims:+anims}; do
     mine="$R/assets/content/$t.toml" his="$D/pose/his-$t.toml" base="$D/pose/base-$t.toml"
     echo "== $t.toml"
@@ -986,6 +1000,13 @@ pose_back() {
   if [[ -f "$D/pose/his-skills.toml" ]]; then
     skills_apart "$R/assets/content/abilities.toml" "$D/pose/his-skills.toml"
     echo "(his numbers: $D/pose/his-skills.toml. The game does not read them: what is wanted goes into abilities.toml by hand)"
+  else
+    echo "he has set none"
+  fi
+  echo "== the poses set by hand (my-moves)"
+  if [[ -n "$moves" ]]; then
+    (cd "$moves" && ls -1)
+    echo "($moves. The game does not read them: the bench alone has them)"
   else
     echo "he has set none"
   fi

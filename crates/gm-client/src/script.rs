@@ -58,6 +58,8 @@ enum Cmd {
     /// A drag (LOOK.md 2.4): a press on the first, the pointer moved to the second over
     /// a few frames, and let go there.
     Drag(String, String),
+    /// The same from what says this by so many pixels: what is taken goes with the pointer.
+    DragBy(String, (f32, f32)),
     Expect(String),
     /// A picture by its key is on the screen (LOOK.md 2.1).
     ExpectImage(String),
@@ -115,6 +117,8 @@ pub struct UiScript {
     since: Option<Instant>,
     /// A double click is two clicks, a frame apart: which one is next.
     phase: u8,
+    /// Where the thing was that a `drag by` took.
+    from: Option<(f32, f32)>,
     /// Frames to let pass before the next line: what a line did is on the screen only a
     /// frame later, and the next line must act on that screen, not on the one before.
     rest: u8,
@@ -138,6 +142,13 @@ fn argument(rest: &str) -> &str {
     rest.strip_prefix('"')
         .and_then(|r| r.strip_suffix('"'))
         .unwrap_or(rest)
+}
+
+/// `120 -40`: so many pixels to the right and down.
+fn by_of(text: &str) -> Option<(f32, f32)> {
+    let mut all = text.split_whitespace().map(|n| n.parse::<f32>().ok());
+    let (x, y) = (all.next()??, all.next()??);
+    (all.next().is_none() && x.is_finite() && y.is_finite()).then_some((x, y))
 }
 
 impl UiScript {
@@ -202,7 +213,11 @@ impl UiScript {
                     if first.is_empty() || second.is_empty() {
                         return Err(bad("drag needs what and where"));
                     }
-                    Cmd::Drag(first, second)
+                    match second.strip_prefix("by ").map(by_of) {
+                        Some(Some(by)) => Cmd::DragBy(first, by),
+                        Some(None) => return Err(bad("drag by needs X and Y, in pixels")),
+                        None => Cmd::Drag(first, second),
+                    }
                 }
                 // Quoted when it begins or ends with a space.
                 "type" => Cmd::Type(text()?),
@@ -230,6 +245,7 @@ impl UiScript {
             cmds,
             at: 0,
             since: None,
+            from: None,
             phase: 0,
             rest: 0,
             #[cfg(not(target_arch = "wasm32"))]
@@ -251,6 +267,7 @@ impl UiScript {
     fn next(&mut self) {
         self.at += 1;
         self.since = None;
+        self.from = None;
         self.phase = 0;
         self.rest = 2;
     }
@@ -363,6 +380,31 @@ impl UiScript {
                 }
                 _ => Ok(Vec::new()),
             },
+            // (Where it was pressed is kept: the point of a body is under the pointer all the way.)
+            Cmd::DragBy(what, by) => {
+                let from = ui.find(&what).map(|s| s.rect.centre());
+                let Some(a) = self.from.or(from) else {
+                    if waited > PATIENCE {
+                        return gave_up(format!("nothing to drag says {what:?}"));
+                    }
+                    return Ok(Vec::new());
+                };
+                let step = self.phase;
+                self.phase += 1;
+                let at = |t: f32| (a.0 + by.0 * t, a.1 + by.1 * t);
+                self.from = Some(a);
+                Ok(match step {
+                    0 => vec![Event::Press {
+                        at: a,
+                        double: false,
+                    }],
+                    1..=4 => vec![Event::Move(at(step as f32 * 0.25))],
+                    _ => {
+                        self.next();
+                        vec![Event::Move(at(1.0)), Event::Release]
+                    }
+                })
+            }
             Cmd::Click(text, twice) => match ui.find(&text) {
                 // The press and the release in one frame: what is clicked cannot go
                 // away between them. (Real input, a frame or more apart, is the gate's
@@ -494,12 +536,39 @@ mod tests {
             "wait for it",
             "click",
             "sleep -1",
+            "drag #pose.joint.chest by left",
+            "drag #pose.joint.chest by 3",
         ] {
             let e = UiScript::parse(bad)
                 .err()
                 .unwrap_or_else(|| panic!("{bad:?} was accepted"));
             assert!(e.starts_with("ui-script line 1"), "{e}");
         }
+    }
+
+    /// A drag by so many pixels goes on from where it was pressed, though what it took goes with
+    /// the pointer.
+    #[test]
+    fn a_thing_is_dragged_by_pixels() {
+        let mut s = UiScript::parse("drag Point by 40 -20").unwrap();
+        let now = Instant::now();
+        let mut ui = screen("pose", &[("Point", SeenKind::Cell)]);
+        let first = ui.seen[0].rect.centre();
+        let mut last = first;
+        for step in 0..6 {
+            let events = act(&mut s, &ui, now).expect("it goes on");
+            match step {
+                0 => assert!(matches!(&events[..], [Event::Press { at, .. }] if *at == first)),
+                5 => assert!(matches!(&events[..], [Event::Move(_), Event::Release])),
+                _ => assert!(matches!(&events[..], [Event::Move(_)])),
+            }
+            if let Some(Event::Move(at)) = events.first() {
+                (ui.seen[0].rect.x, ui.seen[0].rect.y) = (at.0 + 300.0, at.1);
+                last = *at;
+            }
+        }
+        assert_eq!(last, (first.0 + 40.0, first.1 - 20.0));
+        assert!(s.done());
     }
 
     /// The script's next act: the frames it rests between lines are let pass.

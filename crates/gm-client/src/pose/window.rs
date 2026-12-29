@@ -20,6 +20,7 @@ use super::desk::{Begun, Desk};
 use super::film;
 use super::keys::{For, Keys, Press};
 use super::panel::{self, Panel};
+use super::posing::NEAR;
 use super::table::Table;
 use super::verdict::Build;
 use super::view::{Camera, View};
@@ -54,6 +55,8 @@ enum Pulls {
     Nothing,
     Turns,
     Shifts,
+    /// A point of the body is in the hand.
+    Joint,
 }
 
 pub struct Bench {
@@ -359,6 +362,20 @@ impl Bench {
         self.panel.list.is_none() && self.free.contains(at) && !self.ui.seen.iter().any(on)
     }
 
+    /// A point of the body under the pointer is taken; whether there was one.
+    fn takes_a_point(&mut self) -> bool {
+        let (at, free) = (self.input.cursor, self.free);
+        let Some(d) = &mut self.drawing else {
+            return false;
+        };
+        let near = NEAR
+            * f32::from(panel::scale_of((
+                d.config.width as f32,
+                d.config.height as f32,
+            )));
+        self.panel.list.is_none() && free.contains(at) && d.desk.grab(at, near)
+    }
+
     fn press(&mut self, button: MouseButton) {
         if let Some(d) = &mut self.drawing {
             d.desk.goes_on();
@@ -367,6 +384,9 @@ impl Bench {
             MouseButton::Left => {
                 let twice = (self.last_press).is_some_and(|at| at.elapsed().as_secs_f32() < 0.35);
                 self.left(twice);
+            }
+            MouseButton::Right if self.pulls == Pulls::Joint => {
+                self.puts_back();
             }
             MouseButton::Right if self.in_the_open() => self.pulls = Pulls::Turns,
             MouseButton::Middle if self.in_the_open() => self.pulls = Pulls::Shifts,
@@ -379,14 +399,27 @@ impl Bench {
         self.input.pressed = true;
         self.input.down = true;
         self.input.double = twice;
-        if self.in_the_open() {
+        if self.takes_a_point() {
+            self.pulls = Pulls::Joint;
+            self.panel.leaves = true;
+        } else if self.in_the_open() {
             self.pulls = Pulls::Turns;
             self.panel.leaves = true;
         }
     }
 
+    /// The point in the hand goes back to where it was taken; whether there was one.
+    fn puts_back(&mut self) -> bool {
+        self.pulls = Pulls::Nothing;
+        let desk = self.drawing.as_mut().map(|d| &mut d.desk);
+        desk.is_some_and(Desk::put_point_back)
+    }
+
     fn release(&mut self) {
         self.pulls = Pulls::Nothing;
+        if let Some(d) = &mut self.drawing {
+            d.desk.drop_point();
+        }
         if self.input.pressed {
             // (A slider is set by a button that is down: the press has its frame first.)
             self.late = true;
@@ -401,6 +434,11 @@ impl Bench {
         match self.pulls {
             Pulls::Turns => self.camera.drag(dx, dy),
             Pulls::Shifts => self.camera.pull(dx, dy, self.free.h),
+            Pulls::Joint => {
+                if let Some(d) = &mut self.drawing {
+                    d.desk.pull((dx, dy), self.keys.shift, self.keys.ctrl);
+                }
+            }
             Pulls::Nothing => {}
         }
     }
@@ -463,6 +501,13 @@ impl Bench {
 
     /// What a key does on the bench.
     fn act(&mut self, press: Press) {
+        // (With a point in the hand nothing else is done; Escape puts it back.)
+        if self.pulls == Pulls::Joint {
+            if press.code == KeyCode::Escape {
+                self.puts_back();
+            }
+            return;
+        }
         let Some(d) = &mut self.drawing else { return };
         let desk = &mut d.desk;
         let Press {
@@ -627,6 +672,8 @@ impl Bench {
         if self.free.contains(self.input.cursor) && self.panel.list.is_none() {
             self.camera.wheel(self.input.wheel);
         }
+        d.desk
+            .look_for_points(&self.camera, self.free, self.input.cursor, size);
         let mut input = std::mem::take(&mut self.input);
         let writes = self.writes() && self.panel.list.is_none();
         let Some(d) = &mut self.drawing else { return };
@@ -716,7 +763,7 @@ impl Drawing {
         let off = self.desk.arms.off.as_deref().and_then(&mut slot);
         let mut out = Vec::new();
         let shown = self.desk.shown();
-        let alone = self.desk.alone();
+        let alone = self.desk.single();
         let all = camera.stands(drawn).into_iter().zip(shown).zip(drawn);
         for (_, ((world, body), d)) in all.enumerate().filter(|(i, _)| !alone || *i == 1) {
             let draw = |slot: usize, pose, attach: Option<Mat4>| CharacterDraw {
@@ -747,7 +794,7 @@ impl Drawing {
         }
         let (sin, cos) = camera.turn.to_radians().sin_cos();
         let ahead = Vec3::new(cos, sin, 0.0);
-        let alone = self.desk.alone();
+        let alone = self.desk.single();
         for i in [-1.0, 0.0, 1.0].into_iter().filter(|i| !alone || *i == 0.0) {
             let at = camera.place(i) + Vec3::Z * 0.15;
             let fx = &mut self.renderer.fx;

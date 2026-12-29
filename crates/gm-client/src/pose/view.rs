@@ -151,11 +151,12 @@ impl Camera {
             weapon: desk.weapon.clone(),
             what: match desk.acted() {
                 Some(a) => a.take.dir.display().to_string(),
-                None => format!("{:?} {:?}", desk.what, desk.movement()),
+                None => format!("{:?} {:?} {}", desk.what, desk.movement(), desk.single()),
             },
-            three: match desk.alone() {
-                true => [desk.actor.unwrap_or(0); 3],
-                false => desk.three,
+            three: match (desk.alone(), desk.single()) {
+                (true, _) => [desk.actor.unwrap_or(0); 3],
+                (_, true) => [desk.three[1]; 3],
+                _ => desk.three,
             },
             running: desk.running,
             size: (picture.w, picture.h),
@@ -168,7 +169,13 @@ impl Camera {
         let (lo, hi) = self.reach(desk);
         let (w, h) = ((hi.0 - lo.0) * ROOM, (hi.1 - lo.1) * ROOM);
         let aspect = picture.w / picture.h.max(1.0);
-        self.tall = h.max(w / aspect).max(TALL);
+        // (One body by itself, to be taken by its joints, is as large as the picture has room for.)
+        let least = if desk.poses() && desk.single() {
+            0.0
+        } else {
+            TALL
+        };
+        self.tall = h.max(w / aspect).max(least);
         // (What is left at the sides goes between them: each stands over its name, or as near
         // to that as the outer two's weapons leave.)
         let wide = self.tall * aspect;
@@ -282,6 +289,10 @@ impl Desk {
     /// Of each of the three bodies `t` seconds into what it does: points of it and of what it
     /// holds, in its own space, and how much there is about each.
     fn outlines(&self, t: f32) -> [Vec<(Vec3, f32)>; 3] {
+        if let Some([_, one, _]) = self.posed_drawn(false) {
+            let points = self.outline(self.shown()[1], &one);
+            return [Vec::new(), points, Vec::new()];
+        }
         if self.alone() {
             let both = [false, true].map(|against| self.acting(against, t));
             let body = self.shown()[1];

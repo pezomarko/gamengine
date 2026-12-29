@@ -526,7 +526,8 @@ impl Clip {
         (frame != NO_MARK).then(|| frame as f32 / self.fps.max(1) as f32)
     }
 
-    fn frame(&self, i: usize) -> ([Quat; DRIVEN], Vec3) {
+    /// A frame as it is stored: the turns, and the offset in hips' heights.
+    pub(crate) fn frame(&self, i: usize) -> ([Quat; DRIVEN], Vec3) {
         let b = &self.data[i * FRAME_BYTES..(i + 1) * FRAME_BYTES];
         let mut rot = [Quat::IDENTITY; DRIVEN];
         for (k, q) in rot.iter_mut().enumerate() {
