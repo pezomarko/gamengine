@@ -14,6 +14,7 @@ use gm_model::grip::{Grip, OffMesh};
 
 use super::acted::Acted;
 use super::angles;
+use super::answer::{Answer, Kinds};
 use super::bodies::{Arms, Body, CM, Doing, Marks, Scene};
 use super::filmed::Showing;
 use super::joints::Joint;
@@ -24,6 +25,7 @@ use super::skills::{self, Shared, TICK};
 use super::table::{Rows, Saved, Table, tidy};
 use super::take::Takes;
 use super::verdict::{Build, News};
+use super::witness::Witness;
 
 /// What of a weapon is set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -294,6 +296,15 @@ const APART: f32 = 0.02;
 /// A run of small steps of one number within this many seconds is undone as one.
 const RUN: f32 = 0.8;
 const UNDOS: usize = 500;
+/// The moments a movement has at the most (gm-content's own rule).
+const MOST: usize = 32;
+/// A moment as the table has it.
+fn hundredths(t: f32) -> f32 {
+    (t * 100.0).round() / 100.0
+}
+
+const NONE_HERE: &str = "No moment stands at the cursor: go to one with Shift and Left or Right, \
+                         or press it on the time line";
 const NO_BLOW: &str =
     "Only a movement of the table has moments: a recorded one, a carry and a guard have none";
 
@@ -304,7 +315,7 @@ pub struct Desk {
     pub table: Table,
     /// The bundle's clips with the rows as they are, and as the file has them.
     pub(super) set: ClipSet,
-    saved: ClipSet,
+    pub(super) saved: ClipSet,
     /// The skills as they are set, and as the game has them.
     pub(super) abilities: Vec<Ability>,
     pub(super) game_abilities: Vec<Ability>,
@@ -348,6 +359,8 @@ pub struct Desk {
     last: Option<(Param, What, usize, f32)>,
     /// The mouse's button is down: whatever it pulls is one step, however slowly.
     pub pulled: bool,
+    /// What was said of the moment that a change made, as long as that change goes on.
+    made: Option<String>,
     /// Seconds since the bench opened.
     now: f32,
     angles: Option<Angles>,
@@ -370,6 +383,12 @@ pub struct Desk {
     pub(super) actor: Option<usize>,
     /// The weapons' own poses on the screen, and the hand on their points.
     pub posing: Posing,
+    /// A stance that was refused and that no page of the bench has, acted in the carry's place;
+    /// and the body whose worst moment the cursor is still to go to.
+    pub(super) witness: Option<Witness>,
+    pub(super) seeks: Option<String>,
+    /// What the last save answers, until something is changed.
+    pub(super) answer: Option<Answer>,
 }
 
 /// The rows of a table laid over the bundle's: the props' outlines are the bundle's own. What
@@ -495,6 +514,7 @@ impl Desk {
             undo: Vec::new(),
             redo: Vec::new(),
             last: None,
+            made: None,
             pulled: false,
             now: 0.0,
             angles: None,
@@ -509,6 +529,9 @@ impl Desk {
             acted: None,
             actor: None,
             posing: Posing::default(),
+            witness: None,
+            seeks: None,
+            answer: None,
             table,
         };
         desk.takes.look(desk.table.path(), 0.0);
@@ -685,6 +708,7 @@ impl Desk {
         if self.what != what {
             self.posing.leaves();
         }
+        (self.witness, self.seeks) = (None, None);
         self.what = what;
         (self.playing, self.after, self.t, self.key) = (false, 0.0, 0.0, 0);
         // (Some holds are carried by the body's own pose where it stands: a wand, a book.
@@ -821,6 +845,7 @@ impl Desk {
 
     pub fn run(&mut self, running: bool) {
         (self.running, self.moved) = (running, false);
+        self.witness = None;
         self.stale();
     }
 
@@ -833,6 +858,9 @@ impl Desk {
         if let Some(drawn) = self.posed_drawn(saved) {
             return drawn;
         }
+        if let Some(drawn) = self.acted_out_at(saved, self.t) {
+            return drawn;
+        }
         let game = self.game_scene().filter(|_| !saved && self.is_against());
         let scene = game.unwrap_or_else(|| self.scene(saved));
         self.shown().map(|b| scene.pose(b, self.t, self.after))
@@ -840,15 +868,24 @@ impl Desk {
 
     /// Look on at where the weapon had to be moved out of a body, for `secs` seconds.
     pub fn look(&mut self, secs: f32) {
+        self.act_out_anew();
+        if self.witness.is_some() {
+            self.look_at_witness(secs);
+            return self.seek_the_worst();
+        }
         let mut marks = std::mem::take(&mut self.marks);
         let long = if self.clip().is_some() { PHASES } else { HELD };
         marks.look(&self.scene(false), self.shown(), long, secs);
         self.marks = marks;
+        self.seek_the_worst();
     }
 
     /// Something changed: the bodies are to be looked at again.
     fn stale(&mut self) {
         self.marks.stale();
+        if let Some(w) = &mut self.witness {
+            w.stale = true;
+        }
         if let Some(s) = &mut self.showing {
             s.stale = true;
         }
@@ -859,7 +896,13 @@ impl Desk {
 impl Desk {
     /// Seconds of the whole time line, and where the game stops.
     pub fn long(&self) -> (f32, f32) {
-        self.strikes().map_or((HELD, HELD), |m| (m.end, m.stop))
+        let held = self.held();
+        self.strikes().map_or((held, held), |m| (m.end, m.stop))
+    }
+
+    /// How long what is no blow is played before it begins again.
+    fn held(&self) -> f32 {
+        self.acts_out_for().unwrap_or(HELD)
     }
 
     /// What is played and the recorded movement whose marks are its moments: none of a
@@ -884,7 +927,7 @@ impl Desk {
     pub fn cursor(&self) -> f32 {
         match self.clip() {
             Some(_) => self.moment() / PHASES,
-            None => self.t / HELD,
+            None => self.t / self.held(),
         }
     }
 
@@ -913,7 +956,7 @@ impl Desk {
         let share = share.clamp(0.0, 1.0);
         match self.clip() {
             Some(_) => self.seek_moment(share * PHASES),
-            None => self.stand_at(share * HELD),
+            None => self.stand_at(share * self.held()),
         }
     }
 
@@ -932,11 +975,42 @@ impl Desk {
         // (A held pose is set where its clip begins.)
         self.t = if self.poses() { 0.0 } else { t.clamp(0.0, end) };
         // A cursor on one of the path's moments shows that one's numbers.
-        if !self.keys().is_empty() {
-            let moment = self.moment();
-            let on = self.keys().iter().position(|k| (k.t - moment).abs() < NEAR);
-            self.key = on.unwrap_or(self.key);
-        }
+        self.key = self.nearest().unwrap_or(self.key);
+    }
+
+    /// Whether the cursor stands on this moment of the path: so near that no other has room
+    /// there; or anywhere in the one pose that is held; or at the end of what the game shows,
+    /// for a moment after it.
+    fn stands_on(&self, k: &KeyRow) -> bool {
+        let Some((m, clip)) = self.clip() else {
+            return true;
+        };
+        let now = self.moment();
+        let held = self.keys().len() == 1 && (k.t..=HELD_TO).contains(&now);
+        let past = self.t >= m.end - 1e-4 && k.t > m.moment(clip, m.end);
+        held || past || (k.t - hundredths(now)).abs() < APART - 1e-4
+    }
+
+    /// The moment of the path that the cursor stands on.
+    fn nearest(&self) -> Option<usize> {
+        let (keys, now) = (self.keys(), self.moment());
+        let on = (0..keys.len()).filter(|i| self.stands_on(&keys[*i]));
+        let off = |i: &usize| (keys[*i].t - now).abs();
+        on.min_by(|a, b| off(a).total_cmp(&off(b)))
+    }
+
+    /// The moment whose numbers are shown and set: the one the cursor stands on (while they
+    /// play, the one that was picked). None: it stands between two of them, the numbers are
+    /// the path's there, and a change makes a moment of it.
+    pub fn on_key(&self) -> Option<usize> {
+        let picked = self.keys().get(self.key)?;
+        let on = self.playing || self.after > 0.0 || self.stands_on(picked);
+        on.then_some(self.key).or_else(|| self.nearest())
+    }
+
+    /// The cursor stands between two moments of a path, or beside them.
+    pub fn between(&self) -> bool {
+        !self.keys().is_empty() && self.on_key().is_none()
     }
 
     /// So many frames on, or back.
@@ -982,6 +1056,10 @@ impl Desk {
         if self.poses() && !self.playing {
             return self.stand_at(0.0);
         }
+        if !self.playing && self.after <= 0.0 {
+            // (Where it was stopped is where the numbers are of.)
+            return self.stand_at(self.t);
+        }
         if self.playing {
             let (_, stop) = self.long();
             self.from = self.t;
@@ -1026,7 +1104,10 @@ impl Desk {
             What::Fist => return None,
             What::Carry => Nums::of_stance(self.stance_row(false)?),
             What::Guard => Nums::of_stance(self.stance_row(true)?),
-            What::Blow(_) => Nums::of_key(self.keys().get(self.key)?),
+            What::Blow(_) => match self.on_key() {
+                Some(key) => Nums::of_key(self.keys().get(key)?),
+                None => Nums::of_key(&self.row_here()?),
+            },
         })
     }
 
@@ -1149,6 +1230,18 @@ impl Desk {
         if param.is_a_joint_s() {
             return self.set_of_joint(param, value);
         }
+        // (A pull goes on in the moment that it made, and what was said of that stays.)
+        let run = self.goes_on_with(param);
+        if let Err(why) = self.takes_a_change(param) {
+            return self.say(why, true);
+        }
+        let made = match self.between() {
+            true => match self.moment_for(param) {
+                Ok(words) => Some(words),
+                Err(why) => return self.say(why, true),
+            },
+            false => (self.made.take()).filter(|words| run && self.said.0 == *words),
+        };
         self.remember(param);
         if param.is_the_fist_s() {
             self.set_fist(param, value);
@@ -1184,6 +1277,35 @@ impl Desk {
         if !self.keys().is_empty() {
             self.pick(self.key);
         }
+        if let Some(words) = made {
+            self.say(words.clone(), false);
+            self.made = Some(words);
+        }
+    }
+
+    /// Whether there is a moment at the cursor for this number, or room to make one; else why not.
+    fn takes_a_change(&self, param: Param) -> Result<(), String> {
+        match self.between() {
+            false => Ok(()),
+            true if param.is_the_skill_s() => Ok(()),
+            true if param == Param::When => Err(NONE_HERE.into()),
+            true => self.room().map(|_| ()),
+        }
+    }
+
+    /// A number is changed between two moments: a moment is made where the cursor stands, with
+    /// the numbers the path has there, and the change is that one's. What is said of it, or why
+    /// there is none.
+    fn moment_for(&mut self, param: Param) -> Result<String, String> {
+        let was = self.keys().len();
+        let (at, _) = self.put_in()?;
+        self.key = at;
+        self.last = Some((param, self.what, at, self.now));
+        let t = self.keys().get(at).map_or(0.0, |k| k.t);
+        Ok(format!(
+            "A moment is made at {t:.2}, where the cursor stands, and your change is in it: the \
+             {was} that were there are as they were"
+        ))
     }
 
     /// A number of the grip in the fist: the weapon's own row's, or its hold's.
@@ -1294,7 +1416,6 @@ impl Desk {
                 let keys = self.keys();
                 let before = self.key.checked_sub(1).and_then(|k| keys.get(k));
                 let after = keys.get(self.key + 1);
-                let hundredths = |t: f32| (t * 100.0).round() / 100.0;
                 return within(
                     before.map_or(whole.0, |k| hundredths(k.t + APART)),
                     after.map_or(whole.1, |k| hundredths(k.t - APART)),
@@ -1313,10 +1434,15 @@ impl Desk {
     pub fn nudge(&mut self, param: Param, steps: f32) {
         self.param = param;
         let step = param.shown().step;
+        if let Err(why) = self.takes_a_change(param) {
+            return self.say(why, true);
+        }
         if let Some(v) = self.get(param) {
             // (Onto the steps: 48.3 goes to 49 and to 48.)
             let on = v / step;
-            let whole = (on - on.round()).abs() < 0.01;
+            // (What is shown as a whole one is one: 46.04 is seen as 46.)
+            let near = if step >= 1.0 { 0.05 / step } else { 0.01 };
+            let whole = (on - on.round()).abs() < near;
             let next = match (whole, steps > 0.0) {
                 (true, _) => on.round() + steps,
                 (false, true) => on.floor() + steps,
@@ -1344,17 +1470,21 @@ impl Desk {
         self.param = all[(at + by).rem_euclid(all.len() as i32) as usize];
     }
 
-    /// The rows before a change kept for the undo; not again within a run of small steps.
-    pub(super) fn remember(&mut self, param: Param) {
+    /// Whether a change of this number is the last one going on: a run of small steps.
+    fn goes_on_with(&self, param: Param) -> bool {
         let of = self.param_of();
-        let run = (self.last).is_some_and(|(p, what, key, at)| {
+        (self.last).is_some_and(|(p, what, key, at)| {
             let same = (p, what, key) == (param, self.what, of);
             same && (self.pulled || self.now - at < RUN)
-        });
-        if !run {
+        })
+    }
+
+    /// The rows before a change kept for the undo; not again within a run of small steps.
+    pub(super) fn remember(&mut self, param: Param) {
+        if !self.goes_on_with(param) {
             self.keep();
         }
-        self.last = Some((param, self.what, of, self.now));
+        self.last = Some((param, self.what, self.param_of(), self.now));
     }
 
     /// Of which row's moment, or of which joint, the numbers are.
@@ -1410,7 +1540,7 @@ impl Desk {
 
     pub(super) fn changed(&mut self) {
         self.said = Default::default();
-        self.saves = None;
+        (self.saves, self.answer) = (None, None);
         self.posing.lets_go();
         // (What is changed is his: it is seen.)
         self.put_against(false);
@@ -1454,6 +1584,8 @@ impl Desk {
             let words = ["Nothing to undo", "Nothing to do again"][usize::from(forward)];
             return self.say(words, false);
         };
+        let name = |desk: &Desk| desk.strikes().map(|m| m.name.clone());
+        let (moment, many, named) = (self.moment(), self.keys().len(), name(self));
         let was = std::mem::replace(&mut self.table.rows, rows);
         let row = self.differs(&was);
         let tables = Rows {
@@ -1483,11 +1615,15 @@ impl Desk {
         if let Some(row) = &row {
             self.show(row);
         }
+        let same_row = named.is_some() && named == name(self);
         if matches!(self.what, What::Blow(_)) && self.strikes().is_none() {
             self.set_what(What::Carry);
         }
-        if !self.keys().is_empty() {
-            self.pick(self.key.min(self.keys().len() - 1));
+        // (A moment that came or went: the cursor stays where it is, in the same picture.)
+        match self.keys().len() {
+            0 => {}
+            now if same_row && now.abs_diff(many) > 0 => self.seek_moment(moment),
+            now => self.pick(self.key.min(now - 1)),
         }
         let what = row.map_or(String::new(), |r| format!(": {}", self.words_of_row(&r)));
         let done = if forward { "Done again" } else { "Undone" };
@@ -1557,42 +1693,65 @@ impl Desk {
         self.say(words, false);
     }
 
-    /// A moment put in where the cursor stands, with the numbers the path has there.
-    pub fn add(&mut self) {
-        let moment = (self.moment() * 100.0).round() / 100.0;
-        let Some(name) = self.strikes().map(|m| m.name.clone()) else {
-            return self.say(NO_BLOW, true);
-        };
+    /// The path where the cursor stands, as a moment of the table.
+    fn row_here(&self) -> Option<KeyRow> {
+        let t = hundredths(self.moment());
+        let edged = self.keys().iter().any(|k| k.edge.is_some());
+        let path = self.set.blows.get(self.strikes()?.path?)?;
+        let grip = self.set.grip_of(&self.arms.right)?;
+        let both = grip.second.is_some();
+        let led = path.at(t, both, grip.stance.as_ref(), self.shoulder())?;
+        let unit = |v: Vec3| angles::kept(v.normalize_or(Vec3::X));
+        Some(KeyRow {
+            t,
+            at: angles::kept(led.stance.at),
+            to: unit(led.stance.to),
+            edge: edged.then(|| unit(led.stance.edge)),
+            turn: tidy(led.stance.turn),
+            lean: tidy(led.lean),
+            slide: tidy(led.slide),
+        })
+    }
+
+    /// Where among the moments one more would stand at the cursor; or why there is no room.
+    fn room(&self) -> Result<usize, String> {
+        let moment = hundredths(self.moment());
         let keys = self.keys();
         if keys.is_empty() {
-            return self.say(NO_BLOW, true);
+            return Err(NO_BLOW.into());
         }
-        let taken = keys.iter().any(|k| (k.t - moment).abs() < APART - 1e-4);
-        if taken || !(APART..=PHASES - APART).contains(&moment) || keys.len() >= 32 {
-            self.said = (
-                "No room for a moment here: move the cursor away from the others".into(),
-                true,
-            );
-            return;
+        let taken = keys
+            .iter()
+            .position(|k| (k.t - moment).abs() < APART - 1e-4);
+        if let Some(i) = taken {
+            return Err(format!(
+                "Moment {} stands here already, and the numbers at the right are its: move the \
+                 cursor to where you want another",
+                i + 1
+            ));
         }
-        let edged = keys.iter().any(|k| k.edge.is_some());
-        let at = keys.partition_point(|k| k.t < moment);
-        let path = self.strikes().and_then(|m| self.set.blows.get(m.path?));
-        let led = path
-            .zip(self.set.grip_of(&self.arms.right))
-            .and_then(|(path, grip)| {
-                let shoulder = self.shoulder();
-                path.at(
-                    moment,
-                    grip.second.is_some(),
-                    grip.stance.as_ref(),
-                    shoulder,
-                )
-            });
-        let Some(led) = led else {
-            return self.say("This blow has no way to put a moment into", true);
-        };
-        let unit = |v: Vec3| angles::kept(v.normalize_or(Vec3::X));
+        if !(APART..=PHASES - APART).contains(&moment) {
+            return Err(format!(
+                "Here it is in the {}'s carry, where every movement begins and ends: set that \
+                 under Carry, or move the cursor in from the end",
+                super::panel::words_of(&self.weapon)
+            ));
+        }
+        if keys.len() >= MOST {
+            return Err(format!(
+                "A movement has {MOST} moments at the most: take one out first"
+            ));
+        }
+        Ok(keys.partition_point(|k| k.t < moment))
+    }
+
+    /// A moment put in where the cursor stands, with the numbers the path has there: its place,
+    /// and whether the one pose that was held got its end as another.
+    fn put_in(&mut self) -> Result<(usize, bool), String> {
+        let at = self.room()?;
+        let moment = hundredths(self.moment());
+        let name = self.strikes().map(|m| m.name.clone()).ok_or(NO_BLOW)?;
+        let keys = self.keys();
         // A held pose that gets a second moment: the one it was held to is a moment too, and
         // nothing moves for it.
         let held = match keys {
@@ -1602,30 +1761,34 @@ impl Desk {
             }),
             _ => None,
         };
-        let row = KeyRow {
-            t: moment,
-            at: angles::kept(led.stance.at),
-            to: unit(led.stance.to),
-            edge: edged.then(|| unit(led.stance.edge)),
-            turn: tidy(led.stance.turn),
-            lean: tidy(led.lean),
-            slide: tidy(led.slide),
-        };
+        let row = self
+            .row_here()
+            .ok_or("This blow has no way to put a moment into")?;
         self.keep();
+        let ends = held.is_some();
         if let Some(blow) = self.table.rows.blows.get_mut(&name) {
             blow.keys.insert(at, row);
-            if let Some(held) = held.clone() {
+            if let Some(held) = held {
                 let to = blow.keys.partition_point(|k| k.t < HELD_TO);
                 blow.keys.insert(to, held);
             }
         }
-        self.changed();
         let at = self.keys().iter().position(|k| k.t == moment).unwrap_or(at);
+        Ok((at, ends))
+    }
+
+    /// *Add here*.
+    pub fn add(&mut self) {
+        let (at, ends) = match self.put_in() {
+            Ok(done) => done,
+            Err(why) => return self.say(why, true),
+        };
+        self.changed();
         self.pick(at);
         self.say(
-            match held {
-                Some(_) => "It was one pose, held to 2.00: that is a moment of its own now",
-                None => {
+            match ends {
+                true => "It was one pose, held to 2.00: that is a moment of its own now",
+                false => {
                     "A moment put in: the weapon's way just before and after it may shift a little"
                 }
             },
@@ -1646,8 +1809,10 @@ impl Desk {
             self.said = ("A movement keeps one moment at the least".into(), true);
             return;
         }
+        let Some(key) = self.on_key() else {
+            return self.say(NONE_HERE, true);
+        };
         self.keep();
-        let key = self.key.min(self.keys().len() - 1);
         if let Some(blow) = self.table.rows.blows.get_mut(&name) {
             blow.keys.remove(key);
         }
@@ -1657,11 +1822,15 @@ impl Desk {
 
     /// The rows into the files, whatever the build says of them; and then what it says.
     pub fn save(&mut self) {
+        let kinds = Kinds::of(&self.table.changes());
         let poses = self.save_poses();
         // (What a pose that could not be written says is said last: the tables are saved anyway.)
         let rows = self.changes();
         let saved = self.table.save();
         self.lay_poses();
+        if let Some(w) = &mut self.witness {
+            w.stale = true;
+        }
         // (Some of it may be in a file though not all of it is.)
         lay(
             &mut self.saved,
@@ -1676,6 +1845,15 @@ impl Desk {
         let path = match self.table.rows.skills.is_empty() {
             true => path.to_string(),
             false => format!("{path} and {}", skills.to_string_lossy()),
+        };
+        self.answer = match (&saved, &poses) {
+            (Err(why), _) | (_, Some((why, true))) => Some(Answer::Not(why.clone())),
+            (Ok((_, Saved::Nothing)), None) => self.answer.take(),
+            (Ok((_, Saved::Beside)), _) => {
+                let file = self.table.path().file_name().unwrap_or_default();
+                Some(Answer::Beside(file.to_string_lossy().into_owned()))
+            }
+            _ => Some(Answer::Saved(kinds)),
         };
         let (words, bad) = match saved {
             Ok((_, Saved::Nothing)) => {
@@ -1725,24 +1903,19 @@ impl Desk {
         });
         let waits = self.build.answers() && self.build.asks();
         self.said = match (news, more) {
-            // (A refusal is said as soon as it is known, whatever is counted still.)
+            // (A refusal is said as soon as it is known, whatever is counted still. What it is
+            // stands in the line over this one.)
             (News::Bad, _) if self.build.answers() => {
-                // (What it takes of the weapon that is looked at stands first: a sentence
-                // of its own.)
-                let verdict = match verdict.starts_with("The game's build takes the ") {
-                    true => format!("Saved. {verdict}"),
-                    false => verdict.replacen("The", "Saved, but the", 1),
-                };
-                (format!("{verdict}{beside}"), true)
+                let words = format!("{words}. The line above says what the game would refuse");
+                (words, true)
             }
             _ if waits => (format!("{words}. {verdict}{beside}"), bad),
-            (_, News::Bad) => {
-                let beside = beside.replacen(". The", ", but the", 1);
-                (
-                    format!("Saved, and the game's build takes it{beside}"),
-                    true,
-                )
-            }
+            (_, News::Bad) => (
+                format!("{words}. The line above says what is wrong that no build checks"),
+                true,
+            ),
+            // (What is not as it should be is said once, in the line over this one.)
+            _ if self.too_near().is_some() => (words.clone(), bad),
             // (A save that nobody could look at is no good news.)
             _ => (format!("{words}. {verdict}"), bad || !self.build.answers()),
         };

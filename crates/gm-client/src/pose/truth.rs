@@ -171,17 +171,20 @@ fn a_carry_the_build_refuses_is_said_in_red() {
     assert!(desk.said_news() != News::Good, "{}", desk.said.0);
     desk.heard();
     assert_eq!(desk.said_news(), News::Bad);
-    let said = desk.said.0.clone();
-    let begins = "Saved, but the game's build refuses this: Sword, 4,445 frames in the trunk";
+    // (It is saved, and the refusal stands in the line over that: once, and not twice.)
+    let (said, saved) = (desk.says_the_build().0, desk.said.0.clone());
+    let begins = "The game's build refuses this: Sword, 4,445 frames in the trunk";
     assert!(said.starts_with(begins), "{said}");
+    assert!(saved.starts_with("Saved") && saved.ends_with("what the game would refuse"));
     // It is said as long as it is so, also beside another row, and at that one's save.
     desk.take_hold("spear");
     desk.set_what(What::Carry);
     desk.nudge(Param::Up, 1.0);
     desk.save();
     desk.heard();
-    assert!(desk.said.0.contains("Sword, 4,445"), "{}", desk.said.0);
-    assert_eq!(desk.says_the_build().1, News::Bad);
+    let (said, news) = desk.says_the_build();
+    assert!(said.contains("Sword, 4,445"), "{said}");
+    assert_eq!((news, desk.said_news()), (News::Bad, News::Bad));
     // Put back, it is taken again.
     desk.undo(false);
     while desk.undoes().0 {
@@ -190,7 +193,7 @@ fn a_carry_the_build_refuses_is_said_in_red() {
     desk.save();
     desk.heard();
     assert_eq!(desk.said_news(), News::Good);
-    assert!(desk.said.0.ends_with("The game's build takes it"));
+    assert!(desk.said.0.ends_with("The game's build would take it"));
     assert_eq!(desk.says_the_build().1, News::Good);
 }
 
@@ -794,7 +797,7 @@ fn what_the_build_does_not_act_is_counted_and_said() {
     assert_eq!(desk.says_beside(), None);
     assert_eq!(desk.says_the_build().1, News::Good);
     assert_eq!(desk.said_news(), News::Good);
-    assert!(desk.said.0.ends_with("The game's build takes it"));
+    assert!(desk.said.0.ends_with("The game's build would take it"));
     let clean = desk.table.rows.clone();
     let mut dice = Dice(0x00BE_EF00_018B);
     for key in 0..desk.keys().len() {
@@ -816,8 +819,7 @@ fn what_the_build_does_not_act_is_counted_and_said() {
     }
     assert_ne!(desk.says_the_build().1, News::Good);
     assert!(desk.refuses_this_weapon());
-    let begins = "Saved, and the game's build takes it, but the build does not check Whirlwind. ";
-    assert!(desk.said.0.starts_with(begins), "{}", desk.said.0);
+    assert!(desk.said.0.starts_with("Saved") && desk.said.0.ends_with("that no build checks"));
     assert_eq!(desk.said_news(), News::Bad);
     // It stands beside another row too, and is gone with what it was of.
     desk.take_hold("spear");

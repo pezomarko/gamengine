@@ -112,6 +112,25 @@ fn short(v: f32) -> String {
     format!("{v}")
 }
 
+/// Which of a movement's moments the numbers are of.
+fn title_of(desk: &Desk) -> String {
+    match desk.on_key() {
+        Some(key) => format!("Moment {} of {}", key + 1, desk.keys().len()),
+        None => "No moment".into(),
+    }
+}
+
+/// Between which two moments the numbers are the path's.
+fn between(desk: &Desk) -> String {
+    let now = desk.moment();
+    let before = desk.keys().iter().filter(|k| k.t < now).count();
+    match before {
+        0 => "before moment 1".into(),
+        n if n == desk.keys().len() => format!("after moment {n}"),
+        n => format!("between moments {n} and {}", n + 1),
+    }
+}
+
 /// One of many, between the one before it and the one after (`<id>.minus`, `<id>.plus`).
 fn choose<C: Canvas>(ui: &mut Ui<'_, C>, id: &Id, r: Rect, name: &str) -> i32 {
     let side = r.h;
@@ -405,7 +424,7 @@ impl Panel {
             What::Fist => "Grip in the fist".to_string(),
             What::Carry => "Carry".into(),
             What::Guard => "Guard".into(),
-            What::Blow(_) => format!("Moment {} of {}", desk.key + 1, desk.keys().len()),
+            What::Blow(_) => title_of(desk),
         };
         let mut inner = ui.panel(r, "");
         speed::head(ui, desk, &mut inner, &title);
@@ -424,7 +443,8 @@ impl Panel {
             if keyed(ui, id!("pose.add"), a, "Add here", "N", true) {
                 desk.add();
             }
-            if keyed(ui, id!("pose.remove"), b, "Take out", "Del", true) {
+            let off = desk.between().then_some("No moment stands at the cursor");
+            if ui.button_key(&id!("pose.remove"), b, "Take out", "Del", off) {
                 desk.remove();
             }
         }
@@ -449,6 +469,14 @@ impl Panel {
             }
             let at = Rect::new(inner.x, inner.y, inner.w, 0.0);
             let used = ui.words(Style::Small, Ink::Dim, at, &desk.words_of_whose());
+            inner.cut_top(used + 6.0 * s);
+        }
+        // (The switch over it looks like a choice of what is set.)
+        if desk.what == What::Carry && desk.running && desk.stance_row(false).is_some() {
+            let words = "Standing and Running are ONE setting: what you change here is the \
+                         standing one's too. The switch at the top only picks what you see.";
+            let at = Rect::new(inner.x, inner.y, inner.w, 0.0);
+            let used = ui.words(Style::Small, Ink::Gold, at, words);
             inner.cut_top(used + 6.0 * s);
         }
         let high = ui.line() + 14.0 * s;
@@ -558,7 +586,8 @@ impl Panel {
                 What::Fist => "Along the weapon: from its butt towards its head.",
                 What::Blow(_) if desk.keys().len() == 1 => "One moment is a pose, held to 2.00.",
                 What::Carry => {
-                    "Where it is while nothing is done with it, standing and on the move."
+                    "Where it is while nothing is done with it: standing, and running too (one \
+                     setting for both)."
                 }
                 What::Guard if desk.params().is_empty() => {
                     "Everybody guards with it by a rule of the game's: there are no numbers here."
@@ -620,6 +649,14 @@ impl Panel {
             }
             return;
         };
+        if param == Param::When && desk.between() {
+            // (No moment stands here to be moved in time: this is the cursor's place.)
+            let words = format!("At {value:.2}, {}", between(desk));
+            ui.text(Style::Text, Ink::Dim, r.x, r.y, &words);
+            let words = "Change a number: a moment is made here.";
+            ui.text(Style::Small, Ink::Gold, r.x, track, words);
+            return;
+        }
         let wide = r.w - field_w - 2.0 * side - 3.0 * gap;
         let mut moved = value;
         let said = match param {
@@ -675,12 +712,16 @@ impl Panel {
             _ => short(v),
         };
         let now = desk.get(param).map_or(String::new(), at);
+        let mut entered = false;
         if input.pressed {
             let here = self.numbers.over(r, input);
             match (&self.field, here) {
                 (Some((p, _)), false) if *p == param => self.leave(desk),
                 (Some((p, _)), true) if *p == param => {}
-                (_, true) => self.field = Some((param, now.clone())),
+                (_, true) => {
+                    self.field = Some((param, now.clone()));
+                    entered = true;
+                }
                 _ => {}
             }
         }
@@ -689,7 +730,13 @@ impl Panel {
             _ => now,
         };
         let id = Id::of("pose.field", param.shown().key);
-        if ui.text_field(id, r, "", &mut text, Field::text(7)) {
+        let wrote = ui.text_field(id.clone(), r, "", &mut text, Field::text(7));
+        // (What is typed after the click stands in the old number's place; a second click puts
+        // the caret between its digits.)
+        if entered {
+            ui.pick_all(&id);
+        }
+        if wrote {
             if let Some(v) = number(&text) {
                 desk.set(param, v);
                 let (lo, hi) = desk.range(param);
@@ -717,15 +764,18 @@ impl Panel {
         self.track(ui, input, desk, track);
         let y = r.y + r.h - 13.0 * s;
         lanes(ui, desk, track, y - 24.0 * s);
-        verdicts(ui, desk, y - 12.0 * s);
+        let room = verdicts(ui, desk, y - 12.0 * s);
         let (said, _) = &desk.said;
         let help = "Left, Right: a frame (Shift: a moment)   Up, Down: the lit number (Shift: ten steps)   \
                     Page Up, Page Down: another number   Hold X: as saved";
         match said.is_empty() {
-            true => ui.text(Style::Small, Ink::Dim, 8.0 * s, y, help),
+            true => {
+                let help = fitting(ui, help, room);
+                ui.text(Style::Small, Ink::Dim, 8.0 * s, y, &help)
+            }
             false => {
                 let ink = ink_of(desk.said_news());
-                let said = fitting(ui, said, r.w - 16.0 * s);
+                let said = fitting(ui, said, room);
                 ui.text(Style::Small, ink, 8.0 * s, y, &said)
             }
         };
@@ -764,11 +814,11 @@ impl Panel {
         // The moments of the path: a press picks one, a drag moves it in time.
         let marks: Vec<(usize, f32)> =
             (desk.keys().iter().map(|k| k.t / 3.0).enumerate()).collect();
-        let mut on = None;
+        let (mut on, here) = (None, desk.on_key());
         for (i, at) in marks {
             let x = x_of(at);
             let body = Rect::new(x - 5.0 * s, r.y - 2.0 * s, 10.0 * s, r.h + 4.0 * s);
-            let picked = i == desk.key;
+            let picked = here == Some(i);
             let words = format!("Moment {}", i + 1);
             let spot = ui.spot(&Id::n("pose.key", i + 1), body, &words, picked);
             if spot.hot {
@@ -943,10 +993,12 @@ pub fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
     }
     let save = row.take_right(110.0 * s);
     let changed = desk.table.changed();
-    let off = if changed {
-        None
-    } else {
-        Some("Nothing is changed")
+    let answer = desk.answers_the_save().filter(|_| !changed);
+    // (Where the answer stands there is nothing to add under the pointer.)
+    let off = match (changed, &answer) {
+        (true, _) => None,
+        (_, Some(_)) => Some(""),
+        _ => Some("Nothing to save: all of it is as in the files"),
     };
     if ui.button_lead_key(&id!("pose.save"), save, "Save", "Ctrl S", off) {
         desk.save();
@@ -957,6 +1009,20 @@ pub fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
         let rows = fitting(ui, &rows, room.w - 12.0 * s);
         let y = room.y + (room.h - ui.line_of(Style::Small)) * 0.5;
         ui.text(Style::Small, Ink::Gold, room.x + 6.0 * s, y, &rows);
+    } else if let Some(answer) = answer {
+        // (Two lines against the button: the hand and the eye are there.)
+        let (room, line) = (row.rest(), ui.line_of(Style::Small));
+        let top = room.y + room.h * 0.5 - line;
+        for (i, (words, news)) in answer.into_iter().enumerate() {
+            let words = fitting(ui, &words, room.w - 12.0 * s);
+            let x = room.x + room.w - 6.0 * s - ui.measure(Style::Small, &words);
+            let ink = if news == News::Waits {
+                Ink::Dim
+            } else {
+                ink_of(news)
+            };
+            ui.text(Style::Small, ink, x, top + line * i as f32, &words);
+        }
     }
 }
 
@@ -989,22 +1055,37 @@ pub fn playing<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, row: &mut Row) {
 
 /// The build's word, and behind it, in its own ink, that on what the build does not act. Both
 /// are always there: where the line has not room for all, each has a part of it.
-fn verdicts<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, y: f32) {
+/// What is refused is a press away: it stands behind both lines. The width that is left to them.
+fn verdicts<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, y: f32) -> f32 {
     let s = ui.scale;
     let (left, gap) = (8.0 * s, 10.0 * s);
-    let room = ui.size().0 - 2.0 * left;
+    let mut room = ui.size().0 - 2.0 * left;
+    if desk.can_show() {
+        let wide = 70.0 * s;
+        let at = Rect::new(left + room - wide, y + 2.0 * s, wide, ui.button_height());
+        if ui.button(id!("pose.show"), at, "Show me") {
+            desk.show_refused();
+        }
+        room -= wide + gap;
+    }
     let (words, news) = desk.says_the_build();
     let beside = desk.says_beside();
     let more = beside.as_ref().map_or(0.0, |(words, _)| {
         (ui.measure(Style::Small, words) + gap).min(room * 0.5)
     });
     let words = fitting(ui, &words, room - more);
-    ui.text(Style::Small, ink_of(news), left, y, &words);
+    // (Green is for where nothing is wrong: not over what is said in red.)
+    let ink = match (news, desk.said_news()) {
+        (News::Good, News::Bad) => Ink::Dim,
+        _ => ink_of(news),
+    };
+    ui.text(Style::Small, ink, left, y, &words);
     if let Some((beside, news)) = beside {
         let x = left + ui.measure(Style::Small, &words) + gap;
         let beside = fitting(ui, &beside, left + room - x);
         ui.text(Style::Small, ink_of(news), x, y, &beside);
     }
+    room
 }
 
 pub fn ink_of(news: News) -> Ink {
@@ -1214,7 +1295,15 @@ fn views<C: Canvas>(ui: &mut Ui<'_, C>, camera: &mut Camera, desk: &mut Desk, fr
     for view in View::ALL {
         let (key, words, cap) = view.shown();
         let at = Rect::new(free.x + 8.0 * s, y, 104.0 * s, h);
-        if keyed(ui, Id::of("pose.view", key), at, words, cap, true) {
+        // (The one that is on is lit, as the picked one of a switch is.)
+        let taken = match camera.is_on(view) {
+            true => {
+                let lit = format!("{words}  {cap}");
+                ui.segmented(&id!("pose.view"), at, &[(key, lit.as_str())], &mut 0)
+            }
+            false => keyed(ui, Id::of("pose.view", key), at, words, cap, true),
+        };
+        if taken {
             camera.take(view);
         }
         y += h + 4.0 * s;

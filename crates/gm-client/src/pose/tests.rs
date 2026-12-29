@@ -365,7 +365,7 @@ fn whose_a_carry_is_is_chosen_on_the_screen() {
     // The build's word: the scythe is taken, and the great axe is named as what it is.
     let (said, news) = desk.says_the_build();
     assert_eq!(news, super::verdict::News::Bad);
-    let begins = "The game's build takes the Scythe like this, but not the Greataxe, which has \
+    let begins = "The game's build would take the Scythe like this, but not the Greataxe, which has \
                   the same carry: Greataxe, 44 frames in the trunk and 28 in the head";
     assert!(said.starts_with(begins), "{said}");
     assert_eq!(desk.refused_with_it(), ["greataxe"]);
@@ -399,7 +399,7 @@ fn whose_a_carry_is_is_chosen_on_the_screen() {
     h.click("pose.alone");
     assert_eq!(h.desk.own(), Some(true));
     assert_eq!(h.desk.heard(), super::verdict::Word::Takes);
-    assert_eq!(h.desk.says_the_build().0, "The game's build takes it");
+    assert_eq!(h.desk.says_the_build().0, "The game's build would take it");
     h.frame();
     assert!(!seen(&h, "pose.alone"));
     // And handed back by the switch.
@@ -1261,7 +1261,8 @@ fn a_field_takes_numbers_alone_and_says_so() {
 fn every_control_stays_where_it_is_whatever_the_camera_does() {
     let mut h = Hands::on(desk());
     let places = |h: &Hands| -> Vec<(Option<String>, Rect)> {
-        let seen = h.state.seen.iter();
+        // (A view that is on has its key among its words, and no cap of its own.)
+        let seen = h.state.seen.iter().filter(|s| s.id.is_some());
         seen.map(|s| (s.id.as_ref().map(|i| i.as_str().to_string()), s.rect))
             .collect()
     };
@@ -1617,7 +1618,7 @@ fn what_the_build_would_refuse_is_said_when_it_is_set() {
     );
     desk.save();
     assert!(
-        desk.said.1 && desk.said.0.contains("the game's build refuses this"),
+        desk.said.1 && desk.said.0.contains("what the game would refuse"),
         "{}",
         desk.said.0
     );

@@ -56,8 +56,14 @@ pub fn frame<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<
     }
     let legs = row.rest();
     let side = legs.h;
-    let off =
-        (!player || shown.is_none()).then_some("The legs are a blow's, a cast's or a guard's");
+    let off = match (player && shown.is_some(), desk.what) {
+        (true, _) => None,
+        (_, What::Guard) => Some(
+            "This guard stands on the body's own legs. New from this makes one whose legs can be \
+             picked",
+        ),
+        _ => Some("The legs are a blow's, a cast's or a guard's: pick one with the first button"),
+    };
     let before = Rect::new(legs.x, legs.y, side, side);
     let after = Rect::new(legs.x + legs.w - side, legs.y, side, side);
     let middle = Rect::new(legs.x + side, legs.y, legs.w - 2.0 * side, side);
@@ -97,6 +103,13 @@ fn own<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<Asks> 
     let mut asks = None;
     let mut row = Row::new(r, 6.0 * s);
     let movement = desk.movement();
+    let witness = desk.told_of_witness();
+    if witness.is_some() {
+        let at = row.take_right(110.0 * s);
+        if ui.button(id!("pose.show.back"), at, "Back to the carry") {
+            desk.leave_witness();
+        }
+    }
     if let Some(key) = &movement {
         let off = desk.kept(key);
         let at = row.take_right(76.0 * s);
@@ -116,7 +129,11 @@ fn own<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) -> Option<Asks> 
     }
     let room = row.rest();
     let line = ui.line_of(Style::Small);
-    for (i, words) in told(desk).into_iter().enumerate() {
+    for (i, words) in witness
+        .unwrap_or_else(|| told(desk))
+        .into_iter()
+        .enumerate()
+    {
         let words = super::panel::fitting(ui, &words, room.w);
         let y = room.y - 1.0 * s + line * i as f32;
         ui.text(Style::Small, Ink::Dim, room.x, y, &words);

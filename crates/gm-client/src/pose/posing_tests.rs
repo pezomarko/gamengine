@@ -381,7 +381,7 @@ fn the_screen_says_whose_it_is() {
             assert!(
                 !words
                     .iter()
-                    .any(|w| w.starts_with("The game's build takes it"))
+                    .any(|w| w.starts_with("The game's build would take it"))
             );
         }
         // On the run it is not seen, and that is said with the way back.

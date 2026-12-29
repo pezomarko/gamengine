@@ -22,6 +22,7 @@ use gm_model::clips::{ClipSet, NONE, Play, hold};
 use gm_model::grip::Grip;
 
 use super::beside::{self, Ways};
+use super::bodies::GRAZE;
 use super::desk::{Desk, What};
 use super::moves::Ability;
 use super::panel::words_of;
@@ -321,6 +322,11 @@ impl Build {
         self.broke.is_none() && !matches!(self.world.get(), Some(Err(_)))
     }
 
+    /// The build's bodies and weapons, once they are read.
+    pub fn world(&self) -> Option<&Arc<World>> {
+        self.world.get()?.as_ref().ok()
+    }
+
     /// Whether an answer is still to come.
     pub fn asks(&self) -> bool {
         self.answered != [true; 2]
@@ -370,7 +376,7 @@ impl Build {
 
 /// A weapon that acts its abilities as they are set here: a blow that takes longer is in more
 /// frames, and so is what of it is in a body.
-fn at_his_times(weapon: &Weapon, abilities: &[Ability]) -> Weapon {
+pub(super) fn at_his_times(weapon: &Weapon, abilities: &[Ability]) -> Weapon {
     let mut out = weapon.clone();
     for (key, script) in &mut out.acts {
         let known = abilities.iter().find(|a| a.key == *key);
@@ -613,6 +619,7 @@ impl Desk {
                 weapons.push(&r.over.weapon);
             }
         }
+        // (`first_refused` goes by the same order.)
         weapons.sort_by_key(|w| *w != self.weapon);
         let words = weapons.into_iter().map(|weapon| {
             let of: Vec<&&Refused> = all.iter().filter(|r| r.over.weapon == weapon).collect();
@@ -632,6 +639,25 @@ impl Desk {
         words.collect()
     }
 
+    /// The count that is named first of those that are too high: the build's own, else what
+    /// is beside it.
+    pub(super) fn first_refused(&self) -> Option<Refused> {
+        let first = |word: Word, mine: Option<Player>| match word {
+            Word::Refuses(mut all) => {
+                all.sort_by_key(|r| std::cmp::Reverse(r.over.frames));
+                all.sort_by_key(|r| {
+                    (
+                        mine.is_some() && r.who != mine,
+                        r.over.weapon != self.weapon,
+                    )
+                });
+                all.into_iter().next()
+            }
+            _ => None,
+        };
+        first(self.build.word(), None).or_else(|| first(self.build.beside(), self.player()))
+    }
+
     /// Everything the build refuses the table for, in words; the weapon that is looked at first.
     fn refusals(&self) -> Vec<String> {
         // (A hand beside its weapon, and a row it cannot read, are refused before it counts.)
@@ -644,7 +670,7 @@ impl Desk {
     }
 
     /// A stance of the count in words.
-    fn words_of_stance(&self, stance: &str) -> String {
+    pub(super) fn words_of_stance(&self, stance: &str) -> String {
         let (runs, key) = match stance.strip_prefix("running ") {
             Some(key) => ("running, ", key),
             None => ("", stance),
@@ -689,8 +715,17 @@ impl Desk {
                 let has = if with_it.len() == 1 { "has" } else { "have" };
                 let (this, others) = (words_of(&self.weapon), super::whose::listed(&with_it));
                 let words = format!(
-                    "The game's build takes the {this} like this, but not {others}, which {has} \
+                    "The game's build would take the {this} like this, but not {others}, which {has} \
                      the same {what}: {words}"
+                );
+                return (words, News::Bad);
+            }
+            // (Nor is a trouble of another weapon this one's.)
+            if self.refuses_others_alone() {
+                let this = words_of(&self.weapon);
+                let words = format!(
+                    "This is not about the {this}. The game's build refuses another weapon of your \
+                     table: {words}"
                 );
                 return (words, News::Bad);
             }
@@ -723,9 +758,41 @@ impl Desk {
                 let clean = self.build.beside() == Word::Takes;
                 let news = if clean { News::Good } else { News::Waits };
                 let at = self.at_his_times();
-                (format!("The game's build takes it{at}"), news)
+                match self.too_near() {
+                    // (No green over a weapon that is drawn in a body.)
+                    Some((cm, body)) => (
+                        format!(
+                            "The game's build would take it{at}. But look: the weapon is up to {cm} cm \
+                             too near the {body}, where the time line is coloured"
+                        ),
+                        News::Waits,
+                    ),
+                    None => (format!("The game's build would take it{at}"), news),
+                }
             }
         }
+    }
+
+    /// What is refused is of other weapons, whatever is looked at.
+    fn refuses_others_alone(&self) -> bool {
+        let Word::Refuses(all) = self.build.word() else {
+            return false;
+        };
+        let mine = all.iter().any(|r| r.over.weapon == self.weapon);
+        !mine && self.wrong.is_empty() && self.refused_now().is_empty()
+    }
+
+    /// How far the weapon is in a body, or too near it, at the worst of what is looked at, and in
+    /// whom: of a carry and a guard, which the game draws as they are set. (A blow's it moves out.)
+    pub fn too_near(&self) -> Option<(u32, String)> {
+        if self.strikes().is_some() || self.poses() || self.alone() {
+            return None;
+        }
+        let places = self.marks.cm.iter();
+        let each = places.flat_map(|cm| cm.iter().copied().enumerate());
+        let (lane, cm) = each.max_by(|a, b| a.1.total_cmp(&b.1))?;
+        let body = self.shown()[lane].key.clone();
+        (cm >= GRAZE).then(|| (cm.round().max(1.0) as u32, words_of(&body)))
     }
 
     /// (The game has other times until they are put into its own table.)

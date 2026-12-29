@@ -2,8 +2,9 @@
 //! written, picked by a click or by Enter; and the field a movement gets its name in. One at a
 //! time, over the bodies. While it is open the letters are its own.
 
-use super::desk::Desk;
+use super::desk::{Desk, What};
 use super::own::Line;
+use super::panel::words_of;
 use super::plays::Player;
 use super::take::Either;
 use crate::id;
@@ -37,6 +38,8 @@ pub struct Chooser {
     pub takes: bool,
     /// Why it is not taken, as long as nothing else is written.
     pub wrong: Option<String>,
+    /// A new movement is every weapon's of the hold, where it could be one's alone.
+    shared: bool,
 }
 
 /// Where the columns of the strikes stand, of the list's width: whose, with what, the game's
@@ -85,6 +88,7 @@ impl Chooser {
             fresh: true,
             takes: false,
             wrong: None,
+            shared: false,
         }
     }
 
@@ -142,6 +146,7 @@ impl Chooser {
         let s = ui.scale;
         let named = self.names();
         let (w, h) = match named {
+            true if self.asks == Asks::New => (330.0 * s, 150.0 * s),
             true => (330.0 * s, 104.0 * s),
             false => (590.0 * s, free.h - 12.0 * s),
         };
@@ -312,16 +317,17 @@ impl Chooser {
             Some(why) => (Ink::Bad, why.clone()),
             None => (Ink::Dim, begins),
         };
-        ui.words(
-            Style::Small,
-            ink,
-            Rect::new(inner.x, inner.y, inner.w, 0.0),
-            &begins,
-        );
+        let at = Rect::new(inner.x, inner.y, inner.w, 0.0);
+        let used = ui.words(Style::Small, ink, at, &begins);
+        inner.cut_top(used + 6.0 * s);
+        if self.asks == Asks::New {
+            self.whose(ui, desk, inner);
+        }
         if !pressed {
             return Some(self);
         }
         let done = match self.asks {
+            Asks::New if !self.shared => desk.make_alone(&self.text),
             Asks::New => desk.make(&self.text),
             _ => desk.rename(&self.text).map(|()| false),
         };
@@ -334,5 +340,28 @@ impl Chooser {
                 Some(self)
             }
         }
+    }
+
+    /// Whose the new movement will be, before it is made: this weapon's alone unless he says
+    /// otherwise, where the tables have a place for that; else who shares it and why.
+    fn whose<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, desk: &Desk, mut inner: Rect) {
+        let s = ui.scale;
+        let shown = desk.player().filter(|_| matches!(desk.what, What::Blow(_)));
+        let alone = desk.strike_alone();
+        if alone.is_some() {
+            let row = inner.cut_top(ui.button_height() + 5.0 * s);
+            let row = Rect::new(row.x, row.y, row.w, ui.button_height());
+            let one = format!("The {} alone", words_of(&desk.weapon));
+            let all = format!("All of {}", desk.hold);
+            let ways = [("alone", one.as_str()), ("all", all.as_str())];
+            let mut picked = usize::from(self.shared);
+            if ui.segmented(&id!("pose.new.whose"), row, &ways, &mut picked) {
+                self.shared = picked == 1;
+            }
+        }
+        let who = alone.filter(|_| !self.shared).or(shown);
+        let words = desk.will_be_whose(who.as_ref());
+        let at = Rect::new(inner.x, inner.y, inner.w, 0.0);
+        ui.words(Style::Small, Ink::Gold, at, &words);
     }
 }

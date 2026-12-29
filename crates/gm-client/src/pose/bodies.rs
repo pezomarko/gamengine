@@ -87,6 +87,19 @@ impl Body {
         (ahead.y.atan2(ahead.x).to_degrees(), lean.to_degrees())
     }
 
+    /// A frame of the build's count, as the bench draws one; `arm`: something is on the left arm.
+    pub fn as_counted(&self, f: &gm_content::held::Frame, arm: bool) -> Drawn {
+        let palm = if arm { bone::PROP_L } else { bone::PROP_R };
+        Drawn {
+            pose: f.pose,
+            right: f.right,
+            off: arm.then_some(f.left),
+            palm: f.skin[palm].transform_point3(self.pivots[palm]),
+            edge: f.right.transform_vector3(Vec3::Y),
+            second: f.both,
+        }
+    }
+
     pub fn rig(&self) -> Rig<'_> {
         Rig {
             pivots: &self.pivots,
@@ -445,10 +458,16 @@ impl Marks {
     /// Look at places for `secs` seconds or until none is left; `long`: the time line's
     /// length, in what `Scene::pushed` counts.
     pub fn look(&mut self, scene: &Scene<'_>, bodies: [&Body; 3], long: f32, secs: f32) {
+        self.look_by(secs, |at| {
+            bodies.map(|b| scene.pushed(b, long * at as f32 / (PLACES - 1) as f32))
+        });
+    }
+
+    /// The same with somebody else's word on each place, 0 to the last.
+    pub fn look_by(&mut self, secs: f32, far: impl Fn(usize) -> [f32; 3]) {
         let began = std::time::Instant::now();
         while self.left > 0 && began.elapsed().as_secs_f32() < secs {
-            let at = long * self.next as f32 / (PLACES - 1) as f32;
-            self.cm[self.next] = bodies.map(|b| scene.pushed(b, at));
+            self.cm[self.next] = far(self.next);
             self.next = (self.next + 1) % PLACES;
             self.left -= 1;
         }

@@ -71,6 +71,8 @@ pub struct Camera {
     /// The view that was taken, until a hand turns, shifts or nears the camera: it frames what
     /// is on the bench.
     fixed: Option<View>,
+    /// It is turned as somebody was filmed, and is none of the views.
+    filmed: bool,
     /// What it was framed for.
     framed: Option<Framed>,
     /// How far apart the bodies stand in it, and the units it is tall: nearer, they come nearer
@@ -107,6 +109,7 @@ impl Camera {
             shift: (0.0, 0.0),
             hands: false,
             fixed: None,
+            filmed: false,
             framed: None,
             base: (APART, TALL),
         };
@@ -115,11 +118,12 @@ impl Camera {
     }
 
     pub fn take(&mut self, view: View) {
-        (self.fixed, self.framed) = (Some(view), None);
-        if view == View::Hand {
-            self.hands = !self.hands;
-            self.tall = if self.hands { HAND_TALL } else { TALL };
-            self.shift = (0.0, 0.0);
+        (self.fixed, self.framed, self.filmed) = (Some(view), None, false);
+        self.shift = (0.0, 0.0);
+        // (From where it is looked at now, and any other of the views holds the whole again.)
+        self.hands = view == View::Hand;
+        if self.hands {
+            self.tall = HAND_TALL;
             return;
         }
         (self.turn, self.over) = match view {
@@ -129,16 +133,22 @@ impl Camera {
             View::Top => (0.0, 89.0),
             View::Quarter | View::Hand => (40.0, 12.0),
         };
-        self.shift = (0.0, 0.0);
-        self.tall = if self.hands { HAND_TALL } else { TALL };
+        self.tall = TALL;
+    }
+
+    /// Whether what is seen is this view: as it was taken; near the hand, however it was turned.
+    pub fn is_on(&self, view: View) -> bool {
+        match view {
+            View::Hand => self.hands,
+            _ => self.fixed == Some(view) && !self.filmed,
+        }
     }
 
     /// The bodies turned as somebody was filmed: `turn` degrees from facing the camera, seen
     /// from the height of his chest and framed as the fixed views are.
     pub fn as_filmed(&mut self, turn: f32) {
-        self.hands = false;
         self.take(View::Side);
-        self.turn = turn;
+        (self.turn, self.filmed) = (turn, true);
     }
 
     /// A fixed view holds the three bodies with their weapons, at the widest moment of what they
@@ -151,7 +161,13 @@ impl Camera {
             weapon: desk.weapon.clone(),
             what: match desk.acted() {
                 Some(a) => a.take.dir.display().to_string(),
-                None => format!("{:?} {:?} {}", desk.what, desk.movement(), desk.single()),
+                None => format!(
+                    "{:?} {:?} {} {}",
+                    desk.what,
+                    desk.movement(),
+                    desk.single(),
+                    desk.witness.is_some()
+                ),
             },
             three: match (desk.alone(), desk.single()) {
                 (true, _) => [desk.actor.unwrap_or(0); 3],
@@ -199,7 +215,7 @@ impl Camera {
         // (A film's cut is short in it: it is looked at more closely.)
         let (stop, places) = match desk.acted() {
             Some(a) => (a.take.long(), FILMED),
-            None if desk.strikes().is_some() => (stop, PLACES),
+            None if desk.strikes().is_some() || desk.witness.is_some() => (stop, PLACES),
             None => (stop, 1),
         };
         let turned = Mat4::from_rotation_z(self.turn.to_radians());
@@ -299,6 +315,10 @@ impl Desk {
             let all = both.iter().flatten();
             let points = all.flat_map(|d| self.outline(body, d)).collect();
             return [Vec::new(), points, Vec::new()];
+        }
+        if let Some(drawn) = self.acted_out_at(false, t) {
+            let bodies = self.shown();
+            return std::array::from_fn(|i| self.outline(bodies[i], &drawn[i]));
         }
         // (The game's own beside a filmed one: the picture stands still when one takes the
         // other's place.)

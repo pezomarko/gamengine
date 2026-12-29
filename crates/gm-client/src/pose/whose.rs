@@ -1,12 +1,15 @@
 //! Whose a carry and a guard are. A hold has one of each, and every weapon of the hold has
 //! it: what is set for the scythe is set for the great axe. A weapon that is to be carried
 //! otherwise has its own (`[prop.KEY]`'s `stance` and `guard`, in the place of its hold's),
-//! and from then on what is set here is no other weapon's.
+//! and from then on what is set here is no other weapon's. And whose a movement is: the rows of
+//! `anims.toml` know a skill, whatever is held, and a hold; one weapon alone only by a skill
+//! that no other has, its own strike above all.
 
 use gm_content::grips::StanceRow;
 
 use super::desk::{Desk, What};
 use super::panel::words_of;
+use super::plays::{Kind, Player, Who};
 use super::table::Rows;
 use super::verdict::Word;
 
@@ -258,6 +261,106 @@ impl Desk {
             if self.what != what {
                 self.set_what(what);
             }
+        }
+    }
+}
+
+/// Whose a movement is.
+impl Desk {
+    /// What the weapon on the screen strikes with where a hold's plain blow is looked at, and
+    /// so has it from there: given to that strike, a movement is this weapon's alone. None where
+    /// something else is looked at, or the strike has a row of its own already.
+    pub fn strike_alone(&self) -> Option<Player> {
+        let shown = self.player()?;
+        if shown.kind != Kind::Blow || !matches!(shown.who, Who::Hold(_)) || !self.leads() {
+            return None;
+        }
+        self.strike_of(&self.weapon)
+            .filter(|own| own.rows(&self.table.rows.plays).is_empty())
+    }
+
+    /// A weapon's own strike, where it is a blow.
+    fn strike_of(&self, weapon: &str) -> Option<Player> {
+        let own = |a: &&super::moves::Ability| {
+            a.primary && a.melee && !a.retired && a.own.as_deref() == Some(weapon)
+        };
+        self.abilities.iter().find(own).map(|a| Player {
+            who: Who::Ability(a.key.clone()),
+            kind: Kind::Blow,
+        })
+    }
+
+    /// The weapons that a player plays with: none where it is every weapon there is.
+    fn played_with(&self, player: &Player) -> Option<Vec<String>> {
+        let mut out: Vec<String> = match &player.who {
+            Who::Ability(key) => {
+                let known = self.abilities.iter().find(|a| a.key == *key)?;
+                known.with.clone()
+            }
+            Who::Hold(hold) if player.kind == Kind::Blow => {
+                // (A strike with a row of its own does not play its hold's.)
+                let own = |w: &String| self.strike_of(w).map(|p| p.rows(&self.table.rows.plays));
+                let mut all = self.weapons_of(hold);
+                all.retain(|w| own(w).is_none_or(|rows| rows.is_empty()));
+                all
+            }
+            Who::Hold(hold) => self.weapons_of(hold),
+            Who::Nobody(_) => Vec::new(),
+        };
+        out.sort_by_key(|w| *w != self.weapon);
+        let mut seen: Vec<String> = Vec::new();
+        out.retain(|w| !seen.contains(w) && (seen.push(w.clone()), true).1);
+        (!out.is_empty()).then_some(out)
+    }
+
+    /// Behind who plays a movement: with which weapons.
+    pub fn with_whom(&self, player: &Player) -> String {
+        match (&player.who, self.played_with(player)) {
+            (Who::Nobody(_), _) => String::new(),
+            (_, None) => ", with every weapon".into(),
+            (_, Some(all)) if all == [self.weapon.clone()] => {
+                format!(", with {} alone", listed(&all))
+            }
+            (_, Some(all)) => format!(", with {}", listed(&all)),
+        }
+    }
+
+    /// Whose a movement of his will be before it is made: who shares it, and why it cannot be
+    /// one weapon's. `player`: who will play it (none: nobody yet).
+    pub fn will_be_whose(&self, player: Option<&Player>) -> String {
+        let Some(player) = player.filter(|p| !matches!(p.who, Who::Nobody(_))) else {
+            return "Nobody plays it yet: who does is asked next.".into();
+        };
+        let (this, name) = (words_of(&self.weapon), self.words_of_player(player));
+        let all = self.played_with(player);
+        let skill = matches!(player.who, Who::Ability(_));
+        match all {
+            Some(all) if all == [self.weapon.clone()] => {
+                match self.strike_of(&self.weapon).as_ref() == Some(player) {
+                    true => format!("It will be the {this}'s alone: its own strike plays it."),
+                    false => format!("It will be the {this}'s alone: no other weapon has {name}."),
+                }
+            }
+            None => format!(
+                "EVERY weapon will play it, not the {this} alone: {name} is one skill whatever is \
+                 held, and the game's tables have one movement for a skill."
+            ),
+            Some(all) if skill => format!(
+                "Shared by {}: {name} is one skill of theirs, and the game's tables have one \
+                 movement for a skill, not one for each weapon.",
+                listed(&all)
+            ),
+            Some(all) if player.kind == Kind::Blow => format!(
+                "Shared by {}: they strike with the plain blow of {}.",
+                listed(&all),
+                self.hold
+            ),
+            Some(all) => format!(
+                "Shared by {}: the game's tables have one {} for all of {}.",
+                listed(&all),
+                player.kind.words(),
+                self.hold
+            ),
         }
     }
 }

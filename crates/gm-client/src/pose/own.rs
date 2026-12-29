@@ -587,9 +587,9 @@ impl Desk {
         self.played_anew(&player, rows);
         let who = self.words_of_player(&player);
         let what = path.map_or("its recorded movement again".into(), |p| self.name_of(p));
-        let held = match player.who {
-            Who::Ability(_) => ", whatever is held",
-            _ => "",
+        let held = match path {
+            Some(_) => self.with_whom(&player),
+            None => String::new(),
         };
         let words = format!("{who} plays {what} now{held}");
         let hidden = self.strikes().is_some_and(|m| m.hidden.is_some());
@@ -755,6 +755,21 @@ impl Desk {
         self.make_with(name, None)
     }
 
+    /// The same for the weapon on the screen alone, where a hold's plain blow is looked at: its
+    /// own strike plays it.
+    pub fn make_alone(&mut self, name: &str) -> Result<bool, String> {
+        let shown = self.player();
+        let alone = self.strike_alone();
+        if let Some(own) = &alone {
+            self.look_at(own.clone());
+        }
+        let made = self.make(name);
+        if let (Err(_), Some(_), Some(shown)) = (&made, alone, shown) {
+            self.look_at(shown);
+        }
+        made
+    }
+
     /// The same, with the moments of a take in the place of the copied ones (and its word on
     /// the second hand, where it has one).
     pub(super) fn make_with(
@@ -808,7 +823,11 @@ impl Desk {
             false => ": its moments can be moved, put in and taken out",
         };
         let whose = player.as_ref().map_or("Nobody plays it yet".into(), |p| {
-            format!("{} plays it now", self.words_of_player(p))
+            format!(
+                "{} plays it now{}",
+                self.words_of_player(p),
+                self.with_whom(p)
+            )
         });
         let near = near.map_or(String::new(), |c| {
             let bodies = self.shown().map(|b| words_of(&b.key));
@@ -1105,7 +1124,7 @@ impl Desk {
     }
 
     /// The same in words.
-    fn refused_of(&self, weapon: &str) -> Vec<String> {
+    pub(super) fn refused_of(&self, weapon: &str) -> Vec<String> {
         let name = words_of(weapon).to_lowercase();
         let radius = |second: bool| {
             let grip = self.grip_of(weapon).map(|(grip, _)| grip);

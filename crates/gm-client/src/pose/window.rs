@@ -522,7 +522,7 @@ impl Bench {
                 return desk.say(
                     "Undo is of your tables, and a take of your whole body is on the bench: close \
                      the take first",
-                    false,
+                    true,
                 );
             }
             match code {
@@ -537,7 +537,7 @@ impl Bench {
             return desk.say(
                 "That key sets a table's row, and a take of your whole body is on the bench: close \
                  the take first",
-                false,
+                true,
             );
         }
         match code {

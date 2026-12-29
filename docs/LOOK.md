@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body; what two reviewers found)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1317,7 +1317,7 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   it by name. *Scythe alone* takes what is on the screen for the scythe, and what was changed
   of the hold's and not saved goes with it: the others have the file's again. *As the others*
   takes its own away. Where the build takes the weapon that is looked at and refuses another
-  for the same carry, the line says that (*The game's build takes the Scythe like this, but
+  for the same carry, the line says that (*The game's build would take the Scythe like this, but
   not the Greataxe, which has the same carry: …*) and under the numbers stand the two ways
   out, *Scythe alone* and *Show Greataxe*. A hold of one weapon has nothing to choose.
 - **A player** is who plays a movement: an ability (its script says whether it is a blow or a
@@ -1471,10 +1471,10 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   rows as they are: at the start, and a quarter of a second after the last change, beside the
   frames on half the cores, the weapon on the screen first, and only what a change touches
   anew. A line under the time line has the word, always: *Checking* until it is back, *The
-  game's build takes it*, or in red *The game's build refuses this: Sword, 4,445 frames in the
+  game's build would take it*, or in red *The game's build refuses this: Sword, 4,445 frames in the
   trunk*, of a carry, a guard or a movement, on the screen or not. A hand beside its weapon and
-  a row that cannot be read are refused there too. Save writes at once and says the word
-  behind it: it is good news only when the build takes it. A test holds the two to each other,
+  a row that cannot be read are refused there too. Save writes at once, and the word stands
+  in the line over what was saved: that line is good news only when the build would take it. A test holds the two to each other,
   frame for frame, on tables dragged at random; so did 100 tables put through the build itself.
 - **What the build does not look at is said beside it** (`pose/beside.rs`, 2026-12-28). The
   build acts with a weapon the abilities that are its own (`prop`, and its second moves), the
@@ -1486,7 +1486,8 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   looked at with a weapon that is not its own with that hold's too. Over three frames of one
   weapon it is said behind the build's word, in red: *The build does not check
   Whirlwind. Greatsword, 25 frames in the head and 71 in the trunk (most: the Whelp, standing)*;
-  the same at Save. *The game's build takes it* is green only when neither count has anything.
+  the same at Save. *The game's build would take it* is green only when neither count has
+  anything, no lane of a carry or a guard is coloured, and nothing is said in red under it.
   Not counted: an ability in whose place the game draws a dash (Bull Rush), a movement nobody
   plays, and a recorded movement whose hold's grip was changed.
 - **A check that breaks is said** (`pose/watched.rs`): the shipped program ends at a panic on
@@ -1508,7 +1509,12 @@ say who plays which movement. `crates/gm-client/src/pose/`.
 - **The time line** counts a blow in its moments 0 to 3 (6.8), so that the short cut has as
   much room as the long rise; it is darker where the game has let the blow go. A moment is
   picked by a press, moved by a drag, put in where the cursor stands with the numbers the path
-  has there, and taken out. It is played once or in a loop, at full, half and quarter speed.
+  has there, and taken out. **The cursor is what is set** (2026-12-29): between two moments the
+  panel says *At 1.62, between moments 4 and 5* with the path's numbers there, no moment is lit, and a change
+  makes a moment at the cursor and is that one's; the others stay as they were, and one Undo
+  takes it back. *Take out* is off there. At the two ends, where the weapon is carried, a change
+  is refused and says where the carry is set. A pose of one moment is that moment wherever the
+  cursor is in it. It is played once or in a loop, at full, half and quarter speed.
 - **Under it a lane a body** is a guide to where on the time line the numbers would have the
   weapon in that body's head or trunk (or nearer to them than it is kept). It is no verdict, and
   red only for a weapon that the build refuses: a blow's and a cast's weapon is moved out by the
@@ -1520,7 +1526,9 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   picture has a part of the window to itself, and nothing of it is behind a panel or a button.
   A fixed view (front, side, three-quarter, top) frames the three bodies with their weapons at
   the widest moment of what they do; it does so anew for another weapon, movement or body, and
-  not while a number is pulled.
+  not while a number is pulled. The view that is on is lit; *Near the hand* is one of the five
+  and is on until another is pressed, which holds the whole again (2026-12-29; it had stayed on
+  behind *Three-quarter* and cut the heads and the feet off).
 - **The screen is laid out for 960 dots by 540 and is drawn at the largest whole scale that
   gives it them** (`panel::scale_of`, `panel::begin`; 2026-12-28): two pixels a dot on 1920 by
   1080 and in a window on 2560 by 1440. (Until then the toolkit chose, by the frame's height
@@ -1586,7 +1594,28 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   and what cannot be shown is named and left as it is. Closing asks
   whenever something is unsaved. A table with the edge at some moments only (the bench of
   2026-12-27 could write one) opens with the edge left to the wrist.
-- **A field that is written in** takes digits, a point or a comma and a minus, and says so of
+- **What two reviewers found** (2026-12-29; `pose/answer.rs`, `pose/witness.rs`, the end of
+  `pose/whose.rs`; the tests are `pose/fixes_tests.rs`). Beside what stands above of the cursor
+  and the views:
+  - *Whose a new movement will be* is said before *Make it*. A skill has one movement for every
+    weapon that has it (6.8's rows know a skill or a hold, never one weapon), and it says so by
+    name: *EVERY weapon will play it, not the Greataxe alone: Kick is one skill whatever is
+    held*. Where a hold's plain blow is looked at, a switch stands on *The Greataxe alone*: the
+    movement is given to that weapon's own strike, and the others keep the hold's.
+  - *Save is answered at its button*, until the next change: *Saved here. Not in the game yet*,
+    and what has to happen: the tables are brought by `play.sh pose-back`, speed and damage are
+    put into `abilities.toml` by hand, a pose of the whole body is played by no game yet. A
+    refusal of the build's is a second line and does not take the first back.
+  - *Show me* stands at the end of the build's line while it is red: the weapon, the body and the
+    stance that are named first are put on the bench, the cursor where it is worst. A stance the
+    bench has no page of (sitting down, getting up, walking, reloading, the weapon on the back)
+    is acted by the count's own code in the carry's place, on the rows as they are, so that the
+    carry's numbers move it; *Back to the carry* leaves it. A refusal of other weapons alone
+    begins *This is not about the Staff*.
+  - *Running* says over the carry's numbers that they are the standing one's too.
+  - Not done: a recorded movement is still copied with up to 30 moments (the kick has 29).
+- **A field that is written in** has its number picked by the click that enters it: what is typed
+  stands in its place, and a second click puts the caret between the digits. It takes digits, a point or a comma and a minus, and says so of
   anything else; Ctrl+S, Ctrl+Z, Ctrl+Y, Up, Down and Page Up and Down leave it, its number
   taken first. What is written into a field is one step for Undo.
 
@@ -1596,7 +1625,7 @@ say who plays which movement. `crates/gm-client/src/pose/`.
 | Left, Right; with Shift | a frame back, on; the moment before, the next |
 | Up, Down; with Shift | the lit number by a step; by ten |
 | Page Up, Page Down | the number before, the next |
-| N, Delete | a moment put in at the cursor; the picked one taken out |
+| N, Delete | a moment put in at the cursor; the one the cursor stands on taken out |
 | Ctrl+Z, Ctrl+Y | undo, redo (a drag is one step) |
 | X, held | the bodies as the file has them |
 | Ctrl+S | save |

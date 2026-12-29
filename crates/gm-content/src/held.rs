@@ -114,6 +114,8 @@ pub type OnGround = ([HandShape; 2], [bool; 2]);
 
 /// One drawn frame.
 pub struct Frame {
+    /// The body's pose with its hands closed, and the bones as it puts them.
+    pub pose: Pose,
     pub skin: [Mat4; BONES],
     pub right: Mat4,
     pub left: Mat4,
@@ -470,6 +472,7 @@ impl World {
             ]
         });
         Frame {
+            pose: p,
             left,
             right,
             skin,

@@ -11,6 +11,7 @@ mod acted;
 #[cfg(test)]
 mod acted_tests;
 mod angles;
+mod answer;
 mod beside;
 mod bodies;
 mod chooser;
@@ -18,6 +19,8 @@ mod copy;
 mod desk;
 mod film;
 mod filmed;
+#[cfg(test)]
+mod fixes_tests;
 mod joints;
 mod keys;
 mod moves;
@@ -51,6 +54,7 @@ mod watched;
 mod whole;
 mod whose;
 mod window;
+mod witness;
 mod write;
 
 use std::path::PathBuf;
