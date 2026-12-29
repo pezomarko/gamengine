@@ -574,6 +574,8 @@ pub const PLACES: usize = 61;
 /// Looked at a few places a frame: a slider that is dragged is not held up by them.
 pub struct Marks {
     pub cm: Vec<[f32; 3]>,
+    /// How often something changed.
+    pub changes: u32,
     next: usize,
     left: usize,
 }
@@ -582,6 +584,7 @@ impl Default for Marks {
     fn default() -> Marks {
         Marks {
             cm: vec![[0.0; 3]; PLACES],
+            changes: 0,
             next: 0,
             left: 0,
         }
@@ -592,6 +595,7 @@ impl Marks {
     /// Something changed: every place is to be looked at again.
     pub fn stale(&mut self) {
         self.left = PLACES;
+        self.changes = self.changes.wrapping_add(1);
     }
 
     /// Whether every place was looked at since the last change.

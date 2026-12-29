@@ -17,6 +17,7 @@ use super::bodies::{Acts, Body, CM, Doing, Drawn, Scene, share_of};
 use super::desk::{Desk, Param, What};
 use super::extremes::Leap;
 use super::filming::With;
+use super::hands::Of;
 use super::joints::{Joint, Led, Pulled, Tied};
 use super::panel::words_of;
 use super::plays::Kind;
@@ -120,6 +121,10 @@ pub struct Posing {
     /// too, which is how the window begins.
     pub large: bool,
     pub always: bool,
+    /// Every body there is, small, in a sheet.
+    pub sheet: bool,
+    /// The place of the lane under the time line that the pointer is on.
+    pub lane: Option<usize>,
     /// Which of the three has the points.
     on: usize,
     pub points: Vec<Point>,
@@ -139,7 +144,7 @@ pub struct Posing {
     pub(super) turns: bool,
     /// Where a hand turns over within a frame, and of which row that was found; the one the pointer
     /// is on.
-    pub(super) leaps: Option<(Posed, Vec<Leap>)>,
+    pub(super) leaps: Option<(Of, Vec<Leap>)>,
     pub leap: Option<usize>,
     /// The key that this change made, where it is not there from before: its second.
     pub(super) made: Option<f32>,
@@ -185,6 +190,8 @@ impl Default for Posing {
             asks: None,
             large: true,
             always: false,
+            sheet: false,
+            lane: None,
             on: 1,
             points: Vec::new(),
             seen: Mat4::IDENTITY,
@@ -503,9 +510,18 @@ impl Desk {
         t: f32,
     ) -> Option<Posed> {
         let hips = body.hips();
-        let base = posed.laid(&self.set)?.base.map(|b| b.sample(t, hips));
-        let key = Key::between(&base.unwrap_or(Pose::REST), pose, hips);
+        let laid = posed.laid(&self.set)?;
+        let base = laid.base.map(|b| b.sample(t, hips)).unwrap_or(Pose::REST);
+        let (key, aside) = (Key::between(&base, pose, hips), laid.track().aside_at(t));
         let mut out = posed.clone();
+        // (What the bench laid over his keys stays the bench's: at a second where a key of its own
+        // stands and none of his, that one is changed; everywhere else his is, under it.)
+        if let Some(at) = self.bench_key_at(posed, t) {
+            let his = laid.track().key(t).without(&aside).over(&base, hips);
+            out.aside[at].put(&Key::between(&his, pose, hips));
+            return Some(out);
+        }
+        let key = key.without(&aside);
         let here = match self.holds_for_all(posed) {
             true => Ok(0),
             false => posed.at(t),
@@ -664,10 +680,12 @@ impl Desk {
             both: doing.second,
             places: Places::default(),
             when: Vec::new(),
+            steadied: Default::default(),
             cut: None,
             long: 0.0,
             marks: None,
             keys: vec![Stop::default()],
+            aside: Vec::new(),
         };
         if let Some(now) = self.written_at(&posed, body, &doing.pose, posed.places, 0.0) {
             posed = now;
@@ -704,6 +722,11 @@ impl Desk {
         }
         let stands = self.stands(posed.action != "stand").pose;
         self.keep();
+        if !posed.aside.is_empty() {
+            // (That was found for the pose that goes.)
+            posed.aside.clear();
+            self.put_posed(posed.clone());
+        }
         if posed.keys.len() > 1 {
             // (One held pose again: the one at the cursor.)
             let at = posed.at(self.t).unwrap_or(0);
@@ -1039,20 +1062,16 @@ impl Desk {
         words
     }
 
-    /// How far the weapon is in each body that is shown, in words; none where it is clear of them.
+    /// How deep the weapon is in the body that is shown at the cursor, in words; none where it is
+    /// clear of it.
     pub fn told_of_flesh(&self) -> Option<String> {
-        let at = self.marks.cm.first()?;
-        let mut said: Vec<String> = Vec::new();
-        for (body, cm) in self.shown().iter().zip(at) {
-            let words = format!("{cm:.0} cm too near the {}", words_of(&body.key));
-            if *cm >= super::bodies::GRAZE && !said.contains(&words) {
-                said.push(words);
-            }
-        }
-        (!said.is_empty()).then(|| {
+        let all = self.every.at(self.t)?;
+        let cm = all.get(self.three[1])?.inside;
+        (cm > super::clear::IN).then(|| {
             format!(
-                "The weapon is {}: it goes into the body or its clothes there.",
-                said.join(", ")
+                "Here the weapon goes {cm:.0} cm into the {}: \u{201c}Move the weapon out\u{201d}, at \
+                 the right, takes it out.",
+                words_of(&self.bodies[self.three[1]].key)
             )
         })
     }
@@ -1071,7 +1090,7 @@ impl Desk {
         if self.posing.grab.is_none() {
             self.posing.points.clear();
         }
-        let Some(posed) = self.posed().filter(|_| !self.playing) else {
+        let Some(posed) = self.posed().filter(|_| !self.playing && !self.sheet()) else {
             return;
         };
         let grip = self.grip_in_hand();

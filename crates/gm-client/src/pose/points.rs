@@ -315,6 +315,68 @@ fn the_time<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect) {
     }
 }
 
+/// How it is on all the bodies, and what takes the weapon out of them; and which keys are the
+/// bench's then.
+fn on_every_body<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect) {
+    let (s, h) = (ui.scale, ui.button_height());
+    title(ui, inner, "On every body");
+    let Some((words, bad)) = desk.told_of_every() else {
+        return say(ui, inner, Ink::Dim, "Looking at every body ...", 6.0);
+    };
+    say(
+        ui,
+        inner,
+        if bad { Ink::Gold } else { Ink::Dim },
+        &words,
+        4.0,
+    );
+    let into = desk.goes_into_a_body();
+    let keys = desk.posed().map_or(0, |p| p.aside.len());
+    let row = inner.cut_top(h + 4.0 * s);
+    let at = Rect::new(row.x, row.y, row.w, h);
+    if keys == 0 {
+        let off = (!into).then_some("It is in none of the bodies: there is nothing to move");
+        let id = id!("pose.own.out");
+        if ui.button_or(id, at, "Move the weapon out of the body", off) {
+            desk.move_out();
+        }
+        let words = "One push for the whole movement and for every body, laid over your keys as green \
+                     ones of the bench's.";
+        if into {
+            say(ui, inner, Ink::Dim, words, 7.0);
+        }
+        return;
+    }
+    let [a, b] = [0, 1].map(|i| Row::new(at, 6.0 * s).split(2)[i]);
+    if ui.button(id!("pose.own.out"), a, "Move it out anew") {
+        desk.move_out();
+    } else if ui.button(id!("pose.own.out.away"), b, "Take that out") {
+        desk.take_aside_out();
+    }
+    let words = desk.words_of_bench_keys();
+    say(ui, inner, Ink::Good, &words, 7.0);
+}
+
+/// Where the bench has a hand turn slowly that was turned over at once; and the button that does it
+/// where the movement under the keys has it still.
+fn steadied<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect) {
+    let (s, h) = (ui.scale, ui.button_height());
+    if let Some(words) = desk.words_of_steadied() {
+        say(ui, inner, Ink::Good, &words, 6.0);
+    }
+    if !desk.can_steady() {
+        return;
+    }
+    let words =
+        "A hand turns over within a frame in the movement under your keys (the orange marks).";
+    say(ui, inner, Ink::Gold, words, 3.0);
+    let row = inner.cut_top(h + 7.0 * s);
+    let at = Rect::new(row.x, row.y, row.w, h);
+    if ui.button(id!("pose.own.steady"), at, "Let the hands turn slowly") {
+        desk.steady_it();
+    }
+}
+
 /// On a stride of his own: the other strides are the game's until he gives them the same.
 fn to_the_strides<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect) {
     let s = ui.scale;
@@ -419,7 +481,9 @@ impl Panel {
                 }
             }
         }
+        on_every_body(ui, desk, inner);
         self.hands(ui, input, desk, both, inner);
+        steadied(ui, desk, inner);
         the_time(ui, desk, inner);
         if desk.strides() {
             to_the_strides(ui, desk, inner);
@@ -590,14 +654,21 @@ impl Panel {
     }
 }
 
-/// One body large, or the three: under the camera's own buttons.
+/// One body large, the three, or every one there is: beside the camera's own buttons.
 pub fn how_many<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, at: Rect) {
-    let words = match desk.posing.large {
-        true => "All three",
-        false => "One body",
+    let mut now = match (desk.sheet(), desk.posing.large) {
+        (true, _) => 2,
+        (_, true) => 0,
+        _ => 1,
     };
-    if ui.button(id!("pose.own.large"), at, words) {
-        desk.posing.large = !desk.posing.large;
+    let ways = [
+        ("one", "One body"),
+        ("three", "Three"),
+        ("all", "All bodies"),
+    ];
+    if ui.segmented(&id!("pose.own.many"), at, &ways, &mut now) {
+        desk.posing.sheet = now == 2;
+        desk.posing.large = now != 1;
     }
 }
 

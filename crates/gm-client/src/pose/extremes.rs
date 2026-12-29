@@ -2,10 +2,11 @@
 //! what lies between their neighbours, the stretch in which the weapon is at its fastest, and the
 //! frames in which a hand or the weapon turns over. Each is a proposal: nothing is changed by it.
 
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use gm_model::grip::Grip;
 use gm_model::keyed::RATE;
 use gm_model::rig::bone;
+use gm_model::steady::turns;
 use gm_model::{Pose, skin_matrices};
 
 use super::bodies::{Body, CM};
@@ -137,24 +138,20 @@ impl Leap {
     }
 }
 
-/// Where a hand turns by more than [`LEAPS`] from one frame to the next, in the poses of a body one
-/// frame after the other. What goes on over several frames is one, at its worst. (The weapon lies in
-/// the hand that leads it and turns with that.)
-pub fn leaps(body: &Body, leads: bool, poses: impl Iterator<Item = Pose>) -> Vec<Leap> {
-    let turns = |pose: Pose| {
-        let skin = skin_matrices(&body.pivots, body.mask, &pose);
-        [bone::HAND_R, bone::HAND_L].map(|b| Quat::from_mat4(&skin[b]).normalize())
-    };
-    let names = match leads {
+/// Where a hand turns by more than [`LEAPS`] beyond the weapon's own swing from one frame to the
+/// next, in the poses of a body one frame after the other, each with whether the second hand is on
+/// the weapon. What goes on over several frames is one, at its worst. (The weapon lies in the hand
+/// that leads it and rolls with that.)
+pub fn leaps(body: &Body, grip: &Grip, poses: impl Iterator<Item = (Pose, bool)>) -> Vec<Leap> {
+    let names = match grip.left {
         true => ["right hand", "left hand with the weapon"],
         false => ["right hand with the weapon", "left hand"],
     };
     let mut out: Vec<(usize, Leap)> = Vec::new();
-    let mut was: Option<[Quat; 2]> = None;
-    for (i, pose) in poses.enumerate() {
-        let now = turns(pose);
-        let before = was.replace(now).unwrap_or(now);
-        let by = [0, 1].map(|h| before[h].angle_between(now[h]).to_degrees());
+    let mut was: Option<(Pose, bool)> = None;
+    for (i, (pose, on)) in poses.enumerate() {
+        let (before, was_on) = was.replace((pose, on)).unwrap_or((pose, on));
+        let by = turns(&body.rig(), grip, &before, &pose, on && was_on);
         let mut what: Vec<_> = names.into_iter().zip(by).filter(|w| w.1 > LEAPS).collect();
         if what.is_empty() {
             continue;

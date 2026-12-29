@@ -538,9 +538,11 @@ impl Desk {
             ),
             None => "Not in the game yet".into(),
         };
+        let leaps = self.told_of_the_game_s_leaps();
+        let leaps = leaps.map_or(String::new(), |w| format!(" {w}"));
         format!(
             "The whole body, by dragging its joints, for the {weapon} alone. {game}: Save keeps it \
-             here, as {name}."
+             here, as {name}.{leaps}"
         )
     }
 }

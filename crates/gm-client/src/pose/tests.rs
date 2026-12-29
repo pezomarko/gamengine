@@ -64,14 +64,19 @@ pub(super) fn world() -> Arc<World> {
 }
 
 pub(super) fn desk_on(path: &Path) -> Desk {
+    desk_of(path, &["brute", "sorceress", "whelp"])
+}
+
+/// The same with so many bodies on it.
+pub(super) fn desk_of(path: &Path, keys: &[&str]) -> Desk {
     let manifest = Manifest::decode(&built("manifest.gmc")).expect("the manifest");
     let set = &manifest.clips.as_ref().expect("clips").file;
     let set = ClipSet::decode(&built(set)).expect("the clips");
-    let bodies = ["brute", "sorceress", "whelp"].map(|key| {
+    let bodies = keys.iter().map(|key| {
         let look = manifest
             .avatars
             .iter()
-            .find(|a| a.body.as_deref() == Some(key));
+            .find(|a| a.body.as_deref().unwrap_or(&a.key) == *key);
         let model = Model::decode(&built(&look.expect(key).file)).expect(key);
         Body::of_model(key, &model)
     });
@@ -90,7 +95,7 @@ pub(super) fn desk_on(path: &Path) -> Desk {
         table,
         set,
         abilities,
-        bodies: bodies.into(),
+        bodies: bodies.collect(),
     };
     Desk::new(begun, ["brute", "sorceress", "whelp"]).expect("the bench")
 }

@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use super::bodies::{Body, Does, Doing, Drawn, Scene};
 use super::desk::{Desk, FRAME};
+use super::hands::Stretches;
 use super::joints::{Joint, Led, Pulled};
 use super::moves::Move;
 use super::panel::words_of;
@@ -96,6 +97,13 @@ impl Spread {
     }
 }
 
+/// What of the game's a movement of one's own begins as.
+struct Taken {
+    base: Base,
+    both: bool,
+    steadied: Stretches,
+}
+
 /// Which second of the game a frame of a movement stands for.
 enum Seconds<'a> {
     /// A blow's or a cast's, part by part.
@@ -159,7 +167,7 @@ impl Desk {
         let seconds = Seconds::even(round.unwrap_or_else(|| self.once(does, body)));
         let action = self.word_of(does);
         let key = key_of(&self.weapon, &action);
-        let (base, both) = self.taken_of(Doing::Does(does), &seconds, body, &key);
+        let taken = self.taken_of(Doing::Does(does), &seconds, body, &key);
         let end = on_frame(seconds.last() as f32 * STEP);
         let at = if round.is_some() {
             vec![0.0]
@@ -172,8 +180,9 @@ impl Desk {
         });
         Posed {
             action,
-            base,
-            both,
+            base: taken.base,
+            both: taken.both,
+            steadied: taken.steadied,
             looped: round.is_some(),
             long: 0.0,
             keys: keys.collect(),
@@ -305,7 +314,7 @@ impl Desk {
         let body = self.shown()[1];
         let seconds = Seconds::Spread(&spread);
         let key = self.pose_key().unwrap_or_default();
-        let (base, both) = self.taken_of(Doing::Strikes(&m), &seconds, body, &key);
+        let taken = self.taken_of(Doing::Strikes(&m), &seconds, body, &key);
         let moments: Vec<f32> = match self.table.rows.blows.get(&m.name) {
             Some(row) => row.keys.iter().map(|k| m.second(&clip, k.t)).collect(),
             // (A recorded one: in the middle of its wind-up, and at its marks.)
@@ -325,8 +334,9 @@ impl Desk {
             ..Stop::default()
         });
         let posed = Posed {
-            base,
-            both,
+            base: taken.base,
+            both: taken.both,
+            steadied: taken.steadied,
             long: 0.0,
             marks: Some(spread.marks()),
             keys: keys.collect(),
@@ -375,10 +385,12 @@ impl Desk {
             both: false,
             places: Places::default(),
             when: Vec::new(),
+            steadied: Default::default(),
             cut: None,
             long: STEP,
             marks: None,
             keys: Vec::new(),
+            aside: Vec::new(),
         }
     }
 
@@ -399,15 +411,9 @@ impl Desk {
         Some((m.clone(), clip.clone()))
     }
 
-    /// That movement as a clip, as one body is drawn in it, and whether the left hand is on the
-    /// weapon for any of it.
-    fn taken_of(
-        &self,
-        doing: Doing<'_>,
-        seconds: &Seconds<'_>,
-        body: &Body,
-        key: &str,
-    ) -> (Base, bool) {
+    /// That movement as a clip, as one body is drawn in it, with the hands steadied; and whether the
+    /// left hand is on the weapon for any of it.
+    fn taken_of(&self, doing: Doing<'_>, seconds: &Seconds<'_>, body: &Body, key: &str) -> Taken {
         let scene = Scene {
             doing,
             running: false,
@@ -432,7 +438,23 @@ impl Desk {
         };
         let stride = stride.map_or(0.0, |c| c.stride);
         let clip = Clip::new(key, RATE * finer as u8, false, stride, data);
-        (as_file(key, &clip), both && self.holds_two())
+        let both = both && self.holds_two();
+        let on = match both {
+            true => self.led_in(&clip, body),
+            false => Vec::new(),
+        };
+        let on: Vec<f32> = on.iter().map(|(_, on)| *on).collect();
+        let cuts = match seconds {
+            Seconds::Spread(spread) => Some(spread.marks()),
+            Seconds::Even(..) => None,
+        };
+        let round = matches!(doing, Doing::Does(_)) && scene.round(body).is_some();
+        let (clip, steadied) = self.steadied(&clip, body, Places::default(), &on, cuts, round);
+        Taken {
+            base: as_file(key, &clip),
+            both,
+            steadied,
+        }
     }
 
     /// Where the movement under a row has the left hand on the weapon, frame by frame, on the body
@@ -443,7 +465,10 @@ impl Desk {
             return Vec::new();
         };
         let body = self.bodies.iter().find(|b| b.key == posed.made_on);
-        let body = body.unwrap_or(&self.bodies[self.three[1]]);
+        self.led_in(base, body.unwrap_or(&self.bodies[self.three[1]]))
+    }
+
+    fn led_in(&self, base: &Clip, body: &Body) -> Vec<Led> {
         // (The weapon in the fist as its grip has it: that is how the movement was taken.)
         let grip: Grip = self.grip_in_hand();
         let Some(second) = grip.second else {
@@ -633,6 +658,16 @@ impl Desk {
     /// The key at the cursor taken out.
     pub fn take_key_out(&mut self) {
         self.posing.lets_go();
+        if let Some(at) = self.bench_key_here() {
+            self.keep();
+            self.change_row(|p| {
+                p.aside.remove(at);
+            });
+            return self.say(
+                "That key of the bench's is out: the others go on without it. Yours are as they were",
+                false,
+            );
+        }
         let Some(at) = self.stop_here() else {
             return self.say(
                 "No key stands at the cursor: press a diamond, or Shift and Left or Right",

@@ -8,10 +8,11 @@ use gm_model::clips::{Clip, ClipSet};
 use gm_model::reach::Places;
 
 use super::actions::Pick;
-use super::bodies::{CM, Doing, Drawn, Scene};
+use super::bodies::{Body, CM, Doing, Drawn, Scene, share_of};
 use super::desk::Desk;
-use super::extremes::{Leap, apart, cut_of, extremes, leaps};
+use super::extremes::{apart, cut_of, extremes};
 use super::film::{Film, Seen};
+use super::hands::Stretches;
 use super::joints::Joint;
 use super::keying::{FILMED, Part, as_file};
 use super::moves::Move;
@@ -178,6 +179,7 @@ impl Desk {
         let hands = self.film_s_hands();
         Posed {
             keys: vec![Stop::default()],
+            aside: Vec::new(),
             places: hands.unwrap_or(posed.places),
             ..posed.clone()
         }
@@ -298,9 +300,15 @@ impl Desk {
             Some(_) => "the film",
             None => "the game's movement",
         };
-        let (cm, what) = self.far_from_under(posed, self.t)?;
+        // (Of his own keys: what the bench laid over them is said beside it.)
+        let his = Posed {
+            aside: Vec::new(),
+            ..posed.clone()
+        };
+        let (cm, what) = self.far_from_under(&his, self.t)?;
         let far = format!("{cm:.0} cm from {whose} at the {what}");
-        Some(match self.stop_here() {
+        let bench = self.far_by_the_bench(posed, &his);
+        let words = match self.stop_here() {
             Some(i) if posed.keys[i].is_bare() => format!(
                 "Key {} changes nothing yet: here it is {whose}. Drag a point and it is your \
                  correction.",
@@ -311,7 +319,24 @@ impl Desk {
                 format!("Here it is {whose}, as it was: none of your keys reaches here.")
             }
             None => format!("Here {whose} is on its way to or from a key of yours: {far}."),
-        })
+        };
+        Some(words + &bench)
+    }
+
+    /// How far what the bench laid over his keys moves the body from them at the cursor.
+    fn far_by_the_bench(&self, posed: &Posed, his: &Posed) -> String {
+        let body = self.posed_body();
+        let both = self
+            .pose_at(posed, body, self.t)
+            .zip(self.pose_at(his, body, self.t));
+        let both = both.filter(|_| !posed.aside.is_empty());
+        let far = both.map(|(now, was)| apart(body, &self.grip_in_hand(), &now, &was));
+        match far {
+            Some((cm, what)) if cm >= ONE => format!(
+                " The bench's green keys move it {cm:.0} cm more at the {what}, out of the body."
+            ),
+            _ => String::new(),
+        }
     }
 
     /// How far the movement is at a second from what lies under its keys.
@@ -392,10 +417,16 @@ impl Desk {
             let whole = own.base == Base::Nothing;
             return Ok(Makes::Anew(if whole { own.keys.len() } else { his }));
         }
-        let there = self
-            .cut_out()
-            .map(|c| as_file(&filmed_name(&a.name), &c.clip));
-        Ok(match there.is_some_and(|base| base == own.base) {
+        // (By where it was cut, and not by its frames: the hands are steadied in them.)
+        let there = self.cut_out().is_some_and(|c| {
+            let long = matches!(&own.base, Base::File(_, clip) if clip.frames() == c.clip.frames());
+            let from = own.cut.as_ref().is_some_and(|o| {
+                let folder = self.acted().map(|a| a.folder());
+                folder.as_ref() == Some(&o.folder) && (o.from - c.from).abs() < 1e-3
+            });
+            long && from
+        });
+        Ok(match there {
             true => Makes::There,
             false => Makes::Instead(his),
         })
@@ -478,8 +509,10 @@ impl Desk {
         self.close_take();
         self.run(false);
         self.open_action(&weapon, &a.pick);
+        let (clip, steadied) = self.cut_steadied(&cut, &self.bodies[body], marks);
         let mut posed = Posed {
-            base: as_file(&filmed_name(&a.name), &cut.clip),
+            base: as_file(&filmed_name(&a.name), &clip),
+            steadied,
             both: !cut.when.is_empty() && self.holds_two(),
             places: cut.places,
             when: cut.when,
@@ -506,11 +539,29 @@ impl Desk {
         let lost = self.keys_onto(&was, &mut posed);
         // (The hollow ones are of the new film's own poses.)
         let posed = self.with_proposed(posed);
-        let words = self.words_of_kept(&posed, lost);
+        let mut words = self.words_of_kept(&posed, lost);
+        if !was.aside.is_empty() {
+            words += " The bench's green keys were found for the other film and are gone: press Move \
+                      the weapon out again.";
+        }
         let his = posed.keys.iter().find(|k| !k.is_bare()).map(|k| k.t);
         self.begins_as_this(posed);
         self.stand_at(his.unwrap_or(0.0));
         self.say(words, false);
+    }
+
+    /// What was cut out of a film with neither hand turning over in it.
+    fn cut_steadied(
+        &self,
+        cut: &CutOut,
+        body: &Body,
+        marks: Option<[f32; 2]>,
+    ) -> (Clip, Stretches) {
+        let both = !cut.when.is_empty() && self.holds_two();
+        let fps = f32::from(cut.clip.fps);
+        let on = |i: usize| share_of(&cut.when, i as f32 / fps);
+        let on: Vec<f32> = (0..cut.clip.frames()).filter(|_| both).map(on).collect();
+        self.steadied(&cut.clip, body, cut.places, &on, marks, false)
     }
 
     /// Where the film of a movement had his hands, if it can be read still.
@@ -761,57 +812,6 @@ impl Desk {
             ),
             false,
         );
-    }
-
-    /// Where a hand turns over within a frame of the movement on the screen, found anew once it
-    /// changed and no point is in the hand.
-    pub fn look_for_leaps(&mut self) {
-        let Some(posed) = self.posed().filter(|p| !p.goes_round()) else {
-            self.posing.leaps = None;
-            return;
-        };
-        let known = self
-            .posing
-            .leaps
-            .as_ref()
-            .is_some_and(|(of, _)| of == posed);
-        if known || self.grabs() || self.pulled {
-            return;
-        }
-        let body = self.posed_body();
-        let found = self.acts(false).map(|acts| {
-            let last = (acts.clip.seconds() / STEP).round() as usize;
-            let scene = self.scene(false);
-            let poses = (0..=last).map(|i| scene.pose(body, i as f32 * STEP, 0.0).pose);
-            leaps(body, self.grip_in_hand().left, poses)
-        });
-        self.posing.leaps = Some((posed.clone(), found.unwrap_or_default()));
-    }
-
-    pub fn leaps(&self) -> &[Leap] {
-        self.posing.leaps.as_ref().map_or(&[], |(_, all)| all)
-    }
-
-    /// What turns over at the cursor or under the pointer; else that there are such places.
-    pub fn told_of_leaps(&self) -> Option<String> {
-        let all = self.leaps();
-        let near = |l: &&Leap| (l.t - self.t).abs() < STEP * 1.5 && !self.playing;
-        let hot = self.posing.leap.and_then(|i| all.get(i));
-        if let Some(leap) = hot.or_else(|| all.iter().find(near)) {
-            return Some(format!(
-                "At {:.2} s, within one frame, {}. Put a key just before and just after, and turn \
-                 that hand in one of them (Shift and drag).",
-                leap.t,
-                leap.words()
-            ));
-        }
-        match all.len() {
-            0 => None,
-            1 => Some("The orange mark: there a hand turns over within one frame.".into()),
-            n => Some(format!(
-                "The {n} orange marks: there a hand turns over within one frame."
-            )),
-        }
     }
 }
 

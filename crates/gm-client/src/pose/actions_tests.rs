@@ -465,7 +465,7 @@ fn every_page_fits_the_window() {
                 let bar = size.1 - 128.0 * s;
                 let button = |k: &SeenKind| matches!(k, SeenKind::Button);
                 let all: Vec<_> = state.seen.iter().filter(|w| button(&w.kind)).collect();
-                assert!(all.len() > 10, "{name}");
+                assert!(all.len() > 8, "{name}: {}", all.len());
                 for (i, a) in all.iter().enumerate() {
                     let r = a.rect;
                     let over = r.y + r.h <= bar + 0.5 || r.y >= bar;

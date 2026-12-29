@@ -420,6 +420,8 @@ pub struct Desk {
     now: f32,
     angles: Option<Angles>,
     pub marks: Marks,
+    /// And what is told of every body.
+    pub every: super::every::Every,
     /// The game's build, asked what it says of the rows as they are.
     pub(super) build: Build,
     /// What a save said, that waits for the build's word on it; and what of that is said now.
@@ -585,6 +587,7 @@ impl Desk {
             now: 0.0,
             angles: None,
             marks: Marks::default(),
+            every: Default::default(),
             build,
             saves: None,
             off: RefCell::default(),
@@ -973,6 +976,7 @@ impl Desk {
     /// Look on at where the weapon had to be moved out of a body, for `secs` seconds.
     pub fn look(&mut self, secs: f32) {
         self.act_out_anew();
+        self.look_at_every(secs);
         if self.witness.is_some() {
             self.look_at_witness(secs);
             return self.seek_the_worst();
@@ -1070,6 +1074,14 @@ impl Desk {
         match self.clip() {
             Some(_) => self.moment() / PHASES,
             None => self.t / self.held(),
+        }
+    }
+
+    /// The same of a second.
+    pub fn share_of(&self, t: f32) -> f32 {
+        match self.clip() {
+            Some((m, clip)) => m.moment(clip, t) / PHASES,
+            None => t / self.held().max(FRAME),
         }
     }
 

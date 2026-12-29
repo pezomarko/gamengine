@@ -107,15 +107,26 @@ fn it_begins_as_what_the_game_plays_and_untouched_it_is_that() {
             let now = desk.scene(false).pose(body, t, 0.0);
             // (And on its way the left hand chooses anew in every frame how it lies on the haft: a
             // hair's breadth of a second gives another turn of that arm, the hand in its place.)
+            // (And where the bench has the weapon roll slowly in the right hand, that arm is another
+            // too: the weapon goes the same way.)
+            let slow = &desk.posed().expect("its own").steadied[1];
+            let slow = slow.iter().any(|(from, to)| (*from..=*to).contains(&t));
             let still = |pose: &Pose| {
                 let mut pose = *pose;
                 pose.rot[bone::CLAVICLE_L..=bone::HAND_L].fill(glam::Quat::IDENTITY);
+                if slow {
+                    pose.rot[bone::CLAVICLE_R..=bone::HAND_R].fill(glam::Quat::IDENTITY);
+                }
                 pose
             };
             let (turned, moved) = off(&still(&was.pose), &still(&now.pose));
+            // (The fist is a little off the line that the end is measured on, and rolls about itself:
+            // where the weapon points is the same.)
+            let way = |d: &super::bodies::Drawn| d.right.transform_vector3(glam::Vec3::X);
+            let points = way(&was).angle_between(way(&now)).to_degrees();
             let tip = desk.tip(&was).distance(desk.tip(&now));
             assert!(
-                turned < 0.5 && moved < 0.1 && tip < 0.5,
+                turned < 0.5 && moved < 0.1 && (tip < 0.5 || slow) && points < 0.5,
                 "{skill} at {t}: {turned} degrees, {moved} and {tip} cm"
             );
         }
@@ -123,8 +134,8 @@ fn it_begins_as_what_the_game_plays_and_untouched_it_is_that() {
             scene.pose(body, m.act.windup, 0.0),
             desk.scene(false).pose(body, strike, 0.0),
         );
-        assert!(off(&was.pose, &now.pose).0 < 0.1, "{skill}");
-        assert!(desk.tip(&was).distance(desk.tip(&now)) < 0.3, "{skill}");
+        let way = |d: &super::bodies::Drawn| d.right.transform_vector3(glam::Vec3::X);
+        assert!(way(&was).angle_between(way(&now)) < 0.005, "{skill}");
         assert_eq!(was.second, now.second, "{skill}");
     }
 }

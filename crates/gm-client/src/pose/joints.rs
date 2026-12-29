@@ -242,6 +242,16 @@ impl<'a> Tied<'a> {
         })
     }
 
+    /// How far the left palm is from its place on the weapon, units; nothing where it is a free hand.
+    pub fn off_it(&self, pose: &Pose) -> f32 {
+        // (On its way to it and from it, it is off it on purpose.)
+        let there = self
+            .left_at()
+            .filter(|(_, on)| self.both && on * self.share > 0.98);
+        let both = there.and_then(|(at, _)| palm_and(&self.rig, &self.skin(pose), &self.grip, at));
+        both.map_or(0.0, |(palm, place)| palm.distance(place))
+    }
+
     /// As it is held, for whoever lays a hand on it.
     pub fn held(&self) -> &Grip {
         &self.grip
@@ -448,6 +458,34 @@ impl<'a> Tied<'a> {
             short = short.max(self.brought(&mut now, 0));
         }
         (short, now)
+    }
+
+    /// Where the shoulders face, about the body's up.
+    pub fn faces(&self, pose: &Pose) -> Quat {
+        let skin = self.skin(pose);
+        let [l, r] = [bone::UPPER_ARM_L, bone::UPPER_ARM_R].map(|b| self.joint(&skin, b));
+        let across = l - r;
+        Quat::from_rotation_z((-across.x).atan2(across.y))
+    }
+
+    /// The weapon's two ends.
+    pub fn ends(&self, pose: &Pose) -> [Vec3; 2] {
+        let to = self.grip.attach(self.leads(), &self.rig, &self.skin(pose));
+        [self.grip.outline.lo, self.grip.outline.hi].map(|x| to.transform_point3(Vec3::X * x))
+    }
+
+    /// Where the hand that leads the weapon is.
+    pub fn fist(&self, pose: &Pose) -> Vec3 {
+        self.place(pose, Joint::Hand(self.leads()))
+    }
+
+    /// The weapon with the hands on it moved `by` and turned `turn` (a turn vector) about the fist,
+    /// both as the shoulders see it: ahead, to the left, up. How far the arms are short of it, units,
+    /// and the pose.
+    pub fn shifted(&self, was: &Pose, by: Vec3, turn: Vec3) -> (f32, Pose) {
+        let faces = self.faces(was);
+        let round = Quat::from_scaled_axis(faces * turn);
+        self.weapon_to(was, faces * by, round, self.fist(was))
     }
 
     /// The weapon moved by what `way` says of a share of it, as far as both arms go with it.

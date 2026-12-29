@@ -18,8 +18,12 @@ mod answer;
 mod beside;
 mod bodies;
 mod chooser;
+mod clear;
 mod copy;
 mod desk;
+mod every;
+#[cfg(test)]
+mod every_tests;
 mod extremes;
 mod film;
 mod filmed;
@@ -28,6 +32,7 @@ mod filming;
 mod filming_tests;
 #[cfg(test)]
 mod fixes_tests;
+mod hands;
 mod joints;
 mod keying;
 #[cfg(test)]
@@ -45,6 +50,7 @@ mod posing;
 #[cfg(test)]
 mod posing_tests;
 mod scroll;
+mod sheet;
 mod shelf;
 mod skills;
 #[cfg(test)]

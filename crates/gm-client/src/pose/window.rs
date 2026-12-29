@@ -371,6 +371,12 @@ impl Bench {
         self.panel.list.is_none() && self.free.contains(at) && !self.ui.seen.iter().any(on)
     }
 
+    /// The pointer is over the sheet of all the bodies, where a press picks one.
+    fn on_a_sheet(&self) -> bool {
+        let sheet = self.drawing.as_ref().is_some_and(|d| d.desk.sheet());
+        sheet && self.panel.list.is_none() && self.free.contains(self.input.cursor)
+    }
+
     /// A point of the body under the pointer is taken; whether there was one.
     fn takes_a_point(&mut self) -> bool {
         let (at, free) = (self.input.cursor, self.free);
@@ -397,7 +403,9 @@ impl Bench {
             MouseButton::Right if self.pulls == Pulls::Joint => {
                 self.puts_back();
             }
-            MouseButton::Right if self.in_the_open() => self.pulls = Pulls::Turns,
+            MouseButton::Right if self.in_the_open() || self.on_a_sheet() => {
+                self.pulls = Pulls::Turns;
+            }
             MouseButton::Middle if self.in_the_open() => self.pulls = Pulls::Shifts,
             _ => {}
         }
@@ -728,10 +736,22 @@ impl Bench {
         self.solved = (self.solved.0 + took, self.solved.1.max(took));
         d.desk.look(LOOK);
         self.camera.frames(&d.desk, self.free);
-        let vp = self.camera.sees(size, self.free);
-        let before = self.camera.before_all(size, self.free);
-        let draws = d.bodies(&mut self.content, &self.camera, &drawn, before);
-        let floor = d.floor(&self.camera);
+        let (vp, draws, floor) = match d.desk.sheet() {
+            true => {
+                let free = panel::sheet_of(free, f32::from(scale));
+                let cells = super::sheet::cells(free, f32::from(scale), d.desk.bodies.len());
+                let cells: Vec<ui::Rect> = cells.into_iter().map(|c| c.0).collect();
+                let (camera, places) = self.camera.sheet(free, &cells);
+                let draws = d.on_all(&mut self.content, &places);
+                (camera.sees(size, free), draws, Vec::new())
+            }
+            false => {
+                let before = self.camera.before_all(size, self.free);
+                let draws = d.bodies(&mut self.content, &self.camera, &drawn, before);
+                let floor = d.floor(&self.camera);
+                (self.camera.sees(size, self.free), draws, floor)
+            }
+        };
         let view = frame.texture.create_view(&Default::default());
         d.renderer.render(&d.gpu, &view, vp, &floor, &draws);
         // (Under an open list there is no film: the list has the place.)
@@ -743,7 +763,9 @@ impl Bench {
         }
         // (A picture is of a time line that has caught up with the numbers.)
         let grab = match &self.shot {
-            Some(_) if d.desk.marks.settled() => Some(crate::shot::grab(&d.gpu, &frame.texture)),
+            Some(_) if d.desk.marks.settled() && d.desk.every.settled() => {
+                Some(crate::shot::grab(&d.gpu, &frame.texture))
+            }
             _ => None,
         };
         d.window.pre_present_notify();
@@ -767,6 +789,39 @@ impl Bench {
 }
 
 impl Drawing {
+    /// Every body with what it holds, each at its place.
+    fn on_all(&mut self, content: &mut Content, places: &[Mat4]) -> Vec<CharacterDraw> {
+        let characters = &mut self.renderer.characters;
+        let gpu = &self.gpu;
+        let mut slot = |key: &str| content.prop(key, |m| Some(characters.add_model(gpu, m)));
+        let right = slot(&self.desk.arms.right);
+        let off = self.desk.arms.off.as_deref().and_then(&mut slot);
+        let drawn = self.desk.drawn_on_all();
+        let mut out = Vec::new();
+        for ((world, body), d) in places.iter().zip(&self.desk.bodies).zip(&drawn) {
+            let things = [right.map(|s| (s, d.right)), off.zip(d.off)];
+            let things = things.into_iter().flatten();
+            let things = things.map(|(slot, at)| (slot, Default::default(), Some(at)));
+            for (slot, pose, attach) in std::iter::once((body.slot, d.pose, None)).chain(things) {
+                out.push(CharacterDraw {
+                    slot,
+                    world: *world,
+                    pose,
+                    tint: [1.0; 3],
+                    light: [1.15; 3],
+                    attach,
+                    hide: 0,
+                    veil: Veil::NONE,
+                    ground: Vec4::ZERO,
+                });
+            }
+            let fx = &mut self.renderer.fx;
+            let at = world.transform_point3(Vec3::Z * 0.15);
+            fx.disc(at, Vec3::Z, 11.0, [0.0, 0.0, 0.0, 0.35]);
+        }
+        out
+    }
+
     /// The bodies and what they hold, for the renderer.
     fn bodies(
         &mut self,

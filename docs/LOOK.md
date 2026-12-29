@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body, with grip points of its own; a movement by hand, in keys; what two reviewers found; every action by name, a weapon's own walk, jog, parry and fall; a filmed take on its line and as the weapon's own)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body, with grip points of its own; a movement by hand, in keys; what two reviewers found; every action by name, a weapon's own walk, jog, parry and fall; a filmed take on its line and as the weapon's own; every body: hands that do not turn over, the sheet of twelve, the weapon moved out)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1667,7 +1667,7 @@ say who plays which movement. `crates/gm-client/src/pose/`.
     hands where they were on the weapon and from when to when both were on it. Without a key it is the
     take exactly (a test, on every body). Cut down to eight plain keys it would miss the film by 33 to 47
     cm: so the keys are corrections, and one changes nothing before the key before it nor after the key
-    after it.
+    after it. (Where a hand turns over within a frame of the film it is steadied: *On every body*.)
   - *Beside it* stands the film, in step, and by a switch over it the body as he was filmed (*Ghost*: green
     behind the corrected one, only where the two differ; *Beside*) or what the game plays today (*Game*, or
     G), at the same moment of the skill. *Hide* puts the film away.
@@ -1679,7 +1679,9 @@ say who plays which movement. `crates/gm-client/src/pose/`.
     *Propose keys* finds them anew at any time and leaves every key of his, and those beside it, up to
     which it reaches; it is there over the game's movements too.
   - *Orange arrows*: there a hand (or the hand with the weapon) turns by more than 30 degrees within one
-    sixtieth of a second of the movement. The pointer or the cursor on one says which and by how much.
+    sixtieth of a second of the movement, beyond what the weapon (of a free hand: its own forearm) swings
+    there. The pointer or the cursor on one says which and by how much, and what cures it. The game's own
+    pages have them too.
   - *Its time*: the gold marks begin where the weapon comes to half its greatest pace and where it falls
     under it again. That is a guess, and it says so; *It cuts from here*, *To here* or a drag put them right.
     Play stretches wind-up and cut to the skill's times, so a blow filmed slowly plays at the game's pace,
@@ -1694,6 +1696,49 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   - *The file* has `film` (the take's folder) and `film_from` (the second of it that is the first here), and
     `[hold]` `when` (pairs of seconds: the left hand is on it). The movement lies beside it as ever: a take
     that is gone takes the film away and nothing else. An older bench refuses such a file and leaves it.
+- **On every body** (2026-12-29; `gm_model::steady`, `pose/hands.rs`, `pose/every.rs`, `pose/sheet.rs`,
+  `pose/clear.rs`). A movement is set on one body and there are twelve.
+  - *No hand turns over.* The game's solver (6.3) finds anew in each frame how the second hand lies on a
+    haft: it turns over within one frame, by 110 to 180 degrees in the blows of the staff, the greataxe,
+    the scythe and the great swords, and it turns the thumb from one end of the haft to the other as the
+    hand slides. What an own movement is begun from (the game's or a film's cut) is steadied once, for the
+    whole of it: which end the left thumb points to is chosen for as long as that hand is on the weapon,
+    as it comes and as it goes; the roll of a hand about the haft is the cheapest way through all the
+    frames (`slowly`: near the movement's own roll where the forearm lies across the haft, at most 12
+    degrees in a sixtieth of a second), and the elbow and the forearm's twist follow by the same rule. A
+    free hand is held to its own forearm. The weapon, its direction and both palms' places on it stay;
+    only its roll in the right fist changes, and least of all while it cuts. Frames outside of such a
+    stretch, and the first and the last, are left to the byte. The other bodies get the same turns, and the
+    left hand is brought to the haft as before.
+  - Measured on every weapon's own guard, blow and jog, on every body: no hand turns more than 30 degrees
+    in a sixtieth of a second beyond the swing of the weapon, the left palm is within 3 cm of its place (a test);
+    on the staff's blow 180 degrees became 22. What is still quick is an elbow that opens as its arm
+    goes nearly straight (up to 64 degrees in a frame, 187 of 82,000 frames), and the arm in the four frames
+    of a cut, where the weapon itself turns 60 degrees a frame.
+  - *The game's own pages stay as the game plays them*, with the orange marks, and the words at *Make it the
+    Staff's own* say that the game does this and that the weapon's own is cured. A file from before this has
+    the turn in the movement beside it and is drawn as it was: *Let the hands turn slowly* cures it and
+    leaves his keys. The panel and the file say where it was done (`[hold]` `left_steadied`,
+    `right_steadied`, pairs of seconds).
+  - *All bodies*, beside *One body* and *Three*: every body in a cell at the cursor's moment, with its worst
+    numbers over the whole movement and their seconds: how deep the weapon is in its skin (head and trunk,
+    `blow::inside`; the parts are boxes with rounded sides, so a guide and not the mesh), how far the left
+    palm is off the weapon, how far a foot is off the floor (of a held pose the worse one, of a movement the
+    lower). At its name, how deep it is in this very moment. A press makes that body the large one.
+  - *The lane* under the time line, red where the weapon is in any body and the deeper the stronger, amber
+    where a left palm is off it. The pointer on it says which bodies and how far; a press goes there, on the
+    body that has the worst of it.
+  - *Move the weapon out of the body* finds one push for the whole movement and all bodies at once: the
+    hands' place and the weapon's turn, as the shoulders see them, at a few seconds about each stretch where
+    the weapon is in a body (one for a held pose or a round), coming and going in 0.2 s; at most 30 cm and 46
+    degrees. It is laid **over** his keys as keys of the bench's own, the small green diamonds over the line:
+    his are not touched. It says how far the weapon goes and at which second, in which bodies it still is and
+    why. A green key is pressed, dragged (where no key of his stands) or taken out with Del; *Take that out*
+    takes all of them away, *Move it out anew* finds them again after he changed something. One step of Undo.
+  - In the file they are `[[aside]]` with `t`, `ease`, `move` and `[aside.turn]`, behind the keys and under a
+    line that says that they are the bench's. An older bench refuses a file with them, or with a steadied
+    stretch, and leaves it alone.
+  - Not done: a correction that holds for one body alone. What the common push leaves is named.
 - **What goes round closes** (2026-12-29). A guard, a carry and a stride are played on their own round:
   the breath's 2.5 s, a stride at the length of each body's legs, a guard's drift and breath together
   (10 s). (All were cut at 2 s: 5 degrees standing, 85 running.) Of a weapon's own the key at the start

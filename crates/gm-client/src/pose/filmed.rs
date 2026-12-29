@@ -181,6 +181,9 @@ impl Desk {
 
     /// How large its frames are.
     pub fn film_size(&self) -> Option<(u32, u32)> {
+        if self.sheet() {
+            return None;
+        }
         let whole = self.acted().map(|a| a.size());
         let under = || self.film_under().map(|(_, size)| size);
         whole

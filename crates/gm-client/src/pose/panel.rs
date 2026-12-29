@@ -13,6 +13,7 @@ use super::list::List;
 use super::plays::Kind;
 use super::points;
 use super::scroll::Scroll;
+use super::sheet;
 use super::speed;
 use super::stage;
 use super::strip;
@@ -316,11 +317,14 @@ impl Panel {
             // (With a film they are over the bodies alone: it has buttons of its own.)
             let size = desk.film_size();
             views(ui, camera, desk, bodies_of(free, s, size), size.is_some());
-            names(ui, desk, camera, bodies_of(free, s, desk.film_size()));
+            match desk.sheet() {
+                true => sheet::draw(ui, desk, sheet_of(free, s)),
+                false => names(ui, desk, camera, bodies_of(free, s, desk.film_size())),
+            }
             if let Some(column) = column_of(free, s, desk.film_size()) {
                 film(ui, desk, column);
             }
-            if desk.poses() && !saved {
+            if desk.poses() && !saved && !desk.sheet() {
                 points::draw(ui, input, desk, bodies_of(free, s, desk.film_size()));
             }
         }
@@ -892,6 +896,10 @@ impl Panel {
             ui.canvas
                 .rect((x - thick * 0.5).round(), body.y, thick, body.h, ink);
         }
+        for (i, leap) in desk.leaps().iter().enumerate() {
+            let x = x_of(desk.share_of(leap.t));
+            timeline::arrow(ui, x, r, i, &format!("At {:.2} s {}", leap.t, leap.words()));
+        }
         if input.pressed {
             match on {
                 Some(i) => {
@@ -943,6 +951,12 @@ pub fn bodies_of(free: Rect, s: f32, film: Option<(u32, u32)>) -> Rect {
         (picture.w - column).max(1.0),
         picture.h,
     )
+}
+
+/// What the sheet of all the bodies has: the picture, and the place of the names under it.
+pub fn sheet_of(free: Rect, s: f32) -> Rect {
+    let picture = picture_of(free, s);
+    Rect::new(picture.x, picture.y, picture.w, picture.h + NAMES * s)
 }
 
 /// The film's place at the right of the bodies, with its buttons over it and its words under
@@ -1037,8 +1051,15 @@ pub fn buttons<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
     playing(ui, desk, &mut row);
     let room = row.rest();
     // (How the picture is turned, where there is room for it.)
-    let words = "Picture: drag beside the body turns it, the wheel brings it nearer, the middle \
-                 button moves it.";
+    let words = match desk.sheet() {
+        true => {
+            "Press a body and it is the large one, to be set. Drag with the right button: all turn."
+        }
+        false => {
+            "Picture: drag beside the body turns it, the wheel brings it nearer, the middle button \
+             moves it."
+        }
+    };
     let y = room.y + (room.h - ui.line_of(Style::Small)) * 0.5 + 1.0 * ui.scale;
     let words = fitting(ui, words, room.w - 6.0 * ui.scale);
     ui.text(Style::Small, Ink::Dim, room.x + 6.0 * ui.scale, y, &words);
@@ -1489,8 +1510,8 @@ fn views<C: Canvas>(
         return;
     }
     let room = |row: &Row, wide: f32| !filmed || row.rest().w >= wide * s;
-    if (desk.poses() || desk.posing.always) && room(&row, 66.0) {
-        points::how_many(ui, desk, row.take(66.0 * s));
+    if (desk.poses() || desk.posing.always) && room(&row, 168.0) {
+        points::how_many(ui, desk, row.take(168.0 * s));
     }
     if desk.poses() && desk.has_film() && !desk.posing.film {
         let at = row.take(76.0 * s);

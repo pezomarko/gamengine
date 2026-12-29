@@ -8,6 +8,7 @@ use super::desk::Desk;
 use super::keying::{PAUSE, Part};
 use super::panel::{BAR, buttons, fitting, ink_of, keyed, words_of};
 use super::posed::{EASES, Posed, STEP};
+use super::sheet;
 use super::verdict::News;
 use crate::id;
 use crate::ui::{
@@ -20,6 +21,8 @@ const CUT: [f32; 4] = [0.20, 0.13, 0.04, 1.0];
 const RING: [f32; 4] = [0.05, 0.04, 0.03, 1.0];
 /// Where a hand turns over within a frame.
 const LEAP: [f32; 4] = [0.98, 0.50, 0.10, 1.0];
+/// A key that is the bench's and not his.
+const BENCH: [f32; 4] = [0.36, 0.86, 0.42, 1.0];
 /// So near a key the cursor that is pulled along the line stands on it, dots.
 const NEAR: f32 = 4.0;
 
@@ -57,6 +60,7 @@ pub fn bottom<C: Canvas>(
     let left = r.x + 84.0 * s;
     let line = Rect::new(left, row.y + h + 14.0 * s, r.w - left - 20.0 * s, 14.0 * s);
     track(ui, input, desk, line, held);
+    sheet::lane(ui, input, desk, line);
     told(
         ui,
         desk,
@@ -85,6 +89,7 @@ fn tools<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, r: Rect) {
         desk.add_key();
     }
     let off = match (here, desk.own_keys().len()) {
+        (None, _) if desk.bench_key_here().is_some() => None,
         (None, _) => Some("No key stands at the cursor: press a diamond"),
         (_, 1) => Some("It is the only key"),
         _ => None,
@@ -221,9 +226,15 @@ fn track<C: Canvas>(
     let on_mark = marks.and_then(|m| parts(ui, input, r, m, cast, x_of, *held));
     let on_key = diamonds(ui, input, desk, r, x_of);
     let on_leap = leaps(ui, input, desk, r, x_of);
+    let on_bench = bench_s(ui, desk, r, x_of);
     desk.posing.leap = on_leap.filter(|_| on_key.is_none());
     if input.pressed {
         *held = match (on_mark, on_key) {
+            // (Before the words of a gold mark, which may lie behind it.)
+            _ if on_bench.is_some() => {
+                desk.go_to_bench_key(on_bench.unwrap_or(0));
+                Held::Nothing
+            }
             (Some(part), _) => Held::Mark(part, input.cursor.0, false),
             (_, Some(at)) => {
                 desk.go_to(at);
@@ -253,7 +264,10 @@ fn track<C: Canvas>(
         _ if desk.playing => String::new(),
         _ if desk.posed().is_some_and(|p| desk.holds_for_all(p)) => "Key 1: all".into(),
         Some(i) => format!("Key {} of {all}", i + 1),
-        None => "Between keys".into(),
+        None => match desk.bench_key_here() {
+            Some(i) => format!("Bench's {}", i + 1),
+            None => "Between keys".into(),
+        },
     };
     ui.text(Style::Small, Ink::Gold, 8.0 * s, r.y + 11.0 * s, &words);
 }
@@ -317,14 +331,15 @@ fn numbers<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, long: f32) {
         let t = i as f32 * step;
         let x = r.x + r.w * t / long;
         ui.canvas.layer(LAYER_PLATES);
-        ui.canvas.rect(x.round(), r.y + r.h, s, 3.0 * s, EDGE);
+        (ui.canvas).rect(x.round(), r.y + r.h, s, (sheet::LANE + 3.0) * s, EDGE);
         let words = match step < 0.1 {
             true => format!("{t:.2}"),
             false => format!("{t:.1}"),
         };
         let w = ui.measure(Style::Small, &words);
         let at = (x - w * 0.5).clamp(r.x, r.x + r.w - w).round();
-        ui.text(Style::Small, Ink::Dim, at, r.y + r.h + 3.0 * s, &words);
+        let y = r.y + r.h + (sheet::LANE + 2.0) * s;
+        ui.text(Style::Small, Ink::Dim, at, y, &words);
     }
 }
 
@@ -439,23 +454,54 @@ fn leaps<C: Canvas>(
     let s = ui.scale;
     let mut on = None;
     for (i, leap) in desk.leaps().iter().enumerate() {
-        let x = x_of(leap.t);
-        let body = Rect::new(x - 4.0 * s, r.y + r.h - 5.0 * s, 8.0 * s, 9.0 * s);
         let words = format!("At {:.2} s {}", leap.t, leap.words());
-        let spot = ui.spot(&Id::n("pose.leap", i + 1), body, &words, false);
+        if arrow(ui, x_of(leap.t), r, i, &words) {
+            on = Some(i);
+        }
+    }
+    on.filter(|_| s < input.cursor.1 - r.y + s)
+}
+
+/// One of those marks, a small arrow from below: it hides neither the line nor a key. Whether the
+/// pointer is on it.
+pub fn arrow<C: Canvas>(ui: &mut Ui<'_, C>, x: f32, r: Rect, i: usize, words: &str) -> bool {
+    let s = ui.scale;
+    let body = Rect::new(x - 4.0 * s, r.y + r.h - 5.0 * s, 8.0 * s, 9.0 * s);
+    let spot = ui.spot(&Id::n("pose.leap", i + 1), body, words, false);
+    ui.canvas.layer(LAYER_INK);
+    let ink = if spot.hot { TEXT } else { LEAP };
+    for row in 0..5 {
+        let half = row as f32 * 0.8 * s;
+        let y = r.y + r.h - 1.0 * s + row as f32 * s;
+        (ui.canvas).rect((x - half).round(), y, (half * 2.0).max(s), s, ink);
+    }
+    spot.hot
+}
+
+/// The bench's own keys, over the line and smaller than his: what moves the weapon out of the body.
+/// The one the pointer is on.
+fn bench_s<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    desk: &Desk,
+    r: Rect,
+    x_of: impl Fn(f32) -> f32,
+) -> Option<usize> {
+    let s = ui.scale;
+    let here = desk.bench_key_here().filter(|_| !desk.playing);
+    let mut on = None;
+    for (i, key) in desk.posed()?.aside.iter().enumerate() {
+        let x = x_of(key.t);
+        let body = Rect::new(x - 5.0 * s, r.y - 7.0 * s, 10.0 * s, 9.0 * s);
+        let words = format!("The bench's key {} at {:.2} s", i + 1, key.t);
+        let spot = ui.spot(&Id::n("pose.bench", i + 1), body, &words, here == Some(i));
         if spot.hot {
             on = Some(i);
         }
         ui.canvas.layer(LAYER_INK);
-        let ink = if spot.hot { TEXT } else { LEAP };
-        // (A small arrow from below: it hides neither the line nor a key.)
-        for row in 0..5 {
-            let half = row as f32 * 0.8 * s;
-            let y = r.y + r.h - 1.0 * s + row as f32 * s;
-            (ui.canvas).rect((x - half).round(), y, (half * 2.0).max(s), s, ink);
-        }
+        let ink = if here == Some(i) { FOCUS } else { BENCH };
+        diamond(ui, (x, r.y - 2.0 * s), 3.5 * s, ink, !key.is_bare());
     }
-    on.filter(|_| r.y < input.cursor.1)
+    on
 }
 
 /// What is to be known of it, under the line: how it is played, that the game has it not, and what
@@ -465,7 +511,7 @@ fn told<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) {
     let low = r.y + r.h - 13.0 * s;
     let how = how_it_goes(desk);
     let words = fitting(ui, &how, r.w);
-    ui.text(Style::Small, Ink::Bone, r.x, low - 25.0 * s, &words);
+    ui.text(Style::Small, Ink::Bone, r.x, low - 23.5 * s, &words);
     // (A seam that does not close is the first to be said.)
     let mut said: Vec<(Ink, String)> = desk
         .told_of_seam()
@@ -479,6 +525,10 @@ fn told<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) {
         _ => "still plays its own movement",
     };
     let weapon = words_of(&desk.weapon);
+    let pointed = desk.posing.lane.and_then(|p| desk.told_of_place(p));
+    if let Some((words, _)) = pointed {
+        said.insert(0, (Ink::Bad, words));
+    }
     said.extend(desk.told_of_haste().map(|w| (Ink::Bad, w)));
     said.extend(desk.told_of_leaps().map(|w| (Ink::Gold, w)));
     said.push((
@@ -505,7 +555,7 @@ fn told<C: Canvas>(ui: &mut Ui<'_, C>, desk: &Desk, r: Rect) {
             break;
         }
         let words = fitting(ui, &words, room);
-        ui.text(Style::Small, ink, x, low - 13.0 * s, &words);
+        ui.text(Style::Small, ink, x, low - 12.0 * s, &words);
         x += ui.measure(Style::Small, &words) + 10.0 * s;
     }
     let help = "Space: play   Left, Right: a frame (Shift: a key)   N, Del: a key here, away with it   \

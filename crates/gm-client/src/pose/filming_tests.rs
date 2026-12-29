@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use glam::{Quat, Vec3};
 use gm_model::Pose;
-use gm_model::clips::{CLIP_MAGIC, DRIVEN, pack_frame};
+use gm_model::clips::{CLIP_MAGIC, Clip, DRIVEN, pack_frame};
 use gm_model::rig::bone;
 
 use super::acted::Mark;
@@ -17,7 +17,7 @@ use super::desk::Desk;
 use super::extremes::cut_of;
 use super::filming::{Makes, With};
 use super::joints::Joint;
-use super::keying::Part;
+use super::keying::{Part, as_file};
 use super::panel::{self, Panel};
 use super::posed::{Folder, STEP, folder_of, same};
 use super::posing::Asks;
@@ -328,9 +328,11 @@ fn proposed_keys_change_nothing() {
     assert_eq!(desk.undoes(), undone);
 }
 
-/// A hand that turns over within a frame has a mark at that frame, with its name.
+/// A hand that turns over within a frame of the film turns slowly in the movement that is made of
+/// it, and that is said. One that was made before the bench did so has a mark at that frame, with
+/// the hand's name, and a button that cures it and leaves his keys.
 #[test]
-fn a_hand_that_turns_over_is_marked() {
+fn a_hand_that_turns_over_turns_slowly_or_is_marked() {
     let (path, mut desk) = with_a_take("twirls");
     desk.open_film(FIRST).expect("opened");
     desk.make_of_take(false);
@@ -341,6 +343,26 @@ fn a_hand_that_turns_over_is_marked() {
     std::fs::write(dir.join("clip.gmk"), blow(0, Some(72))).expect("written");
     desk.open_film(FIRST).expect("opened");
     desk.make_of_take(false);
+    desk.tick(0.0);
+    assert!(desk.leaps().is_empty(), "{:?}", desk.leaps());
+    let told = desk.words_of_steadied().expect("it is said");
+    assert!(
+        told.contains("The left hand turns slowly") && told.contains("The film"),
+        "{told}"
+    );
+    // As an older file has it: the film to the byte.
+    let clip = Clip::from_source("twirl", &blow(0, Some(72))).expect("a clip");
+    let (from, _) = desk
+        .posed()
+        .and_then(|p| Some((p.cut.as_ref()?.from, ())))
+        .expect("cut");
+    let first = (from * 30.0).round() as usize;
+    let frames = (desk.long().0 * 30.0).round() as usize;
+    let mut old = desk.posed().cloned().expect("a movement");
+    old.base = as_file("twirl", &clip.cut(first, first + frames));
+    old.steadied = Default::default();
+    old.keys[1].turns.insert("chest".into(), [0.0, 9.0, 0.0]);
+    desk.put_posed(old.clone());
     desk.tick(0.0);
     let leaps = desk.leaps().to_vec();
     assert_eq!(leaps.len(), 1, "{leaps:?}");
@@ -356,6 +378,21 @@ fn a_hand_that_turns_over_is_marked() {
     assert!(words.contains("the left hand turns"), "{words}");
     desk.stand_at(0.0);
     assert!(desk.told_of_leaps().expect("words").contains("orange mark"));
+    assert!(desk.can_steady());
+    let was: Vec<_> = old.keys.iter().map(|k| desk.drawn_at(k.t)).collect();
+    desk.steady_it();
+    desk.tick(0.0);
+    assert!(
+        desk.leaps().is_empty() && !desk.can_steady(),
+        "{:?}",
+        desk.leaps()
+    );
+    let now = desk.posed().cloned().expect("a movement");
+    assert_eq!(now.keys[1].turns["chest"], [0.0, 9.0, 0.0]);
+    let there = off(&was[1], &desk.drawn_at(old.keys[1].t));
+    assert!(there.0 < 0.5 && there.1 < 0.1, "{there:?}");
+    desk.undo(false);
+    assert_eq!(desk.posed(), Some(&old));
 }
 
 /// Another take of the same action under his keys: each at its share of the wind-up, the cut and
@@ -567,7 +604,9 @@ fn the_screen_of_a_filmed_movement() {
     h.desk.tick(0.1);
     h.frame();
     assert!(h.desk.moves_by_hand() && h.state.shows("Seen as filmed"));
-    assert!(h.state.shows("Propose keys") && h.state.find_id("pose.leap.1").is_some());
+    // (The hand that turns over in this take turns slowly, and no mark is left of it.)
+    assert!(h.state.shows("Propose keys") && h.state.find_id("pose.leap.1").is_none());
+    assert!(h.desk.words_of_steadied().is_some());
     h.click("pose.with.beside");
     assert!(h.desk.stands_beside() && h.state.shows("As you were filmed"));
     h.click("pose.with.game");

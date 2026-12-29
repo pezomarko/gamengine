@@ -57,6 +57,7 @@ impl View {
     }
 }
 
+#[derive(Clone)]
 pub struct Camera {
     /// The bodies turned from facing the camera, degrees.
     pub turn: f32,
@@ -78,6 +79,9 @@ pub struct Camera {
     /// How far apart the bodies stand in it, and the units it is tall: nearer, they come nearer
     /// to each other.
     base: (f32, f32),
+    /// How far a body and its weapon are seen from the body's place all through what it does: the
+    /// least and the most, to the right and up, units.
+    seen: ((f32, f32), (f32, f32)),
 }
 
 /// What a fixed view is framed for: the weapon, what of it is set, the bodies, the picture's
@@ -96,6 +100,8 @@ const PLACES: usize = 13;
 const FILMED: usize = 61;
 /// The room left round what is framed, a share of it.
 const ROOM: f32 = 1.06;
+/// And so much more in a sheet of all the bodies.
+const BROADER: f32 = 1.12;
 /// The flesh about a joint, and the skull over the head's, units.
 const FLESH: f32 = 4.0;
 const SKULL: f32 = 13.0;
@@ -115,6 +121,7 @@ impl Camera {
             filmed: false,
             framed: None,
             base: (APART, TALL),
+            seen: ((-28.0, -MIDDLE), (28.0, MIDDLE)),
         };
         camera.take(View::Quarter);
         camera
@@ -187,6 +194,7 @@ impl Camera {
         self.framed = Some(framed);
         (self.tall, self.shift, self.base) = (TALL, (0.0, 0.0), (APART, TALL));
         let (lo, hi) = self.reach(desk);
+        self.seen = (lo, hi);
         let (w, h) = ((hi.0 - lo.0) * ROOM, (hi.1 - lo.1) * ROOM);
         let aspect = picture.w / picture.h.max(1.0);
         // (One body by itself, to be taken by its joints, is as large as the picture has room for.)
@@ -240,6 +248,36 @@ impl Camera {
             }
         }
         out
+    }
+
+    /// Every body in a cell of its own, turned as this camera has them: the camera that sees them so,
+    /// and where each stands. `free`: what the row would have had.
+    pub fn sheet(&self, free: Rect, cells: &[Rect]) -> (Camera, Vec<Mat4>) {
+        let (lo, hi) = match self.hands {
+            true => ((-28.0, -MIDDLE), (28.0, MIDDLE)),
+            false => self.seen,
+        };
+        let cell = cells.first().map_or((1.0, 1.0), |c| (c.w, c.h));
+        // (A broader body than the one it was framed for has room too.)
+        let least = ((hi.0 - lo.0) / cell.0).max((hi.1 - lo.1) / cell.1);
+        let unit = least.max(1e-3) * BROADER;
+        let camera = Camera {
+            tall: unit * free.h,
+            shift: (0.0, 0.0),
+            hands: false,
+            ..self.clone()
+        };
+        let (so, co) = self.over.to_radians().sin_cos();
+        let up = Vec3::new(-so, 0.0, co);
+        let (mx, my) = free.centre();
+        let turned = Mat4::from_rotation_z(self.turn.to_radians());
+        let place = |cell: &Rect| {
+            let (x, y) = cell.centre();
+            let right = (x - mx) * unit - (lo.0 + hi.0) * 0.5;
+            let rise = (my - y) * unit - (lo.1 + hi.1) * 0.5;
+            Mat4::from_translation(Vec3::Y * right + up * rise) * turned
+        };
+        (camera, cells.iter().map(place).collect())
     }
 
     pub fn drag(&mut self, dx: f32, dy: f32) {

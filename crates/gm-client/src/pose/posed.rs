@@ -33,6 +33,8 @@ pub const MOST: usize = 64;
 const LONGEST: f32 = 20.0;
 /// The largest clip's file.
 const LARGEST: u64 = 1 << 20;
+/// What is steadied is called so in the file, the left hand's first.
+const STEADIED: [&str; 2] = ["left_steadied", "right_steadied"];
 /// What a key's way on to the next one is called in the file, and on the screen.
 pub const EASES: [(Ease, &str, &str); 3] = [
     (Ease::Smooth, "smooth", "Smooth"),
@@ -89,6 +91,9 @@ pub struct Posed {
     /// From when to when the left hand is on it, seconds, as he was filmed; empty: always, or as the
     /// movement under the keys has it.
     pub when: Vec<(f32, f32)>,
+    /// Where the bench has the left hand turn slowly, and where the right one, in the movement under
+    /// the keys, seconds: it was turned over there within a frame or two.
+    pub steadied: [Vec<(f32, f32)>; 2],
     /// The film under the keys, where it is one.
     pub cut: Option<Cut>,
     /// It goes round and round.
@@ -99,6 +104,9 @@ pub struct Posed {
     pub marks: Option<[f32; 2]>,
     /// In the order of their seconds; one at the least.
     pub keys: Vec<Stop>,
+    /// What the bench laid over them, so that the weapon is out of the body, in the order of their
+    /// seconds; nothing until it is asked for it.
+    pub aside: Vec<Stop>,
 }
 
 /// The number as it is written: so many decimals and no more.
@@ -158,6 +166,7 @@ impl Stop {
 pub struct Laid<'a> {
     pub base: Option<&'a Clip>,
     keys: Vec<Timed>,
+    aside: Vec<Timed>,
     pub secs: f32,
     looped: bool,
 }
@@ -167,6 +176,7 @@ impl Laid<'_> {
         Track {
             base: self.base,
             keys: &self.keys,
+            aside: &self.aside,
             secs: self.secs,
             looped: self.looped,
         }
@@ -190,14 +200,18 @@ impl Posed {
             Base::File(_, clip) => Some(clip.as_ref()),
             Base::Nothing => None,
         };
-        let keys = self.keys.iter().map(|k| Timed {
-            t: k.t,
-            ease: k.ease,
-            key: k.as_key(),
-        });
+        let timed = |keys: &[Stop]| {
+            let one = |k: &Stop| Timed {
+                t: k.t,
+                ease: k.ease,
+                key: k.as_key(),
+            };
+            keys.iter().map(one).collect()
+        };
         Some(Laid {
             base,
-            keys: keys.collect(),
+            keys: timed(&self.keys),
+            aside: timed(&self.aside),
             secs: base.map_or(self.long, Clip::seconds),
             looped: self.goes_round(),
         })
@@ -269,18 +283,39 @@ impl Posed {
                 each.join(", ")
             );
         }
+        for (name, all) in STEADIED.into_iter().zip(&self.steadied) {
+            if !all.is_empty() {
+                let each: Vec<String> =
+                    all.iter().map(|(a, b)| format!("[{a:?}, {b:?}]")).collect();
+                out += &format!(
+                    "{name} = [{}]   # seconds: the bench has that hand turn slowly there; the base \
+                     turned it over at once\n",
+                    each.join(", ")
+                );
+            }
+        }
         let (moved, turned) = match self.base {
             Base::Nothing => ("hips' heights", "from the body at rest"),
             _ => ("beside the clip's, hips' heights", "away from the clip's"),
         };
-        for key in &self.keys {
-            out += "\n[[key]]\n";
-            if !self.is_held() {
+        let own = self.keys.iter().map(|k| ("key", self.is_held(), k));
+        let bench = self.aside.iter().map(|k| ("aside", false, k));
+        for (i, (name, held, key)) in own.chain(bench).enumerate() {
+            if i == self.keys.len() {
+                out += "\n# From here on the bench's, and not yours: laid over the keys above, so that \
+                        the weapon is\n# out of the body. Without them the movement is as you set it.\n";
+            }
+            out += &format!("\n[[{name}]]\n");
+            if !held {
                 let ease = EASES.iter().find(|e| e.0 == key.ease).map_or("", |e| e.1);
                 out += &format!("t = {:?}\nease = \"{ease}\"\n", key.t);
             }
+            let (moved, turned) = match name {
+                "key" => (moved, turned),
+                _ => ("beside your keys', hips' heights", "away from your keys'"),
+            };
             out += &format!(
-                "move = {}   # {moved}\n\n[key.turn]   # {turned}: a turn vector, degrees\n",
+                "move = {}   # {moved}\n\n[{name}.turn]   # {turned}: a turn vector, degrees\n",
                 three(&key.offset)
             );
             for name in rig::NAMES {
@@ -305,7 +340,12 @@ impl Posed {
         clip: impl Fn(&str) -> Result<Arc<Clip>, String>,
     ) -> Result<Posed, String> {
         let sections = toml::read(text)?;
-        let (head, hold, keys) = parts(&sections)?;
+        let Parts {
+            head,
+            hold,
+            keys,
+            aside,
+        } = parts(&sections)?;
         if head.get("format").and_then(Item::num) != Some(FORMAT) {
             return Err("it is written in another format, and this bench reads 1".into());
         }
@@ -354,7 +394,8 @@ impl Posed {
         };
         let read = Posed {
             cut,
-            when: whens(hold.and_then(|h| h.get("when")))?,
+            when: whens(hold, "when")?,
+            steadied: [whens(hold, STEADIED[0])?, whens(hold, STEADIED[1])?],
             weapon: words("weapon")?,
             looped: match head.get("loop") {
                 Some(item) => item.yes(),
@@ -370,7 +411,11 @@ impl Posed {
             },
             long,
             marks,
-            keys: stops(&keys)?,
+            keys: match stops(&keys)? {
+                none if none.is_empty() => vec![Stop::default()],
+                keys => keys,
+            },
+            aside: stops(&aside)?,
         };
         let end = match &read.base {
             Base::File(_, clip) => clip.seconds(),
@@ -378,7 +423,8 @@ impl Posed {
             // (The game's own clip is asked when it is laid.)
             Base::Game(_) => LONGEST,
         };
-        let last = read.keys.last().map_or(0.0, |k| k.t);
+        let last = [&read.keys, &read.aside].map(|k| k.last().map_or(0.0, |k| k.t));
+        let last = last[0].max(last[1]);
         let last = read.marks.map_or(last, |m| last.max(m[1]));
         match last <= end + STEP {
             true => Ok(read),
@@ -397,14 +443,15 @@ fn number(item: Option<&Item>, name: &str) -> Result<Option<f32>, String> {
 }
 
 /// Pairs of seconds, each from and to.
-fn whens(item: Option<&Item>) -> Result<Vec<(f32, f32)>, String> {
-    let all = item.map_or(&[][..], Item::list).iter();
+fn whens(hold: Option<&Section>, name: &str) -> Result<Vec<(f32, f32)>, String> {
+    let all = hold.and_then(|h| h.get(name));
+    let all = all.map_or(&[][..], Item::list).iter();
     let pair = |item: &Item| {
         let two = item
             .nums::<2>()
             .filter(|[a, b]| a.is_finite() && b.is_finite() && a <= b);
         let two = two.map(|[a, b]| (a, b));
-        two.ok_or("when is to be pairs of seconds, from and to".to_string())
+        two.ok_or(format!("{name} is to be pairs of seconds, from and to"))
     };
     all.map(pair).collect()
 }
@@ -412,9 +459,17 @@ fn whens(item: Option<&Item>) -> Result<Vec<(f32, f32)>, String> {
 /// A key's own lines and those of its turns.
 type KeyLines<'a> = (&'a Section, Option<&'a Section>);
 
-/// The head, the hands and the keys of a file; and nothing else is in it.
-fn parts(sections: &[Section]) -> Result<(&Section, Option<&Section>, Vec<KeyLines<'_>>), String> {
-    let known: [(&[&str], &[&str]); 4] = [
+/// The head, the hands, the keys of a file and what the bench laid over them.
+struct Parts<'a> {
+    head: &'a Section,
+    hold: Option<&'a Section>,
+    keys: Vec<KeyLines<'a>>,
+    aside: Vec<KeyLines<'a>>,
+}
+
+/// Those; and nothing else is in it.
+fn parts(sections: &[Section]) -> Result<Parts<'_>, String> {
+    let known: [(&[&str], &[&str]); 6] = [
         (
             &[],
             &[
@@ -431,11 +486,17 @@ fn parts(sections: &[Section]) -> Result<(&Section, Option<&Section>, Vec<KeyLin
                 "film_from",
             ],
         ),
-        (&["hold"], &["both", "left", "right", "when"]),
+        (
+            &["hold"],
+            &["both", "left", "right", "when", STEADIED[0], STEADIED[1]],
+        ),
         (&["key"], &["t", "ease", "move"]),
         (&["key", "turn"], &rig::NAMES[..DRIVEN]),
+        (&["aside"], &["t", "ease", "move"]),
+        (&["aside", "turn"], &rig::NAMES[..DRIVEN]),
     ];
-    let (mut head, mut hold, mut keys) = (None, None, Vec::<KeyLines<'_>>::new());
+    let (mut head, mut hold) = (None, None);
+    let mut all: [Vec<KeyLines<'_>>; 2] = Default::default();
     for s in sections {
         let path = s.path.join(".");
         let at = known.iter().position(|(path, _)| s.path == *path);
@@ -447,13 +508,14 @@ fn parts(sections: &[Section]) -> Result<(&Section, Option<&Section>, Vec<KeyLin
         let twice = match at {
             0 => head.replace(s).is_some(),
             1 => hold.replace(s).is_some(),
-            2 => {
-                keys.push((s, None));
+            2 | 4 => {
+                all[(at - 2) / 2].push((s, None));
                 false
             }
             _ => {
-                let key = keys.last_mut();
-                let key = key.ok_or("[key.turn] stands before any [[key]]")?;
+                let key = all[(at - 3) / 2].last_mut();
+                let of = &s.path[0];
+                let key = key.ok_or(format!("[{path}] stands before any [[{of}]]"))?;
                 key.1.replace(s).is_some()
             }
         };
@@ -461,7 +523,13 @@ fn parts(sections: &[Section]) -> Result<(&Section, Option<&Section>, Vec<KeyLin
             return Err(format!("[{path}] is there twice"));
         }
     }
-    Ok((head.ok_or("it is empty")?, hold, keys))
+    let [keys, aside] = all;
+    Ok(Parts {
+        head: head.ok_or("it is empty")?,
+        hold,
+        keys,
+        aside,
+    })
 }
 
 fn stops(lines: &[KeyLines<'_>]) -> Result<Vec<Stop>, String> {
@@ -491,14 +559,11 @@ fn stops(lines: &[KeyLines<'_>]) -> Result<Vec<Stop>, String> {
         let before = out.last().map_or(-STEP, |k| k.t);
         if stop.t < before + STEP * 0.5 {
             return Err(format!(
-                "a [[key]] at {} stands at or before the one before it",
-                stop.t
+                "a [[{}]] at {} stands at or before the one before it",
+                key.path[0], stop.t
             ));
         }
         out.push(stop);
-    }
-    if out.is_empty() {
-        out.push(Stop::default());
     }
     match out.len() <= MOST {
         true => Ok(out),
