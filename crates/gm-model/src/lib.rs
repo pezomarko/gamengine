@@ -56,6 +56,7 @@ pub mod rest;
 pub mod rig;
 pub mod smallfont;
 pub mod sound;
+pub mod steady;
 pub mod stow;
 pub mod worldpack;
 

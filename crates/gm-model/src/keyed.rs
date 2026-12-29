@@ -55,6 +55,29 @@ impl Key {
         pose.offset += self.offset * hips;
         pose
     }
+
+    /// Both as one: this over the clip, and `other` over that.
+    pub fn then(&self, other: &Key) -> Key {
+        let mut out = *self;
+        for (turn, by) in out.turn.iter_mut().zip(&other.turn) {
+            if *by != Quat::IDENTITY {
+                *turn = (*turn * *by).normalize();
+            }
+        }
+        out.offset += other.offset;
+        out
+    }
+
+    /// What is under `other` where the two together are this.
+    pub fn without(&self, other: &Key) -> Key {
+        let back = Key {
+            offset: -other.offset,
+            turn: other
+                .turn
+                .map(|q| if q == Quat::IDENTITY { q } else { q.inverse() }),
+        };
+        self.then(&back)
+    }
 }
 
 /// The clip with the key over every one of its frames. Without one it is the clip, to the byte.
@@ -106,9 +129,21 @@ pub struct Track<'a> {
     pub base: Option<&'a Clip>,
     /// In the order of their seconds, and at least one.
     pub keys: &'a [Timed],
+    /// Corrections over all that, in the order of their seconds; none: nothing is laid over it.
+    pub aside: &'a [Timed],
     pub secs: f32,
     /// It goes round: the last key goes on to the first, across the end.
     pub looped: bool,
+}
+
+/// One line of keys.
+#[derive(Clone, Copy)]
+struct Line<'a> {
+    keys: &'a [Timed],
+    secs: f32,
+    looped: bool,
+    /// It goes through its smooth keys, and does not rest at each.
+    goes: bool,
 }
 
 /// A turn as the shortest vector there is of it.
@@ -149,7 +184,7 @@ fn cubic(to: Vec3, begins: Vec3, ends: Vec3, u: f32) -> Vec3 {
     to * (3.0 * u2 - 2.0 * u3) + begins * (u3 - 2.0 * u2 + u) + ends * (u3 - u2)
 }
 
-impl Track<'_> {
+impl Line<'_> {
     /// The key whose stretch a second is in, the next one, and the share of the stretch that is over.
     fn stretch(&self, t: f32) -> (usize, usize, f32) {
         let n = self.keys.len();
@@ -189,8 +224,7 @@ impl Track<'_> {
         pace(of((i + n - 1) % n), of(i))
     }
 
-    /// The correction (without a clip: the pose, from the body at rest) at a second.
-    pub fn key(&self, t: f32) -> Key {
+    fn key(&self, t: f32) -> Key {
         if self.keys.len() < 2 {
             return self.keys.first().map_or(Key::NOTHING, |k| k.key);
         }
@@ -200,7 +234,7 @@ impl Track<'_> {
         if u <= 0.0 || a.ease == Ease::Hold || a.key == *b {
             return if u >= 1.0 { *b } else { a.key };
         }
-        let goes = self.base.is_none() && a.ease == Ease::Smooth;
+        let goes = self.goes && a.ease == Ease::Smooth;
         let share = match a.ease {
             Ease::Straight => u,
             _ => u * u * (3.0 - 2.0 * u),
@@ -235,6 +269,34 @@ impl Track<'_> {
         };
         out
     }
+}
+
+impl Track<'_> {
+    /// The correction (without a clip: the pose, from the body at rest) at a second, with what is
+    /// laid over it.
+    pub fn key(&self, t: f32) -> Key {
+        let own = Line {
+            keys: self.keys,
+            secs: self.secs,
+            looped: self.looped,
+            goes: self.base.is_none(),
+        };
+        match self.aside.is_empty() {
+            true => own.key(t),
+            false => own.key(t).then(&self.aside_at(t)),
+        }
+    }
+
+    /// What is laid over the keys at a second.
+    pub fn aside_at(&self, t: f32) -> Key {
+        let line = Line {
+            keys: self.aside,
+            secs: self.secs,
+            looped: self.looped,
+            goes: false,
+        };
+        line.key(t)
+    }
 
     /// The body at a second, its hips `hips` high.
     pub fn pose(&self, t: f32, hips: f32) -> Pose {
@@ -245,9 +307,9 @@ impl Track<'_> {
     /// The whole of it as a clip, with the seconds where its wind-up and its active part end. One
     /// key, or none that changes anything, leaves the clip its own frames.
     pub fn bake(&self, name: &str, marks: Option<(f32, f32)>) -> Clip {
-        let same = self.keys.iter().all(|k| k.key == self.keys[0].key);
+        let one = |keys: &[Timed]| keys.iter().all(|k| k.key == keys[0].key);
         let mut out = match self.base {
-            Some(base) if same => bake(base, self.keys.first().map(|k| &k.key)),
+            Some(base) if one(self.keys) && one(self.aside) => bake(base, Some(&self.key(0.0))),
             _ => self.frames(name),
         };
         if let Some((strike, rest)) = marks {
@@ -384,6 +446,7 @@ mod tests {
             let track = Track {
                 base: Some(&base),
                 keys,
+                aside: &[],
                 secs: 1.0,
                 looped: false,
             };
@@ -420,6 +483,7 @@ mod tests {
             let track = Track {
                 base: None,
                 keys,
+                aside: &[],
                 secs: 1.0,
                 looped: false,
             };
@@ -445,6 +509,48 @@ mod tests {
         assert!((at(&keys, 0.59) - 20.0).abs() < 0.01 && (at(&keys, 0.6) - 80.0).abs() < 0.01);
     }
 
+    /// What is laid over the keys is over them all the way, and leaves them what they are.
+    #[test]
+    fn what_is_laid_over_the_keys_comes_and_goes_and_can_be_taken_from_them() {
+        let base = clip();
+        let keys = [
+            turned(0.0, Ease::Smooth, 0.0),
+            turned(1.0, Ease::Smooth, 30.0),
+        ];
+        let aside = [
+            turned(0.3, Ease::Smooth, 0.0),
+            turned(0.5, Ease::Smooth, 12.0),
+            turned(0.7, Ease::Smooth, 0.0),
+        ];
+        let track = |aside| Track {
+            base: Some(&base),
+            keys: &keys,
+            aside,
+            secs: 1.0,
+            looped: false,
+        };
+        let (own, both) = (track(&[]), track(&aside));
+        for t in [0.0, 0.2, 0.75, 1.0] {
+            assert!(off(&own.pose(t, 32.0), &both.pose(t, 32.0)) < 1e-3, "{t}");
+        }
+        assert!((off(&own.pose(0.5, 32.0), &both.pose(0.5, 32.0)) - 12.4).abs() < 0.1);
+        let again = both.key(0.5).without(&both.aside_at(0.5));
+        assert!(
+            off(
+                &again.over(&Pose::REST, 1.0),
+                &own.key(0.5).over(&Pose::REST, 1.0)
+            ) < 1e-2
+        );
+        // One of each is the clip's own frames, corrected.
+        let one = [turned(0.2, Ease::Smooth, 5.0)];
+        let held = Track {
+            keys: &one,
+            aside: &one,
+            ..own
+        };
+        assert_eq!(held.bake("own", None).frames(), base.frames());
+    }
+
     /// What goes round: the end is the beginning, over a clip and without one, and it goes across
     /// the end as it goes across any other moment.
     #[test]
@@ -466,6 +572,7 @@ mod tests {
             let track = Track {
                 base,
                 keys: &keys,
+                aside: &[],
                 secs: 1.0,
                 looped: true,
             };

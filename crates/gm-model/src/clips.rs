@@ -535,6 +535,20 @@ impl Clip {
         Clip::new(&self.key, self.fps, false, 0.0, data)
     }
 
+    /// A frame put in the place of the one that is there, as it is stored.
+    pub(crate) fn put_frame(&mut self, i: usize, frame: &[u8; FRAME_BYTES]) {
+        self.data[i * FRAME_BYTES..(i + 1) * FRAME_BYTES].copy_from_slice(frame);
+    }
+
+    /// So many rounds of what goes round, one after the other: the last frame of each is the first
+    /// of the next.
+    pub(crate) fn rounds(&self, n: usize) -> Clip {
+        let last = self.frames().saturating_sub(1);
+        let mut data = self.data[..last * FRAME_BYTES].repeat(n);
+        data.extend_from_slice(&self.data[last * FRAME_BYTES..]);
+        Clip::new(&self.key, self.fps, false, 0.0, data)
+    }
+
     /// The clip's own length in seconds: its last frame's time.
     pub fn seconds(&self) -> f32 {
         (self.frames().saturating_sub(1)) as f32 / self.fps.max(1) as f32

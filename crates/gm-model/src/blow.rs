@@ -496,6 +496,47 @@ const CLEAR_LEVER: f32 = 7.0;
 /// The most one step turns, radians.
 const CLEAR_TURN: f32 = 0.5;
 
+/// A place where a held thing is in a body.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Inside {
+    /// How deep in its skin, units; less than nothing: so far out of it, and nearer than a held thing
+    /// is kept.
+    pub deep: f32,
+    /// Which way is out, and the deepest point of the thing, in the body's space.
+    pub way: Vec3,
+    pub at: Vec3,
+}
+
+/// Where what the hand `left` holds is the deepest in the body's head and trunk in a pose; none where
+/// it is well clear of them.
+pub fn inside(pose: &Pose, rig: &Rig, grip: &Grip, left: bool) -> Option<Inside> {
+    let flesh = rig.hull.flesh;
+    if !flesh.known() || !grip.outline.known() {
+        return None;
+    }
+    let skin = skin_matrices(rig.pivots, rig.mask, pose);
+    let attach = grip.attach(left, rig, &skin);
+    let mut worst: Option<Inside> = None;
+    for part in flesh.parts.iter().filter(|p| p.half != Vec3::ZERO) {
+        let to = skin[part.bone as usize];
+        let into = to.inverse() * attach;
+        for q in grip.outline.points() {
+            let Some((deep, way)) = part.holds(into.transform_point3(q)) else {
+                continue;
+            };
+            let deep = deep - CLEAR;
+            if worst.is_none_or(|w| deep > w.deep) {
+                worst = Some(Inside {
+                    deep,
+                    way: turn_of(&to) * way,
+                    at: attach.transform_point3(q),
+                });
+            }
+        }
+    }
+    worst
+}
+
 /// What the hand `left` holds kept out of the body's head and trunk in a pose: while any
 /// point of its outline is in them, the deepest is taken out the nearest way, by a turn
 /// about the fist and a move of the fist, and the arm is bent again to it, `weight` of the
