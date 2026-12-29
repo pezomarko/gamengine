@@ -3130,8 +3130,8 @@ mod tests {
             let has: &[&str] = match key {
                 "will_of_steel" | "haste" => &["release"],
                 // (Areas that lie a while; the spring strikes nobody.)
-                "briar" => &["cast", "release", "stands", "pulse", "ends", "hit"],
-                "sanctuary" => &["cast", "release", "stands", "pulse", "ends"],
+                "briar" => &["cast", "release", "hit", "pulse", "ends", "stands"],
+                "sanctuary" => &["cast", "release", "pulse", "ends", "stands"],
                 "primal_rage" => &["cast", "release"],
                 // (Whom it struck is told by the status it left.)
                 "tiger_roar" => &["release", "caught"],
