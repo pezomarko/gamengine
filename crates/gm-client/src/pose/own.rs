@@ -1108,19 +1108,53 @@ impl Desk {
     }
 
     fn wrong_with(&self, weapon: &str) -> Vec<(bool, OffMesh)> {
-        let Some(((grip, shape), model)) = self.grip_of(weapon).zip(self.meshes.get(weapon)) else {
+        let grip = self.grip_of(weapon).map(|(grip, _)| *grip);
+        grip.map_or(Vec::new(), |grip| self.wrong_as(weapon, weapon, &grip))
+    }
+
+    /// The same of a weapon held by another grip than its row's; `of`: whose grip that is.
+    fn wrong_as(&self, of: &str, weapon: &str, grip: &Grip) -> Vec<(bool, OffMesh)> {
+        let Some(((_, shape), model)) = self.grip_of(weapon).zip(self.meshes.get(weapon)) else {
             return Vec::new();
         };
         // (It goes over the weapon's whole mesh and is asked in every frame: once a grip.)
         let mut known = self.off.borrow_mut();
-        match known.get(weapon) {
+        match known.get(of) {
             Some((of, wrong)) if of == grip => wrong.clone(),
             _ => {
                 let wrong = off_mesh(model, grip, shape);
-                known.insert(weapon.to_string(), (*grip, wrong.clone()));
+                known.insert(of.to_string(), (*grip, wrong.clone()));
                 wrong
             }
         }
+    }
+
+    /// What a hand holds that a pose of the weapon's own has at a place of its own, held by `grip`:
+    /// said where the weapon is no haft for it there.
+    pub(super) fn told_of_haft(&self, key: &str, grip: &Grip) -> Vec<(bool, String)> {
+        let name = words_of(&self.weapon);
+        let all = self.wrong_as(key, &self.weapon, grip).into_iter();
+        all.map(|(second, off)| {
+            let left = second != grip.left;
+            let radius = match grip.second {
+                Some(s) if second => s.radius,
+                _ => grip.radius,
+            };
+            let words = match off {
+                OffMesh::Thick(there) if there > radius => format!(
+                    "The {name} is {:.0} cm thick here, and the hand closes round {:.0} cm: it is \
+                     inside it. Slide it to where the {name} is thinner.",
+                    there * 2.0 * CM,
+                    radius * 2.0 * CM
+                ),
+                _ => format!(
+                    "The {name} is too thin here, or beside the hand: it closes round nothing. Slide \
+                     it to where it has the {name}."
+                ),
+            };
+            (left, words)
+        })
+        .collect()
     }
 
     /// The same in words.

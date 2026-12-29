@@ -11,7 +11,7 @@ use gm_model::blow::{self, PHASES};
 use gm_model::clips::{Clip, ClipSet, NONE, hold};
 use gm_model::grip::{self, Grip, Hull, Rig};
 use gm_model::hand::{HAFT, HandShape, Hands, Solved, shaped_with};
-use gm_model::reach::{PULLS, both_on};
+use gm_model::reach::{PULLS, Places, both_on};
 use gm_model::rig::bone;
 use gm_model::{BONES, Pose, skin_matrices};
 
@@ -136,8 +136,8 @@ pub struct Acts {
     pub clip: Clip,
     /// From when to when the left hand is on the weapon too, seconds.
     pub both: Vec<(f32, f32)>,
-    /// Where along the weapon it is, units from the right palm; none: where the grip has it.
-    pub along: Option<f32>,
+    /// Where along the weapon the hands are, where it is not where its grip has them.
+    pub places: Places,
 }
 
 /// Everything a picture is made of but the body and the moment.
@@ -181,6 +181,16 @@ impl Scene<'_> {
             self.set.grip_of(&self.arms.right),
             off.and_then(|k| self.set.grip_of(k)),
         )
+    }
+
+    /// The right hand's weapon as it is held in what is done: a pose of its own can have the hands
+    /// elsewhere on it.
+    fn held(&self) -> Option<Grip> {
+        let grip = self.grips().0?;
+        Some(match self.doing {
+            Doing::Acts(acts) => acts.places.grip(grip),
+            _ => *grip,
+        })
     }
 
     fn motion<'a>(&'a self, body: &'a Body) -> Motion<'a> {
@@ -269,7 +279,9 @@ impl Scene<'_> {
         let on = on * on * (3.0 - 2.0 * on);
         let grip = self.grips().0.filter(|g| on > 0.0 && g.second.is_some());
         if let Some(grip) = grip {
-            both_on(&mut pose, &body.rig(), grip, acts.along, on, PULLS);
+            let along = acts.places.along(grip, &body.rig());
+            let grip = acts.places.grip(grip);
+            both_on(&mut pose, &body.rig(), &grip, along, on, PULLS);
         }
         self.drawn(body, pose, grip.is_some() && on > 0.5)
     }
@@ -277,8 +289,8 @@ impl Scene<'_> {
     /// The hands closed round what they hold, as the client closes them (MODELS.md 9.2), and
     /// the things in them.
     fn drawn(&self, body: &Body, pose: Pose, second: bool) -> Drawn {
-        let (right, off) = self.grips();
-        let grip = right.copied().unwrap_or_default();
+        let off = self.grips().1;
+        let grip = self.held().unwrap_or_default();
         let round = |radius: f32| HandShape::Round { radius };
         let main = round(if grip.radius > 0.0 { grip.radius } else { HAFT });
         let other = match grip.second {
@@ -361,8 +373,8 @@ impl Scene<'_> {
     /// into a carry or a guard (there the game moves nothing: the weapon is drawn in the
     /// body, and the numbers are what must change).
     pub fn pushed(&self, body: &Body, at: f32) -> f32 {
-        let (right, off) = self.grips();
-        let (grip, left) = match (off, right) {
+        let (off, right) = (self.grips().1, self.held());
+        let (grip, left) = match (off, right.as_ref()) {
             (Some(g), _) => (g, true),
             (None, Some(g)) => (g, g.hand(false)),
             (None, None) => return 0.0,

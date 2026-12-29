@@ -154,6 +154,45 @@ impl Chain {
     }
 }
 
+/// Where along a weapon one pose has its hands, units from its model's origin; none: where its
+/// grip has that hand. (A guard with the staff across the body holds it wider than a blow does.)
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Places {
+    pub left: Option<f32>,
+    pub right: Option<f32>,
+}
+
+impl Places {
+    pub fn of(&self, left: bool) -> Option<f32> {
+        if left { self.left } else { self.right }
+    }
+
+    pub fn put(&mut self, left: bool, place: Option<f32>) {
+        *(if left {
+            &mut self.left
+        } else {
+            &mut self.right
+        }) = place;
+    }
+
+    /// The weapon in the fist that leads it, there.
+    pub fn grip(&self, grip: &Grip) -> Grip {
+        Grip {
+            palm: self.of(grip.left).unwrap_or(grip.palm),
+            ..*grip
+        }
+    }
+
+    /// Where the second hand is from the one that leads; none: where the grip has it, which is
+    /// so many units from a leading hand that is where the grip has that one.
+    pub fn along(&self, grip: &Grip, rig: &Rig<'_>) -> Option<f32> {
+        let palm = self.of(grip.left);
+        let own = || Some(grip.palm + grip.second?.along(rig, 0.0));
+        let place = self.of(!grip.left).or_else(|| palm.and_then(|_| own()));
+        Some(place? - palm.unwrap_or(grip.palm))
+    }
+}
+
 /// Where the left palm is, and where on the weapon it belongs: `along` the haft from the right
 /// one, units, or where the grip has it on this body.
 pub fn second_place(

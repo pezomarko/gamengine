@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body; what two reviewers found)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body, with grip points of its own; what two reviewers found)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1541,7 +1541,7 @@ say who plays which movement. `crates/gm-client/src/pose/`.
 - **A guard by hand** (2026-12-29; `pose/posing.rs`, `pose/joints.rs`, `pose/points.rs`). The
   sliders of a guard place the weapon; the back came from a clip that eight weapons share, and
   nothing here set it. *Make the Staff's own guard* begins one from what is seen (on *Carry*,
-  standing: *own way to stand*): one body, large, with sixteen points. A pale one bends the body
+  standing: *own way to stand*): one body, large, with eighteen points. A pale one bends the body
   where it is, a blue one is pulled and its limb follows; Shift turns it round, Ctrl goes slower,
   Esc before it is let go puts it back. One drag is one step of Undo. The picked joint has three
   numbers besides, which arrow keys and fields set as any other.
@@ -1551,6 +1551,17 @@ say who plays which movement. `crates/gm-client/src/pose/`.
     direction, the left hand stays on it. The right hand and the weapon's end lead the weapon; it
     stops at the last place both arms reach. The left hand slides along it, or is let go of it.
     A limb is `gm_model::reach`: an elbow stays on its side.
+  - *Where the hands hold it is the pose's own* (`reach::Places`; `pose/joints.rs`, `slid`). The
+    grip in the fist has one place a hand for all a weapon does; a guard with the staff across the
+    body wants them wide. So the panel has a row a hand (*Right hand: cm from its foot*) with a
+    slider, a field and *As the weapon's: 75 cm*, and beside each fist stands a green point, on the
+    weapon: dragged, the hand slides and the arm follows, and the weapon and the other hand stay
+    where they are. (A point and no key: it is seen, and Alt with a drag moves the window on many
+    desktops. The left hand's own point slides it as before.) The hand goes where the pointer goes
+    however slantwise the weapon is seen. Limits, each said at the point with what to do: the
+    weapon's end, the other hand (5.6 cm, or what the weapon's grip has; to change sides one hand
+    lets go), a straight arm; and a hand inside the weapon's head, or on what is too thin for it,
+    is told so by the weapon's mesh. *Begin from standing* leaves the hands where they hold it.
   - *It says what stops it, at the point*: a back that bends no farther, both arms at their end, a
     foot off the floor and by how much, a left hand short of the weapon; and under the picture on
     which of all the bodies that hand does not reach.
@@ -1561,10 +1572,12 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   - *The file* is `my-moves/staff_guard.toml` beside his tables, one a pose (`pose/posed.rs`): the
     weapon, what it does, a clip of the game under it (`game:idle`: he goes on breathing), and how
     each bone is turned away from that clip, a turn vector in degrees. Without a key it is the clip
-    exactly (`gm_model::keyed`). Save writes it by itself, no table is touched. A file that was
-    changed meanwhile goes beside it (`.other-1`), one that is taken away is put aside
-    (`.taken-away-1`), one this bench cannot read is named and left. `play.sh pose` leaves the
-    folder alone, `--fresh` puts it aside, `pose-back` brings it.
+    exactly (`gm_model::keyed`). `[hold]` has `both`, and `left` and `right` where the pose has a hand
+    at a place of its own, units along the weapon from its model's origin; without one the hand is
+    where the weapon's grip has it, and moves with that. Save writes it by itself, no table is
+    touched. A file that was changed meanwhile goes beside it (`.other-1`), one that is taken away
+    is put aside (`.taken-away-1`), one this bench cannot read is named and left. `play.sh pose`
+    leaves the folder alone, `--fresh` puts it aside, `pose-back` brings it.
   - *The game does not play it.* The bench says so in the place of the build's word. On the run
     everybody's is shown. Not here yet: more than one moment, the walk and the run, toes and
     fingers, a mirror, a pose for every body of its own.

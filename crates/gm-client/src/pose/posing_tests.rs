@@ -82,7 +82,8 @@ fn seen_of(desk: &Desk, body: &Body, pose: &Pose) -> Seen {
         .grip_of(&desk.arms.right)
         .copied()
         .unwrap_or_default();
-    let along = desk.posed().and_then(|p| p.left).map(|l| l - grip.palm);
+    let places = desk.posed().map(|p| p.places).unwrap_or_default();
+    let (along, grip) = (places.along(&grip, &rig), places.grip(&grip));
     let off = second_place(&rig, &skin, &grip, along).map_or(0.0, |(a, b)| a.distance(b) * CM);
     let lean = |b: usize| {
         let up = skin[b].transform_vector3(Vec3::Z);
@@ -221,7 +222,8 @@ fn whatever_is_dragged_the_rest_holds() {
             for joint in Joint::ALL {
                 desk.look_for_points(&camera, FREE, (1000.0, 500.0), SIZE);
                 if !desk.posing.points.iter().any(|p| p.joint == joint) {
-                    assert_eq!(joint, Joint::Tip, "{weapon}");
+                    let has_not = matches!(joint, Joint::Tip | Joint::Slide(_));
+                    assert!(has_not, "{weapon} {joint:?}");
                     continue;
                 }
                 let both = desk.posed().expect("a row").both;
@@ -272,9 +274,9 @@ fn a_hand_brings_the_weapon_and_a_foot_its_leg() {
     assert!(told[0].1.contains("Both arms end here"), "{told:?}");
     desk.undo(false);
     // The left hand slides along the weapon.
-    let left = desk.posed().expect("a row").left;
+    let left = desk.posed().expect("a row").places.left;
     drag(&mut desk, &camera, Joint::Hand(true), (-20.0, 90.0), false);
-    let slid = desk.posed().expect("a row").left;
+    let slid = desk.posed().expect("a row").places.left;
     assert!(slid != left && seen(&desk).off < 0.7);
     // A foot goes where it is dragged, lifted and down again.
     let was = seen(&desk);
@@ -370,6 +372,10 @@ fn the_screen_says_whose_it_is() {
                 "pose.own.stand",
                 "pose.own.give",
                 "pose.joint.chest",
+                "pose.joint.slide_r",
+                "pose.slider.right_at",
+                "pose.slider.left_at",
+                "pose.own.place.right",
                 "pose.save",
             ] {
                 assert!(state.find_id(id).is_some(), "{id} {joint:?}");
@@ -391,4 +397,178 @@ fn the_screen_says_whose_it_is() {
         assert!(state.find_id("pose.slider.forward").is_some());
         desk.run(false);
     }
+}
+
+/// The weapon as it lies in the body's space, by three of its points; and the two palms.
+fn lies(desk: &Desk) -> ([Vec3; 3], [Vec3; 2]) {
+    let (drawn, body) = (&desk.drawn(false)[1], desk.shown()[1]);
+    let skin = skin_matrices(&body.pivots, body.mask, &drawn.pose);
+    let palm = |b: usize| skin[b].transform_point3(body.pivots[b]);
+    let points = [Vec3::ZERO, Vec3::X * 20.0, Vec3::Y * 5.0];
+    (
+        points.map(|p| drawn.right.transform_point3(p)),
+        [palm(bone::PROP_L), palm(bone::PROP_R)],
+    )
+}
+
+fn moved(a: &[Vec3], b: &[Vec3]) -> f32 {
+    let each = a.iter().zip(b).map(|(a, b)| a.distance(*b) * CM);
+    each.fold(0.0, f32::max)
+}
+
+fn cm(desk: &Desk, param: Param) -> f32 {
+    desk.get(param).expect("a hand on it")
+}
+
+/// A hand slides along the weapon, by its point and by its number: the weapon and the other hand
+/// stay where they are, the hand goes where the pointer goes, and the weapon's own row is as it was.
+#[test]
+fn a_hand_slides_and_the_weapon_stays() {
+    for weapon in ["staff", "greataxe"] {
+        let mut desk = guard_on(&place("slides"), weapon);
+        desk.make_pose();
+        let props = desk.table.rows.props.clone();
+        for view in [View::Side, View::Front, View::Quarter] {
+            let camera = camera(&desk, view);
+            for (left, joint) in [
+                (false, Joint::Slide(false)),
+                (true, Joint::Slide(true)),
+                (true, Joint::Hand(true)),
+            ] {
+                desk.look_for_points(&camera, FREE, (1000.0, 500.0), SIZE);
+                let point = |desk: &Desk, j: Joint| {
+                    let all = desk.posing.points.iter();
+                    *all.clone().find(|p| p.joint == j).expect("a point")
+                };
+                let (way, before) = (
+                    point(&desk, Joint::Slide(left)),
+                    point(&desk, Joint::Hand(left)),
+                );
+                let (way, side) = (way.way.expect("a way"), way.at);
+                // (Away from the other hand: the side its point stands on.)
+                let out = (side.0 - before.at.0) * way.0 + (side.1 - before.at.1) * way.1;
+                let by = [way.0, way.1].map(|v| v * 24.0 * out.signum());
+                let (was, row) = (lies(&desk), desk.posed().cloned());
+                drag(&mut desk, &camera, joint, (by[0], by[1]), false);
+                let now = lies(&desk);
+                let what = format!("{weapon} {view:?} {joint:?}");
+                assert!(
+                    moved(&was.0, &now.0) < 0.3,
+                    "{what}: {}",
+                    moved(&was.0, &now.0)
+                );
+                let (this, other) = (usize::from(!left), usize::from(left));
+                let stays = was.1[other].distance(now.1[other]) * CM;
+                assert!(stays < 0.3, "{what}: the other hand by {stays} cm");
+                assert!(was.1[this].distance(now.1[this]) * CM > 0.5, "{what}");
+                assert!(seen(&desk).off < 0.5, "{what}");
+                // The pointer has it, wherever nothing stopped it.
+                if desk.told_of_points().is_empty() {
+                    desk.look_for_points(&camera, FREE, (1000.0, 500.0), SIZE);
+                    let after = point(&desk, Joint::Hand(left)).at;
+                    let far = (after.0 - before.at.0 - by[0]).hypot(after.1 - before.at.1 - by[1]);
+                    assert!(far < 2.0, "{what}: {far} pixels off");
+                }
+                // One step of the undo, to the byte.
+                desk.undo(false);
+                assert_eq!(desk.posed().cloned(), row, "{what}");
+            }
+        }
+        assert_eq!(desk.table.rows.props, props);
+    }
+}
+
+/// The numbers of the hands, their limits in words, and the way back to the weapon's own.
+#[test]
+fn a_hand_s_place_has_limits_and_a_way_back() {
+    let mut desk = guard_on(&place("limits"), "staff");
+    desk.make_pose();
+    let (weapon, row) = (lies(&desk).0, desk.posed().cloned().expect("a row"));
+    let (right, left) = (cm(&desk, Param::RightAt), cm(&desk, Param::LeftAt));
+    let told = |desk: &Desk, joint: Joint| {
+        let told = desk.told_of_points().into_iter().find(|(j, _)| *j == joint);
+        told.map(|(_, words)| words).unwrap_or_default()
+    };
+    desk.set(Param::RightAt, right - 4.0);
+    assert!((cm(&desk, Param::RightAt) - right + 4.0).abs() < 0.05);
+    assert!((cm(&desk, Param::LeftAt) - left).abs() < 0.05);
+    let places = desk.posed().expect("a row").places;
+    assert!(places.right.is_some() && places.left.is_none());
+    assert_eq!(told(&desk, Joint::Slide(false)), "");
+    // Onto the other hand: before it, and it is said how to change sides.
+    desk.let_go();
+    desk.set(Param::RightAt, left + 20.0);
+    let words = told(&desk, Joint::Slide(false));
+    assert!(words.contains("The left hand is here"), "{words}");
+    let apart = left - cm(&desk, Param::RightAt);
+    assert!((apart - 5.6).abs() < 0.1, "{apart}");
+    // To the foot: the weapon's end, or the arm's, and each says which.
+    desk.let_go();
+    desk.set(Param::RightAt, 0.0);
+    let (words, at) = (told(&desk, Joint::Slide(false)), cm(&desk, Param::RightAt));
+    match at < 4.0 {
+        true => assert!(words.contains("The weapon ends here"), "{words}"),
+        false => assert!(words.contains("The right arm is straight"), "{words}"),
+    }
+    assert!(moved(&weapon, &lies(&desk).0) < 0.5);
+    // Back where the weapon has it, and that is what the row says again.
+    desk.give_place(false);
+    assert!((cm(&desk, Param::RightAt) - right).abs() < 0.05);
+    assert_eq!(desk.posed().expect("a row").places, row.places);
+    assert!(desk.said.0.contains("Grip in the fist"), "{}", desk.said.0);
+    // The one hand past where the other was: let go, slid by, and put on again.
+    desk.hold_both(false);
+    assert!(!desk.slides(true));
+    desk.set(Param::RightAt, left + 1.0);
+    desk.hold_both(true);
+    let apart = (cm(&desk, Param::RightAt) - cm(&desk, Param::LeftAt)).abs();
+    assert!(apart > 5.4, "{apart}");
+    // Begun from standing, the hands stay where they hold it.
+    let places = [Param::RightAt, Param::LeftAt].map(|p| cm(&desk, p));
+    desk.begin_standing();
+    assert_eq!(
+        [Param::RightAt, Param::LeftAt].map(|p| cm(&desk, p)),
+        places
+    );
+}
+
+/// A hand slid into the staff's head is told that it is inside it, and one on the shaft is not.
+#[test]
+fn a_hand_in_the_weapon_s_head_is_told() {
+    let mut desk = guard_on(&place("head"), "staff");
+    desk.make_pose();
+    let told = |desk: &Desk| {
+        let told = desk.told_of_points().into_iter();
+        let mut told = told.filter(|(_, words)| words.contains("cm thick here"));
+        told.next().map(|(joint, _)| joint)
+    };
+    assert_eq!(told(&desk), None);
+    let (_, long) = desk.whole(Param::LeftAt);
+    let foot = desk.set.grip_of("staff").expect("a grip").outline.lo;
+    let row = desk.table.rows.poses.get_mut("staff_guard");
+    row.expect("a row").places.left = Some(foot + long * 0.86 / CM);
+    assert_eq!(told(&desk), Some(Joint::Slide(true)));
+}
+
+/// The hands' places in the file: written, read back, and an older file without them as it was.
+#[test]
+fn the_file_has_where_the_hands_are() {
+    let path = place("places");
+    let mut desk = guard_on(&path, "staff");
+    desk.make_pose();
+    let old = desk.posed().expect("a row").written();
+    assert!(!old.contains("right =") && !old.contains("left ="), "{old}");
+    assert_eq!(Posed::read(&old).expect("it reads").written(), old);
+    let right = cm(&desk, Param::RightAt);
+    desk.set(Param::RightAt, right - 4.0);
+    let (row, lay) = (desk.posed().cloned().expect("a row"), lies(&desk));
+    let text = row.written();
+    assert!(text.contains("\nright = "), "{text}");
+    assert_eq!(Posed::read(&text), Ok(row.clone()));
+    assert!(Posed::read(&text.replace("\nright = ", "\nright = \"x\" # ")).is_err());
+    desk.save();
+    let again = guard_on(&path, "staff");
+    assert_eq!(again.posed(), Some(&row));
+    let now = lies(&again);
+    assert!(moved(&lay.0, &now.0) < 1e-3 && moved(&lay.1, &now.1) < 1e-3);
 }

@@ -5,14 +5,15 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use gm_core::sim::anim;
 use gm_model::clips::ClipSet;
 use gm_model::grip::Grip;
 use gm_model::keyed::{Key, bake};
+use gm_model::reach::{PULLS, Places};
 use gm_model::{Pose, clips::Clip};
 
-use super::bodies::{Acts, Body, Doing, Drawn, Scene};
+use super::bodies::{Acts, Body, CM, Doing, Drawn, Scene};
 use super::desk::{Desk, Param, What};
 use super::joints::{Joint, Pulled, Tied};
 use super::panel::words_of;
@@ -30,12 +31,18 @@ pub const NEAR: f32 = 9.0;
 /// A turn by the pointer (Shift), degrees a pixel; and how much slower Ctrl goes.
 const ROUND: f32 = 0.35;
 const SLOW: f32 = 0.25;
+/// How far from its fist a hand's sliding point stands along the weapon, dots.
+const BESIDE: f32 = 22.0;
+/// A weapon that is seen from its end is as long as this share of itself to the pointer.
+const LEAST: f32 = 0.25;
 
 /// A point of the body that is seen, and where in the window, pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
     pub joint: Joint,
     pub at: (f32, f32),
+    /// Which way the weapon goes there, for one that slides along it.
+    pub way: Option<(f32, f32)>,
 }
 
 /// A point in the hand: everything is solved from where it was taken.
@@ -45,7 +52,7 @@ struct Grab {
     rows: Rows,
     redo: Vec<Rows>,
     was: Pose,
-    along: Option<f32>,
+    places: Places,
     from: Vec3,
     /// How the body's space comes into the window, and the window's size.
     seen: Mat4,
@@ -54,6 +61,40 @@ struct Grab {
     by: (f32, f32),
     round: f32,
     moved: bool,
+}
+
+impl Grab {
+    fn in_window(&self, p: Vec3) -> Vec2 {
+        let p = self.seen.project_point3(p);
+        Vec2::new(p.x + 1.0, 1.0 - p.y) * Vec2::from(self.size) * 0.5
+    }
+
+    /// Where the point is taken to: in the plane through it that faces the camera.
+    fn beside(&self) -> Vec3 {
+        let by = Vec2::from(self.by) * 2.0 / Vec2::from(self.size);
+        let at = self.seen.project_point3(self.from) + Vec3::new(by.x, -by.y, 0.0);
+        self.seen.inverse().project_point3(at)
+    }
+
+    /// The same along a line through it: under the pointer, or as near to it as the line comes,
+    /// however slantwise the line is seen.
+    fn along(&self, line: Vec3) -> Vec3 {
+        const STEP: f32 = 0.1;
+        let to = self.in_window(self.from) + Vec2::from(self.by);
+        let ahead = |p: Vec3, way: Vec3| {
+            let on = self.in_window(p + way * STEP);
+            (on - self.in_window(p)) / STEP
+        };
+        let whole = [Vec3::X, Vec3::Y, Vec3::Z].map(|way| ahead(self.from, way).length());
+        let least = whole.into_iter().fold(1e-3, f32::max) * LEAST;
+        let mut p = self.from;
+        for _ in 0..4 {
+            let way = ahead(p, line);
+            let by = (to - self.in_window(p)).dot(way) / way.length_squared().max(least * least);
+            p += line * by.clamp(-200.0, 200.0);
+        }
+        p
+    }
 }
 
 /// What the bench keeps of all that beside the rows.
@@ -119,7 +160,6 @@ fn base_of<'a>(set: &'a ClipSet, posed: &Posed) -> Option<&'a Clip> {
 
 fn acts_of(set: &ClipSet, posed: &Posed) -> Option<Acts> {
     let clip = bake(base_of(set, posed)?, Some(&posed.as_key()));
-    let palm = set.grip_of(&posed.weapon).map_or(0.0, |g| g.palm);
     Some(Acts {
         both: match posed.both {
             // (Always: the clip goes round and round.)
@@ -127,7 +167,7 @@ fn acts_of(set: &ClipSet, posed: &Posed) -> Option<Acts> {
             false => Vec::new(),
         },
         clip,
-        along: posed.left.map(|l| l - palm),
+        places: posed.places,
     })
 }
 
@@ -277,12 +317,7 @@ impl Desk {
     }
 
     fn tied<'a>(&self, body: &'a Body, grip: &'a Grip, posed: &Posed) -> Tied<'a> {
-        Tied {
-            rig: body.rig(),
-            grip,
-            both: posed.both,
-            along: posed.left.map(|l| l - grip.palm),
-        }
+        Tied::new(body.rig(), grip, posed.both, posed.places)
     }
 
     /// A pose of a row on a body, where its clip begins, with the hands on the weapon as they are
@@ -295,28 +330,24 @@ impl Desk {
         let grip = self.grip_in_hand();
         let tied = self.tied(body, &grip, posed);
         if tied.both {
-            use gm_model::reach::{PULLS, both_on};
-            both_on(&mut pose, &tied.rig, &grip, tied.along, 1.0, PULLS);
+            tied.brought(&mut pose, PULLS);
         }
         Some(pose)
     }
 
     /// The row with a pose of the body `body` in it.
-    fn written(
-        &self,
-        posed: &Posed,
-        body: &Body,
-        pose: &Pose,
-        along: Option<f32>,
-    ) -> Option<Posed> {
+    fn written(&self, posed: &Posed, body: &Body, pose: &Pose, places: Places) -> Option<Posed> {
         let hips = body.hips();
         let base = base_of(&self.set, posed)?.sample(0.0, hips);
         let mut out = posed.clone();
         out.put(&Key::between(&base, pose, hips));
         out.made_on.clone_from(&body.key);
-        let palm = self.grip_in_hand().palm;
         // (To a hundredth of a unit, as it is written.)
-        out.left = along.map(|a| ((a + palm) * 100.0).round() / 100.0);
+        let tidy = |place: Option<f32>| place.map(|p| (p * 100.0).round() / 100.0);
+        out.places = Places {
+            left: tidy(places.left),
+            right: tidy(places.right),
+        };
         Some(out)
     }
 
@@ -337,7 +368,7 @@ impl Desk {
             return;
         };
         let body = self.posed_body();
-        if let Some(posed) = self.written(&posed, body, &pulled.pose, pulled.along) {
+        if let Some(posed) = self.written(&posed, body, &pulled.pose, pulled.places) {
             self.put_posed(posed);
         }
         self.posing.ran_into = pulled.told.clone().map(|t| (joint, t));
@@ -381,11 +412,11 @@ impl Desk {
             base: BASE.into(),
             made_on: body.key.clone(),
             both: doing.second,
-            left: None,
+            places: Places::default(),
             offset: [0.0; 3],
             turns: BTreeMap::new(),
         };
-        if let Some(now) = self.written(&posed, body, &doing.pose, None) {
+        if let Some(now) = self.written(&posed, body, &doing.pose, posed.places) {
             posed = now;
         }
         self.keep();
@@ -433,8 +464,8 @@ impl Desk {
             self.posing.began.insert(posed.key(), now);
         }
         self.say(
-            "The body stands upright, and the weapon is before it as it was. Go on from here, or \
-             press Undo",
+            "The body stands upright, the weapon before it as it was and the hands where they were \
+             on it. Go on from here, or press Undo",
             false,
         );
     }
@@ -475,18 +506,25 @@ impl Desk {
             // (Which way it lies on the haft: as the game would have it, once; then it is his.)
             use gm_model::grip::{Gives, second_hand};
             let grip = self.grip_in_hand();
+            let tied = Tied::new(body.rig(), &grip, true, posed.places);
+            let places = tied.clear();
             second_hand(
                 &mut pose,
                 &body.rig(),
-                &grip,
+                tied.held(),
                 false,
                 1.0,
                 0.0,
                 Gives::Weapon,
             );
-            posed = self.written(&posed, body, &pose, None).unwrap_or(posed);
+            posed = self.written(&posed, body, &pose, places).unwrap_or(posed);
         } else if let Some(pose) = self.pose_of(&posed, body) {
-            posed = self.written(&posed, body, &pose, None).unwrap_or(posed);
+            // (The right hand stays where it is; the left one has no place on it now.)
+            let places = Places {
+                left: None,
+                ..posed.places
+            };
+            posed = self.written(&posed, body, &pose, places).unwrap_or(posed);
         }
         posed.both = both;
         self.posing.ran_into = None;
@@ -543,22 +581,21 @@ impl Desk {
         let Some(other) = self.pose_of(&began, self.posed_body()) else {
             return;
         };
-        let along = began.left.map(|l| l - self.grip_in_hand().palm);
+        let places = began.places;
         self.keep();
-        self.change_pose(joint, |tied, was| tied.as_in(was, &other, along, joint));
-        self.say(
-            format!("The {} is as it was when this pose began", joint.named().1),
-            false,
-        );
+        self.change_pose(joint, |tied, was| tied.as_in(was, &other, places, joint));
+        // (Where it is stopped on its way, that is said at its point.)
+        if self.posing.ran_into.is_none() {
+            let words = format!("The {} is as it was when this pose began", joint.named().1);
+            self.say(words, false);
+        }
     }
 
-    /// The numbers the picked joint has.
-    pub(super) fn joint_params(&self) -> &'static [Param] {
+    /// The numbers of a pose: where the hands are on the weapon, and what the picked joint has.
+    pub(super) fn pose_params(&self) -> &'static [Param] {
         let joint = self.posing.joint;
-        match joint.is_some_and(|j| self.angles_of(j).is_some()) {
-            true => &Param::JOINT,
-            false => &[],
-        }
+        let turns = joint.is_some_and(|j| self.angles_of(j).is_some());
+        Param::of_a_pose(self.slides(false), self.slides(true), turns)
     }
 
     fn angles_of(&self, joint: Joint) -> Option<[f32; 3]> {
@@ -586,6 +623,56 @@ impl Desk {
         self.change_pose(joint, |tied, was| tied.turned(was, joint, to));
     }
 
+    /// Whether the weapon on the screen has this hand on it, and a length to slide it along. (What
+    /// the off hand carries beside a weapon is held where its own grip has it.)
+    pub fn slides(&self, left: bool) -> bool {
+        let Some(posed) = self.posed().filter(|p| p.weapon == self.arms.right) else {
+            return false;
+        };
+        let grip = self.grip_in_hand();
+        self.tied(self.posed_body(), &grip, posed).slides(left)
+    }
+
+    /// Where that hand is, centimetres from the weapon's foot.
+    pub(super) fn get_of_place(&self, left: bool) -> Option<f32> {
+        let posed = self.posed().filter(|_| self.slides(left))?;
+        let grip = self.grip_in_hand();
+        let place = self.tied(self.posed_body(), &grip, posed).along_it(left);
+        Some((place - grip.outline.lo) * CM)
+    }
+
+    /// That hand slid there, or as far as it goes: the weapon stays.
+    pub(super) fn set_of_place(&mut self, param: Param, left: bool, value: f32) {
+        self.remember(param);
+        let place = value / CM + self.grip_in_hand().outline.lo;
+        self.change_pose(Joint::Slide(left), |tied, was| tied.slid(was, left, place));
+    }
+
+    /// Where the weapon's grip has that hand on the body that is seen, centimetres from its foot;
+    /// and whether this pose has a place of its own for it.
+    pub fn grip_s_place(&self, left: bool) -> Option<(f32, bool)> {
+        let posed = self.posed()?;
+        let grip = self.grip_in_hand();
+        let rig = self.posed_body().rig();
+        let tied = Tied::new(rig, &grip, posed.both, Places::default());
+        let place = (tied.along_it(left) - grip.outline.lo) * CM;
+        Some((place, posed.places.of(left).is_some()))
+    }
+
+    /// The hand back where the weapon's grip has it.
+    pub fn give_place(&mut self, left: bool) {
+        self.keep();
+        self.change_pose(Joint::Slide(left), |tied, was| tied.given_back(was, left));
+        if self.posing.ran_into.is_none() {
+            let hand = if left { "left" } else { "right" };
+            let words = format!(
+                "The {hand} hand is where Grip in the fist has it, and goes with that again. The \
+                 weapon stayed where it was"
+            );
+            self.say(words, false);
+        }
+    }
+
     /// What is to be said at the points: what the last change ran into first.
     pub fn told_of_points(&self) -> Vec<(Joint, String)> {
         let mut out: Vec<(Joint, String)> = self.posing.ran_into.iter().cloned().collect();
@@ -594,11 +681,18 @@ impl Desk {
         };
         let (body, grip) = (self.posed_body(), self.grip_in_hand());
         if let Some(pose) = self.pose_of(posed, body) {
-            for (joint, words) in self.tied(body, &grip, posed).told(&pose) {
+            let tied = self.tied(body, &grip, posed);
+            let haft = self.told_of_haft(&posed.key(), &tied.gripped());
+            let haft = haft.into_iter().filter(|(left, _)| {
+                // (Where the weapon's own grip has it, the page of that says it.)
+                posed.places.of(*left).is_some() && self.slides(*left)
+            });
+            for (joint, words) in tied.told(&pose) {
                 if out.iter().all(|(j, _)| *j != joint) {
                     out.push((joint, words));
                 }
             }
+            out.extend(haft.map(|(left, words)| (Joint::Slide(left), words)));
         }
         out
     }
@@ -687,10 +781,32 @@ impl Desk {
         }
         let body = self.shown()[on];
         let tied = self.tied(body, &grip, posed);
-        let points = Joint::ALL.into_iter().filter(|j| tied.has(*j));
-        let points = points.map(|joint| Point {
-            joint,
-            at: to_window(&seen[on], tied.place(&drawn[on].pose, joint)),
+        let may = |j: &Joint| !matches!(j, Joint::Slide(left) if !self.slides(*left));
+        let points = Joint::ALL.into_iter().filter(|j| tied.has(*j) && may(j));
+        let pose = &drawn[on].pose;
+        let haft = tied.haft(pose);
+        let away = BESIDE * f32::from(super::panel::scale_of(size));
+        let points = points.map(|joint| {
+            let place = tied.place(pose, joint);
+            let at = to_window(&seen[on], place);
+            let Joint::Slide(left) = joint else {
+                let way = None;
+                return Point { joint, at, way };
+            };
+            // (Beside the fist, along the weapon as it is seen.)
+            let ahead = to_window(&seen[on], place + haft);
+            let way = Vec2::new(ahead.0 - at.0, ahead.1 - at.1);
+            let way = if way.length() > 0.5 {
+                way.normalize()
+            } else {
+                Vec2::NEG_Y
+            };
+            let at = Vec2::from(at) + way * away * tied.beside(left);
+            Point {
+                joint,
+                at: at.into(),
+                way: Some(way.into()),
+            }
         });
         let points = points.filter(|p| free.contains(p.at)).collect();
         (self.posing.points, self.posing.on) = (points, on);
@@ -721,7 +837,7 @@ impl Desk {
         let grab = Grab {
             joint,
             from: tied.place(&was, joint),
-            along: tied.along,
+            places: tied.places,
             was,
             rows: self.table.rows.clone(),
             redo: Vec::new(),
@@ -761,20 +877,13 @@ impl Desk {
         if !std::mem::replace(&mut grab.moved, true) {
             grab.redo = self.keep();
         }
-        // (In the plane through the point that faces the camera.)
-        let at = grab.seen.project_point3(grab.from);
-        let to = at
-            + Vec3::new(
-                grab.by.0 * 2.0 / grab.size.0,
-                -grab.by.1 * 2.0 / grab.size.1,
-                0.0,
-            );
-        let to = grab.seen.inverse().project_point3(to);
         let Some(posed) = self.posed() else { return };
         let grip = self.grip_in_hand();
-        let tied = Tied {
-            along: grab.along,
-            ..self.tied(self.posed_body(), &grip, posed)
+        let rig = self.posed_body().rig();
+        let tied = Tied::new(rig, &grip, posed.both, grab.places);
+        let to = match tied.slid_by(grab.joint) {
+            true => grab.along(tied.haft(&grab.was)),
+            false => grab.beside(),
         };
         let pulled = tied.pull(&grab.was, grab.joint, to, grab.round);
         self.take_pulled(grab.joint, &pulled);

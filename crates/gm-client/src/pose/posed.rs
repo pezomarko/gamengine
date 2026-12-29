@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use glam::{Quat, Vec3};
 use gm_model::clips::DRIVEN;
 use gm_model::keyed::Key;
+use gm_model::reach::Places;
 use gm_model::rig;
 
 use super::pair;
@@ -32,10 +33,10 @@ pub struct Posed {
     pub base: String,
     /// The body it was set on.
     pub made_on: String,
-    /// The left hand is on the weapon too; and where, units along it from its model's origin
-    /// (none: where the weapon's grip has it).
+    /// The left hand is on the weapon too; and where along it this pose has the hands, whatever
+    /// the weapon's grip says.
     pub both: bool,
-    pub left: Option<f32>,
+    pub places: Places,
     /// The body's offset beside the clip's, hips' heights; the bones that are turned, by name,
     /// each a turn vector in degrees.
     pub offset: [f32; 3],
@@ -92,8 +93,10 @@ impl Posed {
             self.made_on,
             self.both
         );
-        if let Some(left) = self.left {
-            out += &format!("left = {left:?}   # units along the weapon\n");
+        for (name, place) in [("left", self.places.left), ("right", self.places.right)] {
+            if let Some(place) = place {
+                out += &format!("{name} = {place:?}   # units along the weapon\n");
+            }
         }
         out += &format!(
             "\n[[key]]\nmove = {}   # beside the clip's, hips' heights\n\n[key.turn]   # away from the \
@@ -113,7 +116,7 @@ impl Posed {
         let sections = toml::read(text)?;
         let known: [(&[&str], &[&str]); 4] = [
             (&[], &["format", "weapon", "action", "base", "made_on"]),
-            (&["hold"], &["both", "left"]),
+            (&["hold"], &["both", "left", "right"]),
             (&["key"], &["move"]),
             (&["key", "turn"], &rig::NAMES[..DRIVEN]),
         ];
@@ -164,17 +167,23 @@ impl Posed {
         for (name, item) in turn.map_or(&[][..], |t| &t.entries) {
             turns.insert(name.clone(), three(item, name)?);
         }
-        let left = hold.and_then(|h| h.get("left")).map(|l| {
-            let l = l.num().filter(|v| v.is_finite());
-            l.ok_or("left is to be a number")
-        });
+        let place = |name: &str| {
+            let place = hold.and_then(|h| h.get(name)).map(|p| {
+                let p = p.num().filter(|v| v.is_finite());
+                p.ok_or(format!("{name} is to be a number"))
+            });
+            place.transpose()
+        };
         Ok(Posed {
             weapon: words("weapon")?,
             action: words("action")?,
             base: base.to_string(),
             made_on: words("made_on").unwrap_or_default(),
             both: hold.and_then(|h| h.get("both")).is_some_and(Item::yes),
-            left: left.transpose()?,
+            places: Places {
+                left: place("left")?,
+                right: place("right")?,
+            },
             offset,
             turns,
         })

@@ -663,7 +663,7 @@ impl Panel {
             Param::When => format!("{value:.2}"),
             _ if param.is_seconds() => format!("{value:.2} s"),
             // (Their names take the line; the field has the number.)
-            _ if param.is_the_weapon_s() => String::new(),
+            _ if param.is_the_weapon_s() || param.is_a_place().is_some() => String::new(),
             _ => format!("{}{}", short(value), shown.unit),
         };
         let slider = Rect::new(r.x, r.y, wide, r.h);

@@ -72,6 +72,9 @@ pub enum Param {
     JointBend,
     JointTurn,
     JointLean,
+    /// Where along the weapon a pose of its own has each hand.
+    RightAt,
+    LeftAt,
 }
 
 /// How a number is shown: its key (a widget's id), its words, its unit, its slider's ends
@@ -85,6 +88,8 @@ pub struct Shown {
 }
 
 const DEG: &str = "°";
+const HAND_R: &str = "Right hand: cm from its foot";
+const HAND_L: &str = "Left hand: cm from its foot";
 
 impl Param {
     /// The grip in the fist: first what is the weapon's own, then what every weapon of the
@@ -117,6 +122,19 @@ impl Param {
         Param::Turn,
     ];
     pub(super) const JOINT: [Param; 3] = [Param::JointBend, Param::JointTurn, Param::JointLean];
+    const POSE: [Param; 5] = [
+        Param::RightAt,
+        Param::LeftAt,
+        Param::JointBend,
+        Param::JointTurn,
+        Param::JointLean,
+    ];
+    const POSE_RIGHT: [Param; 4] = [
+        Param::RightAt,
+        Param::JointBend,
+        Param::JointTurn,
+        Param::JointLean,
+    ];
     const KEY: [Param; 10] = [
         Param::When,
         Param::Forward,
@@ -182,6 +200,8 @@ impl Param {
             Param::JointBend => of("joint_bend", "Bent forward", DEG, (-90.0, 90.0), 1.0),
             Param::JointTurn => of("joint_turn", "Turned to its left", DEG, (-90.0, 90.0), 1.0),
             Param::JointLean => of("joint_lean", "Leaned to its right", DEG, (-90.0, 90.0), 1.0),
+            Param::RightAt => of("right_at", HAND_R, " cm", (0.0, 100.0), 1.0),
+            Param::LeftAt => of("left_at", HAND_L, " cm", (0.0, 100.0), 1.0),
         }
     }
 }
@@ -190,7 +210,35 @@ impl Param {
     /// Its name in a sentence: without the unit some have behind it.
     pub fn name(self) -> &'static str {
         let words = self.shown().words;
-        words.strip_suffix(", cm").unwrap_or(words)
+        let units = [", cm", ": cm from its foot"];
+        let bare = units.iter().find_map(|unit| words.strip_suffix(unit));
+        bare.unwrap_or(words)
+    }
+
+    /// The numbers of a pose of a weapon's own: the hands that are on the weapon, and a joint's
+    /// where it has some.
+    pub(super) fn of_a_pose(right: bool, left: bool, joint: bool) -> &'static [Param] {
+        let all: &[Param] = match (right, left) {
+            (true, true) => &Param::POSE,
+            (true, false) => &Param::POSE_RIGHT,
+            (false, true) => &Param::POSE[1..],
+            (false, false) => &Param::JOINT,
+        };
+        &all[..all.len() - if joint { 0 } else { Param::JOINT.len() }]
+    }
+
+    /// Where a hand is on the weapon in a pose of its own; whether it is the left one.
+    pub fn is_a_place(self) -> Option<bool> {
+        match self {
+            Param::RightAt => Some(false),
+            Param::LeftAt => Some(true),
+            _ => None,
+        }
+    }
+
+    /// Of a pose of a weapon's own, and no row's of the tables.
+    pub fn is_of_a_pose(self) -> bool {
+        self.is_a_joint_s() || self.is_a_place().is_some()
     }
 
     /// Of the grip in the fist: the weapon's own, and no other weapon's.
@@ -791,7 +839,7 @@ impl Desk {
                     None => &Param::ONE,
                 }
             }
-            _ if self.poses() => self.joint_params(),
+            _ if self.poses() => self.pose_params(),
             // (What has no guard of its hold is guarded with by the game's rule.)
             What::Guard if self.stance_row(true).is_none() => &[],
             What::Carry | What::Guard => &Param::STANCE,
@@ -1201,6 +1249,9 @@ impl Desk {
         if param.is_a_joint_s() {
             return self.get_of_joint(param);
         }
+        if let Some(left) = param.is_a_place() {
+            return self.get_of_place(left);
+        }
         if param.is_the_fist_s() {
             let (hold, row) = (self.hold_row()?, self.prop_row()?);
             let butt = self.ends_of_it().0;
@@ -1229,6 +1280,9 @@ impl Desk {
         }
         if param.is_a_joint_s() {
             return self.set_of_joint(param, value);
+        }
+        if let Some(left) = param.is_a_place() {
+            return self.set_of_place(param, left, value);
         }
         // (A pull goes on in the moment that it made, and what was said of that stays.)
         let run = self.goes_on_with(param);
@@ -1375,7 +1429,7 @@ impl Desk {
     /// The ends of a number's slider: a place along the weapon has the weapon's own.
     pub fn whole(&self, param: Param) -> (f32, f32) {
         match param {
-            Param::Along | Param::Second => {
+            Param::Along | Param::Second | Param::RightAt | Param::LeftAt => {
                 let (butt, head) = self.ends_of_it();
                 (0.0, (head - butt) * CM)
             }
@@ -1403,7 +1457,7 @@ impl Desk {
             let butt = self.ends_of_it().0;
             return within((-64.0 - butt) * CM, (64.0 - butt) * CM);
         }
-        let Some(n) = self.nums().filter(|_| !param.is_a_joint_s()) else {
+        let Some(n) = self.nums().filter(|_| !param.is_of_a_pose()) else {
             return whole;
         };
         let blow = self.strikes().is_some();
