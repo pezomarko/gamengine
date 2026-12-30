@@ -4093,6 +4093,63 @@ pocket, and the hills would hide the tower); a meadow valley with more woods; ro
 the whole floor with the ways following it (a swell of 10 m across a way makes a cutting 10 m deep
 and 30 m wide, not a road that rolls).
 
+**The forest's count, written before a tree is planted (2026-12-30, board card TB-204).** The
+land's design (board card TB-193; kept outside the repository until the ground's cards carry
+its numbers in) makes 379.5 of the valley's 681.7 hectares forest; today's five woods are 139.5.
+A hectare of today's wood places about 240 things (66 trees, 117 of understorey, 48 of its edge
+band, 7 rocks), so the same recipe on the new forest would be about 91,000 against a zone's
+65,536. The valley placed 38,381 on 2026-12-30 (33,722 grown, 4,017 strewn, 611 dressed, 31
+buildings; measured on `main` 51f64814). So the forest is not today's wood made larger. It is
+counted like this, each number a mean that the rule clumps round:
+
+| Rule | A hectare of forest | In 379.5 hectares | Stops a body |
+|---|---|---|---|
+| Ordinary trees, 12 to 20 m | 34 | 12,903 | its trunk |
+| Old trees, 25 to 35 m, about a fifth of the grown trees | 9 | 3,416 | its trunk |
+| Dead trunks | 1 | 380 | its trunk |
+| Bushes that stop a body, inside the wood | 6 | 2,277 | yes |
+| Rocks of the wood | 5 | 1,898 | yes |
+| The edge band: young trees and bushes that stop a body, within 12 m inside the forest's edge | by the edge's length | at most 5,000 | yes |
+| Giants, 40 to 50 m, by a table | | 10 | its trunk |
+| The understorey that stops nobody (ferns, the flowering bush) | none placed | 0 | no |
+| **The forest** | | **at most 25,884** | |
+| Outside the forest: what is strewn, dressed and built today (4,659), growth of the clearings (the orchard, the stream's alders, single trees: about 2,100), the training ground's and the stones' dressing (about 300) | | about 7,060 | |
+| **The valley** | | **about 33,000 of 65,536** | |
+
+- **The understorey that stops nobody is grown by the client** from the kind of ground, as the
+  ground cover is since 2026-12-26 (that change gave 24,302 placed things back). It is the
+  largest part of today's 240 a hectare and the reason the forest fits.
+- **Fewer trunks, larger trees.** 44 grown trees a hectare stand where today's wood has 66, and a
+  fifth of them are old trees whose crowns cover the ground of several ordinary ones. Whether a
+  wood of that count closes overhead and at eye height is seen, not reckoned: the first rough
+  cut is looked at and measured (board card TB-212) before anything is built on it.
+- **The valley's line for this work is 44,000 placed things**, two thirds of a zone's. Up to it
+  the trees may go to 60 a hectare if the look asks for it, by a dated line here with its
+  frame's measure. The rest of the zone's count is kept for what the valley's own quests will
+  place.
+- **The frame decides before the count does.** On the integrated GPU at 1920x1080 the 99th
+  frame is over one 60 Hz period today on four of five measured views (16.3 ms at V01, 17.1 at
+  V06, 18.6 inside a wood at V31, 20.4 from above the terraces at V32, 13.5 in the monastery's
+  court; `main` 51f64814, 2026-12-30). The forest starts from today's bands (`docs/LOOK.md`
+  16.8), is measured at its first rough cut on those five views and from the highest named
+  hill, and what is drawn far off is then cut by that measure: the crowns' band where a
+  canopy shell can stand in, a light bush, a near band of their own for the giants (a tree of
+  45 m gives way to its crown at 315 m by the rule of seven heights, not at 150 m, and its
+  crown has more than 72 triangles). Which number the forest is held to on those views is
+  Josip's and is asked of him: one 60 Hz period, which four views miss before any forest, or
+  no view worse than it is today.
+- **The scenery pack's cap goes from 128 to 160 models** (Josip, 2026-12-30), with the first
+  card that adds a model, in `budgets.toml` and in the tool's own constant together. 122 are
+  in it. What this work adds, at most: two old trees, three more kinds by site, two giants, a
+  crown for each of those seven, two dead trunks, one light bush (17); the Glagolitic stones
+  (at most 14, the six lit letters of the cloister each a row of its own); 4 kept back: 157.
+  A land's instances name a model by one byte, so 256 is the format's end.
+
+Rejected: today's recipe at a lower density over the whole forest (156 a hectare at the cap: a
+thin wood everywhere, and the understorey's triangles, 900 to 1,368 a bush, are the dearest
+part of it); the cap of 65,536 raised (no file stops it, and the frame would); the count written
+after the forest is grown (it was grown to 61,895 of 65,536 once, on 2026-12-26, and cut back).
+
 **The inputs** (`assets/land/valley/`, the designer's corrected tables copied byte for byte,
 nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 
@@ -5277,6 +5334,20 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     must reach these. `land check` on first, lake and country: 0 faults, every barrier shot
     held. Rejected: keeping the clip (it is not the mover's sum); counting a ramp jump from
     a slope that falls towards the barrier (the walk's lift points away from it).
+    2026-12-30 (board card TB-125; the cold review RV16, finding 7): the shots stopped at
+    13 m and none ran hasted, while the hasted Leap is at the top of its flight 20 m off.
+    `land check`'s barrier shots now launch a jump and the Leap, plain and hasted
+    (Quickening's 1.25), from 2.5, 7.5 and 12.5 m and from where each flight is at its top
+    at the side: about 17.9 m, hasted 20.0 m. They also launch a hasted running jump from its
+    own top (5.5 m). Each distance is `probe::flight_top_u`: the run times gm-core's jump and
+    the Leap's up over gm-core's gravity, and a body's half width. A test recomputes each
+    from the content and gm-core, so a number written by hand fails it. On first, lake and
+    country no shot crosses (74,168, 88,026 and 94,902 shots at 64 ticks a second). The
+    country's check takes 25.1 s, against 23.4. The rule's own reach (`reach_m`) stays 17 m
+    by hand. Derived the same way (20.0 m), it raises 263 of the ways out's barriers: the
+    pass walls by 51 u on the mean and 108 at most, the field walls by 78 and 155. That is a
+    change of the land, so it goes with the walls' own card (TB-86), after the ground beside
+    them has moved. Rejected: counting the floors to 40 m (above).
   - **The valley shut** (2026-12-27, package G22, review RV14). `land check`'s flood runs
     through the open gateways and found no way round the walls. A newcomer on foot walked
     round the Narrows wall's west end in 209 s and off the south-west corner in 50 s, both
@@ -5319,6 +5390,84 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     land of `main` would be red until the switch-over; the day its rows are written that
     line becomes a fault: a line of the card World 7); a higher floor than half (a terrace
     cut off on purpose would redden a rule that is about a pocket).
+    2026-12-30 (board card TB-125; RV16, finding 6): a gate's bar is held to its piers. The
+    bar is all that stands over the opening. A bar under its piers' tops is cleared by a jump
+    or the Leap between them while the flood and the net call the gate shut. `land check`
+    finds each bar's piers: at each end, the solids beside it that reach out past the end
+    within a body's width, the one the end lies in or else the nearest. It faults a bar whose
+    top is under a pier's top. A bar that meets no solid at an end is said, not faulted: the
+    flood finds any way round it. On the switch-over's first rows (bars to 6,100 and 8,000 u)
+    it faults both: today's piers stand at 6,184 and 6,172 u at the Narrows and 8,144 u at
+    the West Pass. The flood now bars a cell with a gate's bar only where the bar's box meets
+    the body standing there, not over its top or under its bottom. The piers' boxes that
+    stand in for a land with no row still bar every height. No land of `main` has a row, so
+    nothing changes on them (6,000,648 cells on first). Rejected: the rule's own top for the
+    bar's footprint (the piers stand by it); a fault for a bar with no pier (review RV13's
+    test land has none, and the flood judges the way round).
+    2026-12-30 (board card TB-125; RV16, finding 5): the flood flies. It only walked, so a
+    ledge from which a jump or the Leap clears a face or a wall was not seen. When the walk
+    has reached all it can, a body jumps and presses the Leap, hasted. This is the fastest
+    body with the Leap (845 u/s forward, 590 up, from gm-core and the content), which goes
+    farther and as high as any other jump. It flies from the walk's reached cells to cells
+    not reached where a body stands. The flight rises to its top (231.6 u over where it
+    leaves, tucked) over any place within 20.0 m, where it is at its top (finding 7's
+    `probe::flight_top_u`). Farther, it comes over a place falling, at full speed, out to
+    40.1 m back at the height it left. A body leaves from reached cells in 16 headings at
+    shares of the range, at most 32 to a cell, because a run-up starts back from the edge.
+    The flight is traced in six pieces and down with gm-core's player hull, and a gate's
+    bar stops it only where the bar stands in its way. The walk goes on from where it
+    lands, for up to eight rounds. Each flight from inside the line to past it is put to
+    gm-core's own mover (the jump, the Leap in the next frame, tucked), and the check says
+    how many bring a body to stand more than 2 m and more than 12 m past the line.
+    **What `land check` holds, and what it only says** (the orchestrator's decision, the
+    same day). Two floods run on the same cells. The flights within 20.0 m are held: a cell
+    more than 12 m past the line is a fault. The flights' whole range is only said, in a
+    line headed NOT A FAULT YET that gives the count of cells, the places and the mover's
+    count, and names the board card TB-86 (the valley's closing walls). TB-86 turns it into
+    a fault with one line, `WHOLE_RANGE_FAULTS` in `land/check.rs`; a test holds both sides
+    of that switch.
+    Today, on first, lake and country, walking alone reaches 6,000,648 cells and none past
+    the line. Within 20.0 m the flights find one way out: the Spring's shelf beyond the
+    line, from the walked west rim of the Captain's hollow (1,254 cells beyond in 3 places
+    of 64 m about (3,680 to 3,808, 4,064 m); 24 of the 26 crossing flights take the mover
+    out). The land's cure is TB-232, below. On the whole range, 23,509 cells beyond the line
+    in 30 places on first and lake, 22,329 on the country. 3,292 of the 3,307 crossing
+    flights take the mover more than 2 m out. The places: the south-west corner (about
+    1,312 to 1,504, 1,248 to 1,440 m), the West Pass (1,504 to 1,632, 2,784 to 3,040 m),
+    the Narrows (2,528 to 2,784, 1,440 to 1,504 m) and the Spring's shelf. At the walls the
+    flights start 19 to 38 m off, on ground that rises along a climbing wall, 3 to 20 m over
+    the floor of the wall they cross (walls 4 to 23 m tall), and come down beyond a lower
+    stretch: the case of the walls' rule that counts its floors to 17 m (finding 7, "counting
+    the floors up to 40 m", rejected above). The country's check takes 26.5 s, against 23.4
+    before this card.
+    Not in the flight: the Dash and the Bull Rush (they follow the ground and rise no more
+    than their jump), a knock, a body on another's head, a ramp jump's lift up a slope, tops
+    of solids over 64 u as floors, drifting on past a face's top, and drops farther than the
+    range. Rejected: flights from the edge's own cells only (beside a wall a flight is low at
+    the wall; the made land's test found its way out only along a corner); flights within
+    20 m alone (a place 30 m off at the height left is reached with 5 m to spare, and the
+    mover does it); the mover for every cell (it judges what the flood calls out).
+    2026-12-30 (board card TB-232): **the Spring's shelf stands over the Leap.** The shelf
+    lies beyond the line, at 360 m, and a body leapt onto it from the walked west rim of the
+    Captain's hollow (above). A rule of the generator now raises it (`[spring] shelf
+    over_flight_m = 0.5`, `ground.rs` `shelf_over_flight`). Every node of the shelf stands
+    0.5 m over every flight onto it from a floor of the valley within the flight's whole
+    range: the hasted Leap of `check::Flight`, tucked, at its top within 20 m and falling
+    out to 40.1 m. A floor here is any node of the valley on a triangle a body stands on,
+    the cliff's top by the line among them, which a flight from the rims reaches. The rule
+    raises 255 of the shelf's 317 nodes, by up to 11.23 m; on the land's rounded heights the
+    least margin is 0.50 m (a test recounts it). Nothing a body walks on moves. Within 20 m
+    no flight crosses the line any more, and the whole range's ways out lose the shelf's
+    five places (20,611 cells beyond in 25 places on first and lake, 19,431 on the country).
+    `land check` is 0 faults on first, lake and country. Moved with it: nine check heights on
+    the shelf (+2.3 to +7.0 m), its fixed point (363.12 m), the pool's bank triangles that are
+    no floor (58, from 49), and the pins of first, lake and country. Seen from V29, V35 and
+    V40: the fall, the pool, the cliff, the hollow and its boulders all show as before; the
+    skyline over the fall's lip stands higher and saw-toothed, and the fall is narrower at
+    its top. Rejected: cutting the valley's floors down under the flights instead (34 nodes
+    of the hollow's west and east rims, by up to 11.23 m). That is fewer nodes, but it cuts
+    walked ground beside the valley's third fight and the rim that V40 shows, and the next
+    cards reshape that ground.
   - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
     package). The K18 harness walked out of every zone at four places on the world's edge.
     The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh

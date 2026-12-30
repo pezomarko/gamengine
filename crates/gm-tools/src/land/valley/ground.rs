@@ -283,6 +283,8 @@ pub struct ValleyGround {
     pub band: usize,
     /// What the mountains' rule did (G13).
     pub mountains: Mountains,
+    /// What the Spring's shelf over the Leap did (TB-232), in words for the build's notes.
+    pub shelf: String,
 }
 
 /// The nodes of a box (west, east, south, north), as the reference's `forBox`.
@@ -771,6 +773,7 @@ pub fn apply_with(
         filled: Filled::default(),
         band: 0,
         mountains: Mountains::default(),
+        shelf: String::new(),
         ways,
         stream,
         levels,
@@ -787,11 +790,113 @@ pub fn apply_with(
     before_fill(g)?;
     fill(g, v, &mut vg)?;
     decks(g, v, mv)?;
+    vg.shelf = shelf_over_flight(g, v, mv).context("the Spring's shelf over the Leap")?;
     vg.band = (0..n)
         .filter(|&k| g.zone[k] < 0 && g.z[k] != before[k])
         .count();
     vg.mountains = mountains(g, inp, v).context("the mountains")?;
     Ok(vg)
+}
+
+/// The Spring's shelf over the Leap (board card TB-232, 2026-12-30). The shelf lies beyond
+/// the valley's line, and from the walked west rim of the Captain's hollow a body leapt onto
+/// it (TB-125: `land check`'s flood, and gm-core's own mover). Every node of the shelf now
+/// stands `[spring] shelf over_flight_m` over every flight onto it from a floor of the valley
+/// within the flight's whole range: the fastest body with the Leap, hasted (`check::Flight`,
+/// from gm-core and the content), at its top within its reach, falling beyond, tucked. A
+/// floor of the valley is a node of a triangle whose normal's z is 0.7 or more. Raise only,
+/// the shelf's own nodes alone. Beside it, what cutting the valley's floors down instead
+/// would have moved is counted for the notes.
+fn shelf_over_flight(g: &mut Ground, v: &Valley, mv: i8) -> Result<String> {
+    let over = v.f64(&["spring", "shelf", "over_flight_m"])?;
+    let f = super::super::check::Flight::leap().whole();
+    let range = f64::from(f.range_u()) / 32.0;
+    let tuck = f64::from(gm_core::sim::CROUCH_TUCK) / 32.0;
+    // How high over a floor a flight from it comes over a place `d` metres off, tucked, and
+    // the margin (metres).
+    let lift = |d: f64| f64::from(f.height_at((d * 32.0) as f32)) / 32.0 + tuck + over;
+    let s = g.sheet;
+    let shelf: Vec<usize> = (0..s.w * s.h).filter(|&k| g.tag[k] == tag::SHELF).collect();
+    if shelf.is_empty() {
+        return Ok(String::new());
+    }
+    let at = |k: usize| [s.x(k % s.w), s.y(k / s.w)];
+    let b = shelf
+        .iter()
+        .fold([f64::MAX, f64::MIN, f64::MAX, f64::MIN], |b, &k| {
+            let p = at(k);
+            [
+                b[0].min(p[0]),
+                b[1].max(p[0]),
+                b[2].min(p[1]),
+                b[3].max(p[1]),
+            ]
+        });
+    // The valley's floors within the range of the shelf's bounds.
+    let mut floors: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
+    if let Some(([i0, i1], [j0, j1])) =
+        s.nodes_in([b[0] - range, b[1] + range, b[2] - range, b[3] + range])
+    {
+        for j in j0..j1.min(s.h - 1) {
+            for i in i0..i1.min(s.w - 1) {
+                let q = |a: usize, c: usize| g.z[s.idx(i + a, j + c)];
+                let (h00, h10, h01, h11) = (q(0, 0), q(1, 0), q(0, 1), q(1, 1));
+                for (tri, (a, c)) in [
+                    ([(0, 0), (1, 0), (1, 1)], (h00 - h10, h10 - h11)),
+                    ([(0, 0), (1, 1), (0, 1)], (h01 - h11, h00 - h01)),
+                ] {
+                    if s.step / (a * a + c * c + s.step * s.step).sqrt() < 0.7 {
+                        continue;
+                    }
+                    for (di, dj) in tri {
+                        let k = s.idx(i + di, j + dj);
+                        if g.zone[k] == mv {
+                            floors.insert(k);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let before: Vec<f64> = shelf.iter().map(|&k| g.z[k]).collect();
+    let (mut raised, mut most) = (0usize, 0.0f64);
+    for &k in &shelf {
+        let p = at(k);
+        let need = floors
+            .iter()
+            .filter_map(|&w| {
+                let d = dist(p, at(w));
+                (d <= range).then(|| g.z[w] + lift(d))
+            })
+            .fold(f64::MIN, f64::max);
+        if need > g.z[k] {
+            most = most.max(need - g.z[k]);
+            raised += 1;
+            g.z[k] = need;
+        }
+    }
+    // The other way: the valley's floors cut down under every flight onto the shelf as it was.
+    let (mut cut, mut deepest) = (0usize, 0.0f64);
+    for &w in &floors {
+        let p = at(w);
+        let allowed = shelf
+            .iter()
+            .zip(&before)
+            .filter_map(|(&k, &z)| {
+                let d = dist(p, at(k));
+                (d <= range).then(|| z - lift(d))
+            })
+            .fold(f64::MAX, f64::min);
+        if g.z[w] > allowed {
+            cut += 1;
+            deepest = deepest.max(g.z[w] - allowed);
+        }
+    }
+    Ok(format!(
+        "the Spring's shelf over the Leap: {raised} of its {} nodes raised, the most {most:.2} \
+         m (cutting the valley's floors down instead: {cut} nodes, the most {deepest:.2} m)",
+        shelf.len()
+    ))
 }
 
 /// How far under a bridge's deck the ground under and beside it is kept (2026-12-26, the
