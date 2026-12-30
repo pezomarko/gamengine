@@ -114,7 +114,7 @@ is roofing it again (`ENEMY.md`). Since the fire the king's host keeps its train
 inside the wall.
 
 **Who.** Sveti Ćiril, the head of the house, who made the people's letters (STORY.md 2).
-Dobrovit the prior, who builds. Brother Toma, the house's guest, who asks questions. The
+Dobrovit the prior, who builds, and who was abbot here until the saint came. Brother Toma, the house's guest, who asks questions. The
 brethren. The host's captain and his sparring masters. A smith and traders on the Green; a
 miller, farmers, watchmen at the two passes. Wolves, boars, robbers; three camps of the
 Faithless, in Orchard Wood, in Ridge Wood and, with their captain, at the Spring; and what

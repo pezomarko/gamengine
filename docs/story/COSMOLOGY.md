@@ -220,7 +220,7 @@ keeping, and writing it down is a way of keeping it.
 |---|---|---|
 | **Strokes and notches** | the old faith's | Marks cut on wood and stone before there were letters: for counting and for asking. Short, strong, and nobody is sure they read them right. |
 | **The Latin letters** | the old empire's, now the pope's church's and the charters' | Law, the liturgy of the bishops, the king's grants. What is written in them is binding on kings: the traitor's bargain was written in them. |
-| **The people's letters** | the Glagolites' | The real Croatian letter (Josip, 2026-12-26). Made for the people's own tongue. Every letter has a name that is a word, and said in order the names make a prayer. A word cut in them holds. Their maker, Sveti Ćiril, is alive and is the head of the monastery in Monastery Valley, where they are cut round the cloister (Josip, 2026-12-30; STORY.md 2). |
+| **The people's letters** | the Glagolites' | The real Croatian letter (Josip, 2026-12-26). Made for the people's own tongue. Every letter has a name that is a word, and said in order the names make a prayer. A word cut in them holds. Their maker, Sveti Ćiril, is alive and is the head of the monastery in Monastery Valley, where they are cut round the cloister (Josip, 2026-12-30; STORY.md 2): 32 letters, Az to Ju, one on each pier, in the round hand he made them in. What the brethren cut there this winter (the abbot's slab, the curse on the altar's front, the year on the bell tower) is in the hand of their own day, the one the kingdom's stones are cut in about 1100. |
 
 - The Elder's spellbook is a breviary in the people's letters.
 - A ward is an inscription. A curse is one too.
