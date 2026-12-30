@@ -4142,7 +4142,10 @@ counted like this, each number a mean that the rule clumps round:
   card that adds a model, in `budgets.toml` and in the tool's own constant together. 122 are
   in it. What this work adds, at most: two old trees, three more kinds by site, two giants, a
   crown for each of those seven, two dead trunks, one light bush (17); the Glagolitic stones
-  (at most 14, the six lit letters of the cloister each a row of its own); 4 kept back: 157.
+  (at most 19: the cloister has 32 plaques, one letter on each of its 32 piers, the six
+  lit letters a row each and the other 26 grouped by neighbouring piers; and the lintel,
+  the slab, the altar's front and the year stone); 2 kept back: 160. (Until the Glagolitic
+  sheet was written this line said 14 stones and 157.)
   A land's instances name a model by one byte, so 256 is the format's end.
 
 Rejected: today's recipe at a lower density over the whole forest (156 a hectare at the cap: a
