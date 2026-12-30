@@ -9,7 +9,7 @@ use crate::build::{
 };
 use crate::matrix::{Aspects, Attributes, Element};
 use crate::tick::TickRate;
-use crate::trial::{Lens, Round, TrialDef};
+use crate::trial::{Cell, Deed, Lens, QuestDef, Round, TrialDef};
 use crate::vocab::{
     Ability, AbilityId, ApplyStatus, ArchetypeFrame, AreaEffect, Block, Bounce, Bypass, Chain,
     Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Interrupt,
@@ -4405,6 +4405,37 @@ pub fn pack(rate: TickRate) -> ContentPack {
             might: 1.5,
             spares: 0.0,
         },
+        // Brother Toma (START.md 5, "Toma's questions"): the one who asks, a person as the
+        // porter is; posted nowhere yet.
+        CreatureDef {
+            key: "toma".into(),
+            name: "Brother Toma".into(),
+            build: Build {
+                mode: Mode::Action,
+                body: None,
+                frame: ArchetypeFrame::Striker,
+                attributes: Attributes::flat(5),
+                aspects: Aspects::NONE,
+                primary: id(&pack, "hammer"),
+                secondary: id(&pack, "kick"),
+                guard: None,
+                actives: vec![],
+            },
+            health: 100,
+            stagger_threshold: 0,
+            sight: 0.0,
+            leash: 0.0,
+            boss: false,
+            scale: 1.0,
+            respawn_s: 0,
+            loot: None,
+            still: true,
+            npc: true,
+            role: "toma".into(),
+            wears: [String::new(), String::new(), String::new()],
+            might: 1.0,
+            spares: 0.0,
+        },
     ];
     let trial = |key: &str, role: &str, deaths: u8, lens: Lens| TrialDef {
         key: key.into(),
@@ -4533,6 +4564,36 @@ pub fn pack(rate: TickRate) -> ContentPack {
         step("arrival", "The first blow", "town", ""),
         step("rite", "The rite", "dungeon", ""),
     ];
+    // Brother Toma's six questions (quests.toml, START.md 5), carried as acts of the trials.
+    let quest = |key: &str, cell: Cell, after: &str, deed: Deed, map: &str, letter: u8| QuestDef {
+        key: key.into(),
+        giver: "toma".into(),
+        cell,
+        after: after.into(),
+        deed,
+        map: map.into(),
+        letter,
+    };
+    let round = |round: u8| Deed::Round {
+        trial: "yard".into(),
+        round,
+    };
+    pack.quests = vec![
+        quest("toma_attack", Cell::Attack, "", round(1), "town", 1),
+        quest("toma_guard", Cell::Guard, "", round(2), "town", 2),
+        quest("toma_body", Cell::Skill, "", round(3), "town", 3),
+        quest("toma_second", Cell::Second, "yard", Deed::Used, "town", 4),
+        quest("toma_weapon", Cell::Spell, "gate", Deed::Used, "dungeon", 5),
+        quest(
+            "toma_signature",
+            Cell::Signature,
+            "rite",
+            Deed::Used,
+            "town",
+            6,
+        ),
+    ];
+    pack.carry_quests();
     // GEAR.md 7: the two-handers are heavy blows. (The bow drew on an arrow stack for a
     // day, 2026-10-16; its draw costs stamina and nothing else since GEAR.md 11,
     // 2026-10-17.)

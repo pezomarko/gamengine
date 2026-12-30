@@ -38,6 +38,8 @@ pub const FAMILIES: &[&str] = &[
     "material",
     "person",
     "place",
+    "quest",
+    "questsay",
     "stage",
     "stat",
     "status",

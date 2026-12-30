@@ -11,6 +11,7 @@ pub mod grips;
 pub mod item_words;
 pub mod items;
 pub mod looks;
+pub mod quests;
 pub mod scenes;
 pub mod sounds;
 pub mod tuning;
@@ -1857,6 +1858,11 @@ pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError>
     pack.raids = fixtures::load_raids(&read("raid.toml", true)?)?;
     // The scenes (docs/SCENES.md 3): a table of their own, read beside the six.
     pack.scenes = scenes::load(&read("scenes.toml", true)?)?;
+    // The questions (CONTENT.md 3.5): read, carried as acts of the trials, and held to the
+    // pack, which has the persons, the stages and the rounds they name.
+    pack.quests = quests::load(&read("quests.toml", true)?)?;
+    pack.carry_quests();
+    pack.validate_quests()?;
     if dir.join("items.toml").exists() {
         let items = items::load_items(dir)?;
         check_start(&pack, &items)?;
@@ -1930,6 +1936,7 @@ mod tests {
         assert_eq!(pack.creatures, fixture.creatures);
         assert_eq!(pack.trials, fixture.trials);
         assert_eq!(pack.bodies, fixture.bodies);
+        assert_eq!(pack.quests, fixture.quests);
     }
 
     /// MODES.md 5.3: no ability is aimed at a target farther than its bolt flies, in any

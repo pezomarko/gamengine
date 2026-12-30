@@ -499,7 +499,7 @@ What a family's rows carry:
 | `stage` | `name`, `do` (the objective), `teaches`, `gives`, `done` (the banner), `mark` (what the marker stands on) | do 64; teaches, gives 48; done 32 |
 | `status` | `name` (what you are: Burning), `line` | line 80 |
 | `attribute`, `stat`, `cell`, `style`, `element`, `layer`, `trial` | see the table | |
-| `quest` (2026-12-30; decided, not built: TB-219, TB-220) | `ask` (what the one who asks says over his head), `do` (the line under the objective), `letter` (the name of the letter an answer lights) | ask 90; do 64; letter 12 |
+| `quest` (2026-12-30; in the table and held to `quests.toml` since TB-219, read by the zone and the client from TB-220 and TB-221) | `ask` (what the one who asks says over his head), `do` (the line under the objective), `letter` (the name of the letter an answer lights) | ask 90; do 64; letter 12 |
 
 ## 5. The layer
 
@@ -708,11 +708,14 @@ passes). Two nets call them:
   rebuilt); `gm-tools words lint --log FILE` judges them (`--count` to count). It is the only
   net that sees a server's sentence and a string put together at run time.
 
-**The questions' words (2026-12-30; decided, not built).** The family `quest` is held to the
-pack's table of quests by `Missing` and `Orphan` as a stage is to the journey's. Beside it stand
-two sections of fixed keys: `questions` (the journey tab's heading and states, the line at an
-answer, what brother Toma says when he asks nothing) and `questsay` (his own sentence for an
-ability, by the ability's key, said in place of the question's `ask`; limit 90). `questsay` is
+**The questions' words (2026-12-30; built by TB-219: in `en.toml`, held by the words check).**
+The family `quest` is held to the pack's table of quests by `Missing` and `Orphan` as a stage is
+to the journey's. Beside it stand `questions`, a section of fixed keys (the journey tab's heading
+and states, the line at an answer, what brother Toma says when he asks nothing), and `questsay`
+(his own sentence for an ability, by the ability's key, said in place of the question's `ask`;
+limit 90), a family of its own laid out `[questsay.<ability>] ask = ...` so that code asks for it
+by key (`find("questsay", ability, "ask")`; the page below writes it flat, which no lookup
+reaches). `questsay` is
 optional by design: a key there that no ability has is **not** an `Orphan`, so that an ability
 removed from the content cannot turn the words check red for a sentence nobody will hear; a row
 there whose ability exists is linted like any other. The rows as written, with their lengths

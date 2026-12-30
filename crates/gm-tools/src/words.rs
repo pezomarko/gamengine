@@ -114,10 +114,13 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
     };
     let fixed = |keys: &[&str]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>();
     let creatures = pack.creatures.iter().filter(|c| !c.npc);
-    // A step of the journey is named as its stage; the other trials are named as trials.
+    // A step of the journey is named as its stage; the other trials are named as trials,
+    // but a question's act, which is named as its question (`quest`).
+    let question = |key: &str| pack.quests.iter().any(|q| q.key == key);
     let (stages, trials): (Vec<_>, Vec<_>) = pack
         .trials
         .iter()
+        .filter(|t| !question(&t.key))
         .map(|t| t.key.clone())
         .partition(|key| gm_words::find("stage", key, "name").is_some());
     Ok(vec![
@@ -164,6 +167,17 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
             &["name", "line"],
         ),
         family("trial", trials, &["name", "line"]),
+        // Brother Toma's questions (WORDS.md 4 and 6): a row of quests.toml has its three
+        // words, and a word of the family is a row's. (`questsay`, his own sentence by an
+        // ability's key, is held to nothing: a row there may outlive its ability.)
+        Rows {
+            unique_names: false,
+            ..family(
+                "quest",
+                pack.quests.iter().map(|q| q.key.clone()).collect(),
+                &["ask", "do", "letter"],
+            )
+        },
         Rows {
             family: "stage",
             keys: stages,
@@ -579,6 +593,78 @@ mod tests {
                 lint::Rule::FloatNoise,
             ]
         );
+    }
+
+    /// WORDS.md 6, the questions' words: the family `quest` is held to quests.toml both ways
+    /// (a question without its `ask` is `Missing`, words for a question the table has not are
+    /// an `Orphan`), and `questsay` to nothing: a row for an ability the content does not
+    /// have is no fault, and is linted as any other string.
+    #[test]
+    fn the_questions_words_are_held_to_the_table_and_toma_s_own_are_not() {
+        let dir = Path::new(WORDS);
+        let text = std::fs::read_to_string(dir.join("en.toml")).unwrap();
+        let lists =
+            source::lists(&std::fs::read_to_string(dir.join("lint.toml")).unwrap()).unwrap();
+        let rows = rows(Path::new(CONTENT)).unwrap();
+        let quests = rows.iter().find(|r| r.family == "quest").unwrap();
+        assert_eq!(quests.keys.len(), 6);
+        assert!(quests.closed);
+        // The questions' acts are no trials of the words: no `trial.toma_*` is asked for.
+        let trials = rows.iter().find(|r| r.family == "trial").unwrap();
+        assert!(
+            trials.keys.iter().all(|k| !k.starts_with("toma_")),
+            "{:?}",
+            trials.keys
+        );
+        let found = |text: &str| {
+            lint::table(&source::flatten(text).unwrap(), &lists, &rows)
+                .iter()
+                .map(|f| (f.rule, f.key.clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(found(&text), Vec::new());
+        let ask = "ask = \"What is {ability} worth if it lands on nothing? Land it on the Sparring Master.\"\n";
+        let without = text.replacen(ask, "", 1);
+        assert_ne!(without, text);
+        assert_eq!(
+            found(&without),
+            [(lint::Rule::Missing, "quest.toma_attack.ask".to_string())]
+        );
+        let stray = format!("{text}\n[quest.toma_extra]\nletter = \"Glagolje\"\n");
+        assert_eq!(
+            found(&stray),
+            [(lint::Rule::Orphan, "quest.toma_extra.letter".to_string())]
+        );
+        let gone = format!(
+            "{text}\n[questsay.no_such_ability]\nask = \"{{ability}}: is it still here?\"\n"
+        );
+        assert_eq!(found(&gone), Vec::new());
+        let loud =
+            format!("{text}\n[questsay.no_such_ability]\nask = \"{{ability}}: a kit, then?\"\n");
+        assert_eq!(
+            found(&loud),
+            [(
+                lint::Rule::Banned,
+                "questsay.no_such_ability.ask".to_string()
+            )]
+        );
+        // And every row's words are where the client will ask for them.
+        for q in [
+            "toma_attack",
+            "toma_guard",
+            "toma_body",
+            "toma_second",
+            "toma_weapon",
+            "toma_signature",
+        ] {
+            for field in ["ask", "do", "letter"] {
+                assert!(
+                    gm_words::find("quest", q, field).is_some(),
+                    "quest.{q}.{field}"
+                );
+            }
+        }
+        assert!(gm_words::find("questsay", "charge", "ask").is_some());
     }
 
     #[test]

@@ -136,6 +136,109 @@ impl Round {
     }
 }
 
+/// A cell of the bar (WORDS.md 1), by the name content gives it: `journey.toml`'s `opens`
+/// and the kinds of LOOK.md 2.5 (`attack`, `second`, `guard`, `skill`, `spell`,
+/// `signature`). The words name it `cell.<key>` by its slot (`primary`, `body`, `weapon`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub enum Cell {
+    Attack,
+    Second,
+    Guard,
+    /// The body skill.
+    Skill,
+    /// The weapon skill.
+    Spell,
+    Signature,
+}
+
+impl Cell {
+    /// The six in the bar's order.
+    pub const ALL: [Cell; 6] = [
+        Cell::Attack,
+        Cell::Second,
+        Cell::Guard,
+        Cell::Skill,
+        Cell::Spell,
+        Cell::Signature,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Cell::Attack => "attack",
+            Cell::Second => "second",
+            Cell::Guard => "guard",
+            Cell::Skill => "skill",
+            Cell::Spell => "spell",
+            Cell::Signature => "signature",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Cell> {
+        Cell::ALL.into_iter().find(|c| c.name() == name)
+    }
+
+    /// The teacher's round that asks for what this cell does (START.md 5, the Yard): a blow
+    /// landed is the Attack's, a blow turned the Guard's, the body's own skill the Body
+    /// skill's. The other three have none.
+    pub fn round(self) -> Option<Round> {
+        match self {
+            Cell::Attack => Some(Round::Strike),
+            Cell::Guard => Some(Round::Turn),
+            Cell::Skill => Some(Round::Skill),
+            Cell::Second | Cell::Spell | Cell::Signature => None,
+        }
+    }
+}
+
+/// What answers a question (START.md 5, "Toma's questions, the contract": an answer is a
+/// deed the zone sees, never a word said).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub enum Deed {
+    /// A teacher's round done: the round `round` (from 1) of the trial `trial`'s rounds.
+    Round { trial: String, round: u8 },
+    /// The asked cell used by the character's own body so that it tells: it harmed a
+    /// creature not of its side, or, harming nobody, it ran to its end.
+    Used,
+}
+
+/// A row of the table of quests (`assets/content/quests.toml`, CONTENT.md 3.5): brother
+/// Toma's six questions today, shaped as the story's quests will be. Its pass is carried
+/// as an act of the pack's trials (no encounter, its own map: [`QuestDef::act`]), so that
+/// the hub writes it as it writes any trial's and pays nothing for it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub struct QuestDef {
+    /// What is recorded on the character; unique among quests and trials.
+    pub key: String,
+    /// Who asks: a person's role (`CreatureDef::role`).
+    pub giver: String,
+    /// The cell it asks about.
+    pub cell: Cell,
+    /// The trial whose pass opens it: a stage's, whose name says what it waits for
+    /// (`ContentPack::stage_of`); empty: open from the first second.
+    pub after: String,
+    pub deed: Deed,
+    /// The map its deed is done on, a zone's map name (`town`: the Town, and the land the
+    /// journey's stack serves from a directory of that name; `dungeon`).
+    pub map: String,
+    /// The letter an answer lights (START.md 5), 1 to 6.
+    pub letter: u8,
+}
+
+impl QuestDef {
+    /// The trial its pass is written under: an act of its map, which no encounter's
+    /// clearing passes (as the first blow is).
+    pub fn act(&self) -> TrialDef {
+        TrialDef {
+            key: self.key.clone(),
+            map: self.map.clone(),
+            ..TrialDef::default()
+        }
+    }
+}
+
 /// What a trial sees of one candidate (`gm_core::encounter::Ledger::standing`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Standing {

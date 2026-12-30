@@ -1,0 +1,81 @@
+# The questions (START.md 5, "Toma's questions" and "Toma's questions, the contract";
+# CONTENT.md 3.5): a `[[quest]]` a row, in the order the one who asks asks them. The pack
+# carries them to the hub, the zones and every client. A question is not a stage: no stage,
+# room, gate, cell or coin waits for an answer, and an answer pays nothing.
+#
+#   key      what the hub writes on the character at an answer: the pack carries each row as
+#            an act of its map among the trials (no encounter, as the first blow is), so the
+#            answer is a row of the hub's table of trials under this key. Unique among the
+#            questions and the trials.
+#   giver    who asks: a person's role (`creatures.toml` `role`)
+#   cell     the cell asked about: attack, second, guard, skill (the body skill), spell (the
+#            weapon skill), signature
+#   after    the trial whose pass opens it, a stage's (none: open from the first second)
+#   deed     what answers it: `round`, a teacher's round done, with `trial` (whose rounds)
+#            and `round` (which, from 1), asking for what the cell does (a blow landed for the
+#            Attack, a blow turned for the Guard, the body skill for the Body skill); or
+#            `used`, the cell used by the character's own body so that it tells
+#   map      the map its deed is done on, a zone's map name: `town` is the Town and the land
+#            the journey's stack serves from a directory called `town` (WORLD.md 16); a round
+#            is done on its trial's map
+#   letter   which of the cloister's six letters an answer lights (1 Az to 6 Jest), each once
+#
+# Their words are the family `quest` of `assets/words/en.toml` (WORDS.md 4).
+
+# Brother Toma's six, one for each cell of the bar (2026-12-30).
+[[quest]]
+key = "toma_attack"
+giver = "toma"
+cell = "attack"
+deed = "round"
+trial = "yard"
+round = 1
+map = "town"
+letter = 1
+
+[[quest]]
+key = "toma_guard"
+giver = "toma"
+cell = "guard"
+deed = "round"
+trial = "yard"
+round = 2
+map = "town"
+letter = 2
+
+[[quest]]
+key = "toma_body"
+giver = "toma"
+cell = "skill"
+deed = "round"
+trial = "yard"
+round = 3
+map = "town"
+letter = 3
+
+[[quest]]
+key = "toma_second"
+giver = "toma"
+cell = "second"
+after = "yard"
+deed = "used"
+map = "town"
+letter = 4
+
+[[quest]]
+key = "toma_weapon"
+giver = "toma"
+cell = "spell"
+after = "gate"
+deed = "used"
+map = "dungeon"
+letter = 5
+
+[[quest]]
+key = "toma_signature"
+giver = "toma"
+cell = "signature"
+after = "rite"
+deed = "used"
+map = "town"
+letter = 6

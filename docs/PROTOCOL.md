@@ -1902,3 +1902,16 @@ the `Content`; and a game master has `GmOp::Fixture`.
   HUB.md 3.8). Bytes: none measured.
 - Nothing in a snapshot or an input changed: the area's entity says where it lies, as every
   area's does.
+
+## 65. Changes in v59 (the questions in the content, 2026-12-30)
+
+`PROTOCOL_VERSION` 59 (START.md 5, "Toma's questions"; CONTENT.md 3.5; card TB-219).
+
+- **`Content.pack`**: the pack ends in `quests`, the rows of `quests.toml` (`QuestDef`: key,
+  giver, cell, after, deed, map, letter), and carries each among its `trials` as an act of its
+  map; `creatures` has brother Toma. A build without the field cannot read a pack that has it,
+  so the number moves, and the hub's two wires that carry the pack with it (`PLAYER_VERSION` 25,
+  `HUB_VERSION` 42: HUB.md 3.8). Bytes: the pack is 18,278 bytes as bitcode with today's
+  content, 17,853 without the six, their acts and Toma (+425; Toma's row 50 of it), measured once
+  on the branch.
+- Nothing in a snapshot or an input changed, and nothing reads the questions yet (TB-220, TB-221).

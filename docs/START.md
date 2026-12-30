@@ -589,6 +589,17 @@ would have nothing to show); **a blow into the air as an answer** (the question 
 cell is known, and a miss shows it is not); **a banner at each answer** (three would fall into
 the master's lesson).
 
+*As built by TB-219 (2026-12-30):* the six are rows of `assets/content/quests.toml` (CONTENT.md
+3.5), in the pack, each carried among the trials as an act of its map, which is how the hub writes
+an answer with no new code and pays nothing for it. Decided on the way: the opening is the trial
+whose pass opens a question (`yard`, `gate`, `rite`: a stage's, whose name the words say); a round
+is named by its trial and number (`yard` 1 to 3) and must ask for what the cell does; "the valley"
+is the map `town`, which is the Town's map and the land's (the journey's land is served from a
+directory called `town`, and the switch-over keeps the Yard's row at `town`), so a question is
+answered in the Town and in the valley alike, and the Weapon skill's in `dungeon`; brother Toma is
+a person of `creatures.toml`, posted nowhere, so that the one who asks exists (his post, look and
+words are TB-216's); his own sentences are `questsay.<ability>.ask`, a family code can ask by key.
+
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that
 every table and test of the seven reads as before). The pack carries it to the hub, the zones and
