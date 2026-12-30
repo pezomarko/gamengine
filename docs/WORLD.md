@@ -4025,6 +4025,56 @@ is not committed: the generator, its inputs and a pin are. Rejected: a land of t
 own (nobody could walk out of it); the pair's corrected tables in the same package (two
 moving pins); the coarse navigation graph here (the navigation seat's).
 
+**Decided on 2026-12-30 and not yet built: the start in the monastery, a ground with hills, a
+forest (Josip's orders of that day; board cards TB-190 to TB-230, "Monastery 1" to "41").** Each
+card that builds a line of this paragraph writes what it built, with its measure, where this
+section has the thing today; until then the section below describes the land as it stands. The
+record of the day, with the evidence by file and line, is `docs/world/monastery/`.
+
+- **The start.** A new character arrives in the monastery's outer court, and the whole training
+  ground (the areas `gateway`, `yard`, `range` and `yard_ring`, their people and things) stands
+  inside the monastery's wall. Their old site in the valley's heart is cleared; the street and
+  the arch are kept as the Green's way in from the south unless the land's design says otherwise.
+  `docs/START.md` 2 has the journey's beats on the land. **The land now differs from the owner's
+  map by his own word**: `assets/land/pair/world-plan.json` still marks the start and the
+  journey's first three badges in the heart, and that extracted file is not edited.
+- **The wall is the start pocket.** It encloses 495 by 465 m and its outer court stands 78 m over
+  the Green. No hill and no wood hides the monastery's tower from a view whose `must_show` asks
+  for it (`assets/land/valley/views.csv`): the valley's way-finding stands on that tower.
+- **Rolling ground** of 3 to 10 m on open natural ground, a rule of the valley's ground with a
+  tag of its own. It is at nothing within a set distance of every way, water, level area, solid
+  and placed thing: a way keeps its drawn profile, the stream its 98 levelled reaches, and the
+  tables their heights. A way is given a new profile only where a hill is meant to carry it.
+- **Named hills**, more than eight, of 20 to 60 m, by a table (a middle, a height, a radius), each
+  with a reason to climb it. Slopes of 35 degrees or less where trees stand, under 45 degrees
+  wherever a body walks, and no fold a body cannot leave.
+- **Foothills** at the mountains' feet: walked ground that rises to the faces. The valley stays
+  shut: the flood of the shut valley runs with a jump and the Leap in it before the foothills are
+  built against it (board card TB-125).
+- **Forest is the default.** The fields, the Green, the farms, the orchard, the terraces, the
+  three camps' grounds, the ways' and the water's margins are clearings in it, in place of the
+  five woods' outlines. Three sizes of tree: ordinary, of 12 to 20 m; old, of 25 to 35 m, about a
+  fifth of a wood; a few giants of 40 to 50 m, placed by a table as landmarks. Clumps and glades
+  in place of the even grid, kinds by site, dead trunks, and a tree's own tint and lean.
+- **The forest's bounds.** A zone still places at most 65,536 things by rule (the valley places
+  38,381 today), and the forest is built to hold one 60 Hz frame at the 99th frame on the
+  integrated GPU at 1920x1080 in the measured views. The count is written, by rule, before a tree
+  is planted (board card TB-204). The scenery pack's cap goes from 128 models to 160 with that
+  card (122 are in it).
+
+What goes red by design and is taken again, not mended: the valley's three pins, the check heights,
+the counted tables of trees and strewn things, the tests keyed to the five woods and to the
+heart's Gateway, the walk loop, the land's pages of the whole check, the 54 standard views and
+the audit's 147 rows (`docs/world/monastery/REVIEW-2026-12-30.md`, finding 6, has the table). The
+ignored test against the design study's dump is retired when the ground changes: the ground is
+then no longer the study's, rule for rule.
+
+Rejected: a smaller outline for the zone (it is joined to two neighbours); an enclosed vale of 400
+to 500 m built of hills round the monastery (the planning's first proposal: the wall is that
+pocket, and the hills would hide the tower); a meadow valley with more woods; rolling ground on
+the whole floor with the ways following it (a swell of 10 m across a way makes a cutting 10 m deep
+and 30 m wide, not a road that rolls).
+
 **The inputs** (`assets/land/valley/`, the designer's corrected tables copied byte for byte,
 nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 

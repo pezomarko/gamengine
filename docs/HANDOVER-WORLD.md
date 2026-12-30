@@ -1,5 +1,14 @@
 # The world: one country of nine zones. A handover (2026-12-27)
 
+> **Since 2026-12-30** the starting valley's open work is carried on under new orders of
+> Josip's: the start and the training ground move into the monastery, the valley gets hills
+> and a forest, and a monk asks questions that teach the kit. `docs/world/monastery/` has
+> the decisions and their review, and the cards are TB-190 to TB-230 ("Monastery 1" to
+> "41"). Of this page's cards, World 7, 9, 11, 17, 18 and 19 (TB-84, 86, 88, 94, 95, 96) are
+> taken into that work, some of them changed: each card's note of 2026-12-30 says how.
+> Sections 1 to 4 and 6 to 9 stand as the record of 2026-12-27; section 7 is still how the
+> land is worked on.
+
 For whoever goes on with the open country: nine zones of about 3 km walked on foot with no
 loading screen, a walled city in their middle, a starting valley finished in full. The team
 that built it from 2026-12-24 wrapped up on 2026-12-27 on the owner's order and wrote the
