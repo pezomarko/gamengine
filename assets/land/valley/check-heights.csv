@@ -817,9 +817,9 @@ x_u,y_u,height_quarter_units,shaped_by,where
 110720,112512,36027,natural,across the stream at the monastery
 110848,112512,36020,natural,across the stream at the monastery
 110976,112384,35958,natural,across the stream at the monastery
-111104,112384,35961,natural,across the stream at the monastery
-111232,112256,35989,v_stream,across the stream at the monastery
-111360,112256,35948,natural,across the stream at the monastery
+111104,112384,35981,natural,across the stream at the monastery
+111232,112256,35955,v_stream,across the stream at the monastery
+111360,112256,35951,natural,across the stream at the monastery
 111488,112128,35953,natural,across the stream at the monastery
 111488,112128,35953,natural,across the stream at the monastery
 111616,112000,35966,natural,across the stream at the monastery
@@ -1086,19 +1086,19 @@ x_u,y_u,height_quarter_units,shaped_by,where
 116480,106368,35904,natural,up the terraces
 116480,106496,35937,natural,up the terraces
 116480,106624,35978,natural,up the terraces
-118144,127744,42215,v_hollow,through the Spring: hollow; pool; cliff; shelf
-118144,127744,42215,v_hollow,through the Spring: hollow; pool; cliff; shelf
-118272,127872,42047,v_stream,through the Spring: hollow; pool; cliff; shelf
-118272,128000,42191,v_hollow,through the Spring: hollow; pool; cliff; shelf
-118400,128128,42023,v_stream,through the Spring: hollow; pool; cliff; shelf
-118400,128256,42167,v_hollow,through the Spring: hollow; pool; cliff; shelf
-118528,128384,42000,v_stream,through the Spring: hollow; pool; cliff; shelf
-118528,128512,42142,v_hollow,through the Spring: hollow; pool; cliff; shelf
-118656,128512,42042,v_stream,through the Spring: hollow; pool; cliff; shelf
+118144,127744,42142,v_hollow,through the Spring: hollow; pool; cliff; shelf
+118144,127744,42142,v_hollow,through the Spring: hollow; pool; cliff; shelf
+118272,127872,41992,v_stream,through the Spring: hollow; pool; cliff; shelf
+118272,128000,42118,v_hollow,through the Spring: hollow; pool; cliff; shelf
+118400,128128,41992,v_stream,through the Spring: hollow; pool; cliff; shelf
+118400,128256,42094,v_hollow,through the Spring: hollow; pool; cliff; shelf
+118528,128384,41992,v_stream,through the Spring: hollow; pool; cliff; shelf
+118528,128512,42069,v_hollow,through the Spring: hollow; pool; cliff; shelf
+118656,128512,41992,v_stream,through the Spring: hollow; pool; cliff; shelf
 118656,128640,41992,v_stream,through the Spring: hollow; pool; cliff; shelf
-118784,128768,42066,v_stream,through the Spring: hollow; pool; cliff; shelf
+118784,128768,41993,v_stream,through the Spring: hollow; pool; cliff; shelf
 118784,128896,41992,v_stream,through the Spring: hollow; pool; cliff; shelf
-118912,129024,42090,v_stream,through the Spring: hollow; pool; cliff; shelf
+118912,129024,42017,v_stream,through the Spring: hollow; pool; cliff; shelf
 118912,129152,42154,v_pool,through the Spring: hollow; pool; cliff; shelf
 119040,129280,41920,v_pool,through the Spring: hollow; pool; cliff; shelf
 119040,129280,41920,v_pool,through the Spring: hollow; pool; cliff; shelf

@@ -1738,14 +1738,14 @@ an opening in another land is named with its land.
 
 | Quest | Giver | Needs | Opens |
 |---|---|---|---|
-| PM-B25 Sorceress: the man who watches | `gaudencije` | PM-B10 (Queen's Vale) | PM-B26 (The Five Churches) |
+| PM-B25 Sorceress: the man who watches | `gaudencije` | PM-B10 (Monastery Valley) | PM-B26 (The Five Churches) |
 | PM-B27 Elder: nobody named it | `dragomir` | PM-B11 (The Saltmarsh) | PM-B12 (The Five Churches) |
 | PO-S1 Forty planks | `hvala` | nothing | PO-S2 |
 | PO-S2 News of the sky | `vida` | PO-S1 | PO-S3 |
 | PO-S3 A mirror | `dragomir` | PO-S2 | PO-S4 |
 | PO-S4 Which way is out | `karn` | PO-S3 | PO-S5 |
 | PO-S5 The middle | `prvoslav` | PO-S4; twelve | PO-H2 |
-| PO-H1 Two words | `mikula` | PM-C5 (Pomer), QV-H4 (Queen's Vale), SM-H4 (The Saltmarsh), MI-H5 (Mirine), US-H5 (The Unsworn Shore); the chamberlain has named Vitomisl | PO-H2 |
+| PO-H1 Two words | `mikula` | PM-C5 (Pomer), QV-H4 (Monastery Valley), SM-H4 (The Saltmarsh), MI-H5 (Mirine), US-H5 (The Unsworn Shore); the chamberlain has named Vitomisl | PO-H2 |
 | PO-H2 Every link a name | `mikula` | PO-H1, PO-S5 | PO-H3 |
 | PO-H3 One thing each | `mikula` | PO-H2 | PO-H4 |
 | PO-H4 The Witness | `budislav` | PO-H3 | PM-C5 (Pomer) |
@@ -1756,7 +1756,7 @@ an opening in another land is named with its land.
 | PO-T5 Bees in winter | `mikula` | nothing | none |
 | PO-F1 Where it drained | `prvoslav` | PO-T4 | PO-F2 |
 | PO-F2 Break it unread | `mikula` | PO-F1 | PO-F3 |
-| PO-F3 The last stone | `mikula` | PO-F2 | QV-F4 (Queen's Vale) |
+| PO-F3 The last stone | `mikula` | PO-F2 | QV-F4 (Monastery Valley) |
 | GV-C1 The descent | `king` | FC-R4 (The Five Churches); twelve | GV-C2 (Gvozd) |
 
 PM-B25 is a Sorceress's third step and PM-B27 an Elder's second; both are done here

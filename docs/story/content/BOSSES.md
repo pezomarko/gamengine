@@ -66,7 +66,8 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Where and why.** He kept the vault under Pomer and opened it to the traitor's men, who carried out of it what the kingdom was sold with. The earth will not take him. He stands in front of the first stone, and nobody is sworn who has not passed him.
 - **The fight** (as built). **Quake** (a ring on the ground → leave it). **Stone Throw** (he lifts a block → put a pillar between). **Stomp** (he raises a foot when crowded → strikers step back).
 - **Roles.** Holder: stay in front and keep his back to the door. Mender: stand outside the rings and wash bleeding off at the shrine before going in. Strikers: two blows, then out. Squad leader: the lent squad follows; call it off the ring.
-- **Proves.** The way to the stone: the Rite, and with it Queen's Vale and the Quarry Hills.
+- **Proves.** The way to the stone: the Rite, and with it the ways out of Monastery Valley, to Pomer and the Quarry Hills.
+- **2026-12-30.** With the start in Monastery Valley (`../../STORY.md` 2 and 9) his vault is the old empire's galleries under the Old Quarry, and what he stands before is the block the church's altar was cut from, which answers to the first stone. "Where and why" above names Pomer as it was written.
 - **Drops.** 3 pieces. Standard `core/iron`, `frame/ash`, `catalyst/basalt`. Top `core/dragonbone`, `frame/whalebone`, `catalyst/basalt`. Coin 2. As built.
 - **Stands again.** The earth will not take him. He is on his feet before the party is up the stair.
 - **Says.** "I had the keys. My king asked me for them." · "The door was mine to open. It is not mine to shut." · "Put me in the ground. Try."
@@ -83,7 +84,7 @@ The six great dragons share a build, so that one is learned and five are recogni
 - **Says.** "Seh-ma. Seh-ma ro." · "Seh-ma?" · (Nobody knows the words. They are always these, and the last is a question.)
 - **New.** A hall at a Giant's scale; vessels that tip; a creature that returns to a task.
 
-## 2. Queen's Vale
+## 2. Monastery Valley
 
 ### The Seal
 `hand_seal` · rank VI · the Black Mill and the Jaw · **For** a few · one of the Five Hands

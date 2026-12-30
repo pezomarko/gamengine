@@ -1368,7 +1368,7 @@ an opening in another land is named with its land.
 
 | Quest | Giver | Needs | Opens |
 |---|---|---|---|
-| PM-B17 Soldier: a file of ten | `hranimir` | PM-B2 (Queen's Vale) | PM-B18 (Gvozd) |
+| PM-B17 Soldier: a file of ten | `hranimir` | PM-B2 (Monastery Valley) | PM-B18 (Gvozd) |
 | PM-B11 Elder: the cut leaf | `rusa` | nothing | PM-B27 (The Ponor) |
 | SM-S1 A hand higher | `gostislav` | nothing | SM-S2, SM-H1 |
 | SM-S2 Forty names | `suska` | SM-S1 | SM-S3 |
@@ -1386,7 +1386,7 @@ an opening in another land is named with its land.
 | SM-T6 His meadow | `salt_carter` | nothing | none |
 | SM-F1 Windows for doors | `gostislav` | nothing | SM-F2 |
 | SM-F2 Under the heap | `ljudogoj` | SM-F1, SM-S3 | SM-F3 |
-| SM-F3 The oldest pan | `gostislav` | SM-F2 | QV-F4 (Queen's Vale) |
+| SM-F3 The oldest pan | `gostislav` | SM-F2 | QV-F4 (Monastery Valley) |
 
 PM-B17 is a Soldier's third step and PM-B11 an Elder's first; both are done here
 (GRAPH.md 3). SM-S2 ends at the law-bench in Pomer, before the judge of

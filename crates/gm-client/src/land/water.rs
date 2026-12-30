@@ -316,7 +316,7 @@ pub struct Fall {
 pub const ROWS_MOST: usize = 16;
 const ROW_LENGTH: f32 = 48.0;
 /// A step no higher than this follows the bed, units (3 m); the water over the bed, units.
-const STEP_MOST: f32 = 96.0;
+pub const STEP_MOST: f32 = 96.0;
 const FILM: f32 = 6.0;
 /// How many steps across a strip's start its sides are looked for in.
 const ACROSS: usize = 16;
@@ -654,39 +654,58 @@ impl Wet {
                 heights[i] = heights[i].min(heights[i - 1]);
             }
             heights[rows] = foot;
+            // How much of the edge's width holds water `s` out from it, under `under`: where
+            // the ground across lies under it, about the lowest of it.
+            let held = |s: f64, under: f32| -> Option<[f32; 2]> {
+                let g: Vec<Option<f32>> = (0..=ACROSS)
+                    .map(|k| {
+                        let u = k as f64 / ACROSS as f64;
+                        ground(
+                            p[0] as f64 + dx * u + dy / length * s,
+                            p[1] as f64 + dy * u - dx / length * s,
+                        )
+                    })
+                    .collect();
+                let low = (0..=ACROSS).filter(|&k| g[k].is_some()).min_by(|&x, &y| {
+                    g[x].partial_cmp(&g[y]).unwrap_or(std::cmp::Ordering::Equal)
+                })?;
+                let wet = |k: usize| g[k].is_some_and(|h| h < under);
+                let (mut l, mut r) = (low, low);
+                while l > 0 && wet(l - 1) {
+                    l -= 1;
+                }
+                while r < ACROSS && wet(r + 1) {
+                    r += 1;
+                }
+                let n = ACROSS as f32;
+                Some([
+                    ((l as f32 - 0.5) / n).max(0.0),
+                    ((r as f32 + 0.5) / n).min(1.0),
+                ])
+            };
             let mut sides = [[0.0, 1.0]; ROWS_MOST + 1];
             if rows > 1 {
                 for (i, side) in sides.iter_mut().enumerate().take(rows + 1).skip(1) {
                     let s = o * i as f64 / rows as f64;
                     let under = heights[i] + if i == rows { FILM } else { 1.0 };
-                    let g: Vec<Option<f32>> = (0..=ACROSS)
-                        .map(|k| {
-                            let u = k as f64 / ACROSS as f64;
-                            ground(
-                                p[0] as f64 + dx * u + dy / length * s,
-                                p[1] as f64 + dy * u - dx / length * s,
-                            )
-                        })
-                        .collect();
-                    let Some(low) = (0..=ACROSS).filter(|&k| g[k].is_some()).min_by(|&x, &y| {
-                        g[x].partial_cmp(&g[y]).unwrap_or(std::cmp::Ordering::Equal)
-                    }) else {
-                        continue;
-                    };
-                    let wet = |k: usize| g[k].is_some_and(|h| h < under);
-                    let (mut l, mut r) = (low, low);
-                    while l > 0 && wet(l - 1) {
-                        l -= 1;
+                    if let Some(h) = held(s, under) {
+                        *side = h;
                     }
-                    while r < ACROSS && wet(r + 1) {
-                        r += 1;
-                    }
-                    let n = ACROSS as f32;
-                    *side = [
-                        ((l as f32 - 0.5) / n).max(0.0),
-                        ((r as f32 + 0.5) / n).min(1.0),
-                    ];
                 }
+                // No strip is wider than the water at the foot, and the first starts as wide
+                // as it ends: an edge that runs on over the bank beside a sill hung plates
+                // down the bank, a film over its own lowest ground (TB-88's V29).
+                let foot_side = sides[rows];
+                for side in sides.iter_mut().take(rows) {
+                    let l = side[0].max(foot_side[0]);
+                    *side = [l, side[1].min(foot_side[1]).max(l)];
+                }
+                sides[0] = sides[1];
+            } else if let Some(h) = held(o.max(d.min(64.0)), foot + FILM) {
+                // One face, upright or a high fall's: as wide as the lower water it falls
+                // into, top to foot (a face beside a sill stood over the bank, TB-88's V29).
+                sides[0] = h;
+                sides[1] = h;
             }
             falls.push(Fall {
                 a: [p[0] as f32, p[1] as f32],
@@ -939,6 +958,88 @@ mod tests {
         let f = *wet.falls.values().flatten().next().expect("a fall");
         let last = f.sides[usize::from(f.rows)];
         assert!(last[0] > 0.2 && last[1] < 0.8, "{:?}", f.sides);
+    }
+
+    /// TB-88: a face is never wider than the lower water it falls into. An upright weir whose
+    /// edge runs on over a bank holds only the channel's width, top to foot; a low step's
+    /// strips hold no more than their foot does, the first as wide as it ends.
+    #[test]
+    fn a_face_holds_only_the_width_of_the_water_below_it() {
+        // An upper reach 400 wide over a channel of 240 (y 0 to 240) whose bed drops upright
+        // at x = 1000 to 29, the lower reach (level 30) in it; the bank beside the channel
+        // (y 240 to 400) lies at 60 past the edge: under the upper level, over the lower
+        // water.
+        let upper = water(
+            "stream.00",
+            80 * 4,
+            &[[0, 0], [1000, 0], [1000, 400], [0, 400]],
+        );
+        let lower = water(
+            "stream.01",
+            30 * 4,
+            &[[1000, 0], [2000, 0], [2000, 240], [1000, 240]],
+        );
+        let ground = |x: f64, y: f64| -> Option<f32> {
+            Some(
+                if !(0.0..=400.0).contains(&y) || !(0.0..=2000.0).contains(&x) {
+                    100.0
+                } else if x < 1000.0 {
+                    79.0
+                } else if y > 240.0 {
+                    60.0
+                } else {
+                    29.0
+                },
+            )
+        };
+        let wet = Wet::of(&[upper, lower], &[], 8192, ground);
+        let falls: Vec<&Fall> = wet.falls.values().flatten().collect();
+        assert_eq!(falls.len(), 1, "{falls:?}");
+        let f = falls[0];
+        assert_eq!((f.rows, f.top, f.foot), (1, 80.0, 30.0));
+        // Seen from downstream its first corner is the channel's side (y 0): it holds about
+        // the first three fifths of the edge, the same at its lip and its foot.
+        assert_eq!(f.sides[0], f.sides[1]);
+        assert!(
+            f.sides[1][0] == 0.0 && (0.55..0.65).contains(&f.sides[1][1]),
+            "{:?}",
+            f.sides
+        );
+        // The low step of `a_low_steps_face_follows_the_bed_down`, its channel narrowing to
+        // its middle half below the edge: no strip holds more than its foot does.
+        let narrow = |x: f64, y: f64| -> Option<f32> {
+            let bank = !(0.0..=400.0).contains(&y) || x > 1100.0 && !(100.0..=300.0).contains(&y);
+            Some(if bank {
+                100.0
+            } else if x < 1000.0 {
+                79.0
+            } else {
+                (79.0 - (x - 1000.0) * 0.16).max(15.0) as f32
+            })
+        };
+        let upper = water(
+            "stream.00",
+            80 * 4,
+            &[[0, 0], [1000, 0], [1000, 400], [0, 400]],
+        );
+        let lower = water(
+            "stream.01",
+            16 * 4,
+            &[[1400, 0], [2000, 0], [2000, 400], [1400, 400]],
+        );
+        let wet = Wet::of(&[upper, lower], &[], 8192, narrow);
+        let f = *wet.falls.values().flatten().next().expect("a fall");
+        let rows = usize::from(f.rows);
+        let foot = f.sides[rows];
+        assert!(rows > 1 && foot[0] > 0.2 && foot[1] < 0.8, "{:?}", f.sides);
+        assert_eq!(f.sides[0], f.sides[1]);
+        assert!(
+            f.sides[..rows]
+                .iter()
+                .all(|s| s[0] >= foot[0] && s[1] <= foot[1]),
+            "{:?}",
+            f.sides
+        );
     }
 
     /// LOOK.md 15.9: a running body flows along its banks towards the lower body that takes
