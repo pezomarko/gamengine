@@ -5340,6 +5340,27 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     the wall; the made land's test found its way out only along a corner); flights within
     20 m alone (a place 30 m off at the height left is reached with 5 m to spare, and the
     mover does it); the mover for every cell (it judges what the flood calls out).
+    2026-12-30 (board card TB-232): **the Spring's shelf stands over the Leap.** The shelf
+    lies beyond the line, at 360 m, and a body leapt onto it from the walked west rim of the
+    Captain's hollow (above). A rule of the generator now raises it (`[spring] shelf
+    over_flight_m = 0.5`, `ground.rs` `shelf_over_flight`). Every node of the shelf stands
+    0.5 m over every flight onto it from a floor of the valley within the flight's whole
+    range: the hasted Leap of `check::Flight`, tucked, at its top within 20 m and falling
+    out to 40.1 m. A floor here is any node of the valley on a triangle a body stands on,
+    the cliff's top by the line among them, which a flight from the rims reaches. The rule
+    raises 255 of the shelf's 317 nodes, by up to 11.23 m; on the land's rounded heights the
+    least margin is 0.50 m (a test recounts it). Nothing a body walks on moves. Within 20 m
+    no flight crosses the line any more, and the whole range's ways out lose the shelf's
+    five places (20,611 cells beyond in 25 places on first and lake, 19,431 on the country).
+    `land check` is 0 faults on first, lake and country. Moved with it: nine check heights on
+    the shelf (+2.3 to +7.0 m), its fixed point (363.12 m), the pool's bank triangles that are
+    no floor (58, from 49), and the pins of first, lake and country. Seen from V29, V35 and
+    V40: the fall, the pool, the cliff, the hollow and its boulders all show as before; the
+    skyline over the fall's lip stands higher and saw-toothed, and the fall is narrower at
+    its top. Rejected: cutting the valley's floors down under the flights instead (34 nodes
+    of the hollow's west and east rims, by up to 11.23 m). That is fewer nodes, but it cuts
+    walked ground beside the valley's third fight and the rim that V40 shows, and the next
+    cards reshape that ground.
   - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
     package). The K18 harness walked out of every zone at four places on the world's edge.
     The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh

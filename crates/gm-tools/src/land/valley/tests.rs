@@ -60,6 +60,8 @@ fn the_valley_agrees_with_the_reference_s_check_heights() {
     // more since the stream's flat bed was widened to a cell (TB-88, `[stream]
     // bed_half_min_m`): three across the stream at the monastery (-0.27 to +0.16 m) and eleven
     // through the Spring's hollow, on the wider channel's bed and banks (-0.06 to -0.57 m).
+    // Nine more since the Spring's shelf stands over the Leap (TB-232, `[spring] shelf
+    // over_flight_m`): through the Spring on the shelf beyond the line (+2.3 to +7.0 m).
     let b = first();
     let text = std::fs::read_to_string(valley_dir().join("check-heights.csv")).unwrap();
     let s = &b.ground.sheet;
@@ -229,7 +231,8 @@ fn the_valley_s_fixed_points_are_met() {
     // Country's line as the first build has it (FIXED_IN_LAKE_COUNTRY). Two are the land's
     // since the stream's bed was widened to a cell (TB-88): the stream's bed under the
     // footbridge (289.32 m, under its reach's level now; it was 289.89, over it) and the
-    // Captain's hollow 6 m off the stream's line, on its bank (329.66; it was 329.84).
+    // Captain's hollow 6 m off the stream's line, on its bank (329.66; it was 329.84). And the
+    // Spring's shelf beyond the line since it stands over the Leap (TB-232): 363.12 m (360.0).
     let b = first();
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
     let dir = &b.valley.as_ref().unwrap().dir;
@@ -1589,7 +1592,9 @@ fn every_water_s_bed_is_walked_out_of() {
         [
             ("fishpond", 0),
             ("pond", 1),
-            ("pool", 49),
+            // 58 since the Spring's shelf stands over the Leap (TB-232): the cliff's top over
+            // the pool's far bank higher (49 until then).
+            ("pool", 58),
             ("race.head", 0),
             ("river", 13),
             ("stream", 0)
@@ -2328,4 +2333,77 @@ fn the_barrier_moves_run_as_fast_as_the_content_s_fastest_bodies() {
             m.up
         );
     }
+}
+
+#[test]
+fn the_spring_s_shelf_stands_over_every_leap_from_the_valley_s_floors() {
+    // TB-232 (2026-12-30): the Spring's shelf lies beyond the valley's line, and from the
+    // walked west rim of the Captain's hollow a body leapt onto it (TB-125: land check's flood,
+    // and gm-core's own mover). Every node of the shelf stands `[spring] shelf over_flight_m`
+    // over every flight onto it from a floor of the valley within the flight's whole range
+    // (the fastest body with the Leap, hasted: check::Flight). Recounted here on the land's
+    // own heights, rounded as the tiles hold them: within half the margin.
+    use super::super::check::Flight;
+    let b = first();
+    let (g, h) = (&b.ground, &b.heights);
+    let s = g.sheet;
+    let v = b.valley.as_ref().unwrap();
+    let vg = b.vground.as_ref().unwrap();
+    let over = v.f64(&["spring", "shelf", "over_flight_m"]).unwrap();
+    let f = Flight::leap().whole();
+    let range = f64::from(f.range_u()) / 32.0;
+    let tuck = f64::from(gm_core::sim::CROUCH_TUCK) / 32.0;
+    let z = |k: usize| f64::from(h.q[k]) / 128.0;
+    let at = |k: usize| [s.x(k % s.w), s.y(k / s.w)];
+    let shelf: Vec<usize> = (0..s.w * s.h).filter(|&k| g.tag[k] == tag::SHELF).collect();
+    assert!(shelf.len() > 100, "{} nodes of the shelf", shelf.len());
+    let mut floors = Vec::new();
+    for j in 0..s.h - 1 {
+        for i in 0..s.w - 1 {
+            let k = |a: usize, c: usize| s.idx(i + a, j + c);
+            let p = at(k(0, 0));
+            if shelf.iter().all(|&e| {
+                let q = at(e);
+                (q[0] - p[0]).abs() > range + 4.0 || (q[1] - p[1]).abs() > range + 4.0
+            }) {
+                continue;
+            }
+            let (h00, h10, h01, h11) = (z(k(0, 0)), z(k(1, 0)), z(k(0, 1)), z(k(1, 1)));
+            for (tri, (a, c)) in [
+                ([k(0, 0), k(1, 0), k(1, 1)], (h00 - h10, h10 - h11)),
+                ([k(0, 0), k(1, 1), k(0, 1)], (h01 - h11, h00 - h01)),
+            ] {
+                if s.step / (a * a + c * c + s.step * s.step).sqrt() >= 0.7 {
+                    floors.extend(tri.into_iter().filter(|&n| g.zone[n] == vg.mv));
+                }
+            }
+        }
+    }
+    floors.sort_unstable();
+    floors.dedup();
+    let mut least = (f64::MAX, 0usize, 0usize);
+    for &e in &shelf {
+        for &w in &floors {
+            let (p, q) = (at(e), at(w));
+            let d = (p[0] - q[0]).hypot(p[1] - q[1]);
+            if d > range {
+                continue;
+            }
+            let flight = z(w) + f64::from(f.height_at((d * 32.0) as f32)) / 32.0 + tuck;
+            if z(e) - flight < least.0 {
+                least = (z(e) - flight, e, w);
+            }
+        }
+    }
+    println!(
+        "{}; the least: the shelf {:.2} m over a flight",
+        vg.shelf, least.0
+    );
+    assert!(
+        least.0 >= over / 2.0,
+        "the shelf at {:?} stands {:.2} m over a flight from the floor at {:?}",
+        at(least.1),
+        least.0,
+        at(least.2)
+    );
 }
