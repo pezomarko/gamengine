@@ -49,6 +49,7 @@ impl Run {
                     absorbed,
                     at,
                     matchup,
+                    ..
                 } => self.happened_hit(kind, (attacker, target), amount, absorbed, at, matchup),
                 ZoneEvent::Impact { at, normal } => self.happened_impact(at, normal),
                 ZoneEvent::Killed {
@@ -106,6 +107,7 @@ impl Run {
                 | ZoneEvent::ProjectileRemoved(_)
                 | ZoneEvent::AreaSpawned { .. }
                 | ZoneEvent::AreaRemoved(_)
+                | ZoneEvent::Done { .. }
                 // (A blow at a body a scene holds: the scenes' own to read, `scenes.rs`.)
                 | ZoneEvent::Spared { .. } => {}
             }

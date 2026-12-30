@@ -743,6 +743,13 @@ Built as section 3 says, with these readings:
     gold number and a spark are drawn at the point of the hull the bolt or the blade
     met (LOOK.md 13.11), the head band's shots at the head. Nothing is drawn at the
     centre of the screen that was not before (the crosshair itself does not react).
+    2026-12-30 (TB-220, START.md 5, "Toma's questions"): `ZoneEvent::Hit` also carries
+    `ability`, the `AbilityId` of the swing, bolt or area that landed it, fixed when that was
+    made (0 for a status's pulse, a riposte, and anything no ability names), and
+    `ZoneEvent::Done { actor, ability }` tells that a body's script ran to its natural end
+    (not cut by a stagger, a letting go or a cancel in recovery). The zone reads both to
+    judge a cell's own use; nothing a body does, takes or is sent changed, and neither is on
+    the wire.
   - **The rounds**: the director: "no way to use rounds from inventory, they should be
     auto equipped or something". They are: a stack carried is the reserve, nothing is
     equipped; the hub's logs show his balls and carbine rounds bought at 14:39–14:43 and

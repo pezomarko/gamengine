@@ -433,6 +433,8 @@ impl Player {
 pub struct Swing {
     pub attacker: EntityId,
     pub ability: u8,
+    /// What `ZoneEvent::Hit::ability` says of its blows.
+    pub source: u16,
     pub arc: MeleeArc,
     pub stats: AttackerStats,
     pub active_from: Tick,
@@ -452,6 +454,8 @@ pub struct Projectile {
     pub id: EntityId,
     pub owner: EntityId,
     pub ability: u8,
+    /// What `ZoneEvent::Hit::ability` says of its hits and of the areas it triggers.
+    pub source: u16,
     pub input_tick: u32,
     pub def: ProjectileDef,
     pub stats: AttackerStats,
@@ -481,6 +485,8 @@ pub struct Area {
     pub id: EntityId,
     pub owner: EntityId,
     pub ability: u8,
+    /// What `ZoneEvent::Hit::ability` says of its pulses' blows.
+    pub source: u16,
     pub def: AreaEffect,
     pub stats: AttackerStats,
     pub origin: Vec3,
@@ -560,6 +566,9 @@ pub enum ZoneEvent {
         at: Vec3,
         /// How its element met the body ([`crate::matrix::Aspects::matchup`]).
         matchup: Option<bool>,
+        /// The ability that landed it (`AbilityId`, fixed when its swing, bolt or area was
+        /// made): 0 for a status's pulse, a riposte, and anything else no ability names.
+        ability: u16,
     },
     /// A bullet met the world (MODES.md 10.2, the director 2026-10-07): where, and the
     /// surface's normal; the mark it leaves is the client's.
@@ -653,6 +662,12 @@ pub enum ZoneEvent {
     /// is not told: it never landed).
     Missed {
         attacker: EntityId,
+    },
+    /// A body's script ran to its end (`Mover::done`): its last step done and its time out,
+    /// not cut short by a stagger, a letting go or a cancel. `ability`: its `AbilityId`.
+    Done {
+        actor: EntityId,
+        ability: u16,
     },
     /// The attacker's blow cost the defender more stamina than it had.
     GuardBroken {
@@ -1629,6 +1644,7 @@ impl Zone {
             let mut executed = 0;
             let mut actions: Vec<(u32, Tick, Action)> = Vec::new();
             let mut sink = Vec::new();
+            let mut ended: Vec<u8> = Vec::new();
             if p.driver == Driver::Mind {
                 // A mind's body runs exactly one frame per tick, in its own frame clock, and
                 // its swings are not rewound: it has no latency to compensate.
@@ -1678,6 +1694,7 @@ impl Zone {
                         );
                         p.rest(t, now, dt, together);
                         actions.extend(sink.drain(..).map(|a| (t, now, a)));
+                        ended.extend(p.mover.done.take());
                     }
                 }
             }
@@ -1726,6 +1743,7 @@ impl Zone {
                     );
                     p.rest(t, now, dt, together);
                     actions.extend(sink.drain(..).map(|a| (t, view, a)));
+                    ended.extend(p.mover.done.take());
                 } else {
                     p.mover.yaw = input.yaw;
                     p.mover.pitch = input.pitch;
@@ -1748,6 +1766,11 @@ impl Zone {
                         rounds: before - now_reserve,
                     });
                 }
+            }
+            // The scripts that ran to their end in the frames.
+            for i in ended {
+                let ability = p.sheet.kit.abilities.get(i as usize).map_or(0, |a| a.id.0);
+                self.events.push(ZoneEvent::Done { actor: id, ability });
             }
             // An item's use that ended in the frames (MODES.md 11.3): what its stack does,
             // a heal for now, and the word to the server (which tells the hub).
@@ -1811,6 +1834,7 @@ impl Zone {
                         self.swings.push(Swing {
                             attacker: id,
                             ability,
+                            source: ab.id.0,
                             arc: arc.clone(),
                             stats,
                             active_from: now
@@ -1908,6 +1932,7 @@ impl Zone {
         struct Landed {
             target: EntityId,
             attacker: EntityId,
+            source: u16,
             packet: DamagePacket,
             stats: AttackerStats,
             parryable: bool,
@@ -1978,6 +2003,7 @@ impl Zone {
                 hits.push(Landed {
                     target: target.id,
                     attacker: s.attacker,
+                    source: s.source,
                     packet,
                     stats: s.stats,
                     parryable: s.arc.parryable,
@@ -1999,6 +2025,7 @@ impl Zone {
                 Some(h.parryable),
                 h.heavy,
                 Some(h.point),
+                h.source,
             );
             if landed {
                 for st in &h.on_hit {
@@ -2050,6 +2077,7 @@ impl Zone {
             return;
         }
         let ab = &p.sheet.kit.abilities[ability as usize];
+        let source = ab.id.0;
         let Verb::Projectile(def) = &ab.steps[step as usize].verb else {
             return;
         };
@@ -2137,6 +2165,7 @@ impl Zone {
                 id,
                 owner,
                 ability,
+                source,
                 input_tick,
                 stats,
                 pos: origin,
@@ -2210,7 +2239,13 @@ impl Zone {
         if tick_delta(now, proj.dies) >= 0 {
             let at = proj.pos;
             let def = proj.def.clone();
-            self.run_triggered(&def.on_expire, proj.owner, proj.stats, at, None);
+            self.run_triggered(
+                &def.on_expire,
+                (proj.owner, proj.source),
+                proj.stats,
+                at,
+                None,
+            );
             return false;
         }
         let dt = self.rate.dt();
@@ -2308,9 +2343,16 @@ impl Zone {
                     None,
                     false,
                     Some(proj.pos),
+                    proj.source,
                 );
                 if landed {
-                    self.run_triggered(&def.on_hit, owner, stats, proj.pos, Some(target));
+                    self.run_triggered(
+                        &def.on_hit,
+                        (owner, proj.source),
+                        stats,
+                        proj.pos,
+                        Some(target),
+                    );
                 }
                 if proj.pierce_left == 0 {
                     return false;
@@ -2340,7 +2382,13 @@ impl Zone {
                             normal: world_hit.plane_normal,
                         });
                     }
-                    self.run_triggered(&def.on_hit, proj.owner, proj.stats, at, None);
+                    self.run_triggered(
+                        &def.on_hit,
+                        (proj.owner, proj.source),
+                        proj.stats,
+                        at,
+                        None,
+                    );
                     return false;
                 }
                 proj.pos = end;
@@ -2354,7 +2402,7 @@ impl Zone {
     fn run_triggered(
         &mut self,
         triggers: &[Trigger],
-        owner: EntityId,
+        (owner, source): (EntityId, u16),
         stats: AttackerStats,
         impact: Vec3,
         hit: Option<EntityId>,
@@ -2374,7 +2422,7 @@ impl Zone {
                         Some(p) => (resolve_origin(p, ae.origin, Some(impact)), p.area_dir()),
                         None => (impact, Vec3::X),
                     };
-                    self.spawn_area(owner, 0, ae.clone(), stats, origin, dir);
+                    self.spawn_area((owner, source), 0, ae.clone(), stats, origin, dir);
                 }
             }
         }
@@ -2428,7 +2476,7 @@ impl Zone {
             (other, None) => resolve_origin(p, other, None),
         };
         let dir = p.area_dir();
-        self.spawn_area(owner, ability, ae, stats, origin, dir);
+        self.spawn_area((owner, ab.id.0), ability, ae, stats, origin, dir);
     }
 
     /// The body `target` if it is alive, another than `p`, within `range` of `p` and in
@@ -2583,7 +2631,7 @@ impl Zone {
 
     fn spawn_area(
         &mut self,
-        owner: EntityId,
+        (owner, source): (EntityId, u16),
         ability: u8,
         def: AreaEffect,
         stats: AttackerStats,
@@ -2597,6 +2645,7 @@ impl Zone {
             id,
             owner,
             ability,
+            source,
             next_pulse: now.wrapping_add(def.delay),
             ends,
             pulses: 0,
@@ -2693,6 +2742,7 @@ impl Zone {
                         None,
                         false,
                         None,
+                        area.source,
                     );
                 }
             }
@@ -2772,6 +2822,7 @@ impl Zone {
                             None,
                             false,
                             None,
+                            0,
                         );
                     }
                     Some(Status::Regen) if amount > 0 => {
@@ -2979,6 +3030,7 @@ impl Zone {
         parryable: Option<bool>,
         heavy: bool,
         at: Option<Vec3>,
+        ability: u16,
     ) -> bool {
         let now = self.tick;
         let respawn_ticks = self.respawn_ticks;
@@ -3113,6 +3165,7 @@ impl Zone {
                                 self.swings.push(Swing {
                                     attacker: target,
                                     ability: 0,
+                                    source: 0,
                                     active_from: now.wrapping_add(arc.timing.windup),
                                     active_until: now
                                         .wrapping_add(arc.timing.windup + arc.timing.active),
@@ -3225,6 +3278,7 @@ impl Zone {
             absorbed,
             at: at.unwrap_or_else(|| t.capsule().center()),
             matchup: defender.aspects.matchup(packet.dtype),
+            ability,
         });
         // Stagger build-up (guard mitigation does not reduce it), immunity window.
         let mut stagger = guard_broke;

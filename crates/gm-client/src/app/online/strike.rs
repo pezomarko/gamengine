@@ -2900,6 +2900,7 @@ fn ra2_pulse_scene(
                     absorbed,
                     at,
                     matchup,
+                    ..
                 } = e
                 else {
                     continue;

@@ -252,6 +252,10 @@ pub struct Mover {
     pub use_until: Option<Tick>,
     pub use_cell: u8,
     pub used: Option<u8>,
+    /// The kit index of the script that ran to its end this frame, its last step done and its
+    /// time out, for the zone to take (`ZoneEvent::Done`). A script a stagger, a letting go or
+    /// a cancel cut short leaves it empty.
+    pub done: Option<u8>,
     pub seat: Seat,
     /// Crouching (MODES.md 3.4, 3.5, 10.2): the button held, on the ground or in the
     /// air, in every mode. The world hull is `Hull::Crouch` (half the player's), the eye,
@@ -294,6 +298,7 @@ impl Mover {
             use_until: None,
             use_cell: 0,
             used: None,
+            done: None,
             seat: Seat::Up,
             crouched: false,
             stance_lift: 0.0,
@@ -907,6 +912,7 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
             s.next_step += 1;
         }
         m.script = if tick_delta(now, s.ends) >= 0 {
+            m.done = Some(s.ability);
             None
         } else {
             Some(s)

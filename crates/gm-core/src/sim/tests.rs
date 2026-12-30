@@ -6791,3 +6791,264 @@ fn a_breath_after_two_shards_freezes() {
     zone.apply_status(foe, 0, &chill);
     assert!(frozen(&zone));
 }
+
+/// The ability's id of a key of the pack (`ZoneEvent::Hit::ability`, `ZoneEvent::Done`).
+fn ability_id(pack: &ContentPack, key: &str) -> u16 {
+    pack.abilities[pack.find(key).expect(key) as usize]
+        .ability
+        .id
+        .0
+}
+
+/// What `by` landed with, blow by blow, of one kind.
+fn landed_with(zone: &Zone, by: EntityId, kind: HitKind) -> Vec<u16> {
+    zone.events
+        .iter()
+        .filter_map(|e| match e {
+            ZoneEvent::Hit {
+                attacker,
+                kind: k,
+                ability,
+                ..
+            } if *attacker == by && *k == kind => Some(*ability),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A blow names the ability that landed it, fixed when its swing, bolt or area was made
+/// (START.md 5, "Toma's questions": a cell's own use is judged by it): the sword's swing,
+/// the crossbow's bolt, the fireball's bolt and the area it bursts into, the stomp's area.
+/// A riposte and a status's pulse name none (0).
+#[test]
+fn a_blow_names_the_ability_that_landed_it() {
+    let pack = test_content::pack(RATE);
+    // The sword's swing.
+    let (world, mut zone, ids) = arena(&[
+        (Vec3::new(0.0, 0.0, REST_Z), 0.0),
+        (Vec3::new(48.0, 0.0, REST_Z), 180.0),
+    ]);
+    let (a, b) = (ids[0], ids[1]);
+    let idle = input(180.0, 0.0, 0);
+    run(
+        &mut zone,
+        &world,
+        &[(a, input(0.0, 0.0, buttons::PRIMARY)), (b, idle)],
+        13,
+    );
+    assert_eq!(
+        landed_with(&zone, a, HitKind::Melee),
+        [ability_id(&pack, "sword")]
+    );
+    // The crossbow's bolt.
+    let (world, mut zone, ids) = arena_with(vec![
+        (
+            bolt_build(&pack, "crossbow"),
+            Vec3::new(0.0, 0.0, REST_Z),
+            0.0,
+        ),
+        (phase2_build(&pack), Vec3::new(120.0, 0.0, REST_Z), 180.0),
+    ]);
+    let (a, b) = (ids[0], ids[1]);
+    tick(
+        &mut zone,
+        &world,
+        &[(a, input(0.0, 0.0, buttons::PRIMARY)), (b, idle)],
+        0,
+    );
+    run(&mut zone, &world, &[(a, input(0.0, 0.0, 0)), (b, idle)], 40);
+    assert_eq!(
+        landed_with(&zone, a, HitKind::Projectile),
+        [ability_id(&pack, "crossbow")]
+    );
+    // The fireball's bolt, and the area it bursts into on the body beside.
+    let caster = Build {
+        actives: vec![pack.find("fireball").expect("fireball")],
+        ..phase2_build(&pack)
+    };
+    let (world, mut zone, ids) = arena_with(vec![
+        (caster, Vec3::new(0.0, 0.0, REST_Z), 0.0),
+        (phase2_build(&pack), Vec3::new(300.0, 0.0, REST_Z), 180.0),
+        (phase2_build(&pack), Vec3::new(320.0, 25.0, REST_Z), 180.0),
+    ]);
+    let me = ids[0];
+    run(&mut zone, &world, &[(me, input(0.0, 0.0, 0))], 4);
+    tick(&mut zone, &world, &[(me, active(0.0, 0.0, 1))], 0);
+    run(
+        &mut zone,
+        &world,
+        &[(me, input(0.0, 0.0, 0))],
+        2 * RATE.hz() as usize,
+    );
+    let fireball = ability_id(&pack, "fireball");
+    assert_eq!(landed_with(&zone, me, HitKind::Projectile), [fireball]);
+    let burst = landed_with(&zone, me, HitKind::Area);
+    assert!(
+        !burst.is_empty() && burst.iter().all(|&a| a == fireball),
+        "{burst:?}"
+    );
+    // The stomp's area.
+    let (world, mut zone, ids) = arena_with(vec![
+        (stomping_ironclad(&pack), Vec3::new(0.0, 0.0, REST_Z), 0.0),
+        (
+            pack.build("blade").unwrap().clone(),
+            Vec3::new(100.0, 0.0, REST_Z),
+            180.0,
+        ),
+    ]);
+    let (a, b) = (ids[0], ids[1]);
+    tick(
+        &mut zone,
+        &world,
+        &[(a, input(0.0, 0.0, buttons::SECONDARY)), (b, idle)],
+        0,
+    );
+    run(&mut zone, &world, &[(a, input(0.0, 0.0, 0)), (b, idle)], 28);
+    assert_eq!(
+        landed_with(&zone, a, HitKind::Area),
+        [ability_id(&pack, "stomp")]
+    );
+    // A riposte is no ability's: b parries a's sword and its counter lands on a.
+    let (world, mut zone, ids) = arena_builds(&[
+        ("blade", Vec3::new(0.0, 0.0, REST_Z), 0.0),
+        ("blade", Vec3::new(50.0, 0.0, REST_Z), 180.0),
+    ]);
+    let (a, b) = (ids[0], ids[1]);
+    tick(
+        &mut zone,
+        &world,
+        &[(a, input(0.0, 0.0, buttons::PRIMARY)), (b, idle)],
+        0,
+    );
+    run(&mut zone, &world, &[(a, input(0.0, 0.0, 0)), (b, idle)], 2);
+    tick(
+        &mut zone,
+        &world,
+        &[
+            (a, input(0.0, 0.0, 0)),
+            (b, input(180.0, 0.0, buttons::GUARD)),
+        ],
+        0,
+    );
+    run(&mut zone, &world, &[(a, input(0.0, 0.0, 0)), (b, idle)], 12);
+    assert!(
+        zone.events
+            .iter()
+            .any(|e| matches!(e, ZoneEvent::Parried { .. }))
+    );
+    assert_eq!(landed_with(&zone, b, HitKind::Melee), [0]);
+    // A burn's pulses name none; the firebolt that lit it names itself.
+    let (world, mut zone, ids) = arena_with(vec![
+        (
+            bolt_build(&pack, "firebolt"),
+            Vec3::new(0.0, 0.0, REST_Z),
+            0.0,
+        ),
+        (phase2_build(&pack), Vec3::new(200.0, 0.0, REST_Z), 180.0),
+    ]);
+    let (a, b) = (ids[0], ids[1]);
+    tick(
+        &mut zone,
+        &world,
+        &[(a, input(0.0, 0.0, buttons::PRIMARY)), (b, idle)],
+        0,
+    );
+    run(&mut zone, &world, &[(a, input(0.0, 0.0, 0)), (b, idle)], 94);
+    assert_eq!(
+        landed_with(&zone, a, HitKind::Projectile),
+        [ability_id(&pack, "firebolt")]
+    );
+    let pulses = landed_with(&zone, a, HitKind::Dot);
+    assert!(
+        !pulses.is_empty() && pulses.iter().all(|&a| a == 0),
+        "{pulses:?}"
+    );
+}
+
+/// What `by`'s scripts were told done with.
+fn done_with(zone: &Zone, by: EntityId) -> Vec<u16> {
+    zone.events
+        .iter()
+        .filter_map(|e| match e {
+            ZoneEvent::Done { actor, ability } if *actor == by => Some(*ability),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A script that runs to its end is told so once (`ZoneEvent::Done`, from `Mover::done`), with
+/// its ability; one that a stagger, a letting go or a cancel in its recovery cuts short is
+/// not (START.md 5, "Toma's questions": an ability that harms nobody answers at its end).
+#[test]
+fn a_script_is_told_done_only_when_it_runs_to_its_end() {
+    use crate::vocab::{ApplyStatus, StackRule, StatusTarget};
+    let pack = test_content::pack(RATE);
+    let (sword, dash) = (ability_id(&pack, "sword"), ability_id(&pack, "dash"));
+    let still = input(0.0, 0.0, 0);
+    let swing = input(0.0, 0.0, buttons::PRIMARY);
+    // The sword swung at the air runs to its end: one word, the sword's.
+    let (world, mut zone, ids) = arena(&[(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let a = ids[0];
+    tick(&mut zone, &world, &[(a, swing)], 0);
+    run(&mut zone, &world, &[(a, still)], 60);
+    assert_eq!(done_with(&zone, a), [sword]);
+    // A stagger in its windup cuts it short: nothing is told.
+    let (world, mut zone, ids) = arena(&[
+        (Vec3::new(0.0, 0.0, REST_Z), 0.0),
+        (Vec3::new(300.0, 0.0, REST_Z), 180.0),
+    ]);
+    let (a, b) = (ids[0], ids[1]);
+    tick(&mut zone, &world, &[(a, swing), (b, still)], 0);
+    run(&mut zone, &world, &[(a, still), (b, still)], 2);
+    assert!(
+        zone.player(a).unwrap().mover.script.is_some(),
+        "in its windup"
+    );
+    let stagger = ApplyStatus {
+        status: Status::Stagger,
+        duration: 30,
+        magnitude: 1.0,
+        max_stacks: 1,
+        stacking: StackRule::Refresh,
+        target: StatusTarget::Hit,
+        dispellable: false,
+    };
+    zone.apply_status(a, b, &stagger);
+    assert!(zone.player(a).unwrap().mover.statuses.staggered());
+    run(&mut zone, &world, &[(a, still), (b, still)], 60);
+    assert_eq!(done_with(&zone, a), []);
+    // Let go of (a scene's hold, a death): nothing is told.
+    let (world, mut zone, ids) = arena(&[(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let a = ids[0];
+    tick(&mut zone, &world, &[(a, swing)], 0);
+    run(&mut zone, &world, &[(a, still)], 2);
+    zone.player_mut(a).unwrap().mover.let_go();
+    run(&mut zone, &world, &[(a, still)], 60);
+    assert_eq!(done_with(&zone, a), []);
+    // A dash cuts the swing's recovery: the dash is told, the swing is not.
+    let (world, mut zone, ids) = arena(&[(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let a = ids[0];
+    tick(&mut zone, &world, &[(a, swing)], 0);
+    let mut cut = false;
+    for _ in 0..40 {
+        let s = zone.player(a).unwrap().mover.script;
+        let ab = s.map(|s| &zone.player(a).unwrap().sheet.kit.abilities[s.ability as usize]);
+        let in_recovery = s.zip(ab).is_some_and(|(s, ab)| {
+            let elapsed = zone
+                .player(a)
+                .unwrap()
+                .last_input_tick
+                .wrapping_sub(s.started);
+            ab.id.0 == sword && elapsed > crate::build::script_commit(ab)
+        });
+        if in_recovery && !cut {
+            tick(&mut zone, &world, &[(a, active(0.0, 0.0, 1))], 0);
+            cut = true;
+        } else {
+            tick(&mut zone, &world, &[(a, still)], 0);
+        }
+    }
+    run(&mut zone, &world, &[(a, still)], 30);
+    assert!(cut, "the swing came to its recovery");
+    assert_eq!(done_with(&zone, a), [dash]);
+}
