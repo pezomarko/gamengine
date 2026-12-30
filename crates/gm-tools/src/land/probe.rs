@@ -95,14 +95,21 @@ pub fn fastest_leaper() -> f32 {
 /// 7: the shots launched the Leap from 13 m at most and never hasted; the hasted Leap is at
 /// its top 20 m off).
 pub fn flight_top_u(leap: bool, hasted: bool) -> f32 {
+    let (forward, up) = flight(leap, hasted);
+    16.0 + forward * up / MoveVars::QUAKE.gravity
+}
+
+/// A body's speed forward and up as it leaves the ground (units a second): the fastest
+/// body's run (with the Leap, the fastest's of the bodies that have it), hasted or not, and
+/// gm-core's jump, with the Leap's own added in the jump's next frame.
+pub fn flight(leap: bool, hasted: bool) -> (f32, f32) {
     let vars = MoveVars::QUAKE;
     let run = if leap { *LEAP_FAST } else { *FAST } * if hasted { HASTE } else { 1.0 };
-    let (forward, up) = if leap {
+    if leap {
         (run + LEAP_FORWARD, vars.jump_velocity + LEAP_UP)
     } else {
         (run, vars.jump_velocity)
-    };
-    16.0 + forward * up / vars.gravity
+    }
 }
 
 /// The content's fastest body and fastest with the Leap, each with every free point in

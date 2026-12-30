@@ -5297,6 +5297,31 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     nothing changes on them (6,000,648 cells on first). Rejected: the rule's own top for the
     bar's footprint (the piers stand by it); a fault for a bar with no pier (review RV13's
     test land has none, and the flood judges the way round).
+    2026-12-30 (board card TB-125; RV16, finding 5): the flood flies. It only walked, so a
+    ledge from which a jump or the Leap clears a face or a wall was not seen. When the walk
+    has reached all it can, a body jumps and presses the Leap, hasted. This is the fastest
+    body with the Leap (845 u/s forward, 590 up, from gm-core and the content), which goes
+    farther and as high as any other jump. It flies to every cell not reached where a body
+    stands within 20.0 m of the walk's edge: where its flight is at its top, finding 7's
+    `probe::flight_top_u`. The cell may stand up to 231.6 u over where the body leaves (its
+    top, tucked). The body leaves from reached cells in 16 headings at 100, 70, 40 and 15% of
+    that reach, at most 24 to a cell, because a run-up starts back from the edge. Its flight
+    rises to its top over where it lands, traced in six pieces and down with gm-core's
+    player hull. A gate's bar stops it only where the bar stands in its way. The walk goes
+    on from where it lands, for up to eight rounds. Each flight that lands past the line is
+    put to gm-core's own mover (the jump, the Leap in the next frame, tucked), and the check
+    says how many bring a body to stand more than 12 m past it. On first, lake and country
+    the walk alone reaches 6,000,648 cells and none beyond. The flights land on 1,171 more
+    in three rounds and find a way out: the Spring's shelf beyond the line, 19 m from the
+    walked west rim of the Captain's hollow at about its height. That is 1,283 cells beyond
+    the line in 4 places of 64 m, about (3,680 to 3,808, 4,064 to 4,128 m). 1,138 of the
+    1,159 flights there take the mover out too. The cure is the land's (board card TB-232).
+    Not in the flight: the Dash and the Bull Rush (they follow the ground and rise no more
+    than their jump), a knock, a body on another's head, a ramp jump's lift up a slope, tops
+    of solids over 64 u as floors, and drifting on past a face's top. The country's check
+    takes 25.3 s, against 23.4 before this card. Rejected: flights from the edge's own cells
+    only (beside a wall a flight is low at the wall; the made land's test found its way out
+    only along a corner); the mover for every cell (it judges what the flood calls out).
   - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
     package). The K18 harness walked out of every zone at four places on the world's edge.
     The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh
