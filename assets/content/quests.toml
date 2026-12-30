@@ -1,7 +1,9 @@
 # The questions (START.md 5, "Toma's questions" and "Toma's questions, the contract";
 # CONTENT.md 3.5): a `[[quest]]` a row, in the order the one who asks asks them. The pack
 # carries them to the hub, the zones and every client. A question is not a stage: no stage,
-# room, gate, cell or coin waits for an answer, and an answer pays nothing.
+# room, gate, cell or coin waits for an answer, and an answer pays nothing. Today the table
+# holds brother Toma's six, one a cell, each lighting its own letter; a quest of the story
+# will need `cell` and `letter` to become optional, which is that card's change.
 #
 #   key      what the hub writes on the character at an answer: the pack carries each row as
 #            an act of its map among the trials (no encounter, as the first blow is), so the
@@ -14,7 +16,8 @@
 #   against  whom the deed is done against: a trial whose creature it must be (`yard`: a
 #            Sparring Master; none: whoever the cell tells on). Every answer is the asked
 #            cell's own ability, used by the character's own body so that it tells (START.md 5)
-#   map      the map its deed is done on, a zone's map name: `town` is the Town and the land
+#   map      the map its deed is done on, one the trials name, a zone's map name: `town` is
+#            the Town and the land
 #            the journey's stack serves from a directory called `town` (WORLD.md 16); the
 #            map of the trial it is done against
 #   letter   which of the cloister's six letters an answer lights (1 Az to 6 Jest), each once

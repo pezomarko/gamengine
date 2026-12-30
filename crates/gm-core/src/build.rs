@@ -1272,7 +1272,8 @@ impl ContentPack {
     /// unique among the questions and carried by exactly one trial, its own act; the one who
     /// asks is a person of the pack; the trial that opens it is one, and completes a stage of
     /// the journey where the pack has one; whom it is done against is a trial of a creature,
-    /// of the question's map; a letter is 1 to 6 and lights for one question.
+    /// of the question's map; the map is one the trials name; one question asks of a cell; a
+    /// letter is 1 to 6 and lights for one question.
     pub fn validate_quests(&self) -> Result<(), ContentError> {
         for (i, q) in self.quests.iter().enumerate() {
             let err = |reason: String| ContentError {
@@ -1306,6 +1307,26 @@ impl ContentPack {
             }
             if q.map.is_empty() {
                 return Err(err("it names the map its deed is done on".into()));
+            }
+            // (A map the trials name, theirs and not the questions' own acts: one no zone
+            // plays would have every answer refused by the hub.)
+            let quest_act = |key: &str| self.quests.iter().any(|o| o.key == key);
+            if !self
+                .trials
+                .iter()
+                .any(|t| t.map == q.map && !quest_act(&t.key))
+            {
+                return Err(err(format!(
+                    "its map {:?} is no map the pack's trials name",
+                    q.map
+                )));
+            }
+            if let Some(o) = self.quests[..i].iter().find(|o| o.cell == q.cell) {
+                return Err(err(format!(
+                    "it asks of the cell {}, as {} does: one question a cell",
+                    q.cell.name(),
+                    o.key
+                )));
             }
             let person = |c: &&CreatureDef| c.npc && !c.role.is_empty() && c.role == q.giver;
             if !self.creatures.iter().any(|c| person(&c)) {
@@ -2226,6 +2247,16 @@ mod tests {
             refused(&|p| p.quests[second].map = String::new()),
             "toma_second",
             "names the map",
+        );
+        says(
+            refused(&|p| p.quests[second].map = "twon".into()),
+            "toma_second",
+            "its map \"twon\" is no map the pack's trials name",
+        );
+        says(
+            refused(&|p| p.quests[second].cell = crate::trial::Cell::Attack),
+            "toma_second",
+            "it asks of the cell attack, as toma_attack does",
         );
         says(
             refused(&|p| p.quests[second].letter = 0),

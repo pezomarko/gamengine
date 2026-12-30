@@ -564,8 +564,13 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   `trials.toml` (a key is carried by its own act alone); a question not carried; a giver who is
   no person of the pack (`npc` with that role); an opening trial the pack does not have, or, in a
   pack with a journey, one no stage completes; an `against` that is no trial, is a trial of no
-  creature, or is of another map than the question's; a letter outside 1 to 6 or lit by two. The
-  reader (`gm-content` `quests.rs`) refuses an unknown cell and a field it does not know.
+  creature, or is of another map than the question's; a map no trial of the pack names; a second
+  question of one cell; a letter outside 1 to 6 or lit by two. The reader (`gm-content`
+  `quests.rs`) refuses an unknown cell and a field it does not know.
+- **Brother Toma's six, today** (2026-12-30, the tester's read): one question a cell and a
+  letter each, both required. The table is named and keyed so that the story's quests can be
+  rows of it, and a quest of the story will need `cell` and `letter` to become optional: that
+  is that card's change, not a promise of this one.
 - **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
   look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
   words yet: his post, his look and his lines are the card that posts the monastery's people
