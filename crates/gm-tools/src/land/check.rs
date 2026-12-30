@@ -93,10 +93,10 @@ pub const FIRST: Counts = Counts {
     // bushes wood.04 lost to the Old Quarry's hill and steep faces; 169 more since the stand
     // on the hill's top (G25): its 76 trunks and the boxes of 93 of its 121 of scrub; one
     // more since the stream's bed was widened to a cell (TB-88): an alder; 44 more since the
-    // new ground (2026-12-30, TB-194 to TB-196) 319 more: the strewn rocks of the slopes and
+    // new ground (2026-12-30, TB-194 to TB-196) 235 more: the strewn rocks of the slopes and
     // the trees follow its slopes and the foothills' feet of the faces, ground a tree grows on
-    // (boulders 117, crags 52, rock_b 673, the broadleaves, bushes and ferns).
-    unseen: 38_628,
+    // (boulders 107, crags 51, rock_b 665, rock_small 922, the broadleaves, bushes and ferns).
+    unseen: 38_544,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
@@ -115,8 +115,8 @@ pub const FIRST: Counts = Counts {
     // monastery_barn, quarry_shelter (the quarry's, and the masters' by the rings since
     // 2026-12-27), footbridge, bell_tower.
     instances: &[
-        13_433, 652, 3448, 2344, 1841, 7161, 922, 126, 90, 7443, 7427, 3308, 4, 2, 28, 1, 1, 18, 5,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 117, 52, 742, 919, 10, 9, 12, 21, 2, 8, 673, 10, 1, 2, 3, 94,
+        13_433, 652, 3447, 2345, 1839, 7133, 922, 126, 84, 7414, 7392, 3307, 4, 2, 28, 1, 1, 18, 5,
+        2, 10, 2, 2, 1, 6, 3, 5, 8, 107, 51, 742, 922, 10, 9, 12, 21, 2, 8, 665, 10, 1, 2, 3, 94,
         6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
@@ -157,11 +157,11 @@ pub const LAKE: Counts = Counts {
     solids: 11_209,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
-    unseen: 47_000,
+    unseen: 46_916,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 3448, 2344, 1841, 7161, 922, 126, 90, 7443, 7427, 3308, 4, 2, 28, 1, 1, 18,
-        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 117, 52, 742, 919, 10, 9, 12, 21, 2, 8, 673, 10, 1, 2, 3,
+        13_433, 9017, 3447, 2345, 1839, 7133, 922, 126, 84, 7414, 7392, 3307, 4, 2, 28, 1, 1, 18,
+        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 107, 51, 742, 922, 10, 9, 12, 21, 2, 8, 665, 10, 1, 2, 3,
         94, 6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 4,
@@ -192,12 +192,12 @@ pub const COUNTRY: Counts = Counts {
     // two more boxes, and the City's row houses in the place of its drawn parts (docs/WORLD.md
     // 17).
     solids: 11_214,
-    unseen: 102_471,
+    unseen: 102_387,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
-        13_433, 64_478, 3448, 2344, 1841, 7161, 922, 126, 90, 7443, 7427, 3308, 4, 2, 28, 1, 1, 18,
-        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 117, 52, 742, 919, 10, 9, 12, 21, 2, 8, 673, 10, 1, 2, 3,
+        13_433, 64_478, 3447, 2345, 1839, 7133, 922, 126, 84, 7414, 7392, 3307, 4, 2, 28, 1, 1, 18,
+        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 107, 51, 742, 922, 10, 9, 12, 21, 2, 8, 665, 10, 1, 2, 3,
         94, 6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 9,
