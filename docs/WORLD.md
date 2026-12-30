@@ -4298,6 +4298,35 @@ cells under their bounds and carries their records; a piece whose map is not bui
 land whole there, its pad level at the piece's floor. The bell tower and the places (the
 altar, the Rite's goal, the forge) are the land's.
 
+**The Glagolitic stones (2026-12-30, board card TB-214; Josip: "Add some glagolic symbols at
+the monastery structure also").** Five stones, their letters the designer's sheet of that day
+(CONTENT.md 14.6j has the models): rows of the pieces' tables, built into their maps, and one
+row of the land's dressing. In each piece's own units:
+
+- **The cloister** (`cloister.csv`): a plaque on the garth face of each of the 32 arcade
+  piers, its middle 2.0 m over the walk (z 52 to 76), the letters Az to Ju clockwise seen from
+  above, Az on the north-east pier, so that one in the garth reads each arcade left to right.
+  The six of the east arcade's north end (piers at x 512, y 512 to -128: Az, Buki, Vidi,
+  Glagolje, Dobro, Jest) are a model each at the pier's face (x 496, yaw 180), the six a
+  newcomer's answers will light; Dobro faces the slype across the garth. The other 26 are four
+  models whose origins are in the garth at the plaques' foot: (320, -372), (-241, -320),
+  (-320, 241), (192, 400). Read from anywhere in the garth (it is 32 m square), best from 5 to
+  16 m.
+- **The church** (`church.csv`): the lintel over the west door, on the door's head (0, 0, 192),
+  0.04 m proud of the west front, read from the outer court; the slab at the dais's west edge
+  north of the axis (x 2240, y 32 to 96, on the dais's top), facing the nave, read from the
+  dais's steps and the front benches; the altar's front on the altar's west face (x 2528),
+  0.04 m proud and 1.6 cm over its top, over the cloth's drape. The slab's box stops a body;
+  the walk up the nave to the altar's foot (y 0) passes it a metre off.
+- **The bell tower** (`dressing.csv`): the date stone on the shaft's west face (x 106,192 of
+  the land), over the door, its foot 0.5 m over the door's head (9,391.5), on the door's stone
+  hood; read from the court and the path, 5 to 25 m.
+
+Nothing of them stops a body but the slab, and no land solid moves: `land check` holds the date
+stone to the dressing's check (in no solid, on no way, in no other thing). The land's pins
+move with the rebuilt church and cloister and the date stone's instance; the counts of the
+first build, the lake's and the country's take one `glag_year` after `well_ring`.
+
 **Growth** (`land/valley/trees.rs`): W13 4's rules and models (its `trees13.mjs`), each tree
 by its rule's draw (W5's) and a second draw at the same cell for its model and scale, placed
 at twice the rule's scale (bushes and ferns at their own), the origin at the lowest ground
