@@ -21,6 +21,9 @@ pub const RATE: u8 = 60;
 pub struct Key {
     pub offset: Vec3,
     pub turn: [Quat; DRIVEN],
+    /// How far the weapon is rolled about itself in the fists, degrees, and not wrapped: from 0 to
+    /// 360 is a whole turn. No bone has it: it is asked for beside the pose ([`Track::roll`]).
+    pub roll: f32,
 }
 
 impl Key {
@@ -28,6 +31,7 @@ impl Key {
     pub const NOTHING: Key = Key {
         offset: Vec3::ZERO,
         turn: [Quat::IDENTITY; DRIVEN],
+        roll: 0.0,
     };
 
     /// What makes `pose` of `base`, on a body whose hips stand `hips` high.
@@ -65,6 +69,7 @@ impl Key {
             }
         }
         out.offset += other.offset;
+        out.roll += other.roll;
         out
     }
 
@@ -72,6 +77,7 @@ impl Key {
     pub fn without(&self, other: &Key) -> Key {
         let back = Key {
             offset: -other.offset,
+            roll: -other.roll,
             turn: other
                 .turn
                 .map(|q| if q == Quat::IDENTITY { q } else { q.inverse() }),
@@ -82,7 +88,9 @@ impl Key {
 
 /// The clip with the key over every one of its frames. Without one it is the clip, to the byte.
 pub fn bake(base: &Clip, key: Option<&Key>) -> Clip {
-    let Some(key) = key.filter(|k| **k != Key::NOTHING) else {
+    // (The roll is no frame's.)
+    let key = key.map(|k| Key { roll: 0.0, ..*k });
+    let Some(key) = key.filter(|k| *k != Key::NOTHING) else {
         return base.clone();
     };
     let mut data = Vec::new();
@@ -167,6 +175,14 @@ fn pace(before: Vec3, after: Vec3) -> Vec3 {
     )
 }
 
+/// How far the weapon rolls from a key to the first one of the next round: a whole turn between them
+/// is none, since it lies there as it began.
+fn round_to(from: f32, first: f32) -> f32 {
+    let way = first - from;
+    let turns = (way.abs() / 360.0 - 0.5).ceil().max(0.0);
+    way - (turns * 360.0).copysign(way)
+}
+
 /// How fast a turn's vector grows at `at` while the body turns by `pace` in its own frame.
 fn grows(at: Vec3, pace: Vec3) -> Vec3 {
     let angle = at.length();
@@ -234,6 +250,11 @@ impl Line<'_> {
         if u <= 0.0 || a.ease == Ease::Hold || a.key == *b {
             return if u >= 1.0 { *b } else { a.key };
         }
+        if u >= 1.0 && j == 0 && self.looped {
+            // (The end of the round, where the weapon has the whole turns it made.)
+            let roll = a.key.roll + round_to(a.key.roll, b.roll);
+            return Key { roll, ..*b };
+        }
         let goes = self.goes && a.ease == Ease::Smooth;
         let share = match a.ease {
             Ease::Straight => u,
@@ -267,6 +288,18 @@ impl Line<'_> {
             }
             false => way(i) * share,
         };
+        let way = |i: usize| match self.keys.get(i + 1) {
+            Some(next) => Vec3::X * (next.key.roll - self.keys[i].key.roll),
+            None => Vec3::X * round_to(self.keys[i].key.roll, self.keys[0].key.roll),
+        };
+        out.roll += match goes {
+            true => {
+                let long = self.long(i);
+                let (begins, ends) = (self.pace_at(i, &way), self.pace_at(j, &way));
+                cubic(way(i), begins * long, ends * long, u).x
+            }
+            false => way(i).x * share,
+        };
         out
     }
 }
@@ -296,6 +329,23 @@ impl Track<'_> {
             goes: false,
         };
         line.key(t)
+    }
+
+    /// How far the weapon is rolled about itself at a second, degrees.
+    pub fn roll(&self, t: f32) -> f32 {
+        self.key(t).roll
+    }
+
+    /// The same for every frame of what [`Track::bake`] gives; nothing where it is never rolled. (The
+    /// last frame of what goes round is its end, and not its start again.)
+    pub fn rolls(&self, clip: &Clip) -> Vec<f32> {
+        let all = self.keys.iter().chain(self.aside);
+        if all.into_iter().all(|k| k.key.roll == 0.0) {
+            return Vec::new();
+        }
+        let last = self.secs - 1e-4;
+        let at = |i: usize| (i as f32 / f32::from(clip.fps)).min(last).max(0.0);
+        (0..clip.frames()).map(|i| self.roll(at(i))).collect()
     }
 
     /// The body at a second, its hips `hips` high.
@@ -507,6 +557,87 @@ mod tests {
         assert!((at(&keys, 0.45) - 50.0).abs() < 0.01);
         keys[1].ease = Ease::Hold;
         assert!((at(&keys, 0.59) - 20.0).abs() < 0.01 && (at(&keys, 0.6) - 80.0).abs() < 0.01);
+    }
+
+    /// The weapon's roll goes from key to key as they are written, a whole turn over two of them; laid
+    /// over them it is more of it; it changes no frame; and what goes round does not spin back.
+    #[test]
+    fn a_roll_is_not_wrapped_and_is_no_bone_s() {
+        let rolled = |t: f32, ease: Ease, by: f32| {
+            let mut one = turned(t, ease, 0.0);
+            one.key = Key {
+                roll: by,
+                ..Key::NOTHING
+            };
+            one
+        };
+        let base = clip();
+        for (under, ease) in [
+            (Some(&base), Ease::Smooth),
+            (None, Ease::Smooth),
+            (None, Ease::Straight),
+        ] {
+            let keys = [rolled(0.0, ease, 0.0), rolled(1.0, ease, 360.0)];
+            let aside = [rolled(0.0, Ease::Smooth, 10.0)];
+            let mut track = Track {
+                base: under,
+                keys: &keys,
+                aside: &[],
+                secs: 1.0,
+                looped: false,
+            };
+            assert!((track.roll(0.5) - 180.0).abs() < 0.01);
+            assert_eq!((track.roll(0.0), track.roll(1.0)), (0.0, 360.0));
+            let out = track.bake("own", None);
+            let rolls = track.rolls(&out);
+            assert_eq!(rolls.len(), out.frames());
+            let steps = rolls.windows(2).map(|w| w[1] - w[0]);
+            let (least, most) = steps.fold((f32::MAX, 0.0f32), |(a, b), s| (a.min(s), b.max(s)));
+            assert!(least > -1e-3 && most < 10.0, "{least} {most}");
+            let last = rolls.last().expect("frames");
+            assert!((last - 360.0).abs() < 0.1, "{last}");
+            for t in [0.0, 0.3, 1.0] {
+                let was = under.map_or(Pose::REST, |b| b.sample(t, 1.0));
+                assert_eq!(track.pose(t, 1.0), was);
+            }
+            track.aside = &aside;
+            assert!((track.roll(0.5) - 190.0).abs() < 0.01);
+        }
+        // Round and round: half of it on, and it goes on to its beginning by the shorter way.
+        for (at, end) in [
+            (360.0, 360.0),
+            (90.0, 0.0),
+            (300.0, 360.0),
+            (-360.0, -360.0),
+        ] {
+            let keys = [
+                rolled(0.0, Ease::Smooth, 0.0),
+                rolled(0.5, Ease::Smooth, at),
+            ];
+            let track = Track {
+                base: Some(&base),
+                keys: &keys,
+                aside: &[],
+                secs: 1.0,
+                looped: true,
+            };
+            let rolls = track.rolls(&track.bake("own", None));
+            let last = rolls.last().expect("frames");
+            assert!((last - end).abs() < 0.1, "{at}: {last}");
+            let most = rolls.windows(2).map(|w| (w[1] - w[0]).abs());
+            assert!(most.fold(0.0, f32::max) < 25.0, "{at}");
+        }
+        // One that is held all through leaves the clip its frames, to the byte.
+        let one = [rolled(0.0, Ease::Smooth, 40.0)];
+        let held = Track {
+            base: Some(&base),
+            keys: &one,
+            aside: &[],
+            secs: 1.0,
+            looped: true,
+        };
+        assert_eq!(held.bake("own", None), base);
+        assert!(held.rolls(&base).iter().all(|r| *r == 40.0));
     }
 
     /// What is laid over the keys is over them all the way, and leaves them what they are.

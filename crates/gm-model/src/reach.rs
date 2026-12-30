@@ -6,7 +6,7 @@
 use glam::{Mat4, Quat, Vec3};
 
 use crate::grip::{Grip, Rig, turn_of};
-use crate::pose::{Pose, skin_matrices};
+use crate::pose::{Pose, grip_left, grip_right, skin_matrices};
 use crate::rig::{BONES, bone};
 
 /// How much an elbow's hanging counts beside where it is, units: whole where it is on the line
@@ -103,6 +103,17 @@ impl Chain {
         (self.at[0].distance(to) - self.most()).max(0.0)
     }
 
+    /// Its hand's (its foot's) end at `end` may go so far along `way` from there, units, and still be
+    /// reached: from and to. Where no place of that line is within reach, the nearest one twice.
+    pub fn span(&self, end: Vec3, way: Vec3) -> (f32, f32) {
+        let off = end - self.at[0];
+        let middle = -off.dot(way);
+        let aside = (off + way * middle).length_squared();
+        let most = self.most();
+        let half = (most * most - aside).max(0.0).sqrt();
+        (middle - half, middle + half)
+    }
+
     /// The limb bent so that its hand (its foot) is at `to`, or as near as it reaches, and turned
     /// `end` in the body's space.
     pub fn bend(&self, pose: &mut Pose, to: Vec3, end: Quat) {
@@ -157,12 +168,21 @@ impl Chain {
     }
 }
 
-/// Where along a weapon one pose has its hands, units from its model's origin; none: where its
+/// How one pose has its hands on a weapon. Places are units from its model's origin; none: where its
 /// grip has that hand. (A guard with the staff across the body holds it wider than a blow does.)
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Places {
     pub left: Option<f32>,
     pub right: Option<f32>,
+    /// Where the pose itself has the hand that leads, where that is not its place: the hand is slid
+    /// from there along the weapon when the pose is drawn, and the weapon stays.
+    pub taken: Option<f32>,
+    /// How far the left hand and the right one are turned over on the haft, degrees: nothing, or half
+    /// round about the fingers, the one way or the other ([`turn_over`]).
+    pub over: [f32; 2],
+    /// The weapon stays where the pose has it. A hand whose arm is too short for its place is as near
+    /// to it along the weapon as it reaches, and brings the weapon nowhere.
+    pub stays: bool,
 }
 
 impl Places {
@@ -178,10 +198,33 @@ impl Places {
         }) = place;
     }
 
+    /// How far that hand is turned over, degrees.
+    pub fn over_of(&self, left: bool) -> f32 {
+        self.over[usize::from(!left)]
+    }
+
     /// The weapon in the fist that leads it, there.
     pub fn grip(&self, grip: &Grip) -> Grip {
+        let palm = self.of(grip.left).unwrap_or(grip.palm);
+        // (The fist turned over, and the weapon in it as it was: the other end is at its thumb.)
+        let over = if self.over_of(grip.left) == 0.0 {
+            0.0
+        } else {
+            180.0
+        };
         Grip {
-            palm: self.of(grip.left).unwrap_or(grip.palm),
+            palm,
+            turn: grip.turn + over,
+            roll: grip.roll + over,
+            ..*grip
+        }
+    }
+
+    /// The same as the pose itself has it, before the hand is slid and turned over.
+    pub fn as_taken(&self, grip: &Grip) -> Grip {
+        let place = self.taken.or(self.of(grip.left));
+        Grip {
+            palm: place.unwrap_or(grip.palm),
             ..*grip
         }
     }
@@ -194,6 +237,29 @@ impl Places {
         let place = self.of(!grip.left).or_else(|| palm.and_then(|_| own()));
         Some(place? - palm.unwrap_or(grip.palm))
     }
+}
+
+/// A hand turned over on the haft in it: half round about its fingers, so that its thumb points to
+/// the haft's other end and its palm lies on the other side. The forearm takes half of that, as in
+/// the game's own solver; wrist and elbow stay. Turned back by as much it is what it was. `lies`: how
+/// the haft is turned in that fist, degrees ([`Grip::turn`]; none of a second hand).
+pub fn turn_over(pose: &mut Pose, rig: &Rig<'_>, left: bool, lies: f32, degrees: f32) {
+    if degrees == 0.0 {
+        return;
+    }
+    let [_, fore, hand] = Limb::arm(left).bones().1;
+    let fist = turn_of(&if left { grip_left() } else { grip_right() });
+    let fingers = fist * Quat::from_rotation_z(lies.to_radians()) * Vec3::Y;
+    let along = (rig.pivots[hand] - rig.pivots[fore]).normalize_or(Vec3::Y);
+    let half = (degrees * 0.5).copysign(degrees * along.dot(fingers));
+    let twist = Quat::from_axis_angle(along, half.to_radians());
+    // (By the sine and the cosine of half a round exactly: there and back is nothing.)
+    let (sin, cos) = (degrees * 0.5).to_radians().sin_cos();
+    let over = Quat::from_vec4((fingers.normalize_or(Vec3::Y) * sin).extend(cos));
+    // (Whole turned back: the hand gives first what the forearm took.)
+    let was = pose.rot[hand];
+    pose.rot[fore] = (pose.rot[fore] * twist).normalize();
+    pose.rot[hand] = (twist.inverse() * was * over).normalize();
 }
 
 /// Where on the weapon the second hand belongs, in the weapon's own space: `along` the haft from
@@ -319,6 +385,71 @@ mod tests {
 
     fn at(rig: &Rig<'_>, pose: &Pose, limb: Limb) -> Chain {
         Chain::of(rig, &skin_matrices(rig.pivots, rig.mask, pose), limb)
+    }
+
+    /// A hand turned over has its thumb at the other end, its wrist where it was, and the weapon that
+    /// is in it lies as it did once the grip is turned over with it; turned back it is what it was.
+    #[test]
+    fn a_hand_turns_over_and_the_weapon_lies_as_it_did() {
+        let pivots = rest_pivots(ArchetypeFrame::Striker);
+        let rig = Rig {
+            pivots: &pivots,
+            mask: ALL_BONES,
+            hull: Hull::default(),
+            hands: None,
+        };
+        let own = Grip {
+            turn: 13.0,
+            roll: -155.0,
+            palm: 4.0,
+            ..Grip::PLAIN
+        };
+        let mut pose = Pose::REST;
+        pose.rot[bone::UPPER_ARM_R] = Quat::from_rotation_z(-0.7);
+        pose.rot[bone::FOREARM_R] = Quat::from_rotation_x(0.6);
+        pose.rot[bone::HAND_R] = Quat::from_rotation_y(0.4);
+        let lay = |pose: &Pose, places: Places| {
+            let skin = skin_matrices(&pivots, ALL_BONES, pose);
+            turn_of(&places.grip(&own).attach(false, &rig, &skin))
+        };
+        for by in [180.0, -180.0] {
+            let over = Places {
+                over: [0.0, by],
+                ..Places::default()
+            };
+            let mut now = pose;
+            turn_over(&mut now, &rig, false, own.turn, by);
+            let (was, is) = (lay(&pose, Places::default()), lay(&now, over));
+            assert!(was.angle_between(is) < 2e-3, "{}", was.angle_between(is));
+            let [a, b] = [&pose, &now].map(|p| at(&rig, p, Limb::ArmR));
+            assert!(a.at[1].distance(b.at[1]) < 1e-3 && a.at[2].distance(b.at[2]) < 1e-3);
+            let thumb = |q: Quat| q * Vec3::X;
+            assert!(thumb(a.end()).dot(thumb(b.end())) < -0.8);
+            turn_over(&mut now, &rig, false, own.turn, -by);
+            for b in [bone::FOREARM_R, bone::HAND_R] {
+                assert!(now.rot[b].angle_between(pose.rot[b]) < 2e-3);
+            }
+        }
+    }
+
+    /// What is within a limb's reach along a line, and no more.
+    #[test]
+    fn a_span_ends_where_the_limb_does() {
+        let pivots = rest_pivots(ArchetypeFrame::Striker);
+        let rig = Rig {
+            pivots: &pivots,
+            mask: ALL_BONES,
+            hull: Hull::default(),
+            hands: None,
+        };
+        let arm = at(&rig, &Pose::REST, Limb::ArmL);
+        let place = arm.at[0] + Vec3::X * 5.0;
+        let (lo, hi) = arm.span(place, Vec3::Z);
+        for (d, short) in [(lo, false), (hi, false), (lo - 0.5, true), (hi + 0.5, true)] {
+            assert_eq!(arm.short(place + Vec3::Z * d) > 0.01, short, "{d}");
+        }
+        let (lo, hi) = arm.span(arm.at[0] + Vec3::X * 500.0 + Vec3::Z * 3.0, Vec3::Z);
+        assert!(lo == hi && (lo + 3.0).abs() < 1e-3);
     }
 
     /// A limb goes where it is told, its end turned as it is told, and a joint that is bent does

@@ -657,6 +657,24 @@ fn round(clip: &Clip, held: &Held<'_>) -> (Clip, Vec<Turned>) {
     (out, told.collect())
 }
 
+/// How far an arm is wrung in a pose, radians: its forearm about itself, beside how the elbow alone has
+/// it, and its hand about the forearm.
+pub fn wrung(rig: &Rig<'_>, pose: &Pose, left: bool) -> f32 {
+    let skin = skin_matrices(rig.pivots, rig.mask, pose);
+    let arm = Arm::of(rig, &skin, left, Vec3::NEG_Z);
+    let fore = arm.twists[1];
+    fore.abs() + wrapped(arm.twist(rig, left) - fore).abs()
+}
+
+/// What a hand is twisted about its forearm shared with that one, half and half, as the game's own
+/// solver has it: neither the wrist nor the elbow is wrung alone. Nothing moves by it.
+pub fn shared(rig: &Rig<'_>, pose: &mut Pose, left: bool) {
+    let skin = skin_matrices(rig.pivots, rig.mask, pose);
+    let mut arm = Arm::of(rig, &skin, left, Vec3::NEG_Z);
+    arm.twists = [arm.twists[0], arm.twist(rig, left).clamp(-2.6, 2.6) * 0.5];
+    arm.put(rig, left, pose);
+}
+
 /// How far each hand turns from one pose to the next beyond the swing of what it goes along with,
 /// degrees, the right one first: a hand on the weapon beyond the weapon's, a free one beyond its own
 /// forearm's. A weapon that is struck with turns its hands with it, and that is no hand that turns
