@@ -56,7 +56,10 @@ fn the_valley_agrees_with_the_reference_s_check_heights() {
     // Quarry's shape (G19, 2026-12-27, `[quarry_shape]`): six behind its back wall on the hill
     // raised there (+0.3 to +13.7 m), two at a step's foot where W5's toe is cut away (-2.3 m).
     // Twenty more since the door's way (G19, `[door_way]`): the Dungeon Road into the cutting,
-    // whose crest of 255.5 m is cut down to a floor of 252.5 m (-1.0 to -2.9 m).
+    // whose crest of 255.5 m is cut down to a floor of 252.5 m (-1.0 to -2.9 m). Fourteen
+    // more since the stream's flat bed was widened to a cell (TB-88, `[stream]
+    // bed_half_min_m`): three across the stream at the monastery (-0.27 to +0.16 m) and eleven
+    // through the Spring's hollow, on the wider channel's bed and banks (-0.06 to -0.57 m).
     let b = first();
     let text = std::fs::read_to_string(valley_dir().join("check-heights.csv")).unwrap();
     let s = &b.ground.sheet;
@@ -223,7 +226,10 @@ const FIXED_IN_LAKE_COUNTRY: [(&str, f64); 2] = [
 fn the_valley_s_fixed_points_are_met() {
     // W10 2.15: the 27 points the generator must agree with, the ground at each on the
     // land's triangles within a unit (the levels to the quarter unit); two of them by Lake
-    // Country's line as the first build has it (FIXED_IN_LAKE_COUNTRY).
+    // Country's line as the first build has it (FIXED_IN_LAKE_COUNTRY). Two are the land's
+    // since the stream's bed was widened to a cell (TB-88): the stream's bed under the
+    // footbridge (289.32 m, under its reach's level now; it was 289.89, over it) and the
+    // Captain's hollow 6 m off the stream's line, on its bank (329.66; it was 329.84).
     let b = first();
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
     let dir = &b.valley.as_ref().unwrap().dir;
@@ -332,10 +338,12 @@ fn the_valley_s_water_stands_on_its_level_s_contour() {
         keys.join(" ")
     );
     assert_eq!(over, 0);
-    // On cells of 4 m a stream 4 to 6 m wide, its flat bed 1.3 to 3.3 m, is a chain of
+    // On cells of 4 m a stream 4 to 6 m wide, its flat bed 1.3 to 3.3 m, was a chain of
     // pools: water stands where the ground's triangles dip under the level (611 nodes of
-    // the reference's, one every 4.5 m of the stream), so a reach may be in pieces; the tail
-    // race has none (the reference's levels hold two nodes of the race, both of its head).
+    // the reference's, one every 4.5 m of the stream). Since its flat bed is at least 1.5 m
+    // each side of the line (TB-88) a reach is one piece but for slivers at weir ends (the
+    // first three are whole); the tail race has none (the reference's levels hold two nodes
+    // of the race, both of its head).
     let reaches = |p: &str| {
         let mut k: Vec<&str> = keys
             .iter()
@@ -350,7 +358,14 @@ fn the_valley_s_water_stands_on_its_level_s_contour() {
         reaches("stream."),
         keys.iter().filter(|k| k.starts_with("head")).count()
     );
-    for k in ["pool", "pond", "fishpond", "stream.00.1"] {
+    for k in [
+        "pool",
+        "pond",
+        "fishpond",
+        "stream.00",
+        "stream.01",
+        "stream.02",
+    ] {
         assert!(keys.contains(&k), "no {k}");
     }
 }
@@ -509,7 +524,9 @@ fn the_valley_s_trees_are_the_reference_s_by_rule() {
     // trunk by the trees' true places, which the reference measures from its trees' places
     // rounded to the centimetre and their yaws to a tenth of a degree.
     // The table's counts are the land's since the quarry's hill and steep faces (G19,
-    // 2026-12-27): wood.04's edge and floor behind the back wall lost 19 trees and 18 bushes.
+    // 2026-12-27): wood.04's edge and floor behind the back wall lost 19 trees and 18 bushes;
+    // and since the stream's bed was widened to a cell (TB-88): one alder more, its row of
+    // trees 0.85 m farther out.
     let by_half_units = [
         "woods wood.06 oak_b: 461 against 460",
         "understorey bush: 1332 against 1331",
@@ -655,8 +672,10 @@ fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
     // 4,263 until the Old Quarry's hill and steep faces (G19, 2026-12-27): a boulder and three
     // rocks fewer about it and one rock of the slopes more on the hill's sides, which makes up
     // the slopes' rock that rounding took; a rock of the meadows fewer where the door's
-    // cutting opens to the road (the table's counts follow).
-    assert_eq!(drawn40, 4259);
+    // cutting opens to the road (the table's counts follow); 4,247 since the stream's bed was
+    // widened to a cell (TB-88): twelve reeds of the banks fewer, where the wider water
+    // reaches.
+    assert_eq!(drawn40, 4247);
     assert!(n150 + things150.len() + rows.len() < 65_536);
 }
 
