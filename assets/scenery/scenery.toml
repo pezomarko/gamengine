@@ -1991,7 +1991,9 @@ mins = [-98, -28, 0]
 maxs = [69, 169, 223]
 blocks = true
 boxes = [
-  { solid = "shadowed", mins = [-10, -6, 0], maxs = [12, 16, 48] },
+  { solid = "shadowed", mins = [-14, -14, 0], maxs = [13, 15, 16] },
+  { solid = "shadowed", mins = [-11, -6, 16], maxs = [10, 20, 32] },
+  { solid = "shadowed", mins = [-18, 2, 32], maxs = [5, 31, 48] },
   { solid = "shadow_only", mins = [-59, -1, 48], maxs = [22, 129, 179] },
 ]
 
@@ -2200,7 +2202,8 @@ mins = [-80, -132, 0]
 maxs = [57, 26, 243]
 blocks = true
 boxes = [
-  { solid = "shadowed", mins = [-12, -14, 0], maxs = [11, 9, 42] },
+  { solid = "shadowed", mins = [-14, -14, 0], maxs = [11, 12, 27] },
+  { solid = "shadowed", mins = [-14, -24, 27], maxs = [7, 3, 51] },
   { solid = "shadow_only", mins = [-46, -100, 42], maxs = [17, 1, 195] },
 ]
 
