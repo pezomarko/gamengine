@@ -457,6 +457,7 @@ fn check_all(
     holes(view, &mut r);
     gate_rows(&view.places, &mut r);
     gate_bars(&world, &mut r);
+    gate_piers(&world, &mut r);
     match reach_with(
         view,
         &world,
@@ -531,6 +532,101 @@ pub fn gate_bars(world: &LandWorld, r: &mut Report) {
             None => r.say(format!("gates: the bar of the gate {} is clear of the land", g.key)),
         }
     }
+}
+
+/// How far beyond each end of a gate's bar its piers are looked for (units): a body's width,
+/// the narrowest way round.
+const PIER_GAP: f32 = 32.0;
+
+/// Every gate's bar as high as its piers (TB-125, review RV16 finding 6; docs/WORLD.md 16:
+/// "the bar of each gate must cover the opening up to the piers' tops"): the bar is the only
+/// thing over the opening, and the piers beside it stand by the closing barriers' rule, so
+/// a bar under a pier's top is cleared by a jump or the Leap between them while the flood
+/// and the net call the gate shut. Its piers are the solids of the land whose footprint
+/// meets the strip `PIER_GAP` beyond either end of the bar, as wide as the bar. A bar that
+/// meets no solid at an end is said: the ground closes it there or the flood finds the way
+/// round (a land with no gate's row says nothing here).
+pub fn gate_piers(world: &LandWorld, r: &mut Report) {
+    for g in world.gates() {
+        let (lo, hi) = (g.bar.mins, g.bar.maxs);
+        let along = if hi.x - lo.x >= hi.y - lo.y { 0 } else { 1 };
+        let across = 1 - along;
+        let mut tops: Vec<(f32, [f32; 2])> = Vec::new();
+        for (end, out) in [(lo[along], -1.0f32), (hi[along], 1.0)] {
+            // The solids beside the bar at this end that reach out past it (not one that
+            // stands in the bar), each with how far its near side stands off the end (0 or
+            // less: the end lies in it), its top and its middle in metres.
+            let beside: Vec<(f32, f32, [f32; 2])> = world
+                .solids()
+                .iter()
+                .filter_map(|s| {
+                    let (x0, x1, y0, y1) = solid_bounds(s);
+                    let (s0, s1, c0, c1) = if along == 0 {
+                        (x0, x1, y0, y1)
+                    } else {
+                        (y0, y1, x0, x1)
+                    };
+                    let (near, far) = if out > 0.0 { (s0, s1) } else { (-s1, -s0) };
+                    let off = near - out * end;
+                    let past = far > out * end;
+                    (past && off < PIER_GAP && c1 > lo[across] && c0 < hi[across]).then(|| {
+                        let top = s.at[2] as f32 + s.top as f32 / 4.0;
+                        (off, top, [(x0 + x1) / 64.0, (y0 + y1) / 64.0])
+                    })
+                })
+                .collect();
+            // Its pier: the solids the end lies in, else the nearest beyond it.
+            let nearest = beside.iter().map(|b| b.0.max(0.0)).fold(f32::MAX, f32::min);
+            let pier = beside
+                .iter()
+                .filter(|b| b.0.max(0.0) <= nearest)
+                .map(|b| (b.1, b.2));
+            match pier.max_by(|a, b| a.0.total_cmp(&b.0)) {
+                Some(t) => tops.push(t),
+                None => {
+                    let mut p = (lo + hi) * 0.5;
+                    p[along] = end;
+                    r.say(format!(
+                        "gates: the bar of the gate {} meets no solid within {PIER_GAP} u of its \
+                         end at ({:.0}, {:.0} m)",
+                        g.key,
+                        p.x / 32.0,
+                        p.y / 32.0
+                    ));
+                }
+            }
+        }
+        let piers = tops
+            .iter()
+            .map(|(t, at)| format!("{t:.0} u at ({:.1}, {:.1} m)", at[0], at[1]))
+            .collect::<Vec<_>>()
+            .join(" and ");
+        match tops.iter().map(|t| t.0).max_by(f32::total_cmp) {
+            Some(top) if hi.z < top => r.fault(format!(
+                "gates: the bar of the gate {} tops at {:.0} u, under its pier's top at {top:.0} \
+                 u (its piers: {piers}): a jump or the Leap between the piers clears the bar",
+                g.key, hi.z
+            )),
+            Some(_) => r.say(format!(
+                "gates: the bar of the gate {} tops at {:.0} u, at or over its piers' tops \
+                 ({piers})",
+                g.key, hi.z
+            )),
+            None => {}
+        }
+    }
+}
+
+/// A solid's footprint bounds (units): west, east, south, north.
+fn solid_bounds(s: &Solid) -> (f32, f32, f32, f32) {
+    let (x, y) = (s.at[0] as f32, s.at[1] as f32);
+    s.corners.iter().fold(
+        (f32::MAX, f32::MIN, f32::MAX, f32::MIN),
+        |(x0, x1, y0, y1), c| {
+            let (cx, cy) = (x + c[0] as f32 / 4.0, y + c[1] as f32 / 4.0);
+            (x0.min(cx), x1.max(cx), y0.min(cy), y1.max(cy))
+        },
+    )
 }
 
 /// A gate whose `inside` is written and names no zone of the land keeps nobody in, and
@@ -1810,6 +1906,29 @@ impl Shut {
     }
 }
 
+/// A bar the shut valley's flood meets (units): its footprint (west, east, south, north) and
+/// the heights it stands between; none for the box of a gateway's two piers that stands in
+/// for a land with no gate's row (every height).
+#[derive(Clone, Copy, Debug)]
+pub struct Bar {
+    pub b: [f32; 4],
+    pub z: Option<[f32; 2]>,
+}
+
+impl Bar {
+    /// Whether it bars a body whose origin stands at (x, y, z): its footprint within the
+    /// body's half width, and its heights meeting the body's (gm-core's standing hull). A
+    /// gate's bar is a box; a body over its top or under its bottom passes (TB-125, review
+    /// RV16 finding 6: the flood barred every height in the bar's footprint).
+    pub fn bars(&self, x: f32, y: f32, z: f32) -> bool {
+        let b = self.b;
+        let plan = x + 16.0 > b[0] && x - 16.0 < b[1] && y + 16.0 > b[2] && y - 16.0 < b[3];
+        plan && self
+            .z
+            .is_none_or(|[z0, z1]| z + Hull::Player.maxs().z > z0 && z + Hull::Player.mins().z < z1)
+    }
+}
+
 /// The shut valley's flood, a body standing where the plane under it has a normal's z of
 /// `min_nz` or more (`valley_shut`), from the valley's spawns and from the places `more`.
 pub fn valley_shut_with(
@@ -1830,10 +1949,13 @@ pub fn valley_shut_with(
         ));
     };
     let zone = &view.manifest.zones[k];
-    let mut bars: Vec<[f32; 4]> = world
+    let mut bars: Vec<Bar> = world
         .gates()
         .iter()
-        .map(|g| [g.bar.mins.x, g.bar.maxs.x, g.bar.mins.y, g.bar.maxs.y])
+        .map(|g| Bar {
+            b: [g.bar.mins.x, g.bar.maxs.x, g.bar.mins.y, g.bar.maxs.y],
+            z: Some([g.bar.mins.z, g.bar.maxs.z]),
+        })
         .collect();
     if bars.is_empty() {
         let rows = v.boxes()?;
@@ -1851,7 +1973,10 @@ pub fn valley_shut_with(
                 ];
             }
             if b[0] < b[1] {
-                bars.push(b.map(|x| (x * 32.0) as f32));
+                bars.push(Bar {
+                    b: b.map(|x| (x * 32.0) as f32),
+                    z: None,
+                });
             }
         }
     }
@@ -1878,15 +2003,13 @@ pub fn valley_shut_with(
                 let Some(g) = world.ground_at(x, y) else {
                     return (f32::NEG_INFINITY, f32::NAN);
                 };
-                let barred = bars.iter().any(|b| {
-                    x + 16.0 > b[0] && x - 16.0 < b[1] && y + 16.0 > b[2] && y - 16.0 < b[3]
-                });
-                if barred {
-                    return (f32::NEG_INFINITY, f32::NAN);
-                }
                 let high = Vec3::new(x, y, g.height + 24.0 + 64.0);
                 let t = world.trace(Hull::Player, high, high - Vec3::Z * 128.0);
-                if t.start_solid || t.all_solid || t.fraction >= 1.0 {
+                if t.start_solid
+                    || t.all_solid
+                    || t.fraction >= 1.0
+                    || bars.iter().any(|b| b.bars(x, y, t.end.z))
+                {
                     (f32::NEG_INFINITY, f32::NAN)
                 } else if t.plane_normal.z < min_nz {
                     (f32::NEG_INFINITY, g.height)
@@ -3427,5 +3550,124 @@ mod shut_tests {
             "{:?}",
             r.faults
         );
+    }
+}
+
+#[cfg(test)]
+mod gate_tests {
+    use super::*;
+
+    /// Four flat tiles about the origin at height 0, the solids in the one south-east of it,
+    /// with `places` (a gate's row).
+    fn land(places: &str, solids: Vec<Solid>) -> LandWorld {
+        let places = gm_bsp::entity::parse_entities(places).unwrap();
+        let tiles = (-1..=0)
+            .flat_map(|x| (-1..=0).map(move |y| [x, y]))
+            .map(|at| {
+                let data = TileData {
+                    solids: if at == [0, -1] {
+                        solids.clone()
+                    } else {
+                        Vec::new()
+                    },
+                    ..Default::default()
+                };
+                (Tile::flat(at, 8192, 128, 0).unwrap(), data)
+            })
+            .collect();
+        LandWorld::from_parts(Parts {
+            tiles,
+            places,
+            ..Default::default()
+        })
+        .unwrap()
+    }
+
+    /// A gate's row: its bar 16 by 512 units across the road at x 300 from y -856 to -344, on
+    /// the ground, `top` units tall.
+    fn gate(top: f32) -> String {
+        format!(
+            r#"{{ "classname" "gm_gate" "key" "pass" "origin" "300 -600 {}" "size" "16 512 {top}" }}"#,
+            top / 2.0
+        )
+    }
+
+    /// Its two piers, 300 units tall, against the bar's ends.
+    fn piers() -> Vec<Solid> {
+        [-900.0, -300.0]
+            .map(|y| gm_land::make::block([300.0, y], [32.0, 44.0], 0.0, 0.0, 300.0).unwrap())
+            .to_vec()
+    }
+
+    /// TB-125 (review RV16, 6): a gate's bar under its piers' tops is a fault (the tests'
+    /// rows were 144 u tall, the valley's piers stand 6,172 and 8,133 u high); one that
+    /// reaches them is none, and a bar with no pier at its ends is said, not faulted.
+    #[test]
+    fn a_gate_s_bar_under_its_piers_tops_is_a_fault_of_the_land() {
+        let mut low = Report::default();
+        gate_piers(&land(&gate(144.0), piers()), &mut low);
+        assert!(
+            low.faults
+                .iter()
+                .any(|f| f.contains("gate pass tops at 144 u, under its pier's top at 300 u")),
+            "{:?}",
+            low.faults
+        );
+        let mut high = Report::default();
+        gate_piers(&land(&gate(320.0), piers()), &mut high);
+        assert!(high.faults.is_empty(), "{:?}", high.faults);
+        let mut alone = Report::default();
+        gate_piers(&land(&gate(144.0), Vec::new()), &mut alone);
+        assert!(alone.faults.is_empty(), "{:?}", alone.faults);
+        let said = alone.lines.iter().filter(|l| l.contains("meets no solid"));
+        assert_eq!(said.count(), 2, "{:?}", alone.lines);
+    }
+
+    /// TB-125 (review RV16, 6): the shut valley's flood bars a body with a gate's bar only
+    /// where the bar meets it: not over its top nor under its bottom nor beside it. The box of
+    /// a gateway's piers that stands in for a land with no gate's row bars every height.
+    #[test]
+    fn a_gate_s_bar_bars_the_flood_only_where_it_meets_the_body() {
+        let bar = Bar {
+            b: [292.0, 308.0, -856.0, -344.0],
+            z: Some([0.0, 144.0]),
+        };
+        // A body on the ground in it (its origin 24 over its feet), and on top of it.
+        assert!(bar.bars(300.0, -600.0, 24.0));
+        assert!(!bar.bars(300.0, -600.0, 144.0 + 24.0 + 1.0));
+        // Beside it, and under a bar that hangs 200 units over the ground.
+        assert!(!bar.bars(340.0, -600.0, 24.0));
+        let hung = Bar {
+            z: Some([200.0, 400.0]),
+            ..bar
+        };
+        assert!(!hung.bars(300.0, -600.0, 24.0));
+        let piers = Bar { z: None, ..bar };
+        assert!(piers.bars(300.0, -600.0, 10_000.0));
+    }
+
+    /// The switch-over's first two rows (docs/world/switch-over/NOTES.md, "The test land's
+    /// rows"), whose bars top out at 6,100 and 8,000 u, on a built first build: both are under
+    /// today's piers (about 6,172 and 8,133 u), as the notes say.
+    #[test]
+    #[ignore = "needs a built first build: GM_TEST_LAND=DIR, its absolute path"]
+    fn the_switch_over_s_first_rows_are_under_today_s_piers() {
+        let dir = std::env::var("GM_TEST_LAND").expect("GM_TEST_LAND");
+        let mut view = View::open(Path::new(&dir)).unwrap();
+        view.places.extend(
+            gm_bsp::entity::parse_entities(concat!(
+                r#"{ "classname" "gm_gate" "key" "narrows" "inside" "monastery_valley" "#,
+                r#""origin" "83473 48867 5900" "size" "258 42 400" }"#,
+                r#"{ "classname" "gm_gate" "key" "pass" "inside" "monastery_valley" "#,
+                r#""needs" "spring" "origin" "50464 96003 7800" "size" "32 260 400" }"#,
+            ))
+            .unwrap(),
+        );
+        let mut r = Report::default();
+        gate_piers(&world(&view).unwrap(), &mut r);
+        for l in &r.lines {
+            println!("{l}");
+        }
+        assert_eq!(r.faults.len(), 2, "{:?}", r.lines);
     }
 }

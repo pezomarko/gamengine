@@ -5283,6 +5283,20 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     land of `main` would be red until the switch-over; the day its rows are written that
     line becomes a fault: a line of the card World 7); a higher floor than half (a terrace
     cut off on purpose would redden a rule that is about a pocket).
+    2026-12-30 (board card TB-125; RV16, finding 6): a gate's bar is held to its piers. The
+    bar is all that stands over the opening. A bar under its piers' tops is cleared by a jump
+    or the Leap between them while the flood and the net call the gate shut. `land check`
+    finds each bar's piers: at each end, the solids beside it that reach out past the end
+    within a body's width, the one the end lies in or else the nearest. It faults a bar whose
+    top is under a pier's top. A bar that meets no solid at an end is said, not faulted: the
+    flood finds any way round it. On the switch-over's first rows (bars to 6,100 and 8,000 u)
+    it faults both: today's piers stand at 6,184 and 6,172 u at the Narrows and 8,144 u at
+    the West Pass. The flood now bars a cell with a gate's bar only where the bar's box meets
+    the body standing there, not over its top or under its bottom. The piers' boxes that
+    stand in for a land with no row still bar every height. No land of `main` has a row, so
+    nothing changes on them (6,000,648 cells on first). Rejected: the rule's own top for the
+    bar's footprint (the piers stand by it); a fault for a bar with no pier (review RV13's
+    test land has none, and the flood judges the way round).
   - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
     package). The K18 harness walked out of every zone at four places on the world's edge.
     The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh
