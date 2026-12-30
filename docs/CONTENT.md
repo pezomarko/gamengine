@@ -2278,7 +2278,10 @@ and 848,998 as first built, before the mips and the crowns set anew below); no m
 yet, so they move no first session's share (`budget check`, by wear). The pack is **72 models
 of `[art] max_scenery_models` 128**: 64 until 2026-12-25, when the architect raised it for
 these and the valley's inventory, about 113 (a model costs a client bytes only where a map or
-a land places it; rejected: 96, which the valley alone would reach).
+a land places it; rejected: 96, which the valley alone would reach). **2026-12-30 (Josip): the
+cap goes to 160** for the valley's forest and the monastery's Glagolitic stones, with the first
+card that adds a model (the pack has 122; `docs/WORLD.md` 16, "The forest's count", lists the
+35 rows this work may add at most).
 
 **What the pipeline gained** (`blender-scenery.py`, `scenery.py`):
 
