@@ -2638,6 +2638,70 @@ trees (too large for the format); a willow from the leaning twisted tree (a scra
 became the edge tree); the slim dead tree laid down for the fallen trunk (a snake); crowns for
 the dead trunks and the bush (13 rows was the card's line).
 
+### 14.6i The valley's giants: a giant oak and the court's lime (2026-12-30, board card TB-206)
+
+The ten trees of 42 to 50 m that a player steers by (the land's table of giants: one in the
+monastery's court, one on the Green, the others on hilltops and in the hearts of the woods),
+from two models and their far crowns. 4 rows; the pack is **139 models of 160** (the
+Glagolitic stones take at most 19 more).
+
+| Model (kit file) | Class | Model: triangles, bytes | Far crown: triangles, bytes BC1 / ETC2 | Height, crown across at scale 1 | Trunk box at scale 1 (units, placed) | Stored at |
+|---|---|---|---|---|---|---|
+| `oak_giant` (TwistedTree_1, mirrored, grown) | hero | 2,983, 161,780 | 168 (10 lumps), 5,606 / 5,508 | 45.6 m, 29 m | 138 × 138, to 252 | a sixth |
+| `lime_giant` (TwistedTree_3, grown on a short bole) | hero | 2,986, 165,928 | 168 (10 lumps), 5,544 / 5,379 | 41.3 m, 29 m | 156 × 156, to 252 | a sixth |
+
+**The two habits.** The oak is the kit's broad, gnarled, leaning tree (`oak_old`'s), mirrored
+and grown taller than broad (2.75 times in height, 2.22 across; `oak_old` is 1.68 and 1.9), so
+that the two oaks do not read as one tree at two sizes. The lime (a broad, dense, rounded
+crown on a short thick trunk) is the kit's upright tree with the roundest crown: `grow`'s new
+key `low` keeps its bole at 1.6 times (4 m) while the crown above it grows 2.79 times. Tried
+and rejected for the lime: TwistedTree_5 (a narrow crown on a trunk leaning 24°); the
+CommonTrees (7 to 9.4 m and 1,700 to 4,300 triangles: sparse at six times).
+
+**Stored at a sixth**: 45.6 m is 243 units (a fifth would be 292, over 256). A land stands
+them at six times the rule's scale: the oak's 0.92 to 1.1 is 42 to 50 m; the Court Lime's
+42 m is the lime at 1.02.
+
+**The bole**, which a body stands against, has three new bake options, each only where a
+model names it (every other model bakes to the same bytes):
+
+- `bole = {top, keep, texels}`: corners lower than `top` (the model's metres) are collapsed
+  last (`keep`), so the oak keeps 189 triangles below 4 m (a first giant baked without it
+  kept 33) and the lime 240; the
+  faces below `top` are unwrapped apart and given `texels` (3) times the limbs' texels a metre.
+- `island_margin` 0.004 (2 texels at 512, 1 at the second level) for 0.012: the bark's
+  islands fill 34 % of the atlas's bark half, where they filled 14 %.
+- `ao_distance` 0.5 stored metres (3 m), for 1 (6 m of a tree stored at a sixth).
+
+A texel of bark at a body's height is 6.1 cm on the oak and 5.5 cm on the lime (21 cm
+without the options); the limbs' are 18 and 17 cm. At arm's length the trunk reads as a
+rounded, rooted, grained trunk, dark at its foot, not as bark in relief. The cure is a second
+bark texture for the bole, tiling at 1 to 2 cm a texel: 256 × 256 in BC1 with its second
+level is 40,960 bytes, once for both giants, but a scenery model has one material today (a
+client card). A 1024 atlas instead is 655,360 bytes of texture a giant, 3.3 times the file
+cap of 196,608: rejected. (The trees of 14.6d and 14.6h keep the margin of 0.012; 0.004
+would sharpen their bark about 1.6 times at no bytes.)
+
+**The box**: one shadowed box round the trunk to 7.9 m. The roots' tips reach at most
+0.51 m (oak) and 0.45 m (lime) past it, all at the ground: a body against the box stands with
+its feet at most half a metre into a root's flank, where the root is under 0.6 m high.
+
+**The far crowns** have 10 lumps (168 triangles: ten hulls of 16 and a trunk of 8), fitted at
+seven heights (319 m and 289 m): area 1.001 and 1.007 of the tree's, light 1.007 and 1.008.
+With 6 lumps (104 triangles, the old trees') the oak's crown is a cone on two blobs that has
+lost the gap on its left, and the lime's is three blobs in an S. At 1 km (the tree 31 pixels
+tall) the ten lumps keep the spread, the gaps and the lean. The crown's trunk takes the new
+key `line`: its top is on the bark's own line, up to the first lump above it (a crown of ten
+lumps has its lowest corner on a lump at its side, and a trunk drawn to it slanted).
+
+**For the developer.** A giant's near band is its model to seven of its heights, uncapped
+(319 m and 289 m at scale 1, times the instance's scale), then its crown to 2.4 km; the crowns
+are drawn as every other far crown is. The hero rows have no phone build (`oak_old` has none
+either): what a phone draws in a giant's place is the client's rule.
+
+**Bytes**: the 4 rows are 338,858 on a desktop and 10,887 on a phone (the crowns). The pack:
+139 models (29 hero), 132,245 triangles; desktop 7,947,460 bytes, phone 119 models 6,842,286.
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out

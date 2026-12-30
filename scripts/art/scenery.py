@@ -482,6 +482,7 @@ def recipes():
     model('bo_tree', bo_tree(), **blocked)
     valley_growth(model)
     valley_trees(model)
+    valley_giants(model)
     valley_things(model)
     valley_houses(model)
     # A far crown is made from its tree's .glb: its sources are the tree's, and it needs to
@@ -616,9 +617,9 @@ TW = ('Leaves_TwistedTree', 'Bark_TwistedTree')
 NT = ('Leaves_NormalTree', 'Bark_NormalTree')
 
 
-def broad_crown(model, key, size, gain, lumps=4):
+def broad_crown(model, key, size, gain, lumps=4, **kw):
     model(key + '_crown', [], crown=dict(tree=key, lumps=lumps, rings=2, n=4, cone=0.86, percentile=95, trunk=4,
-                                         size=size, gain=gain),
+                                         size=size, gain=gain, **kw),
           texture=64, origin=(0.0, 0.0, 0.0), ao=0.0, two_sided=False, island_margin=0.08)
 
 
@@ -678,6 +679,40 @@ def valley_trees(model):
     # The understorey's light bush: the bush's cards, two in five of them, each a third larger.
     model('bush_light', kit('sn:Bush_Common', hsv=(0.83, 0.75, 0.62), grow=dict(height=1.0, spread=1.0, cards=1.35)),
           cutout=True, shared={'Leaves_TwistedTree': (0.0, 0.0, 1.0, 1.0)}, cards=0.4, triangles=400)
+
+
+# The valley's giants (docs/CONTENT.md 14.6i, 2026-12-30): ten trees of 42 to 50 m that a
+# player steers by (the land's design places them), two models: a giant oak and the court's
+# lime. Grown as the old trees are, stored at a sixth (a fifth would put a tree of 46 m at 294
+# units; a sixth holds 48 m), so a land stands them at six times the rule's scale. Their far
+# crowns have more lumps than a common tree's: a giant is looked at for two kilometres. A body
+# stands against a giant's bole: it keeps the kit's shape and three times the limbs' texels
+# (`bole`), the bark's islands are packed closer (`island_margin`) and the occlusion looks 3 m
+# (`ao_distance`), not 6.
+GIANT_STORED = 1.0 / 6.0
+MARGIN = 0.004
+
+
+def valley_giants(model):
+    """The valley's two giant trees and their far crowns (CONTENT.md 14.6i)."""
+    def giant(key, file, leaf_hsv, grow, cards, share, crown, bole, mirror=False):
+        m = dict(scale=(-1.0, 1.0, 1.0)) if mirror else {}
+        model(key, [kit(file, keep=[TW[1]], grow=grow, **m), kit(file, keep=[TW[0]], hsv=leaf_hsv, grow=dict(grow, cards=cards), **m)],
+              cutout=True, shared={TW[0]: LEAF_RECT}, rest=BARK_RECT, foot=(0.0, 0.0), fill='near', scale=GIANT_STORED,
+              weld=True, cards=share, triangles=3000, texture=512, hero=True, bole=bole, island_margin=MARGIN, ao_distance=0.5)
+        size, gain, lumps = crown
+        broad_crown(model, key, size, gain, lumps=lumps, line=True)
+    # The giant oak: the kit's broad gnarled tree (oak_old's), mirrored and grown taller than
+    # it is broad (oak_old is 28 m by 24), to 46 m and 29 m across on a trunk 3.9 m across.
+    giant('oak_giant', 'sn:TwistedTree_1', (0.78, 0.84, 0.25),
+          dict(height=2.75, spread=2.22, trunk=1.55, bole=2.5, ease=2.5), 2.2, 0.8, (0.993, 0.784, 10),
+          dict(top=7.0, keep=True, texels=3.0), mirror=True)
+    # The court's lime: a broad, dense, rounded crown on a short thick trunk, a fresher green:
+    # the kit's upright tree with the rounded crown, its bole kept short (`low`: 4 m) while
+    # its crown grows to 41 m and 29 m across, its trunk 3.9 m across.
+    giant('lime_giant', 'sn:TwistedTree_3', (0.74, 0.8, 0.34),
+          dict(height=2.79, low=1.6, spread=2.55, trunk=2.0, bole=2.5, ease=2.0), 2.4, 0.8, (0.979, 0.751, 10),
+          dict(top=4.5, keep=True, texels=3.0))
 
 
 # The valley's things (docs/CONTENT.md 14.6e): what its landmarks need to be read as what they

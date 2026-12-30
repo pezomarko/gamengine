@@ -270,8 +270,19 @@ def grow(o, spec):
     so that the trunk and its roots stay in proportion. A leaf part says `cards`: each card
     (the faces its corners join) is moved whole, its middle to where the grown crown puts it,
     its size times `cards`: a leaf drawn at the crown's scale reads as a shingle (the oak at
-    twice its size has leaf cards twice as large, which reads coarse, not old)."""
+    twice its size has leaf cards twice as large, which reads coarse, not old). `low`
+    (2026-12-30, TB-206): the bole's own height factor, the crown above it then `height` times
+    the kit's from the bole's top up, so that a crown grows tall on a trunk that stays short (a
+    lime's habit)."""
     kh, ks = spec['height'], spec['spread']
+    if spec.get('low') is None:
+        def zmap(z):
+            return z * kh
+    else:
+        kl, base = spec['low'], spec['bole']
+
+        def zmap(z):
+            return z * kl if z < base else base * kl + (z - base) * kh
     bm = bmesh.new()
     bm.from_mesh(o.data)
     bm.verts.ensure_lookup_table()
@@ -292,7 +303,7 @@ def grow(o, spec):
                         seen.add(w.index)
                         stack.append(w)
             mid = sum((u.co for u in card), Vector()) / len(card)
-            to = Vector((mid.x * ks, mid.y * ks, mid.z * kh))
+            to = Vector((mid.x * ks, mid.y * ks, zmap(mid.z)))
             for u in card:
                 u.co = to + (u.co - mid) * kc
     else:
@@ -315,7 +326,7 @@ def grow(o, spec):
             t = t * t * (3.0 - 2.0 * t)
             s = (kt / ks) * (1.0 - t) + t
             mx, my = float(np.interp(z, zs, mids[:, 0])) * ks, float(np.interp(z, zs, mids[:, 1])) * ks
-            v.co = Vector((mx + (x * ks - mx) * s, my + (y * ks - my) * s, z * kh))
+            v.co = Vector((mx + (x * ks - mx) * s, my + (y * ks - my) * s, zmap(z)))
     bm.to_mesh(o.data)
     bm.free()
     o.data.update()
@@ -444,11 +455,15 @@ def thin_cards(o, shared, share):
     return len(cards), kept
 
 
-def decimate(o, budget, shared, weld=False):
+def decimate(o, budget, shared, weld=False, keep=None):
     """Collapse to the budget. Faces of a shared material (leaf cards) are left whole: they
     are set aside as an object of their own while the rest is collapsed. `weld`: the rest's
     corners that share a place are first made one point (a kit tree's bark comes split at
-    every hard edge, so that a collapse could only shrink each face alone, into shards)."""
+    every hard edge, so that a collapse could only shrink each face alone, into shards).
+    `keep` (2026-12-30, TB-206): corners lower than this height (the model's metres as
+    stored) are collapsed last, so that a giant's bole and roots, which a body stands
+    against, keep the kit's own shape and the limbs give up the triangles (Blender's
+    collapse with an inverted group: the group's edges cost their length more)."""
     me = o.data
     if triangles(me) <= budget:
         return o
@@ -470,6 +485,9 @@ def decimate(o, budget, shared, weld=False):
         bm.free()
         o.data.update()
     only(o)
+    if keep is not None:
+        group = o.vertex_groups.new(name='keep')
+        group.add([v.index for v in o.data.vertices if v.co.z < keep], 1.0, 'REPLACE')
     for _ in range(6):
         n = triangles(o.data)
         if n + fixed <= budget:
@@ -477,9 +495,15 @@ def decimate(o, budget, shared, weld=False):
         mod = o.modifiers.new('dec', 'DECIMATE')
         mod.ratio = max(0.02, (budget - fixed) / n * 0.985)
         mod.use_collapse_triangulate = True
+        if keep is not None:
+            mod.vertex_group = 'keep'
+            mod.invert_vertex_group = True
+            mod.vertex_group_factor = 1.0
         bpy.ops.object.modifier_apply(modifier='dec')
     else:
         raise RuntimeError('cannot reach %d triangles' % budget)
+    if keep is not None:
+        o.vertex_groups.remove(o.vertex_groups['keep'])
     if aside:
         bpy.ops.object.select_all(action='DESELECT')
         o.select_set(True)
@@ -497,13 +521,53 @@ def unwrap(o, model, shared):
     names = [base_name(m) for m in me.materials]
     layer = me.uv_layers.new(name='atlas')
     me.uv_layers.active = layer
-    any_free = select_faces(o, lambda p: names[p.material_index] not in shared)
-    if any_free:
+
+    def free(p):
+        return names[p.material_index] not in shared
+
+    def project():
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.uv.smart_project(angle_limit=math.radians(model.get('angle', 66.0)),
                                  island_margin=model.get('island_margin', 0.012),
                                  area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
         bpy.ops.object.mode_set(mode='OBJECT')
+    bole = model.get('bole') or {}
+    if bole.get('texels', 1.0) != 1.0:
+        # `bole` (2026-12-30, TB-206): the faces lower than `top` (the model's metres before
+        # its storing scale) are projected apart from the rest, given `texels` times the
+        # rest's texels a metre, and both packed again together: a giant's bole is what a
+        # body stands against, its limbs are seen from twenty metres and more.
+        top = bole['top'] * model.get('scale', 1.0)
+        sets = [lambda p: free(p) and p.center.z < top, lambda p: free(p) and p.center.z >= top]
+        for wanted in sets:
+            if select_faces(o, wanted):
+                project()
+        uv = me.uv_layers['atlas'].data
+
+        def sizes(wanted):
+            a3, a2 = 0.0, 0.0
+            for p in me.polygons:
+                if wanted(p):
+                    c = [uv[li].uv for li in p.loop_indices]
+                    a3 += p.area
+                    a2 += 0.5 * abs(sum(c[i].x * c[i - 1].y - c[i - 1].x * c[i].y for i in range(len(c))))
+            return a3, a2
+        (l3, l2), (h3, h2) = sizes(sets[0]), sizes(sets[1])
+        if l2 > 0.0 and h2 > 0.0:
+            k = bole['texels'] * math.sqrt((l3 / l2) / (h3 / h2))
+            for p in me.polygons:
+                if sets[0](p):
+                    for li in p.loop_indices:
+                        uv[li].uv = uv[li].uv * k
+            select_faces(o, free)
+            bpy.ops.object.mode_set(mode='EDIT')
+            ts = bpy.context.scene.tool_settings
+            sync, ts.use_uv_select_sync = ts.use_uv_select_sync, True
+            bpy.ops.uv.pack_islands(rotate=True, margin=model.get('island_margin', 0.012))
+            ts.use_uv_select_sync = sync
+            bpy.ops.object.mode_set(mode='OBJECT')
+    elif select_faces(o, free):
+        project()
     rest = model.get('rest', (0.0, 0.0, 1.0, 1.0))
     uv = me.uv_layers['atlas'].data
     for p in me.polygons:
@@ -627,7 +691,12 @@ def atlas(scene, o, model, shared):
         gm.from_pydata([(-50, -50, -0.002), (50, -50, -0.002), (50, 50, -0.002), (-50, 50, -0.002)], [], [(0, 1, 2, 3)])
         ground = bpy.data.objects.new('ground', gm)
         scene.collection.objects.link(ground)
+    # `ao_distance` (2026-12-30, TB-206): how far the occlusion looks, in the model's metres
+    # as stored (1 by default: 2 m of a tree stored at a half, 6 m of a giant stored at a
+    # sixth, which leaves a giant's bole black to a body's height).
+    scene.world.light_settings.distance = model.get('ao_distance', 1.0)
     ao = bake(scene, o, 'ao', side, 'Non-Color', AO_SAMPLES, margin)[:, :, 0]
+    scene.world.light_settings.distance = 1.0
     if ground is not None:
         bpy.data.objects.remove(ground)
     emit(o, 'colour')
@@ -769,7 +838,9 @@ def make(model, kits, out_dir):
     if model.get('cards') is not None:
         had, kept = thin_cards(o, shared, model['cards'])
         log('CARDS %s kept %d of %d (%.3f)' % (key, kept, had, model['cards']))
-    o = decimate(o, model['triangles'], shared, bool(model.get('weld')))
+    bole = model.get('bole') or {}
+    keep = bole['top'] * model.get('scale', 1.0) if bole.get('keep') else None
+    o = decimate(o, model['triangles'], shared, bool(model.get('weld')), keep)
     stand(o, model)
     unwrap(o, model, shared)
     image = atlas(scene, o, model, shared)
@@ -897,13 +968,26 @@ def clusters(points, k, rounds=12):
     return lab
 
 
-def crown_trunk(pos, tris, leaf, bottom, sides, turn):
+def crown_trunk(pos, tris, leaf, bottom, sides, turn, line=False, hull=None):
     """The trunk under a far crown: an open prism of `sides` faces from the ground into the
     crown, as thick as the tree's own trunk where a body passes it (the bark's corners
     between a tenth and a third of the way up to the crown's lowest corner), on the trunk's
-    own line."""
+    own line. `line` (2026-12-30, TB-206): its top on the bark's own middle between two
+    thirds of the way up and the crown's lowest corner, not on that corner, and as high as
+    the first of the crown's lumps straight above it (`hull`, the lumps' corners and faces):
+    a giant's crown of ten lumps has its lowest corner on a lump that hangs at its side, and
+    a trunk drawn to it slants where the tree's stands, or stops short of the crown."""
     bark = np.unique(tris[~leaf].reshape(-1))
     p = pos[bark]
+    if line:
+        upper = p[(p[:, 2] >= 0.66 * bottom[2]) & (p[:, 2] <= bottom[2])]
+        if len(upper) >= 3:
+            bottom = (float(upper[:, 0].mean()), float(upper[:, 1].mean()), bottom[2])
+        if hull is not None:
+            bvh = BVHTree.FromPolygons([tuple(c) for c in hull[0]], [tuple(f) for f in hull[1]], all_triangles=True)
+            hit = bvh.ray_cast(Vector((bottom[0], bottom[1], bottom[2] - 0.01)), Vector((0.0, 0.0, 1.0)))
+            if hit[0] is not None:
+                bottom = (bottom[0], bottom[1], float(hit[0].z))
     z0, z1 = 0.1 * bottom[2], 0.33 * bottom[2]
     slab = p[(p[:, 2] >= z0) & (p[:, 2] <= z1)]
     if len(slab) < 3:
@@ -1018,7 +1102,7 @@ def make_crown(model, out_dir):
         faces += [tuple(len(verts) + i for i in t) for t in f]
         verts += v
     tverts, tfaces, radius = crown_trunk(pos, tris, leaf, min(verts, key=lambda c: c[2]), spec.get('trunk', 4),
-                                         spec.get('turn', 0.0))
+                                         spec.get('turn', 0.0), bool(spec.get('line')), (verts, faces))
     base = len(verts)
     me = bpy.data.meshes.new(key)
     me.from_pydata(verts + tverts, [], faces + [tuple(base + i for i in f) for f in tfaces])

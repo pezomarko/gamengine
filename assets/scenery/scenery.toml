@@ -2182,3 +2182,70 @@ mins = [-34, -33, 0]
 maxs = [34, 33, 58]
 blocks = false
 boxes = []
+
+# The valley's giants (CONTENT.md 14.6i, 2026-12-30): ten trees of 42 to 50 m by a table
+# (docs/WORLD.md 16), two models stored at a sixth (placed at six times the rule's scale).
+
+[oak_giant]
+source = ["sn:TwistedTree_1"]
+licence = "CC0-1.0"
+place = "the valley's giants but the court's (the Green's Oak, the hilltops, the hearts of the woods: the land's table of giants): a giant oak, broad, gnarled and leaning (the kit tree of oak_old, mirrored and taller than broad), 45.6 m tall and 29 m across at scale 1, its trunk 3.9 m across at a body's height, its roots 4.6 m across at the ground; looks right from 0.92 to 1.1 (42 to 50 m); stored at a sixth (a model reaches at most 256 units), so placed at six times the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; its far crown is oak_giant_crown, fitted at seven of its heights (319 m)"
+hero = true
+triangles = 2983
+texture = 512
+bytes = 161780
+etc_bytes = 0
+cutout = true
+mins = [-80, -132, 0]
+maxs = [57, 26, 243]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-12, -14, 0], maxs = [11, 9, 42] },
+  { solid = "shadow_only", mins = [-46, -100, 42], maxs = [17, 1, 195] },
+]
+
+[oak_giant_crown]
+source = ["sn:TwistedTree_1"]
+licence = "CC0-1.0"
+place = "the far crown of oak_giant: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (seven of its heights, uncapped: LOOK.md 16.8, a giant's own near band); stored at a sixth like its tree; opaque, one-sided, no collider (its tree's row has them)"
+triangles = 168
+texture = 64
+bytes = 5606
+etc_bytes = 5508
+cutout = false
+mins = [-75, -120, 0]
+maxs = [47, 19, 238]
+blocks = false
+boxes = []
+
+[lime_giant]
+source = ["sn:TwistedTree_3"]
+licence = "CC0-1.0"
+place = "the monastery's court (the Court Lime of the land's table of giants): a giant lime, a broad, dense, rounded crown on a short thick trunk (its bole 4 m), 41.3 m tall and 29 m across at scale 1, its trunk 3.9 m across at a body's height, its roots 5.2 m across at the ground; looks right from 0.95 to 1.15 (the Court Lime's 42 m is 1.02); stored at a sixth, so placed at six times the rule's scale; the origin is the trunk's foot; its far crown is lime_giant_crown, fitted at seven of its heights (289 m)"
+hero = true
+triangles = 2986
+texture = 512
+bytes = 165928
+etc_bytes = 0
+cutout = true
+mins = [-89, -61, 0]
+maxs = [68, 93, 221]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-15, -15, 0], maxs = [11, 11, 42] },
+  { solid = "shadow_only", mins = [-57, -32, 42], maxs = [24, 44, 190] },
+]
+
+[lime_giant_crown]
+source = ["sn:TwistedTree_3"]
+licence = "CC0-1.0"
+place = "the far crown of lime_giant: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (seven of its heights, uncapped); stored at a sixth like its tree; opaque, one-sided, no collider (its tree's row has them)"
+triangles = 168
+texture = 64
+bytes = 5544
+etc_bytes = 5379
+cutout = false
+mins = [-81, -52, 0]
+maxs = [53, 75, 214]
+blocks = false
+boxes = []
