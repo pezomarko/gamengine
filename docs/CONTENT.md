@@ -2586,7 +2586,7 @@ rows; the pack is **135 models of `[art] max_scenery_models` 160** (128 until th
 
 | Model (kit file) | Class | Model: triangles, bytes | Far crown: triangles, bytes BC1 / ETC2 | Height, crown across at scale 1 | Trunk box at scale 1 (units, placed) | Stored at |
 |---|---|---|---|---|---|---|
-| `oak_old` (TwistedTree_1, grown) | hero | 2,990, 165,417 | 104, 4,383 / 4,387 | 27.9 m, 24.6 m | 88 × 88, to 192 | a quarter |
+| `oak_old` (TwistedTree_1, grown) | hero | 2,990, 167,554 (14.6j) | 104, 4,350 / 4,413 | 27.9 m, 24.6 m | three stacked as it leans, to 192 (14.6j) | a quarter |
 | `ash_old` (TwistedTree_2, grown) | hero | 2,990, 162,441 | 104, 4,218 / 3,982 | 30.0 m, 15.6 m | 72 × 80, to 192 | a quarter |
 | `birch` (CommonTree_1, 0.45 of its cards) | 1,500 | 1,489, 62,874 | 72, 3,673 / 3,671 | 12.3 m, 7.2 m | 36 × 36, to 160 | half |
 | `edge_tree` (TwistedTree_4, 0.55) | hero | 2,976, 160,498 | 72, 3,677 / 3,476 | 13.2 m, 7.9 m | 40 × 42, to 104 | half |
@@ -2647,8 +2647,8 @@ Glagolitic stones take at most 19 more).
 
 | Model (kit file) | Class | Model: triangles, bytes | Far crown: triangles, bytes BC1 / ETC2 | Height, crown across at scale 1 | Trunk box at scale 1 (units, placed) | Stored at |
 |---|---|---|---|---|---|---|
-| `oak_giant` (TwistedTree_1, mirrored, grown) | hero | 2,983, 161,780 | 168 (10 lumps), 5,606 / 5,508 | 45.6 m, 29 m | 138 × 138, to 252 | a sixth |
-| `lime_giant` (TwistedTree_3, grown on a short bole) | hero | 2,986, 165,928 | 168 (10 lumps), 5,544 / 5,379 | 41.3 m, 29 m | 156 × 156, to 252 | a sixth |
+| `oak_giant` (TwistedTree_1, mirrored, grown) | hero | 2,983, 164,824 (14.6j) | 168 (10 lumps), 5,635 / 5,587 | 45.6 m, 29 m | two, to 306 (14.6j) | a sixth |
+| `lime_giant` (TwistedTree_3, grown on a short bole) | hero | 2,986, 169,346 (14.6j) | 168 (10 lumps), 5,567 / 5,566 | 41.3 m, 29 m | 156 × 156, to 252 | a sixth |
 
 **The two habits.** The oak is the kit's broad, gnarled, leaning tree (`oak_old`'s), mirrored
 and grown taller than broad (2.75 times in height, 2.22 across; `oak_old` is 1.68 and 1.9), so
@@ -2682,7 +2682,7 @@ client card). A 1024 atlas instead is 655,360 bytes of texture a giant, 3.3 time
 cap of 196,608: rejected. (The trees of 14.6d and 14.6h keep the margin of 0.012; 0.004
 would sharpen their bark about 1.6 times at no bytes.)
 
-**The box**: one shadowed box round the trunk to 7.9 m. The roots' tips reach at most
+**The box** (oak's: two since 14.6j): one shadowed box round the trunk to 7.9 m. The roots' tips reach at most
 0.51 m (oak) and 0.45 m (lime) past it, all at the ground: a body against the box stands with
 its feet at most half a metre into a root's flank, where the root is under 0.6 m high.
 
@@ -2701,6 +2701,67 @@ either): what a phone draws in a giant's place is the client's rule.
 
 **Bytes**: the 4 rows are 338,858 on a desktop and 10,887 on a phone (the crowns). The pack:
 139 models (29 hero), 132,245 triangles; desktop 7,947,460 bytes, phone 119 models 6,842,286.
+
+### 14.6j The trees after the tester's check: trunk boxes, the giants' bark, the bark's margin (2026-12-30, board card TB-234)
+
+The World 3 tester's check of 14.6h and 14.6i on main a478d352 found two trunks out of their
+boxes and the giants' boles a smooth dark skirt at arm's length. Measured from each baked
+`.glb`: its bark (the atlas's left half) sampled every 3 cm, in slices of 0.25 m, the trunk the
+bark connected to the slice below.
+
+- **Boxes.** A body is 32 × 32 × 56 units and steps 18; a jump with the Leap tops about 218
+  units over the ground (WORLD.md), so a body reaches 8.56 m at scale 1 (9.5 m at oak_old's
+  smallest scale, 9.3 m at the giant's). An axis-aligned box cannot follow a leaning trunk, so
+  each trunk is boxes stacked as it leans, each the union of its slices; a body standing meets
+  only the lowest, which holds the root flare and the trunk to its top at the smallest scale.
+  - `oak_old`: three shadowed boxes, to 2 m, 4 m and the fork at 6 m (scale 1). On main one box
+    left the flare 0.9 m out at the ground and the trunk 1.9 m out at 6 m. A standing body is
+    held 0.8 m short of the trunk's bark at its chest where the flare reaches that far at its
+    feet; the boxes above hold at most 1.3 m of air beside the leaning trunk.
+  - `oak_giant`: two, the roots and the upright bole to 5 m, the leaning bole to 9.6 m (on main
+    one to 7.9 m, the bole up to 1.1 m out of it above 5 m and the roots 0.5 m out at the
+    ground). At most 1.7 m of air beside the bark, at the Leap's heights.
+  - No bark of either trunk is outside a box in any slice to the fork. The scenery rows take any
+    number of boxes (the snag and the fallen log have two), and so does a prop the land places by
+    its design (`dressing.rs`); **the land's trees by rule do not**: `[trees] models` in the
+    valley's `params.toml` gives each model one box (`trunk_u`, five numbers), copied by hand from
+    its row, and `trees.rs` makes one solid of it. A card that plants these by rule either takes
+    the row's boxes (a list in `trunk_u`, a solid each) or the lowest box only, which stops a
+    standing body as the trunk does and leaves the lean to a jump or the Leap.
+- **The giants' bark in one material.** Three new opt-in bake keys (`blender-scenery.py`; every
+  other model bakes to the same bytes, the snag, the oak and the birch rebuilt to prove it):
+  `relief` on a part, its base colour times the height its kit's normal map gives (a Poisson
+  solve over the tile, a high pass of an eighth of it, the sign that makes the ridges the base
+  colour's lighter parts: the kit lights its bark with that map, the game shades a scenery model
+  by its vertex normals alone); `uv_scale` on a part, the kit's own coordinates scaled (half as
+  many ridges, so that one spans several texels); `aspect` on a model, the islands packed for the
+  rectangle they are laid into (the bark half is twice as tall as wide: packed for a square, a
+  giant's bark had 8.1 cm a texel round the trunk and 4.3 cm up it; now 5.9 by 5.7, and the
+  lime's 5.2 by 5.1). The giants also take their bark a third lighter and their occlusion at 0.4
+  for 0.6. **How far it gets**: from a near-black smooth skirt to a grey trunk with broad ridges,
+  lighter at its foot; not bark in relief at arm's length. Doubling the bole's texels as well (to
+  3.9 cm, the limbs to 23 cm) changed little and was not kept. A 512 atlas over a bole 4 m across
+  cannot hold bark of 1 to 2 cm: at 2 cm the bole alone would need about 210,000 texels, the
+  bark half has 131,072.
+- **What the client's card would need** for the bark at arm's length: a scenery model with a
+  second material, a bark picture that tiles over its bole (256 × 256 BC1 with its second level,
+  40,960 bytes, once for both giants), in its own UV set (the bole's faces at 1 to 2 cm a texel,
+  repeating) or by a world-space projection on the faces below `bole.top`, multiplied over the
+  atlas's colour so that the baked shade and grade stay, faded out by 15 m (beyond it the atlas
+  alone is right). The format (`gm-model`'s scenery mesh) carries one atlas and one UV set today.
+- **The bark's margin**, tried on `oak_old` alone: `island_margin` 0.004 for 0.012. Its islands
+  cover 26.8 % of the bark half (13.7 % on main) and its bark at a body's height is 14.6 cm a
+  texel round the trunk and 8.4 cm up it (20.5 and 11.8): 1.4 times as sharp; the file 167,554
+  bytes (165,417), its crown 4,350 / 4,413 (4,383 / 4,387), rebuilt because it is painted from the
+  tree. At arm's length the trunk is a little more grained and still dark and faceted (12
+  triangles at a body's height). For the other trees of 14.6d and 14.6h the same option changes
+  every one of their `.glb` and `.gmm` files (every bark texel moves) and each file's bytes by
+  about 1 %, the textures' bytes not at all; the seven of 14.6d are placed by the land, so their
+  bytes in the first sessions' shares and anything that hashes them move with them. Not rebuilt.
+  `aspect` would add 1.4 times round the trunk again, at no bytes.
+
+**Bytes**: the pack is desktop 7,956,078 and phone 6,851,177 (7,947,460 and 6,842,286 on
+main); no placed model changed, so no first session's share moved (`budget check`).
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
