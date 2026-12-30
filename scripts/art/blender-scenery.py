@@ -185,6 +185,85 @@ def regrade(o, part):
         nt.links.new(last, bsdf.inputs['Base Color'])
 
 
+RELIEF = {}
+
+
+def relief_image(img, base):
+    """The shading of a kit's normal map as a picture (2026-12-30, TB-234): the height whose
+    slopes the map's normals are (a Poisson solve over the tile, which repeats), its broad swells
+    taken out (a high pass of an eighth of the tile), in standard deviations, and the sign that
+    makes the ridges the base colour's lighter parts (the kits paint their furrows darker).
+    Returned as linear values about 0: the caller scales it."""
+    w, h = img.size
+    a = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(a)
+    a = a.reshape(h, w, 4).astype(np.float64)                  # rows bottom first: v up, as +Y
+    n = a[:, :, :3] * 2.0 - 1.0
+    nz = np.maximum(n[:, :, 2], 0.2)
+    gx, gy = -n[:, :, 0] / nz, -n[:, :, 1] / nz
+    kx = 2.0 * np.pi * np.fft.fftfreq(w)[None, :]
+    ky = 2.0 * np.pi * np.fft.fftfreq(h)[:, None]
+    k2 = kx * kx + ky * ky
+    k2[0, 0] = 1.0
+    hf = (-1j * kx * np.fft.fft2(gx) - 1j * ky * np.fft.fft2(gy)) / k2
+    hf[0, 0] = 0.0
+    sigma = w / 8.0
+    hf *= 1.0 - np.exp(-0.5 * k2 * sigma * sigma)
+    height = np.real(np.fft.ifft2(hf))
+    height /= max(height.std(), 1e-9)
+    if base is not None and tuple(base.size) == (w, h):
+        b = np.empty(w * h * 4, dtype=np.float32)
+        base.pixels.foreach_get(b)
+        lum = b.reshape(h, w, 4)[:, :, :3].astype(np.float64).mean(axis=2)
+        c = float(np.corrcoef(lum.ravel(), height.ravel())[0, 1])
+        if c < 0.0:
+            height = -height
+        log('RELIEF %s from %s: correlation with %s %.3f' % (img.name, 'height' if c >= 0 else '-height', base.name, c))
+    return np.clip(height, -2.5, 2.5)
+
+
+def relief(o, strength):
+    """`relief` on a part (2026-12-30, TB-234): each of its materials with a normal map has its
+    base colour multiplied by 1 + strength times the map's height (`relief_image`), so that the
+    ridges the kit lights with its normal map are in the baked colour (the game shades a
+    scenery model by its vertex normals alone: without it a kit's bark is a flat, smooth
+    paint)."""
+    for mat in o.data.materials:
+        nt = mat.node_tree
+        nmap = next((x for x in nt.nodes if x.type == 'NORMAL_MAP' and x.inputs['Color'].links), None)
+        if nmap is None:
+            continue
+        tex = nmap.inputs['Color'].links[0].from_node
+        bases = [x for x in nt.nodes if x.type == 'TEX_IMAGE' and x is not tex and x.image is not None
+                 and x.image.colorspace_settings.name == 'sRGB']
+        key = (tex.image.name, float(strength))
+        if key not in RELIEF:
+            height = relief_image(tex.image, bases[0].image if bases else None)
+            w, h = tex.image.size
+            shade = 1.0 + float(strength) * height
+            pix = np.ones((h, w, 4), dtype=np.float32)
+            pix[:, :, 0] = pix[:, :, 1] = pix[:, :, 2] = shade
+            img = bpy.data.images.new('relief_%s_%g' % (tex.image.name, strength), w, h, alpha=False, float_buffer=True)
+            img.colorspace_settings.name = 'Non-Color'
+            img.pixels.foreach_set(pix.ravel())
+            RELIEF[key] = img
+        node = nt.nodes.new('ShaderNodeTexImage')
+        node.image = RELIEF[key]
+        node.interpolation = tex.interpolation
+        if tex.inputs['Vector'].links:
+            nt.links.new(tex.inputs['Vector'].links[0].from_socket, node.inputs['Vector'])
+        _, bsdf, src, const, _, _ = colour_source(mat)
+        mul = nt.nodes.new('ShaderNodeMixRGB')
+        mul.blend_type = 'MULTIPLY'
+        mul.inputs['Fac'].default_value = 1.0
+        if src is not None:
+            nt.links.new(src, mul.inputs['Color1'])
+        else:
+            mul.inputs['Color1'].default_value = const
+        nt.links.new(node.outputs['Color'], mul.inputs['Color2'])
+        nt.links.new(mul.outputs[0], bsdf.inputs['Base Color'])
+
+
 def made_mesh(part, kits, n):
     """A mesh the pipeline made: vertices, faces, a UV per face corner into `tex`."""
     me = bpy.data.meshes.new('made%d' % n)
@@ -339,6 +418,14 @@ def build(model, kits):
             kit, name = part['file'].split(':')
             o = import_file(os.path.join(kits[kit], name + '.gltf'))
             filter_materials(o, part.get('keep'), part.get('drop', ()))
+            if part.get('uv_scale'):
+                # `uv_scale` (2026-12-30, TB-234): the kit's own coordinates times this, so that
+                # a tiling picture repeats less often (a giant's bark ridges as wide as its
+                # atlas can draw them).
+                k = float(part['uv_scale'])
+                for layer in o.data.uv_layers:
+                    for d in layer.data:
+                        d.uv = (d.uv.x * k, d.uv.y * k)
             if part.get('pieces'):
                 keep_pieces(o, part['pieces'])
             if part.get('below') is not None:
@@ -351,6 +438,8 @@ def build(model, kits):
         else:
             o = made_mesh(part, kits, n)
         regrade(o, part)
+        if part.get('relief'):
+            relief(o, part['relief'])
         o.data.transform(placement(part))
         if placement(part).determinant() < 0:
             o.data.flip_normals()
@@ -569,6 +658,25 @@ def unwrap(o, model, shared):
     elif select_faces(o, free):
         project()
     rest = model.get('rest', (0.0, 0.0, 1.0, 1.0))
+    if model.get('aspect'):
+        # `aspect` (2026-12-30, TB-234): the islands are packed into a square and the square is
+        # laid into `rest`; a rectangle twice as tall as wide (a tree's bark half) halved every
+        # texel's reach across, so that the bark had half the texels round the trunk that it
+        # had up it. Stretched across by the rectangle's shape first and packed unturned, they
+        # come out of it square.
+        factor = (rest[3] - rest[1]) / (rest[2] - rest[0])
+        uv = me.uv_layers['atlas'].data
+        for p in me.polygons:
+            if free(p):
+                for li in p.loop_indices:
+                    uv[li].uv = (uv[li].uv.x * factor, uv[li].uv.y)
+        select_faces(o, free)
+        bpy.ops.object.mode_set(mode='EDIT')
+        ts = bpy.context.scene.tool_settings
+        sync, ts.use_uv_select_sync = ts.use_uv_select_sync, True
+        bpy.ops.uv.pack_islands(rotate=False, margin=model.get('island_margin', 0.012))
+        ts.use_uv_select_sync = sync
+        bpy.ops.object.mode_set(mode='OBJECT')
     uv = me.uv_layers['atlas'].data
     for p in me.polygons:
         r = shared.get(names[p.material_index], rest)
