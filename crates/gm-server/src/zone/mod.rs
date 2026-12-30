@@ -15,6 +15,7 @@ mod order;
 mod outcomes;
 mod practice;
 mod press;
+mod questions;
 mod raid;
 mod rest;
 mod rite;
@@ -665,6 +666,12 @@ struct HubSlot {
     /// lifted, a weapon of the rack in place of its own, that weapon's form. `None`: it
     /// is not practising.
     practice: Option<practice::Practice>,
+    /// The questions whose answer was reported from here and is not on the books yet
+    /// (START.md 5, "Toma's questions"): none is reported twice while it is on its way.
+    answering: Vec<String>,
+    /// When the last script of its body skill that the questions judged began: the Body
+    /// skill is judged at its start, once a script (`questions::skills_begun`).
+    skill_judged: Option<gm_core::tick::Tick>,
 }
 
 impl HubSlot {
@@ -926,6 +933,8 @@ pub struct ZoneReport {
     pub last_clear_secs: u32,
     pub loot_items: u64,
     pub trials_passed: u64,
+    /// Answers to brother Toma's questions the zone reported (START.md 5), totals since start.
+    pub questions_answered: u64,
     pub orders: u64,
     pub orders_refused: u64,
     /// The recorder and the aim analysis (ANTICHEAT.md 10): mean microseconds per tick over

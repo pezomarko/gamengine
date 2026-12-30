@@ -842,6 +842,14 @@ impl Town {
         rows.into_iter().map(|(trial, _)| trial).collect()
     }
 
+    /// The books apart: the trials that are no question's, and the answers to brother Toma's
+    /// questions (START.md 5), which the character's own deeds put there.
+    async fn books(&self, who: &Someone) -> (Vec<String>, Vec<String>) {
+        let all = self.passed(who).await;
+        let question = |t: &String| self.content.quests.iter().any(|q| q.key == *t);
+        all.into_iter().partition(|t| !question(t))
+    }
+
     /// What a new character has in its purse, and what the Yard pays, in silver: the
     /// content's numbers (ECONOMY.md 12.1).
     fn purse(&self) -> i64 {
@@ -1262,7 +1270,8 @@ async fn a_practising_body_passes_no_trial() {
         (false, w(W::SaidPracticeProvesNothingText).to_string())
     );
     // On the books: her first blow, which counts wherever it lands, and no Yard; in the
-    // purse what she came with and no pay.
+    // purse what she came with and no pay. Nor any of brother Toma's questions, though her
+    // arrows landed on the master: a practising body answers nothing (START.md 5).
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(town.passed(&hana).await, [ARRIVAL]);
     assert!(town.yard_pays() > 0);
@@ -1287,7 +1296,13 @@ async fn a_practising_body_passes_no_trial() {
         (result.failure, result.reward.coin),
         (None, town.yard_pays())
     );
-    assert_eq!(town.passed(&hana).await, [ARRIVAL, "yard"]);
+    // Beside them, what her own deeds answered of brother Toma's questions (START.md 5): her
+    // arrows landed on him; the blows she stepped out of, which did his round of turning,
+    // answer no Guard.
+    let (stages, answers) = town.books(&hana).await;
+    assert_eq!(stages, [ARRIVAL, "yard"]);
+    assert!(answers.iter().any(|a| a == "toma_attack"), "{answers:?}");
+    assert!(!answers.iter().any(|a| a == "toma_guard"), "{answers:?}");
     assert_eq!(
         hana.coin().await,
         town.purse() + i64::from(town.yard_pays())
@@ -1344,7 +1359,12 @@ async fn a_stranger_who_practises_neither_helps_nor_spoils_a_lesson() {
     assert!(result.passed && result.first, "{result:?}");
     assert_eq!(result.own_part, 1000);
     tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(town.passed(&bran).await, [ARRIVAL, "yard"]);
+    // The pupil's own deeds answered brother Toma's Attack (START.md 5); the stranger, who
+    // practised, answered nothing, though she shot the same master beside him.
+    let (stages, answers) = town.books(&bran).await;
+    assert_eq!(stages, [ARRIVAL, "yard"]);
+    assert!(answers.iter().any(|a| a == "toma_attack"), "{answers:?}");
+    assert!(!answers.iter().any(|a| a == "toma_guard"), "{answers:?}");
     assert_eq!(town.passed(&hana).await, [ARRIVAL]);
     assert_eq!(hana.coin().await, town.purse());
 }
@@ -1831,4 +1851,343 @@ async fn a_bound_character_practises_weapons_and_forms_only() {
         Err(w(W::SaidBuildBoundText).to_string())
     );
     assert_eq!(hand.kit().primary, hand.ability("greatsword"));
+}
+
+// ---------- brother Toma's questions (START.md 5, "Toma's questions, the contract"; TB-220) ----------
+
+/// The first of the Yard's dummies, and where a newcomer stands a sword's reach before it.
+const DUMMY: Vec3 = Vec3::new(-96.0, -1312.0, 40.0);
+const BY_THE_DUMMY: Vec3 = Vec3::new(-56.0, -1362.0, 40.0);
+
+impl Town {
+    /// The answers to brother Toma's questions on a character's books, asked until `want`
+    /// are all there; ten seconds at most (the zone reports, the hub writes).
+    async fn answered(&self, who: &Someone, want: &[&str]) -> Vec<String> {
+        let started = Instant::now();
+        loop {
+            let answers = self.books(who).await.1;
+            if want.iter().all(|w| answers.iter().any(|a| a == w)) {
+                return answers;
+            }
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "no {want:?} on the books in ten seconds: {answers:?}"
+            );
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
+    /// Up to the stage before the rite, on the hub's books in their order, as the zones would
+    /// have reported them.
+    async fn passed_to_the_warden(&self, who: &Someone) {
+        let economy = Economy::new(self.db.pool().clone()).with_ladder(&self.content);
+        for trial in ["yard", "gate", "hall", "antechamber", "warden"] {
+            let pass = economy.pass_trial(who.character, trial, "town", 20, |_| None);
+            assert!(pass.await.expect("written").first, "{trial}");
+        }
+    }
+}
+
+impl Hand {
+    /// Face the dummy.
+    fn face_the_dummy(&self) {
+        let mut s = self.shared.lock().unwrap();
+        s.yaw = (DUMMY.y - s.origin.y)
+            .atan2(DUMMY.x - s.origin.x)
+            .to_degrees();
+    }
+
+    /// Press `press` (buttons) and the active `ability` (1-based; 0 none), a press and a
+    /// pause, until a blow of this body lands on another; half a minute at most.
+    async fn lands_with(&self, press: u16, ability: u8) -> u32 {
+        let (mark, me, started) = (self.mark(), self.id(), Instant::now());
+        loop {
+            for on in [true, false] {
+                {
+                    let mut s = self.shared.lock().unwrap();
+                    s.buttons = if on { press } else { 0 };
+                    s.ability = if on { ability } else { 0 };
+                }
+                tokio::time::sleep(Duration::from_millis(if on { 120 } else { 380 })).await;
+            }
+            let landed = |m: &FromZone| match m {
+                FromZone::Hit {
+                    attacker, target, ..
+                } if *attacker == me && *target != me => Some(*target),
+                _ => None,
+            };
+            if let Some(on) = self.shared.lock().unwrap().heard[mark..]
+                .iter()
+                .find_map(landed)
+            {
+                return on;
+            }
+            assert!(
+                started.elapsed() < Duration::from_secs(30),
+                "no blow landed in half a minute"
+            );
+        }
+    }
+
+    /// The journeys the zone told, in order, from `mark` on.
+    fn journeys(&self, mark: usize) -> Vec<control::Journey> {
+        self.shared.lock().unwrap().heard[mark..]
+            .iter()
+            .filter_map(|m| match m {
+                FromZone::Journey(j) => Some(j.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+/// `hand` fights the sparring master `at` as he asks (START.md 5): it holds its guard up through
+/// a shown blow of his when he asks for a turn (a shield holds the blow, where `verdict` steps
+/// out of it), strikes him, and uses its body's skill when he asks for that (his third round: he
+/// yields at the skill's start, which is where the Body skill is answered). Until `town` has
+/// `want` on `who`'s books or a verdict on the Yard is told; two minutes at most.
+async fn fight_him(town: &Town, who: &Someone, hand: &Hand, at: u32, want: &[&str]) {
+    let (mark, started) = (hand.mark(), Instant::now());
+    loop {
+        hand.face(at);
+        let asks = {
+            let s = hand.shared.lock().unwrap();
+            // (What he says of a guard, early, late, while striking or aside, leaves the round
+            // as it was, as the bot reads it: a guard late in the turn round is held again.)
+            let remark = |l: &Lesson| {
+                matches!(
+                    l,
+                    Lesson::Early | Lesson::Late | Lesson::Striking | Lesson::Aside
+                )
+            };
+            let said = s.heard[mark..].iter().rev().find_map(|m| match m {
+                FromZone::Teaches { by, lesson } if *by == at && !remark(lesson) => Some(*lesson),
+                _ => None,
+            });
+            let swings = |(id, pose): &(u32, u8)| *id == at && *pose == anim::WINDUP;
+            (said, s.poses.iter().any(swings))
+        };
+        let (press, ability, ms) = match asks {
+            // Held up for the whole of his swing, and a little after.
+            (Some(Lesson::Turn), true) => (buttons::GUARD, 0, 700),
+            (Some(Lesson::Turn), false) => (buttons::GUARD, 0, 100),
+            (Some(Lesson::Skill { .. }), _) => (0, 1, 100),
+            _ => (buttons::PRIMARY, 0, 100),
+        };
+        for on in [true, false] {
+            {
+                let mut s = hand.shared.lock().unwrap();
+                // (The guard is held: it is let go only between his swings.)
+                let held = press == buttons::GUARD && asks.1;
+                s.buttons = if on || held { press } else { 0 };
+                s.ability = if on { ability } else { 0 };
+            }
+            tokio::time::sleep(Duration::from_millis(if on { ms } else { 100 })).await;
+        }
+        let answers = town.books(who).await.1;
+        let yard = |m: &FromZone| matches!(m, FromZone::TrialResult(r) if r.key == "yard");
+        if want.iter().all(|w| answers.iter().any(|a| a == w)) || hand.heard(mark, yard) {
+            hand.shared.lock().unwrap().buttons = 0;
+            return;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(120),
+            "two minutes against the master; on the books {answers:?}"
+        );
+    }
+}
+
+/// The Attack struck on a training dummy answers nothing. Against a Sparring Master the
+/// Attack that lands, the Guard that holds one of his blows and the body's own skill begun in
+/// his third round answer the first three questions (a soldier: a sword, a shield, the overhead
+/// blow, which lands on nobody: he yields at its start), each on the hub's books once, and the
+/// client is told each by its journey, once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_first_three_questions_are_answered_against_a_master_and_not_on_a_dummy() {
+    let Some(town) = stand_up().await else {
+        return;
+    };
+    let ana = town.arrived("Ana", "soldier", BY_THE_DUMMY, NORTH).await;
+    let hand = town.join(&ana, "Ana", NORTH).await;
+    hand.face_the_dummy();
+    let struck = hand.lands_with(buttons::PRIMARY, 0).await;
+    assert_ne!(struck, hand.id());
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(town.books(&ana).await.1, [""; 0], "a dummy is no master");
+    hand.leave().await;
+
+    let post = town
+        .world
+        .creature_posts
+        .iter()
+        .find(|p| p.encounter == "yard#3")
+        .expect("the third master's post");
+    let before_him = post.origin - Vec3::X * 60.0;
+    let bran = town.arrived("Bran", "soldier", before_him, 0.0).await;
+    let hand = town.join(&bran, "Bran", 0.0).await;
+    let master = hand.nearest_to(post.origin).await;
+    let mark = hand.mark();
+    let three = ["toma_attack", "toma_guard", "toma_body"];
+    fight_him(&town, &bran, &hand, master, &three).await;
+    let answers = town.answered(&bran, &three).await;
+    assert!(answers.len() == 3, "{answers:?}");
+    // Told, each once: the journey that first carries it, and no other that adds it again.
+    let journeys = hand.journeys(mark);
+    for key in three {
+        let first = journeys.iter().position(|j| j.has(key));
+        let first = first.unwrap_or_else(|| panic!("{key} was never told: {journeys:?}"));
+        assert!(journeys[first..].iter().all(|j| j.has(key)));
+        let carried = journeys[first].passed.iter().filter(|p| *p == key).count();
+        assert_eq!(carried, 1, "{key} twice in one journey");
+    }
+}
+
+/// The Second move is asked once the Yard has passed, and a training dummy answers it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_second_move_answers_after_the_yard_on_a_dummy() {
+    let Some(town) = stand_up().await else {
+        return;
+    };
+    let ana = town.arrived("Ana", "soldier", BY_THE_DUMMY, NORTH).await;
+    let economy = Economy::new(town.db.pool().clone()).with_ladder(&town.content);
+    let yard = economy.pass_trial(ana.character, "yard", "town", 20, |_| None);
+    assert!(yard.await.expect("written").first);
+    let hand = town.join(&ana, "Ana", NORTH).await;
+    hand.until("the second move, earned", |s| {
+        (s.kit.locked == locked::SPELL).then_some(())
+    })
+    .await;
+    hand.face_the_dummy();
+    hand.lands_with(buttons::SECONDARY, 0).await;
+    let answers = town.answered(&ana, &["toma_second"]).await;
+    assert_eq!(answers, ["toma_second"]);
+}
+
+/// A Second move that deals no damage of its own (the elder's mend, from her focus) answers
+/// once it has been carried through, whoever it reached: cast once into the empty air after
+/// the Yard, it answers, and nothing else of hers is answered by it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_second_move_that_harms_nobody_answers_once_carried_through() {
+    let Some(town) = stand_up().await else {
+        return;
+    };
+    let ines = town.arrived("Ines", "elder", BY_THE_DUMMY, NORTH).await;
+    let economy = Economy::new(town.db.pool().clone()).with_ladder(&town.content);
+    let yard = economy.pass_trial(ines.character, "yard", "town", 20, |_| None);
+    assert!(yard.await.expect("written").first);
+    let hand = town.join(&ines, "Ines", NORTH).await;
+    hand.until("the second move, earned", |s| {
+        (s.kit.locked == locked::SPELL).then_some(())
+    })
+    .await;
+    // Away from the dummy, into nothing: one press, and the time its one step takes.
+    hand.shared.lock().unwrap().yaw = NORTH + 180.0;
+    for on in [true, false] {
+        hand.shared.lock().unwrap().buttons = if on { buttons::SECONDARY } else { 0 };
+        tokio::time::sleep(Duration::from_millis(if on { 120 } else { 600 })).await;
+    }
+    let answers = town.answered(&ines, &["toma_second"]).await;
+    assert_eq!(answers, ["toma_second"]);
+}
+
+/// A body skill that deals no damage (the sorceress's haste) answers at its start while a
+/// Sparring Master has her as his pupil: her staff's bolt on him begins the lesson (and answers
+/// the Attack), then the haste.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_skill_that_harms_nobody_answers_at_its_start_as_the_master_s_pupil() {
+    let Some(town) = stand_up().await else {
+        return;
+    };
+    let post = town
+        .world
+        .creature_posts
+        .iter()
+        .find(|p| p.encounter == "yard#3")
+        .expect("the third master's post");
+    let before_him = post.origin - Vec3::X * 120.0;
+    let mira = town.arrived("Mira", "sorceress", before_him, 0.0).await;
+    let hand = town.join(&mira, "Mira", 0.0).await;
+    let master = hand.nearest_to(post.origin).await;
+    hand.face(master);
+    assert_eq!(hand.lands_with(buttons::PRIMARY, 0).await, master);
+    town.answered(&mira, &["toma_attack"]).await;
+    // The haste, once: a press.
+    for on in [true, false] {
+        hand.shared.lock().unwrap().ability = u8::from(on);
+        tokio::time::sleep(Duration::from_millis(if on { 120 } else { 400 })).await;
+    }
+    let answers = town.answered(&mira, &["toma_body"]).await;
+    assert!(answers.iter().any(|a| a == "toma_body"), "{answers:?}");
+}
+
+/// The Signature is asked once the Rite is done: a Soldier bound at the town's altar, the
+/// sword's form woken, strikes a training dummy with it, and that answers.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_signature_answers_after_the_rite() {
+    let Some(town) = stand_up().await else {
+        return;
+    };
+    let altar = *town.world.altars.first().expect("the town has an altar");
+    let near = (0..8)
+        .map(|i| {
+            let (sin, cos) = (i as f32 * 45.0).to_radians().sin_cos();
+            altar + Vec3::new(cos * 72.0, sin * 72.0, 40.0)
+        })
+        .find(|at| town.map.point_contents(Hull::Player, *at) == Contents::Empty)
+        .expect("room to stand by the altar");
+    let bran = town.arrived("Bran", "soldier", near, NORTH).await;
+    town.passed_to_the_warden(&bran).await;
+    let hand = town.join(&bran, "Bran", NORTH).await;
+    let card = loop {
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        let mark = hand.mark();
+        hand.say(FromClient::Altar).await;
+        let answer = hand
+            .heard_since(mark, "the altar's card", |m| match m {
+                FromZone::Rite(r) => Some(r.clone()),
+                _ => None,
+            })
+            .await;
+        if let Ok(card) = answer {
+            break card;
+        }
+    };
+    assert!(card.ready, "{card:?}");
+    let sword = card.forms.first().expect("the sword's form");
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let mark = hand.mark();
+    hand.say(FromClient::Bind {
+        item: Some(sword.item),
+    })
+    .await;
+    let scene = hand
+        .heard_since(mark, "the rite's scene", |m| match m {
+            FromZone::Scene(start) => Some(start.id),
+            _ => None,
+        })
+        .await;
+    hand.say(FromClient::SceneLeave { id: scene }).await;
+    hand.heard_since(mark, "bound", |m| {
+        matches!(m, FromZone::Bound { .. }).then_some(())
+    })
+    .await;
+    hand.until("the signature in the kit", |s| s.kit.signature)
+        .await;
+    hand.leave().await;
+    // To a dummy, and the Signature on it (the body skill is the first of the skills, the
+    // weapon's the second, the Signature the third).
+    tokio::time::sleep(LOCK + Duration::from_secs(1)).await;
+    assert!(
+        town.db
+            .place(bran.character, "town", BY_THE_DUMMY.into(), NORTH)
+            .await
+            .unwrap()
+    );
+    let hand = town.join(&bran, "Bran", NORTH).await;
+    hand.until("the signature in the kit", |s| s.kit.signature)
+        .await;
+    hand.face_the_dummy();
+    hand.lands_with(0, 3).await;
+    let answers = town.answered(&bran, &["toma_signature"]).await;
+    assert!(answers.iter().any(|a| a == "toma_signature"), "{answers:?}");
 }

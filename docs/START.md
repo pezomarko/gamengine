@@ -672,6 +672,26 @@ is answered in the Town and in the valley alike, and the Weapon skill's in `dung
 a person of `creatures.toml`, posted nowhere, so that the one who asks exists (his post, look and
 words are TB-216's); his own sentences are `questsay.<ability>.ask`, a family code can ask by key.
 
+*As built by TB-220 (2026-12-30):* the zone judges the deed in `gm-server`'s `zone/questions.rs`,
+from the step's events after the director has read them, and the Body skill just before
+(`skills_begun`, with `gm-ai`'s `Director::master_of`, which says whose pupil a character is,
+in a round or on his knee). The simulation tells two facts for it and nothing else (its own commits,
+MODES.md): each `Hit` names the ability whose blow it was, and `Carried` names an ability whose
+script's last step has resolved. An answer goes to the hub as a pass of the question's act
+(`report_pass`, no card), once: it waits on the slot until the hub answers, and after a refusal
+the next deed asks again; on the books, the zone puts the key on the character's journey and
+sends the client `Journey`, as the hub sends no reading for a pass that is no stage's. Decided on
+the way: an ability "deals damage of its own" when a step of its row is a blow, a bolt or an area
+with damage over nothing, or a bolt that bursts into such an area (the burst's blows name the
+bolt); a blow that names no ability (a status's pulse, a riposte) answers nothing; a body
+practises when it is in the practice state or, for a thrown blow, when a bolt or an area it threw
+while practising is still out (a boon of somebody else's practice on it does not count); the Body skill is judged once for each script of it, at the first step that sees
+it, so a lesson that begins while the skill runs does not make it a pupil's; a Body skill row with
+no `against` would answer at its start with no teacher (no row has none). TB-221 reads answers as
+question keys in `Journey.passed` (stages and answers share that list; `ContentPack::quests` says
+which is which), and must work out an empty cell from its own kit as the zone does
+(`questions::cell_abilities`). TB-222's `passed:<key>` is the same list.
+
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that
 every table and test of the seven reads as before). The pack carries it to the hub, the zones and

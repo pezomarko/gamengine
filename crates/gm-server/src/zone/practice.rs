@@ -248,7 +248,7 @@ impl Run {
     }
 
     /// `Begin`, `Take` and `Form`: each begins the practice when it has not begun.
-    fn practice_ask(&mut self, id: EntityId, ask: PracticeAsk) -> Result<(), String> {
+    pub(super) fn practice_ask(&mut self, id: EntityId, ask: PracticeAsk) -> Result<(), String> {
         let mut next = self.may_practise(id)?;
         match ask {
             PracticeAsk::Begin | PracticeAsk::End | PracticeAsk::Look => {}
@@ -783,6 +783,15 @@ impl Run {
         }
     }
 
+    /// Whether `id` practises in its own right (START.md 5, "Toma's questions": a question
+    /// asks the body's own state at the moment of the deed): in the state, or, for what is
+    /// not a blow of the hand, with a bolt or an area of its practice still there. A status
+    /// somebody else's practice put on it does not count here, as it does for the marks.
+    pub(super) fn practises_itself(&self, id: EntityId, thrown: bool) -> bool {
+        self.hub_slots.get(&id).is_some_and(|s| s.practising())
+            || (thrown && self.practised.live.iter().any(|(_, owner)| *owner == id))
+    }
+
     /// Whether `id` counts as practising for the marks: in the state, carrying a status
     /// a practising body put on it, or (`thrown`: for what is not a blow of the hand)
     /// with a bolt or an area of its practice still there.
@@ -977,6 +986,8 @@ pub(super) mod tests {
                 journey: Default::default(),
                 rounds: Vec::new(),
                 practice: None,
+                answering: Vec::new(),
+                skill_judged: None,
                 look: Look::NONE,
             },
         );

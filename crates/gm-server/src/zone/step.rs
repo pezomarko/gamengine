@@ -40,7 +40,9 @@ impl Run {
         };
         self.practice_marks(&events);
         self.note_fights(&events);
+        self.skills_begun();
         self.direct(&events);
+        self.deeds(&events);
         self.scenes_step(&events);
         self.outcomes(events);
         self.snapshots();
