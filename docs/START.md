@@ -502,10 +502,10 @@ coin ledger count the seven); required questions (section 2). The laws of PLAN.m
 levels, no experience, nobody is asked to kill or bring a number of anything.
 
 **Toma's questions, the contract (2026-12-30, card TB-218; decided, not built; the cards TB-219 to
-TB-222 and TB-224 build it and say here what they built).** *Amended twice the same day after the
-tester's two reads of it against the code (first seven sentences false or at odds with each
-other and five cases undecided; then three places where "tells" could still not be judged): what
-changed is listed under "Rejected and withdrawn" at the block's end.*
+TB-222 and TB-224 build it and say here what they built).** *Amended three times the same day after the
+tester's reads of it against the code (first seven sentences false or at odds with each
+other and five cases undecided; then three places where "tells" could still not be judged; then,
+with the zone built, one case too harsh): what changed is listed under "Rejected and withdrawn" at the block's end.*
 
 *The six.* A question is a row of the pack's table of quests (`assets/content/quests.toml`,
 CONTENT.md 3.5). Its row says its key, who asks (a person's role: `toma`), its cell, the trial
@@ -558,13 +558,16 @@ is said cell by cell below.
   broken by it. A blow that breaks the guard was not turned. A blow left by stepping out of its
   shape is no answer, for a body with a guard or without one, though the master counts it for
   his round.
-- **The Body skill is used as a Sparring Master's pupil** when the skill is started by the
-  character's own body while a Sparring Master has that character as his pupil (in his lesson,
-  in any round of it, standing or on his knee). It is judged at its start, not by where it lands
-  or how it ends, for a skill that harms and for one that does not alike: that is the moment the
-  master himself takes for "used", he yields in the same step, and a blow that lands after it
-  finds a man who takes no more blows. A character with no skill to use has an empty cell: the
-  master's round is done for it and no question is answered.
+- **The Body skill is used as a Sparring Master's pupil** when, in any step in which a Sparring
+  Master has that character as his pupil (in his lesson, in any round of it, standing or on his
+  knee), the skill's script is running on the character's own body. That is exactly what the
+  master himself takes for "used": whenever he counts his third round by a skill that was truly
+  used, the question is answered in the same step. It is not judged by where the skill lands or
+  how it ends, for a skill that harms and for one that does not alike: he yields in that step,
+  and a blow that lands after it finds a man who takes no more blows. So a skill begun in his
+  lesson answers at its start, and a skill whose own blow is what begins the lesson, or that is
+  still running when the lesson begins, answers at the lesson's first step. A character with no
+  skill to use has an empty cell: the master's round is done for it and no question is answered.
 - **Any creature of the Yard's trial will do**, the man inside the practice ground too: a
   Sparring Master is known by his kind, not by his fight's name. Each of the three is answered at
   its deed, not at a round's end and not at the Yard's pass: the master may count other things
@@ -658,6 +661,10 @@ Rejected and withdrawn:
 - **The Body skill judged as the other cells are** (the second text): the master yields at the
   skill's start, so a harmless skill ended and a harming one landed after the fight, and only a
   pupil who used it before the third round was answered.
+- **The Body skill judged only at its start** (the third text): a pupil who opened the lesson
+  with the skill's own blow was not yet a pupil when it started, the master then counted it for
+  his third round, and the pupil passed the Yard without the answer (the tester's third read,
+  over the protocol, with a soldier's Mighty Strike).
 - **A banner at each answer** (three would fall into the master's lesson).
 
 *As built by TB-219 (2026-12-30):* the six are rows of `assets/content/quests.toml` (CONTENT.md
@@ -673,9 +680,9 @@ a person of `creatures.toml`, posted nowhere, so that the one who asks exists (h
 words are TB-216's); his own sentences are `questsay.<ability>.ask`, a family code can ask by key.
 
 *As built by TB-220 (2026-12-30):* the zone judges the deed in `gm-server`'s `zone/questions.rs`,
-from the step's events after the director has read them, and the Body skill just before
-(`skills_begun`, with `gm-ai`'s `Director::master_of`, which says whose pupil a character is,
-in a round or on his knee). The simulation tells two facts for it and nothing else (its own commits,
+from the step's events after the director has read them, and the Body skill both just before
+and just after (`skills_used`, with `gm-ai`'s `Director::master_of`, which says whose pupil a
+character is, in a round or on his knee). The simulation tells two facts for it and nothing else (its own commits,
 MODES.md): each `Hit` names the ability whose blow it was, and `Carried` names an ability whose
 script's last step has resolved. An answer goes to the hub as a pass of the question's act
 (`report_pass`, no card), once: it waits on the slot until the hub answers, and after a refusal
@@ -685,9 +692,13 @@ the way: an ability "deals damage of its own" when a step of its row is a blow, 
 with damage over nothing, or a bolt that bursts into such an area (the burst's blows name the
 bolt); a blow that names no ability (a status's pulse, a riposte) answers nothing; a body
 practises when it is in the practice state or, for a thrown blow, when a bolt or an area it threw
-while practising is still out (a boon of somebody else's practice on it does not count); the Body skill is judged once for each script of it, at the first step that sees
-it, so a lesson that begins while the skill runs does not make it a pupil's; a Body skill row with
-no `against` would answer at its start with no teacher (no row has none). TB-221 reads answers as
+while practising is still out (a boon of somebody else's practice on it does not count); a Body
+skill row with no `against` would answer at its start with no teacher (no row has none). Changed
+the same day after the tester's third read (086880ba0): the Body skill was judged once a script,
+at its first step, and a Mighty Strike that opened the lesson answered nothing while the master
+counted it; it is now judged in every step while it runs, before the director's step (a skill
+begun in his third round, where he yields) and after it (a blow of the skill that began his
+lesson in that step), which is when the master's `watch` reads it. TB-221 reads answers as
 question keys in `Journey.passed` (stages and answers share that list; `ContentPack::quests` says
 which is which), and must work out an empty cell from its own kit as the zone does
 (`questions::cell_abilities`). TB-222's `passed:<key>` is the same list.

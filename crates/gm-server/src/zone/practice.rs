@@ -987,7 +987,6 @@ pub(super) mod tests {
                 rounds: Vec::new(),
                 practice: None,
                 answering: Vec::new(),
-                skill_judged: None,
                 look: Look::NONE,
             },
         );

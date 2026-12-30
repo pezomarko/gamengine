@@ -381,7 +381,6 @@ impl Run {
                 rounds: Vec::new(),
                 practice: None,
                 answering: Vec::new(),
-                skill_judged: None,
                 build_seq: h.build_seq,
                 character: h.character,
                 joined: Instant::now(),

@@ -536,7 +536,6 @@ pub(super) mod tests {
                 look: Look::NONE,
                 practice: None,
                 answering: Vec::new(),
-                skill_judged: None,
             },
         );
         run.restock(id);
