@@ -1185,7 +1185,8 @@ mod tests {
                 64
             )
         );
-        assert_eq!((t.brushes.len(), t.things.len()), (53, 3));
+        // The well's roof, its bucket, the spawn and the ten Glagolitic stones (2026-12-30).
+        assert_eq!((t.brushes.len(), t.things.len()), (53, 13));
         let t = table("church");
         assert_eq!(
             (t.offset, t.mins, t.maxs, t.sky),
@@ -1196,7 +1197,8 @@ mod tests {
                 64
             )
         );
-        assert_eq!((t.brushes.len(), t.things.len()), (158, 58));
+        // With the lintel and the slab and the altar's front (2026-12-30).
+        assert_eq!((t.brushes.len(), t.things.len()), (158, 60));
         let t = table("smithy");
         assert_eq!((t.study.as_str(), t.name.as_str()), ("W10", "smithy"));
         assert_eq!(

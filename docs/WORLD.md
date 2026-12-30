@@ -4332,7 +4332,7 @@ row of the land's dressing. In each piece's own units:
   0.04 m proud and 1.6 cm over its top, over the cloth's drape. The slab's box stops a body;
   the walk up the nave to the altar's foot (y 0) passes it a metre off.
 - **The bell tower** (`dressing.csv`): the date stone on the shaft's west face (x 106,192 of
-  the land), over the door, its foot 0.5 m over the door's head (9,391.5), on the door's stone
+  the land), over the door, its foot 0.5 m over the door's head (9,391), set on the door's stone
   hood; read from the court and the path, 5 to 25 m.
 
 Nothing of them stops a body but the slab, and no land solid moves: `land check` holds the date
