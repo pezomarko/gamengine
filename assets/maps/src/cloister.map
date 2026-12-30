@@ -573,6 +573,66 @@
 "tier" "detail"
 }
 {
+"classname" "gm_prop"
+"origin" "496 512 52"
+"model" "glag_az"
+"angle" "180"
+}
+{
+"classname" "gm_prop"
+"origin" "496 384 52"
+"model" "glag_buki"
+"angle" "180"
+}
+{
+"classname" "gm_prop"
+"origin" "496 256 52"
+"model" "glag_vidi"
+"angle" "180"
+}
+{
+"classname" "gm_prop"
+"origin" "496 128 52"
+"model" "glag_glagolje"
+"angle" "180"
+}
+{
+"classname" "gm_prop"
+"origin" "496 0 52"
+"model" "glag_dobro"
+"angle" "180"
+}
+{
+"classname" "gm_prop"
+"origin" "496 -128 52"
+"model" "glag_jest"
+"angle" "180"
+}
+{
+"classname" "gm_prop"
+"origin" "320 -372 52"
+"model" "glag_plaques_se"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"origin" "-241 -320 52"
+"model" "glag_plaques_sw"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"origin" "-320 241 52"
+"model" "glag_plaques_nw"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"origin" "192 400 52"
+"model" "glag_plaques_ne"
+"angle" "0"
+}
+{
 "classname" "gm_spawn"
 "origin" "-800 0 24"
 "angle" "0"

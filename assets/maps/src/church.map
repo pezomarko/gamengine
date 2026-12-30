@@ -1368,6 +1368,29 @@
 "angle" "180"
 }
 {
+"classname" "gm_prop"
+"origin" "0 0 192"
+"model" "glag_lintel"
+"angle" "180"
+}
+{
+"classname" "gm_prop"
+"origin" "2384 32 24"
+"model" "glag_slab_altar"
+"angle" "0"
+}
+{
+"classname" "func_detail_wall"
+{
+( 2243 96 24 ) ( 2243 32 24 ) ( 2243 32 56 ) trigger 0 0 0 1 1
+( 2240 32 56 ) ( 2240 32 24 ) ( 2240 96 24 ) trigger 0 0 0 1 1
+( 2240 96 56 ) ( 2240 96 24 ) ( 2243 96 24 ) trigger 0 0 0 1 1
+( 2243 32 24 ) ( 2240 32 24 ) ( 2240 32 56 ) trigger 0 0 0 1 1
+( 2243 32 56 ) ( 2240 32 56 ) ( 2240 96 56 ) trigger 0 0 0 1 1
+( 2240 96 24 ) ( 2240 32 24 ) ( 2243 32 24 ) trigger 0 0 0 1 1
+}
+}
+{
 "classname" "gm_flame"
 "origin" "2534.4 10.6 65.7"
 "size" "0.5"

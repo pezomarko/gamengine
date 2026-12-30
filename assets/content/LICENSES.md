@@ -244,6 +244,13 @@ its `source` in `assets/scenery/scenery.toml`, which the rows below repeat by ki
 |---|---|---|
 | `bread_basket.glb`, `fish_crate.glb`, `cloth_bolts.glb`, `pots.glb`, `cheese.glb`, `bell.glb` | ours, generated (below): each from its row of `scripts/art/gen3d/pieces.toml` and its picture in `scripts/art/gen3d/concepts/` | CC-BY-SA 4.0 |
 
+### The monastery's Glagolitic stones
+
+| File | From | Licence |
+|---|---|---|
+| `glag_az.glb`, `glag_buki.glb`, `glag_vidi.glb`, `glag_glagolje.glb`, `glag_dobro.glb`, `glag_jest.glb`, `glag_plaques_se.glb`, `glag_plaques_sw.glb`, `glag_plaques_nw.glb`, `glag_plaques_ne.glb`, `glag_lintel.glb` | ours: made by `scripts/art/glagolitic/stones.py` (the stone, the grooves and the atlas painted by the script); the round letters are pictures made with the font **Shafarik** (Copyright 2025 The Shafarik Project Authors, github.com/slavonic/Shafarik, `fonts/ttf/Shafarik-Regular.ttf` at commit 95560f992985, font version 1.001, SIL Open Font License 1.1), kept as masks in `scripts/art/glagolitic/round.png`; the font itself is not in the repository, and pictures made with a font are not the font | CC-BY-SA 4.0 |
+| `glag_slab_altar.glb`, `glag_year.glb` | ours: made by `scripts/art/glagolitic/stones.py`; the letters are this project's own drawing of the Baška tablet's hand (`scripts/art/glagolitic/baska.py`), drawn after the tablet itself (about 1100, public domain) on the Hrvatska enciklopedija's photograph of the original (Wikimedia Commons, PD-Croatia and PD-US-expired); no picture of the tablet is traced or kept | CC-BY-SA 4.0 |
+
 ## Generated models (`scripts/art/gen3d/`)
 
 The models named "generated" above (the plates of `scripts/art/gen3d/made/`, the props

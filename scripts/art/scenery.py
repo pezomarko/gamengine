@@ -701,7 +701,7 @@ GIANT_STORED = 1.0 / 6.0
 # (`uv_scale`), shaded in by the height its normal map gives (`relief`), a third lighter, the
 # islands packed for the bark half's shape (`aspect`) and the occlusion weaker (`ao`): the bole
 # from near black and smooth to a grey trunk with broad ridges. Not bark at arm's length: that
-# takes a second material (CONTENT.md 14.6j).
+# takes a second material (CONTENT.md 14.6k).
 GIANT_BARK = dict(relief=0.5, uv_scale=0.5, hsv=(0.5, 1.0, 1.45))
 
 
