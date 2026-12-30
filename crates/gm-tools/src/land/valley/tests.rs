@@ -127,9 +127,11 @@ fn the_pair_s_ground_is_the_same_in_the_first_build() {
 }
 
 /// The reference's first build, dumped by a script beside the reference (`Q.bin`, `tag.bin`:
-/// every node's quarter units and tag), in the directory `GM_VALLEY_REF` names.
+/// every node's quarter units and tag), in the directory `GM_VALLEY_REF` names. Retired on
+/// 2026-12-30: since the new ground (`relief.rs`, TB-194 to TB-196) the valley's ground is no
+/// longer the design study's, rule for rule.
 #[test]
-#[ignore = "needs the reference's dump of the first build (GM_VALLEY_REF)"]
+#[ignore = "retired 2026-12-30 (the new ground is not the design study's); needs the reference's dump of the first build (GM_VALLEY_REF)"]
 fn the_valley_s_nodes_are_the_reference_s() {
     let dir = PathBuf::from(std::env::var("GM_VALLEY_REF").expect("GM_VALLEY_REF"));
     let q: Vec<i32> = std::fs::read(dir.join("Q.bin"))
