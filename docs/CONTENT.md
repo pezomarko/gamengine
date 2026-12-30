@@ -2759,8 +2759,19 @@ bark connected to the slice below.
   about 1 %, the textures' bytes not at all; the seven of 14.6d are placed by the land, so their
   bytes in the first sessions' shares and anything that hashes them move with them. Not rebuilt.
   `aspect` would add 1.4 times round the trunk again, at no bytes.
+- **The margin and `aspect` on every tree of 14.6h** (2026-12-30, board card TB-236): decided
+  for the trees no land places yet; the seven of 14.6d keep 0.012 and no `aspect` until the
+  forest's land moves their bytes. `oak_old`, `ash_old`, `birch`, `edge_tree` and `fir` take
+  both; `snag` and `log_fallen` the margin alone (they bake to the whole atlas, so `aspect`
+  would repack them unturned for nothing); `bush_light` is leaf cards only. The bark at a body's
+  height, a texel round the trunk by up it, before and after: `oak_old` 14.6 × 8.4 cm to
+  10.9 × 10.7, `ash_old` 18.2 × 9.7 to 9.6 × 9.1, `birch` 6.0 × 2.8 to 3.5 × 3.3, `edge_tree`
+  7.8 × 3.9 to 3.8 × 3.7, `fir` 5.6 × 2.8 to 2.9 × 2.8; the islands cover 27 to 33 % of the bark
+  half (12 to 27 % before). Their crowns are rebuilt, being painted from them (`fir_crown` is
+  made and did not change), and the oak, rebuilt beside them, came out the same. The 17 built
+  files change by +8,942 bytes on a desktop and -2,047 in the phone's own files.
 
-**Bytes**: the pack is desktop 7,956,078 and phone 6,851,177 (7,947,460 and 6,842,286 on
+**Bytes**: the pack is desktop 7,965,020 and phone 6,860,004 (7,947,460 and 6,842,286 on
 main); no placed model changed, so no first session's share moved (`budget check`).
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
