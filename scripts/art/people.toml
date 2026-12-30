@@ -447,58 +447,66 @@ wrap = 0.17
 colour = [150, 96, 60]
 hem = [96, 60, 40]
 
-# The monastery's (2026-12-30, board card TB-215; CONTENT.md 3.2). No free pack has a habit,
-# so a monk's is a cape of ours hung to the heels, wide and brought well round the sides, over
-# a shirt, sleeves and trousers of its own colour: in a black outline the cloth behind the
-# legs closes the gap between them, and the figure stands in a gown to the ground. Each is
-# lined: unlined, a cape is not drawn seen from the front (found on the first build); and each
-# has a scapular down the front (`front`), without which a monk was a man in a shirt and
-# trousers with a cloak behind him. One cape
-# a person (the atlas has one swatch): a pallium over the saint's mantle was refused by
-# `build.py check`, so his mantle is the fullest, a bell to the heels.
-[marker.habit]            # the brethren's: undyed wool, brown-grey, to the ankle
+# The monastery's habits (2026-12-30, board card TB-215; CONTENT.md 3.2). No free pack has a
+# robe, so a habit is ours: a cape marker with `habit = true` is made by blender-body.py's
+# habit_mesh, one closed cloth from the neck to its hem (`bottom`, a share of the way from the
+# neck to the ankle; more than 1 towards the ground), fitted to the body ring by ring, flaring
+# below the hips (`flare`; `margin` and `skirt_margin` how far out of the body), its skirt
+# weighted to the legs so that it walks; sleeves (`sleeves`, a share of the way to the wrist)
+# widening to `cuff` metres; a cowl (`cowl`, the hood lying down); a belt (`belt`, the gown
+# drawn in at the waist); an apron (`apron`, a share of the shoulders across). It is made before the skin is cut and counted as clothes: nothing
+# of the skin or of other clothes is left under it, and a habit stands for the legs
+# (`build.py check`). Its swatch's hem lies at the gown's hem and the cuffs. One cape a person:
+# the habit is the row's cape. (First built as a cape to the heels with `lined` and a scapular
+# `front`: from the front a man in a shirt and trousers with a board of cloth hung on him.)
+[marker.monk_habit]       # the brethren's: undyed wool to the ankle, sleeves to the wrist, the cowl down
 kind = "cape"
-bottom = 1.25
-width = 1.0
-flare = 1.30
-wrap = 0.20
-colour = [96, 82, 66]
-hem = [70, 58, 46]
-lined = true
-front = 0.6
-
-[marker.habit_tucked]     # the prior's: the same wool tucked up to the knee for work, its front wide as a mason's apron
-kind = "cape"
+habit = true
 bottom = 1.0
-width = 1.0
-flare = 1.20
-wrap = 0.20
+flare = 1.18
+skirt_margin = 0.03
+sleeves = 1.0
+cuff = 0.085
+cowl = true
 colour = [96, 82, 66]
 hem = [70, 58, 46]
-lined = true
-front = 0.85
 
-[marker.stranger_habit]   # brother Toma's: black, to the ground, the widest of them (the brethren's end at the ankle)
+[marker.saint_habit]      # Sveti Ćiril's: white wool to the ground, a gold hem and gold cuffs
 kind = "cape"
-bottom = 1.42
-width = 1.05
-flare = 1.60
-wrap = 0.22
+habit = true
+bottom = 1.06
+flare = 1.15
+skirt_margin = 0.03
+sleeves = 1.0
+cuff = 0.08
+colour = [226, 220, 204]
+hem = [172, 136, 60]
+
+[marker.scholar_habit]    # brother Toma's: black to the ground, sleeves to the wrist (his hood is the ranger's, up)
+kind = "cape"
+habit = true
+bottom = 1.06
+flare = 1.15
+skirt_margin = 0.03
+sleeves = 1.0
+cuff = 0.09
 colour = [34, 32, 36]
 hem = [22, 21, 24]
-lined = true
-front = 0.6
 
-[marker.saint_mantle]     # Sveti Ćiril's: white wool to the heels with a gold hem, the fullest
+[marker.prior_habit]      # Dobrovit's: the brethren's wool hitched to the knee, sleeves rolled to the forearm, the cowl down, a belt, a mason's apron
 kind = "cape"
-bottom = 1.42
-width = 1.10
-flare = 1.55
-wrap = 0.24
-colour = [222, 214, 196]
-hem = [168, 132, 62]
-lined = true
-front = 0.7
+habit = true
+bottom = 0.68
+flare = 1.0
+margin = 0.01
+skirt_margin = 0.025
+sleeves = 0.62
+cuff = 0.07
+cowl = true
+belt = true
+apron = 0.7
+colour = [96, 82, 66]
+hem = [62, 46, 34]
 
 # ---------------------------------------------------------------------------------------
 # The armour cut for a person (items.toml names the piece; CONTENT.md 3.3). A row's
@@ -1112,11 +1120,11 @@ greys = { MI_Ranger = 0.9 }
 tints = { MI_Ranger = [0.78, 0.78, 0.92], skin_face = [0.3, 0.28, 0.28], skin_head = [0.3, 0.28, 0.28] }
 
 # The monastery's people (2026-12-30, board card TB-215; CONTENT.md 3.2): the head of the
-# house, its guest, one of its brethren (worn by several) and its prior. Nobody of them is
-# armed or stands to fight; their sleeves are the ranger's with the gloves cut off (the
-# cast's), dyed the habit's colour, and the leather with them.
+# house, its guest, one of its brethren (worn by several) and its prior, each in a habit of
+# ours (the markers above) over nothing but shoes, the prior over hose and boots. Nobody of
+# them is armed or stands to fight.
 [[person]]
-key = "saint"             # Sveti Ćiril, the head of the house: a very old small man, bald, a long white beard, white wool to the heels with a gold hem, the fullest of the habits
+key = "saint"             # Sveti Ćiril, the head of the house: a very old small man, bald, a long white beard, a closed habit of white wool to the ground, a gold hem and gold cuffs
 cast = true
 frame = "caster"
 base = "man"
@@ -1127,18 +1135,16 @@ hair = ""
 beard = true
 hair_tint = [0.92, 0.92, 0.90]
 scale = [0.88, 0.90, 0.88]
-clothes = ["shirt", "long_sleeves", "legs", "shoes"]
+clothes = ["shoes"]
 cloth = "P1"
 cloth_tint = [1.20, 1.16, 1.06]
-markers = ["saint_mantle"]
+markers = ["saint_habit"]
 ratios = {}
 armour = []
 holds = ""
-greys = { MI_Ranger = 0.9 }
-tints = { MI_Ranger = [1.30, 1.26, 1.14] }
 
 [[person]]
-key = "scholar"           # brother Toma, the house's guest: an old man, tall and thin, clean-shaven, a black habit to the heels, the widest, with its hood up over a face that is shown
+key = "scholar"           # brother Toma, the house's guest: an old man, tall and thin, clean-shaven, a closed black habit to the ground, the ranger's hood up over a face that is shown
 cast = true
 frame = "striker"
 base = "man"
@@ -1149,18 +1155,18 @@ hair = ""
 beard = false
 hair_tint = [0.70, 0.70, 0.68]
 scale = [0.94, 1.02, 0.94]
-clothes = ["shirt", "long_sleeves", "legs", "shoes"]
+clothes = ["shoes"]
 cloth = "P2"
 cloth_tint = [0.30, 0.30, 0.32]
-markers = ["hood_up", "stranger_habit"]
+markers = ["hood_up", "scholar_habit"]
 ratios = {}
 armour = []
 holds = ""
 greys = { MI_Ranger = 0.9 }
-tints = { MI_Ranger = [0.40, 0.39, 0.42] }
+tints = { MI_Ranger = [0.26, 0.25, 0.28] }
 
 [[person]]
-key = "monk"              # one of the brethren: a man of middle years, hair cropped close and a short brown beard, undyed brown-grey wool to the ankle, a belt
+key = "monk"              # one of the brethren: a man of middle years, hair cropped close and a short brown beard, a closed habit of undyed brown-grey wool to the ankle, sleeves to the wrist, the cowl down
 cast = true
 frame = "striker"
 base = "man"
@@ -1171,18 +1177,16 @@ hair = "Hair_Buzzed"
 beard = true
 hair_tint = [0.30, 0.22, 0.15]
 scale = [1.0, 1.0, 1.0]
-clothes = ["shirt", "long_sleeves", "legs", "shoes"]
+clothes = ["shoes"]
 cloth = "P1"
 cloth_tint = [0.62, 0.54, 0.46]
-markers = ["habit", "belt"]
+markers = ["monk_habit"]
 ratios = {}
 armour = []
 holds = ""
-greys = { MI_Ranger = 0.85 }
-tints = { MI_Ranger = [0.70, 0.62, 0.54] }
 
 [[person]]
-key = "prior"             # Dobrovit the prior, the Builder: a broad man of fifty, grey-brown hair and beard, the brethren's wool tucked up to the knee, sleeves rolled, two belts, boots
+key = "prior"             # Dobrovit the prior, the Builder: a broad man of fifty, grey-brown hair and beard, the brethren's closed habit hitched to the knee over hose and boots, sleeves rolled to the forearm, the cowl down, a belt, a mason's apron
 cast = true
 frame = "striker"
 base = "man"
@@ -1192,16 +1196,16 @@ head = 1.0
 hair = "Hair_Buzzed"
 beard = true
 hair_tint = [0.46, 0.40, 0.34]
-scale = [1.10, 1.0, 1.08]
-clothes = ["shirt", "sleeves", "legs", "boots"]
+scale = [1.05, 1.0, 1.05]     # (1.10 wide in the habit and its apron was 153% of the mannequin's front: refused)
+clothes = ["hose", "boots"]
 cloth = "P1"
 cloth_tint = [0.62, 0.54, 0.46]
-markers = ["habit_tucked", "belts"]
+markers = ["prior_habit"]
 ratios = {}
 armour = []
 holds = ""
-greys = { MI_Ranger = 0.5 }
-tints = { MI_Ranger = [0.62, 0.50, 0.40] }
+greys = { MI_Ranger = 0.6 }
+tints = { MI_Ranger = [0.52, 0.44, 0.36] }
 
 # ---------------------------------------------------------------------------------------
 # The things: what the zone drives that is no person. A model the repository already has
