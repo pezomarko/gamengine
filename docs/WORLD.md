@@ -4098,6 +4098,22 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: running it before the hollow fill (every basin a pan); a fade or a slope gate in
     place of the bank (cliffs where they cut a raise of 40 m); the model's natural ground in
     the generator's place (the rule is "natural ground no other rule moved").
+- **Built 2026-12-30 (board card TB-196): the training ground's terraces inside the wall**, the
+  ground only. The areas, the people, the racks and the first spawns move in a later card,
+  after the look, and the old site in the heart is not touched.
+  - The Yard's terrace stands at 285.0 m and the rings' at 288.0 m, north of the outer court
+    (the designer's site A: the heart's frame moved to (2954, 3431), not turned), with W5's
+    banks. They are listed in `[levels] monastery` before the outer court, which now ends at
+    y 3400 (it was 3420).
+  - The church road leaves the court eastward and runs up east of the terraces, past the herb
+    garden's west gate. The cloister's track becomes the Yard's street: through the Gateway
+    into the Yard (1 in 5.6), through its north gap to the rings (1 in 3.7), and on to the
+    cloister. It starts at the court's edge, as it did; the designer's first point lay 2 m
+    from the court's well. The cart track needs nothing: it ends inside the court at 280.0.
+  - Measured on the first build: each pad is level to the quarter unit and reached on foot
+    from the fork, as the court is. Their banks' steepest cells are 30.7 and 32.6 degrees,
+    beside the Yard's street (a floor is 45.6). Round the pads the cut is 8,000 m3 and the
+    fill 13,800 m3, the moved roads with them (the designer's 7,774 and 11,421).
 - **Foothills** at the mountains' feet: walked ground that rises to the faces. The valley stays
   shut: the flood of the shut valley runs with a jump and the Leap in it before the foothills are
   built against it (board card TB-125).

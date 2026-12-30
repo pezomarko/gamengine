@@ -2495,3 +2495,85 @@ fn the_valley_rolls_and_its_named_hills_stand() {
         assert!(top - floor > 20.0, "{name} stands {:.1} m", top - floor);
     }
 }
+
+#[test]
+fn the_training_ground_s_terraces_stand_level_and_are_walked_to() {
+    // TB-196 (2026-12-30): the Yard's terrace at 285.0 m and the rings' at 288.0 m north of the
+    // outer court (the designer's site A): each level to the quarter unit, reached on foot
+    // from the land's fork as the court and the gate are (the land check's flood), and the
+    // steepest cell of their banks printed for the report.
+    let b = first();
+    let s = b.ground.sheet;
+    let v = b.valley.as_ref().unwrap();
+    let pads: Vec<(String, [f64; 4], f64)> = v
+        .list(&["levels", "monastery"])
+        .unwrap()
+        .iter()
+        .filter_map(|e| {
+            let key = e.get("key")?.as_str()?;
+            key.starts_with("training_").then(|| {
+                let r: Vec<f64> = e
+                    .get("rect_m")?
+                    .as_array()?
+                    .iter()
+                    .filter_map(super::num)
+                    .collect();
+                Some((
+                    key.to_string(),
+                    [r[0], r[1], r[2], r[3]],
+                    super::num(e.get("level_m")?)?,
+                ))
+            })?
+        })
+        .collect();
+    assert_eq!(pads.len(), 2, "{pads:?}");
+    let view = first_view();
+    let world = super::super::check::world(view).unwrap();
+    let flood = super::super::check::reached(view, &world, &b.inputs).unwrap();
+    let z = |i: usize, j: usize| f64::from(b.heights.q[s.idx(i, j)]) / 128.0;
+    for (key, r, level) in &pads {
+        let ([i0, i1], [j0, j1]) = s.nodes_in([r[0], r[2], r[1], r[3]]).unwrap();
+        let mut off = 0;
+        for j in j0..=j1 {
+            for i in i0..=i1 {
+                if (z(i, j) - level).abs() > 1.0 / 128.0 + 1e-9 {
+                    off += 1;
+                }
+            }
+        }
+        let c = [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0];
+        let walked = flood.reached((c[0] * 32.0) as f32, (c[1] * 32.0) as f32);
+        // The steepest cell within 20 m round the pad, outside it.
+        let (mut steep, mut at) = (0.0f64, [0.0, 0.0]);
+        let ([a0, a1], [b0, b1]) = s
+            .nodes_in([r[0] - 20.0, r[2] + 20.0, r[1] - 20.0, r[3] + 20.0])
+            .unwrap();
+        for j in b0..b1 {
+            for i in a0..a1 {
+                let (x, y) = (s.x(i), s.y(j));
+                if x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3] {
+                    continue;
+                }
+                let (h00, h10, h01, h11) = (z(i, j), z(i + 1, j), z(i, j + 1), z(i + 1, j + 1));
+                let g = ((h10 - h00).powi(2) + (h11 - h10).powi(2))
+                    .sqrt()
+                    .max(((h11 - h01).powi(2) + (h01 - h00).powi(2)).sqrt())
+                    / s.step;
+                if g > steep {
+                    (steep, at) = (g, [x, y]);
+                }
+            }
+        }
+        println!(
+            "{key}: level {level} m, {off} nodes off it; walked to: {walked}; its banks' steepest cell \
+             {:.1} deg at ({:.0}, {:.0})",
+            steep.atan().to_degrees(),
+            at[0],
+            at[1]
+        );
+        assert_eq!(off, 0, "{key}");
+        assert!(walked, "{key} is not reached on foot");
+    }
+    let court = flood.reached(2940.0 * 32.0, 3350.0 * 32.0);
+    assert!(court, "the outer court is not reached on foot");
+}

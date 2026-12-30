@@ -83,14 +83,14 @@ profile_m = [245.0, 248.0, 251.0, 254.0]
 kind = "track"
 points_m = [[3498, 3607], [3510, 3645], [3545, 3698], [3570, 3753], [3595, 3807], [3616, 3853], [3637, 3898], [3654, 3934], [3664, 3968]]
 profile_m = [291.0, 293.5, 298.5, 305.0, 310.5, 315.5, 321.0, 325.5, 330.0]
-[roads.precinct_church]                       # inside the monastery: from the gate across the outer court to the church's west door
+[roads.precinct_church]                       # inside the monastery: from the gate across the outer court to the church's west door; since TB-196 (2026-12-30) it leaves the court eastward and runs up east of the training ground's terraces, past the herb garden's west gate (was [[2910, 3338], [2945, 3395], [3020, 3470], [3110, 3545], [3190, 3588], [3212, 3594]] / [280.0, 280.0, 283.5, 288.5, 293.5, 294.0], across the Yard's site); the profile is the ground at the points, rounded to 0.5 m (the designer's training-ground.toml)
 kind = "cart"
-points_m = [[2910, 3338], [2945, 3395], [3020, 3470], [3110, 3545], [3190, 3588], [3212, 3594]]
-profile_m = [280.0, 280.0, 283.5, 288.5, 293.5, 294.0]
-[roads.precinct_cloister]                     # from the outer court to the cloister's gap in its west range
+points_m = [[2910, 3338], [2945, 3395], [2996, 3412], [3030, 3445], [3040, 3500], [3110, 3545], [3190, 3588], [3212, 3594]]
+profile_m = [280.0, 280.0, 280.5, 282.5, 286.0, 288.5, 293.5, 294.0]
+[roads.precinct_cloister]                     # from the outer court to the cloister's gap in its west range; since TB-196 (2026-12-30) the Yard's street, as the heart's street ran: through the Gateway (5 m over 28 m, 1 in 5.6), up the Yard, through its north gap to the rings (3 m over 11 m, 1 in 3.7), past them to the cloister (7 m over 54 m); it starts at the court's north edge, as it did, not at the designer's first point (2950, 3392), 2 m from the court's well (was [[2945, 3400], [2945, 3500], [2948, 3570], [2955, 3616], [2970, 3616]] / [280.0, 285.5, 291.5, 294.5, 295.0])
 kind = "track"
-points_m = [[2945, 3400], [2945, 3500], [2948, 3570], [2955, 3616], [2970, 3616]]
-profile_m = [280.0, 285.5, 291.5, 294.5, 295.0]
+points_m = [[2954, 3400], [2954, 3428], [2954, 3518], [2954, 3529], [2954, 3562], [2952, 3578], [2952, 3616], [2970, 3616]]
+profile_m = [280.0, 285.0, 285.0, 288.0, 288.0, 290.5, 295.0, 295.0]
 [roads.precinct_east]                         # from the church's north door (in the north transept's end wall) to the east gate
 kind = "track"
 points_m = [[3266, 3614], [3300, 3613], [3346, 3612]]
@@ -113,7 +113,9 @@ heart_local = [                               # the heart, in the plan's local m
   { key = "market",  box = [50, 154, 92, 240], level_m = 202.5, note = "the market's ground (drawn), on the Green's level" },
 ]
 monastery = [
-  { key = "outer_court", rect_m = [2896, 3306, 2986, 3420], level_m = 280.0, note = "the gate's forecourt where path.abbey and the cart track end, the gate, and the outer court inside it (natural 279.7 to 282.4)" },
+  { key = "training_yard",  rect_m = [2897.97, 3427.998, 3010.03, 3518.04], level_m = 285.0, note = "TB-196 (2026-12-30, the owner's order: the whole training ground inside the monastery's wall; the designer's site A, training-ground.toml): the Yard's terrace north of the outer court, the heart's Yard (local -56..56, -3..87) in the heart's frame moved to the origin (2954, 3431), not turned (natural 280.5 to 287.5, mean 284.5); listed before the outer court, so the court keeps its level to its edge" },
+  { key = "training_rings", rect_m = [2908.98, 3529.05, 2999.02, 3562.07], level_m = 288.0, note = "TB-196: the rings' terrace north of the Yard's (the heart's rings, local -45..45, 98..131, moved with the Yard; natural 286.8 to 291.0); the Yard's street climbs to it 1 in 3.7 through the Yard's north gap" },
+  { key = "outer_court", rect_m = [2896, 3306, 2986, 3400], level_m = 280.0, note = "the gate's forecourt where path.abbey and the cart track end, the gate, and the outer court inside it (natural 279.7 to 282.4); since TB-196 it ends at y 3400 (was 3420), so the Yard's street climbs the 5 m into the Yard over 28 m (1 in 5.6) through the Gateway; nothing placed stands in that strip" },
   { key = "church",      rect_m = [3196, 3564, 3312, 3624], level_m = 294.0, note = "the church's pad: its piece's bounds (3212..3304, 3572..3616) and 8 m round them, 16 m before the west front (natural 289.9 to 298.1)" },
   { key = "cloister",    rect_m = [2960, 3576, 3040, 3656], level_m = 295.0, note = "the cloister's pad: its piece's bounds (2968..3032, 3584..3648) and 8 m round them (natural 291.8 to 298.3)" },
   { key = "fishpond",    rect_m = [3062, 3341, 3118, 3369], level_m = 273.5, note = "the fishpond's ground, the pond cut into it ([water_bodies])" },
