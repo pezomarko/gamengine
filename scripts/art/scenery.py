@@ -613,6 +613,7 @@ def valley_growth(model):
 # larger. Stored at a quarter of its size (a model reaches at most 256 units from its origin: a
 # tree of 30 m at a third would be 320), so a land stands it at four times its rule's scale.
 OLD_STORED = 0.25
+MARGIN = 0.004
 TW = ('Leaves_TwistedTree', 'Bark_TwistedTree')
 NT = ('Leaves_NormalTree', 'Bark_NormalTree')
 
@@ -635,8 +636,10 @@ def valley_trees(model):
                 kit(file, keep=[TW[0]], hsv=leaf_hsv, grow=dict(g, cards=cards))]
     # The old oak: the oak's own kit tree grown to 28 m and 26 m across, a broad crown that
     # covers ground, its trunk 2.4 m across at a body's height (the kit's 2.1 m times 1.15).
+    # Its bark's islands packed closer (`island_margin` 0.004, as the giants', 2026-12-30, TB-234):
+    # the one tree of 14.6d and 14.6h tried with it; the others keep 0.012 until it is decided.
     tree_model('oak_old', old('sn:TwistedTree_1', (0.79, 0.85, 0.22), 1.68, 1.9, 1.15, 2.5, 1.32), TW[0],
-               OLD_STORED, triangles=3000, texture=512, hero=True)
+               OLD_STORED, triangles=3000, texture=512, hero=True, island_margin=MARGIN)
     broad_crown(model, 'oak_old', 1.03, 0.777, lumps=6)
     # The tall old tree, an ash's habit: the kit's upright forked tree grown to 30 m and 16 m
     # across, a high domed crown on a clear bole, its leaves a lighter, yellower green.
@@ -690,7 +693,6 @@ def valley_trees(model):
 # (`bole`), the bark's islands are packed closer (`island_margin`) and the occlusion looks 3 m
 # (`ao_distance`), not 6.
 GIANT_STORED = 1.0 / 6.0
-MARGIN = 0.004
 # The bole's bark in its one material (2026-12-30, TB-234): the kit's ridges half as many
 # (`uv_scale`), shaded in by the height its normal map gives (`relief`), a third lighter, the
 # islands packed for the bark half's shape (`aspect`) and the occlusion weaker (`ao`): the bole
