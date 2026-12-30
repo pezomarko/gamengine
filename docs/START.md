@@ -502,10 +502,10 @@ coin ledger count the seven); required questions (section 2). The laws of PLAN.m
 levels, no experience, nobody is asked to kill or bring a number of anything.
 
 **Toma's questions, the contract (2026-12-30, card TB-218; decided, not built; the cards TB-219 to
-TB-222 and TB-224 build it and say here what they built).** *Amended twice the same day after the
-tester's two reads of it against the code (first seven sentences false or at odds with each
-other and five cases undecided; then three places where "tells" could still not be judged): what
-changed is listed under "Rejected and withdrawn" at the block's end.*
+TB-222 and TB-224 build it and say here what they built).** *Amended three times the same day after the
+tester's reads of it against the code (first seven sentences false or at odds with each
+other and five cases undecided; then three places where "tells" could still not be judged; then,
+with the zone built, one case too harsh): what changed is listed under "Rejected and withdrawn" at the block's end.*
 
 *The six.* A question is a row of the pack's table of quests (`assets/content/quests.toml`,
 CONTENT.md 3.5). Its row says its key, who asks (a person's role: `toma`), its cell, the trial
@@ -558,13 +558,16 @@ is said cell by cell below.
   broken by it. A blow that breaks the guard was not turned. A blow left by stepping out of its
   shape is no answer, for a body with a guard or without one, though the master counts it for
   his round.
-- **The Body skill is used as a Sparring Master's pupil** when the skill is started by the
-  character's own body while a Sparring Master has that character as his pupil (in his lesson,
-  in any round of it, standing or on his knee). It is judged at its start, not by where it lands
-  or how it ends, for a skill that harms and for one that does not alike: that is the moment the
-  master himself takes for "used", he yields in the same step, and a blow that lands after it
-  finds a man who takes no more blows. A character with no skill to use has an empty cell: the
-  master's round is done for it and no question is answered.
+- **The Body skill is used as a Sparring Master's pupil** when, in any step in which a Sparring
+  Master has that character as his pupil (in his lesson, in any round of it, standing or on his
+  knee), the skill's script is running on the character's own body. That is exactly what the
+  master himself takes for "used": whenever he counts his third round by a skill that was truly
+  used, the question is answered in the same step. It is not judged by where the skill lands or
+  how it ends, for a skill that harms and for one that does not alike: he yields in that step,
+  and a blow that lands after it finds a man who takes no more blows. So a skill begun in his
+  lesson answers at its start, and a skill whose own blow is what begins the lesson, or that is
+  still running when the lesson begins, answers at the lesson's first step. A character with no
+  skill to use has an empty cell: the master's round is done for it and no question is answered.
 - **Any creature of the Yard's trial will do**, the man inside the practice ground too: a
   Sparring Master is known by his kind, not by his fight's name. Each of the three is answered at
   its deed, not at a round's end and not at the Yard's pass: the master may count other things
@@ -658,6 +661,10 @@ Rejected and withdrawn:
 - **The Body skill judged as the other cells are** (the second text): the master yields at the
   skill's start, so a harmless skill ended and a harming one landed after the fight, and only a
   pupil who used it before the third round was answered.
+- **The Body skill judged only at its start** (the third text): a pupil who opened the lesson
+  with the skill's own blow was not yet a pupil when it started, the master then counted it for
+  his third round, and the pupil passed the Yard without the answer (the tester's third read,
+  over the protocol, with a soldier's Mighty Strike).
 - **A banner at each answer** (three would fall into the master's lesson).
 
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
