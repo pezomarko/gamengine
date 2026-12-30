@@ -4075,6 +4075,63 @@ pocket, and the hills would hide the tower); a meadow valley with more woods; ro
 the whole floor with the ways following it (a swell of 10 m across a way makes a cutting 10 m deep
 and 30 m wide, not a road that rolls).
 
+**The forest's count, written before a tree is planted (2026-12-30, board card TB-204).** The
+land's design (board card TB-193; kept outside the repository until the ground's cards carry
+its numbers in) makes 379.5 of the valley's 681.7 hectares forest; today's five woods are 139.5.
+A hectare of today's wood places about 240 things (66 trees, 117 of understorey, 48 of its edge
+band, 7 rocks), so the same recipe on the new forest would be about 91,000 against a zone's
+65,536. The valley placed 38,381 on 2026-12-30 (33,722 grown, 4,017 strewn, 611 dressed, 31
+buildings; measured on `main` 51f64814). So the forest is not today's wood made larger. It is
+counted like this, each number a mean that the rule clumps round:
+
+| Rule | A hectare of forest | In 379.5 hectares | Stops a body |
+|---|---|---|---|
+| Ordinary trees, 12 to 20 m | 34 | 12,903 | its trunk |
+| Old trees, 25 to 35 m, about a fifth of the grown trees | 9 | 3,416 | its trunk |
+| Dead trunks | 1 | 380 | its trunk |
+| Bushes that stop a body, inside the wood | 6 | 2,277 | yes |
+| Rocks of the wood | 5 | 1,898 | yes |
+| The edge band: young trees and bushes that stop a body, within 12 m inside the forest's edge | by the edge's length | at most 5,000 | yes |
+| Giants, 40 to 50 m, by a table | | 10 | its trunk |
+| The understorey that stops nobody (ferns, the flowering bush) | none placed | 0 | no |
+| **The forest** | | **at most 25,884** | |
+| Outside the forest: what is strewn, dressed and built today (4,659), growth of the clearings (the orchard, the stream's alders, single trees: about 2,100), the training ground's and the stones' dressing (about 300) | | about 7,060 | |
+| **The valley** | | **about 33,000 of 65,536** | |
+
+- **The understorey that stops nobody is grown by the client** from the kind of ground, as the
+  ground cover is since 2026-12-26 (that change gave 24,302 placed things back). It is the
+  largest part of today's 240 a hectare and the reason the forest fits.
+- **Fewer trunks, larger trees.** 44 grown trees a hectare stand where today's wood has 66, and a
+  fifth of them are old trees whose crowns cover the ground of several ordinary ones. Whether a
+  wood of that count closes overhead and at eye height is seen, not reckoned: the first rough
+  cut is looked at and measured (board card TB-212) before anything is built on it.
+- **The valley's line for this work is 44,000 placed things**, two thirds of a zone's. Up to it
+  the trees may go to 60 a hectare if the look asks for it, by a dated line here with its
+  frame's measure. The rest of the zone's count is kept for what the valley's own quests will
+  place.
+- **The frame decides before the count does.** On the integrated GPU at 1920x1080 the 99th
+  frame is over one 60 Hz period today on four of five measured views (16.3 ms at V01, 17.1 at
+  V06, 18.6 inside a wood at V31, 20.4 from above the terraces at V32, 13.5 in the monastery's
+  court; `main` 51f64814, 2026-12-30). The forest starts from today's bands (`docs/LOOK.md`
+  16.8), is measured at its first rough cut on those five views and from the highest named
+  hill, and what is drawn far off is then cut by that measure: the crowns' band where a
+  canopy shell can stand in, a light bush, a near band of their own for the giants (a tree of
+  45 m gives way to its crown at 315 m by the rule of seven heights, not at 150 m, and its
+  crown has more than 72 triangles). Which number the forest is held to on those views is
+  Josip's and is asked of him: one 60 Hz period, which four views miss before any forest, or
+  no view worse than it is today.
+- **The scenery pack's cap goes from 128 to 160 models** (Josip, 2026-12-30), with the first
+  card that adds a model, in `budgets.toml` and in the tool's own constant together. 122 are
+  in it. What this work adds, at most: two old trees, three more kinds by site, two giants, a
+  crown for each of those seven, two dead trunks, one light bush (17); the Glagolitic stones
+  (at most 14, the six lit letters of the cloister each a row of its own); 4 kept back: 157.
+  A land's instances name a model by one byte, so 256 is the format's end.
+
+Rejected: today's recipe at a lower density over the whole forest (156 a hectare at the cap: a
+thin wood everywhere, and the understorey's triangles, 900 to 1,368 a bush, are the dearest
+part of it); the cap of 65,536 raised (no file stops it, and the frame would); the count written
+after the forest is grown (it was grown to 61,895 of 65,536 once, on 2026-12-26, and cut back).
+
 **The inputs** (`assets/land/valley/`, the designer's corrected tables copied byte for byte,
 nothing edited by hand afterwards; SHA-256 of 2026-12-25):
 

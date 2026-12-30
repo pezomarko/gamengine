@@ -3853,6 +3853,14 @@ kilometre off is a thin strip of floor. The bush and the fern have no crown: the
 near band (the bush at the trees' near distance on each adapter, the fern at its `detail`
 reach).
 
+**Decided on 2026-12-30, not built (board cards TB-204, TB-211): the bands when the valley is
+forest by default.** `docs/WORLD.md` 16, "The forest's count", has the count and the measured
+frame the forest starts from. The table above stands until the forest's first rough cut is
+measured; then, by that measure and not before: the middle band is shortened where a wood's
+canopy shell can stand in for its crowns; the understorey gets a light bush; and a giant of
+40 to 50 m has a near band of its own (seven of its heights, about 315 m, with no cap of
+150 m) and a crown of more than 72 triangles beyond it.
+
 At seven heights every tree is about 100 pixels tall on a 1920×1080 frame, whatever its size,
 and there each crown is set to cover its tree's pixels and give its light (CONTENT.md 14.6d:
 within 1 % and 2 % on the mean of a front and a back light, within 2.2 % and 1.6 % at the
