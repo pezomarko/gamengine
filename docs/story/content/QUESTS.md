@@ -6,7 +6,10 @@ the Five Churches, act IV to Gvozd, and the year's six feasts. `../CAMPAIGN.md` 
 and PEOPLE.md have the creatures, the fights and the people these quests name.
 
 Status (2026-12-24): v0, the content lead's. Nothing is built. The game has no quest table
-yet; the fields below are what one would need. Second round (2026-12-25): seven quests for
+yet; the fields below are what one would need. (2026-12-30: a first table comes with
+brother Toma's six questions, section 2 and START.md 5: a row of the content pack whose
+pass is a row of the hub's trials. The fields below are still what the story's own quests
+would need.) Second round (2026-12-25): seven quests for
 what had none, the eight bodies' lines taken to four steps, the year's feasts as a ring, and
 the knots that GRAPH.md found, untied. GRAPH.md is the whole of it as tables.
 2026-12-26: the Knot's strands are God, family and homeland, by Josip's word of that day
@@ -250,10 +253,10 @@ change. The table gives each line in order. A step opens when its land does.
 
 | Body | First | Second | Third | Fourth |
 |---|---|---|---|---|
-| Soldier | PM-B1, the wall of Pomer | PM-B2, the Queen's Vale | PM-B17, the Saltmarsh | PM-B18, Gvozd |
+| Soldier | PM-B1, the wall of Pomer | PM-B2, Monastery Valley | PM-B17, the Saltmarsh | PM-B18, Gvozd |
 | Veteran | PM-B3, the hall | PM-B4, Mirine | PM-B19, the Ponor and the hall | PM-B20, the Five Churches |
 | Brute | PM-B5, the Undercroft | PM-B6, the Quarry Hills | PM-B21, the Unsworn Shore | PM-B22, after Gvozd |
-| Huntress | PM-B7, the Queen's Vale | PM-B8, the Vale and the ridge | PM-B23, Perun's Brow | PM-B24, Gvozd |
+| Huntress | PM-B7, Monastery Valley | PM-B8, the Vale and the ridge | PM-B23, Perun's Brow | PM-B24, Gvozd |
 | Sorceress | PM-B9, Pomer | PM-B10, Pomer and the Vale | PM-B25, the Ponor | PM-B26, the Five Churches |
 | Elder | PM-B11, the Saltmarsh | PM-B27, the Ponor | PM-B12, the Five Churches | PM-B28, before Gvozd |
 | Whelp | PM-B13, the wall of Pomer | PM-B14, the King's Road | PM-B29, Perun's Brow | PM-B30, Gvozd |
@@ -369,7 +372,7 @@ down. The Thief: the day something is done for nothing.
 
 ### PM-B10 · Sorceress: the margin
 *find* · Vidomira, the room over the Market · objective "Find the name in the margin of the prayer book"
-- **Steps.** Her class left one behind, and she tripped him at the door. She wrote his name in a prayer book and sold the book for bread. Trace it: the supplier, a monk of the Vale, the abbot's shelf.
+- **Steps.** Her class left one behind, and she tripped him at the door. She wrote his name in a prayer book and sold the book for bread. Trace it: the supplier, a monk of the Vale, the prior's shelf.
 - **Teaches.** How a Kept is made, from one who did it. **Proves.** Galdot's name, in hand. **Reward.** The prayer book. **Next.** PM-B25, FC-N2.
 - **Said.** "I was not the slowest at the door. I made sure of it. His name is in a book." · "You found it. I cannot take it to him. You can."
 
@@ -489,15 +492,38 @@ down. The Thief: the day something is done for nothing.
 - **Teaches.** That nobody asks what they did. Not the king, not the dwarf. **Proves.** A choice, and the server's count of each. **Reward.** Kremen's wedge, either way. **Next.** QV-F1.
 - **Said.** "They were vile, and God buried them. I have a war. Is it better shut?" · "Then that is done. Tell the dwarf I thank him. Tell the monk to count quietly."
 
-## 2. Queen's Vale
+## 2. Monastery Valley (Queen's Vale until 2026-12-30)
 
-Open to the sworn. Buga's stone, the Seal, and the Sleeper.
+Where everybody begins (2026-12-30; before: open to the sworn). Brother Toma's questions;
+then Buga's stone, the Seal, and the Sleeper, which are not built in the round that moves
+the start. Dobrovit is the prior since that day, and these pages say so throughout.
+
+### Toma's questions
+
+2026-12-30 (Josip: "enough quests so it will let player become somewhat familiar of the
+class he plays", and "Toma Akvinski as one of the questgivers"). Six, the same for every
+body: each is about one cell of the bar and is answered with whatever that cell holds for
+the one asked. The eight bodies' own lines (section 1, "The eight bodies") are another
+thing and stay as written. They are offered: nothing waits for an answer. START.md 5 is
+their contract; their strings are written and held to the words lint with the board card
+TB-218, so none stands here in quotes.
+
+| ID | Kind | The question is about | Answered | Asked from |
+|---|---|---|---|---|
+| MV-T1 | *learn* | the Attack | in the Sparring Master's first round: blows landed on him | arrival |
+| MV-T2 | *learn* | the Guard | in his second round: a blow of his turned | arrival |
+| MV-T3 | *learn* | the Body skill | in his third round: the skill used on him | arrival |
+| MV-T4 | *learn* | the Second move | by a deed with it, once the Yard's pass has opened it | the Yard passed |
+| MV-T5 | *learn* | the Weapon skill | by a deed with it in the Dungeon's Hall, once the Gate has opened it | the Gate passed |
+| MV-T6 | *learn* | the Signature | by a deed with it, once the Rite has woken it | bound |
+
+- **Giver.** Brother Toma, beside the training ground. **Teaches.** What each hand does. **Proves.** The answer itself, and nothing else on the character's books. **Reward.** One of the people's letters for each answer, lit in the cloister and given by Sveti Ćiril, who made them: the first six of the row PM-L1 teaches. Drziha the Writer gives the rest, in Pomer. **Next.** None: a question holds nothing back.
 
 ### Buga's stone: the feast
 
 ### QV-S1 · The boundary mark
-*find* · Abbot Dobrovit, the monastery · objective "Find who kept the feast of the stone in the vineyard"
-- **Steps.** A stone with the knot on it stands in a vineyard as a boundary mark. Somebody has been at it by night with pumice: the knot is whole, and the name beside it is half gone. Ask the abbot, the reeve, then Dobrila, the oldest woman in Mlini. The Lasnicici kept its day. They are dead but for one child.
+*find* · Prior Dobrovit, the monastery · objective "Find who kept the feast of the stone in the vineyard"
+- **Steps.** A stone with the knot on it stands in a vineyard as a boundary mark. Somebody has been at it by night with pumice: the knot is whole, and the name beside it is half gone. Ask the prior, the reeve, then Dobrila, the oldest woman in Mlini. The Lasnicici kept its day. They are dead but for one child.
 - **Teaches.** A stone is silent because a custom stopped, not because of an enemy. **Proves.** Knows whose the feast is. **Reward.** None. **Next.** QV-S2.
 - **Said.** "It is a boundary mark. My monks plough round it. Should they not?" · "The quiet one at my hearth. She is all of them that is left."
 
@@ -540,9 +566,9 @@ Open to the sworn. Buga's stone, the Seal, and the Sleeper.
 - **Said.** "I buried nine. I never set the days side by side. Read them to me." · "Every one at the dark of the moon. And the monk is of that blood."
 
 ### QV-H3 · The mill at night
-*escort, fight* · Abbot Dobrovit, the monastery · objective "Bring the ninth brother out of the Black Mill"
+*escort, fight* · Prior Dobrovit, the monastery · objective "Bring the ninth brother out of the Black Mill"
 - **Steps.** Go in while the wolf is out on the hill. Brother Duje is in the cellar. Under the bed-stone sits Sadron, the Kept who is owed him (BOSSES.md). The page with his name is pasted in the hopper: read it, or guard Duje while he does. Walk Duje to Mlini.
-- **Teaches.** A Kept is ended by his name read aloud. **Proves.** The ninth brother is home, and he has the feast's words by heart. **Reward.** The abbot's bed and board, for good. **Next.** QV-S4, QV-H4.
+- **Teaches.** A Kept is ended by his name read aloud. **Proves.** The ninth brother is home, and he has the feast's words by heart. **Reward.** The prior's bed and board, for good. **Next.** QV-S4, QV-H4.
 - **Said.** "I had nine brethren. I have eight. Find me the ninth." · "Nine. I will ring for vespers myself tonight."
 
 ### QV-H4 · The Seal
@@ -605,13 +631,13 @@ Open to the sworn. Buga's stone, the Seal, and the Sleeper.
 
 ### QV-F2 · A rib is a beam
 *choose* · Vojislav the bone-digger, the foot of the Sleeper · objective "Decide what to do with the bone-digger's map"
-- **Steps.** He has a map of nine digs along the hill and wants a guard for his cart by night. Guard it to the harbour stair. Or take the map to the abbot, who will have every hole filled. Or to the monk, who wants one look first.
+- **Steps.** He has a map of nine digs along the hill and wants a guard for his cart by night. Guard it to the harbour stair. Or take the map to the prior, who will have every hole filled. Or to the monk, who wants one look first.
 - **Teaches.** Giant bone is good material and somebody's body. Nobody here settles which matters more. **Proves.** A choice. **Reward.** 2 silver from the digger, or none. **Next.** QV-F3.
 - **Said.** "A rib is a beam. A tooth is a block. They have no more use for them." · "As you like. There are other hills. There are always other hills."
 
 ### QV-F3 · Fill it in
-*hold* · Abbot Dobrovit, the long hill by the mill · objective "Guard the boy while he fills in the hole"
-- **Steps.** After the man of mud has walked (QV-F1). The abbot rules that who dug it fills it. Stand over Mislav at dusk with a torch while he shovels. Bone lice come up to the last of the light. Fire makes them let go. Knock them off each other.
+*hold* · Prior Dobrovit, the long hill by the mill · objective "Guard the boy while he fills in the hole"
+- **Steps.** After the man of mud has walked (QV-F1). The prior rules that who dug it fills it. Stand over Mislav at dusk with a torch while he shovels. Bone lice come up to the last of the light. Fire makes them let go. Knock them off each other.
 - **Teaches.** The louse's answer. That the people's rule about the hill had a reason nobody had to give. **Proves.** The hole is shut. **Reward.** None. **Next.** QV-F4.
 - **Said.** "He opened it. He shuts it. You see that he lives to finish." · "Done. He will dig somewhere else next year. Boys do."
 
@@ -647,7 +673,7 @@ Open to the sworn. Klukas's stone, the Stonefolk's judgement, and the rib.
 
 ### QH-S4 · A place at table
 *carry* · Kremen the dwarf, the lowest stair in Pomer · objective "Ask a dwarf to the next feast kept at a stone"
-- **Steps.** The third notch: a dwarf was to be asked to every feast kept at a stone. Carry the asking, in the abbot's hand or the Writer's, to the Dwarf Door. Gvozden reads it twice, and says who will come.
+- **Steps.** The third notch: a dwarf was to be asked to every feast kept at a stone. Carry the asking, in the prior's hand or the Writer's, to the Dwarf Door. Gvozden reads it twice, and says who will come.
 - **Teaches.** The promise was small. **Proves.** The third part. A dwarf sits at Buga's day (QV-S5) and at the first stone's. **Reward.** None. **Next.** QH-S5.
 - **Said.** "Nobody has asked us to anything in five hundred years. Ask. See what happens." · "One of us will come. He will not enjoy it. He will come every year."
 
@@ -1529,7 +1555,7 @@ should be leaves one small thing behind that no person set there, and it makes t
 feast lighter. Nobody in the world says who leaves it. **The other quests.** Several quests
 fall on a feast day and are named at their step. They are not part of the ring.
 
-Each feast is kept in Pomer or the Queen's Vale, which every sworn character can reach.
+Each feast is kept in Pomer or Monastery Valley, which every sworn character can reach.
 
 ### YR-1 · Seven masks
 *carry, promise* · Vida the well-woman, the well in the Square · objective "Go round the doors of Pomer with the masked singers"
@@ -1605,7 +1631,7 @@ The old list counts the Karinjani and the Lapcani as one line, which makes twelv
 | Where | Chains | Quests |
 |---|---|---|
 | Pomer | court 7, kindreds 6, liturgies 7, envoys and strangers 6, Arena 4, bodies 32, the Footing 5 | 67 |
-| Queen's Vale | stone 5, Hand 4, troubles 7, the Sleeper 4 | 20 |
+| Monastery Valley | stone 5, Hand 4, troubles 7, the Sleeper 4 | 20 |
 | Quarry Hills | stone 6, judgement 3, troubles 8, the rib 3 | 20 |
 | The Saltmarsh | stone 4, Hand 4, troubles 6, the Sunken Court 3 | 17 |
 | Mirine | Hand 5, troubles 6, the older walls 3 | 14 |

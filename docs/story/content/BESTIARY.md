@@ -247,7 +247,7 @@ for treason is *nevjera*, and that is what the host is called.
 
 ### The Seal
 `hand_seal` · *Pečat* · the Faithless, rank VI · striker · grass · 3,000 · one of the Five Hands
-- **Post.** The Black Mill in Queen's Vale; its last room is the Jaw of the Sleeper.
+- **Post.** The Black Mill in Monastery Valley; its last room is the Jaw of the Sleeper.
 - **Line.** "Stanimir the miller. He pressed the kingdom's seal on the bargain."
 - **Tip.** "By night he is a wolf and thorn holds him. By day he is a miller. Come by night."
 - **Lore.** Stanimir of the Lasnicici kept the kingdom's seal, and his price was the Vale's mills. He has the seal still. A Kept of the Black School gave him a face to wear by day, for one kinsman's blood each new moon. Fight in BOSSES.md.
@@ -847,7 +847,7 @@ pools. Six great ones lie in six lands, one for each element.
 
 ### Trnovita
 `trnovita` · *Trnovita* · Dragonkind, rank VII · colossus · grass · bodies of 6,000 · one of a kind
-- **Post.** Coiled in the ribs of the Sleeper, under the hawthorn hill in Queen's Vale. Fight, or none, in BOSSES.md.
+- **Post.** Coiled in the ribs of the Sleeper, under the hawthorn hill in Monastery Valley. Fight, or none, in BOSSES.md.
 - **Line.** "The thorn dragon of the Vale, coiled in the Sleeper's ribs. She keeps the hail off."
 - **Tip.** "She is owed the first cup of the feast. Pay it and there is no fight."
 - **Lore.** The Vale's own dragon. She fights the hail-beast over the vineyards every summer and is paid in the first cup of Buga's feast. The feast has not been kept for eight years.
@@ -1555,7 +1555,7 @@ no family left to prune it. Put the wrong right and it does not stand again.
 
 ### The Ala
 `ala` · *Ala* · the Elements, rank VII · caster · air, water · bodies of 6,000 · an apex
-- **Post.** Over the vineyards of Queen's Vale at harvest, in any year the Vale's dragon is not there to meet it. Fight in BOSSES.md.
+- **Post.** Over the vineyards of Monastery Valley at harvest, in any year the Vale's dragon is not there to meet it. Fight in BOSSES.md.
 - **Line.** "The hail-beast. A black cloud with a mouth, coming for the vineyards."
 - **Tip.** "It is fought from the ground, in the vines. Hold the rows until the dragon comes."
 - **Lore.** It eats harvests. Every village that has a dragon has one to keep the Ala off, and pays the dragon for it. The Vale has not paid in eight years.

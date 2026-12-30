@@ -13,7 +13,8 @@ when. Brought in step with the content
 2026-12-26, Josip's seventh instruction (`ENEMY.md`): Pomer after the fourth sack (section
 2), the Vale's burnt monastery (section 3), and the column in the fog (section 10). His
 note on the current king (REALM.md 3) dates the fourth sack to 1052 and puts Gvozd behind
-the present.
+the present. 2026-12-30, Josip: the starting valley is the land as built, Monastery Valley
+in the north-east, and a new character begins in its monastery (sections 1, 2, 3 and 10).
 
 ## 1. How the land is read
 
@@ -25,7 +26,8 @@ the present.
 
   | Open to | Lands |
   |---|---|
-  | the sworn | Queen's Vale, Quarry Hills |
+  | everybody: it is where one begins (2026-12-30) | Monastery Valley |
+  | the sworn | Pomer, Quarry Hills |
   | whoever has made one stone speak | the Saltmarsh, Mirine |
   | two stones | Perun's Brow, the Unsworn Shore, the Ponor |
   | five stones (every silent one but Tuga's, which is inside), and the Five Hands dead | the Five Churches |
@@ -35,7 +37,7 @@ the present.
   Five lands hide one of the Five Hands, the men who set their hands to Zvonimir's bargain
   (HOSTS.md 3); each Hand's death opens one church door at the field (act III). Most lands
   have a way down to the Deep. (2026-12-25: the content names the five. The Seal is in
-  Queen's Vale, the Ford in the Saltmarsh, the Pen at Mirine, the Purse on the Unsworn
+  Monastery Valley, the Ford in the Saltmarsh, the Pen at Mirine, the Purse on the Unsworn
   Shore, the Witness in the Ponor. CAMPAIGN.md 2 has the men and their kindreds.)
 
 ## 2. Pomer
@@ -72,6 +74,11 @@ bell is his. The people have refused to ring it since 1089.
 | The Dungeon Road, the gatehouse | The way down to the Undercroft, held shut from outside. |
 | The Arena Gate | The east gate, to the ring of stone at the edge of Mirine. |
 
+2026-12-30: this table is the built Town's. From the switch-over on, the Gateway, the Yard
+and the way down are not Pomer's: they stand in Monastery Valley (section 3). Pomer keeps
+its square and well, its smith and traders, the Bell Tower and its altar, the Arena Gate,
+and the Undercroft with the first stone, shut.
+
 **Still to build:** the king's hall; the bishop's church, which is the pope's and the one
 house the Templars passed by; the halls of the twelve kindreds
 (PLAN.md 5.7: a guild's hall is one of these, or stands beside them); the harbour stair; the
@@ -80,27 +87,53 @@ four gates' quarters, each with the look of the land it faces.
 **Below:** the Undercroft (the built dungeon), the first stone, the Warden. Under that the
 empire's cisterns, and under those the Deep, which nobody in Pomer speaks of.
 
-## 3. Queen's Vale (south; the starting valley)
+## 3. Monastery Valley (north-east; the starting valley)
 
-**Look.** Vines, olives, dry-stone walls, mills on a clear cold river, bees. The road to
-Pomer's gate. The gentlest land, and the one that shows what is being lost.
+2026-12-30 (Josip): the starting valley is the land as built, Monastery Valley in the
+north-east, and the story follows it; a new character begins in its monastery. Until that
+day this section was "Queen's Vale (south)", a valley on a river with the monastery on an
+island. What of it holds is kept below; the island, the mill village and the south do not.
+The story's pages still say "the Vale" for short, and its quests keep their keys (QV).
 
-**Landmark.** The bell-gable of the monastery on the river island, beside the church of the
-old queen who is remembered as mother of orphans and keeper of widows. The monastery is a
-house of the people's rite. Templars who are still in the land burnt its roof this winter,
-and the abbot is roofing it again (`ENEMY.md`).
+**Look.** A high valley behind two passes. Forest on rolling ground, and clearings in it:
+vines on terraces under the eastern slope, an orchard, two farms, a mill on a cold stream
+that runs the valley's length from the Spring to the Narrows. Bees. The gentlest land, and
+the one that shows what is being lost.
 
-**Who.** Farmers, monks, millers; wolves, boars, robbers; the first Faithless patrols; a
-kobold-ridden mine; a vila at the river's spring who asks strangers one question.
+**Landmark.** The bell tower of the monastery on the eastern slope, seen from the whole
+valley floor. The church beside it is the old queen's, who is remembered as mother of
+orphans and keeper of widows. The house is of the people's rite and takes in whoever comes
+to its gate. Templars who are still in the land burnt its roof this winter, and the prior
+is roofing it again (`ENEMY.md`). Since the fire the king's host keeps its training ground
+inside the wall.
 
-**Stone.** Buga's. *Forgotten*: it stands in a vineyard as a boundary mark, and the family
-that kept its feast is dead but for one child.
+**Who.** Sveti Ćiril, the head of the house, who made the people's letters (STORY.md 2).
+Dobrovit the prior, who builds. Brother Toma, the house's guest, who asks questions. The
+brethren. The host's captain and his sparring masters. A smith and traders on the Green; a
+miller, farmers, watchmen at the two passes. Wolves, boars, robbers; three camps of the
+Faithless, in Orchard Wood, in Ridge Wood and, with their captain, at the Spring; and what
+holds the galleries under the Old Quarry.
 
-**Places.** The monastery (a hub); Mlini, the mill village (a hub); the Queen's Island; the
-Robbers' Wood; the Old Lead Mine; the Spring.
+**Stone.** Buga's. *Forgotten*: it stands among the vines as a boundary mark, and the
+family that kept its feast is dead but for one child. The church's altar is no stone of
+the Seven: it was cut from the Old Quarry's stone, and it answers to the first stone,
+under Pomer.
 
-**Deep place.** The Black Mill: a mill that grinds at night. Its miller is a vukodlak and
-the least of the Five Hands.
+**Places.** The monastery (a hub: the court, the training ground, the cloister with the
+people's letters cut round it, the church); the Green (a hub: the smith, the market); the
+mill; the Upper and the Lower Farm; the orchard and the terraces; the Old Quarry and the
+Dungeon's door; the Spring; Orchard Wood and Ridge Wood; the West Pass to Quarry Hills
+and the Narrows, down to the lake and Pomer.
+
+**Deep place.** The galleries under the Old Quarry, the game's Dungeon: the old empire
+cut them, the block the altar was cut from stands in them, and Zvonimir's Warden holds it.
+The Black Mill and its miller, the least of the Five Hands, are kept for the round that
+builds the Vale's quests (`content/SLICE-QUEENS-VALE.md`); where the mill stands on this
+land is not decided.
+
+Rejected (2026-12-30): the built land renamed Queen's Vale (Josip kept the built name); a
+river island for the monastery (the land has a stream and a slope); the first oath sworn
+under Pomer (the start is the valley's now, and the first stone waits for a later act).
 
 ## 4. Quarry Hills (north)
 
@@ -223,7 +256,7 @@ Hanging Bridge; the Mouth.
 **Deep place.** The Maze, and below it the Pit's Mouth. One of the Five Hands went down to
 ask the Lame One for his face back.
 
-## 10. The Five Churches (north-east)
+## 10. The Five Churches (not placed; north-east until 2026-12-30)
 
 **Look.** A grey field under the mountain wall. Five small churches, roofless, each with a
 tower. Fog that does not lift. The King's Road runs straight across it.
@@ -261,7 +294,7 @@ them on 2026-12-25 (`content/BOSSES.md` 11), and the third column is where.
 | The Saltmarsh | The Sunken Court is a first floor under the mud; its upper windows are its doors. | The Sunken Court, and a buried roof under the Dog-king's Mound. |
 | Mirine | The empire's walls stand on older ones, of blocks five times the size. | The lowest course of the Cistern, the Arena's footing and the harbour mole. |
 | The Unsworn Shore | A reef that is a spine, running out to sea: the corsairs' breakwater. | The Giant's Causeway. It has no head, and nobody knows where the head went. |
-| Queen's Vale | The long hill by the mill is called the Sleeper. Children are told not to dig there. | The Jaw, under the Black Mill, is its skull. Its ribs are under the hawthorn hill. |
+| Monastery Valley | The long hill by the mill is called the Sleeper. Children are told not to dig there. | The Jaw, under the Black Mill, is its skull. Its ribs are under the hawthorn hill. |
 | The Ponor | The swallow-hole where the mud of this country drained, with whatever went down in it. | The Sump, under the Mouth. The Maze is the cellar of a buried house. |
 
 ## 11. Rejected

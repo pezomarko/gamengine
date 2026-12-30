@@ -36,7 +36,7 @@ Section 13 is what the third round made: a build sheet for every land.
 | SLICE-POMER.md | Pomer, whole, as rows to type | 73 rows | 13,100 | 383, by key |
 | SLICE-GVOZD.md | Gvozd, whole, as rows to type | 16 rows | 4,900 | 86, by key |
 | SLICE-THE-YEAR.md | The year, whole, as rows to type | 8 rows | 4,400 | 54, by key |
-| SLICE-QUEENS-VALE-REST.md | The rest of Queen's Vale, whole, as rows to type | 29 rows | 9,300 | 170, by key |
+| SLICE-QUEENS-VALE-REST.md | The rest of Monastery Valley, whole, as rows to type | 29 rows | 9,300 | 170, by key |
 | INDEX.md | this | | | none |
 
 Every game string of the first four (1,418 of them) is in straight double quotes and has
@@ -81,7 +81,7 @@ A creature posted in two lands counts in both.
 | Land | Creatures posted | Bosses | People | Quests |
 |---|---|---|---|---|
 | Pomer | 12 | 2 | 57 | 67 |
-| Queen's Vale | 36 | 4 | 17 | 20 |
+| Monastery Valley | 36 | 4 | 17 | 20 |
 | Quarry Hills | 31 | 5 | 9 | 20 |
 | The Saltmarsh | 21 | 5 | 8 | 17 |
 | Mirine | 24 | 6 | 7 | 14 |
@@ -256,8 +256,8 @@ into rooms. The count is of entries in the four files that name the place.
 | The Footing | Pomer | the sealed hall under the Undercroft's lowest course | 9 |
 | The law-bench, the stocks | Pomer | in the Square and by the north gate | 9 |
 | The kindreds' halls, the nuns' house, the bishop's prison | Pomer | LAND.md lists the halls as still to build | 17 |
-| The Jaw | Queen's Vale | the Sleeper's skull, under the Black Mill | 4 |
-| The hawthorn hill and its ribs | Queen's Vale | where Trnovita lies | 4 |
+| The Jaw | Monastery Valley | the Sleeper's skull, under the Black Mill | 4 |
+| The hawthorn hill and its ribs | Monastery Valley | where Trnovita lies | 4 |
 | The Ribs and the red cut | Quarry Hills | the Giant under the hills, and the diggers' way to it | 7 |
 | The Nameless Barrow | Quarry Hills | Klukas's own, forgotten with his stone | 4 |
 | The Powder Hall | Quarry Hills | the outcasts' store in the Under-Quarry | 2 |
@@ -282,7 +282,7 @@ Arena (16), the Causeway (15), the High Street (14), the Sunken Court (13).
 Since the third round every place a quest, a person or a post stands at is a words row on
 its land's sheet: 187 rows, and the built places keep their keys (SLICE-POMER.md 3).
 
-## 4. The smallest set that makes one land playable: Queen's Vale
+## 4. The smallest set that makes one land playable: Monastery Valley
 
 SLICE-QUEENS-VALE.md is this section as rows to type: creature rows, ability rows, words,
 posts and a proposed quest row, each checked against the loader's rules and the words
@@ -446,7 +446,8 @@ section, and each chapter's status says so.
     (`assets/words/en.toml`, `person.tavern`). REALM.md 7 says it hires out sworn fighters
     for a day, and PEOPLE.md now names four who are for hire there. Question 16.
 12. **Monastery Valley.** The words table has a place of that name beyond the West Pass,
-    and no Queen's Vale. Question 17.
+    and no Queen's Vale. Question 17. Answered on 2026-12-30 (Josip): they are one land,
+    the built name stands, and the story follows the land (`../../STORY.md` 7).
 13. **A pack is one fight already.** The engine pulls every creature of an encounter
     together. BESTIARY.md's `howl` calls a pack in, which is only news for a second
     post. The sheet says what a howl does today and what verb the call wants.
@@ -484,7 +485,8 @@ section, and each chapter's status says so.
 15. May a character walk Klukas's stone before Buga's? The graph allows it.
 16. The Tavern hires out other players' characters. Are Viseslav, Jakov, Miroslav and Dobra
     the house's own four, there when no player's character is offered?
-17. Is the Queen's Vale the atlas's Monastery Valley?
+17. Is the Queen's Vale the atlas's Monastery Valley? **Answered 2026-12-30: yes, and it is
+    called Monastery Valley.**
 18. A quest family in the words table: a name of 34, an objective of 64, two lines of 90.
     Are those the limits? (The name was 28 until the third round: four titles are longer.)
 19. One boss with two shapes is two rows on the sheet. Is that the way, or should a row be

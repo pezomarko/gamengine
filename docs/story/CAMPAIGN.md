@@ -45,9 +45,11 @@ Friends show their faces (START.md 9).
 |---|---|---|
 | **Marko Kovačević** | The king: a blacksmith's son, chosen by the people (REALM.md 3). A fighter, a better strategist, and a man whose words go straight to the heart. | Pomer |
 | **Petar Svačić** | The last king of the old kind: chosen by the kindreds, a soldier. He knew how it would end and rode to Gvozd. Before he rode he named Marko. He is met in the dream at his grave. | The King's Grave |
-| **The *satnik* of the Yard** | Captain of the Yard: the game's Sparring Master. He taught the king. His name is the content's to give (`content/PEOPLE.md`). | The Yard |
+| **The *satnik* of the Yard** | Captain of the Yard: the game's Sparring Master. He taught the king. His name is the content's to give (`content/PEOPLE.md`). | The training ground inside the monastery's wall, in Monastery Valley (2026-12-30; the Yard of Pomer before) |
 | **Držiha**, the Writer | A Glagolite who cuts the people's letters. The name is the one on the kingdom's most famous stone. | The Bell Tower |
-| **Dobrovit**, the Builder | Abbot of the Vale's monastery, a house of the people's rite; he rebuilds what burns, and Templars who are still in the land burnt it this winter. The same stone names him. | Queen's Vale |
+| **Sveti Ćiril** | The head of the monastery in Monastery Valley, a house of the people's rite. He made the people's letters; the Rite is sworn before him (Josip, 2026-12-30; STORY.md 2). | Monastery Valley, the church's altar |
+| **Dobrovit**, the Builder | Prior of that house under Sveti Ćiril (its abbot until 2026-12-30). He rebuilds what burns, and Templars who are still in the land burnt it this winter. The same stone names him. He greets whoever comes in at the gate. | Monastery Valley, the outer court |
+| **Brother Toma** (Toma Akvinski) | A learned monk from Aquino, schooled in the pope's church, who left it and takes no side: the house's guest. He asks a newcomer six questions about what its own hands can do (Josip, 2026-12-30; STORY.md 2). | Monastery Valley, beside the training ground |
 | **Tvrdan**\* | King of the Stonefolk. He holds Klukas's stone as a pledge. | Quarry Hills |
 | **The Vila of the Brow** | The Green Court's lady. She keeps Kosenc's stone and tests whoever asks for it. | Perun's Brow |
 | **The Wolf Shepherd** | A lame old man who feeds the wolves and tells them whom to eat. | Any forest |
@@ -81,7 +83,7 @@ Five men set their hands to the king's bargain, each for a price.
 
 | Hand | The man | What his hand did | Where he ran | What he became |
 |---|---|---|---|---|
-| **The Seal** | Stanimir of the Lasničići | Pressed the kingdom's seal on the bargain | Queen's Vale, the Black Mill | A vukodlak, miller by day |
+| **The Seal** | Stanimir of the Lasničići | Pressed the kingdom's seal on the bargain | Monastery Valley, the Black Mill | A vukodlak, miller by day |
 | **The Ford** | Drživoj of the Polečići | Showed the foreign host where to cross | The Saltmarsh, the Sunken Court | A man who cannot drown and cannot leave the water |
 | **The Pen** | Sudislav of the Kukari | Wrote the bargain in Latin | Mirine, the Prefect's House | Steward to a dead governor |
 | **The Purse** | Pribigoj of the Kačići | Counted the gold | The Unsworn Shore, the Brass Caves | A genie's property |
@@ -91,17 +93,24 @@ The men and their kindreds are the content's (2026-12-25: `content/BOSSES.md`). 
 a proof: the seal, the sceptre, the charter, the banner and the crown's cross. The
 chamberlain gives their names one at a time (`content/GRAPH.md` 14).
 
-## 3. Act I: the Yard and the Stone (built)
+## 3. Act I: the Monastery and the Stone (built)
 
-START.md, beat for beat, with nothing added to play.
+START.md, beat for beat. 2026-12-30 (Josip): the act is the valley's, not Pomer's, and
+brother Toma's six questions are added to it, offered (START.md 2 and 5). Until that day
+it was "the Yard and the Stone": a stranger let in at Pomer's south gate, and the first
+stone itself under the city.
 
-A stranger comes up the road from the Vale at dusk and is let in at the south gate, because
-the king's host turns nobody away. In the Yard the *satnik* teaches the guard. In the
-Undercroft a lent *družina* goes down with the stranger: past the Faithless at the Gate, the
-Hall and the Antechamber, to the Warden, who stands in front of the first stone. He falls.
-At the stone, or under the bell above it, the stranger swears, and is a stranger no longer.
+A stranger comes up the road at dusk to the gate of the monastery in Monastery Valley and
+is let in, because that house turns nobody away and the king's host trains whoever comes
+inside its wall. Dobrovit the prior shows the stranger the court. In the training ground
+the *satnik* teaches the guard, and brother Toma asks his questions of whoever will answer.
+Down the cart track, in the galleries under the Old Quarry, a lent *družina* goes down
+with the stranger: past the Faithless at the Gate, the Hall and the Antechamber, to the
+Warden, who stands in front of the block the church's altar was cut from. He falls. At
+that block, or at the altar in the church, before Sveti Ćiril, the stranger swears, and is
+a stranger no longer.
 
-What the act says without a line of text more than it has: the enemy is inside the walls;
+What the act says without a line of text more than it has: the enemy is under the very house that took the stranger in;
 it wears no face; it gets up again; and the answer to it is a word that cannot be taken back.
 
 ## 4. Act II: the Seven Stones
@@ -111,7 +120,7 @@ speak, and it is never only a fight.
 
 | Stone | Land | Why silent | What it takes |
 |---|---|---|---|
-| Buga's | Queen's Vale | Forgotten | Find the last child of the family that kept its feast, and keep the feast. |
+| Buga's | Monastery Valley | Forgotten | Find the last child of the family that kept its feast, and keep the feast. |
 | Klukas's | Quarry Hills | Carried off | Pay the dwarves what the Seven promised them. Tvrdan names the price. |
 | Lobel's | The Saltmarsh | Drowned | Reach the dukes' islet at the lowest tide, through the marsh-kin, and raise it. |
 | Kosenc's | Perun's Brow | It will not speak to men | Pass the Vila's test: keep a promise that costs something. |
