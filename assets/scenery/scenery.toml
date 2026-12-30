@@ -56,6 +56,14 @@ source = "quaternius-stylized-nature"
 short = "gen"
 source = "ours:scripts/art/gen3d"
 
+# Not a kit either: the monastery's Glagolitic stones (CONTENT.md 14.6j). `gl:<key>` is a
+# stone of scripts/art/glagolitic/stones.py, which writes its .glb and its painted atlas itself
+# (no Blender, no kit file): the round letters from its masks of the font Shafarik, the Baška
+# tablet's letters from its own strokes.
+[[kit]]
+short = "gl"
+source = "ours:scripts/art/glagolitic"
+
 [barrel]
 source = ["fp:Barrel"]
 licence = "CC0-1.0"
@@ -2247,5 +2255,204 @@ etc_bytes = 5379
 cutout = false
 mins = [-81, -52, 0]
 maxs = [53, 75, 214]
+blocks = false
+boxes = []
+
+# The monastery's Glagolitic stones (CONTENT.md 14.6j, 2026-12-30, board card TB-214): the
+# cloister's 32 plaques (the six letters a newcomer's answers light a model each, the other 26
+# in four models of neighbouring piers), the church's west lintel, the slab and the altar's
+# front in one model, the bell tower's date stone. Made by scripts/art/glagolitic/stones.py, a
+# painted atlas each: a letter is a groove, its upper wall in shade, its lower wall lit. No
+# collider but the slab's.
+[glag_az]
+source = ["gl:glag_az"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister's east arcade: the letter Az (Ⰰ, U+2C00) on the garth face of the north-east corner pier (512, 512), its west face, the first of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 5872
+etc_bytes = 3930
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_buki]
+source = ["gl:glag_buki"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister's east arcade: the letter Buki (Ⰱ, U+2C01) on the garth face of the pier at (512, 384), the second of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6182
+etc_bytes = 4352
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_vidi]
+source = ["gl:glag_vidi"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister's east arcade: the letter Vidi (Ⰲ, U+2C02) on the garth face of the pier at (512, 256), the third of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6338
+etc_bytes = 4687
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_glagolje]
+source = ["gl:glag_glagolje"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister's east arcade: the letter Glagolje (Ⰳ, U+2C03) on the garth face of the pier at (512, 128), the fourth of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 5990
+etc_bytes = 4068
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_dobro]
+source = ["gl:glag_dobro"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister's east arcade: the letter Dobro (Ⰴ, U+2C04) on the garth face of the pier at (512, 0), across the garth from the slype, the fifth of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6232
+etc_bytes = 4450
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_jest]
+source = ["gl:glag_jest"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister's east arcade: the letter Jest (Ⰵ, U+2C05) on the garth face of the pier at (512, -128), the sixth of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6343
+etc_bytes = 4524
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_plaques_se]
+source = ["gl:glag_plaques_se"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister: the plaques of the letters 7 to 12 (Živite, Dzelo, Zemlja, Iže, I, Đerv) on six piers about the south-east corner, each on its pier's garth face, 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; one model whose origin is in the garth at (320, -372) of the piece, at the plaques' foot (52 units over the walk's floor), placed at yaw 0"
+triangles = 60
+texture = 256
+bytes = 23432
+etc_bytes = 15596
+cutout = false
+mins = [-206, -124, 0]
+maxs = [206, 130, 24]
+blocks = false
+boxes = []
+
+[glag_plaques_sw]
+source = ["gl:glag_plaques_sw"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister: the plaques of the letters 13 to 20 (Kako, Ljudi, Mislite, Naš, On, Pokoj, Rci, Slovo) on eight piers about the south-west corner, each on its pier's garth face, 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; one model whose origin is in the garth at (-241, -320) of the piece, at the plaques' foot (52 units over the walk's floor), placed at yaw 0"
+triangles = 80
+texture = 256
+bytes = 24416
+etc_bytes = 17650
+cutout = false
+mins = [-255, -206, 0]
+maxs = [255, 206, 24]
+blocks = false
+boxes = []
+
+[glag_plaques_nw]
+source = ["gl:glag_plaques_nw"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister: the plaques of the letters 21 to 28 (Tvrdo, Uk, Frt, Hěr, Ot, Šta, Ci, Črv) on eight piers about the north-west corner, each on its pier's garth face, 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; one model whose origin is in the garth at (-320, 241) of the piece, at the plaques' foot (52 units over the walk's floor), placed at yaw 0"
+triangles = 80
+texture = 256
+bytes = 24337
+etc_bytes = 17512
+cutout = false
+mins = [-206, -255, 0]
+maxs = [206, 255, 24]
+blocks = false
+boxes = []
+
+[glag_plaques_ne]
+source = ["gl:glag_plaques_ne"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister: the plaques of the letters 29 to 32 (Ša, Jer, Jat, Ju) on four piers of the north arcade, each on its pier's garth face, 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; one model whose origin is in the garth at (192, 400) of the piece, at the plaques' foot (52 units over the walk's floor), placed at yaw 0"
+triangles = 40
+texture = 256
+bytes = 23055
+etc_bytes = 15350
+cutout = false
+mins = [-206, 94, 0]
+maxs = [206, 96, 24]
+blocks = false
+boxes = []
+
+[glag_lintel]
+source = ["gl:glag_lintel"]
+licence = "CC-BY-SA-4.0"
+place = "the church's west door: its lintel, 5.00 by 0.60 m and 0.04 m proud of the west front, iskoni bě slovo (John 1,1) in the round hand, the letters 0.34 m from the highest to the lowest point; the origin on the front's face under its middle, on the door's head (z 192); placed by the church's table at yaw 180"
+mount = "wall"
+triangles = 14
+texture = 256
+bytes = 23513
+etc_bytes = 17383
+cutout = false
+mins = [0, -80, 0]
+maxs = [2, 80, 20]
+blocks = false
+boxes = []
+
+[glag_slab_altar]
+source = ["gl:glag_slab_altar"]
+licence = "CC-BY-SA-4.0"
+place = "the church: the slab standing at the dais's west edge north of the axis (2.00 by 1.00 by 0.08 m, Dobrovit's sentence) and the altar's front (2.00 by 1.00 m, 0.04 m proud of the altar's block, over the cloth's flap; the tablet's curse), the Baška tablet's hand, in one model whose origin is on the dais between them, at (2384, 32, 24) of the piece, placed at yaw 0; the slab's box stops a body"
+hero = true
+triangles = 18
+texture = 512
+bytes = 83819
+etc_bytes = 58153
+cutout = false
+mins = [-144, -64, 0]
+maxs = [144, 64, 33]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-144, 0, 0], maxs = [-141, 64, 32] },
+]
+
+[glag_year]
+source = ["gl:glag_year"]
+licence = "CC-BY-SA-4.0"
+place = "the bell tower: the date stone over its west door, 2.00 by 0.80 m and 0.06 m proud, ·ⱍ҃·ⱂ҃·ⰶ҃· (1097) in the Baška tablet's hand; the origin on the shaft's west face under its middle, 0.5 m over the door's head; a row of the land's dressing, at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 256
+bytes = 21234
+etc_bytes = 11993
+cutout = false
+mins = [0, -32, 0]
+maxs = [2, 32, 26]
 blocks = false
 boxes = []
