@@ -32,8 +32,9 @@ pub const CLIP_MAGIC: [u8; 4] = *b"GMKC";
 /// (4 since 2026-12-27: each prop of a hold has its grip's row, `grip::Grip`. 5 the same
 /// evening: the second hand's spacing by the body, its palm's side and its slide. 6 the
 /// same night: how it lies when it is put away is a station, `stow::Lay`.
-/// 7: the blows' paths, `blow::Blow`, a row's `path`, a grip's kick and outline.)
-pub const SET_VERSION: u16 = 7;
+/// 7: the blows' paths, `blow::Blow`, a row's `path`, a grip's kick and outline.
+/// 8: a hold's stance in the first person's view, and a palm beneath a fore-end.)
+pub const SET_VERSION: u16 = 8;
 /// No clip, no ability: what a play's `legs` and `ability` hold when it names none.
 pub const NONE: u16 = u16::MAX;
 
@@ -71,6 +72,21 @@ pub mod play {
     /// On an idle row: the arms keep this clip's hold while the body strides or is in
     /// the air (a two-hander carried in both hands, a crossbow kept levelled).
     pub const CARRY: u8 = 2;
+    /// The second hand is on the haft of what is held through this row's clip, whatever
+    /// its hold's states say, the hands apart as the hold carries it (not slid together as
+    /// in a blow): a pose held in both hands (Frost Breath's). Nothing for what has no
+    /// second hand's point.
+    pub const TWO: u8 = 4;
+    /// With `TWO`: the second hand's palm is over the haft as the first hand's is, the
+    /// thumbs facing (a bar pushed out before the chest), or under it, whatever its hold's
+    /// `second` says. Neither: as the hold lays it.
+    pub const TWO_OVER: u8 = 8;
+    /// With `TWO`: the second hand's palm is under the haft (see `TWO_OVER`).
+    pub const TWO_UNDER: u8 = 16;
+    /// The whole body turns once about its upright axis, leftward (as a blow sweeps), over
+    /// the row's active part, from the clip's strike to its rest. Drawn only: the zone's
+    /// facing, the aim and the camera do not turn.
+    pub const SPIN: u8 = 32;
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -123,7 +139,8 @@ pub struct Play {
     /// idle, a keeper's): the key of an official look, as the zone names it (`Look.body`,
     /// CONTENT.md 3.2); `NONE`: anybody's.
     pub model: u16,
-    /// `play::OVER`, `play::CARRY`.
+    /// `play::OVER`, `play::CARRY`, `play::TWO` (with `TWO_OVER` or `TWO_UNDER`),
+    /// `play::SPIN`.
     pub flags: u8,
     /// The path the weapon takes while the row plays, an index into the set's `blows`
     /// (LOOK.md 6.8): the arms are solved onto it, the clip gives the legs and the trunk.
@@ -280,17 +297,20 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// A grip's row on the wire: a byte of these, its numbers, its three sets of states.
-const GRIP_LEFT: u8 = 1;
-const GRIP_SECOND: u8 = 2;
-const GRIP_STANCE: u8 = 4;
-const GRIP_TWO: u8 = 8;
-const GRIP_GUARD: u8 = 16;
-const GRIP_GUARD_TWO: u8 = 32;
-/// The second hand's palm (`grip::Palm`): under, over; neither: as the arm reaches nearest.
-const GRIP_UNDER: u8 = 64;
-const GRIP_OVER: u8 = 128;
-
+/// A grip's row on the wire: two bytes of these, its numbers, its three sets of states, and
+/// with `GRIP_VIEW` the ten numbers of its view's stance.
+const GRIP_LEFT: u16 = 1;
+const GRIP_SECOND: u16 = 2;
+const GRIP_STANCE: u16 = 4;
+const GRIP_TWO: u16 = 8;
+const GRIP_GUARD: u16 = 16;
+const GRIP_GUARD_TWO: u16 = 32;
+/// The second hand's palm (`grip::Palm`): under, over, both of them for beneath; neither: as
+/// the arm reaches nearest.
+const GRIP_UNDER: u16 = 64;
+const GRIP_OVER: u16 = 128;
+const GRIP_VIEW: u16 = 256;
+const GRIP_VIEW_TWO: u16 = 512;
 /// So many numbers a grip's row is: thirty-one of the hold, the kick's three, the
 /// outline's ends and its stretches.
 const GRIP_NUMBERS: usize = 33 + 3 + 2 + SPANS * 3;
@@ -326,8 +346,8 @@ fn grip_numbers(g: &Grip) -> [f32; GRIP_NUMBERS] {
 
 impl Reader<'_> {
     fn grip(&mut self) -> Result<Grip, ClipError> {
-        let flags = self.u8()?;
-        if flags & GRIP_UNDER != 0 && flags & GRIP_OVER != 0 {
+        let flags = self.u16()?;
+        if flags >= GRIP_VIEW_TWO * 2 {
             return Err(ClipError::Range("a grip's flags"));
         }
         let mut n = [0.0f32; GRIP_NUMBERS];
@@ -335,6 +355,12 @@ impl Reader<'_> {
             *v = self.f32()?;
         }
         let states = [self.u32()?, self.u32()?, self.u32()?];
+        let mut v = [0.0f32; 10];
+        if flags & GRIP_VIEW != 0 {
+            for n in &mut v {
+                *n = self.f32()?;
+            }
+        }
         Ok(Grip {
             left: flags & GRIP_LEFT != 0,
             turn: n[0],
@@ -348,9 +374,10 @@ impl Reader<'_> {
                 radius: n[6],
                 states: states[0],
                 apart: n[31],
-                palm: match flags & (GRIP_UNDER | GRIP_OVER) {
-                    GRIP_UNDER => Palm::Under,
-                    GRIP_OVER => Palm::Over,
+                palm: match (flags & GRIP_UNDER != 0, flags & GRIP_OVER != 0) {
+                    (true, true) => Palm::Beneath,
+                    (true, false) => Palm::Under,
+                    (false, true) => Palm::Over,
                     _ => Palm::Nearest,
                 },
                 slide: n[32],
@@ -370,6 +397,14 @@ impl Reader<'_> {
                 states: states[2],
                 two: flags & GRIP_GUARD_TWO != 0,
                 turn: n[27],
+            }),
+            view: (flags & GRIP_VIEW != 0).then_some(Stance {
+                at: Vec3::new(v[0], v[1], v[2]),
+                to: Vec3::new(v[3], v[4], v[5]),
+                edge: Vec3::new(v[6], v[7], v[8]),
+                states: 0,
+                two: flags & GRIP_VIEW_TWO != 0,
+                turn: v[9],
             }),
             back: Lay {
                 station: *(Station::ALL.get(n[28] as usize))
@@ -563,7 +598,9 @@ impl ClipSet {
         self.grips.get(i)
     }
 
-    /// The rows a stance plays: the acted ability's own when it has any; else the look's
+    /// The rows a stance plays: the acted ability's own when it has any for what is held (a
+    /// row of one hold is for nobody who holds another: a staff's Stomp is not the Warden's,
+    /// who has his maul in his hands) or for any hold; else the look's
     /// own for what it holds, else the look's for any hold; else the hold's own; else the
     /// rows for any hold.
     pub fn plays(
@@ -587,8 +624,10 @@ impl ClipSet {
         };
         let (acted, worn) = (index(&self.abilities, ability), index(&self.models, look));
         // (ability, model, hold): the first of these that has a row.
-        let want = if acted != NONE && any(acted, NONE, None) {
-            (acted, NONE, None)
+        let want = if acted != NONE && any(acted, NONE, Some(held)) {
+            (acted, NONE, Some(held))
+        } else if acted != NONE && any(acted, NONE, Some(hold::ANY)) {
+            (acted, NONE, Some(hold::ANY))
         } else if worn != NONE && any(NONE, worn, Some(held)) {
             (NONE, worn, Some(held))
         } else if worn != NONE && any(NONE, worn, Some(hold::ANY)) {
@@ -749,10 +788,15 @@ impl ClipSet {
             let second = match g.second.map(|s| s.palm) {
                 Some(Palm::Under) => GRIP_SECOND | GRIP_UNDER,
                 Some(Palm::Over) => GRIP_SECOND | GRIP_OVER,
+                Some(Palm::Beneath) => GRIP_SECOND | GRIP_UNDER | GRIP_OVER,
                 Some(Palm::Nearest) => GRIP_SECOND,
                 None => 0,
             };
-            raw.push(g.left as u8 | second | stance | guard);
+            let view = g
+                .view
+                .map_or(0, |s| GRIP_VIEW | if s.two { GRIP_VIEW_TWO } else { 0 });
+            let flags = g.left as u16 | second | stance | guard | view;
+            raw.extend_from_slice(&flags.to_le_bytes());
             for n in grip_numbers(g) {
                 raw.extend_from_slice(&n.to_le_bytes());
             }
@@ -763,6 +807,12 @@ impl ClipSet {
             ];
             for states in states {
                 raw.extend_from_slice(&states.unwrap_or(0).to_le_bytes());
+            }
+            if let Some(s) = g.view {
+                let axes = [s.at, s.to, s.edge].map(|v| v.to_array());
+                for n in axes.as_flattened().iter().chain([&s.turn]) {
+                    raw.extend_from_slice(&n.to_le_bytes());
+                }
             }
         }
         for b in &self.blows {
@@ -966,7 +1016,7 @@ mod tests {
                     radius: 0.8,
                     states: 1 << 3 | 1 << 8,
                     apart: 1.1,
-                    palm: Palm::Under,
+                    palm: Palm::Beneath,
                     slide: 0.4,
                 }),
                 stance: Some(Stance {
@@ -984,6 +1034,14 @@ mod tests {
                     states: crate::grip::GUARDED,
                     two: false,
                     turn: 0.0,
+                }),
+                view: Some(Stance {
+                    at: Vec3::new(0.5, -0.2, 0.5),
+                    to: Vec3::X,
+                    edge: Vec3::Z,
+                    states: 0,
+                    two: true,
+                    turn: 20.0,
                 }),
                 back: Lay {
                     station: Station::Up,
@@ -1082,6 +1140,16 @@ mod tests {
         town.plays.push(smith(hold::EMPTY, 0));
         assert_eq!(of(&town, hold::EMPTY, None, Some("smith")), Some((0, 0)));
         assert_eq!(of(&town, BLADE, None, Some("smith")), Some((1, 0)));
+        // An ability's row of one hold is for nobody who holds another.
+        let mut staff = set.clone();
+        for p in staff.plays.iter_mut().filter(|p| p.ability != NONE) {
+            p.hold = hold::EMPTY;
+        }
+        let acts = |held: u8| {
+            let row = staff.play(3, held, Some("drill"), None, None);
+            row.map(|p| p.ability != NONE)
+        };
+        assert_eq!((acts(hold::EMPTY), acts(BLADE)), (Some(true), Some(false)));
         let bytes = town.encode().unwrap();
         assert_eq!(ClipSet::decode(&bytes).unwrap(), town);
         // Of two clips a stance may play, the one whose own wind-up is nearest the

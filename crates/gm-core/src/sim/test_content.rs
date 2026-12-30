@@ -219,6 +219,7 @@ fn ability(
         chain: None,
         firearm: None,
         range: 0.0,
+        recovery: 0,
         heavy: false,
         ammo: String::new(),
     }
@@ -826,14 +827,14 @@ pub fn pack(rate: TickRate) -> ContentPack {
             Some(Element::Ground),
             ability(
                 35,
-                "Stomp",
+                "Earth Pulse",
                 6000,
                 0,
                 2,
                 0.3,
                 Interrupt::OnStagger,
                 vec![(
-                    250,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cylinder {
                             radius: 128.0,
@@ -843,7 +844,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(4, Ground, 200.0, 40)),
+                        damage: Some(packet(10, Ground, 200.0, 40)),
                         effects: vec![status(
                             Status::Slow,
                             6000,
@@ -1906,17 +1907,17 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.4,
                 Interrupt::OnStagger,
                 vec![(
-                    250,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cylinder {
-                            radius: 96.0,
+                            radius: 56.0,
                             height: 64.0,
                         },
-                        origin: Origin::SelfFeet,
+                        origin: Origin::Ahead { distance: 44.0 },
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(3, Blunt, 300.0, 40)),
+                        damage: Some(packet(10, Blunt, 300.0, 40)),
                         effects: vec![],
                         falloff: Falloff::None,
                         max_targets: 6,
@@ -1992,7 +1993,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(2, Grass, 0.0, 10)),
+                        damage: Some(packet(10, Grass, 0.0, 10)),
                         effects: vec![status(
                             Status::Root,
                             2500,
@@ -2356,7 +2357,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.5,
                 Interrupt::OnStagger,
                 vec![(
-                    200,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cone {
                             length: 220.0,
@@ -2366,10 +2367,10 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(6, Fire, 80.0, 15)),
+                        damage: Some(packet(8, Fire, 80.0, 15)),
                         effects: vec![status(
                             Status::Burn,
-                            5000,
+                            6000,
                             1.0,
                             StackRule::Refresh,
                             1,
@@ -2398,7 +2399,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.3,
                 Interrupt::OnStagger,
                 vec![(
-                    250,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cylinder {
                             radius: 128.0,
@@ -2408,7 +2409,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(4, Grass, 60.0, 20)),
+                        damage: Some(packet(6, Grass, 60.0, 20)),
                         effects: vec![status(
                             Status::Root,
                             1000,
@@ -2440,7 +2441,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.6,
                 Interrupt::OnStagger,
                 vec![(
-                    150,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cone {
                             length: 200.0,
@@ -2450,7 +2451,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(3, Air, 300.0, 10)),
+                        damage: Some(packet(6, Air, 300.0, 10)),
                         effects: vec![],
                         falloff: Falloff::None,
                         max_targets: 6,
@@ -2879,7 +2880,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.6,
                 Interrupt::OnStagger,
                 vec![(
-                    150,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cone {
                             length: 200.0,
@@ -2889,8 +2890,16 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(3, Water, 100.0, 10)),
-                        effects: vec![],
+                        damage: Some(packet(8, Water, 100.0, 10)),
+                        effects: vec![status(
+                            Status::Chill,
+                            6000,
+                            0.0,
+                            StackRule::Extend,
+                            3,
+                            StatusTarget::Area,
+                            r,
+                        )],
                         falloff: Falloff::None,
                         max_targets: 6,
                         requires_los: true,
@@ -2913,7 +2922,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.6,
                 Interrupt::OnStagger,
                 vec![(
-                    150,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cone {
                             length: 200.0,
@@ -2923,8 +2932,16 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(3, Electric, 100.0, 10)),
-                        effects: vec![],
+                        damage: Some(packet(7, Electric, 100.0, 10)),
+                        effects: vec![status(
+                            Status::Shock,
+                            16,
+                            1.0,
+                            StackRule::Refresh,
+                            1,
+                            StatusTarget::Area,
+                            r,
+                        )],
                         falloff: Falloff::None,
                         max_targets: 6,
                         requires_los: true,
@@ -3044,14 +3061,14 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         half_height: 44.0,
                         timing: Timing {
                             windup: r.ms_to_ticks(250),
-                            active: r.ms_to_ticks(90),
-                            recovery: r.ms_to_ticks(450),
+                            active: r.ms_to_ticks(240),
+                            recovery: r.ms_to_ticks(300),
                         },
-                        damage: packet(8, Slash, 200.0, 30),
+                        damage: packet(10, Slash, 200.0, 30),
                         max_targets: 6,
                         cleave_falloff: 1.0,
                         parryable: true,
-                        hit_stop: r.ms_to_ticks(40),
+                        hit_stop: 0,
                         assist_deg: 0.0,
                     }),
                 )],
@@ -3273,11 +3290,11 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 40000,
                 0,
                 0,
-                1.0,
+                0.5,
                 Interrupt::Never,
                 vec![
                     (
-                        0,
+                        300,
                         Verb::ApplyStatus(status(
                             Status::Fury,
                             12000,
@@ -3289,7 +3306,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         )),
                     ),
                     (
-                        0,
+                        300,
                         Verb::ApplyStatus(status(
                             Status::Expose,
                             12000,
@@ -3358,17 +3375,17 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.3,
                 Interrupt::OnStagger,
                 vec![(
-                    300,
+                    550,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cylinder {
                             radius: 200.0,
                             height: 96.0,
                         },
-                        origin: Origin::SelfFeet,
+                        origin: Origin::Ahead { distance: 44.0 },
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(6, Blunt, 150.0, 0)),
+                        damage: Some(packet(10, Blunt, 150.0, 0)),
                         effects: vec![
                             status(
                                 Status::Knockdown,
@@ -3513,17 +3530,17 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 0.5,
                 Interrupt::OnStagger,
                 vec![(
-                    300,
+                    400,
                     Verb::AreaEffect(AreaEffect {
                         shape: Shape::Cylinder {
                             radius: 160.0,
                             height: 128.0,
                         },
                         origin: Origin::Aim { range: 700.0 },
-                        delay: 0,
+                        delay: r.ms_to_ticks(1000),
                         duration: r.ms_to_ticks(4000),
                         interval: r.ms_to_ticks(1000),
-                        damage: Some(packet(3, Pierce, 0.0, 10)),
+                        damage: Some(packet(8, Pierce, 0.0, 10)),
                         effects: vec![status(
                             Status::Slow,
                             6000,
@@ -3834,8 +3851,27 @@ pub fn pack(rate: TickRate) -> ContentPack {
         let i = id(&pack, key) as usize;
         pack.abilities[i].gun_melee = true;
     }
+    // An ability's own recovery (VOCABULARY.md 6), as content names it: the
+    // staff's second moves are held half a second after they leave.
+    for key in [
+        "chill_wave",
+        "flame_burst",
+        "gust",
+        "static",
+        "briar_burst",
+        "stomp",
+        "slam",
+        "arrow_rain",
+    ] {
+        let held = id(&pack, key) as usize;
+        pack.abilities[held].ability.recovery = rate.ms_to_ticks(500);
+    }
+    let quake = id(&pack, "earthshaker") as usize;
+    pack.abilities[quake].ability.recovery = rate.ms_to_ticks(600);
+    let stance = id(&pack, "primal_rage") as usize;
+    pack.abilities[stance].ability.recovery = rate.ms_to_ticks(300);
     // The reach of a target-action (MODES.md 5.3), as the loader derives it: an arc's
-    // reach, an aimed area's range, 600 for a bolt or its flight when that is less, or what
+    // reach, an area's (`AreaEffect::reach`), 600 for a bolt or its flight when that is less, or what
     // content names.
     for def in &mut pack.abilities {
         let named = match def.key.as_str() {
@@ -3853,10 +3889,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                     Verb::Projectile(p) => {
                         Some((p.speed * p.lifetime as f32 * rate.dt()).min(600.0))
                     }
-                    Verb::AreaEffect(ae) => match ae.origin {
-                        Origin::Aim { range } => Some(range),
-                        _ => None,
-                    },
+                    Verb::AreaEffect(ae) => ae.reach(),
                     _ => None,
                 })
                 .unwrap_or(0.0)

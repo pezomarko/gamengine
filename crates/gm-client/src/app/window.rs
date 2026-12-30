@@ -249,10 +249,11 @@ impl App {
             if slot.is_none() {
                 log::warn!("--off {key}: the bundle has no such prop on the desktop");
             }
-            if let Some(slot) = slot
-                && self.content.is_shield(&key)
-            {
-                a.avatars.flat.insert(slot);
+            if let Some(slot) = slot {
+                a.avatars.prop_keys.insert(slot, key.clone());
+                if self.content.is_shield(&key) {
+                    a.avatars.flat.insert(slot);
+                }
             }
             self.offline.off = slot;
             a.avatars.crowd_off = slot;

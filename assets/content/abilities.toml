@@ -283,8 +283,9 @@ melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 350, active_ms
 # points until then; now what a caster weapon does, coloured by the body's element.
 [[ability]]
 key = "stomp"
-name = "Stomp"
+name = "Earth Pulse"
 icon = "ab_stomp"
+fx = "stomp"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "ground"
@@ -292,12 +293,16 @@ cooldown_ms = 6000
 focus = 2
 move_scale = 0.3
 interrupt = "on_stagger"
+# (The body holds the pose while it is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 250
+# (Finished as the staff's cones were: 400 and 500 as theirs; the stone is 8, and a second move
+# is its element's bolt and 2, no less than 6: 10. The lead's numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cylinder = { radius = 128, height = 96 } }
 origin = "self_feet"
-damage = { amount = 4, type = "ground", knockback = 200, stagger = 40 }
+damage = { amount = 10, type = "ground", knockback = 200, stagger = 40 }
 effects = [ { status = "slow", duration_ms = 6000, magnitude = 0.3, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 8
@@ -805,24 +810,31 @@ apply_status = { status = "fortify", duration_ms = 8000, magnitude = 0.3, max_st
 
 # ---------- the shaman (MATRIX.md 17) ----------
 
-# The slam: the hammer brought down on the ground, a kick in every direction. A physical
-# area at the feet (blunt, so friendly fire as VOCABULARY.md 8 has it): the secondary of a
-# build that holds a hammer and fights in a crowd.
+# The slam: the hammer brought down on the ground before the body, a kick in every direction
+# from there. A physical area on the floor where the head lands (blunt): the secondary of a
+# build that holds a hammer and fights in a crowd. Since 2026-12-28 its middle is 44 units
+# ahead (where the head of a warhammer is seen to land), not the feet: so that nobody behind
+# the caster is struck its radius went from 96 to 56, and it reaches as far ahead as it did
+# (100 for 96). Damage 3 -> 10, the base hit of the heaviest weapon that carries it (hammer 9,
+# warhammer 10, mace 6).
 [[ability]]
 key = "slam"
 name = "Ground Slam"
+icon = "ab_slam"
+fx = "slam"
 slot = "secondary"
 secondary_of = ["hammer", "warhammer", "mace"]
 cooldown_ms = 4000
 stamina = 2
 move_scale = 0.4
 interrupt = "on_stagger"
+recovery_ms = 500
 [[ability.step]]
-at_ms = 250
+at_ms = 400
 [ability.step.area_effect]
-shape = { cylinder = { radius = 96, height = 64 } }
-origin = "self_feet"
-damage = { amount = 3, type = "blunt", knockback = 300, stagger = 40 }
+shape = { cylinder = { radius = 56, height = 64 } }
+origin = { ahead = 44 }
+damage = { amount = 10, type = "blunt", knockback = 300, stagger = 40 }
 falloff = "none"
 max_targets = 6
 requires_los = true
@@ -859,10 +871,14 @@ requires_los = false
 exclude_actor = false
 
 # Entangle: vines out of the ground where the shaman aims. One pulse: grass damage and
-# Root for 1.5 s on everyone caught (the shaman is not).
+# Root for 2.5 s on everyone caught (the shaman is not). Damage 2 -> 10 (2026-12-28): the base
+# hit of the heaviest weapon that carries it (hammer 9, warhammer 10, mace 6), since it costs
+# focus and has a cooldown.
 [[ability]]
 key = "entangle"
 name = "Entangle"
+icon = "ab_entangle"
+fx = "entangle"
 slot = "active"
 spell_of = ["hammer", "warhammer", "mace"]
 aspect = "grass"
@@ -875,7 +891,7 @@ at_ms = 300
 [ability.step.area_effect]
 shape = { cylinder = { radius = 112, height = 96 } }
 origin = { aim = 500 }
-damage = { amount = 2, type = "grass", knockback = 0, stagger = 10 }
+damage = { amount = 10, type = "grass", knockback = 0, stagger = 10 }
 effects = [ { status = "root", duration_ms = 2500, magnitude = 0, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 8
@@ -1074,6 +1090,7 @@ key = "flame_burst"
 sound = "flame_burst"
 name = "Flame Burst"
 icon = "ab_flame_burst"
+fx = "flame_burst"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "fire"
@@ -1081,13 +1098,18 @@ cooldown_ms = 2500
 focus = 2
 move_scale = 0.5
 interrupt = "on_stagger"
+# (The body holds the pose while the fire is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 200
+# (Finished as Frost Breath was: the pose is seen before the fire leaves; a firebolt is 6 and
+# burns 6 s, and this stands in for two of them every 2.5 s. 400, 500, 8 and 6000 are the
+# lead's numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cone = { length = 220, half_angle = 30 } }
 origin = "self_feet"
-damage = { amount = 6, type = "fire", knockback = 80, stagger = 15 }
-effects = [ { status = "burn", duration_ms = 5000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
+damage = { amount = 8, type = "fire", knockback = 80, stagger = 15 }
+effects = [ { status = "burn", duration_ms = 6000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 6
 requires_los = true
@@ -1098,6 +1120,7 @@ exclude_actor = true
 key = "briar_burst"
 name = "Thorn Ring"
 icon = "ab_briar_burst"
+fx = "briar_burst"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "grass"
@@ -1105,12 +1128,16 @@ cooldown_ms = 6000
 focus = 2
 move_scale = 0.3
 interrupt = "on_stagger"
+# (The body holds the pose while it is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 250
+# (Finished as the staff's cones were: 400 and 500 as theirs; the thorn is 4, and a second move
+# is its element's bolt and 2, no less than 6: 6. The lead's numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cylinder = { radius = 128, height = 96 } }
 origin = "self_feet"
-damage = { amount = 4, type = "grass", knockback = 60, stagger = 20 }
+damage = { amount = 6, type = "grass", knockback = 60, stagger = 20 }
 effects = [ { status = "root", duration_ms = 1000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 8
@@ -1122,6 +1149,7 @@ exclude_actor = true
 key = "gust"
 name = "Gust"
 icon = "ab_gust"
+fx = "gust"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "air"
@@ -1129,12 +1157,16 @@ cooldown_ms = 3000
 focus = 1
 move_scale = 0.6
 interrupt = "on_stagger"
+# (The body holds the pose while it is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 150
+# (Finished as the staff's other cones were: 400 and 500 as theirs; the dart is 4, and a second
+# move is its element's bolt and 2, no less than 6: 6. The lead's numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cone = { length = 200, half_angle = 35 } }
 origin = "self_feet"
-damage = { amount = 3, type = "air", knockback = 300, stagger = 10 }
+damage = { amount = 6, type = "air", knockback = 300, stagger = 10 }
 falloff = "none"
 max_targets = 6
 requires_los = true
@@ -1391,6 +1423,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 key = "chill_wave"
 name = "Frost Breath"
 icon = "ab_chill_wave"
+fx = "chill_wave"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "water"
@@ -1398,12 +1431,17 @@ cooldown_ms = 4000
 focus = 2
 move_scale = 0.6
 interrupt = "on_stagger"
+# (The body holds the pose while the breath is out: the lead's decision, 2026-12-27.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 150
+# (The pose is seen before the breath leaves; one shard is 5, and this stands in for a shard
+# every 4 s: the lead's numbers, 2026-12-27. The chill is the shard's: the two stack to a Freeze.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cone = { length = 200, half_angle = 35 } }
 origin = "self_feet"
-damage = { amount = 3, type = "water", knockback = 100, stagger = 10 }
+damage = { amount = 8, type = "water", knockback = 100, stagger = 10 }
+effects = [ { status = "chill", duration_ms = 6000, magnitude = 0, max_stacks = 3, stacking = "extend", target = "area" } ]
 falloff = "none"
 max_targets = 6
 requires_los = true
@@ -1413,6 +1451,7 @@ exclude_actor = true
 key = "static"
 name = "Static Shock"
 icon = "ab_static"
+fx = "static"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "electric"
@@ -1420,12 +1459,18 @@ cooldown_ms = 4000
 focus = 2
 move_scale = 0.6
 interrupt = "on_stagger"
+# (The body holds the pose while it is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 150
+# (Finished as the staff's other cones were: 400 and 500 as theirs; the spark is 5, and a second
+# move is its element's bolt and 2, no less than 6: 7. The Shock is the spark's own. The lead's
+# numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cone = { length = 200, half_angle = 35 } }
 origin = "self_feet"
-damage = { amount = 3, type = "electric", knockback = 100, stagger = 10 }
+damage = { amount = 7, type = "electric", knockback = 100, stagger = 10 }
+effects = [ { status = "shock", duration_ms = 16, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 6
 requires_los = true
@@ -1452,6 +1497,7 @@ projectile = { speed = 1200, gravity = 0, radius = 12, lifetime_ms = 375, damage
 key = "tiger_roar"
 name = "Tiger Roar"
 icon = "ab_tiger_roar"
+fx = "tiger_roar"
 slot = "active"
 spell_of = ["axe", "greataxe"]
 cooldown_ms = 15000
@@ -1472,9 +1518,15 @@ max_targets = 8
 requires_los = true
 exclude_actor = true
 
+# One turn of the whole body with the weapon held out (2026-12-28): the blade is round once in
+# its active part, 90 -> 240 ms with the recovery that much shorter, so that it is seen to go
+# round; no hold on a contact (40 -> 0), which would stop the turn behind its trail. Damage
+# 8 -> 10, the base hit of the heaviest that carries it (claymore 8, greatsword 10, scythe 8).
 [[ability]]
 key = "whirlwind"
 name = "Whirlwind"
+icon = "ab_whirlwind"
+fx = "whirlwind"
 slot = "active"
 spell_of = ["claymore", "greatsword", "scythe"]
 heavy = true
@@ -1484,7 +1536,7 @@ move_scale = 0.4
 interrupt = "on_stagger"
 [[ability.step]]
 at_ms = 0
-melee_arc = { reach = 96, arc = 360, half_height = 44, windup_ms = 250, active_ms = 90, recovery_ms = 450, damage = { amount = 8, type = "slash", knockback = 200, stagger = 30 }, max_targets = 6, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 40 }
+melee_arc = { reach = 96, arc = 360, half_height = 44, windup_ms = 250, active_ms = 240, recovery_ms = 300, damage = { amount = 10, type = "slash", knockback = 200, stagger = 30 }, max_targets = 6, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 0 }
 
 [[ability]]
 key = "deadeye"
@@ -1569,22 +1621,33 @@ apply_status = { status = "expose", duration_ms = 12000, magnitude = 1, target =
 at_ms = 200
 apply_status = { status = "weaken", duration_ms = 12000, magnitude = 0.2, target = "hit" }
 
+# Timed since 2026-12-28 (the lead's numbers: it was one tick), so that the stance is stood in:
+# the weapon straight up at 300 ms, where both statuses land, and 300 more to come down. No
+# blow and no stagger takes it back.
 [[ability]]
 key = "primal_rage"
 name = "Primal Rage"
 icon = "ab_primal_rage"
+fx = "primal_rage"
 slot = "active"
 essence_of = ["axe", "greataxe"]
 cooldown_ms = 40000
 stamina_share = 600
+move_scale = 0.5
+interrupt = "never"
+recovery_ms = 300
 [[ability.step]]
+at_ms = 300
 apply_status = { status = "fury", duration_ms = 12000, magnitude = 0.3, target = "actor" }
 [[ability.step]]
+at_ms = 300
 apply_status = { status = "expose", duration_ms = 12000, magnitude = 1, target = "actor" }
 
 [[ability]]
 key = "will_of_steel"
 name = "Will of Steel"
+icon = "ab_will_of_steel"
+fx = "will_of_steel"
 slot = "active"
 essence_of = ["claymore", "greatsword", "scythe"]
 cooldown_ms = 35000
@@ -1594,21 +1657,30 @@ apply_status = { status = "fortify", duration_ms = 12000, magnitude = 0.35, targ
 [[ability.step]]
 apply_status = { status = "regen", duration_ms = 12000, magnitude = 1, target = "actor" }
 
+# Earthshaker, the hammers' signature: a leap, the weapon round over the head, and the ground
+# struck. Since 2026-12-28 it lands at 550 ms (was 300: the longest wind-up of the hammers', it
+# is seen coming) and is held 600; its middle is 44 units ahead, where the head comes down (was
+# the feet), its radius the same 200: it still reaches 156 behind the body. Damage 6 -> 10, the
+# base hit of the heaviest weapon that carries it (hammer 9, warhammer 10, mace 6). The leap is
+# the picture's alone: the zone's body stays where it stands.
 [[ability]]
 key = "earthshaker"
 name = "Earthshaker"
+icon = "ab_earthshaker"
+fx = "earthshaker"
 slot = "active"
 essence_of = ["hammer", "warhammer", "mace"]
 cooldown_ms = 35000
 stamina_share = 600
 move_scale = 0.3
 interrupt = "on_stagger"
+recovery_ms = 600
 [[ability.step]]
-at_ms = 300
+at_ms = 550
 [ability.step.area_effect]
 shape = { cylinder = { radius = 200, height = 96 } }
-origin = "self_feet"
-damage = { amount = 6, type = "blunt", knockback = 150, stagger = 0 }
+origin = { ahead = 44 }
+damage = { amount = 10, type = "blunt", knockback = 150, stagger = 0 }
 effects = [
   { status = "knockdown", duration_ms = 1500, magnitude = 1, target = "area" },
   { status = "slow", duration_ms = 10000, magnitude = 0.3, target = "area" },
@@ -1657,24 +1729,30 @@ apply_status = { status = "knockdown", duration_ms = 2000, magnitude = 1, target
 at_ms = 150
 apply_status = { status = "bleed", duration_ms = 10000, magnitude = 2, target = "hit" }
 
+# Shot into the sky at 400 ms, it comes down a second later and goes on for 4 s (its recipe
+# keeps these times: a test of gm-content holds the two together). A tick 3 -> 8 (2026-12-28), the
+# bow's own hit.
 [[ability]]
 key = "arrow_rain"
 name = "Arrow Rain"
 icon = "ab_arrow_rain"
+fx = "arrow_rain"
 slot = "active"
 essence_of = ["bow"]
 cooldown_ms = 35000
 stamina_share = 600
 move_scale = 0.5
 interrupt = "on_stagger"
+recovery_ms = 500
 [[ability.step]]
-at_ms = 300
+at_ms = 400
 [ability.step.area_effect]
 shape = { cylinder = { radius = 160, height = 128 } }
 origin = { aim = 700 }
+delay_ms = 1000
 duration_ms = 4000
 interval_ms = 1000
-damage = { amount = 3, type = "pierce", knockback = 0, stagger = 10 }
+damage = { amount = 8, type = "pierce", knockback = 0, stagger = 10 }
 effects = [ { status = "slow", duration_ms = 6000, magnitude = 0.3, target = "area" } ]
 falloff = "none"
 max_targets = 8

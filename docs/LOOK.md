@@ -331,8 +331,8 @@ pieces that know nothing of the connection, so a test lays the same HUD out on a
 every size of `ui::tests::SIZES`. Everything a player can read is on the frame's record,
 which the app puts in front of the screens' (CLIENT.md 9): `hud.hp`, `hud.st`, `hud.mp`,
 `hud.squad.<n>`, `hud.party.<n>`, `hud.status.<key>`, `hud.cell.<n>` (an ability's cell by
-its place, from one), `hud.item.<cap>` (`hud.item.f`), `hud.target`, `hud.tracker`,
-`hud.goal`, `hud.ammo`. Every word is the table's (`[ui.hud]`, `[pool]`, `[role]`,
+its place, from one), `hud.item.<cap>` (`hud.item.f`), `hud.target`, `hud.target.status.<key>`,
+`hud.tracker`, `hud.goal`, `hud.ammo`. Every word is the table's (`[ui.hud]`, `[pool]`, `[role]`,
 `[order]`, `[status.*]`, `[stage.*]`, `[place.*]`, `[cell.*]`, `[cellstate]`, `[binding]`):
 no English literal is in `hud_view`. `HudPlaces` (`layout.rs`) says where everything stands;
 `build_hud` returns it, the app keeps the last one (`App::hud_kept`), and the lanes of what
@@ -482,20 +482,36 @@ table (`creature.<key>.name`), its health as numbers beside the name and a bar u
 its elements as pictures with the name of a single one, "Weak to" and (a wide frame) "Shrugs
 off" with the elements' pictures: `Aspects::mult_against`, the matrix's own word.
 
-**What ails it** (2026-12-26). Josip: "When character attacks enemy and puts debuff. I want
-to see that on or below or above his health bar, with duration and quick description".
-Under a foe's health stand the harmful statuses the zone says it has (`RenderEntity::status`),
-three at the most, in small print: the status's name, the time left, and what it does to
-it in a few words (`status.<key>.foe`, the table's line said of an enemy: "Burning 4 s ·
-Fire damage every second."), wrapped to two rows. **The time is the own hand's**: the zone
-sends that a body has a status, not for how long, so the client keeps, for every body the
-own hand hits, the harmful statuses its kit's moves put on whom they strike and the
-longest any of them lasts (`kit_puts`, `HudState::put`), and counts down from the blow. A
-status of somebody else's, or one whose time is over while the zone still says it is
-there, is told without a time; a boon is not told. The plate is as much higher. Under
-fingers there is none of it: the banner hangs under the plate there. Open: the time is
-the kit's longest, not the move's that struck (the zone's word of a blow does not name
-the move), and no status's layers are told.
+**What is on it** (2026-12-27). The director: "Any status effect on enemy needs to show in HUD
+so with target being selected, you see all buffs and debuffs on it, small indicators are
+enough." Under the health of the one selected or fought, friend, foe or neither (under the line
+of what it is, where it has one), stands a row of small indicators, one for every status the
+zone says the body has (`RenderEntity::status`), harms first and then boons: the status's
+picture of 3.3 (18 dots, 3 between them), whose own red or green rim says which it is, and no
+word. As many as there are: a row that would pass the plate's right end goes on under it, and
+the plate is as much higher. Under an indicator stand the whole seconds it still lasts, **where
+the client knows them**: the zone sends that a body has a status, not for how long, so the
+client keeps, for every body the own hand hits, the harmful statuses its kit's moves put on whom
+they strike and the longest any of them lasts (`kit_puts`, `HudState::put`), and counts down
+from the blow. (The pulses of a burn are words of the own hand too, and a word that may be one,
+`a_pulse`, does not begin again a time that is counted already, `HudState::put_by`: until this
+day it did, and a burn stood at its first second until it was gone. So a blow that lands on a
+pulse's tick, one in ten in the town while the body burns, does not begin again what is there.)
+A status of somebody else's, a boon, or one whose time is over while the zone still says it is
+there has no number. With a free pointer resting on an indicator (the Classic style, a finger
+held) a tip stands beside it, the bar's cells' own way: the name, "Harmful effect" or "Helpful
+effect" with the time left, and what it does to who has it (`status.<key>.foe`: "Slower with
+each layer; the third freezes it."). It hangs under the row's seconds and covers none of the
+row. On the record each is `hud.target.status.<key>`. Fingers have the row too: the banner,
+which hangs under this plate, is moved down by it where the plate has grown into its place
+(`HudPlaces::lanes`), under fingers and at a desk alike.
+
+(From 2026-12-26 until then it was the harmful ones only, three at the most, as lines of small
+print, "Burning 4 s · Fire damage every second.", after Josip's "with duration and quick
+description"; nothing for one who is no foe, and nothing under fingers. What each does is the
+tip's now.) Open, for the wire does not say it (PROTOCOL.md, the 24 bits of `status`): the time
+of somebody else's status and of any boon, and how many layers there are. And the time is the
+kit's longest, not the move's that struck: the zone's word of a blow does not name the move.
 
 **One who is no foe** (3.7) is told and not weighed: the bronze frame, no elements and no
 "Weak to", and under the name what it is: what a townsman does (`person.<role>.line`), a
@@ -881,7 +897,7 @@ off). Now:
 | spear | through the fist as every haft (it lay along the arm in open palms), held in its rear third; the leading hand as a hafted weapon's: apart by the shoulders, its palm under the shaft | the low port: the right hand before the hip, the point forward, up and across, both hands on. (Its thrust is one hand's: the clip is a punch, and a second hand brought to the shaft in it took the shaft through the trunk; a thrust of two hands wants a clip of its own) | "both hands open beside the shaft, the shaft across the face": in the fists, below the face |
 | staff (staff, thorn staff) | through the fist (it stood 20 degrees off: the staff's clips' hand keys took the turn); in its guard the leading hand as a hafted weapon's | upright at the right side in one hand, its head beside and above the head | "its head stands beside or before the face": beside, an arm's breadth out |
 | bow | the left hand's, its string to the wrist's side | low at the left side, the limbs fore and aft, the string up and turned in: it runs between the arm and the body, the belly outward (a quarter of the way in: flat to the body it ran through a slim body's waist in a stride) | "its lower limb and the string go through the thigh and the boot": clear of the leg; "bow string is on the wrong side of arm" (27 December): between the arm and the body |
-| gun (crossbow, musket) | the crossbow's handle in the fist under the bore; the musket's stock through the fist behind its lock; the second hand under the fore-end | at the hip in both hands, the bore forward, the trunk turned, also while it is shot | "the crossbow before the eyes", "the stock ends in two open palms" |
+| gun (crossbow, musket) | the crossbow's handle in the fist under the bore; the musket's stock through the fist behind its lock; the second hand under the fore-end, its palm beneath it (`second = { palm = "beneath" }`: brought 45° round from where the forearm lays it) | at the hip in both hands, the bore forward, the trunk turned, also while it is shot | "the crossbow before the eyes", "the stock ends in two open palms" |
 | pistol | its handle in the fist, the bore over the knuckles | before the chest, level, also while it is shot | |
 | shield (shield, buckler, tower shield) | the left grip | before the left side, its face forward | |
 | focus (the book) | the left grip | before the left hip on the move; standing, its bearer's own idle | |
@@ -903,8 +919,8 @@ the windup carries a blade back over the shoulder and the swing brings it across
 crossbow's bolt already leaves `spawn.weapon` = 16 u ahead of the hand, VOCABULARY.md; the
 musket's the same.) A long gun in one hand is a compromise until a two-handed hold exists
 (its muzzle is near the ground at rest and a little high when levelled).
-`gm-tools content look KEY --out x.png` draws the mannequin holding a prop in nine stances
-from the front and from its right: the fitting room on paper (CONTENT.md 9).
+`gm-tools content look KEY --out x.png` draws a body holding a prop as the game has it held, in
+thirteen moments from the front and from its right: the fitting room on paper (CONTENT.md 9).
 
 **The grip sheet and its count** (2026-12-27; the director: weapons "not grabbed by hand and
 moving through head when running and such"). `gm-tools content grips --out DIR` draws every
@@ -921,35 +937,60 @@ palm (`prop_r`, `prop_l`) **more than 6 cm** from the middle of the haft. Nothin
 body or a weapon: the bodies are the table's, the weapons those of `[holds]` and of the
 templates, what stands beside a shield is what a body starts with, and which weapons want the
 second hand is said by the content (a hold whose idle row is a `carry`: always but at rest and
-in a reload; another with `held = "two"`: in its hold's guard and in a blow). It does not see
+in a reload; another with `held = "two"`: in its hold's guard and in a blow; and whatever
+has a second point, in an ability's row that says `two`, from a fade's length into it: Frost
+Breath's staff, 2026-12-27). It does not see
 whether fingers close, and takes a quiver for part of the trunk.
 
-**The ceilings.** A test (`gm-tools`, `grips::tests`) holds the count, weapon by weapon, under
-what it was on the day it was made, and a weapon without a line there to nothing at all: lower
-the numbers when a grip is mended, never raise them.
+**The ceilings** (`grips::ceilings` in `gm-tools`) hold the count, weapon by weapon, under what
+it was on the day it was made, and a weapon without a line there to nothing at all: lower the
+numbers when a grip is mended, never raise them. **`content check` and `content build` run the
+count** since the evening of 2026-12-27 (`grips::check`, on the bundle as it was just built; 2.3 to 3.6 s
+of the check's 57) and refuse a bundle over them, so a prop, a body, a clip or a row that breaks a
+grip breaks CI; the build writes the bundle first, for `content grips` to show what is wrong.
+
+**Crouched** (the same day): the squat is laid before the stance. After it, as it was, the arms the
+squat hangs over the knees took the weapon out of the stance's hands: a musketeer crouched and
+still pointed the musket to the side. `content look` found it.
 
 ### 6.4 The view model (first person)
 
 Counter-Strike's root (the director, 2026-10-03): in the FPS viewport the own body is not
-drawn, and the held prop is drawn as a **view model**: the same `.gmm`, placed in view
-space (`Avatars::view_model`: 26 units out, 11 to the right, 10 under the eye (14, 7 and 6 until it was seen to fill half the view in a swing, 13), its business
-end along the look, turned 8° inward and tipped 4° up), with a bob read from the own
-travel (a figure of eight a stride of 64 units long) and a kick on a launch or a swing
-(the own predicted actions: back 3 units and up 14°, decaying over a sixth of a second).
-It is drawn in the world pass with the world's depth: a weapon can clip into a wall one is
-pressed against (the near plane is 4 units); a pass of its own is written down for Phase
-15 with `fit_view` per template, which the manifest already carries. Third person shows
-the prop in the hand as everybody sees it.
+drawn, and what it holds is drawn as a **view model** in view space
+(`Avatars::view_model`, `avatars/view.rs`), with a bob read from the own travel (a figure of
+eight a stride of 64 units long) and a kick on a launch or a swing (the own predicted
+actions: back 4 units and up 14°, decaying over a sixth of a second). It is drawn in the
+world pass with the world's depth: a weapon can clip into a wall one is pressed against (the
+near plane is 4 units). Third person shows the prop in the hand as everybody sees it.
 
-**The view fit** (2026-10-07, 13.10): a template's `fit_view` (CONTENT.md 3.1) is a fit
-applied to the built prop in the view only (`gm_model::pose::view_fit`: the same matrix
-in model space, after the attach). Since 2026-12-27 every prop is built in the props'
-convention (6.3), its haft along the look as it comes, so nothing is turned back any more
-(until then the crossbow, the musket and the pistol, which their `fit` laid along the arm,
-were turned back by their 100° and 88°); what is aimed has its sights to the edge's side
-in the convention and is rolled a quarter to have them up in the view, the crossbow is a
-little lower and further out, the pistol 0.3 m nearer the eye, a short thing. A prop no
-template fits is drawn as built.
+**In the own body's hands** (2026-12-27; until then the prop alone was drawn, afloat, and each
+thing that is aimed had a `fit_view` of its own in items.toml: the field, its place in the
+manifest and `pose::view_fit` are gone). The view model is the own body, with its skin, its
+sleeves and its gloves, what it wears laid over it, and of it only the arms that hold: the
+upper arm with the shoulder's cap, the forearm, the hand. The hold is the weapon's row (6.3)
+solved on that body by the same solver, `gm_model::grip::in_view`: the same lay in the fist,
+the same seat on the palm, the same fingers round the row's radius, the second hand on its
+point. What differs from the world is one stance more, a hold's `view` in grips.toml, in the
+terms of the others: how the arm is bent and where the weapon points when it is held up
+before the eyes. A hold without one has `Stance::VIEW` (the haft along the look and a little up,
+the forearm to it from below and outside); heavy, spear, bow, gun and pistol have their own.
+**A new weapon, a new body and a new hold need no number for the first person.**
+
+- **Where**: the view puts the fist, and nothing else, at a place of the frame: 1.37 lengths of
+  the body's own arm out, 0.58 to the right (to the left for a bow, which is the left hand's),
+  0.53 under the eye (26, 11 and 10 units for the soldier), turned 8° inward and tipped 4° up.
+  In lengths of the arm, so that a boy's fist and a brute's stand in the same place of the
+  frame and the ends of their arms stay out of it.
+- **A blow and a reload** move the weapon (below, and 13.3), and the arm goes after it with its
+  shoulder where it was, drawn along by as much as the weapon is out of reach
+  (`grip::in_view_at`). Moved whole, the body swung its elbow and the cut of its sleeve through
+  the frame.
+- **Not there yet**: what the off hand holds (a shield, a book) is not shown, nor an empty
+  hand. The bow's string is not drawn back.
+
+A test holds it (`avatars::view::tests`): every body of the bundle with every weapon of the
+table, at rest and through a blow, has the second hand within a unit of the haft and its
+shoulders under the frame's edge.
 
 **The hand in the gun mode** (MODES.md 3.7): the view model is the weapon switched to,
 `1 2 3`, read from the own mover and the manifest (the ability in hand, its `prop`) the
@@ -2201,15 +2242,15 @@ a strike needs no beat of its own: it is the floor's layers of `windup` or `cast
 
 | Field | Means |
 |---|---|
-| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); and, for the kits (below): `tongue`, `ring` |
-| `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r` and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made by nothing yet: a seam for the kits) |
+| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27); and `emblem` (a picture facing the eye, see-through, that flashes: `picture`, `r`, `out`, `ahead`, `height`, `flash`: "Will of Steel" below; since 2026-12-28); and `tint` (no triangles: the body is drawn in the ink; "Tiger Roar and Primal Rage" below) |
+| `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r`, `hands` (between the two palms) and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made for an area that goes out from the body itself, since 2026-12-28: below, "An area let go by the body") |
 | `off` | how far from its anchor it stands, in the body's frame: forward, left, up |
 | `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
 | `alpha` | how much it covers, 0 to 1; two for the two edges |
 | `fade` | its strength over the beat, a term from 0 to 1: times both alphas |
 | `for` | `own`, `ally`, `foe`: the sides it is drawn for; all without. (Whose a thing is, is the pattern of a rim, never a colour: FEEL.md 5; `side` is the inks of before that rule) |
 | `lift` | how far over its anchor it lies, and how far over that (`[0.7, 0.1]`): floor shapes lie a hair over each other |
-| `arc` | `row`: the row's own arc about the body's facing; `round`: all round |
+| `arc` | `row`: the row's own arc about the body's facing; `round`: all round. An area has an arc and a reach of its own too (2026-12-27): its cone's whole angle and length about the way the zone cast it (the area's own yaw on the wire), a disc's 360 degrees and radius; so `arc = "row"` and the unit `reach` are read in `stands`, `release` and `impact` as in a blow's beats, and nowhere else |
 | `sweep` | the share of the arc covered, from its right edge to its left: a term from 0 to 1 |
 | `taper` | along a swept arc, from its tail (0) to its leading edge (1): the alphas times `lo + hi · u²` |
 
@@ -2258,14 +2299,276 @@ triangles of the same kind in the same draw, each held by a test of its geometry
   points of those whose beats stand on them (`Effects::posing`, `Avatars::points`) and draws
   those layers (`Effects::posed`): the glow is where the hand is in the frame that draws the
   hand. A body no pose is drawn for (the own one in the first person, one out of the models'
-  reach) has its points at rest. A moment keeps the points it was made on.
+  reach) has its points at rest. A moment keeps the points it was made on. `hands`
+  (2026-12-28) is the middle between the two palms as posed, at rest the middle of their two
+  rests: where both hands hold one thing out, on whichever body holds it.
+- **An area let go by the body** (2026-12-28; `AreaEffect::from_the_body`: its origin is the
+  body's feet, its eyes or its weapon, as a cone's and a stomp's are, and not a point aimed
+  at or a bolt's end). Its `release` is made twice, at the place and by the body that let it
+  go (`Effects::released`), and each draws the layers that stand on it: so a breath can
+  leave from `hands`, on the pose that body had in that frame, and stays where it left while
+  the body moves on. The zone still measures the area from the feet, so a layer that starts
+  ahead of them has its `reach` shortened by as much (`Place::afoot`): the far end of what
+  is drawn is the far end of what hits, on the floor plan, whatever the body's arms. An area
+  whose body the frame was not told is drawn from the hands at rest over where it lies.
+- **At once** (2026-12-28). The own body's area of that kind is released on the frame its
+  own prediction resolves the step (`App::own_areas`, `Effects::let_go`), where the drawn
+  body stands and the way it faces, as its stance and its bolts are (13.1, point 3); until
+  then it waited for the zone's area, 0.13 to 0.17 s after the wind-up ended on a local
+  stage. The zone's area of it, when it comes, releases nothing again (it is known by the
+  body and the ability; an early release nothing came for within a second is forgotten).
+  A cast the zone stopped before that tick (a stagger: the script is gone at a reconcile
+  with the zone not yet past the step) takes the early release away (`not_let_go`). An area
+  with a delay, or one placed away from the body, waits for the zone as before.
+- **A cast is drawn to its release** (2026-12-28): `cast` runs to the tick everything has
+  left the body (`build::script_release`), not through a row's `recovery_ms`, in which the
+  body holds its pose and gathers nothing. The cast's sound (`sound/sets.rs`) the same.
+
+**Particles** (2026-12-27; `gm_model::fx::Layer::particle`, `fx/particles.rs`). The
+director, of the first skill he took in hand: "Some real particles and animation, like 120
+degree [cone] out of ice particles, going out defined range and dissapearing", and of what
+lay there before: "the ground showing that circle, and pie chart, needs to be removed, any
+skill that we take and finish, will end up with proper vfx instead of ground trigonometry".
+So what is flung, flies and is gone is a shape of the recipes like the others, and the next
+skill writes rows:
+
+| Field | Means |
+|---|---|
+| `n` | how many, 1 to 96 a layer (`MAX_PARTICLES`); a beat that needs more writes another layer |
+| `each` | `mote` (a diamond facing the eye, `r` across and `length` long, turning `spin` turns a second: a crystal, a spark, a flake; 12 vertices), `shard` (a thin diamond lying along its way, `length` long and `r` either side of its waist, the first colour at its tail and the second at its head, never longer than it is far out, so that it grows out of its anchor: 6 vertices), `puff` (a six-sided round of radius `r` facing the eye, the first colour in its middle and the second at its rim: mist, smoke, dust; 18 vertices), and since 2026-12-28 `spike` (stands in the ground: `r` either side at its foot, its tip `out` less `fall` up its way, one half in the shade, the first colour at the foot; 6 vertices) and `bolt` (a streak `length` long broken at its joints, with a fork, in another shape every 0.1 s: lightning; two layers of one `seed`, a wide and a thin, are one arc with an edge; 72 vertices) and `arrow` (`length` long, `r` either side: the shaft and its head in the first colour, two crossed vanes in the second; whose `out` runs down to 0 comes in to where its way begins and stands stuck as it fell; 21 vertices) And `vine` (2026-12-28): a stalk as long as `out` says, `r` either side at its foot and thinning to its end, that winds once round its way every `length` units at the distances `coil` gives, from its foot to where it has wound once, half of them the other way round, with four leaves in the second colour; 108 vertices |
+| `arc` | `row`: its way lies inside the row's arc about the facing (a blow's, an area's cone); `round`: all round. Each particle has a part of the arc of its own and its lot's place inside it, so 5 fill it as evenly as 96, and those born one after another leave ways apart |
+| `pitch` | `[least, most]` degrees its way rises over the level (since 2026-12-28 up to 135: past 90 it leans back over the anchor, so what stands on a disc leans in) |
+| `base` | (2026-12-28) how far from the anchor, on the level, its way begins, by the moment it is born: `0 -> radius over 0.3` with `born = 0.3` is a ring that runs outward |
+| `spread` | (2026-12-28) `disc`: they begin all over the round inside `base`, evenly, the middle first; `rim` (without it): at `base` itself |
+| `born` | they are born one after another over so long (seconds, or of the row's times: `0.7 x cast`); without it all at once |
+| `life` | how long each lives; the layer's terms run over the particle's OWN life, not the beat's |
+| `again` | `true`: born again every `born`, each round on other ways: a stream, for a beat that lasts (a wind-up, a cast, `stands`) |
+| `after`, `every` | (2026-12-28) seconds before the first is born; and with `again` the seconds from one round to the next where that is more than `born`: a burst and a wait |
+| `coil` | (2026-12-28) a `vine`'s two distances from its way: `[17, 9]` winds round a leg, `[0, 5]` waves |
+| `toward` | (2026-12-28) `[from, to]` degrees left of the facing: the ways of all go there, wherever on the `base` each begins (rain on a slant, a volley) |
+| `out` | how far along its way it is (`13 -> reach out over 0.3`: at the reach's end 0.3 s after it was born) |
+| `fall` | how far it has sunk under its way (`0 -> 30 in`: it drops as it dies) |
+| `r`, `length`, `fade`, `alpha`, `ink` | its size and strength over its life, and its two colours |
+| `vary` | `[far, large, long]`: the shares by which each flies less far, is smaller and lives shorter than the layer says, by its lot; none flies farther than `out`, so what is seen never passes what hits |
+| `seed` | what the lots are drawn by: the same seed is the same frame on every machine |
+
+Nothing of a particle is kept from one frame to the next. Where it is at the beat's time
+`t` is arithmetic on whole numbers mixed (`lot(seed, k, round, i)`, the `lowbias32`
+finisher) and the layer's terms: it is born at `born · (k + lot) / n`, lives
+`life · (1 − vary · lot)`, and its place is `anchor + way · out − up · fall`. So a frame can
+be tested (the reader's test pins one particle to the bit, the client's the first shard of
+a frame), a moment costs no memory, and the browser build draws it with the code the
+desktop draws it with: the same triangles in the effects' one draw, no texture, no
+instancing, no pipeline of its own (WebGL2 and WebGPU by construction; clippy holds both
+lines; not looked at in a browser). A shard lies along where it was 0.03 s ago
+(`PARTICLE_LAG`), so one that falls points down its way.
+
+**Frost Breath's recipe** (2026-12-27, `chill_wave`; the first row with an `fx` of its own).
+The cone is the row's: 70 degrees and 200 units ("if it's 70 even better": it stays the
+row's 35 either side, not 120), and the recipe writes neither number: every layer of the
+release has `arc = "row"` and an `out` in shares of `reach`, and the tests draw it for rows
+of 40 and 110 degrees, 120 and 256 units.
+- *wind-up* (`cast`, as long as the row's cast): 28 motes are drawn in from 32 units round
+  the middle between the hands (`hands`) and a pale glint grows there, on any body. (Until
+  2026-12-28 14 round each palm.)
+- *release* (a moment of 0.75 s, by the body that breathes, from `hands` as its pose has
+  them in that frame, about the way it was cast; until 2026-12-28 from the place, 40 units
+  up and 13 forward, which was the Sorceress's): 96 shards and 24 long ones leave
+  over 0.14 s and are at the cone's end 0.3 s after they were born, then gone in 0.12 s;
+  behind them 96 puffs of pale mist over 36 of blue and a dense white core of 18, growing
+  to 0.15 of the reach and thinning to nothing by 0.75 s; 40 crystals that turn and sink,
+  and 14 that fall to the floor and melt. A glint where it leaves.
+- *hit* (0.45 s on each body struck, by what its striker last acted): 14 shards burst from
+  it, 6 puffs, a glint.
+- nothing else: the recipe has no `stands` and no `impact`, so nothing lies on the floor at
+  any beat, for any side. The inks are the identity's Water (`water`: main 70,145,250, core
+  215,240,255, edge 20,50,140); nothing is red.
+
+Looked at on the stage at 1920x1080 in Classic, from behind as the caster, from the side
+and as the one struck through a second client (`/mnt/nvme/gm-build/campaign/shots/FB/fb-fx/final`),
+and changed four times for what was seen: the shards of the first draft (16 units) were
+specks from Classic's camera (now 34 and 56); the mist was forty blue hexagons one could
+count (now three layers, pale over blue, each puff a seventh as strong); ways drawn by lot
+alone left gaps and clumps with few particles (each now has its own part of the arc); and a
+long shard's tail stood out of the caster's back at its birth (a shard now grows out of its
+anchor).
+
+**Flame Burst's recipe** (2026-12-28, `flame_burst`; the second row finished, built as the
+breath is: `hands`, `arc = "row"`, `out` in shares of `reach`, no `stands`, no `impact`). What
+makes it fire and not ice in another colour: it is hot at the hands and dark at its end, and
+its layers rise (`fall` below nothing) where the ice sinks.
+- *wind-up*: 10 puffs of flame grow between the hands and 24 embers are drawn in to them.
+- *release* (0.85 s): from the back, 16 puffs of dark smoke, 36 of deep red, 52 of orange and
+  28 of pale core, which end at 0.8, 0.84, 0.86 and 0.6 of the reach; 60 licks and 16 long
+  ones, hot at the root and gone at the tip, at the cone's end 0.3 s after they were born; 48
+  embers that rise 34 units and die. The flame is out by about 0.6 s, the smoke by 0.85 s.
+- *hit* (0.5 s): 7 puffs, 10 licks, 8 embers, a glint.
+- the inks are the identity's Fire (`fire`) and a dark `smoke`. 3,408 vertices of particles
+  at most, under the breath's 3,432; its cost in time was not measured.
+Looked at on the stage at 1920x1080 in Classic, 4 m to the right of a dummy
+(`/mnt/nvme/gm-build/campaign/shots/FLAME`), and changed for what was seen: licks drawn as the
+ice's shards are (clear tail, opaque head) read as orange blades, so their colours were turned
+about; the red puffs faded to pink over the floor, so they are the ink's dark edge.
+
+**The staff's four others** (2026-12-28, one package; rows `gust`, `static`, `briar_burst`,
+`stomp`). Two are cones from `hands`; two lie where the area does (`impact`, by the row's
+`radius`), so that they stay there when the caster walks on. No `stands`, nothing on the floor.
+- *Gust* (0.6 s): wind is seen by what it carries. 94 long streaks, nearly clear, at the cone's
+  end in 0.2 s; slivers turning as eddies; dust and 22 leaves tumbling. Nothing glows or sinks.
+- *Static Shock* (0.5 s): 16 forked `bolt`s from the hands, violet under a thin core nearly
+  white, struck three times in 0.3 s, each time in another shape; sparks at their ends.
+  A crackle of 8 on each body struck.
+- *Thorn Ring* (0.7 s): 168 `spike`s over the disc from the middle out, up in 0.15 s and sunk by
+  0.7, green with dark tips; clods, a little dust, leaves.
+- *Earth Pulse* (0.7 s; the key `stomp`): two fronts of dust, 0.14 s apart, run from the feet to
+  the radius in 0.3 s; behind each a ring of stones heaves up and sinks; chunks hop.
+Their releases have 2,556, 2,976, 2,424 and 3,432 vertices of particles at most; the cost in
+time was not measured. Looked at on the stage at 1920x1080 in Classic
+(`/mnt/nvme/gm-build/campaign/shots/FOUR`) and changed for what was seen: the wind's streaks
+read as needles of ice until they were made fewer and clearer; the lightning as a net until its
+arcs were fewer and thinner; the stones as ice until they were squat and dark.
+
+**Will of Steel: the emblem** (2026-12-28; the director: "just like icon of armor or shield semi
+translucent emerging from char, growing big and a flash or two"). `shape = "emblem"` is what
+stands for an ability shown large over the body that used it: `picture` (`shield`; `tiger`
+below), `r` half its height, `out` how far it stands from its anchor toward the eye, `height` how far
+it has risen, `flash` the seconds at which it goes near white (four at most, each up in 0.03 s and
+gone in 0.13), the first ink its field and the second its rim and boss. The effects have no
+texture, so a picture is a flat mesh (`fx/emblem.rs`, 252 vertices), drawn to the outline of the
+icon `ab_will_of_steel` and not from the icon's file. An eye nearer than twice `r` sees it thinner,
+one within `r` not at all: in the first person the own shield covers nothing.
+- The row `will_of_steel`: from 8 units high at the chest to 86 (a body and a half) in 0.6 s, the
+  field 0.45 and the rim 0.65, flashes at 0.35 and 0.6 s, gone by 1 s; 16 pale motes rise round the
+  body. Nothing on the floor.
+- An ability that lands on its caster alone has a `release` since then (`Effects::on_himself`):
+  layers on the body, which go with it as it walks. The own body's is made on the predicted tick;
+  another's by the one tick of its cast, so a frame that samples none of that tick shows none.
+  Quickening names no recipe and shows its status on the bar, as before.
+
+**Three blows** (2026-12-28; the director: the slam "with the earth pulse like, just not ground,
+more neutral blow, and make the epicenter around the point where weapon hits the ground"; Arrow
+Rain "needs to shoot arrow into the air and like a second later rain of arrows hit the ground";
+"scythe whirlwind needs some spinning scythe animation"). Nothing of them lies on the floor.
+- *Ground Slam* (`slam`, 0.8 s): where the head lands, 44 units ahead of the feet, a white flash and
+  a puff, then two rings of pale dust and pressed air out to the row's 56 in 0.25 s, 0.12 s apart;
+  grey chips and sparks hop. The inks are `chalk` and `spark`: no element.
+- *Arrow Rain* (`arrow_rain`): ten arrows go up from the bow as it lets go (layers at `palm_l`: a
+  body that casts what is laid where it aims makes a `release` of its own at the end of its
+  wind-up, `Effects::fighter`, and needs its row's `recovery_ms` for it). From the area's place, a
+  second later, arrows fall over the whole round for the row's four seconds, 70 to 78 degrees
+  steep and from the caster's side: 12 a second, and 16 more with each of the five ticks. Each
+  stands stuck half a second. The recipe's times are written out, not the row's: a test of
+  gm-content holds the two together.
+- *Whirlwind* (`whirlwind`): a crescent of pale steel at the blade's height, 43 units up, that goes
+  round with it (`turn = 194`: the clip holds the blade out ahead and the row's `spin` turns the
+  body) and fades in 0.2 s; a fainter one of air from the blade's end out to the row's 96; sparks,
+  a little dust. The row's active part went from 90 to 240 ms for it, the recovery from 450 to 300,
+  and its hold on a contact from 40 ms to none: it stopped the turn behind its trail.
+Seen on the stage at 1920x1080 on the Sorceress in the Classic style.
+
+**Earthshaker and Entangle** (2026-12-28; the director: "similar to ground slam but with more swoosh,
+VFX, jump swing hit ground and bigger impact radius"; "similar to thorn ring, just vines instead of
+spikes"). Nothing of them lies on the floor.
+- *The swath* (`shape = "swath"`, `at = "tip"`): the air a weapon's head has swept. The frame keeps
+  where the pose had the body's `palm_r` and `tip` (the far end of what the right hand holds, by the
+  weapon's own length: a third point beside the palms) for 0.6 s, and draws a sheet through those
+  places by a smooth way: `life` how long a place stays, `from` where on the haft the sheet begins
+  (0 the hand, 1 the head), `half` how wide its soft outer edge is. So it follows whatever the clip
+  does with whatever is held, where Whirlwind's crescent is a fixed arc. It stands in the beats of a
+  body whose pose is drawn; a body without one has none.
+- *Earthshaker* (`earthshaker`, 1.2 s): two swaths behind the head from the crouch to the ground;
+  where it lands, 44 units ahead of the feet, a white flash, a column of dust and stones, and three
+  fronts out to the row's 200, all there by 0.4 s: chalk, then broken earth, then dust; chips hop over
+  the disc; a small burst on each struck body. The own camera nods once, by the nod of a heavy blow
+  (`JOLT_GIVEN`): an own area that is brought down before the body and knocks down gives it.
+- *Entangle* (`entangle`, 1.45 s): 42 vines up all over the row's disc in 0.3 s, knee to waist high,
+  winding and leaning in, soil and leaves thrown; sunk back after a second.
+- *What holds a body* (`status/root`; the mechanism is told below): five vines round the legs, grown
+  in 0.3 s, held for as long as the zone says the body is rooted, withered in 0.3 s. Whoever rooted
+  it: Thorn Ring's second shows them too, and a root ended early ends them.
+
+**Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
+same way shield does for will of steel"; "some red color on caster, like caster is raging, fire
+comes out of him, stance is something like just raising weapon straight up above the head").
+Nothing of them lies on the floor.
+- *Tiger Roar* (`tiger_roar`, 1 s): `picture = "tiger"`, the emblem's second (`fx/emblem.rs`, drawn
+  as a flat mesh after the icon `ab_tiger_roar`): out of the chest at the 200 ms, up and `ahead` (a
+  field of the emblem since then: units the way the body faces; `out` stays toward the eye), to 80
+  units high in 0.45 s, flashes at 0.25 and 0.5, gone by 1 s. It turns its face to whoever looks, as
+  the shield does, and whitens half as much in a flash: a head is known by what is dark in it. An
+  area whose release has an emblem goes with the body that let it go. A ring of pressed air, 30
+  units up, is at the row's radius in 0.3 s.
+- **`caught`, an area's beat for whom its status lands on.** The roar does no damage, so no hit says
+  whom it struck. A body near an area just let go that gets one of the statuses the area lays shows
+  the recipe's `caught`, once (`Effects::caught`): here a small amber burst.
+- *Primal Rage* (`primal_rage`): a few embers while the weapon goes up; at 300 ms, where the row's
+  statuses land, a red flash, flames from the feet to over the head, embers thrown out (0.7 s).
+  What is put on oneself after a wind-up is let go as the wind-up ends, for every body the same
+  (`Effects::fighter`).
+- **`status/<key>`: what a status looks like on whoever carries it** (`Effects::carries`). A recipe
+  of that name is drawn by the zone's own word of the body's statuses (the mask every client
+  has; no wire number moved), not by the cast: its `mark` while the status is there, its `ends`
+  once as it goes. A key that names no status fails the build. The first is `status/fury`: thin
+  flames and embers off the body for its 12 s (552 vertices at the most, for eight may rage at
+  once) and a `tint`.
+- **`shape = "tint"`** draws nothing: the body itself takes the ink, `alpha` and `fade` as much of
+  it. A channel at a quarter of its light leaves the body's as it is, over it lights it, under it
+  takes from it, and a lit channel is given a little of its own besides, for a black cloth times
+  anything stays black (`CharacterDraw::glow`). What it holds in its hands keeps its colours.
+- **`each = "flame"`**: a tongue along its way, broad near its foot, its heart in the first colour
+  and its edge in the second (12 vertices). Shards of ice in the fire's ink read as icicles.
+Seen on the stage at 1920x1080 on the Sorceress in the Classic style, from behind and from ahead,
+with the greataxe and the axe.
+
+What it costs: a frame of the release is 3,432 vertices at most (1,144 triangles; the
+tests hold 3,600), a hit 204, the wind-up 360. Measured on 2026-12-27
+with this package's release client (the reference iGPU by `WGPU_POWER_PREF=low`, headless,
+the town at 1920×1080, 48 bodies, 1,200 frames a run, five rounds with the kinds in turn;
+the medians of the rounds' differences from the calm crowd), on a machine four builders
+were compiling on (a load of 10 to 20), where the gate's own fight read 3.3 ms against the
+0.83 of the quiet day of 2026-12-25 (below): only the proportions are worth reading. All 48 bodies
+breathing once in two seconds (18 breaths in the air at a time; 12,007 triangles a frame,
+12,796 at most) cost 3.5 ms a frame, 2.0 of it the CPU's and 1.3 the GPU's; the same 48
+areas as today's disc and ring (5,280 triangles) 1.2 ms; the gate's whole fight 3.3 ms
+(17,617 triangles), and that fight with the breath as its area and its hit 5.5 ms (24,909
+triangles). So one breath in the air is about 0.2 ms at that load, and a twentieth of a
+millisecond by the quiet day's proportion (an estimate, not a measurement). Before the
+frame's work was spared (a layer whose particles have all lived is passed over, a puff's
+six corners from one sine, the place a moment ago for a shard alone) the same runs read 4.5
+ms for the breath where the fight read 2.6. The gate's line (`[look] max_fx_draw_ms`) was
+not run: its fight acts the verbs' recipes, which are drawn as before to the bit (the pins
+hold), and the machine was not quiet; a fight whose areas are all this breath would stand
+at about 1.4 ms of its 1.5 by the same proportion (an estimate).
+
+What was not in it on 2026-12-27 and is since 2026-12-28 (the joined branch). The breath
+left from a height written in the recipe: it leaves from between the hands of the body that
+casts (`hands`, above). One's own cone was drawn when the zone's area arrived, 0.13 to 0.17
+s after the wind-up: it is released on the predicted tick ("At once", above). The gathering
+would have run on through a script made longer than its step: the row has such a script now
+(`recovery_ms = 500`, the body held in the pose while the breath thins) and the cast is
+drawn to its release. Looked at on the stage at 1920x1080 in Classic, 4 m to the right of a
+dummy and facing forward (`/mnt/nvme/gm-build/campaign/shots/FB/fb-join`): the body turns
+without a step, the staff comes out level in both hands with the frost gathering between
+them, the cone leaves the hands 0.44 s after the press's frame, is at the dummy by 0.55 s
+and gone by 1.05 s; the pose is held to 0.94 s and let go in 0.2 s. From a Brute's hands and
+a Whelp's the same (bodies made Water for the capture only). As another client sees it, the
+cone leaves the caster's hands in the frame the zone's area is first shown.
+
+What is still not in it. The glint where the breath leaves is one pale rhombus about the
+hands for 0.1 s, and reads as a flat shape from Classic's camera. The cone drawn is the
+row's angle from the hands, so it lies inside the zone's cone from the feet by the hands'
+distance (some 13 units a side at the far end with the arms out 19): what is seen hits, and
+a body at the very edge of the zone's cone is hit a little outside what is seen. The early
+release is the own body's only: another body's breath is drawn when the zone shows its
+area, as its bolts are.
 
 Not built, and what each waits for: the telegraphs' own shapes (teeth and dashes on a rim,
 the straight sides as standing bands, a line and a lane on the floor, a cone's true
 footprint, the aim's twin; the next package), a strip through a blade's last instants (it
 asks the animator for the clip a moment ago: with the hold of a pose), marks on a body
 (statuses), a mark left on the surface a bolt met (its facing is known for one's own bolt
-alone), and what is flung and falls (embers, sparks: a term of a throw).
+alone), and of what is flung: particles that bounce or lie where they land (they would need
+the floor under them), and ones lit or textured.
 
 **The inks** are rows of the same table (`[[ink]]`): a key and three tones, `core`, `main` and
 `edge` (IDENTITY: C the hottest point, M the main ink, E the dark edge), written in sRGB 0 to
@@ -2345,7 +2648,12 @@ anchor (and one the beat's thing has not), curve, unit (and one the beat's row h
 its range (an alpha or a fade outside 0..1, a size outside 0..4096 units, a lift or an `off`
 beyond 256, `lasts` not over 0 or over 30 s, more than 64 copies, a step that is neither 7.5
 nor 15); a ramp with no span in a beat that has no time of its own; a moment without `lasts`, a
-lasting beat with one; a `like` that comes back to itself; a verb without its recipe.
+lasting beat with one; a `like` that comes back to itself; a verb without its recipe. Of
+particles (2026-12-27): more than 96 in a layer, a `shard` without its `length`, `again`
+without `born`, a `born` or a `life` that changes over time or is out of 0..30 s (a life
+under 0.02 s), a `pitch` beyond 90 degrees or the wrong way round, a `vary` outside 0..1,
+an `each` that is no kind; and `arc = "row"` or `reach` in a beat whose thing has neither (a
+cast, a bolt's flight, a hit).
 
 ### 13.16 A fire by day (2026-12-27, G21)
 

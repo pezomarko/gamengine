@@ -29,6 +29,9 @@ use crate::render::{EntityDraw, Gpu};
 use crate::{Error, Options};
 use gm_net::control::BODY_PLACES;
 
+mod view;
+pub use view::ViewMotion;
+
 /// Key of the own body among the animators.
 /// The paperdoll's key: its own animation track.
 pub const DOLL: u32 = u32::MAX - 1;
@@ -92,6 +95,8 @@ pub struct Body {
     pub distance: f32,
     /// Just hit: 1 running down to 0, drawn as a flash of light on the body (LOOK.md 13).
     pub lit: f32,
+    /// What its colours are multiplied by for what it carries (`fx::Effects::tint`).
+    pub tint: [f32; 3],
     /// The prop it holds (LOOK.md 6), as a slot of the character renderer, when the
     /// bundle has it on the GPU.
     pub prop: Option<usize>,
@@ -110,6 +115,14 @@ pub struct Body {
     /// Out of a fight (LOOK.md 6.7): `prop` rests on the back at `prop_back` instead of
     /// in the right fist, and `off` beside it instead of in the left.
     pub sheathed: bool,
+}
+
+impl Body {
+    /// What its flush (`tint`) adds to its colours: a black cloth times anything stays black,
+    /// so a channel that is lit up is also given a little of its own.
+    fn glow(&self) -> [f32; 3] {
+        self.tint.map(|c| (c - 1.0).max(0.0) * 0.045)
+    }
 }
 
 /// Overlays in the body's places in the order given, and the bones they cover between
@@ -148,6 +161,8 @@ struct Posed {
     pose: Pose,
     world: Mat4,
     held: [Mat4; 2],
+    /// How far from the grip what the right hand holds reaches, along its haft.
+    reach: f32,
 }
 
 /// A body as the grips are solved on it (LOOK.md 6.3): its own joints, hull and hands.
@@ -697,8 +712,9 @@ impl Avatars {
 
     /// The points of the pose the body `key` is drawn in this frame (LOOK.md 13.14): for each
     /// of `defs` (which hand's prop it is of, and where in the prop's own space; the first
-    /// two are the palms: the `prop_l` and `prop_r` pivots themselves) its place in the
-    /// world. None for a body not drawn this frame, or drawn as a mannequin of segments.
+    /// two are the palms: the `prop_l` and `prop_r` pivots themselves; the third the far end
+    /// of what the right hand holds) its place in the world. None for a body not drawn this
+    /// frame, or drawn as a mannequin of segments.
     pub fn points(
         &self,
         key: u32,
@@ -715,6 +731,7 @@ impl Avatars {
         let points = defs.iter().enumerate().map(|(i, (of_left, at))| match i {
             0 => palm(rig::bone::PROP_L).transform_point3(Vec3::ZERO),
             1 => palm(rig::bone::PROP_R).transform_point3(Vec3::ZERO),
+            crate::fx::recipes::TIP => right.transform_point3(Vec3::X * posed.reach),
             _ if *of_left => left.transform_point3(*at),
             _ => right.transform_point3(*at),
         });
@@ -905,15 +922,9 @@ impl Avatars {
         self.with_model = 0;
     }
 
-    /// Add one body: its character draw, and its markers to `boxes`.
-    pub fn push(
-        &mut self,
-        body: &Body,
-        dt: f32,
-        bsp: &Bsp,
-        characters: &Characters,
-        boxes: &mut Vec<EntityDraw>,
-    ) {
+    /// The model a body is drawn with this frame, and its tint: its own, else its official
+    /// look dressed in its patches, else the mannequin.
+    fn model_of(&mut self, body: &Body) -> (usize, [f32; 3]) {
         let frame = (body.frame as usize).min(3);
         let model_slot = if body.key == OWN && self.own_slot.is_some() {
             self.own_slot
@@ -923,7 +934,7 @@ impl Avatars {
                 _ => None,
             }
         };
-        let (slot, mut tint) = match model_slot {
+        match model_slot {
             Some(slot) => {
                 self.with_model += 1;
                 (slot, [1.0; 3])
@@ -934,7 +945,21 @@ impl Avatars {
                 Some(slot) => (self.dressed(slot, &body.patches), [1.0; 3]),
                 None => (self.mannequins[frame], MANNEQUIN_TINT),
             },
-        };
+        }
+    }
+
+    /// Add one body: its character draw, and its markers to `boxes`.
+    pub fn push(
+        &mut self,
+        body: &Body,
+        dt: f32,
+        bsp: &Bsp,
+        characters: &Characters,
+        boxes: &mut Vec<EntityDraw>,
+    ) {
+        let (slot, mut tint) = self.model_of(body);
+        tint = [0, 1, 2].map(|i| tint[i] * body.tint[i]);
+        let glow = body.glow();
         // Auras: a staggered or rooted body darkens, a hasted one brightens.
         let has = |s: Status| body.status & (1 << s.index()) != 0;
         if has(Status::Stagger) || has(Status::Root) {
@@ -1132,6 +1157,7 @@ impl Avatars {
             pose,
             world,
             held: held.unwrap_or_default(),
+            reach: grips[0].as_ref().map_or(0.0, |g| g.outline.hi),
         });
         self.shadows.push((feet, size));
         // The ground its cloth lies on (LOOK.md 13.15), as the world has it.
@@ -1148,6 +1174,7 @@ impl Avatars {
                     world,
                     pose: Pose::default(),
                     tint: [1.0; 3],
+                    glow: [0.0; 3],
                     light,
                     attach: Some(attach),
                     hide: 0,
@@ -1167,6 +1194,7 @@ impl Avatars {
             world,
             pose,
             tint,
+            glow,
             light,
             attach: None,
             hide: if any { body.hide } else { 0 },
@@ -1180,6 +1208,7 @@ impl Avatars {
                     world,
                     pose,
                     tint,
+                    glow,
                     light,
                     attach: None,
                     hide: 0,
@@ -1191,78 +1220,6 @@ impl Avatars {
         // The marks round a body (its aspects' ring, its name) are the frame's: the
         // effects and the HUD draw them (LOOK.md 13); nothing solid stands for them.
         let _ = (feet, boxes);
-    }
-
-    /// The view model (LOOK.md 6.4): the held prop drawn in view space, at the bottom
-    /// right of the frame, its business end along the look, bobbing with `stride` (in
-    /// strides) and kicked back by `kick` (1 at a launch, decaying to 0).
-    #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_arguments)]
-    pub fn view_model(
-        &mut self,
-        slot: usize,
-        fit: Mat4,
-        eye: Vec3,
-        yaw: f32,
-        pitch: f32,
-        stride: f32,
-        kick: f32,
-        swing: f32,
-        reload: f32,
-        light: [f32; 3],
-    ) {
-        let (sy, cy) = yaw.to_radians().sin_cos();
-        let (sp, cp) = pitch.to_radians().sin_cos();
-        let forward = Vec3::new(cp * cy, cp * sy, -sp);
-        let right = Vec3::new(sy, -cy, 0.0);
-        let up = right.cross(forward).normalize_or(Vec3::Z);
-        // A hand's width to the right, a little under the eye, half a metre out; the bob is
-        // a figure of eight a stride long; the kick pulls it back and tips it up.
-        let bob = Vec3::new(
-            (stride * std::f32::consts::TAU).sin() * 0.6,
-            0.0,
-            (stride * 2.0 * std::f32::consts::TAU).sin() * 0.4,
-        );
-        // A swing carries it across the view (LOOK.md 13): drawn back to the right in the
-        // windup (`swing` under 0), cut across to the left (over 0).
-        // (Twice as far out as the hand is, so that it takes a corner of the view and
-        // not half of it: a view model is seen, the fight is looked at.)
-        // The reload (MODES.md 3.2, LOOK.md 6.4): the weapon is brought down and rolled
-        // over to the left to be worked, with the off hand's bob at it, and raised again
-        // at the end; `reload` is how far along it is, 0 when none.
-        let working = if reload > 0.0 {
-            let ease = |x: f32| x * x * (3.0 - 2.0 * x);
-            ease((reload / 0.22).min(1.0)) * ease(((1.0 - reload) / 0.22).min(1.0))
-        } else {
-            0.0
-        };
-        let busy = working * (reload * 9.0 * std::f32::consts::TAU).sin();
-        let at = eye
-            + forward * (26.0 - kick * 4.0 + swing.max(0.0) * 4.0 - working * 3.0)
-            + right * (11.0 + bob.x - swing * 14.0 - working * 3.0)
-            + up * (-10.0 + bob.z + swing.abs() * 2.0 - working * 4.5 + busy * 0.6);
-        // The prop's +X along the look (its +Y to the left, +Z up), then, in its own
-        // frame, tipped up by the kick and turned a little inward.
-        let basis = Mat4::from_cols(
-            forward.extend(0.0),
-            (-right).extend(0.0),
-            up.extend(0.0),
-            at.extend(1.0),
-        );
-        let tip = Mat4::from_rotation_y((-(4.0 + kick * 14.0f32) + working * 24.0).to_radians());
-        let inward = Mat4::from_rotation_z((8.0f32 + swing * 62.0 + working * 18.0).to_radians())
-            * Mat4::from_rotation_x((swing * -35.0f32 - working * 40.0 + busy * 3.0).to_radians());
-        self.draws.push(CharacterDraw {
-            slot,
-            world: Mat4::IDENTITY,
-            pose: Pose::default(),
-            tint: [1.0; 3],
-            light,
-            attach: Some(basis * inward * tip * fit),
-            hide: 0,
-            veil: Veil::NONE,
-            ground: Vec4::ZERO,
-        });
     }
 
     /// The paperdoll (LOOK.md 5): one body's draws on their own, in model space at the
@@ -1356,6 +1313,7 @@ impl Avatars {
                 model,
                 distance: (origin - camera).length(),
                 lit: self.fight.as_ref().map_or(0.0, |f| f.lit(i as u32)),
+                tint: [1.0; 3],
                 prop: held(&self.crowd_props, i, self.crowd_prop),
                 off: held(&self.crowd_offs, i, self.crowd_off),
                 // The overlay was cut for the striker (`--worn`, LOOK.md 6.6): the
@@ -1470,7 +1428,10 @@ fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
         recover: 0.0,
     });
     if t < 0.0 {
-        return (anim::IDLE, 0.0, None);
+        return match name {
+            "cast-walking" => (anim::RUN, 174.0, None),
+            _ => (anim::IDLE, 0.0, None),
+        };
     }
     match name {
         "walk" => (anim::RUN, 60.0, None),
@@ -1501,9 +1462,12 @@ fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
         }
         // A cast's stance lasts as long as its script: with times given, to the bolt and
         // the `recover` after it (a projectile's script ends at the bolt).
-        "cast" if t < spell.windup + times.map_or(0.7, |a| a.recover) => {
-            (anim::CAST, 0.0, Some(spell))
+        // (`cast-walking`: at the pace a row's `move_scale` of 0.6 leaves a run.)
+        "cast" | "cast-walking" if t < spell.windup + times.map_or(0.7, |a| a.recover) => {
+            let speed = if name == "cast" { 0.0 } else { 174.0 };
+            (anim::CAST, speed, Some(spell))
         }
+        "cast-walking" => (anim::RUN, 174.0, None),
         "dash" if t < 0.4 => (anim::DASH, 0.0, times),
         "use" if t < 1.2 => (anim::USE, 0.0, None),
         _ => (anim::IDLE, 0.0, None),
@@ -1759,6 +1723,7 @@ pub fn stall_keeper(stall: &gm_net::control::StallEntry, camera: Vec3) -> Body {
         model: stall.model,
         distance: (origin - camera).length(),
         lit: 0.0,
+        tint: [1.0; 3],
         prop: None,
         off: None,
         worn: [None; BODY_PLACES],

@@ -112,7 +112,8 @@ each the key of a file in 2:
 | | `gun_melee` | `true` on a melee primary a gun build may hold (the knife held as the weapon, MODES.md 2) |
 | | `prop` | the prop drawn in the hand while this ability is the primary and nothing is worn (a sword build with no sword still swings one) |
 | | `sound` | the key of its sound set in `sounds.toml` (SOUND.md 2.1, since 2026-12-24): which patch each of its beats plays, at what pitch and gain; absent: the sets of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's sound. No row names one yet |
-| | `fx` | the key of its effect recipe in `fx.toml` (LOOK.md 13.14, since 2026-12-24): what each of its beats draws, from the row's own reach, arc, radius, times and element; absent: the recipes of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's look. No row names one yet |
+| | `recovery_ms` | how long its script goes on after its last step, the body held in its stance (VOCABULARY.md 6, since 2026-12-28; at most 2000; absent: 0). the staff's six second moves say 500 |
+| | `fx` | the key of its effect recipe in `fx.toml` (LOOK.md 13.14, since 2026-12-24): what each of its beats draws, from the row's own reach, arc, radius, times and element; absent: the recipes of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's look. One row names one since 2026-12-27: Frost Breath (`chill_wave`), the first skill the director took in hand |
 | `[[template]]` (items) | `model` | `models/props/<model>.glb`, drawn in the hand of whoever wears an item of this template; for an armour, `models/armour/<model>_<frame>.glb`, its overlay (3.3) |
 | | `icon` | absent: baked from `model` (5.3); absent both: a glyph of the template's kind |
 | | `held` | `right` (default), `left`, `either` (the right, or the left beside another: ITEMS.md 2), `two` (both hands, EQUIPMENT.md 3: content v10), `back`: which `prop_*` bone (MODELS.md 2) |
@@ -202,15 +203,12 @@ and twice). What is aimed (`shape = "stock"`) may be broader across Z (a crossbo
 a board (`shape = "plate"`: a shield, a book) is asked only for its points. Every prop a
 hold names has a row, and the build says which has none. **A new weapon is a model in the
 convention, its key in a hold's list of anims.toml, and one row.** `gm-tools content look
-sword --out x.png` (9) shows the result on the mannequin.
+sword --out x.png` (9) shows the result on a body.
 
-An item's row may carry a `fit_view`: a fit in the same terms (metres, degrees about
-glTF's X, Y, Z, a scale) that the first-person view model applies to the built prop and
-nothing else does (LOOK.md 6.4; the manifest carries it, `gm_model::pose::view_fit` turns
-it into model space): what is aimed is rolled a quarter to have its sights up
-(`fit_view = { turn = [0, 0, 90] }` for the musket), the pistol's also moved 0.3 m nearer
-the eye. `gm-client --offline --prop KEY` in the first person shows it (`R` held: the
-reload).
+In the first person the same row holds it, in the own body's hands (LOOK.md 6.4); the
+`fit_view` an item's row had for it until 2026-12-27 is gone (manifest format 13, clip format
+8). `gm-client --offline --prop KEY [--avatar FILE.gmm]` in the first person shows it (`R`
+held: the reload).
 
 A prop's vertices are written with `joints = [0, 0, 0, 0]`, `weights = [255, 0, 0, 0]`: the
 character pipeline's uniform block (MODELS.md 9: 54 matrices, the scale, a tint, the light)
@@ -737,9 +735,10 @@ gm-tools content synth sword|hammer|musket --out FILE.glb
 gm-tools content atlas [DIR] [--density 1..4] --out FILE.png
     a built atlas as a picture, to look at
 gm-tools content look KEY [--dir DIR] --out FILE.png
-    the fitting room: the mannequin holding the prop KEY in nine stances (standing,
-    running, the windup, the swing, the recovery, the guard, the parry, the cast, the
-    dash), from the front and from its right
+    the fitting room: a body (`--body KEY`, the soldier without) holding the prop KEY as the
+    game has it held, through the client's own player: standing, the guard, its first blow in
+    three moments, running, at rest, the parry, a cast, a dash, crouched and creeping, from
+    the front and from its right; `--back` on the back, `--clip NAME` twelve moments of a clip
 gm-tools content grips --out DIR [--weapons KEY,..] [--bodies KEY,..] [--close | --back | --rest] [--count-only]
     every weapon of the built bundle in the hands of every body, in each stance, from three
     sides, and in counts.tsv the frames in which it goes through its holder or a hand is off
@@ -833,7 +832,11 @@ carries its `fx` key, and `Manifest.points` the points a layer may stand on (of 
 holds: its key, the hand, where in the prop's space, where at rest). The seven recipes of
 today's look (23 layers, 14 inks, no point) are 3,295 bytes of the manifest, 19,604 in all;
 they are the interface's part of the bundle, read with the manifest. `content report` prints
-every layer, every ink and every point.
+every layer, every ink and every point. (2026-12-27: Frost Breath's recipe, the first of a
+row's own, is 15 layers and the ink `water`; with it the manifest is 31,306 bytes, from
+28,542. A layer's field may be a yes or no since then, `again = true`, carried as its word.
+2026-12-28: 13 layers, the gathering one mote layer and one glint between the hands; the
+manifest is 30,828 bytes.)
 
 ### 5.3 Baking icons
 
@@ -1870,16 +1873,16 @@ assets/maps/built/town.bsp --prop sword` (CLIENT.md 2) stands the own body in th
 holding the prop of that key from the bundle, and arms the crowd with it (`--crowd N
 --crowd-dir DIR`): walk, swing, look in third person (`V`). Change the row's `fit`, run
 `gm-tools content build`, run again. Faster, and without a GPU: `gm-tools content look
-sword --out sword.png` draws the mannequin holding the prop in nine stances from the front
-and from its right (the CPU rasteriser that bakes the icons), which is how the grip and
-the fits of LOOK.md 6.3 were chosen. The orbiting camera and the animation cycling are
+sword --out sword.png` draws a body holding the prop from the front and from its right (the
+CPU rasteriser that bakes the icons), by the row, the stance, the seat and the closed hands
+of the game (since 2026-12-27; until then the mannequin, its arms its own poses). The orbiting camera and the animation cycling are
 Phase 15's, with the editor.
 
 **Motion** (2026-12-23, MODELS.md 9.1). `gm-tools content look sword --clip slash --out
-x.png` draws the same mannequin in twelve moments of a clip instead of the stances: how a
+x.png` draws the same body in twelve moments of a clip instead of the stances: how a
 prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
 --offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
-one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `guard`,
+one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `cast-walking` (2026-12-27: a cast at 174 u/s, the pace a row's `move_scale` of 0.6 leaves a run), `guard`,
 `parry`, `hit`, `dash`, `use`, `dead`, `sit`, `sit-rise`, `kneel`; `--crowd-looks KEY,KEY,..` says which official look each member is, for the
 rows that go by the look, and `--crowd-scales S,S,..` how large each is drawn, a boss's 1.3: the row then stands that much
 farther apart), each member `LAG` seconds further into it than the one on its left, so one screenshot

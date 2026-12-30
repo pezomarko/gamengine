@@ -53,7 +53,8 @@ struct AnimsToml {
     holds: BTreeMap<String, Vec<String>>,
 }
 
-/// A `[[clip]]` row. `source`, `cut`, `mirror`, `turn`, `point`, `pose`, `left_hand` and `flip` are the
+/// A `[[clip]]` row. `source`, `cut`, `mirror`, `turn`, `point`, `pose`, `through`,
+/// `left_hand` and `flip` are the
 /// pipeline's (`scripts/art/clips.py`): where the motion is taken from and what is
 /// changed in it; the build reads the file the pipeline wrote.
 #[derive(Debug, Deserialize)]
@@ -72,6 +73,8 @@ struct ClipToml {
     point: Option<toml::Value>,
     #[allow(dead_code)]
     pose: Option<toml::Value>,
+    #[allow(dead_code)]
+    through: Option<toml::Value>,
     #[allow(dead_code)]
     left_hand: Option<toml::Value>,
     #[allow(dead_code)]
@@ -103,8 +106,14 @@ struct PlayToml {
     /// On an idle row: the arms keep this clip's hold on the move.
     #[serde(default)]
     carry: bool,
+    /// The second hand is on the haft through the row's clip, the hands apart as carried:
+    /// "hold" (its palm as the hold's `second` lays it), "over" or "under".
+    two: Option<String>,
     /// The path the weapon takes while the row plays: a `[blow.NAME]` of grips.toml.
     path: Option<String>,
+    /// On a blow's row: the whole body turns once over the active part (`play::SPIN`).
+    #[serde(default)]
+    spin: bool,
 }
 
 fn any() -> String {
@@ -293,8 +302,20 @@ fn play_of(
     if row.carry && states != [anim::IDLE] {
         return Err("`carry` is an idle row's".into());
     }
+    if row.spin && !states.contains(&anim::SWING) {
+        return Err("`spin` is a blow's row's: it turns over the active part".into());
+    }
+    let two = match row.two.as_deref() {
+        None => 0,
+        Some("hold") => clips::play::TWO,
+        Some("over") => clips::play::TWO | clips::play::TWO_OVER,
+        Some("under") => clips::play::TWO | clips::play::TWO_UNDER,
+        Some(_) => return Err("`two` is \"hold\", \"over\" or \"under\"".into()),
+    };
     let flags = if row.over { clips::play::OVER } else { 0 }
-        | if row.carry { clips::play::CARRY } else { 0 };
+        | if row.carry { clips::play::CARRY } else { 0 }
+        | if row.spin { clips::play::SPIN } else { 0 }
+        | two;
     let path = match &row.path {
         Some(name) => {
             let at = built.paths.iter().position(|p| p == name);
@@ -614,6 +635,7 @@ mod tests {
                 "zap",
                 "staff_bolt",
                 "staff_burst",
+                "staff_breath",
                 "staff_cast",
                 "bolt_r",
                 "quicken",
@@ -648,6 +670,13 @@ mod tests {
                 "drink",
                 "kick",
                 "draw",
+                "draw_high",
+                "whirl",
+                "ground_slam",
+                "leap_smash",
+                "leap_smash_one",
+                "rage",
+                "rage_two",
                 "arms_folded",
                 "talk",
                 "akimbo",
@@ -690,7 +719,8 @@ mod tests {
         assert_eq!(blow(Some("smith")), blow(None));
         let bytes = set.encode().expect("a set the writer takes");
         assert_eq!(ClipSet::decode(&bytes).expect("and the reader"), set);
-        assert!(bytes.len() < 160 * 1024, "{} bytes", bytes.len());
+        // (167,343 on 2026-12-28, with the three blows' clips; the limit was 160 KiB.)
+        assert!(bytes.len() < 176 * 1024, "{} bytes", bytes.len());
         // A sword is a blade, a shield a shield, and what no list names is `other`.
         assert_ne!(set.hold_of("sword"), hold::OTHER);
         assert_eq!(set.hold_of("sword"), set.hold_of("katana"));
@@ -713,10 +743,14 @@ mod tests {
             (Some("sword"), "illusion_slash", "wave_cut"),
             (Some("bow"), "bow", "draw"),
             (Some("staff"), "firebolt", "staff_bolt"),
-            (Some("staff"), "flame_burst", "staff_burst"),
+            (Some("staff"), "flame_burst", "staff_breath"),
             (Some("staff"), "fireball", "staff_cast"),
             (Some("staff"), "seal_of_silence", "staff_cast"),
-            (Some("staff"), "chill_wave", "staff_burst"),
+            (Some("staff"), "chill_wave", "staff_breath"),
+            (Some("staff"), "gust", "staff_breath"),
+            (Some("staff"), "static", "staff_breath"),
+            (Some("staff"), "briar_burst", "staff_breath"),
+            (Some("staff"), "stomp", "staff_breath"),
             (Some("staff"), "haste", "quicken"),
             (None, "fire_blow", "bolt_r"),
             (None, "fireball", "cast"),
@@ -731,6 +765,16 @@ mod tests {
             (Some("spear"), "spear", "slash"),
             (Some("scythe"), "scythe", "slash"),
             (Some("warhammer"), "slam", "smash"),
+            (Some("hammer"), "slam", "ground_slam"),
+            (Some("mace"), "slam", "ground_slam"),
+            (Some("warhammer"), "earthshaker", "leap_smash"),
+            (Some("hammer"), "earthshaker", "leap_smash_one"),
+            (Some("mace"), "earthshaker", "leap_smash_one"),
+            (Some("bow"), "arrow_rain", "draw_high"),
+            (Some("axe"), "primal_rage", "rage"),
+            (Some("greataxe"), "primal_rage", "rage_two"),
+            (Some("scythe"), "whirlwind", "whirl"),
+            (Some("greatsword"), "whirlwind", "whirl"),
             (Some("dagger"), "dagger", "jab"),
             (Some("dagger"), "dagger_2", "stab"),
             (Some("dagger"), "throwing_knife", "throw"),
@@ -929,7 +973,8 @@ mod tests {
         let (set, _, _) = official();
         // The clips a body leaves the floor in, or goes down in: the rest keep a foot on it.
         // (The knockdown's `fall` throws the body up and back before it lands; Break Armor's
-        // turn, `round_cut`, hops: 4.8 u on the striker, 8.6 on the colossus.)
+        // turn, `round_cut`, hops: 4.8 u on the striker, 8.6 on the colossus; Earthshaker's two
+        // are a leap.)
         let off_the_floor = [
             "walk",
             "jog",
@@ -940,6 +985,8 @@ mod tests {
             "punch",
             "fall",
             "round_cut",
+            "leap_smash",
+            "leap_smash_one",
         ];
         for frame in rig::FRAMES {
             let hips = rig::rest_pivots(frame)[bone::HIPS].z;

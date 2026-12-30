@@ -1002,6 +1002,68 @@ fn stomping_ironclad(pack: &ContentPack) -> Build {
     b
 }
 
+/// `Origin::Ahead` (VOCABULARY.md 4): the slam strikes round the point on the floor before
+/// the body the way it faces, and nobody behind it; a wall that is nearer stops the point
+/// short, a step down is followed, and past a ledge's edge it is level with the feet.
+#[test]
+fn a_slam_strikes_round_where_the_head_lands_and_nobody_behind() {
+    let pack = test_content::pack(RATE);
+    let mut slams = pack.build("shaman").unwrap().clone();
+    slams.secondary = pack.find("slam").unwrap();
+    let blade = || pack.build("blade").unwrap().clone();
+    let (world, mut zone, ids) = arena_with(vec![
+        (slams, Vec3::new(0.0, 0.0, REST_Z), 0.0),
+        (blade(), Vec3::new(48.0, 0.0, REST_Z), 180.0),
+        (blade(), Vec3::new(-32.0, 0.0, REST_Z), 0.0),
+    ]);
+    let quiet: Vec<_> = ids[1..]
+        .iter()
+        .map(|id| (*id, input(180.0, 0.0, 0)))
+        .collect();
+    let frames = |b| {
+        let mut all = vec![(ids[0], input(0.0, 0.0, b))];
+        all.extend(quiet.iter().cloned());
+        all
+    };
+    tick(&mut zone, &world, &frames(buttons::SECONDARY), 0);
+    run(&mut zone, &world, &frames(0), 24);
+    let lost = |zone: &Zone, id: u32| {
+        let p = zone.player(id).unwrap();
+        p.max_health() - p.health
+    };
+    assert_eq!(lost(&zone, ids[1]), 0, "before the 400 ms");
+    run(&mut zone, &world, &frames(0), 4);
+    assert!(lost(&zone, ids[1]) > 0);
+    assert_eq!(lost(&zone, ids[2]), 0, "a metre behind");
+
+    let floor = BoxWorld::floor();
+    let feet = Vec3::ZERO;
+    let at = floor_ahead(&floor, feet, 90.0, 44.0);
+    assert!((at - Vec3::new(0.0, 44.0, 0.0)).length() < 0.1, "{at}");
+    let mut walled = BoxWorld::floor();
+    walled.solids.push(Aabb::new(
+        Vec3::new(30.0, -100.0, 0.0),
+        Vec3::new(40.0, 100.0, 200.0),
+    ));
+    let at = floor_ahead(&walled, feet, 0.0, 44.0);
+    assert!((28.0..30.0).contains(&at.x) && at.z.abs() < 0.1, "{at}");
+    // From a platform's edge: down a stair of 16, level over a drop of 200.
+    for (down, z) in [(16.0, -16.0), (200.0, 0.0)] {
+        let mut ledge = BoxWorld::floor();
+        ledge.solids.clear();
+        ledge.solids.push(Aabb::new(
+            Vec3::new(-100.0, -100.0, -300.0),
+            Vec3::new(20.0, 100.0, 0.0),
+        ));
+        ledge.solids.push(Aabb::new(
+            Vec3::new(20.0, -100.0, -400.0),
+            Vec3::new(200.0, 100.0, -down),
+        ));
+        let at = floor_ahead(&ledge, feet, 0.0, 44.0);
+        assert!((at.z - z).abs() < 0.1, "{down}: {at}");
+    }
+}
+
 #[test]
 fn stomp_pulses_once_damages_and_slows_everyone_in_range() {
     let pack = test_content::pack(RATE);
@@ -1035,13 +1097,13 @@ fn stomp_pulses_once_damages_and_slows_everyone_in_range() {
         &mut zone,
         &world,
         &[(a, input(0.0, 0.0, 0)), (b, idle), (c, idle)],
-        20,
+        28,
     );
     let pb = zone.player(b).unwrap();
-    // 4 ground x 0.8 (INT 5), Ground into Water is 1x, ward 0.02 * 5 = 0.10:
-    // 4 * 0.8 * 1 * 0.9 = 2.88; the Brute's Ground affinity x1.25 and the melee
-    // group's x0.75 on a spell (BODIES.md 7.3): 2.7 -> 3.
-    assert_eq!(pb.max_health() - pb.health, 3);
+    // 10 ground x 0.8 (INT 5), Ground into Water is 1x, ward 0.02 * 5 = 0.10:
+    // 10 * 0.8 * 1 * 0.9 = 7.2; the Brute's Ground affinity x1.25 and the melee
+    // group's x0.75 on a spell (BODIES.md 7.3): 6.75 -> 7.
+    assert_eq!(pb.max_health() - pb.health, 7);
     assert!(pb.mover.statuses.has(Status::Slow));
     assert!(
         (pb.mover.statuses.speed_scale() - 0.7).abs() < 1e-6,
@@ -2335,7 +2397,7 @@ fn gear_is_taken_when_a_blow_is_made_and_a_fight_is_damage() {
             &[(a, input(0.0, 0.0, buttons::SECONDARY)), (b, idle)],
             0,
         );
-        run(&mut zone, &world, &[(a, input(0.0, 0.0, 0)), (b, idle)], 20);
+        run(&mut zone, &world, &[(a, input(0.0, 0.0, 0)), (b, idle)], 28);
         let pb = zone.player(b).unwrap();
         pb.max_health() - pb.health
     };
@@ -2343,14 +2405,14 @@ fn gear_is_taken_when_a_blow_is_made_and_a_fight_is_damage() {
     let (mut hammer, mut robe) = (Gear::NONE, Gear::NONE);
     hammer.dealt[stone] = 250;
     robe.taken[stone] = 250;
-    // 2.88 x 0.9375 unrounded (the stomp test above): the Brute's Ground affinity x1.25
-    // and the melee group's x0.75 on a spell (BODIES.md 7.3): 2.7.
-    assert_eq!(stomp(Gear::NONE, Gear::NONE), 3);
-    assert_eq!(stomp(hammer, Gear::NONE), 3, "2.7 x 1.227 = 3.3");
-    assert_eq!(stomp(Gear::NONE, robe), 2, "2.7 / 1.227 = 2.2");
+    // 7.2 x 0.9375 unrounded (the stomp test above): the Brute's Ground affinity x1.25
+    // and the melee group's x0.75 on a spell (BODIES.md 7.3): 6.75.
+    assert_eq!(stomp(Gear::NONE, Gear::NONE), 7);
+    assert_eq!(stomp(hammer, Gear::NONE), 8, "6.75 x 1.227 = 8.3");
+    assert_eq!(stomp(Gear::NONE, robe), 6, "6.75 / 1.227 = 5.5");
     assert_eq!(
         stomp(sword, Gear::NONE),
-        3,
+        7,
         "a sword's edge is not a stomp's"
     );
 
@@ -6299,4 +6361,433 @@ fn a_held_mind_s_clock_runs_and_it_is_not_driven() {
         at,
         "it is driven again"
     );
+}
+
+/// A cone from the body (MODES.md 5.3, 2026-12-27): Frost Breath pressed by a frostweaver
+/// of `mode` who stands at the origin and whose frames look along +x, `pitch` degrees down,
+/// with `bodies` round it, the first of them the target if `named`. Who was hit, in their
+/// order, and the zone a second and a quarter later.
+fn breath(
+    (mode, driver): (Mode, Driver),
+    pitch: f32,
+    named: bool,
+    bodies: &[(f32, f32)],
+) -> (Vec<bool>, Zone, EntityId, Vec<EntityId>) {
+    let pack = test_content::pack(RATE);
+    let world = BoxWorld::floor();
+    let mut zone = zone_with(vec![(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let sheet = Sheet::new(in_mode(&pack, "frostweaver", mode), &pack, 1);
+    let me = zone.add_body(sheet, Vec3::new(0.0, 0.0, REST_Z), 0.0, driver);
+    let others: Vec<EntityId> = bodies
+        .iter()
+        .map(|(x, y)| {
+            let sheet = Sheet::new(in_mode(&pack, "blade", mode), &pack, 2);
+            zone.add_body(sheet, Vec3::new(*x, *y, REST_Z), 180.0, Driver::Mind)
+        })
+        .collect();
+    let frame = |buttons| Input {
+        pitch,
+        target: if named { others[0] } else { 0 },
+        ..input(0.0, 0.0, buttons)
+    };
+    let mut struck = vec![false; others.len()];
+    // (The press, 400 ms of winding up, 500 ms held after it, and the turn let go.)
+    for t in 0..80 {
+        let now = frame(if t == 4 { buttons::SECONDARY } else { 0 });
+        match driver {
+            Driver::Client => tick(&mut zone, &world, &[(me, now)], 0),
+            Driver::Mind => {
+                zone.drive(me, now);
+                zone.step(&world);
+            }
+        }
+        for e in zone.events.drain(..) {
+            if let ZoneEvent::Hit { target, .. } = e
+                && let Some(i) = others.iter().position(|o| *o == target)
+            {
+                struck[i] = true;
+            }
+        }
+    }
+    (struck, zone, me, others)
+}
+
+/// So many units off, so many degrees to the left of +x.
+fn off_by(deg: f32, far: f32) -> (f32, f32) {
+    let (y, x) = deg.to_radians().sin_cos();
+    (x * far, y * far)
+}
+
+const CLASSIC: (Mode, Driver) = (Mode::Rpg, Driver::Client);
+
+/// The director, 2026-12-27: "say you stay 4m right of the target in classic mode and face
+/// forward ... turn towards target, if in range, cast it". The camera looks along +x and
+/// down at the ground all the while.
+#[test]
+fn a_cone_is_breathed_where_one_stands_at_a_target_to_the_side() {
+    // (A body counts by its edge, as in every shape: 14 units wide, 6.3 degrees at 128.)
+    let bodies = [
+        off_by(90.0, 128.0),
+        off_by(90.0 + 39.0, 128.0),
+        off_by(90.0 - 39.0, 128.0),
+        off_by(90.0 + 44.0, 128.0),
+        off_by(90.0 - 44.0, 128.0),
+        off_by(-90.0, 128.0),
+        off_by(0.0, 100.0),
+        off_by(90.0, 230.0),
+    ];
+    for pitch in [0.0, 35.0, 60.0] {
+        let (struck, zone, me, others) = breath(CLASSIC, pitch, true, &bodies);
+        assert_eq!(
+            struck,
+            [true, true, true, false, false, false, false, false],
+            "the frame looks {pitch} down"
+        );
+        let p = zone.player(me).unwrap();
+        assert!(p.mover.mv.origin.truncate().length() < 0.5, "no step taken");
+        assert_eq!(p.mover.yaw, 0.0, "and the turn is let go after it");
+        let mark = zone.player(others[0]).unwrap();
+        assert!(mark.mover.statuses.has(Status::Chill));
+    }
+}
+
+#[test]
+fn a_cone_s_turn_is_held_from_the_press_to_the_breath() {
+    let pack = test_content::pack(RATE);
+    let world = BoxWorld::floor();
+    let mut zone = zone_with(vec![(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let at = Vec3::new(0.0, 0.0, REST_Z);
+    let me = zone.add_player_at(pack.build("frostweaver").unwrap().clone(), 1, at, 0.0);
+    let foe = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 2);
+    let foe = zone.add_body(foe, Vec3::new(0.0, 128.0, REST_Z), 0.0, Driver::Mind);
+    run(&mut zone, &world, &[(me, input(0.0, 0.0, 0))], 2);
+    let press = Input {
+        target: foe,
+        ..input(0.0, 0.0, buttons::SECONDARY)
+    };
+    tick(&mut zone, &world, &[(me, press)], 0);
+    let mut held = 0;
+    for _ in 0..40 {
+        tick(&mut zone, &world, &[(me, input(0.0, 0.0, 0))], 0);
+        let m = &zone.player(me).unwrap().mover;
+        assert!(m.yaw == 90.0 || m.script.is_none(), "turned away in it");
+        held += (m.yaw == 90.0) as u32;
+        if hits(&zone, HitKind::Area) > 0 {
+            break;
+        }
+    }
+    assert_eq!(hits(&zone, HitKind::Area), 1);
+    // 400 ms of winding up, and the tick it leaves in.
+    assert!((25..=28).contains(&held), "{held} ticks");
+}
+
+/// With a movement key held the body walks through its wind-up (`move_scale`), and the
+/// breath still goes to the one it was pressed at: the turn follows the target until the
+/// cone is let go. Seen on the stage, 2026-12-27: turned once at the press, a body that
+/// walked past its target breathed beside it.
+#[test]
+fn a_cone_follows_its_target_while_the_body_walks() {
+    let pack = test_content::pack(RATE);
+    let world = BoxWorld::floor();
+    let mut zone = zone_with(vec![(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let at = Vec3::new(0.0, 0.0, REST_Z);
+    let me = zone.add_player_at(pack.build("frostweaver").unwrap().clone(), 1, at, 0.0);
+    let foe = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 2);
+    // Ahead and to the left: 45 degrees off at the press, behind the shoulder once the
+    // body has walked on along +x.
+    let foe = zone.add_body(foe, Vec3::new(40.0, 40.0, REST_Z), 0.0, Driver::Mind);
+    let walk = |buttons| Input {
+        target: foe,
+        ..input(0.0, 1.0, buttons)
+    };
+    run(&mut zone, &world, &[(me, walk(0))], 2);
+    tick(&mut zone, &world, &[(me, walk(buttons::SECONDARY))], 0);
+    let pressed = zone.player(me).unwrap().mover.yaw;
+    for _ in 0..40 {
+        tick(&mut zone, &world, &[(me, walk(0))], 0);
+        if hits(&zone, HitKind::Area) > 0 {
+            break;
+        }
+    }
+    let m = &zone.player(me).unwrap().mover;
+    assert!(m.mv.origin.x > 60.0, "it walked on: {}", m.mv.origin.x);
+    let to = zone.player(foe).unwrap().mover.mv.origin - m.mv.origin;
+    let want = to.y.atan2(to.x).to_degrees();
+    // (Turned at the tick's start, before its stride: a few degrees so close.)
+    assert!((m.yaw - want).abs() < 4.0, "turned {} of {want}", m.yaw);
+    assert!(
+        (m.yaw - pressed).abs() > 36.0,
+        "past the cone it was pressed in"
+    );
+    assert_eq!(hits(&zone, HitKind::Area), 1, "and the breath met it");
+}
+
+/// A breath pressed at a target on the left, the camera looking along +x: every yaw the body
+/// had from the press to the breath, and whether the target was met. `others` stand about
+/// (the caster is on team 1), `walls` are the map's.
+fn breathed_at(mark: Vec3, others: &[(u8, Vec3)], walls: &[(Vec3, Vec3)]) -> (Vec<f32>, bool) {
+    let pack = test_content::pack(RATE);
+    let mut world = BoxWorld::floor();
+    for (mins, maxs) in walls {
+        world.push(*mins, *maxs);
+    }
+    let mut zone = zone_with(vec![(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let at = Vec3::new(0.0, 0.0, REST_Z);
+    let me = zone.add_player_at(in_mode(&pack, "frostweaver", Mode::Rpg), 1, at, 0.0);
+    let mut stands = |team, at: Vec3| {
+        let sheet = Sheet::new(pack.build("blade").unwrap().clone(), &pack, team);
+        zone.add_body(sheet, at + Vec3::Z * REST_Z, 0.0, Driver::Mind)
+    };
+    for (team, at) in others {
+        stands(*team, *at);
+    }
+    let mark = stands(2, mark);
+    let frame = |buttons| Input {
+        target: mark,
+        ..input(0.0, 0.0, buttons)
+    };
+    run(&mut zone, &world, &[(me, frame(0))], 2);
+    tick(&mut zone, &world, &[(me, frame(buttons::SECONDARY))], 0);
+    let mut yaws = Vec::new();
+    for _ in 0..40 {
+        let m = &zone.player(me).unwrap().mover;
+        if m.script.is_some() {
+            yaws.push(m.yaw);
+        }
+        if hits(&zone, HitKind::Area) > 0 {
+            break;
+        }
+        tick(&mut zone, &world, &[(me, frame(0))], 0);
+    }
+    let met = zone.player(mark).unwrap().mover.statuses.has(Status::Chill);
+    (yaws, met)
+}
+
+/// The director, 2026-12-28: "dummy number 2 is selected, from my same position, so target is
+/// behind the first target, that fully disengages character facing target when using the
+/// skill". A body in the line is no wall: whoever stands between, at any distance the client
+/// presses from (95% of 200), the body turns to the one picked and the breath meets them.
+#[test]
+fn a_cone_goes_at_the_one_picked_whoever_stands_between() {
+    let left = |far: f32| Vec3::new(0.0, far, 0.0);
+    let mut wrong = Vec::new();
+    for far in [128.0, 160.0, 186.0, 189.0] {
+        for between in [
+            vec![],
+            vec![(2, left(far * 0.5))],
+            vec![(1, left(far * 0.5))],
+            vec![(2, left(48.0)), (2, left(90.0) + Vec3::X * 10.0)],
+        ] {
+            let (yaws, met) = breathed_at(left(far), &between, &[]);
+            assert!(yaws.len() > 20, "wound up: {yaws:?}");
+            let astray = yaws.iter().find(|y| (*y - 90.0).abs() > 1.0);
+            if astray.is_some() || !met {
+                wrong.push(format!("{far} off, {between:?}: {astray:?}, met {met}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The same for a blow and a bolt, and in the action mode for a target that is locked.
+#[test]
+fn a_blow_and_a_bolt_go_at_the_one_picked_past_a_body_too() {
+    let pack = test_content::pack(RATE);
+    let world = BoxWorld::floor();
+    for mode in [Mode::Rpg, Mode::Action] {
+        for (name, far) in [("blade", 70.0), ("frostweaver", 300.0)] {
+            let at = Vec3::new(0.0, 0.0, REST_Z);
+            let mut zone = zone_with(vec![(at, 0.0)]);
+            let me = zone.add_player_at(in_mode(&pack, name, mode), 1, at, 0.0);
+            let [_, mark] = [35.0, far].map(|y| {
+                let foe = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 2);
+                zone.add_body(foe, Vec3::new(0.0, y, REST_Z), 0.0, Driver::Mind)
+            });
+            run(&mut zone, &world, &[(me, input(0.0, 0.0, 0))], 2);
+            let press = Input {
+                target: mark,
+                ..input(0.0, 0.0, buttons::PRIMARY)
+            };
+            tick(&mut zone, &world, &[(me, press)], 0);
+            run(&mut zone, &world, &[(me, input(0.0, 0.0, 0))], 2);
+            let m = &zone.player(me).unwrap().mover;
+            assert!(m.script.is_some(), "{mode:?} {name}: begun");
+            assert!((m.yaw - 90.0).abs() < 1.0, "{mode:?} {name}: {}", m.yaw);
+        }
+    }
+}
+
+/// A wall is another matter: in Classic a press at a target it hides, or at one who is gone,
+/// does not begin and costs nothing, and never goes the camera's way.
+#[test]
+fn a_press_at_a_target_behind_a_wall_does_not_begin_in_classic() {
+    let pack = test_content::pack(RATE);
+    let mut world = BoxWorld::floor();
+    world.push(Vec3::new(-99.0, 60.0, 0.0), Vec3::new(99.0, 70.0, 200.0));
+    for (mode, begins) in [(Mode::Rpg, false), (Mode::Action, true)] {
+        for gone in [false, true] {
+            let at = Vec3::new(0.0, 0.0, REST_Z);
+            let mut zone = zone_with(vec![(at, 0.0)]);
+            let me = zone.add_player_at(in_mode(&pack, "frostweaver", mode), 1, at, 0.0);
+            let foe = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 2);
+            let foe = zone.add_body(foe, Vec3::new(0.0, 150.0, REST_Z), 0.0, Driver::Mind);
+            let press = |buttons| Input {
+                target: if gone { 9999 } else { foe },
+                ..input(0.0, 0.0, buttons)
+            };
+            run(&mut zone, &world, &[(me, press(0))], 2);
+            let focus = zone.player(me).unwrap().mover.focus;
+            tick(&mut zone, &world, &[(me, press(buttons::SECONDARY))], 0);
+            run(&mut zone, &world, &[(me, press(0))], 2);
+            let m = &zone.player(me).unwrap().mover;
+            assert_eq!(m.script.is_some(), begins, "{mode:?}, gone {gone}");
+            assert_eq!(m.focus < focus, begins, "{mode:?}, gone {gone}");
+        }
+    }
+}
+
+/// VOCABULARY.md 6, 2026-12-27: an ability's own `recovery_ms`. The breath leaves 400 ms
+/// after the press and the script goes on 500 ms more: the body stays turned to its
+/// target, nothing else begins, a stagger ends it, and a dash that cuts recoveries cuts
+/// it. `stop`: nothing, a stagger, or the dash (put among the build's actives), 10 ticks after
+/// the breath. How many ticks after the breath the script ran, and what ran after it.
+fn held_after_the_breath(stop: u8) -> (u32, Option<u8>, Option<u8>) {
+    let pack = test_content::pack(RATE);
+    let world = BoxWorld::floor();
+    let mut zone = zone_with(vec![(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
+    let at = Vec3::new(0.0, 0.0, REST_Z);
+    let mut build = pack.build("frostweaver").unwrap().clone();
+    build.actives[0] = pack.find("dash").unwrap();
+    let me = zone.add_player_at(build, 1, at, 0.0);
+    let foe = Sheet::new(pack.build("blade").unwrap().clone(), &pack, 2);
+    let foe = zone.add_body(foe, Vec3::new(0.0, 128.0, REST_Z), 0.0, Driver::Mind);
+    let (breath, dash) = (
+        kit_index(&zone, me, "chill_wave"),
+        kit_index(&zone, me, "dash"),
+    );
+    let frame = |buttons| Input {
+        target: foe,
+        ..input(0.0, 0.0, buttons)
+    };
+    let actives = &zone.player(me).unwrap().sheet.kit.actives;
+    let key = actives.iter().position(|a| *a == Some(dash)).unwrap() as u8 + 1;
+    run(&mut zone, &world, &[(me, frame(0))], 2);
+    tick(&mut zone, &world, &[(me, frame(buttons::SECONDARY))], 0);
+    let (mut after, mut then) = (0, None);
+    for _ in 0..90 {
+        let let_go = hits(&zone, HitKind::Area) > 0;
+        let now = match (stop, after) {
+            // (The first move, pressed in the hold: nothing of it begins.)
+            (_, 4) => frame(buttons::PRIMARY),
+            (1, 10) => {
+                let stagger = crate::vocab::ApplyStatus {
+                    status: Status::Stagger,
+                    duration: 6,
+                    magnitude: 1.0,
+                    max_stacks: 1,
+                    stacking: crate::vocab::StackRule::Refresh,
+                    target: crate::vocab::StatusTarget::Hit,
+                    dispellable: true,
+                };
+                // (The zone's own word: a mind at peace staggers nobody.)
+                zone.apply_status(me, 0, &stagger);
+                frame(0)
+            }
+            (2, 10) => Input {
+                target: foe,
+                ..active(0.0, 0.0, key)
+            },
+            _ => frame(0),
+        };
+        tick(&mut zone, &world, &[(me, now)], 0);
+        match running(&zone, me) {
+            Some(s) if s == breath && let_go => {
+                after += 1;
+                let m = &zone.player(me).unwrap().mover;
+                assert_eq!(m.yaw, 90.0, "turned to its target while it is held");
+            }
+            Some(s) if s == breath => {}
+            other => {
+                then = other;
+                break;
+            }
+        }
+    }
+    (after, then, Some(dash))
+}
+
+#[test]
+fn a_breath_is_held_for_its_recovery_and_no_longer() {
+    let pack = test_content::pack(RATE);
+    let ab = &pack.abilities[pack.find("chill_wave").unwrap() as usize].ability;
+    let (wound, held) = (RATE.ms_to_ticks(400), RATE.ms_to_ticks(500));
+    assert_eq!(crate::build::script_release(ab), wound);
+    assert_eq!(crate::build::script_commit(ab), wound);
+    assert_eq!(crate::build::script_duration(ab), wound + held);
+    // Left alone: the whole of it, the first move pressed in it refused.
+    let (after, then, _) = held_after_the_breath(0);
+    assert!(
+        (held - 2..=held).contains(&after),
+        "{after} ticks of {held}"
+    );
+    assert_eq!(then, None);
+    // A stagger ends it where it comes.
+    let (after, then, _) = held_after_the_breath(1);
+    assert!((9..=11).contains(&after), "{after} ticks");
+    assert_eq!(then, None);
+    // And a dash that cuts recoveries begins at once.
+    let (after, then, dash) = held_after_the_breath(2);
+    assert!((9..=11).contains(&after), "{after} ticks");
+    assert_eq!(then, dash);
+}
+
+#[test]
+fn a_cone_is_level_but_for_who_aims_by_the_sight() {
+    let near = [(40.0, 0.0), (128.0, 0.0)];
+    // Nobody picked: the way of the frame (the camera's, or the click's), level. A mind
+    // looks from its eyes at a middle: down, at who stands close.
+    for who in [
+        CLASSIC,
+        (Mode::Rpg, Driver::Mind),
+        (Mode::Action, Driver::Mind),
+    ] {
+        for pitch in [0.0, 30.0, 60.0] {
+            let (struck, ..) = breath(who, pitch, false, &near);
+            assert_eq!(struck, [true, true], "{who:?}, {pitch} down");
+        }
+    }
+    let sight = (Mode::Action, Driver::Client);
+    assert_eq!(breath(sight, 0.0, false, &near).0, [true, true]);
+    assert_eq!(breath(sight, 60.0, false, &near).0, [false, false]);
+}
+
+/// MATRIX.md 8: the breath's chill and the shard's are one, and the third freezes.
+#[test]
+fn a_breath_after_two_shards_freezes() {
+    use crate::vocab::{Trigger, Verb};
+    let (_, mut zone, _, others) = breath(CLASSIC, 0.0, true, &[(100.0, 0.0)]);
+    let pack = test_content::pack(RATE);
+    let steps = |key: &str| {
+        let at = pack.find(key).unwrap() as usize;
+        pack.abilities[at].ability.steps[0].verb.clone()
+    };
+    let (Verb::Projectile(shard), Verb::AreaEffect(cone)) =
+        (steps("ice_shard"), steps("chill_wave"))
+    else {
+        panic!("a shard and a cone");
+    };
+    let Trigger::Status(chill) = shard.on_hit[0] else {
+        panic!("the shard chills");
+    };
+    let breathed = crate::vocab::ApplyStatus {
+        target: chill.target,
+        ..cone.effects[0]
+    };
+    assert_eq!(breathed, chill);
+    let foe = others[0];
+    let frozen = |zone: &Zone| zone.player(foe).unwrap().mover.statuses.has(Status::Root);
+    zone.apply_status(foe, 0, &chill);
+    assert!(!frozen(&zone));
+    zone.apply_status(foe, 0, &chill);
+    assert!(frozen(&zone));
 }

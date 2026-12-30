@@ -14,6 +14,7 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow};
 use glam::Vec3;
 use gm_bsp::Entity;
+use gm_core::sim::Mover;
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_land::file::{self, TileData};
 use gm_land::land::{FileEntry, Manifest};
@@ -83,14 +84,16 @@ pub const FIRST: Counts = Counts {
     // climbing stretches in pieces since 2026-12-27) less the 53 its dressing replaces (the
     // Narrows' shut gate and 14 stretches on the walls' unwalkable ends among them, which
     // stay as colliders, unseen), and its 96 weirs' sills.
-    solids: 11_196,
+    solids: 11_197,
     // The pair's 14,148; the valley's 22,911 trunks and bushes' boxes, its 14 props'
     // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate
     // and the 14 wall stretches under the crags,
     // the boxes of the dressing's placed models and the 724 of its strewn ones (rocks
     // and haystacks) that stop a body. Since 2026-12-27 (G19) 39 fewer: the trees and
-    // bushes wood.04 lost to the Old Quarry's hill and steep faces.
-    unseen: 38_140,
+    // bushes wood.04 lost to the Old Quarry's hill and steep faces; 169 more since the stand
+    // on the hill's top (G25): its 76 trunks and the boxes of 93 of its 121 of scrub; one
+    // more since the stream's bed was widened to a cell (TB-88): an alder.
+    unseen: 38_309,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
@@ -109,7 +112,7 @@ pub const FIRST: Counts = Counts {
     // monastery_barn, quarry_shelter (the quarry's, and the masters' by the rings since
     // 2026-12-27), footbridge, bell_tower.
     instances: &[
-        13_433, 652, 3405, 2308, 1819, 7023, 922, 126, 83, 7287, 7299, 3296, 4, 2, 28, 1, 1, 18, 5,
+        13_433, 652, 3422, 2332, 1831, 7081, 922, 126, 83, 7345, 7327, 3296, 4, 2, 28, 1, 1, 18, 5,
         2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 742, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94, 6,
         2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
@@ -148,13 +151,13 @@ pub const LAKE: Counts = Counts {
     // roof one solid, the East Tunnel's 7, the Beacon road's bridge 5); the Narrows' shut
     // block gives way to its two open leaves, which the dressing's leaves replace; the City's
     // three other gates' 12 shut boxes give way to their pieces.
-    solids: 11_208,
+    solids: 11_209,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
-    unseen: 46_512,
+    unseen: 46_681,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 3405, 2308, 1819, 7023, 922, 126, 83, 7287, 7299, 3296, 4, 2, 28, 1, 1, 18,
+        13_433, 9017, 3422, 2332, 1831, 7081, 922, 126, 83, 7345, 7327, 3296, 4, 2, 28, 1, 1, 18,
         5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 742, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94,
         6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
@@ -185,12 +188,12 @@ pub const COUNTRY: Counts = Counts {
     // ways out over the void broken at their second span, and the Dead Oak's and the Beacon's
     // two more boxes, and the City's row houses in the place of its drawn parts (docs/WORLD.md
     // 17).
-    solids: 11_213,
-    unseen: 101_983,
+    solids: 11_214,
+    unseen: 102_152,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
-        13_433, 64_478, 3405, 2308, 1819, 7023, 922, 126, 83, 7287, 7299, 3296, 4, 2, 28, 1, 1, 18,
+        13_433, 64_478, 3422, 2332, 1831, 7081, 922, 126, 83, 7345, 7327, 3296, 4, 2, 28, 1, 1, 18,
         5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 742, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94,
         6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
@@ -452,6 +455,7 @@ fn check_all(
         }
     };
     holes(view, &mut r);
+    gate_rows(&view.places, &mut r);
     gate_bars(&world, &mut r);
     match reach_with(
         view,
@@ -502,6 +506,9 @@ fn check_all(
 /// over the ground there.
 pub fn gate_bars(world: &LandWorld, r: &mut Report) {
     let gates = world.gates();
+    for fault in strange_insides(gates, world.zones()) {
+        r.fault(fault);
+    }
     for g in gates {
         let (lo, hi) = (g.bar.mins, g.bar.maxs);
         let along = if hi.x - lo.x >= hi.y - lo.y { 0 } else { 1 };
@@ -523,6 +530,56 @@ pub fn gate_bars(world: &LandWorld, r: &mut Report) {
             )),
             None => r.say(format!("gates: the bar of the gate {} is clear of the land", g.key)),
         }
+    }
+}
+
+/// A gate whose `inside` is written and names no zone of the land keeps nobody in, and
+/// nothing said so (review RV16, 3). One with no `inside` takes the zone its bar's middle
+/// stands in (docs/WORLD.md 16); where that is no zone it has none, and is a bar alone.
+fn strange_insides(gates: &[gm_land::gate::Gate], zones: &[Zone]) -> Vec<String> {
+    gates
+        .iter()
+        .filter(|g| !g.inside.is_empty() && !zones.iter().any(|z| z.key == g.inside))
+        .map(|g| {
+            format!(
+                "gates: the gate {} names the inside {:?}, which is no zone of the land",
+                g.key, g.inside
+            )
+        })
+        .collect()
+}
+
+/// Every `gm_gate` row of the land's places is a gate (review RV16, 3): the zone leaves a row
+/// without a key, an origin or a size of some depth on every axis out without a word
+/// (`gm_land::gate::gates_in`), and takes the first `MAX_GATES`; a row written wrong would
+/// shut nobody in and no check would say so.
+pub fn gate_rows(places: &[Entity], r: &mut Report) {
+    let rows: Vec<&Entity> = places
+        .iter()
+        .filter(|e| e.classname() == "gm_gate")
+        .collect();
+    for (k, e) in rows.iter().enumerate() {
+        let key = e.get("key").unwrap_or("");
+        let why = if key.is_empty() {
+            "it has no key"
+        } else if e.origin().is_none() {
+            "it has no origin"
+        } else if !e.vec3("size").is_some_and(|s| s.min_element() > 0.0) {
+            "its size has no depth on every axis"
+        } else {
+            continue;
+        };
+        r.fault(format!(
+            "gates: the gm_gate row {} ({key:?}) is no gate: {why}",
+            k + 1
+        ));
+    }
+    if rows.len() > gm_land::gate::MAX_GATES {
+        r.fault(format!(
+            "gates: {} gm_gate rows, and a land takes the first {}",
+            rows.len(),
+            gm_land::gate::MAX_GATES
+        ));
     }
 }
 
@@ -1464,19 +1521,79 @@ pub fn valley_shut(
     v: &super::valley::Valley,
     r: &mut Report,
 ) -> Result<()> {
-    let floor = valley_shut_with(view, world, v, FLOOR)?;
-    let climb = valley_shut_with(view, world, v, AIR_CLIMB_NZ)?;
+    let mut floor = valley_shut_with(view, world, v, FLOOR, &[])?;
+    // The low places between faces that a slide off reached ground ends in: the flood has
+    // no cell there, so the body is asked. Where it slides on to a floor the flood has not
+    // reached, the flood goes on from there.
+    let mut asked: BTreeSet<(i64, i64)> = BTreeSet::new();
+    let (mut stood, mut walked_out, mut flooded_on) = (0usize, 0usize, 0usize);
+    let mut held: Vec<Vec3> = Vec::new();
+    let mut seeds: Vec<(f32, f32)> = Vec::new();
+    for _ in 0..LOW_ROUNDS {
+        let new: Vec<(f32, f32)> = floor
+            .lows
+            .iter()
+            .copied()
+            .filter(|p| asked.insert((p.0 as i64, p.1 as i64)))
+            .collect();
+        let before = seeds.len();
+        for low in probe::shared(&new, |&(x, y)| low_place(world, x, y)) {
+            match low {
+                Low::Stood(p) => {
+                    stood += 1;
+                    if !floor.reached_at(p.x, p.y) {
+                        seeds.push((p.x, p.y));
+                    }
+                }
+                Low::Out => walked_out += 1,
+                Low::Held(p) => held.push(p),
+            }
+        }
+        if seeds.len() == before {
+            break;
+        }
+        flooded_on += seeds.len() - before;
+        floor = valley_shut_with(view, world, v, FLOOR, &seeds)?;
+    }
+    let climb = valley_shut_with(view, world, v, AIR_CLIMB_NZ, &[])?;
+    // What the flood's "0 beyond" is worth (review RV16, 3). With no gate's row the flood
+    // bars the piers' boxes in the gates' place: the land itself shuts nobody in, and the
+    // line says so. Rows that are there and do not make the valley's two gates are a fault.
+    let rows = view
+        .places
+        .iter()
+        .filter(|e| e.classname() == "gm_gate")
+        .count();
+    let of_valley = world
+        .gates()
+        .iter()
+        .filter(|g| g.inside == "monastery_valley")
+        .count();
+    if rows == 0 {
+        r.say(
+            "the valley shut: NOT SHUT BY GATES: the land has no gm_gate row, and the flood \
+             bars the box of each gateway's piers in their place (the switch-over's rows, \
+             docs/world/switch-over/NOTES.md); until they are there a stack keeps nobody in"
+                .to_string(),
+        );
+    }
+    for fault in shut_faults(rows, of_valley, &floor) {
+        r.fault(fault);
+    }
     for (s, what) in [
         (&floor, "on gm-core's floors"),
         (&climb, "with the air's climb"),
     ] {
         r.say(format!(
             "the valley shut ({what}): from {} of its spawns, {} gateways barred, {} cells of \
-             {SHUT_CELL} u reached, {} of them within {SHUT_BY_LINE_M} m past its line, {} \
+             {SHUT_CELL} u reached ({} of the {} inside its line where a body stands), {} of \
+             them within {SHUT_BY_LINE_M} m past its line, {} \
              beyond it, in {} places of 64 m{}",
             s.seeds,
             s.bars,
             s.reached,
+            s.reached_inside,
+            s.standing,
             s.by_line,
             s.out,
             s.places.len(),
@@ -1495,6 +1612,49 @@ pub fn valley_shut(
             }
         ));
     }
+    held.sort_by(|a, b| {
+        (a.y, a.x)
+            .partial_cmp(&(b.y, b.x))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut folds: BTreeMap<(i64, i64), (usize, Vec3)> = BTreeMap::new();
+    for p in &held {
+        let e = folds
+            .entry(((p.x / 512.0).floor() as i64, (p.y / 512.0).floor() as i64))
+            .or_insert((0, *p));
+        e.0 += 1;
+    }
+    r.say(format!(
+        "the valley's low places: {} cells between faces that a slide off reached ground ends \
+         in; gm-core's own movement (64 ticks a second): from {stood} the body slides on to a \
+         floor ({flooded_on} of them where the flood had not been: it went on from there), \
+         from {walked_out} a walk or a jump takes it to one, in {} it is held, in {} places \
+         of 16 m{}",
+        asked.len(),
+        held.len(),
+        folds.len(),
+        if folds.is_empty() {
+            String::new()
+        } else {
+            format!(
+                ": {}",
+                folds
+                    .values()
+                    .take(16)
+                    .map(|(n, p)| format!("({:.0}, {:.0}, {:.0} u) {n}", p.x, p.y, p.z))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        }
+    ));
+    if !held.is_empty() {
+        r.fault(format!(
+            "the valley's low places: a body that slides off ground it walks comes to rest on \
+             no floor and neither a walk nor a jump takes it out: {} cells in {} places",
+            held.len(),
+            folds.len()
+        ));
+    }
     if floor.out > 0 {
         r.fault(format!(
             "the valley shut: a body walks out of it with both gates shut: {} cells beyond its \
@@ -1504,6 +1664,100 @@ pub fn valley_shut(
         ));
     }
     Ok(())
+}
+
+/// What makes the shut valley's "0 beyond" worth nothing (review RV16, 3): gates' rows that
+/// are there and do not make the valley's two gates (`rows` of the land, `of_valley` of them
+/// gates whose inside is the valley; with no row the piers' boxes stand in and the check
+/// says so); no spawn to start from; a flood that reached under half of the cells inside the
+/// valley's line where a body stands: its spawns are shut in a pocket (on the first build it
+/// reaches 6,000,694 of 6,085,130).
+fn shut_faults(rows: usize, of_valley: usize, floor: &Shut) -> Vec<String> {
+    let mut faults = Vec::new();
+    if rows > 0 && of_valley < 2 {
+        faults.push(format!(
+            "the valley shut: the land has {rows} gm_gate rows and {of_valley} of them are \
+             gates whose inside is monastery_valley: its two gateways need one each"
+        ));
+    }
+    if floor.seeds == 0 {
+        faults.push(
+            "the valley shut: no spawn of the land lies in the valley where a body stands: \
+             the flood starts nowhere and proves nothing"
+                .to_string(),
+        );
+    } else if floor.reached_inside * 2 < floor.standing {
+        faults.push(format!(
+            "the valley shut: the flood reached {} of the {} cells inside the valley's line \
+             where a body stands, under half: its spawns are shut in a pocket, and it proves \
+             nothing of the rest",
+            floor.reached_inside, floor.standing
+        ));
+    }
+    faults
+}
+
+/// How often the shut valley's flood goes on from where a body slid on to a floor it had
+/// not reached (each round asks the new low places only).
+const LOW_ROUNDS: usize = 4;
+
+/// What gm-core's mover says of a body at a low place of faces.
+enum Low {
+    /// It slid on and stands on a floor.
+    Stood(Vec3),
+    /// It came to rest on no floor, and a walk or a jump took it to one.
+    Out,
+    /// It came to rest on no floor and no walk or jump took it to one.
+    Held(Vec3),
+}
+
+/// A body let down at a low place of faces, by gm-core's own movement at 64 ticks a second
+/// (`probe::tick`, as the zone moves it): with no key for 20 s, or until it has not moved
+/// for a second; if it then stands on no floor, forward held in eight headings, each with
+/// and without a jump every 20 frames, 6 s each (review RV15's sixteen ways).
+fn low_place(world: &LandWorld, x: f32, y: f32) -> Low {
+    const HZ: usize = 64;
+    let dt = 1.0 / HZ as f32;
+    let g = world.ground_at(x, y).map_or(0.0, |g| g.height);
+    let high = Vec3::new(x, y, g + 24.0 + 64.0);
+    let t = world.trace(Hull::Player, high, high - Vec3::Z * 128.0);
+    let mut m = Mover::new(t.end + Vec3::Z * 0.031_25, 0.0);
+    let mut still = 0;
+    for _ in 0..20 * HZ {
+        let was = m.mv.origin;
+        probe::tick(world, &mut m, probe::Keys::default(), dt);
+        if m.mv.on_ground {
+            return Low::Stood(m.mv.origin);
+        }
+        // Not by its speed: a body wedged between faces gathers speed and goes nowhere.
+        still = if m.mv.origin.distance(was) < 0.01 {
+            still + 1
+        } else {
+            0
+        };
+        if still >= HZ {
+            break;
+        }
+    }
+    let rest = m;
+    for heading in 0..8 {
+        for jumps in [false, true] {
+            let mut m = rest;
+            for k in 0..6 * HZ {
+                let keys = probe::Keys {
+                    yaw: 45.0 * heading as f32,
+                    forward: 1.0,
+                    jump: jumps && k % 20 == 0,
+                    crouch: false,
+                };
+                probe::tick(world, &mut m, keys, dt);
+                if m.mv.on_ground {
+                    return Low::Out;
+                }
+            }
+        }
+    }
+    Low::Held(rest.mv.origin)
 }
 
 /// The face a body in the air climbs (the normal's z, G22): pressing forward into a face it
@@ -1516,6 +1770,7 @@ pub fn valley_shut(
 pub const AIR_CLIMB_NZ: f32 = 0.385;
 
 /// What the shut valley's flood found.
+#[derive(Default)]
 pub struct Shut {
     pub seeds: usize,
     pub bars: usize,
@@ -1523,15 +1778,46 @@ pub struct Shut {
     pub by_line: usize,
     pub out: usize,
     pub places: BTreeMap<(i64, i64), usize>,
+    /// Where a slide off reached ground ends on no floor (a cell's x and y): a low place
+    /// between faces.
+    pub lows: Vec<(f32, f32)>,
+    /// The cells inside the valley's line where a body stands, and those of them reached.
+    pub standing: usize,
+    pub reached_inside: usize,
+    /// The flood's cells: the first's x and y, the count across, and which were reached.
+    grid: (f32, f32, usize),
+    seen: Vec<bool>,
+}
+
+impl Shut {
+    /// The cell nearest to a place, and the eight round it.
+    fn cells_at(&self, x: f32, y: f32) -> impl Iterator<Item = usize> + '_ {
+        let (x0, y0, nx) = self.grid;
+        let ny = self.seen.len().checked_div(nx).unwrap_or(0);
+        let (i, j) = (
+            ((x - x0) / SHUT_CELL).round() as i64,
+            ((y - y0) / SHUT_CELL).round() as i64,
+        );
+        (-1..=1)
+            .flat_map(move |dj| (-1..=1).map(move |di| (i + di, j + dj)))
+            .filter(move |&(a, b)| a >= 0 && b >= 0 && a < nx as i64 && b < ny as i64)
+            .map(move |(a, b)| b as usize * nx + a as usize)
+    }
+
+    /// Whether the flood reached the cell a body at this place stands in, or one beside it.
+    pub fn reached_at(&self, x: f32, y: f32) -> bool {
+        self.cells_at(x, y).any(|k| self.seen[k])
+    }
 }
 
 /// The shut valley's flood, a body standing where the plane under it has a normal's z of
-/// `min_nz` or more (`valley_shut`).
+/// `min_nz` or more (`valley_shut`), from the valley's spawns and from the places `more`.
 pub fn valley_shut_with(
     view: &View,
     world: &LandWorld,
     v: &super::valley::Valley,
     min_nz: f32,
+    more: &[(f32, f32)],
 ) -> Result<Shut> {
     let Some(k) = view
         .manifest
@@ -1539,14 +1825,9 @@ pub fn valley_shut_with(
         .iter()
         .position(|z| z.key == "monastery_valley")
     else {
-        return Ok(Shut {
-            seeds: 0,
-            bars: 0,
-            reached: 0,
-            by_line: 0,
-            out: 0,
-            places: BTreeMap::new(),
-        });
+        return Err(anyhow!(
+            "the valley shut: the land has no zone monastery_valley"
+        ));
     };
     let zone = &view.manifest.zones[k];
     let mut bars: Vec<[f32; 4]> = world
@@ -1651,7 +1932,25 @@ pub fn valley_shut_with(
             n_seeds += 1;
         }
     }
+    // And from where a body let slide came to stand (`valley_shut`): the cell nearest to it
+    // a body stands in, of the nine there.
+    for &(x, y) in more {
+        let (i, j) = (
+            ((x - x0) / SHUT_CELL).round() as i64,
+            ((y - y0) / SHUT_CELL).round() as i64,
+        );
+        let near = (-1..=1)
+            .flat_map(|dj| (-1..=1).map(move |di| (i + di, j + dj)))
+            .filter(|&(a, b)| a >= 0 && b >= 0 && a < nx as i64 && b < ny as i64)
+            .map(|(a, b)| b as usize * nx + a as usize)
+            .find(|&k| stand[k].is_finite() && !seen[k]);
+        if let Some(k) = near {
+            seen[k] = true;
+            queue.push_back(k);
+        }
+    }
     let rise = |across: f32| 18.0 + across * 1.02;
+    let mut lows: BTreeSet<usize> = BTreeSet::new();
     let (mut reached, mut by_line) = (0usize, 0usize);
     let mut out: Vec<(f32, f32)> = Vec::new();
     while let Some(k) = queue.pop_front() {
@@ -1721,9 +2020,14 @@ pub fn valley_shut_with(
                     }
                     c = low.1;
                 }
-                if stand[c].is_finite() && !seen[c] {
-                    seen[c] = true;
-                    queue.push_back(c);
+                if stand[c].is_finite() {
+                    if !seen[c] {
+                        seen[c] = true;
+                        queue.push_back(c);
+                    }
+                } else {
+                    // A low place of faces: the body is asked (`valley_shut`).
+                    lows.insert(c);
                 }
                 continue;
             }
@@ -1748,6 +2052,13 @@ pub fn valley_shut_with(
         by_line,
         out: out.len(),
         places,
+        lows: lows.into_iter().map(at).collect(),
+        standing: (0..nx * ny)
+            .filter(|&k| stand[k].is_finite() && inside(k))
+            .count(),
+        reached_inside: (0..nx * ny).filter(|&k| seen[k] && inside(k)).count(),
+        grid: (x0, y0, nx),
+        seen,
     })
 }
 
@@ -2030,7 +2341,7 @@ pub struct WaterTally {
 /// triangle is of a water's bed when its middle lies under the level of a water whose outline
 /// holds it; from each the way out is the fewest steps over reached triangles, each step open
 /// to a body that walks (`WALKER`), to a reached triangle out of the water, and gm-core's own
-/// movement (`player_move`, no jump, no crouch) walks a body set on the bed's triangle along
+/// movement (`keys_move`, no jump, no crouch) walks a body set on the bed's triangle along
 /// it, steered a step and a half ahead, at 64 and at 20 ticks a second (and where that
 /// fails, straight in 16 headings for 6 s): it is out when it stands over a dry triangle
 /// of the land a body walks back from to where the flood began (flooded back from there by
@@ -2040,7 +2351,8 @@ pub struct WaterTally {
 /// stands on the solid's top: a weir's sill, a pier). The banks' triangles that are no floor (within `BANK_RINGS` rings of a
 /// reached bed) are counted: a table's wall or a cliff, never the way out.
 pub fn waters(world: &LandWorld, flood: &Flood, r: &mut Report) -> BTreeMap<String, WaterTally> {
-    use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
+    use gm_core::movement::{MoveInput, MoveVars, PlayerState};
+    use gm_core::sim::keys_move;
     use std::collections::{HashMap, HashSet, VecDeque};
     let t0 = std::time::Instant::now();
     let waters = world.waters();
@@ -2226,7 +2538,7 @@ pub fn waters(world: &LandWorld, flood: &Flood, r: &mut Report) -> BTreeMap<Stri
                 forward: 1.0,
                 ..Default::default()
             };
-            player_move(world, &MoveVars::QUAKE, &mut st, &input, dt);
+            keys_move(world, &MoveVars::QUAKE, &mut st, &input, dt);
             time += dt;
             if st.on_ground && out_at(st.origin) {
                 return Ok(time);
@@ -2944,5 +3256,171 @@ mod camp_tests {
         );
         assert!(r.faults[1].contains("gm_goal near") && r.faults[1].contains("camp's anchor"));
         assert!(r.lines[0].starts_with("camps: 1 camps (2 posts"));
+    }
+}
+
+#[cfg(test)]
+mod low_tests {
+    use super::*;
+
+    /// Ground of heights `h(x, y)` in quarter units, 128 units between its corners.
+    fn land(h: impl Fn(i64, i64) -> i32 + Copy) -> LandWorld {
+        let tiles = (-1..=0)
+            .flat_map(|x| (-1..=0).map(move |y| [x, y]))
+            .map(|at| Tile::from_fn(at, 4096, 128, h).unwrap())
+            .collect();
+        LandWorld::new(Ground::new(tiles).unwrap(), Vec::new()).unwrap()
+    }
+
+    /// The mover's word on a low place (review RV15, finding 1): at the point of a pit of
+    /// four faces that fall 3 in 2 (56 degrees: no floor) a body is held, by no walk or jump
+    /// out; on the same face where it ends on level ground the body slides on and stands.
+    #[test]
+    fn a_pit_of_faces_holds_a_body_and_a_face_over_a_floor_does_not() {
+        let pit = land(|x, y| (6 * x.abs().max(y.abs())).min(4 * 576) as i32);
+        match low_place(&pit, 0.0, 0.0) {
+            Low::Held(p) => assert!(p.truncate().length() < 64.0 && p.z < 200.0, "{p}"),
+            Low::Stood(p) => panic!("it stands at {p}"),
+            Low::Out => panic!("it got out"),
+        }
+        let bank = land(|x, _| (6 * x.max(0)).min(4 * 576) as i32);
+        match low_place(&bank, 128.0, 0.0) {
+            Low::Stood(p) => assert!(p.x < 16.0 && (p.z - 24.0).abs() < 1.0, "{p}"),
+            Low::Held(p) => panic!("held at {p}"),
+            Low::Out => panic!("at rest on the face"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod shut_tests {
+    use super::*;
+
+    fn flood(seeds: usize, reached_inside: usize, standing: usize) -> Shut {
+        Shut {
+            seeds,
+            reached_inside,
+            standing,
+            ..Shut::default()
+        }
+    }
+
+    /// Review RV16, 3: what stood for "the valley is shut" was green with gates' rows that
+    /// are no gates, with no spawn, and with a flood shut in a pocket. Each is a fault; a
+    /// land with no row at all, the valley's two gates, and today's flood are none.
+    #[test]
+    fn an_empty_proof_of_the_shut_valley_is_a_fault() {
+        let whole = flood(140, 6_000_694, 6_085_130);
+        assert!(
+            shut_faults(0, 0, &whole).is_empty(),
+            "no row: the piers stand in"
+        );
+        assert!(
+            shut_faults(2, 2, &whole).is_empty(),
+            "the valley's two gates"
+        );
+        assert!(
+            shut_faults(3, 2, &whole).is_empty(),
+            "and a gate of another zone's"
+        );
+        for (rows, of_valley) in [(1, 1), (2, 1), (2, 0)] {
+            let faults = shut_faults(rows, of_valley, &whole);
+            assert_eq!(
+                faults.len(),
+                1,
+                "{rows} rows, {of_valley} of the valley: {faults:?}"
+            );
+            assert!(faults[0].contains("two gateways"), "{faults:?}");
+        }
+        let none = shut_faults(2, 2, &flood(0, 0, 6_085_130));
+        assert!(none.len() == 1 && none[0].contains("no spawn"), "{none:?}");
+        let pocket = shut_faults(2, 2, &flood(3, 40_000, 6_085_130));
+        assert!(
+            pocket.len() == 1 && pocket[0].contains("pocket"),
+            "{pocket:?}"
+        );
+        assert!(
+            shut_faults(2, 2, &flood(3, 3_042_565, 6_085_130)).is_empty(),
+            "half"
+        );
+    }
+
+    /// A gate whose `inside` names no zone of the land (a misspelling) is a fault; one that
+    /// names a zone, and one with no `inside` at all (a bar alone), are none.
+    #[test]
+    fn a_gate_that_names_no_zone_of_the_land_is_a_fault() {
+        let gate = |key: &str, inside: &str| gm_land::gate::Gate {
+            key: key.into(),
+            bar: gm_core::collide::Aabb::new(Vec3::ZERO, Vec3::ONE),
+            needs: String::new(),
+            inside: inside.into(),
+        };
+        let zones = [Zone {
+            key: "monastery_valley".into(),
+            outline: Vec::new(),
+            air: Vec::new(),
+        }];
+        let gates = [
+            gate("narrows", "monastery_valley"),
+            gate("pass", "monastery_vally"),
+            gate("door", ""),
+        ];
+        let faults = strange_insides(&gates, &zones);
+        assert_eq!(faults.len(), 1, "{faults:?}");
+        assert!(
+            faults[0].contains("gate pass") && faults[0].contains("monastery_vally"),
+            "{faults:?}"
+        );
+    }
+
+    /// A `gm_gate` row the zone would leave out without a word is a fault of the check, and
+    /// so is a seventeenth; a row that is a gate is none.
+    #[test]
+    fn a_gate_s_row_that_is_no_gate_is_a_fault() {
+        let row = |fields: &str| format!("{{\n\"classname\" \"gm_gate\"\n{fields}}}\n");
+        let good = row(
+            "\"key\" \"narrows\"\n\"inside\" \"monastery_valley\"\n\"origin\" \"0 0 72\"\n\"size\" \"16 256 144\"\n",
+        );
+        let text = [
+            good.clone(),
+            row(
+                "\"inside\" \"monastery_valley\"\n\"origin\" \"0 0 72\"\n\"size\" \"16 256 144\"\n",
+            ),
+            row("\"key\" \"pass\"\n\"size\" \"16 256 144\"\n"),
+            row("\"key\" \"pass\"\n\"origin\" \"0 0 72\"\n\"size\" \"16 0 144\"\n"),
+        ]
+        .concat();
+        let places = gm_bsp::entity::parse_entities(&text).unwrap();
+        let mut r = Report::default();
+        gate_rows(&places, &mut r);
+        assert_eq!(r.faults.len(), 3, "{:?}", r.faults);
+        assert!(
+            r.faults[0].contains("row 2") && r.faults[0].contains("no key"),
+            "{:?}",
+            r.faults
+        );
+        assert!(
+            r.faults[1].contains("row 3") && r.faults[1].contains("no origin"),
+            "{:?}",
+            r.faults
+        );
+        assert!(
+            r.faults[2].contains("row 4") && r.faults[2].contains("no depth"),
+            "{:?}",
+            r.faults
+        );
+        assert_eq!(
+            gm_land::gate::gates_in(&places).len(),
+            1,
+            "the zone takes the one"
+        );
+        let many = gm_bsp::entity::parse_entities(&good.repeat(17)).unwrap();
+        let mut r = Report::default();
+        gate_rows(&many, &mut r);
+        assert!(
+            r.faults.len() == 1 && r.faults[0].contains("17 gm_gate rows"),
+            "{:?}",
+            r.faults
+        );
     }
 }

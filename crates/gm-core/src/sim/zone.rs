@@ -28,8 +28,8 @@ use crate::tick::{Tick, TickRate, ms_ticks};
 use crate::trace::{CollisionWorld, Contents, Hull};
 use crate::vocab::{
     ApplyStatus, ArchetypeFrame, AreaEffect, Bypass, DamagePacket, DamageType, EntityId, Falloff,
-    Guard, Interrupt, MeleeArc, Origin, Projectile as ProjectileDef, Riposte, Shape, StackRule,
-    Status, StatusTarget, Trigger, Verb,
+    Guard, Interrupt, MeleeArc, Mode, Origin, Projectile as ProjectileDef, Riposte, Shape,
+    StackRule, Status, StatusTarget, Trigger, Verb,
 };
 
 /// A bolt this fast is a bullet (MODES.md 3.6): it leaves a mark where it meets the world.
@@ -225,6 +225,17 @@ fn gated<'a>(
 }
 
 impl Player {
+    /// The way a cone from this body opens (MODES.md 5.3): where the body faces, level. In
+    /// the Classic style the frame's pitch is a camera's or a click's, and a mind's is the
+    /// line from its eyes to its target's middle: a cone from the feet along either dips
+    /// into the floor, and misses who stands nearest. Who aims by the sight himself, in the
+    /// other two styles, has his cone go along it.
+    pub fn area_dir(&self) -> Vec3 {
+        let by_sight = self.driver == Driver::Client && self.sheet.kit.mode != Mode::Rpg;
+        let pitch = if by_sight { self.mover.pitch } else { 0.0 };
+        crate::sim::view_dir(self.mover.yaw, pitch)
+    }
+
     pub fn frame(&self) -> ArchetypeFrame {
         self.sheet.build.frame
     }
@@ -483,11 +494,7 @@ pub struct Area {
 impl Area {
     /// Largest extent, for the wire and for drawing.
     pub fn radius(&self) -> f32 {
-        match self.def.shape {
-            Shape::Sphere { radius } | Shape::Cylinder { radius, .. } => radius,
-            Shape::Cone { length, .. } => length,
-            Shape::Box { half_extents } => half_extents.iter().cloned().fold(0.0, f32::max),
-        }
+        self.def.shape.extent()
     }
 }
 
@@ -2364,10 +2371,7 @@ impl Zone {
                 },
                 Trigger::Area(ae) => {
                     let (origin, dir) = match self.players.get(&owner) {
-                        Some(p) => (
-                            resolve_origin(p, ae.origin, Some(impact)),
-                            p.mover.view_dir(),
-                        ),
+                        Some(p) => (resolve_origin(p, ae.origin, Some(impact)), p.area_dir()),
                         None => (impact, Vec3::X),
                     };
                     self.spawn_area(owner, 0, ae.clone(), stats, origin, dir);
@@ -2417,9 +2421,13 @@ impl Zone {
                 });
                 self.aim_point(world, p, range, ae.harmful() && !helps)
             }
+            (Origin::Ahead { distance }, None) => {
+                let feet = resolve_origin(p, Origin::SelfFeet, None);
+                super::floor_ahead(world, feet, p.mover.yaw, distance)
+            }
             (other, None) => resolve_origin(p, other, None),
         };
-        let dir = p.mover.view_dir();
+        let dir = p.area_dir();
         self.spawn_area(owner, ability, ae, stats, origin, dir);
     }
 
@@ -3413,6 +3421,10 @@ fn resolve_origin(p: &Player, origin: Origin, impact: Option<Vec3>) -> Vec3 {
             eye + fwd * offset[0] + right * offset[1] + Vec3::Z * offset[2]
         }
         Origin::Point(pt) => Vec3::from(pt),
+        // (Without the world to trace in, level with the feet.)
+        Origin::Ahead { distance } => {
+            resolve_origin(p, Origin::SelfFeet, None) + yaw_vectors(p.mover.yaw).0 * distance
+        }
         // An aim is resolved against the world and the bodies (`Zone::aim_point`); where that
         // is not possible (a trigger), the impact or the eyes stand in.
         Origin::Aim { .. } | Origin::Impact => impact.unwrap_or(eye),
@@ -3696,7 +3708,7 @@ mod peace_tests {
                 &mut zone,
                 &[(a, press(0.0, buttons::SECONDARY)), (b, press(180.0, 0))],
                 &idle,
-                20,
+                28,
             );
             let slowed = zone.player(b).unwrap().mover.statuses.has(Status::Slow);
             assert_eq!(
@@ -4367,7 +4379,7 @@ mod peace_tests {
                 }
                 assert_eq!(zone.player(b).unwrap().waiting(), !in_yet);
                 let idle = [(a, press(0.0, 0))];
-                play(&mut zone, &[(a, press(0.0, button))], &idle, 20);
+                play(&mut zone, &[(a, press(0.0, button))], &idle, 28);
                 let slowed = zone.player(b).unwrap().mover.statuses.has(Status::Slow);
                 let touched = hurt(&zone, b) > 0 || slowed;
                 assert_eq!(touched, in_yet, "in yet {in_yet}, button {button}");

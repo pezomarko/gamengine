@@ -316,7 +316,12 @@ fn beat_of(
                 let owner = format!("{owner}, layer {} ({shape})", i + 1);
                 let mut fields = Vec::new();
                 for (k, v) in row {
-                    match text_of(v) {
+                    // (A layer's field may be a yes or no, `again = true`: as its word.)
+                    let text = match v {
+                        toml::Value::Boolean(b) => Some(b.to_string()),
+                        v => text_of(v),
+                    };
+                    match text {
                         Some(text) => fields.push((k.clone(), text)),
                         None => problems.push(format!(
                             "{owner}: {k} {v} is not a word, a number or a list of them"
@@ -446,6 +451,14 @@ impl FxTable {
                 problems.push(format!(
                     "{FILE}: recipe {key}: `{verb}` is no verb ({}): a `verb/` recipe is one verb's",
                     VERBS.join(", ")
+                ));
+            }
+            if let Some(status) = key.strip_prefix("status/")
+                && gm_core::vocab::Status::parse(status).is_none()
+            {
+                problems.push(format!(
+                    "{FILE}: recipe {key}: `{status}` is no status: a `status/` recipe is what a \
+                     body that carries one status looks like"
                 ));
             }
             let like = match row.get("like") {
@@ -746,9 +759,32 @@ like = "base"
                 );
             }
         }
-        // No cast is drawn yet, and no row names a recipe of its own.
+        // No verb's recipe draws a cast, and fourteen rows name a recipe of their
+        // own: the staff's second moves, the axes' two, Will of Steel, the three blows, and the
+        // hammers' leap and vines (below).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
-        assert!(looks.abilities.iter().all(|a| a.fx.is_none()));
+        let own: Vec<(&str, &str)> = looks
+            .abilities
+            .iter()
+            .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
+            .collect();
+        let seconds = [
+            "stomp",
+            "slam",
+            "entangle",
+            "flame_burst",
+            "briar_burst",
+            "gust",
+            "chill_wave",
+            "static",
+            "tiger_roar",
+            "whirlwind",
+            "primal_rage",
+            "will_of_steel",
+            "earthshaker",
+            "arrow_rain",
+        ];
+        assert_eq!(own, seconds.map(|key| (key, key)));
         // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).
         let strike = table.beat("verb/melee_arc", Beat::Strike).unwrap();
         let sword = Row {
@@ -757,6 +793,314 @@ like = "base"
         };
         let lasts = strike.lasts.as_ref().unwrap().1.at(&sword, 0.0, 0.0);
         assert_eq!(lasts, 0.10 + 0.24);
+    }
+
+    /// LOOK.md 13.14, Frost Breath (the director, 2026-12-27: "real particles and
+    /// animation", and the floor's circle and pie "needs to be removed, any skill that we
+    /// take and finish, will end up with proper vfx instead of ground trigonometry"): the
+    /// shipped row's recipe gathers at the hands, breathes a cone and bursts on a body, in
+    /// particles and glints alone, in the water's ink; it has no beat that lies on the
+    /// floor; its cone is the row's (every layer of the release flies inside the row's
+    /// arc, and to a share of the row's reach); and a frame of it is no more than
+    /// `BREATH_VERTICES`. Flame Burst (2026-12-28) is held to the same in the fire's ink and
+    /// its smoke's, and what falls in the ice rises in the fire. The staff's four others
+    /// (the same day) likewise; the two that go off round the body lie at its feet and
+    /// reach as far as the row's radius says.
+    #[test]
+    fn a_finished_cone_is_particles_in_the_row_s_cone() {
+        finished_cone("chill_wave", &["water"], [0.75, 0.45]);
+        finished_cone("flame_burst", &["fire", "smoke"], [0.85, 0.5]);
+        finished_cone("gust", &["air", "dust", "leaf"], [0.6, 0.35]);
+        finished_cone("static", &["lightning"], [0.5, 0.35]);
+        let thorns = ["briar", "grass", "earth", "leaf"];
+        finished("briar_burst", &thorns, [0.7, 0.45], "radius");
+        finished("stomp", &["rock", "earth", "dust"], [0.7, 0.45], "radius");
+    }
+
+    /// LOOK.md 13.14, Will of Steel (the director, 2026-12-28): one emblem out of the chest,
+    /// half see-through, that grows from a hand's size to a body height and a half in 0.6 s,
+    /// flashes twice and is gone by a second; what else it has are motes, and nothing lies on
+    /// the floor.
+    #[test]
+    fn will_of_steel_shows_its_shield() {
+        let dir =
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+        let looks = crate::looks::Looks::load_dir(dir).unwrap();
+        let table = FxTable::load_dir(dir, &looks.abilities).unwrap_or_else(|p| panic!("{p:#?}"));
+        let recipe = table.get("will_of_steel").expect("the row's recipe");
+        let beats: Vec<Beat> = recipe.beats.iter().map(|b| b.beat).collect();
+        assert_eq!(beats, [Beat::Release]);
+        let beat = &recipe.beats[0];
+        let row = Row::default();
+        assert_eq!(beat.lasts.as_ref().unwrap().1.at(&row, 0.0, 0.0), 1.0);
+        let layers: Vec<&Layer> = beat.layers.iter().map(|l| &l.layer).collect();
+        let is = |s: Shape| layers.iter().filter(move |l| l.shape == s);
+        assert_eq!(is(Shape::Particles).count() + 1, layers.len());
+        let emblem = is(Shape::Emblem).next().expect("an emblem");
+        let high = |t: f32| 2.0 * emblem.r.at(&row, t, 1.0);
+        assert!(high(0.0) <= 10.0 && (80.0..=95.0).contains(&high(0.6)));
+        assert_eq!(emblem.flash, [0.35, 0.6]);
+        assert!(emblem.alpha.iter().all(|a| (0.4..=0.7).contains(a)));
+        let fade = emblem.fade.expect("it fades");
+        assert!(fade.at(&row, 0.6, 1.0) == 1.0 && fade.at(&row, 0.99, 1.0) < 0.05);
+    }
+
+    /// LOOK.md 13.14, Tiger Roar and Primal Rage (the director, 2026-12-28): the tiger's head
+    /// comes out as the shield does and is gone by a second, its ring reaches the row's edge
+    /// in 0.3 s, and nothing of the two lies on the floor; what Fury looks like is the
+    /// status's own, lasts as long as it does and colours the body.
+    #[test]
+    fn the_roar_and_the_rage() {
+        let row = Row {
+            radius: 200.0,
+            ..Row::default()
+        };
+        for key in ["tiger_roar", "primal_rage", "status/fury"] {
+            for layer in shipped(key).0.iter().flat_map(|b| &b.layers) {
+                let flat = matches!(
+                    layer.layer.shape,
+                    Shape::Particles | Shape::Glint | Shape::Emblem | Shape::Tint
+                );
+                assert!(flat, "{key}: {:?}", layer.layer.shape);
+            }
+        }
+        let (roar, _) = shipped("tiger_roar");
+        assert_eq!(roar[0].beat, Beat::Release);
+        let layers = || roar[0].layers.iter().map(|l| &l.layer);
+        let head = layers().find(|l| l.shape == Shape::Emblem).expect("a head");
+        assert_eq!(head.picture, gm_model::fx::Picture::Tiger);
+        assert!(head.alpha.iter().all(|a| (0.4..=0.7).contains(a)));
+        assert!(head.fade.expect("it fades").at(&row, 0.99, 1.0) < 0.1);
+        for ring in layers().filter(|l| l.shape == Shape::Particles) {
+            assert!((185.0..=200.0).contains(&ring.out.at(&row, 0.3, 1.0)));
+            assert!(ring.lift[0] > 20.0);
+        }
+        let (fury, _) = shipped("status/fury");
+        let beats: Vec<Beat> = fury.iter().map(|b| b.beat).collect();
+        assert_eq!(beats, [Beat::Mark, Beat::Ends]);
+        assert!(fury[0].lasts.is_none());
+        for beat in &fury {
+            assert_eq!(beat.layers[0].layer.shape, Shape::Tint);
+        }
+    }
+
+    /// The beats of the shipped recipe `key`, with its whole pack.
+    fn shipped(key: &str) -> (Vec<BeatRow>, gm_core::build::ContentPack) {
+        let dir =
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+        let looks = crate::looks::Looks::load_dir(dir).unwrap();
+        let table = FxTable::load_dir(dir, &looks.abilities).unwrap_or_else(|p| panic!("{p:#?}"));
+        let recipe = table.get(key).expect("the row's recipe");
+        let pack = crate::load_dir(dir, gm_core::tick::TickRate::COMBAT).expect("content loads");
+        (recipe.beats.clone(), pack)
+    }
+
+    /// LOOK.md 13.14, the three blows (the director, 2026-12-28): nothing of them lies on the
+    /// floor as a shape of the ground, and Ground Slam names no element: its inks are its own
+    /// pale one and the spark's.
+    #[test]
+    fn the_three_blows_draw_no_ground() {
+        for (key, beats, inks) in [
+            ("slam", [Beat::Release, Beat::Hit], &["chalk", "spark"][..]),
+            (
+                "whirlwind",
+                [Beat::Strike, Beat::Hit],
+                &["steel", "spark", "dust"],
+            ),
+            ("arrow_rain", [Beat::Release, Beat::Hit], &["shaft", "dust"]),
+        ] {
+            let (recipe, _) = shipped(key);
+            let has: Vec<Beat> = recipe.iter().map(|b| b.beat).collect();
+            assert_eq!(has, beats, "{key}");
+            for layer in recipe.iter().flat_map(|b| &b.layers).map(|l| &l.layer) {
+                assert!(
+                    matches!(layer.shape, Shape::Particles | Shape::Glint) || layer.lift[0] > 30.0,
+                    "{key}: {:?} on the floor",
+                    layer.shape
+                );
+                for ink in &layer.ink {
+                    assert!(inks.contains(&ink.key.as_str()), "{key}: {}", ink.key);
+                }
+            }
+        }
+    }
+
+    /// LOOK.md 13.14, Arrow Rain ("shoot an arrow into the air and like a second later rain of
+    /// arrows hit the ground"): the recipe keeps the row's times. No arrow is down before the
+    /// row's `delay_ms`, the first are as it ends, one is landing in every quarter of a second
+    /// from there to its last tick, and more land within a tenth of each tick than in any
+    /// quarter between; all of them on the row's round, out of the sky, and gone by the end.
+    #[test]
+    fn arrow_rain_falls_when_the_row_strikes() {
+        use gm_core::vocab::{Shape as Area, Verb};
+        let (recipe, pack) = shipped("arrow_rain");
+        let ability = &pack.abilities[pack.find("arrow_rain").unwrap() as usize].ability;
+        let Verb::AreaEffect(area) = &ability.steps[0].verb else {
+            panic!("an area");
+        };
+        let secs = |ticks: u32| ticks as f32 / 64.0;
+        let (delay, every) = (secs(area.delay), secs(area.interval));
+        let last = delay + secs(area.duration);
+        let Area::Cylinder { radius, .. } = area.shape else {
+            panic!("a round");
+        };
+        let row = Row {
+            radius,
+            ..Row::default()
+        };
+        let beat = &recipe[0];
+        let lasts = beat.lasts.as_ref().unwrap().1.at(&row, 0.0, 0.0);
+        let falling: Vec<&Layer> = beat
+            .layers
+            .iter()
+            .map(|l| &l.layer)
+            .filter(|l| l.each == gm_model::fx::Each::Arrow && l.at == Anchor::Impact)
+            .collect();
+        // When each came down: the frame its way out has run to nothing.
+        let mut landed = vec![];
+        for layer in &falling {
+            for k in 0..layer.n {
+                let mut up = false;
+                for frame in 0..(lasts * 240.0) as u32 {
+                    let t = frame as f32 / 240.0;
+                    match layer.particle(k, &row, t) {
+                        Some(p) if p.out > 1.0 => {
+                            assert!(p.base <= radius && (60.0..90.0).contains(&p.pitch));
+                            assert!((p.way - 180.0).abs() < 15.0, "from the caster's side");
+                            up = true;
+                        }
+                        Some(_) if up => {
+                            landed.push(t);
+                            up = false;
+                        }
+                        _ => {}
+                    }
+                }
+                assert!(
+                    layer.particle(k, &row, lasts).is_none(),
+                    "cut off at its end"
+                );
+            }
+        }
+        let within = |from: f32, to: f32| landed.iter().filter(|t| (from..to).contains(*t)).count();
+        assert_eq!(within(0.0, delay - 0.06), 0, "{landed:?}");
+        let mut most_between = 0;
+        for tick in 0..5 {
+            let at = delay + tick as f32 * every;
+            assert!(within(at - 0.06, at + 0.14) >= 12, "tick {tick}");
+            if at < last {
+                for quarter in 1..4 {
+                    let from = at + quarter as f32 * 0.25 - 0.05;
+                    let some = within(from, from + 0.25);
+                    assert!(some >= 1 || quarter == 3, "none after {from}");
+                    most_between = most_between.max(within(from, from + 0.2));
+                }
+            }
+        }
+        assert!(most_between < 12, "{most_between}");
+        assert_eq!(within(last + 0.3, 30.0), 0);
+        assert!((80..=140).contains(&landed.len()), "{}", landed.len());
+    }
+
+    fn finished_cone(key: &str, inks: &[&str], lasts: [f32; 2]) {
+        finished(key, inks, lasts, "reach");
+    }
+
+    /// `size`: the row's number that its release goes by, a cone's reach or a round's radius.
+    fn finished(key: &str, inks: &[&str], [release, hit]: [f32; 2], size: &str) {
+        let dir =
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+        let looks = crate::looks::Looks::load_dir(dir).unwrap();
+        let table = FxTable::load_dir(dir, &looks.abilities).unwrap_or_else(|p| panic!("{p:#?}"));
+        let recipe = table.get(key).expect("the row's recipe");
+        let beats: Vec<Beat> = recipe.beats.iter().map(|b| b.beat).collect();
+        assert_eq!(beats, [Beat::Cast, Beat::Release, Beat::Hit]);
+        for beat in [Beat::Stands, Beat::Impact, Beat::Windup] {
+            assert!(table.beat(key, beat).is_none(), "{key}: {beat:?}");
+        }
+        let mut most = 0;
+        for beat in &recipe.beats {
+            let mut vertices = 0;
+            for row in &beat.layers {
+                let l = &row.layer;
+                assert!(
+                    matches!(l.shape, Shape::Particles | Shape::Glint),
+                    "{:?}: {:?}",
+                    beat.beat,
+                    l.shape
+                );
+                assert!(
+                    (l.ink.iter()).all(|i| inks.contains(&i.key.as_str()) && i.chosen.is_none())
+                );
+                let written = |field: &str| {
+                    let found = row.fields.iter().find(|(name, _)| name == field);
+                    found.map_or("", |(_, text)| text.as_str())
+                };
+                if beat.beat == Beat::Release && l.shape == Shape::Particles {
+                    let round = size == "radius";
+                    let arc = [gm_model::fx::Arc::Row, gm_model::fx::Arc::Round];
+                    assert_eq!(l.arc, arc[round as usize]);
+                    assert_eq!(l.at == gm_model::fx::Anchor::Impact, round);
+                    let far = [written("out"), written("base")];
+                    assert!(far.iter().any(|t| t.contains(size)), "{key}: {far:?}");
+                    let rises = written("fall").contains("-> -");
+                    assert_eq!(rises, key == "flame_burst", "{}", written("fall"));
+                }
+                // (A glint is two triangles, or four with its core: twelve at most.)
+                vertices += l.particles_vertices().max(12);
+            }
+            most = most.max(vertices);
+        }
+        assert!(
+            (2000..=BREATH_VERTICES).contains(&most),
+            "{key}: {most} vertices at most"
+        );
+        let lasts = |beat| table.beat(key, beat).unwrap().lasts.as_ref().unwrap();
+        let row = Row::default();
+        assert_eq!(lasts(Beat::Release).1.at(&row, 0.0, 0.0), release);
+        assert_eq!(lasts(Beat::Hit).1.at(&row, 0.0, 0.0), hit);
+    }
+
+    /// The most vertices a frame of a finished skill's release has (LOOK.md 13.14: Frost
+    /// Breath's 3,432 of particles and the glint is the most there is).
+    const BREATH_VERTICES: usize = 3600;
+
+    /// LOOK.md 13.14: a layer of particles is read from the table as the reader reads it,
+    /// its lists as they are written and its yes or no as a word (a stream is born
+    /// `again`); and what the reader refuses of it is refused by its layer.
+    #[test]
+    fn a_layer_of_particles_is_read_and_refused_by_its_layer() {
+        let stream = |n: u32, more: &str| {
+            format!(
+                r#"
+[[fx]]
+key = "frost"
+like = "base"
+[fx.cast]
+layers = [{{ shape = "particles", at = "chest", ink = ["fire.C", "fire"], n = {n}, each = "mote", pitch = [-30, 60], born = "0.1 + 0.5 x cast", life = 0.2, out = "20 -> 0", r = 1.5, vary = [0.3, 0.2, 0.1], seed = 9{more} }}]
+"#
+            )
+        };
+        let table = load(&stream(12, ", again = true"), Some("frost")).unwrap();
+        let row = &table.beat("frost", Beat::Cast).unwrap().layers[0];
+        let l = &row.layer;
+        assert_eq!(
+            (l.shape, l.n, l.again, l.seed),
+            (Shape::Particles, 12, true, 9)
+        );
+        assert_eq!((l.pitch, l.vary), ([-30.0, 60.0], [0.3, 0.2, 0.1]));
+        let written = |name: &str| row.fields.iter().find(|(n, _)| n == name).map(|f| &*f.1);
+        assert_eq!(written("again"), Some("true"));
+        assert_eq!(written("vary"), Some("0.3 | 0.2 | 0.1"));
+        let layer = "recipe frost, beat cast, layer 1 (particles)";
+        refused(&stream(97, ""), Some("frost"), layer, "from 1 to 96");
+        refused(&stream(12, r#", arc = "row""#), Some("frost"), layer, "arc");
+        refused(
+            &stream(12, r#", length = "reach""#),
+            Some("frost"),
+            layer,
+            "reach",
+        );
     }
 
     /// LOOK.md 13.14: a recipe of its own is read layer by layer, each field as written,

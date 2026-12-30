@@ -586,7 +586,7 @@ it: a clip keyed on the right hand for what the left holds, the bow's draw). A p
 `across` the forearm (every haft, through the fist: LOOK.md 6.3) or `along` it (a gun's
 bore, over the fist that holds its stock), and `point` and `left_hand` are told which.
 (Since 2026-12-27 the second hand of a two-hander is solved on each body when it is drawn,
-EQUIPMENT.md 5.3, which goes over what `left_hand` wrote for the striker's skeleton.) **What the free library has no clip for is keyed this way on
+EQUIPMENT.md 5.3, which goes over what `left_hand` wrote for the striker's skeleton. And an ability's own row may hold what the right hand holds in both hands whatever the hold's states say, its `two`: Frost Breath's, the same day.) (2026-12-28: a blow's row may say `spin = true` (`play::SPIN`): over its active part the whole body is drawn turning once round, leftward and evenly. It is laid over the pose that is drawn and over nothing else: the zone's facing, the aim and the camera do not turn, and a body stopped in it comes back by the shorter way. The set's bytes keep their version: the flag is a free bit of the row's.) (2026-12-28: `through = [from, to]` on a clip: between those times the keys are passed on one smooth way and not stopped at, which each key does otherwise. A swing keyed in five places is one swing.) **What the free library has no clip for is keyed this way on
 the library's idle**: the kick, the bow's draw and loose, the armed idles.
 
 **The server owns the time** (`gm_model::anim::Animator::advance_motion`):
@@ -606,7 +606,10 @@ the library's idle**: the kick, the bow's draw and loose, the armed idles.
 - **A cast.** `[0, strike)` over the ticks to the script's first step (the bolt leaves at
   the mark), then the clip's own speed. A projectile's script ends at its bolt
   (`script_duration`), so what follows the mark is seen only through the fade back to the
-  idle: a shot's clip is its raise, and the kick of a crossbow is not seen.
+  idle: a shot's clip is its raise, and the kick of a crossbow is not seen. A row that says
+  a `recovery_ms` (VOCABULARY.md 6, since 2026-12-28) has a script that long after the
+  mark, and its clip plays on through it at its own speed: Frost Breath's hold is seen for
+  the row's 500 ms, then the fade.
 - **A stride.** The phase of the loop advances by the ground covered over the stride
   (`stride × the body's hips' height`), not by time, so feet do not slide and the speed is
   the simulation's. The clips whose speeds lie round the body's (smoothed over 150 ms) are
@@ -679,7 +682,8 @@ procedural pose for the same moments.
 | `bolt` | `cast`, 0.37 to 0.83 s | every quick spell and body skill, but with a staff or empty hands | the left palm thrust out; reads as a spell where both arms out read as a sleepwalker |
 | `zap` | `bolt` mirrored, wrist pointed | no row since 2026-12-25 (the wand's casts play `wand_zap`) | the Elder points the wand at what she casts at; the free arm swung her book behind her hip |
 | `staff_bolt` | `cast`, 0.37 to 1.47 s, the right arm keyed | a staff's quick spells (Firebolt, Ice Shard, Spark, Stone Throw, Shadow Dart, Thorn) | 2026-12-24, on the Sorceress from the three cameras: the staff tips from upright to point at the target, its head on the bolt's spawn point at the strike (0.3 u) beside the left palm; from her own Action camera that point is beside her head, so there the arm and the staff's foot swinging back carry it; after the strike the library's lowering, back to the idle's hold |
-| `staff_burst` | the same, keyed | the staff's cones (Flame Burst, Frost Breath, Static Shock, Gust) | swept from over the right shoulder to level ahead at chest height: told from the bolt by the sweep and the level end |
+| `staff_burst` | the same, keyed | nothing since 2026-12-28 (it was the staff's cones') | swept from over the right shoulder to level ahead at chest height: told from the bolt by the sweep and the level end |
+| `staff_breath` | keyed on the idle, 2.40 s, strike 0.40; its row holds the staff in both hands (`two = "over"`) | the staff's six second moves since 2026-12-28, a row each (Earth Pulse's says `hold = "staff"`: the Warden stomps with a maul, and an ability's row of one hold is for nobody who holds another) | 2026-12-27, the owner: "the pose will be 2 hands forward - in front of char, both hands holding onto weapon, shoulder width apart", "that's wind up, then cast". From the carry the staff is drawn in across the chest and put out level before it, both arms out, both palms over the haft a shoulder's breadth apart, the trunk leaning in; a push as the breath leaves, then the pose held, trembling, for as long as the script lasts (the clip's end is the hold; the row's `recovery_ms` of 500 since 2026-12-28, until which the script ended as the breath left and the hold was only the fade); let go, the staff is back at its carry in 0.26 s. The right arm is keyed (solved on the Sorceress by the grips' solver), the left hand brought to the haft on each body's own arms. Under a body that walks the legs are the stride's. A wand plays the keyed arms (the wand across in the right fist, the left palm open beside it), empty hands both palms out and down. As built: docs/abilities/sorceress/CLIPS-AS-BUILT.md 9 |
 | `staff_cast` | `cast`, the right arm keyed | a staff's long spells (the Fireball, the Seal of Silence) | the staff raised out to the right past her head, high over the shoulder, down to the bolt's strike; the long raise tells it from the bolt, whose strike it shares |
 | `bolt_r` | `bolt` mirrored, 0.37 to 1.47 s | an empty hand's quick spells (Ember Flick and the other flicks); its long ones keep `cast` | the right palm thrust out on the side the bolt leaves from (3.7 u from it); it stands in the library's stance mirrored, as `zap` does |
 | `quicken` | keyed on the idle | Quickening, its own row | from the idle a dip on bent knees (the head 4 u down, the feet where the idle's stand), the staff and the left palm up on a spring, back to the idle; its script is one tick, so it is seen once a clip can play on past its stance |
@@ -710,6 +714,13 @@ procedural pose for the same moments.
 | `ward_jolt` | `ward`'s held pose, the left arm keyed | no row yet (laid over the guard on a blocked blow, as `shield_jolt`) | the book knocked 3 u back toward her, the elbow bending, and back in 0.17 s |
 | `smash_two` | the heavy combo's last blow, left hand on the haft | a two-handed swinger's blow; the Warden's maul: its hips and legs alone since 2026-12-27, the trunk and both arms are the weapon's path's (`blow.overhead`, LOOK.md 6.8) | the Brute's greataxe goes up before the brow and down before the right hip, on the clip's leap and lunge |
 | `smash` | the same, one hand | **the drill**, the hammers' slam (the Soldier's overhead has `mighty`, his third stroke `cut`, since 2026-12-24) | the drill's 0.7 s is a long rise with the blade high over the head before it falls: it reads slow and heavy |
+| `ground_slam` | `smash` with the hips lowered and the knees bent under the blow | Ground Slam of a hammer and a mace (`hold = "blade"`), since 2026-12-28 | a head on a short haft stopped 7 to 20 units over the floor; now 3 to 6 at the strike, 32 to 40 ahead; a warhammer's (`smash`, both hands) reaches it as it is, 40 to 48 ahead |
+| `draw_high` | keyed on the idle, `draw` turned 60 degrees up | Arrow Rain, since 2026-12-28 | the trunk leans back and the head follows the arrow; the bow up at 60 degrees in both the draw and the loose |
+| `leap_smash` | keyed on the idle, 1.15 s, strike 0.55; both hands (`two = "hold"`) | Earthshaker of the warhammer, since 2026-12-28 | a crouch with the head low behind, the feet 25 to 33 units off the ground at 0.35 s, the head round over the top and down 43 to 49 units ahead (measured on five bodies), a deep knee, up again by 1.15 s |
+| `leap_smash_one` | the same leap, one hand | Earthshaker of the hammer and the mace, since 2026-12-28 | the shorter haft lands 30 to 38 ahead |
+| `whirl` | keyed on the idle, 0.80 s, strike 0.25, rest 0.49; its row turns the body (`spin`) and holds in both hands | Whirlwind of the scythe, the claymore and the greatsword, since 2026-12-28 | coiled to the right with the weapon drawn back, then straight out before the body and level while the row turns it; its tip 38 to 52 units from the middle |
+| `rage` | keyed on the idle, 1.0 s, strike 0.30 | Primal Rage with the axe, since 2026-12-28 | the weapon straight up over the head at the arm's full stretch by the strike, the chest out and the feet apart; held a moment, then down |
+| `rage_two` | the same with the left hand on the haft (`two = "hold"`) | Primal Rage with the greataxe, since 2026-12-28 | as `rage`, both arms up |
 | `cut` | the library's sword attack, his shield arm keyed (2026-12-24) | the sword's third stroke, the Downcut (the second stroke until 2026-12-24) | a cut down across the body with a step; unlike the first |
 | `thrust` | the cross punch, left hand on the shaft | no row since 2026-12-27 (was the spear's) | the spear's thrust is its weapon's path (`blow.thrust`, LOOK.md 6.8) on the side cut's lunging legs |
 | `jab` | the jab, mirrored, wrist pointed | the dagger | side on, the blade running on from the arm |
@@ -818,8 +829,8 @@ stands from each bone at six places, the palm's outline across the haft. From th
   palm's depth and its own radius. Everything that draws a thing in a hand goes by
   `Hands::attach`, which is the grip (LOOK.md 6.3) moved by the seat: the world, the screens
   before it, the effects' points, `content look`. A thing on the arm (a shield, a book) has no
-  haft and stays at the pivot. The first person's view model (LOOK.md 6.4) shows no hand and is
-  placed by its own numbers.
+  haft and stays at the pivot. The first person's view model (LOOK.md 6.4) is the
+  own body's arms, seated the same way.
 - **The fingers** bend joint by joint, each until its skin touches the haft, and the first two
   let go again as far as lays the last bone's pad on it. The **thumb** goes round the other way,
   beside the forefinger on the business end's side; round a thin haft, for which it is too
@@ -837,8 +848,11 @@ closes round the haft at its own point while it is on it, and a bow is in the le
 **The gloves.** The ranger's are cut off at the first joint, and the pipeline had thrown the
 fingers out of them away as specks of bare skin: twelve bodies had stumps or shards for
 fingers. Now a finger is kept from a little inside the end of its glove; the man's gloves,
-cut for another hand (their thumb stood 24.5 mm beside his), are moved onto the fingers in them
-and weighed as they are; and the fingers are decimated by themselves, to `fingers` of
+cut for another hand (their thumb stood 24.5 mm beside his), are **made of the hand's own skin**
+(`glove_of_skin`, the evening of 2026-12-27): the skin from 3.5 cm up the sleeve to where the
+pack's glove ends on each finger, 1.5 mm out, with the pack's leather on it. (Moved onto the
+fingers and weighed by them, as they were for an afternoon, they were torn and folded at the web
+of the thumb.) So any glove more than 5 mm beside its hand fits it, and bends as it does; and the fingers are decimated by themselves, to `fingers` of
 people.toml's `[build] ratios`, so that the budget does not make shards of them. The cast's
 6,000 triangles became 6,600 for them (CONTENT.md 7.3).
 

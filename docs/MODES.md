@@ -312,7 +312,8 @@ An action pressed with a target:
   body to face it; a `projectile` is launched with the mind's lead (`gm_ai::fighter::lead`,
   the companions' own, from where the target was at the attacker's view tick, where the
   bolt is spawned and stepped forward) and the content's spread; an aimed `area_effect`
-  is put on the target. The frame's yaw and pitch stay the camera's for the view: **the aim of an RPG body
+  is put on the target; a cone from the body is a blow like the arc's: the body turns, holds
+  the turn through the tick the cone leaves in, and the cone goes the way it faces (below). The frame's yaw and pitch stay the camera's for the view: **the aim of an RPG body
   is never the client's** (ANTICHEAT.md 4's statistics skip it: there is nothing to measure);
   With a movement key held it is the same (2026-12-27; until then the key let the action go in
   the tick it was asked, in reach or not, without a word): it fires at the target and the body
@@ -335,7 +336,7 @@ An action pressed with a target:
   cooldown on the target until 2026-10-08; the director plays the spam himself.
 
 Range is the ability's: a melee arc's `reach`, a bolt's `range`, an area's `origin: Aim`
-radius. Content names a bolt's range where a weapon has one of its own (the musket 1500, the
+radius, the length of a cone from the body. Content names a bolt's range where a weapon has one of its own (the musket 1500, the
 carbine 1200, the pistol 700); else it is 600, **or the bolt's flight when that is less**
 (speed over lifetime, less its drag; since 2026-12-24). Until then it was 600 flat: Illusion
 Slash flies 450 and a throwing knife 300, so from 538 units the owner's slash was aimed at a
@@ -343,6 +344,36 @@ sparring master, flew straight at him and ended in the air. The flight is the le
 path, so for a bolt that falls it is an upper bound: over level ground it reaches a little
 less, which the 95% below and the bolt's own and the target's thickness more than cover. A
 `range` longer than the flight is refused when content loads, by the ability's name.
+
+**A cone before the body** (2026-12-27). The director, of Frost Breath: "say you stay 4m right
+of the target in classic mode and face forward, so the target is on the left ... on cast, your
+character runs 4m left towards target, faces forward and does 360 red circle ... Expected outcome
+was, turn towards target, if in range, cast it", and the breath goes "in front of character (not
+in camera direction)". It is a rule of the shape and not of that row (`AreaEffect::reach`):
+
+- a cone (or a box) from the body's own feet or eyes, when it is the first thing of an ability
+  that aims, is a target-action as far as it is long, unless the row names a `range`. Until then
+  its range was 0: the client walked it to 64 units and the zone did not turn the body;
+- the turn is held through the tick the script ends in. A script that ends with its last step
+  lets its cone go in that very tick, and until then the turn was over one tick too soon: the
+  cone would have gone the camera's way;
+- it opens where the **body** faces, level (`Player::area_dir`): the frame's pitch is a camera's
+  or a click's, and a cone from the feet along it dips into the floor (Flame Burst placed 126
+  units ahead caught nobody nearer than 79). A mind's body the same: it looks from its eyes at a
+  middle, and a cone along that line missed who stood nearest. In Action and First Person the
+  player aims, and the cone goes along his sight as before;
+- without a target it asks for **an enemy**, as a cloud before the weapon does, and not for the
+  ground (`How::Close`); a click on the ground still places it, and it goes that way;
+- the turn **follows the target** until the area leaves the body (2026-12-28, `step_mover`):
+  the turn was taken once, at the press, and a body that walked on through a wind-up of 400
+  ms (a movement key held: seen on the stage) breathed along the old bearing, beside a target
+  it had passed. While a script with a target still has an area to let go from the body
+  itself, the body is turned to where that target stands in each tick; from the release on
+  it faces the way it breathed, through the row's recovery (VOCABULARY.md 6). A target that
+  is gone leaves the turn where it was.
+
+A body counts by its edge, as in every shape: at 128 units a striker's middle may stand 41
+degrees off the axis of a cone of 35 to each side and be caught.
 
 **What a press beyond the range does** (2026-12-24, the first point above made exact): the
 body walks until it is within range and in sight, then acts, for every action alike, skills
@@ -377,10 +408,37 @@ picture hangs at the pointer, on a plate: the system's cell cursor is a thin cro
 player pressed Mend seven times in a dark room without finding it. `hud_view/waits.rs`; under a
 finger the line alone. No rule changed: a second press waits on; Mend is a dart and never mends
 its caster; with somebody picked the key asks at him at once.)
+(2026-12-28: **what goes off all round the body waits for nobody**: Thorn Ring, Earth Pulse,
+Frost Nova, a bellow. The director: "as this is self targeted, we don't actually need target
+selected nor someone to be in range, just bam, around self". Until then such a key waited for a
+click with nobody picked, and with somebody picked the body walked up to them. Now it goes off at
+once where the body stands, facing as it did, whoever is picked; with a movement key held it goes
+off on the walk. It is told by the row (`How::Round` and no range; `rpg/alone.rs`, `round`), not by
+the key. A blade's whole turn, Whirlwind, has its reach: with nobody picked it spins at once, to
+somebody picked the body still walks up. The zone needed no change: it turns nobody for an ability
+without a range.)
+(2026-12-28: **what is brought down on the floor before the body** (`Origin::Ahead`: Ground Slam)
+goes at the one picked as a cone does: the body turns, and walks up only from farther than the
+far edge of its round. With nobody picked it differs from a cone: it asks for no click and goes
+off at once the way the body faces (`rpg/alone.rs`, `before`). It strikes round the place where
+the weapon lands, so nobody behind the body.)
+(2026-12-28: **Earthshaker** is the second of these, 200 units round a point 44 ahead: nobody picked,
+at once as the body faces, and whoever stands within 156 behind it is struck too; one picked, the
+body turns and walks up only from farther than 244. **Entangle** is as Arrow Rain: laid under the one
+picked, or a click on a place.)
+(2026-12-28, Arrow Rain, as it was and is: at the one picked the body turns, walks into range and
+shoots, and the rain is laid where they stand as the arrow leaves, 0.4 s after the press; with
+nobody picked it waits for a click on a place.)
+(2026-12-28: **so does what lands on the caster alone**: Quickening, Will of Steel, Harden, Slip,
+Vanish, Primal Rage. The rule is the row's shape, `Ability::on_the_caster_alone`: every step is a
+status with `target = "actor"`. No click, no walk, no turn, the target stays picked. The line that
+asks for a click also no longer shows for the one frame between a press and the tick that reads
+its row (`Rpg::waits`), which Thorn Ring's sheet had caught.)
 (2026-12-26: that line and the lesson that teaches the skill had a rule each and said opposite
 things: Frost Nova "click an enemy" over the bar and "Then click the ground" in the lesson, Seal
 of Silence the other way round. Both ask `teach.rs` `How::click` now. **An enemy** for what is
-struck or thrown at one body: a blow, a bolt, a charge, a cloud before the weapon, and Dispel,
+struck or thrown at one body: a blow, a bolt, a charge, a cloud before the weapon, a cone (since
+2026-12-27), and Dispel,
 which strips what helps its target. **Whom to heal** for a dart that heals. **The ground** for
 everything else: an area aimed at a place (Seal of Silence, Quake, Sanctuary), what goes off all
 round the body (Frost Nova, Whirlwind), what is one's own.)
@@ -396,8 +454,27 @@ beside a target to the left or right (the director's bug). Now a target in sight
 to and led at, at any distance; only an aimed area still asks for its own range to be put
 under the target, else it goes where the body faces.
 
-**In sight** is one question everywhere (`gm_core::sim::sees`: a target-action's turn, the guard,
-the magnet of 4.2, Tab, the walk into range): a line from the eyes to the middle of the body, which
+**Whoever stands between, the body goes at the one picked** (2026-12-28). The director, of Frost
+Breath and Flame Burst in Classic, the camera forward and the Yard's dummies in a row to his left:
+"dummy number 2 is selected, from my same position, so target is behind the first target, that fully
+disengages character facing target when using the skill", and from 8 m "after getting in the range,
+it turns in camera direction and shoots, 90 degree in wrong direction". The client asks for a line
+past the walls before it presses; the press asked for one past the bodies too, found the first dummy
+in it, skipped the turn and left the frame's yaw, the camera's. (The distance was no cause: 5, 5.8
+and 9 m at one with nobody between always turned.) Now:
+
+- the turn asks what the client asked, a line that only a wall or a shut door hides
+  (`CollisionWorld::trace_walls`), for every ability with a range, blows and bolts too, in the zone
+  and in the client's prediction alike, and for the target locked in the action mode;
+- in Classic a player's press at a target that a wall does hide by then, or who is gone, does not
+  begin and costs nothing: the frame's yaw is the camera's and nobody's aim. (Such a press is a
+  target that slipped behind a corner in the last moment; pressed again, the body walks into sight.)
+  What carries the body (a dash, a leap) begins all the same and goes where the keys say; in the
+  action mode the press goes where the player aims, as before. Rejected: turning to a target behind
+  a wall, which would tell a changed client where a hidden body stands.
+
+**In sight** is one question everywhere (`gm_core::sim::sees`: the guard, the magnet of 4.2, Tab,
+the walk into range; a target-action's turn asks it past the bodies, above): a line from the eyes to the middle of the body, which
 ends a unit before that body's own box, wherever it meets it. A wall, a shut door or another body
 in between hides; the body never hides itself. (Until 2026-12-26 the line ended a fixed 20 units
 before the middle. The box is 32 by 32 and its corner 22.6 from the middle, more along a line that
@@ -633,7 +710,7 @@ Built as section 3 says, with these readings:
 - **In hand** `1 2 3` (the gun, the pistol, the knife) and the actives on `4`–`7`;
   the hand is what everyone sees held (LOOK.md 6.2: the zone says a `Look` when it
   changes; the own view model reads it from the predicted mover the same frame) and
-  the view model is turned to the look by the template's `fit_view` (LOOK.md 6.4);
+  the view model is held in the own body's hands by the weapon's row (LOOK.md 6.4);
   the reload lowers and works the view model (LOOK.md 6.4);
   Ctrl crouches; the secondary mouse button toggles the scope of a firearm that has one
   (2 or 4: the field of view and the mouse divided by it, the view model hidden, a

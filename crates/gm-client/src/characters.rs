@@ -27,6 +27,9 @@ pub struct CharacterDraw {
     pub pose: Pose,
     /// Multiplies the texture: the armour tint of a mannequin, white for a model.
     pub tint: [f32; 3],
+    /// Added to the texture, so that a dark cloth takes a colour too (what a body is flushed
+    /// with); nought for most.
+    pub glow: [f32; 3],
     /// Ambient light where the character stands.
     pub light: [f32; 3],
     /// A prop (LOOK.md 6.3): not posed, but placed by this one matrix (its model space to
@@ -113,6 +116,8 @@ struct Block {
     light: [f32; 4],
     /// `CharacterDraw::ground`.
     ground: [f32; 4],
+    /// `CharacterDraw::glow`; w unused.
+    glow: [f32; 4],
 }
 
 const BLOCK_BYTES: u64 = std::mem::size_of::<Block>() as u64;
@@ -125,6 +130,7 @@ struct Character {
     tint: vec4<f32>,
     light: vec4<f32>,
     ground: vec4<f32>,
+    glow: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> globals: Globals;
 @group(1) @binding(0) var<uniform> character: Character;
@@ -149,6 +155,7 @@ struct VsOut {
     @location(3) fog: f32,
     // The share of its pixels drawn, and the depth nothing of it is drawn nearer than.
     @location(4) @interpolate(flat) veil: vec2<f32>,
+    @location(5) glow: vec3<f32>,
 };
 
 @vertex fn vs_main(in: VsIn) -> VsOut {
@@ -183,6 +190,7 @@ struct VsOut {
         shade += globals.rim.rgb * pow(1.0 - max(dot(n, to_eye), 0.0), globals.rim.w);
     }
     out.shade = shade;
+    out.glow = character.glow.rgb * lit;
     out.fog = fog_at(world.xyz, globals.eye.xyz, globals.params.y);
     let hide = u32(character.scale.w);
     // (A finger is its hand's: 24 to 38 the left's, 39 to 53 the right's.)
@@ -207,7 +215,7 @@ fn sieve(pixel: vec2<f32>) -> f32 {
     if (min(in.veil.x, near) < sieve(in.clip.xy)) { discard; }
     let albedo = textureSample(atlas, atlas_sampler, in.uv);
     if (albedo.a < 0.5) { discard; }
-    return vec4<f32>(mix(albedo.rgb * in.shade, globals.fog_color.rgb, in.fog), 1.0);
+    return vec4<f32>(mix(albedo.rgb * in.shade + in.glow, globals.fog_color.rgb, in.fog), 1.0);
 }
 "#;
 
@@ -773,6 +781,7 @@ impl Characters {
                 tint: [d.tint[0], d.tint[1], d.tint[2], d.veil.drawn],
                 light: [d.light[0], d.light[1], d.light[2], d.veil.near],
                 ground: d.ground.to_array(),
+                glow: [d.glow[0], d.glow[1], d.glow[2], 0.0],
             };
             match d.attach {
                 Some(attach) => block.bones[0] = (d.world * attach).to_cols_array_2d(),

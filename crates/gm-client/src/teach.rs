@@ -98,6 +98,11 @@ pub(crate) enum Attack {
 pub(crate) enum How {
     /// On what stands in front of the body.
     Close,
+    /// Out before the body, a cone's length, at whom it faces.
+    Before,
+    /// Brought down on the floor before the body: at whom it faces, and with nobody picked it
+    /// goes off at once (`Origin::Ahead`).
+    Down,
     /// On an enemy it is aimed at, some way off.
     Aimed,
     /// On one of the own side it is aimed at. (It does an enemy good as well.)
@@ -127,6 +132,8 @@ impl How {
                     Origin::Aim { .. } if area.harmful() => return How::Place,
                     Origin::Aim { .. } => return How::Side,
                     Origin::Weapon { .. } => How::Close,
+                    Origin::Ahead { .. } => How::Down,
+                    _ if area.reach().is_some() => How::Before,
                     _ => How::Round,
                 },
                 Verb::MoveSelf(go) if matches!(go.kind, MoveKind::Charge { .. }) => {
@@ -138,7 +145,7 @@ impl How {
                 _ => continue,
             };
             let first = |how| match how {
-                How::Close => 0,
+                How::Close | How::Before | How::Down => 0,
                 How::Round => 1,
                 How::Own => 2,
                 _ => 3,
@@ -150,9 +157,31 @@ impl How {
         how
     }
 
+    /// The words for it in a tip: one of the six targeting types (VOCABULARY.md 6.1).
+    pub(crate) fn goes(ability: &gm_core::vocab::Ability) -> W {
+        use gm_core::vocab::{MoveKind, Verb};
+        let steps = || ability.steps.iter().map(|s| &s.verb);
+        // (A charge runs at somebody: that is a target.)
+        let moves = |v: &Verb| matches!(v, Verb::MoveSelf(go) if !matches!(go.kind, MoveKind::Charge { .. }));
+        let sweeps = |v: &Verb| matches!(v, Verb::MeleeArc(arc) if arc.max_targets > 1);
+        if steps().any(moves) {
+            return W::GoesMoves;
+        }
+        match How::of(ability) {
+            How::Close if steps().any(sweeps) => W::GoesAhead,
+            How::Close | How::Aimed => W::GoesTarget,
+            How::Before | How::Down => W::GoesAhead,
+            How::Friend => W::GoesSide,
+            How::Place | How::Side => W::GoesPlace,
+            How::Round => W::GoesAround,
+            // (What is left moves nobody: a guard.)
+            How::Own | How::Alone => W::GoesOwn,
+        }
+    }
+
     pub(crate) fn click(self) -> Click {
         match self {
-            How::Close | How::Aimed => Click::Enemy,
+            How::Close | How::Before | How::Down | How::Aimed => Click::Enemy,
             How::Friend => Click::Friend,
             How::Place | How::Side | How::Round | How::Own | How::Alone => Click::Ground,
         }
@@ -629,19 +658,25 @@ fn reach(f: &Facts, how: How) -> W {
     let finger = f.platform == Platform::Touch;
     let classic = f.style == Style::Rpg;
     match (how, f.target) {
+        // (All round him, or on himself: it waits for nobody and no click.)
+        (How::Round, _) => W::TeachHintRound,
+        (How::Own, _) => W::TeachHintOwn,
+        // (Before him, and with nobody picked at once.)
+        (How::Down, None) => W::TeachHintBefore,
         // Nobody is picked: the key waits for a click that says where.
         (how, None) if classic => to_click(how, finger),
         // Somebody is: it goes to him.
         (How::Friend | How::Side, Some(_)) if classic && f.friend => W::TeachHintPicked,
+        // (The body turns to whom he picked, and breathes at him.)
+        (How::Before | How::Down, Some(_)) if classic => W::TeachHintPicked,
         (How::Friend | How::Side, Some(_)) if classic && finger => W::TeachHintPickTap,
         (How::Friend | How::Side, Some(_)) if classic => W::TeachHintPickClick,
         (How::Close | How::Aimed | How::Place, Some(_)) if classic => W::TeachHintChosen,
         (How::Close, _) => W::TeachHintClose,
+        (How::Before | How::Down, _) => W::TeachHintBefore,
         (How::Aimed | How::Place, _) => W::TeachHintAimed,
         (How::Friend, _) => W::TeachHintFriend,
         (How::Side, _) => W::TeachHintSide,
-        (How::Round, _) => W::TeachHintRound,
-        (How::Own, _) => W::TeachHintOwn,
         (How::Alone, _) => W::TeachHintAlone,
     }
 }
@@ -666,7 +701,9 @@ fn at_hand(f: &Facts, cell: &Option<Cell>, up: bool) -> bool {
             How::Friend => (f.wounded, 25.0),
             How::Side if f.health < 0.9 => (Some(0.0), 25.0),
             How::Side => (f.wounded, 25.0),
-            How::Close | How::Round | How::Own | How::Alone => (enemy, 12.0),
+            How::Close | How::Before | How::Down | How::Round | How::Own | How::Alone => {
+                (enemy, 12.0)
+            }
         };
         within(far, if up { reach + 10.0 } else { reach })
     })

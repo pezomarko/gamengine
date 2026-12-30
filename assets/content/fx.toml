@@ -24,12 +24,53 @@
 #          rays (n streaks out from a point, facing the eye: n, r, half, from or length, turn)
 #          tongue (a flame, facing the eye: height, half, dark its darker copy, lean)
 #          ring (n streaks end to end, facing the eye: n, r, half, turn, skip)
-#          a sector or a band may say step = 15 (its segments; 7.5 without); a band sweeps =
+#          particles (n of them, each born at the anchor in its turn and flying its own way
+#            out of it for a life of its own; nothing lies on the floor:
+#            each   "mote" (a diamond facing the eye, r across, length long, turning by spin),
+#                   "shard" (a thin diamond along its way: length, r; tail and head colour;
+#                   never longer than it is far out: it grows out of its anchor),
+#                   "puff" (a soft six-sided round facing the eye: r; middle and rim colour),
+#                   "arrow" (length, r: its shaft in the first colour, its fletching in the
+#                   second; with out running down to 0 it falls in and stands stuck as it fell),
+#                   "vine" (a stalk with leaves grown out of where its way begins: out less fall
+#                   how much of it is out, r half its width there, length how far along its way it
+#                   winds round once, coil [at the foot, from one winding up] how far from its way;
+#                   stalk and tip-and-leaf colour)
+#                   "flame" (a tongue: length, r near its foot; heart and edge colour)
+#            arc    "row": its way inside the row's arc about the facing; "round": all round;
+#                   each has a part of the arc of its own, so any n fills it evenly
+#            pitch  [least, most] degrees its way rises over the level (over 90: it leans back in)
+#            born   how long they are born over, one after another; life  how long each lives
+#                   (seconds, or of the row's times: "0.1 + 0.5 x cast")
+#            again  true: born again every `born`, on other ways (a stream, in a lasting beat)
+#            after  seconds before the first is born;  every  with again: seconds from round to
+#                   round when it is more than `born` (bursts)
+#            toward [from, to] degrees left of the facing: all their ways go there, wherever on
+#                   the base each begins (rain on a slant)
+#            out    how far along its way; fall  how far sunk under it; r, length, fade:
+#                   terms over the particle's OWN life ("16 -> reach out": at the reach's end
+#                   as it dies)
+#            vary   [far, large, long]: the shares by which each is less than the layer says,
+#                   by its lot (none flies farther than `out`)
+#            seed   what the lots are drawn by (the same seed, the same frame))
+#          emblem (a picture facing the eye, see-through: what stands for the ability, large:
+#            picture "shield" (its field in the first colour, its rim and boss in the second)
+#            or "tiger" (its coat in the first, its white and its outline in the second),
+#            r half its height, out how far from its anchor toward the eye, ahead how far the
+#            way the body faces, height how far it has risen, flash [seconds, ...]: the moments it flashes white, four at most)
+#          tint (no triangles: the body itself is drawn in the ink, alpha and fade as much of
+#            it: a channel of the ink at a quarter of its light leaves the body's, over it lights it)
+#          a sector or a band may say step = 15 (its segments; 7.5 without) and turn (degrees
+#          its whole arc is turned leftward: where a sweep begins); a band sweeps =
 #          "left", tip (degrees it thins to a point over at each end), and "along" in a term
 #          of its z (it runs along the arc, not over time); a glint or a tongue may stand n
 #          times round its anchor: n, round ("eye" or "floor"), out, turn, spin (turns a second)
-#   at     feet chest over eye spawn (the acting body's) | palm_l palm_r and a [[point]]'s key
-#          (on its pose) | bolt | impact (where a bolt ended, an area lies) | hit
+#          swath (what a swung weapon leaves in the air: a ribbon through where its head has been
+#            in the last life seconds, on whatever pose, thinning with its age: half its width
+#            toward the eye, from the share of the way from the palm to the head it is swept from;
+#            the first colour at that inner side, the second at the head)
+#   at     feet chest over eye spawn (the acting body's) | palm_l palm_r tip (the far end of what
+#          the right hand holds, whatever it is) and a [[point]]'s key (on its pose) | bolt | impact (where a bolt ended, an area lies) | hit
 #   off    [forward, left, up] from the anchor, in the body's frame
 #   ink    an ink's key, with .C .M .E for its tone (M without); two for a shape's two edges
 #          (inner and outer, foot and top, tail and head). Chosen by what is drawn: `side`
@@ -49,7 +90,9 @@
 #          "[C +] A [-> B] [lin|in|out|flare] [over SPAN] [after SPAN] [loop RATE]
 #           [limit LO HI] [flicker] [along]"
 #          A, B: a number, or "[k x] reach|radius|speed|windup|active|sweep|cast [least F]":
-#          the row's own numbers (sweep: the active time, a tenth of a second at least)
+#          the row's own numbers (sweep: the active time, a tenth of a second at least;
+#          reach: a blow's, and an area's where it lies: a cone's length, a disc's radius,
+#          as `arc = "row"` there is the cone's own angle about the way it was cast)
 #          SPAN: seconds, or one of the row's times; without `over`, the beat's own time
 
 # --- The inks of before the identity (docs/FEEL.md 5), as a vertex takes them. A kit's
@@ -236,3 +279,592 @@ like = "base"
 [[fx]]
 key = "verb/guard"
 like = "base"
+
+# --- The identity's inks (docs/abilities/identity.toml, FEEL.md 5), in sRGB: those a recipe
+# --- names so far.
+
+[[ink]]
+key = "water"
+main = [70, 145, 250]
+core = [215, 240, 255]
+edge = [20, 50, 140]
+
+# --- Frost Breath (2026-12-27, the first skill the director took one by one: "real particles
+# --- and animation", "proper vfx instead of ground trigonometry"). Nothing on the floor at
+# --- any beat. While it is wound up, frost is drawn in between the two hands on the staff
+# --- (`hands`: whichever body holds it) under a cold glint. Let go, a cone of ice leaves
+# --- from between the hands as wide as the row's cone and as far as its length, counted
+# --- from the feet as the zone counts it: shards at the front, there in 0.3 s; crystals
+# --- turning among them, some
+# --- sinking; a pale mist behind; all of it thinning, gone by 0.7 s. A burst of frost on
+# --- each body struck. It scales by the row (`reach`, `arc = "row"`) and repeats none of
+# --- its numbers.
+
+[[fx]]
+key = "chill_wave"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "hands", n = 28, each = "mote", arc = "round", pitch = [-70, 70], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "32 -> 0 in", r = "2.2 -> 1", length = "5 -> 1.6", spin = 1.5, ink = ["water.C", "water"], alpha = [1, 0.7], fade = "0 -> 1 out", seed = 11 },
+  { shape = "glint", at = "hands", r = "2 -> 11 out", ink = "water.C", alpha = 0.9 },
+]
+
+[fx.release]
+lasts = 0.75
+layers = [
+  { shape = "particles", at = "hands", n = 36, each = "puff", arc = "row", pitch = [0, 8], born = 0.25, life = 0.5, out = "0 -> 0.8 x reach out", r = "0.04 x reach -> 0.17 x reach out limit 0 34", spin = 0.2, ink = ["water", "water"], alpha = [0.14, 0], fade = "1 -> 0 in", vary = [0.45, 0.35, 0.2], seed = 7 },
+  { shape = "particles", at = "hands", n = 60, each = "puff", arc = "row", pitch = [0, 8], born = 0.25, life = 0.5, out = "0 -> 0.8 x reach out", r = "0.03 x reach -> 0.15 x reach out limit 0 30", spin = 0.2, ink = ["water.C", "water.C"], alpha = [0.2, 0], fade = "1 -> 0 in", vary = [0.45, 0.35, 0.2], seed = 1 },
+  { shape = "particles", at = "hands", n = 18, each = "puff", arc = "row", pitch = [0, 5], born = 0.08, life = 0.28, out = "0 -> 0.5 x reach out", r = "0.02 x reach -> 0.09 x reach out limit 0 20", ink = ["water.C", "water.C"], alpha = [0.5, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0], seed = 8 },
+  { shape = "particles", at = "hands", n = 96, each = "shard", arc = "row", pitch = [-4, 8], born = 0.14, life = 0.42, out = "0 -> reach out over 0.3", length = "34 -> 12", r = 1.4, fall = "0 -> 8 in", ink = ["water", "water.C"], alpha = [0, 0.95], fade = "1 -> 0 over 0.12 after 0.3", vary = [0.45, 0.5, 0], seed = 2 },
+  { shape = "particles", at = "hands", n = 24, each = "shard", arc = "row", pitch = [-3, 6], born = 0.06, life = 0.4, out = "0 -> reach out over 0.28", length = "56 -> 20", r = 2.4, fall = "0 -> 5 in", ink = ["water", "water.C"], alpha = [0, 1], fade = "1 -> 0 over 0.1 after 0.3", vary = [0.2, 0.3, 0], seed = 6 },
+  { shape = "particles", at = "hands", n = 40, each = "mote", arc = "row", pitch = [-4, 12], born = 0.18, life = 0.55, out = "0 -> 0.95 x reach out", r = 1.6, length = 4, spin = 2, fall = "0 -> 12 in", ink = ["water.C", "water"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.55, 0.5, 0.3], seed = 3 },
+  { shape = "particles", at = "hands", n = 14, each = "mote", arc = "row", pitch = [2, 12], born = 0.05, life = 0.68, out = "0 -> 0.7 x reach out", r = "2 -> 0.6", length = "5 -> 1.5", spin = 1.2, fall = "0 -> 34 in", ink = ["water.C", "water"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.5, 0.3, 0], seed = 9 },
+  { shape = "glint", at = "hands", r = "4 + 18 -> 0", ink = "water.C", fade = "1 -> 0 over 0.25" },
+]
+
+[fx.hit]
+lasts = 0.45
+layers = [
+  { shape = "particles", at = "hit", n = 6, each = "puff", arc = "round", pitch = [-20, 60], life = 0.45, out = "2 -> 16 out", r = "6 -> 18 out", ink = ["water.C", "water"], alpha = [0.35, 0], fade = "1 -> 0", seed = 4 },
+  { shape = "particles", at = "hit", n = 14, each = "shard", arc = "round", pitch = [-20, 70], life = 0.36, out = "3 -> 40 out", length = "14 -> 5", r = 1.6, fall = "0 -> 10 in", ink = ["water", "water.C"], alpha = [0, 0.95], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 5 },
+  { shape = "glint", at = "hit", r = "4 + 14 -> 0", ink = "water.C", fade = "1 -> 0" },
+]
+
+# --- Flame Burst (2026-12-28, the second skill finished one by one), built as Frost Breath is
+# --- and in as many triangles: nothing on the floor at any beat, the row's cone from between
+# --- the hands, none of its numbers repeated. Fire, not ice in another colour: it is hot at
+# --- the hands and red at its end (rolling puffs, deep red under orange under a pale core),
+# --- its licks (hot at the root, gone at the tip, where a shard of ice is all tip) and embers RISE (`fall` below nothing) where the ice sank, and a little dark
+# --- smoke is what is left of it, gone by 0.85 s.
+
+[[ink]]
+key = "fire"
+main = [240, 105, 25]
+core = [255, 220, 140]
+edge = [140, 30, 10]
+
+[[ink]]
+key = "smoke"
+main = [62, 56, 52]
+core = [160, 155, 150]
+edge = [32, 28, 26]
+
+[[fx]]
+key = "flame_burst"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "hands", n = 10, each = "puff", arc = "round", pitch = [-40, 70], born = "0.75 x cast", life = "0.08 + 0.25 x cast", out = "9 -> 1 in", r = "2 -> 8 out", spin = 0.4, ink = ["fire.C", "fire"], alpha = [0.7, 0], fade = "0 -> 1 out", seed = 21 },
+  { shape = "particles", at = "hands", n = 24, each = "mote", arc = "round", pitch = [-70, 40], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "30 -> 0 in", r = "1.5 -> 0.8", length = "4.5 -> 1.6", fall = "8 -> 0", spin = 0.6, ink = ["fire.C", "fire"], alpha = [1, 0.8], fade = "0 -> 1 out", seed = 22 },
+  { shape = "glint", at = "hands", r = "1 -> 5 out", ink = "fire.C", alpha = 0.8 },
+]
+
+[fx.release]
+lasts = 0.85
+layers = [
+  { shape = "particles", at = "hands", n = 16, each = "puff", arc = "row", pitch = [3, 12], born = 0.25, life = 0.6, out = "0 -> 0.8 x reach out", r = "0.03 x reach -> 0.12 x reach out limit 0 28", fall = "0 -> -18 in", spin = 0.2, ink = ["smoke.E", "smoke"], alpha = [0.6, 0], fade = "1 -> 0 in", vary = [0.35, 0.4, 0.1], seed = 23 },
+  { shape = "particles", at = "hands", n = 36, each = "puff", arc = "row", pitch = [0, 8], born = 0.22, life = 0.44, out = "0 -> 0.84 x reach out over 0.38", r = "0.04 x reach -> 0.14 x reach out limit 0 30", fall = "0 -> -12 in", spin = 0.5, ink = ["fire.E", "fire.E"], alpha = [0.5, 0], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 24 },
+  { shape = "particles", at = "hands", n = 52, each = "puff", arc = "row", pitch = [0, 8], born = 0.22, life = 0.38, out = "0 -> 0.86 x reach out over 0.32", r = "0.025 x reach -> 0.09 x reach out limit 0 20", fall = "0 -> -9 in", spin = 0.7, ink = ["fire", "fire"], alpha = [0.6, 0], fade = "1 -> 0 in", vary = [0.55, 0.45, 0.2], seed = 25 },
+  { shape = "particles", at = "hands", n = 28, each = "puff", arc = "row", pitch = [0, 6], born = 0.2, life = 0.28, out = "0 -> 0.6 x reach out", r = "0.02 x reach -> 0.075 x reach out limit 0 17", fall = "0 -> -5 in", spin = 0.6, ink = ["fire.C", "fire"], alpha = [0.8, 0], fade = "1 -> 0", vary = [0.55, 0.35, 0.1], seed = 26 },
+  { shape = "particles", at = "hands", n = 60, each = "shard", arc = "row", pitch = [-2, 9], born = 0.2, life = 0.34, out = "0 -> reach out over 0.3", length = "24 -> 9", r = "3 -> 1.4", fall = "0 -> -16 in", ink = ["fire.C", "fire"], alpha = [0.95, 0.08], fade = "1 -> 0 over 0.18 after 0.14", vary = [0.45, 0.5, 0.1], seed = 27 },
+  { shape = "particles", at = "hands", n = 16, each = "shard", arc = "row", pitch = [-1, 7], born = 0.06, life = 0.36, out = "0 -> reach out over 0.28", length = "36 -> 14", r = "5 -> 2", fall = "0 -> -10 in", ink = ["fire", "fire.E"], alpha = [0.9, 0.08], fade = "1 -> 0 over 0.14 after 0.2", vary = [0.2, 0.3, 0], seed = 28 },
+  { shape = "particles", at = "hands", n = 48, each = "mote", arc = "row", pitch = [0, 12], born = 0.2, life = 0.62, out = "0 -> 0.92 x reach out", r = "1.6 -> 0.7", length = "3.6 -> 1.4", fall = "0 -> -34 in", spin = 1, ink = ["fire.C", "fire"], alpha = [1, 0.85], fade = "1 -> 0 in", vary = [0.55, 0.5, 0.3], seed = 29 },
+  { shape = "glint", at = "hands", r = "3 + 9 -> 0", ink = "fire.C", fade = "1 -> 0 over 0.18" },
+]
+
+[fx.hit]
+lasts = 0.5
+layers = [
+  { shape = "particles", at = "hit", n = 7, each = "puff", arc = "round", pitch = [-20, 60], life = 0.4, out = "2 -> 16 out", r = "6 -> 16 out", fall = "0 -> -10 in", ink = ["fire.C", "fire"], alpha = [0.55, 0], fade = "1 -> 0", seed = 30 },
+  { shape = "particles", at = "hit", n = 10, each = "shard", arc = "round", pitch = [-10, 75], life = 0.32, out = "3 -> 34 out", length = "14 -> 5", r = 2.4, fall = "0 -> -10 in", ink = ["fire.C", "fire"], alpha = [0.95, 0.08], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 31 },
+  { shape = "particles", at = "hit", n = 8, each = "mote", arc = "round", pitch = [0, 70], life = 0.5, out = "3 -> 24 out", r = 1.3, length = 3, fall = "0 -> -20 in", spin = 1, ink = ["fire.C", "fire"], alpha = [1, 0.85], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.3], seed = 32 },
+  { shape = "glint", at = "hit", r = "4 + 10 -> 0", ink = "fire.C", fade = "1 -> 0 over 0.25" },
+]
+
+# --- The staff's four other second moves (2026-12-28), finished in one package as the two above
+# --- are: particles and glints alone, nothing on the floor at any beat, the row's own size.
+
+# --- Gust: wind, which is seen by what it carries. Long streaks, nearly clear, run out through
+# --- the cone faster than any other's front (0.2 s); slivers turn among them as eddies; dust and
+# --- a few leaves tumble along. Nothing glows and nothing sinks. Gone by 0.6 s.
+
+[[ink]]
+key = "air"
+main = [190, 185, 245]
+core = [245, 245, 255]
+edge = [70, 60, 130]
+
+[[ink]]
+key = "dust"
+main = [170, 150, 120]
+core = [205, 190, 160]
+edge = [110, 95, 75]
+
+[[ink]]
+key = "leaf"
+main = [110, 150, 60]
+core = [165, 190, 90]
+edge = [60, 90, 35]
+
+[[fx]]
+key = "gust"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "hands", n = 8, each = "puff", arc = "round", pitch = [-30, 50], born = "0.7 x cast", life = "0.08 + 0.3 x cast", out = "16 -> 4 in", r = "3 -> 8 out", spin = 0.8, ink = ["air.C", "air.C"], alpha = [0.16, 0], fade = "0 -> 1 out", seed = 41 },
+  { shape = "particles", at = "hands", n = 22, each = "mote", arc = "round", pitch = [-50, 60], born = "0.7 x cast", life = "0.08 + 0.3 x cast", out = "26 -> 5 in", r = 0.7, length = "9 -> 5", spin = 3, ink = ["air.C", "air.C"], alpha = [0.55, 0.1], fade = "0 -> 1 out", seed = 42 },
+]
+
+[fx.release]
+lasts = 0.6
+layers = [
+  { shape = "particles", at = "hands", n = 48, each = "puff", arc = "row", pitch = [0, 8], born = 0.16, life = 0.4, out = "0 -> 0.9 x reach out over 0.28", r = "0.03 x reach -> 0.14 x reach out limit 0 30", spin = 0.6, ink = ["air.C", "air.C"], alpha = [0.13, 0], fade = "1 -> 0 in", vary = [0.45, 0.4, 0.2], seed = 43 },
+  { shape = "particles", at = "hands", n = 72, each = "shard", arc = "row", pitch = [-3, 10], born = 0.22, life = 0.3, out = "0 -> reach out over 0.2", length = "80 -> 44", r = 0.7, ink = ["air.C", "air.C"], alpha = [0, 0.36], fade = "1 -> 0 over 0.16 after 0.12", vary = [0.45, 0.4, 0.1], seed = 44 },
+  { shape = "particles", at = "hands", n = 22, each = "shard", arc = "row", pitch = [-1, 7], born = 0.1, life = 0.3, out = "0 -> reach out over 0.2", length = "120 -> 70", r = 2.2, ink = ["air.C", "air.C"], alpha = [0, 0.18], fade = "1 -> 0 over 0.16 after 0.12", vary = [0.2, 0.3, 0], seed = 45 },
+  { shape = "particles", at = "hands", n = 32, each = "mote", arc = "row", pitch = [-2, 12], born = 0.16, life = 0.4, out = "0 -> 0.95 x reach out over 0.3", r = 0.9, length = "12 -> 7", spin = 3, ink = ["air.C", "air.C"], alpha = [0.6, 0.1], fade = "1 -> 0 in", vary = [0.55, 0.4, 0.2], seed = 46 },
+  { shape = "particles", at = "hands", n = 40, each = "mote", arc = "row", pitch = [-6, 8], born = 0.16, life = 0.42, out = "0 -> 0.95 x reach out over 0.32", r = 1.1, length = 1.6, spin = 2, ink = ["dust.C", "dust"], alpha = [0.8, 0.5], fade = "1 -> 0 in", vary = [0.6, 0.5, 0.2], seed = 47 },
+  { shape = "particles", at = "hands", n = 22, each = "mote", arc = "row", pitch = [-4, 12], born = 0.16, life = 0.45, out = "0 -> 0.95 x reach out over 0.36", r = 1.8, length = 4.4, spin = 3.5, ink = ["leaf.C", "leaf"], alpha = [1, 0.95], fade = "1 -> 0 over 0.12 after 0.3", vary = [0.5, 0.35, 0.1], seed = 48 },
+]
+
+[fx.hit]
+lasts = 0.35
+layers = [
+  { shape = "particles", at = "hit", n = 5, each = "puff", arc = "round", pitch = [-10, 50], life = 0.35, out = "2 -> 18 out", r = "5 -> 16 out", ink = ["air.C", "air.C"], alpha = [0.22, 0], fade = "1 -> 0", seed = 49 },
+  { shape = "particles", at = "hit", n = 14, each = "shard", arc = "round", pitch = [-20, 60], life = 0.3, out = "4 -> 44 out", length = "26 -> 12", r = 0.8, ink = ["air.C", "air.C"], alpha = [0, 0.42], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 50 },
+  { shape = "particles", at = "hit", n = 10, each = "mote", arc = "round", pitch = [0, 60], life = 0.35, out = "3 -> 28 out", r = 1.1, length = 1.7, spin = 2, ink = ["dust.C", "dust"], alpha = [0.8, 0.5], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 51 },
+]
+
+# --- Static Shock: lightning. Arcs broken at their joints stand from the hands to the cone's
+# --- end and are struck three times in 0.3 s, each time in another shape (`bolt`): a wide
+# --- violet one under a thin one nearly white, of the same lots. Sparks fly at their ends. A
+# --- crackle of small ones on each body struck.
+
+[[ink]]
+key = "lightning"
+main = [150, 175, 255]
+core = [235, 245, 255]
+edge = [125, 80, 235]
+
+[[fx]]
+key = "static"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "hands", n = 6, each = "bolt", arc = "round", pitch = [-60, 70], born = 0.16, again = true, life = 0.07, out = "10 -> 15", length = 15, r = 1.1, ink = ["lightning.E", "lightning.E"], alpha = [0.6, 0.3], seed = 61 },
+  { shape = "particles", at = "hands", n = 6, each = "bolt", arc = "round", pitch = [-60, 70], born = 0.16, again = true, life = 0.07, out = "10 -> 15", length = 15, r = 0.4, ink = ["lightning.C", "lightning.C"], alpha = [1, 0.8], seed = 61 },
+  { shape = "glint", at = "hands", r = "1 -> 6 out", ink = "lightning.C", alpha = 0.8 },
+]
+
+[fx.release]
+lasts = 0.5
+layers = [
+  { shape = "particles", at = "hands", n = 9, each = "bolt", arc = "row", pitch = [-2, 5], life = 0.3, out = "0 -> reach out over 0.04", length = "reach", r = 2, ink = ["lightning.E", "lightning.E"], alpha = [0.6, 0.45], fade = "1 -> 0 in loop 10", vary = [0.25, 0.3, 0], seed = 62 },
+  { shape = "particles", at = "hands", n = 9, each = "bolt", arc = "row", pitch = [-2, 5], life = 0.3, out = "0 -> reach out over 0.04", length = "reach", r = 0.55, ink = ["lightning.C", "lightning.C"], alpha = [1, 1], fade = "1 -> 0 in loop 10", vary = [0.25, 0.3, 0], seed = 62 },
+  { shape = "particles", at = "hands", n = 7, each = "bolt", arc = "row", pitch = [-6, 14], born = 0.12, life = 0.2, out = "0 -> 0.6 x reach out over 0.04", length = "reach", r = 1.3, ink = ["lightning.E", "lightning.E"], alpha = [0.5, 0.3], fade = "1 -> 0 in loop 10", vary = [0.4, 0.3, 0], seed = 63 },
+  { shape = "particles", at = "hands", n = 7, each = "bolt", arc = "row", pitch = [-6, 14], born = 0.12, life = 0.2, out = "0 -> 0.6 x reach out over 0.04", length = "reach", r = 0.4, ink = ["lightning.C", "lightning"], alpha = [1, 0.8], fade = "1 -> 0 in loop 10", vary = [0.4, 0.3, 0], seed = 63 },
+  { shape = "particles", at = "hands", n = 48, each = "shard", arc = "row", pitch = [-4, 10], born = 0.24, life = 0.22, out = "0.65 x reach -> reach out", length = "12 -> 4", r = 0.8, ink = ["lightning", "lightning.C"], alpha = [0, 1], fade = "1 -> 0 in", vary = [0.35, 0.4, 0.3], seed = 64 },
+  { shape = "particles", at = "hands", n = 32, each = "mote", arc = "row", pitch = [-3, 10], born = 0.24, life = 0.24, out = "0.5 x reach -> 0.95 x reach out", r = "1.6 -> 0.5", length = "1.6 -> 0.5", ink = ["lightning.C", "lightning.E"], alpha = [1, 0.7], fade = "1 -> 0 in", vary = [0.45, 0.4, 0.3], seed = 65 },
+  { shape = "glint", at = "hands", r = "4 + 8 -> 0", ink = "lightning.C", fade = "1 -> 0 over 0.25" },
+]
+
+[fx.hit]
+lasts = 0.35
+layers = [
+  { shape = "particles", at = "hit", n = 8, each = "bolt", arc = "round", pitch = [-50, 70], life = 0.3, out = "6 -> 26 out over 0.05", length = 24, r = 1.3, ink = ["lightning.E", "lightning.E"], alpha = [0.6, 0.4], fade = "1 -> 0 in loop 10", vary = [0.4, 0.3, 0.2], seed = 66 },
+  { shape = "particles", at = "hit", n = 8, each = "bolt", arc = "round", pitch = [-50, 70], life = 0.3, out = "6 -> 26 out over 0.05", length = 24, r = 0.5, ink = ["lightning.C", "lightning.C"], alpha = [1, 1], fade = "1 -> 0 in loop 10", vary = [0.4, 0.3, 0.2], seed = 66 },
+  { shape = "particles", at = "hit", n = 12, each = "shard", arc = "round", pitch = [-20, 70], life = 0.28, out = "4 -> 32 out", length = "9 -> 3", r = 0.8, ink = ["lightning", "lightning.C"], alpha = [0, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 67 },
+  { shape = "glint", at = "hit", r = "3 + 9 -> 0", ink = "lightning.C", fade = "1 -> 0 over 0.2" },
+]
+
+# --- Thorn Ring: round the caster's feet, where the area lies (`impact`), not on the pose: it
+# --- stands where it was called, whoever walks on. Thorns shoot up out of the ground all over
+# --- the row's disc (`base`, `spread`), from the middle out, up in 0.15 s, there for 0.4, and
+# --- sink back; green, dark at the tip. Leaves and a little earth are thrown up. Gone by 0.7 s.
+
+[[ink]]
+key = "grass"
+main = [60, 205, 115]
+core = [200, 255, 190]
+edge = [15, 80, 40]
+
+[[ink]]
+key = "earth"
+main = [145, 100, 45]
+core = [200, 160, 105]
+edge = [55, 35, 15]
+
+[[ink]]
+key = "briar"
+main = [52, 128, 48]
+core = [120, 185, 80]
+edge = [38, 34, 20]
+
+[[fx]]
+key = "briar_burst"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "hands", n = 24, each = "mote", arc = "round", pitch = [-70, 40], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "30 -> 0 in", r = "1.8 -> 0.9", length = "4.5 -> 2", spin = 1.2, ink = ["grass.C", "grass"], alpha = [1, 0.8], fade = "0 -> 1 out", seed = 71 },
+  { shape = "glint", at = "hands", r = "1 -> 7 out", ink = "grass.C", alpha = 0.7 },
+]
+
+[fx.release]
+lasts = 0.7
+layers = [
+  { shape = "particles", at = "impact", n = 28, each = "puff", arc = "round", pitch = [40, 80], base = "0.92 x radius", spread = "disc", born = 0.1, life = 0.55, out = "0 -> 16 out", r = "5 -> 15 out", spin = 0.2, ink = ["earth.C", "earth"], alpha = [0.34, 0], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.3], seed = 72 },
+  { shape = "particles", at = "impact", n = 96, each = "spike", arc = "round", pitch = [58, 88], base = "0.96 x radius", spread = "disc", born = 0.1, life = 0.58, out = "0 -> 17 out over 0.13", fall = "0 -> 20 in over 0.14 after 0.42", r = 1.7, ink = ["briar", "briar.E"], alpha = [1, 1], vary = [0.45, 0.4, 0], seed = 73 },
+  { shape = "particles", at = "impact", n = 72, each = "spike", arc = "round", pitch = [64, 86], base = "0.94 x radius", spread = "disc", born = 0.1, life = 0.6, out = "0 -> 38 out over 0.15", fall = "0 -> 42 in over 0.16 after 0.42", r = 3.4, ink = ["briar", "briar.E"], alpha = [1, 1], vary = [0.45, 0.35, 0], seed = 74 },
+  { shape = "particles", at = "impact", n = 40, each = "mote", arc = "round", pitch = [50, 88], base = "0.9 x radius", spread = "disc", born = 0.1, life = 0.45, out = "0 -> 26 out over 0.3", fall = "0 -> 30 in", r = 1.5, length = 1.9, spin = 2, ink = ["earth", "earth.E"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.3", vary = [0.5, 0.5, 0.3], seed = 75 },
+  { shape = "particles", at = "impact", n = 36, each = "mote", arc = "round", pitch = [40, 86], base = "0.9 x radius", spread = "disc", born = 0.12, life = 0.58, out = "0 -> 54 out", fall = "0 -> 34 in", r = 1.8, length = 4.4, spin = 1.6, ink = ["leaf.C", "leaf"], alpha = [1, 0.95], fade = "1 -> 0 over 0.18 after 0.38", vary = [0.5, 0.35, 0.2], seed = 76 },
+]
+
+[fx.hit]
+lasts = 0.45
+layers = [
+  { shape = "particles", at = "hit", n = 12, each = "shard", arc = "round", pitch = [-10, 75], life = 0.34, out = "3 -> 34 out", length = "13 -> 5", r = 1.5, fall = "0 -> 10 in", ink = ["grass.C", "grass.E"], alpha = [0.8, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 77 },
+  { shape = "particles", at = "hit", n = 10, each = "mote", arc = "round", pitch = [0, 70], life = 0.45, out = "3 -> 28 out", r = 1.6, length = 4, fall = "0 -> 20 in", spin = 1.6, ink = ["leaf.C", "leaf"], alpha = [1, 0.95], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 78 },
+  { shape = "glint", at = "hit", r = "3 + 9 -> 0", ink = "grass.C", fade = "1 -> 0 over 0.2" },
+]
+
+# --- Earth Pulse (the key `stomp`): a shockwave in rock from the middle outwards. A front of dust
+# --- runs from the feet to the row's radius in 0.3 s and another 0.14 s behind it; as each
+# --- passes, stones heave up out of the ground and sink (a `spike` whose `base` grows over the
+# --- births: a ring that runs), and chunks hop and fall back. The dust hangs a moment and thins.
+
+[[ink]]
+key = "rock"
+main = [104, 90, 74]
+core = [150, 134, 112]
+edge = [48, 38, 28]
+
+[[fx]]
+key = "stomp"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "hands", n = 20, each = "mote", arc = "round", pitch = [-70, 40], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "28 -> 0 in", r = "2 -> 1.2", length = "2.6 -> 1.6", spin = 1.2, ink = ["rock.C", "earth"], alpha = [1, 1], fade = "0 -> 1 out", seed = 81 },
+  { shape = "particles", at = "feet", n = 20, each = "mote", arc = "round", pitch = [70, 90], base = 34, spread = "disc", born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "0 -> 14", r = 1.2, length = 1.6, spin = 1, ink = ["rock.C", "rock"], alpha = [1, 0.9], fade = "1 -> 0 in", vary = [0.5, 0.5, 0.2], seed = 82 },
+]
+
+[fx.release]
+lasts = 0.7
+layers = [
+  { shape = "particles", at = "impact", n = 48, each = "puff", arc = "round", pitch = [3, 9], life = 0.56, out = "0 -> 0.96 x radius out over 0.3", r = "5 -> 19 out", spin = 0.2, ink = ["dust", "earth"], alpha = [0.8, 0], fade = "1 -> 0 in", vary = [0.05, 0.35, 0.15], seed = 83 },
+  { shape = "particles", at = "impact", n = 40, each = "puff", arc = "round", pitch = [3, 9], life = 0.66, out = "0 -> 0.9 x radius out over 0.3 after 0.14", r = "1 -> 17 out over 0.3 after 0.14", spin = 0.2, ink = ["dust.C", "earth"], alpha = [0.75, 0], fade = "1 -> 0 in", vary = [0.05, 0.35, 0.1], seed = 84 },
+  { shape = "particles", at = "impact", n = 96, each = "spike", arc = "round", pitch = [60, 82], base = "12 + 0 -> 0.86 x radius over 0.26", born = 0.26, life = 0.18, out = "0 -> 24 out over 0.06", fall = "0 -> 26 in over 0.1 after 0.08", r = 9, ink = ["rock.E", "rock.C"], alpha = [1, 1], vary = [0.35, 0.35, 0], seed = 85 },
+  { shape = "particles", at = "impact", n = 96, each = "spike", arc = "round", pitch = [60, 82], base = "12 + 0 -> 0.86 x radius over 0.26 after 0.16", born = 0.42, life = 0.18, out = "0 -> 16 out over 0.06", fall = "0 -> 18 in over 0.1 after 0.08", r = 7, ink = ["earth.E", "earth"], alpha = [1, 1], vary = [0.35, 0.35, 0], seed = 86 },
+  { shape = "particles", at = "impact", n = 28, each = "puff", arc = "round", pitch = [55, 85], base = "8 + 0 -> 0.9 x radius over 0.26", born = 0.26, life = 0.36, out = "0 -> 36 out over 0.26", fall = "0 -> 40 in", r = 3.2, spin = 1, ink = ["rock.C", "rock.E"], alpha = [1, 1], fade = "1 -> 0 over 0.05 after 0.31", vary = [0.5, 0.5, 0], seed = 87 },
+  { shape = "particles", at = "impact", n = 16, each = "mote", arc = "round", pitch = [50, 85], base = "8 + 0 -> 0.9 x radius over 0.26 after 0.14", born = 0.4, life = 0.28, out = "0 -> 26 out over 0.2", fall = "0 -> 28 in", r = 1.8, length = 2.2, spin = 2, ink = ["rock.C", "earth.E"], alpha = [1, 1], fade = "1 -> 0 over 0.06 after 0.22", vary = [0.5, 0.5, 0.1], seed = 88 },
+]
+
+[fx.hit]
+lasts = 0.45
+layers = [
+  { shape = "particles", at = "hit", n = 6, each = "puff", arc = "round", pitch = [-10, 60], life = 0.45, out = "2 -> 16 out", r = "5 -> 15 out", ink = ["dust.C", "earth"], alpha = [0.45, 0], fade = "1 -> 0", seed = 89 },
+  { shape = "particles", at = "hit", n = 9, each = "puff", arc = "round", pitch = [0, 75], life = 0.42, out = "3 -> 30 out", fall = "0 -> 26 in", r = 1.9, spin = 1, ink = ["rock.C", "rock.E"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.3", vary = [0.4, 0.5, 0.1], seed = 90 },
+]
+
+# --- Will of Steel (2026-12-28; the director: "just like icon of armor or shield semi translucent
+# --- emerging from char, growing big and a flash or two"): the shield of its icon comes out of
+# --- the chest, a hand's size, stands taller than the body at 0.6 s (one body height and a
+# --- half), flashes at 0.35 and 0.6 s and is gone by 1 s. It goes with the body. A few pale
+# --- motes rise round the body with it. Nothing on the floor.
+
+[[ink]]
+key = "steel"
+main = [128, 164, 206]
+core = [214, 230, 246]
+edge = [70, 92, 122]
+
+[[fx]]
+key = "will_of_steel"
+like = "base"
+
+[fx.release]
+lasts = 1.0
+layers = [
+  { shape = "particles", at = "feet", n = 16, each = "mote", arc = "round", pitch = [82, 90], base = 17, born = 0.4, life = 0.55, out = "6 -> 58 out", r = 0.9, length = 2.2, ink = ["steel.C", "steel"], alpha = [0.9, 0.6], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.3], seed = 91 },
+  { shape = "emblem", at = "chest", picture = "shield", r = "4 -> 43 out over 0.6", out = "4 -> 26 out over 0.4", height = "0 -> 12 over 0.6", ink = ["steel", "steel.C"], alpha = [0.45, 0.65], fade = "1 -> 0 over 0.28 after 0.7", flash = [0.35, 0.6] },
+]
+
+# --- Ground Slam (2026-12-28): Earth Pulse's running rings with no element in them. Where the
+# --- head of the weapon comes down: a white flash and a puff, then two rings of pale dust and
+# --- pressed air run out to the row's radius in a quarter of a second, a few grey chips and
+# --- sparks hop, and by 0.8 s all of it is gone.
+
+[[ink]]
+key = "chalk"
+main = [176, 176, 174]
+core = [228, 228, 226]
+edge = [104, 104, 106]
+
+[[fx]]
+key = "slam"
+like = "base"
+
+[fx.release]
+lasts = 0.8
+layers = [
+  { shape = "glint", at = "impact", lift = 5, r = "10 + 24 -> 0 out over 0.14", ink = "chalk.C", fade = "1 -> 0 over 0.14" },
+  { shape = "particles", at = "impact", n = 14, each = "puff", arc = "round", pitch = [15, 80], life = 0.5, out = "2 -> 26 out over 0.35", r = "6 -> 17 out", spin = 0.2, ink = ["chalk.C", "chalk"], alpha = [0.6, 0], fade = "1 -> 0 in", vary = [0.4, 0.35, 0.2], seed = 92 },
+  { shape = "particles", at = "impact", n = 48, each = "puff", arc = "round", pitch = [3, 8], life = 0.5, out = "4 -> 0.96 x radius out over 0.25", r = "4 -> 12 out", spin = 0.2, ink = ["chalk.C", "chalk"], alpha = [0.75, 0], fade = "1 -> 0 in", vary = [0.05, 0.3, 0.15], seed = 93 },
+  { shape = "particles", at = "impact", n = 40, each = "puff", arc = "round", pitch = [3, 8], after = 0.12, life = 0.5, out = "4 -> 0.9 x radius out over 0.25", r = "2 -> 10 out", spin = 0.2, ink = ["chalk.C", "chalk"], alpha = [0.6, 0], fade = "1 -> 0 in", vary = [0.05, 0.3, 0.1], seed = 94 },
+  { shape = "particles", at = "impact", n = 64, each = "shard", arc = "round", pitch = [2, 7], life = 0.27, out = "6 -> radius out over 0.25", length = "20 -> 8", r = 0.9, ink = ["chalk.C", "chalk.C"], alpha = [0, 0.7], fade = "1 -> 0 over 0.09 after 0.18", vary = [0.06, 0.4, 0], seed = 95 },
+  { shape = "particles", at = "impact", n = 14, each = "mote", arc = "round", pitch = [50, 82], base = "0 -> 0.5 x radius over 0.12", born = 0.12, life = 0.42, out = "0 -> 34 out over 0.3", fall = "0 -> 36 in", r = 1.7, length = 2.2, spin = 2, ink = ["chalk", "chalk.E"], alpha = [1, 1], fade = "1 -> 0 over 0.08 after 0.34", vary = [0.5, 0.5, 0.1], seed = 96 },
+  { shape = "particles", at = "impact", n = 14, each = "shard", arc = "round", pitch = [15, 65], life = 0.24, out = "4 -> 46 out", length = "11 -> 4", r = 0.7, fall = "0 -> 12 in", ink = ["spark", "spark.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.3], seed = 97 },
+]
+
+[fx.hit]
+lasts = 0.4
+layers = [
+  { shape = "glint", at = "hit", r = "3 + 10 -> 0", ink = "chalk.C", fade = "1 -> 0 over 0.18" },
+  { shape = "particles", at = "hit", n = 7, each = "puff", arc = "round", pitch = [-10, 60], life = 0.4, out = "2 -> 16 out", r = "4 -> 13 out", ink = ["chalk.C", "chalk"], alpha = [0.45, 0], fade = "1 -> 0", seed = 98 },
+  { shape = "particles", at = "hit", n = 8, each = "shard", arc = "round", pitch = [-10, 70], life = 0.24, out = "3 -> 30 out", length = "9 -> 3", r = 0.8, ink = ["spark", "spark.C"], alpha = [0.5, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 99 },
+]
+
+# --- Earthshaker (2026-12-28; the director: "similar to ground slam but with more swoosh, VFX,
+# --- jump swing hit ground and bigger impact radius"): Ground Slam made great, in the colours
+# --- of the earth. The head draws a broad pale swath through the whole arc of the leap (`tip`:
+# --- it follows whatever is held). Where it lands a white flash, a tall burst of dust and stone,
+# --- and three rings that race out to the row's radius in 0.4 s: pressed air, then dust, then
+# --- broken earth that heaves up and sinks; chips hop all over the round as they pass. Gone by
+# --- 1.2 s.
+
+[[fx]]
+key = "earthshaker"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "swath", at = "tip", life = 0.34, half = 24, from = 0.55, ink = ["chalk", "chalk"], alpha = [0, 0.4], fade = "0 -> 1 over 0.08 after 0.16" },
+  { shape = "swath", at = "tip", life = 0.24, half = 10, from = 0.25, ink = ["chalk", "chalk.C"], alpha = [0.05, 0.95], fade = "0 -> 1 over 0.08 after 0.16" },
+  { shape = "particles", at = "feet", n = 16, each = "puff", arc = "round", pitch = [4, 24], after = 0.2, life = 0.34, out = "4 -> 30 out", r = "3 -> 11 out", spin = 0.2, ink = ["dust.C", "earth"], alpha = [0.55, 0], fade = "1 -> 0", vary = [0.3, 0.3, 0.2], seed = 110 },
+]
+
+[fx.release]
+lasts = 1.2
+layers = [
+  { shape = "swath", at = "tip", life = 0.34, half = 24, from = 0.55, ink = ["chalk", "chalk"], alpha = [0, 0.4], fade = "1 -> 0 over 0.26" },
+  { shape = "swath", at = "tip", life = 0.24, half = 10, from = 0.25, ink = ["chalk", "chalk.C"], alpha = [0.05, 0.95], fade = "1 -> 0 over 0.2" },
+  { shape = "glint", at = "impact", lift = 26, r = "10 + 48 -> 0 in over 0.2", ink = "chalk.C", fade = "1 -> 0 over 0.2" },
+  { shape = "particles", at = "impact", n = 34, each = "puff", arc = "round", pitch = [56, 89], life = 1.0, out = "4 -> 112 out over 0.5", fall = "0 -> 26 in", r = "12 -> 34 out over 0.5", spin = 0.2, ink = ["dust", "earth"], alpha = [0.9, 0], fade = "1 -> 0 in", vary = [0.6, 0.35, 0.3], seed = 111 },
+  { shape = "particles", at = "impact", n = 40, each = "mote", arc = "round", pitch = [46, 86], life = 0.85, out = "4 -> 140 out over 0.7", fall = "0 -> 136 in", r = 3.4, length = 4.6, spin = 1.6, ink = ["rock", "rock.E"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.75", vary = [0.6, 0.55, 0.15], seed = 112 },
+  { shape = "particles", at = "impact", n = 72, each = "shard", arc = "round", pitch = [2, 7], life = 0.44, out = "8 -> radius out over 0.4", length = "46 -> 16", r = 1.3, ink = ["chalk.C", "chalk.C"], alpha = [0, 0.8], fade = "1 -> 0 over 0.12 after 0.32", vary = [0.05, 0.4, 0], seed = 113 },
+  { shape = "particles", at = "impact", n = 44, each = "puff", arc = "round", pitch = [3, 8], life = 0.6, out = "8 -> 0.97 x radius out over 0.4", r = "7 -> 20 out", spin = 0.2, ink = ["chalk.C", "chalk"], alpha = [0.6, 0], fade = "1 -> 0 in", vary = [0.04, 0.3, 0.15], seed = 114 },
+  { shape = "particles", at = "impact", n = 48, each = "puff", arc = "round", pitch = [3, 10], after = 0.09, life = 0.8, out = "6 -> 0.95 x radius out over 0.42", r = "7 -> 27 out", spin = 0.2, ink = ["dust", "earth"], alpha = [0.8, 0], fade = "1 -> 0 in", vary = [0.05, 0.3, 0.15], seed = 115 },
+  { shape = "particles", at = "impact", n = 44, each = "puff", arc = "round", pitch = [3, 12], after = 0.2, life = 0.95, out = "6 -> 0.92 x radius out over 0.42", r = "6 -> 28 out", spin = 0.2, ink = ["earth", "earth.E"], alpha = [0.7, 0], fade = "1 -> 0 in", vary = [0.06, 0.35, 0.15], seed = 116 },
+  { shape = "particles", at = "impact", n = 96, each = "spike", arc = "round", pitch = [58, 82], base = "16 + 0 -> 0.88 x radius over 0.36", born = 0.36, after = 0.06, life = 0.17, out = "0 -> 26 out over 0.06", fall = "0 -> 29 in over 0.1 after 0.07", r = 6.5, ink = ["rock.E", "rock"], alpha = [1, 1], vary = [0.5, 0.45, 0], seed = 117 },
+  { shape = "particles", at = "impact", n = 88, each = "spike", arc = "round", pitch = [52, 80], base = "12 + 0 -> 0.88 x radius over 0.36", born = 0.36, after = 0.2, life = 0.17, out = "0 -> 20 out over 0.06", fall = "0 -> 23 in over 0.1 after 0.07", r = 6, ink = ["earth.E", "earth"], alpha = [1, 1], vary = [0.4, 0.35, 0], seed = 118 },
+  { shape = "particles", at = "impact", n = 72, each = "mote", arc = "round", pitch = [55, 88], base = "0.94 x radius", spread = "disc", after = 0.06, born = 0.36, life = 0.6, out = "0 -> 46 out over 0.42", fall = "0 -> 52 in", r = 2.2, length = 3, spin = 2, ink = ["rock", "earth.E"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.5", vary = [0.5, 0.5, 0.1], seed = 119 },
+]
+
+[fx.hit]
+lasts = 0.5
+layers = [
+  { shape = "glint", at = "hit", r = "4 + 16 -> 0", ink = "chalk.C", fade = "1 -> 0 over 0.2" },
+  { shape = "particles", at = "hit", n = 9, each = "puff", arc = "round", pitch = [-10, 70], life = 0.5, out = "2 -> 24 out", r = "5 -> 17 out", ink = ["dust", "earth"], alpha = [0.55, 0], fade = "1 -> 0", seed = 120 },
+  { shape = "particles", at = "hit", n = 12, each = "mote", arc = "round", pitch = [0, 75], life = 0.46, out = "3 -> 40 out", fall = "0 -> 34 in", r = 2.2, length = 3, spin = 1.6, ink = ["rock", "rock.E"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.34", vary = [0.4, 0.5, 0.1], seed = 121 },
+]
+
+# --- Root on a body, whoever put it there and for however long (2026-12-28): vines wound up
+# --- round its legs. `mark` grows them in 0.3 s and holds them, `ends` withers them back into the
+# --- ground in 0.3 s (the same vines: the same seed). Entangle's and Thorn Ring's roots both.
+
+[[fx]]
+key = "status/root"
+
+[fx.mark]
+layers = [
+  { shape = "particles", at = "feet", n = 5, each = "vine", arc = "round", pitch = [87, 90], born = 0.06, life = 30, out = "0 -> 33 out over 0.3", length = 16, coil = [17, 9], r = 2.1, ink = ["briar", "briar.C"], alpha = [1, 1], vary = [0.35, 0.2, 0], seed = 122 },
+  { shape = "particles", at = "feet", n = 8, each = "puff", arc = "round", pitch = [20, 60], base = 12, life = 0.45, out = "0 -> 12 out", r = "3 -> 9 out", ink = ["earth.C", "earth"], alpha = [0.4, 0], fade = "1 -> 0 in", seed = 123 },
+]
+
+[fx.ends]
+lasts = 0.5
+layers = [
+  { shape = "particles", at = "feet", n = 5, each = "vine", arc = "round", pitch = [87, 90], life = 0.34, out = "33 -> 0 in over 0.32", length = 16, coil = [17, 9], r = 2.1, ink = ["briar.E", "briar"], alpha = [1, 1], fade = "1 -> 0 over 0.12 after 0.22", vary = [0.35, 0.2, 0], seed = 122 },
+  { shape = "particles", at = "feet", n = 12, each = "mote", arc = "round", pitch = [-10, 50], base = 9, lift = 18, born = 0.1, life = 0.4, out = "0 -> 9 out", fall = "0 -> 18 in", r = 1.5, length = 3.4, spin = 1.2, ink = ["briar.C", "briar"], alpha = [1, 0.9], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 124 },
+]
+
+# --- Entangle (2026-12-28; the director: "similar to thorn ring, just vines instead of
+# --- spikes"): Thorn Ring's ground, but what comes up are vines: all over the row's disc, knee
+# --- and waist high in 0.3 s, winding as they grow and leaning in, with leaves; they sink back
+# --- after a second. What holds the legs of a body it caught is the root's (`status/root`).
+
+[[fx]]
+key = "entangle"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "hands", n = 24, each = "mote", arc = "round", pitch = [-70, 40], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "30 -> 0 in", r = "1.8 -> 0.9", length = "4.5 -> 2", spin = 1.2, ink = ["grass.C", "grass"], alpha = [1, 0.8], fade = "0 -> 1 out", seed = 125 },
+  { shape = "glint", at = "hands", r = "1 -> 7 out", ink = "grass.C", alpha = 0.7 },
+]
+
+[fx.release]
+lasts = 1.45
+layers = [
+  { shape = "particles", at = "impact", n = 28, each = "puff", arc = "round", pitch = [40, 80], base = "0.94 x radius", spread = "disc", born = 0.12, life = 0.55, out = "0 -> 16 out", r = "5 -> 15 out", spin = 0.2, ink = ["earth.C", "earth"], alpha = [0.4, 0], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.3], seed = 126 },
+  { shape = "particles", at = "impact", n = 32, each = "mote", arc = "round", pitch = [50, 88], base = "0.94 x radius", spread = "disc", born = 0.12, life = 0.45, out = "0 -> 26 out over 0.3", fall = "0 -> 30 in", r = 1.5, length = 1.9, spin = 2, ink = ["earth", "earth.E"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.3", vary = [0.5, 0.5, 0.3], seed = 126 },
+  { shape = "particles", at = "impact", n = 20, each = "vine", arc = "round", pitch = [92, 118], base = "0.96 x radius", spread = "disc", born = 0.12, life = 1.3, out = "0 -> 40 out over 0.32", fall = "0 -> 42 in over 0.26 after 1.0", length = 26, coil = [0, 5], r = 2.2, ink = ["briar", "briar.C"], alpha = [1, 1], vary = [0.3, 0.3, 0.06], seed = 127 },
+  { shape = "particles", at = "impact", n = 22, each = "vine", arc = "round", pitch = [90, 124], base = "0.92 x radius", spread = "disc", born = 0.14, life = 1.25, out = "0 -> 24 out over 0.28", fall = "0 -> 26 in over 0.24 after 0.96", length = 17, coil = [0, 4], r = 1.7, ink = ["briar.E", "grass"], alpha = [1, 1], vary = [0.35, 0.3, 0.06], seed = 128 },
+  { shape = "particles", at = "impact", n = 24, each = "mote", arc = "round", pitch = [40, 86], base = "0.9 x radius", spread = "disc", born = 0.12, life = 0.7, out = "0 -> 50 out", fall = "0 -> 34 in", r = 1.8, length = 4.4, spin = 1.6, ink = ["leaf.C", "leaf"], alpha = [1, 0.95], fade = "1 -> 0 over 0.18 after 0.5", vary = [0.5, 0.35, 0.2], seed = 129 },
+]
+
+[fx.hit]
+lasts = 0.45
+layers = [
+  { shape = "particles", at = "hit", n = 8, each = "shard", arc = "round", pitch = [-10, 75], life = 0.34, out = "3 -> 30 out", length = "12 -> 5", r = 1.4, fall = "0 -> 10 in", ink = ["grass.C", "grass.E"], alpha = [0.8, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 130 },
+  { shape = "particles", at = "hit", n = 10, each = "mote", arc = "round", pitch = [0, 70], life = 0.45, out = "3 -> 28 out", r = 1.6, length = 4, fall = "0 -> 20 in", spin = 1.6, ink = ["leaf.C", "leaf"], alpha = [1, 0.95], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 131 },
+  { shape = "glint", at = "hit", r = "3 + 9 -> 0", ink = "grass.C", fade = "1 -> 0 over 0.2" },
+]
+
+# --- Arrow Rain (2026-12-28). As the bow lets go, ten arrows leave it for the sky (they stand on
+# --- the body); a second later (the row's `delay_ms`) arrows come down over the whole round,
+# --- steep and a little from the caster's side, for the row's four seconds: a dozen a second,
+# --- and more with each of its five ticks. Each raises a little dust where it lands (the same
+# --- numbers and seed 0.24 s after it), stands stuck for half a second and is gone.
+
+[[ink]]
+key = "shaft"
+main = [84, 66, 48]
+core = [232, 226, 210]
+edge = [44, 36, 30]
+
+[[fx]]
+key = "arrow_rain"
+like = "base"
+
+[fx.release]
+lasts = 5.71
+layers = [
+  { shape = "particles", at = "palm_l", n = 10, each = "arrow", arc = "round", pitch = [58, 68], toward = [-7, 7], born = 0.12, life = 0.4, out = "14 -> 620", length = 28, r = 0.6, ink = ["shaft", "shaft.C"], alpha = [1, 1], vary = [0.15, 0.1, 0.1], seed = 100 },
+  { shape = "glint", at = "palm_l", r = "2 + 8 -> 0", ink = "shaft.C", fade = "0.8 -> 0 over 0.12" },
+  { shape = "particles", at = "impact", n = 50, each = "arrow", arc = "round", pitch = [70, 78], toward = [172, 188], base = "0.96 x radius", spread = "disc", after = 0.76, born = 4.08, life = 0.86, out = "380 -> 0 over 0.24", length = 28, r = 0.6, ink = ["shaft", "shaft.C"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.76", vary = [0, 0.1, 0], seed = 101 },
+  { shape = "particles", at = "impact", n = 50, each = "puff", arc = "round", pitch = [60, 90], base = "0.96 x radius", spread = "disc", after = 1.0, born = 4.08, life = 0.35, out = "1 -> 9 out", r = "2 -> 8 out", ink = ["dust.C", "dust"], alpha = [0.55, 0], fade = "1 -> 0", seed = 101 },
+  { shape = "particles", at = "impact", n = 16, each = "arrow", arc = "round", pitch = [70, 78], toward = [172, 188], base = "0.96 x radius", spread = "disc", after = 0.72, born = 0.14, again = true, every = 1, life = 0.84, out = "380 -> 0 over 0.24", length = 28, r = 0.6, ink = ["shaft", "shaft.C"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.74", vary = [0, 0.1, 0], seed = 102 },
+  { shape = "particles", at = "impact", n = 16, each = "puff", arc = "round", pitch = [60, 90], base = "0.96 x radius", spread = "disc", after = 0.96, born = 0.14, again = true, every = 1, life = 0.35, out = "1 -> 9 out", r = "2 -> 8 out", ink = ["dust.C", "dust"], alpha = [0.55, 0], fade = "1 -> 0", seed = 102 },
+]
+
+[fx.hit]
+lasts = 0.35
+layers = [
+  { shape = "glint", at = "hit", r = "2 + 8 -> 0", ink = "shaft.C", fade = "1 -> 0 over 0.15" },
+  { shape = "particles", at = "hit", n = 9, each = "shard", arc = "round", pitch = [0, 75], life = 0.28, out = "2 -> 24 out", length = "9 -> 3", r = 0.8, fall = "0 -> 8 in", ink = ["shaft.C", "shaft"], alpha = [0.6, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 103 },
+]
+
+# --- Whirlwind (2026-12-28): the blade's own trail, a crescent of pale steel at its height that
+# --- goes round with it (`turn`: the clip holds the blade out ahead, and the body turns from
+# --- there) and fades within a fifth of a second, a fainter one of air out to the row's reach,
+# --- a few sparks and a little dust. Nothing on the floor.
+
+[[fx]]
+key = "whirlwind"
+like = "base"
+
+[fx.strike]
+lasts = "0.2 + sweep"
+layers = [
+  { shape = "sector", at = "feet", lift = 43, arc = "row", turn = 194, sweep = "0 -> 1 over sweep", r0 = 20, r = 48, ink = ["steel", "steel.C"], alpha = [0.1, 0.85], taper = [0, 1], fade = "1 -> 0 after sweep over 0.2" },
+  { shape = "band", at = "feet", lift = 43, arc = "row", turn = 194, sweep = "0 -> 1 over sweep", r = 48, z = [-3, 3], ink = ["steel", "steel.C"], alpha = [0.2, 1], taper = [0, 1], fade = "1 -> 0 after sweep over 0.2" },
+  { shape = "sector", at = "feet", lift = 43, arc = "row", turn = 194, sweep = "0 -> 1 over sweep", r0 = 48, r = "0.96 x reach", ink = ["steel.C", "steel"], alpha = [0.3, 0], taper = [0, 1], fade = "1 -> 0 after sweep over 0.16" },
+  { shape = "particles", at = "feet", lift = 43, n = 16, each = "shard", arc = "round", pitch = [-12, 18], base = 40, born = "sweep", life = 0.22, out = "2 -> 34 out", length = "12 -> 4", r = 0.6, ink = ["spark", "spark.C"], alpha = [0.3, 0.9], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 104 },
+  { shape = "particles", at = "feet", lift = 3, n = 12, each = "puff", arc = "round", pitch = [2, 14], base = 14, born = "sweep", life = 0.4, out = "2 -> 26 out", r = "3 -> 10 out", ink = ["dust.C", "dust"], alpha = [0.35, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 105 },
+]
+
+[fx.hit]
+lasts = 0.3
+layers = [
+  { shape = "glint", at = "hit", r = "3 + 11 -> 0", ink = "steel.C", fade = "1 -> 0 over 0.16" },
+  { shape = "particles", at = "hit", n = 11, each = "shard", arc = "round", pitch = [-30, 50], life = 0.26, out = "3 -> 36 out", length = "14 -> 4", r = 0.9, ink = ["steel", "steel.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 106 },
+]
+
+# --- Tiger Roar (2026-12-28; the director: "just need that tiger head emerge the same way shield
+# --- does for will of steel"): the head of its icon comes out of the chest at the roar, before
+# --- the body and up, its face to whoever looks, half again as large as the body at 0.5 s, flashes
+# --- twice and is gone by 1 s; it goes with the body. With it a ring of pressed air at the
+# --- height of the hips runs out to the row's radius in 0.3 s. A burst of amber on each body
+# --- the roar weakened (`caught`: it does no damage, so no word of a blow tells whom it
+# --- struck; the statuses it lays do). Nothing on the floor.
+
+[[ink]]
+key = "tiger"
+main = [236, 132, 26]
+core = [255, 226, 150]
+edge = [112, 52, 10]
+
+[[fx]]
+key = "tiger_roar"
+like = "base"
+
+[fx.release]
+lasts = 1.0
+layers = [
+  { shape = "particles", at = "impact", lift = 30, n = 60, each = "puff", arc = "round", pitch = [-1, 5], life = 0.42, out = "10 -> 0.94 x radius out over 0.3", r = "4 -> 15 out", spin = 0.3, ink = ["tiger.C", "tiger.C"], alpha = [0.3, 0], fade = "1 -> 0 in", vary = [0.05, 0.3, 0.1], seed = 107 },
+  { shape = "particles", at = "impact", lift = 30, n = 72, each = "shard", arc = "round", pitch = [-1, 5], life = 0.34, out = "10 -> radius out over 0.3", length = "34 -> 12", r = 0.8, ink = ["tiger.C", "tiger.C"], alpha = [0, 0.6], fade = "1 -> 0 over 0.12 after 0.2", vary = [0.06, 0.5, 0], seed = 108 },
+  { shape = "emblem", at = "chest", picture = "tiger", r = "4 -> 44 out over 0.45", ahead = "4 -> 34 out over 0.45", height = "0 -> 50 out over 0.45", ink = ["tiger", "tiger.C"], alpha = [0.55, 0.7], fade = "1 -> 0 over 0.25 after 0.7", flash = [0.25, 0.5] },
+]
+
+[fx.caught]
+lasts = 0.45
+layers = [
+  { shape = "glint", at = "hit", r = "4 + 14 -> 0", ink = "tiger.C", fade = "1 -> 0 over 0.2" },
+  { shape = "particles", at = "hit", n = 6, each = "puff", arc = "round", pitch = [-10, 60], life = 0.4, out = "2 -> 16 out", r = "4 -> 13 out", ink = ["tiger.C", "tiger"], alpha = [0.5, 0], fade = "1 -> 0", seed = 109 },
+  { shape = "particles", at = "hit", n = 12, each = "shard", arc = "round", pitch = [-20, 70], life = 0.32, out = "3 -> 36 out", length = "14 -> 5", r = 1.3, ink = ["tiger", "tiger.C"], alpha = [0.2, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 110 },
+]
+
+# --- Primal Rage (2026-12-28; the director: "some red color on caster, like caster is raging,
+# --- fire comes out of him"). As the weapon is at the top fire bursts out of the body: a red
+# --- flash, flames from the feet to over the head, embers thrown out, 0.6 s of it. While Fury
+# --- is on a body, whoever put it there, `status/fury` is what it looks like: its colours
+# --- are flushed red (`tint`), and a few thin flames and embers keep rising off it. Few: eight
+# --- bodies may rage at once (552 vertices each at the most).
+
+[[ink]]
+key = "rage"
+main = [236, 112, 96]
+core = [255, 120, 80]
+edge = [150, 14, 8]
+
+[[fx]]
+key = "primal_rage"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "feet", n = 14, each = "mote", arc = "round", pitch = [80, 90], base = 15, born = "0.8 x cast", life = "0.1 + 0.3 x cast", out = "4 -> 44 out", r = 1.2, length = 3, spin = 1, ink = ["fire.C", "fire"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.5, 0.4, 0.3], seed = 111 },
+]
+
+[fx.release]
+lasts = 0.7
+layers = [
+  { shape = "glint", at = "chest", lift = 4, r = "10 + 24 -> 0 out over 0.24", ink = "rage.C", alpha = 0.8, fade = "1 -> 0 over 0.24" },
+  { shape = "particles", at = "feet", n = 22, each = "puff", arc = "round", pitch = [74, 90], base = 13, born = 0.16, life = 0.5, out = "2 -> 92 out", r = "7 -> 17 out", spin = 0.5, ink = ["rage.E", "rage.E"], alpha = [0.6, 0], fade = "1 -> 0 in", vary = [0.4, 0.35, 0.2], seed = 112 },
+  { shape = "particles", at = "feet", n = 34, each = "puff", arc = "round", pitch = [76, 90], base = 12, born = 0.16, life = 0.42, out = "2 -> 88 out", r = "6 -> 12 out", spin = 0.7, ink = ["fire", "rage.E"], alpha = [0.7, 0], fade = "1 -> 0 in", vary = [0.5, 0.4, 0.2], seed = 113 },
+  { shape = "particles", at = "feet", n = 40, each = "flame", arc = "round", pitch = [80, 90], base = 13, born = 0.2, life = 0.38, out = "2 -> 80 out", length = "42 -> 18", r = "7 -> 2.5", ink = ["fire.C", "fire"], alpha = [0.95, 0.12], fade = "1 -> 0 over 0.2 after 0.16", vary = [0.5, 0.45, 0.2], seed = 114 },
+  { shape = "particles", at = "chest", n = 40, each = "mote", arc = "round", pitch = [-25, 60], born = 0.08, life = 0.55, out = "6 -> 74 out", r = "1.8 -> 0.8", length = "4 -> 1.6", fall = "0 -> -14 in", spin = 1.2, ink = ["fire.C", "fire"], alpha = [1, 0.85], fade = "1 -> 0 in", vary = [0.55, 0.5, 0.3], seed = 115 },
+]
+
+[[fx]]
+key = "status/fury"
+
+[fx.mark]
+layers = [
+  { shape = "tint", at = "feet", ink = "rage", alpha = 0.8, fade = "0 -> 1 over 0.25" },
+  { shape = "particles", at = "feet", n = 12, each = "puff", arc = "round", pitch = [82, 90], base = 11, born = 0.7, again = true, life = 0.6, out = "14 -> 74 out", r = "9 -> 3", spin = 0.4, ink = ["fire", "rage.E"], alpha = [0.7, 0], fade = "1 -> 0 in", vary = [0.6, 0.4, 0.3], seed = 116 },
+  { shape = "particles", at = "feet", n = 16, each = "flame", arc = "round", pitch = [84, 90], base = 12, born = 0.6, again = true, life = 0.45, out = "2 -> 62 out", length = "32 -> 14", r = "5.5 -> 2", ink = ["fire.C", "fire"], alpha = [0.8, 0.06], fade = "1 -> 0 in", vary = [0.6, 0.4, 0.2], seed = 117 },
+  { shape = "particles", at = "chest", n = 12, each = "mote", arc = "round", pitch = [55, 88], base = 9, born = 1.0, again = true, life = 0.9, out = "0 -> 54", r = "1.4 -> 0.6", length = "3.2 -> 1.4", spin = 0.8, ink = ["fire.C", "fire"], alpha = [1, 0.85], fade = "1 -> 0 in", vary = [0.5, 0.4, 0.3], seed = 118 },
+]
+
+[fx.ends]
+lasts = 0.5
+layers = [
+  { shape = "tint", at = "feet", ink = "rage", alpha = 0.8, fade = "1 -> 0 over 0.4" },
+  { shape = "particles", at = "chest", n = 10, each = "mote", arc = "round", pitch = [30, 88], base = 8, life = 0.5, out = "0 -> 34 out", r = "1.3 -> 0.5", length = "3 -> 1.2", spin = 0.8, ink = ["fire.C", "fire"], alpha = [1, 0.85], fade = "1 -> 0 in", vary = [0.5, 0.4, 0.3], seed = 119 },
+]

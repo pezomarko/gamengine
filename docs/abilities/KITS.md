@@ -117,8 +117,8 @@ First Person: the musket, the Kick, Fade, the knife.
 | Second move | Kick (`kick`) | 120/50/250 | `kick` (own) | blunt identity |
 | Guard | Parry (`parry`) | window 150 | `block_two` | |
 | Body skill | Bull Rush (`charge`) | charge 400 | procedural, then a 4-tick `cast` | a keyed shoulder charge ending in `bash`; a line telegraph |
-| Weapon skill | Tiger Roar (`tiger_roar`) | cast 200 | `bolt` | a keyed roar; the true circle |
-| Signature | Primal Rage (`primal_rage`) | at once | `cast` for one tick | gesture; the Fury aura |
+| Weapon skill | Tiger Roar (`tiger_roar`) | cast 200 | `bolt` | a keyed roar (the tiger's head and the ring in the air since 2026-12-28) |
+| Signature | Primal Rage (`primal_rage`) | cast 300, held 300, half pace (2026-12-28; at once before) | `rage_two` (`rage` with the axe) | (the stance, the fire and Fury's look since 2026-12-28) |
 
 First Person: the musket, the Kick, Bull Rush, the knife. His Ground element is in none of his
 cells.
@@ -133,7 +133,7 @@ cells.
 | Guard | Parry (`parry`) | window 150 | procedural (a bow has no guard row) | a keyed bow parry |
 | Body skill | Leap (`leap`) | at once | `draw` for one tick, then `air` | the library's unused `Jump_Start` and `Jump_Land` |
 | Weapon skill | Venom Cloud (`poison_cloud`) | cast 200 | `draw` | the true circle ahead; a cloud for 6 s |
-| Signature | Arrow Rain (`arrow_rain`) | cast 300 | `draw` | a keyed high draw; the true circle; falling needles |
+| Signature | Arrow Rain (`arrow_rain`) | cast 400, held 500, the rain 1 s later for 4 s (2026-12-28) | `draw_high` | a keyed high draw; the true circle; falling needles |
 
 First Person: the bow (and Volley), the Kick, Leap, Arrow Rain, the knife; Venom Cloud does not
 shoot.
@@ -215,6 +215,8 @@ Worn by choice, in no starter kit and with no creature: the hammer (Hammer, Hamm
 Slam, Entangle for Grass, Earthshaker), the warhammer, the axe (Axe, Pommel Strike, Tiger Roar,
 Primal Rage), the katana, the claymore, the scythe (with the greatsword's Whirlwind and Will of
 Steel), the pistol, and the retired Backstab. Closed last: nobody meets them on the journey.
+(2026-12-28: Earthshaker has its clips, `leap_smash` and `leap_smash_one`, and its recipe; Entangle
+has its recipe and keeps `bolt`, the left palm thrust out. Neither has a sound of its own yet.)
 
 ## 6. The order the table is closed in
 

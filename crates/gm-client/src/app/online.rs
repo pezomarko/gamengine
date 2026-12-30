@@ -226,6 +226,10 @@ const PARRY_HOLD_MS: u32 = 60;
 /// than this; later, it is a bolt's or a pulse's, which hold nothing.
 const OWN_WORD_SECS: f32 = 1.0;
 
+/// What the log says of a zone whose map on this site is not the zone's.
+#[cfg(target_arch = "wasm32")]
+const OTHER_BUILD: &str = "this site's copy of the zone's map is another build";
+
 /// What a blow weighs, as the picture tells it (FEEL.md 3.6): heavy by its row's `heavy`
 /// or a wind-up of `HEAVY_WINDUP_SECS` or more in the zone's ticks (what a watcher sees
 /// coming); a shove by a knockback of `SHOVE_KNOCKBACK` or more (what the struck body takes).
@@ -1134,6 +1138,9 @@ struct Predicted {
     own_travel: f32,
     /// The own scripts begun and stopped by the frame's ticks (`cues::OwnCast`).
     own_casts: Vec<(u32, crate::sound::cues::OwnCast)>,
+    /// The own scripts stopped before their end: the slot, the tick each began on, and
+    /// the last of the own ticks the zone had run when it was found stopped.
+    own_cut: Vec<(u8, u32, u32)>,
     rpg: bool,
     scripted: bool,
     dt: f32,
@@ -1419,6 +1426,7 @@ impl App {
         let own_anim = self.own_stance(&predicted, &seen);
         self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
+        self.own_areas(&predicted, &seen);
         self.marks(frame_dt, &predicted, &seen);
         self.thin_out(frame_dt, &seen);
         self.draw_doors(seen.at, seen.camera);
@@ -1743,11 +1751,17 @@ impl App {
                 }
                 Err(Cut::Here)
             }
-            Some(Ok(ZoneWorld::NoMap(name, no_map))) => {
+            Some(Ok(world @ (ZoneWorld::NoMap(..) | ZoneWorld::OtherMap(_)))) => {
+                let (name, no_map, stale_map) = match world {
+                    ZoneWorld::NoMap(name, no_map) => (name, no_map, false),
+                    ZoneWorld::OtherMap(name) => (name, OTHER_BUILD.to_string(), true),
+                    _ => unreachable!("the arm's two"),
+                };
                 self.web.land_wanted = Some(LandWanted {
                     name,
                     hash: wanted,
                     no_map,
+                    stale_map,
                     since: Instant::now(),
                     opened: false,
                     told: false,
@@ -1777,13 +1791,12 @@ impl App {
                 Err(Cut::Here)
             }
             Some(result) => {
-                self.web.land_wanted = None;
+                let stale = self.web.land_wanted.take().is_some_and(|w| w.stale_map);
                 let (why, told) = match result {
+                    // Another build's map of the name and no land of it: the page is old.
+                    Err(e) if stale => (e, crate::front::OLD_COPY),
                     Err(e) => (e, W::UiWebDownloadFailed),
-                    Ok(_) => (
-                        "this site's copy of the zone's map is another build".into(),
-                        crate::front::OLD_COPY,
-                    ),
+                    Ok(_) => (OTHER_BUILD.into(), crate::front::OLD_COPY),
                 };
                 Err(self.zone_over(&why, w(told), event_loop))
             }
@@ -1964,7 +1977,8 @@ impl App {
                 // land's directory), opened about the body once its place is known
                 // (`await_zone_map`), checked against the zone's hash either way.
                 let fetched = match fetch_map(&assets, &map, Some(map_hash)).await {
-                    Ok((bsp, hash)) => Ok(ZoneWorld::Map(Box::new(bsp), hash)),
+                    Ok((bsp, hash)) if hash == map_hash => Ok(ZoneWorld::Map(Box::new(bsp), hash)),
+                    Ok(_) => Ok(ZoneWorld::OtherMap(map)),
                     Err(no_map) => Ok(ZoneWorld::NoMap(map, no_map)),
                 };
                 *slot.borrow_mut() = Some(fetched);
@@ -2880,6 +2894,7 @@ impl App {
             };
             o.told.push(word);
             self.own_struck(&word);
+            self.hud_put(&word);
         }
     }
 
@@ -3100,6 +3115,7 @@ impl App {
         let mut own_ticks: Vec<u32> = Vec::new();
         let mut own_travel = 0.0_f32;
         let mut own_casts = Vec::new();
+        let mut own_cut = Vec::new();
         // Space dodges in the action mode (MODES.md 4.6): the kit's dash, while ready.
         let dodge = (c.sheet.kit.mode == gm_core::vocab::Mode::Action)
             .then(|| dodge_slot(&c.sheet.kit, &c.mover, c.tick))
@@ -3249,10 +3265,11 @@ impl App {
             let script = c.mover.script.map(|s| (s.ability, s.started, s.ends));
             if script.map(|s| (s.0, s.1)) != o.own_script.map(|s| (s.0, s.1)) {
                 use crate::sound::cues::OwnCast;
-                if let Some((slot, _, ends)) = o.own_script
+                if let Some((slot, began, ends)) = o.own_script
                     && gm_core::sim::tick_delta(c.tick, ends) < 0
                 {
                     own_casts.push((c.tick, OwnCast::Stopped(slot)));
+                    own_cut.push((slot, began, c.last_acked_input));
                 }
                 if let Some((slot, started, _)) = script {
                     own_casts.push((started, OwnCast::Began(slot)));
@@ -3302,6 +3319,7 @@ impl App {
             own_ticks,
             own_travel,
             own_casts,
+            own_cut,
             rpg,
             scripted,
             dt,
@@ -3858,25 +3876,25 @@ impl App {
                 let cast = cast_of(&d.ability, predicted.dt);
                 self.scene.effects.acting(e.id, of, cast);
             }
-            self.scene.effects.fighter(
-                &crate::fx::Fighter {
-                    key: e.id,
-                    feet: e.pos + feet_under,
-                    chest: crate::fx::chest_of(e.flags & gm_net::snapshot::flags::CROUCHED != 0)
-                        * size,
-                    yaw: e.yaw,
-                    anim: e.anim,
-                    swing,
-                    // (A stranger's swing hurts whom it meets, as a foe's does.)
-                    side: if side == BodySide::Friend {
-                        crate::fx::Side::Friend
-                    } else {
-                        crate::fx::Side::Foe
-                    },
-                    health: e.health,
+            let fighter = crate::fx::Fighter {
+                key: e.id,
+                feet: e.pos + feet_under,
+                chest: crate::fx::chest_of(e.flags & gm_net::snapshot::flags::CROUCHED != 0) * size,
+                yaw: e.yaw,
+                anim: e.anim,
+                swing,
+                // (A stranger's swing hurts whom it meets, as a foe's does.)
+                side: if side == BodySide::Friend {
+                    crate::fx::Side::Friend
+                } else {
+                    crate::fx::Side::Foe
                 },
-                &mut self.scene.fx,
-            );
+                health: e.health,
+            };
+            self.scene.effects.fighter(&fighter, &mut self.scene.fx);
+            self.scene
+                .effects
+                .carries(&fighter, e.status, &mut self.scene.fx);
             // What a Regen gave it, as the zone said: a number over its head, large
             // for the own hand's, small for another's (LOOK.md 13.8, 13.13); a crouched
             // head is lower (MODES.md 3.5).
@@ -3942,6 +3960,7 @@ impl App {
             model: o.names.get(&e.id).and_then(|n| n.2),
             distance: (e.pos - camera).length(),
             lit: self.scene.effects.flash(e.id),
+            tint: self.scene.effects.tint(e.id),
             prop: held_prop(&mut self.content, self.active.as_mut(), &o.props, look),
             off: off_prop(&mut self.content, self.active.as_mut(), &o.props, look),
             worn: worn.0,
@@ -4061,6 +4080,9 @@ impl App {
     fn other_area(&mut self, e: gm_net::client::RenderEntity) {
         let me = self.online.as_ref().and_then(|o| o.client.as_ref());
         // Its ability: the own kit's slot the zone names, or what its owner last acted.
+        // And the body that let it go, as the effects know the bodies: one that goes out
+        // from that body is released on its pose (LOOK.md 13.14), and the own body's, drawn
+        // on the tick its prediction let it go (`own_areas`), is not released again.
         let (r, harmful, of) = match e.spawn {
             SpawnInfo::Area {
                 owner,
@@ -4069,16 +4091,18 @@ impl App {
                 harmful,
             } => {
                 let of = match me {
-                    Some(c) if owner == c.my_id => crate::fx::Of::Kit(def as u8),
-                    _ => self.scene.effects.acted(owner),
+                    Some(c) if owner == c.my_id => (crate::fx::Of::Kit(def as u8), Some(OWN)),
+                    _ => (self.scene.effects.acted(owner), Some(owner)),
                 };
                 (radius as f32, harmful, of)
             }
-            _ => (32.0, true, crate::fx::Of::Unknown),
+            _ => (32.0, true, (crate::fx::Of::Unknown, None)),
         };
+        // (Its yaw is the way it was cast: a cone's own, PROTOCOL.md 5.)
+        let (lies, fx) = ((e.pos, e.yaw), &mut self.scene.fx);
         self.scene
             .effects
-            .area(e.id, e.pos, r, harmful, of, &mut self.scene.fx);
+            .area(e.id, lies, r, None, harmful, of, fx);
     }
 
     /// Heard (SOUND.md 3): every new sample of every entity up to the render tick, the
@@ -4222,20 +4246,27 @@ impl App {
                 let cast = cast_of(ability, predicted.dt);
                 self.scene.effects.acting(OWN, of, cast);
             }
-            self.scene.effects.fighter(
-                &crate::fx::Fighter {
-                    key: OWN,
-                    feet: seen.centre + feet_under,
-                    // Under the eye in the first person, so the slash crosses the view.
-                    chest: crate::fx::chest_of(c.mover.crouched),
-                    yaw: c.mover.yaw,
-                    anim: own_anim,
-                    swing: own_script.and_then(|(ability, _)| swing_of(ability, predicted.dt)),
-                    side: crate::fx::Side::Own,
-                    health: Some(c.own_health.clamp(0, u16::MAX as i32) as u16),
-                },
-                &mut self.scene.fx,
-            );
+            let fighter = crate::fx::Fighter {
+                key: OWN,
+                feet: seen.centre + feet_under,
+                // Under the eye in the first person, so the slash crosses the view.
+                chest: crate::fx::chest_of(c.mover.crouched),
+                yaw: c.mover.yaw,
+                anim: own_anim,
+                swing: own_script.and_then(|(ability, _)| swing_of(ability, predicted.dt)),
+                side: crate::fx::Side::Own,
+                health: Some(c.own_health.clamp(0, u16::MAX as i32) as u16),
+            };
+            // (A dead body carries nothing to see.)
+            let mask = if c.own_alive {
+                c.mover.statuses.mask()
+            } else {
+                0
+            };
+            self.scene.effects.fighter(&fighter, &mut self.scene.fx);
+            self.scene
+                .effects
+                .carries(&fighter, mask, &mut self.scene.fx);
         }
         own_anim
     }
@@ -4404,6 +4435,86 @@ impl App {
                     self.scene.effects.it_homes(follows.map(|b| b.id));
                 }
             }
+        }
+    }
+
+    /// An area the own body lets go out from itself (a breath, a burst round the feet) is
+    /// seen on the tick the prediction lets it go, where the body is drawn and the way it
+    /// faces, as its own bolt leaves the hand at once (LOOK.md 13.14, "At once"): the zone's
+    /// area of it shows a round trip and the others' delay later, and then releases nothing
+    /// more. One whose cast the zone turns out to have stopped before the tick it would
+    /// have gone on (a stagger, a refusal the prediction did not know of) is taken away.
+    fn own_areas(&mut self, predicted: &Predicted, seen: &Seen) {
+        use gm_core::vocab::Verb;
+        let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
+            return;
+        };
+        let kit = &c.sheet.kit;
+        let world = &solid!(self);
+        for &(slot, began, acked) in &predicted.own_cut {
+            let unsaid = kit.abilities.get(slot as usize).is_some_and(|ab| {
+                ab.steps.iter().any(|s| {
+                    matches!(&s.verb, Verb::AreaEffect(ae) if ae.from_the_body())
+                        && gm_core::sim::tick_delta(acked, began.wrapping_add(s.at)) < 0
+                })
+            });
+            if unsaid {
+                let of = crate::fx::Of::Kit(slot);
+                self.scene.effects.not_let_go(OWN, of);
+            }
+        }
+        let feet = seen.centre + Vec3::Z * Hull::Player.mins().z;
+        // What it puts on itself alone (LOOK.md 13.14) is the cast's own first tick.
+        for (_, cast) in &predicted.own_casts {
+            if let crate::sound::cues::OwnCast::Began(slot) = cast
+                && let Some(ab) = kit.abilities.get(*slot as usize)
+                && ab.on_the_caster_alone()
+                && cast_of(ab, predicted.dt) <= crate::fx::AT_ONCE
+            {
+                let place = crate::fx::recipes::Place {
+                    body: true,
+                    feet,
+                    chest: crate::fx::chest_of(c.mover.crouched),
+                    yaw: c.mover.yaw,
+                    ..Default::default()
+                };
+                let (of, side) = (crate::fx::Of::Kit(*slot), crate::fx::Side::Own);
+                self.scene.effects.on_himself(OWN, of, place, side);
+            }
+        }
+        let mut shakes = false;
+        for action in &predicted.own_actions {
+            if let gm_core::sim::Action::Area { ability, step, .. } = action
+                && let Some(ab) = kit.abilities.get(*ability as usize)
+                && let Some(Verb::AreaEffect(ae)) = ab.steps.get(*step as usize).map(|s| &s.verb)
+                && ae.from_the_body()
+                && ae.delay == 0
+            {
+                // (Where the zone lays it: `resolve_origin`.)
+                let at = match ae.origin {
+                    gm_core::vocab::Origin::SelfFeet => feet,
+                    gm_core::vocab::Origin::Ahead { distance } => {
+                        gm_core::sim::floor_ahead(world, feet, c.mover.yaw, distance)
+                    }
+                    _ => seen.eye,
+                };
+                let (of, lies) = (crate::fx::Of::Kit(*ability), (at, c.mover.yaw));
+                self.scene
+                    .effects
+                    .let_go(OWN, of, lies, ae.shape.extent(), ae.harmful());
+                // (What is brought down on the ground so that bodies fall nods the view as a
+                // heavy blow of the own hand does, FEEL.md 3.6; once, whoever it struck.)
+                let falls =
+                    |e: &gm_core::vocab::ApplyStatus| e.status == gm_core::vocab::Status::Knockdown;
+                if matches!(ae.origin, gm_core::vocab::Origin::Ahead { .. })
+                    && ae.effects.iter().any(falls)
+                {
+                    shakes = true;
+                }
+            }
+        }
+        if shakes && let Some(o) = self.online.as_mut() {
+            o.impulse.add(JOLT_GIVEN);
         }
     }
 
@@ -4678,28 +4789,20 @@ impl App {
             None if own_look.sheathed => None,
             None => o.props.get(own_look.held as usize).cloned(),
         };
-        let fit = key
-            .as_deref()
-            .map_or(Mat4::IDENTITY, |k| view_fit_of(&self.content, k));
-        let prop = key.and_then(|key| {
-            let active = self.active.as_mut()?;
-            let (gpu, characters) = (&active.gpu, &mut active.renderer.characters);
-            self.content
-                .prop(&key, |model| Some(characters.add_model(gpu, model)))
-        });
         let reload = reload_progress(c);
+        let on_ground = c.mover.mv.on_ground;
+        let Some(mut body) = self.own_drawn(own_anim, self.sim.yaw, seen.centre) else {
+            return (eye, self.sim.yaw, self.sim.pitch);
+        };
+        body.prop = key.and_then(|key| prop_of(&mut self.content, self.active.as_mut(), &key));
         // (Not while the scope is up, MODES.md 3.2.)
-        self.view.model = prop.filter(|_| !self.input.scoped).map(|slot| ViewModel {
-            slot,
-            fit,
+        let shown = body.prop.is_some() && !self.input.scoped;
+        self.view.model = shown.then_some(ViewModel {
+            body,
             eye,
             yaw: self.sim.yaw + self.view.punch.0 + jolt.0,
             pitch: self.sim.pitch - self.view.punch.1 + jolt.1,
-            stride: if c.mover.mv.on_ground {
-                self.view.stride
-            } else {
-                0.0
-            },
+            stride: if on_ground { self.view.stride } else { 0.0 },
             kick: self.view.kick,
             swing: self.view.swing,
             reload,
@@ -4710,6 +4813,56 @@ impl App {
             self.sim.yaw + self.view.punch.0 + jolt.0,
             (self.sim.pitch - self.view.punch.1 + jolt.1).clamp(-89.0, 89.0),
         )
+    }
+
+    /// The own body as it is drawn, in the third person whole and in the first by its arms:
+    /// its look, what it wears and what its hands hold, in the stance `anim`, turned to `yaw`.
+    fn own_drawn(&mut self, anim: u8, yaw: f32, origin: Vec3) -> Option<Body> {
+        let o = self.online.as_ref()?;
+        let c = o.client.as_ref()?;
+        let build = &c.sheet.build;
+        let look = o.looks.get(&c.my_id).copied().unwrap_or_default();
+        let frame = gm_model::rig::frame_index(build.frame);
+        let worn = worn_overlay(
+            &mut self.content,
+            self.active.as_mut(),
+            &o.props,
+            look,
+            body_key(o.pack.as_ref(), build.body),
+            frame,
+        );
+        Some(Body {
+            key: OWN,
+            origin,
+            yaw,
+            // (The RPG body looks where its frames do, as everybody else sees it, and not
+            // down with the camera.)
+            pitch: if c.sheet.kit.mode == gm_core::vocab::Mode::Rpg {
+                self.view.aim.1
+            } else {
+                self.sim.pitch
+            },
+            anim,
+            body: build.body,
+            named: None,
+            // The own body squats from the first frame of a crouch under way, as its eye
+            // begins to sink; others see it stand until it is done, as its hitbox does
+            // (MODES.md 12).
+            crouched: c.mover.crouched || c.mover.duck > 0.0,
+            frame,
+            aspects: build.aspects.0,
+            status: c.mover.statuses.mask(),
+            model: o.names.get(&c.my_id).and_then(|n| n.2),
+            distance: 0.0,
+            lit: self.scene.effects.flash(OWN),
+            tint: self.scene.effects.tint(OWN),
+            prop: held_prop(&mut self.content, self.active.as_mut(), &o.props, look),
+            off: off_prop(&mut self.content, self.active.as_mut(), &o.props, look),
+            worn: worn.0,
+            hide: worn.1,
+            patches: worn.2,
+            sheathed: look.sheathed,
+        })
     }
 
     /// The own body, posed by the server's animation state. It faces where the mover
@@ -4736,7 +4889,6 @@ impl App {
         let Some(c) = o.client.as_ref() else {
             return camera;
         };
-        let build = &c.sheet.build;
         let ahead = self.rpg.turned(c.mover.eye()).unwrap_or(self.sim.yaw);
         let (look, free) = facing::own_look(&c.mover, c.sheet.kit.mode, ahead);
         // Locked on (MODES.md 16), a Classic body looks at whom the view is held on, and
@@ -4758,55 +4910,9 @@ impl App {
         let stance = facing.stance(own_anim, travel, frame_dt);
         let yaw = facing.turn(look, travel, stance, free, frame_dt);
         crate::trace::told(OWN, || "own".into(), look, c.mover.mv.velocity);
-        let worn = worn_overlay(
-            &mut self.content,
-            self.active.as_mut(),
-            &o.props,
-            o.looks.get(&c.my_id).copied().unwrap_or_default(),
-            body_key(o.pack.as_ref(), build.body),
-            gm_model::rig::frame_index(build.frame),
-        );
-        self.scene.bodies.push(Body {
-            key: OWN,
-            origin: seen.centre,
-            yaw,
-            // (The RPG body looks where its frames do, as everybody else sees it, and not
-            // down with the camera.)
-            pitch: if c.sheet.kit.mode == gm_core::vocab::Mode::Rpg {
-                self.view.aim.1
-            } else {
-                self.sim.pitch
-            },
-            anim: stance,
-            body: build.body,
-            named: None,
-            // The own body squats from the first frame of a crouch under way, as its eye
-            // begins to sink; others see it stand until it is done, as its hitbox does
-            // (MODES.md 12).
-            crouched: c.mover.crouched || c.mover.duck > 0.0,
-            frame: gm_model::rig::frame_index(build.frame),
-            aspects: build.aspects.0,
-            status: c.mover.statuses.mask(),
-            model: o.names.get(&c.my_id).and_then(|n| n.2),
-            distance: 0.0,
-            lit: self.scene.effects.flash(OWN),
-            prop: held_prop(
-                &mut self.content,
-                self.active.as_mut(),
-                &o.props,
-                o.looks.get(&c.my_id).copied().unwrap_or_default(),
-            ),
-            off: off_prop(
-                &mut self.content,
-                self.active.as_mut(),
-                &o.props,
-                o.looks.get(&c.my_id).copied().unwrap_or_default(),
-            ),
-            worn: worn.0,
-            hide: worn.1,
-            patches: worn.2,
-            sheathed: o.looks.get(&c.my_id).is_some_and(|l| l.sheathed),
-        });
+        if let Some(body) = self.own_drawn(stance, yaw, seen.centre) {
+            self.scene.bodies.push(body);
+        }
         camera
     }
 

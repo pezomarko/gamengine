@@ -70,7 +70,7 @@ The `.ui` files (their text, not places):
 
 | File, line | Today | At the switch-over |
 |---|---|---|
-| 10-arrive 63, 15-lessons 15, 20-panels 17, 30-yard 14, 31-rack 15, 35-master 15, 40-market 13, 45-signpost 14, 48-door 14, 49-doors 14, 50-dungeon 13, 54-gate-won 16, 60-geared 15, 65-rite 16, phone 67, web 36 | `expect #game.zone says "Town"` | `expect #game.zone says "Monastery Valley"` (place.town renamed) |
+| 10-arrive 63, 15-lessons 15, 20-panels 17, 30-yard 14, 31-rack 15, 35-master 15, 40-market 13, 45-signpost 14, 48-door 14, 49-doors 14, 50-dungeon 13, 54-gate-won 16, 60-geared 15, 65-rite 16, phone 67, web 36 | `expect #game.zone says "Town"` | `expect #game.zone says "Monastery Valley"` (place.town renamed). **2026-12-28:** the lines read `{TOWN}` now, filled by `stage.sh journey` from the stack (and 48-door `{CITY}`, "City": its place is in the City); nothing to edit at the switch-over |
 | 20-panels 11 | `expect "Last seen in the Town."` | `expect "Last seen in Monastery Valley."` |
 | 45-signpost 28 | `expect #travel.row.town says "You are here"` | unchanged (the id) |
 | 49-doors 40 | `go to gm_goal:to:town 60` | unchanged (the Dungeon's goal keeps `to:town`) |
@@ -80,9 +80,9 @@ The `.ui` files (their text, not places):
 
 | Script, line | Today | On the land | From |
 |---|---|---|---|
-| `check-smithy.sh` 113 | `BY_SMITH="-580,-32,25 180"` | `BY_SMITH="76279,74944,6505 180"` | 72 east of the smith (76207,74944, facing east), facing him; outside the shed's front posts (x 76128..76144) |
+| `check-smithy.sh` 113 | `BY_SMITH="-580,-32,25 180"` | `BY_SMITH="76279,74944,6520 180"` | 72 east of the smith (76207,74944, facing east), facing him; outside the shed's front posts (x 76128..76144) |
 | `check-smithy.sh` 114 | `AT_FORGE="-780,64,25 180"` | `AT_FORGE="76024,75002,6505 248"` | 63 from the `gm_forge` (76000,74944), 192 from the smith; inside the shed, clear of the hearth (x 75944..75992), the anvil (60 away) and the quench trough (50). spot.py's `gm_forge = 72` gives 76072,74944, 32 from the anvil: not taken. Seen: once |
-| `check-look.sh` 269 | `BY_SMITH="-580,-32,25 180"` | `BY_SMITH="76279,74944,6505 180"` | as above |
+| `check-look.sh` 269 | `BY_SMITH="-580,-32,25 180"` | `BY_SMITH="76279,74944,6520 180"` | as above |
 | `check-party.sh` 307 | `SPOT_BOT="272,-320,25 180"; SPOT="200,-320,25 0"` | `SPOT_BOT="78032,74019,6505 180"; SPOT="77960,74019,6505 0"` | the Green south of the well, 72 apart, facing each other |
 | `check-items.sh` 166 | the spot from the keeper's stall's log | unchanged | |
 | `check-sound.sh` 105 | `--map assets/maps/built/town.bsp --start -480,180,40,0 --script walk --seconds 9` | `--land target/land/town --start 77760,74880,6520,90` (offline) | between the well's two lanterns (x 77520 and 78000, y 74739) north up the Green onto the Dungeon Road (the Green's north end y 76112); 9 s at 300 u/s is 2,700 units. Seen: one walk, before the line is held clear |

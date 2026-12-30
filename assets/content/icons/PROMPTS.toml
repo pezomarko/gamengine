@@ -13,6 +13,11 @@
 # kind: skill (a body's own) | attack | second | guard | spell (a weapon's skill) | signature |
 #       item | status. The key is the icon's: `ab_<ability>`, `it_<template>`, `status_<name>`.
 
+# Painted by another (2026-12-28, `gemini` not at hand): ab_stomp, ab_slam, ab_earthshaker and
+# ab_entangle, by FLUX.2 [klein] 4B (Black Forest Labs, Apache-2.0; CONTENT.md 7.9) at the row's
+# seed, 512 pixels, four steps, from the same style words without the reference pictures; filed
+# by `paint --raw DIR --again`. `paint` alone would ask the model named here.
+
 model = "gemini-3.1-flash-image"
 references = ["elem_fire", "elem_water", "elem_grass", "elem_electric", "elem_ground", "elem_air"]
 style = """
@@ -316,8 +321,14 @@ seed = 1
 key = "ab_stomp"
 kind = "second"
 element = "ground"
-motif = "a heavy boot of bright polished steel stamping down hard, bright yellow cracks of light bursting out of the dark ground under it, pale dust flying up"
-seed = 4
+motif = "seen from a slant above, a wide shock wave in the ground: two rings, one inside the other, of jagged ochre and golden slabs of rock standing up out of the cracked earth like the ripples round a stone dropped in water, bright golden light in the middle and golden dust between the rings; no person, no boot, no weapon, no round doughnut shape"
+seed = 3
+
+[[icon]]
+key = "ab_slam"
+kind = "second"
+motif = "the big square bright steel head of a war hammer striking straight down on the ground, its short wooden shaft rising to the upper right, a low pale white burst of pressed air and dust bursting out flat to both sides from under the head; no rocks, no fire, no colour in the burst"
+seed = 2
 
 [[icon]]
 key = "ab_flame_burst"
@@ -459,6 +470,12 @@ motif = "a roaring tiger's head seen from the front, fangs bared"
 seed = 1
 
 [[icon]]
+key = "ab_whirlwind"
+kind = "spell"
+motif = "a reaper's war scythe with a long dark wooden shaft and one big curved blade of bright steel, whirling: behind the blade a broad pale crescent of motion sweeps round in a circle about the shaft"
+seed = 1
+
+[[icon]]
 key = "ab_deadeye"
 kind = "spell"
 motif = "an eye seen from the front whose pupil is a crosshair"
@@ -474,6 +491,25 @@ seed = 1
 key = "ab_primal_rage"
 kind = "signature"
 motif = "a clenched fist raised to the sky, wrapped in a flaring blood-red aura"
+seed = 1
+
+[[icon]]
+key = "ab_earthshaker"
+kind = "signature"
+motif = "a dark armoured warrior in mid leap high in the air, both arms bringing a huge bright war hammer down, under him the earth breaking open in one wide ring of thrown up slabs of rock and glowing orange cracks that fills the whole width of the picture"
+seed = 3
+
+[[icon]]
+key = "ab_entangle"
+kind = "spell"
+element = "grass"
+motif = "a single tall leather boot standing upright, tightly wound from sole to top by thick bright green vines with a few big leaves, the vines rising out of the ground and gripping it"
+seed = 3
+
+[[icon]]
+key = "ab_will_of_steel"
+kind = "signature"
+motif = "one large heater shield of polished pale blue steel seen straight from the front, a thick bright steel rim and one round steel boss in its middle, no emblem and no picture on it"
 seed = 1
 
 [[icon]]

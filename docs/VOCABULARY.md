@@ -63,7 +63,11 @@ wins and the code is wrong. Changes to either require changing both in the same 
   `Box{half_extents}`.
 - **Origin**: `SelfFeet`, `SelfEyes`, `Weapon{offset}` (forward, right, up in the actor's view
   frame), `Point`, `Aim{range}` (the spot on the floor the actor looks at, section 15; areas
-  only), `Impact` (where the triggering projectile hit).
+  only), `Impact` (where the triggering projectile hit), `Ahead{distance}` (2026-12-28; areas
+  only, at most 160: on the floor so far before the body, the way it faces, short of a wall that
+  is nearer; down a stair or a slope of 48 units, and level with the feet over a deeper drop.
+  `sim::floor_ahead`: the zone strikes there and the client draws there. A row says
+  `origin = { ahead = 44 }`; its range is the shape's far edge, `distance` and its radius).
 - **Falloff**: `None`, `Linear`, `InverseSquare`.
 
 Friendly fire is not a parameter. It is always on for every verb that deals damage.
@@ -124,6 +128,8 @@ every target after its damage, with `target: Allies` on those of them on the cas
 `target: Actor` lands on the caster once per pulse. The caster is
 a target like anyone else (a fireball at your feet burns you) unless `exclude_actor` is set,
 which content uses for shockwaves that originate at the caster's own feet. Areas ignore guards.
+A cone opens the way the actor faces: level in the Classic style and for a mind, along the sight
+in the other two (since 2026-12-27, MODES.md 5.3). A body is in it when its edge is, not its middle.
 The area is sent to clients as an entity (its origin and largest extent) for drawing only.
 
 ### 5.4 ApplyStatus
@@ -193,9 +199,22 @@ Ability {
   id, name, cost, cooldown,
   steps: [ { at: ticks, verb } ],   // relative to activation
   move_scale: 0..1,                  // movement multiplier while the script runs
-  interrupt: Never | OnDamage | OnStagger
+  interrupt: Never | OnDamage | OnStagger,
+  recovery: ticks                    // the script goes on so long after its last verb
 }
 ```
+
+**`recovery`** (2026-12-28, `recovery_ms` in a row; 0 where a row says none). A script ended
+with its last verb: a cone was let go and the body was free in the same tick, so a pose held
+"while the breath is out" could not be said. With a recovery the script lasts so much longer
+(`build::script_duration`): the body stays in its stance, turned to its target, at the row's
+`move_scale`, and begins nothing else. It is time after the commitment (`script_commit` is
+unchanged), so it ends as a blow's recovery does: a stagger ends it, and an ability that cuts
+recoveries (a dash, MODES.md 4.4) cuts it. `build::script_release` is the tick everything has
+left the body by (the last verb's own end); what a client shows of a cast (its gathering, its
+charge's sound) runs to that tick and not to the script's end. The staff's six
+second moves (Frost Breath, Flame Burst, Gust, Static Shock, Thorn Ring, Earth Pulse) hold
+500 ms, and since the same day so do Ground Slam and Arrow Rain; Earthshaker holds 600.
 
 Examples (values illustrative, tuning happens in playtests):
 
@@ -207,6 +226,23 @@ Examples (values illustrative, tuning happens in playtests):
 | Shield wall | `Guard::Block{arc 150, mitigation 0.8, stamina 12/hit, stops_projectiles}`; move 0.5 |
 | Dash | `MoveSelf::Dash{speed 900, 10 ticks}`; cost 25 stamina |
 | Healing circle | `AreaEffect{Cylinder r 128 h 96, duration 6 s, interval 1 s, effects: [ApplyStatus Regen]}` — heals enemies standing in it too |
+
+### 6.1 The six ways an ability goes (2026-12-28)
+
+What a player is told of where an ability goes is one of six, agreed with the director. The tip
+of a hotbar cell says it after the cell's kind ("Signature · On yourself"); it is read from the
+row's steps (`teach.rs`, `How::goes`), never written by hand.
+
+| Type | Rows |
+|---|---|
+| At a target | a bolt that harms, a charge, a blow that strikes one |
+| In front of you | a cone, an area before the body, a blow that strikes several |
+| Around you | an area at the feet, a blow of the whole turn |
+| At a place on the ground | an area that is aimed |
+| On yourself ("On your allies" for a bolt that mends) | every step a status on the actor; a guard |
+| Movement | any step that moves the body, but for a charge |
+
+What is on yourself goes off at the press, whoever is picked (MODES.md 5.3).
 
 ## 7. Tick order (server)
 
@@ -240,7 +276,7 @@ vocabulary, each chosen with the character's build (`Build.mode`), never switche
 |---|---|---|---|
 | Gun | the eye ray, kicked by the firearm's pattern and rolled in its cone (MODES.md 3.3, 3.4) | full, crouch, jump; a walk | `Firearm` on a primary or secondary (magazine, reload, cycle, fire mode, recoil, cone, headshot, scope); the head band (MODES.md 3.5) |
 | Action | the camera ray resolved to a world point and re-aimed from the eyes, plus the magnet of a melee arc (`assist_deg`) | full; a dash that is untouchable (`iframes`) and cuts a recovery (`cancel_recovery`) | `Chain` on an ability (the next stage within a window); the statuses `Knockdown` and `Launched` under diminishing returns (MODES.md 4.5) |
-| RPG | the zone's, at the frame's `target`, when it is within the ability's `range` and in sight; else as the action mode without the magnet | full about the camera, or a walk the client makes of a click | `range` on every ability (a melee arc's reach, an aimed area's, a bolt's as content names it) |
+| RPG | the zone's, at the frame's `target`, when it is within the ability's `range` and in sight; else as the action mode without the magnet | full about the camera, or a walk the client makes of a click | `range` on every ability (a melee arc's reach, an aimed area's, a cone's length, a bolt's as content names it) |
 
 The tactical viewport was removed on 2026-10-06 (COMPANIONS.md 6); the command stance
 (section 15) keeps its key in every mode.
@@ -263,6 +299,7 @@ that scales with level (there are no levels). No ability-specific server code.
 | `Blink.distance` | 0–384 u |
 | `Ability.steps[].at` | 0–10 s |
 | `Ability.move_scale`, `Block.mitigation` | 0–1 |
+| `Ability.recovery` | 0–2 s |
 | `ApplyStatus.duration`, `max_stacks`, `Parry.window` | ≥ 1 |
 | `MeleeArc.assist_deg` | 0–90° |
 | `Ability.range` | 0–4096 u |

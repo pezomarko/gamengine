@@ -179,8 +179,6 @@ pub struct ItemTemplate {
     /// EQUIPMENT.md 3: worn, it takes the left hand too), `back`.
     #[serde(default)]
     pub held: Option<String>,
-    #[serde(default)]
-    pub fit_view: Option<Fit>,
     /// An armour's overlay (CONTENT.md 3.3): the standard bones (MODELS.md 2) whose part
     /// of the body it covers, hidden under it when it is worn.
     #[serde(default)]
@@ -220,8 +218,7 @@ impl ItemTemplate {
 
 /// How a prop's file is moved (CONTENT.md 3.1): metres, degrees about glTF's X, Y and Z
 /// in that order, a scale; scaled first, then turned, then moved. A prop's own row of
-/// `grips.toml` brings its file into the props' convention with one; a template's
-/// `fit_view` places the built prop in the first-person view.
+/// `grips.toml` brings its file into the props' convention with one.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Fit {

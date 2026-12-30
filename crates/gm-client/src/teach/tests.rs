@@ -962,15 +962,23 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
         let def = pack.abilities.iter().find(|d| d.key == key);
         How::of(&def.expect("an ability").ability)
     };
-    let table: [(How, &[&str]); 8] = [
+    let table: [(How, &[&str]); 10] = [
         (How::Friend, &["mend"]),
         (How::Side, &["sanctuary"]),
         (How::Aimed, &["firebolt", "dispel", "charge"]),
-        (How::Place, &["arrow_rain", "briar", "seal_of_silence"]),
+        (
+            How::Place,
+            &["arrow_rain", "briar", "entangle", "seal_of_silence"],
+        ),
         (
             How::Close,
             &["overhead", "kick", "break_armor", "poison_cloud"],
         ),
+        (
+            How::Before,
+            &["chill_wave", "flame_burst", "static", "gust"],
+        ),
+        (How::Down, &["slam", "earthshaker"]),
         (How::Round, &["purify", "frost_nova", "bellow", "whirlwind"]),
         (How::Own, &["haste", "slip", "will_of_steel"]),
         (How::Alone, &["dash", "leap", "blink"]),
@@ -980,14 +988,71 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
             assert_eq!(how(key), is, "{key}");
         }
     }
+    let goes = |key: &str| {
+        let def = pack.abilities.iter().find(|d| d.key == key);
+        w(How::goes(&def.expect("an ability").ability))
+    };
+    let six: [(&str, &[&str]); 7] = [
+        ("At a target", &["firebolt", "charge", "kick", "dispel"]),
+        (
+            "In front of you",
+            &[
+                "chill_wave",
+                "flame_burst",
+                "gust",
+                "static",
+                "sword_3",
+                "slam",
+                "earthshaker",
+            ],
+        ),
+        (
+            "Around you",
+            &["briar_burst", "stomp", "whirlwind", "bellow"],
+        ),
+        (
+            "At a place on the ground",
+            &["arrow_rain", "entangle", "sanctuary"],
+        ),
+        ("On yourself", &["haste", "will_of_steel", "fortify"]),
+        ("On your allies", &["mend"]),
+        ("Movement", &["dash", "leap", "blink"]),
+    ];
+    for (says, keys) in six {
+        for key in keys {
+            assert_eq!(goes(key), says, "{key}");
+        }
+    }
     let mut f = quiet();
     let says = |f: &Facts, how| w(reach(f, how)).to_string();
     assert_eq!(says(&f, How::Side), "Aim it at your side.");
     f.style = Style::Rpg;
     assert_eq!(says(&f, How::Side), "Then click where your side stands.");
     assert_eq!(says(&f, How::Aimed), "Then click an enemy.");
+    // (What goes off all round him waits for no click, whoever is picked.)
+    assert_eq!(says(&f, How::Round), "It works all round you.");
+    assert_eq!(says(&f, How::Own), "It works on you alone.");
     f.platform = Platform::Touch;
     assert_eq!(says(&f, How::Side), "Then tap where your side stands.");
+}
+
+/// MODES.md 5.3: a cone goes out before the body, at whom one picked in the Classic style.
+/// Its lesson said "It works all round you."
+#[test]
+fn a_cone_s_lesson_says_that_it_goes_out_before_him() {
+    let mut f = quiet();
+    let says = |f: &Facts| w(reach(f, How::Before)).to_string();
+    f.target = None;
+    for style in [Style::Action, Style::Fps] {
+        f.style = style;
+        assert_eq!(says(&f), "It goes out in front of you.");
+    }
+    f.style = Style::Rpg;
+    assert_eq!(says(&f), "Then click an enemy.");
+    f.platform = Platform::Touch;
+    assert_eq!(says(&f), "Then tap an enemy.");
+    f.target = Some(1);
+    assert_eq!(says(&f), "It goes to the one you picked.");
 }
 
 /// A-11: the key that dodges is not said to jump.

@@ -15,7 +15,6 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::Status;
 use gm_ingest::source::Fit;
 use gm_model::atlas::{self, Atlas, Cell, Face, Glyph, Piece};
-use gm_model::hand::Hands;
 use gm_model::manifest::{
     AbilityEntry, AvatarEntry, BuildEntry, CreatureEntry, HELD_BACK, HELD_EITHER, HELD_LEFT,
     HELD_RIGHT, HELD_TWO, IconEntry, MANIFEST_VERSION, Manifest, MaterialEntry, OverlayEntry,
@@ -62,8 +61,9 @@ pub enum ContentCmd {
         #[arg(long)]
         out: PathBuf,
     },
-    /// The fitting room (CONTENT.md 9): the mannequin holding a prop in every stance of
-    /// the shared animation set, from the front and from its right, as one PNG.
+    /// The fitting room (CONTENT.md 9): a body holding a prop as the game has it held, in
+    /// every stance through the client's own player, from the front and from its right, as
+    /// one PNG.
     Look {
         /// The prop's key (`sword`, `staff`, ...).
         key: String,
@@ -71,10 +71,14 @@ pub enum ContentCmd {
         dir: PathBuf,
         #[arg(long)]
         out: PathBuf,
-        /// In the left hand (LOOK.md 6.5: a shield), with the right one empty.
+        /// Whose hands: a body of bodies.toml, or a look of the bundle.
+        #[arg(long, default_value = "soldier")]
+        body: String,
+        /// In the left hand (LOOK.md 6.5), and one in the right. (What its template puts in
+        /// the left hand, a shield, is there without, beside its bearer's weapon.)
         #[arg(long)]
         left: bool,
-        /// On the back (LOOK.md 6.7: the sheathed weapon), with both hands empty.
+        /// On the back (LOOK.md 6.7: the sheathed weapon), standing and running.
         #[arg(long)]
         back: bool,
         /// A clip of the shared animation set (MODELS.md 9.1) in twelve moments from its
@@ -186,6 +190,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             // palettes beside the content.
             check_wear(&dir)?;
             check_cover(&dir)?;
+            crate::grips::check(&dir, &bundle.files)?;
             if let Some(committed) = built {
                 compare(&bundle, &committed)?;
                 println!(
@@ -200,7 +205,8 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             write(&bundle, &out)?;
             print_summary(&bundle);
             println!("content: bundle written to {}", out.display());
-            Ok(())
+            // (After the writing: what is refused is there to be looked at, `content grips`.)
+            crate::grips::check(&dir, &bundle.files)
         }
         ContentCmd::Report { dir, atlas } => {
             ATLAS_COSTS.store(atlas, std::sync::atomic::Ordering::Relaxed);
@@ -234,27 +240,27 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             key,
             dir,
             out,
+            body,
             left,
             back,
             clip,
         } => {
             let bundle = build(&dir)?;
-            let Some(model) = bundle.props.get(&key) else {
+            if !bundle.props.contains_key(&key) {
                 bail!(
                     "no prop `{key}`: {}",
                     bundle.props.keys().cloned().collect::<Vec<_>>().join(", ")
                 );
+            }
+            let asked = crate::grips::Look {
+                content: &dir,
+                key: &key,
+                body: &body,
+                left,
+                back,
+                clip: clip.as_deref(),
             };
-            let poses = match &clip {
-                Some(name) => clip_moments(&bundle, name)?,
-                None => stances(),
-            };
-            // (Held as its row of grips.toml says, LOOK.md 6.3, seated on the palm; its
-            // hold's stance is the player's to lay, so here the arms are the stance's or
-            // the clip's own.)
-            let grips = bundle.clips.as_ref().map(|c| &c.set);
-            let grip = grips.and_then(|set| set.grip_of(&key)).copied();
-            let (w, h, rgba) = fitting_room(model, grip, (left, back), &poses);
+            let (w, h, rgba) = crate::grips::look(&bundle.files, &asked)?;
             std::fs::write(&out, gm_ingest::write::png(w, h, &rgba))
                 .with_context(|| format!("writing {}", out.display()))?;
             let place = if back { "on the back" } else { "in the hand" };
@@ -1459,11 +1465,6 @@ pub fn build(dir: &Path) -> Result<Bundle> {
                 "two" => HELD_TWO,
                 _ => HELD_RIGHT,
             },
-            fit_view: t.fit_view.map(|f| {
-                [
-                    f.mov[0], f.mov[1], f.mov[2], f.turn[0], f.turn[1], f.turn[2], f.scale,
-                ]
-            }),
             covers: t.covers,
             patch: t.patch,
             retired: t.retired,
@@ -1913,222 +1914,6 @@ fn atlas_costs(b: &Bundle) {
             .collect();
         println!("{name:<14} {}", row.join(" "));
     }
-}
-
-/// The stances of the fitting room: the snapshot's state, the moment it is drawn at, and
-/// whether the body crouches (MODES.md 3.5: still and creeping); last, seated (SKILLS.md 2).
-const STANCES: [(u8, f32, f32, bool); 12] = [
-    (gm_core::sim::anim::IDLE, 0.0, 0.0, false),
-    (gm_core::sim::anim::RUN, 1.0, 1.2, false),
-    (gm_core::sim::anim::WINDUP, 0.3, 0.0, false),
-    (gm_core::sim::anim::SWING, 0.3, 0.0, false),
-    (gm_core::sim::anim::RECOVER, 0.3, 0.0, false),
-    (gm_core::sim::anim::GUARD, 0.3, 0.0, false),
-    (gm_core::sim::anim::PARRY, 0.3, 0.0, false),
-    (gm_core::sim::anim::CAST, 0.3, 0.0, false),
-    (gm_core::sim::anim::DASH, 0.3, 0.0, false),
-    (gm_core::sim::anim::IDLE, 0.0, 0.0, true),
-    (gm_core::sim::anim::RUN, 1.0, 1.2, true),
-    (gm_core::sim::anim::SIT, 1.0, 0.0, false),
-];
-
-/// The height of the fitting room's mannequin's hips: what a clip's offsets are scaled by.
-fn fitting_hips() -> f32 {
-    let frame = gm_core::vocab::ArchetypeFrame::Striker;
-    mannequin::build(frame, &mannequin::Shape::MANNEQUIN).pivots[rig::bone::HIPS].z
-}
-
-/// The fitting room's poses: every stance of `STANCES`, procedural.
-fn stances() -> Vec<gm_model::Pose> {
-    let hips_z = fitting_hips();
-    STANCES
-        .iter()
-        .map(|(state, t, cycle, crouched)| {
-            gm_model::anim::pose(&gm_model::anim::AnimInput {
-                state: *state,
-                t: *t,
-                cycle: *cycle,
-                speed: gm_model::anim::FULL_SPEED,
-                pitch: 0.0,
-                hips_z,
-                weight: 0.0,
-                crouched: *crouched,
-            })
-        })
-        .collect()
-}
-
-/// Twelve moments of a clip of the bundle's set (MODELS.md 9.1), first frame to last.
-fn clip_moments(bundle: &Bundle, name: &str) -> Result<Vec<gm_model::Pose>> {
-    const MOMENTS: usize = 12;
-    let set = &bundle
-        .clips
-        .as_ref()
-        .context("this content has no anims.toml")?
-        .set;
-    let Some(clip) = set.clip(name) else {
-        bail!(
-            "no clip `{name}`: {}",
-            set.clips
-                .iter()
-                .map(|c| c.key.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-        );
-    };
-    let hips_z = fitting_hips();
-    // A loop's last frame is its first: twelve moments of one turn, not eleven and a repeat.
-    let span = if clip.looped { MOMENTS } else { MOMENTS - 1 };
-    Ok((0..MOMENTS)
-        .map(|i| clip.sample(clip.seconds() * i as f32 / span as f32, hips_z))
-        .collect())
-}
-
-/// The striker's mannequin holding `prop` in every pose given, seen from the front (top
-/// row) and from its right (bottom row): RGBA, its width and height. `left`: in the left
-/// hand; `back`: sheathed on the back (LOOK.md 6.7). Held by its `grip`'s row, the plain grip
-/// without one.
-fn fitting_room(
-    prop: &Model,
-    grip: Option<gm_model::grip::Grip>,
-    (left, back): (bool, bool),
-    poses: &[gm_model::Pose],
-) -> (u32, u32, Vec<u8>) {
-    use gm_ingest::raster::{self, Dir, ModelSoup, Soup, Window};
-    let frame = gm_core::vocab::ArchetypeFrame::Striker;
-    let mesh = mannequin::build(frame, &mannequin::Shape::MANNEQUIN);
-    let held = ModelSoup::new(prop);
-    // (As the game has it in the hand: LOOK.md 6.3.)
-    let hands = Hands::of_mesh(&mesh.pivots, mesh.bone_mask, || mesh.weighed());
-    let rig = gm_model::grip::Rig {
-        pivots: &mesh.pivots,
-        mask: mesh.bone_mask,
-        hull: Default::default(),
-        hands: Some(hands),
-    };
-    // (And on the back: 6.7.)
-    use gm_model::stow;
-    let spine = stow::Back::of_generated(&mesh);
-    let outline = stow::Outline::of_model(prop);
-    let (cw, ch) = (220usize, 275usize);
-    let window = Window {
-        x0: -44.0,
-        x1: 44.0,
-        z0: -6.0,
-        z1: 104.0,
-        width: cw,
-        height: ch,
-    };
-    let (w, h) = (cw * poses.len(), ch * 2);
-    let mut out = vec![0u8; w * h * 4];
-    for px in out.chunks_exact_mut(4) {
-        px.copy_from_slice(&[58, 62, 70, 255]);
-    }
-    let cut = prop.cutout();
-    for (col, pose) in poses.iter().enumerate() {
-        let skin = gm_model::skin_matrices(&mesh.pivots, mesh.bone_mask, pose);
-        let body: Vec<glam::Vec3> = (0..mesh.positions.len())
-            .map(|i| {
-                let mut p = glam::Vec3::ZERO;
-                for k in 0..4 {
-                    p += skin[mesh.joints[i][k] as usize].transform_point3(mesh.positions[i])
-                        * mesh.weights[i][k];
-                }
-                p
-            })
-            .collect();
-        let body_normals: Vec<glam::Vec3> = (0..mesh.normals.len())
-            .map(|i| skin[mesh.joints[i][0] as usize].transform_vector3(mesh.normals[i]))
-            .collect();
-        let attach = if back {
-            let on = stow::Bearer {
-                pivots: &mesh.pivots,
-                skin: &skin,
-                backs: &[&spine],
-                ground: &gm_model::rest::Ground::LEVEL,
-                down: 0.0,
-            };
-            let thing = stow::Thing {
-                lay: grip.unwrap_or_default().back,
-                outline: &outline,
-                left,
-            };
-            stow::stations(&on, [Some(thing), None])[0]
-        } else {
-            let grip = grip.unwrap_or_default();
-            grip.attach(grip.hand(left), &rig, &skin)
-        };
-        let prop_at: Vec<glam::Vec3> = held
-            .positions
-            .iter()
-            .map(|p| attach.transform_point3(*p))
-            .collect();
-        let prop_normals: Vec<glam::Vec3> = held
-            .normals
-            .iter()
-            .map(|n| attach.transform_vector3(*n))
-            .collect();
-        for (row, dir) in [Dir::Front, Dir::Right].into_iter().enumerate() {
-            // Lit from the camera's side and above, so neither view is in its own shade.
-            let (right, toward) = match dir {
-                Dir::Front => (glam::Vec3::Y, glam::Vec3::X),
-                _ => (glam::Vec3::X, glam::Vec3::NEG_Y),
-            };
-            let light = (toward * 0.6 + glam::Vec3::Z * 0.7 - right * 0.3).normalize();
-            let a = raster::draw_axes(
-                &Soup {
-                    positions: &body,
-                    normals: &body_normals,
-                    uvs: &mesh.uvs,
-                    indices: &mesh.indices,
-                    two_sided: false,
-                },
-                right,
-                glam::Vec3::Z,
-                toward,
-                light,
-                window,
-                &|_, _| true,
-            );
-            let b = raster::draw_axes(
-                &Soup {
-                    positions: &prop_at,
-                    normals: &prop_normals,
-                    uvs: &held.uvs,
-                    indices: &held.indices,
-                    two_sided: true,
-                },
-                right,
-                glam::Vec3::Z,
-                toward,
-                light,
-                window,
-                &|u, v| !cut || raster::sample(prop, u, v)[3] >= 128,
-            );
-            for y in 0..ch {
-                for x in 0..cw {
-                    let at = y * cw + x;
-                    let o = ((row * ch + y) * w + col * cw + x) * 4;
-                    let px = if b.depth[at] > f32::MIN && b.depth[at] >= a.depth[at] {
-                        let [u, v, shade] = b.frag[at];
-                        let c = raster::sample(prop, u, v);
-                        [0, 1, 2].map(|k| (c[k] as f32 * shade) as u8)
-                    } else if a.depth[at] > f32::MIN {
-                        let shade = a.frag[at][2];
-                        [150.0, 152.0, 160.0].map(|c: f32| (c * shade) as u8)
-                    } else if (window.z1 - (y as f32 + 0.5) * (window.z1 - window.z0) / ch as f32)
-                        < 0.0
-                    {
-                        [44, 46, 52]
-                    } else {
-                        continue;
-                    };
-                    out[o..o + 3].copy_from_slice(&px);
-                }
-            }
-        }
-    }
-    (w as u32, h as u32, out)
 }
 
 /// The mannequin of a frame, tinted, as a model the rasteriser draws (for its portrait).
@@ -3257,8 +3042,9 @@ mod tests {
 
     /// CONTENT.md 3 and 5.2, LOOK.md 13.14: the effect recipes and their inks are in the
     /// manifest as the table has them, a recipe for every verb, every layer one the
-    /// client's reader reads; the rows name none of them yet (each is drawn by its verbs'
-    /// recipes: today's look, as data).
+    /// client's reader reads; one row names a recipe of its own, Frost Breath (2026-12-27:
+    /// fifteen layers of particles and glints and the ink `water`), every other is drawn
+    /// by its verbs' recipes (the look of before the table, as data).
     #[test]
     fn the_effect_recipes_are_in_the_manifest() {
         use gm_model::fx::{Beat, Layer};
@@ -3298,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (7, 23, 14));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (23, 173, 30));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3312,7 +3098,45 @@ mod tests {
             (hit.beat.as_str(), hit.lasts.as_deref()),
             ("hit", Some("0.22"))
         );
-        assert!(m.abilities.iter().all(|a| a.fx.is_none()));
+        let own: Vec<(&str, &str)> = m
+            .abilities
+            .iter()
+            .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
+            .collect();
+        let finished = [
+            "stomp",
+            "slam",
+            "entangle",
+            "flame_burst",
+            "briar_burst",
+            "gust",
+            "chill_wave",
+            "static",
+            "tiger_roar",
+            "whirlwind",
+            "primal_rage",
+            "will_of_steel",
+            "earthshaker",
+            "arrow_rain",
+        ];
+        assert_eq!(own, finished.map(|key| (key, key)));
+        for key in finished {
+            let recipe = m.recipe(key).expect(key);
+            let beats: Vec<&str> = recipe.beats.iter().map(|b| b.beat.as_str()).collect();
+            // (What a body puts on itself is let go at once and strikes nobody.)
+            let has: &[&str] = match key {
+                "will_of_steel" => &["release"],
+                "primal_rage" => &["cast", "release"],
+                // (Whom it struck is told by the status it left.)
+                "tiger_roar" => &["release", "caught"],
+                // (A blow's own beat; and what is struck or shot shows no gathering.)
+                "whirlwind" => &["strike", "hit"],
+                "slam" | "arrow_rain" => &["release", "hit"],
+                // (The vines on whom Entangle roots are `status/root`'s.)
+                _ => &["cast", "release", "hit"],
+            };
+            assert_eq!(beats, has, "{key}");
+        }
         let file = Manifest::decode(&bundle.files["manifest.gmc"]).expect("it decodes");
         assert_eq!((&file.fx, &file.inks), (&m.fx, &m.inks));
     }
