@@ -133,9 +133,10 @@ impl Online {
         let said = self
             .hud
             .said
+            .as_ref()
             .filter(|s| s.2.elapsed().as_secs_f32() < READ_SECS);
         let (by, words) = match (said, self.hud.taught) {
-            (Some((by, line, _)), _) => (by, line.to_string()),
+            (Some((by, line, _)), _) => (*by, line.clone()),
             (None, Some(taught)) => {
                 let round = self.hud.part.as_ref().and_then(|p| p.round);
                 let stands = asked(taught.said).is_some_and(|a| round.is_some_and(|r| r.asks == a));
