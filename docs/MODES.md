@@ -746,10 +746,10 @@ Built as section 3 says, with these readings:
     2026-12-30 (TB-220, START.md 5, "Toma's questions"): `ZoneEvent::Hit` also carries
     `ability`, the `AbilityId` of the swing, bolt or area that landed it, fixed when that was
     made (0 for a status's pulse, a riposte, and anything no ability names), and
-    `ZoneEvent::Done { actor, ability }` tells that a body's script ran to its natural end
-    (not cut by a stagger, a letting go or a cancel in recovery). The zone reads both to
-    judge a cell's own use; nothing a body does, takes or is sent changed, and neither is on
-    the wire.
+    `ZoneEvent::Carried { actor, ability }` tells that a body's script was carried through,
+    its last step resolved (a recovery cut short afterwards takes nothing back; a script cut
+    before its last step is not told). The zone reads both to judge a cell's own use; nothing
+    a body does, takes or is sent changed, and neither is on the wire.
   - **The rounds**: the director: "no way to use rounds from inventory, they should be
     auto equipped or something". They are: a stack carried is the reserve, nothing is
     equipped; the hub's logs show his balls and carbine rounds bought at 14:39–14:43 and

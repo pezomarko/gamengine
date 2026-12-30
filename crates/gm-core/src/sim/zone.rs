@@ -663,9 +663,10 @@ pub enum ZoneEvent {
     Missed {
         attacker: EntityId,
     },
-    /// A body's script ran to its end (`Mover::done`): its last step done and its time out,
-    /// not cut short by a stagger, a letting go or a cancel. `ability`: its `AbilityId`.
-    Done {
+    /// A body's script was carried through (`Mover::carried`): its last step resolved. A
+    /// recovery cut short afterwards takes nothing back; a script cut before its last step (a
+    /// stagger, a blow that breaks a casting, let go) is not told. `ability`: its `AbilityId`.
+    Carried {
         actor: EntityId,
         ability: u16,
     },
@@ -1644,7 +1645,7 @@ impl Zone {
             let mut executed = 0;
             let mut actions: Vec<(u32, Tick, Action)> = Vec::new();
             let mut sink = Vec::new();
-            let mut ended: Vec<u8> = Vec::new();
+            let mut carried: Vec<u8> = Vec::new();
             if p.driver == Driver::Mind {
                 // A mind's body runs exactly one frame per tick, in its own frame clock, and
                 // its swings are not rewound: it has no latency to compensate.
@@ -1694,7 +1695,7 @@ impl Zone {
                         );
                         p.rest(t, now, dt, together);
                         actions.extend(sink.drain(..).map(|a| (t, now, a)));
-                        ended.extend(p.mover.done.take());
+                        carried.extend(p.mover.carried.take());
                     }
                 }
             }
@@ -1743,7 +1744,7 @@ impl Zone {
                     );
                     p.rest(t, now, dt, together);
                     actions.extend(sink.drain(..).map(|a| (t, view, a)));
-                    ended.extend(p.mover.done.take());
+                    carried.extend(p.mover.carried.take());
                 } else {
                     p.mover.yaw = input.yaw;
                     p.mover.pitch = input.pitch;
@@ -1767,10 +1768,10 @@ impl Zone {
                     });
                 }
             }
-            // The scripts that ran to their end in the frames.
-            for i in ended {
+            // The scripts carried through in the frames.
+            for i in carried {
                 let ability = p.sheet.kit.abilities.get(i as usize).map_or(0, |a| a.id.0);
-                self.events.push(ZoneEvent::Done { actor: id, ability });
+                self.events.push(ZoneEvent::Carried { actor: id, ability });
             }
             // An item's use that ended in the frames (MODES.md 11.3): what its stack does,
             // a heal for now, and the word to the server (which tells the hub).

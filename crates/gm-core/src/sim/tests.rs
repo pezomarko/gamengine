@@ -6965,44 +6965,55 @@ fn a_blow_names_the_ability_that_landed_it() {
     );
 }
 
-/// What `by`'s scripts were told done with.
-fn done_with(zone: &Zone, by: EntityId) -> Vec<u16> {
+/// What `by`'s scripts were told carried through with.
+fn carried_with(zone: &Zone, by: EntityId) -> Vec<u16> {
     zone.events
         .iter()
         .filter_map(|e| match e {
-            ZoneEvent::Done { actor, ability } if *actor == by => Some(*ability),
+            ZoneEvent::Carried { actor, ability } if *actor == by => Some(*ability),
             _ => None,
         })
         .collect()
 }
 
-/// A script that runs to its end is told so once (`ZoneEvent::Done`, from `Mover::done`), with
-/// its ability; one that a stagger, a letting go or a cancel in its recovery cuts short is
-/// not (START.md 5, "Toma's questions": an ability that harms nobody answers at its end).
+/// A script is told carried through once (`ZoneEvent::Carried`, from `Mover::carried`), with its
+/// ability, when its last step has resolved: a recovery cut short afterwards (by a dash) takes
+/// nothing back. One cut before its last step is not told: by a stagger, by a blow that breaks
+/// a casting, by letting go (START.md 5, "Toma's questions": an ability that deals no damage of
+/// its own answers when it has been carried through).
 #[test]
-fn a_script_is_told_done_only_when_it_runs_to_its_end() {
+fn a_script_is_told_carried_through_when_its_last_step_resolves() {
     use crate::vocab::{ApplyStatus, StackRule, StatusTarget};
     let pack = test_content::pack(RATE);
     let (sword, dash) = (ability_id(&pack, "sword"), ability_id(&pack, "dash"));
+    let firebolt = ability_id(&pack, "firebolt");
     let still = input(0.0, 0.0, 0);
     let swing = input(0.0, 0.0, buttons::PRIMARY);
-    // The sword swung at the air runs to its end: one word, the sword's.
-    let (world, mut zone, ids) = arena(&[(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
-    let a = ids[0];
-    tick(&mut zone, &world, &[(a, swing)], 0);
-    run(&mut zone, &world, &[(a, still)], 60);
-    assert_eq!(done_with(&zone, a), [sword]);
-    // A stagger in its windup cuts it short: nothing is told.
-    let (world, mut zone, ids) = arena(&[
-        (Vec3::new(0.0, 0.0, REST_Z), 0.0),
-        (Vec3::new(300.0, 0.0, REST_Z), 180.0),
-    ]);
+    // The firebolt cast to its end: its one step (at 200 ms) resolved, it is told once. (A
+    // sword's one step is at its press, its windup the swing's own: it is told at once.)
+    let casting = || {
+        arena_with(vec![
+            (
+                bolt_build(&pack, "firebolt"),
+                Vec3::new(0.0, 0.0, REST_Z),
+                0.0,
+            ),
+            (phase2_build(&pack), Vec3::new(600.0, 600.0, REST_Z), 180.0),
+        ])
+    };
+    let (world, mut zone, ids) = casting();
+    let (a, b) = (ids[0], ids[1]);
+    tick(&mut zone, &world, &[(a, swing), (b, still)], 0);
+    run(&mut zone, &world, &[(a, still), (b, still)], 60);
+    assert_eq!(carried_with(&zone, a), [firebolt]);
+    // A stagger in its cast cuts it before its step: nothing is told.
+    let (world, mut zone, ids) = casting();
     let (a, b) = (ids[0], ids[1]);
     tick(&mut zone, &world, &[(a, swing), (b, still)], 0);
     run(&mut zone, &world, &[(a, still), (b, still)], 2);
     assert!(
         zone.player(a).unwrap().mover.script.is_some(),
-        "in its windup"
+        "in its cast"
     );
     let stagger = ApplyStatus {
         status: Status::Stagger,
@@ -7016,29 +7027,65 @@ fn a_script_is_told_done_only_when_it_runs_to_its_end() {
     zone.apply_status(a, b, &stagger);
     assert!(zone.player(a).unwrap().mover.statuses.staggered());
     run(&mut zone, &world, &[(a, still), (b, still)], 60);
-    assert_eq!(done_with(&zone, a), []);
-    // Let go of (a scene's hold, a death): nothing is told.
-    let (world, mut zone, ids) = arena(&[(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
-    let a = ids[0];
-    tick(&mut zone, &world, &[(a, swing)], 0);
-    run(&mut zone, &world, &[(a, still)], 2);
+    assert_eq!(carried_with(&zone, a), []);
+    // A blow that breaks a casting: the firebolt (a blow breaks it) loses its cast to a sword
+    // that lands first; the sword is told, the firebolt is not.
+    let (world, mut zone, ids) = arena_with(vec![
+        (
+            bolt_build(&pack, "firebolt"),
+            Vec3::new(0.0, 0.0, REST_Z),
+            0.0,
+        ),
+        (phase2_build(&pack), Vec3::new(48.0, 0.0, REST_Z), 180.0),
+    ]);
+    let (caster, swordsman) = (ids[0], ids[1]);
+    tick(
+        &mut zone,
+        &world,
+        &[
+            (caster, still),
+            (swordsman, input(180.0, 0.0, buttons::PRIMARY)),
+        ],
+        0,
+    );
+    tick(
+        &mut zone,
+        &world,
+        &[(caster, swing), (swordsman, input(180.0, 0.0, 0))],
+        0,
+    );
+    run(
+        &mut zone,
+        &world,
+        &[(caster, still), (swordsman, input(180.0, 0.0, 0))],
+        60,
+    );
+    assert!(
+        zone.events
+            .iter()
+            .any(|e| matches!(e, ZoneEvent::Hit { target, .. } if *target == caster)),
+        "the sword landed on the caster"
+    );
+    assert_eq!(carried_with(&zone, swordsman), [sword]);
+    assert_eq!(carried_with(&zone, caster), []);
+    // Let go of in its cast (a scene's hold, a death): nothing is told.
+    let (world, mut zone, ids) = casting();
+    let (a, b) = (ids[0], ids[1]);
+    tick(&mut zone, &world, &[(a, swing), (b, still)], 0);
+    run(&mut zone, &world, &[(a, still), (b, still)], 2);
     zone.player_mut(a).unwrap().mover.let_go();
-    run(&mut zone, &world, &[(a, still)], 60);
-    assert_eq!(done_with(&zone, a), []);
-    // A dash cuts the swing's recovery: the dash is told, the swing is not.
+    run(&mut zone, &world, &[(a, still), (b, still)], 60);
+    assert_eq!(carried_with(&zone, a), []);
+    // A dash cuts the swing's recovery: the swing's blow had resolved, so both are told.
     let (world, mut zone, ids) = arena(&[(Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
     let a = ids[0];
     tick(&mut zone, &world, &[(a, swing)], 0);
     let mut cut = false;
     for _ in 0..40 {
-        let s = zone.player(a).unwrap().mover.script;
-        let ab = s.map(|s| &zone.player(a).unwrap().sheet.kit.abilities[s.ability as usize]);
-        let in_recovery = s.zip(ab).is_some_and(|(s, ab)| {
-            let elapsed = zone
-                .player(a)
-                .unwrap()
-                .last_input_tick
-                .wrapping_sub(s.started);
+        let p = zone.player(a).unwrap();
+        let in_recovery = p.mover.script.is_some_and(|s| {
+            let ab = &p.sheet.kit.abilities[s.ability as usize];
+            let elapsed = p.last_input_tick.wrapping_sub(s.started);
             ab.id.0 == sword && elapsed > crate::build::script_commit(ab)
         });
         if in_recovery && !cut {
@@ -7050,5 +7097,5 @@ fn a_script_is_told_done_only_when_it_runs_to_its_end() {
     }
     run(&mut zone, &world, &[(a, still)], 30);
     assert!(cut, "the swing came to its recovery");
-    assert_eq!(done_with(&zone, a), [dash]);
+    assert_eq!(carried_with(&zone, a), [sword, dash]);
 }
