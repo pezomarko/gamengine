@@ -388,7 +388,7 @@ impl<'a> Tied<'a> {
         // (On the side of the other hand that it belongs to, and beside it.)
         let was = self.places.grip(self.own).palm;
         let side = if at.x < was { -1.0 } else { 1.0 };
-        let apart = self.apart().min((at.x - was).abs());
+        let apart = HANDS.min((at.x - was).abs());
         Some(lead + side * ((x - lead) * side).max(apart))
     }
 
@@ -1157,7 +1157,8 @@ impl<'a> Tied<'a> {
             }
         };
         let (from, end) = on(x).left_span(was)?;
-        let (x, there) = (x.clamp(from, end), self.grip.palm);
+        // (What the arm reaches of that line may lie beyond the weapon's end: there is nothing to hold.)
+        let (x, there) = (x.clamp(from, end).clamp(lo, hi), self.grip.palm);
         let own = self.held_at(Places::default()).along_it(true);
         if (x - there).abs() >= self.apart_at(true, x) {
             return Some(x);

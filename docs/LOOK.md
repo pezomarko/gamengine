@@ -1634,7 +1634,7 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   - *They pass each other.* A hand slid onto the other one, by its green point, its number or a step of
     it, lands past it, 5.6 cm from it. It stops only where
     the weapon ends or its arm does, and says which. *Hands change places* gives each the other's.
-    *Left hand on it* lays the hand on where its palm is nearest to the weapon; *As the weapon's: N cm*
+    *Left hand on it* lays the hand on where its palm is nearest to the weapon, and never beyond its end; *As the weapon's: N cm*
     is the way back.
   - *Which way a hand lies on it*: a switch a hand, *Left thumb*, *To its head* or *To its foot*, and in words
     on which side the palm is at the cursor. A hand has two ways: the other two would have the wrist

@@ -7,28 +7,22 @@ made_on = "sorceress"
 
 [hold]
 both = true
-left = 14.1   # units along the weapon
-right = -0.95   # units along the weapon
+left = 12.5   # units along the weapon
+right = 2.25   # units along the weapon
 
 [[key]]
-move = [-0.0019, -0.005, -0.0084]   # beside the clip's, hips' heights
+move = [0.01, 0.0, -0.02]   # beside the clip's, hips' heights
 
 [key.turn]   # away from the clip's: a turn vector, degrees
-hips = [0.0, 1.47, 0.0]
-chest = [0.0, 1.19, 0.0]
-neck = [0.96, -30.85, -0.41]
-head = [3.94, 20.34, 0.05]
-clavicle_l = [-2.19, -1.29, 0.0]
-upper_arm_l = [19.9, 12.1, -91.31]
-forearm_l = [-9.08, -62.01, -46.36]
-hand_l = [11.93, -8.47, 62.48]
-clavicle_r = [2.1, -1.23, 0.0]
-upper_arm_r = [-21.28, 12.54, 41.13]
-forearm_r = [-17.48, -1.75, 28.11]
-hand_r = [-17.1, -2.41, -13.48]
-thigh_l = [1.06, -4.18, 0.33]
-shin_l = [0.08, 5.22, -0.23]
-foot_l = [-0.13, -2.34, -0.25]
-thigh_r = [-2.55, -4.43, -0.79]
-shin_r = [-0.14, 8.17, 0.55]
-foot_r = [-1.01, -3.98, 0.95]
+hips = [0.0, 3.0, 0.0]
+chest = [0.0, 4.5, 6.0]
+head = [0.0, -5.0, -4.0]
+upper_arm_l = [12.0, 20.0, -70.0]
+forearm_l = [-5.0, -50.0, -40.0]
+hand_l = [8.0, -6.0, 50.0]
+upper_arm_r = [-15.0, 18.0, 50.0]
+forearm_r = [-10.0, -8.0, 35.0]
+hand_r = [-12.0, -4.0, -20.0]
+thigh_l = [0.0, -6.0, 0.0]
+shin_l = [0.0, 9.0, 0.0]
+foot_l = [0.0, -3.0, 0.0]

@@ -720,7 +720,11 @@ impl Panel {
             return;
         }
         let wide = r.w - field_w - 2.0 * side - 3.0 * gap;
-        let mut moved = value;
+        // (A number can stand beyond its slider's end: a weapon rolled twice round. The knob is at the
+        // end then, and that alone is no hand's change of it.)
+        let (lo, hi) = desk.whole(param);
+        let at_rest = value.clamp(lo, hi);
+        let mut moved = at_rest;
         let said = match param {
             Param::When => format!("{value:.2}"),
             _ if param.is_seconds() => format!("{value:.2} s"),
@@ -730,14 +734,7 @@ impl Panel {
         };
         let slider = Rect::new(r.x, r.y, wide, r.h);
         let id = Id::of("pose.slider", shown.key);
-        if ui.slider(
-            id,
-            slider,
-            shown.words,
-            &mut moved,
-            desk.whole(param),
-            &said,
-        ) {
+        if ui.slider(id, slider, shown.words, &mut moved, (lo, hi), &said) && moved != at_rest {
             desk.set(param, (moved / shown.step).round() * shown.step);
         }
         let mut x = r.x + wide + gap;

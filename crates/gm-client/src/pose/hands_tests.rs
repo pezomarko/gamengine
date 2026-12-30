@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use glam::{Quat, Vec2, Vec3};
 use gm_model::grip::Grip;
-use gm_model::reach::{PULLS, brought_to};
+use gm_model::reach::{PULLS, Places, brought_to};
 use gm_model::rig::bone;
 use gm_model::skin_matrices;
 
@@ -13,9 +13,9 @@ use super::bodies::CM;
 use super::desk::{Desk, Param, What};
 use super::joints::{Joint, left_at};
 use super::plays::{Kind, Player, Who};
-use super::posed::{Base, Posed, STEP};
+use super::posed::{Base, Posed, STEP, Stop};
 use super::posing::Cure;
-use super::tests::{copy, desk_on};
+use super::tests::{Hands, copy, desk_on};
 use super::view::{Camera, View};
 use crate::ui::Rect;
 
@@ -31,15 +31,15 @@ fn place(name: &str) -> PathBuf {
     copy(&format!("hands-{name}"))
 }
 
-/// His row of the Staff's own strike: the sweep on its path, with both hands on it.
-const HIS: &str = "[[play]]\nstate = \"blow\"\nability = \"staff\"\nclip = \"slash\"\nlegs = \"walk\"\npath = \
+/// A row of the Staff's own strike: the sweep on its path, with both hands on it.
+const STRIKE: &str = "[[play]]\nstate = \"blow\"\nability = \"staff\"\nclip = \"slash\"\nlegs = \"walk\"\npath = \
                    \"sweep\"\n\n[holds]\n";
 
 /// The bench with a weapon in the hands.
 fn with(path: &Path, weapon: &str) -> Desk {
     let anims = path.with_file_name("anims.toml");
     let text = std::fs::read_to_string(&anims).expect("anims.toml");
-    std::fs::write(&anims, text.replacen("[holds]\n", HIS, 1)).expect("anims.toml");
+    std::fs::write(&anims, text.replacen("[holds]\n", STRIKE, 1)).expect("anims.toml");
     let mut desk = desk_on(path);
     take(&mut desk, weapon);
     desk
@@ -496,18 +496,111 @@ fn a_gun_s_fore_end_takes_the_hand_round() {
     assert!(after.0[0].distance(now.0[0]) * CM < 0.2);
 }
 
-/// His own guard as he saved it on 30 December: read, written again to the byte, and drawn on every
+/// The window drawn until all it counts is counted, as a picture of it waits for that: the row that
+/// is on it is changed by nobody meanwhile.
+fn settles(hands: &mut Hands, what: &str) {
+    let row = hands.desk.posed().cloned();
+    for i in 0..400 {
+        hands.frame();
+        hands.desk.tick(1.0 / 60.0);
+        hands.desk.look(0.004);
+        hands.desk.look_for_leaps();
+        assert_eq!(
+            hands.desk.posed().cloned(),
+            row,
+            "{what}: frame {i} changed it"
+        );
+        if i > 2 && hands.desk.marks.settled() && hands.desk.every.settled() {
+            return;
+        }
+    }
+    panic!("{what}: it never settles");
+}
+
+/// A blow as it lies in a file once the left hand was let go in it, the right one slid and the weapon
+/// dragged away: both hands steadied, the bench's own keys over it. With the left hand put on at a key
+/// where its arm reaches the weapon's line beyond the foot alone it is laid on the weapon and not on the
+/// air before it, and the window comes to rest: nothing in it writes the row anew in every frame.
+#[test]
+fn a_saved_blow_comes_to_rest_with_the_hand_put_on() {
+    let path = place("rest");
+    let mut desk = with(&path, "staff");
+    blow(&mut desk);
+    desk.make_pose();
+    // (The weapon turned away and low in the wind-up, as a hand that drags its end leaves it.)
+    let key = desk.own_keys()[2].t;
+    desk.stand_at(key);
+    let (by, turn) = (Vec3::new(0.0, -10.0, -10.0), Vec3::new(2.0, 0.6, 0.6));
+    desk.hold_both(false);
+    desk.change_pose(Joint::Hand(false), |tied, was| {
+        tied.said(tied.shifted(was, by, turn).1, None)
+    });
+    let mut row = desk.posed().cloned().expect("a row");
+    row.places = Places {
+        right: Some(-2.4),
+        ..Places::default()
+    };
+    row.stays_on.clear();
+    row.steadied = [vec![(0.0, 0.5)], vec![(0.1, 0.4)]];
+    let end = row.keys.last().expect("keys").t;
+    let mut pushed = Stop {
+        t: end,
+        ..Stop::default()
+    };
+    pushed.turns.insert("upper_arm_r".into(), [-6.0, 1.0, 4.0]);
+    row.aside = vec![Stop::default(), pushed];
+    desk.put_posed(row.clone());
+    desk.save();
+    let file = super::posed::folder_of(&path).join("staff_staff.toml");
+    let text = std::fs::read_to_string(&file).expect("its file");
+    for word in ["both = false", "right = -2.4 ", "base = \"file:"] {
+        assert!(text.contains(word), "{word}: {text}");
+    }
+    assert!(text.contains("left_steadied = [[") && text.contains("right_steadied = [["));
+
+    let mut desk = desk_on(&path);
+    take(&mut desk, "staff");
+    blow(&mut desk);
+    assert_eq!(desk.posed(), Some(&row));
+    let mut hands = Hands::on(desk);
+    settles(&mut hands, "opened");
+    hands.desk.stand_at(key);
+    let at = seconds(&hands.desk);
+    let was = lies(&hands.desk, &at);
+    hands.desk.hold_both(true);
+    let (left, long) = (
+        cm(&hands.desk, Param::LeftAt),
+        hands.desk.whole(Param::LeftAt).1,
+    );
+    assert!((0.0..=long).contains(&left), "off the weapon: {left}");
+    settles(&mut hands, "left hand on it");
+    hands.desk.swap_hands();
+    settles(&mut hands, "changed");
+    hands.desk.turn_hand_over(true);
+    settles(&mut hands, "turned over");
+    assert!(far(&was, &lies(&hands.desk, &at)) < 0.15);
+    // Twice round is beyond the slider's end, and stays what it is.
+    for turns in [360.0, 720.0, -720.0] {
+        hands.desk.set(Param::Rolled, turns);
+        settles(&mut hands, "rolled");
+        assert_eq!(cm(&hands.desk, Param::Rolled), turns);
+    }
+    hands.desk.hold_both(false);
+    settles(&mut hands, "free");
+}
+
+/// A guard as the bench of 29 December wrote it: read, written again to the byte, and drawn on every
 /// body as it was drawn before a hand could be turned over and a weapon could stay.
 #[test]
 fn an_older_file_reads_and_draws_as_before() {
     let path = place("older");
     let file = super::posed::folder_of(&path).join("staff_guard.toml");
     std::fs::create_dir_all(file.parent().expect("a folder")).expect("a folder");
-    std::fs::write(&file, HIS_GUARD).expect("his guard");
+    std::fs::write(&file, OLDER).expect("the guard");
     let mut desk = with(&path, "staff");
     desk.set_what(What::Guard);
-    let posed = desk.posed().cloned().expect("his guard");
-    assert_eq!(posed.written(), HIS_GUARD);
+    let posed = desk.posed().cloned().expect("the guard");
+    assert_eq!(posed.written(), OLDER);
     let grip = desk.grip_in_hand();
     for body in &desk.bodies {
         for i in 0..20 {
@@ -530,18 +623,15 @@ fn an_older_file_reads_and_draws_as_before() {
         }
     }
     desk.save();
-    assert_eq!(
-        std::fs::read_to_string(&file).expect("his guard"),
-        HIS_GUARD
-    );
+    assert_eq!(std::fs::read_to_string(&file).expect("the guard"), OLDER);
     // With the hands changed the new words are in it, and it is read back.
     desk.swap_hands();
     desk.turn_hand_over(true);
-    let posed = desk.posed().cloned().expect("his guard");
+    let posed = desk.posed().cloned().expect("the guard");
     let text = posed.written();
     for word in [
         "\nstays = \"sorceress\"",
-        "\ntaken = -0.95",
+        "\ntaken = 2.25",
         "\nleft_over = ",
     ] {
         assert!(text.contains(word), "{word}: {text}");
@@ -550,4 +640,4 @@ fn an_older_file_reads_and_draws_as_before() {
     assert!(Posed::read(&text.replace("left_over = ", "left_over = 1")).is_err());
 }
 
-const HIS_GUARD: &str = include_str!("staff_guard.toml");
+const OLDER: &str = include_str!("staff_guard.toml");
