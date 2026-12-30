@@ -691,15 +691,22 @@ def valley_trees(model):
 # (`ao_distance`), not 6.
 GIANT_STORED = 1.0 / 6.0
 MARGIN = 0.004
+# The bole's bark in its one material (2026-12-30, TB-234): the kit's ridges half as many
+# (`uv_scale`), shaded in by the height its normal map gives (`relief`), a third lighter, the
+# islands packed for the bark half's shape (`aspect`) and the occlusion weaker (`ao`): the bole
+# from near black and smooth to a grey trunk with broad ridges. Not bark at arm's length: that
+# takes a second material (CONTENT.md 14.6j).
+GIANT_BARK = dict(relief=0.5, uv_scale=0.5, hsv=(0.5, 1.0, 1.45))
 
 
 def valley_giants(model):
     """The valley's two giant trees and their far crowns (CONTENT.md 14.6i)."""
     def giant(key, file, leaf_hsv, grow, cards, share, crown, bole, mirror=False):
         m = dict(scale=(-1.0, 1.0, 1.0)) if mirror else {}
-        model(key, [kit(file, keep=[TW[1]], grow=grow, **m), kit(file, keep=[TW[0]], hsv=leaf_hsv, grow=dict(grow, cards=cards), **m)],
+        model(key, [kit(file, keep=[TW[1]], grow=grow, **m, **GIANT_BARK), kit(file, keep=[TW[0]], hsv=leaf_hsv, grow=dict(grow, cards=cards), **m)],
               cutout=True, shared={TW[0]: LEAF_RECT}, rest=BARK_RECT, foot=(0.0, 0.0), fill='near', scale=GIANT_STORED,
-              weld=True, cards=share, triangles=3000, texture=512, hero=True, bole=bole, island_margin=MARGIN, ao_distance=0.5)
+              weld=True, cards=share, triangles=3000, texture=512, hero=True, bole=bole, island_margin=MARGIN, ao_distance=0.5,
+              aspect=True, ao=0.4)
         size, gain, lumps = crown
         broad_crown(model, key, size, gain, lumps=lumps, line=True)
     # The giant oak: the kit's broad gnarled tree (oak_old's), mirrored and grown taller than
