@@ -154,6 +154,7 @@ fn fight() -> HudFacts {
             task: "Kill the Shield-bearer at the Gate.".to_string(),
             notes: Vec::new(),
             keys: Vec::new(),
+            question: None,
             share: Some(ShareFacts {
                 line: gm_words::part::it_counts([700, 300, 0, 0]),
                 bar: Some(("Your part 31%".into(), 0.31, Some(0.1))),
@@ -163,6 +164,7 @@ fn fight() -> HudFacts {
         }),
         goal: None,
         speech: None,
+        asks: None,
         gun: None,
         // (A bow's.)
         sight: Some(SightFacts {
@@ -198,6 +200,7 @@ fn arrival() -> HudFacts {
         task: "Strike the Sparring Master. He teaches you three things.".to_string(),
         notes: Vec::new(),
         keys: Vec::new(),
+        question: None,
         share: None,
         earns: Some((None, "second", "Second move: Mend".to_string())),
         place: Some(("Sparring Master".to_string(), Some(1024.0))),
@@ -254,6 +257,13 @@ fn lesson() -> HudFacts {
         at: Vec3::new(0.0, 300.0, 60.0),
         words: say(W::MasterTurnHold, &key),
     });
+    facts
+}
+
+/// Brother Toma ahead with a question not heard here (START.md 5, "What a player sees").
+fn toma() -> HudFacts {
+    let mut facts = arrival();
+    facts.asks = Some(Vec3::new(0.0, 300.0, 60.0));
     facts
 }
 
@@ -445,6 +455,7 @@ fn the_hud_is_whole_and_legible_at_every_size() {
             ("to the smith", after_the_rite(0)),
             ("to the smith, poor", after_the_rite(1)),
             ("in the arena", after_the_rite(2)),
+            ("brother Toma", toma()),
         ] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);
@@ -1939,4 +1950,66 @@ fn a_stage_s_goal_counts_in_its_own_zone() {
         goal_counts("dungeon", "town", false),
         "the Town's altar, not the door"
     );
+}
+
+/// START.md 5, "A mark over brother Toma": over his head while he has a question not heard
+/// here, where his words would stand; while he speaks, his words stand there and no mark.
+#[test]
+fn a_giver_of_questions_is_marked_until_he_speaks() {
+    for size in SIZES {
+        let (canvas, state, _) = draw(size, &toma(), false);
+        whole(&format!("marked at {size:?}"), &canvas, &state);
+        let mark = rect_of(&state, "hud.asks");
+        let (fw, fh) = size;
+        assert!(mark.x > 0.0 && mark.y > 0.0 && mark.x + mark.w < fw && mark.y < fh * 0.5);
+        let mut speaking = toma();
+        speaking.speech = lesson().speech;
+        let (_, state, _) = draw(size, &speaking, false);
+        assert!(
+            state.find_id("hud.asks").is_none(),
+            "a mark under his words"
+        );
+        let (_, state, _) = draw(size, &arrival(), false);
+        assert!(
+            state.find_id("hud.asks").is_none(),
+            "a mark with nothing to ask"
+        );
+    }
+}
+
+/// START.md 5, "A second line under the objective line": what the question heard last asks,
+/// smaller, under the task and inside the objective's paper at every size, whole with the
+/// longest `do` line and the longest ability name.
+#[test]
+fn the_question_heard_last_stands_under_the_objective() {
+    let longest = ability_names()
+        .into_iter()
+        .max_by_key(|n| n.len())
+        .expect("names");
+    let lines = ["toma_attack", "toma_body", "toma_second", "toma_weapon"];
+    let line = lines
+        .iter()
+        .map(|k| gm_words::find("quest", k, "do").expect("a do line"))
+        .max_by_key(|l| l.len())
+        .expect("lines");
+    let said = gm_words::fill(line, &[("ability", longest.as_str().into())]);
+    for size in SIZES {
+        let mut facts = arrival();
+        facts.tracker.as_mut().expect("a tracker").question = Some(said.clone());
+        let (canvas, state, _) = draw(size, &facts, size == (1560.0, 720.0));
+        whole(&format!("asked at {size:?}"), &canvas, &state);
+        let (q, paper) = (
+            rect_of(&state, "hud.question"),
+            rect_of(&state, "hud.tracker"),
+        );
+        assert!(
+            q.y >= paper.y && q.y + q.h <= paper.y + paper.h,
+            "{q:?} in {paper:?}"
+        );
+        assert!(
+            state.shows(&format!("#hud.question says \"{said}\"")),
+            "{}",
+            state.dump()
+        );
+    }
 }

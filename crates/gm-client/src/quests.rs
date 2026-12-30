@@ -145,6 +145,54 @@ impl Toma {
     }
 }
 
+/// The line under the objective (START.md 5, "What a player sees"): what the question `key`
+/// asks one to do, while it is open in these hands.
+pub(crate) fn todo(
+    pack: &ContentPack,
+    sheet: &Sheet,
+    passed: &[String],
+    key: &str,
+) -> Option<String> {
+    let q = pack.quests.iter().find(|q| q.key == key)?;
+    match stands(pack, sheet, passed, q) {
+        Stands::Open(a) => Some(line(pack, q, a, "do")),
+        _ => None,
+    }
+}
+
+/// The question heard last among `marks` (the settings' marks of the character).
+pub(crate) fn last_heard(marks: &[String]) -> Option<&str> {
+    marks.iter().rev().find_map(|m| m.strip_prefix("heard."))
+}
+
+/// Whether `giver` has a question this character has not heard (`heard`): open, not answered
+/// and not empty (START.md 5, "A mark over brother Toma").
+pub(crate) fn waits(
+    pack: &ContentPack,
+    sheet: &Sheet,
+    passed: &[String],
+    giver: &str,
+    heard: impl Fn(&str) -> bool,
+) -> bool {
+    pack.quests.iter().any(|q| {
+        q.giver == giver
+            && matches!(stands(pack, sheet, passed, q), Stands::Open(_))
+            && !heard(&q.key)
+    })
+}
+
+/// The lines at the answers a journey brings (START.md 5, "At an answer"): one a question
+/// newly on the books, by its key, with the letter it lights.
+pub(crate) fn lit(pack: &ContentPack, before: &[String], now: &[String]) -> Vec<(String, String)> {
+    let new = now.iter().filter(|k| !before.contains(k));
+    new.filter(|k| pack.quests.iter().any(|q| q.key == **k))
+        .filter_map(|k| {
+            let name = find("quest", k, "letter")?;
+            Some((k.clone(), say(W::QuestionsLit, &[("name", name.into())])))
+        })
+        .collect()
+}
+
 /// Whether `giver` gives questions.
 pub(crate) fn gives(pack: &ContentPack, giver: &str) -> bool {
     pack.quests.iter().any(|q| q.giver == giver)
@@ -153,8 +201,9 @@ pub(crate) fn gives(pack: &ContentPack, giver: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gm_core::build::Build;
+    use gm_core::build::{Build, locked};
     use gm_core::matrix::Aspects;
+    use gm_core::vocab::Mode;
 
     fn pack() -> ContentPack {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
@@ -162,9 +211,9 @@ mod tests {
         gm_content::load_dir(std::path::Path::new(dir), rate).expect("the content")
     }
 
-    /// The suggested build of `body`, wearing the starter's `hands` (right, left), with the
+    /// The suggested build of `body` in `mode`, wearing `hands` (right, left), with the
     /// ladder's cells as `locked` leaves them.
-    fn sheet(pack: &ContentPack, body: &str, hands: [&str; 2], locked: u8) -> Sheet {
+    fn sheet(pack: &ContentPack, body: &str, mode: Mode, hands: [&str; 2], locked: u8) -> Sheet {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
         let looks = gm_content::looks::Looks::load_dir(std::path::Path::new(dir)).expect("looks");
         let i = pack
@@ -174,7 +223,7 @@ mod tests {
             .expect("the body");
         let b = &pack.bodies[i];
         let aspects = b.element.map_or(Aspects::NONE, Aspects::one);
-        let build = Build::of_body(pack, i as u16, b.mode, b.suggested, aspects, Vec::new());
+        let build = Build::of_body(pack, i as u16, mode, b.suggested, aspects, Vec::new());
         let build = build.expect("a build");
         let templates: Vec<String> = hands.iter().map(|h| h.to_string()).collect();
         let mut worn = gm_content::worn::worn_of(&looks, pack, &build, &templates);
@@ -182,16 +231,22 @@ mod tests {
         Sheet::wearing(build, worn, pack, 1)
     }
 
+    fn soldier(pack: &ContentPack, locked: u8) -> Sheet {
+        sheet(pack, "soldier", Mode::Action, ["sword", "shield"], locked)
+    }
+
     fn passed(keys: &[&str]) -> Vec<String> {
         keys.iter().map(|k| k.to_string()).collect()
     }
+
+    const NEW: u8 = locked::SECOND | locked::SPELL;
 
     /// He asks the open questions in the table's order, one an `E`, and round again; his own
     /// sentence for the soldier's overhead blow, the plain one with the name elsewhere.
     #[test]
     fn he_asks_the_open_ones_by_turns() {
         let pack = pack();
-        let soldier = sheet(&pack, "soldier", ["sword", "shield"], 0b110);
+        let soldier = soldier(&pack, NEW);
         let mut toma = Toma::default();
         let none = passed(&[]);
         let asked: Vec<Option<String>> = (0..4)
@@ -208,5 +263,67 @@ mod tests {
         toma.speak(&pack, &soldier, &none, "toma");
         let (said, _) = toma.speak(&pack, &soldier, &none, "toma");
         assert!(said.ends_with("one blow, and meant. Show the master that you mean it."));
+    }
+
+    /// An empty cell is said once and he goes on (a First Person body holds no guard); with
+    /// nothing open he names the stage he waits for; with all six answered, the letters.
+    #[test]
+    fn an_empty_cell_once_then_the_stage_then_the_letters() {
+        let pack = pack();
+        let gun = sheet(&pack, "veteran", Mode::Fps, ["musket", ""], NEW);
+        assert_eq!(stands(&pack, &gun, &[], &pack.quests[1]), Stands::Empty);
+        let mut toma = Toma::default();
+        let first = passed(&["toma_attack", "toma_body"]);
+        let (said, asked) = toma.speak(&pack, &gun, &first, "toma");
+        assert_eq!(asked, None);
+        assert!(said.starts_with("Guard: nothing sits there"), "{said}");
+        let (said, _) = toma.speak(&pack, &gun, &first, "toma");
+        assert_eq!(said, "No more for now. I ask again after The Yard.");
+        let all: Vec<String> = pack.quests.iter().map(|q| q.key.clone()).collect();
+        let (said, asked) = toma.speak(&pack, &soldier(&pack, 0), &all, "toma");
+        assert_eq!((said.as_str(), asked), (w(W::QuestionsAll), None));
+    }
+
+    /// The mark waits for a question not heard; the line under the objective is the heard
+    /// one's while it is open; a journey that brings an answer lights its letter, once.
+    #[test]
+    fn the_mark_the_line_and_the_letter() {
+        let pack = pack();
+        let new = soldier(&pack, NEW);
+        let none = passed(&[]);
+        assert!(waits(&pack, &new, &none, "toma", |_| false));
+        let heard3 = |k: &str| ["toma_attack", "toma_guard", "toma_body"].contains(&k);
+        assert!(
+            !waits(&pack, &new, &none, "toma", heard3),
+            "the second is not asked yet"
+        );
+        assert!(!waits(&pack, &new, &none, "porter", |_| false));
+        let yard = passed(&["arrival", "yard"]);
+        let opened = soldier(&pack, locked::SPELL);
+        assert!(
+            waits(&pack, &opened, &yard, "toma", heard3),
+            "the Yard opened the second"
+        );
+        assert_eq!(todo(&pack, &new, &none, "toma_second"), None);
+        let line = todo(&pack, &opened, &yard, "toma_second").expect("open");
+        assert!(
+            line.starts_with("Use Shield Bash, your second move."),
+            "{line}"
+        );
+        let answered = passed(&["arrival", "yard", "toma_second"]);
+        assert_eq!(todo(&pack, &opened, &answered, "toma_second"), None);
+        let marks = passed(&["look", "heard.toma_attack", "move", "heard.toma_guard"]);
+        assert_eq!(last_heard(&marks), Some("toma_guard"));
+        let lines = lit(
+            &pack,
+            &passed(&["arrival"]),
+            &passed(&["arrival", "toma_attack", "yard"]),
+        );
+        let az = (
+            "toma_attack".to_string(),
+            "Az is lit in the cloister.".to_string(),
+        );
+        assert_eq!(lines, [az]);
+        assert!(lit(&pack, &answered, &answered).is_empty());
     }
 }

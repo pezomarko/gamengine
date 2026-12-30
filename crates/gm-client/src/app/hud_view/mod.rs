@@ -225,6 +225,22 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     let speech = facts.speech.as_ref();
     let said = speech.and_then(|speech| hud_speech(ui, vp, speech, &marks, &still.all));
     marks.extend(said);
+    // A giver of questions with one not heard here: a mark where his words would stand.
+    if let (Some(at), None) = (facts.asks, speech) {
+        let (s, size) = (ui.scale, ui.size());
+        if let Some((x, y)) = project(vp, size, at) {
+            let side = 20.0 * s;
+            let r = Rect::new(
+                (x - side * 0.5).round(),
+                (y - side - 28.0 * s).round(),
+                side,
+                side,
+            );
+            ui.canvas.image(r.x, r.y, r.w, r.h, "mark_new", [1.0; 4]);
+            saw(ui, Id::lit("hud.asks"), "", r);
+            marks.push(r);
+        }
+    }
     hud_tags(
         ui,
         vp,
