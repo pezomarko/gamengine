@@ -300,7 +300,9 @@ fn the_stream_s_reaches_and_the_bridges_are_w10_s() {
     assert!((foot.top - 292.09).abs() < 0.005 && (foot.level - 289.50).abs() < 0.005);
     assert!((vg.race.tail - 206.27).abs() < 0.005);
     let keys: Vec<&str> = vg.levels.iter().map(|l| l.key.as_str()).collect();
-    assert_eq!(keys.len(), 13, "{keys:?}");
+    // 15 since 2026-12-30: the training ground's pads (`training_yard`, `training_rings`),
+    // added to `[levels]` by TB-196.
+    assert_eq!(keys.len(), 15, "{keys:?}");
     let c = &vg.cutting;
     println!(
         "the door's cutting: {:.1} m from its mouth (s {:.1}) to the door",

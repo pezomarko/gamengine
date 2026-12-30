@@ -4070,13 +4070,18 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   `land/valley/relief.rs` with `[relief]` in `params.toml` and the hills by `hills.csv` (a hill a
   row), by the designer's numbers and model (TB-193). Where it runs: after the hollow fill,
   before the decks and the mountains; its nodes are tagged `v_relief`, and the trees, the kinds
-  and the strewn things read them as natural ground.
+  and the strewn things read them as natural ground. It does not look ahead at the mountains,
+  and the mountains' keep counts its nodes as another rule's: the mountains carve no face
+  where it makes ground a body walks. A first version looked ahead (the mountains' moves kept)
+  and read its nodes as natural. With the foothills, 34 walked nodes by the West Pass then
+  differed by up to 1.4 m between the first build with and without the mountains
+  (`nothing_a_body_walks_on_moves_with_the_mountains`), so both were dropped.
   - The rolling ground is `10 m x smoothstep(-0.30, 0.60, n)`, `n` the land's value noise
     (192 m, 3 octaves) read on a lattice turned 36.87 degrees.
   - Each hill is `h (1 - rho^2)^2` over an ellipse whose radius the noise bends by 18%.
   - Raise only. It is held by a bank in absolute height: 1 in 6.7 for the rolling ground and
     1 in 3.3 for the hills, rising from every node it keeps. The kept nodes are those another
-    rule moves (the mountains' west face looked ahead), 10 m round them, round solids and
+    rule moved, 10 m round them, round solids and
     placed things, 40 m round the precinct's wall, 150 m round the ways out's barriers, 30 m
     inside the outline, 25 m round the Spring's shelf, the precinct's grounds, and ground
     steeper than 30 degrees.
@@ -4114,6 +4119,32 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     from the fork, as the court is. Their banks' steepest cells are 30.7 and 32.6 degrees,
     beside the Yard's street (a floor is 45.6). Round the pads the cut is 8,000 m3 and the
     fill 13,800 m3, the moved roads with them (the designer's 7,774 and 11,421).
+- **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
+  - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
+    outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
+    Each face counts no higher than its floor (the lowest ground within 200 m) plus 55 to 70 m
+    by the spur noise, and 6 m lower again, so it meets the face as a step no body walks up.
+  - The raise is times the spur factor, at most 70 m, fading out inside 420 m and near the
+    border with Lake Country, and held by its own bank. Its smooth minimum is held at nothing:
+    the designer's model let it go negative, taking up to 1.5 m off near kept nodes.
+  - The walking guard, then the slope guard. The guard is a node flood from the Green with the
+    walls and gates barred; where it reaches anew outside or within 60 m of the line, the
+    foothills go back to nothing within 40 m and rise from there at 1 in 3.3.
+  - Measured on the first build: 53.9 ha raised by more than 0.5 m. By band: north 18.0 ha,
+    north-east and east 20.6, west south of the West Pass 10.0, west north of it 4.1 (the
+    designer's 18.0, 20.6, 10.1, 3.2).
+  - New ground of any kind stands at least 28 m from the outline, 64 m from the Spring's shelf
+    and 156 m from a way out's barrier.
+  - The walking guard found 310 nodes on the east edge in its first round and none in its
+    second; the slope guard took 130 rounds, more than 1 m off 9,152 nodes. These are the
+    designer's figures, to the node. 22 cells with a raised corner that a body walks today are
+    now steeper than 35 degrees (3 over 35.2, 2 over 40, none at 45).
+  - The mountains keep the new walked ground. Where the west face's foot is walked now, the
+    face is not carved: up to 57.6 m higher than before at (1704, 3632).
+  - The shut valley's flood on first, lake and country: within 20 m no flight leaves the line.
+    The walk reaches 6,010,677 cells, about 10,000 more than before, none beyond. The whole
+    range's report stays 20,611 / 20,611 / 19,431 cells, as before.
+  - The first build takes 8.7 s to build (5.2 s before), the country 14.0 s.
 - **Foothills** at the mountains' feet: walked ground that rises to the faces. The valley stays
   shut: the flood of the shut valley runs with a jump and the Leap in it before the foothills are
   built against it (board card TB-125).

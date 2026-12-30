@@ -283,6 +283,89 @@ fn cell_rise(hgt: &[f64], w: usize, h: usize, step: f64) -> Vec<f64> {
     out
 }
 
+/// The distance (metres) from a point to a polyline.
+fn polyline_dist(pts: &[P], p: P) -> f64 {
+    pts.windows(2)
+        .map(|s| {
+            let (a, b) = (s[0], s[1]);
+            let (vx, vy) = (b[0] - a[0], b[1] - a[1]);
+            let len2 = vx * vx + vy * vy;
+            let t = if len2 > 0.0 {
+                (((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / len2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let (dx, dy) = (p[0] - a[0] - t * vx, p[1] - a[1] - t * vy);
+            (dx * dx + dy * dy).sqrt()
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// The least value within a square of `2r + 1` nodes a side (its edges clamped).
+fn min_filter(a: &[f64], w: usize, h: usize, r: usize) -> Vec<f64> {
+    let mut rows = vec![0.0; w * h];
+    for j in 0..h {
+        for i in 0..w {
+            let (lo, hi) = (i.saturating_sub(r), (i + r).min(w - 1));
+            rows[j * w + i] = a[j * w + lo..=j * w + hi]
+                .iter()
+                .copied()
+                .fold(f64::INFINITY, f64::min);
+        }
+    }
+    let mut out = vec![0.0; w * h];
+    for j in 0..h {
+        let (lo, hi) = (j.saturating_sub(r), (j + r).min(h - 1));
+        for i in 0..w {
+            out[j * w + i] = (lo..=hi)
+                .map(|q| rows[q * w + i])
+                .fold(f64::INFINITY, f64::min);
+        }
+    }
+    out
+}
+
+/// The designer's walker on the nodes (not the land check's: no hull, no triangles): from
+/// `start`, to each of the eight nodes round one, up a step of 18 units or a floor's rise
+/// across, down any height, not into `blocked`.
+fn walk(hgt: &[f64], start: usize, blocked: &[bool], w: usize, h: usize, step: f64) -> Vec<bool> {
+    let mut seen = vec![false; w * h];
+    if blocked[start] {
+        return seen;
+    }
+    seen[start] = true;
+    let mut queue = std::collections::VecDeque::from([start]);
+    let diag = step * 2f64.sqrt();
+    while let Some(k) = queue.pop_front() {
+        let (i, j) = ((k % w) as i64, (k / w) as i64);
+        for (di, dj) in [
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (1, 1),
+            (1, -1),
+            (-1, 1),
+            (-1, -1),
+        ] {
+            let (a, b) = (i + di, j + dj);
+            if a < 0 || b < 0 || a >= w as i64 || b >= h as i64 {
+                continue;
+            }
+            let q = b as usize * w + a as usize;
+            if seen[q] || blocked[q] {
+                continue;
+            }
+            let run = if di != 0 && dj != 0 { diag } else { step };
+            if hgt[q] - hgt[k] <= (18.0 / 32.0f64).max(run * FLOOR_RISE) {
+                seen[q] = true;
+                queue.push_back(q);
+            }
+        }
+    }
+    seen
+}
+
 /// The nodes inside a footprint, and the node nearest its middle (a thin solid may fall
 /// between nodes).
 fn mark_footprint(win: &Win, fp: &Footprint, out: &mut [bool]) {
@@ -325,18 +408,12 @@ struct Hill {
 }
 
 /// The rule on the valley's ground (`ground::apply_with`, after the hollow fill). A node
-/// another rule moved is kept: one with a rule's tag, one more than 0.02 m off its natural
-/// ground with the small relief (`Ground::relieved`, as the designer's model reads it), and
-/// one of `ahead`, which a later rule moves (the mountains' west face). `pool` is the
-/// Spring's pool's middle. Nothing without `[relief]`.
-pub fn apply(
-    g: &mut Ground,
-    inp: &Inputs,
-    v: &Valley,
-    mv: i8,
-    pool: P,
-    ahead: &[bool],
-) -> Result<Option<Relief>> {
+/// another rule moved is kept: one with a rule's tag, and one more than 0.02 m off its
+/// natural ground with the small relief (`Ground::relieved`, as the designer's model reads
+/// it). The mountains come after and keep what it raised (its tag is another rule's), so
+/// their faces are not carved where it makes ground a body walks. `pool` is the Spring's
+/// pool's middle. Nothing without `[relief]`.
+pub fn apply(g: &mut Ground, inp: &Inputs, v: &Valley, mv: i8, pool: P) -> Result<Option<Relief>> {
     if !v.params.contains_key("relief") {
         return Ok(None);
     }
@@ -384,7 +461,7 @@ pub fn apply(
     let shaped: Vec<bool> = (0..n)
         .map(|k| {
             let m = win.sheet(g, k);
-            inzone[k] && (g.tag[m] != 0 || (g.z[m] - g.relieved[m]).abs() > 0.02 || ahead[m])
+            inzone[k] && (g.tag[m] != 0 || (g.z[m] - g.relieved[m]).abs() > 0.02)
         })
         .collect();
     let rows = v.boxes()?;
@@ -563,12 +640,92 @@ pub fn apply(
             }
         }
     }
+    // The foothills (TB-195, design page 4), if the valley has them: an apron against the
+    // faces, the cone envelope at a fall of `grade` of the ring of nodes just outside the line
+    // and of the valley's own steep faces near it, each counted no higher than its floor and
+    // a top by the spur noise, and `face_drop_m` lower again; times the spur factor, fading out
+    // inside `reach_m` and by the border with Lake Country, held by its own bank.
+    let has_foot = v.param(&["relief", "foothills"]).is_ok();
+    let fo = |k: &str| f(&["foothills", k]);
+    let d_outside = edt(&inzone, w, h, step, 1000.0);
+    let (zf, cap_foot) = if has_foot {
+        let foot_outline_m = m("foothills_outline_m")?;
+        let keep_foot: Vec<bool> = (0..n)
+            .map(|k| {
+                inzone[k]
+                    && (d_shaped[k] <= shaped_m
+                        || d_solid[k] <= solid_m
+                        || d_thing[k] <= thing_m
+                        || d_precinct[k] <= wall_m
+                        || d_ways_out[k] <= ways_out_m
+                        || in_rect(win.xy(k))
+                        || d_shelf[k] <= shelf_m
+                        || d_edge[k] <= foot_outline_m)
+            })
+            .collect();
+        let cap_foot = cap(&keep_foot, hill_grade);
+        let spur_seed = seed_of(&["foothills", "spur_seed"])?;
+        let (spur_period, spur_low) = (fo("spur_period_m")?, fo("spur_low")?);
+        let n_spur: Vec<f64> = (0..n)
+            .map(|k| noise_at(spur_seed, spur_period, 2, turn, win.xy(k)))
+            .collect();
+        let (outside_within, face_within, face_rise) = (
+            fo("outside_within_m")?,
+            fo("face_within_m")?,
+            fo("face_rise")?,
+        );
+        let src: Vec<bool> = (0..n)
+            .map(|k| {
+                (!inzone[k] && d_outside[k] <= outside_within)
+                    || (inzone[k] && d_edge[k] <= face_within && rise[k] >= face_rise)
+            })
+            .collect();
+        let low = min_filter(&hgt, w, h, (fo("floor_within_m")? / step) as usize);
+        let (top, top_low, face_drop) = (fo("top_m")?, fo("top_low_m")?, fo("face_drop_m")?);
+        let hs: Vec<f64> = (0..n)
+            .map(|k| {
+                let t = top_low + (top - top_low) * smoothstep(-0.45, 0.45, n_spur[k]);
+                hgt[k].min(low[k] + t) - face_drop
+            })
+            .collect();
+        let tt = cone_envelope(&hs, &src, w, h, step, fo("grade")?);
+        let reach = fo("reach_m")?;
+        let ring: Vec<P> = outline
+            .iter()
+            .copied()
+            .chain(outline.first().copied())
+            .collect();
+        let border = inp.pts("border.mv_lc")?;
+        let (cap_m, scale) = (fo("cap_m")?, fo("scale")?);
+        let (south_none, south_full) = (fo("south_none_m")?, fo("south_full_m")?);
+        let zf: Vec<f64> = (0..n)
+            .map(|k| {
+                if !inzone[k] {
+                    return 0.0;
+                }
+                let p = win.xy(k);
+                let d_at = polyline_dist(&ring, p);
+                let d_lc = polyline_dist(&border, p).min(2000.0);
+                let spur = spur_low + (1.0 - spur_low) * smoothstep(-0.45, 0.45, n_spur[k]);
+                let r = (tt[k] - hgt[k]).clamp(0.0, cap_m)
+                    * (1.0 - smoothstep(reach - 150.0, reach, d_at));
+                r * spur * scale * smoothstep(south_none, south_full, d_lc)
+            })
+            .collect();
+        (zf, cap_foot)
+    } else {
+        (vec![0.0; n], vec![0.0; n])
+    };
+    // The foothills' smooth minimum is held at nothing: of a nothing and a small bank it is
+    // under nothing, and took up to a quarter of the smoothing off the ground near a kept node.
     let mut raise: Vec<f64> = (0..n)
         .map(|k| {
             if !inzone[k] {
                 return 0.0;
             }
-            smin(smin(roll[k], cap_all[k], ks) + hl[k], cap_hill[k], ks).max(0.0)
+            (smin(smin(roll[k], cap_all[k], ks) + hl[k], cap_hill[k], ks)
+                + smin(zf[k], cap_foot[k], ks).max(0.0))
+            .max(0.0)
         })
         .collect();
     // The kept sight lines' corridors (design page 2.3).
@@ -619,6 +776,93 @@ pub fn apply(
     for k in 0..n {
         raise[k] = smin(raise[k], corridor[k], ks).max(0.0);
     }
+    // The foothills' walking guard (design page 2.4 point 2): a walking flood from the Green,
+    // the passes' walls, the field walls, the precinct's wall and both gates barred, may reach
+    // no node outside the valley, or within `guard_near_m` of its outline, that it does not
+    // reach today unless the node was raised itself; where it does, the foothills go back to
+    // nothing within `guard_back_m` of the place and rise from there at `guard_grade`, and the
+    // flood runs again.
+    let (mut guard_rounds, mut guard_new) = (0usize, 0usize);
+    if has_foot && v.param(&["relief", "foothills", "guard_rounds"]).is_ok() {
+        let rfoot: Vec<f64> = (0..n).map(|k| zf[k].min(cap_foot[k]).max(0.0)).collect();
+        let mut blocked = vec![false; n];
+        let mut piers: std::collections::BTreeMap<&str, Vec<P>> = Default::default();
+        for r in &rows {
+            let thing = r.get("thing")?;
+            let post = thing == "West Pass watch post" || thing == "Narrows watch post";
+            if post || thing == "the precinct wall" || thing.starts_with("field wall") {
+                mark_footprint(&win, &Footprint::of_row(r)?, &mut blocked);
+            }
+            if post && r.get("part")? == "gate pier" {
+                piers
+                    .entry(if thing.starts_with("West") {
+                        "west"
+                    } else {
+                        "narrows"
+                    })
+                    .or_default()
+                    .push(Footprint::of_row(r)?.c);
+            }
+        }
+        for ends in piers.values().filter(|e| e.len() >= 2) {
+            let (a, b) = (ends[0], ends[1]);
+            for t in 0..60 {
+                let s = f64::from(t) / 59.0;
+                if let Some(k) = win.near([a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s]) {
+                    blocked[k] = true;
+                }
+            }
+        }
+        let outside_m = fo("guard_outside_m")?;
+        let grown: Vec<bool> = (0..n)
+            .map(|k| {
+                let (i, j) = (k % w, k / w);
+                blocked[k]
+                    || (i > 0 && blocked[k - 1])
+                    || (i + 1 < w && blocked[k + 1])
+                    || (j > 0 && blocked[k - w])
+                    || (j + 1 < h && blocked[k + w])
+                    || d_outside[k] > outside_m
+            })
+            .collect();
+        let start = win
+            .near({
+                let s = v.f64s(&["relief", "foothills", "guard_from_m"])?;
+                [s[0], s[1]]
+            })
+            .ok_or_else(|| anyhow!("[relief] foothills guard_from_m lies off the rule's window"))?;
+        let today = walk(&hgt, start, &grown, w, h, step);
+        let (near_m, back_m, back_grade) =
+            (fo("guard_near_m")?, fo("guard_back_m")?, fo("guard_grade")?);
+        let near: Vec<bool> = (0..n).map(|k| !inzone[k] || d_edge[k] <= near_m).collect();
+        let mut trig = vec![false; n];
+        let mut tried = raise.clone();
+        for round in 0..fo("guard_rounds")? as usize {
+            if trig.iter().any(|&t| t) {
+                let dt = edt(&trig, w, h, step, 600.0);
+                tried = (0..n)
+                    .map(|k| {
+                        (raise[k] - rfoot[k] + rfoot[k].min(ramp(dt[k], back_m, back_grade, 20.0)))
+                            .max(0.0)
+                    })
+                    .collect();
+            }
+            let now: Vec<f64> = (0..n).map(|k| hgt[k] + tried[k]).collect();
+            let then = walk(&now, start, &grown, w, h, step);
+            let new: Vec<usize> = (0..n)
+                .filter(|&k| then[k] && !today[k] && tried[k] < 0.01 && near[k])
+                .collect();
+            guard_rounds = round + 1;
+            if new.is_empty() {
+                break;
+            }
+            guard_new += new.len();
+            for k in new {
+                trig[k] = true;
+            }
+        }
+        raise = tried;
+    }
     // The slope guard, last (design page 2.4 point 3): while a cell with a raised corner that a
     // body walks today is steeper than the guard's slope, or than it is today if steeper, its
     // highest raised corner gives up a share of its raise.
@@ -668,6 +912,9 @@ pub fn apply(
         rounds = round + 1;
     }
     let mut out = Relief {
+        guard_rounds,
+        guard_new,
+        foothills: (0..n).filter(|&k| zf[k].min(cap_foot[k]) > 0.5).count(),
         slope_rounds: rounds,
         slope_taken: (0..n).filter(|&k| first[k] - raise[k] > 1.0).count(),
         ..Relief::default()

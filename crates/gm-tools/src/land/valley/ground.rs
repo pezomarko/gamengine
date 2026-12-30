@@ -798,17 +798,7 @@ pub fn apply_with(
     fill(g, v, &mut vg)?;
     // The new ground (2026-12-30): after the hollow fill, so that the fill does not turn its
     // basins into pans, and before the decks and the mountains (the architect's decision).
-    // The nodes the mountains' rule moves (its west face is the valley's own ground) are
-    // moved by another rule for the new ground as well: it is looked ahead on the ground as
-    // it stands, which it alone writes, and put back.
-    let ahead = {
-        let z0 = g.z.clone();
-        mountains(g, inp, v).context("the mountains, looked ahead")?;
-        let moved: Vec<bool> = (0..n).map(|k| g.z[k] != z0[k]).collect();
-        g.z = z0;
-        moved
-    };
-    vg.relief = super::relief::apply(g, inp, v, mv, vg.pool, &ahead).context("the new ground")?;
+    vg.relief = super::relief::apply(g, inp, v, mv, vg.pool).context("the new ground")?;
     decks(g, v, mv)?;
     vg.shelf = shelf_over_flight(g, v, mv).context("the Spring's shelf over the Leap")?;
     vg.band = (0..n)
@@ -2179,7 +2169,7 @@ pub(crate) fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Moun
         .map(|k| {
             let m = bx.sheet(g, k);
             (g.zone[m] >= 0 && west.as_ref().is_none_or(|w| w.at[k].is_none()))
-                || (g.tag[m] != super::super::ground::shaped::NATURAL && g.tag[m] != tag::RELIEF)
+                || g.tag[m] != super::super::ground::shaped::NATURAL
                 || west.as_ref().is_some_and(|w| w.by_solid[k])
         })
         .collect();
