@@ -2577,6 +2577,67 @@ over the precinct's wall with its bell in the belfry from 110 m. Beyond a prop's
 pictures draw nothing where the tower stood (their boxes are painted unseen everywhere): in
 the land the box is drawn far, so from the court (430 m) the tower is still its box.
 
+### 14.6h The forest's models: old trees, kinds by site, dead trunks (2026-12-30, board card TB-205)
+
+What the valley's forest (`docs/WORLD.md` 16, "The forest's count") is grown from beside the
+trees of 14.6d, short of its giants: two old trees of 25 to 35 m, three more kinds by site,
+two dead trunks and a light bush for the understorey, each living tree with its far crown. 13
+rows; the pack is **135 models of `[art] max_scenery_models` 160** (128 until this card, 14.4).
+
+| Model (kit file) | Class | Model: triangles, bytes | Far crown: triangles, bytes BC1 / ETC2 | Height, crown across at scale 1 | Trunk box at scale 1 (units, placed) | Stored at |
+|---|---|---|---|---|---|---|
+| `oak_old` (TwistedTree_1, grown) | hero | 2,990, 165,417 | 104, 4,383 / 4,387 | 27.9 m, 24.6 m | 88 × 88, to 192 | a quarter |
+| `ash_old` (TwistedTree_2, grown) | hero | 2,990, 162,441 | 104, 4,218 / 3,982 | 30.0 m, 15.6 m | 72 × 80, to 192 | a quarter |
+| `birch` (CommonTree_1, 0.45 of its cards) | 1,500 | 1,489, 62,874 | 72, 3,673 / 3,671 | 12.3 m, 7.2 m | 36 × 36, to 160 | half |
+| `edge_tree` (TwistedTree_4, 0.55) | hero | 2,976, 160,498 | 72, 3,677 / 3,476 | 13.2 m, 7.9 m | 40 × 42, to 104 | half |
+| `fir` (Pine_2, all) | 1,500 | 1,488, 47,414 | 56 (cones), 2,537 / 2,390 | 14.8 m, 11.5 m | 28 × 28, to 160 | half |
+| `snag` (DeadTree_5: its trunk and four limbs) | 1,500 | 688, 37,237 (ETC2 35,365) | none | 14.0 m, 7.0 m | 42 × 40, to 192, and a leaning one to its top | half |
+| `log_fallen` (DeadTree_5: the lower 8 m of its trunk, lying) | 1,500 | 272, 24,444 (ETC2 21,862) | none | 7.5 m long, 1.5 m high | two along it, 0.7 and 1.0 m high | half |
+| `bush_light` (Bush_Common, 0.4 of its cards, a third larger) | 1,500 | 360, 15,819 | none | 1.8 m, 2.1 m | none: stops nobody | true size |
+
+The 13 are 694,632 bytes on a desktop and 689,596 on a phone; no map or land wears them yet,
+so no first session's share moves (`budget check`, by wear). The bark at a body's height is a
+texel of 16 cm on `oak_old` and 14 cm on `ash_old` (9 cm on the oak of 14.6d): a 512 atlas
+over the bark of a tree twice the size.
+
+- **An old tree is a kit tree grown** (`grow` on a part, `blender-scenery.py`): `height` and
+  `spread` times the kit file in its own space, but the bole (below `bole` metres, easing back
+  over `ease`) thickened by `trunk` only, about its own line, so trunk and roots stay in
+  proportion (the oak's 2.1 m becomes 2.5 m, not 4); each leaf card is moved whole, its middle
+  where the grown crown puts it, its size times `cards` (1.32 and 1.25: the oak drawn at twice
+  its size had cards twice as large, coarse, not old). All their cards kept. **Stored at a
+  quarter**: a third would put a tree of 30 m at 320 units, past `MAX_EXTENT`; a quarter holds
+  32 m. A land stands them at four times its rule's scale.
+- **Their class is hero**: nine a hectare is a hero's weight nine times, but with 34 ordinary
+  trees and 1 dead trunk a hectare (WORLD.md 16) a hectare of forest draws about 102,000
+  triangles as models where today's wood of 66 trees draws about 145,000 (the trees' mean of
+  2,200, LOOK.md 16.8). An old tree keeps its model to 150 m and an ordinary one to about 100
+  m, so a view draws about 57,000 of old trees and 70,000 of ordinary ones near the eye,
+  against about 137,000 today. At 1,500 a tree of 28 m kept half its cards or had its bark
+  collapsed to shards.
+- **Kinds by site**: the birch for wet ground beside the alder (the kit's small round tree on
+  its clear trunk, its bark graded almost white); the edge tree, whose crown reaches low (the
+  kit's leaning twisted tree; hero for its bark, so placed sparingly among the edge's bushes
+  and young trees); the fir for the foothills' slopes, darker than the three pines.
+- **Dead trunks** (`pieces`, `below`): a dead kit tree's trunk is one piece and each limb
+  another once its corners are welded, so a snag is its trunk and the four largest limbs, and
+  a fallen trunk the trunk's lower 8 m, broken (its end ragged and open), lying turned so that
+  its bent trunk lies flattest (at most 6 cm stored under it). Light because a model with no
+  crown is drawn as itself in the crowns' band too.
+- **The crowns**, set as 14.6d's are: at the distance its land changes it to its crown (seven
+  of its heights, at most 150 m: the old trees at 150 m, where they are 124 to 145 pixels
+  tall), each covers its tree's pixels within 1.1 % and gives its light within 1.1 % on the
+  mean of a front and a back light. Size and gain: `oak_old` 1.03 / 0.777, `ash_old` 1.022 /
+  0.8, `birch` 1.124 / 0.99, `edge_tree` 1.012 / 0.768, `fir` 1.028 / 0.944. The old trees' have
+  six lumps (104 triangles): four read as a hat and a lollipop at 150 m. The fir's are three
+  cones fitted to its needles (14.6e). The 13, built twice from empty work directories, are the
+  same bytes.
+
+Rejected: the oak drawn larger (a trunk of 4 m and shingles for leaves); a third for the old
+trees (too large for the format); a willow from the leaning twisted tree (a scrawny lump: it
+became the edge tree); the slim dead tree laid down for the fallen trunk (a snake); crowns for
+the dead trunks and the bush (13 rows was the card's line).
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out

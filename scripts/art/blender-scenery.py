@@ -210,6 +210,117 @@ def made_mesh(part, kits, n):
     return o
 
 
+def pieces_of(bm):
+    """The faces of a bmesh parted into pieces (faces joined by an edge), each with its area,
+    largest first (ties by the first face's index: the same file gives the same order)."""
+    bm.faces.ensure_lookup_table()
+    seen, out = set(), []
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        stack, piece = [f], []
+        seen.add(f.index)
+        while stack:
+            g = stack.pop()
+            piece.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen:
+                        seen.add(h.index)
+                        stack.append(h)
+        out.append((sum(g.calc_area() for g in piece), -f.index, piece))
+    out.sort(key=lambda p: (p[0], p[1]), reverse=True)
+    return [p[2] for p in out]
+
+
+def keep_pieces(o, n):
+    """`pieces`: only the part's `n` largest pieces by area, its corners that share a place
+    welded first (a kit's bark comes split at every hard edge). A dead tree's trunk is one
+    piece and each limb another: a snag is its trunk and a few limbs (2026-12-30, TB-205)."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
+    gone = [f for piece in pieces_of(bm)[n:] for f in piece]
+    bmesh.ops.delete(bm, geom=gone, context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+
+
+def keep_below(o, z):
+    """`below`: only the faces with a corner under `z` metres of the kit file (a trunk broken
+    there: the faces across the break stay whole, so its end is ragged, and the bark tube is
+    open, a hollow log) (2026-12-30, TB-205)."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    gone = [f for f in bm.faces if min(v.co.z for v in f.verts) >= z]
+    bmesh.ops.delete(bm, geom=gone, context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+
+
+def grow(o, spec):
+    """`grow`: an old tree from a kit tree, in the kit file's own space (its origin the
+    trunk's foot), before the part is placed (2026-12-30, TB-205). `height` times as tall and
+    `spread` times as wide; but the bole, the trunk below `bole` metres of the kit file and
+    easing back over `ease` metres above it, is thickened by `trunk` only, about its own line,
+    so that the trunk and its roots stay in proportion. A leaf part says `cards`: each card
+    (the faces its corners join) is moved whole, its middle to where the grown crown puts it,
+    its size times `cards`: a leaf drawn at the crown's scale reads as a shingle (the oak at
+    twice its size has leaf cards twice as large, which reads coarse, not old)."""
+    kh, ks = spec['height'], spec['spread']
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.verts.ensure_lookup_table()
+    if spec.get('cards') is not None:
+        kc = spec['cards']
+        seen = set()
+        for v in bm.verts:
+            if v.index in seen:
+                continue
+            stack, card = [v], []
+            seen.add(v.index)
+            while stack:
+                u = stack.pop()
+                card.append(u)
+                for e in u.link_edges:
+                    w = e.other_vert(u)
+                    if w.index not in seen:
+                        seen.add(w.index)
+                        stack.append(w)
+            mid = sum((u.co for u in card), Vector()) / len(card)
+            to = Vector((mid.x * ks, mid.y * ks, mid.z * kh))
+            for u in card:
+                u.co = to + (u.co - mid) * kc
+    else:
+        kt, top, ease = spec.get('trunk', ks), spec['bole'], spec.get('ease', 2.0)
+        co = np.array([v.co[:] for v in bm.verts])
+        # The bole's line: the middle of the bark in slices of about half a metre up to the
+        # bole's top; above it the last slice's middle holds (the drawing-in has eased off).
+        n = max(2, int(math.ceil(top / 0.5)))
+        zs, mids = [], []
+        for k in range(n):
+            z0, z1 = top * k / n, top * (k + 1) / n
+            s = co[(co[:, 2] >= z0) & (co[:, 2] < z1)]
+            if len(s):
+                zs.append((z0 + z1) / 2)
+                mids.append(s[:, :2].mean(axis=0))
+        zs, mids = np.array(zs), np.array(mids)
+        for v in bm.verts:
+            x, y, z = v.co
+            t = min(1.0, max(0.0, (z - top) / ease)) if ease > 0 else float(z > top)
+            t = t * t * (3.0 - 2.0 * t)
+            s = (kt / ks) * (1.0 - t) + t
+            mx, my = float(np.interp(z, zs, mids[:, 0])) * ks, float(np.interp(z, zs, mids[:, 1])) * ks
+            v.co = Vector((mx + (x * ks - mx) * s, my + (y * ks - my) * s, z * kh))
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+
+
 def build(model, kits):
     objs = []
     for n, part in enumerate(model['parts']):
@@ -217,6 +328,12 @@ def build(model, kits):
             kit, name = part['file'].split(':')
             o = import_file(os.path.join(kits[kit], name + '.gltf'))
             filter_materials(o, part.get('keep'), part.get('drop', ()))
+            if part.get('pieces'):
+                keep_pieces(o, part['pieces'])
+            if part.get('below') is not None:
+                keep_below(o, part['below'])
+            if part.get('grow'):
+                grow(o, part['grow'])
             if part.get('centre'):
                 lo, hi = bounds(o.data)
                 o.data.transform(Matrix.Translation(Vector((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z))))
