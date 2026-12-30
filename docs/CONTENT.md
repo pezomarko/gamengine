@@ -346,6 +346,84 @@ body can be built on the package's machine; a look of each trade's own is an art
 *Not tried:* a hood and a robe on the porter, to read as the monastery's (the overlays are cut
 for the frame, not for the quartermaster's model). The captain is the valley's boss and comes with its encounters.
 
+**The monastery's people** (2026-12-30, board card TB-215; Josip: "I want the head of
+monastery to be Sveti Ćiril", "can we also add Toma Akvinski as one of the questgivers").
+Four looks, `[[look]]` rows of `avatars.toml` and rows `cast = true` of `people.toml`, for a
+later card to post as the valley's creatures (their rows name these models):
+
+| Look | Frame | Who | Wears | Triangles | Bytes BC1 / ETC2 |
+|---|---|---|---|---|---|
+| `saint` | caster | Sveti Ćiril, the head of the house: very old and small (the elder's man's size), bald, a white beard | a closed habit of white wool to the ground, a gold hem and gold cuffs | 5,424 | 181,545 / 163,108 |
+| `scholar` | striker | brother Toma, the house's guest: old, tall and thin, clean-shaven, his face shown | a closed black habit to the ground, its collar up to the ranger's hood, worn up | 5,153 | 163,106 / 136,695 |
+| `monk` | striker | one of the brethren, worn by several: cropped hair, a short beard | a closed habit of undyed brown-grey wool to the ankle, the cowl down | 6,210 | 189,357 / 166,240 |
+| `prior` | striker | Dobrovit the prior, the Builder: broad, a grey-brown beard | the brethren's habit belted, hitched to the knee front and back for work, its two sides hanging to the ankle, over hose and boots; sleeves rolled to the forearm, the cowl down, a mason's apron | 6,600 | 194,985 / 171,684 |
+
+*A habit* (reworked the same day). No free pack has a robe, so a habit is ours: a cape
+marker with `habit = true` (`people.toml`, its keys documented there) is made by
+`blender-body.py`'s `habit_mesh` as one closed cloth from the neck to its hem, fitted to the
+body ring by ring round its convex outline, hanging from the chest (or, with `belt`, drawn
+in at the waist and hanging from the hips) and flaring below the hips; its skirt is weighted
+to each side's thigh and shin and blended across the middle, so that it walks and no leg
+comes through it; sleeves on the upper arm and forearm to the wrist (or rolled short of it),
+widening to a cuff; a cowl lying on the shoulders and down the back; an apron round the
+front. It is made before the skin is cut and counted as clothes, so nothing of the skin is
+left under it, and the pipeline drops the legs as ever: under the three long habits there is
+nothing but shoes, under the prior's hose and boots, which show below his hem. `build.py
+check` lets a habit stand for the legs. A hood worn with it is laid over it below the neck.
+The first build was a cape to the heels over a shirt and trousers of its colour with a
+scapular down the front: from the front a man in a shirt and trousers with a board of cloth
+hung on him (its keys, `lined` and `front`, stay in `blender-body.py`; no row names them).
+Built again on the same machine, the venomer, the veteran, the Warden and the sorceress are
+the same 18 files, byte for byte, as before any of it.
+
+*Told apart*, each as a black outline 64 pixels high in its idle, beside the 25 looks of the
+pack (the outline sheet is kept outside the repository, TB-215): the saint, Toma and the
+monk are the pack's only figures without two legs, a gown to the ground or the ankle; among
+them the saint the smallest (57 pixels to the soldier's 64), Toma the tallest (65) with the
+hood's round head and the hem on the ground, the monk with his feet at the hem; the prior a
+belted tunic to the knee over boots. The ingest's bulk cap (150% of the mannequin's
+coverage, side on) stands where the monk is (144%), so no habit is told by its width.
+
+*The second form* (2026-12-30, board card TB-238), after the tester's look and a red run of
+the whole check:
+- **The saint's habit stands 0.5 cm out of his chest, not 2.5** (`margin`). gm-model's test
+  that a blow on its path keeps the weapon out of its holder gives every body of the cast every
+  weapon; bent over in the idle after the warhammer's slam, the smallest body of the cast took
+  the haft's butt 0.45 units into the habit at its chest (a prop keeps its own length, so it
+  reaches nearest into the smallest). Now no frame of either warhammer blow crosses his trunk;
+  no exemption was added to the test.
+- **The prior's outline is his own.** As a belted tunic to the knee over two legs his black
+  outline at 64 pixels was the veteran's, near the striker's, told by colour and apron alone. His
+  habit is now hitched to the knee front and back and hangs to the ankle at both sides
+  (`side_bottom`, a new key of the habit: below the hips each corner of the gown comes down by its
+  share of the way to that hem, all of it at the sides, nothing in the middle of the front and the
+  back; lined from the hips, since its inside is seen between the legs): a gap from the knees
+  down between two long panels, no other figure's. Hanging long at the back only, the back filled
+  that gap seen from the front and he read as a monk in a robe; that was not kept.
+- **Brother Toma's collar comes up to his hood** (`collar`, the gown's top over the neck's
+  joint: 0.09 m for his, 0.03 for the rest). Under a hood worn up the neck's skin is cut, and a
+  band of the sky showed round his throat between the hood and the habit.
+- **The habit's top ring and the sleeves' first ring keep off the swatch's top edge**, as its seam
+  does (at 1.0 the atlas's neighbour bled in as light points on the shoulders' tops). The points
+  themselves, of the cloth's colour now, stay: the sleeve begins 4 cm inside the shoulder so that
+  no gap opens there, and the arm coming down lifts that end a few centimetres.
+- The prior's file grows to 171,684 bytes on a phone, still lighter than the fourteenth body the
+  phone's share charges (201,630), so the share stays 5,994,866 of 6,291,456.
+
+*Budgets* (2026-12-30, main a478d352): the phone's characters' share charges the fourteen
+heaviest bodies (budgets.toml `first_session_bodies`), the fourteenth `yard_master`'s 201,630
+bytes; each of the four is lighter on a phone (at most 170,221), so the share is 5,994,866
+of 6,291,456 before and after, and the desktop's 7,489,975. The worn bytes
+(`max_wear_bytes`, as `scripts/check-look.sh` counts them): BC1 13,198,966 to 13,926,689 of
+16,777,216, ETC2 10,921,225 to 11,557,713. The icon sheets: 2,325,661 to 2,386,253 bytes on a
+desktop, 717,704 to 738,190 on a phone.
+
+*For the card that posts them:* nobody of them is armed or stands to fight; with no idle row
+of their own (`anims.toml`) they stand in the library's `idle`. Proposed: the saint `idle`
+(still), Toma `talk` (he asks), the prior `arms_folded`, the brethren `idle`; Toma might hold
+the book (`off = "focus"`, the elder's) as the scholar he is. Heights are the frames': the
+saint the elder's man's. The pack has one beard, so the saint's is white, not long.
+
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
 and written as `avatars/<body>.gmm` (`AvatarEntry.body`), and every character of the body

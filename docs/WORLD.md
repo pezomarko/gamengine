@@ -4330,7 +4330,14 @@ row of the land's dressing. In each piece's own units:
   north of the axis (x 2240, y 32 to 96, on the dais's top), facing the nave, read from the
   dais's steps and the front benches; the altar's front on the altar's west face (x 2528),
   0.04 m proud and 1.6 cm over its top, over the cloth's drape. The slab's box stops a body;
-  the walk up the nave to the altar's foot (y 0) passes it a metre off.
+  the walk up the nave to the altar's foot (y 0) passes it a metre off. Over its top a clip
+  box of the church's own table (`slab clip`, x 2240..2243, z 56..70: 46 units over the dais;
+  2026-12-30, board card TB-238) stops bodies and nothing else: a body that jumped from the
+  dais's steps stood on the slab's 3-unit top edge, and a jump rises about 40 units, its feet
+  at most 36 over the dais. It is the piece's and not the model's, since the scenery table
+  holds a model's boxes inside its bounds. It casts nothing: the church's light is the same
+  bytes, its nav grid the same 8,064 nodes, and of the land's pins only the church's map and
+  the manifest that names it move.
 - **The bell tower** (`dressing.csv`): the date stone on the shaft's west face (x 106,192 of
   the land), over the door, its foot 0.5 m over the door's head (9,391), set on the door's stone
   hood; read from the court and the path, 5 to 25 m.
