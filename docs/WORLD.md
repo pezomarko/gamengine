@@ -4096,8 +4096,8 @@ and 30 m wide, not a road that rolls).
 **The forest's count, written before a tree is planted (2026-12-30, board card TB-204).** The
 land's design (board card TB-193; kept outside the repository until the ground's cards carry
 its numbers in) makes 379.5 of the valley's 681.7 hectares forest; today's five woods are 139.5.
-A hectare of today's wood places about 240 things (66 trees, 117 of understorey, 48 of its edge
-band, 7 rocks), so the same recipe on the new forest would be about 91,000 against a zone's
+A hectare of today's wood places about 237 things (66 trees, 117 of understorey, 48 of its edge
+band, 5.6 rocks), so the same recipe on the new forest would be about 91,000 against a zone's
 65,536. The valley placed 38,381 on 2026-12-30 (33,722 grown, 4,017 strewn, 611 dressed, 31
 buildings; measured on `main` 51f64814). So the forest is not today's wood made larger. It is
 counted like this, each number a mean that the rule clumps round:
@@ -4105,44 +4105,57 @@ counted like this, each number a mean that the rule clumps round:
 | Rule | A hectare of forest | In 379.5 hectares | Stops a body |
 |---|---|---|---|
 | Ordinary trees, 12 to 20 m | 34 | 12,903 | its trunk |
-| Old trees, 25 to 35 m, about a fifth of the grown trees | 9 | 3,416 | its trunk |
+| Old trees, 25 to 35 m, about a fifth of the living trees (9 of 43) | 9 | 3,416 | its trunk |
 | Dead trunks | 1 | 380 | its trunk |
 | Bushes that stop a body, inside the wood | 6 | 2,277 | yes |
 | Rocks of the wood | 5 | 1,898 | yes |
-| The edge band: young trees and bushes that stop a body, within 12 m inside the forest's edge | by the edge's length | at most 5,000 | yes |
+| The edge band: young trees and bushes that stop a body, within 12 m inside the forest's edge, at one density along the whole edge, set from the edge's measured length so that the band is 5,000 or less | by the edge's length | at most 5,000 | yes |
 | Giants, 40 to 50 m, by a table | | 10 | its trunk |
 | The understorey that stops nobody (ferns, the flowering bush) | none placed | 0 | no |
 | **The forest** | | **at most 25,884** | |
-| Outside the forest: what is strewn, dressed and built today (4,659), growth of the clearings (the orchard, the stream's alders, single trees: about 2,100), the training ground's and the stones' dressing (about 300) | | about 7,060 | |
-| **The valley** | | **about 33,000 of 65,536** | |
+| Outside the forest: what is strewn, dressed and built today (4,659), growth of the clearings (the orchard, the stream's alders, single trees, the Old Quarry's top: about 1,500, by the build), new dressing for the training ground and the stones (about 300; the 330 rows that move with the training ground are among today's 611 and are not counted again) | | about 6,460 | |
+| **The valley** | | **about 32,300 of 65,536** | |
 
 - **The understorey that stops nobody is grown by the client** from the kind of ground, as the
   ground cover is since 2026-12-26 (that change gave 24,302 placed things back). It is the
   largest part of today's 240 a hectare and the reason the forest fits.
-- **Fewer trunks, larger trees.** 44 grown trees a hectare stand where today's wood has 66, and a
-  fifth of them are old trees whose crowns cover the ground of several ordinary ones. Whether a
+- **Fewer trunks, larger trees.** 44 trunks a hectare (43 living trees and a dead one) stand
+  where today's wood has 66, and a fifth of the living are old trees whose crowns cover the
+  ground of several ordinary ones. Whether a
   wood of that count closes overhead and at eye height is seen, not reckoned: the first rough
   cut is looked at and measured (board card TB-212) before anything is built on it.
+- **A thinner edge than today's.** Today's five woods have 6,675 things in their edge bands. The
+  new forest has several times their edge, and its band is held to 5,000 in all: young trees
+  and bushes that stop a body, thinly, with the bushes that stop nobody grown by the client as
+  inside the wood. Whether an edge that thin still reads as an edge is looked at with the first
+  rough cut.
 - **The valley's line for this work is 44,000 placed things**, two thirds of a zone's. Up to it
   the trees may go to 60 a hectare if the look asks for it, by a dated line here with its
   frame's measure. The rest of the zone's count is kept for what the valley's own quests will
   place.
 - **The frame decides before the count does.** On the integrated GPU at 1920x1080 the 99th
-  frame is over one 60 Hz period today on four of five measured views (16.3 ms at V01, 17.1 at
+  frame is over one 60 Hz period (16.7 ms) today on three of five measured views and at it on a
+  fourth (V01: 16.3 and 16.8 ms in two passes; 17.1 at
   V06, 18.6 inside a wood at V31, 20.4 from above the terraces at V32, 13.5 in the monastery's
   court; `main` 51f64814, 2026-12-30). The forest starts from today's bands (`docs/LOOK.md`
   16.8), is measured at its first rough cut on those five views and from the highest named
   hill, and what is drawn far off is then cut by that measure: the crowns' band where a
-  canopy shell can stand in, a light bush, a near band of their own for the giants (a tree of
-  45 m gives way to its crown at 315 m by the rule of seven heights, not at 150 m, and its
-  crown has more than 72 triangles). Which number the forest is held to on those views is
-  Josip's and is asked of him: one 60 Hz period, which four views miss before any forest, or
-  no view worse than it is today.
+  canopy shell can stand in, a light bush, a near band of their own for the giants. Today every tree gives way to its crown at seven of
+  its heights and at 150 m at the most. The old trees keep that cap (seven heights of 25 to
+  35 m would be 175 to 245 m), and how their change at 150 m reads is judged at the first
+  rough cut. The giants alone are to be drawn as models to seven of their heights with no cap,
+  about 315 m for a tree of 45 m, with a crown of more than 72 triangles beyond; that band is
+  not built yet. Which number the forest is held to on those views is Josip's and is asked of
+  him: one 60 Hz period, which three views miss before any forest, or no view worse than it is
+  today.
 - **The scenery pack's cap goes from 128 to 160 models** (Josip, 2026-12-30), with the first
   card that adds a model, in `budgets.toml` and in the tool's own constant together. 122 are
   in it. What this work adds, at most: two old trees, three more kinds by site, two giants, a
   crown for each of those seven, two dead trunks, one light bush (17); the Glagolitic stones
-  (at most 14, the six lit letters of the cloister each a row of its own); 4 kept back: 157.
+  (at most 19: the cloister has 32 plaques, one letter on each of its 32 piers, the six
+  lit letters a row each and the other 26 grouped by neighbouring piers; and the lintel,
+  the slab, the altar's front and the year stone); 2 kept back: 160. (Until the Glagolitic
+  sheet was written this line said 14 stones and 157.)
   A land's instances name a model by one byte, so 256 is the format's end.
 
 Rejected: today's recipe at a lower density over the whole forest (156 a hectare at the cap: a
