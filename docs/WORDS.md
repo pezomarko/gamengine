@@ -709,20 +709,20 @@ passes). Two nets call them:
   net that sees a server's sentence and a string put together at run time.
 
 **The questions' words (2026-12-30; built by TB-219: in `en.toml`, held by the words check).**
-The family `quest` is held to the pack's table of quests by `Missing` and `Orphan` as a stage is
-to the journey's. Beside it stand `questions`, a section of fixed keys (the journey tab's heading
-and states, the line at an answer, what brother Toma says when he asks nothing), and `questsay`
-(his own sentence for an ability, by the ability's key, said in place of the question's `ask`;
-limit 90), a family of its own laid out `[questsay.<ability>] ask = ...` so that code asks for it
-by key (`find("questsay", ability, "ask")`; the page below writes it flat, which no lookup
-reaches). `questsay` is
+The family `quest` is held to the
+pack's table of quests by `Missing` and `Orphan` as a stage is to the journey's. Beside it stand
+a section of fixed keys, `questions` (the journey tab's heading and states, the line at an
+answer, what brother Toma says when he asks nothing), and a second family, `questsay` (his own
+sentence for an ability, `[questsay.<the ability's key>]` with `ask`, said in place of the
+question's `ask`; limit 90; a family so that code can ask for a row by the ability's key).
+`questsay` is
 optional by design: a key there that no ability has is **not** an `Orphan`, so that an ability
 removed from the content cannot turn the words check red for a sentence nobody will hear; a row
 there whose ability exists is linted like any other. The rows as written, with their lengths
 counted at the longest name a placeholder can take, are
-`docs/world/monastery/TOMA-WORDS-2026-12-30.md`; they enter `en.toml` with the code that reads
-them. Rejected: the rows in `en.toml` before their family is in `FAMILIES` (the table would hold
-strings no code can ask for).
+`docs/world/monastery/TOMA-WORDS-2026-12-30.md`; they entered `en.toml` with the card that built
+the table (TB-219). Rejected: the rows in `en.toml` before their family is in `FAMILIES` (the
+table would hold strings no code can ask for).
 
 The allow-list is short on purpose: `game.name` (the working title is a banned word everywhere
 else), the lower-case forms, and `stat.*.format`. A string a player typed (a name, a chat

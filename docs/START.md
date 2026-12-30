@@ -474,10 +474,12 @@ and what the cards build:
   belongs to the weapon in hand and to the control style and only the Body skill is the body's
   (`gm-core`'s kit), and because the abilities are being changed. The cell's name and what it does
   are read from the content pack at the moment brother Toma asks.
-- **The first three are answered in the Sparring Master's three rounds**, which already ask for a
-  blow landed, a blow turned and the Body skill. The other three are deeds done with the cell the
-  ladder has just opened: the Second move after the Yard's pass, the Weapon skill in the Dungeon
-  after the Gate, the Signature after the rite.
+- **The first three are answered in the fight with a Sparring Master**, whose three rounds
+  already ask for a blow landed, a blow turned and the Body skill. The other three are deeds done
+  with the cell the ladder has just opened: the Second move after the Yard's pass, the Weapon skill
+  in the Dungeon after the Gate, the Signature after the rite. (Until the tester's read of
+  2026-12-30 this said "in the Sparring Master's three rounds": a round can be done without the
+  cell it is named for, so an answer is the cell's own use and not the round; the contract below.)
 - **Offered.** A question holds nothing back: no stage, no room, no gate and no reward of the
   ladder waits for an answer.
 - **A question is not a stage.** It is a row of a table of its own in the content pack, and its
@@ -487,8 +489,10 @@ and what the cards build:
   monastery's cloister for the one who gave it.
 - **No log.** The one who asks is marked in the world, the question stands under the objective
   line, and the journey's tab lists the six.
-- **A cell a character does not have** (First Person has two cells) is said to be empty, and its
-  question is not asked.
+- **A cell a character does not have** (in First Person the Guard; a weapon may have no skill; a
+  gun takes no form) is said to be empty, and its question is not asked. (Until 2026-12-30 this
+  said "First Person has two cells", which the kit's rule does not say: First Person holds a
+  second weapon, and a bow in it takes a form at the Rite.)
 
 The full contract (what a deed is, the words, the rule for a practising body) follows this block;
 it was written with the card TB-218 before the code. Rejected: forty-eight written rows, six for each body (four of the
@@ -498,68 +502,94 @@ coin ledger count the seven); required questions (section 2). The laws of PLAN.m
 levels, no experience, nobody is asked to kill or bring a number of anything.
 
 **Toma's questions, the contract (2026-12-30, card TB-218; decided, not built; the cards TB-219 to
-TB-222 and TB-224 build it and say here what they built).**
+TB-222 and TB-224 build it and say here what they built).** *Amended the same day after the
+tester's read of it against the code (seven sentences false or at odds with each other, five
+cases undecided): what changed is listed under "Rejected and withdrawn" at the block's end.*
 
-*The six.* A question is a row of the pack's table of quests (TB-219 names the file). Its row says
-its key, who asks (a person's role: `toma`), its cell, the trial that opens it, its deed, the map
-its deed is done on, and its letter.
+*The six.* A question is a row of the pack's table of quests (`assets/content/quests.toml`,
+CONTENT.md 3.5). Its row says its key, who asks (a person's role: `toma`), its cell, the trial
+that opens it, whom its deed is done against, the map its deed is done on, and its letter.
 
 | Key | Cell | Asked from | Answered by | Where | Letter |
 |---|---|---|---|---|---|
-| `toma_attack` | Attack | the first second | the Sparring Master's first round done: the blows landed | the valley | Az |
-| `toma_guard` | Guard | the first second | his second round done: one of his blows turned | the valley | Buki |
-| `toma_body` | Body skill | the first second | his third round done: the body's own skill used | the valley | Vidi |
-| `toma_second` | Second move | the Yard passed | the Second move used so that it tells | the valley | Glagolje |
-| `toma_weapon` | Weapon skill | the Gate passed | the Weapon skill used so that it tells | the Dungeon | Dobro |
-| `toma_signature` | Signature | the Rite done | the Signature used so that it tells | the valley | Jest |
+| `toma_attack` | Attack | the first second | the Attack lands on a Sparring Master | the Yard's map | Az |
+| `toma_guard` | Guard | the first second | the Guard turns a Sparring Master's blow | the Yard's map | Buki |
+| `toma_body` | Body skill | the first second | the Body skill is used in a fight with a Sparring Master | the Yard's map | Vidi |
+| `toma_second` | Second move | the Yard passed | the Second move is used | the Yard's map | Glagolje |
+| `toma_weapon` | Weapon skill | the Gate passed | the Weapon skill is used | the Dungeon | Dobro |
+| `toma_signature` | Signature | the Rite done | the Signature is used | the Yard's map | Jest |
+
+"Used" is always "used so that it tells", below. The Yard's map is the map the Yard's trial names
+(`town`): the Town's own map today, and the land's first build, which a zone serves under the
+same name and which holds the monastery (WORLD.md 16; the switch-over keeps the name). So one row
+serves both, and a deed done in the old Town answers as one done in the monastery does.
 
 The letters are the first six of Sveti Ćiril's, in their order, on the first six piers of the
-cloister's east arcade (WORLD.md 16, the stones). Read together they are the old sentence the
-letters' names make: *Az buki vidi glagolje dobro jest*.
+cloister's east arcade (WORLD.md 16). Read together they are the old sentence the letters' names
+make: *Az, Buki, Vidi, Glagolje, Dobro, Jest*.
 
-*What an answer is.* An answer is a deed the zone sees, never a word said to brother Toma.
+*What an answer is.* An answer is a deed the zone sees, never a word said to brother Toma, and it
+is always **the asked cell's own ability, used by the character's own body, so that it tells**.
 
-- **A round done.** The first three are answered at the moment the master's round is done, not at
-  the Yard's pass: a pupil who breaks off after the second round has two answers and keeps them.
-  Any of the Sparring Masters whose fight is the Yard's trial will do. A character that has passed
-  the Yard has answered the first three, whenever it passed.
-- **Used so that it tells.** For the other three: the ability that sits in the asked cell is used
-  by the character's own body, and it does what it is for. An ability that harms answers when it
-  harms a creature that is not of the character's side; a training dummy is such a creature, and a
-  blow into the air is not an answer. An ability that harms nobody (it mends, it hides, it stands
-  a banner) answers when it has run to its end.
-- **Own hands.** The cell is the one the character's own weapon, off hand, element and control
-  style give it at that moment, opened by the ladder. A companion's deed, a friend's deed and a
-  squad's deed answer nothing for anybody else: each character answers for itself.
-- **Practising proves nothing.** A practising body (section 3.3: something of the rack in a hand,
-  or the practice ground's opened cells) answers no question. The master says so of a round
-  already (`master.practice`). The first blow's exception for `arrival` does not reach the
+- **The cell is the kit's**, not a place on the bar: the Attack, the Second move, the Guard, the
+  body's own skill, the weapon's skill and the Signature as `gm-core`'s kit gives them to the
+  hands, the element and the control style the character has at that moment, opened by the
+  ladder. In First Person the first weapon's Attack is the Attack and the second weapon's is the
+  Second move, as the kit has them.
+- **So that it tells.** An ability that harms answers when it harms a creature that is not of the
+  character's side; a blow into the air is no answer. An ability that harms nobody (it mends, it
+  hides, it stands a banner, it quickens) answers when it has run to its end, whoever it reached
+  and whether or not anybody needed it: the zone can see a blow land, and nobody should have to
+  get hurt first to show that he knows his mend. The Guard tells when it turns a blow: held
+  against it or parried. A blow left by stepping out of its shape is no answer, for a body with a
+  guard or without one, though the master counts it for his round.
+- **Against a Sparring Master, for the first three.** The Attack must land on one, the Guard must
+  turn a blow of his, and the Body skill must be used while the character is in a fight with one
+  (a skill that harms must harm him; one that harms nobody must run to its end in that fight, at
+  any time in it). Any creature of the Yard's trial will do, the man inside the practice ground
+  too. The master's rounds are where a pupil does these three, and each is answered at the deed,
+  not at the round's end and not at the Yard's pass: the master may count other things for a
+  round (any blow, a companion's blow, a turned blow as two, a blow left) and may skip his third,
+  and none of that is an answer. A training dummy answers the Second move and the Signature and
+  not the first three.
+- **Own body.** A companion's deed, a friend's deed and a squad's deed answer nothing for anybody
+  else, although the master counts a companion's blow for his pupil's round. Each character
+  answers for itself, in a party as alone.
+- **A practising body answers nothing** (section 3.3: something of the rack in a hand, or the
+  practice ground's opened cells): it is the body's own state that is asked, at the moment of the
+  deed. A fight that somebody else's practice has marked answers as any other for a body that
+  does not practise: the mark guards a trial's pass, and a question's deed is the cell's own use,
+  which nobody else's rack can lend. The first blow's exception for `arrival` does not reach the
   questions.
-- **Once.** An answer is on the books for good, as a passed trial is: a row of the hub's table of
-  trials under the question's key. It survives the Rite, a change of weapon and a change of style.
-  It is never taken back and never asked again.
-- **No order but the opening.** The six wait for nothing among themselves. Each waits only for the
-  trial that opens its cell.
+- **Once.** An answer is on the books for good, as a passed trial is, and by the same road: the
+  pack carries each question among its trials as an act of its map (a key and a map, no
+  encounter, as `arrival` is), so the hub takes it from a zone of that map and writes one row of
+  its table of trials. It pays nothing and waits for nothing there. It survives the Rite, a
+  change of weapon and a change of style. It is never taken back and never asked again.
+- **The zone judges the opening.** The hub does not: the zone reports a deed only for a question
+  whose opening trial the character has passed.
+- **No order but the opening.** The six wait for nothing among themselves.
+- **Nobody is given an answer.** A character that passed the Yard before the questions existed
+  has no answers: it fights a Sparring Master again (he may be fought again after he is beaten)
+  or uses the cell, and the letter is lit then. Nothing is written at a rollout.
+- **Without a hub** a zone does with an answer what it does with a pass.
 
 *It holds nothing back.* No stage, no room, no gate, no cell, no coin and no price waits for an
 answer, and no answer waits for brother Toma to have been spoken to: a deed done by one who never
 met him is an answer, and its letter is lit. The books hold answers only. Whether Toma was heard
 is the client's to know, as a person's greeting is (WORLD.md 16, "A person who speaks").
 
-*An empty cell.* Where the asked cell holds nothing in the character's own hands (First Person
-has the Attack and the Body skill; a weapon may have no skill; a musket takes no form), the
-question is not asked and nothing answers it: brother Toma says the cell is empty, and the
-journey's tab says so in the question's row. It waits. If the hands change and the cell holds
-something, it is asked like any other. A turn of the master's blow by stepping out of it, which is
-what he teaches a body with no guard, is his round done and no answer to the question of the
-Guard.
+*An empty cell.* Where the asked cell holds nothing in the character's own hands (in First Person
+the Guard; a weapon may have no skill; a gun takes no form), the question is not asked and nothing
+answers it: brother Toma says the cell is empty, and the journey's tab says so in the question's
+row. It waits. If the hands change and the cell holds something, it is asked like any other.
 
 *What brother Toma says.* `E` at him: he says the first question, in the table's order, that is
 open, not answered and not empty, over his head as a person's greeting is said. Its sentence is
 his own for the ability in the cell where the words have one, and the plain one with the
 ability's name where they have none. `E` again: the next such question, and round again. With a
 cell empty he says so once for it. With nothing open he says which stage he waits for; with all
-six answered he says the letters' sentence.
+six answered he says the letters' names and what they mean together.
 
 *What a player sees.*
 
@@ -574,20 +604,34 @@ six answered he says the letters' sentence.
   waits for; empty.
 - **At an answer**: one short line (a toast, not a banner: the master may be speaking) that names
   the letter, and the letter's plaque in the cloister is lit for that character from then on
-  (TB-222: a prop's condition `passed:<key>`).
+  (TB-222 gives a prop the condition `passed:<key>`; a prop knows only `open:` and `locked:`
+  today).
 
-*The words* are WORDS.md 2.9 and 4 (the family `quest`). Brother Toma speaks as the rest of the
-game does (second person, plain, no exclamation mark), dry, and in questions. He never says a
-key's name, "kit" or "trainer" (the lint bans both words), and a question never names a body.
+*The words* are WORDS.md 2.9 and 4 (the families `quest` and `questsay`). Brother Toma speaks as
+the rest of the game does (second person, plain, no exclamation mark), dry, and in questions. He
+never says a key's name, "kit" or "trainer" (the lint bans both words), and a question never
+names a body.
 
-Rejected here: **a letter for an empty cell** (the review's proposal: a lit letter would stand for
-nothing learned, and a change to First Person before a stage would light it); **an answer only
-after Toma was asked** (one more row on the books and a message from the client for a talk that
-today is the client's alone; and a deed done before meeting him would be done for nothing);
-**an answer at the Yard's pass for the first three** (a pupil who learned two things and left
-would have nothing to show); **a blow into the air as an answer** (the question is whether the
-cell is known, and a miss shows it is not); **a banner at each answer** (three would fall into
-the master's lesson).
+Rejected and withdrawn:
+
+- **A master's round done as the answer** (this block's first text): the strike round counts any
+  blow, a turned blow as two and a companion's blow as the pupil's; the turn round is done by
+  stepping out; the skill round is skipped when the skill was used earlier in the fight. A round
+  can be done without the cell it is named for.
+- **"Whoever passed the Yard has answered the first three"** (the first text): it gave an answer
+  for a round done by other means and for a cell that may have been empty, and a rule that is no
+  row lights no plaque.
+- **"First Person has the Attack and the Body skill"** (the first text): the kit says otherwise.
+- **Practice marking a question for everybody in the fight**, as it marks a trial: see above.
+- **A mend that must reach somebody who needed it.**
+- **A letter for an empty cell** (the review's proposal: a lit letter would stand for nothing
+  learned, and a change of hands before a stage would light it).
+- **An answer only after Toma was asked** (one more row on the books and a message from the
+  client for a talk that today is the client's alone; and a deed done before meeting him would be
+  done for nothing).
+- **A blow into the air as an answer** (the question is whether the cell is known, and a miss
+  shows it is not).
+- **A banner at each answer** (three would fall into the master's lesson).
 
 *As built by TB-219 (2026-12-30):* the six are rows of `assets/content/quests.toml` (CONTENT.md
 3.5), in the pack, each carried among the trials as an act of its map, which is how the hub writes

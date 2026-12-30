@@ -1,10 +1,11 @@
 # Brother Toma's questions: the words as written
 
-2026-12-30 19:41 CET, card TB-218 (Monastery 29). The contract is `docs/START.md` 5, "Toma's
-questions, the contract"; the family and its rules are `docs/WORDS.md` 2.9, 4 and 6. These rows
-are **not in `assets/words/en.toml` yet**: they enter it with the code that reads them (TB-219 the
-table, TB-220 the zone, TB-221 the client), so that the table never holds a string no code can
-ask for.
+2026-12-30 19:41 CET, card TB-218 (Monastery 29); amended 2026-12-30 20:55 after the tester's read
+of the contract (three `do` lines, the closing line, `questsay` as a family). The contract is
+`docs/START.md` 5, "Toma's questions, the contract"; the family and its rules are `docs/WORDS.md`
+2.9, 4 and 6. The rows enter `assets/words/en.toml` with the card that builds the table (TB-219);
+where that table and this page differ, the table is what the game says and this page is to be put
+right.
 
 ## How they were checked
 
@@ -13,7 +14,9 @@ which knows no family `quest` yet): no banned term; printable ASCII only; no exc
 pipe or double space; no string starts in lower case; every placeholder is one the lint knows
 (`{ability}`, `{cell}`, `{stage}`, `{name}`); and every string is inside its limit with each
 placeholder filled at its longest (an ability's name 16, "Weapon skill", "The Antechamber",
-"Glagolje"). The longest: 87 of 90 (`questsay.leap`), 60 of 64 (`quest.toma_second.do`).
+"Glagolje"). The longest: 87 of 90 (`questsay.leap.ask`), 63 of 64 (`quest.toma_body.do`). The
+team's tester ran the first text's 35 rows through the lint itself (`gm_words::lint::entry`): no
+finding.
 
 ## What fills the placeholders
 
@@ -29,7 +32,7 @@ placeholder filled at its longest (an ability's name 16, "Weapon skill", "The An
 "quest.*.ask" = 90
 "quest.*.do" = 64
 "quest.*.letter" = 12
-"questsay.*" = 90
+"questsay.*.ask" = 90
 "questions.title" = 28
 "questions.lit" = 60
 "questions.state_*" = 64
@@ -47,17 +50,17 @@ placeholder filled at its longest (an ability's name 16, "Weapon skill", "The An
 
 [quest.toma_attack]
 ask = "What is {ability} worth if it lands on nothing? Land it on the Sparring Master."
-do = "Land your attack on the Sparring Master."
+do = "Land {ability}, your attack, on the Sparring Master."
 letter = "Az"
 
 [quest.toma_guard]
 ask = "A blow you see coming is half a blow. Turn one of the master's with {ability}."
-do = "Turn one of the Sparring Master's blows."
+do = "Turn a blow of the Sparring Master's with {ability}."
 letter = "Buki"
 
 [quest.toma_body]
 ask = "{ability} was yours before any weapon was. Do you know it? Show the master."
-do = "Use your body skill in the master's third round."
+do = "Use {ability}, your body skill, as you fight the master."
 letter = "Vidi"
 
 [quest.toma_second]
@@ -78,17 +81,33 @@ letter = "Jest"
 # His own sentence for an ability, in place of `ask`, where he has one: the key is the ability's.
 # Optional rows: an ability that is renamed keeps its sentence ({ability} is its name), and one
 # that leaves the content leaves its row behind without a fault (the lint's `Orphan` lets the
-# family `questsay` be).
-[questsay]
-charge = "{ability}: is a wall a door, if you are heavy enough? Show the master."
-bellow = "{ability}: can a voice be a shield? Let the master hear yours."
-overhead = "{ability}: one blow, and meant. Show the master that you mean it."
-leap = "{ability}: is the blow that finds you gone not the best turned? Show the master."
-haste = "{ability}: time is the one coin all men spend. Spend yours before the master."
-purify = "{ability}: what clings to you can be washed off. Show the master how."
-dash = "{ability}: where is the blow, and where are you? Show the master."
-slip = "{ability}: can he strike what he cannot find? Show the master."
-kick = "{ability}: the oldest argument there is. Use it, and mean it."
+# family `questsay` be). A family, so that code can ask for a row by the ability's key.
+[questsay.charge]
+ask = "{ability}: is a wall a door, if you are heavy enough? Show the master."
+
+[questsay.bellow]
+ask = "{ability}: can a voice be a shield? Let the master hear yours."
+
+[questsay.overhead]
+ask = "{ability}: one blow, and meant. Show the master that you mean it."
+
+[questsay.leap]
+ask = "{ability}: is the blow that finds you gone not the best turned? Show the master."
+
+[questsay.haste]
+ask = "{ability}: time is the one coin all men spend. Spend yours before the master."
+
+[questsay.purify]
+ask = "{ability}: what clings to you can be washed off. Show the master how."
+
+[questsay.dash]
+ask = "{ability}: where is the blow, and where are you? Show the master."
+
+[questsay.slip]
+ask = "{ability}: can he strike what he cannot find? Show the master."
+
+[questsay.kick]
+ask = "{ability}: the oldest argument there is. Use it, and mean it."
 
 # The journey's tab, the line at an answer, and what he says when he asks nothing.
 [questions]
@@ -99,17 +118,22 @@ state_empty = "Empty in your hands: not asked"
 lit = "{name} is lit in the cloister."
 empty = "{cell}: nothing sits there in these hands. I will not ask."
 later = "No more for now. I ask again after {stage}."
-all = "Az buki vidi glagolje dobro jest. I, who know the letters, say that it is good."
+all = "Az, Buki, Vidi, Glagolje, Dobro, Jest. I, who know the letters, say that it is good."
 ```
 
 ## Notes for whoever changes them
 
-- `quest.toma_guard.ask` takes the Guard's own name (Parry, Shield Wall, Block) as `{ability}`.
-- The first three `do` lines name the Sparring Master because his rounds are where they are
-  answered. If the Yard's rounds change, these three lines change with them.
-- "A miss is no answer." is the rule of START.md 5 ("used so that it tells") in five words; an
-  ability that harms nobody answers when it has run to its end, and the line is still true of it.
-- `questions.all` is the sentence the first six letters' names make, with its meaning. It is the
-  only line of brother Toma's that is not his own.
+- Every `do` line names the ability in the asked cell, because the answer is that cell's own use
+  (START.md 5): `quest.toma_guard.do` takes the Guard's own name (Parry, Shield Wall, Block).
+- The first three name the Sparring Master because the deed is done against him. A round of his
+  done by other means (a companion's blow, a blow left by stepping out) is no answer, and no line
+  here says that it is.
+- "A miss is no answer." is the rule "used so that it tells" in five words; an ability that harms
+  nobody answers when it has run to its end, and the line is still true of it.
+- `questions.all` is the six letters' names and what the old sentence they make means. It is the
+  only line of brother Toma's that is not his own. The names stand as names (capitals, commas), as
+  the `letter` rows have them.
+- `questsay` is a family (`[questsay.<ability's key>]` with `ask`), so that code can ask for a row
+  by the ability's key; a flat section of fixed keys could not be reached that way.
 - Brother Toma's and Sveti Ćiril's rows as people (`person.toma`, `person.ciril`: name, the form
   in a sentence, line, prompt, greeting) are written with the card that posts them (TB-216).
