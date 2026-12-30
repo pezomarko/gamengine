@@ -114,6 +114,16 @@ display = [
 "death.*" = 80
 "stagecard.*" = 80
 "trialcard.*" = 80
+# Brother Toma's questions (WORDS.md 4, 2026-12-30): counted with each placeholder at its
+# longest (an ability's name 16, "Weapon skill", "The Antechamber", "Glagolje").
+"quest.*.ask" = 90
+"quest.*.do" = 64
+"quest.*.letter" = 12
+"questsay.*.ask" = 90
+"questions.title" = 28
+"questions.lit" = 60
+"questions.state_*" = 64
+"questions.*" = 90
 
 # 6. The placeholders a string may use. {k.NAME} is a key cap and is always allowed.
 [placeholders]

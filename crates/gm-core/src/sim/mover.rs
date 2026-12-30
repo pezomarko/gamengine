@@ -252,6 +252,11 @@ pub struct Mover {
     pub use_until: Option<Tick>,
     pub use_cell: u8,
     pub used: Option<u8>,
+    /// The kit index of the script carried through this frame: its last step resolved, for the
+    /// zone to take (`ZoneEvent::Carried`). A recovery cut short afterwards takes nothing back;
+    /// a script cut before its last step (a stagger, a blow that breaks a casting, let go)
+    /// leaves it empty.
+    pub carried: Option<u8>,
     pub seat: Seat,
     /// Crouching (MODES.md 3.4, 3.5, 10.2): the button held, on the ground or in the
     /// air, in every mode. The world hull is `Hull::Crouch` (half the player's), the eye,
@@ -294,6 +299,7 @@ impl Mover {
             use_until: None,
             use_cell: 0,
             used: None,
+            carried: None,
             seat: Seat::Up,
             crouched: false,
             stance_lift: 0.0,
@@ -888,6 +894,7 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
     if let Some(mut s) = m.script {
         let ab = &kit.abilities[s.ability as usize];
         let elapsed = tick_delta(now, s.started).max(0) as Tick;
+        let was = s.next_step as usize;
         while (s.next_step as usize) < ab.steps.len()
             && ab.steps[s.next_step as usize].at <= elapsed
         {
@@ -905,6 +912,10 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
                 actions,
             );
             s.next_step += 1;
+        }
+        // Carried through: its last step resolved in this frame.
+        if was < ab.steps.len() && s.next_step as usize == ab.steps.len() {
+            m.carried = Some(s.ability);
         }
         m.script = if tick_delta(now, s.ends) >= 0 {
             None

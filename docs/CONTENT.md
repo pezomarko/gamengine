@@ -59,6 +59,9 @@ assets/content/
                               starts in a state, the points a scene aims at; in the pack a zone sends
   raid.toml                   a raid's numbers by map (START.md 5): which encounter ends it, the seconds until
                               it closes and when that is said, how long an empty dungeon waits; in the pack
+  quests.toml                 the questions (START.md 5, "Toma's questions", 2026-12-30): a row a question,
+                              who asks it, its cell, what opens it, its deed, its map, its letter (3.5); in
+                              the pack, each carried among the trials as an act
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   sounds.toml                 the sound sets: which patch each beat of an ability plays, and the
                               verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)
@@ -603,6 +606,61 @@ the pack (`gm_hub::ladder`): a stage's cell opens when its trial and every fough
 before it have passed, and its reward is paid once, at the first pass. The fought steps'
 trials carry `own = 250` (trials.toml). `start` is the starter kit's to read (not built
 here).
+
+### 3.5 The questions (2026-12-30, TB-219)
+
+Brother Toma's six questions (START.md 5, "Toma's questions, the contract") are rows of a table
+of their own, `quests.toml`, compiled into `ContentPack::quests` and carried with the pack to the
+hub, the zones and every client. A question is not a stage: the seven stages, their order and
+their numbers are untouched, and nothing waits for an answer. The table is named for quests so
+that the story's (`docs/story/content/SLICE-QUEENS-VALE.md` 8.2) can be rows of it later; of the
+story's fields it has `key`, `giver` and `after`, and builds none that only the story needs.
+
+- **`[[quest]]`**, in the order the one who asks asks them: `key`; `giver` (a person's role,
+  `creatures.toml` `role`); `cell` (`attack`, `second`, `guard`, `skill` the body skill, `spell`
+  the weapon skill, `signature`: `journey.toml`'s and LOOK.md 2.5's names, `gm_core::trial::Cell`);
+  `after` (the trial whose pass opens it, a stage's; none: open from the first second);
+  `against` (whom the deed is done against: a trial whose creature it must be, `yard` for a
+  Sparring Master; none: whoever the cell tells on); `map` (the map its deed is done on);
+  `letter` (1 to 6, the cloister's letter an answer lights). A row has no kind of deed: every
+  answer is the asked cell's own ability, used by the character's own body so that it tells
+  (START.md 5), and what tells is the zone's to judge (TB-220).
+- **An answer is written as a trial's pass.** The loader carries each row among the trials as
+  an act of its map (`ContentPack::carry_quests`: key and map, no encounter, nothing asked, as
+  `arrival` is), so the hub takes a zone's report of it as it takes any trial of the zone's map
+  (`gm-hub` `zones.rs`) and writes one row of `trials`; no stage's trial, so no pay and no turn
+  (`ladder.rs`). No migration, no new hub code. Every reader of the trials treats such an act as
+  it treats the first blow (no encounter matches it).
+- **`map`**: a zone's map name, read against the zone's own as a trial's is. `town` is the
+  Town's map and the land's too: the journey's land stack serves the first build from a
+  directory called `town` (WORLD.md 16, "The journey on land"), and the switch-over keeps that
+  name (`docs/world/switch-over/READY.md` row 7: the Yard's and the first blow's rows stay
+  `town`). So one row is answered in the Town and in the valley alike, and the Dungeon's is
+  `dungeon`.
+- **Refused** (`ContentPack::validate_quests`, with the row and the fault in the sentence): a
+  key that is not lower-case letters, digits and `_`, or another question's, or a trial's of
+  `trials.toml` (a key is carried by its own act alone); a question not carried; a giver who is
+  no person of the pack (`npc` with that role); an opening trial the pack does not have, or, in a
+  pack with a journey, one no stage completes; an `against` that is no trial, is a trial of no
+  creature, or is of another map than the question's; a map no trial of the pack names; a second
+  question of one cell; a letter outside 1 to 6 or lit by two. The reader (`gm-content`
+  `quests.rs`) refuses an unknown cell and a field it does not know.
+- **Brother Toma's six, today** (2026-12-30, the tester's read): one question a cell and a
+  letter each, both required. The table is named and keyed so that the story's quests can be
+  rows of it, and a quest of the story will need `cell` and `letter` to become optional: that
+  is that card's change, not a promise of this one.
+- **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
+  look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
+  words yet: his post, his look and his lines are the card that posts the monastery's people
+  (TB-216).
+- **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
+  words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
+
+Rejected: the questions as rows of `trials.toml` (a question's row says what a trial's cannot:
+who asks, its cell, its letter), and a hub that knows a second table (the act carries the answer
+with no code there). Withdrawn the same day with the contract's first text: a deed of kind
+`round` (a Sparring Master's round by its trial and number), because a round can be done without
+the cell it is named for (START.md 5, "Rejected and withdrawn").
 
 ## 4. Kinds and budgets
 

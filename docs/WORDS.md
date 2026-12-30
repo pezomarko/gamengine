@@ -231,6 +231,13 @@ every name is in Title Case: "Training Dummy", "Great Helm".
 Never: zone, hub, map, instance, level, encounter, engaged, reset, cleared (as a state word),
 "town town", a compass direction as the only help.
 
+**Brother Toma's questions (2026-12-30; START.md 5; decided, not built).** A **question** is one
+of the six that brother Toma asks, one for each cell of the bar; an **answer** is the deed that
+answers it; a **letter** is what an answer lights in the cloister, by its name (Az, Buki, Vidi,
+Glagolje, Dobro, Jest). In what a player reads they are never a quest, a task, a mission or a
+lesson (a lesson is the Sparring Master's), and a question never names a key or a body. The
+content's table and the words' family are named `quest`, which no player reads.
+
 ### 2.10 People
 
 | Concept | Name | Never | Was |
@@ -503,6 +510,7 @@ What a family's rows carry:
 | `stage` | `name`, `do` (the objective), `teaches`, `gives`, `done` (the banner), `mark` (what the marker stands on) | do 64; teaches, gives 48; done 32 |
 | `status` | `name` (what you are: Burning), `line` | line 80 |
 | `attribute`, `stat`, `cell`, `style`, `element`, `layer`, `trial` | see the table | |
+| `quest` (2026-12-30; in the table and held to `quests.toml` since TB-219, read by the zone and the client from TB-220 and TB-221) | `ask` (what the one who asks says over his head), `do` (the line under the objective), `letter` (the name of the letter an answer lights) | ask 90; do 64; letter 12 |
 
 ## 5. The layer
 
@@ -712,6 +720,22 @@ passes). Two nets call them:
   that reaches the screen, the HUD's too (it is drawn outside the toolkit until it is
   rebuilt); `gm-tools words lint --log FILE` judges them (`--count` to count). It is the only
   net that sees a server's sentence and a string put together at run time.
+
+**The questions' words (2026-12-30; built by TB-219: in `en.toml`, held by the words check).**
+The family `quest` is held to the
+pack's table of quests by `Missing` and `Orphan` as a stage is to the journey's. Beside it stand
+a section of fixed keys, `questions` (the journey tab's heading and states, the line at an
+answer, what brother Toma says when he asks nothing), and a second family, `questsay` (his own
+sentence for an ability, `[questsay.<the ability's key>]` with `ask`, said in place of the
+question's `ask`; limit 90; a family so that code can ask for a row by the ability's key).
+`questsay` is
+optional by design: a key there that no ability has is **not** an `Orphan`, so that an ability
+removed from the content cannot turn the words check red for a sentence nobody will hear; a row
+there whose ability exists is linted like any other. The rows as written, with their lengths
+counted at the longest name a placeholder can take, are
+`docs/world/monastery/TOMA-WORDS-2026-12-30.md`; they entered `en.toml` with the card that built
+the table (TB-219). Rejected: the rows in `en.toml` before their family is in `FAMILIES` (the
+table would hold strings no code can ask for).
 
 The allow-list is short on purpose: `game.name` (the working title is a banned word everywhere
 else), the lower-case forms, and `stat.*.format`. A string a player typed (a name, a chat
