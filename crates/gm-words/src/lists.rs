@@ -16,6 +16,10 @@ pub struct Lists {
     pub formats: Vec<String>,
     /// The characters allowed beside printable ASCII.
     pub also: String,
+    /// The letters allowed beside those in every string but `display`'s (Gaj's ten).
+    pub letters: String,
+    /// Key patterns of the strings the display face draws, which has none of `letters`.
+    pub display: Vec<String>,
     /// Length limits by key pattern.
     pub limits: Vec<(String, usize)>,
     /// The placeholders a string may use (`k.*` is always allowed).

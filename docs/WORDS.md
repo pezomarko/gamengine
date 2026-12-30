@@ -46,6 +46,10 @@ nets over what is drawn); section 7 says what is missing and in which order it c
   "Account name" already.
 - A translation is not built. The layer is made for one: a table a language, plural forms
   `one` / `few` / `other`, the letters of Gaj's alphabet already in the atlas.
+- **2026-12-30, Josip: the English table takes Gaj's ten letters** `č ć đ š ž Č Ć Đ Š Ž`, so
+  that the head of the monastery is written Sveti Ćiril ("Increase charset for this"). Every
+  string may hold them but those the display face draws, which keeps the old set (3.8).
+  Rejected: widening the display face for them (no person's name is set in it).
 - **Servers word their sentences from the same table** (`said.*`, section 5.4). Sending codes
   for the client to word was planned and put off on 2026-12-23: it would have changed the same
   messages and version bytes as the journey's packages. A game in two languages will need it.
@@ -444,8 +448,15 @@ Try again."
 
 - Characters: printable ASCII, plus `×` (a count), `·` (the one separator between facts on a
   line), `…` (an ellipsis the toolkit adds), `→` (a change: `86 → 90`) and `−` (a negative
-  number, written only by the number formatter). Nothing else, so the small fallback face and
-  a later Croatian table (č ć đ š ž are in the atlas) both hold. `gm-tools words check` enforces it.
+  number, written only by the number formatter); and since 2026-12-30 Gaj's ten letters
+  `č ć đ š ž Č Ć Đ Š Ž` (Josip, for Sveti Ćiril; section 1), which every face holds, the small
+  fallback face too, but the display face. A string the display face draws keeps the old set:
+  `[charset] display` of `lint.toml` names them (the game's name, a body's name on the
+  creation card, a card's headline, the journey's and travel's titles, and what a scene names
+  large: a key, the place beyond a door, the Signature). That face is seventy characters and
+  is not widened for the letters (rejected 2026-12-30: no person's name is set in it). Nothing
+  else: no other accented letter, no Cyrillic, no Glagolitic (the monastery's letters are
+  models). `gm-tools words check` enforces it.
 - One separator: ` · `. Never `|`, a double space, or a colon chain.
 - A colon introduces a name or a reason ("Body skill: Fade", "Locked: earned at the Yard").
 - Key caps are drawn, not written: the table says `{k.guard}`, the screen draws the cap of the
@@ -671,8 +682,8 @@ inventory prints them when it asks by key (W2).
 | `SnakeCase`, `MaterialId` | `fire_blow`, `core/iron` |
 | `EngineUnit`, `BareMultiplier`, `FloatNoise` | `48 u`, `280 u/s`; `x0.84`; `70.00` |
 | `Pipe`, `DoubleSpace` | the old ribbon's separators |
-| `LowerStart` | a string that starts in lower case (forms read inside a sentence are allow-listed by key pattern) |
-| `Charset` | a character outside printable ASCII and `× · … → −` |
+| `LowerStart` | a string that starts in lower case, `č` as `c` (forms read inside a sentence are allow-listed by key pattern) |
+| `Charset` | a character outside printable ASCII, `× · … → −` and Gaj's ten letters; in a string the display face draws (`[charset] display`), one of those letters too (3.8, 2026-12-30) |
 | `TooLong` | a string over its surface's limit (3.3; the longest matching pattern of `[limit]`) |
 | `Placeholder` | a `{name}` the lists do not know, a brace without its pair |
 | `Missing`, `Orphan` | a content row a player can see without its words; words for a row the content does not have |
@@ -686,7 +697,9 @@ trials, the 20 statuses, the 3 control styles, the 6 elements and the 5 attribut
 confirms that the table on disk is the one the program was built from. It prints the counts
 and exits 1 with the list of what is wrong. `cargo test -p gm-words -p gm-tools` holds the
 same: the shipped table breaks no rule; a banned term, an over-limit string, a missing row and
-an orphan each fail.
+an orphan each fail; Gaj's ten letters pass and no other letter does, nor do they where the
+display face draws (and that face is the one that lacks them, and every pattern of `display`
+names a string of the table).
 
 `lint::drawn(text, &lists)` is the same rule set for a string a screen drew (and it refuses a
 line of the chat log that goes on in lower case, `* not hearing Bojan`: the shape of a fragment

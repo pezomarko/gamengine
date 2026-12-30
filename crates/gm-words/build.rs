@@ -90,13 +90,15 @@ fn baked(l: &lists::Lists) -> String {
         .map(|(p, n)| format!("({p:?}.into(), {n})"))
         .collect();
     format!(
-        "/// The lists of the shipped `assets/words/lint.toml`.\npub fn shipped() -> Lists {{\n    Lists {{\n        banned: {},\n        shapes: {},\n        allow_terms: {},\n        allow_lower: {},\n        formats: {},\n        also: {:?}.into(),\n        limits: vec![{}],\n        placeholders: {},\n    }}\n}}\n",
+        "/// The lists of the shipped `assets/words/lint.toml`.\npub fn shipped() -> Lists {{\n    Lists {{\n        banned: {},\n        shapes: {},\n        allow_terms: {},\n        allow_lower: {},\n        formats: {},\n        also: {:?}.into(),\n        letters: {:?}.into(),\n        display: {},\n        limits: vec![{}],\n        placeholders: {},\n    }}\n}}\n",
         words(&l.banned),
         words(&l.shapes),
         words(&l.allow_terms),
         words(&l.allow_lower),
         words(&l.formats),
         l.also,
+        l.letters,
+        words(&l.display),
         limits.join(", "),
         words(&l.placeholders),
     )

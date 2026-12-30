@@ -97,7 +97,8 @@ pub const FIRST: Counts = Counts {
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
-    // well_ring, beacon, crane, cut_blocks, spoil_heap, tent, palisade, boulder, crag, reeds
+    // well_ring, glag_year (the bell tower's date stone since 2026-12-30, TB-214), beacon,
+    // crane, cut_blocks, spoil_heap, tent, palisade, boulder, crag, reeds
     // and rock_small (229 and 2 placed at the yards' wall feet since 2026-12-27, G10, the
     // rest strewn), war_banner, brazier, crate_big, barrel, anvil_log, crate, rock_b (the
     // placed ones, and the strewn haystacks, boulders, crags and rocks; the camps' and the
@@ -113,8 +114,8 @@ pub const FIRST: Counts = Counts {
     // 2026-12-27), footbridge, bell_tower.
     instances: &[
         13_433, 652, 3422, 2332, 1831, 7081, 922, 126, 83, 7345, 7327, 3296, 4, 2, 28, 1, 1, 18, 5,
-        2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 742, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94, 6,
-        2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
+        2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 80, 43, 742, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94,
+        6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -158,8 +159,8 @@ pub const LAKE: Counts = Counts {
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
         13_433, 9017, 3422, 2332, 1831, 7081, 922, 126, 83, 7345, 7327, 3296, 4, 2, 28, 1, 1, 18,
-        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 742, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94,
-        6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
+        5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 80, 43, 742, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3,
+        94, 6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
@@ -194,8 +195,8 @@ pub const COUNTRY: Counts = Counts {
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
         13_433, 64_478, 3422, 2332, 1831, 7081, 922, 126, 83, 7345, 7327, 3296, 4, 2, 28, 1, 1, 18,
-        5, 2, 10, 2, 2, 1, 6, 3, 5, 8, 80, 43, 742, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3, 94,
-        6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
+        5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 80, 43, 742, 924, 10, 9, 12, 21, 2, 8, 633, 10, 1, 2, 3,
+        94, 6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 9,
     pieces: 7,

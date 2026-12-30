@@ -56,6 +56,14 @@ source = "quaternius-stylized-nature"
 short = "gen"
 source = "ours:scripts/art/gen3d"
 
+# Not a kit either: the monastery's Glagolitic stones (CONTENT.md 14.6j). `gl:<key>` is a
+# stone of scripts/art/glagolitic/stones.py, which writes its .glb and its painted atlas itself
+# (no Blender, no kit file): the round letters from its masks of the font Shafarik, the Baška
+# tablet's letters from its own strokes.
+[[kit]]
+short = "gl"
+source = "ours:scripts/art/glagolitic"
+
 [barrel]
 source = ["fp:Barrel"]
 licence = "CC0-1.0"
@@ -1984,14 +1992,16 @@ place = "the forest's old trees, about a fifth of its grown trees (docs/WORLD.md
 hero = true
 triangles = 2990
 texture = 512
-bytes = 165417
+bytes = 167944
 etc_bytes = 0
 cutout = true
 mins = [-98, -28, 0]
 maxs = [69, 169, 223]
 blocks = true
 boxes = [
-  { solid = "shadowed", mins = [-10, -6, 0], maxs = [12, 16, 48] },
+  { solid = "shadowed", mins = [-14, -14, 0], maxs = [13, 15, 16] },
+  { solid = "shadowed", mins = [-11, -6, 16], maxs = [10, 20, 32] },
+  { solid = "shadowed", mins = [-18, 2, 32], maxs = [5, 31, 48] },
   { solid = "shadow_only", mins = [-59, -1, 48], maxs = [22, 129, 179] },
 ]
 
@@ -2001,8 +2011,8 @@ licence = "CC0-1.0"
 place = "the far crown of oak_old: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (LOOK.md 16.8); stored at a quarter like its tree; opaque, one-sided, no collider (its tree's row has them)"
 triangles = 104
 texture = 64
-bytes = 4383
-etc_bytes = 4387
+bytes = 4379
+etc_bytes = 4414
 cutout = false
 mins = [-91, -24, 0]
 maxs = [69, 153, 219]
@@ -2016,7 +2026,7 @@ place = "the forest's old trees, with oak_old, on the floor and in the hollows: 
 hero = true
 triangles = 2990
 texture = 512
-bytes = 162441
+bytes = 165362
 etc_bytes = 0
 cutout = true
 mins = [-66, -79, 0]
@@ -2033,8 +2043,8 @@ licence = "CC0-1.0"
 place = "the far crown of ash_old: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (LOOK.md 16.8); stored at a quarter like its tree; opaque, one-sided, no collider (its tree's row has them)"
 triangles = 104
 texture = 64
-bytes = 4218
-etc_bytes = 3982
+bytes = 4250
+etc_bytes = 4009
 cutout = false
 mins = [-56, -72, 0]
 maxs = [32, 37, 235]
@@ -2047,7 +2057,7 @@ licence = "CC0-1.0"
 place = "wet ground beside the alder: the stream's banks, the marsh by the mill pond, the wet hollows; and the forest's edge in twos and threes: a birch, pale-barked, a round crown on a tall clear trunk, 12.3 m tall and 7.2 m across at scale 1; looks right from 0.8 to 1.3; stored at half size, so placed at twice the rule's scale; the origin is the trunk's foot; its far crown is birch_crown"
 triangles = 1489
 texture = 256
-bytes = 62874
+bytes = 62937
 etc_bytes = 0
 cutout = true
 mins = [-55, -58, 0]
@@ -2064,8 +2074,8 @@ licence = "CC0-1.0"
 place = "the far crown of birch: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (LOOK.md 16.8); stored at half like its tree; opaque, one-sided, no collider (its tree's row has them)"
 triangles = 72
 texture = 64
-bytes = 3673
-etc_bytes = 3671
+bytes = 3683
+etc_bytes = 3663
 cutout = false
 mins = [-43, -47, 0]
 maxs = [50, 43, 194]
@@ -2079,7 +2089,7 @@ place = "the forest's edge, sparingly (a hero's triangles): a leaning tree whose
 hero = true
 triangles = 2976
 texture = 512
-bytes = 160498
+bytes = 164186
 etc_bytes = 0
 cutout = true
 mins = [-80, -47, 0]
@@ -2096,8 +2106,8 @@ licence = "CC0-1.0"
 place = "the far crown of edge_tree: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (LOOK.md 16.8); stored at half like its tree; opaque, one-sided, no collider (its tree's row has them)"
 triangles = 72
 texture = 64
-bytes = 3677
-etc_bytes = 3476
+bytes = 3684
+etc_bytes = 3464
 cutout = false
 mins = [-71, -41, 0]
 maxs = [25, 53, 198]
@@ -2110,7 +2120,7 @@ licence = "CC0-1.0"
 place = "the foothills' slopes and the forest above 330 m, with the three pines: a full-skirted fir, darker than they are, 14.8 m tall and 11.5 m across at scale 1; looks right from 0.8 to 1.35; stored at half size, so placed at twice the rule's scale; the origin is the trunk's foot: on a slope, at the lowest ground under the trunk; its far crown is fir_crown"
 triangles = 1488
 texture = 256
-bytes = 47414
+bytes = 51226
 etc_bytes = 0
 cutout = true
 mins = [-87, -93, 0]
@@ -2141,8 +2151,8 @@ licence = "CC0-1.0"
 place = "the forest's dead trunks standing (docs/WORLD.md 16, about one a hectare with log_fallen), anywhere in the wood, more on the slopes: a snag, a dead trunk and four broken limbs, 14.0 m tall at scale 1; looks right from 0.6 to 1.3; no far crown (it is drawn as itself in the crowns' band: light for that); stored at half size, so placed at twice the rule's scale; the origin is the trunk's foot"
 triangles = 688
 texture = 256
-bytes = 37237
-etc_bytes = 35365
+bytes = 35419
+etc_bytes = 33655
 cutout = false
 mins = [-57, -53, 0]
 maxs = [29, 59, 224]
@@ -2158,8 +2168,8 @@ licence = "CC0-1.0"
 place = "the forest's dead trunks lying, with snag: the lower half of a trunk broken off and fallen, its root end at +X, 7.4 m long and 1.5 m high at its roots at scale 1, its broken end hollow; looks right from 0.7 to 1.4; on level ground or along a slope (across one it bridges); no far crown; stored at half size, so placed at twice the rule's scale; the origin is the middle of its length on the ground; two boxes step down along it, the broken end's 0.7 m high, so a body is stopped by it and can stand on it, and no limb catches"
 triangles = 272
 texture = 256
-bytes = 24444
-etc_bytes = 21862
+bytes = 24252
+etc_bytes = 21517
 cutout = false
 mins = [-60, -13, 0]
 maxs = [60, 13, 25]
@@ -2193,14 +2203,15 @@ place = "the valley's giants but the court's (the Green's Oak, the hilltops, the
 hero = true
 triangles = 2983
 texture = 512
-bytes = 161780
+bytes = 164824
 etc_bytes = 0
 cutout = true
 mins = [-80, -132, 0]
 maxs = [57, 26, 243]
 blocks = true
 boxes = [
-  { solid = "shadowed", mins = [-12, -14, 0], maxs = [11, 9, 42] },
+  { solid = "shadowed", mins = [-14, -14, 0], maxs = [11, 12, 27] },
+  { solid = "shadowed", mins = [-14, -24, 27], maxs = [7, 3, 51] },
   { solid = "shadow_only", mins = [-46, -100, 42], maxs = [17, 1, 195] },
 ]
 
@@ -2210,8 +2221,8 @@ licence = "CC0-1.0"
 place = "the far crown of oak_giant: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (seven of its heights, uncapped: LOOK.md 16.8, a giant's own near band); stored at a sixth like its tree; opaque, one-sided, no collider (its tree's row has them)"
 triangles = 168
 texture = 64
-bytes = 5606
-etc_bytes = 5508
+bytes = 5635
+etc_bytes = 5587
 cutout = false
 mins = [-75, -120, 0]
 maxs = [47, 19, 238]
@@ -2225,7 +2236,7 @@ place = "the monastery's court (the Court Lime of the land's table of giants): a
 hero = true
 triangles = 2986
 texture = 512
-bytes = 165928
+bytes = 169346
 etc_bytes = 0
 cutout = true
 mins = [-89, -61, 0]
@@ -2242,10 +2253,209 @@ licence = "CC0-1.0"
 place = "the far crown of lime_giant: drawn in its tree's place, at its tree's origin, yaw and scale, where the tree is too far for its cards (seven of its heights, uncapped); stored at a sixth like its tree; opaque, one-sided, no collider (its tree's row has them)"
 triangles = 168
 texture = 64
-bytes = 5544
-etc_bytes = 5379
+bytes = 5567
+etc_bytes = 5566
 cutout = false
 mins = [-81, -52, 0]
 maxs = [53, 75, 214]
+blocks = false
+boxes = []
+
+# The monastery's Glagolitic stones (CONTENT.md 14.6j, 2026-12-30, board card TB-214): the
+# cloister's 32 plaques (the six letters a newcomer's answers light a model each, the other 26
+# in four models of neighbouring piers), the church's west lintel, the slab and the altar's
+# front in one model, the bell tower's date stone. Made by scripts/art/glagolitic/stones.py, a
+# painted atlas each: a letter is a groove, its upper wall in shade, its lower wall lit. No
+# collider but the slab's.
+[glag_az]
+source = ["gl:glag_az"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister's east arcade: the letter Az (Ⰰ, U+2C00) on the garth face of the north-east corner pier (512, 512), its west face, the first of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 5872
+etc_bytes = 3930
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_buki]
+source = ["gl:glag_buki"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister's east arcade: the letter Buki (Ⰱ, U+2C01) on the garth face of the pier at (512, 384), the second of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6182
+etc_bytes = 4352
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_vidi]
+source = ["gl:glag_vidi"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister's east arcade: the letter Vidi (Ⰲ, U+2C02) on the garth face of the pier at (512, 256), the third of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6338
+etc_bytes = 4687
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_glagolje]
+source = ["gl:glag_glagolje"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister's east arcade: the letter Glagolje (Ⰳ, U+2C03) on the garth face of the pier at (512, 128), the fourth of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 5990
+etc_bytes = 4068
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_dobro]
+source = ["gl:glag_dobro"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister's east arcade: the letter Dobro (Ⰴ, U+2C04) on the garth face of the pier at (512, 0), across the garth from the slype, the fifth of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6232
+etc_bytes = 4450
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_jest]
+source = ["gl:glag_jest"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister's east arcade: the letter Jest (Ⰵ, U+2C05) on the garth face of the pier at (512, -128), the sixth of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6343
+etc_bytes = 4524
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_plaques_se]
+source = ["gl:glag_plaques_se"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister: the plaques of the letters 7 to 12 (Živite, Dzelo, Zemlja, Iže, I, Đerv) on six piers about the south-east corner, each on its pier's garth face, 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; one model whose origin is in the garth at (320, -372) of the piece, at the plaques' foot (52 units over the walk's floor), placed at yaw 0"
+triangles = 60
+texture = 256
+bytes = 23432
+etc_bytes = 15596
+cutout = false
+mins = [-206, -124, 0]
+maxs = [206, 130, 24]
+blocks = false
+boxes = []
+
+[glag_plaques_sw]
+source = ["gl:glag_plaques_sw"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister: the plaques of the letters 13 to 20 (Kako, Ljudi, Mislite, Naš, On, Pokoj, Rci, Slovo) on eight piers about the south-west corner, each on its pier's garth face, 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; one model whose origin is in the garth at (-241, -320) of the piece, at the plaques' foot (52 units over the walk's floor), placed at yaw 0"
+triangles = 80
+texture = 256
+bytes = 24416
+etc_bytes = 17650
+cutout = false
+mins = [-255, -206, 0]
+maxs = [255, 206, 24]
+blocks = false
+boxes = []
+
+[glag_plaques_nw]
+source = ["gl:glag_plaques_nw"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister: the plaques of the letters 21 to 28 (Tvrdo, Uk, Frt, Hěr, Ot, Šta, Ci, Črv) on eight piers about the north-west corner, each on its pier's garth face, 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; one model whose origin is in the garth at (-320, 241) of the piece, at the plaques' foot (52 units over the walk's floor), placed at yaw 0"
+triangles = 80
+texture = 256
+bytes = 24337
+etc_bytes = 17512
+cutout = false
+mins = [-206, -255, 0]
+maxs = [206, 255, 24]
+blocks = false
+boxes = []
+
+[glag_plaques_ne]
+source = ["gl:glag_plaques_ne"]
+licence = "CC-BY-SA-4.0"
+place = "the cloister: the plaques of the letters 29 to 32 (Ša, Jer, Jat, Ju) on four piers of the north arcade, each on its pier's garth face, 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; one model whose origin is in the garth at (192, 400) of the piece, at the plaques' foot (52 units over the walk's floor), placed at yaw 0"
+triangles = 40
+texture = 256
+bytes = 23055
+etc_bytes = 15350
+cutout = false
+mins = [-206, 94, 0]
+maxs = [206, 96, 24]
+blocks = false
+boxes = []
+
+[glag_lintel]
+source = ["gl:glag_lintel"]
+licence = "CC-BY-SA-4.0"
+place = "the church's west door: its lintel, 5.00 by 0.60 m and 0.04 m proud of the west front, iskoni bě slovo (John 1,1) in the round hand, the letters 0.34 m from the highest to the lowest point; the origin on the front's face under its middle, on the door's head (z 192); placed by the church's table at yaw 180"
+mount = "wall"
+triangles = 14
+texture = 256
+bytes = 23513
+etc_bytes = 17383
+cutout = false
+mins = [0, -80, 0]
+maxs = [2, 80, 20]
+blocks = false
+boxes = []
+
+[glag_slab_altar]
+source = ["gl:glag_slab_altar"]
+licence = "CC-BY-SA-4.0"
+place = "the church: the slab standing at the dais's west edge north of the axis (2.00 by 1.00 by 0.08 m, Dobrovit's sentence) and the altar's front (2.00 by 1.00 m, 0.04 m proud of the altar's block, over the cloth's flap; the tablet's curse), the Baška tablet's hand, in one model whose origin is on the dais between them, at (2384, 32, 24) of the piece, placed at yaw 0; the slab's box stops a body"
+hero = true
+triangles = 18
+texture = 512
+bytes = 83819
+etc_bytes = 58153
+cutout = false
+mins = [-144, -64, 0]
+maxs = [144, 64, 33]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-144, 0, 0], maxs = [-141, 64, 32] },
+]
+
+[glag_year]
+source = ["gl:glag_year"]
+licence = "CC-BY-SA-4.0"
+place = "the bell tower: the date stone over its west door, 2.00 by 0.80 m and 0.06 m proud, ·ⱍ҃·ⱂ҃·ⰶ҃· (1097) in the Baška tablet's hand; the origin on the shaft's west face under its middle, 0.5 m over the door's head; a row of the land's dressing, at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 256
+bytes = 21234
+etc_bytes = 11993
+cutout = false
+mins = [0, -32, 0]
+maxs = [2, 32, 26]
 blocks = false
 boxes = []

@@ -578,6 +578,31 @@ mod tests {
         assert!(judged > 250, "{judged} names and titles");
     }
 
+    /// The lint lets Gaj's letters into every string but those the display face draws
+    /// (WORDS.md 3.8, 2026-12-30): every other face holds all ten, the display face none.
+    /// A face widened or cut is a change to `lint.toml` too.
+    #[test]
+    fn the_lint_s_letters_are_in_every_face_but_the_display_one() {
+        use crate::content::{Chars, FACES, charset};
+        let letters = lint::shipped().letters;
+        assert_eq!(letters.chars().count(), 10);
+        for (name, _, chars) in FACES {
+            let set = charset(*chars);
+            let held: String = letters.chars().filter(|c| set.contains(c)).collect();
+            let want = if *name == "display" {
+                ""
+            } else {
+                letters.as_str()
+            };
+            assert_eq!(held, want, "face {name}");
+        }
+        assert!(
+            FACES
+                .iter()
+                .any(|(n, _, c)| *n == "display" && *c == Chars::Headline)
+        );
+    }
+
     #[test]
     fn a_journey_s_log_is_judged_line_by_line() {
         let lists = lint::shipped();

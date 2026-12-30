@@ -149,9 +149,17 @@ fn shapes(text: &str, lists: &Lists) -> Vec<Rule> {
     found
 }
 
-fn outside(text: &str, lists: &Lists) -> Option<char> {
-    text.chars()
-        .find(|c| !(' '..='~').contains(c) && !lists.also.contains(*c))
+/// The first character of `key`'s string outside the set (docs/WORDS.md 3.8): printable
+/// ASCII, `also`, and Gaj's `letters` but where the display face draws the string, and
+/// whether it is one of those letters there.
+fn outside(key: &str, text: &str, lists: &Lists) -> Option<(char, bool)> {
+    let display = lists.display.iter().any(|p| glob(p, key));
+    let c = text.chars().find(|c| {
+        !(' '..='~').contains(c)
+            && !lists.also.contains(*c)
+            && (display || !lists.letters.contains(*c))
+    })?;
+    Some((c, lists.letters.contains(c)))
 }
 
 /// What is wrong with a string a screen drew: no placeholder is left in it by now.
@@ -257,8 +265,13 @@ pub fn entry(key: &str, text: &str, lists: &Lists) -> Vec<Finding> {
             );
         }
     }
-    if let Some(c) = outside(text, lists) {
-        add(Rule::Charset, format!("{c:?} in {text:?}"));
+    match outside(key, text, lists) {
+        Some((c, true)) => add(
+            Rule::Charset,
+            format!("{c:?} in {text:?}, which the display face draws: it has no Gaj's letters"),
+        ),
+        Some((c, false)) => add(Rule::Charset, format!("{c:?} in {text:?}")),
+        None => {}
     }
     if lists.formats.iter().any(|p| glob(p, key)) {
         return out;
@@ -273,7 +286,7 @@ pub fn entry(key: &str, text: &str, lists: &Lists) -> Vec<Finding> {
     }
     let lower_on = lists.shapes.iter().any(|s| s == "lower_start");
     if lower_on
-        && text.starts_with(|c: char| c.is_ascii_lowercase())
+        && text.starts_with(char::is_lowercase)
         && !lists.allow_lower.iter().any(|p| glob(p, key))
     {
         add(Rule::LowerStart, format!("{text:?}"));
@@ -478,12 +491,88 @@ mod tests {
         assert_eq!(one("game.name", "Gamengine"), []);
         assert_eq!(one("ui.x.y", "Gamengine"), [Rule::Banned]);
         assert_eq!(one("stat.stamina.format", "{n} (+{rate}/s)"), []);
-        assert_eq!(one("ui.x.y", "Na\u{161}"), [Rule::Charset]);
+        assert_eq!(one("ui.x.y", "Ma\u{f1}ana"), [Rule::Charset]);
         // The longest pattern is the limit: a prompt's 80, not a shorter family rule.
         assert_eq!(
             one("teach.look.text", &"a".repeat(81).replacen('a', "A", 1)),
             [Rule::TooLong]
         );
+    }
+
+    /// docs/WORDS.md 3.8 (2026-12-30, Josip, for Sveti Ćiril): Gaj's ten letters pass in
+    /// every string but those the display face draws, which keep the old set; every other
+    /// letter is refused where it was, and what a screen drew is judged as before.
+    #[test]
+    fn gaj_s_ten_letters_pass_and_no_other_letter_does() {
+        let lists = shipped();
+        let one = |key: &str, text: &str| rules(&entry(key, text, &lists));
+        assert_eq!(lists.letters, "čćđšžČĆĐŠŽ");
+        assert_eq!(one("person.abbot.name", "Sveti Ćiril"), []);
+        assert_eq!(one("person.x.line", "Petar Svačić was the last king."), []);
+        for c in lists.letters.chars() {
+            assert_eq!(one("item.x.name", &format!("Na{c}")), [], "{c:?}");
+            assert_eq!(one("ui.x.y", &format!("A {c} is a letter.")), [], "{c:?}");
+        }
+        // A lower-case one is a lower-case start as an ASCII one is.
+        assert_eq!(one("ui.x.y", "čaša"), [Rule::LowerStart]);
+        assert_eq!(one("ui.x.y", "Čaša"), []);
+        // Latin-1 and the rest of Latin Extended-A, the digraph dž as one letter, Cyrillic,
+        // Glagolitic (the stones are models, not words), Greek.
+        let others = "ñßéüçłőşěřǆǄЖжⰀⰰΩ";
+        for c in others.chars() {
+            let text = format!("Sveti {c}iril");
+            assert_eq!(one("person.abbot.name", &text), [Rule::Charset], "{c:?}");
+            assert_eq!(one("ui.x.y", &text), [Rule::Charset], "{c:?}");
+        }
+        // The display face has none of them and is not widened: a string it draws keeps
+        // printable ASCII and the five signs.
+        for key in [
+            "game.name",
+            "body.brute.name",
+            "stage.yard.name",
+            "stage.yard.done",
+            "stagecard.title_not",
+            "rite.title",
+            "rite.done_title",
+            "squadcard.title",
+            "death.title",
+            "ui.map.title",
+            "ui.travel.title",
+            "fixture.door.key",
+            "fixture.hall_door.beyond",
+            "ability.fire_blow.name",
+        ] {
+            assert_eq!(one(key, "Ciril"), [], "{key}");
+            let found = entry(key, "Ćiril", &lists);
+            assert_eq!(rules(&found), [Rule::Charset], "{key}");
+            assert!(found[0].what.contains("display face"), "{key}");
+        }
+        assert_eq!(one("place.yard.name", "Ćiril"), []);
+        // On a screen any letter is a person's (the hub's names hold Gaj's alone), as before.
+        assert_eq!(drawn("Sveti Ćiril", &lists), Vec::new());
+        for c in others.chars() {
+            assert_eq!(
+                drawn(&format!("Sveti {c}iril"), &lists),
+                Vec::new(),
+                "{c:?}"
+            );
+        }
+        assert_eq!(rules(&drawn("coin \u{25c9}", &lists)), [Rule::Charset]);
+    }
+
+    /// Each of the display face's patterns names strings the table has: one that names none
+    /// is a key mistyped, and its strings go unguarded.
+    #[test]
+    fn every_display_pattern_names_a_string_of_the_table() {
+        let entries = source::flatten(TABLE).unwrap();
+        let lists = shipped();
+        assert!(lists.display.len() >= 10, "{:?}", lists.display);
+        for pattern in &lists.display {
+            assert!(
+                entries.iter().any(|(key, _)| glob(pattern, key)),
+                "lint.toml [charset] display: {pattern:?} names no string"
+            );
+        }
     }
 
     #[test]

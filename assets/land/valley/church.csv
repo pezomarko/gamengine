@@ -160,6 +160,8 @@ name,kind,geometry,tex,note
 "altar","box","x 2528..2560 y -32..32 z 24..56","altar_stone","W4: 64 by 32, 32 high"
 entity,at,angle,note
 "altar_cloth","2544 0 56","0","prop on the altar"
+"glag_lintel","0 0 192","180","the west door's lintel, on the west front over the door: iskoni be slovo (John 1,1) in the round hand (TB-214)"
+"glag_slab_altar","2384 32 24","0","the slab at the dais's west edge north of the axis (Dobrovit's sentence) and the altar's front (the curse), the Baska tablet's hand; the slab's box stops a body"
 "gm_flame","2534.4 10.6 65.7","0","size 0.5: a candle, at its wick"
 "light","2534.4 10.6 69.7","0","light 80, _color 255 200 140"
 "gm_flame","2534.4 -10.6 65.7","0","size 0.5: a candle, at its wick"
