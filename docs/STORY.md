@@ -415,9 +415,12 @@ The fifteenth host is dead and is ground to walk on: the Buried, the Giants of t
 Nothing waits for these.
 
 - **The game's name** is still the owner's (START.md 14). The story suggests none yet.
-- **Which names go into the words table**, and when: the table accepts printable ASCII only
-  today, so Svačić is written Svacic there until the charset grows. (2026-12-30, Josip:
-  it grows by č ć đ š ž, with the board card TB-223, so that Sveti Ćiril is written so.)
+- **Which names go into the words table**, and when. Since 2026-12-30 the table takes
+  č ć đ š ž and their capitals beside printable ASCII (Josip, board card TB-223, so that
+  Sveti Ćiril is written so; `docs/WORDS.md` 3.8), so Svačić can be written Svačić there.
+  A string set in the display face (a card's headline, the game's name, what a scene names
+  large) keeps ASCII: that face was not widened (rejected, the same day: no person's name is
+  set in it).
 - **Where each land lies on the real map.** Pomer, Quarry Hills and, since 2026-12-30,
   Monastery Valley (north-east) are fixed. The other six are open, and by the built map the
   compass of section 7 is wrong for most of them.
