@@ -1258,7 +1258,7 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
-### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body, with grip points of its own; a movement by hand, in keys; what two reviewers found; every action by name, a weapon's own walk, jog, parry and fall; a filmed take on its line and as the weapon's own; every body: hands that do not turn over, the sheet of twelve, the weapon moved out)
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body, with grip points of its own; a movement by hand, in keys; what two reviewers found; every action by name, a weapon's own walk, jog, parry and fall; a filmed take on its line and as the weapon's own; every body: hands that do not turn over, the sheet of twelve, the weapon moved out; 2026-12-30: the hands change sides and never move the weapon, which way each lies on it, the weapon rolled about itself)
 
 The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
 or something for me to make it easy, I can't just adjust numbers, well maybe, if they
@@ -1576,7 +1576,7 @@ say who plays which movement. `crates/gm-client/src/pose/`.
 - **A guard by hand** (2026-12-29; `pose/posing.rs`, `pose/joints.rs`, `pose/points.rs`). The
   sliders of a guard place the weapon; the back came from a clip that eight weapons share, and
   nothing here set it. *Make it the Staff's own* begins one from what is
-  seen: one body, large, with eighteen points. A pale one bends the body
+  seen: one body, large, with nineteen points. A pale one bends the body
   where it is, a blue one is pulled and its limb follows; Shift turns it round, Ctrl goes slower,
   Esc before it is let go puts it back. One drag is one step of Undo. The picked joint has three
   numbers besides, which arrow keys and fields set as any other.
@@ -1594,11 +1594,11 @@ say who plays which movement. `crates/gm-client/src/pose/`.
     where they are. (A point and no key: it is seen, and Alt with a drag moves the window on many
     desktops. The left hand's own point slides it as before.) The hand goes where the pointer goes
     however slantwise the weapon is seen. Limits, each said at the point with what to do: the
-    weapon's end, the other hand (5.6 cm, or what the weapon's grip has; to change sides one hand
-    lets go), a straight arm; and a hand inside the weapon's head, or on what is too thin for it,
+    weapon's end and a straight arm (not the other hand: *The hands on the weapon*); and a hand inside the weapon's head, or on what is too thin for it,
     is told so by the weapon's mesh. *Begin from standing* leaves the hands where they hold it.
   - *It says what stops it, at the point*: a back that bends no farther, both arms at their end, a
-    foot off the floor and by how much, a left hand short of the weapon; and under the picture on
+    foot off the floor and by how much, a left hand short of the weapon, with a button that brings the
+    weapon nearer; and under the picture on
     which of all the bodies that hand does not reach.
   - *Whose it is*: that weapon's alone; the others of the hold keep everybody's. The sliders of
     everybody's guard are gone while it stands, with a sentence why. *Begin from standing* puts the
@@ -1619,6 +1619,55 @@ say who plays which movement. `crates/gm-client/src/pose/`.
   - *The game does not play it.* The bench says so in the place of the build's word. On the run
     everybody's is shown. Not here yet: the walk and the run, toes and fingers, a pose for every
     body of its own.
+- **The hands on the weapon** (2026-12-30; `pose/joints.rs`, `Tied::seen` and `stored`;
+  `gm_model::reach::Places`, `turn_over`). The owner, on the staff's blow: "left hand is always above the
+  right one, and limit doesn't allow to switch places"; and of the way round that the bench told him
+  (left hand free, slide past, on it again): "it brings the weapon back closer and looks even more
+  broken". It did: a left hand that was put on where the weapon's grip has it was short of that, and the
+  bench let the weapon come to it, 12 to 25 cm on a staff held 25 cm farther out.
+  - *Nothing that is done with the hands moves the weapon*, at any key or between them: a hand slid, both
+    changed, one put on, let go or turned over. No key is written by it either. The keys keep the body and
+    the weapon as they have them, and the hands are laid on the weapon when a frame is drawn, on every
+    body by its own arms. Where an arm does not reach its place the hand is as near to it along the
+    weapon as it comes, the screen says at how many centimetres, and has the cures as buttons: *Bring the
+    weapon nearer* (at that key, because he asks for it) and *Hold it here*.
+  - *They pass each other.* A hand slid onto the other one, by its green point, its number or a step of
+    it, lands past it, 5.6 cm from it. It stops only where
+    the weapon ends or its arm does, and says which. *Hands change places* gives each the other's.
+    *Left hand on it* lays the hand on where its palm is nearest to the weapon; *As the weapon's: N cm*
+    is the way back.
+  - *Which way a hand lies on it*: a switch a hand, *Left thumb*, *To its head* or *To its foot*, and in words
+    on which side the palm is at the cursor. A hand has two ways: the other two would have the wrist
+    reach round the haft. It holds all through the movement, half of the turn is the forearm's, and it
+    goes round the way that wrings the arm less. What is aimed (a gun) has one way, and no switch.
+  - *On the body where it was set the weapon stays, whatever its arms reach.* On another body it still
+    comes nearer where the left arm does not reach it anywhere: a palm off the haft on eleven bodies
+    helps nobody. Hands crossed over by the button and then turned over, on every weapon of two, a guard,
+    a blow and a jog, twelve bodies: no hand turns over, and the left palm is within 1 cm on every body
+    but where it was set (there up to 6 cm off, in the greataxe's blow, and said).
+  - *In the file* `[hold]` has `taken` (where the keys have the leading hand, if it was slid from there),
+    `left_over` and `right_over` (180 or -180) and `stays` (that body). A file without them is read,
+    written and drawn as before, to the byte; an older bench refuses one that has them, and leaves it.
+  - A pose that the bench made before, with its weapon drawn nearer by an arm that is short, keeps that at
+    its keys once a hand is moved; between them the weapon can be up to 2.3 cm from where it swayed.
+- **The weapon rolls about itself** (2026-12-30; `Key::roll`, `Track::roll`). "There is no roll for the
+  staff, can't rotate it." With the hands' numbers stands *Rolled about itself*, in degrees, with
+  *−90°*, *+90°* and *+360°*; and on the weapon a violet ring, dragged across it. The
+  weapon turns in the fists and no bone moves. (Shift with the weapon's end turns the fists with it, as
+  before.)
+  - *A key holds it* like a bone, eased as they are, and it is not wrapped: 0 and 360 on two keys are one
+    whole turn, up to ten either way. What goes round does not spin back to its start: a whole turn is
+    where it began. Over a film it is a correction on top of nothing, since a film's own roll is in the
+    hand.
+  - *Whose it is* stands under it: this action's own, on top of the weapon's *Rolled in the fist*.
+  - A left hand that holds the weapon beside the line it rolls about (a crossbow's and a musket's
+    fore-end) goes round with it, and the screen says that a wrist follows only some 45 degrees of that,
+    with *Left hand free* beside it. On a haft both fists stay.
+  - *In the file* it is `roll` of a `[[key]]`, only where it is not 0.
+  - Not in the game: a clip has no bone for it. Whoever plays own movements there needs the curve beside
+    the clip (`Track::rolls`, a number a frame) added to the grip's `roll` before the prop is drawn, and
+    the hands laid on by `Tied::seen`'s rules, or baked for each body.
+  - Not here: numbers for a wrist.
 - **A movement by hand** (2026-12-29; `gm_model::keyed::Track`, `pose/keying.rs`,
   `pose/timeline.rs`). With a blow or a skill picked, *Make it the Staff's own* begins
   a movement of the whole body in keys: the points of *A guard by hand*, on a time line in seconds.
@@ -1831,7 +1880,7 @@ decoder among them), which no gate counts. A frame of a take is read and decoded
 threads of the dev box, and the bench draws as many frames a second with it as without. The browser builds hold none of it. The build's word on
 all 25 weapons takes 2 to 3 s on 8 threads of the dev box, on one hold's under a second; the bench
 goes on meanwhile. Tests: `pose::tests`, `pose::truth`, `pose::pair`,
-`pose::takes_tests`, `pose::posing_tests`, `pose::actions_tests`.
+`pose::takes_tests`, `pose::posing_tests`, `pose::hands_tests`, `pose::actions_tests`.
 
 ## 7. The purse: silver and gold
 

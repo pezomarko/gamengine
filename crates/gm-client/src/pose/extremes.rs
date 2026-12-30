@@ -43,9 +43,10 @@ fn points(body: &Body, grip: &Grip, pose: &Pose) -> [Vec3; POINTS.len() + 1] {
     out
 }
 
-/// How far two poses are apart where they are the farthest, centimetres, and what of the body it is.
-pub fn apart(body: &Body, grip: &Grip, a: &Pose, b: &Pose) -> (f32, &'static str) {
-    let (a, b) = (points(body, grip, a), points(body, grip, b));
+/// How far two poses are apart where they are the farthest, each with the weapon so in its fist,
+/// centimetres, and what of the body it is.
+pub fn apart(body: &Body, a: (&Grip, &Pose), b: (&Grip, &Pose)) -> (f32, &'static str) {
+    let [a, b] = [a, b].map(|(grip, pose)| points(body, grip, pose));
     let names = POINTS.iter().map(|p| p.1).chain(["weapon's end"]);
     let far = a.iter().zip(&b).map(|(a, b)| a.distance(*b) * CM);
     let far = far.zip(names);

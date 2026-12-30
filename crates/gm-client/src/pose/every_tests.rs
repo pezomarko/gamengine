@@ -65,11 +65,12 @@ fn with_each(desk: &mut Desk, mut each: impl FnMut(&mut Desk, &str, &str)) {
     }
 }
 
-#[test]
-fn no_hand_turns_over_on_any_body() {
-    let mut desk = everybody("every-turns");
-    let (mut looked, mut quick) = (0u32, 0u32);
-    with_each(&mut desk, |desk, weapon, what| {
+/// What is on the bench, frame by frame on every body: no hand turns over in it and the left palm is
+/// on the weapon. How many frames were looked at, and in how many an elbow opens quickly; and the
+/// farthest that a palm was off, centimetres.
+fn is_steady(desk: &Desk, weapon: &str, what: &str) -> (u32, u32, f32) {
+    let (mut looked, mut quick, mut off) = (0u32, 0u32, 0.0f32);
+    {
         let (posed, grip) = (desk.posed().expect("its own"), desk.grip_in_hand());
         let last = (desk.acts(false).expect("acts").clip.seconds() / STEP).round() as usize;
         for body in &desk.bodies {
@@ -79,7 +80,10 @@ fn no_hand_turns_over_on_any_body() {
                 let now = desk.scene(false).pose(body, t, 0.0);
                 let palm = desk.tied_at(body, &grip, posed, t).off_it(&now.pose) * CM;
                 let at = format!("{weapon} {what} on the {} at {t:.2}", body.key);
-                assert!(palm < 3.0, "{at}: the left palm is {palm} cm off");
+                off = off.max(palm);
+                // (On the body where the weapon stays whatever its arms reach, it is said.)
+                let stays = posed.stays_on == body.key;
+                assert!(palm < 3.0 || stays, "{at}: the left palm is {palm} cm off");
                 let Some(before) = was.replace(now.clone()) else {
                     continue;
                 };
@@ -118,12 +122,54 @@ fn no_hand_turns_over_on_any_body() {
                 looked += 1;
             }
         }
+    }
+    (looked, quick, off)
+}
+
+#[test]
+fn no_hand_turns_over_on_any_body() {
+    let mut desk = everybody("every-turns");
+    let (mut looked, mut quick) = (0u32, 0u32);
+    with_each(&mut desk, |desk, weapon, what| {
+        let (frames, elbows, _) = is_steady(desk, weapon, what);
+        (looked, quick) = (looked + frames, quick + elbows);
     });
     // (Those elbows are few.)
     assert!(
         looked > 10_000 && quick * 100 < looked,
         "{quick} of {looked}"
     );
+}
+
+/// The same with the hands crossed over, by the button, and then each of them turned over: on every
+/// weapon that two hands hold, and every body.
+#[test]
+fn hands_crossed_over_are_as_steady_on_every_body() {
+    let mut desk = everybody("every-crossed");
+    let (mut looked, mut crossed) = (0u32, 0u32);
+    with_each(&mut desk, |desk, weapon, what| {
+        let keys: Vec<f32> = desk.own_keys().iter().map(|k| k.t).collect();
+        let on = keys.into_iter().find(|t| {
+            desk.stand_at(*t);
+            desk.can_swap()
+        });
+        if on.is_none() {
+            return;
+        }
+        desk.swap_hands();
+        let short = desk.posing.ran_into.clone();
+        let first = is_steady(desk, weapon, what);
+        for left in [true, false] {
+            if desk.way_of(left).is_some() {
+                desk.turn_hand_over(left);
+            }
+        }
+        let over = is_steady(desk, weapon, what);
+        println!("{weapon} {what}: {:.1} {:.1} {short:?}", first.2, over.2);
+        looked += first.0 + over.0;
+        crossed += 1;
+    });
+    assert!(looked > 10_000 && crossed > 20, "{looked} {crossed}");
 }
 
 /// After the push the weapon is out of every body, or the bench names the body and by how much; no

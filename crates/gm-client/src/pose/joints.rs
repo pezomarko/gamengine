@@ -5,12 +5,16 @@
 //! from the pose at the press, never from the last frame's: back where it began is where it was.
 
 use glam::{EulerRot, Mat4, Quat, Vec3};
-use gm_model::grip::{Grip, Rig};
-use gm_model::reach::{Chain, Limb, PULLS, Places, brought_near, brought_to, palm_and, second_at};
+use gm_model::grip::{Gives, Grip, Palm, Rig, second_hand};
+use gm_model::reach::{
+    Chain, Limb, PULLS, Places, brought_near, brought_to, palm_and, second_at, turn_over,
+};
 use gm_model::rig::bone;
+use gm_model::steady::shared;
 use gm_model::{BONES, Pose, skin_matrices};
 
 use super::bodies::CM;
+use super::posing::Copied;
 
 /// What can be taken hold of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,6 +34,8 @@ pub enum Joint {
     Tip,
     /// Where along the weapon that hand has it: the hand slides, the weapon stays.
     Slide(bool),
+    /// The ring round the weapon: it rolls about itself in the fists.
+    Roll,
 }
 
 /// How far a bone of the trunk turns against the one under it, degrees: a little more than a
@@ -45,11 +51,15 @@ const HALVINGS: usize = 8;
 /// is higher than twice that.
 const LANDS: f32 = 0.64;
 /// The least there is between the two hands on a weapon, units.
-const HANDS: f32 = 1.8;
+pub const HANDS: f32 = 1.8;
 /// And between a hand's middle and the weapon's end: half a fist.
 const END: f32 = 1.2;
 /// A hand slides along what is at least so long, units.
 const LONG: f32 = 4.0;
+/// A place that a hand misses by less than this is where it is, units (a centimetre).
+const MISSES: f32 = 0.32;
+/// So often the weapon is brought nearer until a hand gets to its place, at the most.
+const NEARER: usize = 12;
 /// So much of a weapon beyond a hand has room for its sliding point, units.
 const BEYOND: f32 = 4.0;
 
@@ -57,7 +67,7 @@ const REACHED: &str = "Both arms end here: the weapon goes no farther. Drag the 
                        shoulder that way first, or slide a hand along it by its green point.";
 
 impl Joint {
-    pub const ALL: [Joint; 18] = [
+    pub const ALL: [Joint; 19] = [
         Joint::Hips,
         Joint::Spine,
         Joint::Chest,
@@ -76,6 +86,7 @@ impl Joint {
         Joint::Tip,
         Joint::Slide(true),
         Joint::Slide(false),
+        Joint::Roll,
     ];
 
     /// Its key (a widget's id) and what it is called in a sentence.
@@ -99,6 +110,7 @@ impl Joint {
             Joint::Tip => ("tip", "weapon's end"),
             Joint::Slide(true) => ("slide_l", "left hand's place"),
             Joint::Slide(false) => ("slide_r", "right hand's place"),
+            Joint::Roll => ("roll", "weapon's roll"),
         }
     }
 
@@ -138,12 +150,20 @@ pub struct Tied<'a> {
     grip: Grip,
     along: Option<f32>,
     pub places: Places,
-    /// The left hand is on the weapon.
+    /// The left hand is on the weapon: at this moment; and all in all, where the movement says when.
     pub both: bool,
+    holds: bool,
     /// Where the movement under the pose has it at this moment.
     led: Option<Led>,
     /// And how far it is on it, 0 to 1, where the movement says when alone.
     share: f32,
+    /// How far the weapon is rolled about itself in the fists, degrees.
+    pub roll: f32,
+    /// Where the left hand is on it, where its arm does not reach its place.
+    here: Option<f32>,
+    /// A weapon that stays comes nearer all the same where the left arm does not reach it at all: on a
+    /// body that it was not set on.
+    gives: bool,
 }
 
 /// Where a movement has the left hand at a moment, in the weapon's own space, and how far that one
@@ -165,6 +185,12 @@ pub struct Pulled {
     pub pose: Pose,
     pub places: Places,
     pub told: Option<String>,
+    /// How the weapon is in the fist that leads it, in that pose.
+    pub grip: Grip,
+    /// The hands alone are elsewhere on it: the pose is as it was, and so is the weapon.
+    pub still: bool,
+    /// Where the hands were to go, which the weapon brought nearer would allow.
+    pub wants: Option<Places>,
 }
 
 /// What the hands do when the body under them moves.
@@ -198,9 +224,19 @@ impl<'a> Tied<'a> {
             along: places.along(own, &rig),
             places,
             both,
+            holds: both,
             led: None,
             share: 1.0,
+            roll: 0.0,
+            here: None,
+            gives: false,
         }
+    }
+
+    /// On another body than the one on which the weapon stays.
+    pub fn gives(mut self, gives: bool) -> Tied<'a> {
+        self.gives = gives;
+        self
     }
 
     /// Of a movement that has the left hand on the weapon for a part of its time: how far it is
@@ -219,27 +255,228 @@ impl<'a> Tied<'a> {
         self
     }
 
+    /// With the weapon rolled about itself so far.
+    pub fn rolled(mut self, roll: f32) -> Tied<'a> {
+        self.roll = roll;
+        self
+    }
+
+    /// The weapon in the fist that leads it so.
+    pub fn in_fist(mut self, grip: Grip) -> Tied<'a> {
+        self.grip = grip;
+        self
+    }
+
     /// The same body with the hands elsewhere on the weapon.
     fn held_at(&self, places: Places) -> Tied<'a> {
         Tied {
+            both: self.both,
             led: self.led,
             share: self.share,
-            ..Tied::new(self.rig, self.own, self.both, places)
+            roll: self.roll,
+            gives: self.gives,
+            ..Tied::new(self.rig, self.own, self.holds, places)
         }
     }
 
-    /// Where the left hand belongs, in the weapon's own space.
+    /// Where the left hand belongs, in the weapon's own space: or where it is, where its arm ends.
     fn left_at(&self) -> Option<Led> {
-        left_at(&self.rig, self.own, self.places, self.led)
+        let (mut at, on) = left_at(&self.rig, self.own, self.places, self.led)?;
+        at.x = self.here.unwrap_or(at.x);
+        Some((at, on))
+    }
+
+    /// The weapon in the fist as it is drawn: rolled.
+    pub fn drawn(&self) -> Grip {
+        Grip {
+            roll: self.grip.roll + self.roll,
+            ..self.grip
+        }
+    }
+
+    /// The left hand holds the weapon beside the line that it rolls about (a gun's fore-end), and
+    /// goes round with it; else the haft turns in that fist too.
+    pub fn goes_round_with_it(&self) -> bool {
+        self.holds && (self.own.drop != 0.0 || self.own.second.is_some_and(|s| s.off != 0.0))
+    }
+
+    /// The weapon that the left hand goes by.
+    fn for_left(&self) -> Grip {
+        match self.goes_round_with_it() {
+            true => self.drawn(),
+            false => self.grip,
+        }
+    }
+
+    /// Each hand has one way on what is aimed; on a haft it can be turned over.
+    pub fn turns_over(&self) -> bool {
+        let aimed = self.own.second.is_some_and(|s| s.palm == Palm::Beneath);
+        !aimed && self.own.drop == 0.0 && self.grip.outline.hi - self.grip.outline.lo > LONG
+    }
+
+    /// The left hand turned with a weapon it goes round with; `way`: on, or back again.
+    fn turned_with_it(&self, pose: &mut Pose, way: f32) {
+        if self.roll == 0.0 || !self.goes_round_with_it() {
+            return;
+        }
+        let by = Quat::from_axis_angle(self.haft(pose), (self.roll * way).to_radians());
+        let skin = self.skin(pose);
+        let [_, fore, hand] = Limb::arm(!self.leads()).bones().1;
+        let to = by * turn_of(&skin[hand]);
+        pose.rot[hand] = (turn_of(&skin[fore]).inverse() * to).normalize();
+    }
+
+    /// The hand that leads brought to where the weapon lies as it is to; with `reaches` as near to its
+    /// place along it as its arm does. Where along the weapon it is then.
+    fn put_in_fist(&self, pose: &mut Pose, lies: &Mat4, grip: &Grip, reaches: bool) -> f32 {
+        let left = self.leads();
+        let skin = self.skin(pose);
+        let on = Vec3::X * grip.palm;
+        let is = grip.attach(left, &self.rig, &skin).transform_point3(on);
+        let by = lies.transform_point3(on) - is;
+        if by.length() < 1e-4 {
+            return grip.palm;
+        }
+        let arm = Chain::of(&self.rig, &skin, Limb::arm(left));
+        let (haft, wrist) = (lies.transform_vector3(Vec3::X), arm.at[2] + by);
+        let mut palm = grip.palm;
+        if reaches {
+            let (lo, hi) = arm.span(wrist, haft);
+            let o = grip.outline;
+            palm = (palm + 0.0f32.clamp(lo, hi)).clamp(o.lo.min(palm), o.hi.max(palm));
+        }
+        arm.bend(pose, wrist + haft * (palm - grip.palm), arm.end());
+        palm
+    }
+
+    /// A pose of the row's with the hands on the weapon as they are drawn: slid along it, turned over
+    /// and the left one brought to it; and the hands as they are on it then.
+    pub fn seen(&self, stored: &Pose) -> (Pose, Tied<'a>) {
+        let (mut pose, mut now) = (*stored, *self);
+        if !self.places.stays {
+            if self.holds {
+                self.turned_with_it(&mut pose, 1.0);
+                self.brought(&mut pose, PULLS);
+            }
+            return (pose, now);
+        }
+        let (rig, lead) = (&self.rig, self.leads());
+        let taken = self.places.as_taken(self.own);
+        let lies = taken.attach(lead, rig, &self.skin(&pose));
+        let over = |left: bool| self.places.over_of(left);
+        turn_over(&mut pose, rig, lead, self.own.turn, over(lead));
+        now.grip.palm = self.put_in_fist(&mut pose, &lies, &self.places.grip(self.own), true);
+        if self.holds {
+            turn_over(&mut pose, rig, !lead, 0.0, over(!lead));
+            now.turned_with_it(&mut pose, 1.0);
+            now.here = now.left_comes_to(&pose);
+            now.brought(&mut pose, if self.gives { PULLS } else { 0 });
+        }
+        (pose, now)
+    }
+
+    /// Where the left hand comes to on a weapon that stays, where its arm does not reach its place.
+    fn left_comes_to(&self, pose: &Pose) -> Option<f32> {
+        let (at, _) = self.left_at()?;
+        let (lo, hi) = self.left_span(pose)?;
+        if lo <= at.x && at.x <= hi {
+            return None;
+        }
+        let (o, lead) = (self.grip.outline, self.grip.palm);
+        let x = at.x.clamp(lo, hi);
+        let x = x.clamp((o.lo + END).min(at.x), (o.hi - END).max(at.x));
+        // (On the side of the other hand that it belongs to, and beside it.)
+        let was = self.places.grip(self.own).palm;
+        let side = if at.x < was { -1.0 } else { 1.0 };
+        let apart = self.apart().min((at.x - was).abs());
+        Some(lead + side * ((x - lead) * side).max(apart))
+    }
+
+    /// The stretch of the weapon that the left arm reaches with the weapon where it is.
+    fn left_span(&self, pose: &Pose) -> Option<(f32, f32)> {
+        let (at, _) = self.left_at()?;
+        let (skin, grip) = (self.skin(pose), self.for_left());
+        let (palm, place) = palm_and(&self.rig, &skin, &grip, at)?;
+        let arm = Chain::of(&self.rig, &skin, Limb::ArmL);
+        let (lo, hi) = arm.span(arm.at[2] + place - palm, self.haft(pose));
+        Some((at.x + lo, at.x + hi))
+    }
+
+    /// The same of either hand; where a hand is, it reaches.
+    fn span(&self, pose: &Pose, left: bool) -> (f32, f32) {
+        let is = self.along_it(left);
+        let (lo, hi) = match left == self.leads() {
+            true => {
+                let arm = Chain::of(&self.rig, &self.skin(pose), Limb::arm(left));
+                let (lo, hi) = arm.span(arm.at[2], self.haft(pose));
+                (is + lo, is + hi)
+            }
+            false => self.left_span(pose).unwrap_or((is, is)),
+        };
+        (lo.min(is), hi.max(is))
+    }
+
+    /// What of a pose that is seen is the row's: the way back of [`Tied::seen`], asked of the hands as
+    /// they are in it.
+    pub fn stored(&self, seen: &Pose) -> Pose {
+        let mut pose = *seen;
+        if self.holds {
+            self.turned_with_it(&mut pose, -1.0);
+        }
+        if !self.places.stays {
+            return pose;
+        }
+        let (rig, lead) = (&self.rig, self.leads());
+        let over = |left: bool| self.places.over_of(left);
+        if self.holds {
+            turn_over(&mut pose, rig, !lead, 0.0, -over(!lead));
+        }
+        let elbow = |pose: &Pose| Chain::of(rig, &self.skin(pose), Limb::arm(lead));
+        let lies = self.grip.attach(lead, rig, &self.skin(&pose));
+        let was = elbow(&pose).at[1];
+        turn_over(&mut pose, rig, lead, self.own.turn, -over(lead));
+        self.put_in_fist(&mut pose, &lies, &self.places.as_taken(self.own), false);
+        // (An elbow that hangs a little is put where it comes from to where it is.)
+        for _ in 0..4 {
+            let mut there = pose;
+            turn_over(&mut there, rig, lead, self.own.turn, over(lead));
+            self.put_in_fist(&mut there, &lies, &self.grip, false);
+            let is = elbow(&there);
+            let line = (is.at[2] - is.at[0]).normalize_or(Vec3::Z);
+            let off = |p: Vec3| (p - is.at[0]) - line * (p - is.at[0]).dot(line);
+            let (from, to) = (off(is.at[1]), off(was));
+            let angle = line.dot(from.cross(to)).atan2(from.dot(to));
+            if from.distance(to) < 0.005 || !angle.is_finite() {
+                break;
+            }
+            let arm = elbow(&pose);
+            let line = (arm.at[2] - arm.at[0]).normalize_or(Vec3::Z);
+            let round = Quat::from_axis_angle(line, angle);
+            arm.swing(&mut pose, arm.at[0] + round * (arm.at[1] - arm.at[0]));
+        }
+        pose
     }
 
     /// The left hand brought to its place on the weapon, as the bodies are drawn.
     pub fn brought(&self, pose: &mut Pose, pulls: usize) -> f32 {
-        let there = self.left_at().map(|(at, on)| (at, on * self.share));
+        let there = self.left_at().filter(|_| self.share > 0.0);
+        let there = there.map(|(at, on)| (at, on * self.share));
+        let grip = self.for_left();
         there.map_or(0.0, |(at, on)| match self.led {
-            Some(_) => brought_near(pose, &self.rig, &self.grip, at, on, pulls),
-            None => brought_to(pose, &self.rig, &self.grip, at, on, pulls),
+            Some(_) => brought_near(pose, &self.rig, &grip, at, on, pulls),
+            None => brought_to(pose, &self.rig, &grip, at, on, pulls),
         })
+    }
+
+    /// How firmly the left hand is on the weapon, 0 to 1.
+    pub fn firmly(&self) -> f32 {
+        let on = self.left_at().map_or(0.0, |(_, on)| on * self.share);
+        if self.holds { on } else { 0.0 }
+    }
+
+    /// How often the weapon may come to a left arm that is too short.
+    fn pulls(&self) -> usize {
+        if self.places.stays { 0 } else { PULLS }
     }
 
     /// How far the left palm is from its place on the weapon, units; nothing where it is a free hand.
@@ -248,7 +485,8 @@ impl<'a> Tied<'a> {
         let there = self
             .left_at()
             .filter(|(_, on)| self.both && on * self.share > 0.98);
-        let both = there.and_then(|(at, _)| palm_and(&self.rig, &self.skin(pose), &self.grip, at));
+        let both =
+            there.and_then(|(at, _)| palm_and(&self.rig, &self.skin(pose), &self.for_left(), at));
         both.map_or(0.0, |(palm, place)| palm.distance(place))
     }
 
@@ -305,6 +543,9 @@ impl<'a> Tied<'a> {
         if left == self.leads() {
             return self.grip.palm;
         }
+        if let Some(here) = self.here {
+            return here;
+        }
         if let (Some(_), Some((at, _))) = (self.led, self.left_at()) {
             return at.x;
         }
@@ -340,7 +581,24 @@ impl<'a> Tied<'a> {
         match joint {
             Joint::Tip => self.grip.outline.hi > 4.0,
             Joint::Slide(left) => self.slides(left),
+            Joint::Roll => self.grip.outline.hi - self.grip.outline.lo > LONG,
             _ => true,
+        }
+    }
+
+    /// Where along the weapon its ring is: in the middle of what is longest free of hands, below its
+    /// very end.
+    fn ring(&self) -> f32 {
+        let (o, lead) = (self.grip.outline, self.grip.palm);
+        let other = if self.both {
+            self.along_it(!self.leads())
+        } else {
+            lead
+        };
+        let (low, high) = (lead.min(other), lead.max(other));
+        match o.hi - high >= low - o.lo {
+            true => (high + o.hi) * 0.5,
+            false => (low + o.lo) * 0.5,
         }
     }
 
@@ -366,6 +624,10 @@ impl<'a> Tied<'a> {
             Joint::Tip => {
                 let to = self.grip.attach(self.leads(), &self.rig, &skin);
                 to.transform_point3(Vec3::X * self.grip.outline.hi)
+            }
+            Joint::Roll => {
+                let to = self.grip.attach(self.leads(), &self.rig, &skin);
+                to.transform_point3(Vec3::X * self.ring())
             }
         }
     }
@@ -436,6 +698,11 @@ impl<'a> Tied<'a> {
             arm.bend(now, at, end.normalize());
         }
         match self.both {
+            // (On a weapon that stays it slides to where it reaches when it is drawn.)
+            true if self.places.stays => {
+                self.brought(now, 0);
+                0.0
+            }
             true => self.brought(now, PULLS),
             false => 0.0,
         }
@@ -512,11 +779,24 @@ impl<'a> Tied<'a> {
         self.said(best, Some(REACHED.into()))
     }
 
-    fn said(&self, pose: Pose, told: Option<String>) -> Pulled {
+    pub fn said(&self, pose: Pose, told: Option<String>) -> Pulled {
         Pulled {
             pose,
             places: self.places,
             told,
+            grip: self.grip,
+            still: false,
+            wants: None,
+        }
+    }
+
+    /// The hands alone elsewhere on the weapon.
+    fn put_hands(&self, was: &Pose, mut places: Places, told: Option<String>) -> Pulled {
+        places.stays = true;
+        Pulled {
+            places,
+            still: true,
+            ..self.said(*was, told)
         }
     }
 
@@ -624,6 +904,8 @@ impl<'a> Tied<'a> {
                     ((to - from) * share, round, from)
                 })
             }
+            // (The ring's is no change of a pose: the desk writes it.)
+            Joint::Roll => self.said(now, None),
             Joint::Hand(left) if self.both => {
                 self.slid(was, left, self.towards(was, to - from, left))
             }
@@ -669,92 +951,305 @@ impl<'a> Tied<'a> {
         self.along_it(left) + by.dot(self.haft(was))
     }
 
-    /// The same with one hand elsewhere on the weapon.
-    fn with(&self, left: bool, place: f32) -> Tied<'a> {
-        let mut places = self.places;
-        places.put(left, Some(place));
-        self.held_at(places)
-    }
-
-    /// Where a hand may be along the weapon beside the other one, and what is said at either end
-    /// of that. (One that is beyond it may stay.)
-    fn free_for(&self, left: bool) -> [(f32, String); 2] {
-        let (o, is) = (self.grip.outline, self.along_it(left));
-        let leads = if self.leads() { "left" } else { "right" };
-        let ends = format!(
-            "The weapon ends here: the hand slides no farther. To move the weapon itself, drag the \
-             {leads} hand's blue point."
-        );
-        // (Where the weapon's own grip has the hands is never too near.)
+    /// The least there is between the two hands: no more than the weapon's own grip has.
+    fn apart(&self) -> f32 {
         let own = self.held_at(Places::default());
-        let (place, apart) = (own.along_it(left), own.along_it(true) - own.along_it(false));
-        let mut out = [
-            ((o.lo + END).min(place), ends.clone()),
-            ((o.hi - END).max(place), ends),
-        ];
-        if self.both {
-            let there = self.along_it(!left);
-            let (this, other) = match left {
-                true => ("left", "right"),
-                false => ("right", "left"),
-            };
-            let words = format!(
-                "The {other} hand is here: the {this} one slides no farther. Slide the {other} hand \
-                 away first. To change sides: Left hand free, slide past, Left hand on it."
-            );
-            let on = there + HANDS.min(apart.abs()).copysign(is - there);
-            // (The end it would come to the other hand at.)
-            out[usize::from(is < there)] = (on, words);
-        }
-        out[0].0 = out[0].0.min(is);
-        out[1].0 = out[1].0.max(is);
-        out
+        let apart = own.along_it(true) - own.along_it(false);
+        HANDS.min(apart.abs())
     }
 
-    /// A hand slid along the weapon to `wanted`, units from its model's origin, or as far as it
-    /// goes. The weapon stays where it is, and so does the other hand.
+    /// Where the weapon ends for a hand. (Where its own grip has the hand is never too near.)
+    fn ends_for(&self, left: bool) -> (f32, f32) {
+        let o = self.grip.outline;
+        let place = self.held_at(Places::default()).along_it(left);
+        let is = self.along_it(left);
+        (
+            (o.lo + END).min(place).min(is),
+            (o.hi - END).max(place).max(is),
+        )
+    }
+
+    /// The same for a hand that goes to a place: two fists of room, but where the weapon's own grip has
+    /// it.
+    fn apart_at(&self, left: bool, place: f32) -> f32 {
+        let own = self.held_at(Places::default()).along_it(left);
+        if (own - place).abs() < 0.05 {
+            self.apart()
+        } else {
+            HANDS
+        }
+    }
+
+    /// The nearest place past the other hand on that side of it (1: towards the weapon's head), where
+    /// the weapon and the arm have one.
+    fn past(&self, was: &Pose, left: bool, side: f32) -> Option<f32> {
+        let to = self.along_it(!left) + side * HANDS;
+        let ((lo, hi), (from, end)) = (self.ends_for(left), self.span(was, left));
+        let fits = |a: f32, b: f32| (a - 0.05..=b + 0.05).contains(&to);
+        (fits(lo, hi) && fits(from, end)).then_some(to)
+    }
+
+    /// A hand slid along the weapon to `wanted`, units from its model's origin, or as far as the weapon
+    /// or its arm goes; past the other hand too, and never onto it. The weapon stays where it is, and
+    /// so does the other hand.
     pub fn slid(&self, was: &Pose, left: bool, wanted: f32) -> Pulled {
         let is = self.along_it(left);
-        let [(lo, at_lo), (hi, at_hi)] = self.free_for(left);
-        let mut told = match wanted {
-            w if w < lo - 0.05 => Some(at_lo),
-            w if w > hi + 0.05 => Some(at_hi),
-            _ => None,
-        };
-        let wanted = wanted.clamp(lo, hi);
-        let skin = self.skin(was);
-        let (arm, haft) = (Chain::of(&self.rig, &skin, Limb::arm(left)), self.haft(was));
-        let at = |place: f32| {
-            let mut pose = *was;
-            let short = if left == self.leads() {
-                let wrist = arm.at[2] + haft * (place - is);
-                arm.bend(&mut pose, wrist, arm.end());
-                arm.short(wrist)
-            } else {
-                self.with(left, place).brought(&mut pose, 0)
-            };
-            (short, pose)
-        };
-        let may = at(is).0 + 0.05;
-        let (mut near, mut far) = (is, wanted);
-        if at(wanted).0 > may {
-            for _ in 0..HALVINGS {
-                let middle = (near + far) * 0.5;
-                match at(middle).0 <= may {
-                    true => near = middle,
-                    false => far = middle,
-                }
-            }
-            let this = if left { "left" } else { "right" };
+        let ((lo, hi), (from, end)) = (self.ends_for(left), self.span(was, left));
+        let this = if left { "left" } else { "right" };
+        let other = if left { "right" } else { "left" };
+        let to = wanted.clamp(lo, hi);
+        let mut told = ((to - wanted).abs() > 0.05).then(|| {
+            let leads = if self.leads() { "left" } else { "right" };
+            format!(
+                "The weapon ends here: the hand slides no farther. To move the weapon itself, drag the \
+                 {leads} hand's blue point."
+            )
+        });
+        let mut wants = None;
+        let reached = to.clamp(from, end);
+        if (reached - to).abs() > 0.05 {
             told = Some(format!(
-                "The {this} arm is straight: the hand slides no farther. Bring the weapon nearer \
-                 first: drag the {} hand's blue point, or the weapon's end.",
-                if self.leads() { "left" } else { "right" }
+                "The {this} arm is straight: the hand slides no farther, and the weapon stays where \
+                 it is."
             ));
-        } else {
-            near = wanted;
+            wants = Some(to);
         }
-        self.with(left, near).said(at(near).1, told)
+        let mut to = reached;
+        let there = self.along_it(!left);
+        if self.both && (to - there).abs() < self.apart_at(left, to) - 1e-3 {
+            // (Onto the other hand is past it, once it is over the middle of it.)
+            let over = if to == there { is - there } else { to - there };
+            let before = if is < there { -1.0 } else { 1.0 };
+            let on = self.past(was, left, 1.0f32.copysign(over));
+            if on.is_none() && told.is_none() && over * before < 0.0 {
+                let far = there - before * HANDS;
+                let ends = !(lo - 0.05..=hi + 0.05).contains(&far);
+                wants = (!ends).then_some(far);
+                told = Some(match ends {
+                    true => format!(
+                        "Behind the {other} hand the weapon ends: there is no room for the {this} \
+                         one. Slide the {other} hand away from the end first, or let them change places."
+                    ),
+                    false => format!(
+                        "The {this} arm is straight before it is past the {other} hand. The weapon \
+                         stays where it is."
+                    ),
+                });
+            }
+            to = on.or(self.past(was, left, before)).unwrap_or(is);
+        }
+        let put = |place: f32| {
+            let mut places = self.places;
+            places.put(left, Some(place));
+            places
+        };
+        Pulled {
+            wants: wants.map(put),
+            ..self.put_hands(was, put(to), told)
+        }
+    }
+
+    /// Each hand where the other one is, or as near to it as its arm reaches: the weapon stays.
+    pub fn swapped(&self, was: &Pose) -> Pulled {
+        let [l, r] = [true, false].map(|left| self.along_it(left));
+        let reached = |left: bool, to: f32| {
+            let (from, end) = self.span(was, left);
+            to.clamp(from, end)
+        };
+        let (mut left, right) = (reached(true, r), reached(false, l));
+        // (Where the weapon's own grip has them nearer than two fists have room, they get it.)
+        let side = (l - r).signum();
+        let mut r = r;
+        if (l - r).abs() < HANDS && (right - left) * side < HANDS {
+            r = l - side * HANDS;
+            left = reached(true, r);
+        }
+        let put = |left: f32, right: f32| Places {
+            left: Some(left),
+            right: Some(right),
+            ..self.places
+        };
+        let short = [(true, r - left), (false, l - right)];
+        let short = short.into_iter().filter(|(_, by)| by.abs() > MISSES);
+        let short: Vec<String> = short
+            .map(|(left, by)| {
+                let this = if left { "left" } else { "right" };
+                format!("the {this} arm is {:.0} cm short of it", by.abs() * CM)
+            })
+            .collect();
+        let short = short.join(" and ");
+        let least = self.apart() - 0.05;
+        if (right - left) * (l - r).signum() < least {
+            let told = format!(
+                "The hands cannot change places with the weapon where it is: {short}. The weapon and \
+                 the hands are as they were."
+            );
+            return Pulled {
+                wants: Some(put(r, l)),
+                ..self.put_hands(was, self.places, Some(told))
+            };
+        }
+        let told = (!short.is_empty()).then(|| {
+            format!(
+                "They changed places, and {short}. Each is as near as it comes, and the weapon is \
+                 where it was."
+            )
+        });
+        Pulled {
+            wants: told.is_some().then(|| put(r, l)),
+            ..self.put_hands(was, put(left, right), told)
+        }
+    }
+
+    /// The weapon brought nearer until the hands reach these places on it.
+    pub fn nearer(&self, was: &Pose, places: Places) -> Pulled {
+        let to = self.held_at(places);
+        let mut pose = *was;
+        for _ in 0..NEARER {
+            let (skin, haft) = (self.skin(&pose), self.haft(&pose));
+            let mut by = Vec3::ZERO;
+            for left in [true, false] {
+                if left != self.leads() && !self.both {
+                    continue;
+                }
+                let arm = Chain::of(&self.rig, &skin, Limb::arm(left));
+                let mut wrist = arm.at[2];
+                if left != self.leads()
+                    && let Some((at, _)) = self.left_at()
+                    && let Some((palm, place)) = palm_and(&self.rig, &skin, &self.for_left(), at)
+                {
+                    wrist += place - palm;
+                }
+                wrist += haft * (to.along_it(left) - self.along_it(left));
+                by += (arm.at[0] - wrist).normalize_or(Vec3::ZERO) * arm.short(wrist);
+            }
+            if by.length() < 0.01 {
+                break;
+            }
+            pose = self
+                .weapon_to(&pose, by * 1.02, Quat::IDENTITY, Vec3::ZERO)
+                .1;
+        }
+        Pulled {
+            places: Places {
+                stays: true,
+                ..places
+            },
+            ..self.said(pose, None)
+        }
+    }
+
+    /// Where on the weapon the palm of a free left hand is nearest: beside the other hand, and where
+    /// its arm reaches.
+    pub fn nearest(&self, was: &Pose) -> Option<f32> {
+        let skin = self.skin(was);
+        let (palm, _) = palm_and(&self.rig, &skin, &self.grip, Vec3::ZERO)?;
+        let to = self.grip.attach(self.leads(), &self.rig, &skin).inverse();
+        let (lo, hi) = self.ends_for(true);
+        let x = to.transform_point3(palm).x.clamp(lo, hi);
+        let on = |x: f32| {
+            let mut places = self.places;
+            places.left = Some(x);
+            Tied {
+                both: true,
+                grip: self.grip,
+                ..self.held_at(places)
+            }
+        };
+        let (from, end) = on(x).left_span(was)?;
+        let (x, there) = (x.clamp(from, end), self.grip.palm);
+        let own = self.held_at(Places::default()).along_it(true);
+        if (x - there).abs() >= self.apart_at(true, x) {
+            return Some(x);
+        }
+        let side = if x == there { own - there } else { x - there };
+        let side = 1.0f32.copysign(side);
+        let hands = on(x);
+        let beside = hands.past(was, true, side).or(hands.past(was, true, -side));
+        Some(beside.unwrap_or(there + side * HANDS))
+    }
+
+    /// The left hand laid on the weapon where these places have it, or as near as its arm reaches: the
+    /// weapon stays. `head`: with its thumb to the weapon's head or to its foot; none: as the weapon's
+    /// own hold has it.
+    pub fn laid_on(&self, was: &Pose, head: Option<bool>) -> Pose {
+        let (Some((at, _)), Some(own)) = (self.left_at(), self.own.second) else {
+            return *was;
+        };
+        // (Which way it lies on the haft: as the game's own solver has it, which may move the weapon.
+        // So the hand's turn is taken of it as the weapon has that, and nothing else.)
+        let lay = |pose: &Pose| self.grip.attach(self.leads(), &self.rig, &self.skin(pose));
+        let hand = |pose: &Pose| turn_of(&self.skin(pose)[bone::HAND_L]);
+        let mut grip = self.grip;
+        grip.second = Some(gm_model::grip::Second {
+            at: at.x - grip.palm,
+            apart: 0.0,
+            slide: 1.0,
+            palm: match (own.palm, head) {
+                (Palm::Beneath, _) => Palm::Beneath,
+                (_, Some(true)) => Palm::Under,
+                (_, Some(false)) => Palm::Over,
+                (palm, None) => palm,
+            },
+            ..own
+        });
+        let mut tried = *was;
+        second_hand(
+            &mut tried,
+            &self.rig,
+            &grip,
+            self.leads(),
+            1.0,
+            0.0,
+            Gives::Weapon,
+        );
+        let lies = lay(was);
+        let end = turn_of(&lies) * turn_of(&lay(&tried)).inverse() * hand(&tried);
+        let p = self.rig.pivots;
+        let palm = p[bone::PROP_L] - p[bone::HAND_L] + self.rig.seat(true, own.radius);
+        let wrist = lies.transform_point3(at) - end * palm;
+        let arm = Chain::of(&self.rig, &self.skin(was), Limb::ArmL);
+        let haft = self.haft(was);
+        let (lo, hi) = arm.span(wrist, haft);
+        let mut pose = *was;
+        arm.bend(
+            &mut pose,
+            wrist + haft * 0.0f32.clamp(lo, hi),
+            end.normalize(),
+        );
+        shared(&self.rig, &mut pose, true);
+        pose
+    }
+
+    /// Which way a hand lies on the weapon: whether its thumb points to the weapon's head, and on
+    /// which side of it the palm is.
+    pub fn way(&self, pose: &Pose, left: bool) -> (bool, &'static str) {
+        let hand = turn_of(&self.skin(pose)[Limb::arm(left).bones().1[2]]);
+        let head = (hand * Vec3::X).dot(self.haft(pose)) > 0.0;
+        // (In the T-pose a palm faces down.)
+        let faces = hand * Vec3::NEG_Z;
+        let far = faces.abs();
+        let side = match faces {
+            v if far.z >= far.x && far.z >= far.y => {
+                ["over it", "under it"][usize::from(v.z > 0.0)]
+            }
+            v if far.x >= far.y => ["before it", "behind it"][usize::from(v.x > 0.0)],
+            v => ["on its left", "on its right"][usize::from(v.y > 0.0)],
+        };
+        (head, side)
+    }
+
+    /// Where each hand's arm ends before its place on a weapon that stays: which hand, where it was to
+    /// be and where it is.
+    pub fn misses(&self) -> Vec<(bool, f32, f32)> {
+        if !self.places.stays {
+            return Vec::new();
+        }
+        let wanted = self.held_at(self.places);
+        let hands = [true, false].into_iter();
+        let hands = hands.filter(|left| *left == self.leads() || self.both);
+        let hands = hands.map(|left| (left, wanted.along_it(left), self.along_it(left)));
+        hands.filter(|(_, a, b)| (a - b).abs() > MISSES).collect()
     }
 
     /// A hand back where the weapon's grip has it, and it is the grip's again; or as near to that
@@ -762,23 +1257,14 @@ impl<'a> Tied<'a> {
     pub fn given_back(&self, was: &Pose, left: bool) -> Pulled {
         let place = self.held_at(Places::default()).along_it(left);
         let mut out = self.slid(was, left, place);
-        if out.told.is_none() {
+        if out
+            .places
+            .of(left)
+            .is_some_and(|p| (p - place).abs() < 0.05)
+        {
             out.places.put(left, None);
         }
         out
-    }
-
-    /// The left hand, put on the weapon anew where its grip has it, is clear of the right one.
-    pub fn clear(&self) -> Places {
-        let (is, there) = (self.along_it(true), self.along_it(false));
-        if (is - there).abs() >= HANDS - 0.05 {
-            return self.places;
-        }
-        let o = self.grip.outline;
-        let side = if is < there { -HANDS } else { HANDS };
-        let fits = (o.lo..=o.hi).contains(&(there + side));
-        self.with(true, there + if fits { side } else { -side })
-            .places
     }
 
     /// The numbers of a joint: bent forward, turned to its left, leaned to its right, degrees.
@@ -857,11 +1343,13 @@ impl<'a> Tied<'a> {
                 take(&arms.concat());
                 let tied = self.held_at(places);
                 let short = match self.both {
-                    true => tied.brought(&mut now, PULLS),
+                    true => tied.brought(&mut now, tied.pulls()),
                     false => 0.0,
                 };
+                let short = if tied.places.stays { 0.0 } else { short };
                 return tied.said(now, short_of_it(short));
             }
+            Joint::Roll => return self.said(now, None),
             Joint::Slide(left) => {
                 return match places.of(left) {
                     Some(place) => self.slid(was, left, place),
@@ -875,6 +1363,47 @@ impl<'a> Tied<'a> {
         };
         let short = self.follow(was, &mut now, joint, hands);
         self.said(now, short_of_it(short))
+    }
+
+    /// A pose that was copied, in the hands as they are on the weapon here.
+    pub fn pasted(&self, of: &Copied, hips: f32) -> Pulled {
+        let mut pose = of.pose;
+        pose.offset *= hips / of.hips.max(1.0);
+        let (rig, lead) = (&self.rig, self.leads());
+        // (Of another weapon the fist alone is taken, and this one lies in it as it does.)
+        let same = of.grip.outline == self.own.outline;
+        let there = match same {
+            true => of.grip,
+            false => Grip {
+                palm: self.grip.palm,
+                ..Places {
+                    over: of.over,
+                    ..Places::default()
+                }
+                .grip(self.own)
+            },
+        };
+        let lies = there.attach(lead, rig, &self.skin(&pose));
+        for left in [true, false]
+            .into_iter()
+            .filter(|l| *l == lead || self.both)
+        {
+            // (A hand that is turned over there and not here is turned back, and so the other way.)
+            let i = usize::from(!left);
+            let turned = if left == lead { self.own.turn } else { 0.0 };
+            turn_over(
+                &mut pose,
+                rig,
+                left,
+                turned,
+                self.places.over[i] - of.over[i],
+            );
+        }
+        let other = of.over != self.places.over || there.palm != self.grip.palm;
+        if other && self.places.stays {
+            self.put_in_fist(&mut pose, &lies, &self.grip, false);
+        }
+        self.said(pose, None)
     }
 
     /// The trunk and the legs of another pose, the weapon before the shoulders as it was.
@@ -896,7 +1425,7 @@ impl<'a> Tied<'a> {
         let (skin, mut out) = (self.skin(pose), Vec::new());
         if self.both
             && let Some((at, _)) = self.left_at()
-            && let Some((palm, place)) = palm_and(&self.rig, &skin, &self.grip, at)
+            && let Some((palm, place)) = palm_and(&self.rig, &skin, &self.for_left(), at)
         {
             let far = palm.distance(place);
             if far > 0.6 {
@@ -907,6 +1436,17 @@ impl<'a> Tied<'a> {
                 );
                 out.push((Joint::Hand(true), words));
             }
+        }
+        for (left, wanted, is) in self.misses() {
+            let this = if left { "left" } else { "right" };
+            let lo = self.grip.outline.lo;
+            let words = format!(
+                "The {this} arm ends here: its hand is at {:.0} cm and not at {:.0}. The weapon stays \
+                 where you have it.",
+                (is - lo) * CM,
+                (wanted - lo) * CM
+            );
+            out.push((Joint::Slide(left), words));
         }
         for left in [true, false] {
             let foot = Limb::leg(left).bones().1[2];

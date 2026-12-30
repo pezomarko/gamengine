@@ -14,11 +14,12 @@ use std::sync::Arc;
 use super::bodies::{Body, Does, Doing, Drawn, Scene};
 use super::desk::{Desk, FRAME};
 use super::hands::Stretches;
-use super::joints::{Joint, Led, Pulled};
+use super::joints::{Joint, Led, Pulled, Tied};
 use super::moves::Move;
 use super::panel::words_of;
 use super::plays::Kind;
 use super::posed::{Base, MOST, Posed, STEP, Stop, key_of, name_of_base, on_frame, same};
+use super::posing::Copied;
 use super::whose::capital;
 
 /// How long the last moment stands before a movement that does not go round begins again, seconds.
@@ -217,12 +218,14 @@ impl Desk {
         let mut posed = Posed {
             base: Base::Nothing,
             both: stands.second,
+            places: self.places_standing(),
+            stays_on: self.stays_standing(),
             long,
             keys: Vec::new(),
             ..game
         };
         for t in ends {
-            let now = self.written_at(&posed, body, &stands.pose, Places::default(), t);
+            let now = self.written_standing(&posed, body, &stands, t);
             posed = now.unwrap_or(posed);
         }
         self.begins_as_this(posed);
@@ -254,6 +257,7 @@ impl Desk {
                 keys.iter_mut().for_each(|k| k.t = on_frame(k.t * share));
                 keys.dedup_by(|b, a| same(a.t, b.t));
                 (other.keys, other.both, other.places) = (keys, from.both, from.places);
+                other.stays_on.clone_from(&from.stays_on);
                 other
             })
             .collect();
@@ -358,12 +362,14 @@ impl Desk {
         let mut posed = Posed {
             base: Base::Nothing,
             both: stands.second,
+            places: self.places_standing(),
+            stays_on: self.stays_standing(),
             long: spread.long(),
             marks: Some(spread.marks()),
             ..self.bare(body)
         };
         for t in [0.0, spread.long()] {
-            let now = self.written_at(&posed, body, &stands.pose, Places::default(), t);
+            let now = self.written_standing(&posed, body, &stands, t);
             posed = now.unwrap_or(posed);
         }
         self.begins_as_this(posed);
@@ -372,6 +378,39 @@ impl Desk {
              time line, drag a point: that makes a key",
             false,
         );
+    }
+
+    /// How the weapon's own way to stand has the hands on it, for what begins from that: each where it
+    /// is seen.
+    fn places_standing(&self) -> Places {
+        let own = key_of(&self.weapon, "stand");
+        let own = self.table.rows.poses.get(&own);
+        own.map_or(Places::default(), |p| Places {
+            taken: None,
+            ..p.places
+        })
+    }
+
+    fn stays_standing(&self) -> String {
+        let own = key_of(&self.weapon, "stand");
+        let own = self.table.rows.poses.get(&own);
+        own.map_or(String::new(), |p| p.stays_on.clone())
+    }
+
+    /// A key of the body as it stands.
+    fn written_standing(&self, posed: &Posed, body: &Body, d: &Drawn, t: f32) -> Option<Posed> {
+        let held = Grip {
+            roll: d.held.roll - d.roll,
+            ..d.held
+        };
+        self.written_as(
+            posed,
+            body,
+            (&d.pose, Some(held)),
+            posed.places,
+            Some(d.roll),
+            t,
+        )
     }
 
     /// The row of the movement on the screen, without anything in it.
@@ -384,6 +423,7 @@ impl Desk {
             made_on: body.key.clone(),
             both: false,
             places: Places::default(),
+            stays_on: String::new(),
             when: Vec::new(),
             steadied: Default::default(),
             cut: None,
@@ -741,11 +781,19 @@ impl Desk {
 impl Desk {
     /// The pose at the cursor kept, for any key of any of them.
     pub fn copy_pose(&mut self) {
-        let body = self.posed_body();
-        let hips = body.hips();
-        let pose = self.posed().and_then(|p| self.pose_at(p, body, self.t));
-        if let Some(pose) = pose {
-            self.posing.copied = Some((pose, hips));
+        let (body, grip) = (self.posed_body(), self.grip_in_hand());
+        let seen = self
+            .posed()
+            .and_then(|p| Some((self.seen_at(body, &grip, p, self.t)?, p.places.over)));
+        if let Some(((pose, tied), over)) = seen {
+            let copied = Copied {
+                pose,
+                hips: body.hips(),
+                grip: *tied.held(),
+                over,
+                roll: tied.roll,
+            };
+            self.posing.copied = Some(copied);
             self.say(
                 "The pose is copied. Paste puts it where the cursor stands, here or in another \
                  weapon's own",
@@ -759,22 +807,20 @@ impl Desk {
     }
 
     pub fn paste_pose(&mut self) {
-        let Some((pose, hips)) = self.posing.copied else {
+        let Some(copied) = self.posing.copied else {
             return self.say(
                 "Nothing is copied yet: press Copy pose on a key first",
                 true,
             );
         };
-        let share = self.posed_body().hips() / hips.max(1.0);
-        let pose = Pose {
-            offset: pose.offset * share,
-            ..pose
-        };
-        self.set_whole_pose("Pasted", |_, places| Pulled {
-            pose,
-            places,
-            told: None,
-        });
+        let hips = self.posed_body().hips();
+        self.set_whole_pose("Pasted", |tied, _| tied.pasted(&copied, hips));
+        // (With the weapon as it was rolled there, in the same step.)
+        if self.posing.ran_into.is_none() {
+            let said = self.said.clone();
+            self.put_roll(copied.roll);
+            self.said = said;
+        }
     }
 
     /// Left and right of the trunk, the head and the legs exchanged; the weapon stays before the
@@ -792,14 +838,14 @@ impl Desk {
         self.set_whole_pose("Mirrored", |_, _| pulled);
     }
 
-    fn set_whole_pose(&mut self, done: &str, by: impl FnOnce(&Pose, Places) -> Pulled) {
+    fn set_whole_pose(&mut self, done: &str, by: impl FnOnce(&Tied<'_>, &Pose) -> Pulled) {
         if let Err(why) = self.has_room() {
             return self.say(why, true);
         }
         self.onto_a_key();
         self.keep();
         let many = self.own_keys().len();
-        self.change_pose(Joint::Hips, |tied, was| by(was, tied.places));
+        self.change_pose(Joint::Hips, by);
         let key = self.stop_here().map_or(1, |i| i + 1);
         let words = match self.own_keys().len() > many {
             true => format!("{done}, as a new key at {:.2} s", self.t),

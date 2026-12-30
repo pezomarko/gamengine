@@ -33,6 +33,8 @@ mod filming_tests;
 #[cfg(test)]
 mod fixes_tests;
 mod hands;
+#[cfg(test)]
+mod hands_tests;
 mod joints;
 mod keying;
 #[cfg(test)]

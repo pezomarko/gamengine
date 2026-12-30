@@ -11,11 +11,11 @@ use gm_model::blow::{self, PHASES};
 use gm_model::clips::{Clip, ClipSet, NONE, Play, hold};
 use gm_model::grip::{self, Grip, Hull, Rig};
 use gm_model::hand::{HAFT, HandShape, Hands, Solved, shaped_with};
-use gm_model::reach::{PULLS, Places, brought_near, brought_to};
+use gm_model::reach::Places;
 use gm_model::rig::bone;
 use gm_model::{BONES, Pose, skin_matrices};
 
-use super::joints::{Led, left_at};
+use super::joints::{Led, Tied};
 use super::moves::Move;
 use super::plays::Kind;
 use crate::characters::ModelInfo;
@@ -98,6 +98,8 @@ impl Body {
             palm: f.skin[palm].transform_point3(self.pivots[palm]),
             edge: f.right.transform_vector3(Vec3::Y),
             second: f.both,
+            held: Grip::PLAIN,
+            roll: 0.0,
         }
     }
 
@@ -157,6 +159,11 @@ pub struct Acts {
     /// after the other: it may slide, come and go. None: it is where the grip has it.
     pub led: Vec<Led>,
     pub fps: f32,
+    /// How far the weapon is rolled about itself in the fists, degrees, a frame of the clip after the
+    /// other; none: it never is.
+    pub rolls: Vec<f32>,
+    /// The body on which the weapon stays where the clip has it, whatever the arms reach.
+    pub stays_on: String,
 }
 
 /// How far a left hand is on a weapon at a second, 0 to 1, that is on it from and to: it is on its
@@ -169,6 +176,17 @@ pub fn share_of(both: &[(f32, f32)], t: f32) -> f32 {
 }
 
 impl Acts {
+    /// How far the weapon is rolled at a second, degrees.
+    pub fn rolled_at(&self, t: f32) -> f32 {
+        let Some(last) = self.rolls.len().checked_sub(1) else {
+            return 0.0;
+        };
+        let f = (t.max(0.0) * f32::from(self.clip.fps)).min(last as f32);
+        let i = f as usize;
+        let (a, b) = (self.rolls[i], self.rolls[(i + 1).min(last)]);
+        a + (b - a) * (f - i as f32)
+    }
+
     /// Where the movement under it has the left hand at a second.
     pub fn led_at(&self, t: f32) -> Option<Led> {
         let last = self.led.len().checked_sub(1)?;
@@ -202,6 +220,9 @@ pub struct Drawn {
     pub edge: Vec3,
     /// The second hand is on it.
     pub second: bool,
+    /// The weapon as it lies in that hand, and how much of that is its roll about itself, degrees.
+    pub held: Grip,
+    pub roll: f32,
 }
 
 impl Drawn {
@@ -221,16 +242,6 @@ impl Scene<'_> {
             self.set.grip_of(&self.arms.right),
             off.and_then(|k| self.set.grip_of(k)),
         )
-    }
-
-    /// The right hand's weapon as it is held in what is done: a pose of its own can have the hands
-    /// elsewhere on it.
-    fn held(&self) -> Option<Grip> {
-        let grip = self.grips().0?;
-        Some(match self.doing {
-            Doing::Acts(acts) => acts.places.grip(grip),
-            _ => *grip,
-        })
     }
 
     fn motion<'a>(&'a self, body: &'a Body) -> Motion<'a> {
@@ -378,7 +389,13 @@ impl Scene<'_> {
                 }
             }
         }
-        self.drawn(body, pose, animator.second_on())
+        self.drawn(
+            body,
+            pose,
+            animator.second_on(),
+            self.grips().0.copied(),
+            0.0,
+        )
     }
 
     /// His own movement as it was filmed, and nothing done to it but that the left hand is brought
@@ -388,28 +405,26 @@ impl Scene<'_> {
     /// holder a frame at a time: over a filmed overhead the left hand turned over within a frame up
     /// to ten times, and the right one shook with the axe behind the back. 2026-12-28.)
     fn acted(&self, body: &Body, acts: &Acts, t: f32) -> Drawn {
-        let mut pose = acts.clip.sample(t, body.hips());
+        let pose = acts.clip.sample(t, body.hips());
+        let roll = acts.rolled_at(t);
+        let Some(grip) = self.grips().0 else {
+            return self.drawn(body, pose, false, None, roll);
+        };
         let on = share_of(&acts.both, t);
-        let grip = self.grips().0.filter(|_| on > 0.0);
-        let there =
-            grip.and_then(|g| left_at(&body.rig(), g, acts.places, acts.led_at(t)).zip(Some(g)));
-        let mut firmly = 0.0;
-        if let Some(((at, led), grip)) = there {
-            firmly = on * led;
-            let grip = acts.places.grip(grip);
-            match acts.led.is_empty() {
-                true => brought_to(&mut pose, &body.rig(), &grip, at, firmly, PULLS),
-                false => brought_near(&mut pose, &body.rig(), &grip, at, firmly, PULLS),
-            };
-        }
-        self.drawn(body, pose, firmly > 0.5)
+        let tied = Tied::new(body.rig(), grip, !acts.both.is_empty(), acts.places)
+            .led(acts.led_at(t))
+            .by(on)
+            .rolled(roll)
+            .gives(body.key != acts.stays_on);
+        let (pose, tied) = tied.seen(&pose);
+        self.drawn(body, pose, tied.firmly() > 0.5, Some(tied.drawn()), roll)
     }
 
     /// The hands closed round what they hold, as the client closes them (MODELS.md 9.2), and
     /// the things in them.
-    fn drawn(&self, body: &Body, pose: Pose, second: bool) -> Drawn {
+    fn drawn(&self, body: &Body, pose: Pose, second: bool, held: Option<Grip>, roll: f32) -> Drawn {
         let off = self.grips().1;
-        let grip = self.held().unwrap_or_default();
+        let grip = held.unwrap_or_default();
         let round = |radius: f32| HandShape::Round { radius };
         let main = round(if grip.radius > 0.0 { grip.radius } else { HAFT });
         let other = match grip.second {
@@ -446,6 +461,8 @@ impl Scene<'_> {
             right,
             off,
             second,
+            held: grip,
+            roll,
         }
     }
 
@@ -484,7 +501,7 @@ impl Scene<'_> {
         }
         let mut pose = self.under(body, m, at)?;
         blow::keep_clear(&mut pose, &body.rig(), grip, grip.hand(false), 1.0);
-        Some(self.drawn(body, pose, false))
+        Some(self.drawn(body, pose, false, Some(*grip), 0.0))
     }
 
     /// How far the weapon must be moved out of this body's head or trunk, centimetres,
@@ -492,7 +509,17 @@ impl Scene<'_> {
     /// into a carry or a guard (there the game moves nothing: the weapon is drawn in the
     /// body, and the numbers are what must change).
     pub fn pushed(&self, body: &Body, at: f32) -> f32 {
-        let (off, right) = (self.grips().1, self.held());
+        let (off, right) = (self.grips().1, self.grips().0.copied());
+        let mut acted = None;
+        let right = match self.doing {
+            // (A pose of its own can have the hands elsewhere on it.)
+            Doing::Acts(_) => {
+                let drawn = self.pose(body, at, 0.0);
+                acted = Some(drawn.pose);
+                right.map(|_| drawn.held)
+            }
+            _ => right,
+        };
         let (grip, left) = match (off, right.as_ref()) {
             (Some(g), _) => (g, true),
             (None, Some(g)) => (g, g.hand(false)),
@@ -500,7 +527,9 @@ impl Scene<'_> {
         };
         let rig = body.rig();
         let mut pose = match self.doing {
-            Doing::Holds(_) | Doing::Does(_) | Doing::Acts(_) => self.pose(body, at, 0.0).pose,
+            Doing::Holds(_) | Doing::Does(_) | Doing::Acts(_) => {
+                acted.unwrap_or_else(|| self.pose(body, at, 0.0).pose)
+            }
             Doing::Strikes(m) => {
                 let Some(mut pose) = self.under(body, m, at) else {
                     return 0.0;

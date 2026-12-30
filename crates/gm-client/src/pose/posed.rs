@@ -35,6 +35,12 @@ const LONGEST: f32 = 20.0;
 const LARGEST: u64 = 1 << 20;
 /// What is steadied is called so in the file, the left hand's first.
 const STEADIED: [&str; 2] = ["left_steadied", "right_steadied"];
+/// How far each hand is turned over on the haft is called so, the left hand's first; and it is one of
+/// these, degrees.
+const OVER: [&str; 2] = ["left_over", "right_over"];
+const OVERS: [f32; 3] = [0.0, 180.0, -180.0];
+/// A weapon is rolled no farther than so many whole turns, degrees.
+pub const ROLLS: f32 = 3600.0;
 /// What a key's way on to the next one is called in the file, and on the screen.
 pub const EASES: [(Ease, &str, &str); 3] = [
     (Ease::Smooth, "smooth", "Smooth"),
@@ -63,6 +69,9 @@ pub struct Stop {
     /// each a turn vector in degrees.
     pub offset: [f32; 3],
     pub turns: BTreeMap<String, [f32; 3]>,
+    /// How far the weapon is rolled about itself in the fists, degrees, beside what lies under it;
+    /// not wrapped: 360 is a whole turn.
+    pub roll: f32,
 }
 
 /// The take that a movement was cut out of, for whoever wants the film beside it.
@@ -88,6 +97,9 @@ pub struct Posed {
     /// the weapon's grip says.
     pub both: bool,
     pub places: Places,
+    /// On this body the weapon stays where the keys have it, whatever its arms reach; on another one it
+    /// comes nearer where the left arm does not reach it at all. Empty: on none ([`Places::stays`]).
+    pub stays_on: String,
     /// From when to when the left hand is on it, seconds, as he was filmed; empty: always, or as the
     /// movement under the keys has it.
     pub when: Vec<(f32, f32)>,
@@ -141,11 +153,13 @@ impl Stop {
             }
         }
         key.offset = Vec3::from(self.offset);
+        key.roll = self.roll;
         key
     }
 
     pub fn put(&mut self, key: &Key) {
         self.offset = key.offset.to_array().map(|v| tidy(v, 4));
+        self.roll = tidy(key.roll, 2);
         self.turns.clear();
         for (b, turn) in key.turn.iter().enumerate() {
             let turn = turn.to_scaled_axis().to_array();
@@ -158,7 +172,7 @@ impl Stop {
 
     /// It changes nothing of what lies under it.
     pub fn is_bare(&self) -> bool {
-        self.offset == [0.0; 3] && self.turns.is_empty()
+        self.offset == [0.0; 3] && self.turns.is_empty() && self.roll == 0.0
     }
 }
 
@@ -275,6 +289,26 @@ impl Posed {
                 out += &format!("{name} = {place:?}   # units along the weapon\n");
             }
         }
+        if let Some(place) = self.places.taken {
+            out += &format!(
+                "taken = {place:?}   # units: where the keys have the hand that leads; it is slid from \
+                 there\n"
+            );
+        }
+        for (name, over) in OVER.into_iter().zip(self.places.over) {
+            if over != 0.0 {
+                out += &format!(
+                    "{name} = {over:?}   # degrees: that hand is turned over on the haft\n"
+                );
+            }
+        }
+        if self.places.stays {
+            out += &format!(
+                "stays = \"{}\"   # on this body the weapon stays where the keys have it: a hand that \
+                 does not reach its place comes as near along it as it can\n",
+                self.stays_on
+            );
+        }
         if !self.when.is_empty() {
             let each = self.when.iter().map(|(a, b)| format!("[{a:?}, {b:?}]"));
             let each: Vec<String> = each.collect();
@@ -314,6 +348,13 @@ impl Posed {
                 "key" => (moved, turned),
                 _ => ("beside your keys', hips' heights", "away from your keys'"),
             };
+            if key.roll != 0.0 {
+                out += &format!(
+                    "roll = {:?}   # degrees: the weapon about itself in the fists; 360 is a whole \
+                     turn\n",
+                    key.roll
+                );
+            }
             out += &format!(
                 "move = {}   # {moved}\n\n[{name}.turn]   # {turned}: a turn vector, degrees\n",
                 three(&key.offset)
@@ -392,6 +433,12 @@ impl Posed {
             (None, None) => None,
             _ => return Err("film and film_from are to be there both, or neither".into()),
         };
+        let stays_on = match hold.and_then(|h| h.get("stays")) {
+            Some(item) => (item.text().filter(|t| !t.is_empty()))
+                .ok_or("stays is to be a body's name")?
+                .to_string(),
+            None => String::new(),
+        };
         let read = Posed {
             cut,
             when: whens(hold, "when")?,
@@ -408,7 +455,11 @@ impl Posed {
             places: Places {
                 left: place("left")?,
                 right: place("right")?,
+                taken: place("taken")?,
+                over: [over(hold, OVER[0])?, over(hold, OVER[1])?],
+                stays: !stays_on.is_empty(),
             },
+            stays_on,
             long,
             marks,
             keys: match stops(&keys)? {
@@ -440,6 +491,15 @@ fn number(item: Option<&Item>, name: &str) -> Result<Option<f32>, String> {
         p.ok_or(format!("{name} is to be a number"))
     });
     number.transpose()
+}
+
+/// How far a hand is turned over: not at all, or half round.
+fn over(hold: Option<&Section>, name: &str) -> Result<f32, String> {
+    let by = number(hold.and_then(|h| h.get(name)), name)?.unwrap_or(0.0);
+    match OVERS.contains(&by) {
+        true => Ok(by),
+        false => Err(format!("{name} is to be 180 or -180")),
+    }
 }
 
 /// Pairs of seconds, each from and to.
@@ -488,11 +548,22 @@ fn parts(sections: &[Section]) -> Result<Parts<'_>, String> {
         ),
         (
             &["hold"],
-            &["both", "left", "right", "when", STEADIED[0], STEADIED[1]],
+            &[
+                "both",
+                "left",
+                "right",
+                "taken",
+                OVER[0],
+                OVER[1],
+                "stays",
+                "when",
+                STEADIED[0],
+                STEADIED[1],
+            ],
         ),
-        (&["key"], &["t", "ease", "move"]),
+        (&["key"], &["t", "ease", "roll", "move"]),
         (&["key", "turn"], &rig::NAMES[..DRIVEN]),
-        (&["aside"], &["t", "ease", "move"]),
+        (&["aside"], &["t", "ease", "roll", "move"]),
         (&["aside", "turn"], &rig::NAMES[..DRIVEN]),
     ];
     let (mut head, mut hold) = (None, None);
@@ -549,6 +620,10 @@ fn stops(lines: &[KeyLines<'_>]) -> Result<Vec<Stop>, String> {
         }
         if let Some(item) = key.get("move") {
             stop.offset = three(item, "move")?;
+        }
+        stop.roll = number(key.get("roll"), "roll")?.unwrap_or(0.0);
+        if stop.roll.abs() > ROLLS {
+            return Err("its weapon is rolled more than ten times round (roll)".into());
         }
         if Vec3::from(stop.offset).length() > FAR {
             return Err("its body is moved out of the picture (move)".into());

@@ -212,7 +212,7 @@ impl Desk {
                     return Some(drawn);
                 }
                 let now = self.scene(false).pose(body, t, 0.0);
-                let far = apart(body, &self.grip_in_hand(), &drawn.pose, &now.pose);
+                let far = apart(body, (&drawn.held, &drawn.pose), (&now.held, &now.pose));
                 (far.0 > ONE).then_some(drawn)
             }
         }
@@ -326,11 +326,13 @@ impl Desk {
     /// How far what the bench laid over his keys moves the body from them at the cursor.
     fn far_by_the_bench(&self, posed: &Posed, his: &Posed) -> String {
         let body = self.posed_body();
+        let own = self.grip_in_hand();
         let both = self
-            .pose_at(posed, body, self.t)
-            .zip(self.pose_at(his, body, self.t));
+            .seen_at(body, &own, posed, self.t)
+            .zip(self.seen_at(body, &own, his, self.t));
         let both = both.filter(|_| !posed.aside.is_empty());
-        let far = both.map(|(now, was)| apart(body, &self.grip_in_hand(), &now, &was));
+        let far =
+            both.map(|(now, was)| apart(body, (now.1.held(), &now.0), (was.1.held(), &was.0)));
         match far {
             Some((cm, what)) if cm >= ONE => format!(
                 " The bench's green keys move it {cm:.0} cm more at the {what}, out of the body."
@@ -342,9 +344,10 @@ impl Desk {
     /// How far the movement is at a second from what lies under its keys.
     fn far_from_under(&self, posed: &Posed, t: f32) -> Option<(f32, &'static str)> {
         let body = self.posed_body();
-        let now = self.pose_at(posed, body, t)?;
-        let under = self.pose_at(&self.bare_of(posed), body, t)?;
-        Some(apart(body, &self.grip_in_hand(), &now, &under))
+        let own = self.grip_in_hand();
+        let (now, held) = self.seen_at(body, &own, posed, t)?;
+        let (under, was) = self.seen_at(body, &own, &self.bare_of(posed), t)?;
+        Some(apart(body, (held.held(), &now), (was.held(), &under)))
     }
 
     /// The key at the cursor changes nothing any more.
@@ -441,6 +444,7 @@ impl Desk {
         hands.map_or(Places::default(), |(right, left)| Places {
             right: Some(tidy(place(right))),
             left: Some(tidy(place(left))),
+            ..Places::default()
         })
     }
 
@@ -533,7 +537,12 @@ impl Desk {
         };
         // (Where he slid a hand along the weapon himself, that stays his.)
         if old_places.is_none_or(|p| p != was.places) {
+            // (The new film has the right hand where it was filmed.)
+            let filmed = posed.places.right;
             posed.places = was.places;
+            posed.stays_on.clone_from(&was.stays_on);
+            posed.places.taken =
+                filmed.filter(|p| was.places.stays && Some(*p) != was.places.right);
         }
         posed.both &= was.both;
         let lost = self.keys_onto(&was, &mut posed);

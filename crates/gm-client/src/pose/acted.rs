@@ -115,6 +115,8 @@ impl Desk {
             places: Default::default(),
             led: Vec::new(),
             fps: 0.0,
+            rolls: Vec::new(),
+            stays_on: String::new(),
         };
         (set, acts)
     }

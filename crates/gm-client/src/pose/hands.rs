@@ -83,7 +83,11 @@ impl Desk {
         // (A film has the hands where the row has them; the game's movement has them where the grip
         // does.)
         let places = match posed.cut {
-            Some(_) => posed.places,
+            Some(_) => Places {
+                left: posed.places.left,
+                right: posed.places.taken.or(posed.places.right),
+                ..Places::default()
+            },
             None => Places::default(),
         };
         let (clip, told) = self.steadied(base, body, places, &on, posed.marks, posed.looped);
@@ -160,6 +164,7 @@ impl Desk {
                 arm.into_iter()
                     .for_each(|b| made.turn[b] = glam::Quat::IDENTITY);
             }
+            made.roll = old.roll;
             key.put(&made);
         }
     }

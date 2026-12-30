@@ -7,7 +7,7 @@ use super::desk::{Desk, Param};
 use super::joints::Joint;
 use super::keying::Part;
 use super::panel::{Panel, words_of};
-use super::posing::{Asks, NEAR};
+use super::posing::{Asks, NEAR, QUARTER, WHOLE};
 use super::speed;
 use super::whose::capital;
 use crate::id;
@@ -20,6 +20,10 @@ const PULLED: [f32; 4] = [0.35, 0.62, 0.95, 1.0];
 const TELLS: [f32; 4] = [0.98, 0.62, 0.12, 1.0];
 /// One that slides its hand along the weapon.
 const SLIDES: [f32; 4] = [0.36, 0.86, 0.42, 1.0];
+/// The one that rolls the weapon: a ring round it, so large, dots, and so flat along the weapon.
+const ROLLS: [f32; 4] = [0.62, 0.18, 0.92, 1.0];
+const ROUND: f32 = 13.0;
+const FLAT: f32 = 0.38;
 const RING: [f32; 4] = [0.05, 0.04, 0.03, 1.0];
 /// The width of what is said beside a point, dots.
 const SAID: f32 = 178.0;
@@ -151,7 +155,14 @@ fn does(joint: Joint, both: bool) -> &'static str {
             "Drag: the hand slides along the weapon and the arm follows. The weapon and the other \
              hand stay."
         }
-        Joint::Tip => "Drag: the weapon points there. Shift: it turns about itself.",
+        Joint::Tip => {
+            "Drag: the weapon points there. Shift: fists and arms turn about it. To roll it in the \
+             fists, drag the ring round it."
+        }
+        Joint::Roll => {
+            "Drag across the weapon: it rolls about itself in the fists, and the hands stay. Ctrl: \
+             slowly."
+        }
     }
 }
 
@@ -246,6 +257,26 @@ fn begins_anew<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect)
             }
         };
         say(ui, inner, Ink::Dim, words, 6.0);
+    }
+}
+
+/// What is to be said at the points, the picked one's first, and the buttons that cure it. (Here and
+/// not over the body: a plate there is in the way of what it is about.)
+fn told<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect, joint: Option<Joint>) {
+    for (at, words) in desk.told_of_points() {
+        let words = match Some(at) == joint {
+            true => words,
+            false => format!("{}: {words}", capital(at.named().1)),
+        };
+        say(ui, inner, Ink::Gold, &words, 4.0);
+    }
+    let h = ui.button_height();
+    for (i, (cure, words)) in desk.cures().into_iter().enumerate() {
+        let row = inner.cut_top(h + 5.0 * ui.scale);
+        let at = Rect::new(row.x, row.y, row.w, h);
+        if ui.button(Id::of("pose.own.cure", &i.to_string()), at, &words) {
+            return desk.cure(cure);
+        }
     }
 }
 
@@ -355,6 +386,58 @@ fn on_every_body<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rec
     }
     let words = desk.words_of_bench_keys();
     say(ui, inner, Ink::Good, &words, 7.0);
+}
+
+/// Which way each hand lies on the haft, and the other way at a press.
+fn thumbs<C: Canvas>(ui: &mut Ui<'_, C>, desk: &mut Desk, inner: &mut Rect) {
+    let (s, h) = (ui.scale, ui.button_height());
+    let mut palms = Vec::new();
+    for left in [false, true] {
+        let Some((head, side)) = desk.way_of(left) else {
+            continue;
+        };
+        let (key, this) = if left {
+            ("left", "Left")
+        } else {
+            ("right", "Right")
+        };
+        let row = inner.cut_top(h + 4.0 * s);
+        let row = Rect::new(row.x, row.y, row.w, h);
+        let room = 84.0 * s;
+        let line = row.y + (h - ui.line()) * 0.5;
+        ui.text(
+            Style::Text,
+            Ink::Bone,
+            row.x,
+            line,
+            &format!("{this} thumb"),
+        );
+        let row = Rect::new(row.x + room, row.y, row.w - room, h);
+        let ways = [("head", "To its head"), ("foot", "To its foot")];
+        let mut now = usize::from(!head);
+        if ui.segmented(&Id::of("pose.own.thumb", key), row, &ways, &mut now) {
+            return desk.turn_hand_over(left);
+        }
+        palms.push(match palms.is_empty() {
+            true => format!("{this} palm {side}"),
+            false => format!("{} palm {side}", this.to_lowercase()),
+        });
+    }
+    if !palms.is_empty() {
+        let words = format!(
+            "{}, here. In {} alone, all through it.",
+            palms.join(", "),
+            desk.name_here()
+        );
+        say(ui, inner, Ink::Dim, &words, 4.0);
+        for words in [false, true]
+            .into_iter()
+            .filter_map(|l| desk.told_of_way(l))
+        {
+            say(ui, inner, Ink::Dim, &words, 4.0);
+        }
+        inner.cut_top(2.0 * s);
+    }
 }
 
 /// Where the bench has a hand turn slowly that was turned over at once; and the button that does it
@@ -481,8 +564,8 @@ impl Panel {
                 }
             }
         }
-        on_every_body(ui, desk, inner);
         self.hands(ui, input, desk, both, inner);
+        on_every_body(ui, desk, inner);
         steadied(ui, desk, inner);
         the_time(ui, desk, inner);
         if desk.strides() {
@@ -509,8 +592,9 @@ impl Panel {
             title(ui, inner, "No joint is picked");
             let words = "Press a point on the body: what it does and its numbers stand here. Pale \
                          points bend the body, blue ones are pulled and the limb follows, green ones \
-                         slide a hand along the weapon.";
-            return say(ui, inner, Ink::Dim, words, 6.0);
+                         slide a hand along the weapon, the ring rolls the weapon.";
+            say(ui, inner, Ink::Dim, words, 6.0);
+            return told(ui, desk, inner, None);
         };
         let (_, name) = joint.named();
         title(ui, inner, &capital(name));
@@ -527,14 +611,7 @@ impl Panel {
         if ui.button(id!("pose.own.reset"), at, &format!("Reset the {name}")) {
             desk.reset_joint();
         }
-        // (Here and not over the body: a plate there is in the way of what it is about.)
-        for (at, words) in desk.told_of_points() {
-            let words = match at == joint {
-                true => words,
-                false => format!("{}: {words}", capital(at.named().1)),
-            };
-            say(ui, inner, Ink::Gold, &words, 4.0);
-        }
+        told(ui, desk, inner, Some(joint));
     }
 
     fn hands<C: Canvas>(
@@ -547,16 +624,64 @@ impl Panel {
     ) {
         let (s, h) = (ui.scale, ui.button_height());
         self.places(ui, input, desk, inner);
-        if !desk.holds_two() {
+        if desk.holds_two() {
+            if desk.can_swap() {
+                let row = inner.cut_top(h + 5.0 * s);
+                let at = Rect::new(row.x, row.y, row.w, h);
+                if ui.button(id!("pose.own.swap"), at, "Hands change places") {
+                    desk.swap_hands();
+                }
+            }
+            let row = inner.cut_top(h + 6.0 * s);
+            let row = Rect::new(row.x, row.y, row.w, h);
+            let ways = [("on", "Left hand on it"), ("off", "Left hand free")];
+            let mut now = usize::from(!both);
+            if ui.segmented(&id!("pose.own.left"), row, &ways, &mut now) {
+                desk.hold_both(now == 0);
+            }
+            if both && !desk.slides(true) && desk.slides(false) {
+                let words = "At this moment the movement under your keys has the left hand off it: its \
+                             numbers are here where it is on.";
+                say(ui, inner, Ink::Dim, words, 5.0);
+            }
+        }
+        thumbs(ui, desk, inner);
+        self.roll(ui, input, desk, inner);
+    }
+
+    /// How far the weapon is rolled about itself, whose that is, and its quarter and whole turns.
+    fn roll<C: Canvas>(
+        &mut self,
+        ui: &mut Ui<'_, C>,
+        input: &UiInput,
+        desk: &mut Desk,
+        inner: &mut Rect,
+    ) {
+        let Some(is) = desk.get(Param::Rolled) else {
             return;
+        };
+        let (s, h, high) = (ui.scale, ui.button_height(), ui.line() + 14.0 * ui.scale);
+        let row = inner.cut_top(high + 3.0 * s);
+        let at = Rect::new(row.x, row.y, row.w, high);
+        self.number(ui, input, desk, Param::Rolled, at);
+        let row = inner.cut_top(h + 4.0 * s);
+        let row = Row::new(Rect::new(row.x, row.y, row.w, h), 5.0 * s).split(3);
+        let ways = [
+            ("back", "−90°", -QUARTER),
+            ("on", "+90°", QUARTER),
+            ("whole", "+360°", WHOLE),
+        ];
+        for (at, (key, words, by)) in row.into_iter().zip(ways) {
+            if ui.button(Id::of("pose.own.roll", key), at, words) {
+                desk.let_go();
+                desk.set(Param::Rolled, is + by);
+                desk.let_go();
+            }
         }
-        let row = inner.cut_top(h + 8.0 * s);
-        let row = Rect::new(row.x, row.y, row.w, h);
-        let ways = [("on", "Left hand on it"), ("off", "Left hand free")];
-        let mut now = usize::from(!both);
-        if ui.segmented(&id!("pose.own.left"), row, &ways, &mut now) {
-            desk.hold_both(now == 0);
+        if let Some(words) = desk.told_of_rolled_hand() {
+            say(ui, inner, Ink::Gold, &words, 3.0);
         }
+        say(ui, inner, Ink::Dim, &desk.words_of_roll(), 7.0);
     }
 
     /// Where along the weapon this pose has each hand, and the way back to where the weapon's grip
@@ -684,6 +809,27 @@ fn dot<C: Canvas>(ui: &mut Ui<'_, C>, (x, y): (f32, f32), radius: f32, ink: [f32
     }
 }
 
+/// A ring round the weapon, as if seen aslant: wide across it, flat along it, open where the weapon
+/// is before it.
+fn ring<C: Canvas>(ui: &mut Ui<'_, C>, at: (f32, f32), way: (f32, f32), large: f32, ink: [f32; 4]) {
+    const DOTS: usize = 56;
+    let s = ui.scale;
+    let (wide, flat) = (ROUND * s * large.sqrt(), ROUND * FLAT * s * large.sqrt());
+    for (radius, ink) in [(2.4 * s, RING), (1.4 * s, ink)] {
+        for i in 0..DOTS {
+            let round = i as f32 / DOTS as f32 * std::f32::consts::TAU;
+            let (across, along) = (round.cos() * wide, round.sin() * flat);
+            // (Its far side is behind the weapon.)
+            if along > 0.0 && across.abs() < wide * 0.35 {
+                continue;
+            }
+            let x = at.0 - way.1 * across + way.0 * along;
+            let y = at.1 + way.0 * across + way.1 * along;
+            dot(ui, (x, y), radius, ink);
+        }
+    }
+}
+
 /// The points on the body, and what is said beside them.
 pub fn draw<C: Canvas>(ui: &mut Ui<'_, C>, input: &UiInput, desk: &Desk, free: Rect) {
     let s = ui.scale;
@@ -713,6 +859,11 @@ pub fn draw<C: Canvas>(ui: &mut Ui<'_, C>, input: &UiInput, desk: &Desk, free: R
             4.5
         };
         ui.canvas.layer(LAYER_INK);
+        if let (Joint::Roll, Some(way)) = (p.joint, p.way) {
+            let ink = if ink == SLIDES { ROLLS } else { ink };
+            ring(ui, p.at, way, large / 4.5, ink);
+            continue;
+        }
         // (One that slides has a smaller one before and behind it: the way it goes.)
         for (x, y) in p.way.into_iter().flat_map(|(x, y)| [(x, y), (-x, -y)]) {
             let at = (p.at.0 + x * 9.0 * s, p.at.1 + y * 9.0 * s);

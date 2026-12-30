@@ -8,7 +8,6 @@ use gm_model::Pose;
 use gm_model::blow::{Inside, inside};
 use gm_model::grip::Grip;
 use gm_model::keyed::{Ease, Key, Timed, Track};
-use gm_model::reach::PULLS;
 
 use super::bodies::{Body, CM};
 use super::desk::Desk;
@@ -110,10 +109,9 @@ impl Search<'_> {
         let place = |(t, bodies): (&f32, &Vec<At<'_>>)| {
             let key = track.aside_at(*t);
             let one = |at: &At<'_>| {
-                let mut pose = key.over(&at.pose, at.hips);
-                at.tied.brought(&mut pose, PULLS);
-                let (rig, grip) = (&at.tied.rig, at.tied.held());
-                (pose, inside(&pose, rig, grip, grip.left))
+                let (pose, tied) = at.tied.seen(&key.over(&at.pose, at.hips));
+                let grip = tied.drawn();
+                (pose, inside(&pose, &tied.rig, &grip, grip.left))
             };
             bodies.iter().map(one).collect()
         };
@@ -214,7 +212,9 @@ fn asked(at: &At<'_>, pose: &Pose, inside: &Inside, share: f32) -> Push {
 struct Stand<'a> {
     place: Place,
     tied: Tied<'a>,
+    /// As it is seen, and what of that is the row's.
     pose: Pose,
+    stored: Pose,
     hips: f32,
     push: Push,
 }
@@ -225,7 +225,8 @@ impl Stand<'_> {
         let (short, key) = match self.place.pushes {
             true => {
                 let (short, now) = self.tied.shifted(&self.pose, self.push.by, self.push.turn);
-                (short, Key::between(&self.pose, &now, self.hips))
+                let now = self.tied.stored(&now);
+                (short, Key::between(&self.stored, &now, self.hips))
             }
             false => (0.0, Key::NOTHING),
         };
@@ -420,10 +421,10 @@ impl Desk {
         let made = made.unwrap_or(self.posed_body());
         let stand = |place: Place| {
             let tied = self.tied_at(made, &grip, &bare, place.t);
-            let mut pose = of(made, place.t);
-            tied.brought(&mut pose, PULLS);
+            let (pose, tied) = tied.seen(&of(made, place.t));
             Stand {
                 place,
+                stored: tied.stored(&pose),
                 tied,
                 pose,
                 hips: made.hips(),

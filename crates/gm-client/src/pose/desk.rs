@@ -80,6 +80,8 @@ pub enum Param {
     /// Where along the weapon a pose of its own has each hand.
     RightAt,
     LeftAt,
+    /// How far the weapon is rolled about itself in the fists, at a key.
+    Rolled,
 }
 
 /// How a number is shown: its key (a widget's id), its words, its unit, its slider's ends
@@ -127,15 +129,17 @@ impl Param {
         Param::Turn,
     ];
     pub(super) const JOINT: [Param; 3] = [Param::JointBend, Param::JointTurn, Param::JointLean];
-    const POSE: [Param; 5] = [
+    const POSE: [Param; 6] = [
         Param::RightAt,
         Param::LeftAt,
+        Param::Rolled,
         Param::JointBend,
         Param::JointTurn,
         Param::JointLean,
     ];
-    const POSE_RIGHT: [Param; 4] = [
+    const POSE_RIGHT: [Param; 5] = [
         Param::RightAt,
+        Param::Rolled,
         Param::JointBend,
         Param::JointTurn,
         Param::JointLean,
@@ -207,6 +211,7 @@ impl Param {
             Param::JointLean => of("joint_lean", "Leaned to its right", DEG, (-90.0, 90.0), 1.0),
             Param::RightAt => of("right_at", HAND_R, " cm", (0.0, 100.0), 1.0),
             Param::LeftAt => of("left_at", HAND_L, " cm", (0.0, 100.0), 1.0),
+            Param::Rolled => of("rolled", "Rolled about itself", DEG, (-360.0, 360.0), 1.0),
         }
     }
 }
@@ -220,14 +225,15 @@ impl Param {
         bare.unwrap_or(words)
     }
 
-    /// The numbers of a pose of a weapon's own: the hands that are on the weapon, and a joint's
-    /// where it has some.
-    pub(super) fn of_a_pose(right: bool, left: bool, joint: bool) -> &'static [Param] {
-        let all: &[Param] = match (right, left) {
-            (true, true) => &Param::POSE,
-            (true, false) => &Param::POSE_RIGHT,
-            (false, true) => &Param::POSE[1..],
-            (false, false) => &Param::JOINT,
+    /// The numbers of a pose of a weapon's own: the hands that are on the weapon, how it is rolled in
+    /// them, and a joint's where it has some.
+    pub(super) fn of_a_pose(right: bool, left: bool, rolls: bool, joint: bool) -> &'static [Param] {
+        let all: &[Param] = match (right, left, rolls) {
+            (true, true, _) => &Param::POSE,
+            (true, false, _) => &Param::POSE_RIGHT,
+            (false, true, _) => &Param::POSE[1..],
+            (false, false, true) => &Param::POSE_RIGHT[1..],
+            (false, false, false) => &Param::JOINT,
         };
         &all[..all.len() - if joint { 0 } else { Param::JOINT.len() }]
     }
@@ -243,7 +249,7 @@ impl Param {
 
     /// Of a pose of a weapon's own, and no row's of the tables.
     pub fn is_of_a_pose(self) -> bool {
-        self.is_a_joint_s() || self.is_a_place().is_some()
+        self.is_a_joint_s() || self.is_a_place().is_some() || self == Param::Rolled
     }
 
     /// Of the grip in the fist: the weapon's own, and no other weapon's.
@@ -1394,6 +1400,9 @@ impl Desk {
         if let Some(left) = param.is_a_place() {
             return self.get_of_place(left);
         }
+        if param == Param::Rolled {
+            return self.get_of_roll();
+        }
         if param.is_the_fist_s() {
             let (hold, row) = (self.hold_row()?, self.prop_row()?);
             let butt = self.ends_of_it().0;
@@ -1425,6 +1434,9 @@ impl Desk {
         }
         if let Some(left) = param.is_a_place() {
             return self.set_of_place(param, left, value);
+        }
+        if param == Param::Rolled {
+            return self.set_of_roll(value);
         }
         // (A pull goes on in the moment that it made, and what was said of that stays.)
         let run = self.goes_on_with(param);
@@ -1584,6 +1596,10 @@ impl Desk {
     /// Where they leave nothing (moments that stand as near as they may on both sides), the
     /// number stays what it is.
     pub fn range(&self, param: Param) -> (f32, f32) {
+        if param == Param::Rolled {
+            // (Its slider has one turn each way; written by hand it may be several.)
+            return (-super::posed::ROLLS, super::posed::ROLLS);
+        }
         let (lo, hi) = self.left_of(param);
         match (lo <= hi, self.get(param)) {
             (true, _) => (lo, hi),
@@ -1645,7 +1661,13 @@ impl Desk {
                 (false, false) => on.ceil() + steps,
             };
             self.set(param, next * step);
-            if self.get(param) == Some(v) {
+            let stays = self.get(param).is_some_and(|now| (now - v).abs() < 5e-4);
+            // (A hand at the other one: the next step is past it.)
+            let left = param.is_a_place().filter(|_| stays);
+            if left.is_some_and(|left| self.step_past(param, left, steps.signum())) {
+                return;
+            }
+            if stays {
                 self.say("That is as far as it goes here", true);
             }
         } else if param == Param::Edge {

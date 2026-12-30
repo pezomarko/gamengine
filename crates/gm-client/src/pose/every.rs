@@ -126,7 +126,7 @@ impl Desk {
         let drawn = self.scene(false).pose(body, t, 0.0);
         let own = self.posed();
         let grip = self.grip_in_hand();
-        let held = own.map_or(grip, |p| p.places.grip(&grip));
+        let held = own.map_or(grip, |_| drawn.held);
         let rig = body.rig();
         let palm = match own {
             Some(posed) => self.tied_at(body, &grip, posed, t).off_it(&drawn.pose),

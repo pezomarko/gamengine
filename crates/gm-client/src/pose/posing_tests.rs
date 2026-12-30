@@ -225,7 +225,7 @@ fn whatever_is_dragged_the_rest_holds() {
             for joint in Joint::ALL {
                 desk.look_for_points(&camera, FREE, (1000.0, 500.0), SIZE);
                 if !desk.posing.points.iter().any(|p| p.joint == joint) {
-                    let has_not = matches!(joint, Joint::Tip | Joint::Slide(_));
+                    let has_not = matches!(joint, Joint::Tip | Joint::Slide(_) | Joint::Roll);
                     assert!(has_not, "{weapon} {joint:?}");
                     continue;
                 }
@@ -509,13 +509,17 @@ fn a_hand_s_place_has_limits_and_a_way_back() {
     let places = desk.posed().expect("a row").places;
     assert!(places.right.is_some() && places.left.is_none());
     assert_eq!(told(&desk, Joint::Slide(false)), "");
-    // Onto the other hand: before it, and it is said how to change sides.
+    // Past the other hand in one move: it lands beyond it, the weapon stays, and nothing is refused.
     desk.let_go();
-    desk.set(Param::RightAt, left + 20.0);
-    let words = told(&desk, Joint::Slide(false));
-    assert!(words.contains("The left hand is here"), "{words}");
-    let apart = left - cm(&desk, Param::RightAt);
+    desk.set(Param::RightAt, left + 1.0);
+    let apart = cm(&desk, Param::RightAt) - left;
     assert!((apart - 5.6).abs() < 0.1, "{apart}");
+    assert_eq!(told(&desk, Joint::Slide(false)), "");
+    // By steps of its number it is past it at the one that would come onto it.
+    desk.nudge(Param::RightAt, -1.0);
+    let apart = cm(&desk, Param::RightAt) - left;
+    assert!((apart + 5.6).abs() < 0.1, "{apart}");
+    assert!(moved(&weapon, &lies(&desk).0) < 0.5);
     // To the foot: the weapon's end, or the arm's, and each says which.
     desk.let_go();
     desk.set(Param::RightAt, 0.0);
@@ -528,15 +532,24 @@ fn a_hand_s_place_has_limits_and_a_way_back() {
     // Back where the weapon has it, and that is what the row says again.
     desk.give_place(false);
     assert!((cm(&desk, Param::RightAt) - right).abs() < 0.05);
-    assert_eq!(desk.posed().expect("a row").places, row.places);
+    let places = desk.posed().expect("a row").places;
+    assert_eq!(
+        (places.left, places.right),
+        (row.places.left, row.places.right)
+    );
+    assert!(places.taken.is_none());
     assert!(desk.said.0.contains("Grip in the fist"), "{}", desk.said.0);
-    // The one hand past where the other was: let go, slid by, and put on again.
+    // Let go, slid by and put on again: it is laid on where its palm is.
     desk.hold_both(false);
     assert!(!desk.slides(true));
-    desk.set(Param::RightAt, left + 1.0);
+    desk.set(Param::RightAt, left + 8.0);
     desk.hold_both(true);
-    let apart = (cm(&desk, Param::RightAt) - cm(&desk, Param::LeftAt)).abs();
-    assert!(apart > 5.4, "{apart}");
+    let is = cm(&desk, Param::LeftAt);
+    assert!(
+        (is - left).abs() < 0.6 && cm(&desk, Param::RightAt) > is + 5.4,
+        "{is}"
+    );
+    assert!(moved(&weapon, &lies(&desk).0) < 0.5);
     // Begun from standing, the hands stay where they hold it.
     let places = [Param::RightAt, Param::LeftAt].map(|p| cm(&desk, p));
     desk.begin_standing();
