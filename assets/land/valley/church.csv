@@ -158,6 +158,7 @@ name,kind,geometry,tex,note
 "dais step 2","box","x 2216..2240 y -224..224 z 0..16","stone_trim",""
 "dais","box","x 2240..2656 y -224..224 z 0..24","stone_trim","runs into the apse wall"
 "altar","box","x 2528..2560 y -32..32 z 24..56","altar_stone","W4: 64 by 32, 32 high"
+"slab clip","box","x 2240..2243 y 32..96 z 56..70","clip","over the slab's top edge to 46 units over the dais, stopping bodies and nothing else (2026-12-30, TB-238): a jump rises about 36 units, and a body that jumped from the dais stood on the slab's 3-unit top; the scenery table keeps a model's boxes inside its bounds, so the clip is the piece's"
 entity,at,angle,note
 "altar_cloth","2544 0 56","0","prop on the altar"
 "glag_lintel","0 0 192","180","the west door's lintel, on the west front over the door: iskoni be slovo (John 1,1) in the round hand (TB-214)"

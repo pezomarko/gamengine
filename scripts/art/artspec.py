@@ -288,8 +288,9 @@ def check_row(pp, p, bad):
             bad.append(f'{w}: clothes: no [part.{name}]')
         if not 0.9 <= widen <= 1.2:
             bad.append(f'{w}: clothes: {name}*{widen}: a size is 0.9 to 1.2')
-    if not any(name in ('legs', 'hose') for name, _ in pp.worn(p)):
-        bad.append(f'{w}: clothes: nobody goes without `legs` (the skin under them is cut)')
+    habit = any(pp.marker.get(m, {}).get('kind') == 'cape' and pp.marker[m].get('habit') for m in p['markers'])
+    if not habit and not any(name in ('legs', 'hose') for name, _ in pp.worn(p)):
+        bad.append(f'{w}: clothes: nobody goes without `legs` (the skin under them is cut) but in a habit')
     capes = [m for m in p['markers'] if pp.marker.get(m, {}).get('kind') == 'cape']
     for m in p['markers']:
         if m not in pp.marker:
