@@ -2702,6 +2702,78 @@ either): what a phone draws in a giant's place is the client's rule.
 **Bytes**: the 4 rows are 338,858 on a desktop and 10,887 on a phone (the crowns). The pack:
 139 models (29 hero), 132,245 triangles; desktop 7,947,460 bytes, phone 119 models 6,842,286.
 
+### 14.6j The monastery's Glagolitic stones (2026-12-30, board card TB-214)
+
+The letters cut on the monastery (docs/WORLD.md 16, "The Glagolitic stones"): the 32 letters
+of Sveti Ćiril's alphabet round the cloister, one on each arcade pier, and over the church's
+west door *iskoni bě slovo* (John 1,1), both in the round hand; in the church Dobrovit's
+sentence on a slab and the tablet's curse on the altar's front, and over the bell tower's door
+its date, 1097, in the Baška tablet's hand. What each carries, letter by letter, is the
+designer's sheet of 2026-12-30 ("Glagolitic sheet: the monastery's five stones, letter by
+letter", kept outside the repository), held letter by letter against its sources by a tester;
+the altar's *poreče* is cut with six letters, as every edition prints it (the orchestrator's
+decision of the same day). `scripts/art/glagolitic/stones.py --check` holds every text to the
+sheet's check string and the script refuses to draw one that is not. 13 rows; the pack is
+**152 models of 160**.
+
+| Model | Mount; where | Stone (m); letters | Atlas; a texel on the face | Triangles | Bytes BC1 / ETC2 |
+|---|---|---|---|---|---|
+| `glag_az`, `glag_buki`, `glag_vidi`, `glag_glagolje`, `glag_dobro`, `glag_jest` | wall; the east arcade's six northern piers, on the face to the garth | 0.85 × 0.75 × 0.06; the letter 0.45 high | 128; 7.6 mm | 10 each | 5,872 to 6,343 / 3,930 to 4,687 |
+| `glag_plaques_se`, `_sw`, `_nw`, `_ne` (letters 7–12, 13–20, 21–28, 29–32) | ground, the origin in the garth at the plaques' foot; each plaque on its pier's garth face | the same plaques | 256; 11 mm (`_ne` 7.1 mm) | 60, 80, 80, 40 | 23,055 to 24,416 / 15,350 to 17,650 |
+| `glag_lintel` | wall; the church's west front, on the door's head | 5.00 × 0.60 × 0.04; 0.335 from the highest point to the lowest | 256, the face in three strips; 7.4 mm | 14 | 23,513 / 17,383 |
+| `glag_slab_altar` | ground, the origin on the dais between them; hero | slab 2.00 × 1.00 × 0.08, a letter's body 9.6 cm; the altar's front 2.00 × 1.016 × 0.04, 10.5 cm | 512; 4.0 mm | 18 | 83,819 / 58,153 |
+| `glag_year` | wall; the bell tower's west face, a row of the land's dressing | 2.00 × 0.80 × 0.06; 27.3 cm | 256; 8.1 mm | 10 | 21,234 / 11,993 |
+
+**How a stone is made.** No Blender and no kit: `stones.py` writes each `.glb` itself (the
+pipeline's container: one mesh, one material, one-sided, metres in glTF's axes) and paints its
+atlas. The stone is a pale dressed limestone, its clouds, mottling, grain and pits a hash of
+the texel's place, a darker arris round the face. A letter is a groove, painted, since the
+renderer has no relief: its floor at 0.3 of the stone, the wall turned from the light (above)
+in shade and the wall facing it lit, from the slope of the softened letter. The round letters
+are masks rendered once from the font Shafarik (`round.png`, 400 pixels an em; `--round FONT`
+renders them again from the font file, which it holds to its SHA-256; the font is not in the
+repository). The Baška letters are the strokes of `baska.py`, this project's drawing of the
+tablet's forms, its Latin-type O, I, T and M kept where the tablet has them. The same files
+give the same bytes: no clock, no random source, the PNG and the JSON written by the script.
+After it, `gm-tools art build` and `art check --built` as for every model.
+
+**Where the stones and the sheet part** (each measured on the font or the tables):
+
+- **The plaques are 0.85 m wide, not the sheet's 0.60.** At the sheet's letter of 0.45 m
+  (the capitals' common height in Shafarik), Mislite is 0.75 m wide and seven more capitals
+  are 0.61 to 0.68 m: the sheet's plaque holds them only at 0.31 m, as its own drawing does.
+  The letter is kept and the plaque widened; a pier's face is 1.00 m.
+- **A Baška groove is 0.10 of a letter's body, not 0.085**: 9.6 mm on the slab, where one
+  pixel at 1080 lines is 8.5 mm at the sheet's farthest reading distance (6 m). Wider closes
+  the box of Črv (0.16 of the body inside).
+- **The altar's front covers the cloth's drape.** The church's mends turn the altar's cloth to
+  the nave, and its front hangs 0.9 m wide down the altar's west face to 0.72 m under its top,
+  over the curse. The front stands 0.04 m proud of the block, over the drape, its top 1.6 cm
+  over the altar's top so that the drape's fold is behind it: the cloth shows on the altar's
+  top and the curse is whole.
+
+**Rows.** The six letters a newcomer's answers light are a model each, so that a prop's
+condition can light one. The other 26 are four models of neighbouring piers: a model reaches
+at most 256 units on each axis from its origin, which holds four piers in a line or eight
+about a corner; each origin is in the garth, where a prop's light is sampled. The slab and the
+altar's front are one model (one 512 atlas for the two faces, where two models would have two).
+
+**The lit letters.** `stones.py --lit DIR` writes `glag_<letter>_lit.glb`: the same plaque
+with its groove gilded and a warm glow on the stone round it, 3 mm prouder. Props already
+show one of two models in one place by a condition (`open:` and `locked:`, the shut gate and
+the open one); a lit letter is that pair, the plain plaque for a character who has not
+answered and the gilded one for one who has, once a condition `passed:<quest>` exists (a card
+of the developer's). It is 6 rows more (19 for the stones, 158 in the pack) and about 37,000
+bytes on a desktop. A second texture of the same model was rejected: a scenery model has one
+material, so it would need a texture chosen by instance in the client.
+
+**Colliders.** None but the slab's (a shadowed box 3 units thick, from the dais to its top):
+a body walks past every plaque, the lintel, the altar's front and the date stone as before.
+The church's nav grid loses 6 of its 8,070 nodes to the slab.
+
+**Bytes**: the 13 rows are 260,763 on a desktop and 179,648 on a phone. The pack: 152 models
+(30 hero), 132,607 triangles; desktop 8,208,223 bytes, phone 132 models 7,021,934.
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out
