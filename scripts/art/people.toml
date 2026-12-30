@@ -453,8 +453,9 @@ hem = [96, 60, 40]
 # neck to the ankle; more than 1 towards the ground), fitted to the body ring by ring, flaring
 # below the hips (`flare`; `margin` and `skirt_margin` how far out of the body), its skirt
 # weighted to the legs so that it walks; sleeves (`sleeves`, a share of the way to the wrist)
-# widening to `cuff` metres; a cowl (`cowl`, the hood lying down); a belt (`belt`, the gown
-# drawn in at the waist); an apron (`apron`, a share of the shoulders across). It is made before the skin is cut and counted as clothes: nothing
+# widening to `cuff` metres; its top `collar` metres up the neck (0.03); a cowl (`cowl`, the hood lying down); a belt (`belt`, the gown
+# drawn in at the waist); an apron (`apron`, a share of the shoulders across); its sides longer than its middle (`side_bottom`,
+# as `bottom`). It is made before the skin is cut and counted as clothes: nothing
 # of the skin or of other clothes is left under it, and a habit stands for the legs
 # (`build.py check`). Its swatch's hem lies at the gown's hem and the cuffs. One cape a person:
 # the habit is the row's cape. (First built as a cape to the heels with `lined` and a scapular
@@ -486,6 +487,7 @@ hem = [172, 136, 60]
 [marker.scholar_habit]    # brother Toma's: black to the ground, sleeves to the wrist (his hood is the ranger's, up)
 kind = "cape"
 habit = true
+collar = 0.09             # (2026-12-30, TB-238: up the throat to the hood; at 0.03 the sky showed between them)
 bottom = 1.06
 flare = 1.15
 skirt_margin = 0.03
@@ -494,7 +496,7 @@ cuff = 0.09
 colour = [34, 32, 36]
 hem = [22, 21, 24]
 
-[marker.prior_habit]      # Dobrovit's: the brethren's wool hitched to the knee, sleeves rolled to the forearm, the cowl down, a belt, a mason's apron
+[marker.prior_habit]      # Dobrovit's: the brethren's wool hitched to the knee front and back, its sides long, sleeves rolled to the forearm, the cowl down, a belt, a mason's apron
 kind = "cape"
 habit = true
 bottom = 0.68
@@ -506,6 +508,7 @@ cuff = 0.07
 cowl = true
 belt = true
 apron = 0.7
+side_bottom = 0.95        # (2026-12-30, TB-238) hitched to the knee front and back, its sides hanging to the ankle: an outline of his own (a knee-length tunic over two legs was the veteran's and the striker's)
 colour = [96, 82, 66]
 hem = [62, 46, 34]
 

@@ -753,6 +753,21 @@ def habit_mesh(c, name='Habit'):
     hem = top + (ankle - top) * float(c.get('bottom', 1.0))
     hip = (B['thigh_l'].z + B['thigh_r'].z) / 2.0
     knee = (B['calf_l'].z + B['calf_r'].z) / 2.0
+    # A skirt long at the sides (`side_bottom`, 2026-12-30, TB-238: the prior's habit hitched up
+    # front and back for work, its two sides hanging to the ankle): below the hips each corner of
+    # a ring comes down by its share of the way from the hem to the sides' hem, all of it at the
+    # sides, nothing in the middle of the front and of the back. An outline of his own: a gap
+    # from the knees down between two long panels (a knee-length tunic over two legs was the
+    # veteran's and the striker's; long at the back only, the back filled the gap seen from the
+    # front and he read as a monk in a robe).
+    side_hem = top + (ankle - top) * float(c['side_bottom']) if c.get('side_bottom') else None
+
+    def drop(z, a):
+        """Where a corner of the ring at the height `z` (the middle's) and the angle `a` lies."""
+        if side_hem is None or z >= hip:
+            return z
+        t = (hip - z) / (hip - hem)
+        return z - t * (hem - side_hem) * smooth(0.35, 0.85, abs(math.cos(a)))
     shoulder_x = (abs(B['upperarm_l'].x) + abs(B['upperarm_r'].x)) / 2.0
     armpit = (B['upperarm_l'].z + B['upperarm_r'].z) / 2.0 - 0.10
     flare = float(c.get('flare', 1.25))
@@ -798,7 +813,10 @@ def habit_mesh(c, name='Habit'):
     # The gown.
     # A ring on the neck, two close ones down the slope of the shoulders, then even to the hem.
     neck = B['neck_01'].z
-    zs = [neck + 0.03, neck - 0.01, neck - 0.05]
+    # (`collar`, 2026-12-30, TB-238: how far up the neck its top stands; brother Toma's comes up to
+    # his hood: under the hood the neck's skin is cut, and at 3 cm a band of sky showed round his
+    # throat between the two.)
+    zs = [neck + float(c.get('collar', 0.03)), neck - 0.01, neck - 0.05]
     zs += [zs[-1] + (hem - zs[-1]) * r / (rows - 3) for r in range(1, rows - 2)]
     # A belt (`belt`): two rings 5 cm apart at the waist in the hem's colour, the gown drawn in to
     # the body there and hanging again from the hips below it (without, it hangs from the chest
@@ -846,14 +864,17 @@ def habit_mesh(c, name='Habit'):
         for k in range(N + 1):
             a = angles[k % N]
             x, y = cx + radii[r][k % N] * math.cos(a), cy + radii[r][k % N] * math.sin(a)
-            verts.append((x, y, z))
-            uvs.append((U(k / N), 0.04 if belt is not None and abs(z - belt) < 0.03 else 1.0 - r / (rows - 1)))
-            weights.append(gown_weights(x, z))
+            verts.append((x, y, drop(z, a)))
+            # (Its top kept off the swatch's top edge, as the seam is, TB-238: the atlas's neighbour
+            # bleeds in at 1.0.)
+            uvs.append((U(k / N), 0.04 if belt is not None and abs(z - belt) < 0.03 else 0.96 * (1.0 - r / (rows - 1))))
+            weights.append(gown_weights(x, drop(z, a)))
     for r in range(rows - 1):
         axis = lambda p, r=r: Vector((centres[r][0], centres[r][1], p.z))
         for k in range(N):
             a = base + r * (N + 1) + k
-            quad(a, a + N + 1, a + N + 2, a + 1, axis, line=zs[r + 1] < knee)
+            # (Long sides are seen from inside between the legs: lined from the hips.)
+            quad(a, a + N + 1, a + N + 2, a + 1, axis, line=zs[r + 1] < (hip if side_hem is not None else knee))
 
     def gown_at(z, a):
         """The gown's radius and centre at the height `z` and the angle `a` (by its rings)."""
@@ -899,7 +920,9 @@ def habit_mesh(c, name='Habit'):
                 a = 2.0 * math.pi * k / (N // 2)
                 p = centre + (e1 * math.cos(a) + e2 * math.sin(a)) * ring[j]
                 verts.append(tuple(p))
-                uvs.append((U(k / (N // 2)), 1.0 - 0.88 * t if j < srows - 1 else 0.0))
+                # (Off the swatch's top edge too: at 1.0 its first ring was a light point on each
+                # shoulder's top, TB-238.)
+                uvs.append((U(k / (N // 2)), 0.96 - 0.84 * t if j < srows - 1 else 0.0))
                 weights.append(w)
         cols = N // 2 + 1
         for j in range(srows - 1):
