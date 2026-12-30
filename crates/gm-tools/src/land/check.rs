@@ -457,6 +457,7 @@ fn check_all(
     holes(view, &mut r);
     gate_rows(&view.places, &mut r);
     gate_bars(&world, &mut r);
+    gate_piers(&world, &mut r);
     match reach_with(
         view,
         &world,
@@ -531,6 +532,101 @@ pub fn gate_bars(world: &LandWorld, r: &mut Report) {
             None => r.say(format!("gates: the bar of the gate {} is clear of the land", g.key)),
         }
     }
+}
+
+/// How far beyond each end of a gate's bar its piers are looked for (units): a body's width,
+/// the narrowest way round.
+const PIER_GAP: f32 = 32.0;
+
+/// Every gate's bar as high as its piers (TB-125, review RV16 finding 6; docs/WORLD.md 16:
+/// "the bar of each gate must cover the opening up to the piers' tops"): the bar is the only
+/// thing over the opening, and the piers beside it stand by the closing barriers' rule, so
+/// a bar under a pier's top is cleared by a jump or the Leap between them while the flood
+/// and the net call the gate shut. Its piers are the solids of the land whose footprint
+/// meets the strip `PIER_GAP` beyond either end of the bar, as wide as the bar. A bar that
+/// meets no solid at an end is said: the ground closes it there or the flood finds the way
+/// round (a land with no gate's row says nothing here).
+pub fn gate_piers(world: &LandWorld, r: &mut Report) {
+    for g in world.gates() {
+        let (lo, hi) = (g.bar.mins, g.bar.maxs);
+        let along = if hi.x - lo.x >= hi.y - lo.y { 0 } else { 1 };
+        let across = 1 - along;
+        let mut tops: Vec<(f32, [f32; 2])> = Vec::new();
+        for (end, out) in [(lo[along], -1.0f32), (hi[along], 1.0)] {
+            // The solids beside the bar at this end that reach out past it (not one that
+            // stands in the bar), each with how far its near side stands off the end (0 or
+            // less: the end lies in it), its top and its middle in metres.
+            let beside: Vec<(f32, f32, [f32; 2])> = world
+                .solids()
+                .iter()
+                .filter_map(|s| {
+                    let (x0, x1, y0, y1) = solid_bounds(s);
+                    let (s0, s1, c0, c1) = if along == 0 {
+                        (x0, x1, y0, y1)
+                    } else {
+                        (y0, y1, x0, x1)
+                    };
+                    let (near, far) = if out > 0.0 { (s0, s1) } else { (-s1, -s0) };
+                    let off = near - out * end;
+                    let past = far > out * end;
+                    (past && off < PIER_GAP && c1 > lo[across] && c0 < hi[across]).then(|| {
+                        let top = s.at[2] as f32 + s.top as f32 / 4.0;
+                        (off, top, [(x0 + x1) / 64.0, (y0 + y1) / 64.0])
+                    })
+                })
+                .collect();
+            // Its pier: the solids the end lies in, else the nearest beyond it.
+            let nearest = beside.iter().map(|b| b.0.max(0.0)).fold(f32::MAX, f32::min);
+            let pier = beside
+                .iter()
+                .filter(|b| b.0.max(0.0) <= nearest)
+                .map(|b| (b.1, b.2));
+            match pier.max_by(|a, b| a.0.total_cmp(&b.0)) {
+                Some(t) => tops.push(t),
+                None => {
+                    let mut p = (lo + hi) * 0.5;
+                    p[along] = end;
+                    r.say(format!(
+                        "gates: the bar of the gate {} meets no solid within {PIER_GAP} u of its \
+                         end at ({:.0}, {:.0} m)",
+                        g.key,
+                        p.x / 32.0,
+                        p.y / 32.0
+                    ));
+                }
+            }
+        }
+        let piers = tops
+            .iter()
+            .map(|(t, at)| format!("{t:.0} u at ({:.1}, {:.1} m)", at[0], at[1]))
+            .collect::<Vec<_>>()
+            .join(" and ");
+        match tops.iter().map(|t| t.0).max_by(f32::total_cmp) {
+            Some(top) if hi.z < top => r.fault(format!(
+                "gates: the bar of the gate {} tops at {:.0} u, under its pier's top at {top:.0} \
+                 u (its piers: {piers}): a jump or the Leap between the piers clears the bar",
+                g.key, hi.z
+            )),
+            Some(_) => r.say(format!(
+                "gates: the bar of the gate {} tops at {:.0} u, at or over its piers' tops \
+                 ({piers})",
+                g.key, hi.z
+            )),
+            None => {}
+        }
+    }
+}
+
+/// A solid's footprint bounds (units): west, east, south, north.
+fn solid_bounds(s: &Solid) -> (f32, f32, f32, f32) {
+    let (x, y) = (s.at[0] as f32, s.at[1] as f32);
+    s.corners.iter().fold(
+        (f32::MAX, f32::MIN, f32::MAX, f32::MIN),
+        |(x0, x1, y0, y1), c| {
+            let (cx, cy) = (x + c[0] as f32 / 4.0, y + c[1] as f32 / 4.0);
+            (x0.min(cx), x1.max(cx), y0.min(cy), y1.max(cy))
+        },
+    )
 }
 
 /// A gate whose `inside` is written and names no zone of the land keeps nobody in, and
@@ -1521,7 +1617,10 @@ pub fn valley_shut(
     v: &super::valley::Valley,
     r: &mut Report,
 ) -> Result<()> {
-    let mut floor = valley_shut_with(view, world, v, FLOOR, &[])?;
+    // The flood within the flight's top (a fault), and on the flights' whole range (said
+    // until TB-86, `WHOLE_RANGE_FAULTS`).
+    let flights = [Some(Flight::leap()), Some(Flight::leap().whole())];
+    let [mut floor, mut whole] = two(valley_shut_with(view, world, v, FLOOR, &[], &flights)?);
     // The low places between faces that a slide off reached ground ends in: the flood has
     // no cell there, so the body is asked. Where it slides on to a floor the flood has not
     // reached, the flood goes on from there.
@@ -1553,9 +1652,11 @@ pub fn valley_shut(
             break;
         }
         flooded_on += seeds.len() - before;
-        floor = valley_shut_with(view, world, v, FLOOR, &seeds)?;
+        [floor, whole] = two(valley_shut_with(view, world, v, FLOOR, &seeds, &flights)?);
     }
-    let climb = valley_shut_with(view, world, v, AIR_CLIMB_NZ, &[])?;
+    let climb = valley_shut_with(view, world, v, AIR_CLIMB_NZ, &[], &[None])?
+        .pop()
+        .ok_or_else(|| anyhow!("the valley shut: no flood with the air's climb"))?;
     // What the flood's "0 beyond" is worth (review RV16, 3). With no gate's row the flood
     // bars the piers' boxes in the gates' place: the land itself shuts nobody in, and the
     // line says so. Rows that are there and do not make the valley's two gates are a fault.
@@ -1581,8 +1682,15 @@ pub fn valley_shut(
         r.fault(fault);
     }
     for (s, what) in [
-        (&floor, "on gm-core's floors"),
-        (&climb, "with the air's climb"),
+        (
+            &floor,
+            "on gm-core's floors, walking and flying within the flight's top",
+        ),
+        (
+            &whole,
+            "on gm-core's floors, walking and flying the whole range",
+        ),
+        (&climb, "with the air's climb, walking"),
     ] {
         r.say(format!(
             "the valley shut ({what}): from {} of its spawns, {} gateways barred, {} cells of \
@@ -1600,16 +1708,35 @@ pub fn valley_shut(
             if s.places.is_empty() {
                 String::new()
             } else {
-                format!(
-                    ": {}",
-                    s.places
-                        .iter()
-                        .take(16)
-                        .map(|((x, y), n)| format!("({}, {} m) {n}", x * 64 + 32, y * 64 + 32))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                )
+                format!(": {}", places_text(&s.places))
             }
+        ));
+    }
+    // The flights (TB-125, review RV16 finding 5), and those past the line on the mover.
+    let Some(k) = view
+        .manifest
+        .zones
+        .iter()
+        .position(|z| z.key == "monastery_valley")
+    else {
+        return Err(anyhow!("the valley shut: no zone monastery_valley"));
+    };
+    let zone = &view.manifest.zones[k];
+    for (s, f) in [(&floor, flights[0]), (&whole, flights[1])] {
+        let Some(f) = f else { continue };
+        for l in flight_lines(world, zone, s, f) {
+            r.say(l);
+        }
+    }
+    if whole.out > 0 && !WHOLE_RANGE_FAULTS {
+        r.say(format!(
+            "the valley shut: NOT A FAULT YET: on the flights' whole range a body leaves the \
+             valley with both gates shut, {} cells beyond its line in {} places of 64 m: {}; \
+             the board card TB-86 (the valley's closing walls) turns it into a fault \
+             (check.rs WHOLE_RANGE_FAULTS)",
+            whole.out,
+            whole.places.len(),
+            places_text(&whole.places)
         ));
     }
     held.sort_by(|a, b| {
@@ -1655,15 +1782,169 @@ pub fn valley_shut(
             folds.len()
         ));
     }
-    if floor.out > 0 {
-        r.fault(format!(
-            "the valley shut: a body walks out of it with both gates shut: {} cells beyond its \
-             line in {} places",
-            floor.out,
-            floor.places.len()
-        ));
+    for fault in flight_faults(&floor, &whole, WHOLE_RANGE_FAULTS) {
+        r.fault(fault);
     }
     Ok(())
+}
+
+/// Whether the shut valley's flood on the flights' whole range is a fault (TB-125, the
+/// orchestrator's decision of 2026-12-30): until the valley's closing walls are sized for it
+/// (board card TB-86) it is said, as a line that names this switch; TB-86 turns it.
+pub const WHOLE_RANGE_FAULTS: bool = false;
+
+/// The two floods of a land: within the flight's top and on its whole range.
+fn two(mut floods: Vec<Shut>) -> [Shut; 2] {
+    let whole = floods.pop().unwrap_or_default();
+    let near = floods.pop().unwrap_or_default();
+    [near, whole]
+}
+
+/// Places of 64 m in words.
+fn places_text(places: &BTreeMap<(i64, i64), usize>) -> String {
+    places
+        .iter()
+        .map(|((x, y), n)| format!("({}, {} m) {n}", x * 64 + 32, y * 64 + 32))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The shut valley's faults of its flights (TB-125): a body that walks or flies out within
+/// the flight's top (`near`) always; on the flights' whole range (`whole`) only when
+/// `whole_faults` (`WHOLE_RANGE_FAULTS`, said until then).
+pub fn flight_faults(near: &Shut, whole: &Shut, whole_faults: bool) -> Vec<String> {
+    [
+        (near, "within the flight's top", true),
+        (whole, "on the flights' whole range", whole_faults),
+    ]
+    .into_iter()
+    .filter(|(s, _, on)| *on && s.out > 0)
+    .map(|(s, what, _)| {
+        format!(
+            "the valley shut: a body walks or flies out of it with both gates shut, {what}: \
+             {} cells beyond its line in {} places of 64 m ({} by walking alone): {}",
+            s.out,
+            s.places.len(),
+            s.walked.1,
+            places_text(&s.places)
+        )
+    })
+    .collect()
+}
+
+/// A flood's flights in words: what the walk alone reached, how the flight flies, how many
+/// cells it landed on; the flights past the valley's line by where they land (places of
+/// 64 m: how many, the box they leave from and how high its ground lies, metres); and how
+/// many of them bring gm-core's own mover to stand more than `SHUT_BY_LINE_M` past the line,
+/// and where.
+fn flight_lines(world: &LandWorld, zone: &Zone, s: &Shut, f: Flight) -> [String; 2] {
+    let how = if f.whole {
+        format!(
+            "at its top within {:.1} m, falling as far as {:.1} m to places no higher",
+            f.reach_u() / 32.0,
+            f.range_u() / 32.0
+        )
+    } else {
+        format!("within {:.1} m, at its top", f.reach_u() / 32.0)
+    };
+    let mut by: BTreeMap<(i64, i64), (usize, [f32; 6])> = BTreeMap::new();
+    for (a, b) in &s.over {
+        let e = by
+            .entry(((b.x / 2048.0).floor() as i64, (b.y / 2048.0).floor() as i64))
+            .or_insert((
+                0,
+                [f32::MAX, f32::MIN, f32::MAX, f32::MIN, f32::MAX, f32::MIN],
+            ));
+        e.0 += 1;
+        let g = (a.z - 24.0) / 32.0;
+        let m = &mut e.1;
+        *m = [
+            m[0].min(a.x / 32.0),
+            m[1].max(a.x / 32.0),
+            m[2].min(a.y / 32.0),
+            m[3].max(a.y / 32.0),
+            m[4].min(g),
+            m[5].max(g),
+        ];
+    }
+    let flights = format!(
+        "the valley shut (flights, {}): walking alone the flood reached {} cells, {} beyond \
+         the line; then a jump and the Leap, hasted ({:.0} u/s forward, {:.0} up, {how}, up \
+         to {:.1} u over the floor left, tucked), from the edges of what it reached, landed on \
+         {} cells more in {} rounds{}, {} of the flights from inside the valley's line to \
+         past it{}",
+        if f.whole {
+            "the whole range"
+        } else {
+            "within the top"
+        },
+        s.walked.0,
+        s.walked.1,
+        f.speed,
+        f.up,
+        f.top_u(),
+        s.landed,
+        s.rounds,
+        if s.rounds == FLIGHT_ROUNDS {
+            " (the last round's landings walked on, no more flown)"
+        } else {
+            ""
+        },
+        s.over.len(),
+        if by.is_empty() {
+            String::new()
+        } else {
+            format!(
+                ", landing in places of 64 m: {}",
+                by.iter()
+                    .map(|((x, y), (n, m))| format!(
+                        "({}, {} m) {n} from ({:.0}-{:.0}, {:.0}-{:.0} m) at {:.1}-{:.1} m",
+                        x * 64 + 32,
+                        y * 64 + 32,
+                        m[0],
+                        m[1],
+                        m[2],
+                        m[3],
+                        m[4],
+                        m[5]
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        }
+    );
+    let on_mover: Vec<Vec3> = probe::shared(&s.over, |&ab| flown_out(world, zone, ab, f))
+        .into_iter()
+        .flatten()
+        .collect();
+    let mut stood: BTreeMap<(i64, i64), usize> = BTreeMap::new();
+    for p in &on_mover {
+        *stood
+            .entry(((p.x / 2048.0).floor() as i64, (p.y / 2048.0).floor() as i64))
+            .or_default() += 1;
+    }
+    let far = on_mover
+        .iter()
+        .filter(|p| zone.distance(p.x, p.y) > SHUT_BY_LINE_M * 32.0)
+        .count();
+    let mover = format!(
+        "the valley shut (flights, {}, on gm-core's mover): of the {} flights from inside \
+         the line to past it, {} bring a body to stand more than 2 m past it ({far} of them \
+         more than {SHUT_BY_LINE_M} m){}",
+        if f.whole {
+            "the whole range"
+        } else {
+            "within the top"
+        },
+        s.over.len(),
+        on_mover.len(),
+        if stood.is_empty() {
+            String::new()
+        } else {
+            format!(", in places of 64 m: {}", places_text(&stood))
+        }
+    );
+    [flights, mover]
 }
 
 /// What makes the shut valley's "0 beyond" worth nothing (review RV16, 3): gates' rows that
@@ -1784,6 +2065,13 @@ pub struct Shut {
     /// The cells inside the valley's line where a body stands, and those of them reached.
     pub standing: usize,
     pub reached_inside: usize,
+    /// With a flight (TB-125): what the walk alone reached (cells, and of them beyond the
+    /// line), the rounds flown, the cells landed on, and each flight that landed past the
+    /// valley's line (its launch and landing, the origin's place).
+    pub walked: (usize, usize),
+    pub rounds: usize,
+    pub landed: usize,
+    pub over: Vec<(Vec3, Vec3)>,
     /// The flood's cells: the first's x and y, the count across, and which were reached.
     grid: (f32, f32, usize),
     seen: Vec<bool>,
@@ -1810,15 +2098,118 @@ impl Shut {
     }
 }
 
+/// A bar the shut valley's flood meets (units): its footprint (west, east, south, north) and
+/// the heights it stands between; none for the box of a gateway's two piers that stands in
+/// for a land with no gate's row (every height).
+#[derive(Clone, Copy, Debug)]
+pub struct Bar {
+    pub b: [f32; 4],
+    pub z: Option<[f32; 2]>,
+}
+
+impl Bar {
+    /// Whether it bars a body whose origin stands at (x, y, z): its footprint within the
+    /// body's half width, and its heights meeting the body's (gm-core's standing hull). A
+    /// gate's bar is a box; a body over its top or under its bottom passes (TB-125, review
+    /// RV16 finding 6: the flood barred every height in the bar's footprint).
+    pub fn bars(&self, x: f32, y: f32, z: f32) -> bool {
+        let b = self.b;
+        let plan = x + 16.0 > b[0] && x - 16.0 < b[1] && y + 16.0 > b[2] && y - 16.0 < b[3];
+        plan && self
+            .z
+            .is_none_or(|[z0, z1]| z + Hull::Player.maxs().z > z0 && z + Hull::Player.mins().z < z1)
+    }
+}
+
+/// The flight the shut valley's flood gives a body (TB-125, review RV16 finding 5): its speed
+/// forward and up as it leaves the ground (units a second), with gm-core's gravity and tuck.
+#[derive(Clone, Copy, Debug)]
+pub struct Flight {
+    pub speed: f32,
+    pub up: f32,
+    /// Whether it flies its whole range (`range_u`) or only within its top (`reach_u`).
+    pub whole: bool,
+}
+
+impl Flight {
+    /// The fastest body with the Leap, hasted, jumping and pressing the Leap in the next
+    /// frame (`probe::flight`): it reaches farther and as high as every other jump.
+    pub fn leap() -> Flight {
+        let (speed, up) = probe::flight(true, true);
+        Flight {
+            speed,
+            up,
+            whole: false,
+        }
+    }
+
+    /// The same flight on its whole range: falling on past its top to places no higher.
+    pub fn whole(self) -> Flight {
+        Flight {
+            whole: true,
+            ..self
+        }
+    }
+
+    /// How high its origin rises at the top of its flight (units).
+    pub fn apex_u(&self) -> f32 {
+        self.up * self.up / (2.0 * gm_core::movement::MoveVars::QUAKE.gravity)
+    }
+
+    /// How high its feet get over the floor it left: the top of its flight, tucked.
+    pub fn top_u(&self) -> f32 {
+        self.apex_u() + gm_core::sim::CROUCH_TUCK
+    }
+
+    /// How far off it is at the top of its flight, a body's half width added (units:
+    /// `probe::flight_top_u`, the barrier shots' farthest launch): nearer, a body that runs
+    /// slower comes over a place at its flight's top; farther, it comes to it falling.
+    pub fn reach_u(&self) -> f32 {
+        16.0 + self.speed * self.up / gm_core::movement::MoveVars::QUAKE.gravity
+    }
+
+    /// How high over the floor it left its origin is when it comes over a place `d` units
+    /// off (a body's half width taken off): its top within `reach_u` (a body that runs
+    /// slower comes over a nearer place at its top), farther its falling flight at its whole
+    /// speed.
+    pub fn height_at(&self, d: f32) -> f32 {
+        let g = gm_core::movement::MoveVars::QUAKE.gravity;
+        let x = (d - 16.0).max(0.0);
+        if x <= self.speed * self.up / g {
+            self.apex_u()
+        } else {
+            let t = x / self.speed;
+            self.up * t - 0.5 * g * t * t
+        }
+    }
+
+    /// How far off (units, a body's half width added) its feet, tucked, come back down to
+    /// the height of the floor it left: the farthest it flies to a place no higher.
+    pub fn range_u(&self) -> f32 {
+        let g = gm_core::movement::MoveVars::QUAKE.gravity;
+        let tuck = gm_core::sim::CROUCH_TUCK;
+        let t = (self.up + (self.up * self.up + 2.0 * g * tuck).sqrt()) / g;
+        16.0 + self.speed * t
+    }
+}
+
+/// How many times the shut valley's flood flies from the edges of what it reached and walks
+/// on from where it landed.
+const FLIGHT_ROUNDS: usize = 8;
+/// How many flights to one cell the flood tries in a round (from reached cells).
+const FLIGHT_TRIES: usize = 32;
+
 /// The shut valley's flood, a body standing where the plane under it has a normal's z of
-/// `min_nz` or more (`valley_shut`), from the valley's spawns and from the places `more`.
+/// `min_nz` or more (`valley_shut`), from the valley's spawns and from the places `more`;
+/// one flood for each of `flights` (with one, a body that jumps and flies too).
 pub fn valley_shut_with(
     view: &View,
     world: &LandWorld,
     v: &super::valley::Valley,
     min_nz: f32,
     more: &[(f32, f32)],
-) -> Result<Shut> {
+    flights: &[Option<Flight>],
+) -> Result<Vec<Shut>> {
     let Some(k) = view
         .manifest
         .zones
@@ -1830,10 +2221,13 @@ pub fn valley_shut_with(
         ));
     };
     let zone = &view.manifest.zones[k];
-    let mut bars: Vec<[f32; 4]> = world
+    let mut bars: Vec<Bar> = world
         .gates()
         .iter()
-        .map(|g| [g.bar.mins.x, g.bar.maxs.x, g.bar.mins.y, g.bar.maxs.y])
+        .map(|g| Bar {
+            b: [g.bar.mins.x, g.bar.maxs.x, g.bar.mins.y, g.bar.maxs.y],
+            z: Some([g.bar.mins.z, g.bar.maxs.z]),
+        })
         .collect();
     if bars.is_empty() {
         let rows = v.boxes()?;
@@ -1851,10 +2245,38 @@ pub fn valley_shut_with(
                 ];
             }
             if b[0] < b[1] {
-                bars.push(b.map(|x| (x * 32.0) as f32));
+                bars.push(Bar {
+                    b: b.map(|x| (x * 32.0) as f32),
+                    z: None,
+                });
             }
         }
     }
+    let spawns: Vec<Vec3> = view
+        .places
+        .iter()
+        .filter(|e| e.classname() == "gm_spawn")
+        .filter_map(Entity::origin)
+        .collect();
+    Ok(shut_flood(
+        zone, &spawns, world, &bars, min_nz, more, flights,
+    ))
+}
+
+/// The shut valley's flood over `zone` from `spawns` (those in it) and `more`, `bars` barred
+/// (`valley_shut`), one for each of `flights` on the same cells. With a flight, when the
+/// walk has reached all it can, a body jumps and flies from the edges of what it reached to
+/// cells where a body stands within the flight's reach or range (`fly`), where gm-core's
+/// player hull passes along the flight and no bar stands in it; and walks on from there.
+pub fn shut_flood(
+    zone: &Zone,
+    spawns: &[Vec3],
+    world: &LandWorld,
+    bars: &[Bar],
+    min_nz: f32,
+    more: &[(f32, f32)],
+    flights: &[Option<Flight>],
+) -> Vec<Shut> {
     let o = &zone.outline;
     let x0 = o.iter().map(|p| p[0]).min().unwrap_or(0) as f32 - SHUT_PAD;
     let x1 = o.iter().map(|p| p[0]).max().unwrap_or(0) as f32 + SHUT_PAD;
@@ -1878,15 +2300,13 @@ pub fn valley_shut_with(
                 let Some(g) = world.ground_at(x, y) else {
                     return (f32::NEG_INFINITY, f32::NAN);
                 };
-                let barred = bars.iter().any(|b| {
-                    x + 16.0 > b[0] && x - 16.0 < b[1] && y + 16.0 > b[2] && y - 16.0 < b[3]
-                });
-                if barred {
-                    return (f32::NEG_INFINITY, f32::NAN);
-                }
                 let high = Vec3::new(x, y, g.height + 24.0 + 64.0);
                 let t = world.trace(Hull::Player, high, high - Vec3::Z * 128.0);
-                if t.start_solid || t.all_solid || t.fraction >= 1.0 {
+                if t.start_solid
+                    || t.all_solid
+                    || t.fraction >= 1.0
+                    || bars.iter().any(|b| b.bars(x, y, t.end.z))
+                {
                     (f32::NEG_INFINITY, f32::NAN)
                 } else if t.plane_normal.z < min_nz {
                     (f32::NEG_INFINITY, g.height)
@@ -1913,90 +2333,70 @@ pub fn valley_shut_with(
         let (x, _) = at(k);
         crossings[k / nx].partition_point(|&c| c < f64::from(x)) % 2 == 1
     };
-    let mut seen = vec![false; nx * ny];
-    let mut queue = std::collections::VecDeque::new();
-    let mut n_seeds = 0;
-    for e in view.places.iter().filter(|e| e.classname() == "gm_spawn") {
-        let Some(p) = e.origin() else { continue };
-        if !zone.holds(p.x, p.y) {
-            continue;
-        }
-        let (i, j) = (
-            ((p.x - x0) / SHUT_CELL).round() as usize,
-            ((p.y - y0) / SHUT_CELL).round() as usize,
-        );
-        let k = j * nx + i;
-        if stand[k].is_finite() && !seen[k] {
-            seen[k] = true;
-            queue.push_back(k);
-            n_seeds += 1;
-        }
-    }
-    // And from where a body let slide came to stand (`valley_shut`): the cell nearest to it
-    // a body stands in, of the nine there.
-    for &(x, y) in more {
-        let (i, j) = (
-            ((x - x0) / SHUT_CELL).round() as i64,
-            ((y - y0) / SHUT_CELL).round() as i64,
-        );
-        let near = (-1..=1)
-            .flat_map(|dj| (-1..=1).map(move |di| (i + di, j + dj)))
-            .filter(|&(a, b)| a >= 0 && b >= 0 && a < nx as i64 && b < ny as i64)
-            .map(|(a, b)| b as usize * nx + a as usize)
-            .find(|&k| stand[k].is_finite() && !seen[k]);
-        if let Some(k) = near {
-            seen[k] = true;
-            queue.push_back(k);
-        }
-    }
-    let rise = |across: f32| 18.0 + across * 1.02;
-    let mut lows: BTreeSet<usize> = BTreeSet::new();
-    let (mut reached, mut by_line) = (0usize, 0usize);
-    let mut out: Vec<(f32, f32)> = Vec::new();
-    while let Some(k) = queue.pop_front() {
-        reached += 1;
-        if !inside(k) {
-            let (x, y) = at(k);
-            if zone.distance(x, y) > SHUT_BY_LINE_M * 32.0 {
-                out.push((x, y));
-                continue;
-            }
-            by_line += 1;
-        }
-        let z = stand[k];
-        let (ci, cj) = ((k % nx) as i64, (k / nx) as i64);
-        for (dx, dy) in [
-            (1, 0),
-            (-1, 0),
-            (0, 1),
-            (0, -1),
-            (1, 1),
-            (1, -1),
-            (-1, 1),
-            (-1, -1),
-        ] {
-            let (i, j) = (ci + dx, cj + dy);
-            if i < 0 || j < 0 || i >= nx as i64 || j >= ny as i64 {
-                continue;
-            }
-            let n = j as usize * nx + i as usize;
-            if seen[n] {
-                continue;
-            }
-            if !stand[n].is_finite() {
-                // Ground a body cannot stand on that lies lower: it slides down it, the
-                // steepest way, to where it stands (a count of cells, at most 1,024).
-                if ground[n].is_nan() || ground[n] >= z - 24.0 {
+    flights
+        .iter()
+        .map(|&flight| {
+            let mut seen = vec![false; nx * ny];
+            let mut queue = std::collections::VecDeque::new();
+            let mut n_seeds = 0;
+            for p in spawns {
+                if !zone.holds(p.x, p.y) {
                     continue;
                 }
-                let mut c = n;
-                for _ in 0..1024 {
-                    if stand[c].is_finite() {
-                        break;
+                let (i, j) = (
+                    ((p.x - x0) / SHUT_CELL).round() as usize,
+                    ((p.y - y0) / SHUT_CELL).round() as usize,
+                );
+                let k = j * nx + i;
+                if stand[k].is_finite() && !seen[k] {
+                    seen[k] = true;
+                    queue.push_back(k);
+                    n_seeds += 1;
+                }
+            }
+            // And from where a body let slide came to stand (`valley_shut`): the cell nearest to it
+            // a body stands in, of the nine there.
+            for &(x, y) in more {
+                let (i, j) = (
+                    ((x - x0) / SHUT_CELL).round() as i64,
+                    ((y - y0) / SHUT_CELL).round() as i64,
+                );
+                let near = (-1..=1)
+                    .flat_map(|dj| (-1..=1).map(move |di| (i + di, j + dj)))
+                    .filter(|&(a, b)| a >= 0 && b >= 0 && a < nx as i64 && b < ny as i64)
+                    .map(|(a, b)| b as usize * nx + a as usize)
+                    .find(|&k| stand[k].is_finite() && !seen[k]);
+                if let Some(k) = near {
+                    seen[k] = true;
+                    queue.push_back(k);
+                }
+            }
+            let rise = |across: f32| 18.0 + across * 1.02;
+            let mut lows: BTreeSet<usize> = BTreeSet::new();
+            let (mut reached, mut by_line) = (0usize, 0usize);
+            let mut out: Vec<(f32, f32)> = Vec::new();
+            // A cell more than `SHUT_BY_LINE_M` past the line: a way out, gone on from by no walk
+            // and no flight.
+            let beyond = |k: usize| {
+                let (x, y) = at(k);
+                !inside(k) && zone.distance(x, y) > SHUT_BY_LINE_M * 32.0
+            };
+            let (mut walked, mut rounds, mut landed) = ((0, 0), 0usize, 0usize);
+            let mut over: Vec<(Vec3, Vec3)> = Vec::new();
+            let mut launched = vec![false; nx * ny];
+            loop {
+                while let Some(k) = queue.pop_front() {
+                    reached += 1;
+                    if !inside(k) {
+                        if beyond(k) {
+                            out.push(at(k));
+                            continue;
+                        }
+                        by_line += 1;
                     }
-                    let (si, sj) = ((c % nx) as i64, (c / nx) as i64);
-                    let mut low = (ground[c], c);
-                    for (ex, ey) in [
+                    let z = stand[k];
+                    let (ci, cj) = ((k % nx) as i64, (k / nx) as i64);
+                    for (dx, dy) in [
                         (1, 0),
                         (-1, 0),
                         (0, 1),
@@ -2006,59 +2406,377 @@ pub fn valley_shut_with(
                         (-1, 1),
                         (-1, -1),
                     ] {
-                        let (a, b) = (si + ex, sj + ey);
-                        if a < 0 || b < 0 || a >= nx as i64 || b >= ny as i64 {
+                        let (i, j) = (ci + dx, cj + dy);
+                        if i < 0 || j < 0 || i >= nx as i64 || j >= ny as i64 {
                             continue;
                         }
-                        let m = b as usize * nx + a as usize;
-                        if !ground[m].is_nan() && ground[m] < low.0 {
-                            low = (ground[m], m);
+                        let n = j as usize * nx + i as usize;
+                        if seen[n] {
+                            continue;
                         }
+                        if !stand[n].is_finite() {
+                            // Ground a body cannot stand on that lies lower: it slides down it, the
+                            // steepest way, to where it stands (a count of cells, at most 1,024).
+                            if ground[n].is_nan() || ground[n] >= z - 24.0 {
+                                continue;
+                            }
+                            let mut c = n;
+                            for _ in 0..1024 {
+                                if stand[c].is_finite() {
+                                    break;
+                                }
+                                let (si, sj) = ((c % nx) as i64, (c / nx) as i64);
+                                let mut low = (ground[c], c);
+                                for (ex, ey) in [
+                                    (1, 0),
+                                    (-1, 0),
+                                    (0, 1),
+                                    (0, -1),
+                                    (1, 1),
+                                    (1, -1),
+                                    (-1, 1),
+                                    (-1, -1),
+                                ] {
+                                    let (a, b) = (si + ex, sj + ey);
+                                    if a < 0 || b < 0 || a >= nx as i64 || b >= ny as i64 {
+                                        continue;
+                                    }
+                                    let m = b as usize * nx + a as usize;
+                                    if !ground[m].is_nan() && ground[m] < low.0 {
+                                        low = (ground[m], m);
+                                    }
+                                }
+                                if low.1 == c {
+                                    break;
+                                }
+                                c = low.1;
+                            }
+                            if stand[c].is_finite() {
+                                if !seen[c] {
+                                    seen[c] = true;
+                                    queue.push_back(c);
+                                }
+                            } else {
+                                // A low place of faces: the body is asked (`valley_shut`).
+                                lows.insert(c);
+                            }
+                            continue;
+                        }
+                        let across = SHUT_CELL * ((dx * dx + dy * dy) as f32).sqrt();
+                        if stand[n] - z > rise(across) {
+                            continue;
+                        }
+                        seen[n] = true;
+                        queue.push_back(n);
                     }
-                    if low.1 == c {
-                        break;
-                    }
-                    c = low.1;
                 }
-                if stand[c].is_finite() {
-                    if !seen[c] {
-                        seen[c] = true;
-                        queue.push_back(c);
-                    }
-                } else {
-                    // A low place of faces: the body is asked (`valley_shut`).
-                    lows.insert(c);
+                // The walk has reached all it can: fly from its edges (TB-125, review RV16 finding 5).
+                let Some(f) = flight else { break };
+                if rounds == 0 {
+                    walked = (reached, out.len());
                 }
-                continue;
+                if rounds == FLIGHT_ROUNDS {
+                    break;
+                }
+                rounds += 1;
+                let grid = (x0, y0, nx, ny);
+                let new = fly(
+                    world,
+                    bars,
+                    f,
+                    grid,
+                    (&stand, &seen),
+                    &mut launched,
+                    &beyond,
+                );
+                if new.is_empty() {
+                    break;
+                }
+                for (l, t) in new {
+                    if seen[t] {
+                        continue;
+                    }
+                    seen[t] = true;
+                    queue.push_back(t);
+                    landed += 1;
+                    // A flight from inside the line to past it (a flight from the strip
+                    // within `SHUT_BY_LINE_M` past it went out by an earlier one).
+                    if !inside(t) && inside(l) {
+                        let ((ax, ay), (bx, by)) = (at(l), at(t));
+                        over.push((Vec3::new(ax, ay, stand[l]), Vec3::new(bx, by, stand[t])));
+                    }
+                }
             }
-            let across = SHUT_CELL * ((dx * dx + dy * dy) as f32).sqrt();
-            if stand[n] - z > rise(across) {
-                continue;
+            let mut places: BTreeMap<(i64, i64), usize> = BTreeMap::new();
+            for (x, y) in &out {
+                *places
+                    .entry(((x / 2048.0).floor() as i64, (y / 2048.0).floor() as i64))
+                    .or_default() += 1;
             }
-            seen[n] = true;
-            queue.push_back(n);
+            Shut {
+                seeds: n_seeds,
+                bars: bars.len(),
+                reached,
+                by_line,
+                out: out.len(),
+                places,
+                lows: lows.into_iter().map(at).collect(),
+                standing: (0..nx * ny)
+                    .filter(|&k| stand[k].is_finite() && inside(k))
+                    .count(),
+                reached_inside: (0..nx * ny).filter(|&k| seen[k] && inside(k)).count(),
+                walked,
+                rounds,
+                landed,
+                over,
+                grid: (x0, y0, nx),
+                seen,
+            }
+        })
+        .collect()
+}
+
+/// One round of the shut valley's flights (`shut_flood`): to every cell not reached where a
+/// body stands within the flight's range of the walk's edge (a reached cell beside one not
+/// reached, not flown from before), from reached cells where a body stands, not beyond the
+/// line, in 16 headings at shares of the range (a body takes its run-up from farther back
+/// than the edge: from beside a wall its flight is low at the wall), where the flight comes
+/// over the cell no lower than it (`Flight::height_at`, tucked), at most `FLIGHT_TRIES` of
+/// them to a cell; the launch and the landing of each flight that passes (`flies`).
+fn fly(
+    world: &LandWorld,
+    bars: &[Bar],
+    f: Flight,
+    (x0, y0, nx, ny): (f32, f32, usize, usize),
+    (stand, seen): (&[f32], &[bool]),
+    launched: &mut [bool],
+    beyond: &(impl Fn(usize) -> bool + Sync),
+) -> Vec<(usize, usize)> {
+    let at = |k: usize| {
+        (
+            x0 + (k % nx) as f32 * SHUT_CELL,
+            y0 + (k / nx) as f32 * SHUT_CELL,
+        )
+    };
+    let cell = |i: i64, j: i64| {
+        (i >= 0 && j >= 0 && i < nx as i64 && j < ny as i64).then(|| j as usize * nx + i as usize)
+    };
+    let edge: Vec<usize> = (0..nx * ny)
+        .filter(|&k| {
+            seen[k] && stand[k].is_finite() && !launched[k] && !beyond(k) && {
+                let (i, j) = ((k % nx) as i64, (k / nx) as i64);
+                (-1..=1).any(|dj| (-1..=1).any(|di| cell(i + di, j + dj).is_some_and(|n| !seen[n])))
+            }
+        })
+        .collect();
+    if edge.is_empty() {
+        return Vec::new();
+    }
+    for &k in &edge {
+        launched[k] = true;
+    }
+    // The cells to fly to: not reached, a body stands there, within the flight's range of
+    // the edge, by a chamfer distance (5 a cell across, 7 corner to corner: within 2%).
+    let range = if f.whole { f.range_u() } else { f.reach_u() };
+    let far = (range / SHUT_CELL * 5.0 * 1.03).ceil() as u16;
+    let mut dist = vec![u16::MAX; nx * ny];
+    for &e in &edge {
+        dist[e] = 0;
+    }
+    for k in 0..nx * ny {
+        let (i, j) = (k % nx, k / nx);
+        let mut d = dist[k];
+        if i > 0 {
+            d = d.min(dist[k - 1].saturating_add(5));
+        }
+        if j > 0 {
+            d = d.min(dist[k - nx].saturating_add(5));
+            if i > 0 {
+                d = d.min(dist[k - nx - 1].saturating_add(7));
+            }
+            if i + 1 < nx {
+                d = d.min(dist[k - nx + 1].saturating_add(7));
+            }
+        }
+        dist[k] = d;
+    }
+    for k in (0..nx * ny).rev() {
+        let (i, j) = (k % nx, k / nx);
+        let mut d = dist[k];
+        if i + 1 < nx {
+            d = d.min(dist[k + 1].saturating_add(5));
+        }
+        if j + 1 < ny {
+            d = d.min(dist[k + nx].saturating_add(5));
+            if i + 1 < nx {
+                d = d.min(dist[k + nx + 1].saturating_add(7));
+            }
+            if i > 0 {
+                d = d.min(dist[k + nx - 1].saturating_add(7));
+            }
+        }
+        dist[k] = d;
+    }
+    let targets: Vec<usize> = (0..nx * ny)
+        .filter(|&t| dist[t] <= far && !seen[t] && stand[t].is_finite())
+        .collect();
+    // Where a flight to a cell may leave from, as offsets in cells: first where its flight
+    // is at its top over the cell, then farther and nearer.
+    let (top_d, most) = (f.reach_u() - 16.0, range - 16.0);
+    let mut shares: Vec<f32> = Vec::new();
+    for k in [1.0f32, 1.4, 0.7, 1.7, 1.95, 0.4, 0.15] {
+        let d = (k * top_d).min(most);
+        if !shares.iter().any(|e| (e - d).abs() < SHUT_CELL) {
+            shares.push(d);
         }
     }
-    let mut places: BTreeMap<(i64, i64), usize> = BTreeMap::new();
-    for (x, y) in &out {
-        *places
-            .entry(((x / 2048.0).floor() as i64, (y / 2048.0).floor() as i64))
-            .or_default() += 1;
+    let from: Vec<(i64, i64)> = shares
+        .iter()
+        .flat_map(|&d| {
+            (0..16).map(move |h| {
+                let (s, c) = (h as f32 * std::f32::consts::TAU / 16.0).sin_cos();
+                (
+                    (c * d / SHUT_CELL).round() as i64,
+                    (s * d / SHUT_CELL).round() as i64,
+                )
+            })
+        })
+        .collect();
+    let tuck = gm_core::sim::CROUCH_TUCK;
+    let chunks: Vec<&[usize]> = targets.chunks(64).collect();
+    probe::shared(&chunks, |chunk| {
+        let mut got = Vec::new();
+        for &t in *chunk {
+            let (ti, tj) = ((t % nx) as i64, (t / nx) as i64);
+            let mut tries = 0;
+            for &(di, dj) in &from {
+                let Some(l) = cell(ti + di, tj + dj) else {
+                    continue;
+                };
+                if !seen[l] || !stand[l].is_finite() || beyond(l) {
+                    continue;
+                }
+                let d = SHUT_CELL * ((di * di + dj * dj) as f32).sqrt();
+                if d > range || stand[t] - stand[l] > f.height_at(d) + tuck {
+                    continue;
+                }
+                tries += 1;
+                if flies(world, bars, f, (at(l), stand[l]), (at(t), stand[t])) {
+                    got.push((l, t));
+                    break;
+                }
+                if tries == FLIGHT_TRIES {
+                    break;
+                }
+            }
+        }
+        got
+    })
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// Whether a body whose origin stands at `a` flies to stand at `b`: within the flight's
+/// reach up to its top over the place it lands (or as high as that place, the tuck's), on a
+/// flight that slows as it rises (a body that runs slower to come over a place at its top);
+/// farther, on its falling flight at its whole speed; in six pieces, then down onto it.
+/// gm-core's player hull passes along every piece and no bar stands in its way.
+fn flies(
+    world: &LandWorld,
+    bars: &[Bar],
+    f: Flight,
+    a: ((f32, f32), f32),
+    b: ((f32, f32), f32),
+) -> bool {
+    const PIECES: usize = 6;
+    let g = gm_core::movement::MoveVars::QUAKE.gravity;
+    let (((ax, ay), za), ((bx, by), zb)) = (a, b);
+    let d = (bx - ax).hypot(by - ay);
+    let near = d - 16.0 <= f.speed * f.up / g;
+    let top = f.apex_u().max(zb - za);
+    let over = |s: f32| {
+        if near {
+            top * s * (2.0 - s)
+        } else {
+            let t = d * s / f.speed;
+            f.up * t - 0.5 * g * t * t
+        }
+    };
+    let mut p = Vec3::new(ax, ay, za);
+    for k in 1..=PIECES {
+        let s = k as f32 / PIECES as f32;
+        let z = if k == PIECES {
+            over(s).max(zb - za)
+        } else {
+            over(s)
+        };
+        let q = Vec3::new(ax + (bx - ax) * s, ay + (by - ay) * s, za + z);
+        if !passes(world, bars, p, q) {
+            return false;
+        }
+        p = q;
     }
-    Ok(Shut {
-        seeds: n_seeds,
-        bars: bars.len(),
-        reached,
-        by_line,
-        out: out.len(),
-        places,
-        lows: lows.into_iter().map(at).collect(),
-        standing: (0..nx * ny)
-            .filter(|&k| stand[k].is_finite() && inside(k))
-            .count(),
-        reached_inside: (0..nx * ny).filter(|&k| seen[k] && inside(k)).count(),
-        grid: (x0, y0, nx),
-        seen,
+    passes(world, bars, p, Vec3::new(bx, by, zb + 1.0))
+}
+
+/// A flight of the flood put to gm-core's own mover (review RV16, 5: "the ways it adds go to
+/// the mover"): the body at rest where the flight leaves, facing where it lands, jumps with
+/// the horizontal speed that brings it over that place at its flight's top (the run before
+/// it and the Leap's forward, at most the flight's speed), the Leap's up added in the jump's
+/// next frame and the crouch held in the air, at 64 ticks a second for up to 3 s with no
+/// other key. Where it comes to stand, if that is past the zone's line by more than half a
+/// body pressed against a wall on it (2 m, the barrier shots' own out): the flight is a way
+/// out on the mover too.
+fn flown_out(world: &LandWorld, zone: &Zone, (a, b): (Vec3, Vec3), f: Flight) -> Option<Vec3> {
+    const HZ: u32 = 64;
+    let dt = 1.0 / HZ as f32;
+    let d = (b - a).truncate();
+    let dir = d.normalize_or_zero().extend(0.0);
+    let v = (d.length() * gm_core::movement::MoveVars::QUAKE.gravity / f.up).min(f.speed);
+    let yaw = d.y.atan2(d.x).to_degrees();
+    let mut m = Mover::new(a + Vec3::Z * 0.031_25, yaw);
+    gm_core::movement::categorize_position(world, &mut m.mv);
+    if !m.mv.on_ground {
+        return None;
+    }
+    let jump = probe::Keys {
+        yaw,
+        jump: true,
+        ..probe::Keys::default()
+    };
+    probe::tick(world, &mut m, jump, dt);
+    if m.mv.on_ground {
+        return None;
+    }
+    // The Leap in the jump's next frame: its forward and the run before it make `v`.
+    m.mv.velocity = dir * v + Vec3::Z * (m.mv.velocity.z + probe::LEAP_UP);
+    let tucked = probe::Keys {
+        yaw,
+        crouch: true,
+        ..probe::Keys::default()
+    };
+    for _ in 0..3 * HZ {
+        probe::tick(world, &mut m, tucked, dt);
+        if m.mv.on_ground {
+            break;
+        }
+    }
+    let p = m.mv.origin;
+    (m.mv.on_ground && !zone.holds(p.x, p.y) && zone.distance(p.x, p.y) > 64.0).then_some(p)
+}
+
+/// Whether gm-core's player hull passes from `p` to `q`, and no bar stands in its way (looked
+/// at every 16 units).
+fn passes(world: &LandWorld, bars: &[Bar], p: Vec3, q: Vec3) -> bool {
+    let t = world.trace(Hull::Player, p, q);
+    if t.start_solid || t.all_solid || t.fraction < 1.0 {
+        return false;
+    }
+    let steps = ((q - p).length() / 16.0).ceil().max(1.0) as usize;
+    !(0..=steps).any(|k| {
+        let c = p.lerp(q, k as f32 / steps as f32);
+        bars.iter().any(|bar| bar.bars(c.x, c.y, c.z))
     })
 }
 
@@ -2303,13 +3021,18 @@ fn shot_text(s: &probe::Shot) -> String {
         s.angle
     );
     let leap = if s.leap { " and the Leap" } else { "" };
+    let run = if s.hasted {
+        "a hasted run-up"
+    } else {
+        "a run-up"
+    };
     match (s.launch, s.crouch) {
         (None, None) => format!("a walk {at}"),
         (None, Some(_)) => format!("a crouched walk {at}"),
-        (Some(l), None) => format!("a run-up and a jump{leap} {l:.0} u before the side {at}"),
+        (Some(l), None) => format!("{run} and a jump{leap} {l:.0} u before the side {at}"),
         (Some(l), Some(k)) => format!(
-            "a run-up, a jump{leap} {l:.0} u before the side and a crouch {k} ticks into the \
-             air {at}"
+            "{run}, a jump{leap} {l:.0} u before the side and a crouch {k} ticks into the air \
+             {at}"
         ),
     }
 }
@@ -3422,5 +4145,200 @@ mod shut_tests {
             "{:?}",
             r.faults
         );
+    }
+}
+
+#[cfg(test)]
+mod gate_tests {
+    use super::*;
+
+    /// Four flat tiles about the origin at height 0, the solids in the one south-east of it,
+    /// with `places` (a gate's row).
+    fn land(places: &str, solids: Vec<Solid>) -> LandWorld {
+        let places = gm_bsp::entity::parse_entities(places).unwrap();
+        let tiles = (-1..=0)
+            .flat_map(|x| (-1..=0).map(move |y| [x, y]))
+            .map(|at| {
+                let data = TileData {
+                    solids: if at == [0, -1] {
+                        solids.clone()
+                    } else {
+                        Vec::new()
+                    },
+                    ..Default::default()
+                };
+                (Tile::flat(at, 8192, 128, 0).unwrap(), data)
+            })
+            .collect();
+        LandWorld::from_parts(Parts {
+            tiles,
+            places,
+            ..Default::default()
+        })
+        .unwrap()
+    }
+
+    /// A gate's row: its bar 16 by 512 units across the road at x 300 from y -856 to -344, on
+    /// the ground, `top` units tall.
+    fn gate(top: f32) -> String {
+        format!(
+            r#"{{ "classname" "gm_gate" "key" "pass" "origin" "300 -600 {}" "size" "16 512 {top}" }}"#,
+            top / 2.0
+        )
+    }
+
+    /// Its two piers, 300 units tall, against the bar's ends.
+    fn piers() -> Vec<Solid> {
+        [-900.0, -300.0]
+            .map(|y| gm_land::make::block([300.0, y], [32.0, 44.0], 0.0, 0.0, 300.0).unwrap())
+            .to_vec()
+    }
+
+    /// TB-125 (review RV16, 6): a gate's bar under its piers' tops is a fault (the tests'
+    /// rows were 144 u tall, the valley's piers stand 6,172 and 8,133 u high); one that
+    /// reaches them is none, and a bar with no pier at its ends is said, not faulted.
+    #[test]
+    fn a_gate_s_bar_under_its_piers_tops_is_a_fault_of_the_land() {
+        let mut low = Report::default();
+        gate_piers(&land(&gate(144.0), piers()), &mut low);
+        assert!(
+            low.faults
+                .iter()
+                .any(|f| f.contains("gate pass tops at 144 u, under its pier's top at 300 u")),
+            "{:?}",
+            low.faults
+        );
+        let mut high = Report::default();
+        gate_piers(&land(&gate(320.0), piers()), &mut high);
+        assert!(high.faults.is_empty(), "{:?}", high.faults);
+        let mut alone = Report::default();
+        gate_piers(&land(&gate(144.0), Vec::new()), &mut alone);
+        assert!(alone.faults.is_empty(), "{:?}", alone.faults);
+        let said = alone.lines.iter().filter(|l| l.contains("meets no solid"));
+        assert_eq!(said.count(), 2, "{:?}", alone.lines);
+    }
+
+    /// TB-125 (review RV16, 6): the shut valley's flood bars a body with a gate's bar only
+    /// where the bar meets it: not over its top nor under its bottom nor beside it. The box of
+    /// a gateway's piers that stands in for a land with no gate's row bars every height.
+    #[test]
+    fn a_gate_s_bar_bars_the_flood_only_where_it_meets_the_body() {
+        let bar = Bar {
+            b: [292.0, 308.0, -856.0, -344.0],
+            z: Some([0.0, 144.0]),
+        };
+        // A body on the ground in it (its origin 24 over its feet), and on top of it.
+        assert!(bar.bars(300.0, -600.0, 24.0));
+        assert!(!bar.bars(300.0, -600.0, 144.0 + 24.0 + 1.0));
+        // Beside it, and under a bar that hangs 200 units over the ground.
+        assert!(!bar.bars(340.0, -600.0, 24.0));
+        let hung = Bar {
+            z: Some([200.0, 400.0]),
+            ..bar
+        };
+        assert!(!hung.bars(300.0, -600.0, 24.0));
+        let piers = Bar { z: None, ..bar };
+        assert!(piers.bars(300.0, -600.0, 10_000.0));
+    }
+
+    /// TB-125 (review RV16, 5): the shut valley's flood flies too. A square valley 96 m
+    /// across (x 1,024 to 4,096, y -4,096 to -1,024) walled in round its line on flat ground,
+    /// a spawn in its middle; in the north wall a gap of 10 m closed by a gate's bar. Walking
+    /// never gets out; a jump and the Leap clear a wall or a bar of 150 u (the top of the
+    /// flight is 217.6 u, 231.6 tucked) and not one of 300 or 400.
+    #[test]
+    fn a_jump_and_the_leap_over_a_low_wall_or_bar_leave_the_shut_valley() {
+        let zone = Zone {
+            key: "monastery_valley".to_string(),
+            outline: vec![[1024, -4096], [4096, -4096], [4096, -1024], [1024, -1024]],
+            air: Vec::new(),
+        };
+        let spawns = [Vec3::new(2560.0, -2560.0, 24.0)];
+        let flood = |walls: f64, bar: Option<f32>, flight: Option<Flight>| {
+            let block = |c: [f64; 2], half: [f64; 2]| {
+                gm_land::make::block(c, half, 0.0, 0.0, walls).unwrap()
+            };
+            let mut solids = vec![
+                block([1056.0, -2560.0], [32.0, 1536.0]),
+                block([4064.0, -2560.0], [32.0, 1536.0]),
+                block([2560.0, -4064.0], [1536.0, 32.0]),
+            ];
+            if bar.is_some() {
+                solids.push(block([1712.0, -1056.0], [688.0, 32.0]));
+                solids.push(block([3408.0, -1056.0], [688.0, 32.0]));
+            } else {
+                solids.push(block([2560.0, -1056.0], [1536.0, 32.0]));
+            }
+            let bars: Vec<Bar> = bar
+                .map(|h| Bar {
+                    b: [2400.0, 2720.0, -1088.0, -1024.0],
+                    z: Some([0.0, h]),
+                })
+                .into_iter()
+                .collect();
+            let world = land("", solids);
+            shut_flood(&zone, &spawns, &world, &bars, FLOOR, &[], &[flight])
+                .pop()
+                .unwrap()
+        };
+        let walked = flood(150.0, None, None);
+        assert_eq!((walked.seeds, walked.out), (1, 0));
+        assert_eq!(flood(400.0, Some(150.0), None).out, 0);
+        for leap in [Some(Flight::leap()), Some(Flight::leap().whole())] {
+            let low = flood(150.0, None, leap);
+            assert!(
+                low.out > 0 && low.walked.1 == 0 && !low.over.is_empty(),
+                "{} out, {} by walking",
+                low.out,
+                low.walked.1
+            );
+            assert_eq!(flood(300.0, None, leap).out, 0);
+            assert!(flood(400.0, Some(150.0), leap).out > 0);
+            assert_eq!(flood(400.0, Some(400.0), leap).out, 0);
+        }
+    }
+
+    /// TB-125 (the orchestrator's decision of 2026-12-30): the flood within the flight's top
+    /// faults; the whole range's is said until `WHOLE_RANGE_FAULTS` is turned (TB-86), then
+    /// it faults too. Both sides of the switch.
+    #[test]
+    fn the_whole_range_s_ways_out_fault_only_once_the_switch_is_turned() {
+        let out = |n: usize| Shut {
+            out: n,
+            places: [((0, 0), n)].into_iter().filter(|_| n > 0).collect(),
+            ..Shut::default()
+        };
+        assert!(flight_faults(&out(0), &out(0), false).is_empty());
+        assert!(flight_faults(&out(0), &out(9), false).is_empty());
+        assert_eq!(flight_faults(&out(0), &out(9), true).len(), 1);
+        assert_eq!(flight_faults(&out(3), &out(9), false).len(), 1);
+        assert_eq!(flight_faults(&out(3), &out(9), true).len(), 2);
+        let said = flight_faults(&out(0), &out(9), true);
+        assert!(said[0].contains("whole range"), "{said:?}");
+    }
+
+    /// The switch-over's first two rows (docs/world/switch-over/NOTES.md, "The test land's
+    /// rows"), whose bars top out at 6,100 and 8,000 u, on a built first build: both are under
+    /// today's piers (about 6,172 and 8,133 u), as the notes say.
+    #[test]
+    #[ignore = "needs a built first build: GM_TEST_LAND=DIR, its absolute path"]
+    fn the_switch_over_s_first_rows_are_under_today_s_piers() {
+        let dir = std::env::var("GM_TEST_LAND").expect("GM_TEST_LAND");
+        let mut view = View::open(Path::new(&dir)).unwrap();
+        view.places.extend(
+            gm_bsp::entity::parse_entities(concat!(
+                r#"{ "classname" "gm_gate" "key" "narrows" "inside" "monastery_valley" "#,
+                r#""origin" "83473 48867 5900" "size" "258 42 400" }"#,
+                r#"{ "classname" "gm_gate" "key" "pass" "inside" "monastery_valley" "#,
+                r#""needs" "spring" "origin" "50464 96003 7800" "size" "32 260 400" }"#,
+            ))
+            .unwrap(),
+        );
+        let mut r = Report::default();
+        gate_piers(&world(&view).unwrap(), &mut r);
+        for l in &r.lines {
+            println!("{l}");
+        }
+        assert_eq!(r.faults.len(), 2, "{:?}", r.lines);
     }
 }

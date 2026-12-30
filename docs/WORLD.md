@@ -5277,6 +5277,20 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     must reach these. `land check` on first, lake and country: 0 faults, every barrier shot
     held. Rejected: keeping the clip (it is not the mover's sum); counting a ramp jump from
     a slope that falls towards the barrier (the walk's lift points away from it).
+    2026-12-30 (board card TB-125; the cold review RV16, finding 7): the shots stopped at
+    13 m and none ran hasted, while the hasted Leap is at the top of its flight 20 m off.
+    `land check`'s barrier shots now launch a jump and the Leap, plain and hasted
+    (Quickening's 1.25), from 2.5, 7.5 and 12.5 m and from where each flight is at its top
+    at the side: about 17.9 m, hasted 20.0 m. They also launch a hasted running jump from its
+    own top (5.5 m). Each distance is `probe::flight_top_u`: the run times gm-core's jump and
+    the Leap's up over gm-core's gravity, and a body's half width. A test recomputes each
+    from the content and gm-core, so a number written by hand fails it. On first, lake and
+    country no shot crosses (74,168, 88,026 and 94,902 shots at 64 ticks a second). The
+    country's check takes 25.1 s, against 23.4. The rule's own reach (`reach_m`) stays 17 m
+    by hand. Derived the same way (20.0 m), it raises 263 of the ways out's barriers: the
+    pass walls by 51 u on the mean and 108 at most, the field walls by 78 and 155. That is a
+    change of the land, so it goes with the walls' own card (TB-86), after the ground beside
+    them has moved. Rejected: counting the floors to 40 m (above).
   - **The valley shut** (2026-12-27, package G22, review RV14). `land check`'s flood runs
     through the open gateways and found no way round the walls. A newcomer on foot walked
     round the Narrows wall's west end in 209 s and off the south-west corner in 50 s, both
@@ -5319,6 +5333,84 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     land of `main` would be red until the switch-over; the day its rows are written that
     line becomes a fault: a line of the card World 7); a higher floor than half (a terrace
     cut off on purpose would redden a rule that is about a pocket).
+    2026-12-30 (board card TB-125; RV16, finding 6): a gate's bar is held to its piers. The
+    bar is all that stands over the opening. A bar under its piers' tops is cleared by a jump
+    or the Leap between them while the flood and the net call the gate shut. `land check`
+    finds each bar's piers: at each end, the solids beside it that reach out past the end
+    within a body's width, the one the end lies in or else the nearest. It faults a bar whose
+    top is under a pier's top. A bar that meets no solid at an end is said, not faulted: the
+    flood finds any way round it. On the switch-over's first rows (bars to 6,100 and 8,000 u)
+    it faults both: today's piers stand at 6,184 and 6,172 u at the Narrows and 8,144 u at
+    the West Pass. The flood now bars a cell with a gate's bar only where the bar's box meets
+    the body standing there, not over its top or under its bottom. The piers' boxes that
+    stand in for a land with no row still bar every height. No land of `main` has a row, so
+    nothing changes on them (6,000,648 cells on first). Rejected: the rule's own top for the
+    bar's footprint (the piers stand by it); a fault for a bar with no pier (review RV13's
+    test land has none, and the flood judges the way round).
+    2026-12-30 (board card TB-125; RV16, finding 5): the flood flies. It only walked, so a
+    ledge from which a jump or the Leap clears a face or a wall was not seen. When the walk
+    has reached all it can, a body jumps and presses the Leap, hasted. This is the fastest
+    body with the Leap (845 u/s forward, 590 up, from gm-core and the content), which goes
+    farther and as high as any other jump. It flies from the walk's reached cells to cells
+    not reached where a body stands. The flight rises to its top (231.6 u over where it
+    leaves, tucked) over any place within 20.0 m, where it is at its top (finding 7's
+    `probe::flight_top_u`). Farther, it comes over a place falling, at full speed, out to
+    40.1 m back at the height it left. A body leaves from reached cells in 16 headings at
+    shares of the range, at most 32 to a cell, because a run-up starts back from the edge.
+    The flight is traced in six pieces and down with gm-core's player hull, and a gate's
+    bar stops it only where the bar stands in its way. The walk goes on from where it
+    lands, for up to eight rounds. Each flight from inside the line to past it is put to
+    gm-core's own mover (the jump, the Leap in the next frame, tucked), and the check says
+    how many bring a body to stand more than 2 m and more than 12 m past the line.
+    **What `land check` holds, and what it only says** (the orchestrator's decision, the
+    same day). Two floods run on the same cells. The flights within 20.0 m are held: a cell
+    more than 12 m past the line is a fault. The flights' whole range is only said, in a
+    line headed NOT A FAULT YET that gives the count of cells, the places and the mover's
+    count, and names the board card TB-86 (the valley's closing walls). TB-86 turns it into
+    a fault with one line, `WHOLE_RANGE_FAULTS` in `land/check.rs`; a test holds both sides
+    of that switch.
+    Today, on first, lake and country, walking alone reaches 6,000,648 cells and none past
+    the line. Within 20.0 m the flights find one way out: the Spring's shelf beyond the
+    line, from the walked west rim of the Captain's hollow (1,254 cells beyond in 3 places
+    of 64 m about (3,680 to 3,808, 4,064 m); 24 of the 26 crossing flights take the mover
+    out). The land's cure is TB-232, below. On the whole range, 23,509 cells beyond the line
+    in 30 places on first and lake, 22,329 on the country. 3,292 of the 3,307 crossing
+    flights take the mover more than 2 m out. The places: the south-west corner (about
+    1,312 to 1,504, 1,248 to 1,440 m), the West Pass (1,504 to 1,632, 2,784 to 3,040 m),
+    the Narrows (2,528 to 2,784, 1,440 to 1,504 m) and the Spring's shelf. At the walls the
+    flights start 19 to 38 m off, on ground that rises along a climbing wall, 3 to 20 m over
+    the floor of the wall they cross (walls 4 to 23 m tall), and come down beyond a lower
+    stretch: the case of the walls' rule that counts its floors to 17 m (finding 7, "counting
+    the floors up to 40 m", rejected above). The country's check takes 26.5 s, against 23.4
+    before this card.
+    Not in the flight: the Dash and the Bull Rush (they follow the ground and rise no more
+    than their jump), a knock, a body on another's head, a ramp jump's lift up a slope, tops
+    of solids over 64 u as floors, drifting on past a face's top, and drops farther than the
+    range. Rejected: flights from the edge's own cells only (beside a wall a flight is low at
+    the wall; the made land's test found its way out only along a corner); flights within
+    20 m alone (a place 30 m off at the height left is reached with 5 m to spare, and the
+    mover does it); the mover for every cell (it judges what the flood calls out).
+    2026-12-30 (board card TB-232): **the Spring's shelf stands over the Leap.** The shelf
+    lies beyond the line, at 360 m, and a body leapt onto it from the walked west rim of the
+    Captain's hollow (above). A rule of the generator now raises it (`[spring] shelf
+    over_flight_m = 0.5`, `ground.rs` `shelf_over_flight`). Every node of the shelf stands
+    0.5 m over every flight onto it from a floor of the valley within the flight's whole
+    range: the hasted Leap of `check::Flight`, tucked, at its top within 20 m and falling
+    out to 40.1 m. A floor here is any node of the valley on a triangle a body stands on,
+    the cliff's top by the line among them, which a flight from the rims reaches. The rule
+    raises 255 of the shelf's 317 nodes, by up to 11.23 m; on the land's rounded heights the
+    least margin is 0.50 m (a test recounts it). Nothing a body walks on moves. Within 20 m
+    no flight crosses the line any more, and the whole range's ways out lose the shelf's
+    five places (20,611 cells beyond in 25 places on first and lake, 19,431 on the country).
+    `land check` is 0 faults on first, lake and country. Moved with it: nine check heights on
+    the shelf (+2.3 to +7.0 m), its fixed point (363.12 m), the pool's bank triangles that are
+    no floor (58, from 49), and the pins of first, lake and country. Seen from V29, V35 and
+    V40: the fall, the pool, the cliff, the hollow and its boulders all show as before; the
+    skyline over the fall's lip stands higher and saw-toothed, and the fall is narrower at
+    its top. Rejected: cutting the valley's floors down under the flights instead (34 nodes
+    of the hollow's west and east rims, by up to 11.23 m). That is fewer nodes, but it cuts
+    walked ground beside the valley's third fight and the rim that V40 shows, and the next
+    cards reshape that ground.
   - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
     package). The K18 harness walked out of every zone at four places on the world's edge.
     The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh

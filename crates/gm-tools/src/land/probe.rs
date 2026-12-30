@@ -60,6 +60,9 @@ pub const CLEAR_U: f64 = 96.0;
 /// and the Leap in the next frame carried a body over the walls by both gates.
 pub const LEAP_FORWARD: f32 = 400.0;
 pub const LEAP_UP: f32 = 320.0;
+/// Quickening's haste: a hasted body's speed is this times its own (`assets/content/
+/// abilities.toml` haste, magnitude 0.25, held to it by a test; gm-core's status speed scale).
+pub const HASTE: f32 = 1.25;
 /// The zone a body is shot with the Leap from: the valley's, at every side that faces it.
 /// The pair's test edge and the City's walls keep the run-up and the jump.
 const VALLEY: &str = "monastery_valley";
@@ -81,6 +84,32 @@ pub fn fastest() -> f32 {
 /// The fastest's ground speed of the bodies that have the Leap (units a second).
 pub fn fastest_leaper() -> f32 {
     *LEAP_FAST
+}
+
+/// How far from a face (units) a body is at the top of its flight when it comes to it, if it
+/// runs at the fastest speed (with the Leap, the fastest's of the bodies that have it), hasted
+/// or not, jumps, and with the Leap presses it in the jump's next frame: its speed forward for
+/// the time gravity takes to spend its speed up, and a body's half width. gm-core's jump and
+/// gravity, the content's Leap and haste. From nearer, a body still rising slides up the face
+/// to its flight's top; from farther it comes to the face falling (TB-125, review RV16 finding
+/// 7: the shots launched the Leap from 13 m at most and never hasted; the hasted Leap is at
+/// its top 20 m off).
+pub fn flight_top_u(leap: bool, hasted: bool) -> f32 {
+    let (forward, up) = flight(leap, hasted);
+    16.0 + forward * up / MoveVars::QUAKE.gravity
+}
+
+/// A body's speed forward and up as it leaves the ground (units a second): the fastest
+/// body's run (with the Leap, the fastest's of the bodies that have it), hasted or not, and
+/// gm-core's jump, with the Leap's own added in the jump's next frame.
+pub fn flight(leap: bool, hasted: bool) -> (f32, f32) {
+    let vars = MoveVars::QUAKE;
+    let run = if leap { *LEAP_FAST } else { *FAST } * if hasted { HASTE } else { 1.0 };
+    if leap {
+        (run + LEAP_FORWARD, vars.jump_velocity + LEAP_UP)
+    } else {
+        (run, vars.jump_velocity)
+    }
 }
 
 /// The content's fastest body and fastest with the Leap, each with every free point in
@@ -522,8 +551,8 @@ pub fn faces(w: &LandWorld, lines: &Lines, flood: &Flood) -> Vec<Face> {
 
 /// A shot at a face: where along it it aims (0 to 1), its approach turned from the face's
 /// normal (degrees), how far from the face the jump is pressed (beyond the body's half
-/// width; none: a walk), how many ticks in the air before the crouch (none: none), and
-/// whether the Leap is pressed in the jump's next frame.
+/// width; none: a walk), how many ticks in the air before the crouch (none: none), whether
+/// the Leap is pressed in the jump's next frame, and whether the body runs hasted.
 #[derive(Clone, Copy, Debug)]
 pub struct Shot {
     pub t: f64,
@@ -531,6 +560,7 @@ pub struct Shot {
     pub launch: Option<f64>,
     pub crouch: Option<u32>,
     pub leap: bool,
+    pub hasted: bool,
 }
 
 /// How a shot ended.
@@ -652,7 +682,7 @@ pub fn shoot(g: &Ground, f: &Face, s: &Shot, rate: u32) -> End {
         return End::Unfair;
     }
     let along = Vec3::new(-nr[0] as f32, -nr[1] as f32, 0.0);
-    let fast = if s.leap { *LEAP_FAST } else { *FAST };
+    let fast = if s.leap { *LEAP_FAST } else { *FAST } * if s.hasted { HASTE } else { 1.0 };
     m.mv.velocity = along * fast;
     let dt = 1.0 / rate as f32;
     let mut keys = Keys {
@@ -780,31 +810,33 @@ pub fn shots(f: &Face, rate: u32) -> Vec<Shot> {
         (false, _) => &[30.0, 90.0, 150.0, 210.0],
     };
     let mut out = Vec::new();
+    // Where each move is at the top of its flight at the face, beyond the body's half width
+    // (TB-125): a hasted running jump; a jump and the Leap, and hasted.
+    let top = |leap, hasted| f64::from(flight_top_u(leap, hasted)) - 16.0;
     for &t in ts {
         for &angle in angles {
-            for &l in launches {
+            let mut push = |launch: f64, leap: bool, hasted: bool| {
                 for crouch in [None, Some(0)] {
                     out.push(Shot {
                         t,
                         angle,
-                        launch: Some(l),
+                        launch: Some(launch),
                         crouch,
-                        leap: false,
+                        leap,
+                        hasted,
                     });
                 }
+            };
+            for &l in launches {
+                push(l, false, false);
             }
-            // A jump and the Leap (G19): from near the face, from where the flight is at its
-            // top at the face, and from beyond.
+            push(top(false, true), false, true);
+            // A jump and the Leap (G19), plain and hasted: from near the face, from 7.5 and
+            // 12.5 m, and from where its flight is at its top at the face (17.9 m; hasted 20).
             if f.leap && angle.abs() <= 30.0 {
-                for l in [80.0, 240.0, 400.0] {
-                    for crouch in [None, Some(0)] {
-                        out.push(Shot {
-                            t,
-                            angle,
-                            launch: Some(l),
-                            crouch,
-                            leap: true,
-                        });
+                for hasted in [false, true] {
+                    for l in [80.0, 240.0, 400.0, top(true, hasted)] {
+                        push(l, true, hasted);
                     }
                 }
             }
@@ -821,6 +853,7 @@ pub fn shots(f: &Face, rate: u32) -> Vec<Shot> {
                     launch: None,
                     crouch,
                     leap: false,
+                    hasted: false,
                 });
             }
         }
@@ -894,5 +927,92 @@ mod tests {
             })
             .collect();
         assert_eq!(moves, vec![(LEAP_FORWARD, LEAP_UP)]);
+    }
+
+    /// The content's Quickening: its haste's magnitude, and the Leap's forward and up.
+    fn content_haste_and_leap() -> (f32, (f32, f32)) {
+        use gm_core::vocab::{MoveKind, Status, Verb};
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content");
+        let pack = gm_content::load_dir(&dir, gm_core::tick::TickRate::COMBAT).expect("content");
+        let steps = |key: &str| {
+            let a = pack.abilities.iter().find(|a| a.key == key).expect(key);
+            a.ability.steps.clone()
+        };
+        let haste: Vec<f32> = steps("haste")
+            .iter()
+            .filter_map(|s| match &s.verb {
+                Verb::ApplyStatus(a) if a.status == Status::Haste => Some(a.magnitude),
+                _ => None,
+            })
+            .collect();
+        let leap: Vec<(f32, f32)> = steps("leap")
+            .iter()
+            .filter_map(|s| match &s.verb {
+                Verb::MoveSelf(m) => match m.kind {
+                    MoveKind::Leap { forward, up } => Some((forward, up)),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        assert_eq!((haste.len(), leap.len()), (1, 1));
+        (haste[0], leap[0])
+    }
+
+    #[test]
+    fn the_probe_s_haste_is_the_content_s() {
+        assert_eq!(HASTE, 1.0 + content_haste_and_leap().0);
+    }
+
+    /// TB-125 (review RV16, 7): the shots at a side that faces the valley launch a jump and
+    /// the Leap, plain and hasted, from out to where each flight is at its top at the side,
+    /// and a hasted running jump from its own; each distance from the content's bodies, haste
+    /// and Leap and gm-core's jump and gravity, never written by hand. The hasted Leap's is
+    /// about 20 m (the shots stopped at 13 m and ran no shot hasted until then).
+    #[test]
+    fn the_shots_fly_out_to_where_each_flight_is_at_its_top() {
+        let (fast, leaps) = content_top_speeds();
+        let (haste, (forward, up)) = content_haste_and_leap();
+        let vars = MoveVars::QUAKE;
+        let leap_top = |hasted: bool| {
+            let run = leaps * if hasted { 1.0 + haste } else { 1.0 };
+            (run + forward) * (vars.jump_velocity + up) / vars.gravity
+        };
+        let jump_top = fast * (1.0 + haste) * vars.jump_velocity / vars.gravity;
+        let face = Face {
+            solid: 0,
+            a: [0.0, 0.0],
+            b: [512.0, 0.0],
+            n: [0.0, -1.0],
+            zone: 0,
+            top: 400.0,
+            over: 200.0,
+            leap: true,
+        };
+        for rate in RATES {
+            let shots = shots(&face, rate);
+            let has = |launch: f32, leap: bool, hasted: bool| {
+                shots.iter().any(|s| {
+                    s.leap == leap
+                        && s.hasted == hasted
+                        && s.launch
+                            .is_some_and(|l| (l - f64::from(launch)).abs() < 0.5)
+                })
+            };
+            assert!(
+                has(leap_top(true), true, true),
+                "the hasted Leap at its top"
+            );
+            assert!(has(leap_top(false), true, false), "the Leap at its top");
+            assert!(
+                has(jump_top, false, true),
+                "the hasted running jump at its top"
+            );
+            let farthest = shots.iter().filter_map(|s| s.launch).fold(0.0, f64::max);
+            assert!(
+                (farthest + 16.0) / 32.0 > 19.5,
+                "the farthest launch {farthest:.0} u"
+            );
+        }
     }
 }

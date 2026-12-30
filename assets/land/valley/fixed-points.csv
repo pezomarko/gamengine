@@ -22,7 +22,7 @@ what,x_m,y_m,x_u,y_u,ground_m,ground_u,note
 "the Lower Farm's yard",3231.0,2139.0,103392,68448,206.50,6608,"level 206.5"
 "the Captain's hollow",3705.0,4002.0,118560,128064,329.66,10549.2,"level 330.0 (the land's since the stream's bed was widened, TB-88: 6 m off the line, on its bank; it was 329.84)"
 "the Spring's pool: water",3719.8,4044.6,119035,129428,327.50,10480,"the bed; water 329.5"
-"the Spring's shelf (beyond the line)",3740.0,4085.0,119680,130720,359.80,11514,"raised to 360.0"
+"the Spring's shelf (beyond the line)",3740.0,4085.0,119680,130720,363.12,11619.75,"raised to 360.0; since TB-232 (2026-12-30) the land's, over every Leap onto it from the valley's floors ([spring] shelf over_flight_m): 363.12 m"
 "Ridge Wood's shelf",1947.0,2070.0,62304,66240,224.28,7177,"natural + 3 m"
 "the camp in Orchard Wood",3960.0,2520.0,126720,80640,256.44,8206,"natural"
 "the stream at the Narrows' border",2669.5,1518.6,85424,48595,174.21,5575,"the bed; W8's first reach, water 174.4"
