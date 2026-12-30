@@ -128,8 +128,9 @@ all = "Az, Buki, Vidi, Glagolje, Dobro, Jest. I, who know the letters, say that 
 - The first three name the Sparring Master because the deed is done against him. A round of his
   done by other means (a companion's blow, a blow left by stepping out) is no answer, and no line
   here says that it is.
-- "A miss is no answer." is the rule "used so that it tells" in five words; an ability that harms
-  nobody answers when it has run to its end, and the line is still true of it.
+- "A miss is no answer." is the rule "used so that it tells" in five words, for an ability that
+  deals damage of its own; any other answers when it has been carried through, and the line is
+  still true of it.
 - `questions.all` is the six letters' names and what the old sentence they make means. It is the
   only line of brother Toma's that is not his own. The names stand as names (capitals, commas), as
   the `letter` rows have them.
