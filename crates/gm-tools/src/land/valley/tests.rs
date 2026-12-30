@@ -954,8 +954,9 @@ fn the_dressing_stands_where_its_table_says() {
     // 56 things of the camps, the Spring and the passes' walls (G11, the same day); the 235
     // of the heart: the Yard, the Gateway, the rings, the arch, the Green and the arrival
     // framed (G12, the same day); the 6 of G18 (the same day): the two new rest places' log
-    // seats and the Dungeon's two standards at its cutting.
-    assert_eq!(rows.len(), 611);
+    // seats and the Dungeon's two standards at its cutting; the bell tower's date stone
+    // (2026-12-30, TB-214).
+    assert_eq!(rows.len(), 612);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {
