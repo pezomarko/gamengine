@@ -17,9 +17,10 @@ use serde::Deserialize;
 
 mod draw;
 
-/// `[art] max_scenery_models`: how many rows the table may have (128 since 2026-12-25; a
-/// land's instances index at most 256 models, `gm_land::land::LandError::Models`).
-pub const MAX_MODELS: usize = 128;
+/// `[art] max_scenery_models`: how many rows the table may have (160 since 2026-12-30, 128
+/// since 2026-12-25; a land's instances index at most 256 models,
+/// `gm_land::land::LandError::Models`).
+pub const MAX_MODELS: usize = 160;
 /// How far a box may reach past its model's bounds, in units: a thin thing (a fence, a
 /// banner) gets a collider or a shadow caster with some body to it.
 pub const BOX_SLACK: i32 = 4;

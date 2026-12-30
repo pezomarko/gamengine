@@ -2130,8 +2130,8 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 
 `gm-tools art check` proves, and CI runs it with `--built`:
 
-- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 115 since 14.6f, 121 since 14.6g);
+- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 160
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 128 until 2026-12-30, 14.6h; 101 since 14.6e, 115 since 14.6f, 121 since 14.6g);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
