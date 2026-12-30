@@ -15,6 +15,9 @@ four sacks and the pope; the bishop is the pope's man; the abbess's and the abbo
 are of the people's rite; the cross-bearer in the fog is a Templar. His note on the current
 king (`../REALM.md` 3): the king is Marko Kovacevic, and Petar Svacic is the king before
 him, dead at Gvozd; the fourth sack is 1052.
+2026-12-30, Josip (`../../STORY.md` 2 and 7): the starting valley is Monastery Valley; the
+head of its monastery is Sveti Ćiril, Dobrovit is his prior, brother Toma is its guest; and
+the captain of the Yard and his two masters stand in the valley (sections 1 and 6).
 
 ## How to read an entry
 
@@ -102,7 +105,7 @@ spell it Snacic.)
 - **Says.** "Two silver. Do not look at me like that. It is two more than the king has." · "Somebody must think about the day after. I am sorry it is me."
 
 ### Hranimir · the satnik, captain of the Yard
-- **Where.** The first place of the Sparring Ring. He is the game's Sparring Master, and he taught the king.
+- **Where.** The first place of the Sparring Ring. He is the game's Sparring Master, and he taught the king. Since 2026-12-30 the ring is in the training ground inside the monastery's wall in Monastery Valley, not in Pomer: he, Borna and Gojslav stand there, and are listed here as they were.
 - **Gives.** The guard, then the rest. He lends the squad at the Dungeon's door and wants it back alive.
 - **Secret.** At the Five Churches in 1089 he parried the traitor's shield-bearer and let him live. That man now holds the Gate.
 - **Says.** "Guard first. Who can guard may learn the rest. Who cannot is dead." · "A satnik leads a hundred. Count my men and you will see the joke." · "I taught the king to parry. He was no better at it than you."
@@ -405,11 +408,22 @@ The other four of the seven are hired at the Tavern, for a day at a time (REALM.
 - **Secret.** The archdeacon has her on his list, under the Sorceress. She has him on hers, among those who will want a poultice one day.
 - **Says.** "Stand in my briars. They know whose side you are on." · "Dobra. It is my name, or it is what they call a woman who does what I do." · "The hammer is for what the thorns do not stop."
 
-## 6. Queen's Vale
+## 6. Monastery Valley (Queen's Vale until 2026-12-30)
 
-### Dobrovit · the Builder, abbot of the Vale
-- **Where.** The monastery on the river island, a house of the people's rite. The Templars burnt its roof this winter. He wants the church roofed before Lent, and his ninth brother found.
-- **Gives.** The Vale's first tasks, a bed, and a mason's opinion of any wall.
+### Sveti Ciril (*Sveti Ćiril*) · the head of the house
+- **Where.** At the altar of the monastery's church. He made the people's letters, and they are cut round his cloister. He is very old and says little. (Josip, 2026-12-30.)
+- **Gives.** The Rite is sworn before him. For each of brother Toma's questions answered, one of the people's letters, lit in the cloister: the letter is his to give, not Toma's.
+- **Says.** His lines are written and held to the words lint with the board card TB-216; none stands here yet.
+
+### Toma (*Toma Akvinski*) · brother Toma, the house's guest
+- **Where.** Beside the training ground inside the monastery's wall; he sleeps in the guest hall. An old, learned monk from Aquino, schooled in the pope's church, who left it. He is of no church now and takes no side. (Josip, 2026-12-30.)
+- **Gives.** Six questions, one for each thing a fighter's hands can do, each answered by a deed and not by a word (QUESTS.md 2, "Toma's questions"). Nothing of the old knowledge, here.
+- **Secret.** He is the monk of `../ENEMY.md` 3, who is stronger than anybody he lets find him.
+- **Says.** His lines are written and held to the words lint with the board card TB-218; none stands here yet.
+
+### Dobrovit · the Builder, prior of the house
+- **Where.** The monastery's outer court, inside the gate. A house of the people's rite; he was its abbot, on a river island, until 2026-12-30. The Templars burnt its roof this winter. He wants the church roofed before Lent, and his ninth brother found.
+- **Gives.** A newcomer's welcome and first task. The Vale's first tasks, a bed, and a mason's opinion of any wall.
 - **Says.** "I build. When it burns, I build it again. That is the whole of my rule." · "I had nine brethren. I have eight. Find me the ninth."
 
 ### Krsevan (*Krševan*) · the monk who counts the years

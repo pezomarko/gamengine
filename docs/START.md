@@ -96,6 +96,34 @@ The journey, beat by beat:
 9. **The Warden.** A boss that reads as one. A death says why and what to try.
 10. **The rite.** The altar, the card, the commit. The Signature wakes, the arena opens.
 
+**From the switch-over on, the beats happen in Monastery Valley's monastery (2026-12-30; Josip's
+order of that day, board card TB-190; decided, not built: until the switch-over of `docs/WORLD.md`
+16 today's Town is the start, as written above).** Josip: "regarding the starting point, I want it
+to be in that monastery", and, asked how much moves there, "whole training ground". The ten beats
+and their order stay; where they happen changes:
+
+- **4 and 5** in the monastery's outer court, inside its wall: the prior greets the newcomer, and
+  the first dummy stands within thirty metres.
+- **6, the Yard** is the training ground inside the monastery's wall: the practice ground with its
+  racks, the range, the three rings and their masters (3.3). Beside it a monk, brother Toma, asks
+  six questions that teach the kit (section 5, "Toma's questions"). They are offered: nothing
+  waits for them.
+- **7, the town** moves behind the rite. The smith and the market stand on the Green, about a
+  kilometre down the valley, and are the first stop of a bound character on its way to the valley's
+  three fights and the Narrows.
+- **8 and 9** are reached by the cart track from the monastery's gate to the Old Quarry, about 660 m,
+  where the Dungeon's door is.
+- **10** is at the altar of the monastery's church, where Sveti Ćiril, the head of the house,
+  stands.
+
+Goal 3 holds as it is: the first blow inside 60 seconds and the first unlock inside 5 minutes, on
+the land as in the Town. Rejected: the arrival alone moved and the Yard left in the valley's heart
+(the planning's first proposal; Josip chose the whole training ground); questions that hold the
+journey back (they would move goal 3's two limits and would have to work in today's Town, which
+shares `journey.toml`); a start pocket built of hills round the monastery (the wall and the 78 m
+the court stands over the Green are the pocket; `docs/WORLD.md` 16). The record of the day is
+`docs/world/monastery/`.
+
 ## 3. Play first, commit at the rite
 
 The owner: "I also agree with test + commit approach instead of blind commit to skills and stats."
@@ -266,6 +294,10 @@ rack, every cell of the kit that weapon and body would have after the ladder, th
 Signature form, every element, every spread, all three control styles. There are dummies, a firing
 range, and a Sparring Master who hits back.
 
+On the land the practice ground stands inside the monastery's wall from the switch-over on
+(2026-12-30, section 2): the same areas under the same keys, with the same rules below. What an
+answer to one of Toma's questions is, is in section 5: practising proves nothing there either.
+
 - **Practice is a state of the zone, not items.** The rack swaps a weapon in virtually. No loaner
   exists at the hub, so none can be carried out, sold, traded, stored or broken down. Leaving the
   area, dying or travelling ends it and puts the own weapon back.
@@ -412,7 +444,8 @@ its Body skill from the first second and arrives with:
 - **It is no faucet of coin** (it was, for a day: 20 silver a character, ten characters an
   account). What is left of it, three kits a character that is past the Yard, is counted in
   ECONOMY.md 9.2.
-- A new character appears at `gm_spawn` with `first "1"`, at the Yard's gateway.
+- A new character appears at `gm_spawn` with `first "1"`, at the Yard's gateway. On the land, from
+  the switch-over on, the first spawns stand in the monastery's outer court (2026-12-30, section 2).
 
 ## 5. The journey and its ladder
 
@@ -430,6 +463,39 @@ into the content pack that the hub, the zones and the clients share (ARCH-13).
 | The Rite | perform it at an altar | the Signature, the arena | – |
 
 After it the map points at what the world offers next: the smith, the arena, hiring.
+
+**Toma's questions (2026-12-30; Josip's order, board cards TB-218 to TB-222 and TB-224; decided, not built).**
+Josip: "I want it to have enough quests so it will let player become somewhat familiar of the
+class he plays", and "can we also add Toma Akvinski as one of the questgivers". What is decided,
+and what the cards build:
+
+- **Six questions, one for each cell of the bar**: Attack, Guard, Body skill, Second move, Weapon
+  skill, Signature. A question is keyed by its cell and never by an ability's name, because a cell
+  belongs to the weapon in hand and to the control style and only the Body skill is the body's
+  (`gm-core`'s kit), and because the abilities are being changed. The cell's name and what it does
+  are read from the content pack at the moment brother Toma asks.
+- **The first three are answered in the Sparring Master's three rounds**, which already ask for a
+  blow landed, a blow turned and the Body skill. The other three are deeds done with the cell the
+  ladder has just opened: the Second move after the Yard's pass, the Weapon skill in the Dungeon
+  after the Gate, the Signature after the rite.
+- **Offered.** A question holds nothing back: no stage, no room, no gate and no reward of the
+  ladder waits for an answer.
+- **A question is not a stage.** It is a row of a table of its own in the content pack, and its
+  pass is a row of the hub's table of trials. The seven stages, their order, their numbers and the
+  objective line's count stay as they are.
+- **It pays no coin**, so ECONOMY.md 12.1 stands. An answer lights one Glagolitic letter in the
+  monastery's cloister for the one who gave it.
+- **No log.** The one who asks is marked in the world, the question stands under the objective
+  line, and the journey's tab lists the six.
+- **A cell a character does not have** (First Person has two cells) is said to be empty, and its
+  question is not asked.
+
+The full contract (what a deed is, the words, the rule for a practising body) is written with the
+card TB-218 before the code. Rejected: forty-eight written rows, six for each body (four of the
+eight starter Second moves are one ability, and a row dies when its ability is renamed); questions
+as stages between the seven (the objective line's readers, the master's "stage before his" and the
+coin ledger count the seven); required questions (section 2). The laws of PLAN.md 0 stand: no
+levels, no experience, nobody is asked to kill or bring a number of anything.
 
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that
@@ -1203,6 +1269,12 @@ The to-scale plans are not in the repository. In words:
   being made stands by that fire, and "Begin" leads through that gate. It replaces the red-brick
   test room (SN-12, VIS-10).
 - **The arena** keeps its geometry (a balance test fights on it) and gets banners and dust.
+- **On the land** (2026-12-30, section 2; decided, not built): the Yard's parts, the gateway, the
+  practice ground with its dummies, racks and crouch course, the range and the three rings, stand
+  inside the wall of Monastery Valley's monastery, and a newcomer arrives in its outer court. The
+  town's other parts are the valley's: the Green with the smith and the market, the Dungeon's door
+  in the Old Quarry, the altar in the monastery's church. `docs/WORLD.md` 16 has the land. The
+  town above stays as it is, as a map for tools and tests.
 
 LOOK.md carries the style, COMPANIONS.md 12 the dungeon, BUILDING.md the maps' making.
 

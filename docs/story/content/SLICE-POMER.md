@@ -1266,7 +1266,7 @@ an opening in another land is named with its land.
 |---|---|---|---|
 | PM-C1 The king's bread | `domavit` | nothing | PM-K2 |
 | PM-C2 The muster | `branigoj` | nothing | PM-K1 |
-| PM-C5 One name at a time | `chamberlain` | PM-C4, QV-H4 (Queen's Vale); one proof for each of five visits (section 14) | SM-H1 (The Saltmarsh), MI-H1 (Mirine), US-H1 (The Unsworn Shore), PO-H1 (The Ponor), FC-W1 (The Five Churches) |
+| PM-C5 One name at a time | `chamberlain` | PM-C4, QV-H4 (Monastery Valley); one proof for each of five visits (section 14) | SM-H1 (The Saltmarsh), MI-H1 (Mirine), US-H1 (The Unsworn Shore), PO-H1 (The Ponor), FC-W1 (The Five Churches) |
 | PM-C6 The door-keeper's tally | `gostimir` | nothing | GV-R2 (Gvozd) |
 | PM-K1 A debt of honour | `zelimir` | nothing | none |
 | PM-K2 Twelve empty places | `dobroslava` | nothing | FC-N1 (The Five Churches) |
@@ -1290,11 +1290,11 @@ an opening in another land is named with its land.
 | PM-A2 Three masters | `borna` | PM-A1 | PM-A4 |
 | PM-A3 One brazier | `dragamuz` | nothing | none |
 | PM-A4 On one note | `zdeslav` | PM-A2; twelve sworn | FC-R3 (The Five Churches) |
-| PM-B1 Soldier: the dusk watch | `hranimir` | nothing | PM-B2 (Queen's Vale) |
+| PM-B1 Soldier: the dusk watch | `hranimir` | nothing | PM-B2 (Monastery Valley) |
 | PM-B3 Veteran: before he is asked | `notary` | nothing | PM-B4 (Mirine) |
 | PM-B19 Veteran: one who was there | `notary` | PM-B4 (Mirine), PO-H4 (The Ponor) | PM-B20 (The Five Churches) |
 | PM-B5 Brute: strong from work | `kremen` | nothing | PM-B6 (Quarry Hills), PM-F1 |
-| PM-B9 Sorceress: whom she does not name | `vidomira` | nothing | PM-B10 (Queen's Vale) |
+| PM-B9 Sorceress: whom she does not name | `vidomira` | nothing | PM-B10 (Monastery Valley) |
 | PM-B28 Elder: the copy | `writer` | PM-B12 (The Five Churches); before the muster | GV-R2 (Gvozd) |
 | PM-B13 Whelp: taller than he is | `hranimir` | nothing | PM-B14 |
 | PM-B14 Whelp: the king's horse | `dragobor` | PM-B13 | PM-B29 (Perun's Brow), FC-W3 (The Five Churches) |
@@ -1303,7 +1303,7 @@ an opening in another land is named with its land.
 | PM-F2 The sealed doorway | `kremen` | PM-F1 | PM-F3 |
 | PM-F3 Two readers | `writer` | PM-F2 | PM-F4 |
 | PM-F4 The table that is laid | `kremen` | PM-F3 | PM-F5 |
-| PM-F5 Seal it again | `king` | PM-F4 | QV-F1 (Queen's Vale) |
+| PM-F5 Seal it again | `king` | PM-F4 | QV-F1 (Monastery Valley) |
 
 Twenty-seven more quests have a Pomer number and are done elsewhere: PM-C3, PM-C4, PM-C7 and
 PM-L1 on SLICE-QUEENS-VALE.md, and twenty-three of the bodies' steps in the land each is

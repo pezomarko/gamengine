@@ -131,9 +131,12 @@ there. Before he rode he told the people whom to choose.
 The game begins in the first winter of the king they chose: Marko Kovačević, a
 blacksmith's son (Josip, 2026-12-25; `docs/story/REALM.md` 3). All Croats have royal
 blood, so a smith's son could be king, and the people made him one by plebiscite. He holds
-Pomer and little else. A new character walks in through the gate, learns to fight in
-the Yard, goes down under the city to the first stone and the thing that guards it, and
-swears. That is the Rite: one person, tied back into the oath of the whole people, against
+Pomer and little else. A new character comes to the gate of the monastery in Monastery
+Valley and is taken in, as everybody is. The Templars burnt that house's roof this winter,
+and since then the king's host keeps its training ground inside the wall and teaches
+whoever comes. The newcomer learns to fight there, goes down under the Old Quarry to the
+block the church's altar was cut from and the thing that guards it, and swears: below, at
+that block, or above, at the altar in the church, before Sveti Ćiril. That is the Rite: one person, tied back into the oath of the whole people, against
 the traitor and his curse. The story of the game is that work done over and over, land by
 land and stone by stone, before the foreign king comes again in the spring.
 
@@ -161,13 +164,37 @@ director's first reading, which was the legend's, of a good king murdered by fai
 men. The pope, the Templars and the four sacks are sorted the same way in
 `docs/story/ENEMY.md` 5.)
 
+(Two men of the monastery are sorted the same way, once, here: Josip, 2026-12-30.
+Attested: Constantine, called the Philosopher, made the letters for the people's tongue
+and, with his brother Metod, the liturgy in it, for the mission of 863. He took the name
+Cyril as a monk in Rome and died there weeks later, in February 869; Rome shows his tomb
+in the church of San Clemente. Thomas of Aquino was born about 1225, a friar and a doctor
+of the Latin church, and died in 1274. The story's own: Sveti Ćiril is alive in the winter
+of 1097 and is the head of the monastery in Monastery Valley, by Josip's word ("I want the
+head of monastery to be Sveti Ćiril"; asked whether the living saint himself was meant, he
+chose that). God kept him, and he left Rome; what Rome shows is Rome's claim. Toma
+Akvinski is in the same house, more than a century before a man of that name was born, by
+the same word ("can we also add Toma Akvinski as one of the questgivers"): an old, learned monk
+from Aquino, schooled in the pope's church, who left it and takes no side. He is brother
+Toma, the house's guest; there are no friars yet. Neither is a reading of the sources, and
+neither is passed off as one. Rejected the same day: an abbot who only bears the saint's
+name; the saint as a presence at the altar and no man; Toma as a man still of the pope's
+church, which the seventh instruction makes the enemy; and the planning's first reason for
+Ćiril's long life, "God's blessing on a long and righteous life". That line is section
+4's short form of a sentence of Josip's about a player ("if the player achieved enough
+gametime and was righteous enough to deserve it", `docs/story/ENEMY.md` 1), not about a
+saint.)
+
 ## 3. The laws of the story
 
 1. **History is the spine.** Rulers, dates, places, offices and events of Croatia from about
    600 to Gvozd in 1097 are used as the sources give them, and what is legend is called
    legend. After Gvozd the story is its own (Josip, 2026-12-25: the current king). The
    fantasy is put where the sources are silent, not over what they say. A reading that is
-   the story's own, as its reading of Zvonimir is, is called that too (section 2). The
+   the story's own, as its reading of Zvonimir is, is called that too (section 2). Two
+   men stand over what the sources say, by Josip's word of 2026-12-30 and nobody else's:
+   Sveti Ćiril, alive in 1097, and brother Toma. They are named as that in section 2, and
+   they are the only two. The
    research dossier (`docs/story/research/`) marks every claim as attested, traditional or
    disputed.
 2. **One friendly people.** Players are humans of the Croatian kingdom, and no other side
@@ -273,7 +300,7 @@ The story of the first book runs in four acts.
 
 | Act | Name | Where | State |
 |---|---|---|---|
-| I | The Yard and the Stone | Pomer, the Yard, the Undercroft | **Built**: it is the start phase, START.md, with new meaning and no new rule. |
+| I | The Monastery and the Stone | Monastery Valley: the monastery and its training ground, the Old Quarry, the church | **Built** as the start phase in today's Town (START.md), with new meaning and no new rule; it moves into the valley with the switch-over (START.md 2, 2026-12-30). Until that day the act was "The Yard and the Stone", in Pomer. |
 | II | The Seven Stones | The eight lands round Pomer | Each land has a stone gone silent, a people in trouble and an enemy at home there. |
 | III | The Faithless | The Five Churches, and under them | What the traitor sold, who swore it with him, and what stands at the field at night. |
 | IV | Gvozd | The King's Grave on the mountain; the Pit's Mouth | The last king's ride, walked as a dream: it ends as it ended. And the traitor's crown, brought up and sent back. |
@@ -294,12 +321,18 @@ real map decides where each land lies, and a name is one row to change.
 | Middle | **Pomer** | The walled royal city: a colony of the old empire inside its sacred furrow, the *pomerium*, found empty by the people and kept. The Bell Tower is Zvonimir's, and nobody rings its bell. The Templars sacked it four times, the last time in 1052, and it is still recovering. | The king, the twelve kindreds, the Glagolites, traders of every people; the pope's bishop, in the one church the Templars passed by; under it, the Faithless. | Hrvat's, the first |
 | North | **Quarry Hills** | White stone, terraces, pines. Every stone of Pomer and of the Arena was cut here. | Dwarves and their small kin under the hills; stonecutters above. | Klukas's |
 | North-west | **Perun's Brow** | An oak forest climbing to a bare summit where the lightning lands. | The Green Court: vilas, elves, centaurs, the old faith's last priests; griffins on the cliffs. | Kosenc's |
-| North-east | **Five Churches** | A grey field under the mountain wall, five ruined churches, fog. The King's Road crosses it. | The Traitor King and his dead retinue, who do not rest; the Black School. | Tuga's |
+| Not placed (north-east until 2026-12-30) | **Five Churches** | A grey field under the mountain wall, five ruined churches, fog. The King's Road crosses it. | The Traitor King and his dead retinue, who do not rest; the Black School. | Tuga's |
 | West | **The Saltmarsh** | A lagoon, salt pans, reeds, wrecks of old ships, a royal grave on an islet. | Dog-headed raiders, lizard-folk, fish-folk, a hydra. | Lobel's |
 | East | **Mirine** | The dead city of the old empire: marble, an aqueduct, a street of tombs, and the Arena at its near edge. | Statues that walk, the empire's ghosts, harpies; envoys of the eastern emperor. | None: it has the empire's boundary stones |
 | South-west | **The Unsworn Shore** | Cliffs, coves, sea caves. Its people never took the oath or the baptism. | Corsairs and their bound genies, sirens, a sea giant. | None: nobody swore here |
-| South | **Queen's Vale** | The starting valley: vines, olives, mills on a clear river, a monastery, the old queen's church on its island. The road to Pomer's gate runs through it. | Farmers and monks; wolves, boars, robbers, and the first tracks of worse. | Buga's |
+| North-east | **Monastery Valley** | The starting valley, behind its two passes: a monastery of the people's rite inside its wall on the eastern slope, with the old queen's church; a village green at the crossroads, a mill on a cold stream, farms, an orchard, vines on terraces, an old quarry, and forest on rolling ground. | Monks, the king's host at its training ground, farmers, a miller; wolves, boars, robbers, three camps of the Faithless, and the first tracks of worse. | Buga's |
 | South-east | **The Ponor** | A river gorge of falls and mills that ends where the river drops into the earth. | Dragon-spawn, cave-folk, a labyrinth and its bull-headed lord; what comes up from the Pit. | Muhlo's |
+
+2026-12-30 (Josip): the starting valley is the land as built, Monastery Valley in the
+north-east, and the story follows the land. Until that day its row read "South, Queen's
+Vale", a valley on a river with its monastery on an island. North-east had been proposed
+for the Five Churches, which are not placed now; the other six lands' places stay open
+(section 11).
 
 **The five closed ways**, each a later land: the King's Road north over the Five Churches to
 Gvozd, the Drava and the foreign crown; the High Pass over Perun's Brow to the Frankish
@@ -349,16 +382,17 @@ The fifteenth host is dead and is ground to walk on: the Buried, the Giants of t
 
 | In the game today | In the story |
 |---|---|
-| The Town | Pomer, as much of it as stands on the map yet. |
+| The Town | Pomer, as much of it as stood on a map before the land. From the switch-over on it is a map for tools and tests, and the land's City is Pomer. |
+| The monastery of Monastery Valley, its church | The house of the people's rite that takes in whoever comes to its gate. Sveti Ćiril, who made the people's letters, is its head; the letters are cut round its cloister. The church is the old queen's. |
 | The Bell Tower, the altar under it | Zvonimir's tower. His name is a bell's: *zvon* and *mir*, the sound and the peace. The people have refused to ring his bell since 1089. |
 | An altar | An oath-stone, or a stone that answers to one. |
 | The Rite | The people's oath, sworn again by one person, against the traitor and his curse. |
 | Bound | Woven into the Knot. It cannot be undone, and never could. |
 | The Essence, the Signature | The oath living in the sworn weapon, and the mark it lets its bearer make. |
-| The Dungeon | The Undercroft: the old empire's vaults under Pomer, where the first stone stands. |
+| The Dungeon | The Undercroft: the old empire's galleries under the Old Quarry of Monastery Valley. The block the church's altar was cut from stands in them, and it answers to the first stone. (Until 2026-12-30 the Undercroft was the old empire's vaults under Pomer, with the first stone itself in it. The first stone stays under Pomer, in a vault of its own under the Bell Tower, kept for a later act.) |
 | The Warden | Zvonimir's keeper of the vault, who opened it to the Faithless. The earth will not take him: he stands again. |
 | The Warden's men, faces hidden | The Faithless, Zvonimir's men: yellow as gold, as the oath said. |
-| The Yard, its masters | Where the king's host makes fighters of whoever comes. |
+| The Yard, its masters | Where the king's host makes fighters of whoever comes: inside the monastery's wall, since the Templars burnt its roof this winter. |
 | The Arena | The old empire's ring of stone outside the east gate. Only the sworn may shed blood there without guilt. |
 | The Tavern's hires, the squad | The *družina*: the band a leader feeds and leads. |
 | Nobody stays dead | Nav is shut. |
@@ -382,9 +416,11 @@ Nothing waits for these.
 
 - **The game's name** is still the owner's (START.md 14). The story suggests none yet.
 - **Which names go into the words table**, and when: the table accepts printable ASCII only
-  today, so Svačić is written Svacic there until the charset grows.
-- **Where each land lies on the real map.** Only Pomer and Quarry Hills are fixed; section 7
-  assumes the starting valley is south, because the Yard's gateway faces south.
+  today, so Svačić is written Svacic there until the charset grows. (2026-12-30, Josip:
+  it grows by č ć đ š ž, with the board card TB-223, so that Sveti Ćiril is written so.)
+- **Where each land lies on the real map.** Pomer, Quarry Hills and, since 2026-12-30,
+  Monastery Valley (north-east) are fixed. The other six are open, and by the built map the
+  compass of section 7 is wrong for most of them.
 - **Whether the king is met in person**, and where his hall stands in Pomer.
 - **The king's campaign abroad** (`docs/story/REALM.md` 3): what it was, since the first
   covenant forbids carrying war into a foreign land. And how the spring to come ends: the
