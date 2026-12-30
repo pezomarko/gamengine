@@ -476,6 +476,7 @@ kind = "cape"
 habit = true
 bottom = 1.06
 flare = 1.15
+margin = 0.005            # (2026-12-30, TB-238: 0.5 cm round the chest, not 2.5: bent over after the slam, the smallest body of the cast took a warhammer's butt 0.45 units into its chest; gm-model's grip tests)
 skirt_margin = 0.03
 sleeves = 1.0
 cuff = 0.08
