@@ -177,36 +177,14 @@ impl Cell {
     pub fn from_name(name: &str) -> Option<Cell> {
         Cell::ALL.into_iter().find(|c| c.name() == name)
     }
-
-    /// The teacher's round that asks for what this cell does (START.md 5, the Yard): a blow
-    /// landed is the Attack's, a blow turned the Guard's, the body's own skill the Body
-    /// skill's. The other three have none.
-    pub fn round(self) -> Option<Round> {
-        match self {
-            Cell::Attack => Some(Round::Strike),
-            Cell::Guard => Some(Round::Turn),
-            Cell::Skill => Some(Round::Skill),
-            Cell::Second | Cell::Spell | Cell::Signature => None,
-        }
-    }
-}
-
-/// What answers a question (START.md 5, "Toma's questions, the contract": an answer is a
-/// deed the zone sees, never a word said).
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
-pub enum Deed {
-    /// A teacher's round done: the round `round` (from 1) of the trial `trial`'s rounds.
-    Round { trial: String, round: u8 },
-    /// The asked cell used by the character's own body so that it tells: it harmed a
-    /// creature not of its side, or, harming nobody, it ran to its end.
-    Used,
 }
 
 /// A row of the table of quests (`assets/content/quests.toml`, CONTENT.md 3.5): brother
-/// Toma's six questions today, shaped as the story's quests will be. Its pass is carried
-/// as an act of the pack's trials (no encounter, its own map: [`QuestDef::act`]), so that
-/// the hub writes it as it writes any trial's and pays nothing for it.
+/// Toma's six questions today, shaped as the story's quests will be. Every answer is the
+/// asked cell's own ability, used by the character's own body so that it tells (START.md 5,
+/// "Toma's questions, the contract"); a row says only where and against whom. Its pass is
+/// carried as an act of the pack's trials (no encounter, its own map: [`QuestDef::act`]),
+/// so that the hub writes it as it writes any trial's and pays nothing for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
 pub struct QuestDef {
@@ -219,7 +197,9 @@ pub struct QuestDef {
     /// The trial whose pass opens it: a stage's, whose name says what it waits for
     /// (`ContentPack::stage_of`); empty: open from the first second.
     pub after: String,
-    pub deed: Deed,
+    /// Whom the deed is done against: a trial whose creature it must be (`yard`: a Sparring
+    /// Master, START.md 5); empty: whoever the cell tells on.
+    pub against: String,
     /// The map its deed is done on, a zone's map name (`town`: the Town, and the land the
     /// journey's stack serves from a directory of that name; `dungeon`).
     pub map: String,

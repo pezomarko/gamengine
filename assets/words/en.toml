@@ -2906,17 +2906,17 @@ aside = "Face him"
 #   letter  the name of the letter an answer lights
 [quest.toma_attack]
 ask = "What is {ability} worth if it lands on nothing? Land it on the Sparring Master."
-do = "Land your attack on the Sparring Master."
+do = "Land {ability}, your attack, on the Sparring Master."
 letter = "Az"
 
 [quest.toma_guard]
 ask = "A blow you see coming is half a blow. Turn one of the master's with {ability}."
-do = "Turn one of the Sparring Master's blows."
+do = "Turn a blow of the Sparring Master's with {ability}."
 letter = "Buki"
 
 [quest.toma_body]
 ask = "{ability} was yours before any weapon was. Do you know it? Show the master."
-do = "Use your body skill in the master's third round."
+do = "Use {ability}, your body skill, as you fight the master."
 letter = "Vidi"
 
 [quest.toma_second]
@@ -2934,11 +2934,10 @@ ask = "The Rite woke {ability} in your weapon. Do you know what woke? Use it."
 do = "Use {ability}, your signature. A miss is no answer."
 letter = "Jest"
 
-# His own sentence for an ability, in place of `ask`, where he has one: the second name is
-# the ability's key (`find("questsay", ability, "ask")`). Optional rows: one whose ability is
-# renamed keeps its sentence ({ability} is its name), and one whose ability leaves the
-# content stays behind without a fault (WORDS.md 6: `questsay` is no family the words check
-# holds to a table).
+# His own sentence for an ability, in place of `ask`, where he has one: the key is the ability's.
+# Optional rows: an ability that is renamed keeps its sentence ({ability} is its name), and one
+# that leaves the content leaves its row behind without a fault (the lint's `Orphan` lets the
+# family `questsay` be). A family, so that code can ask for a row by the ability's key.
 [questsay.charge]
 ask = "{ability}: is a wall a door, if you are heavy enough? Show the master."
 
@@ -2975,7 +2974,7 @@ state_empty = "Empty in your hands: not asked"
 lit = "{name} is lit in the cloister."
 empty = "{cell}: nothing sits there in these hands. I will not ask."
 later = "No more for now. I ask again after {stage}."
-all = "Az buki vidi glagolje dobro jest. I, who know the letters, say that it is good."
+all = "Az, Buki, Vidi, Glagolje, Dobro, Jest. I, who know the letters, say that it is good."
 
 # ---------- moments: said to the two bodies involved, the first time each happens ----------
 [moment]

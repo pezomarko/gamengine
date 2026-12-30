@@ -635,12 +635,13 @@ Rejected and withdrawn:
 
 *As built by TB-219 (2026-12-30):* the six are rows of `assets/content/quests.toml` (CONTENT.md
 3.5), in the pack, each carried among the trials as an act of its map, which is how the hub writes
-an answer with no new code and pays nothing for it. Decided on the way: the opening is the trial
-whose pass opens a question (`yard`, `gate`, `rite`: a stage's, whose name the words say); a round
-is named by its trial and number (`yard` 1 to 3) and must ask for what the cell does; "the valley"
-is the map `town`, which is the Town's map and the land's (the journey's land is served from a
-directory called `town`, and the switch-over keeps the Yard's row at `town`), so a question is
-answered in the Town and in the valley alike, and the Weapon skill's in `dungeon`; brother Toma is
+an answer with no new code and pays nothing for it. A row has no kind of deed (every answer is the
+cell's own use); `against` names the trial whose creature the first three are done against
+(`yard`), and must be a trial of a creature on the question's map. Decided on the way: the
+opening is the trial whose pass opens a question (`yard`, `gate`, `rite`: a stage's, whose name
+the words say); the Yard's map is `town`, the Town's and the land's (the journey's land is served
+from a directory called `town`, and the switch-over keeps the Yard's row at `town`), so a question
+is answered in the Town and in the valley alike, and the Weapon skill's in `dungeon`; brother Toma is
 a person of `creatures.toml`, posted nowhere, so that the one who asks exists (his post, look and
 words are TB-216's); his own sentences are `questsay.<ability>.ask`, a family code can ask by key.
 

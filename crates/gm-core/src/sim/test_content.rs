@@ -9,7 +9,7 @@ use crate::build::{
 };
 use crate::matrix::{Aspects, Attributes, Element};
 use crate::tick::TickRate;
-use crate::trial::{Cell, Deed, Lens, QuestDef, Round, TrialDef};
+use crate::trial::{Cell, Lens, QuestDef, Round, TrialDef};
 use crate::vocab::{
     Ability, AbilityId, ApplyStatus, ArchetypeFrame, AreaEffect, Block, Bounce, Bypass, Chain,
     Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Interrupt,
@@ -4564,34 +4564,25 @@ pub fn pack(rate: TickRate) -> ContentPack {
         step("arrival", "The first blow", "town", ""),
         step("rite", "The rite", "dungeon", ""),
     ];
-    // Brother Toma's six questions (quests.toml, START.md 5), carried as acts of the trials.
-    let quest = |key: &str, cell: Cell, after: &str, deed: Deed, map: &str, letter: u8| QuestDef {
-        key: key.into(),
-        giver: "toma".into(),
-        cell,
-        after: after.into(),
-        deed,
-        map: map.into(),
-        letter,
-    };
-    let round = |round: u8| Deed::Round {
-        trial: "yard".into(),
-        round,
-    };
+    // Brother Toma's six questions (quests.toml, START.md 5), carried as acts of the trials:
+    // the first three done against a Sparring Master (the Yard's trial's creature).
+    let quest =
+        |key: &str, cell: Cell, after: &str, against: &str, map: &str, letter: u8| QuestDef {
+            key: key.into(),
+            giver: "toma".into(),
+            cell,
+            after: after.into(),
+            against: against.into(),
+            map: map.into(),
+            letter,
+        };
     pack.quests = vec![
-        quest("toma_attack", Cell::Attack, "", round(1), "town", 1),
-        quest("toma_guard", Cell::Guard, "", round(2), "town", 2),
-        quest("toma_body", Cell::Skill, "", round(3), "town", 3),
-        quest("toma_second", Cell::Second, "yard", Deed::Used, "town", 4),
-        quest("toma_weapon", Cell::Spell, "gate", Deed::Used, "dungeon", 5),
-        quest(
-            "toma_signature",
-            Cell::Signature,
-            "rite",
-            Deed::Used,
-            "town",
-            6,
-        ),
+        quest("toma_attack", Cell::Attack, "", "yard", "town", 1),
+        quest("toma_guard", Cell::Guard, "", "yard", "town", 2),
+        quest("toma_body", Cell::Skill, "", "yard", "town", 3),
+        quest("toma_second", Cell::Second, "yard", "", "town", 4),
+        quest("toma_weapon", Cell::Spell, "gate", "", "dungeon", 5),
+        quest("toma_signature", Cell::Signature, "rite", "", "town", 6),
     ];
     pack.carry_quests();
     // GEAR.md 7: the two-handers are heavy blows. (The bow drew on an arrow stack for a

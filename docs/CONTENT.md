@@ -541,10 +541,12 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
 - **`[[quest]]`**, in the order the one who asks asks them: `key`; `giver` (a person's role,
   `creatures.toml` `role`); `cell` (`attack`, `second`, `guard`, `skill` the body skill, `spell`
   the weapon skill, `signature`: `journey.toml`'s and LOOK.md 2.5's names, `gm_core::trial::Cell`);
-  `after` (the trial whose pass opens it, a stage's; none: open from the first second); `deed`
-  (`round`, a teacher's round done, with `trial` and `round` from 1; or `used`, the cell used by
-  the character's own body so that it tells); `map` (the map its deed is done on); `letter` (1
-  to 6, the cloister's letter an answer lights).
+  `after` (the trial whose pass opens it, a stage's; none: open from the first second);
+  `against` (whom the deed is done against: a trial whose creature it must be, `yard` for a
+  Sparring Master; none: whoever the cell tells on); `map` (the map its deed is done on);
+  `letter` (1 to 6, the cloister's letter an answer lights). A row has no kind of deed: every
+  answer is the asked cell's own ability, used by the character's own body so that it tells
+  (START.md 5), and what tells is the zone's to judge (TB-220).
 - **An answer is written as a trial's pass.** The loader carries each row among the trials as
   an act of its map (`ContentPack::carry_quests`: key and map, no encounter, nothing asked, as
   `arrival` is), so the hub takes a zone's report of it as it takes any trial of the zone's map
@@ -561,11 +563,9 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   key that is not lower-case letters, digits and `_`, or another question's, or a trial's of
   `trials.toml` (a key is carried by its own act alone); a question not carried; a giver who is
   no person of the pack (`npc` with that role); an opening trial the pack does not have, or, in a
-  pack with a journey, one no stage completes; a round its trial does not have, that does not
-  ask for what the cell does (a blow landed for the Attack, a blow turned for the Guard, the body
-  skill for the Body skill) or is done on another map than the question's; a letter outside 1 to
-  6 or lit by two. The reader (`gm-content` `quests.rs`) refuses an unknown cell or deed, a round
-  without its trial and number, a `used` with either, and a field it does not know.
+  pack with a journey, one no stage completes; an `against` that is no trial, is a trial of no
+  creature, or is of another map than the question's; a letter outside 1 to 6 or lit by two. The
+  reader (`gm-content` `quests.rs`) refuses an unknown cell and a field it does not know.
 - **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
   look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
   words yet: his post, his look and his lines are the card that posts the monastery's people
@@ -575,7 +575,9 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
 
 Rejected: the questions as rows of `trials.toml` (a question's row says what a trial's cannot:
 who asks, its cell, its letter), and a hub that knows a second table (the act carries the answer
-with no code there).
+with no code there). Withdrawn the same day with the contract's first text: a deed of kind
+`round` (a Sparring Master's round by its trial and number), because a round can be done without
+the cell it is named for (START.md 5, "Rejected and withdrawn").
 
 ## 4. Kinds and budgets
 

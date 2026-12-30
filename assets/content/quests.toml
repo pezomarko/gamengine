@@ -11,13 +11,12 @@
 #   cell     the cell asked about: attack, second, guard, skill (the body skill), spell (the
 #            weapon skill), signature
 #   after    the trial whose pass opens it, a stage's (none: open from the first second)
-#   deed     what answers it: `round`, a teacher's round done, with `trial` (whose rounds)
-#            and `round` (which, from 1), asking for what the cell does (a blow landed for the
-#            Attack, a blow turned for the Guard, the body skill for the Body skill); or
-#            `used`, the cell used by the character's own body so that it tells
+#   against  whom the deed is done against: a trial whose creature it must be (`yard`: a
+#            Sparring Master; none: whoever the cell tells on). Every answer is the asked
+#            cell's own ability, used by the character's own body so that it tells (START.md 5)
 #   map      the map its deed is done on, a zone's map name: `town` is the Town and the land
-#            the journey's stack serves from a directory called `town` (WORLD.md 16); a round
-#            is done on its trial's map
+#            the journey's stack serves from a directory called `town` (WORLD.md 16); the
+#            map of the trial it is done against
 #   letter   which of the cloister's six letters an answer lights (1 Az to 6 Jest), each once
 #
 # Their words are the family `quest` of `assets/words/en.toml` (WORDS.md 4).
@@ -27,9 +26,7 @@
 key = "toma_attack"
 giver = "toma"
 cell = "attack"
-deed = "round"
-trial = "yard"
-round = 1
+against = "yard"
 map = "town"
 letter = 1
 
@@ -37,9 +34,7 @@ letter = 1
 key = "toma_guard"
 giver = "toma"
 cell = "guard"
-deed = "round"
-trial = "yard"
-round = 2
+against = "yard"
 map = "town"
 letter = 2
 
@@ -47,9 +42,7 @@ letter = 2
 key = "toma_body"
 giver = "toma"
 cell = "skill"
-deed = "round"
-trial = "yard"
-round = 3
+against = "yard"
 map = "town"
 letter = 3
 
@@ -58,7 +51,6 @@ key = "toma_second"
 giver = "toma"
 cell = "second"
 after = "yard"
-deed = "used"
 map = "town"
 letter = 4
 
@@ -67,7 +59,6 @@ key = "toma_weapon"
 giver = "toma"
 cell = "spell"
 after = "gate"
-deed = "used"
 map = "dungeon"
 letter = 5
 
@@ -76,6 +67,5 @@ key = "toma_signature"
 giver = "toma"
 cell = "signature"
 after = "rite"
-deed = "used"
 map = "town"
 letter = 6

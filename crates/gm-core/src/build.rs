@@ -1271,11 +1271,9 @@ impl ContentPack {
     /// The questions (START.md 5, "Toma's questions, the contract"; CONTENT.md 3.5): a key is
     /// unique among the questions and carried by exactly one trial, its own act; the one who
     /// asks is a person of the pack; the trial that opens it is one, and completes a stage of
-    /// the journey where the pack has one; a round
-    /// is one of its trial's, asks for what the cell does, and is done on the trial's map; a
-    /// letter is 1 to 6 and lights for one question.
+    /// the journey where the pack has one; whom it is done against is a trial of a creature,
+    /// of the question's map; a letter is 1 to 6 and lights for one question.
     pub fn validate_quests(&self) -> Result<(), ContentError> {
-        use crate::trial::Deed;
         for (i, q) in self.quests.iter().enumerate() {
             let err = |reason: String| ContentError {
                 key: format!("quest {}", q.key),
@@ -1332,28 +1330,21 @@ impl ContentPack {
                     )));
                 }
             }
-            if let Deed::Round { trial, round } = &q.deed {
-                let Some(t) = self.trials.iter().find(|t| &t.key == trial) else {
-                    return Err(err(format!("its round is of {trial:?}, which is no trial")));
-                };
-                let Some(asks) = (*round as usize)
-                    .checked_sub(1)
-                    .and_then(|at| t.rounds.get(at))
-                else {
+            if !q.against.is_empty() {
+                let against = &q.against;
+                let Some(t) = self.trials.iter().find(|t| &t.key == against) else {
                     return Err(err(format!(
-                        "{trial:?} has {} rounds, and it names round {round}",
-                        t.rounds.len()
+                        "it is done against {against:?}, which is no trial"
                     )));
                 };
-                if q.cell.round() != Some(*asks) {
+                if t.creature.is_empty() {
                     return Err(err(format!(
-                        "round {round} of {trial:?} asks for {asks:?}, which is not what the cell {} does",
-                        q.cell.name()
+                        "it is done against {against:?}, a trial of no creature"
                     )));
                 }
                 if t.map != q.map {
                     return Err(err(format!(
-                        "its round is done on {:?}, and it names the map {:?}",
+                        "it is done against {against:?}, of the map {:?}, and it names the map {:?}",
                         t.map, q.map
                     )));
                 }
@@ -2157,6 +2148,9 @@ mod tests {
         assert_eq!(cells, Cell::ALL);
         let letters: Vec<u8> = pack.quests.iter().map(|q| q.letter).collect();
         assert_eq!(letters, [1, 2, 3, 4, 5, 6]);
+        // The first three against a Sparring Master, the others against whoever it tells on.
+        let against: Vec<&str> = pack.quests.iter().map(|q| q.against.as_str()).collect();
+        assert_eq!(against, ["yard", "yard", "yard", "", "", ""]);
         for q in &pack.quests {
             let carried: Vec<_> = pack.trials.iter().filter(|t| t.key == q.key).collect();
             assert_eq!(carried.len(), 1, "{}", q.key);
@@ -2172,7 +2166,6 @@ mod tests {
     /// refused with a sentence that names the row and the fault.
     #[test]
     fn a_bad_question_is_refused_with_its_row_and_its_fault() {
-        use crate::trial::Deed;
         let rate = TickRate::COMBAT;
         let pack = test_content::pack(rate);
         let at = |key: &str| pack.quests.iter().position(|q| q.key == key).unwrap();
@@ -2210,51 +2203,25 @@ mod tests {
             "toma_second",
             "which is no trial",
         );
+        // Whom it is done against: a trial of the pack, of a creature, on the question's map.
         says(
-            refused(&|p| {
-                p.quests[attack].deed = Deed::Round {
-                    trial: "yard".into(),
-                    round: 4,
-                }
-            }),
+            refused(&|p| p.quests[attack].against = "no_such".into()),
             "toma_attack",
-            "has 3 rounds, and it names round 4",
+            "done against \"no_such\", which is no trial",
         );
         says(
-            refused(&|p| {
-                p.quests[attack].deed = Deed::Round {
-                    trial: "gate".into(),
-                    round: 1,
-                }
-            }),
+            refused(&|p| p.quests[attack].against = "gate".into()),
             "toma_attack",
-            "has 0 rounds",
-        );
-        says(
-            refused(&|p| {
-                p.quests[attack].deed = Deed::Round {
-                    trial: "yard".into(),
-                    round: 2,
-                }
-            }),
-            "toma_attack",
-            "not what the cell attack does",
-        );
-        says(
-            refused(&|p| {
-                p.quests[attack].deed = Deed::Round {
-                    trial: "no_such".into(),
-                    round: 1,
-                }
-            }),
-            "toma_attack",
-            "which is no trial",
+            "done against \"gate\", a trial of no creature",
         );
         says(
             refused(&|p| p.quests[attack].map = "dungeon".into()),
             "toma_attack",
-            "its round is done on \"town\"",
+            "of the map \"town\", and it names the map \"dungeon\"",
         );
+        // The Weapon skill's question is done against whoever it tells on, in the Dungeon.
+        let weapon = at("toma_weapon");
+        assert!(pack.quests[weapon].against.is_empty());
         says(
             refused(&|p| p.quests[second].map = String::new()),
             "toma_second",
