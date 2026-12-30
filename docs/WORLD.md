@@ -5227,6 +5227,20 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     must reach these. `land check` on first, lake and country: 0 faults, every barrier shot
     held. Rejected: keeping the clip (it is not the mover's sum); counting a ramp jump from
     a slope that falls towards the barrier (the walk's lift points away from it).
+    2026-12-30 (board card TB-125; the cold review RV16, finding 7): the shots stopped at
+    13 m and none ran hasted, while the hasted Leap is at the top of its flight 20 m off.
+    `land check`'s barrier shots now launch a jump and the Leap, plain and hasted
+    (Quickening's 1.25), from 2.5, 7.5 and 12.5 m and from where each flight is at its top
+    at the side: about 17.9 m, hasted 20.0 m. They also launch a hasted running jump from its
+    own top (5.5 m). Each distance is `probe::flight_top_u`: the run times gm-core's jump and
+    the Leap's up over gm-core's gravity, and a body's half width. A test recomputes each
+    from the content and gm-core, so a number written by hand fails it. On first, lake and
+    country no shot crosses (74,168, 88,026 and 94,902 shots at 64 ticks a second). The
+    country's check takes 25.1 s, against 23.4. The rule's own reach (`reach_m`) stays 17 m
+    by hand. Derived the same way (20.0 m), it raises 263 of the ways out's barriers: the
+    pass walls by 51 u on the mean and 108 at most, the field walls by 78 and 155. That is a
+    change of the land, so it goes with the walls' own card (TB-86), after the ground beside
+    them has moved. Rejected: counting the floors to 40 m (above).
   - **The valley shut** (2026-12-27, package G22, review RV14). `land check`'s flood runs
     through the open gateways and found no way round the walls. A newcomer on foot walked
     round the Narrows wall's west end in 209 s and off the south-west corner in 50 s, both

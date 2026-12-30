@@ -2303,13 +2303,18 @@ fn shot_text(s: &probe::Shot) -> String {
         s.angle
     );
     let leap = if s.leap { " and the Leap" } else { "" };
+    let run = if s.hasted {
+        "a hasted run-up"
+    } else {
+        "a run-up"
+    };
     match (s.launch, s.crouch) {
         (None, None) => format!("a walk {at}"),
         (None, Some(_)) => format!("a crouched walk {at}"),
-        (Some(l), None) => format!("a run-up and a jump{leap} {l:.0} u before the side {at}"),
+        (Some(l), None) => format!("{run} and a jump{leap} {l:.0} u before the side {at}"),
         (Some(l), Some(k)) => format!(
-            "a run-up, a jump{leap} {l:.0} u before the side and a crouch {k} ticks into the \
-             air {at}"
+            "{run}, a jump{leap} {l:.0} u before the side and a crouch {k} ticks into the air \
+             {at}"
         ),
     }
 }
