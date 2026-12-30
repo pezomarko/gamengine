@@ -496,7 +496,9 @@ down. The Thief: the day something is done for nothing.
 
 Where everybody begins (2026-12-30; before: open to the sworn). Brother Toma's questions;
 then Buga's stone, the Seal, and the Sleeper, which are not built in the round that moves
-the start. Dobrovit is the prior since that day, and these pages say so throughout.
+the start. Dobrovit is the prior since that day. The Vale's quests below still name their
+own places (Mlini, the Queen's Island, the Black Mill): `../LAND.md` 3 says what becomes of
+those.
 
 ### Toma's questions
 

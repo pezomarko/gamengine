@@ -92,7 +92,7 @@ the count. Names fit the table's 16.
 
 ### Training Dummy
 `dummy` · *lutka* · no host · colossus, standing still · ground · 500 · *exists*
-- **Post.** The Training Dummies in the Yard, inside the south gate. Whoever walks in is taught.
+- **Post.** The Training Dummies in the Yard: inside the monastery's wall in Monastery Valley since 2026-12-30 (inside Pomer's south gate before). Whoever walks in is taught.
 - **Fights.** It does not.
 - **Answer.** None. It is there to be hit.
 - **Line.** "It does not hit back. The numbers above it are your damage."
@@ -225,7 +225,7 @@ for treason is *nevjera*, and that is what the host is called.
 
 ### The Warden
 `warden` · *čuvar* · the Faithless, rank V · colossus · ground · 1,500, might 2.0 · *exists*
-- **Post.** The Warden's Chamber, in front of the first stone (built).
+- **Post.** The Warden's Chamber, in front of the block the valley church's altar was cut from (built; "the first stone" until 2026-12-30, when the Undercroft was under Pomer).
 - **Fights.** `maul`, `stone_throw`, `quake`, `stomp`.
 - **Answer.** Leave the ring on the ground before it bursts.
 - **Line.** "The dungeon's keeper. Enormous, slow, and the ground shakes where it points."

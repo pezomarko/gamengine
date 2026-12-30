@@ -107,7 +107,9 @@ And on the orcs:
   church made him. The Glagolites, priests, monks and nuns, pray in the people's tongue
   from books in the people's letters, and theirs is the people's church. The bishops and
   their clergy pray in Latin and answer to the pope. A monk or a nun who is a friend in
-  this story is of the people's rite.
+  this story is of the people's rite, with one exception since 2026-12-30: brother Toma,
+  who is of no church, and is a guest in a house of that rite and not one of its brethren
+  (section 3, "The four ways").
 - **The saints are not the pope's.** Elijah, Blaise, George, Mary and Peter are God's, and
   the Glagolites keep their days. The first covenant was sworn on Saint Peter, never to
   carry war into a foreign land, and it stands. The war over the sea that Zvonimir called

@@ -49,7 +49,7 @@ Friends show their faces (START.md 9).
 | **Držiha**, the Writer | A Glagolite who cuts the people's letters. The name is the one on the kingdom's most famous stone. | The Bell Tower |
 | **Sveti Ćiril** | The head of the monastery in Monastery Valley, a house of the people's rite. He made the people's letters; the Rite is sworn before him (Josip, 2026-12-30; STORY.md 2). | Monastery Valley, the church's altar |
 | **Dobrovit**, the Builder | Prior of that house under Sveti Ćiril (its abbot until 2026-12-30). He rebuilds what burns, and Templars who are still in the land burnt it this winter. The same stone names him. He greets whoever comes in at the gate. | Monastery Valley, the outer court |
-| **Brother Toma** (Toma Akvinski) | A learned monk from Aquino, schooled in the pope's church, who left it and takes no side: the house's guest. He asks a newcomer six questions about what its own hands can do (Josip, 2026-12-30; STORY.md 2). | Monastery Valley, beside the training ground |
+| **Brother Toma** (Toma Akvinski) | An old, learned monk from Aquino, schooled in the pope's church, who left it and takes no side: the house's guest. He asks a newcomer six questions about what its own hands can do (Josip, 2026-12-30; STORY.md 2). | Monastery Valley, beside the training ground |
 | **Tvrdan**\* | King of the Stonefolk. He holds Klukas's stone as a pledge. | Quarry Hills |
 | **The Vila of the Brow** | The Green Court's lady. She keeps Kosenc's stone and tests whoever asks for it. | Perun's Brow |
 | **The Wolf Shepherd** | A lame old man who feeds the wolves and tells them whom to eat. | Any forest |
@@ -104,7 +104,7 @@ A stranger comes up the road at dusk to the gate of the monastery in Monastery V
 is let in, because that house turns nobody away and the king's host trains whoever comes
 inside its wall. Dobrovit the prior shows the stranger the court. In the training ground
 the *satnik* teaches the guard, and brother Toma asks his questions of whoever will answer.
-Down the cart track, in the galleries under the Old Quarry, a lent *družina* goes down
+Down the cart track, in the Undercroft, the galleries under the Old Quarry, a lent *družina* goes down
 with the stranger: past the Faithless at the Gate, the Hall and the Antechamber, to the
 Warden, who stands in front of the block the church's altar was cut from. He falls. At
 that block, or at the altar in the church, before Sveti Ćiril, the stranger swears, and is

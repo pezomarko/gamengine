@@ -77,7 +77,8 @@ bell is his. The people have refused to ring it since 1089.
 2026-12-30: this table is the built Town's. From the switch-over on, the Gateway, the Yard
 and the way down are not Pomer's: they stand in Monastery Valley (section 3). Pomer keeps
 its square and well, its smith and traders, the Bell Tower and its altar, the Arena Gate,
-and the Undercroft with the first stone, shut.
+and the vault of the first stone under the Bell Tower, shut. The Undercroft, the game's
+Dungeon, is under the valley's Old Quarry (section 3).
 
 **Still to build:** the king's hall; the bishop's church, which is the pope's and the one
 house the Templars passed by; the halls of the twelve kindreds
@@ -92,8 +93,13 @@ empire's cisterns, and under those the Deep, which nobody in Pomer speaks of.
 2026-12-30 (Josip): the starting valley is the land as built, Monastery Valley in the
 north-east, and the story follows it; a new character begins in its monastery. Until that
 day this section was "Queen's Vale (south)", a valley on a river with the monastery on an
-island. What of it holds is kept below; the island, the mill village and the south do not.
-The story's pages still say "the Vale" for short, and its quests keep their keys (QV).
+island. What of it holds on the built land is below. The places of the Vale's own quests
+(the mill village Mlini, the Queen's Island, the Robbers' Wood, the Old Lead Mine, the
+Black Mill) are still named in the content's pages: they are kept for the round that
+builds those quests, and where each stands on the built land is not decided. A line there
+that puts a thing "between the Vale and" another land was written for a Vale in the south
+and waits for the other lands to be placed (STORY.md 11). The story's pages still say "the
+Vale" for short, and its quests keep their keys (QV).
 
 **Look.** A high valley behind two passes. Forest on rolling ground, and clearings in it:
 vines on terraces under the eastern slope, an orchard, two farms, a mill on a cold stream
@@ -125,8 +131,8 @@ mill; the Upper and the Lower Farm; the orchard and the terraces; the Old Quarry
 Dungeon's door; the Spring; Orchard Wood and Ridge Wood; the West Pass to Quarry Hills
 and the Narrows, down to the lake and Pomer.
 
-**Deep place.** The galleries under the Old Quarry, the game's Dungeon: the old empire
-cut them, the block the altar was cut from stands in them, and Zvonimir's Warden holds it.
+**Deep place.** The Undercroft, the game's Dungeon: the galleries under the Old Quarry.
+The old empire cut them, the block the altar was cut from stands in them, and Zvonimir's Warden holds it.
 The Black Mill and its miller, the least of the Five Hands, are kept for the round that
 builds the Vale's quests (`content/SLICE-QUEENS-VALE.md`); where the mill stands on this
 land is not decided.

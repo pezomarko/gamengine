@@ -416,7 +416,7 @@ The other four of the seven are hired at the Tavern, for a day at a time (REALM.
 - **Says.** His lines are written and held to the words lint with the board card TB-216; none stands here yet.
 
 ### Toma (*Toma Akvinski*) · brother Toma, the house's guest
-- **Where.** Beside the training ground inside the monastery's wall; he sleeps in the guest hall. A learned monk from Aquino, schooled in the pope's church, who left it. He takes no side. (Josip, 2026-12-30.)
+- **Where.** Beside the training ground inside the monastery's wall; he sleeps in the guest hall. An old, learned monk from Aquino, schooled in the pope's church, who left it. He is of no church now and takes no side. (Josip, 2026-12-30.)
 - **Gives.** Six questions, one for each thing a fighter's hands can do, each answered by a deed and not by a word (QUESTS.md 2, "Toma's questions"). Nothing of the old knowledge, here.
 - **Secret.** He is the monk of `../ENEMY.md` 3, who is stronger than anybody he lets find him.
 - **Says.** His lines are written and held to the words lint with the board card TB-218; none stands here yet.

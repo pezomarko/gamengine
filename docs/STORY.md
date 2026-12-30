@@ -135,8 +135,8 @@ Pomer and little else. A new character comes to the gate of the monastery in Mon
 Valley and is taken in, as everybody is. The Templars burnt that house's roof this winter,
 and since then the king's host keeps its training ground inside the wall and teaches
 whoever comes. The newcomer learns to fight there, goes down under the Old Quarry to the
-block the church's altar was cut from and the thing that guards it, comes back up, and
-swears at that altar, before Sveti Ćiril. That is the Rite: one person, tied back into the oath of the whole people, against
+block the church's altar was cut from and the thing that guards it, and swears: below, at
+that block, or above, at the altar in the church, before Sveti Ćiril. That is the Rite: one person, tied back into the oath of the whole people, against
 the traitor and his curse. The story of the game is that work done over and over, land by
 land and stone by stone, before the foreign king comes again in the spring.
 
@@ -174,14 +174,16 @@ of 1097 and is the head of the monastery in Monastery Valley, by Josip's word ("
 head of monastery to be Sveti Ćiril"; asked whether the living saint himself was meant, he
 chose that). God kept him, and he left Rome; what Rome shows is Rome's claim. Toma
 Akvinski is in the same house, more than a century before a man of that name was born, by
-the same word ("can we also add Toma Akvinski as one of the questgivers"): a learned monk
+the same word ("can we also add Toma Akvinski as one of the questgivers"): an old, learned monk
 from Aquino, schooled in the pope's church, who left it and takes no side. He is brother
 Toma, the house's guest; there are no friars yet. Neither is a reading of the sources, and
 neither is passed off as one. Rejected the same day: an abbot who only bears the saint's
 name; the saint as a presence at the altar and no man; Toma as a man still of the pope's
 church, which the seventh instruction makes the enemy; and the planning's first reason for
-Ćiril's long life, "God's blessing on a long and righteous life", which is Josip's
-sentence about a player and not about a saint (`docs/story/ENEMY.md` 1).)
+Ćiril's long life, "God's blessing on a long and righteous life". That line is section
+4's short form of a sentence of Josip's about a player ("if the player achieved enough
+gametime and was righteous enough to deserve it", `docs/story/ENEMY.md` 1), not about a
+saint.)
 
 ## 3. The laws of the story
 
@@ -189,7 +191,10 @@ sentence about a player and not about a saint (`docs/story/ENEMY.md` 1).)
    600 to Gvozd in 1097 are used as the sources give them, and what is legend is called
    legend. After Gvozd the story is its own (Josip, 2026-12-25: the current king). The
    fantasy is put where the sources are silent, not over what they say. A reading that is
-   the story's own, as its reading of Zvonimir is, is called that too (section 2). The
+   the story's own, as its reading of Zvonimir is, is called that too (section 2). Two
+   men stand over what the sources say, by Josip's word of 2026-12-30 and nobody else's:
+   Sveti Ćiril, alive in 1097, and brother Toma. They are named as that in section 2, and
+   they are the only two. The
    research dossier (`docs/story/research/`) marks every claim as attested, traditional or
    disputed.
 2. **One friendly people.** Players are humans of the Croatian kingdom, and no other side
@@ -384,7 +389,7 @@ The fifteenth host is dead and is ground to walk on: the Buried, the Giants of t
 | The Rite | The people's oath, sworn again by one person, against the traitor and his curse. |
 | Bound | Woven into the Knot. It cannot be undone, and never could. |
 | The Essence, the Signature | The oath living in the sworn weapon, and the mark it lets its bearer make. |
-| The Dungeon | The old empire's galleries under the Old Quarry of Monastery Valley. The block the church's altar was cut from stands in them, and it answers to the first stone, which is under Pomer. (Until 2026-12-30: the Undercroft under Pomer, where the first stone itself stands. That place is kept for a later act.) |
+| The Dungeon | The Undercroft: the old empire's galleries under the Old Quarry of Monastery Valley. The block the church's altar was cut from stands in them, and it answers to the first stone. (Until 2026-12-30 the Undercroft was the old empire's vaults under Pomer, with the first stone itself in it. The first stone stays under Pomer, in a vault of its own under the Bell Tower, kept for a later act.) |
 | The Warden | Zvonimir's keeper of the vault, who opened it to the Faithless. The earth will not take him: he stands again. |
 | The Warden's men, faces hidden | The Faithless, Zvonimir's men: yellow as gold, as the oath said. |
 | The Yard, its masters | Where the king's host makes fighters of whoever comes: inside the monastery's wall, since the Templars burnt its roof this winter. |

@@ -298,7 +298,7 @@ churchyard; the vineyard with Buga's stone; the charcoal-burners' clearing; the 
 (grinding room, loft, cellar, the Jaw); the long hill; the hawthorn hill, as far as the
 dragon's head. In Pomer the king's hall, which the game does not have yet. **New.**
 
-**People (18).** In the Vale, twelve: Abbot Dobrovit, Dobrila, the child Tiha, brother Duje,
+**People (18).** In the Vale, twelve: Dobrovit (the prior since 2026-12-30), Dobrila, the child Tiha, brother Duje,
 brother Stjepan, Ljudevit the reeve, Stanimir the miller by day, Ratimir, the Wolf
 Shepherd, the boy Mislav, the Vila of the Spring, and Trnovita to talk to. In Pomer, six:
 the cupbearer, the chamberlain, the Writer, and three who are **new**: Trpislav the
