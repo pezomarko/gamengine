@@ -16,7 +16,7 @@
 //!   blow broke the guard (`GuardBroken`).
 //! - **The Body skill** answers at its start: when its script runs on the character's body while
 //!   a Sparring Master has the character as his pupil (`Director::master_of`), read before the
-//!   director takes the step, as the master himself reads it for his round ([`Run::skills_begun`]).
+//!   director takes the step and after it, as the master himself reads it ([`Run::skills_used`]).
 //!
 //! With `against`, the creature is one of that trial's kind (its `creature`: the man in the
 //! practice ground too). A question is asked only on its own map, once its opening trial has
@@ -100,35 +100,30 @@ enum Told {
 }
 
 impl Run {
-    /// Before the director takes the step's events: a script of a character's body skill
-    /// that began since the last step, judged with whoever has the character as his pupil
-    /// now, which is the moment the teacher himself reads it for his round (he yields in the
-    /// director's step, and a blow that lands after it is no blow of his lesson). Each script
-    /// is judged once, at the first step that sees it: a lesson begun while it runs does not
-    /// make it a pupil's.
-    pub(super) fn skills_begun(&mut self) {
+    /// Before the director takes the step's events and again after it: a character's body
+    /// skill whose script runs on its body in a step in which a Sparring Master has it as his
+    /// pupil (START.md 5, "The Body skill is used as a Sparring Master's pupil"). That is what
+    /// the master himself takes for "used" (`teachers_after` reads the same script after the
+    /// same simulation): before, for the skill begun in his lesson (in his third round he
+    /// yields in the director's step); after, for one whose own blow began the lesson in it.
+    /// Judged in every such step until it answers; `answering` and the journey make it once.
+    pub(super) fn skills_used(&mut self) {
         if !self.pack.quests.iter().any(|q| q.cell == Cell::Skill) {
             return;
         }
-        let mut begun: Vec<(EntityId, u16)> = Vec::new();
-        for (&body, slot) in self.hub_slots.iter_mut() {
-            let Some(p) = self.zone.player(body) else {
-                continue;
-            };
-            let Some(script) = p.mover.script else {
-                continue;
-            };
-            let Some(ability) = p.sheet.kit.abilities.get(script.ability as usize) else {
-                continue;
-            };
-            let ability = ability.id.0;
-            let skill = cell_abilities(&self.pack, &p.sheet, Cell::Skill);
-            if skill.contains(&ability) && slot.skill_judged != Some(script.started) {
-                slot.skill_judged = Some(script.started);
-                begun.push((body, ability));
-            }
-        }
-        for (body, ability) in begun {
+        let used: Vec<(EntityId, u16)> = self
+            .hub_slots
+            .keys()
+            .filter_map(|&body| {
+                let p = self.zone.player(body)?;
+                let script = p.mover.script?;
+                let ability = p.sheet.kit.abilities.get(script.ability as usize)?.id.0;
+                cell_abilities(&self.pack, &p.sheet, Cell::Skill)
+                    .contains(&ability)
+                    .then_some((body, ability))
+            })
+            .collect();
+        for (body, ability) in used {
             let master = self.director.master_of(body);
             self.deed(body, Told::Begun { ability, master }, false);
         }
@@ -434,7 +429,6 @@ mod tests {
             rounds: Vec::new(),
             practice: None,
             answering: Vec::new(),
-            skill_judged: None,
             look: Look::NONE,
         }
     }
@@ -576,18 +570,19 @@ mod tests {
         assert_eq!(answering(&run, gun), NONE);
     }
 
-    /// The Body skill answers at its start while a Sparring Master has the character as his
-    /// pupil, for a skill that harms (the soldier's) and one that does not (the sorceress's
-    /// haste) alike; not out of a lesson, not by where it lands or how it ends; and a body with
-    /// no skill to use (a preset of no body) answers nothing.
+    /// The Body skill answers in a step in which its script runs while a Sparring Master has
+    /// the character as his pupil, for a skill that harms (the soldier's) and one that does not
+    /// (the sorceress's haste) alike: at its start in his lesson, or at the lesson's first step
+    /// when it was running as the lesson began; not out of a lesson, not by where it lands or
+    /// how it ends; and a body with no skill to use (a preset of no body) answers nothing.
     #[tokio::test]
-    async fn the_body_skill_answers_at_its_start_as_a_master_s_pupil() {
+    async fn the_body_skill_answers_while_it_runs_as_a_master_s_pupil() {
         let (mut run, id) = a_yard(false, "soldier", Mode::Action, ["sword", "shield"]);
         let master = master(&run);
         let skill = cell(&run, id, Cell::Skill)[0];
         // Not his pupil: begun, landed on him, carried through, nothing.
         begin(&mut run, id, skill);
-        run.skills_begun();
+        run.skills_used();
         run.deeds(&[
             hit(id, master, skill, 0),
             ZoneEvent::Carried {
@@ -596,19 +591,17 @@ mod tests {
             },
         ]);
         assert_eq!(answering(&run, id), NONE);
-        // The lesson begun while that script still runs (a blow of hers on him): the script
-        // began out of it, and is judged once.
+        // The lesson begun while that script still runs (a blow of hers on him): in its
+        // first step he has her as his pupil and the skill runs, which he takes for used too.
         let attack = cell(&run, id, Cell::Attack)[0];
         run.direct(&[hit(id, master, attack, 0)]);
         assert_eq!(run.director.master_of(id), Some(master));
-        run.skills_begun();
-        assert_eq!(answering(&run, id), NONE);
-        // A script of it begun as his pupil: it answers.
-        let p = run.zone.player_mut(id).unwrap();
-        p.last_input_tick = p.last_input_tick.wrapping_add(40);
-        begin(&mut run, id, skill);
-        run.skills_begun();
+        run.skills_used();
         assert!(answering(&run, id).contains(&"toma_body"));
+        // Once: the next step of the same script reports nothing more.
+        let reported = run.report.questions_answered;
+        run.skills_used();
+        assert_eq!(run.report.questions_answered, reported);
 
         // A skill that harms nobody alike: the sorceress's haste, in her own lesson.
         let (mut her_run, mage) = a_yard(false, "sorceress", Mode::Rpg, ["staff", ""]);
@@ -626,7 +619,7 @@ mod tests {
         her_run.direct(&[hit(mage, her_master, staff, 0)]);
         assert_eq!(her_run.director.master_of(mage), Some(her_master));
         begin(&mut her_run, mage, haste);
-        her_run.skills_begun();
+        her_run.skills_used();
         assert!(answering(&her_run, mage).contains(&"toma_body"));
         // A build of no body (as a preset may be) has no skill to use: the cell is empty,
         // nothing answers.
@@ -638,7 +631,7 @@ mod tests {
             .add_player_at(preset, 1, spawn.origin - Vec3::Y * 128.0, 0.0);
         run.hub_slots.insert(bare, a_slot(9, Default::default()));
         assert!(cell(&run, bare, Cell::Skill).is_empty());
-        run.skills_begun();
+        run.skills_used();
         assert_eq!(answering(&run, bare), NONE);
     }
 

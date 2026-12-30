@@ -669,9 +669,6 @@ struct HubSlot {
     /// The questions whose answer was reported from here and is not on the books yet
     /// (START.md 5, "Toma's questions"): none is reported twice while it is on its way.
     answering: Vec<String>,
-    /// When the last script of its body skill that the questions judged began: the Body
-    /// skill is judged at its start, once a script (`questions::skills_begun`).
-    skill_judged: Option<gm_core::tick::Tick>,
 }
 
 impl HubSlot {

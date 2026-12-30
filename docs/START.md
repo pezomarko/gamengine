@@ -680,9 +680,9 @@ a person of `creatures.toml`, posted nowhere, so that the one who asks exists (h
 words are TB-216's); his own sentences are `questsay.<ability>.ask`, a family code can ask by key.
 
 *As built by TB-220 (2026-12-30):* the zone judges the deed in `gm-server`'s `zone/questions.rs`,
-from the step's events after the director has read them, and the Body skill just before
-(`skills_begun`, with `gm-ai`'s `Director::master_of`, which says whose pupil a character is,
-in a round or on his knee). The simulation tells two facts for it and nothing else (its own commits,
+from the step's events after the director has read them, and the Body skill both just before
+and just after (`skills_used`, with `gm-ai`'s `Director::master_of`, which says whose pupil a
+character is, in a round or on his knee). The simulation tells two facts for it and nothing else (its own commits,
 MODES.md): each `Hit` names the ability whose blow it was, and `Carried` names an ability whose
 script's last step has resolved. An answer goes to the hub as a pass of the question's act
 (`report_pass`, no card), once: it waits on the slot until the hub answers, and after a refusal
@@ -692,9 +692,13 @@ the way: an ability "deals damage of its own" when a step of its row is a blow, 
 with damage over nothing, or a bolt that bursts into such an area (the burst's blows name the
 bolt); a blow that names no ability (a status's pulse, a riposte) answers nothing; a body
 practises when it is in the practice state or, for a thrown blow, when a bolt or an area it threw
-while practising is still out (a boon of somebody else's practice on it does not count); the Body skill is judged once for each script of it, at the first step that sees
-it, so a lesson that begins while the skill runs does not make it a pupil's; a Body skill row with
-no `against` would answer at its start with no teacher (no row has none). TB-221 reads answers as
+while practising is still out (a boon of somebody else's practice on it does not count); a Body
+skill row with no `against` would answer at its start with no teacher (no row has none). Changed
+the same day after the tester's third read (086880ba0): the Body skill was judged once a script,
+at its first step, and a Mighty Strike that opened the lesson answered nothing while the master
+counted it; it is now judged in every step while it runs, before the director's step (a skill
+begun in his third round, where he yields) and after it (a blow of the skill that began his
+lesson in that step), which is when the master's `watch` reads it. TB-221 reads answers as
 question keys in `Journey.passed` (stages and answers share that list; `ContentPack::quests` says
 which is which), and must work out an empty cell from its own kit as the zone does
 (`questions::cell_abilities`). TB-222's `passed:<key>` is the same list.

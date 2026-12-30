@@ -2063,6 +2063,38 @@ async fn the_second_move_answers_after_the_yard_on_a_dummy() {
     assert_eq!(answers, ["toma_second"]);
 }
 
+/// A Body skill that opens the lesson (a soldier's Mighty Strike lands on the master and begins
+/// it) answers at the lesson's first step: its script still runs while he has the soldier as
+/// his pupil, which he takes for his third round too (START.md 5, as amended in 086880ba0; the
+/// tester's case of TB-220's third read).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_skill_that_opens_the_lesson_answers_as_it_begins() {
+    let Some(town) = stand_up().await else {
+        return;
+    };
+    let post = town
+        .world
+        .creature_posts
+        .iter()
+        .find(|p| p.encounter == "yard#3")
+        .expect("the third master's post");
+    let before_him = post.origin - Vec3::X * 60.0;
+    let bran = town.arrived("Bran", "soldier", before_him, 0.0).await;
+    let hand = town.join(&bran, "Bran", 0.0).await;
+    let master = hand.nearest_to(post.origin).await;
+    hand.face(master);
+    let mark = hand.mark();
+    assert_eq!(
+        hand.lands_with(0, 1).await,
+        master,
+        "the skill landed on him"
+    );
+    let answers = town.answered(&bran, &["toma_body"]).await;
+    assert!(answers.iter().any(|a| a == "toma_body"), "{answers:?}");
+    let began = |m: &FromZone| matches!(m, FromZone::Teaches { by, .. } if *by == master);
+    assert!(hand.heard(mark, began), "the blow began his lesson");
+}
+
 /// A Second move that deals no damage of its own (the elder's mend, from her focus) answers
 /// once it has been carried through, whoever it reached: cast once into the empty air after
 /// the Yard, it answers, and nothing else of hers is answered by it.
