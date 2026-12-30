@@ -42,6 +42,9 @@ pub mod tag {
     pub const FISHPOND: u8 = 57;
     pub const MILL: u8 = 58;
     pub const CLIFF: u8 = 60;
+    /// The new ground (`relief`, 2026-12-30): natural ground raised by the rolling ground, a
+    /// hill or the foothills; the trees, the kinds and the strewn things read it as natural.
+    pub const RELIEF: u8 = 61;
     /// W8's stream in the Narrows (the six zones' rule; none in the first build).
     pub const W8_STREAM: u8 = 15;
 
@@ -78,6 +81,7 @@ pub mod tag {
             FISHPOND => "v_fishpond",
             MILL => "v_mill",
             CLIFF => "v_cliff",
+            RELIEF => "v_relief",
             _ => "?",
         }
     }
@@ -285,6 +289,8 @@ pub struct ValleyGround {
     pub mountains: Mountains,
     /// What the Spring's shelf over the Leap did (TB-232), in words for the build's notes.
     pub shelf: String,
+    /// What the new ground did (`relief`, 2026-12-30), if the valley has it.
+    pub relief: Option<super::relief::Relief>,
 }
 
 /// The nodes of a box (west, east, south, north), as the reference's `forBox`.
@@ -774,6 +780,7 @@ pub fn apply_with(
         band: 0,
         mountains: Mountains::default(),
         shelf: String::new(),
+        relief: None,
         ways,
         stream,
         levels,
@@ -789,6 +796,19 @@ pub fn apply_with(
     channel(g, v, &vg)?;
     before_fill(g)?;
     fill(g, v, &mut vg)?;
+    // The new ground (2026-12-30): after the hollow fill, so that the fill does not turn its
+    // basins into pans, and before the decks and the mountains (the architect's decision).
+    // The nodes the mountains' rule moves (its west face is the valley's own ground) are
+    // moved by another rule for the new ground as well: it is looked ahead on the ground as
+    // it stands, which it alone writes, and put back.
+    let ahead = {
+        let z0 = g.z.clone();
+        mountains(g, inp, v).context("the mountains, looked ahead")?;
+        let moved: Vec<bool> = (0..n).map(|k| g.z[k] != z0[k]).collect();
+        g.z = z0;
+        moved
+    };
+    vg.relief = super::relief::apply(g, inp, v, mv, vg.pool, &ahead).context("the new ground")?;
     decks(g, v, mv)?;
     vg.shelf = shelf_over_flight(g, v, mv).context("the Spring's shelf over the Leap")?;
     vg.band = (0..n)
@@ -2159,7 +2179,7 @@ pub(crate) fn mountains(g: &mut Ground, inp: &Inputs, v: &Valley) -> Result<Moun
         .map(|k| {
             let m = bx.sheet(g, k);
             (g.zone[m] >= 0 && west.as_ref().is_none_or(|w| w.at[k].is_none()))
-                || g.tag[m] != super::super::ground::shaped::NATURAL
+                || (g.tag[m] != super::super::ground::shaped::NATURAL && g.tag[m] != tag::RELIEF)
                 || west.as_ref().is_some_and(|w| w.by_solid[k])
         })
         .collect();

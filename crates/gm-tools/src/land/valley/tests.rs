@@ -2407,3 +2407,91 @@ fn the_spring_s_shelf_stands_over_every_leap_from_the_valley_s_floors() {
         at(least.2)
     );
 }
+
+#[test]
+fn the_valley_rolls_and_its_named_hills_stand() {
+    // TB-194 (2026-12-30): the rolling ground on the valley's open natural ground and the
+    // named hills of `hills.csv`, raised by the rule of `relief.rs`. Each hill stands at least
+    // 20 m over the lowest tenth of its footprint (the design's measure), and the rule raises
+    // more than 150 ha. The measures are printed for the report, on the ground the rule raised.
+    let b = first();
+    let g = &b.ground;
+    let s = g.sheet;
+    let mv = b.vground.as_ref().unwrap().mv;
+    let r = b
+        .vground
+        .as_ref()
+        .unwrap()
+        .relief
+        .as_ref()
+        .expect("the new ground");
+    let ha = |n: usize| n as f64 * s.step * s.step / 1e4;
+    println!(
+        "the new ground: {} nodes raised ({:.1} ha), the most {:.2} m; the slope guard {} rounds, \
+         more than 1 m off {} nodes; the walking guard {} rounds, {} nodes reached anew; the \
+         foothills over 0.5 m on {} nodes ({:.1} ha)",
+        r.raised,
+        ha(r.raised),
+        r.most,
+        r.slope_rounds,
+        r.slope_taken,
+        r.guard_rounds,
+        r.guard_new,
+        r.foothills,
+        ha(r.foothills)
+    );
+    assert!(ha(r.raised) > 150.0);
+    let z = |k: usize| f64::from(b.heights.q[k]) / 128.0;
+    for row in super::super::things::table_in(&valley_dir(), "hills.csv").unwrap() {
+        let c = [row.num("x_m").unwrap(), row.num("y_m").unwrap()];
+        let (front, back, bw) = (
+            row.num("a_front_m").unwrap(),
+            row.num("a_back_m").unwrap(),
+            row.num("b_m").unwrap(),
+        );
+        let (ax, ay) = (row.num("axis_x").unwrap(), row.num("axis_y").unwrap());
+        let len = (ax * ax + ay * ay).sqrt();
+        let (dx, dy) = (ax / len, ay / len);
+        let mut zs = Vec::new();
+        let (mut top, mut at) = (f64::MIN, [0.0, 0.0]);
+        let reach = front.max(back).max(bw);
+        for j in 0..s.h {
+            let y = s.y(j);
+            if (y - c[1]).abs() > reach {
+                continue;
+            }
+            for i in 0..s.w {
+                let x = s.x(i);
+                if (x - c[0]).abs() > reach {
+                    continue;
+                }
+                let (u, v) = (
+                    (x - c[0]) * dx + (y - c[1]) * dy,
+                    -(x - c[0]) * dy + (y - c[1]) * dx,
+                );
+                let a = if u >= 0.0 { front } else { back };
+                if (u / a) * (u / a) + (v / bw) * (v / bw) >= 1.0 || g.zone[s.idx(i, j)] != mv {
+                    continue;
+                }
+                if g.tag[s.idx(i, j)] != super::ground::tag::RELIEF {
+                    continue;
+                }
+                let h = z(s.idx(i, j));
+                zs.push(h);
+                if h > top {
+                    (top, at) = (h, [x, y]);
+                }
+            }
+        }
+        zs.sort_by(f64::total_cmp);
+        let floor = zs[zs.len() / 10];
+        let name = row.get("name").unwrap();
+        println!(
+            "{name}: its top {top:.1} m at ({:.0}, {:.0}), {:.1} m over its floor",
+            at[0],
+            at[1],
+            top - floor
+        );
+        assert!(top - floor > 20.0, "{name} stands {:.1} m", top - floor);
+    }
+}

@@ -4066,6 +4066,38 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
 - **Named hills**, more than eight, of 20 to 60 m, by a table (a middle, a height, a radius), each
   with a reason to climb it. Slopes of 35 degrees or less where trees stand, under 45 degrees
   wherever a body walks, and no fold a body cannot leave.
+- **Built 2026-12-30 (board card TB-194): the rolling ground and nine named hills**, the rule of
+  `land/valley/relief.rs` with `[relief]` in `params.toml` and the hills by `hills.csv` (a hill a
+  row), by the designer's numbers and model (TB-193). Where it runs: after the hollow fill,
+  before the decks and the mountains; its nodes are tagged `v_relief`, and the trees, the kinds
+  and the strewn things read them as natural ground.
+  - The rolling ground is `10 m x smoothstep(-0.30, 0.60, n)`, `n` the land's value noise
+    (192 m, 3 octaves) read on a lattice turned 36.87 degrees.
+  - Each hill is `h (1 - rho^2)^2` over an ellipse whose radius the noise bends by 18%.
+  - Raise only. It is held by a bank in absolute height: 1 in 6.7 for the rolling ground and
+    1 in 3.3 for the hills, rising from every node it keeps. The kept nodes are those another
+    rule moves (the mountains' west face looked ahead), 10 m round them, round solids and
+    placed things, 40 m round the precinct's wall, 150 m round the ways out's barriers, 30 m
+    inside the outline, 25 m round the Spring's shelf, the precinct's grounds, and ground
+    steeper than 30 degrees.
+  - The bank is met by a polynomial smooth minimum over 6 m. The raise is capped along the 32
+    kept sight lines, and a slope guard runs last (35 degrees where a body walks today).
+  - Every height is exact on every machine: integer noise, square roots, and slopes compared
+    as tangents, never an arc tangent.
+  - Measured on the first build: 204,451 nodes raised (327 ha), the most 44.1 m. The slope
+    guard took 112 rounds, more than 1 m off 3,511 nodes. The hills stand 25.6 to 48.0 m over
+    the lowest tenth of their raised footprints (Lookout Hill highest, its top 354.3 m).
+  - Against the designer's model, on its own grid: the median raise 3.12 m against 3.15, the
+    same most. The model's reconstruction of natural ground misses the generator's at 21,007
+    of the valley's nodes, so it held 13,893 nodes down as moved that the generator holds
+    natural. On the generator's own inputs the two agree to 1.01 m at most (818 nodes over a
+    quarter metre). The model's foothills' smooth minimum, negative where there is no
+    foothill, is clamped at nothing.
+  - `land check` 0 faults on first, lake and country, its counts taken again (the strewn rocks
+    of the slopes follow the slopes).
+  - Rejected: running it before the hollow fill (every basin a pan); a fade or a slope gate in
+    place of the bank (cliffs where they cut a raise of 40 m); the model's natural ground in
+    the generator's place (the rule is "natural ground no other rule moved").
 - **Foothills** at the mountains' feet: walked ground that rises to the faces. The valley stays
   shut: the flood of the shut valley runs with a jump and the Leap in it before the foothills are
   built against it (board card TB-125).
