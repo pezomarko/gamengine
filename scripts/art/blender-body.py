@@ -748,6 +748,50 @@ def cape_mesh(c, name='Cape'):
         for col in range(cols - 1):
             a = r * cols + col
             faces.append((a, a + 1, a + cols + 1, a + cols))   # the normal out of the back (+Y)
+    if c.get('lined'):
+        # A lining (2026-12-30, TB-215: the monastery's habits), only where a marker asks for
+        # it: the cloth's inner side as faces of its own, wound the other way, 3 mm nearer the
+        # body. A person is drawn one-sided, so without it a cape is not seen from the front,
+        # and a habit to the heels leaves the gap between the legs open in its outline.
+        n, outer = len(verts), list(faces)
+        verts += [(x, y - 0.003, z) for x, y, z in verts[:n]]
+        uvs += uvs[:n]
+        weights += weights[:n]
+        faces += [tuple(n + i for i in reversed(f)) for f in outer]
+    front = float(c.get('front', 0.0))
+    if front > 0.0:
+        # A scapular (2026-12-30, TB-215), only where a marker asks for it: a panel of the same
+        # cloth down the front, `front` of the shoulders across, from the neck line to the
+        # cape's bottom, on the body down to the hips (each row 1.5 cm in front of the body
+        # at its height) and hanging below them (never farther back than the row above), its
+        # faces out of the front (-Y), lined as the back is.
+        half_f = abs(bone['upperarm_l'].x) * front
+        base, prev = len(verts), None
+        for r in range(rows):
+            t = r / (rows - 1)
+            z = top + (bottom - top) * t
+            band = [p.y for p in pts if abs(p.z - z) < 0.04 and abs(p.x) < half_f]
+            y = (min(band) if band else (prev if prev is not None else bone['spine_02'].y)) - 0.015
+            if prev is not None and z < bone['pelvis'].z and y > prev:
+                y = prev
+            prev = y
+            for col in range(cols):
+                u = col / (cols - 1)
+                verts.append(((u - 0.5) * 2.0 * half_f, y, z))
+                uvs.append((u, 1.0 - t))
+                weights.append(weights_at(z))
+        panel = []
+        for r in range(rows - 1):
+            for col in range(cols - 1):
+                a = base + r * cols + col
+                panel.append((a + cols, a + cols + 1, a + 1, a))   # the normal out of the front (-Y)
+        faces += panel
+        if c.get('lined'):
+            n = len(verts)
+            verts += [(x, y + 0.003, z) for x, y, z in verts[base:n]]
+            uvs += uvs[base:n]
+            weights += weights[base:n]
+            faces += [tuple(i - base + n for i in reversed(f)) for f in panel]
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts, [], faces)
     me.update()

@@ -111,3 +111,18 @@ frame = "striker"
 [[look]]
 model = "outfitter"      # the fine goods' seller: a fair woman, long pale hair, wine red, a short dark cape with a gold hem
 frame = "striker"
+# The monastery's people (CONTENT.md 3.2, 2026-12-30, board card TB-215): looks a later card
+# posts as creatures of the valley (its rows name these models); rows `cast = true` of
+# scripts/art/people.toml. A habit is a cape of ours to the heels over clothes of its colour.
+[[look]]
+model = "saint"          # Sveti Ćiril, the head of the house: very old and small, bald, a long white beard, white wool to the heels, the fullest, a gold hem
+frame = "caster"
+[[look]]
+model = "scholar"        # brother Toma, the house's guest: old, tall and thin, clean-shaven, a black habit to the ground, the widest, the hood up, his face shown
+frame = "striker"
+[[look]]
+model = "monk"           # one of the brethren, worn by several: cropped hair and a short beard, brown-grey wool to the ankle, a belt
+frame = "striker"
+[[look]]
+model = "prior"          # Dobrovit the prior, the Builder: broad, grey-brown beard, the wool tucked up to the knee, sleeves rolled, two belts, boots
+frame = "striker"

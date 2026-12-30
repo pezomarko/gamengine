@@ -256,7 +256,11 @@ inflate = [0.012]
 #   kind = "cape"    ours (blender-body.py cape_mesh): a cloth hung from the shoulders down
 #                    the back, `bottom` of the way from the neck to the knee, `width` of the
 #                    shoulders across, `wrap` metres round the sides at the top; its swatch
-#                    in `colour` with a hem of `hem` (r, g, b in 0..255)
+#                    in `colour` with a hem of `hem` (r, g, b in 0..255); `lined = true`
+#                    gives it a lining (its inner side as faces of their own), seen from the
+#                    front: a person is drawn one-sided, so an unlined cape is seen from
+#                    behind only; `front` hangs a panel of the same cloth down the front too,
+#                    that share of the shoulders across (a monk's scapular)
 #   kind = "rigid"   a model bound whole to a bone: `scale`, `turn` (degrees about x, y, z)
 #                    and `at` (metres from the ground under the base body, x to its left,
 #                    y to its back, z up), before the row's scale
@@ -442,6 +446,59 @@ flare = 1.05
 wrap = 0.17
 colour = [150, 96, 60]
 hem = [96, 60, 40]
+
+# The monastery's (2026-12-30, board card TB-215; CONTENT.md 3.2). No free pack has a habit,
+# so a monk's is a cape of ours hung to the heels, wide and brought well round the sides, over
+# a shirt, sleeves and trousers of its own colour: in a black outline the cloth behind the
+# legs closes the gap between them, and the figure stands in a gown to the ground. Each is
+# lined: unlined, a cape is not drawn seen from the front (found on the first build); and each
+# has a scapular down the front (`front`), without which a monk was a man in a shirt and
+# trousers with a cloak behind him. One cape
+# a person (the atlas has one swatch): a pallium over the saint's mantle was refused by
+# `build.py check`, so his mantle is the fullest, a bell to the heels.
+[marker.habit]            # the brethren's: undyed wool, brown-grey, to the ankle
+kind = "cape"
+bottom = 1.25
+width = 1.0
+flare = 1.30
+wrap = 0.20
+colour = [96, 82, 66]
+hem = [70, 58, 46]
+lined = true
+front = 0.6
+
+[marker.habit_tucked]     # the prior's: the same wool tucked up to the knee for work, its front wide as a mason's apron
+kind = "cape"
+bottom = 1.0
+width = 1.0
+flare = 1.20
+wrap = 0.20
+colour = [96, 82, 66]
+hem = [70, 58, 46]
+lined = true
+front = 0.85
+
+[marker.stranger_habit]   # brother Toma's: black, to the ground, the widest of them (the brethren's end at the ankle)
+kind = "cape"
+bottom = 1.42
+width = 1.05
+flare = 1.60
+wrap = 0.22
+colour = [34, 32, 36]
+hem = [22, 21, 24]
+lined = true
+front = 0.6
+
+[marker.saint_mantle]     # Sveti Ćiril's: white wool to the heels with a gold hem, the fullest
+kind = "cape"
+bottom = 1.42
+width = 1.10
+flare = 1.55
+wrap = 0.24
+colour = [222, 214, 196]
+hem = [168, 132, 62]
+lined = true
+front = 0.7
 
 # ---------------------------------------------------------------------------------------
 # The armour cut for a person (items.toml names the piece; CONTENT.md 3.3). A row's
@@ -1053,6 +1110,98 @@ armour = []
 holds = ""
 greys = { MI_Ranger = 0.9 }
 tints = { MI_Ranger = [0.78, 0.78, 0.92], skin_face = [0.3, 0.28, 0.28], skin_head = [0.3, 0.28, 0.28] }
+
+# The monastery's people (2026-12-30, board card TB-215; CONTENT.md 3.2): the head of the
+# house, its guest, one of its brethren (worn by several) and its prior. Nobody of them is
+# armed or stands to fight; their sleeves are the ranger's with the gloves cut off (the
+# cast's), dyed the habit's colour, and the leather with them.
+[[person]]
+key = "saint"             # Sveti Ćiril, the head of the house: a very old small man, bald, a long white beard, white wool to the heels with a gold hem, the fullest of the habits
+cast = true
+frame = "caster"
+base = "man"
+skin = "light"
+skin_grey = 0.45
+head = 1.0
+hair = ""
+beard = true
+hair_tint = [0.92, 0.92, 0.90]
+scale = [0.88, 0.90, 0.88]
+clothes = ["shirt", "long_sleeves", "legs", "shoes"]
+cloth = "P1"
+cloth_tint = [1.20, 1.16, 1.06]
+markers = ["saint_mantle"]
+ratios = {}
+armour = []
+holds = ""
+greys = { MI_Ranger = 0.9 }
+tints = { MI_Ranger = [1.30, 1.26, 1.14] }
+
+[[person]]
+key = "scholar"           # brother Toma, the house's guest: an old man, tall and thin, clean-shaven, a black habit to the heels, the widest, with its hood up over a face that is shown
+cast = true
+frame = "striker"
+base = "man"
+skin = "light"
+skin_grey = 0.35
+head = 1.0
+hair = ""
+beard = false
+hair_tint = [0.70, 0.70, 0.68]
+scale = [0.94, 1.02, 0.94]
+clothes = ["shirt", "long_sleeves", "legs", "shoes"]
+cloth = "P2"
+cloth_tint = [0.30, 0.30, 0.32]
+markers = ["hood_up", "stranger_habit"]
+ratios = {}
+armour = []
+holds = ""
+greys = { MI_Ranger = 0.9 }
+tints = { MI_Ranger = [0.40, 0.39, 0.42] }
+
+[[person]]
+key = "monk"              # one of the brethren: a man of middle years, hair cropped close and a short brown beard, undyed brown-grey wool to the ankle, a belt
+cast = true
+frame = "striker"
+base = "man"
+skin = "light"
+skin_grey = 0.1
+head = 1.0
+hair = "Hair_Buzzed"
+beard = true
+hair_tint = [0.30, 0.22, 0.15]
+scale = [1.0, 1.0, 1.0]
+clothes = ["shirt", "long_sleeves", "legs", "shoes"]
+cloth = "P1"
+cloth_tint = [0.62, 0.54, 0.46]
+markers = ["habit", "belt"]
+ratios = {}
+armour = []
+holds = ""
+greys = { MI_Ranger = 0.85 }
+tints = { MI_Ranger = [0.70, 0.62, 0.54] }
+
+[[person]]
+key = "prior"             # Dobrovit the prior, the Builder: a broad man of fifty, grey-brown hair and beard, the brethren's wool tucked up to the knee, sleeves rolled, two belts, boots
+cast = true
+frame = "striker"
+base = "man"
+skin = "light"
+skin_grey = 0.15
+head = 1.0
+hair = "Hair_Buzzed"
+beard = true
+hair_tint = [0.46, 0.40, 0.34]
+scale = [1.10, 1.0, 1.08]
+clothes = ["shirt", "sleeves", "legs", "boots"]
+cloth = "P1"
+cloth_tint = [0.62, 0.54, 0.46]
+markers = ["habit_tucked", "belts"]
+ratios = {}
+armour = []
+holds = ""
+greys = { MI_Ranger = 0.5 }
+tints = { MI_Ranger = [0.62, 0.50, 0.40] }
 
 # ---------------------------------------------------------------------------------------
 # The things: what the zone drives that is no person. A model the repository already has
