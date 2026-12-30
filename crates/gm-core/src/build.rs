@@ -1731,6 +1731,45 @@ pub struct Sheet {
 }
 
 impl Sheet {
+    /// The abilities that sit in `cell` in these hands now (`AbilityId`s), as the kit has them:
+    /// the Attack and the Second move with their chains' further stages, the Guard, the body's
+    /// own skill, the weapon's skill and the Signature where the ladder has opened them. Empty:
+    /// the cell holds nothing, and nothing answers its question (START.md 5, "An empty cell").
+    /// The zone judges a deed by it and the client says the cell empty by it: one rule.
+    pub fn cell_abilities(&self, pack: &ContentPack, cell: crate::trial::Cell) -> Vec<u16> {
+        use crate::trial::Cell;
+        let kit = &self.kit;
+        let id = |i: u8| kit.abilities.get(i as usize).map(|a| a.id.0);
+        let with_chain = |start: Option<u8>| {
+            let mut out = Vec::new();
+            let mut at = start;
+            while let Some(i) = at {
+                match id(i) {
+                    Some(a) if !out.contains(&a) => out.push(a),
+                    _ => break,
+                }
+                at = kit.chain_next.get(i as usize).copied().flatten();
+            }
+            out
+        };
+        // (Of the pack's, one the kit has: a cell the ladder has not opened is not in it.)
+        let in_kit = |index: Option<u16>| -> Vec<u16> {
+            let held = index
+                .and_then(|i| pack.abilities.get(i as usize))
+                .map(|d| d.ability.id.0)
+                .filter(|a| kit.abilities.iter().any(|k| k.id.0 == *a));
+            held.into_iter().collect()
+        };
+        match cell {
+            Cell::Attack => with_chain(kit.primary),
+            Cell::Second => with_chain(kit.secondary),
+            Cell::Guard => kit.guard.and_then(id).into_iter().collect(),
+            Cell::Skill => in_kit(self.build.body_skill(pack)),
+            Cell::Spell => in_kit(self.worn.spell),
+            Cell::Signature => in_kit(self.worn.signature),
+        }
+    }
+
     /// A body in nothing: the build's own kit.
     pub fn new(build: Build, pack: &ContentPack, team: u8) -> Sheet {
         Sheet::wearing(build, Worn::NONE, pack, team)
