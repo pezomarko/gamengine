@@ -36,7 +36,8 @@ set(GM_PS4_RUST_DIR ${CMAKE_CURRENT_LIST_DIR}/../../rust CACHE PATH "stage 1's p
 # line, in rustc's order (written by ps4/gpu/ld-kit.sh): its objects and rlibs, the static native
 # libraries its crates name. For an executable, stage 1's main shim (ps4/rust/compat/ps4_main.c,
 # --wrap=main) is linked too: in /data/gm-port/SHIM_NAME it takes the arguments from args.txt and
-# sends standard output and error to out.txt.
+# sends standard output and error to out.txt. GM_PS4_MAIN_SHIM names another shim in its place
+# (the game's client's, ps4/client/client_main.c: its folder, a list of runs).
 function(ps4_gpu_rust_app target rust)
     if (rust MATCHES "\\.txt$")
         file(STRINGS "${rust}" rust_inputs)
@@ -44,7 +45,9 @@ function(ps4_gpu_rust_app target rust)
         if (NOT GM_PS4_SHIM_NAME)
             message(FATAL_ERROR "a Rust executable needs -DGM_PS4_SHIM_NAME")
         endif ()
-        add_library(${target}_shim OBJECT ${GM_PS4_RUST_DIR}/compat/ps4_main.c)
+        set(GM_PS4_MAIN_SHIM "${GM_PS4_RUST_DIR}/compat/ps4_main.c" CACHE FILEPATH
+            "the Rust executable's main shim (--wrap=main)")
+        add_library(${target}_shim OBJECT ${GM_PS4_MAIN_SHIM})
         target_compile_options(${target}_shim PRIVATE -O2 -Wall)
         target_compile_definitions(${target}_shim PRIVATE "GM_PS4_NAME=\"${GM_PS4_SHIM_NAME}\"")
         target_sources(${target} PRIVATE $<TARGET_OBJECTS:${target}_shim>)

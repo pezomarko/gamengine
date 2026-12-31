@@ -28,8 +28,7 @@ more than 8. The numbers and every run are in the stage's notes.
 | `kit-link.sh` | configures and builds such a CMake project, then checks the ELF |
 | `probe/` | the probe: stage 1's self-test cases through the kit's runtime, and a wgpu triangle on the TV with one frame saved; `probe-host` draws the same frame on the PC |
 | `ld-kit.sh`, `exe/CMakeLists.txt` | a Rust executable (gm-client) linked by the kit's CMake: rustc's linker hands its inputs to the same CMake function |
-| `compat/ps4_gpu_compat.c` | what the game's crates name that no console library has: `__xuname`, ALSA (fails as with no sound card) |
-| `alsa/alsa.pc` | a stand-in for ALSA's pkg-config file: cpal's alsa-sys asks for it at build time |
+| `compat/ps4_gpu_compat.c` | what the game's crates name that no console library has: `__xuname`; the watchdog of `watchdog.txt` |
 | `fetch.sh` | after a run: stage 2's files on the console, the kit's logs and the driver's, a crash log symbolized |
 | `compare.py` | two PPM frames compared: mean and largest differences, shares of pixels, PSNR, by tile, a difference picture |
 
@@ -80,13 +79,15 @@ rustc links it through `ld-kit.sh` (`GM_PS4_LINKER`): rustc's objects, rlibs and
 in its order, go to `exe/CMakeLists.txt`, which links them with `ps4_gpu_rust_app` as above plus
 stage 1's main shim (`ps4/rust/compat/ps4_main.c`, `--wrap=main`: in `/data/gm-port/<GM_PS4_SHIM_NAME>`
 it takes the arguments from `args.txt` and sends standard output and error to `out.txt`) and
-`compat/ps4_gpu_compat.c`. FreeBSD's system libraries and `-lasound` (`GM_PS4_NO_LIBS`) are left out.
+`compat/ps4_gpu_compat.c`. FreeBSD's system libraries are left out (and any named in `GM_PS4_NO_LIBS`);
+the console's own (`-lSce*`, the `gm-ps4` crate's) go to the kit's link. Since stage 3 the client is
+built by `ps4/client/build.sh` (docs/PS4.md 9), with its own main shim; cpal (and with it ALSA and
+the stand-ins stage 2 had for it) is not in the console's build.
 The eboot and the checks' files land in `/work/out/<program>/`.
 
 ```sh
-ps4/gpu/run.sh sh -c 'CARGO_PROFILE_RELEASE_LTO=off PKG_CONFIG_ALLOW_CROSS=1 \
-    PKG_CONFIG_PATH=/src/ps4/gpu/alsa PKG_CONFIG_SYSROOT_DIR=/ GM_PS4_LINKER=/src/ps4/gpu/ld-kit.sh \
-    GM_PS4_NO_LIBS=asound GM_PS4_SHIM_NAME=gpu/client /src/ps4/gpu/build.sh -p gm-client'
+ps4/gpu/run.sh sh -c 'CARGO_PROFILE_RELEASE_LTO=off GM_PS4_LINKER=/src/ps4/gpu/ld-kit.sh \
+    GM_PS4_SHIM_NAME=gpu/client /src/ps4/gpu/build.sh -p gm-client'
 ps4/gpu/run.sh sh -c 'CARGO_PROFILE_RELEASE_LTO=off /src/ps4/gpu/build-host.sh -p gm-client'   # the PC's
 ```
 

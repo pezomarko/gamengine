@@ -4,7 +4,7 @@
 //! and a pointer of its own, and Cross clicks. A run with no pad does none of it.
 
 use super::*;
-use crate::pad::{Act, Control, Frame, Hands, KeyboardTypes, Pad, TextAsk, Tuning, Typing};
+use crate::pad::{Act, Control, Frame, Hands, Pad, TextAsk, Tuning, Typing};
 
 /// The pointer a pad moves on a screen crosses the frame's height in this long at the
 /// whole push (it goes slower at a smaller one: `pad::curved`).
@@ -18,7 +18,8 @@ const ZOOM_UNITS_PER_S: f32 = 240.0;
 pub(super) struct PadView {
     pub(super) pad: Pad,
     pub(super) hands: Hands,
-    /// What answers a text field that wants input (CLIENT.md 3): the keyboard, on the desktop.
+    /// What answers a text field that wants input (CLIENT.md 3): the keyboard on the desktop,
+    /// the keyboard on the screen on the PS4.
     typing: Box<dyn Typing>,
     /// The field that was told it has the keyboard, by its id (`"chat"` for the chat line).
     asked: Option<String>,
@@ -38,7 +39,7 @@ impl PadView {
         PadView {
             pad,
             hands: Hands::default(),
-            typing: Box::new(KeyboardTypes),
+            typing: crate::pad::typing(),
             asked: None,
             pointer: false,
         }

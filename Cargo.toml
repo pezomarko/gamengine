@@ -23,6 +23,7 @@ gm-ingest = { path = "crates/gm-ingest" }
 gm-replay = { path = "crates/gm-replay" }
 gm-words = { path = "crates/gm-words" }
 gm-land = { path = "crates/gm-land" }
+gm-ps4 = { path = "crates/gm-ps4" }
 
 # math / data
 glam = "0.33.11"

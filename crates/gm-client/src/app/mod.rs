@@ -1,4 +1,4 @@
-//! Windowed client: winit event loop, fixed 64 Hz simulation with interpolated rendering,
+//! Windowed client: winit event loop (the console's own on the PS4), fixed 64 Hz simulation with interpolated rendering,
 //! mouse look, PVS-culled drawing, optional benchmark mode. Offline it runs the local
 //! simulation; with `--connect` it predicts the own entity, reconciles against the zone and
 //! interpolates everyone else (PROTOCOL.md 7). Two viewports share the simulation
@@ -28,15 +28,25 @@ use gm_net::control::{
 };
 use gm_net::snapshot::{EntityKind, SpawnInfo};
 use gm_net::transport::fnv1a64;
+#[cfg(not(target_vendor = "sony"))]
 use winit::application::ApplicationHandler;
+#[cfg(not(target_vendor = "sony"))]
+use winit::event::DeviceId;
 use winit::event::{
-    DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,
+    DeviceEvent, ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,
 };
+#[cfg(not(target_vendor = "sony"))]
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 #[cfg(not(target_arch = "wasm32"))]
 use winit::window::CursorGrabMode;
-use winit::window::{CursorIcon, Window, WindowId};
+use winit::window::CursorIcon;
+#[cfg(not(target_vendor = "sony"))]
+use winit::window::{Window, WindowId};
+// The PS4 has no window system (docs/PS4.md 9): its own loop and window stand where winit's do,
+// with the same names and the calls the client makes (`console.rs`).
+#[cfg(target_vendor = "sony")]
+use console::{ActiveEventLoop, Window};
 
 use crate::avatars::{Avatars, Body, DOLL, OWN, stall_boxes, stall_keeper, stall_stand};
 use crate::bag::{Bag, BagAction};
@@ -99,6 +109,8 @@ macro_rules! solid {
 }
 
 mod backdrop;
+#[cfg(target_vendor = "sony")]
+mod console;
 mod doll;
 mod doors;
 mod faces;
@@ -601,6 +613,7 @@ struct LandWanted {
     told: bool,
 }
 
+#[cfg(not(target_vendor = "sony"))]
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.active.is_some() || self.window.is_some() {

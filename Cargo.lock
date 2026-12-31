@@ -1497,6 +1497,7 @@ dependencies = [
  "gm-model",
  "gm-nav",
  "gm-net",
+ "gm-ps4",
  "gm-replay",
  "gm-words",
  "js-sys",
@@ -1647,6 +1648,13 @@ dependencies = [
  "tracing",
  "turmoil",
  "wtransport",
+]
+
+[[package]]
+name = "gm-ps4"
+version = "0.1.0"
+dependencies = [
+ "raw-window-handle",
 ]
 
 [[package]]

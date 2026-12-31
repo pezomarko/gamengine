@@ -754,7 +754,17 @@ it. Until then it got the left ear alone: on a headset in call mode or a speaker
 was to the right was 16 dB down (the wind's second voice) or silent (a hit hard right).
 Rejected: the two ears' mean (a sound in the middle 3 dB down, one hard to a side 6); the
 sum at 0.707 with no clip (two ears at the ceiling, 0.86 each, are 1.22 as one channel).
-It renders from:
+
+**On the PS4** (2026-12-31, docs/PS4.md 9, CLIENT.md 2.2) the device is the console's main
+output (libSceAudioOut through the port's `gm-ps4` crate; `cpal` and ALSA are not in the
+console's build): 16-bit stereo at 48,000 Hz, a grain of **512 frames** (10.7 ms, the
+desktop's block), opened for the system's user as the kit's Godot port opens it. The console
+has no callback: a thread of the client's (`gm-sound`) renders the mixer a grain at a time,
+as the callback does (`render_into`, the meter), and hands it to the port, which takes it
+when it has room, so the port's clock paces the thread. A port that cannot be opened is a
+silent game, as a desktop without a device. What it plays is the mixer's, unchanged.
+
+The mixer renders from:
 
 - **32 voices**, a fixed array: a patch, a cursor (fractional samples), a step (the
   patch's rate over the device's, times the pitch, clamped to 0.25–4), a gain for each

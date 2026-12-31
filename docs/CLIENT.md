@@ -72,7 +72,9 @@ A client started from somewhere else than its build's directory (a menu entry, a
 manager) finds what the build ships (`assets/maps`, the palette, `client.toml`) beside the
 program: the working directory first, then the program's own directory and the two above
 it (`install_root`). A person's run writes its log to `client.log` beside the settings, for
-when there is no terminal to read it in.
+when there is no terminal to read it in. On the PS4 (2.2) what the build ships is in the
+folder the program was put in for the port's loader (`/data/gm-port/client`), else in the
+package (`/app0`).
 
 ### 2.1 The frame (2026-10-15)
 
@@ -85,6 +87,7 @@ one `app.rs` of 7,116 lines whose `frame` was 941 lines and `online_frame` 1,387
 | File | What it holds |
 |---|---|
 | `mod.rs` | `App` and its parts by concern (`View`, `Offline`, `Scene`, `World`, `Screens`, `Pointer`, `Session`, `Clock`, `Prefs`; `Web` in a browser), the constants, the winit handler |
+| `console.rs` | the PS4's loop and window in winit's place (2.2) |
 | `start.rs` | `run` (the settings, the hub, what the client starts with, the run's end) and `run_web` (the page's options) |
 | `frame.rs` | `frame`: what arrived, the pointer, the look, the scene, the surface acquired, the scene staged, the HUD, the screens (`Actions`), the present, the clock, the title, the run's end |
 | `doll.rs` | the bodies drawn into a screen (`Doll`, LOOK.md 5): their camera, their turn and their sway (`DollSpin`), what the selector's and the equipment window's hold and wear |
@@ -106,6 +109,39 @@ the WebGL2 build in the browser), the look and the items gates, clippy native an
 pass; the release binary is 10,149,608 bytes (3,248 over main's 10,146,360), the WebGPU
 wasm 1,344,799 bytes, and the headless town bench (`--crowd 12 --bench 600`) 0.52 to
 0.56 ms a frame on the box (0.57 before).
+
+### 2.2 On the PS4 (2026-12-31, docs/PS4.md 9)
+
+A third platform beside the desktop and the browser, the same client: `gm-client` built for
+the console (`target_vendor = "sony"`, a FreeBSD of its own) with the PS4 port's tools. What
+differs is the platform under it, and nothing of it is in a desktop or browser build:
+
+- **The window and the frame loop** (`app/console.rs`). winit's types (its events, keys,
+  mouse buttons, cursors) are the client's on the console too, but not its event loop, which
+  would look for X11 or Wayland: the console has no window system, only the TV's one plane.
+  So the console has an `ActiveEventLoop` and a `Window` of its own, with the names and the
+  few calls the client makes of winit's (`exit`; the size, always 1920x1080 at a pixel a
+  pixel, the focus, the cursor's calls, which do nothing), and a loop that hands the client
+  the events it already understands: the frame (`RedrawRequested`), the system's menu (the PS
+  button's) coming over the game and going (`Focused`), and the end (`CloseRequested`). The
+  surface is the port's kit's, made from the screen (`gm_ps4::system::Screen`); the frames
+  are paced by its presenter: a person's run presents by Mailbox, which the kit flips at the
+  TV's refresh, a benchmark by Immediate (uncapped, as on the desktop). The first frame's
+  line in the log has the start's marks (`marks=`).
+- **The pad** is the console's (MODES.md 18, `pad::ps4`), read by every run a person plays;
+  **Options, L3 and R3 held for 2 s** end the client (the PS button's "Close application" is
+  the system's, and always works). **Typing** is the console's keyboard on the screen (3).
+- **The sound** is the console's main output (SOUND.md 4).
+- **Files.** The settings (8), the run's log (`client.log`), the model cache and Mesa's
+  shader cache (`shaders/`: without it every start compiles the pipelines again) are under
+  `/data/gamengine`, the one folder of the console's that lasts; what the build ships is read
+  where the program is (2). There is no clipboard: Ctrl+V pastes nothing.
+- **Starting** is a person's start as on a PC (2): without arguments, with no hub named in
+  the settings file, the screen that says there is none and offers the offline walk. A hub
+  named there is stage 4's of the port (online).
+
+The `unsafe` the console's libraries need is all in the `gm-ps4` crate (empty on every other
+target); `gm-client` keeps `forbid(unsafe_code)`.
 
 ## 3. The toolkit
 
@@ -338,8 +374,14 @@ redesigned screens are made of, on top of the widgets above:
   says why). **The hook of typing** (`pad::Typing`): when a text field, or the chat's line,
   takes the keyboard the hook is told its id, its label and what it holds (nothing of a
   secret), and told again when none has it; what it hands back takes the field's text. On
-  the desktop the keyboard types and the hook answers nothing; the PS4's backend answers it
-  with the console's keyboard on the screen.
+  the desktop the keyboard types and the hook answers nothing; on the PS4 (2.2) it is
+  answered by the console's keyboard on the screen (the system's IME dialog, `pad::ps4`):
+  it comes up over the game when a field takes the keyboard while the pad was the hands'
+  last (a keyboard used last types itself), titled with the field's label and holding its
+  text (a secret's dots, empty), an email's keys for the account's name; the line the player
+  confirms takes the field's text, a cancel leaves it as it was; while it is up the system
+  has the pad and the game reads it at rest; it is closed when the field gives up the
+  keyboard.
 
 Every piece is drawn with the skin's piece of its name (`window`, `window_bar`, `tab`,
 `tab_on`, `paper_inset`, `keycap`, `keycap_dark`, `cell`, `cell_next`, `cell_new`,
@@ -1704,8 +1746,8 @@ The zone protocol stays **v5**; the hub is **v1.6** (HUB.md).
 ## 8. Settings
 
 One file, `settings.toml`, in the user's configuration directory
-(`$XDG_CONFIG_HOME/gamengine/`, `%APPDATA%\gamengine\`, `~/.config/gamengine/`); in a
-browser, one `localStorage` entry. Flat `key = value` lines, read and written by the
+(`$XDG_CONFIG_HOME/gamengine/`, `%APPDATA%\gamengine\`, `~/.config/gamengine/`; on the PS4
+`/data/gamengine/`, 2.2); in a browser, one `localStorage` entry. Flat `key = value` lines, read and written by the
 client itself:
 
 | Key | What |

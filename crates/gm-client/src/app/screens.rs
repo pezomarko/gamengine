@@ -731,8 +731,14 @@ impl App {
     }
 
     /// Ctrl+V: what the clipboard holds goes where typing would (CLIENT.md 3). In a browser
-    /// the clipboard is the page's, and the page's own form is where a password goes.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// the clipboard is the page's, and the page's own form is where a password goes. The PS4
+    /// has no clipboard: there the keys paste nothing, and say so to the log only.
+    #[cfg(target_vendor = "sony")]
+    pub(super) fn paste(&mut self) {
+        log::debug!("nothing to paste: the console has no clipboard");
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), not(target_vendor = "sony")))]
     pub(super) fn paste(&mut self) {
         /// More than any field takes.
         const MOST: usize = 1024;

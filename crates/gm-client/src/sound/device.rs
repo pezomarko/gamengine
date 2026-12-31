@@ -1,11 +1,15 @@
 //! The native output (SOUND.md 4): the default device through `cpal`, whose callback
-//! renders the mixer; or, for a run that must be measured on a machine without a device,
-//! the frame clock rendering the mixer into a WAV (`--sound-dump FILE`).
+//! renders the mixer (on the PS4 the console's own output, fed by a thread of ours: `console`);
+//! or, for a run that must be measured on a machine without a device, the frame clock
+//! rendering the mixer into a WAV (`--sound-dump FILE`).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
+#[cfg(target_vendor = "sony")]
+pub use console::Device;
+#[cfg(not(target_vendor = "sony"))]
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
 use super::mixer::{Mixer, Queue, one_ear, wav_bytes};
@@ -38,6 +42,7 @@ impl Meter {
 }
 
 /// The device, playing for as long as it is held.
+#[cfg(not(target_vendor = "sony"))]
 pub struct Device {
     _stream: cpal::Stream,
     pub meter: Arc<Meter>,
@@ -46,6 +51,7 @@ pub struct Device {
     pub buffer: u32,
 }
 
+#[cfg(not(target_vendor = "sony"))]
 impl Device {
     /// Open the default output device. `None` when there is none, or it cannot be opened:
     /// the game plays silently.
@@ -222,6 +228,95 @@ fn render_into<T: Copy + Default>(
             }
         }
         done += n;
+    }
+}
+
+/// The PS4's output (SOUND.md 4, docs/PS4.md 9): the console's main port (libSceAudioOut,
+/// through `gm-ps4`), 16-bit stereo at 48 kHz, a grain of 512 frames (10.7 ms, the desktop's
+/// block). A thread of its own renders the mixer a grain at a time and hands it to the port,
+/// which takes it when it has room: the port's clock paces the thread, as a device's callback
+/// is paced on the desktop.
+#[cfg(target_vendor = "sony")]
+mod console {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Instant;
+
+    use super::super::mixer::{Mixer, Queue};
+    use super::{Meter, render_into};
+
+    /// Frames a grain.
+    const GRAIN: u32 = 512;
+
+    /// The port, playing for as long as this is held.
+    pub struct Device {
+        stop: Arc<AtomicBool>,
+        pub meter: Arc<Meter>,
+        pub rate: u32,
+        pub buffer: u32,
+    }
+
+    impl Device {
+        /// Open the console's main output. `None` when it cannot be opened: the game plays
+        /// silently.
+        pub fn open(patches: Arc<Vec<Vec<i16>>>, queue: Queue) -> Option<Device> {
+            let port = match gm_ps4::audio::Port::open(GRAIN) {
+                Ok(p) => p,
+                Err(e) => {
+                    log::info!("sound device: the console's output: {e}; the game is silent");
+                    return None;
+                }
+            };
+            let rate = gm_ps4::audio::Port::RATE;
+            let meter = Arc::new(Meter::default());
+            let stop = Arc::new(AtomicBool::new(false));
+            let (m, halt) = (meter.clone(), stop.clone());
+            let started = std::thread::Builder::new()
+                .name("gm-sound".into())
+                .spawn(move || {
+                    let mut mixer = Mixer::new(patches, rate);
+                    let frames = port.frames();
+                    let mut stereo = vec![0.0_f32; 2 * frames];
+                    let mut out = vec![0_i16; 2 * frames];
+                    let mut said = false;
+                    while !halt.load(Ordering::Relaxed) {
+                        let began = Instant::now();
+                        render_into(&mut mixer, &queue, &mut stereo, 2, &mut out, |v| {
+                            (v * 32767.0) as i16
+                        });
+                        m.note(began.elapsed().as_micros() as u64, frames as u64);
+                        // (Waits for the port's room: a grain's time at most.)
+                        if let Err(e) = port.output(&out) {
+                            if !std::mem::replace(&mut said, true) {
+                                log::warn!("sound device: {e}");
+                            }
+                            // A port that refuses is not spun on.
+                            std::thread::sleep(std::time::Duration::from_millis(10));
+                        }
+                    }
+                });
+            if let Err(e) = started {
+                log::info!("sound device: no thread for it ({e}); the game is silent");
+                return None;
+            }
+            log::info!(
+                "sound device: the console's main output, {rate} Hz, 2 channels, i16, buffer {GRAIN} frames"
+            );
+            Some(Device {
+                stop,
+                meter,
+                rate,
+                buffer: GRAIN,
+            })
+        }
+    }
+
+    impl Drop for Device {
+        /// The thread ends after the grain it is at (it is not waited for: it holds the port,
+        /// which plays out and closes as the thread ends).
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::Relaxed);
+        }
     }
 }
 

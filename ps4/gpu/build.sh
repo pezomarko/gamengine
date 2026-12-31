@@ -9,6 +9,8 @@
 # --dir REL   the package in that folder of the checkout (ps4/gpu/probe), with its own Cargo.lock;
 #             the target directory is then /work/build/<folder's name>, else /work/build/game.
 # --cmd CMD   the cargo command (default build); always --release for the PS4 target.
+# GM_PS4_TARGET_DIR names another target directory than /work/build/game (a build of another
+# profile beside it: the client's fat-LTO one, ps4/client/build.sh).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 rust="$(cd "$here/../rust" && pwd)"
@@ -31,7 +33,7 @@ tar -C /src --exclude=./target --exclude=./.git --exclude='./ps4/rust/selftest/t
 oo=/opt/pacbrew/ps4/openorbis
 export CC_x86_64_sony_ps4=clang AR_x86_64_sony_ps4=llvm-ar
 export CFLAGS_x86_64_sony_ps4="--target=x86_64-pc-freebsd12-elf -march=btver2 -fPIC -funwind-tables -isysroot $oo -isystem $HOME/ps4kit-build/sysroot/libc-overlay -isystem $oo/include"
-CARGO_TARGET_DIR=/work/build/game
+CARGO_TARGET_DIR="${GM_PS4_TARGET_DIR:-/work/build/game}"
 [[ "$rel" == . ]] || CARGO_TARGET_DIR="/work/build/$(basename "$rel")"
 export CARGO_TARGET_DIR
 # create-fself needs the symbol table: strip only the debug information.

@@ -717,9 +717,25 @@ fn dropped_headless(o: &Options) -> Option<&'static str> {
     dropped.filter(|_| o.headless)
 }
 
+/// Where the build's files are on the PS4 (docs/PS4.md 9): the folder the program was put in
+/// for the loader (`/data/gm-port/client`, which the main shim names in `GM_PS4_DIR`), else the
+/// package's own files (`/app0`), whichever holds `assets/maps`. (A program started by the
+/// loader has no path of its own to look beside: the shell does not say it.)
+#[cfg(target_vendor = "sony")]
+pub fn install_root() -> PathBuf {
+    let places = std::env::var_os("GM_PS4_DIR")
+        .map(PathBuf::from)
+        .into_iter()
+        .chain([PathBuf::from("/app0"), PathBuf::from(".")]);
+    places
+        .into_iter()
+        .find(|p| p.join("assets").join("maps").is_dir())
+        .unwrap_or_else(|| PathBuf::from("/app0"))
+}
+
 /// Where the build's files are: the first of the working directory, the program's own
 /// directory and the two above it (a `target/release` build) that holds `assets/maps`.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), not(target_vendor = "sony")))]
 pub fn install_root() -> PathBuf {
     let exe = std::env::current_exe().ok();
     let exe_dir = exe.as_deref().and_then(|p| p.parent());
@@ -809,6 +825,16 @@ fn main() {
     };
     let _ = log::set_logger(&LOGGER);
     log::set_max_level(level);
+    // Mesa's shader cache on the PS4 (docs/PS4.md 9): its folder named before the GPU is opened,
+    // or every start compiles the pipelines again.
+    #[cfg(target_vendor = "sony")]
+    {
+        let dir = format!("{}/shaders", settings::CONSOLE_HOME);
+        match gm_ps4::system::shader_cache(&dir) {
+            Ok(()) => log::info!("console: Mesa's shader cache in {dir}"),
+            Err(e) => log::warn!("console: no shader cache ({dir}: {e})"),
+        }
+    }
 
     let opts = match parse_args() {
         Ok(o) => o,

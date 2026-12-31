@@ -1,0 +1,14 @@
+[package]
+name = "gm-ps4"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "GPL-3.0-or-later"
+description = "gamengine on the PS4: the console's own libraries (pad, user, audio out, the keyboard on the screen, the system's state) behind a safe face, for the client's console platform (docs/PS4.md 9). Empty on every other target."
+
+# Only the console builds anything here (the whole crate is `cfg(target_vendor = "sony")`): a
+# desktop or browser build of the workspace compiles an empty crate and links nothing of it.
+[target.'cfg(target_vendor = "sony")'.dependencies]
+# The kit's surface is made from a DRM handle pair (docs/PS4.md 8): the handles' types only.
+raw-window-handle = "0.6.2"

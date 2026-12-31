@@ -1,0 +1,20 @@
+[package]
+name = "gm-console-probe"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Stage 3 of the PS4 port: the console's own libraries through gm-ps4 (the pad, the sound's output, the keyboard on the screen, the system), without the game in the way (docs/PS4.md 9)."
+publish = false
+
+# Linked by ps4-kit's CMake through rustc as the client is (ps4/client/build.sh --probe), with the
+# client's main shim and folder: a line of the client's runs.txt can start it.
+[dependencies]
+gm-ps4 = { path = "../../../crates/gm-ps4" }
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+debug = 1
+
+# Not a member of the game's workspace.
+[workspace]

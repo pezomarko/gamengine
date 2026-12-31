@@ -10,11 +10,8 @@
 //   line to the kernel log and to standard error (out.txt), every thread's stack in hang.txt there
 //   (the kit's thread dump: which wait it hangs in), then exit, which the kit turns into closing the
 //   app. So a hang never needs a hand at the console. Without the file nothing happens.
-// - ALSA (snd_*): cpal's ALSA host is linked into gm-client (its sound device, sound/device.rs), and
-//   the console has no ALSA. Every function fails as ALSA does on a machine without a sound card
-//   (-ENODEV, no device opened), so cpal finds no device; the client's headless path never asks.
-//   Stage 3 gives the client the console's own sound output. The list is what the gm-client link
-//   left undefined (61 names, 2026-12-31), with alsa-sys 0.4.0's signatures.
+// (Until stage 3 it also had 61 ALSA stand-ins, for cpal's ALSA host in the client: since then the
+// client's sound on the console is the console's own output, and cpal is not in its build.)
 #include <stddef.h>
 #include <stdint.h>
 
@@ -115,86 +112,3 @@ __attribute__((constructor(60000))) static void gm_watchdog_start(void) {
     if (pthread_create(&thread, NULL, gm_watchdog, NULL) == 0) pthread_detach(thread);
 }
 #endif
-
-// ---- ALSA: no sound card --------------------------------------------------------------------
-#define GM_ALSA_FAIL(name) \
-    int name(void) { return -FBSD_ENODEV; }
-#define GM_ALSA_VOID(name) \
-    void name(void) {}
-#define GM_ALSA_MALLOC(name) \
-    int name(void **ptr) {   \
-        if (ptr) *ptr = NULL; \
-        return -FBSD_ENOMEM; \
-    }
-
-// int-returning: the error a card that is not there gives.
-GM_ALSA_FAIL(snd_config_update)
-GM_ALSA_FAIL(snd_pcm_avail_delay)
-GM_ALSA_FAIL(snd_pcm_close)
-GM_ALSA_FAIL(snd_pcm_format_physical_width)
-GM_ALSA_FAIL(snd_pcm_get_params)
-GM_ALSA_FAIL(snd_pcm_hw_params)
-GM_ALSA_FAIL(snd_pcm_hw_params_any)
-GM_ALSA_FAIL(snd_pcm_hw_params_can_resume)
-GM_ALSA_FAIL(snd_pcm_hw_params_current)
-GM_ALSA_FAIL(snd_pcm_hw_params_get_buffer_size_max)
-GM_ALSA_FAIL(snd_pcm_hw_params_get_channels_max)
-GM_ALSA_FAIL(snd_pcm_hw_params_get_channels_min)
-GM_ALSA_FAIL(snd_pcm_hw_params_get_period_size)
-GM_ALSA_FAIL(snd_pcm_hw_params_get_period_size_max)
-GM_ALSA_FAIL(snd_pcm_hw_params_get_period_size_min)
-GM_ALSA_FAIL(snd_pcm_hw_params_get_rate_max)
-GM_ALSA_FAIL(snd_pcm_hw_params_get_rate_min)
-GM_ALSA_FAIL(snd_pcm_hw_params_set_access)
-GM_ALSA_FAIL(snd_pcm_hw_params_set_buffer_size_near)
-GM_ALSA_FAIL(snd_pcm_hw_params_set_channels)
-GM_ALSA_FAIL(snd_pcm_hw_params_set_format)
-GM_ALSA_FAIL(snd_pcm_hw_params_set_period_size_near)
-GM_ALSA_FAIL(snd_pcm_hw_params_set_rate)
-GM_ALSA_FAIL(snd_pcm_hw_params_supports_audio_ts_type)
-GM_ALSA_FAIL(snd_pcm_hw_params_test_channels)
-GM_ALSA_FAIL(snd_pcm_hw_params_test_format)
-GM_ALSA_FAIL(snd_pcm_hw_params_test_rate)
-GM_ALSA_FAIL(snd_pcm_info)
-GM_ALSA_FAIL(snd_pcm_open)
-GM_ALSA_FAIL(snd_pcm_pause)
-GM_ALSA_FAIL(snd_pcm_poll_descriptors)
-GM_ALSA_FAIL(snd_pcm_poll_descriptors_count)
-GM_ALSA_FAIL(snd_pcm_poll_descriptors_revents)
-GM_ALSA_FAIL(snd_pcm_prepare)
-GM_ALSA_FAIL(snd_pcm_resume)
-GM_ALSA_FAIL(snd_pcm_start)
-GM_ALSA_FAIL(snd_pcm_status)
-GM_ALSA_FAIL(snd_pcm_sw_params)
-GM_ALSA_FAIL(snd_pcm_sw_params_current)
-GM_ALSA_FAIL(snd_pcm_sw_params_set_avail_min)
-GM_ALSA_FAIL(snd_pcm_sw_params_set_start_threshold)
-GM_ALSA_FAIL(snd_pcm_sw_params_set_tstamp_mode)
-GM_ALSA_FAIL(snd_pcm_sw_params_set_tstamp_type)
-// (freeing ALSA's global configuration succeeds: there is none)
-int snd_config_update_free_global(void) { return 0; }
-// snd_pcm_sframes_t (long) results: the same error.
-long snd_pcm_bytes_to_frames(void *pcm, long bytes) { (void)pcm; (void)bytes; return -FBSD_ENODEV; }
-long snd_pcm_writei(void *pcm, const void *buffer, unsigned long size) {
-    (void)pcm; (void)buffer; (void)size;
-    return -FBSD_ENODEV;
-}
-// enum results: SND_PCM_STATE_DISCONNECTED (8), SND_PCM_STREAM_PLAYBACK (0).
-int snd_pcm_state(void *pcm) { (void)pcm; return 8; }
-int snd_pcm_status_get_state(const void *status) { (void)status; return 8; }
-int snd_pcm_info_get_stream(const void *info) { (void)info; return 0; }
-// the size of a status block, for a caller that makes one on its stack (never filled here)
-size_t snd_pcm_status_sizeof(void) { return 256; }
-// allocations: none made, the out pointer cleared
-GM_ALSA_MALLOC(snd_pcm_hw_params_malloc)
-GM_ALSA_MALLOC(snd_pcm_info_malloc)
-GM_ALSA_MALLOC(snd_pcm_sw_params_malloc)
-// nothing to do
-GM_ALSA_VOID(snd_pcm_hw_params_copy)
-GM_ALSA_VOID(snd_pcm_hw_params_free)
-GM_ALSA_VOID(snd_pcm_info_free)
-GM_ALSA_VOID(snd_pcm_status_get_audio_htstamp)
-GM_ALSA_VOID(snd_pcm_status_get_htstamp)
-GM_ALSA_VOID(snd_pcm_status_get_trigger_htstamp)
-GM_ALSA_VOID(snd_pcm_status_set_audio_htstamp_config)
-GM_ALSA_VOID(snd_pcm_sw_params_free)

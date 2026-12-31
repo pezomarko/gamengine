@@ -323,13 +323,26 @@ impl Settings {
     }
 }
 
+/// The PS4's folder that lasts (docs/PS4.md 9): the settings, the run's log, the model cache and
+/// Mesa's shader cache are kept under it; the game's own files are read where the program is.
+#[cfg(target_vendor = "sony")]
+pub const CONSOLE_HOME: &str = "/data/gamengine";
+
 #[cfg(not(target_arch = "wasm32"))]
 mod place {
     use std::path::{Path, PathBuf};
 
     use super::Settings;
 
+    /// On the PS4 `/data/gamengine/settings.toml` (`CONSOLE_HOME`: the console starts a program
+    /// with no environment).
+    #[cfg(target_vendor = "sony")]
+    pub fn default_path() -> Option<PathBuf> {
+        Some(PathBuf::from(super::CONSOLE_HOME).join("settings.toml"))
+    }
+
     /// `$XDG_CONFIG_HOME/gamengine/settings.toml`, `~/.config/...`, `%APPDATA%\...`.
+    #[cfg(not(target_vendor = "sony"))]
     pub fn default_path() -> Option<PathBuf> {
         let dir = std::env::var_os("XDG_CONFIG_HOME")
             .filter(|v| !v.is_empty())

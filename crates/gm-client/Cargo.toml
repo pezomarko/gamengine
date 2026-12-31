@@ -45,10 +45,18 @@ gm-replay = { workspace = true }
 tokio = { workspace = true }
 quinn = { workspace = true }
 bytes = { workspace = true }
+
+# The desktop's (not the PS4's, docs/PS4.md 9: it has no clipboard, and its sound is its own).
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_vendor = "sony")))'.dependencies]
 # Paste into a field (CLIENT.md 3): a password manager's password is not typed by hand.
 arboard = { version = "3.6", default-features = false, features = ["wayland-data-control"] }
 # The sound device (SOUND.md 4): the one crate sound needs; the mixer is our own.
 cpal = "0.18"
+
+# The PS4's own libraries (docs/PS4.md 9): the pad, the sound's output, the keyboard on the
+# screen, the system, the screen's surface. The only `unsafe` of the client's is in there.
+[target.'cfg(target_vendor = "sony")'.dependencies]
+gm-ps4 = { workspace = true }
 
 [build-dependencies]
 # What the land wears (CONTENT.md 16): its table read and encoded when the client is built

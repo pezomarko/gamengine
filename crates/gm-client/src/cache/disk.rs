@@ -299,7 +299,14 @@ impl DiskCache {
     }
 }
 
+/// The default cache directory of the PS4: under the folder that lasts (`settings::CONSOLE_HOME`).
+#[cfg(target_vendor = "sony")]
+pub fn default_cache_dir() -> PathBuf {
+    PathBuf::from(crate::settings::CONSOLE_HOME).join("models")
+}
+
 /// The default cache directory of the platform.
+#[cfg(not(target_vendor = "sony"))]
 pub fn default_cache_dir() -> PathBuf {
     let base = if cfg!(target_os = "windows") {
         std::env::var_os("LOCALAPPDATA").map(PathBuf::from)

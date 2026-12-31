@@ -1910,8 +1910,16 @@ blocking in `read` (no libudev, no crate, no `unsafe`, which the client forbids)
 DualShock 4 on USB and Bluetooth (054c:05c4, 054c:09cc, 054c:0ba0), a DualSense (0ce6,
 0df2), and any other pad the kernel reads by its gamepad codes, one pad at a time, Sony's
 first; it looks for one once a second while there is none, and a read that fails (pulled
-out) lets every control go. A test's and a script's hand is `pad::Fake`, a run that reads
-none `pad::Absent`. A browser reads no pad: the pad's code is not in its builds (the Gamepad
+out) lets every control go. **On the PS4** (2026-12-31, stage 3 of the port, docs/PS4.md 9) it
+is `pad/ps4.rs`: the console's own library (libScePad through the port's `gm-ps4` crate), the
+first user's pad, opened at once and again a second after a failure, its newest state read
+each frame (`scePadReadState` never waits) into the same `State` (the bits of the
+toolchain's header, the sticks' bytes −1 to 1, the triggers' 0 to 1), its light bar the
+HUD's warm lamp colour; Share and PS are never reported there; **Options, L3 and R3 held
+together for 2 s end the client** (nothing of the game is bound to the three at once; the PS
+button's "Close application" is the system's); while the console's keyboard on the screen is
+up its presses are the dialog's and the game reads the pad at rest. A test's and a script's
+hand is `pad::Fake`, a run that reads none `pad::Absent`. A browser reads no pad: the pad's code is not in its builds (the Gamepad
 API was not taken in, to keep both `.wasm` files as they are).
 
 **The same inputs as the keys** (`app/pad_view.rs`). A control pressed in the game does the
@@ -2016,7 +2024,7 @@ cells show the d-pad's).
 
 **On the screens** the pad moves the focus and a pointer of its own, and Cross presses
 (CLIENT.md 3, "A pad on the screens"); typing stays the keyboard's on the desktop, behind
-the one hook the PS4's on-screen keyboard will answer (`pad::Typing`).
+the one hook the PS4's keyboard on the screen answers (`pad::Typing`, CLIENT.md 3).
 
 **A player with no pad** sees and feels nothing new: no pad, no `Platform::Pad`, no line of
 the Controls page, no pointer of the pad's; the scan is a look at sysfs once a second. A run

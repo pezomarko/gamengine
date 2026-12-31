@@ -1,7 +1,7 @@
 //! The game pad (docs/MODES.md 18): one state every backend fills, the controls by the
 //! DualShock 4's names, and what a frame makes of them. A backend is polled once a frame and
 //! never blocks: the kernel's input devices on Linux (`linux.rs`), a script's or a test's
-//! hand (`Fake`), the console's pad library on the PS4 (stage 3 of the port fills the same
+//! hand (`Fake`), the console's pad library on the PS4 (`ps4.rs`, which fills the same
 //! `State`). Which control does what is the action map's (`keys::PAD`); this module only
 //! knows when a control went down and up, and how far a stick is pushed.
 
@@ -10,6 +10,8 @@ use crate::ui::Key;
 
 #[cfg(target_os = "linux")]
 pub mod linux;
+#[cfg(any(test, target_vendor = "sony"))]
+pub mod ps4;
 
 /// A control of a pad, by the DualShock 4's names. A DualSense's and a generic pad's are
 /// read into the same places: the four face buttons by where they sit (Cross the lowest).
@@ -213,12 +215,24 @@ impl Backend for Fake {
     }
 }
 
-/// The machine's own pads: the kernel's on Linux, none elsewhere yet.
+/// The machine's own pads: the kernel's on Linux, the console's library on the PS4 (`ps4.rs`),
+/// none elsewhere yet.
 pub fn machine() -> Box<dyn Backend> {
     #[cfg(target_os = "linux")]
     return Box::new(linux::Evdev::new());
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_vendor = "sony")]
+    return Box::new(ps4::Console::new());
+    #[cfg(not(any(target_os = "linux", target_vendor = "sony")))]
     Box::new(Absent)
+}
+
+/// What answers a text field that wants input: the keyboard on the desktop, the console's
+/// keyboard on the screen on the PS4 (`ps4::ScreenKeyboard`).
+pub fn typing() -> Box<dyn Typing> {
+    #[cfg(target_vendor = "sony")]
+    return Box::new(ps4::ScreenKeyboard::default());
+    #[cfg(not(target_vendor = "sony"))]
+    Box::new(KeyboardTypes)
 }
 
 /// How the player wants the sticks (`Settings::pad_*`, CLIENT.md 8).
@@ -605,6 +619,7 @@ pub trait Typing {
 
 /// The desktop's: the keyboard types, and the hook is told nothing back.
 #[derive(Default)]
+#[cfg_attr(target_vendor = "sony", allow(dead_code))]
 pub struct KeyboardTypes;
 
 impl Typing for KeyboardTypes {

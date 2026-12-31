@@ -1,6 +1,6 @@
 # PS4: the port's tools
 
-Status: stage 0 of the PS4 port (branch `ps4/port`, 2026-12-31). This document says how the
+Status: stage 3 of the PS4 port (branch `ps4/port`, 2026-12-31). This document says how the
 port's scripts in `ps4/` are used: the build image, the pinned Vulkan kit and its driver, the
 packages, putting them on the console, reading its logs, and the loader that shortens the loop.
 What the kit is and why it was chosen is the port's plan (kept outside the repository); stage 5
@@ -17,6 +17,8 @@ turns this into the whole port's document.
 | `ps4/loader/` | the loader's source (section 7) |
 | `ps4/rust/` | stage 1: Rust's standard library for the console (its own `README.md`) |
 | `ps4/gpu/` | stage 2: Rust linked by the kit's CMake, and wgpu on the kit's RADV (section 8, its own `README.md`) |
+| `ps4/client/` | stage 3: the game's client on the console (section 9): its build, its main shim, the upload of its folder, the console probe |
+| `crates/gm-ps4/` | stage 3: the console's own libraries behind a safe face (section 9); empty on every other target |
 | `~/ps4dev/gm-port/kit/` (`PS4_KIT_DIR`) | everything big: the kit's checkout `ps4-kit/`, its build tree `build/` (sysroot, Mesa), downloads `dl/`, packages `pkg/`, build logs `logs/`, fetched console logs `console-logs/` |
 
 Nothing is installed on the host. The kit is third-party code: its scripts, and everything
@@ -134,3 +136,61 @@ kit's headless surface made from a DRM handle pair. The game's client builds for
 unchanged and is linked the same way through rustc (`ps4/gpu/ld-kit.sh`); its headless path rendered
 test_room on the console (2026-12-31). `ps4/upload.sh` sends an eboot without reading it back
 (GoldHEN's FTP returns it unsigned) and checks its size in the listing instead.
+
+## 9. The game's client on the console
+
+Stage 3 (2026-12-31): `gm-client` runs on the console as on a PC, offline (CLIENT.md 2.2): its
+window is the TV, the DualShock plays it, the console's keyboard on the screen types, the
+console's output plays its sound, its files are kept under `/data/gamengine`.
+
+**The console's libraries: `crates/gm-ps4`.** The pad (libScePad), the sound's output
+(libSceAudioOut), the keyboard on the screen (libSceImeDialog and libSceCommonDialog), the
+system (libSceSystemService: its state, the confirm button; libSceUserService: the first
+user) and the screen the kit's surface is made on (a DRM handle pair, section 8), each behind
+a safe face; every `unsafe` of the port's Rust is there, each block with what makes it sound.
+A workspace crate because the client depends on it (target-specific dependencies are in the
+workspace's lock either way, and a path dependency inside the checkout is a member anyway);
+the whole crate is `cfg(target_vendor = "sony")`, so the desktop and browser builds, their
+clippy and tests compile an empty crate. The modules are linked against OpenOrbis's stubs
+(`#[link(name = "ScePad")]`: `ps4/gpu/ld-kit.sh` passes rustc's `-lSce*` through to the kit's
+link); the kit's runtime loads the pad's, the user service's, the audio output's and the system
+service's before `main`; the keyboard dialog's (public id 0x96) and the common dialogs'
+(internal 0x80000018) are loaded at their first use. The layouts (the pad's 120-byte state,
+the dialog's 96-byte parameters) are the toolchain's headers', checked against shadPS4's.
+
+**In the client** (all `cfg(target_vendor = "sony")`): `app/console.rs` (the loop and the window
+in winit's place), `pad/ps4.rs` (the pad's backend, the quit's hold, the typing hook),
+`sound/device.rs`'s `console` (the output's thread), the paths (`settings::CONSOLE_HOME`,
+`install_root`), Mesa's shader cache named first thing in `main`. `cpal` and `arboard` are not
+in the console's build, so stage 2's ALSA stand-ins and its `alsa.pc` are gone.
+
+**Building:**
+
+```sh
+ps4/client/build.sh           # without LTO (stage 2's profile): work/out/gm-client/eboot.bin
+ps4/client/build.sh --lto     # the workspace's release profile (fat LTO): work/out/gm-client-lto/
+ps4/client/build.sh --probe   # the console probe: work/out/gm-console-probe/
+```
+
+in the client's work folder (`~/ps4dev/gm-port/client/work`, mounted at `/work` in stage 2's
+image), with the client's own main shim (`ps4/client/client_main.c`, in place of stage 1's) and
+its folder `/data/gm-port/client`.
+
+**On the console.** `ps4/client/push.sh ADDRESS LOCAL_DIR /data/gm-port/client` puts a folder
+there (changed files only, sizes checked in the listings): the eboots, what the build ships
+(`assets/built`, `assets/maps/built`, `assets/music/music.gmb`, `assets/textures/palette.lmp`:
+what a run reads, 154 MB with three eboots), and for unattended runs a list. The loader's
+`next.txt` names the eboot. The main shim:
+
+- with `runs.txt` (`NAME EBOOT ARGUMENTS...` a line) and `runs-next.txt` (the next line's number,
+  0 first) in the folder, runs that line: its output goes to `runs/NAME.txt`, the number is
+  counted on before it runs, and its end (exit, or the watchdog's: `watchdog.txt`, seconds) starts
+  the next line's eboot through the kit's exit hook. One start of the loader runs the list;
+- else, started without arguments, takes them from `args.txt`, output in `out.txt`; with no
+  `args.txt` it is a person's start (the title, CLIENT.md 2);
+- names the folder in `GM_PS4_DIR`, where the client finds what the build ships.
+
+The console probe (`ps4/client/probe`, a line of the list) calls every function of `gm-ps4`
+without the game: the system's state, the pad read for some seconds with the light bar and a
+motor, a tone on the main output with the port's pacing measured, the keyboard's dialog up and
+closed (or typed into by a person, with `--ime-secs N`).

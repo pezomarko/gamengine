@@ -503,7 +503,9 @@ pub fn run(mut opts: Options) -> Result<(), Error> {
         auto,
     )?;
 
+    #[cfg(not(target_vendor = "sony"))]
     let event_loop = EventLoop::new()?;
+    #[cfg(not(target_vendor = "sony"))]
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = app(opts, bsp, palette, sim, start);
     if let Some(path) = &app.opts.sound_trace {
@@ -526,7 +528,11 @@ pub fn run(mut opts: Options) -> Result<(), Error> {
     }
     app.screens.title = title;
     app.prefs.path = settings_path;
+    #[cfg(not(target_vendor = "sony"))]
     event_loop.run_app(&mut app)?;
+    // The console has no window system: its own loop (docs/PS4.md 9).
+    #[cfg(target_vendor = "sony")]
+    super::console::run(&mut app);
     run_end(app)
 }
 

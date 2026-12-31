@@ -1185,7 +1185,9 @@ impl App {
         }
     }
 
-    /// The mouse moved while the pointer is held: the look turns.
+    /// The mouse moved while the pointer is held: the look turns. (The PS4's loop has no mouse
+    /// to tell of yet: docs/PS4.md 9.)
+    #[cfg_attr(target_vendor = "sony", allow(dead_code))]
     pub(super) fn device_event(&mut self, event: DeviceEvent) {
         if let DeviceEvent::MouseMotion { delta } = event
             && self.pointer.grabbed

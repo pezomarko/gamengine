@@ -1,8 +1,0 @@
-# A stand-in for ALSA's pkg-config file, for the PS4 build of gm-client only (ps4/gpu/README.md,
-# "gm-client"): cpal's alsa-sys asks pkg-config for ALSA at build time, and the console has no
-# ALSA. Its "-lasound" is left out of the link by ld-kit.sh (GM_PS4_NO_LIBS).
-Name: alsa
-Description: stand-in: the PS4 has no ALSA
-Version: 1.2.11
-Libs: -lasound
-Cflags:
