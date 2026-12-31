@@ -117,9 +117,13 @@ pub const FIRST: Counts = Counts {
     // 2026-12-31, on that ground): the forest's 16,746 trees and the edge band's 1,404 trees and
     // 1,773 bushes' boxes, the forest's 1,888 bushes inside it (the five woods' understorey and
     // edge gone), and the rocks of the woods over the whole forest (rock_b 1,444, rock_small
-    // 2,154).
-    unseen: 39_208,
-    // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
+    // 2,154). 14,689 more since the clumps (TB-208, 2026-12-31): 61 living trees a hectare
+    // where 43 stood, an old tree's three boxes and a giant's two (`trunk_u` a list), the edge
+    // band's 6,000 trees and no bush, the woods' rocks on the forest's floor alone.
+    unseen: 53_897,
+    // bo_pine, bo_tree (the pair's), then the valley's nineteen models in `[trees] models`'
+    // order (nine more since TB-208: oak_old, ash_old, birch, edge_tree, fir, snag, log_fallen,
+    // oak_giant, lime_giant),
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
     // well_ring, glag_year (the bell tower's date stone since 2026-12-30, TB-214), beacon,
@@ -143,9 +147,10 @@ pub const FIRST: Counts = Counts {
     // targets, rail and stores, the rings' rails, the benches, the stores, the straw and four
     // braziers; with the arrival's own: a cart and its load, stores, two fires and a shrine.
     instances: &[
-        13_433, 652, 5784, 4096, 3370, 4833, 921, 118, 253, 3733, 1877, 0, 5, 2, 28, 1, 1, 17, 5,
-        2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 32, 28, 742, 10, 11, 8, 20, 2, 6, 1444, 4, 4, 5, 4, 9, 3,
-        12, 1, 94, 2154, 1, 2, 3, 1920, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
+        13_433, 652, 7348, 4594, 2780, 5032, 921, 250, 1197, 1860, 54, 0, 2063, 1491, 3335, 1489,
+        815, 266, 129, 9, 1, 5, 2, 28, 1, 1, 17, 5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 68, 39, 742, 10,
+        11, 8, 20, 2, 6, 1084, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1558, 1, 2, 3, 1926, 4, 4, 2, 2, 2, 1,
+        1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -188,13 +193,14 @@ pub const LAKE: Counts = Counts {
     solids: 11_209,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models; and the first build's TB-242 clips (and the
-    // forest's, TB-207, as the first build's).
-    unseen: 47_580,
+    // forest's, TB-207, and its clumps', TB-208, as the first build's).
+    unseen: 62_269,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 5784, 4096, 3370, 4833, 921, 118, 253, 3733, 1877, 0, 5, 2, 28, 1, 1, 17, 5,
-        2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 32, 28, 742, 10, 11, 8, 20, 2, 6, 1444, 4, 4, 5, 4, 9, 3,
-        12, 1, 94, 2154, 1, 2, 3, 1920, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
+        13_433, 9017, 7348, 4594, 2780, 5032, 921, 250, 1197, 1860, 54, 0, 2063, 1491, 3335, 1489,
+        815, 266, 129, 9, 1, 5, 2, 28, 1, 1, 17, 5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 68, 39, 742, 10,
+        11, 8, 20, 2, 6, 1084, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1558, 1, 2, 3, 1926, 4, 4, 2, 2, 2, 1,
+        1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
@@ -224,14 +230,15 @@ pub const COUNTRY: Counts = Counts {
     // two more boxes, and the City's row houses in the place of its drawn parts (docs/WORLD.md
     // 17).
     solids: 11_214,
-    // With the first build's TB-242 clips and its forest (TB-207).
-    unseen: 103_051,
+    // With the first build's TB-242 clips and its forest (TB-207, TB-208).
+    unseen: 117_740,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
-        13_433, 64_478, 5784, 4096, 3370, 4833, 921, 118, 253, 3733, 1877, 0, 5, 2, 28, 1, 1, 17,
-        5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 32, 28, 742, 10, 11, 8, 20, 2, 6, 1444, 4, 4, 5, 4, 9, 3,
-        12, 1, 94, 2154, 1, 2, 3, 1920, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
+        13_433, 64_478, 7348, 4594, 2780, 5032, 921, 250, 1197, 1860, 54, 0, 2063, 1491, 3335,
+        1489, 815, 266, 129, 9, 1, 5, 2, 28, 1, 1, 17, 5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 68, 39,
+        742, 10, 11, 8, 20, 2, 6, 1084, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1558, 1, 2, 3, 1926, 4, 4, 2,
+        2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     zones: 9,
     pieces: 7,
@@ -3687,7 +3694,8 @@ pub fn dressing(
         world: &world,
     };
     // A tree's footprint is its trunk: the pair's by its model's box, the valley's by `[trees]
-    // models`' box at its rule's scale (half the placed one, a bush's and a fern's its own).
+    // models`' boxes at its rule's scale (the placed one over the model's stored scale: half
+    // it, a quarter for an old tree, a sixth for a giant, a bush's and a fern's its own).
     let trees = super::valley::trees::models(v)?;
     let trunks = |key: &str, placed: f64| -> Option<(Vec<Boxed>, f64)> {
         if key == "bo_pine" || key == "bo_tree" {
@@ -3701,11 +3709,12 @@ pub fn dressing(
             return Some((boxes, placed));
         }
         let m = trees.iter().find(|m| m.key == key)?;
-        let rule = if m.own_size { placed } else { placed / 2.0 };
+        let rule = placed / m.stored;
         let boxes = m
-            .trunk
-            .map(|t| vec![([t[0], t[2], 0.0], [t[1], t[3], t[4]])])
-            .unwrap_or_default();
+            .boxes
+            .iter()
+            .map(|b| ([b[0], b[2], b[4]], [b[1], b[3], b[5]]))
+            .collect();
         Some((boxes, rule))
     };
     let (lines, faults) = check(&seen, inp, v, table, &trunks)?;

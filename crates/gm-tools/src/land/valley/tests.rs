@@ -563,7 +563,7 @@ fn the_valley_s_strewn_things_are_its_table_s_by_rule() {
         kinds: &kinds,
     };
     let (trees, _) = valley_trees();
-    let spots: Vec<[f64; 2]> = trees.trees.iter().map(|t| t.at).collect();
+    let spots: Vec<[f64; 2]> = super::trees::spots(&trees);
     let strewn = super::strewn::strew(v, &land, &fps, &pieces, &rows, &spots, table()).unwrap();
     let text = std::fs::read_to_string(v.dir.join("dressing-strewn.csv")).unwrap();
     let want: Vec<(String, String, usize)> = text
@@ -622,7 +622,8 @@ fn the_forest_s_trunks_and_bushes_at_eye_height() {
     // what closes it at eye height is the understorey that stops nobody, the client's. So
     // this holds the land's share: the trunks stop most lines and leave a quarter open, between
     // `CLEAR_60` at 60 m (measured on the first build of TB-207: 0.25 to 0.31, the median line
-    // 27 to 36 m).
+    // 27 to 36 m; since the clumps, TB-208, 61 living trees a hectare in stands: 0.17 to 0.24,
+    // the median line 20.5 to 29 m).
     const CLEAR_60: [f64; 2] = [0.15, 0.45];
     let b = first();
     let v = b.valley.as_ref().unwrap();
@@ -682,7 +683,7 @@ fn the_forest_s_trunks_and_bushes_at_eye_height() {
             .push(fp);
     }
     let forest = super::forest::Forest::new(&b.inputs, v, vg).unwrap();
-    let raster = super::forest::Raster::new(&forest, &b.ground, &b.heights, vg);
+    let raster = super::forest::Raster::new(&forest, &b.ground, &b.heights, vg, &water);
     let edge_m = v.f64(&["forest", "edge", "width_m"]).unwrap();
     let inside = |x: f64, y: f64| {
         raster
@@ -780,6 +781,71 @@ fn valley_trees() -> (super::trees::Trees, super::forest::Forest) {
 }
 
 #[test]
+fn the_forest_holds_its_count() {
+    // docs/WORLD.md 16, "the forest's count" (TB-204) and the orchestrator's word of 2026-12-31
+    // (TB-208: the living trees spend the count up to the valley's line): the forest's old,
+    // ordinary and dead trees each within a tree of `[forest] trees`' so many a hectare of its
+    // area, the ten giants, the edge band within its most; the valley's placed things by rule
+    // (the trees, the strewn things, the dressing, the buildings) under the line of 44,000.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let vg = b.vground.as_ref().unwrap();
+    let (t, forest) = valley_trees();
+    let water = super::water::levels(&b.ground, v, vg).unwrap().level;
+    let ha =
+        super::forest::Raster::new(&forest, &b.ground, &b.heights, vg, &water).hectares(&b.ground);
+    let n = |rule: &str| t.trees.iter().filter(|tr| tr.rule == rule).count();
+    let per = |k: &str| v.f64(&["forest", "trees", k]).unwrap();
+    let edge = v.f64(&["forest", "edge", "most_trees"]).unwrap()
+        + v.f64(&["forest", "edge", "most_bushes"]).unwrap();
+    let (old, ordinary, dead) = (n("forest old"), n("forest"), n("forest dead"));
+    let band = n("forest edge") + n("edge bushes");
+    let mut by_size = std::collections::BTreeMap::<&str, usize>::new();
+    for tr in t.trees.iter().filter(|tr| tr.rule.starts_with("forest")) {
+        let h = t.models[tr.model].height_m * tr.scale;
+        let size = match h {
+            h if h < 12.0 => "under 12 m",
+            h if h <= 20.0 => "12 to 20 m",
+            h if h < 25.0 => "20 to 25 m",
+            _ => "25 m and over",
+        };
+        *by_size.entry(size).or_default() += 1;
+    }
+    let placed = b
+        .source
+        .instances
+        .iter()
+        .filter(|i| {
+            let (x, y) = (f64::from(i.at[0]) / 128.0, f64::from(i.at[1]) / 128.0);
+            super::super::geom::in_poly(b.inputs.zone("mv").unwrap(), x, y)
+        })
+        .count();
+    println!(
+        "the forest {ha:.1} ha: {old} old ({:.1} a hectare), {ordinary} ordinary ({:.1}), {dead} \
+         dead ({:.2}), {} giants, the edge band {band} (at most {edge}); the forest's trees by \
+         height {by_size:?}; the valley's placed things {placed} of the line's 44,000",
+        old as f64 / ha,
+        ordinary as f64 / ha,
+        dead as f64 / ha,
+        n("giant")
+    );
+    for (got, k) in [
+        (old, "old_ha"),
+        (ordinary, "ordinary_ha"),
+        (dead, "dead_ha"),
+    ] {
+        assert!(
+            (got as f64 - per(k) * ha).abs() <= 1.0,
+            "{k}: {got} against {:.0}",
+            per(k) * ha
+        );
+    }
+    assert_eq!(n("giant"), 10);
+    assert!(band as f64 <= edge);
+    assert!(placed < 44_000, "{placed} placed things");
+}
+
+#[test]
 fn the_forest_keeps_its_clearings_the_ways_the_rides_and_the_places() {
     // docs/WORLD.md 16, forest by default (TB-207): every tree and bush of the forest's own
     // rules stands in the forest (no clearing, no way's or the stream's margin, no ride) and
@@ -803,7 +869,14 @@ fn the_forest_keeps_its_clearings_the_ways_the_rides_and_the_places() {
         .filter_map(|e| e.origin())
         .map(|o| [f64::from(o.x) / 32.0, f64::from(o.y) / 32.0])
         .collect();
-    let own = ["forest", "forest edge", "edge bushes", "understorey"];
+    let own = [
+        "forest",
+        "forest old",
+        "forest dead",
+        "forest edge",
+        "edge bushes",
+        "understorey",
+    ];
     let (mut off, mut bare, mut margin, mut ride) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for tr in &t.trees {
@@ -825,8 +898,10 @@ fn the_forest_keeps_its_clearings_the_ways_the_rides_and_the_places() {
         }
         match site {
             // The stream's alders follow the water, through a glade and the Narrows' ground.
+            // The giants stand by their table, two of them on bare hilltops.
             super::forest::Site::Clearing(k)
                 if tr.rule != "stream"
+                    && tr.rule != "giant"
                     && ["camp", "pass", "hilltop", "glade"]
                         .contains(&forest.clearings[k].kind.as_str()) =>
             {
@@ -839,6 +914,9 @@ fn the_forest_keeps_its_clearings_the_ways_the_rides_and_the_places() {
                 margin.push(format!("{} at ({x:.1}, {y:.1})", tr.rule))
             }
             _ => {}
+        }
+        if ["forest old", "giant"].contains(&tr.rule.as_str()) && forest.low_wood(x, y, gz(x, y)) {
+            off.push(format!("{} at ({x:.1}, {y:.1}): in low wood", tr.rule));
         }
         let top = t.models[tr.model].height_m * tr.scale;
         if forest.blocks(x, y, gz(x, y), top) {
@@ -1546,13 +1624,16 @@ fn every_wood_has_its_far_canopy_shell() {
     // (were 2,138, 2,150, 2,902 and 2,040 trees). Since the forest by default (TB-207,
     // 2026-12-31) the five outlines' shells are of the forest's trees inside them (43 a
     // hectare, where the woods had 70; were 1,931, 2,096, 2,085, 2,861 and 1,955 trees), until
-    // the forest's own shells (TB-209).
+    // the forest's own shells (TB-209). Since the clumps (TB-208, 2026-12-31) of its trees of
+    // the shells' seven models in the clumps (were 973, 1,135, 1,134, 1,339 and 988 trees;
+    // 2,536, 2,966, 2,919, 3,565 and 2,617 cells): the old trees, the giants, the birches, the
+    // firs and the edge trees are no shell's yet (TB-209).
     let want = [
-        ("wood.04", 973, 2536, 2220, 14.4),
-        ("wood.05", 1135, 2966, 2498, 14.6),
-        ("wood.06", 1134, 2919, 2562, 14.4),
-        ("wood.07", 1339, 3565, 3204, 14.6),
-        ("wood.08", 988, 2617, 2228, 14.6),
+        ("wood.04", 1169, 2381, 1682, 14.5),
+        ("wood.05", 1329, 2638, 1732, 14.8),
+        ("wood.06", 1186, 2495, 1986, 14.5),
+        ("wood.07", 1538, 3103, 1968, 14.7),
+        ("wood.08", 1216, 2352, 1434, 14.7),
     ];
     let (mut blocks, mut corners, mut under) = (0, 0, 0);
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
@@ -2778,7 +2859,9 @@ fn the_training_ground_s_terraces_stand_level_and_are_walked_to() {
         assert_eq!(off, 0, "{key}");
         assert!(walked, "{key} is not reached on foot");
     }
-    let court = flood.reached(2940.0 * 32.0, 3350.0 * 32.0);
+    // The court's west half, on the way from the gate to the Yard's Gateway: since the giants
+    // (TB-208, 2026-12-31) the Court Lime's bole stands at (2945, 3352), where this was asked.
+    let court = flood.reached(2925.0 * 32.0, 3350.0 * 32.0);
     assert!(court, "the outer court is not reached on foot");
 }
 

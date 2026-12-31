@@ -20,18 +20,33 @@ use super::ground::{ValleyGround, tag};
 use super::lines::bbox;
 use super::things::Footprint;
 
-/// A model of `[trees] models`: its trunk box at rule scale 1 (placed units about the origin
-/// before the yaw: x0, x1, y0, y1, top), whether its box stops bolts too (shadowed) or only
-/// bodies (clip), whether it is placed at its own size.
+/// A model of `[trees] models`: its trunk's boxes at rule scale 1 (placed units about the
+/// origin before the yaw: x0, x1, y0, y1, foot, top; a model of one box gives x0, x1, y0, y1,
+/// top), whether its boxes stop bolts too (shadowed) or only bodies (clip), how many times
+/// the rule's scale it is placed at (`stored`: 2 for the models stored at half size, 4 for
+/// the old trees stored at a quarter, 6 for the giants at a sixth, 1 for a bush or a fern at
+/// its own size), its height and crown at rule scale 1, and where its crown's middle stands
+/// off its origin (`crown_u`, placed units at rule scale 1 before the yaw).
 #[derive(Clone, Debug)]
 #[cfg_attr(not(test), allow(dead_code))]
 pub struct Model {
     pub key: String,
     pub trunk: Option<[f64; 5]>,
+    pub boxes: Vec<[f64; 6]>,
     pub clip: bool,
-    pub own_size: bool,
+    pub stored: f64,
     pub height_m: f64,
     pub crown_m: f64,
+    pub crown_u: [f64; 2],
+}
+
+impl Model {
+    /// Its crown's middle (metres) for a tree at `at`, rule scale `k`, yaw `yaw` (degrees).
+    pub fn crown_at(&self, at: P, k: f64, yaw: f64) -> P {
+        let (s, c) = yaw.to_radians().sin_cos();
+        let (u, v) = (self.crown_u[0] * k / 32.0, self.crown_u[1] * k / 32.0);
+        [at[0] + u * c - v * s, at[1] + u * s + v * c]
+    }
 }
 
 /// A tree as its rule placed it: the rule's name, its model's index in `models`, where
@@ -213,20 +228,57 @@ pub fn models(v: &Valley) -> Result<Vec<Model>> {
                 .and_then(|k| k.as_str())
                 .ok_or_else(|| anyhow!("a tree model without its key"))?
                 .to_string();
-            let trunk = e.get("trunk_u").and_then(|t| t.as_array()).map(|t| {
-                let n = |k: usize| t.get(k).and_then(super::num).unwrap_or_default();
-                [n(0), n(1), n(2), n(3), n(4)]
-            });
+            let nums = |t: &toml::Value| -> Vec<f64> {
+                t.as_array()
+                    .map(|a| a.iter().filter_map(super::num).collect())
+                    .unwrap_or_default()
+            };
+            let mut boxes = Vec::new();
+            if let Some(t) = e.get("trunk_u").and_then(|t| t.as_array()) {
+                if t.first().is_some_and(|f| f.is_array()) {
+                    for b in t {
+                        let n = nums(b);
+                        if n.len() != 6 {
+                            return Err(anyhow!("[trees] models {key}: a box is six numbers"));
+                        }
+                        boxes.push([n[0], n[1], n[2], n[3], n[4], n[5]]);
+                    }
+                } else {
+                    let n = nums(&toml::Value::Array(t.clone()));
+                    if n.len() != 5 {
+                        return Err(anyhow!("[trees] models {key}: a trunk is five numbers"));
+                    }
+                    boxes.push([n[0], n[1], n[2], n[3], 0.0, n[4]]);
+                }
+            }
             let solid = e
                 .get("solid")
                 .and_then(|s| s.as_str())
                 .unwrap_or("shadowed");
+            if solid == "none" {
+                boxes.clear();
+            }
+            let trunk = boxes.first().map(|b| {
+                let top = boxes.iter().map(|b| b[5]).fold(b[5], f64::max);
+                [b[0], b[1], b[2], b[3], top]
+            });
+            let own_size = e.get("own_size").and_then(|o| o.as_bool()).unwrap_or(false);
+            let crown = e.get("crown_u").map(nums).unwrap_or_default();
             Ok(Model {
-                trunk: if solid == "none" { None } else { trunk },
+                trunk,
+                boxes,
                 clip: solid == "clip",
-                own_size: e.get("own_size").and_then(|o| o.as_bool()).unwrap_or(false),
+                stored: e.get("stored").and_then(super::num).unwrap_or(if own_size {
+                    1.0
+                } else {
+                    2.0
+                }),
                 height_m: e.get("height_m").and_then(super::num).unwrap_or_default(),
                 crown_m: e.get("crown_m").and_then(super::num).unwrap_or_default(),
+                crown_u: [
+                    crown.first().copied().unwrap_or_default(),
+                    crown.get(1).copied().unwrap_or_default(),
+                ],
                 key,
             })
         })
@@ -274,7 +326,7 @@ pub fn trees(
         mark(s, &fp, 8.0, &mut mask4);
     }
     let forest = Forest::new(inp, v, vg)?;
-    let raster = Raster::new(&forest, g, h, vg);
+    let raster = Raster::new(&forest, g, h, vg, water);
     let keep = Keep {
         g,
         h,
@@ -337,6 +389,18 @@ pub fn trees(
                     .push(p);
             }
         }
+        // And every thing placed by a table (`dressing.csv`, `buildings.csv`; since TB-208:
+        // the Green's Oak stood on the market's cart and sacks).
+        for r in super::dressing::rows(v)?
+            .into_iter()
+            .chain(super::dressing::buildings(v)?)
+        {
+            let p = [r.at[0] / 32.0, r.at[1] / 32.0];
+            places
+                .entry(((p[0] / 16.0).floor() as i64, (p[1] / 16.0).floor() as i64))
+                .or_default()
+                .push(p);
+        }
     }
     let by_place = |x: f64, y: f64| {
         let (bx, by) = ((x / 16.0).floor() as i64, (y / 16.0).floor() as i64);
@@ -358,9 +422,6 @@ pub fn trees(
             .is_none_or(|k| raster.to_face[k] <= face_m)
     };
     let edge_m = v.f64(&["forest", "edge", "width_m"])?;
-    let wood_mix = mix(v, &["trees", "woods", "models"], &models)?;
-    let above_mix = mix(v, &["trees", "woods", "above_330_m"], &models)?;
-    let edge_mix = mix(v, &["trees", "wood_edge", "models"], &models)?;
     let bush_mix = mix(v, &["trees", "edge_bushes", "models"], &models)?;
     let orchard_mix = mix(v, &["trees", "orchard", "models"], &models)?;
     let stream_mix = mix(v, &["trees", "stream", "models"], &models)?;
@@ -391,35 +452,337 @@ pub fn trees(
         ];
         poly.to_vec()
     };
-    // The forest's trees (TB-207): the woods' even grid of 11 m over the whole forest, kept
-    // by `[forest] trees.chance` (43 a hectare, the count's living trees, where the five
-    // woods kept 0.85: 70), the models of `[trees] woods` (the pines above 330 m natural).
-    let tree_chance = v.f64(&["forest", "trees", "chance"])?;
-    grid(&fb, 11.0, |i, j| {
-        let [a, b, c, _] = draw(ws, i, j);
-        if c >= tree_chance {
-            return;
+    let ha = raster.hectares(g);
+    let tf = |k: &str| v.f64(&["forest", "trees", k]);
+    let fmix = |k: &str| mix(v, &["trees", "forest", k], &models);
+    let (floor_mix, wet_mix, high_mix) = (fmix("floor")?, fmix("wet")?, fmix("high")?);
+    let (old_mix, old_wet_mix, dead_mix, edge_tree_mix) =
+        (fmix("old")?, fmix("old_wet")?, fmix("dead")?, fmix("edge")?);
+    let (wet_m, high_m, rock_rise, rock_m) = (
+        tf("wet_m")?,
+        tf("high_m")?,
+        tf("rock_deg")?.to_radians().tan(),
+        tf("rock_m")?,
+    );
+    // The site at a point, its thresholds moved by a draw `j` (0..1) so that no kind changes
+    // along a line: 0 the floor, 1 wet, 2 high ground or rock.
+    let site = |x: f64, y: f64, j: f64| -> u8 {
+        let Some(k) = raster.at(g, x, y) else {
+            return 0;
+        };
+        let f = 0.7 + 0.6 * j;
+        if raster.to_water[k] < wet_m * f {
+            1
+        } else if gz(x, y) > high_m + 20.0 * (j - 0.5)
+            || raster.rise[k] > rock_rise * f
+            || raster.to_face[k] < rock_m * f
+        {
+            2
+        } else {
+            0
         }
+    };
+    // Trunks that stand (their origins, by buckets of 8 m), for the spacing.
+    let mut stood: std::collections::HashMap<(i64, i64), Vec<P>> = Default::default();
+    let bucket = |p: P| ((p[0] / 8.0).floor() as i64, (p[1] / 8.0).floor() as i64);
+    let near = |stood: &std::collections::HashMap<(i64, i64), Vec<P>>, p: P, r: f64| {
+        let (bx, by) = bucket(p);
+        let n = (r / 8.0).ceil() as i64;
+        (-n..=n).any(|a| {
+            (-n..=n).any(|b| {
+                stood
+                    .get(&(bx + a, by + b))
+                    .is_some_and(|l| l.iter().any(|q| dist(*q, p) < r))
+            })
+        })
+    };
+    // The giants by their table (`[forest] giants`), first: the forest keeps off their crowns.
+    let mut giants: Vec<(P, f64)> = Vec::new();
+    let (mut left_giants, mut moved_giants, mut off_tops) = (Vec::new(), Vec::new(), Vec::new());
+    {
+        // The hills' middles and the bearings their walked sides face (`[relief] hills`' table):
+        // a giant whose place lies on a hill's top stands off it toward the rock side, so that
+        // the walked top and its view stay the climber's (`[forest] giants` off_top, TB-208).
+        let (top_m, brink_m) = (
+            v.f64(&["forest", "giants", "top_m"])?,
+            v.f64(&["forest", "giants", "brink_m"])?,
+        );
+        let hills: Vec<(String, P, f64)> = {
+            let hn = v.str(&["relief", "hills", "table"])?;
+            let hp = v.dir.join(hn);
+            let text = std::fs::read_to_string(&hp)
+                .map_err(|e| anyhow!("reading {}: {e}", hp.display()))?;
+            let mut ls = text.lines();
+            let head = super::dressing::cells(ls.next().unwrap_or_default());
+            let col = |k: &str| {
+                head.iter()
+                    .position(|h| h == k)
+                    .ok_or_else(|| anyhow!("{hn} has no column {k}"))
+            };
+            let (cn, hx, hy, cw) = (col("name")?, col("x_m")?, col("y_m")?, col("walk_deg")?);
+            ls.filter(|l| !l.trim().is_empty())
+                .map(|l| {
+                    let c = super::dressing::cells(l);
+                    let num = |k: usize| {
+                        c[k].trim()
+                            .parse::<f64>()
+                            .map_err(|e| anyhow!("{hn} {}: {e}", c[cn]))
+                    };
+                    Ok((c[cn].clone(), [num(hx)?, num(hy)?], num(cw)?))
+                })
+                .collect::<Result<_>>()?
+        };
+        let name = v.str(&["forest", "giants", "table"])?;
+        let path = v.dir.join(name);
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| anyhow!("reading {}: {e}", path.display()))?;
+        let mut lines = text.lines();
+        let head = super::dressing::cells(lines.next().unwrap_or_default());
+        let col = |k: &str| {
+            head.iter()
+                .position(|h| h == k)
+                .ok_or_else(|| anyhow!("{name} has no column {k}"))
+        };
+        let (ck, cx, cy, cc, cm, cs) = (
+            col("key")?,
+            col("x_m")?,
+            col("y_m")?,
+            col("clear_m")?,
+            col("model")?,
+            col("scale")?,
+        );
+        for l in lines.filter(|l| !l.trim().is_empty()) {
+            let c = super::dressing::cells(l);
+            let num = |k: usize| {
+                c[k].trim()
+                    .parse::<f64>()
+                    .map_err(|e| anyhow!("{name} {}: {e}", c[ck]))
+            };
+            let (x, y, clear, sc) = (num(cx)?, num(cy)?, num(cc)?, num(cs)?);
+            let m = models
+                .iter()
+                .position(|mm| mm.key == c[cm])
+                .ok_or_else(|| anyhow!("{name} {}: no model {}", c[ck], c[cm]))?;
+            let mut yaw = 360.0 * draw(0x4749_414e, (x * 32.0) as i64, (y * 32.0) as i64)[0];
+            let free = |p: P| {
+                keep.ok(p[0], p[1], false, true)
+                    && !by_place(p[0], p[1])
+                    && !forest.low_wood(p[0], p[1], gz(p[0], p[1]))
+            };
+            // Off a hill's top: along the bearing opposite its walked side, the farthest free
+            // point within `brink_m` before the keep fails (the rock side's brink), its crown
+            // turned to hang out over the rock side.
+            let (mut x, mut y) = (x, y);
+            if let Some((hill, mid, walk)) =
+                hills.iter().find(|(_, mid, _)| dist(*mid, [x, y]) < top_m)
+            {
+                let a = (walk + 180.0).to_radians();
+                let mut best = None;
+                for k in 1..=brink_m as i64 {
+                    let p = [mid[0] + k as f64 * a.cos(), mid[1] + k as f64 * a.sin()];
+                    if !keep.ok(p[0], p[1], false, true) {
+                        break;
+                    }
+                    if free(p) {
+                        best = Some(p);
+                    }
+                }
+                if let Some(p) = best {
+                    off_tops.push(format!(
+                        "{} {:.0} m off {hill}'s middle",
+                        c[ck],
+                        dist(p, *mid)
+                    ));
+                    [x, y] = p;
+                    let cu = models[m].crown_u;
+                    yaw = (a.to_degrees() - cu[1].atan2(cu[0]).to_degrees()).rem_euclid(360.0);
+                }
+            }
+            let (tx, ty) = (x, y);
+            // Its place, or the nearest free one within 20 m (rings of 2 m, 16 bearings).
+            let spot = (0..=10).find_map(|ring| {
+                let r = 2.0 * f64::from(ring);
+                (0..if ring == 0 { 1 } else { 16 }).find_map(|k| {
+                    let a = std::f64::consts::TAU * f64::from(k) / 16.0;
+                    let p = [x + r * a.cos(), y + r * a.sin()];
+                    free(p).then_some(p)
+                })
+            });
+            let Some([x, y]) = spot else {
+                left_giants.push(format!("{} (no free ground within 20 m)", c[ck]));
+                continue;
+            };
+            if (x, y) != (tx, ty) {
+                moved_giants.push(format!("{} {:.0} m", c[ck], dist([x, y], [tx, ty])));
+            }
+            let crown = models[m].crown_at([x, y], sc, yaw);
+            giants.push((crown, (models[m].crown_m * sc / 2.0).max(clear)));
+            stood.entry(bucket([x, y])).or_default().push([x, y]);
+            put("giant", m, [x, y], sc, yaw);
+        }
+    }
+    let by_giant = |p: P| giants.iter().any(|(c, r)| dist(*c, p) < *r);
+    // The forest's candidates (TB-208): one a cell of `cell_m`, by the woods' seed.
+    struct Cand {
+        at: P,
+        c: f64,
+        u: [f64; 4],
+        cell: (i64, i64),
+    }
+    let cell = tf("cell_m")?;
+    let mut cands: Vec<Cand> = Vec::new();
+    grid(&fb, cell, |i, j| {
+        let [a, b, c, d] = draw(ws, i, j);
         let (x, y) = (
-            11.0 * i as f64 + 1.5 + 8.0 * a,
-            11.0 * j as f64 + 1.5 + 8.0 * b,
+            cell * (i as f64 + 1.0 / 7.0 + 5.0 / 7.0 * a),
+            cell * (j as f64 + 1.0 / 7.0 + 5.0 / 7.0 * b),
         );
         if !in_wood(x, y) || !keep.ok(x, y, true, false) || by_place(x, y) || by_face(x, y) {
             return;
         }
-        let list = if n0(x, y) > 330.0 {
-            &above_mix
-        } else {
-            &wood_mix
-        };
-        let (m, sc) = pick(list, ws, i, j);
-        put("forest", m, [x, y], sc, 360.0 * ((a + b) % 1.0));
+        if by_giant([x, y]) {
+            return;
+        }
+        let e = draw(ws + 3, i, j);
+        cands.push(Cand {
+            at: [x, y],
+            c: forest.clump(x, y),
+            u: [c, d, e[0], e[1]],
+            cell: (i, j),
+        });
     });
+    // A weighted draw without return: the candidates by ln(u) / w, highest first.
+    let order = |w: &dyn Fn(&Cand) -> f64, u: usize| -> Vec<usize> {
+        let mut keyed: Vec<(f64, usize)> = cands
+            .iter()
+            .enumerate()
+            .filter_map(|(k, cd)| {
+                let wt = w(cd);
+                (wt > 0.0).then(|| (cd.u[u].max(1e-12).ln() / wt, k))
+            })
+            .collect();
+        keyed.sort_by(|p, q| q.0.total_cmp(&p.0).then(p.1.cmp(&q.1)));
+        keyed.into_iter().map(|(_, k)| k).collect()
+    };
+    let mut taken = vec![false; cands.len()];
+    // The old trees.
+    let (n_old, old_apart, old_face) = (
+        (tf("old_ha")? * ha).round() as usize,
+        tf("old_apart_m")?,
+        tf("old_face_m")?,
+    );
+    let mut old_crowns: Vec<P> = Vec::new();
+    let mut old_at: std::collections::HashMap<(i64, i64), Vec<P>> = Default::default();
+    for k in order(&|cd| 0.25 + 0.75 * cd.c, 2) {
+        if old_crowns.len() >= n_old {
+            break;
+        }
+        let cd = &cands[k];
+        let [x, y] = cd.at;
+        let st = site(x, y, cd.u[3]);
+        if st == 2 || forest.low_wood(x, y, gz(x, y)) {
+            continue;
+        }
+        if raster
+            .at(g, x, y)
+            .is_none_or(|r| raster.to_face[r] <= old_face)
+        {
+            continue;
+        }
+        let list = if st == 1 { &old_wet_mix } else { &old_mix };
+        let (m, sc) = pick(list, ws + 5, cd.cell.0, cd.cell.1);
+        let yaw = 360.0 * cd.u[1];
+        let crown = models[m].crown_at(cd.at, sc, yaw);
+        if old_crowns.iter().any(|c| dist(*c, crown) < old_apart) || by_giant(crown) {
+            continue;
+        }
+        old_crowns.push(crown);
+        old_at.entry(bucket(cd.at)).or_default().push(cd.at);
+        stood.entry(bucket(cd.at)).or_default().push(cd.at);
+        taken[k] = true;
+        put("forest old", m, cd.at, sc, yaw);
+    }
+    // The ordinary trees.
+    let (n_ord, apart, under_old) = (
+        (tf("ordinary_ha")? * ha).round() as usize,
+        tf("apart_m")?,
+        tf("under_old_m")?,
+    );
+    let mut n = 0;
+    for k in order(&|cd| cd.c, 0) {
+        if n >= n_ord {
+            break;
+        }
+        let cd = &cands[k];
+        if taken[k] || near(&stood, cd.at, apart) || near(&old_at, cd.at, under_old) {
+            continue;
+        }
+        let list = match site(cd.at[0], cd.at[1], cd.u[3]) {
+            1 => &wet_mix,
+            2 => &high_mix,
+            _ => &floor_mix,
+        };
+        let (m, sc) = pick(list, ws, cd.cell.0, cd.cell.1);
+        stood.entry(bucket(cd.at)).or_default().push(cd.at);
+        taken[k] = true;
+        n += 1;
+        put("forest", m, cd.at, sc, 360.0 * ((cd.u[0] + cd.u[1]) % 1.0));
+    }
+    // The dead trunks: a snag standing, or a log lying along the slope's contour on gentle
+    // ground.
+    let (n_dead, dead_apart, log_rise) = (
+        (tf("dead_ha")? * ha).round() as usize,
+        tf("dead_apart_m")?,
+        tf("log_deg")?.to_radians().tan(),
+    );
+    let (snag, log) = (model("snag"), model("log_fallen"));
+    let rise_at = |p: P| raster.at(g, p[0], p[1]).map_or(0.0, |r| raster.rise[r]);
+    let mut n = 0;
+    for k in order(&|cd| 0.4 + 2.0 * rise_at(cd.at), 3) {
+        if n >= n_dead {
+            break;
+        }
+        let cd = &cands[k];
+        if taken[k] || near(&stood, cd.at, dead_apart) {
+            continue;
+        }
+        let [x, y] = cd.at;
+        let (mut m, sc) = pick(&dead_mix, ws + 9, cd.cell.0, cd.cell.1);
+        if rise_at(cd.at) >= log_rise {
+            m = snag;
+        }
+        let yaw = if m == log {
+            let (gx, gy) = (
+                gz(x + 2.0, y) - gz(x - 2.0, y),
+                gz(x, y + 2.0) - gz(x, y - 2.0),
+            );
+            if gx.hypot(gy) > 0.05 {
+                gy.atan2(gx).to_degrees() + 90.0
+            } else {
+                360.0 * cd.u[1]
+            }
+        } else {
+            360.0 * cd.u[1]
+        };
+        stood.entry(bucket(cd.at)).or_default().push(cd.at);
+        taken[k] = true;
+        n += 1;
+        put("forest dead", m, cd.at, sc, yaw.rem_euclid(360.0));
+    }
     // The edge band (the count's): the young trees and the bushes within `[forest] edge
-    // width_m` inside the forest's edge, drawn as the woods' edge was (a tree a cell of 7 m
-    // kept by 0.7, a bush a cell of 5 m kept by 0.9), then thinned at one chance along the
-    // whole edge to `[forest] edge.most`: every candidate's own draw, the lowest kept.
-    let most = v.f64(&["forest", "edge", "most"])? as usize;
+    // width_m` inside the forest's edge, a tree a cell of 7 m kept by 0.7 (the leaning edge
+    // tree turned so its crown hangs out of the wood; a birch with one or two more beside it;
+    // a young broadleaf), a bush a cell of 5 m kept by 0.9, then thinned at one chance along
+    // the whole edge to `[forest] edge.most`: every candidate's own draw, the lowest kept.
+    let (most_trees, most_bushes) = (
+        v.f64(&["forest", "edge", "most_trees"])? as usize,
+        v.f64(&["forest", "edge", "most_bushes"])? as usize,
+    );
+    let (edge_tree, birch) = (model("edge_tree"), model("birch"));
+    let lean = {
+        let c = models[edge_tree].crown_u;
+        c[1].atan2(c[0]).to_degrees()
+    };
     let mut band: Vec<(f64, Tree)> = Vec::new();
     grid(&fb, 7.0, |i, j| {
         let [a, b, c, d] = draw(es, i, j);
@@ -430,24 +793,44 @@ pub fn trees(
             7.0 * i as f64 + 1.0 + 5.0 * a,
             7.0 * j as f64 + 1.0 + 5.0 * b,
         );
-        if to_edge(x, y) > edge_m || !in_wood(x, y) || !keep.ok(x, y, true, false) {
+        let ok = |x: f64, y: f64| {
+            to_edge(x, y) <= edge_m
+                && in_wood(x, y)
+                && keep.ok(x, y, true, false)
+                && !by_place(x, y)
+                && !by_face(x, y)
+                && !by_giant([x, y])
+        };
+        if !ok(x, y) {
             return;
         }
-        if by_place(x, y) || by_face(x, y) {
-            return;
-        }
-        let (m, sc) = pick(&edge_mix, es, i, j);
+        let (m, sc) = pick(&edge_tree_mix, es, i, j);
         let u = draw(es + 7, i, j)[0];
-        band.push((
-            u,
-            Tree {
-                rule: "forest edge".to_string(),
-                model: m,
-                at: [x, y],
-                scale: sc,
-                yaw: 360.0 * d,
-            },
-        ));
+        let mut yaw = 360.0 * d;
+        if m == edge_tree
+            && let Some(o) = raster.at(g, x, y).and_then(|k| raster.outward(k))
+        {
+            yaw = (o[1].atan2(o[0]).to_degrees() - lean).rem_euclid(360.0);
+        }
+        let tree = |m: usize, at: P, sc: f64, yaw: f64| Tree {
+            rule: "forest edge".to_string(),
+            model: m,
+            at,
+            scale: sc,
+            yaw,
+        };
+        band.push((u, tree(m, [x, y], sc, yaw)));
+        if m == birch {
+            let [e0, e1, e2, e3] = draw(es + 11, i, j);
+            for t in 0..(1 + (2.0 * e3) as usize) {
+                let ang = std::f64::consts::TAU * (e0 + t as f64 * 0.37);
+                let r = 2.5 + 2.0 * e1;
+                let at = [x + r * ang.cos(), y + r * ang.sin()];
+                if ok(at[0], at[1]) {
+                    band.push((u, tree(birch, at, sc * (0.85 + 0.2 * e2), 360.0 * e2)));
+                }
+            }
+        }
     });
     grid(&fb, 5.0, |i, j| {
         let [a, b, c, d] = draw(bs, i, j);
@@ -461,7 +844,7 @@ pub fn trees(
         if to_edge(x, y) > edge_m || !in_wood(x, y) || !keep.ok(x, y, false, false) {
             return;
         }
-        if by_place(x, y) || by_face(x, y) {
+        if by_place(x, y) || by_face(x, y) || by_giant([x, y]) {
             return;
         }
         let (m, sc) = pick(&bush_mix, bs, i, j);
@@ -478,13 +861,21 @@ pub fn trees(
         ));
     });
     let drawn_band = band.len();
-    if band.len() > most {
-        let mut us: Vec<f64> = band.iter().map(|(u, _)| *u).collect();
-        us.sort_by(f64::total_cmp);
-        let cut = us[most];
-        band.retain(|(u, _)| *u < cut);
+    // Thinned at one chance each, the trees to `most_trees`, the bushes to `most_bushes`.
+    for (rule, most) in [("forest edge", most_trees), ("edge bushes", most_bushes)] {
+        let mut us: Vec<f64> = band
+            .iter()
+            .filter(|(_, t)| t.rule == rule)
+            .map(|(u, _)| *u)
+            .collect();
+        if us.len() > most {
+            us.sort_by(f64::total_cmp);
+            let cut = us[most];
+            band.retain(|(u, t)| t.rule != rule || *u < cut);
+        }
     }
     let band_kept = band.len();
+    let most = most_trees + most_bushes;
     for (_, t) in band {
         put(&t.rule, t.model, t.at, t.scale, t.yaw);
     }
@@ -823,7 +1214,7 @@ pub fn trees(
     for t in &out {
         *by_rule.entry(t.rule.as_str()).or_default() += 1;
     }
-    let said = vec![format!(
+    let mut said = vec![format!(
         "the forest: {:.1} ha, its edge {:.0} m; its edge band {band_kept} of the {drawn_band} \
          the band's rules drew (at most {most}); {in_rides} left out as their tops stood in a \
          ride's line; the growth by rule: {}",
@@ -835,6 +1226,21 @@ pub fn trees(
             .collect::<Vec<_>>()
             .join(", ")
     )];
+    if !left_giants.is_empty() {
+        said.push(format!("the giants left out: {}", left_giants.join(", ")));
+    }
+    if !off_tops.is_empty() {
+        said.push(format!(
+            "the giants set off their hills' tops toward the rock side: {}",
+            off_tops.join(", ")
+        ));
+    }
+    if !moved_giants.is_empty() {
+        said.push(format!(
+            "the giants moved off a thing placed there: {}",
+            moved_giants.join(", ")
+        ));
+    }
     Ok(Trees {
         models,
         trees: out,
@@ -843,30 +1249,48 @@ pub fn trees(
 }
 
 /// A tree's trunk box (metres) and its top (units over the origin), its rule scale times the
-/// model's box at rule scale 1, turned by its yaw; none for a model without one.
+/// model's lowest box at rule scale 1, turned by its yaw, the top its highest box's; none for
+/// a model without one.
 pub fn trunk_box(m: &Model, t: &Tree) -> Option<(Footprint, f64)> {
     let tb = m.trunk?;
+    Some((footprint(&[tb[0], tb[1], tb[2], tb[3]], t), tb[4] * t.scale))
+}
+
+/// A box's footprint (x0, x1, y0, y1 at rule scale 1, placed units) for a tree, in metres.
+fn footprint(b: &[f64; 4], t: &Tree) -> Footprint {
     let k = t.scale;
     let (s, c) = t.yaw.to_radians().sin_cos();
     let (mx, my) = (
-        (tb[0] + tb[1]) / 2.0 * k / 32.0,
-        (tb[2] + tb[3]) / 2.0 * k / 32.0,
+        (b[0] + b[1]) / 2.0 * k / 32.0,
+        (b[2] + b[3]) / 2.0 * k / 32.0,
     );
-    Some((
-        Footprint {
-            c: [t.at[0] + mx * c - my * s, t.at[1] + mx * s + my * c],
-            hl: (tb[1] - tb[0]) / 2.0 * k / 32.0,
-            hw: (tb[3] - tb[2]) / 2.0 * k / 32.0,
-            cos: c,
-            sin: s,
-        },
-        tb[4] * k,
-    ))
+    Footprint {
+        c: [t.at[0] + mx * c - my * s, t.at[1] + mx * s + my * c],
+        hl: (b[1] - b[0]) / 2.0 * k / 32.0,
+        hw: (b[3] - b[2]) / 2.0 * k / 32.0,
+        cos: c,
+        sin: s,
+    }
+}
+
+/// Every box of a tree's trunk: its footprint (metres), its foot and top (units over the
+/// origin).
+pub fn trunk_boxes(m: &Model, t: &Tree) -> Vec<(Footprint, f64, f64)> {
+    m.boxes
+        .iter()
+        .map(|b| {
+            (
+                footprint(&[b[0], b[1], b[2], b[3]], t),
+                b[4] * t.scale,
+                b[5] * t.scale,
+            )
+        })
+        .collect()
 }
 
 /// The instances and trunks' solids of the valley's trees: each at its model's placed scale
-/// (twice the rule's, a bush's and a fern's its own), its origin at the lowest ground under
-/// its trunk (quarter units), its trunk a solid (a bush's a clip box).
+/// (`stored` times the rule's), its origin at the lowest ground under its trunk's lowest box
+/// (quarter units), each box of its trunk a solid (a bush's a clip box).
 pub fn place(
     t: &Trees,
     surf: &Surface,
@@ -875,18 +1299,24 @@ pub fn place(
     let (mut inst, mut solids) = (Vec::new(), Vec::new());
     for tr in &t.trees {
         let m = &t.models[tr.model];
-        let placed = if m.own_size { tr.scale } else { 2.0 * tr.scale };
-        let trunk = trunk_box(m, tr);
-        let (lo, _) = match &trunk {
-            Some((fp, _)) => surf.under(
-                fp.c[0],
-                fp.c[1],
-                2.0 * fp.hl,
-                2.0 * fp.hw,
-                fp.sin.atan2(fp.cos),
-            ),
-            None => surf.under(tr.at[0], tr.at[1], 0.5, 0.5, 0.0),
-        };
+        let placed = m.stored * tr.scale;
+        let boxes = trunk_boxes(m, tr);
+        // The lowest ground under the boxes that stand on it (a fallen log's two).
+        let lo = boxes
+            .iter()
+            .filter(|(_, foot, _)| *foot == 0.0)
+            .map(|(fp, _, _)| {
+                surf.under(
+                    fp.c[0],
+                    fp.c[1],
+                    2.0 * fp.hl,
+                    2.0 * fp.hw,
+                    fp.sin.atan2(fp.cos),
+                )
+                .0
+            })
+            .reduce(f64::min)
+            .unwrap_or_else(|| surf.under(tr.at[0], tr.at[1], 0.5, 0.5, 0.0).0);
         let z = lo.floor();
         let yaw_t = ((tr.yaw * 10.0).round() as i64).rem_euclid(3600);
         inst.push(Instance {
@@ -899,13 +1329,13 @@ pub fn place(
             yaw: yaw_t as u16,
             scale: (placed * 1000.0).round() as u16,
         });
-        if let Some((fp, top)) = trunk {
-            let base = z / 4.0;
+        let base = z / 4.0;
+        for (fp, foot, top) in boxes {
             let mut s = gm_land::make::block(
                 [fp.c[0] * 32.0, fp.c[1] * 32.0],
                 [fp.hl * 32.0, fp.hw * 32.0],
                 fp.sin.atan2(fp.cos).to_degrees(),
-                base,
+                base + foot,
                 base + top,
             )?;
             s.clip = m.clip;
@@ -913,6 +1343,33 @@ pub fn place(
         }
     }
     Ok((inst, solids))
+}
+
+/// The points the strewn things keep off (`strewn::strew`'s trees): each tree's origin, and
+/// for a trunk whose box on the ground reaches more than 2 m from it (an old tree, a giant, a
+/// fallen log) its corners and middle too, so that no rock lies in it.
+pub fn spots(t: &Trees) -> Vec<P> {
+    let mut out = Vec::with_capacity(t.trees.len());
+    for tr in &t.trees {
+        out.push(tr.at);
+        for (fp, foot, _) in trunk_boxes(&t.models[tr.model], tr) {
+            let corners: Vec<P> = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+                .iter()
+                .map(|(a, b)| {
+                    let (u, w) = (a * fp.hl, b * fp.hw);
+                    [
+                        fp.c[0] + u * fp.cos - w * fp.sin,
+                        fp.c[1] + u * fp.sin + w * fp.cos,
+                    ]
+                })
+                .collect();
+            if foot == 0.0 && corners.iter().any(|c| dist(*c, tr.at) > 2.0) {
+                out.extend(corners);
+                out.push(fp.c);
+            }
+        }
+    }
+    out
 }
 
 /// The count of the valley's trees by rule and model, as `trees.csv` has them.

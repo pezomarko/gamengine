@@ -4496,6 +4496,71 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     giants and the client's understorey come after.
   - Rejected: today's woods' rules over the whole forest (about 91,000 placed things); the
     edge band at today's density (26,000 along 44.5 km of edge); a forest's air by boxes.
+- **Built 2026-12-31 (board card TB-208): clumps and glades, three sizes, kinds by site, dead
+  trunks, the ten giants.** `[forest] trees`, `clumps`, `giants` and `edge`, `[trees] forest`
+  and the new models' rows in `params.toml`; `giants.csv` (the land's design's second-round
+  table of giants, copied byte for byte). Begun by World 3's developer, finished by World 4's.
+  - In place of the even grid: a candidate a cell of 7 m over the forest, and the clumps'
+    weight, the land's value noise (90 m, two octaves) through a smoothstep from -0.40 (an
+    opening) to 0.30 (a closed stand). Where the weight is under 0.12 the floor takes the open
+    land's kind: openings, about a sixth of the forest's ground, besides the design's six
+    glades and four bare tops.
+  - The old trees, the ordinary ones and the dead trunks are each a weighted draw without
+    return to so many a hectare of the forest: 9 old trees (oak_old, ash_old) by 0.25 + 0.75 of
+    the weight, their crowns' middles 13 m apart, none in low wood along a ride, none within
+    9 m of a face, none on high ground; 52 ordinary trees by the weight, 3.5 m apart and 6 m off
+    an old tree's trunk; one dead trunk (a snag, or a fallen log along the contour on ground
+    under 12 degrees), more on the slopes. 61 living trees a hectare, not the count's 43 nor its
+    60 at the most: the orchestrator's word of 2026-12-31 (13:55) lets the living trees spend
+    the count up to the valley's line of 44,000 placed things, the frame being the limit.
+  - Kinds by site: wet ground within 20 m of water (alders and birches; its old trees ashes);
+    high ground over 335 m, a cell over 26 degrees or within 14 m of a face (pines and firs, no
+    old tree); the floor (oaks and broadleaves; old oaks and ashes). Each tree's own draw moves
+    the thresholds, so that no kind changes along a line.
+  - The edge band: 6,000 young trees and no bush (1,404 trees and 3,596 bushes before): the
+    leaning edge tree turned so that its crown hangs out of the wood, birches in twos and
+    threes, young broadleaves. The bushes were what a view of the edge paid for (2,000 cost
+    0.3 to 1.9 ms at the measured eyes, World 3's developer's variants of 2026-12-31).
+  - The giants: nine oak_giant and the Court Lime (lime_giant) at their table's places and
+    scales (placed at six times it), each turned by its key's draw, on the trees' keep (the
+    Court Lime on the court's level ground), moved to the nearest free ground within 20 m if a
+    thing stands on its place (the Green's Oak 6 m off the market's cart). The six whose places
+    lie on a hill's top (within 15 m of its middle) stand off it toward the rock side, the
+    farthest point within 30 m along the bearing opposite the walked side before the ground
+    passes the trees' keep (35 degrees), their crowns turned to hang out over the rock side: a
+    giant on the summit took the top a climber comes up for, its bole before his eyes (the
+    orchestrator's word, 2026-12-31). Lone Oak 17 m, North Oak 18 m, High Oak 15 m, Field Oak
+    15 m, Ridge Oak 10 m, Round Oak 12 m off their hills' middles. No tree of the forest
+    stands within the larger of half a giant's crown and its table's `clear_m` of its crown's
+    middle.
+  - `trunk_u` is a list of boxes, one solid each (oak_old three, oak_giant two, the snag two,
+    the fallen log two); `stored` (4 for the old trees, 6 for the giants) and `crown_u` (the
+    crown's middle off the trunk, by which the old trees and the giants are spaced) are the
+    models' own. The old oak's limbs between 6 and 9.5 m have no box: a Leap passes through
+    leaves and thin limbs there (accepted, the tester's note on TB-234). The forest also keeps
+    6 m off every thing placed by a table (`dressing.csv`, `buildings.csv`).
+  - Measured on the first build: the forest 394.9 ha; 3,554 old trees (9.0 a hectare: 2,063
+    old oaks, 1,491 ashes), 20,536 ordinary ones (52.0: 7,243 oak, 4,574 oak_b, 2,769
+    broadleaf, 3,721 broadleaf_b, 1,197 pines and 815 firs on high ground, 132 alders and 85
+    birches on wet ground), 395 dead trunks (266 snags, 129 logs), the ten giants, the edge
+    band's 6,000 (3,250 birches, 1,489 edge trees, 1,261 young broadleaves); by height 4,248
+    under 12 m, 22,683 of 12 to 20 m, 3,554 of 25 m and over, the giants 42 to 50 m. The
+    forest's bushes that stop a body 1,788, the rocks of the woods 2,227 (5.6 a hectare: they
+    follow the forest's floor, not its openings). The valley places 39,380 things, under the
+    line of 44,000; 14,689 more boxes of models (an old oak's three, a giant's two); the first
+    build's files 8,125,330 bytes (7,618,001 before). `land check` 0 faults on first, lake and
+    country, the flights' whole range unchanged (20,524, 20,524 and 19,344 cells). The
+    eye-height test: 17 to 24% of the lines clear at 60 m inside the five woods of before (25
+    to 31% at TB-207), the median line 20.5 to 29 m. The frame on the integrated GPU (the first
+    look's fourteen eyes, 600 turning frames, the lower 99th percentile of two passes, load 0.5
+    to 12.4): 2.9 to 8.2 ms under `main`'s at every eye and under TB-207's at 13 of the 14 (no
+    bush in the edge band), E09 on Stone Hill the closest (12.4 against 15.4 ms), E08 on
+    Lookout Hill 12.9 against 21.1 ms with the High Oak 15 m off the eye.
+  - Rejected: the count's 43 living trees a hectare (a see-through park, seen at TB-207);
+    bushes in the edge band (their cost at the eyes); openings over a quarter of the forest
+    (the clumps from -0.25: a patchwork of wood and meadow on the plan, not the forest asked
+    for; the orchestrator's choice on plans and frames side by side); giants on the hills'
+    summits as the table has them (above).
 - **The forest's bounds.** A zone still places at most 65,536 things by rule (the valley places
   38,381 today), and the forest is built to hold one 60 Hz frame at the 99th frame on the
   integrated GPU at 1920x1080 in the measured views. The count is written, by rule, before a tree
@@ -4554,7 +4619,11 @@ counted like this, each number a mean that the rule clumps round:
 - **The valley's line for this work is 44,000 placed things**, two thirds of a zone's. Up to it
   the trees may go to 60 a hectare if the look asks for it, by a dated line here with its
   frame's measure. The rest of the zone's count is kept for what the valley's own quests will
-  place.
+  place. 2026-12-31 (board card TB-208, the orchestrator's word of 13:55): 61 living trees a
+  hectare (52 ordinary, 9 old) and an edge band of 6,000 young trees and no bush, the valley
+  39,380 placed things; the fourteen eyes' 99th frame on the integrated GPU 2.9 to 8.2 ms under
+  `main`'s at every eye (E09 on Stone Hill the closest, 12.4 against 15.4 ms), the 2 ms kept
+  for the understorey (TB-209) held.
 - **The frame decides before the count does.** On the integrated GPU at 1920x1080 the 99th
   frame is over one 60 Hz period (16.7 ms) today on three of five measured views and at it on a
   fourth (V01: 16.3 and 16.8 ms in two passes; 17.1 at
