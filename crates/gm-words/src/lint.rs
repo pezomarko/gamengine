@@ -157,14 +157,15 @@ fn shapes(text: &str, lists: &Lists) -> Vec<Rule> {
 }
 
 /// The first character of `key`'s string outside the set (docs/WORDS.md 3.8): printable
-/// ASCII, `also`, and Gaj's `letters` but where the display face draws the string or the
-/// content holds it to ASCII (`ascii`), and whether it is one of those letters there.
+/// ASCII; `also` but where the content holds the string to ASCII (`ascii`); and Gaj's
+/// `letters` but where the display face draws the string or the content holds it to ASCII;
+/// and whether it is one of those letters there.
 fn outside(key: &str, text: &str, lists: &Lists) -> Option<(char, bool)> {
-    let display =
-        lists.display.iter().any(|p| glob(p, key)) || lists.ascii.iter().any(|p| glob(p, key));
+    let ascii = lists.ascii.iter().any(|p| glob(p, key));
+    let display = ascii || lists.display.iter().any(|p| glob(p, key));
     let c = text.chars().find(|c| {
         !(' '..='~').contains(c)
-            && !lists.also.contains(*c)
+            && (ascii || !lists.also.contains(*c))
             && (display || !lists.letters.contains(*c))
     })?;
     Some((c, lists.letters.contains(c)))
@@ -274,7 +275,7 @@ pub fn entry(key: &str, text: &str, lists: &Lists) -> Vec<Finding> {
         }
     }
     match outside(key, text, lists) {
-        Some((c, true)) if lists.ascii.iter().any(|p| glob(p, key)) => add(
+        Some((c, _)) if lists.ascii.iter().any(|p| glob(p, key)) => add(
             Rule::Charset,
             format!("{c:?} in {text:?}, which the content holds to printable ASCII"),
         ),
@@ -661,6 +662,16 @@ mod tests {
         assert_eq!(rules(&found), [Rule::Charset]);
         assert!(found[0].what.contains("printable ASCII"), "{found:?}");
         assert_eq!(one("body.brute.blurb", "A big man from Cakovec."), []);
+        // The signs of `also` too (TB-237, the tester's read): refused in a blurb with the
+        // same reason, still passed elsewhere.
+        for sign in lists.also.chars() {
+            let text = format!("A big man {sign} from Cakovec.");
+            let found = entry("body.brute.blurb", &text, &lists);
+            assert_eq!(rules(&found), [Rule::Charset], "{sign:?}");
+            assert!(found[0].what.contains("printable ASCII"), "{found:?}");
+            assert_eq!(one("ui.x.y", &text), [], "{sign:?} elsewhere");
+        }
+        assert_eq!(lists.also.chars().count(), 5);
         assert_eq!(
             one("body.brute.name", "Ćiril").len(),
             1,
