@@ -199,22 +199,22 @@
 "classname" "gm_creature"
 "creature" "dummy"
 "encounter" "dummy"
-"origin" "93792 110176 9160"
-"angle" "270"
+"origin" "94704 110432 9160"
+"angle" "248.6"
 }
 {
 "classname" "gm_creature"
 "creature" "dummy"
 "encounter" "dummy"
-"origin" "94176 110560 9160"
-"angle" "270"
+"origin" "94864 110624 9160"
+"angle" "242.3"
 }
 {
 "classname" "gm_creature"
 "creature" "dummy"
 "encounter" "dummy"
-"origin" "93792 110945 9160"
-"angle" "270"
+"origin" "94672 110688 9160"
+"angle" "258.4"
 }
 {
 "classname" "gm_creature"
@@ -438,7 +438,7 @@
 {
 "classname" "gm_goal"
 "key" "arrival"
-"origin" "94176 110496 9144"
+"origin" "94834 110568 9144"
 }
 {
 "classname" "gm_goal"
@@ -530,56 +530,56 @@
 "team" "0"
 "first" "1"
 "origin" "94528 109984 9160"
-"angle" "90"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
 "origin" "94464 109984 9160"
-"angle" "90"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
 "origin" "94592 109984 9160"
-"angle" "90"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
 "origin" "94400 110016 9160"
-"angle" "90"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
 "origin" "94656 110016 9160"
-"angle" "90"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
 "origin" "94488 109928 9160"
-"angle" "90"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
 "origin" "94568 109928 9160"
-"angle" "90"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
 "origin" "94528 110040 9160"
-"angle" "90"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
@@ -2748,4 +2748,81 @@
 "light" "250"
 "_color" "255 170 90"
 "origin" "73600 121600 9150"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "94291 109805 9160"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "94291 109805 9176"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "94771 109805 9160"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "94771 109805 9176"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "94291 112458 9160"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "94291 112458 9176"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "94771 112458 9160"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "94771 112458 9176"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "94734 110243 9160"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "94734 110243 9176"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "94799 109981 9160"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "94799 109981 9176"
+}
+{
+"classname" "gm_flame"
+"size" "0.5"
+"origin" "95017 109909 9166"
+}
+{
+"classname" "light"
+"light" "60"
+"_color" "255 170 90"
+"origin" "95017 109909 9182"
 }

@@ -4212,6 +4212,43 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: the old site's banners and braziers carried to the new Yard in this card (its
     dressing is Monastery 12's, TB-201); the street's profile laid on the natural ground (the
     design keeps it as it stood, and the road from the Narrows and the ridge path meet it).
+- **Built 2026-12-31 (board card TB-201): the training ground dressed, the arrival framed.**
+  - The first frame: the eight first spawns face yaw 48, north-east, and the Arrival's three
+    dummies stand east of the Yard's street at local (5.5, 20), (10.5, 26) and (4.5, 28), each
+    facing the spawns. The goal `arrival` stands 2 m before the middle one. The frame (75
+    degrees high) holds the dummies on its left and the church with its tower free on its
+    right: the tower 27 degrees inside the edge at 16:9 and 19 at 4:3, the dummies 17 and 9,
+    from every first spawn, the action camera's eye 110 u behind. The nearest dummy stands 13
+    to 17 m from every spawn and all three within 25 m, where the client draws creatures.
+    Chosen by the orchestrator from three variants framed with the zone's people. The frame
+    facing north could not hold the tower (68 degrees right of north).
+  - The training ground's own dressing came from the old site with the frame's shift: the
+    range's targets, rail, benches and arrows, the rack between its two stands, the rings'
+    rails and benches, the stores, the trough and the straw, the weeds at the walls' feet,
+    and four braziers at the Gateway and the north gap. Each foot sits on the land as built.
+    Banners hang on the Gateway's posts, facing into the Yard.
+  - The arrival's own framing: two braziers about the prior's place at local (8, 12) frame
+    the church's bearing, the left fire just right of the body and the right one 36 degrees
+    right. The monastery's stores came in by the Gateway: a cart with its sacks, barrels and
+    crates. A wayside shrine of the valley's kind (stone, slate, a candle) stands just inside
+    the Gateway, its niche to the arrivals, at the frame's right edge. Nothing tall stands on
+    the church's or the tower's bearing, and no smoke rises there.
+  - The worn earth (`[yard]`) gains a line from the dummies' ground to the rack's goal, the
+    next lesson. From the arrival it runs under the church, and on it points at the church
+    road beyond the Yard's east wall.
+  - Against the Leap (the monastery's rule): unseen clips over the rack (88 u) and the
+    shrine (74 u to its pillar's top) to 9,900 u. The haystacks stand 0.45 high (58.5 u). Nothing
+    that stops a body is stacked (the cart's sacks have no collider). A scan with gm-core's mover from every 64 u of the site (both press sets) found
+    no stand the dressing adds: the same surfaces as before it, the butt, the crouch course,
+    and the barn's and the infirmary's roofs (capped by TB-242).
+  - Measured: `land check` 0 faults on first, lake and country, the dressing's check among
+    them; its counts taken again (324 placed things, 120 colliders of models and clips); the
+    three pins taken again.
+  - Rejected: the frames facing yaw 50 with the dummies before the rack (their nameplates
+    sit on the church) and facing yaw 35 along the south wall (at 4:3 a nameplate covers the
+    tower's top; the Yard's street and rings leave the frame). Also rejected: the fires across
+    the prior's facing (the right one stood on the church's bearing, its smoke over it), and
+    lantern posts (102 u, a thin top) in the arrival's framing.
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.

@@ -252,10 +252,11 @@ impl Worn {
             .map(|r| [r.at[0] / 32.0, r.at[1] / 32.0])
             .filter(|p| inside(*p))
             .collect();
-        // The lines: the heart street from outside the Gateway through it to the arch; from
-        // the first spawns to the rack, the range's line and up its lane; from the first
-        // spawns to the dummies' ground; from the north gap to each side ring and on to the
-        // arch. The patches: before every dummy, the rack's and the range's goals.
+        // The lines: the Yard's street from outside the Gateway through it to its north end;
+        // from the first spawns to the rack, the range's line and up its lane; from the first
+        // spawns to the dummies' ground and on to the rack; from the north gap to each side
+        // ring and on to the north end. The patches: before every dummy, the rack's and the
+        // range's goals.
         let (street, fork) = (num("street_half_m")?, num("fork_half_m")?);
         let outside = num("outside_m")?;
         let mut lines = vec![
@@ -276,6 +277,9 @@ impl Worn {
         };
         chain(&[spawns, goal("rack")?, range, lane_end]);
         chain(&[spawns, goal("arrival")?]);
+        // From the dummies' ground on to the rack, the next lesson (TB-201, 2026-12-31): seen
+        // from the first spawns it runs under the church and points on at its road.
+        chain(&[goal("arrival")?, goal("rack")?]);
         let north = gaps
             .iter()
             .filter(|g| (g.0[1] - walls[3]).abs() < 1.0)

@@ -953,8 +953,11 @@ fn the_dressing_stands_where_its_table_says() {
     // seats and the Dungeon's two standards at its cutting; the bell tower's date stone
     // (2026-12-30, TB-214). Since the old training ground is cleared from the heart (TB-200,
     // 2026-12-31) 330 fewer: the Yard's, the rings', the Gateway's and the arrival's (the
-    // arch's and the Green's stay).
-    assert_eq!(rows.len(), 282);
+    // arch's and the Green's stay). 324 more since the training ground is dressed in the
+    // monastery's wall (TB-201, 2026-12-31): the old site's 311 rows of its own carried there
+    // (the arrival's framing of the heart left out), the Gateway's two banners and the
+    // arrival's 11 (a cart and its load, stores, two fires, a shrine).
+    assert_eq!(rows.len(), 606);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {

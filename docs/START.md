@@ -107,7 +107,10 @@ and their order stay; where they happen changes:
   (TB-199): the first spawns stand there, facing into the Yard, and the nearest dummy stands 18 to
   23 m from every one of them (in the heart 36 to 42 m, beyond the 25 m the client sees creatures
   at); the prior's post is placed by the people's card (TB-216). Rejected: the first spawns in the
-  outer court (the nearest dummy 56 m off, 5 m higher and behind the Gateway).
+  outer court (the nearest dummy 56 m off, 5 m higher and behind the Gateway). Later the same day
+  (TB-201): the spawns face north-east. The first frame holds the three dummies on its left, 13
+  to 17 m off, and the church with its tower on its right, at 16:9 and at 4:3. The prior's place
+  is left at local (8, 12) between two fires, in that frame (`docs/WORLD.md` 16).
 - **6, the Yard** is the training ground inside the monastery's wall: the practice ground with its
   racks, the range, the three rings and their masters (3.3). Beside it a monk, brother Toma, asks
   six questions that teach the kit (section 5, "Toma's questions"). They are offered: nothing
