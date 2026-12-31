@@ -676,6 +676,15 @@ inventory prints them when it asks by key (W2).
 
 `assets/words/lint.toml` holds the lists; the rules are `gm-words/src/lint.rs`.
 
+2026-12-31 (TB-237): Gaj's ten letters are letters to the shapes and to the banned terms'
+boundary, as ASCII letters are: `mač_ka` is snake case and `core/čelik` a material's key, and
+`Šhub` holds no "hub" (a letter beside a term makes it part of a longer word). A body's blurb
+stays printable ASCII (the orchestrator's decision: it is laid out on the creation card with
+the display face near it), and the lint refuses the ten letters there as gm-content does,
+saying why. The same day, after the tester's read, it refuses the five signs of `also`
+there too (`× · … → −`), which gm-content refuses as well; elsewhere they pass as before.
+Rejected: gm-content taking the ten letters into a blurb.
+
 | Rule | Fails on |
 |---|---|
 | `Banned` | a banned term as a whole word, in any case: the engine's taxonomy (aspect, frame, floor, kit, mode, primary, secondary, active ...), the machine (hub, zone, respawn, invalid ...), slang and old names (dps, tank, ward, evasion, DEF, focus, bag ...) |
@@ -683,7 +692,7 @@ inventory prints them when it asks by key (W2).
 | `EngineUnit`, `BareMultiplier`, `FloatNoise` | `48 u`, `280 u/s`; `x0.84`; `70.00` |
 | `Pipe`, `DoubleSpace` | the old ribbon's separators |
 | `LowerStart` | a string that starts in lower case, `č` as `c` (forms read inside a sentence are allow-listed by key pattern) |
-| `Charset` | a character outside printable ASCII, `× · … → −` and Gaj's ten letters; in a string the display face draws (`[charset] display`), one of those letters too (3.8, 2026-12-30) |
+| `Charset` | a character outside printable ASCII, `× · … → −` and Gaj's ten letters; in a string the display face draws (`[charset] display`), one of those letters too (3.8, 2026-12-30); in a body's blurb (`[charset] ascii`), which gm-content holds to printable ASCII, any of those letters and signs too (2026-12-31, TB-237) |
 | `TooLong` | a string over its surface's limit (3.3; the longest matching pattern of `[limit]`) |
 | `Placeholder` | a `{name}` the lists do not know, a brace without its pair |
 | `Missing`, `Orphan` | a content row a player can see without its words; words for a row the content does not have |

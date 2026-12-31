@@ -66,6 +66,10 @@ display = [
     "rite.title", "squadcard.title", "death.title", "ui.map.title", "ui.travel.title",
     "fixture.*.key", "fixture.*.beyond", "ability.*.name", "rite.done_title",
 ]
+# The strings gm-content holds to printable ASCII, so none of the letters either (2026-12-31,
+# the orchestrator's decision on TB-237): a body's blurb, laid out on the creation card with
+# the display face near it (gm-content `checked_blurb`).
+ascii = ["body.*.blurb"]
 
 # 5. Length limits by key pattern, in characters (docs/WORDS.md 3.3). The longest pattern that
 # matches a key is its limit.
