@@ -649,6 +649,26 @@ impl Fighter {
         self.finish(s, f)
     }
 
+    /// Stand up from a seat, then stand and look at `face` (a teacher whose rest is over: a
+    /// press stands a seated body up, `mover.rs`'s seat). Pressed again until it stands, but
+    /// no oftener than twice the time getting up takes: a press as it is up would seat it
+    /// again.
+    pub fn rise(&mut self, s: &Senses<'_>, face: Option<Vec3>) -> Input {
+        if !s.me.seated() {
+            return self.idle(s, face);
+        }
+        let f = Frame {
+            aim: face,
+            buttons: if s.tick % s.ticks(2 * gm_core::sim::STAND_MS) < 2 {
+                buttons::SIT
+            } else {
+                0
+            },
+            ..Frame::default()
+        };
+        self.finish(s, f)
+    }
+
     /// Hold the line against `foe` for `commander` (COMPANIONS.md 9.2): up to it, a little to
     /// the side of the way between the two, so that he sees it and gets at it; the guard up,
     /// and no blow.
