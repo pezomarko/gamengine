@@ -496,6 +496,36 @@ fn nonblocking_probes(cfg: &Config, r: &mut R) {
             "nb.compat_tcp".into(),
             Info(format!("socket(SOCK_NONBLOCK): {rw}{how}")),
         ));
+        // 8. MSG_DONTWAIT per call on blocking sockets (a way round sockets that stay blocking):
+        // a connected TCP socket and a bound UDP socket, recv with nothing sent.
+        let dontwait = |s: i32| -> String {
+            let mut b = [0u8; 8];
+            let t = Instant::now();
+            let n = libc::recv(s, b.as_mut_ptr().cast(), 8, libc::MSG_DONTWAIT);
+            let e = errno();
+            format!(
+                "recv(MSG_DONTWAIT) {n} (errno {}) after {:?}",
+                if n < 0 { e } else { 0 },
+                t.elapsed()
+            )
+        };
+        let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0);
+        guard(s);
+        let c = raw_connect(s, &a);
+        let rw = if c == 0 {
+            dontwait(s)
+        } else {
+            "not connected".into()
+        };
+        libc::close(s);
+        r.push(("nb.dontwait_tcp".into(), Info(format!("connect {c}; {rw}"))));
+        let s = libc::socket(libc::AF_INET, libc::SOCK_DGRAM, 0);
+        guard(s);
+        let any = sin([0, 0, 0, 0], 0);
+        libc::bind(s, &any as *const _ as *const libc::sockaddr, 16);
+        let rw = dontwait(s);
+        libc::close(s);
+        r.push(("nb.dontwait_udp".into(), Info(rw)));
         // 5. compat's connect on a non-blocking socket (what mio and socket2 do).
         let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM | libc::SOCK_NONBLOCK, 0);
         let c = libc::connect(

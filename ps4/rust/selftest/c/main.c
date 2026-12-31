@@ -61,7 +61,15 @@ static void *tls_thread(void *arg) {
     return (void *)seen;
 }
 
+extern int gm_ps4_time_limit(long secs);
+extern void gm_ps4_chain_arm(void);
+
 int main(int argc, char **argv) {
+    // An overall limit (compat): the self-test ends after 15 minutes whatever hangs, so that a
+    // chain of programs goes on without a hand at the console.
+    gm_ps4_time_limit(900);
+    // The self-test is the head of a chain when /data/gm-port/chain/list.txt exists (compat).
+    gm_ps4_chain_arm();
     mkdir("/data/gm-port", 0777);
     int fd = open(boot_path, FBSD_O_WRONLY | FBSD_O_CREAT | FBSD_O_TRUNC, 0666);
     if (fd >= 0) close(fd);

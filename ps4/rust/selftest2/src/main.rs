@@ -85,6 +85,122 @@ fn kevent_emulated() -> i32 {
     0
 }
 
+/// What mio's Poll::new and Waker::new ask of the kernel on FreeBSD, step by step with the
+/// kernel's own answers (console run 4: a tokio runtime with IO fails with EINVAL; one with
+/// time only builds): kqueue(), fcntl(F_SETFD, FD_CLOEXEC) on it, then EVFILT_USER with
+/// EV_ADD | EV_CLEAR | EV_RECEIPT for ident 0 (mio's waker; tokio's TOKEN_WAKEUP is 0) and for
+/// ident 42 (the first self-test's case, which passes), then a NOTE_TRIGGER and a wait.
+#[cfg(target_os = "freebsd")]
+fn kqueue_steps() {
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct KEvent {
+        ident: usize,
+        filter: i16,
+        flags: u16,
+        fflags: u32,
+        data: i64,
+        udata: usize,
+    }
+    #[repr(C)]
+    struct Ts {
+        sec: i64,
+        nsec: i64,
+    }
+    unsafe extern "C" {
+        fn kqueue() -> i32;
+        fn kevent(
+            kq: i32,
+            ch: *const KEvent,
+            nch: i32,
+            ev: *mut KEvent,
+            nev: i32,
+            t: *const Ts,
+        ) -> i32;
+        fn fcntl(fd: i32, cmd: i32, ...) -> i32;
+        fn close(fd: i32) -> i32;
+        fn __error() -> *mut i32;
+    }
+    const EVFILT_USER: i16 = -11;
+    const EV_ADD: u16 = 0x1;
+    const EV_CLEAR: u16 = 0x20;
+    const EV_RECEIPT: u16 = 0x40;
+    const EV_ERROR: u16 = 0x4000;
+    const NOTE_TRIGGER: u32 = 0x0100_0000;
+    let errno = || unsafe { *__error() };
+    unsafe {
+        let kq = kqueue();
+        let ke = errno();
+        let getfd = fcntl(kq, 1);
+        let setfd = fcntl(kq, 2, 1i32);
+        let se = if setfd < 0 { errno() } else { 0 };
+        let getfd2 = fcntl(kq, 1);
+        check(
+            "mio.kqueue_cloexec",
+            kq >= 0 && setfd == 0,
+            format!(
+                "kqueue() {kq} (errno {}), F_GETFD {getfd}, F_SETFD FD_CLOEXEC {setfd} (errno {se}), F_GETFD {getfd2}",
+                if kq < 0 { ke } else { 0 }
+            ),
+        );
+        for (name, ident, udata) in [
+            ("mio.waker_ident0", 0usize, 0usize),
+            ("mio.waker_ident42", 42, 42),
+        ] {
+            let ch = KEvent {
+                ident,
+                filter: EVFILT_USER,
+                flags: EV_ADD | EV_CLEAR | EV_RECEIPT,
+                fflags: 0,
+                data: 0,
+                udata,
+            };
+            let mut out = ch;
+            out.flags = 0;
+            out.data = -1;
+            let n = kevent(kq, &ch, 1, &mut out, 1, std::ptr::null());
+            let ne = if n < 0 { errno() } else { 0 };
+            let receipt_ok = n == 1 && out.flags & EV_ERROR != 0 && out.data == 0;
+            let trig = KEvent {
+                ident,
+                filter: EVFILT_USER,
+                flags: 0,
+                fflags: NOTE_TRIGGER,
+                data: 0,
+                udata,
+            };
+            let tn = kevent(kq, &trig, 1, std::ptr::null_mut(), 0, std::ptr::null());
+            let te = if tn < 0 { errno() } else { 0 };
+            let mut got = [KEvent {
+                ident: 0,
+                filter: 0,
+                flags: 0,
+                fflags: 0,
+                data: 0,
+                udata: 0,
+            }; 4];
+            let zero = Ts { sec: 0, nsec: 0 };
+            let wn = kevent(kq, std::ptr::null(), 0, got.as_mut_ptr(), 4, &zero);
+            let seen = (0..wn.max(0) as usize)
+                .any(|i| got[i].filter == EVFILT_USER && got[i].ident == ident);
+            check(
+                name,
+                receipt_ok && tn == 0 && seen,
+                format!(
+                    "add with receipt: {n} (errno {ne}), receipt flags {:#x} data {}; trigger {tn} (errno {te}); wait {wn}, seen {seen}",
+                    out.flags, out.data
+                ),
+            );
+        }
+        close(kq);
+    }
+}
+
+#[cfg(not(target_os = "freebsd"))]
+fn kqueue_steps() {
+    emit("INFO mio.kqueue: no kqueue on this system");
+}
+
 fn tls_image_ok() -> bool {
     IMG_A.get() == 0x1111_2222_3333_4444 && IMG_B.get() == [0xA5A5_0001, 2, 3, 4, 0xA5A5_0005]
 }
@@ -515,6 +631,7 @@ fn main() {
         }
     });
     ring_cases();
+    kqueue_steps();
     // Which part of a runtime the console refuses, if one is refused (runs 2, 3: EINVAL).
     for (name, b) in [
         (

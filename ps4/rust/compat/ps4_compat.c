@@ -176,34 +176,89 @@ int pthread_setname_np(void *thread, const char *name) {
     return 0;
 }
 
-extern int ioctl(int fd, unsigned long req, ...);
 #define FBSD_FIONBIO 0x8004667eUL
-
 extern int setsockopt(int s, int level, int name, const void *val, gm_socklen_t len);
+extern int getsockopt(int s, int level, int name, void *val, gm_socklen_t *len);
 #define FBSD_SOL_SOCKET 0xffff
+#define FBSD_SO_TYPE 0x1008
 #define SCE_SO_NBIO 0x1200  // libSceNet's own "non-blocking I/O" socket option
 
-// A socket made non-blocking, by whichever way the console takes: FIONBIO (std's way; it worked
-// for UDP sockets in runs 1 to 3), then libSceNet's SO_NBIO option, then O_NONBLOCK by fcntl
-// (run 3: FIONBIO answered EACCES on TCP sockets). 0 when one of them took it.
-// Which descriptors compat made non-blocking (for connect's retry below).
-static volatile unsigned char nonblocking_fd[4096];
-static volatile int nonblocking_how[4];  // the self-test reads which way worked: 1 FIONBIO, 2 SO_NBIO, 3 fcntl
+// Non-blocking sockets. The console's kernel refuses FIONBIO on sockets (EACCES; console runs 3
+// and 4), and fcntl F_SETFL O_NONBLOCK, which the kernel carries out with the same FIONBIO, then
+// answers -1 and leaves the socket blocking (F_GETFL shows the flag all the same). libSceNet's
+// own socket option SO_NBIO (0x1200) works (run 4: recv answers EAGAIN in 2 us on TCP and UDP).
+// So compat's ioctl and fcntl answer a socket's FIONBIO and F_SETFL by SO_NBIO: std's
+// set_nonblocking (FIONBIO), socket2's and mio's (fcntl), and SOCK_NONBLOCK below all work.
+static volatile unsigned char nonblocking_fd[4096];  // which sockets compat made non-blocking
+static volatile int nonblocking_how[4];  // the self-test reads which way worked: 1 FIONBIO, 2 SO_NBIO
 
 int gm_ps4_nonblocking_how(int i) { return i >= 0 && i < 4 ? nonblocking_how[i] : 0; }
 
-int gm_ps4_set_nonblocking(int fd, int on) {
-    int v = on ? 1 : 0, how = 0;
-    if (ioctl(fd, FBSD_FIONBIO, &v) == 0) how = 1;
-    else if (setsockopt(fd, FBSD_SOL_SOCKET, SCE_SO_NBIO, &v, sizeof v) == 0) how = 2;
-    else {
-        int fl = fcntl(fd, FBSD_F_GETFL);
-        if (fl >= 0 && fcntl(fd, FBSD_F_SETFL, on ? (fl | FBSD_O_NONBLOCK) : (fl & ~FBSD_O_NONBLOCK)) == 0) how = 3;
+static void say_line(const char *a, long n);
+
+// The first few failing calls of compat's ioctl and fcntl, in the kernel log (a program's
+// "Invalid argument" then names its call).
+static volatile int failures_logged;
+
+static void log_failure(const char *call, long fd, long cmd, long arg, int err) {
+    if (failures_logged >= 24) return;
+    failures_logged++;
+    char text[120];
+    int k = 0;
+    const char *parts[] = {call, " fd ", NULL, " cmd ", NULL, " arg ", NULL, " -> errno ", NULL};
+    long nums[] = {0, 0, fd, 0, cmd, 0, arg, 0, err};
+    for (int p = 0; p < 9; p++) {
+        if (parts[p]) {
+            for (int i = 0; parts[p][i] && k < 100; i++) text[k++] = parts[p][i];
+        } else {
+            char d[24];
+            int nd = 0;
+            unsigned long u = nums[p] < 0 ? (unsigned long)-nums[p] : (unsigned long)nums[p];
+            do d[nd++] = (char)('0' + u % 10); while ((u /= 10) && nd < 22);
+            if (nums[p] < 0) text[k++] = '-';
+            while (nd && k < 116) text[k++] = d[--nd];
+        }
     }
-    if (!how) return -1;
-    nonblocking_how[how]++;
-    if (fd >= 0 && fd < 4096) nonblocking_fd[fd] = (unsigned char)on;
+    text[k] = 0;
+    say_line(text, -9999);
+}
+
+static int is_socket(int fd) {
+    int type = 0;
+    gm_socklen_t len = sizeof type;
+    return getsockopt(fd, FBSD_SOL_SOCKET, FBSD_SO_TYPE, &type, &len) == 0;
+}
+
+static int so_nbio(int fd, int on) {
+    int v = on ? 1 : 0;
+    if (setsockopt(fd, FBSD_SOL_SOCKET, SCE_SO_NBIO, &v, sizeof v) != 0) return -1;
+    nonblocking_how[2]++;
+    if (fd >= 0 && fd < 4096) nonblocking_fd[fd] = (unsigned char)(on ? 1 : 0);
     return 0;
+}
+
+extern int _ioctl(int fd, unsigned long req, ...);
+
+int ioctl(int fd, unsigned long req, ...) {
+    __builtin_va_list ap;
+    __builtin_va_start(ap, req);
+    void *arg = __builtin_va_arg(ap, void *);
+    __builtin_va_end(ap);
+    int r = _ioctl(fd, req, arg);
+    if (r == 0) {
+        if (req == FBSD_FIONBIO) nonblocking_how[1]++;
+        return 0;
+    }
+    int e = *__error();
+    if (req == FBSD_FIONBIO && arg && is_socket(fd) && so_nbio(fd, *(int *)arg) == 0) return 0;
+    if (e != 25) log_failure("ioctl", fd, (long)req, 0, e);  // not ENOTTY (musl's isatty)
+    *__error() = e;
+    return r;
+}
+
+int gm_ps4_set_nonblocking(int fd, int on) {
+    int v = on ? 1 : 0;
+    return ioctl(fd, FBSD_FIONBIO, &v);
 }
 
 static int apply_flags(int fd, int flags) {
@@ -259,9 +314,11 @@ int connect(int s, const struct sockaddr *addr, gm_socklen_t len) {
     return r;
 }
 
-// A libkernel function by name, for the few that compat wraps under their own name and that
-// libkernel exports under no other (kevent, socketpair): the handle of libkernel.sprx from the
-// module list, then sceKernelDlsym.
+// A libkernel function by name, for the one that compat wraps under its own name and that
+// libkernel exports under no other (socketpair): sceKernelDlsym in the modules of the process,
+// first those named libkernel* (libkernel.sprx, libkernel_web.sprx, libkernel_sys.sprx), then any.
+// compat_start (a constructor) looks it up at the program's start and says in the kernel log
+// where it was found, or loudly that it was not.
 extern int sceKernelGetModuleList(uint32_t *handles, size_t size, size_t *available);
 struct gm_module_info {
     size_t size;
@@ -276,89 +333,76 @@ struct gm_module_info {
 };
 extern int sceKernelGetModuleInfo(uint32_t handle, struct gm_module_info *info);
 
+static char sym_module[64];
+
 static void *libkernel_sym(const char *name) {
-    static int kernel_handle = -1;
-    if (kernel_handle < 0) {
-        uint32_t handles[256];
-        size_t n = 0;
-        if (sceKernelGetModuleList(handles, sizeof handles / sizeof handles[0], &n) != 0) return NULL;
-        for (size_t i = 0; i < n && kernel_handle < 0; i++) {
+    uint32_t handles[256];
+    size_t n = 0;
+    if (sceKernelGetModuleList(handles, sizeof handles / sizeof handles[0], &n) != 0) return NULL;
+    if (n > 256) n = 256;
+    for (int pass = 0; pass < 2; pass++) {
+        for (size_t i = 0; i < n; i++) {
             struct gm_module_info info;
             for (size_t k = 0; k < sizeof info; k++) ((char *)&info)[k] = 0;
             info.size = sizeof info;
-            if (sceKernelGetModuleInfo(handles[i], &info) != 0) continue;
-            const char *want = "libkernel.sprx";
+            int known = sceKernelGetModuleInfo(handles[i], &info) == 0;
+            const char *want = "libkernel";
             size_t k = 0;
             while (want[k] && info.name[k] == want[k]) k++;
-            if (!want[k] && !info.name[k]) kernel_handle = (int)handles[i];
+            if (pass == 0 && (!known || want[k])) continue;
+            void *fn = NULL;
+            if (sceKernelDlsym((int)handles[i], name, &fn) == 0 && fn) {
+                for (k = 0; k < sizeof sym_module - 1 && info.name[k]; k++) sym_module[k] = info.name[k];
+                sym_module[k] = 0;
+                if (!known) {
+                    const char *u = "(module without info)";
+                    for (k = 0; u[k]; k++) sym_module[k] = u[k];
+                    sym_module[k] = 0;
+                }
+                return fn;
+            }
         }
-        if (kernel_handle < 0) return NULL;
     }
-    void *fn = NULL;
-    return sceKernelDlsym(kernel_handle, name, &fn) == 0 ? fn : NULL;
+    return NULL;
 }
 
-// kevent with EV_RECEIPT emulated: mio (tokio) registers every change with EV_RECEIPT and reads
-// the receipts back. Console run 2: building a tokio runtime failed with EINVAL; if the kernel
-// refuses EV_RECEIPT so, each change is applied alone without it and a receipt (EV_ERROR with
-// the change's error number, 0 for done) is written for it, as FreeBSD's kernel would.
-struct fbsd_kevent {
-    uintptr_t ident;
-    short filter;
-    unsigned short flags;
-    unsigned fflags;
-    intptr_t data;
-    void *udata;
-};
-_Static_assert(sizeof(struct fbsd_kevent) == 32, "FreeBSD 11's kevent is 32 bytes");
-#define FBSD_EV_RECEIPT 0x0040
-#define FBSD_EV_ERROR 0x4000
+// EV_RECEIPT: the console's kernel takes it (console runs 3 and 4), so kevent is libkernel's own;
+// compat no longer wraps it. The self-tests still ask how often it was emulated: never.
+int gm_ps4_kevent_emulated(void) { return 0; }
 
-static volatile int kevent_emulated;
+static int (*real_socketpair)(int, int, int, int *);
 
-int gm_ps4_kevent_emulated(void) { return kevent_emulated; }
+static void say_hex(const char *a, const char *b, unsigned long v) {
+    char text[160];
+    int k = 0;
+    for (int i = 0; a[i] && k < 60; i++) text[k++] = a[i];
+    for (int i = 0; b[i] && k < 120; i++) text[k++] = b[i];
+    text[k++] = ' ';
+    text[k++] = '0';
+    text[k++] = 'x';
+    for (int s = 60; s >= 0; s -= 4) {
+        int d = (int)((v >> s) & 15);
+        if (d || s == 0 || text[k - 1] != 'x') text[k++] = (char)(d < 10 ? '0' + d : 'a' + d - 10);
+    }
+    text[k] = 0;
+    say_line(text, -9999);
+}
 
-int kevent(int kq, const struct fbsd_kevent *ch, int nch, struct fbsd_kevent *ev, int nev,
-           const struct timespec_fbsd *timeout) {
-    static int (*real)(int, const struct fbsd_kevent *, int, struct fbsd_kevent *, int,
-                       const struct timespec_fbsd *);
-    if (!real) real = libkernel_sym("kevent");
-    if (!real) {
-        *__error() = 78;  // ENOSYS
-        return -1;
-    }
-    struct fbsd_kevent copy[16];
-    int receipt = 0;
-    for (int i = 0; i < nch && i < 16; i++) {
-        copy[i] = ch[i];
-        if (ch[i].flags & FBSD_EV_RECEIPT) receipt = 1;
-    }
-    int r = real(kq, ch, nch, ev, nev, timeout);
-    if (r >= 0 || !receipt || nch > 16 || *__error() != FBSD_EINVAL) return r;
-    kevent_emulated++;
-    struct timespec_fbsd zero = {0, 0};
-    int out = 0;
-    for (int i = 0; i < nch; i++) {
-        struct fbsd_kevent c = copy[i];
-        c.flags &= (unsigned short)~FBSD_EV_RECEIPT;
-        int rr = real(kq, &c, 1, NULL, 0, &zero);
-        int e = rr < 0 ? *__error() : 0;
-        if (out < nev) {
-            ev[out] = copy[i];
-            ev[out].flags = FBSD_EV_ERROR;
-            ev[out].data = e;
-            out++;
-        }
-    }
-    return out;
+__attribute__((constructor)) static void compat_start(void) {
+    real_socketpair = libkernel_sym("socketpair");
+    if (real_socketpair)
+        say_hex("compat: socketpair from ", sym_module, (unsigned long)real_socketpair);
+    else
+        say_line("compat: socketpair NOT FOUND in any module: socketpair() fails with ENOSYS", -9999);
 }
 
 // socketpair: the FreeBSD 10 type flags taken off and applied as in socket (tokio's signal
 // driver asks for SOCK_NONBLOCK | SOCK_CLOEXEC: console run 2, EINVAL).
 int socketpair(int domain, int type, int protocol, int *sv) {
-    static int (*real)(int, int, int, int *);
-    if (!real) real = libkernel_sym("socketpair");
+    int (*real)(int, int, int, int *) = real_socketpair;
+    if (!real) real = real_socketpair = libkernel_sym("socketpair");
     if (!real) {
+        say_line("compat: socketpair called, NOT FOUND: ENOSYS", -9999);
         *__error() = 78;
         return -1;
     }
@@ -388,7 +432,7 @@ int socketpair(int domain, int type, int protocol, int *sv) {
 // ends with sceSystemServiceLoadExec("exit"), from libSceSystemService loaded on first use
 // (run 3: a clean end). musl's exit (atexit handlers, stdio flush) calls this _Exit last.
 //
-// A chain of programs for one start at the console: when /data/gm-port/chain/list.txt names
+// A chain of programs for one start at the console (GM_PS4_CHAIN builds): when /data/gm-port/chain/list.txt names
 // eboots (one path per line) and /data/gm-port/chain/pos.txt holds the number of the next one
 // (0-based), the end of a program, by exit or by abort (a panic), counts pos.txt on and starts
 // that eboot in its place instead. So a failure in one part still leaves the next one running.
@@ -415,29 +459,40 @@ static void say_line(const char *a, long n) {
     sceKernelDebugOutText(0, buf);
 }
 
+// sceSystemServiceLoadExec(path); when the shell takes it, waits up to 10 s for the shell to end
+// the process (as ps4-kit's exit does: the call may return before the kill, and nothing else may
+// run in between, least of all a second LoadExec). -1 when the call was refused, 1 when the
+// shell took it but the process was still there after 10 s.
 static int load_exec(const char *path) {
     int h = load_system_module("libSceSystemService.sprx");
     void *fn = NULL;
     if (h < 0 || sceKernelDlsym(h, "sceSystemServiceLoadExec", &fn) != 0 || !fn) return -1;
-    return ((int (*)(const char *, const char *const *))fn)(path, NULL);
+    if (((int (*)(const char *, const char *const *))fn)(path, NULL) < 0) return -1;
+    for (int i = 0; i < 100; i++) {
+        struct timespec_fbsd d = {0, 100000000};
+        nanosleep(&d, NULL);
+    }
+    return 1;
 }
 
-static void chain_next(void) {
+// 0: no chain; 2: a chain whose last program this was; -1: LoadExec refused the next one; 1: the
+// shell took it (and has not ended us).
+__attribute__((unused)) static int chain_next_list(void) {
     static char list[2048], next[256];
     int f = open("/data/gm-port/chain/list.txt", FBSD_O_RDONLY);
-    if (f < 0) return;
+    if (f < 0) return 0;
     long n = read(f, list, sizeof list - 1);
     close(f);
-    if (n <= 0) return;
+    if (n <= 0) return 0;
     list[n] = 0;
     char num[16] = {0};
     f = open("/data/gm-port/chain/pos.txt", FBSD_O_RDONLY);
-    if (f < 0) return;
+    if (f < 0) return 0;
     long m = read(f, num, sizeof num - 1);
     close(f);
     int pos = 0;
     for (long i = 0; i < m && num[i] >= '0' && num[i] <= '9'; i++) pos = pos * 10 + (num[i] - '0');
-    // The pos-th non-empty line.
+    // The pos-th non-empty line (none left: 2).
     int line = 0;
     char *p = list;
     while (*p) {
@@ -447,7 +502,7 @@ static void chain_next(void) {
         while (*p == '\n' || *p == '\r') p++;
         if (!len) continue;
         if (line++ == pos) {
-            if (len >= sizeof next) return;
+            if (len >= sizeof next) return 0;
             for (size_t i = 0; i < len; i++) next[i] = start[i];
             next[len] = 0;
             char out[16];
@@ -458,31 +513,87 @@ static void chain_next(void) {
             while (nd) out[k++] = d[--nd];
             out[k++] = '\n';
             f = open("/data/gm-port/chain/pos.txt", FBSD_O_WRONLY | FBSD_O_CREAT | FBSD_O_TRUNC, 0666);
-            if (f < 0) return;
+            if (f < 0) return 0;
             write(f, out, (size_t)k);
             close(f);
             say_line("chain: next ", pos);
             sceKernelDebugOutText(0, next);
             sceKernelDebugOutText(0, "\n");
-            load_exec(next);
-            say_line("chain: LoadExec did not start it", -9999);
-            return;
+            int r = load_exec(next);
+            say_line(r < 0 ? "chain: LoadExec refused it" : "chain: LoadExec took it, still running after 10 s", -9999);
+            return r;
         }
     }
+    say_line("chain: that was the last program", -9999);
+    return 2;
+}
+
+// The head of a chain (the self-test, the program the loader starts) arms it: pos.txt = 1, so the
+// end of the head starts the list's second program. Nobody else writes pos.txt but the chain's
+// own steps, and after the last program pos.txt points past the list, where the chain is inert.
+void gm_ps4_chain_arm(void) {
+#ifdef GM_PS4_CHAIN
+    int f = open("/data/gm-port/chain/list.txt", FBSD_O_RDONLY);
+    if (f < 0) return;
+    close(f);
+    f = open("/data/gm-port/chain/pos.txt", FBSD_O_WRONLY | FBSD_O_CREAT | FBSD_O_TRUNC, 0666);
+    if (f < 0) return;
+    write(f, "1\n", 2);
+    close(f);
+    say_line("chain: armed (pos 1)", -9999);
+#endif
+}
+
+// The chain is on only in ps4/rust's own links (link.sh and ld-ps4.sh compile compat with
+// GM_PS4_CHAIN), so that another program built with compat (stage 2's kit link) never starts the
+// programs of /data/gm-port/chain/ when it ends.
+static int chain_next(void) {
+#ifdef GM_PS4_CHAIN
+    return chain_next_list();
+#else
+    return 0;
+#endif
 }
 
 void _Exit(int code) {
     say_line("exit code ", code);
-    chain_next();
-    load_exec("exit");
+    if (chain_next() != 1) load_exec("exit");
     _exit(code);
 }
 
-// abort (std's panic=abort ends here): the chain goes on if there is one; else as musl's: the
-// process ends by SIGABRT (the console's crash report).
+// An overall time limit for a program of the chain, so that nothing needs a hand at the console:
+// a thread that ends the program through _Exit (and so starts the chain's next one) after secs
+// seconds. ps4_main.c starts it from /data/gm-port/NAME/limit.txt, the self-test's C entry with
+// its own value.
+extern int pthread_create(void **thread, const void *attr, void *(*fn)(void *), void *arg);
+
+static void *limit_thread(void *arg) {
+    long secs = (long)arg;
+    for (long i = 0; i < secs * 10; i++) {
+        struct timespec_fbsd d = {0, 100000000};
+        nanosleep(&d, NULL);
+    }
+    say_line("time limit reached (s): ", secs);
+    _Exit(124);
+    return NULL;
+}
+
+int gm_ps4_time_limit(long secs) {
+    void *th = NULL;
+    if (secs <= 0) return 0;
+    int r = pthread_create(&th, NULL, limit_thread, (void *)secs);
+    say_line(r == 0 ? "time limit set (s): " : "time limit NOT set (s): ", secs);
+    return r;
+}
+
+// abort (std's panic=abort ends here): the chain goes on if there is one, and its last program
+// ends as by exit (run 4: an abort at the chain's end left the crash report dialog on screen);
+// without a chain as musl's: the process ends by SIGABRT (the console's crash report).
 void abort(void) {
     say_line("abort", -9999);
-    chain_next();
+    int r = chain_next();
+    if (r == 1) _exit(134);
+    if (r == 2 && load_exec("exit") > 0) _exit(134);
     raise(6);
     _exit(127);
 }
@@ -653,32 +764,38 @@ long sendmsg(int s, const struct fbsd_msghdr *m, int flags) {
     return r;
 }
 
-// fcntl over libkernel's own fcntl (found by name: compat defines the name). Console run 3:
-// libkernel's _fcntl, which an earlier compat called, answers F_SETFL O_NONBLOCK on a socket
-// with -1 where libkernel's fcntl answered 0 (run 2). The kernel has no F_DUPFD_CLOEXEC (FreeBSD
-// 10; run 1: EINVAL), refuses F_DUPFD (EINVAL) and dup (EPERM) as well (runs 2, 3): a descriptor
-// cannot be duplicated on the console, and such a call fails with the kernel's answer.
+// fcntl over libkernel's _fcntl (a link-time name; libkernel's fcntl behaves the same: runs 3
+// and 4). F_SETFL on a socket: the kernel's own answer (-1, the socket left blocking) is replaced
+// by SO_NBIO's, as in ioctl above. The kernel has no F_DUPFD_CLOEXEC (FreeBSD 10; run 1: EINVAL),
+// refuses F_DUPFD (EINVAL) and dup (EPERM) as well (runs 2, 3): a descriptor cannot be
+// duplicated on the console, and such a call fails with the kernel's answer.
+extern int _fcntl(int fd, int cmd, ...);
 extern int dup(int fd);
 #define FBSD_F_DUPFD 0
 #define FBSD_F_DUPFD_CLOEXEC 17
 
 int fcntl(int fd, int cmd, ...) {
-    static int (*real)(int, int, ...);
-    if (!real) real = libkernel_sym("fcntl");
-    if (!real) {
-        *__error() = 78;
-        return -1;
-    }
     __builtin_va_list ap;
     __builtin_va_start(ap, cmd);
     long arg = __builtin_va_arg(ap, long);
     __builtin_va_end(ap);
-    if (cmd != FBSD_F_DUPFD_CLOEXEC) return real(fd, cmd, arg);
-    int r = real(fd, FBSD_F_DUPFD_CLOEXEC, arg);
-    if (r >= 0 || *__error() != FBSD_EINVAL) return r;
-    r = real(fd, FBSD_F_DUPFD, arg);
-    if (r < 0 && *__error() == FBSD_EINVAL) r = dup(fd);
-    if (r >= 0) real(r, FBSD_F_SETFD, FBSD_FD_CLOEXEC);
+    int r, e;
+    if (cmd == FBSD_F_DUPFD_CLOEXEC) {
+        r = _fcntl(fd, FBSD_F_DUPFD_CLOEXEC, arg);
+        if (r < 0 && *__error() == FBSD_EINVAL) r = _fcntl(fd, FBSD_F_DUPFD, arg);
+        if (r < 0 && *__error() == FBSD_EINVAL) r = dup(fd);
+        if (r >= 0) _fcntl(r, FBSD_F_SETFD, FBSD_FD_CLOEXEC);
+        return r;
+    }
+    r = _fcntl(fd, cmd, arg);
+    e = r < 0 ? *__error() : 0;
+    if (cmd == FBSD_F_SETFL && is_socket(fd)) {
+        if (so_nbio(fd, (arg & FBSD_O_NONBLOCK) != 0) == 0) return 0;
+    }
+    if (r < 0) {
+        log_failure("fcntl", fd, cmd, arg, e);
+        *__error() = e;
+    }
     return r;
 }
 

@@ -26,7 +26,7 @@ mkdir -p "$out"
 
 "$here/linkscript.sh" "$out/link.x"
 
-clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O2 -Wall -c \
+clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O2 -Wall -DGM_PS4_CHAIN -c \
   -isysroot "$oo" -isystem "$oo/include" "$here/compat/ps4_compat.c" -o "$out/ps4_compat.o"
 
 ld.lld -m elf_x86_64 -pie --script "$out/link.x" --eh-frame-hdr --gc-sections \

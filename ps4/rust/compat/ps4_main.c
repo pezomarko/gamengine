@@ -27,6 +27,7 @@ extern int chdir(const char *path);
 extern int sceKernelDebugOutText(int channel, const char *text, ...);
 extern int setenv(const char *name, const char *value, int overwrite);
 extern int *__error(void);
+extern int gm_ps4_time_limit(long secs);
 
 #define FBSD_O_RDONLY 0x0000
 #define FBSD_O_WRONLY 0x0001
@@ -37,6 +38,7 @@ extern int *__error(void);
 static char dir[] = "/data/gm-port/" GM_PS4_NAME;
 static char out_path[] = "/data/gm-port/" GM_PS4_NAME "/out.txt";
 static char args_path[] = "/data/gm-port/" GM_PS4_NAME "/args.txt";
+static char limit_path[] = "/data/gm-port/" GM_PS4_NAME "/limit.txt";
 static char text[16384];
 static char *args[64];
 
@@ -100,5 +102,14 @@ int __wrap_main(int argc, char **argv, char **envp) {
         say("arguments from ", f >= 0 ? args_path : "nowhere (no args.txt)");
     }
     say("output in ", out >= 0 ? out_path : "nowhere (out.txt not opened)");
+    // limit.txt: seconds after which the program is ended (compat's gm_ps4_time_limit).
+    int lf = open(limit_path, FBSD_O_RDONLY);
+    if (lf >= 0) {
+        char num[24] = {0};
+        long got = read(lf, num, sizeof num - 1), secs = 0;
+        close(lf);
+        for (long i = 0; i < got && num[i] >= '0' && num[i] <= '9'; i++) secs = secs * 10 + (num[i] - '0');
+        gm_ps4_time_limit(secs);
+    }
     return __real_main(argc, argv, envp);
 }

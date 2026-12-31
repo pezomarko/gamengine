@@ -266,13 +266,22 @@ pub fn net_local(_: &Config) -> R {
                 (s, g) => Fail(format!("send {s:?}, recv {g:?}")),
             },
         ));
-        let _ = b.set_nonblocking(true);
+        // std's set_nonblocking (FIONBIO; on the console compat answers it by SO_NBIO), then a
+        // recv with nothing sent must answer WouldBlock at once, not after the read timeout (runs
+        // 1 to 4 passed this on the timeout's EAGAIN while set_nonblocking had failed).
+        let snb = b.set_nonblocking(true);
+        let t = Instant::now();
         let wb = b.recv_from(&mut buf);
+        let waited = t.elapsed();
         r.push((
             "nonblocking".into(),
-            match wb {
-                Err(e) => verdict(e.kind() == ErrorKind::WouldBlock, format!("{e}")),
-                Ok(_) => Fail("a datagram came from nowhere".into()),
+            match (snb, wb) {
+                (Err(e), _) => Fail(format!("set_nonblocking: {e}")),
+                (Ok(()), Err(e)) => verdict(
+                    e.kind() == ErrorKind::WouldBlock && waited < Duration::from_millis(100),
+                    format!("{e} after {waited:?}"),
+                ),
+                (Ok(()), Ok(_)) => Fail("a datagram came from nowhere".into()),
             },
         ));
     } else {
