@@ -17,7 +17,7 @@ turns this into the whole port's document.
 | `ps4/loader/` | the loader's source (section 7) |
 | `ps4/rust/` | stage 1: Rust's standard library for the console (its own `README.md`) |
 | `ps4/gpu/` | stage 2: Rust linked by the kit's CMake, and wgpu on the kit's RADV (section 8, its own `README.md`) |
-| `ps4/client/` | stage 3: the game's client on the console (section 9): its build, its main shim, the upload of its folder, the console probe |
+| `ps4/client/` | stage 3: the game's client on the console (section 9): its build, its main shim, the upload and fetch of its folder, the console probe, clippy for the PS4 target |
 | `crates/gm-ps4/` | stage 3: the console's own libraries behind a safe face (section 9); empty on every other target |
 | `~/ps4dev/gm-port/kit/` (`PS4_KIT_DIR`) | everything big: the kit's checkout `ps4-kit/`, its build tree `build/` (sysroot, Mesa), downloads `dl/`, packages `pkg/`, build logs `logs/`, fetched console logs `console-logs/` |
 
@@ -189,6 +189,10 @@ what a run reads, 154 MB with three eboots), and for unattended runs a list. The
 - else, started without arguments, takes them from `args.txt`, output in `out.txt`; with no
   `args.txt` it is a person's start (the title, CLIENT.md 2);
 - names the folder in `GM_PS4_DIR`, where the client finds what the build ships.
+
+After a run, `ps4/client/fetch.sh ADDRESS OUT_DIR [ELF]` fetches the client's folder (each
+run's output, the pictures, the kit's diagnostics), `/data/gamengine` (settings, the log; the
+caches listed), the driver's log and the system's crash listings, and symbolizes a `crash.log`.
 
 The kit's own diagnostics of the client (its boot trace, `crash.log`, hang dumps) go to
 `/data/gm-port/client/kit` (the shim names it), not to the kit's shared `/data/ps4-kit`; a line
