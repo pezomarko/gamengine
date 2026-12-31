@@ -2,8 +2,8 @@ rule,model,count
 cover_banks,reeds,534
 haystacks_fields,haystack,11
 rocks_meadows,rock_b,66
-rocks_meadows,rock_small,146
-rocks_slopes,boulder,14
+rocks_meadows,rock_small,150
+rocks_slopes,boulder,13
 rocks_slopes,crag,4
 rocks_slopes,rock_b,30
 rocks_woods,rock_b,1345

@@ -264,9 +264,9 @@ held() { # NAME [TEMPLATE]
     or c.id = (select owner_character from stalls s where s.holder_id = h.id) where c.name = '$1'${2:+ and i.template = '$2'}" 2>/dev/null || echo 1
 }
 hand() { "$B/gm-hub" --database-url "$URL" --grant-item "$@" >>"$D/log/grants.log" 2>&1; }
-# One seller: made, stood on its tile before it first plays (from the Gateway its way to the
-# market would cross the Yard's rings), its bot keeping a stall on the first free tile from
-# there; handed play.sh's stock when it lacks it.
+# One seller: made, stood on its tile before it first plays (the Gateway, where it would
+# arrive, is inside the monastery's wall, a long walk from the market), its bot keeping a
+# stall on the first free tile from there; handed play.sh's stock when it lacks it.
 seller_on_green() { # TRADE NAME X,Y,Z
   local trade=$1 log="$SELLER_LOG$1" name=$2 at=$3 n
   local who=(--bots 1 --user "$log@bots.test" --register --character "$name" --builds ironclad --zone "" --land "$(land_dir)")

@@ -451,6 +451,35 @@ pub fn move_arrival(
     best
 }
 
+/// The highest a body's feet get over a footprint (units) when it can carry the top of its
+/// flight anywhere within `reach` metres (a hopped Leap, a Blink at its top: TB-242): from
+/// every floor within reach, its highest corner, the tuck's 14 and the top of each move's
+/// flight with the walk's lift up the floor's slope towards the footprint (`Move::rise` at
+/// no distance), whatever the floor's distance.
+pub fn top_arrival(sheet: &Sheet, h: &Heights, fp: &Footprint, reach: f64, moves: &[Move]) -> f64 {
+    let mut best = f64::NEG_INFINITY;
+    floors_sloped(
+        sheet,
+        h,
+        fp.bbox(reach + sheet.step),
+        |m, pts, hs, _, grad| {
+            let dm = fp.dist(m[0], m[1]);
+            if dm <= 0.5 || dm > reach {
+                return;
+            }
+            let Some(top) = side_top(&pts, &hs, fp, None) else {
+                return;
+            };
+            let q = fp.nearest(m[0], m[1]);
+            let slope = (grad[0] * (q[0] - m[0]) + grad[1] * (q[1] - m[1])) / dm;
+            for mv in moves {
+                best = best.max(top * 32.0 + 14.0 + mv.rise(0.0, slope));
+            }
+        },
+    );
+    best
+}
+
 /// A solid's footprint, base and top for the rule: its corners' bounds as a box.
 #[derive(Clone, Copy, Debug)]
 pub struct Stand {

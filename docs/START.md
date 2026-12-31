@@ -102,8 +102,16 @@ order of that day, board card TB-190; decided, not built: until the switch-over 
 to be in that monastery", and, asked how much moves there, "whole training ground". The ten beats
 and their order stay; where they happen changes:
 
-- **4 and 5** in the monastery's outer court, inside its wall: the prior greets the newcomer, and
-  the first dummy stands within thirty metres.
+- **4 and 5** at the Yard's Gateway, inside the monastery's wall, above the outer court: the prior
+  greets the newcomer where it arrives, and the first dummy stands within thirty metres. 2026-12-31
+  (TB-199): the first spawns stand there, facing into the Yard, and the nearest dummy stands 18 to
+  23 m from every one of them (in the heart 36 to 42 m, beyond the 25 m the client sees creatures
+  at); the prior's post is placed by the people's card (TB-216; posted 2026-12-31 at that place,
+  10 m from the first spawns, facing them: `docs/WORLD.md` 16). Rejected: the first spawns in the
+  outer court (the nearest dummy 56 m off, 5 m higher and behind the Gateway). Later the same day
+  (TB-201): the spawns face north-east. The first frame holds the three dummies on its left, 13
+  to 17 m off, and the church with its tower on its right, at 16:9 and at 4:3. The prior's place
+  is left at local (8, 12) between two fires, in that frame (`docs/WORLD.md` 16).
 - **6, the Yard** is the training ground inside the monastery's wall: the practice ground with its
   racks, the range, the three rings and their masters (3.3). Beside it a monk, brother Toma, asks
   six questions that teach the kit (section 5, "Toma's questions"). They are offered: nothing
@@ -114,7 +122,8 @@ and their order stay; where they happen changes:
 - **8 and 9** are reached by the cart track from the monastery's gate to the Old Quarry, about 660 m,
   where the Dungeon's door is.
 - **10** is at the altar of the monastery's church, where Sveti Ćiril, the head of the house,
-  stands.
+  stands. 2026-12-31 (TB-216): he stands on the dais beside the altar, on the side away from the
+  Rite's witnesses, facing the one who kneels; the scene plays with him there (`docs/WORLD.md` 16).
 
 Goal 3 holds as it is: the first blow inside 60 seconds and the first unlock inside 5 minutes, on
 the land as in the Town. Rejected: the arrival alone moved and the Yard left in the valley's heart
@@ -445,7 +454,8 @@ its Body skill from the first second and arrives with:
   account). What is left of it, three kits a character that is past the Yard, is counted in
   ECONOMY.md 9.2.
 - A new character appears at `gm_spawn` with `first "1"`, at the Yard's gateway. On the land, from
-  the switch-over on, the first spawns stand in the monastery's outer court (2026-12-30, section 2).
+  the switch-over on, the first spawns stand at the Yard's Gateway, inside the monastery's wall,
+  above the outer court (2026-12-31, TB-199; section 2).
 
 ## 5. The journey and its ladder
 
@@ -691,6 +701,9 @@ from a directory called `town`, and the switch-over keeps the Yard's row at `tow
 is answered in the Town and in the valley alike, and the Weapon skill's in `dungeon`; brother Toma is
 a person of `creatures.toml`, posted nowhere, so that the one who asks exists (his post, look and
 words are TB-216's); his own sentences are `questsay.<ability>.ask`, a family code can ask by key.
+Posted 2026-12-31 (TB-216) in the Yard on the land, in his own look (the scholar): 13 m from the
+Sparring Master and off his front, beside the way to him from the dummies and the rack
+(`docs/WORLD.md` 16).
 
 *As built by TB-220 (2026-12-30):* the zone judges the deed in `gm-server`'s `zone/questions.rs`,
 from the step's events after the director has read them, and the Body skill both just before
@@ -1067,7 +1080,15 @@ prize; seconds of peace after arriving (somebody was struck in his first).
   - **His ground is the Yard**: the `gm_area`s that hang together with the one he is posted in.
     He comes to whoever fights him anywhere on it, and not a step off it; a blow from outside does
     nothing. When his pupil leaves it for five seconds, or does nothing for twenty, he says that
-    it is over, and is whole.
+    it is over, and is whole. 2026-12-31 (the training ground inside the monastery's wall): a
+    box that wholly holds another box of that ground is a region round it (the monastery's box
+    round the Yard), not his ground, and nothing hangs together through it, also where his post
+    stands in both; a box that touches or overlaps one of his without holding it hangs together
+    as before. Inside the wall the Spar Master's ground is the Yard, the range and the Gateway,
+    and each ring master's the rings. Rejected: taking the precinct as his ground (he would
+    follow a pupil to the church), and cutting the monastery's box round the Yard (a seam
+    where no area holds the eye). No ground of the Town's map or of a land before the move
+    changes by it (`gm-ai` `director/teacher.rs`, `ground_of`, and its tests).
   - **A guard that failed is told why** by a word over the own head: "Early", "Late", "Mid-swing"
     (no guard comes up in an own swing), "Face him".
   - **His blow lands on who stands in its shape when it lands.** Every other creature's still lands
@@ -1529,10 +1550,11 @@ The to-scale plans are not in the repository. In words:
 - **The arena** keeps its geometry (a balance test fights on it) and gets banners and dust.
 - **On the land** (2026-12-30, section 2; decided, not built): the Yard's parts, the gateway, the
   practice ground with its dummies, racks and crouch course, the range and the three rings, stand
-  inside the wall of Monastery Valley's monastery, and a newcomer arrives in its outer court. The
-  town's other parts are the valley's: the Green with the smith and the market, the Dungeon's door
-  in the Old Quarry, the altar in the monastery's church. `docs/WORLD.md` 16 has the land. The
-  town above stays as it is, as a map for tools and tests.
+  inside the wall of Monastery Valley's monastery, and a newcomer arrives at the Yard's Gateway
+  above its outer court (built 2026-12-31, TB-199). The town's other parts are the valley's: the
+  Green with the smith and the market, the Dungeon's door in the Old Quarry, the altar in the
+  monastery's church. `docs/WORLD.md` 16 has the land. The town above stays as it is, as a map
+  for tools and tests.
 
 LOOK.md carries the style, COMPANIONS.md 12 the dungeon, BUILDING.md the maps' making.
 

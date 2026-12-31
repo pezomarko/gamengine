@@ -20,45 +20,49 @@
 }
 {
 "classname" "gm_area"
+"key" "gateway"
+"origin" "94528 109536 9452"
+"size" "896 512 1384"
+"ambience" "court"
+"ambience_band" "960"
+"music" "holy"
+}
+{
+"classname" "gm_area"
+"key" "yard"
+"origin" "94095 111137 9504"
+"size" "2530 2690 1280"
+"practice" "1"
+"ambience" "court"
+"ambience_band" "960"
+"music" "holy"
+}
+{
+"classname" "gm_area"
+"key" "range"
+"origin" "95792 111137 9504"
+"size" "864 2690 1280"
+"practice" "1"
+"ambience" "court"
+"ambience_band" "960"
+"music" "holy"
+}
+{
+"classname" "gm_area"
+"key" "yard_ring"
+"origin" "94528 113474 9604"
+"size" "2560 960 1295"
+"ambience" "court"
+"ambience_band" "960"
+"music" "holy"
+}
+{
+"classname" "gm_area"
 "key" "monastery"
 "origin" "99120 114000 9773"
 "size" "15840 14880 2876"
 "ambience" "court"
 "music" "holy"
-}
-{
-"classname" "gm_area"
-"key" "gateway"
-"origin" "77760 68000 6795"
-"size" "896 512 1355"
-"ambience" "town"
-"ambience_band" "960"
-}
-{
-"classname" "gm_area"
-"key" "yard"
-"origin" "77328 69601 6832"
-"size" "2529 2689 1280"
-"practice" "1"
-"ambience" "town"
-"ambience_band" "960"
-}
-{
-"classname" "gm_area"
-"key" "range"
-"origin" "79025 69601 6832"
-"size" "864 2689 1280"
-"practice" "1"
-"ambience" "town"
-"ambience_band" "960"
-}
-{
-"classname" "gm_area"
-"key" "yard_ring"
-"origin" "77760 71938 6848"
-"size" "2561 960 1280"
-"ambience" "town"
-"ambience_band" "960"
 }
 {
 "classname" "gm_area"
@@ -167,70 +171,70 @@
 "classname" "gm_creature"
 "creature" "yard_master"
 "encounter" "yard"
-"origin" "77760 71906 6504"
+"origin" "94528 113442 9256"
 "angle" "270"
 }
 {
 "classname" "gm_creature"
 "creature" "yard_master"
 "encounter" "yard#2"
-"origin" "76864 71906 6504"
+"origin" "93632 113442 9256"
 "angle" "270"
 }
 {
 "classname" "gm_creature"
 "creature" "yard_master"
 "encounter" "yard#3"
-"origin" "78656 71906 6504"
+"origin" "95424 113442 9256"
 "angle" "270"
 }
 {
 "classname" "gm_creature"
 "creature" "yard_master"
 "encounter" "spar"
-"origin" "76415 70241 6488"
+"origin" "93183 111777 9160"
 "angle" "0"
 }
 {
 "classname" "gm_creature"
 "creature" "dummy"
 "encounter" "dummy"
-"origin" "76639 69088 6488"
-"angle" "270"
+"origin" "94704 110432 9160"
+"angle" "248.6"
 }
 {
 "classname" "gm_creature"
 "creature" "dummy"
 "encounter" "dummy"
-"origin" "77024 69473 6488"
-"angle" "270"
+"origin" "94864 110624 9160"
+"angle" "242.3"
 }
 {
 "classname" "gm_creature"
 "creature" "dummy"
 "encounter" "dummy"
-"origin" "76639 69857 6488"
+"origin" "94672 110688 9160"
+"angle" "258.4"
+}
+{
+"classname" "gm_creature"
+"creature" "dummy"
+"encounter" "range"
+"origin" "95745 111329 9160"
 "angle" "270"
 }
 {
 "classname" "gm_creature"
 "creature" "dummy"
 "encounter" "range"
-"origin" "78977 69793 6488"
+"origin" "95745 111713 9160"
 "angle" "270"
 }
 {
 "classname" "gm_creature"
 "creature" "dummy"
 "encounter" "range"
-"origin" "78977 70177 6488"
-"angle" "270"
-}
-{
-"classname" "gm_creature"
-"creature" "dummy"
-"encounter" "range"
-"origin" "78977 70561 6488"
+"origin" "95745 112097 9160"
 "angle" "270"
 }
 {
@@ -260,6 +264,48 @@
 "encounter" "porter"
 "origin" "92928 106944 9000"
 "angle" "296.6"
+}
+{
+"classname" "gm_creature"
+"creature" "prior"
+"encounter" "prior"
+"origin" "94784 110176 9160"
+"angle" "216.7"
+}
+{
+"classname" "gm_creature"
+"creature" "toma"
+"encounter" "toma"
+"origin" "93504 112033 9160"
+"angle" "315"
+}
+{
+"classname" "gm_creature"
+"creature" "ciril"
+"encounter" "ciril"
+"origin" "105448 114896 9472"
+"angle" "133"
+}
+{
+"classname" "gm_creature"
+"creature" "monk"
+"encounter" "monk"
+"origin" "94976 108608 9000"
+"angle" "235"
+}
+{
+"classname" "gm_creature"
+"creature" "monk"
+"encounter" "monk#2"
+"origin" "102832 115128 9448"
+"angle" "180"
+}
+{
+"classname" "gm_creature"
+"creature" "monk"
+"encounter" "monk#3"
+"origin" "96400 115904 9482"
+"angle" "180"
 }
 {
 "classname" "gm_creature"
@@ -336,7 +382,7 @@
 }
 {
 "classname" "gm_rack"
-"origin" "78881 69072 6472"
+"origin" "95649 110608 9144"
 }
 {
 "classname" "gm_stall_grid"
@@ -434,22 +480,22 @@
 {
 "classname" "gm_goal"
 "key" "arrival"
-"origin" "77024 69409 6472"
+"origin" "94834 110568 9144"
 }
 {
 "classname" "gm_goal"
 "key" "yard"
-"origin" "77760 71682 6488"
+"origin" "94528 113218 9240"
 }
 {
 "classname" "gm_goal"
 "key" "rack"
-"origin" "78881 69008 6472"
+"origin" "95649 110544 9144"
 }
 {
 "classname" "gm_goal"
 "key" "range"
-"origin" "78977 69345 6472"
+"origin" "95745 110881 9144"
 }
 {
 "classname" "gm_goal"
@@ -525,57 +571,57 @@
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
-"origin" "77760 68448 6488"
-"angle" "90"
+"origin" "94528 109984 9160"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
-"origin" "77696 68448 6488"
-"angle" "90"
+"origin" "94464 109984 9160"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
-"origin" "77824 68448 6488"
-"angle" "90"
+"origin" "94592 109984 9160"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
-"origin" "77632 68480 6488"
-"angle" "90"
+"origin" "94400 110016 9160"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
-"origin" "77888 68480 6488"
-"angle" "90"
+"origin" "94656 110016 9160"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
-"origin" "77720 68392 6488"
-"angle" "90"
+"origin" "94488 109928 9160"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
-"origin" "77800 68392 6488"
-"angle" "90"
+"origin" "94568 109928 9160"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
-"origin" "77760 68504 6488"
-"angle" "90"
+"origin" "94528 110040 9160"
+"angle" "48"
 }
 {
 "classname" "gm_spawn"
@@ -1596,13 +1642,13 @@
 "classname" "gm_prop"
 "model" "sign_arm"
 "origin" "78400 67936 6398"
-"angle" "111"
+"angle" "117.8"
 }
 {
 "classname" "gm_sign"
-"text" "place.yard.name"
+"text" "place.green.name"
 "origin" "78400 67936 6398"
-"angle" "111"
+"angle" "117.8"
 }
 {
 "classname" "gm_prop"
@@ -1763,32 +1809,44 @@
 {
 "classname" "gm_prop"
 "model" "sign_post"
-"origin" "94483 108727 8960"
+"origin" "94364 108877 8981"
 "angle" "0"
 }
 {
 "classname" "gm_prop"
 "model" "sign_arm"
-"origin" "94483 108727 9000"
-"angle" "47"
+"origin" "94364 108877 9021"
+"angle" "7.8"
 }
 {
 "classname" "gm_sign"
 "text" "place.church.name"
-"origin" "94483 108727 9000"
-"angle" "47"
+"origin" "94364 108877 9021"
+"angle" "7.8"
 }
 {
 "classname" "gm_prop"
 "model" "sign_arm"
-"origin" "94483 108727 9012"
-"angle" "47"
+"origin" "94364 108877 9033"
+"angle" "7.8"
 }
 {
 "classname" "gm_sign"
 "text" "place.spring.name"
-"origin" "94483 108727 9012"
-"angle" "47"
+"origin" "94364 108877 9033"
+"angle" "7.8"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "94364 108877 9045"
+"angle" "80.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.yard.name"
+"origin" "94364 108877 9045"
+"angle" "80.3"
 }
 {
 "classname" "gm_prop"
@@ -1966,7 +2024,7 @@
 }
 {
 "classname" "gm_sign"
-"text" "place.gateway.name"
+"text" "place.green.name"
 "origin" "83235 49191 5818"
 "angle" "99.5"
 }
@@ -2111,18 +2169,6 @@
 "model" "portcullis"
 "origin" "85519 48632 5552"
 "angle" "82.6"
-}
-{
-"classname" "gm_prop"
-"model" "banner_yard"
-"origin" "77366 68179 6542"
-"angle" "270"
-}
-{
-"classname" "gm_prop"
-"model" "banner_yard"
-"origin" "78154 68179 6542"
-"angle" "270"
 }
 {
 "classname" "gm_prop"
@@ -2681,50 +2727,6 @@
 }
 {
 "classname" "gm_flame"
-"size" "1.4"
-"origin" "77523 68269 6488"
-}
-{
-"classname" "light"
-"light" "250"
-"_color" "255 150 70"
-"origin" "77523 68269 6504"
-}
-{
-"classname" "gm_flame"
-"size" "1.4"
-"origin" "78003 68269 6488"
-}
-{
-"classname" "light"
-"light" "250"
-"_color" "255 150 70"
-"origin" "78003 68269 6504"
-}
-{
-"classname" "gm_flame"
-"size" "1.4"
-"origin" "77523 70922 6488"
-}
-{
-"classname" "light"
-"light" "250"
-"_color" "255 150 70"
-"origin" "77523 70922 6504"
-}
-{
-"classname" "gm_flame"
-"size" "1.4"
-"origin" "78003 70922 6488"
-}
-{
-"classname" "light"
-"light" "250"
-"_color" "255 150 70"
-"origin" "78003 70922 6504"
-}
-{
-"classname" "gm_flame"
 "size" "1"
 "origin" "77568 72618 6551"
 }
@@ -2788,4 +2790,81 @@
 "light" "250"
 "_color" "255 170 90"
 "origin" "73600 121600 9150"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "94291 109805 9160"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "94291 109805 9176"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "94771 109805 9160"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "94771 109805 9176"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "94291 112458 9160"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "94291 112458 9176"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "94771 112458 9160"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "94771 112458 9176"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "94734 110243 9160"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "94734 110243 9176"
+}
+{
+"classname" "gm_flame"
+"size" "1.4"
+"origin" "94799 109981 9160"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 150 70"
+"origin" "94799 109981 9176"
+}
+{
+"classname" "gm_flame"
+"size" "0.5"
+"origin" "95017 109909 9166"
+}
+{
+"classname" "light"
+"light" "60"
+"_color" "255 170 90"
+"origin" "95017 109909 9182"
 }

@@ -321,10 +321,25 @@ art_twice() {
 #     (Y05), a short walk from each. Every page says its frames once it has settled (the
 #     seconds from the sixth on: the least frame rate and the worst 99th percentile of a
 #     second) and the module's memory, held to [web] max_wasm_memory_bytes.
+# The Gateway: the valley's first `first` spawn, where a newcomer arrives, read from its
+# places' table as `X,Y,Z,YAW` (units, degrees). Since 2026-12-31 it stands inside the
+# monastery's wall (WORLD.md 16), and the run goes up the Yard and through its north gap onto
+# the rings' terrace, as it went in the heart.
+first_spawn() {
+  awk 'BEGIN { RS = "}" } /"classname" "gm_spawn"/ && /"first" "1"/ {
+    match($0, /"origin" "[^"]*"/); split(substr($0, RSTART + 10, RLENGTH - 11), o, " ")
+    a = 90; if (match($0, /"angle" "[^"]*"/)) a = substr($0, RSTART + 9, RLENGTH - 10)
+    printf "%s,%s,%s,%s\n", o[1], o[2], o[3], a; exit }' assets/land/valley/entities.map.txt
+}
+GATEWAY="$(first_spawn)"
+GATEWAY_X="$(echo "$GATEWAY" | cut -d, -f1)"; GATEWAY_Y="$(echo "$GATEWAY" | cut -d, -f2)"
 land_page() { # BUILD EXTRA [NAME START ROUTE]: the Gateway's run without NAME
-  local build="$1" extra="$2" name="${3:-gateway}" start="${4:-77760,68448,6472,90}" route="${5:-77760,71648}"
+  local build="$1" extra="$2" name="${3:-gateway}" start="${4:-$GATEWAY}" route="${5:-$GATEWAY_X,$((GATEWAY_Y + 3200))}"
   local soft=() cpu="" line log="$tmp/browser-land-${3:+$3-}$build"
   [[ "$SOFTWARE" == 1 ]] && { soft=(--software); cpu="&land-cpu=1"; }
+  if [[ -z "${3:-}" && -z "$GATEWAY_Y" ]]; then
+    echo "FAIL: no first spawn in assets/land/valley/entities.map.txt"; status=1; return
+  fi
   if [[ ! -f target/web/assets/lands/country/land.gmlm ]]; then
     echo "FAIL: the site carries no land country (scripts/build-web.sh builds and copies it)"; status=1; return
   fi
@@ -353,7 +368,7 @@ land_page() { # BUILD EXTRA [NAME START ROUTE]: the Gateway's run without NAME
   [[ -n "${3:-}" ]] && return
   check_max "$(lf first_frame_ms)" "$(budget web max_first_frame_ms)" "land, $build: ms to the first frame with the land under the body"
   local at y; at="$(lf at)"; y="$(echo "$at" | cut -d, -f2)"
-  check_min "${y:-0}" 71584 "land, $build: where the body's run of 100 m north ends (y, units)"
+  check_min "${y:-0}" $((GATEWAY_Y + 3200 - 64)) "land, $build: where the body's run of 100 m north ends (y, units)"
 }
 if [[ "${PHONE_ONLY:-}" != 1 ]]; then
   land_page webgpu ""

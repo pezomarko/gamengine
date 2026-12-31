@@ -8,7 +8,7 @@ rule,model,count
 "forest",pine_c,253
 "forest edge",broadleaf_b,1404
 "meadow",oak,19
-"monastery garden",orchard_tree,2
+"monastery garden",orchard_tree,1
 "orchard",orchard_tree,920
 "quarry top",broadleaf,11
 "quarry top",broadleaf_b,18

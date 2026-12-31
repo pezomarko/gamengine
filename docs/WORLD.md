@@ -4063,7 +4063,8 @@ card that builds a line of this paragraph writes what it built, with its measure
 section has the thing today; until then the section below describes the land as it stands. The
 record of the day, with the evidence by file and line, is `docs/world/monastery/`.
 
-- **The start.** A new character arrives in the monastery's outer court, and the whole training
+- **The start.** A new character arrives at the Yard's Gateway above the monastery's outer court
+  (built 2026-12-31, TB-199, below; the outer court was the first word), and the whole training
   ground (the areas `gateway`, `yard`, `range` and `yard_ring`, their people and things) stands
   inside the monastery's wall. Their old site in the valley's heart is cleared; the street and
   the arch are kept as the Green's way in from the south unless the land's design says otherwise.
@@ -4135,6 +4136,175 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     from the fork, as the court is. Their banks' steepest cells are 30.7 and 32.6 degrees,
     beside the Yard's street (a floor is 45.6). Round the pads the cut is 8,000 m3 and the
     fill 13,800 m3, the moved roads with them (the designer's 7,774 and 11,421).
+- **Built 2026-12-31 (board card TB-199): the training ground stands in the monastery.** Its
+  frame is the heart's moved by (524, 1298) m to (2954, 3431) and not turned (`[frame]
+  training`), so its local numbers keep their values; the two terraces above carry it.
+  - The places (`entities.map.txt` and the people's tables): the eight first spawns at the
+    Yard's Gateway, (2954, 3437), facing north into the Yard, 5 m over the outer court and 47
+    m from its well; the four masters, the six dummies, the rack and the goals `arrival`,
+    `yard`, `rack` and `range`, each a post 40 u or a goal 24 u over its terrace. The areas
+    `gateway`, `yard`, `range` and `yard_ring` are listed before the monastery's, with its air
+    (court, holy, the band 960). Their edges are whole units, so the Yard's box touches the
+    range's and the Gateway's; in the heart they missed by half a unit. A teacher's ground
+    takes no region round it (`docs/START.md` 5): the Spar Master's is the Yard, the range
+    and the Gateway, each ring master's the rings.
+  - The Arrival's three dummies and its goal stand (+12, -14) m from the design's places,
+    towards the Gateway (the orchestrator's decision). The nearest dummy now stands 18.4 to
+    23.2 m from every first spawn, inside the 25 m the client sees creatures at. In the heart
+    it stood 36 to 42 m off, so the first lesson there pointed at nothing.
+  - The solids (`boxes.csv`, `buildings.csv`): the Yard's 23 wall stretches, the Gateway's
+    posts, the crouch course, the range's butt and the masters' shelter. Each foot stands 32 u
+    under the lowest ground under it and each top over the ground at its middle, on the land
+    as built; the butt, the crates and the shelter keep their models. The shelter stands on
+    the bank between the terraces, where the ground rises 0.6 m across it, so its model's
+    origin stands on the lowest ground under it.
+  - The monastery's rule against the Leap (2026-12-31). Clips cover the Gateway's two posts
+    and the shelter's roof to 9,900 u, and the moved S7's post to 9,500 u. A Leap stands a
+    body on the range's butt (80 u: a bank, not capped), and a crouch-jump on the Yard's wall
+    (48 u, as on the herb garden's). The crouch course is meant to be climbed. A scan with
+    gm-core's mover from every 64 u of the site found nothing else of it stood on (the Leap,
+    hasted, hopped and with a Blink; the Dash; the Bull Rush).
+  - The court. S7 stood 1.8 m from the church road that TB-196 moved, inside its formation.
+    The signposts' rule pushed it to (2948.86, 3402.42). Its arms read the moved road, and a
+    third points to the Training Yard along the Yard's street. S2, by the old Gateway, points
+    to the Green in place of the Yard (the design's page 7). The court's well (r6) is the
+    rest place nearest to every point of the four areas, 25 to 177 m off; the next, r5, is
+    448 m or more. A body that falls in the Yard gets up at the court.
+  - The worn earth (`[yard]`) reads the training ground's rows. It wears the two terraces,
+    with the rings' sand within 9 m of each ring, and the heart's Yard keeps plain packed
+    earth. The trees' keep (8 m off the Yard's wall) refuses the monastery garden's one tree
+    that stood in the range.
+  - Until Monastery 11 (TB-200) clears the old site, the heart keeps doubles of the Yard's
+    and the rings' terraces, the wall stretches, the posts, the crouch course, the butt and
+    the shelter. They are named "(old site)" in `boxes.csv` and `buildings.csv`, and nothing
+    reads them. The old site's dressing (330 rows), its banners, and its braziers' flames and
+    lights stay there until Monastery 12 (TB-201) dresses the new site.
+  - Measured: `land check` 0 faults on first, lake and country, its counts taken again (32
+    solids, 4 clips, 3 models and an arm with its sign more; a tree fewer); the three pins
+    taken again.
+  - Rejected: the first spawns in the outer court (the nearest dummy 56 m off and 5 m
+    higher); the shelter moved onto a terrace (into the rings' rails or the Yard's wall).
+- **Built 2026-12-31 (board card TB-200): the old site cleared.** The heart is the Green's own
+  ground again, as the design's page 7 has it.
+  - Out: the Yard's and the rings' level pads (`[levels] heart_local`), so their ground is
+    natural ground with the rolling ground on it; the old site's 33 rows of `boxes.csv` (the
+    wall's 23 stretches, the Gateway's posts, the crouch course, the butt, the shelter), its 3
+    of `buildings.csv` and its 330 of `dressing.csv` (the weeds at the walls' feet, the rack,
+    the range's targets and rail, the rings' rails, the benches, the stores, the cart, the
+    lamps, four braziers); in `entities.map.txt` the old Gateway's two banners and the four
+    braziers' flames and lights; `[things.heart]`'s rows of them. The kinds keep no Yard and no
+    rings in the heart: the old site is grass, the Green's south field.
+  - Kept: the heart's street and the arch, the Green's way in from the south, with the
+    street's profile as it stood on the pads (201.5 to 202.5 m). The road from the Narrows
+    met the Yard's pad 3 m short of its end and took its 201.5 m there. It now ends at the
+    street's level by its own profile (`road.eastN`, its last height 201.5 m, W8's 200).
+    Without that it would have ended 1.5 m under the street. Its last 25 m lie 0.08 to 0.14 m
+    lower than before (five of `check-heights.csv`'s rows). The ridge path leaves it where it
+    did, on the same ground. S2 keeps its arms. S11, inside the Narrows' gateway, pointed to
+    the Gateway and now points to the Green.
+  - No solid, spawn, post, goal, area, flame or worn ground is left on the old site. No tree
+    grows there. The strewn rocks take its open ground as they take any meadow (rock_small 891,
+    boulders 156). The fixed points of the Gateway, the Yard and the rings are the
+    training ground's in the monastery's wall (285.0, 285.0, 288.0 m).
+  - Measured: `land check` 0 faults on first, lake and country, its counts taken again (32
+    solids, 127 colliders of models, 330 placed things, 3 buildings and 2 props fewer); the
+    three pins taken again.
+  - Rejected: the old site's banners and braziers carried to the new Yard in this card (its
+    dressing is Monastery 12's, TB-201); the street's profile laid on the natural ground (the
+    design keeps it as it stood, and the road from the Narrows and the ridge path meet it).
+- **Built 2026-12-31 (board card TB-201): the training ground dressed, the arrival framed.**
+  - The first frame: the eight first spawns face yaw 48, north-east, and the Arrival's three
+    dummies stand east of the Yard's street at local (5.5, 20), (10.5, 26) and (4.5, 28), each
+    facing the spawns. The goal `arrival` stands 2 m before the middle one. The frame (75
+    degrees high) holds the dummies on its left and the church with its tower free on its
+    right: the tower 27 degrees inside the edge at 16:9 and 19 at 4:3, the dummies 17 and 9,
+    from every first spawn, the action camera's eye 110 u behind. The nearest dummy stands 13
+    to 17 m from every spawn and all three within 25 m, where the client draws creatures.
+    Chosen by the orchestrator from three variants framed with the zone's people. The frame
+    facing north could not hold the tower (68 degrees right of north).
+  - The training ground's own dressing came from the old site with the frame's shift: the
+    range's targets, rail, benches and arrows, the rack between its two stands, the rings'
+    rails and benches, the stores, the trough and the straw, the weeds at the walls' feet,
+    and four braziers at the Gateway and the north gap. Each foot sits on the land as built.
+    Banners hang on the Gateway's posts, facing into the Yard.
+  - The arrival's own framing: two braziers about the prior's place at local (8, 12) frame
+    the church's bearing, the left fire just right of the body and the right one 36 degrees
+    right. The monastery's stores came in by the Gateway: a cart with its sacks, barrels and
+    crates. A wayside shrine of the valley's kind (stone, slate, a candle) stands just inside
+    the Gateway, its niche to the arrivals, at the frame's right edge. Nothing tall stands on
+    the church's or the tower's bearing, and no smoke rises there.
+  - The worn earth (`[yard]`) gains a line from the dummies' ground to the rack's goal, the
+    next lesson. From the arrival it runs under the church, and on it points at the church
+    road beyond the Yard's east wall.
+  - Against the Leap (the monastery's rule): unseen clips over the rack (88 u) and the
+    shrine (74 u to its pillar's top) to 9,900 u. The haystacks stand 0.45 high (58.5 u). Nothing
+    that stops a body is stacked (the cart's sacks have no collider). A scan with gm-core's mover from every 64 u of the site (both press sets) found
+    no stand the dressing adds: the same surfaces as before it, the butt, the crouch course,
+    and the barn's and the infirmary's roofs (capped by TB-242).
+  - Measured: `land check` 0 faults on first, lake and country, the dressing's check among
+    them; its counts taken again (324 placed things, 120 colliders of models and clips); the
+    three pins taken again.
+  - Rejected: the frames facing yaw 50 with the dummies before the rack (their nameplates
+    sit on the church) and facing yaw 35 along the south wall (at 4:3 a nameplate covers the
+    tower's top; the Yard's street and rings leave the frame). Also rejected: the fires across
+    the prior's facing (the right one stood on the church's bearing, its smoke over it), and
+    lantern posts (102 u, a thin top) in the arrival's framing.
+- **What named the old site by a number follows the new one** (2026-12-31, board card TB-202;
+  the land does not move, no pin changes).
+  - Read from the land, so that they follow its next move: the land's pages of
+    `scripts/check-web.sh` start at the valley's first `first` spawn (its places' table) and
+    run 100 m north of it, up the Yard and through its north gap onto the rings' terrace, as
+    they ran in the heart; the journey on land's part 30 (`journey-land.conf`) stands the
+    character 140 u before the first of the Arrival's dummies by `before`; gm-bot's ignored
+    tests on the first build (`church.rs`, the stroll on the Green) take the Gateway's first
+    spawns from the land's places; the hub's test of a saved place takes the first spawn
+    from `spawns.csv`.
+  - The views table (read by people): V01 is the arrival from the first spawn and V02 the
+    Yard from its north-west corner, both inside the monastery's wall; V06 no longer names
+    the Yard's wall.
+  - Unchanged on purpose: both walk loops (`walk-loop-valley.csv`, `six/walk-loop.csv`) run
+    the heart's street through the old site, which TB-200 kept; gm-ai's test of a teacher's
+    ground at the old site keeps the heart's boxes as they were; the pair's `world-plan.json`
+    still holds the old Yard (`valley.heart.yard`), which nothing reads.
+  - Measured on the first build (its pin as before): a newcomer bot's way from the Gateway to
+    the altar is 503 m and to the Dungeon's door 873 m (1.3 km from the heart); the minds'
+    ways from it to every place the journey names are at most 1.35 times the straight line
+    (to the altar's goal; the bound is 1.5); the strollers from two first spawns keep out of
+    the masters' sight.
+  - Rejected: typing the new numbers in where the land's places give them.
+- **Built 2026-12-31 (board card TB-216): the monastery's people posted.** Six persons who speak,
+  as the porter does (`npc`, still, sight 0: nothing hurts them and nobody fights them), each in a
+  look of the cast's (`docs/CONTENT.md` 3.2), posted in `entities.map.txt` with their reasons in
+  `[people]` and the people's table:
+  - Prior Dobrovit at the place TB-201 kept for him between the arrival's two braziers (training
+    local 8, 12), 10 m from the first spawns' middle and facing it; his greeting welcomes and
+    points at the dummies behind him. 5 m off the way from the spawns to the nearest dummy.
+  - Brother Toma in the Yard (local -32, 70): 13 m north-east of the Sparring Master and off his
+    front (the master faces east, his pupils come from the rack), 11 m beside the way from the
+    rack to him, far out of the range's line; facing the Yard's middle.
+  - Sveti Ćiril on the church's dais beside the altar, 3.5 m south of its axis (the church's local
+    2536, -112), inside no clip, facing the Rite's place. The scene's own witness set stands on
+    the north side, so he is apart from every mark; its eyes stand on his side and look north at
+    the altar and the one who kneels, none of them past him to the stone. Seen whole from the
+    nave and from the Rite's place (view V54); talked to from the dais west of him, out of the
+    altar's reach (120 u) and in his (160).
+  - Three of the brethren where a newcomer passes: the outer court (18 m east of its well, off the
+    way from the Yard's Gateway to the gate and 9 m from the church road), before the church's
+    west door (2.5 m out, 3.75 m north of its axis), and the cloister's garth before the letters
+    of the east arcade, facing the slype. Three of the house's eight: enough that the precinct
+    reads as lived in, few enough that none stands in a way.
+  - Measured on the journey's stack (slot of the package, the first build of this commit's
+    places): the first frame holds the prior between the braziers, right of the three dummies;
+    brother Toma asked by `E` says his first question and the Attack landed on the Sparring
+    Master lights Az in the cloister ("Az is lit in the cloister."); Sveti Ćiril says his hello;
+    the Rite played at the altar with him standing beside it (the card, the scene with its bars
+    and its eye, the banner). `land check` holds no creature's post (its places are spawns,
+    signposts, signs and goals): the posts are proven on the stack.
+  - Rejected: Toma between the dummies and the master (on the pupils' way, and in the master's
+    front where his fights are); Sveti Ćiril before the altar (the Rite's marks), 2 m behind
+    its stone (the candles and the chalice hid his small figure from the nave) and on its north
+    side (the slab before the dais did, and the witnesses stand there); a brother at the court's
+    well (its rest place's spawns are round it).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
@@ -4311,7 +4481,11 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     of the 25,777 its rules drew (1,404 trees, 3,596 bushes: one a 8.9 m of edge), the
     forest's bushes 1,888; the meadows' oaks 19 and the slopes' pines none (166 and 10). The
     rocks of the woods 3,348 (786), of the slopes 48 (167). The valley places 31,638 things
-    (38,374 on `main` ddb372aa), 24,944 of them growth.
+    (38,374 on `main` ddb372aa), 24,944 of them growth. Merged with the training ground in the
+    monastery's wall and its people (TB-199 to TB-201, TB-216; 2026-12-31) nothing of the forest
+    moved: the precinct is a clearing (K05), the forest keeps 6 m off every place, and the
+    valley places 31,634 things, 24,943 of them growth (the monastery garden's tree in the range
+    gone).
   - `land check`: 0 faults on first, lake and country. The flights' whole range: 20,524 cells
     beyond the line on first and lake and 19,344 on the country (20,611, 20,611 and 19,431
     with the five woods), none a fault yet (TB-86).
@@ -4618,6 +4792,52 @@ row of the land's dressing. In each piece's own units:
   filled as the aisles' windows are, so that a roof reached some other way still leads
   nowhere. The point hull and the light are the same bytes as before, as are the nav grid
   and both doorways. Rejected: clips to the nave's eaves alone, which that Blink cleared.
+- **Thin tops in the monastery are capped** (2026-12-31, board card TB-242). A Leap stood a
+  body on tops it visibly floats over: the gate's two open leaves (feet 144 over the gate's
+  floor), the roof posts of the court's well and of the garth's well (inside the roof, 103
+  over the ground) and the post tops of the signposts in the court (S7) and before the gate
+  (S6; 96). Clip boxes of the land's table (`boxes.csv`, solid `clip box`, painted `unseen`:
+  never drawn) stand on the leaves and the posts and over the court well's roof, from the
+  top to 9,500 units, out of every reach; a clip row of the cloister's table covers the
+  garth's well roof from its underside to the piece's top. Nothing else changes: the
+  cloister's point hull and light are the same bytes.
+- **No body stands on the monastery's roofs** (2026-12-31, board card TB-242; the
+  orchestrator's rule until Josip answers whether a body may: no roof in a newcomer's reach
+  is stood on). A plain Leap from the garth stood a body on the cloister's four walk roofs
+  (lean-tos, feet 144 to 192) and a tucked one on the five parts of the ranges' roofs and
+  over them, from the garth or from the court; from the court a Leap stood a body on the
+  porter's lodge, the guest hall, the infirmary and the barn, and from the Green on the
+  smithy's lean-to and its chimney. Clip rows close them past every reach: in the cloister's
+  table one over each walk's roof from its eaves (z 128) and one over each range from its
+  walls' top (224), to the piece's top (448); in the smithy's one under the lean-to's
+  underside over its whole span and the chimney to its top (256); in the land's table a
+  clip box over each of the four buildings from its eaves to 9,500 units (the barn's 9,700,
+  the infirmary's 9,550), and one over the smithy's whole bounds from 200 units over its
+  floor to 500: a piece is cut at its bounds, so a body stood on its clip's cut top 24 units
+  under the bounds' top (256), which a Leap from the Green reaches. The generator keeps a clip over a roof clip on every face (a row
+  named for a roof that is not a box wore the roof's underside tile). The pieces' point
+  hulls and light are the same bytes; the frames show nothing new.
+- **The precinct's caps** (2026-12-31, board card TB-242; the orchestrator's choice (a)).
+  The rule holds the precinct's wall and the east gate's piers against a running jump only
+  (they close no way out of the valley), and a jump and the Leap stood a body on their tops
+  all round the court: it walked the wall and came down on either side. The generator now
+  caps each of the wall's 146 stretches and the east gate's two piers
+  (`[things.monastery] wall_caps`): over the solid's own footprint, mitres and all, a clip
+  painted unseen from its top (after the rule) to the top of the flight of `[barrier_moves]`'
+  moves, with the walk's lift up the floor's slope, from every floor within 40 m wherever it
+  is, and their margin (32). The top and not the arrival at the floor's distance, because a
+  hopped Leap with a Blink at its top carries that top far out: with the arrivals from 24 m
+  a hasted Leap from 33 m still stood a body on the east gate's piers, and a run up a slope
+  of 13 degrees lifted a Leap 50 units onto the south wall's caps. The caps follow the wall's
+  rows: a moved stretch moves its cap. 148 clips, the highest 375 units over its wall;
+  `land check` takes the same time with 148 caps as without (15.4 s first, 19.7 lake, 26.9
+  country, at a load of 7 to 9). Rejected: the walls drawn taller by the rule (a look nobody
+  asked for) and leaving them (the court's training ground beside them).
+  - 2026-12-31, after the tester's read: the beam over the gate (its top 9,248 u, 320 over
+    the gate's floor) was the one top in the wall's line the caps left open. At reachable
+    speeds a body's feet came within 22 units of it. It is capped by the same rule, generated
+    with the wall's caps, so that a moved gate moves its cap. 149 clips; the beam's reaches
+    85 units over it (to 9,333).
 - **The bell tower** (`dressing.csv`): the date stone on the shaft's west face (x 106,192 of
   the land), over the door, its foot 0.5 m over the door's head (9,391), set on the door's stone
   hood; read from the court and the path, 5 to 25 m.
