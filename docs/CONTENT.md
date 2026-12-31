@@ -652,7 +652,11 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
 - **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
   look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
   words yet: his post, his look and his lines are the card that posts the monastery's people
-  (TB-216).
+  (TB-216). 2026-12-31 (TB-216): he wears his own look, the scholar of the cast, and beside him
+  are three person rows more, each in a look of the cast's: `ciril` (Sveti Ćiril, the saint, a
+  caster's frame as his look has), `prior` (Dobrovit, the prior) and `monk` (the brethren's,
+  worn by each of them). Their posts are the valley's (`docs/WORLD.md` 16), their words
+  `person.ciril`, `person.prior` and `person.monk`.
 - **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
   words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
 

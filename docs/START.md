@@ -106,7 +106,8 @@ and their order stay; where they happen changes:
   greets the newcomer where it arrives, and the first dummy stands within thirty metres. 2026-12-31
   (TB-199): the first spawns stand there, facing into the Yard, and the nearest dummy stands 18 to
   23 m from every one of them (in the heart 36 to 42 m, beyond the 25 m the client sees creatures
-  at); the prior's post is placed by the people's card (TB-216). Rejected: the first spawns in the
+  at); the prior's post is placed by the people's card (TB-216; posted 2026-12-31 at that place,
+  10 m from the first spawns, facing them: `docs/WORLD.md` 16). Rejected: the first spawns in the
   outer court (the nearest dummy 56 m off, 5 m higher and behind the Gateway). Later the same day
   (TB-201): the spawns face north-east. The first frame holds the three dummies on its left, 13
   to 17 m off, and the church with its tower on its right, at 16:9 and at 4:3. The prior's place
@@ -121,7 +122,8 @@ and their order stay; where they happen changes:
 - **8 and 9** are reached by the cart track from the monastery's gate to the Old Quarry, about 660 m,
   where the Dungeon's door is.
 - **10** is at the altar of the monastery's church, where Sveti Ćiril, the head of the house,
-  stands.
+  stands. 2026-12-31 (TB-216): he stands on the dais beside the altar, on the side away from the
+  Rite's witnesses, facing the one who kneels; the scene plays with him there (`docs/WORLD.md` 16).
 
 Goal 3 holds as it is: the first blow inside 60 seconds and the first unlock inside 5 minutes, on
 the land as in the Town. Rejected: the arrival alone moved and the Yard left in the valley's heart
@@ -699,6 +701,9 @@ from a directory called `town`, and the switch-over keeps the Yard's row at `tow
 is answered in the Town and in the valley alike, and the Weapon skill's in `dungeon`; brother Toma is
 a person of `creatures.toml`, posted nowhere, so that the one who asks exists (his post, look and
 words are TB-216's); his own sentences are `questsay.<ability>.ask`, a family code can ask by key.
+Posted 2026-12-31 (TB-216) in the Yard on the land, in his own look (the scholar): 13 m from the
+Sparring Master and off his front, beside the way to him from the dummies and the rack
+(`docs/WORLD.md` 16).
 
 *As built by TB-220 (2026-12-30):* the zone judges the deed in `gm-server`'s `zone/questions.rs`,
 from the step's events after the director has read them, and the Body skill both just before

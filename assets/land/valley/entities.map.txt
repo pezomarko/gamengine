@@ -267,6 +267,48 @@
 }
 {
 "classname" "gm_creature"
+"creature" "prior"
+"encounter" "prior"
+"origin" "94784 110176 9160"
+"angle" "216.7"
+}
+{
+"classname" "gm_creature"
+"creature" "toma"
+"encounter" "toma"
+"origin" "93504 112033 9160"
+"angle" "315"
+}
+{
+"classname" "gm_creature"
+"creature" "ciril"
+"encounter" "ciril"
+"origin" "105448 114896 9472"
+"angle" "133"
+}
+{
+"classname" "gm_creature"
+"creature" "monk"
+"encounter" "monk"
+"origin" "94976 108608 9000"
+"angle" "235"
+}
+{
+"classname" "gm_creature"
+"creature" "monk"
+"encounter" "monk#2"
+"origin" "102832 115128 9448"
+"angle" "180"
+}
+{
+"classname" "gm_creature"
+"creature" "monk"
+"encounter" "monk#3"
+"origin" "96400 115904 9482"
+"angle" "180"
+}
+{
+"classname" "gm_creature"
 "creature" "watchman"
 "encounter" "watch_west"
 "origin" "50534 96199 7767"
