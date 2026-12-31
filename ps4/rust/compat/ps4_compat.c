@@ -187,12 +187,20 @@ static int apply_flags(int fd, int flags) {
 }
 
 // The type flags SOCK_CLOEXEC and SOCK_NONBLOCK came with FreeBSD 10; the console's kernel
-// is FreeBSD 9 based, and libc.a's socket knows only Linux's values of them. std, mio and
-// socket2 pass FreeBSD's. They are taken off the type and applied with fcntl, always (the
-// same on every firmware, whether or not its kernel knows them).
+// is FreeBSD 9 based (console run 1: socketex with them gave EPROTONOSUPPORT). std, mio and
+// socket2 pass FreeBSD's values; libc.a's own code (musl's resolver, getaddrinfo) passes
+// Linux's (0x80000, 0x800), because this definition replaces libc.a's socket for it too. Both
+// sets are taken off the type (no socket type uses those bits) and applied with fcntl, always
+// (the same on every firmware, whether or not its kernel knows them).
+#define LINUX_SOCK_CLOEXEC 0x80000
+#define LINUX_SOCK_NONBLOCK 0x800
+
 int socket(int domain, int type, int protocol) {
     int flags = type & (FBSD_SOCK_CLOEXEC | FBSD_SOCK_NONBLOCK);
-    int fd = __sys_socketex("", domain, type & ~flags, protocol);
+    if (type & LINUX_SOCK_CLOEXEC) flags |= FBSD_SOCK_CLOEXEC;
+    if (type & LINUX_SOCK_NONBLOCK) flags |= FBSD_SOCK_NONBLOCK;
+    type &= ~(FBSD_SOCK_CLOEXEC | FBSD_SOCK_NONBLOCK | LINUX_SOCK_CLOEXEC | LINUX_SOCK_NONBLOCK);
+    int fd = __sys_socketex("", domain, type, protocol);
     if (fd < 0) return fd;
     return apply_flags(fd, flags);
 }

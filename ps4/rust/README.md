@@ -24,6 +24,7 @@ to use it. Nothing here changes the desktop or browser build.
 | `ld-ps4.sh`, `compat/ps4_main.c`, `eboot.sh` | a Rust *executable* for the console: rustc links it through `ld-ps4.sh` (link.sh's recipe, the libc crate's FreeBSD `-l` flags dropped), with the main shim (`--wrap=main`): in `/data/gm-port/NAME/` it takes arguments from `args.txt`, sends fd 1 and 2 to `out.txt` and works in that folder; `eboot.sh` makes the eboot and package |
 | `build-game.sh`, `build-host.sh` | crates of the game's tree for the console (in a copy of the checkout, `/work/game`, so the PS4 `[patch]` never rewrites the checkout's Cargo.lock; the copy's lock is checked to differ in the patched crates only) and for the PC (`/work/game-host`, `--locked`) |
 | `stubs.py` | lists the ENOSYS stubs of libc.a a link took and the program's code refers to (printed by both links) |
+| `console.sh` | the FTP steps: upload a package (read back and compared) or an eboot (size compared: GoldHEN hands eboots back unsigned), point stage 0's loader at an eboot (`next.txt`), fetch a results folder |
 | `zone.sh` | gm-server on the PC for the console's bot (UDP 4433, certificate in the work folder) |
 | `selftest2/` | the second self-test: std's runtime start, ring, tokio (timers, TCP, UDP), QUIC through gm-net's transport; `--serve` is its PC side; `host.sh`, `serve.sh` |
 | `libc-check/` | the libc crate measured against OpenOrbis' C headers, every difference explained (`spec.py`) |
