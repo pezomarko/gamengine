@@ -772,7 +772,7 @@ fn assemble(
         b.out.notes.extend(trees.said.iter().cloned());
         // The strewn things (W14's rules), off the solids, the pieces, the placed things, the
         // water, the ways and the trees.
-        let spots: Vec<P> = trees.trees.iter().map(|t| t.at).collect();
+        let spots: Vec<P> = valley::trees::spots(&trees);
         let strewn = valley::strewn::strew(
             v,
             &valley::strewn::Land {

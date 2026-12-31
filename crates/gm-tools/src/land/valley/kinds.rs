@@ -590,7 +590,11 @@ impl ValleyKinds {
         if self.forest.in_camp(x, y) {
             return self.key("bo_clearing");
         }
-        if self.forest.site(x, y, (h00 + h10 + h01 + h11) / 4.0) == super::forest::Site::Forest {
+        // The forest's floor under its stands; an opening in it (the clumps' weight under
+        // `grass_below`) has the open land's kind (since TB-208).
+        if self.forest.site(x, y, (h00 + h10 + h01 + h11) / 4.0) == super::forest::Site::Forest
+            && self.forest.clump(x, y) >= self.forest.grass_below
+        {
             return self.key("bo_forest");
         }
         if self.plots.iter().any(|p| {

@@ -82,7 +82,14 @@ pub struct Forest {
     rides: Vec<Line>,
     ride_half: f64,
     ride_room: f64,
+    old_half: f64,
+    old_room: f64,
     pub steep_deg: f64,
+    /// The clumps' noise (`[forest] clumps`), its period (units) and octaves, and the noise
+    /// below which the wood opens and above which it stands closed.
+    clumps: (gm_land::noise::ValueNoise, u32, u32, f64, f64),
+    /// Under this clumps' weight the wood's floor is the open land's kind (an opening).
+    pub grass_below: f64,
 }
 
 /// A point of `points_m`: "x y".
@@ -222,6 +229,19 @@ impl Forest {
             rides,
             ride_half: f("ride_half_m")?,
             ride_room: f("ride_room_m")?,
+            old_half: f("old_half_m")?,
+            old_room: f("old_room_m")?,
+            clumps: {
+                let c = |k: &str| v.f64(&["forest", "clumps", k]);
+                (
+                    gm_land::noise::ValueNoise::new(c("seed")? as u64),
+                    (c("period_m")? * 32.0).round() as u32,
+                    c("octaves")? as u32,
+                    c("open_n")?,
+                    c("closed_n")?,
+                )
+            },
+            grass_below: v.f64(&["forest", "clumps", "grass_below"])?,
             steep_deg: f("steep_deg")?,
         })
     }
@@ -260,6 +280,25 @@ impl Forest {
     /// A ride: no tree of the forest there.
     pub fn ride(&self, x: f64, y: f64, z: f64) -> bool {
         self.under(x, y, z, self.ride_half, Some(self.ride_room))
+    }
+
+    /// Low wood along a ride: no old tree and no giant there.
+    pub fn low_wood(&self, x: f64, y: f64, z: f64) -> bool {
+        self.under(x, y, z, self.old_half, Some(self.old_room))
+    }
+
+    /// How closely the wood stands at a point, 0 (open) to 1 (a closed stand): the land's
+    /// value noise (`[forest] clumps`) through a smoothstep from `open_n` to `closed_n`.
+    pub fn clump(&self, x: f64, y: f64) -> f64 {
+        let (n, period, octaves, open, closed) = &self.clumps;
+        let v = n.fractal(
+            (x * 32.0).round() as i64,
+            (y * 32.0).round() as i64,
+            *period,
+            *octaves,
+        ) as f64
+            / gm_land::noise::ONE as f64;
+        super::relief::smoothstep(*open, *closed, v)
     }
 
     /// Whether a tree on ground `z` whose top stands `top` over it, within a ride's half width
@@ -305,10 +344,14 @@ pub struct Raster {
     /// Each cell's distance (metres) to the nearest face: a cell steeper than 45 degrees, no
     /// floor of gm-core's (a body slides off it).
     pub to_face: Vec<f64>,
+    /// Each cell's distance (metres) to the nearest cell with a corner under water.
+    pub to_water: Vec<f64>,
+    /// Each cell's slope (its steepest rise over a run).
+    pub rise: Vec<f64>,
 }
 
 impl Raster {
-    pub fn new(f: &Forest, g: &Ground, h: &Heights, vg: &ValleyGround) -> Raster {
+    pub fn new(f: &Forest, g: &Ground, h: &Heights, vg: &ValleyGround, water: &[f32]) -> Raster {
         let s = &g.sheet;
         let (mut i0, mut i1, mut j0, mut j1) = (usize::MAX, 0, usize::MAX, 0);
         for j in 0..s.h {
@@ -329,6 +372,8 @@ impl Raster {
         let rise = (f.steep_deg.to_radians()).tan();
         let mut wood = vec![false; w * hh];
         let mut face = vec![false; w * hh];
+        let mut wet = vec![false; w * hh];
+        let mut rises = vec![0.0; w * hh];
         for jj in 0..hh {
             for ii in 0..w {
                 let (i, j) = (i0 + ii, j0 + jj);
@@ -340,6 +385,10 @@ impl Raster {
                 let a = ((h00 - h10).powi(2) + (h10 - h11).powi(2)).sqrt();
                 let b = ((h01 - h11).powi(2) + (h00 - h01).powi(2)).sqrt();
                 face[jj * w + ii] = a.max(b) > s.step;
+                rises[jj * w + ii] = a.max(b) / s.step;
+                wet[jj * w + ii] = [n, n + 1, n + s.w, n + s.w + 1]
+                    .iter()
+                    .any(|&m| water.get(m).is_some_and(|l| !l.is_nan()));
                 if g.zone[n] != vg.mv {
                     continue;
                 }
@@ -357,6 +406,7 @@ impl Raster {
         let open: Vec<bool> = wood.iter().map(|w| !w).collect();
         let to_edge = super::relief::edt(&open, w, hh, s.step, 1000.0);
         let to_face = super::relief::edt(&face, w, hh, s.step, 1000.0);
+        let to_water = super::relief::edt(&wet, w, hh, s.step, 1000.0);
         Raster {
             i0,
             j0,
@@ -365,6 +415,8 @@ impl Raster {
             wood,
             to_edge,
             to_face,
+            to_water,
+            rise: rises,
         }
     }
 
@@ -377,6 +429,19 @@ impl Raster {
         );
         (i >= 0 && j >= 0 && (i as usize) < self.w && (j as usize) < self.h)
             .then(|| j as usize * self.w + i as usize)
+    }
+
+    /// The way out of the wood from a cell: the unit vector down its distance to the edge (the
+    /// cells either side), east and north; none on a flat of it.
+    pub fn outward(&self, k: usize) -> Option<P> {
+        let (i, j) = (k % self.w, k / self.w);
+        if i == 0 || j == 0 || i + 1 >= self.w || j + 1 >= self.h {
+            return None;
+        }
+        let gx = self.to_edge[k + 1] - self.to_edge[k - 1];
+        let gy = self.to_edge[k + self.w] - self.to_edge[k - self.w];
+        let l = gx.hypot(gy);
+        (l > 0.0).then(|| [-gx / l, -gy / l])
     }
 
     /// The forest's area (hectares).
