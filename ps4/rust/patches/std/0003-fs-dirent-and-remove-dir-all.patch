@@ -1,0 +1,48 @@
+std: files on the PS4: a 32-bit d_fileno, and remove_dir_all without the *at calls.
+
+1. The PS4's kernel is FreeBSD 9 based: its struct dirent has a 32-bit d_fileno (libc's
+   freebsd11 layout, which the patched libc gives for the PS4). std assigns d_fileno to a u64
+   without a cast, which only compiles with FreeBSD 12's 64-bit d_fileno. With `as u64` it
+   compiles for both; on FreeBSD 12+ the cast is the identity, so nothing changes there.
+2. std's FreeBSD remove_dir_all walks the tree with openat, fdopendir, unlinkat and fstatat.
+   OpenOrbis' libc.a has unlinkat and fstatat as musl stubs that return ENOSYS, so it would fail
+   on the first file. The PS4 takes the path-based fallback that the Vita, Horizon and Redox use.
+
+--- a/std/src/sys/fs/unix.rs
++++ b/std/src/sys/fs/unix.rs
+@@ -918,8 +918,9 @@
+                 // only access those bytes.
+                 #[cfg(not(target_os = "vita"))]
+                 let entry = dirent64_min {
++                    // A cast: d_fileno is 64 bits from FreeBSD 12 on, 32 bits before (the PS4).
+                     #[cfg(target_os = "freebsd")]
+-                    d_ino: (*entry_ptr).d_fileno,
++                    d_ino: (*entry_ptr).d_fileno as u64,
+                     #[cfg(not(target_os = "freebsd"))]
+                     d_ino: (*entry_ptr).d_ino as u64,
+                     #[cfg(not(any(
+@@ -2509,7 +2510,7 @@
+ 
+ pub use remove_dir_impl::remove_dir_all;
+ 
+-// Fallback for REDOX, ESP-ID, Horizon, Vita, Vxworks and Miri
++// Fallback for REDOX, ESP-ID, Horizon, Vita, Vxworks, the PS4 and Miri
+ #[cfg(any(
+     target_os = "redox",
+     target_os = "espidf",
+@@ -2517,6 +2518,7 @@
+     target_os = "vita",
+     target_os = "nto",
+     target_os = "vxworks",
++    all(target_os = "freebsd", target_vendor = "sony"),
+     miri
+ ))]
+ mod remove_dir_impl {
+@@ -2531,6 +2533,7 @@
+     target_os = "vita",
+     target_os = "nto",
+     target_os = "vxworks",
++    all(target_os = "freebsd", target_vendor = "sony"),
+     miri
+ )))]
+ mod remove_dir_impl {

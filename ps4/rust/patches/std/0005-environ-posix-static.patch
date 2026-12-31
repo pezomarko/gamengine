@@ -1,0 +1,31 @@
+std: on the PS4, find environ as the POSIX static, not through dlsym.
+
+On FreeBSD std looks environ up with dlsym(RTLD_DEFAULT, "environ") (it lives in the CRT). On
+the PS4 the program's environ is musl's (OpenOrbis' libc.a, set by __libc_start_main from
+main's envp, and the one musl's getenv and setenv use), and libkernel's dlsym does not look
+into the program itself: std::env::vars() would dereference the null it returns. The PS4 takes
+the plain `extern static environ`, as most Unix targets do.
+
+--- a/std/src/sys/env/unix.rs
++++ b/std/src/sys/env/unix.rs
+@@ -39,7 +39,7 @@
+ }
+ 
+ // On FreeBSD, environ comes from CRT rather than libc
+-#[cfg(target_os = "freebsd")]
++#[cfg(all(target_os = "freebsd", not(target_vendor = "sony")))]
+ pub unsafe fn environ() -> *mut *const *const c_char {
+     use crate::sync::LazyLock;
+ 
+@@ -55,8 +55,9 @@
+     ENVIRON.0
+ }
+ 
+-// Use the `environ` static which is part of POSIX.
+-#[cfg(not(any(target_os = "freebsd", target_vendor = "apple")))]
++// Use the `environ` static which is part of POSIX. The PS4 too: its environ is musl's (OpenOrbis'
++// libc.a sets it from main's envp), and dlsym(RTLD_DEFAULT) does not find a program's own symbols.
++#[cfg(not(any(all(target_os = "freebsd", not(target_vendor = "sony")), target_vendor = "apple")))]
+ pub unsafe fn environ() -> *mut *const *const c_char {
+     unsafe extern "C" {
+         static mut environ: *const *const c_char;

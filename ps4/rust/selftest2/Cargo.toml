@@ -1,0 +1,27 @@
+[package]
+name = "gm-ps4-selftest2"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "The PS4's second self-test: tokio, QUIC through gm-net, ring (ps4/rust/README.md)."
+publish = false
+
+# A Rust executable (linked for the console by ps4/rust/ld-ps4.sh with the main shim): on the
+# console it is the client, on the PC (`--serve`) the QUIC echo server it talks to.
+[[bin]]
+name = "selftest2"
+path = "src/main.rs"
+
+[dependencies]
+gm-net = { path = "../../../crates/gm-net" }
+quinn = { version = "0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring", "log"] }
+rustls = { version = "0.23.45", default-features = false, features = ["ring", "std"] }
+ring = "0.17.14"
+tokio = { version = "1.53.1", features = ["rt-multi-thread", "time", "macros", "sync", "net", "io-util"] }
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+
+# Not a member of the game's workspace.
+[workspace]

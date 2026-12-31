@@ -1,0 +1,79 @@
+std: on the PS4, futex waits with a relative timeout.
+
+std's FreeBSD futex_wait passes an absolute CLOCK_MONOTONIC deadline in a struct _umtx_time
+(uaddr2) with its size in uaddr1. _umtx_time came with FreeBSD 10; the PS4's kernel is FreeBSD 9
+based, and a FreeBSD 9 kernel reads uaddr2 as a relative struct timespec and ignores uaddr1: the
+deadline (seconds since boot) would be waited as a duration, days, so every timed wait
+(Condvar::wait_timeout, park_timeout, recv_timeout) would hang. A relative timespec with
+uaddr1 = 0 means the same to FreeBSD 9 and to 10+ (umtx_copyin_umtx_time takes a size at most
+sizeof(timespec) as a relative timeout). The deadline is kept and the time left computed again
+after every wake-up. The self-test (case umtx) measured both on the console (run 1): the relative form timed out
+after 49 ms of 50, the _umtx_time form waited until a waker ended it after 1.5 s.
+
+On ETIMEDOUT the wait is not taken as over: the PS4's kernel ended a 100 ms wait after 99.8 ms
+in console run 1 (its tick is coarser than CLOCK_MONOTONIC), so the loop measures the time
+left again and waits the rest, and returns false only once the deadline has passed.
+
+--- a/std/src/sys/pal/unix/futex.rs
++++ b/std/src/sys/pal/unix/futex.rs
+@@ -35,9 +35,14 @@
+     // Calculate the timeout as an absolute timespec.
+     //
+     // Overflows are rounded up to an infinite timeout (None).
++    #[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+     let timespec = timeout
+         .and_then(|d| Timespec::now(libc::CLOCK_MONOTONIC).checked_add_duration(&d))
+         .and_then(|t| t.to_timespec());
++    // The PS4 waits with a relative timeout, so it keeps the deadline itself.
++    #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
++    let deadline =
++        timeout.and_then(|d| Timespec::now(libc::CLOCK_MONOTONIC).checked_add_duration(&d));
+ 
+     loop {
+         // No need to wait if the value already changed.
+@@ -47,6 +52,33 @@
+ 
+         let r = unsafe {
+             cfg_select! {
++                all(target_os = "freebsd", target_vendor = "sony") => {
++                    // The PS4's kernel is FreeBSD 9 based, older than the _umtx_time
++                    // struct (FreeBSD 10): it reads uaddr2 as a relative timespec and
++                    // ignores uaddr1, so an absolute deadline would be waited as a
++                    // duration (days). A relative timespec with uaddr1 = 0 means the same
++                    // to every FreeBSD kernel; it is computed again after each wake-up.
++                    let left = match deadline {
++                        None => None,
++                        Some(ref deadline) => {
++                            match deadline.sub_timespec(&Timespec::now(libc::CLOCK_MONOTONIC)) {
++                                Ok(left) if !left.is_zero() => Some(libc::timespec {
++                                    tv_sec: left.as_secs().min(libc::time_t::MAX as u64)
++                                        as libc::time_t,
++                                    tv_nsec: left.subsec_nanos() as _,
++                                }),
++                                _ => return false,
++                            }
++                        }
++                    };
++                    libc::_umtx_op(
++                        futex as *const Atomic<u32> as *mut _,
++                        libc::UMTX_OP_WAIT_UINT_PRIVATE,
++                        expected as libc::c_ulong,
++                        crate::ptr::null_mut(),
++                        left.as_ref().map_or(null(), |t| t as *const libc::timespec) as *mut _,
++                    )
++                }
+                 target_os = "freebsd" => {
+                     // FreeBSD doesn't have futex(), but it has
+                     // _umtx_op(UMTX_OP_WAIT_UINT_PRIVATE), which is nearly
+@@ -87,6 +119,11 @@
+         };
+ 
+         match (r < 0).then(crate::sys::io::errno) {
++            // The PS4's kernel can end a relative wait a little before its time (console run 1:
++            // 99.8 ms for 100): the loop measures again and waits the rest, or returns false.
++            #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
++            Some(libc::ETIMEDOUT) => continue,
++            #[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+             Some(libc::ETIMEDOUT) => return false,
+             Some(libc::EINTR) => continue,
+             _ => return true,

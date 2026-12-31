@@ -1,0 +1,310 @@
+//! Questions console run 1 left open, asked several ways at once so that one run answers them:
+//! where TCP to the LAN is refused (EACCES in run 1: which socket call, which destination), why
+//! name lookups get EACCES (is it port 53?), and which control messages the kernel takes on
+//! sendmsg (run 1: ENOPROTOOPT for a 4-byte IP_TOS). Every line is INFO: facts for the notes;
+//! the verdicts are in the other cases.
+
+use crate::{Config, Info, Outcome};
+#[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+use std::mem::size_of;
+use std::mem::zeroed;
+use std::time::{Duration, Instant};
+
+type R = Vec<(String, Outcome)>;
+
+fn errno() -> i32 {
+    std::io::Error::last_os_error().raw_os_error().unwrap_or(-1)
+}
+
+fn sin(ip: [u8; 4], port: u16) -> libc::sockaddr_in {
+    let mut a: libc::sockaddr_in = unsafe { zeroed() };
+    #[cfg(target_os = "freebsd")]
+    {
+        a.sin_len = 16;
+    }
+    a.sin_family = libc::AF_INET as _;
+    a.sin_port = port.to_be();
+    a.sin_addr.s_addr = u32::from_ne_bytes(ip);
+    a
+}
+
+fn parse_ip(s: &str) -> [u8; 4] {
+    s.parse::<std::net::Ipv4Addr>()
+        .map(|a| a.octets())
+        .unwrap_or([0, 0, 0, 0])
+}
+
+#[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+unsafe extern "C" {
+    fn __sys_socketex(name: *const libc::c_char, domain: i32, ty: i32, proto: i32) -> i32;
+    fn _connect(s: i32, addr: *const libc::sockaddr, len: libc::socklen_t) -> i32;
+    fn _sendmsg(s: i32, m: *const libc::msghdr, flags: i32) -> isize;
+    fn gm_ps4_sendmsg_dropped(i: i32, level: *mut i32, ty: *mut i32) -> i32;
+    fn gm_ps4_scenet_tcp(ip_be: u32, port_be: u16, step: *mut i32) -> i32;
+    fn gm_ps4_scenet_resolve(name: *const libc::c_char, addr: *mut u32) -> i32;
+}
+
+#[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+fn dns_probes(r: &mut R) {
+    for name in [c"example.com", c"github.com"] {
+        let mut a = 0u32;
+        let t = Instant::now();
+        let rc = unsafe { gm_ps4_scenet_resolve(name.as_ptr(), &mut a) };
+        r.push((
+            format!("dns.scenet_{}", name.to_str().unwrap().replace('.', "_")),
+            Info(format!(
+                "libSceNet's resolver: {rc:#x}, address {:?}, in {:?}",
+                a.to_ne_bytes(),
+                t.elapsed()
+            )),
+        ));
+    }
+}
+
+/// A non-blocking connect, waited for up to 3 s with poll; what came of it.
+fn connect_wait(s: i32, a: &libc::sockaddr_in, raw: bool) -> String {
+    unsafe {
+        let fl = libc::fcntl(s, libc::F_GETFL);
+        libc::fcntl(s, libc::F_SETFL, fl | libc::O_NONBLOCK);
+        let p = a as *const libc::sockaddr_in as *const libc::sockaddr;
+        #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+        let rc = if raw {
+            _connect(s, p, 16)
+        } else {
+            libc::connect(s, p, 16)
+        };
+        #[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+        let rc = {
+            let _ = raw;
+            libc::connect(s, p, size_of::<libc::sockaddr_in>() as u32)
+        };
+        let e = errno();
+        if rc == 0 {
+            return "connected at once".into();
+        }
+        if e != libc::EINPROGRESS {
+            return format!("connect: errno {e}");
+        }
+        let t = Instant::now();
+        let mut pf = libc::pollfd {
+            fd: s,
+            events: libc::POLLOUT,
+            revents: 0,
+        };
+        let n = libc::poll(&mut pf, 1, 3000);
+        let mut so: libc::c_int = 0;
+        let mut len = 4;
+        libc::getsockopt(
+            s,
+            libc::SOL_SOCKET,
+            libc::SO_ERROR,
+            &mut so as *mut _ as *mut _,
+            &mut len,
+        );
+        match (n, so) {
+            (0, _) => format!("EINPROGRESS, then nothing in 3 s"),
+            (_, 0) => format!("connected after {:?}", t.elapsed()),
+            (_, so) => format!("EINPROGRESS, then SO_ERROR {so} after {:?}", t.elapsed()),
+        }
+    }
+}
+
+fn tcp_probes(cfg: &Config, r: &mut R) {
+    let pc = parse_ip(&cfg.server);
+    let targets = [
+        ("pc_echo", pc, cfg.tcp_port),
+        ("pc_4433", pc, 4433),
+        ("pc_80", pc, 80),
+        ("pc_443", pc, 443),
+        ("router_80", [192, 168, 1, 1], 80),
+        ("internet_80", [1, 1, 1, 1], 80),
+    ];
+    for (name, ip, port) in targets {
+        let a = sin(ip, port);
+        let s = unsafe { libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0) };
+        let out = if s < 0 {
+            format!("socket: errno {}", errno())
+        } else {
+            connect_wait(s, &a, false)
+        };
+        if s >= 0 {
+            unsafe { libc::close(s) };
+        }
+        r.push((
+            format!("tcp.{name}"),
+            Info(format!("socket + connect to {ip:?}:{port}: {out}")),
+        ));
+    }
+    #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+    unsafe {
+        let a = sin(pc, cfg.tcp_port);
+        let s = __sys_socketex(c"gm-tcp".as_ptr(), libc::AF_INET, libc::SOCK_STREAM, 0);
+        let out = if s < 0 {
+            format!("socketex: errno {}", errno())
+        } else {
+            connect_wait(s, &a, false)
+        };
+        if s >= 0 {
+            libc::close(s);
+        }
+        r.push((
+            "tcp.named_socketex".into(),
+            Info(format!("socketex(\"gm-tcp\") + connect to the PC: {out}")),
+        ));
+        let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0);
+        let out = if s < 0 {
+            format!("socket: errno {}", errno())
+        } else {
+            connect_wait(s, &a, true)
+        };
+        if s >= 0 {
+            libc::close(s);
+        }
+        r.push((
+            "tcp.underscore_connect".into(),
+            Info(format!("socket + _connect to the PC: {out}")),
+        ));
+    }
+    #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+    unsafe {
+        let mut step = 0;
+        let t = Instant::now();
+        let rc = gm_ps4_scenet_tcp(u32::from_ne_bytes(pc), cfg.tcp_port.to_be(), &mut step);
+        r.push(("tcp.scenet".into(), Info(format!("libSceNet's sceNetSocket + sceNetConnect to the PC: {rc:#x} at step {step} (4 = connect) after {:?}", t.elapsed()))));
+    }
+    let t = Instant::now();
+    let res = std::net::TcpStream::connect_timeout(
+        &std::net::SocketAddr::from((pc, cfg.tcp_port)),
+        Duration::from_secs(3),
+    );
+    r.push((
+        "tcp.std_connect_timeout".into(),
+        Info(format!(
+            "{:?} after {:?}",
+            res.map(|s| s.local_addr()),
+            t.elapsed()
+        )),
+    ));
+}
+
+fn udp_port_probes(cfg: &Config, r: &mut R) {
+    let pc = parse_ip(&cfg.server);
+    for (name, ip, port) in [
+        ("pc_echo", pc, cfg.udp_port),
+        ("pc_53", pc, 53),
+        ("router_53", [192, 168, 1, 1], 53),
+        ("internet_53", [1, 1, 1, 1], 53),
+        ("pc_1000", pc, 1000),
+    ] {
+        let a = sin(ip, port);
+        let s = unsafe { libc::socket(libc::AF_INET, libc::SOCK_DGRAM, 0) };
+        let n = unsafe {
+            libc::sendto(
+                s,
+                b"probe".as_ptr().cast(),
+                5,
+                0,
+                &a as *const _ as *const libc::sockaddr,
+                16,
+            )
+        };
+        let e = errno();
+        unsafe { libc::close(s) };
+        r.push((
+            format!("udp.{name}"),
+            Info(format!(
+                "sendto {ip:?}:{port}: {n} (errno {})",
+                if n < 0 { e } else { 0 }
+            )),
+        ));
+    }
+}
+
+#[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+fn cmsg_probes(r: &mut R) {
+    unsafe {
+        let rx = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let tx = libc::socket(libc::AF_INET, libc::SOCK_DGRAM, 0);
+        let any = sin([0, 0, 0, 0], 0);
+        libc::bind(tx, &any as *const _ as *const libc::sockaddr, 16);
+        let mut dst = sin([127, 0, 0, 1], rx.local_addr().unwrap().port());
+        let mut try_one = |level: i32, ty: i32, data: &[u8]| -> String {
+            let mut payload = *b"cmsg";
+            let mut iov = libc::iovec {
+                iov_base: payload.as_mut_ptr().cast(),
+                iov_len: 4,
+            };
+            let mut ctl = [0u64; 8];
+            let mut m: libc::msghdr = zeroed();
+            m.msg_name = &mut dst as *mut _ as *mut _;
+            m.msg_namelen = 16;
+            m.msg_iov = &mut iov;
+            m.msg_iovlen = 1;
+            m.msg_control = ctl.as_mut_ptr().cast();
+            m.msg_controllen = libc::CMSG_SPACE(data.len() as u32) as _;
+            let c = libc::CMSG_FIRSTHDR(&m);
+            (*c).cmsg_level = level;
+            (*c).cmsg_type = ty;
+            (*c).cmsg_len = libc::CMSG_LEN(data.len() as u32) as _;
+            std::ptr::copy_nonoverlapping(data.as_ptr(), libc::CMSG_DATA(c), data.len());
+            let n = _sendmsg(tx, &m, 0);
+            if n < 0 {
+                format!("errno {}", errno())
+            } else {
+                format!("sent {n}")
+            }
+        };
+        r.push((
+            "cmsg.ip_tos_int".into(),
+            Info(format!(
+                "_sendmsg with IP_TOS as an int: {}",
+                try_one(libc::IPPROTO_IP, libc::IP_TOS, &2i32.to_ne_bytes())
+            )),
+        ));
+        r.push((
+            "cmsg.ip_tos_byte".into(),
+            Info(format!(
+                "_sendmsg with IP_TOS as a byte (quinn-udp's): {}",
+                try_one(libc::IPPROTO_IP, libc::IP_TOS, &[2u8])
+            )),
+        ));
+        r.push((
+            "cmsg.ip_sendsrcaddr".into(),
+            Info(format!(
+                "_sendmsg with IP_SENDSRCADDR 127.0.0.1: {}",
+                try_one(libc::IPPROTO_IP, libc::IP_SENDSRCADDR, &[127, 0, 0, 1])
+            )),
+        ));
+        libc::close(tx);
+        let mut dropped = Vec::new();
+        for i in 0..8 {
+            let (mut l, mut t) = (0, 0);
+            if gm_ps4_sendmsg_dropped(i, &mut l, &mut t) == 0 {
+                break;
+            }
+            dropped.push(format!("({l},{t})"));
+        }
+        r.push((
+            "cmsg.compat_dropped".into(),
+            Info(format!(
+                "control messages compat's sendmsg leaves out so far: {}",
+                if dropped.is_empty() {
+                    "none".into()
+                } else {
+                    dropped.join(" ")
+                }
+            )),
+        ));
+    }
+}
+
+pub fn cases(cfg: &Config) -> R {
+    let mut r = Vec::new();
+    tcp_probes(cfg, &mut r);
+    udp_port_probes(cfg, &mut r);
+    #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+    cmsg_probes(&mut r);
+    #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+    dns_probes(&mut r);
+    r
+}

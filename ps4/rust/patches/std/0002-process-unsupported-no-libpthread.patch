@@ -1,0 +1,70 @@
+std: on the PS4, processes are unsupported, and no libpthread or libexecinfo is linked.
+
+A homebrew program on the PS4 can neither fork nor exec (OpenOrbis' libc.a has musl's fork and
+posix_spawn, which would issue system calls the console's sandbox does not give). std's
+Command takes the same "unsupported" implementation as on the Vita and the 3DS (with the
+unsupported helpers of sys/pal/unix): spawn returns an error of kind Unsupported, and nothing
+is ever forked.
+
+On FreeBSD std asks the linker for libexecinfo and libpthread. The PS4's threads are
+libkernel's, and there is no libexecinfo; the program's link names libkernel and libc.a.
+
+--- a/std/src/sys/process/unix/mod.rs
++++ b/std/src/sys/process/unix/mod.rs
+@@ -1,4 +1,12 @@
+-#[cfg_attr(any(target_os = "espidf", target_os = "horizon", target_os = "nuttx"), allow(unused))]
++#[cfg_attr(
++    any(
++        target_os = "espidf",
++        target_os = "horizon",
++        target_os = "nuttx",
++        all(target_os = "freebsd", target_vendor = "sony")
++    ),
++    allow(unused)
++)]
+ mod common;
+ 
+ cfg_select! {
+@@ -10,7 +18,14 @@
+         mod vxworks;
+         use vxworks as imp;
+     }
+-    any(target_os = "espidf", target_os = "horizon", target_os = "vita", target_os = "nuttx") => {
++    // The PS4 has no fork and no exec for a homebrew program: spawning fails cleanly.
++    any(
++        target_os = "espidf",
++        target_os = "horizon",
++        target_os = "vita",
++        target_os = "nuttx",
++        all(target_os = "freebsd", target_vendor = "sony"),
++    ) => {
+         mod unsupported;
+         use unsupported as imp;
+         pub use unsupported::output;
+--- a/std/src/sys/pal/unix/mod.rs
++++ b/std/src/sys/pal/unix/mod.rs
+@@ -311,6 +311,9 @@
+         #[link(name = "log", cfg(not(target_feature = "crt-static")))]
+         unsafe extern "C" {}
+     }
++    // The PS4: pthreads are libkernel's, and there is no libexecinfo; the program's link
++    // (ps4/rust/link.sh, or the target's own) names libkernel and libc.a itself.
++    all(target_os = "freebsd", target_vendor = "sony") => {}
+     target_os = "freebsd" => {
+         #[link(name = "execinfo")]
+         #[link(name = "pthread")]
+@@ -367,7 +370,13 @@
+     _ => {}
+ }
+ 
+-#[cfg(any(target_os = "espidf", target_os = "horizon", target_os = "vita", target_os = "nuttx"))]
++#[cfg(any(
++    target_os = "espidf",
++    target_os = "horizon",
++    target_os = "vita",
++    target_os = "nuttx",
++    all(target_os = "freebsd", target_vendor = "sony")
++))]
+ pub mod unsupported {
+     use crate::io;
+ 

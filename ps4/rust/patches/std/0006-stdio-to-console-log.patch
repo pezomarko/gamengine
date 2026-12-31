@@ -1,0 +1,97 @@
+std: on the PS4, standard output and error go to the console's log as well.
+
+A program started from the PS4's home screen has file descriptors 1 and 2, and writes to them
+succeed, but nothing one can read receives them (console run 1: write(1) returned its length,
+the kernel-log stream showed nothing; GoldHEN's TTYRedirect is off). So every successful write
+to stdout or stderr is also sent to sceKernelDebugOutText, the kernel log that GoldHEN serves on
+TCP 3232: println!, eprintln! and std's own panic message reach the PC. Each '%' is doubled in
+case the call reads its text as a format (unknown; the self-test's stdio case asks).
+
+--- a/std/src/sys/stdio/unix.rs
++++ b/std/src/sys/stdio/unix.rs
+@@ -12,6 +12,57 @@
+ pub struct Stdout;
+ pub struct Stderr;
+ 
++/// The PS4: what goes to standard output and error goes to the console's log too
++/// (sceKernelDebugOutText, read from the PC through GoldHEN's log server), because file
++/// descriptors 1 and 2 of a program started from the home screen reach nothing one can read.
++/// Each '%' is doubled, in case the call reads its text as a format.
++#[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
++fn to_console_log(buf: &[u8]) {
++    unsafe extern "C" {
++        fn sceKernelDebugOutText(channel: i32, text: *const crate::ffi::c_char, ...) -> i32;
++    }
++    let mut out = [0u8; 512];
++    let mut n = 0;
++    for &b in buf {
++        if n + 3 >= out.len() {
++            out[n] = 0;
++            unsafe { sceKernelDebugOutText(0, out.as_ptr().cast()) };
++            n = 0;
++        }
++        if b == 0 {
++            continue;
++        }
++        out[n] = b;
++        n += 1;
++        if b == b'%' {
++            out[n] = b'%';
++            n += 1;
++        }
++    }
++    if n > 0 {
++        out[n] = 0;
++        unsafe { sceKernelDebugOutText(0, out.as_ptr().cast()) };
++    }
++}
++
++#[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
++fn mirrored(r: io::Result<usize>, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
++    if let Ok(mut left) = r {
++        for b in bufs {
++            let take = left.min(b.len());
++            to_console_log(&b[..take]);
++            left -= take;
++        }
++    }
++    r
++}
++
++#[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
++#[inline]
++fn mirrored(r: io::Result<usize>, _bufs: &[IoSlice<'_>]) -> io::Result<usize> {
++    r
++}
++
+ impl Stdin {
+     pub const fn new() -> Stdin {
+         Stdin
+@@ -45,11 +96,11 @@
+ 
+ impl io::Write for Stdout {
+     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+-        unsafe { ManuallyDrop::new(FileDesc::from_raw_fd(STDOUT_FILENO)).write(buf) }
++        mirrored(unsafe { ManuallyDrop::new(FileDesc::from_raw_fd(STDOUT_FILENO)).write(buf) }, &[IoSlice::new(buf)])
+     }
+ 
+     fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
+-        unsafe { ManuallyDrop::new(FileDesc::from_raw_fd(STDOUT_FILENO)).write_vectored(bufs) }
++        mirrored(unsafe { ManuallyDrop::new(FileDesc::from_raw_fd(STDOUT_FILENO)).write_vectored(bufs) }, bufs)
+     }
+ 
+     #[inline]
+@@ -71,11 +122,11 @@
+ 
+ impl io::Write for Stderr {
+     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+-        unsafe { ManuallyDrop::new(FileDesc::from_raw_fd(STDERR_FILENO)).write(buf) }
++        mirrored(unsafe { ManuallyDrop::new(FileDesc::from_raw_fd(STDERR_FILENO)).write(buf) }, &[IoSlice::new(buf)])
+     }
+ 
+     fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> io::Result<usize> {
+-        unsafe { ManuallyDrop::new(FileDesc::from_raw_fd(STDERR_FILENO)).write_vectored(bufs) }
++        mirrored(unsafe { ManuallyDrop::new(FileDesc::from_raw_fd(STDERR_FILENO)).write_vectored(bufs) }, bufs)
+     }
+ 
+     #[inline]

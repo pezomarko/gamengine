@@ -1,0 +1,31 @@
+[package]
+name = "gm-ps4-selftest"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Rust's standard library on the PS4: the self-test of gate 1a (ps4/rust/README.md)."
+publish = false
+
+# The PS4 links the static library into an eboot behind a C main (c/main.c); the PC runs the
+# same cases through src/bin/host.rs.
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "selftest-host"
+path = "src/bin/host.rs"
+
+[dependencies]
+libc = { version = "=0.2.189", default-features = false }
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+debug = 1
+codegen-units = 16
+
+[profile.dev]
+panic = "abort"
+
+# Not a member of the game's workspace.
+[workspace]
