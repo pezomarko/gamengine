@@ -378,6 +378,7 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | `app/shrine.rs` | the shrine at work (LOOK.md 3.5): the bowl that shines while there is venom on the own body, and the second in which the venom is seen to go |
 | `cards.rs` | the cards (4.8): who holds the slot and the pieces they share, with `cards/result.rs`, `later.rs`, `pay.rs`, `death.rs`, `rite.rs`, `unlock.rs` (the banner of a new skill, and its block on a card), `tests.rs`; their facts are made in `app/moments.rs` |
 | `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
+| `quests.rs` | brother Toma's questions (START.md 5, TB-221): where each stands for the character (answered, later, empty, open), what he says at `E` (`Toma`), the line under the objective (`todo`), the mark's rule (`waits`), the lines at an answer (`lit`); the empty cell by `gm-core`'s `Sheet::cell_abilities`, the zone's rule |
 
 ## 4. Screens
 
@@ -842,6 +843,15 @@ comes from `journey_map::Walk`, which the map reads too. Changed 2026-12-24 with
 the way is shown to the stage the character stands at and to no other (until then it led to
 any later stage, and the objective's line then named what could not be done yet); a done
 one's button says it is done, a later one's which stage opens it.
+
+Brother Toma's questions (2026-12-31, TB-221; START.md 5) are a page of this tab: the button
+`sheet.questions` at the right of the foot ("Toma's questions"; on the page, "Stages") turns
+the list to the six, `sheet.question.<n>` in the table's order, each with its cell's name
+over where it stands (answered with its letter, open with its `do` line, later with the
+stage, empty), as `quests.rs` works it out from the same sheet and journey the HUD reads.
+The tab opens on the stages at every opening of the window (`MyCharacter::questions`). Since
+then the foot has the picked stage's line on a row of its own across the tab and the rule
+line beside the buttons.
 
 Rejected: the mockup's words where the table has others (Toughness, Mind, "Back to her
 beginning", "melee damage": WORDS.md 2); a number on both a row and the totals (WORDS.md

@@ -78,6 +78,14 @@ const TAUGHT_CHARACTERS: usize = 30;
 pub struct Taught(Vec<(String, Vec<String>)>);
 
 impl Taught {
+    /// The marks `who` has had, the first had first.
+    pub fn of(&self, who: &str) -> &[String] {
+        self.0
+            .iter()
+            .find(|(name, _)| name == who)
+            .map_or(&[], |(_, had)| had.as_slice())
+    }
+
     pub fn had(&self, who: &str, lesson: &str) -> bool {
         self.0
             .iter()
