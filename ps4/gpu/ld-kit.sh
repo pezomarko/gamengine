@@ -11,7 +11,8 @@
 # kit-link.sh links it with ps4/gpu/exe/CMakeLists.txt (the kit's runtime, RADV, the presenter,
 # stage 1's compat file and main shim). The ELF is copied to rustc's -o; the eboot, the link map
 # and the checks' files go to /work/out/NAME (NAME: the program's name, gm_client-0a1b2c -> gm-client).
-# Environment: GM_PS4_SHIM_NAME (the program's folder under /data/gm-port; default NAME).
+# Environment: GM_PS4_SHIM_NAME (the program's folder under /data/gm-port; default NAME),
+# GM_PS4_OUT_DIR (instead of /work/out/NAME).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out=""
@@ -44,7 +45,7 @@ name="$(basename "$out")"
 name="${name%-*}"
 name="${name//_/-}"
 target="${name//-/_}"
-dir="/work/out/$name"
+dir="${GM_PS4_OUT_DIR:-/work/out/$name}"
 mkdir -p "$dir"
 printf '%s\n' "${args[@]}" > "$dir/$target.rustc-args"
 list="$dir/$target.txt"

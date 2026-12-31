@@ -53,15 +53,18 @@ client asks for it), binary semaphores dropped (one in-order queue), timeline on
 - stage 1's `ps4/rust/compat/ps4_compat.c` as it is, with `getrandom` and `getentropy` (the kit
   defines its own, from the same sources) and `sceNetGetDnsInfo` (the kit's resolver asks
   libSceNet itself) renamed away at compile time;
-- the kit's generated linker script with the thread-local segment aligned and padded to 64 bytes
-  (`ps4/rust/linkscript.sh` says why), rewritten after every configure;
+- the kit's generated linker script with the thread-local segment aligned to exactly 32 and its
+  size padded to 32 (`ps4/rust/linkscript.sh` says why: the console's loader rounds the block to 32
+  and refuses an alignment above 32; the kit's signing tool copies the ELF's alignment into the
+  eboot), rewritten after every configure;
 - `--gc-sections` (std's members carry calls the console lacks), `--orphan-handling=warn`, a map.
 
 `kit-link.sh` links every time (ninja does not see the linker script or the library change),
 then fails on: an input section the script does not place (beyond those the kit's own
 programs leave to lld: C++ exception tables, `__lcxx_override`, `.init`/`.fini`), an undefined weak
-symbol, a thread-local segment that is not a multiple of 64 (`ps4/rust/tls-check.sh`), an import
-no needed module's stub exports.
+symbol, a thread-local segment the console's loader would misplace or refuse
+(`ps4/rust/tls-check.sh` on the ELF and the signed eboot), an import no needed module's stub
+exports.
 
 ## Rust executables (gm-client)
 

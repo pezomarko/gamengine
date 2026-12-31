@@ -3,8 +3,9 @@
 # configures the CMake project in SRC_DIR (ps4/gpu/probe) with -DGM_RUST_LIB=LIB as stage 0's
 # kit.sh configures the kit's own programs (ps4_cmake, NETFS off, ps4/cmake/kit-link-fixes.cmake),
 # builds it with ninja, then checks the ELF as stage 1's link.sh does: no undefined weak symbols
-# (they become imports no module exports), the thread-local segment aligned and padded to 64
-# (ps4/rust/tls-check.sh), no input section the linker script does not place. Writes OUT_DIR/eboot.bin,
+# (they become imports no module exports), no input section the linker script does not place,
+# every import exported by a needed module; and the thread-local segment as the console's loader
+# takes it (ps4/rust/tls-check.sh, on the ELF and the signed eboot). Writes OUT_DIR/eboot.bin,
 # OUT_DIR/NAME.elf, OUT_DIR/NAME.map (lld's link map: which archive member gave what), OUT_DIR/NAME.needed. Runs in the image.
 #   ps4/gpu/kit-link.sh SRC_DIR TARGET LIB OUT_DIR [CMAKE ARGS...]
 # LIB is a Rust static library, or a list of a Rust executable's inputs (NAME.txt, ld-kit.sh).
@@ -47,7 +48,10 @@ if [[ -n "$weak" ]]; then
   echo "kit-link.sh: undefined weak symbols (they break the eboot): $weak" >&2
   exit 1
 fi
-"$here/../rust/tls-check.sh" "$elf"
+# Stage 1's check of the thread-local segment: alignment 0x20 and a size that is a multiple of it in
+# the ELF, at most 0x20 in the signed eboot (the console's loader refuses more; the kit's
+# create-fself copies the ELF's value).
+"$here/../rust/tls-check.sh" "$elf" "$b/${target}_eboot/eboot.bin"
 llvm-readelf -d "$elf" | awk '/NEEDED/ { print $NF }' | tr -d '[]' > "$out/$target.needed"
 llvm-readelf --dyn-syms -W "$elf" | awk '$7 == "UND" && $8 != "" { print $8 }' | sort -u > "$out/$target.imports"
 # What create-fself checks, as a list (stage 0's kit.sh check): every imported name is exported by

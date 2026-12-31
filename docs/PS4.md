@@ -127,7 +127,7 @@ starts its program; whether this console allows it is the loader's first test.
 
 Stage 2 (`ps4/gpu/README.md`) links Rust static libraries with the kit's CMake
 (`ps4/gpu/cmake/rust-kit.cmake`: the kit's runtime, RADV and presenter, stage 1's compat file, the
-thread-local segment aligned to 64) in an image of its own (`ps4/gpu/image.sh`: `ps4kit:1` plus
+thread-local segment aligned to 32 as the console's loader wants it) in an image of its own (`ps4/gpu/image.sh`: `ps4kit:1` plus
 stage 1's nightly). wgpu 30 is built for the kit's RADV with one patch to wgpu-hal, applied only by
 the PS4 build's own cargo settings: the kit's `vkGetInstanceProcAddr` as the Vulkan entry, and the
 kit's headless surface made from a DRM handle pair. `ps4/upload.sh` sends an eboot without reading

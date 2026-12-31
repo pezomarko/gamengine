@@ -3,9 +3,13 @@
 #   - the kit's runtime, wraps and eboot (ps4_kit_app) and RADV with the presenter (ps4_kit_link_mesa);
 #   - stage 1's compat file (ps4/rust/compat/ps4_compat.c), with the two functions the kit's runtime
 #     defines too renamed away (the table in ps4/gpu/README.md);
-#   - the linker script ps4-kit.cmake wrote, with the thread-local segment aligned and padded to 64
-#     bytes (stage 1's ps4/rust/linkscript.sh says why: the console's loader places a block whose
-#     size is not such a multiple 8 bytes off);
+#   - the linker script ps4-kit.cmake wrote, with the thread-local segment aligned to exactly 32 and
+#     its size padded to 32 (stage 1's measured rule, notes/stage-1.md): the console's loader places
+#     the block rounded to 32 from the thread pointer, where lld rounds to the segment's alignment
+#     (a smaller alignment put every initialised thread-local 8 bytes off, stage 1's run 1), and it
+#     refuses a segment aligned to more than 32 ("[rtld] scan_phdr: alignment of segment 6 is 40.
+#     it must be less than 32", stage 2's trip 1: the kit's signing tool, PacBrew's create-fself,
+#     copies the ELF's alignment; the official one writes 0x20 whatever the ELF says);
 #   - --gc-sections, as stage 1's link: std's archive members carry functions whose system calls
 #     the console lacks (getpeereid); only what the program reaches must resolve.
 
@@ -21,9 +25,9 @@ function(_gm_replace_once var old new)
     set(${var} "${_text}" PARENT_SCOPE)
 endfunction()
 file(READ ${PS4_LINK_SCRIPT} _gm_ls)
-_gm_replace_once(_gm_ls ".tls : {" ".tls : ALIGN(64) {")
+_gm_replace_once(_gm_ls ".tls : {" ".tls : ALIGN(32) {")
 # (the semicolon after the pattern stays where it is and ends the inserted line)
-_gm_replace_once(_gm_ls "*(.tbss .tbss.*)" "*(.tbss .tbss.*);\n\t\t. = ALIGN(64)")
+_gm_replace_once(_gm_ls "*(.tbss .tbss.*)" "*(.tbss .tbss.*);\n\t\t. = ALIGN(32)")
 file(WRITE ${PS4_LINK_SCRIPT} "${_gm_ls}")
 
 set(GM_PS4_RUST_DIR ${CMAKE_CURRENT_LIST_DIR}/../../rust CACHE PATH "stage 1's ps4/rust")
