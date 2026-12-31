@@ -4155,6 +4155,28 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     The walk reaches 6,006,831 cells, about 6,200 more than before, none beyond. The whole
     range's report stays 20,611 / 20,611 / 19,431 cells, as before.
   - The first build takes 8.9 s to build (5.2 s before), the country 14.0 s.
+- **2026-12-31 (board card TB-198): the designer's second round (r2)**, its corrections after
+  the built ground, by the design kept outside the repository ("Monastery Valley's new ground,
+  second round", TB-236):
+  - North Hill and Shrine Hill stand 50 m further south (y 3935 m): a way's keep held North
+    Hill and the 50 m keep inside the line cut Shrine Hill's north side.
+  - The foothills' top is 76 and 61 m over the floor (it was 70 and 55): with the face 10 m
+    lower and the 50 m keep the four bands had come to 43.5 ha.
+  - The foothills keep 40 m from the west wall's face, rising from there at 1 in 3.3
+    (`west_face_keep_m`): the valley's nodes within 300 m of its border with Quarry Hills whose
+    four cells are all steeper than 45 degrees at the relief's time, the face the mountains'
+    rule carves. Built without it, the apron at the face's foot kept 400 of the face's nodes
+    from the carving, up to 57.6 m higher at (1704, 3632). Rejected: carving the face over the
+    apron (a change to the mountains' rule for a strip a body hardly sees).
+  - A kept line's corridor opens at 1 in 3.3 beyond its 15 m, and behind the eye at the larger
+    of that and the hills' grade (`[relief] corridors.grade`): at the rolling ground's 1 in
+    6.7 it notched every hill within about 150 m of a line.
+  - Measured on the first build: the four bands 57.7 ha (north 18.7, north-east and east 25.0,
+    west south of the West Pass 11.4, north of it 2.5; the designer's model 56.3); 1.6 ha
+    outside them. The slope guard took 140 rounds.
+  - The generator's ground at the relief's time is written for the designer's model by an
+    ignored test, `the_ground_at_the_relief_s_time_is_written_for_the_design` (the directory in
+    `GM_RELIEF_DUMP`), at every change of the rule.
 - **Foothills** at the mountains' feet: walked ground that rises to the faces. The valley stays
   shut: the flood of the shut valley runs with a jump and the Leap in it before the foothills are
   built against it (board card TB-125).

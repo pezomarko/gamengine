@@ -2,8 +2,8 @@ key,name,x_m,y_m,height_m,a_front_m,a_back_m,b_m,axis_x,axis_y,reason
 A,Oak Hill,2130.0,2960.0,36.0,170.0,230.0,150.0,1.0,-0.15,a bare top with a lone giant oak (T3) and the view over the heart; the Dungeon Road and the West Pass
 C,Stone Hill,2565.0,3060.0,24.0,130.0,110.0,95.0,0.25,0.97,a standing stone in a glade on its top (K14); between the Dungeon Road and the abbey path
 E,Lookout Hill,3840.0,3570.0,50.0,230.0,190.0,215.0,0.3,1.0,the valley's tallest giant (T5) on a bare top over the terraces and the east fields
-F,North Hill,2620.0,3985.0,32.0,170.0,150.0,125.0,1.0,0.1,the north wood's giant (T4) on its top
-G,Shrine Hill,3190.0,3985.0,40.0,250.0,230.0,150.0,1.0,0.05,a shrine on its top behind the monastery; the tower's dark backdrop from the valley
+F,North Hill,2620.0,3935.0,32.0,170.0,150.0,125.0,1.0,0.1,the north wood's giant (T4) on its top
+G,Shrine Hill,3190.0,3935.0,40.0,250.0,230.0,150.0,1.0,0.05,a shrine on its top behind the monastery; the tower's dark backdrop from the valley
 H,Field Hill,3905.0,2110.0,32.0,220.0,140.0,160.0,1.0,0.0,a giant (T6) over the east fields at Orchard Wood's south end
 J,Bare Hill,3040.0,1860.0,30.0,200.0,160.0,140.0,1.0,0.2,a bare top (K17) looking down the valley to the Narrows
 K,Ridge Hill,1940.0,1800.0,28.0,150.0,130.0,115.0,0.2,1.0,Ridge Wood's giant (T7) on its top; south of the camp

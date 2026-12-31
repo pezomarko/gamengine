@@ -2501,6 +2501,49 @@ fn the_valley_rolls_and_its_named_hills_stand() {
     }
 }
 
+/// The generator's own ground for the designer's model of the new ground (TB-236; written again
+/// at every change of the rule, so that the model stands on the land as it is): on the design's
+/// window of 833 by 833 nodes of 4 m from (1280, 1024) m, `gen-relieved.bin` gives each node's
+/// natural ground (with the small relief) and its ground at the relief's time (both f32, little
+/// endian) and a byte, 1 where another rule moved it (what the rule keeps as moved);
+/// `gen-raise.bin` gives the relief's raise and the foothills' part of it before the guards (two
+/// f32). Rows from the south, each from the west. Into the directory `GM_RELIEF_DUMP` names.
+#[test]
+#[ignore = "writes the generator's ground at the relief's time for the designer's model (TB-236) into the directory GM_RELIEF_DUMP names"]
+fn the_ground_at_the_relief_s_time_is_written_for_the_design() {
+    let dir = PathBuf::from(std::env::var("GM_RELIEF_DUMP").expect("GM_RELIEF_DUMP"));
+    let b = first();
+    let r = b.vground.as_ref().unwrap().relief.as_ref().unwrap();
+    let s = b.ground.sheet;
+    let [wi, wj, ww, wh] = r.window;
+    let (mut relieved, mut raise) = (Vec::new(), Vec::new());
+    let mut outside = 0usize;
+    for j in 0..833 {
+        for i in 0..833 {
+            let (x, y) = (1280.0 + 4.0 * i as f64, 1024.0 + 4.0 * j as f64);
+            let (si, sj) = s.node(x, y).expect("the design's window on the sheet");
+            let m = s.idx(si, sj);
+            let k = (si >= wi && sj >= wj && si - wi < ww && sj - wj < wh)
+                .then(|| (sj - wj) * ww + (si - wi));
+            outside += usize::from(k.is_none());
+            let (z, moved, rz, fz) = k.map_or((b.ground.z[m] as f32, false, 0.0, 0.0), |k| {
+                (r.before[k], r.moved[k], r.raise[k], r.foot[k])
+            });
+            relieved.extend_from_slice(&(b.ground.relieved[m] as f32).to_le_bytes());
+            relieved.extend_from_slice(&z.to_le_bytes());
+            relieved.push(u8::from(moved));
+            raise.extend_from_slice(&rz.to_le_bytes());
+            raise.extend_from_slice(&fz.to_le_bytes());
+        }
+    }
+    std::fs::write(dir.join("gen-relieved.bin"), &relieved).unwrap();
+    std::fs::write(dir.join("gen-raise.bin"), &raise).unwrap();
+    println!(
+        "written into {}: 833 x 833 nodes, {outside} outside the rule's window (their final ground)",
+        dir.display()
+    );
+}
+
 #[test]
 fn the_training_ground_s_terraces_stand_level_and_are_walked_to() {
     // TB-196 (2026-12-30): the Yard's terrace at 285.0 m and the rings' at 288.0 m north of the

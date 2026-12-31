@@ -41,6 +41,20 @@ pub struct Relief {
     pub guard_new: usize,
     /// The foothills' nodes raised by more than half a metre.
     pub foothills: usize,
+    /// For the design's model (TB-236, the ignored test that writes them): the rule's window
+    /// of the sheet (its first column and row, its width and height), and on its nodes the
+    /// ground at the relief's time, whether another rule moved the node (what the rule keeps
+    /// as moved), the raise and the foothills' part of it before the guards.
+    #[cfg(test)]
+    pub window: [usize; 4],
+    #[cfg(test)]
+    pub before: Vec<f32>,
+    #[cfg(test)]
+    pub moved: Vec<bool>,
+    #[cfg(test)]
+    pub raise: Vec<f32>,
+    #[cfg(test)]
+    pub foot: Vec<f32>,
 }
 
 /// The rule's box of the sheet's nodes: the valley's outline grown by `MARGIN_M`.
@@ -663,7 +677,41 @@ pub fn apply(g: &mut Ground, inp: &Inputs, v: &Valley, mv: i8, pool: P) -> Resul
                         || d_edge[k] <= foot_outline_m)
             })
             .collect();
-        let cap_foot = cap(&keep_foot, hill_grade);
+        let mut cap_foot = cap(&keep_foot, hill_grade);
+        // The west wall's face (TB-236 r2, 2026-12-30): the foothills raise nothing within
+        // `west_face_keep_m` of it, rising from there at the hills' grade, so that the mountains'
+        // rule carves it as it did before the foothills. The face is the valley's nodes within
+        // `west_face_within_m` of its border with Quarry Hills whose four cells are all steeper
+        // than `west_face_rise` on the ground at the relief's time (`[mountains] west`'s 45 deg).
+        if v.param(&["relief", "foothills", "west_face_keep_m"])
+            .is_ok()
+        {
+            let (keep_m, within, face_rise) = (
+                fo("west_face_keep_m")?,
+                fo("west_face_within_m")?,
+                fo("west_face_rise")?,
+            );
+            let cells = cell_rise(&hgt, w, h, step);
+            let qh = inp.pts("border.qh_mv")?;
+            let face: Vec<bool> = (0..n)
+                .map(|k| {
+                    let (i, j) = (k % w, k / w);
+                    if !inzone[k] || i == 0 || j == 0 || i + 1 >= w || j + 1 >= h {
+                        return false;
+                    }
+                    let c = (j - 1) * (w - 1) + (i - 1);
+                    [c, c + 1, c + w - 1, c + w]
+                        .iter()
+                        .all(|&q| cells[q] > face_rise)
+                        && polyline_dist(&qh, win.xy(k)) < within
+                })
+                .collect();
+            let d_face = edt(&face, w, h, step, keep_m + 50.0);
+            let kept: Vec<bool> = (0..n).map(|k| inzone[k] && d_face[k] <= keep_m).collect();
+            for (c, k) in cap_foot.iter_mut().zip(cap(&kept, hill_grade)) {
+                *c = c.min(k);
+            }
+        }
         let spur_seed = seed_of(&["foothills", "spur_seed"])?;
         let (spur_period, spur_low) = (fo("spur_period_m")?, fo("spur_low")?);
         let n_spur: Vec<f64> = (0..n)
@@ -728,8 +776,17 @@ pub fn apply(g: &mut Ground, inp: &Inputs, v: &Valley, mv: i8, pool: P) -> Resul
             .max(0.0)
         })
         .collect();
-    // The kept sight lines' corridors (design page 2.3).
+    // The kept sight lines' corridors (design page 2.3). Beyond a line's `half_m` its corridor
+    // opens at `[relief] corridors.grade` (TB-236 r2, 2026-12-30: the hills' grade; it was the
+    // rolling ground's, which notched every hill near a line), and behind the eye at the larger
+    // of that and the hills' grade.
     let ease = f(&["corridors", "ease_m"])?;
+    let side_grade = if v.param(&["relief", "corridors", "grade"]).is_ok() {
+        f(&["corridors", "grade"])?
+    } else {
+        grade
+    };
+    let behind_grade = side_grade.max(hill_grade);
     let lines: Vec<Line> = v
         .list(&["relief", "lines"])?
         .iter()
@@ -768,8 +825,8 @@ pub fn apply(g: &mut Ground, inp: &Inputs, v: &Valley, mv: i8, pool: P) -> Resul
             let dseg = ((along - t) * (along - t) + across * across).sqrt();
             let lz = ln.e[2] + (ln.t[2] - ln.e[2]) * t / total;
             let cv = (lz - hgt[k] - ln.room).max(0.0)
-                + ramp(dseg, ln.half, grade, ease)
-                + hill_grade * (-along).max(0.0);
+                + ramp(dseg, ln.half, side_grade, ease)
+                + behind_grade * (-along).max(0.0);
             *c = c.min(cv);
         }
     }
@@ -917,6 +974,21 @@ pub fn apply(g: &mut Ground, inp: &Inputs, v: &Valley, mv: i8, pool: P) -> Resul
         foothills: (0..n).filter(|&k| zf[k].min(cap_foot[k]) > 0.5).count(),
         slope_rounds: rounds,
         slope_taken: (0..n).filter(|&k| first[k] - raise[k] > 1.0).count(),
+        #[cfg(test)]
+        window: [win.i0, win.j0, w, h],
+        #[cfg(test)]
+        before: hgt.iter().map(|&z| z as f32).collect(),
+        #[cfg(test)]
+        moved: shaped.clone(),
+        #[cfg(test)]
+        raise: raise
+            .iter()
+            .map(|&r| ((r * 128.0).round() / 128.0).max(0.0) as f32)
+            .collect(),
+        #[cfg(test)]
+        foot: (0..n)
+            .map(|k| zf[k].min(cap_foot[k]).max(0.0) as f32)
+            .collect(),
         ..Relief::default()
     };
     for (k, r) in raise.iter().enumerate() {
