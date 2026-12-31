@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (42, 340, 42));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (51, 390, 46));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3112,22 +3112,29 @@ mod tests {
             "thunderclap",
             "fireball",
             "mend",
+            "vanish",
+            "slip",
             "sanctuary",
+            "throwing_knife",
             "slam",
             "briar",
             "entangle",
             "flame_burst",
             "briar_burst",
             "gust",
+            "pommel",
             "chill_wave",
             "static",
+            "illusion_slash",
             "tiger_roar",
             "whirlwind",
             "dispel",
             "purify",
+            "break_armor",
             "primal_rage",
             "will_of_steel",
             "earthshaker",
+            "shadow_slash",
             "arrow_rain",
             "seal_of_silence",
         ];
@@ -3137,7 +3144,7 @@ mod tests {
             let beats: Vec<&str> = recipe.beats.iter().map(|b| b.beat.as_str()).collect();
             // (What a body puts on itself is let go at once and strikes nobody.)
             let has: &[&str] = match key {
-                "will_of_steel" | "haste" | "fortify" | "blink" => &["release"],
+                "will_of_steel" | "haste" | "fortify" | "blink" | "vanish" | "slip" => &["release"],
                 // (A bolt flies, and bursts where it lands.)
                 "fireball" => &["cast", "travel", "impact", "hit"],
                 // (Areas that lie a while; the spring strikes nobody.)
@@ -3153,6 +3160,9 @@ mod tests {
                 "mend" => &["cast", "release", "travel", "impact_body"],
                 "purify" => &["cast", "release"],
                 "dispel" => &["cast", "travel", "impact_body", "hit", "caught"],
+                "pommel" => &["hit"],
+                "break_armor" | "shadow_slash" => &["windup", "strike", "hit"],
+                "throwing_knife" | "illusion_slash" => &["cast", "travel", "hit"],
                 // (The vines on whom Entangle roots are `status/root`'s.)
                 _ => &["cast", "release", "hit"],
             };

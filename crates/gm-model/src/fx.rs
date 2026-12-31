@@ -712,6 +712,13 @@ pub enum Shape {
     /// from the striker's chest to the anchor, `half` either side. None where the frame does
     /// not know the striker.
     Link,
+    /// A thin moon of light, its horns laid back, bulging the way its anchor goes (a bolt's way,
+    /// else the body's facing): what a cut leaves in the air, or the cut itself in flight.
+    Crescent,
+    /// A knife, its handle in the first colour and its blade in the second: turning end over
+    /// end about its middle along its way (`spin`), or, without, its point at the anchor, stuck
+    /// there the way it came.
+    Knife,
 }
 
 /// What an emblem shows: each a flat mesh of the client's (`fx/emblem.rs`).
@@ -860,7 +867,7 @@ impl Each {
 }
 
 impl Shape {
-    pub const ALL: [Shape; 14] = [
+    pub const ALL: [Shape; 16] = [
         Shape::Sector,
         Shape::Band,
         Shape::Edges,
@@ -875,6 +882,8 @@ impl Shape {
         Shape::Swath,
         Shape::Tint,
         Shape::Link,
+        Shape::Crescent,
+        Shape::Knife,
     ];
 
     pub fn name(self) -> &'static str {
@@ -893,6 +902,8 @@ impl Shape {
             Shape::Swath => "swath",
             Shape::Tint => "tint",
             Shape::Link => "link",
+            Shape::Crescent => "crescent",
+            Shape::Knife => "knife",
         }
     }
 
@@ -992,10 +1003,20 @@ impl Shape {
                 ("ahead", false),
                 ("height", false),
                 ("flash", false),
+                ("apart", false),
             ],
             Shape::Swath => &[("life", true), ("half", true), ("from", false)],
-            Shape::Tint => &[],
+            Shape::Tint => &[("thin", false)],
             Shape::Link => &[("n", true), ("half", true), ("seed", false)],
+            Shape::Crescent => &[
+                ("r", true),
+                ("half", true),
+                ("length", false),
+                ("turn", false),
+                ("lean", false),
+                ("sweep", false),
+            ],
+            Shape::Knife => &[("length", true), ("half", true), ("spin", false)],
         }
     }
 
@@ -1370,6 +1391,11 @@ pub struct Layer {
     pub flash: Vec<f32>,
     /// How far an emblem has gone the way the body faces.
     pub ahead: Term,
+    /// How far the pieces of a shield have come apart: 0 whole, a little cracked, 1 flown.
+    pub apart: Term,
+    /// How much of the player's own body a `tint` leaves out, a sieve one sees the world
+    /// through: 0 none of it. Nobody else's body is thinned by a recipe.
+    pub thin: Term,
 }
 
 impl Layer {
@@ -1520,7 +1546,7 @@ impl Layer {
             ));
         }
         let sweep = share("sweep")?;
-        if sweep.is_some() && arc != Arc::Row {
+        if sweep.is_some() && arc != Arc::Row && shape != Shape::Crescent {
             return Err(Problem::Value(
                 "sweep",
                 get("sweep").unwrap_or_default().to_string(),
@@ -1761,6 +1787,8 @@ impl Layer {
             picture,
             flash,
             ahead: size("ahead")?,
+            apart: ranged("apart", 0.0, (0.0, 1.0), "from 0 to 1")?,
+            thin: ranged("thin", 0.0, (0.0, 0.8), "from 0 to 0.8")?,
         })
     }
 

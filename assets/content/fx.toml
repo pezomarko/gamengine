@@ -1486,3 +1486,250 @@ layers = [
   { shape = "emblem", at = "over", picture = "seal", lift = 13, r = "10.5 -> 14", ink = ["silence", "silence.C"], alpha = [0.6, 0.95], fade = "1 -> 0 over 0.18" },
   { shape = "particles", at = "over", lift = 13, n = 9, each = "shard", arc = "round", pitch = [-40, 60], base = 3, life = 0.36, out = "2 -> 20 out", fall = "0 -> 12 in", length = "7 -> 3", r = 1.2, ink = ["silence", "silence.C"], alpha = [0.6, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 347 },
 ]
+
+# ==== The blades' skills (2026-12-31): Illusion Slash, Break Armor, Pommel Strike, Shadow
+# ==== Slash, Stealth, Fade, Throwing Knife, and what Expose and Stealth look like on a body.
+# ==== Nothing on the floor at any beat. New here:
+# ====   crescent  a thin moon bulging the way its anchor goes (a bolt's way, the way a blow
+# ====             came where it landed, a body's facing): r half its span, half its thickness,
+# ====             length how far behind its anchor, turn its roll about its way (0 level), lean
+# ====             how far its bulge tips out of its way, sweep the share of it there is from
+# ====             its right or lower horn; its inner edge in the first colour, its outer in the
+# ====             second
+# ====   knife     length from butt to point, half its blade's half width, spin turns a second end
+# ====             over end; without spin it is stuck, its point in the anchor the way it came,
+# ====             and one stuck in a body goes with that body; handle and blade
+# ====   thin      of a `tint`: how much of the player's own body is left out, a sieve one sees
+# ====             through (0 none, up to 0.8); never of anybody else's
+# ====   apart     of an emblem's shield: how far its pieces have come apart (0 whole, 0.1
+# ====             cracked, 1 flown)
+
+[[ink]]
+key = "moon"
+main = [150, 184, 255]
+core = [244, 250, 255]
+edge = [96, 96, 226]
+
+[[ink]]
+key = "shadow"
+main = [98, 48, 158]
+core = [204, 146, 255]
+edge = [20, 10, 34]
+
+[[ink]]
+key = "gloom"
+main = [84, 82, 102]
+core = [156, 152, 176]
+edge = [38, 36, 48]
+
+[[ink]]
+key = "breach"
+main = [158, 78, 62]
+core = [255, 186, 132]
+edge = [92, 28, 22]
+
+# --- Illusion Slash: the blade's own swath, and out of it a pale crescent as wide as the cut
+# --- that flies; a fainter one, its illusion, a little behind it. Each it passes is cut: a
+# --- slash of light across him and sparks the way the cut went.
+
+[[fx]]
+key = "illusion_slash"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "swath", at = "tip", life = 0.16, half = 7, from = 0.3, ink = ["moon", "moon.C"], alpha = [0.05, 0.9], fade = "0 -> 1 over 0.05" },
+]
+
+[fx.travel]
+layers = [
+  { shape = "crescent", at = "bolt", r = "16 -> 36 out over 0.1", half = "6 -> 14 out over 0.1", length = "8 -> 52 out over 0.12", turn = -20, lean = 32, ink = ["moon.E", "moon"], alpha = [0.05, 0.6] },
+  { shape = "crescent", at = "bolt", r = "20 -> 42 out over 0.08", half = "8 -> 20 out over 0.08", turn = -20, lean = 32, ink = ["moon", "moon.C"], alpha = [0.05, 1] },
+]
+
+[fx.hit]
+lasts = 0.34
+layers = [
+  { shape = "crescent", at = "hit", r = "14 -> 30 out over 0.08", half = "12 -> 3 in", turn = -40, lean = 32, ink = ["moon", "moon.C"], alpha = [0.1, 1], fade = "1 -> 0 in" },
+  { shape = "glint", at = "hit", r = "4 + 14 -> 0", ink = "moon.C", fade = "1 -> 0 over 0.16" },
+  { shape = "particles", at = "hit", n = 14, each = "shard", arc = "round", pitch = [-30, 60], life = 0.3, out = "3 -> 42 out", length = "18 -> 6", r = 1.3, ink = ["moon", "moon.C"], alpha = [0.2, 1], fade = "1 -> 0 in", vary = [0.45, 0.4, 0.2], seed = 170 },
+]
+
+# --- Break Armor: a light gathers on the point as he turns away, then the blade's white swath
+# --- through the round cut. On whom it lands a shield
+# --- stands out before him, flashes as it is struck and shatters: its pieces fly off, turning,
+# --- and fall. He bears `status/expose` from there.
+
+[[fx]]
+key = "break_armor"
+like = "base"
+
+[fx.windup]
+layers = [
+  { shape = "glint", at = "tip", r = "2 -> 13 out over 0.16", ink = "steel.C", fade = "0 -> 1 over 0.1" },
+  { shape = "glint", at = "tip", r = "1 -> 6 out over 0.16", ink = "chalk.C", fade = "0 -> 1 over 0.1" },
+]
+
+[fx.strike]
+lasts = "0.26 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.17, half = 18, from = 0.4, ink = ["steel", "steel"], alpha = [0, 0.45], fade = "1 -> 0 after sweep over 0.26" },
+  { shape = "swath", at = "tip", life = 0.15, half = 9, from = 0.2, ink = ["steel", "steel.C"], alpha = [0.1, 1], fade = "1 -> 0 after sweep over 0.24" },
+]
+
+[fx.hit]
+lasts = 0.95
+layers = [
+  { shape = "emblem", at = "hit", picture = "shield", r = "8 -> 27 out over 0.12", out = 26, height = 4, ink = ["steel", "steel.C"], alpha = [0.75, 0.95], fade = "1 -> 0 in over 0.4 after 0.5", flash = [0.16], apart = "0 -> 1 out over 0.7 after 0.2" },
+  { shape = "glint", at = "hit", lift = 4, r = "34 -> 0 over 0.2 after 0.16", ink = "steel.C", fade = "0 -> 1 over 0.02 after 0.15" },
+  { shape = "particles", at = "hit", n = 20, each = "shard", arc = "round", pitch = [-30, 70], after = 0.18, life = 0.42, out = "6 -> 64 out", length = "18 -> 6", r = 1.5, fall = "0 -> 18 in", ink = ["steel", "steel.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.5, 0.4, 0.2], seed = 171 },
+  { shape = "particles", at = "hit", n = 12, each = "mote", arc = "round", pitch = [-10, 70], after = 0.18, life = 0.6, out = "4 -> 44 out", fall = "0 -> 46 in", r = 2, length = 3.4, spin = 2, ink = ["steel.C", "steel"], alpha = [1, 1], fade = "1 -> 0 over 0.15 after 0.45", vary = [0.5, 0.4, 0.1], seed = 172 },
+]
+
+# --- Pommel Strike: the hilt in the face. A blunt knock at the head of whom it hits: a white
+# --- round of it, thick short rays, a little chalk, and four small stars that go round his head
+# --- for as long as he reels.
+
+[[fx]]
+key = "pommel"
+like = "base"
+
+[fx.hit]
+lasts = 0.75
+layers = [
+  { shape = "particles", at = "hit", lift = 7, n = 9, each = "puff", arc = "round", pitch = [-10, 60], life = 0.42, out = "3 -> 20 out", r = "5 -> 14 out", ink = ["chalk.C", "chalk"], alpha = [0.7, 0], fade = "1 -> 0", seed = 173 },
+  { shape = "particles", at = "hit", lift = 7, n = 11, each = "shard", arc = "round", pitch = [-55, 75], life = 0.24, out = "10 -> 38 out", length = "20 -> 8", r = "4 -> 2", ink = ["spark.E", "spark.C"], alpha = [0.7, 1], fade = "1 -> 0 in", vary = [0.3, 0.3, 0.2], seed = 191 },
+  { shape = "glint", at = "hit", lift = 7, r = "12 + 20 -> 0", ink = "chalk.C", fade = "1 -> 0 over 0.18" },
+  { shape = "glint", at = "hit", lift = 21, n = 4, round = "floor", out = 15, spin = 1.6, r = "0 -> 6.5 out over 0.12", ink = "spark.E", fade = "1 -> 0 over 0.2 after 0.55" },
+  { shape = "glint", at = "hit", lift = 21, n = 4, round = "floor", out = 15, spin = 1.6, r = "0 -> 3.2 out over 0.12", ink = "spark.C", fade = "1 -> 0 over 0.2 after 0.55" },
+]
+
+# --- Shadow Slash: motes of violet and black run into the crouched body; the cut goes up and
+# --- leaves a dark crescent, violet along its edge, that hangs a moment and thins to smoke; dark
+# --- shards burst out of whom it lands on.
+
+[[fx]]
+key = "shadow_slash"
+like = "base"
+
+[fx.windup]
+layers = [
+  { shape = "particles", at = "chest", n = 18, each = "puff", arc = "round", pitch = [-40, 60], born = "0.6 x windup", life = "0.02 + 0.4 x windup", out = "34 -> 4 in", r = "11 -> 7", ink = ["shadow.E", "shadow.E"], alpha = [0.95, 0.1], fade = "0 -> 1 out over 0.05", seed = 174 },
+  { shape = "particles", at = "chest", n = 34, each = "mote", arc = "round", pitch = [-60, 70], born = "0.6 x windup", life = "0.02 + 0.4 x windup", out = "46 -> 3 in", r = "3 -> 1.8", length = "8 -> 4", spin = 1, ink = ["shadow.C", "shadow"], alpha = [1, 0.9], fade = "0 -> 1 out", seed = 175 },
+]
+
+[fx.strike]
+lasts = 0.5
+layers = [
+  { shape = "crescent", at = "chest", off = [24, 0, 6], r = 42, half = "24 -> 15", turn = 52, lean = -76, sweep = "0.15 + 0 -> 0.85 out over 0.07", ink = ["shadow.E", "shadow.E"], alpha = [0.1, 0.92], fade = "1 -> 0 in over 0.36 after 0.12" },
+  { shape = "crescent", at = "chest", off = [24, 0, 6], r = 44, half = "8 -> 4", turn = 52, lean = -76, sweep = "0.15 + 0 -> 0.85 out over 0.07", ink = ["shadow", "shadow.C"], alpha = [0.2, 1], fade = "1 -> 0 in over 0.26 after 0.1" },
+  { shape = "particles", at = "chest", off = [30, 0, 0], n = 14, each = "puff", arc = "round", pitch = [10, 80], after = 0.04, born = 0.08, life = 0.36, out = "8 -> 34 out", r = "4 -> 11 out", ink = ["shadow.E", "shadow"], alpha = [0.55, 0], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 176 },
+]
+
+[fx.hit]
+lasts = 0.5
+layers = [
+  { shape = "particles", at = "hit", n = 9, each = "puff", arc = "round", pitch = [-20, 70], life = 0.48, out = "2 -> 22 out", r = "8 -> 19 out", ink = ["shadow.E", "shadow.E"], alpha = [0.9, 0.05], fade = "1 -> 0 in", seed = 177 },
+  { shape = "particles", at = "hit", n = 26, each = "shard", arc = "round", pitch = [-35, 75], life = 0.4, out = "4 -> 56 out", length = "26 -> 9", r = 2.8, fall = "0 -> 8 in", ink = ["shadow.E", "shadow.E"], alpha = [1, 1], fade = "1 -> 0 in", vary = [0.45, 0.4, 0.2], seed = 178 },
+  { shape = "particles", at = "hit", n = 14, each = "shard", arc = "round", pitch = [-30, 70], life = 0.3, out = "4 -> 46 out", length = "14 -> 4", r = 1.1, ink = ["shadow", "shadow.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 179 },
+  { shape = "glint", at = "hit", r = "4 + 16 -> 0", ink = "shadow.C", fade = "1 -> 0 over 0.2" },
+]
+
+# --- Stealth: a heavy smoke bursts out of the ground about him and stands over his head for a
+# --- moment; it stays where he was when he threw it (`impact`), whoever walks out of it.
+
+[[fx]]
+key = "vanish"
+like = "base"
+
+[fx.release]
+lasts = 1.3
+layers = [
+  { shape = "particles", at = "impact", lift = 6, n = 26, each = "puff", arc = "round", pitch = [2, 16], base = 6, life = 0.95, out = "2 -> 40 out", r = "10 -> 22 out", spin = 0.15, ink = ["gloom", "gloom.E"], alpha = [0.6, 0], fade = "1 -> 0 in", vary = [0.35, 0.35, 0.25], seed = 180 },
+  { shape = "particles", at = "impact", lift = 6, n = 44, each = "puff", arc = "round", pitch = [64, 90], base = 20, spread = "disc", born = 0.12, life = 1.05, out = "4 -> 58 out over 0.35", fall = "0 -> -10 in", r = "14 -> 27 out over 0.4", spin = 0.2, ink = ["gloom.E", "gloom.E"], alpha = [1, 0.15], fade = "1 -> 0 in", vary = [0.8, 0.3, 0.3], seed = 181 },
+  { shape = "particles", at = "impact", lift = 10, n = 30, each = "puff", arc = "round", pitch = [60, 90], base = 24, spread = "disc", born = 0.16, life = 0.95, out = "4 -> 60 out over 0.4", fall = "0 -> -14 in", r = "12 -> 24 out over 0.4", spin = 0.3, ink = ["gloom", "gloom"], alpha = [0.55, 0], fade = "1 -> 0 in", vary = [0.8, 0.4, 0.3], seed = 182 },
+]
+
+# --- Fade: the same smoke, a third of it and gone in half the time, drawn out to his left in
+# --- three strands from the shoulder, the hip and the foot: he has stepped aside out of it. The
+# --- step is the smoke's alone: no rule moves him.
+
+[[fx]]
+key = "slip"
+like = "base"
+
+[fx.release]
+lasts = 0.7
+layers = [
+  { shape = "particles", at = "impact", lift = 6, n = 20, each = "puff", arc = "round", pitch = [55, 90], base = 13, spread = "disc", born = 0.05, life = 0.55, out = "2 -> 52 out over 0.2", r = "9 -> 17 out", spin = 0.2, ink = ["gloom.E", "gloom.E"], alpha = [0.95, 0.1], fade = "1 -> 0 in", vary = [0.8, 0.3, 0.3], seed = 183 },
+  { shape = "particles", at = "impact", lift = 10, n = 22, each = "puff", arc = "round", pitch = [-2, 6], toward = [84, 96], base = 5, born = 0.18, life = 0.55, out = "0 -> 60 out", r = "15 -> 10", spin = 0.3, ink = ["gloom.E", "gloom.E"], alpha = [0.8, 0], fade = "1 -> 0 in", vary = [0.7, 0.3, 0.2], seed = 184 },
+  { shape = "particles", at = "impact", lift = 30, n = 26, each = "puff", arc = "round", pitch = [-2, 6], toward = [84, 96], base = 5, born = 0.18, life = 0.55, out = "0 -> 68 out", r = "17 -> 11", spin = 0.3, ink = ["gloom.E", "gloom"], alpha = [0.85, 0], fade = "1 -> 0 in", vary = [0.7, 0.3, 0.2], seed = 185 },
+  { shape = "particles", at = "impact", lift = 48, n = 20, each = "puff", arc = "round", pitch = [-4, 6], toward = [84, 96], base = 5, born = 0.18, life = 0.5, out = "0 -> 58 out", r = "13 -> 9", spin = 0.3, ink = ["gloom.E", "gloom"], alpha = [0.8, 0], fade = "1 -> 0 in", vary = [0.7, 0.3, 0.2], seed = 186 },
+  { shape = "particles", at = "impact", lift = 30, n = 9, each = "shard", arc = "round", pitch = [-3, 3], toward = [87, 93], base = 14, spread = "disc", born = 0.06, life = 0.26, out = "6 -> 74 out", length = "44 -> 20", r = 1.1, ink = ["gloom.C", "gloom.C"], alpha = [0, 0.45], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 187 },
+]
+
+# --- Throwing Knife: a knife that is seen, end over end, with a short glint behind it; it
+# --- stands in whom it hits for a second, the way it came, and goes with him.
+
+[[fx]]
+key = "throwing_knife"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "glint", at = "palm_r", r = "1 -> 7 in", ink = "steel.C", alpha = 0.9 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "trail", at = "bolt", length = 70, half = 2.2, ink = ["steel", "steel.C"], alpha = [0, 0.75] },
+  { shape = "knife", at = "bolt", length = 27, half = 3, spin = 9, ink = ["shaft.E", "steel.C"], alpha = [1, 1] },
+  { shape = "glint", at = "bolt", r = "7 -> 2 loop 18", ink = "steel.C", alpha = 0.85 },
+]
+
+[fx.hit]
+lasts = 1.1
+layers = [
+  { shape = "knife", at = "hit", length = 27, half = 3, ink = ["shaft.E", "steel.C"], alpha = [1, 1], fade = "1 -> 0 over 0.15 after 0.95" },
+  { shape = "glint", at = "hit", r = "3 + 10 -> 0", ink = "steel.C", fade = "1 -> 0 over 0.15" },
+  { shape = "particles", at = "hit", n = 9, each = "shard", arc = "round", pitch = [-20, 60], life = 0.26, out = "3 -> 28 out", length = "11 -> 4", r = 1, ink = ["steel", "steel.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 188 },
+]
+
+# --- Expose on a body, whoever put it there and for however long: a small shield over its head,
+# --- cracked through, in the rust of a thing that no longer turns a blow; it falls to pieces as
+# --- the status ends.
+
+[[fx]]
+key = "status/expose"
+
+[fx.mark]
+layers = [
+  { shape = "emblem", at = "over", for = ["ally", "foe"], lift = 34, picture = "shield", r = "0 -> 12 out over 0.25 after 0.35", ink = ["breach", "breach.C"], alpha = [0.9, 0.95], flash = [0.6], apart = 0.08 },
+  { shape = "emblem", at = "over", for = "own", lift = 14, picture = "shield", r = "0 -> 12 out over 0.25 after 0.35", ink = ["breach", "breach.C"], alpha = [0.9, 0.95], flash = [0.6], apart = 0.08 },
+]
+
+[fx.ends]
+lasts = 0.5
+layers = [
+  { shape = "emblem", at = "over", for = ["ally", "foe"], lift = 34, picture = "shield", r = 12, ink = ["breach", "breach.C"], alpha = [0.9, 0.95], fade = "1 -> 0 in", apart = "0.08 -> 0.9 out" },
+  { shape = "emblem", at = "over", for = "own", lift = 14, picture = "shield", r = 12, ink = ["breach", "breach.C"], alpha = [0.9, 0.95], fade = "1 -> 0 in", apart = "0.08 -> 0.9 out" },
+]
+
+# --- Stealth on a body: he alone sees it on himself (`for`), dim as in deep shade, a thin smoke
+# --- about him. Who may see the body at all is the zone's to say, and nothing here tells anybody
+# --- of one it hides: to himself he is a pale figure one sees through. As it breaks, a shimmer over the body, for whoever has it in sight then.
+
+[[fx]]
+key = "status/stealth"
+
+[fx.mark]
+layers = [
+  { shape = "tint", at = "feet", for = "own", ink = "moon.C", alpha = 0.5, fade = "0 -> 1 over 0.3", thin = "0 -> 0.38 over 0.35" },
+  { shape = "particles", at = "feet", for = "own", n = 14, each = "puff", arc = "round", pitch = [80, 90], base = 13, born = 1.6, again = true, life = 1.5, out = "2 -> 52", r = "7 -> 13", spin = 0.12, ink = ["gloom.C", "gloom"], alpha = [0.45, 0], fade = "1 -> 0 flare", vary = [0.4, 0.4, 0.2], seed = 189 },
+]
+
+[fx.ends]
+lasts = 0.5
+layers = [
+  { shape = "particles", at = "feet", n = 30, each = "mote", arc = "round", pitch = [82, 90], base = 15, born = 0.22, life = 0.3, out = "2 -> 60 out", r = "1.7 -> 0.7", length = "5 -> 2", spin = 0.6, ink = ["moon.C", "moon"], alpha = [0.9, 0.8], fade = "1 -> 0 in", vary = [0.6, 0.4, 0.2], seed = 190 },
+]

@@ -1246,6 +1246,46 @@ source = "ual1:Idle_Loop"
 loop = true
 pose = [{ at = 0.0, upper_arm_r = "ry(12) rx(52)", forearm_r = "rx(100)", upper_arm_l = "ry(12) rx(-52)", forearm_l = "rx(-100)" }]
 
+# ---- the blades' skills (2026-12-31) ----
+
+# Pommel Strike: the fist drawn back to the right shoulder with the blade laid back over it, and
+# the hilt driven forward and up at the height of a head, the whole body behind it: short. Keyed
+# on stances solved on the striker (LOOK.md 6.8) for a one-handed blade; an axe's haft goes alike.
+[[clip]]
+key = "pommel_strike"
+source = "ual1:Idle_Loop"
+cut = [0.0, 0.6]
+strike = 0.2
+rest = 0.27
+through = [0.12, 0.27]
+pose = [
+    { at = 0.00, spine = "rz(-4) ry(0) rx(0)", chest = "rz(-4) ry(0) rx(0)", neck = "rz(4) ry(0) rx(0)", head = "rz(4) ry(0) rx(0)", upper_arm_r = "rz(-34.5) ry(18.2) rx(53.8)", forearm_r = "rz(133.3) ry(-22.9) rx(0.7)", hand_r = "rz(-41.1) ry(-16.6) rx(16.9)", upper_arm_l = "rz(-45) ry(-25) rx(-40)", forearm_l = "rz(-60) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(6) ry(-6)", shin_l = "ry(12)", foot_l = "ry(-6) rx(-6)", thigh_r = "rx(-6) ry(-2)", shin_r = "ry(10)", foot_r = "ry(-8) rx(6)", offset = [0.0, 0.0, -0.01] },
+    { at = 0.12, spine = "rz(-13) ry(-2) rx(0)", chest = "rz(-13) ry(-2) rx(0)", neck = "rz(13) ry(1.2) rx(0)", head = "rz(13) ry(1.2) rx(0)", upper_arm_r = "rz(-46.3) ry(-29.3) rx(52.4)", forearm_r = "rz(129.2) ry(-52.2) rx(2.1)", hand_r = "rz(-55.7) ry(-32.6) rx(45.7)", upper_arm_l = "rz(-45) ry(-25) rx(-40)", forearm_l = "rz(-60) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(8) ry(-10)", shin_l = "ry(30)", foot_l = "ry(-20) rx(-8)", thigh_r = "rx(-8) ry(-4)", shin_r = "ry(22)", foot_r = "ry(-18) rx(8)", offset = [-0.05, 0.0, -0.05] },
+    { at = 0.20, spine = "rz(14) ry(4) rx(0)", chest = "rz(14) ry(4) rx(0)", neck = "rz(-14) ry(-2.4) rx(0)", head = "rz(-14) ry(-2.4) rx(0)", upper_arm_r = "rz(74.6) ry(-50.9) rx(-23.9)", forearm_r = "rz(17.7) ry(-33.7) rx(1.1)", hand_r = "rz(33.1) ry(-29.5) rx(-17.8)", upper_arm_l = "rz(10) ry(10) rx(-52)", forearm_l = "rz(-35) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(8) ry(-34)", shin_l = "ry(40)", foot_l = "ry(-6) rx(-8)", thigh_r = "rx(-8) ry(20)", shin_r = "ry(16)", foot_r = "ry(-36) rx(8)", offset = [0.14, 0.0, -0.085] },
+    { at = 0.27, spine = "rz(15) ry(3) rx(0)", chest = "rz(15) ry(3) rx(0)", neck = "rz(-15) ry(-1.8) rx(0)", head = "rz(-15) ry(-1.8) rx(0)", upper_arm_r = "rz(76.3) ry(-49.9) rx(-26.5)", forearm_r = "rz(16.8) ry(-32.7) rx(1.1)", hand_r = "rz(38.6) ry(-27) rx(-19.6)", upper_arm_l = "rz(10) ry(10) rx(-52)", forearm_l = "rz(-35) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(8) ry(-34)", shin_l = "ry(40)", foot_l = "ry(-6) rx(-8)", thigh_r = "rx(-8) ry(20)", shin_r = "ry(16)", foot_r = "ry(-36) rx(8)", offset = [0.14, 0.0, -0.085] },
+    { at = 0.36, spine = "rz(15) ry(3) rx(0)", chest = "rz(15) ry(3) rx(0)", neck = "rz(-15) ry(-1.8) rx(0)", head = "rz(-15) ry(-1.8) rx(0)", upper_arm_r = "rz(76.3) ry(-49.9) rx(-26.5)", forearm_r = "rz(16.8) ry(-32.7) rx(1.1)", hand_r = "rz(38.6) ry(-27) rx(-19.6)", upper_arm_l = "rz(10) ry(10) rx(-52)", forearm_l = "rz(-35) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(8) ry(-34)", shin_l = "ry(40)", foot_l = "ry(-6) rx(-8)", thigh_r = "rx(-8) ry(20)", shin_r = "ry(16)", foot_r = "ry(-36) rx(8)", offset = [0.14, 0.0, -0.085] },
+    { at = 0.60, spine = "rz(-4) ry(0) rx(0)", chest = "rz(-4) ry(0) rx(0)", neck = "rz(4) ry(0) rx(0)", head = "rz(4) ry(0) rx(0)", upper_arm_r = "rz(-34.5) ry(18.2) rx(53.8)", forearm_r = "rz(133.3) ry(-22.9) rx(0.7)", hand_r = "rz(-41.1) ry(-16.6) rx(16.9)", upper_arm_l = "rz(-45) ry(-25) rx(-40)", forearm_l = "rz(-60) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(6) ry(-6)", shin_l = "ry(12)", foot_l = "ry(-6) rx(-6)", thigh_r = "rx(-6) ry(-2)", shin_r = "ry(10)", foot_r = "ry(-8) rx(6)", offset = [0.0, 0.0, -0.01] },
+]
+
+# Shadow Slash: down in a crouch with the dagger drawn back low behind the right hip, then up out
+# of it, the blade from the knee across the front to over the left shoulder.
+[[clip]]
+key = "rise_cut"
+source = "ual1:Idle_Loop"
+cut = [0.0, 0.7]
+strike = 0.2
+rest = 0.27
+through = [0.14, 0.27]
+pose = [
+    { at = 0.00, spine = "rz(-3) ry(1.5) rx(0)", chest = "rz(-3) ry(1.5) rx(0)", neck = "rz(3) ry(-0.9) rx(0)", head = "rz(3) ry(-0.9) rx(0)", upper_arm_r = "rz(-2.1) ry(7.4) rx(61.6)", forearm_r = "rz(108.3) ry(-9.4) rx(0.3)", hand_r = "rz(-68.9) ry(-3.3) rx(8.7)", upper_arm_l = "rz(-45) ry(-25) rx(-40)", forearm_l = "rz(-60) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(6) ry(-6)", shin_l = "ry(12)", foot_l = "ry(-6) rx(-6)", thigh_r = "rx(-6) ry(-2)", shin_r = "ry(10)", foot_r = "ry(-8) rx(6)", offset = [0.0, 0.0, -0.01] },
+    { at = 0.10, spine = "rz(-20) ry(9) rx(0)", chest = "rz(-20) ry(9) rx(0)", neck = "rz(20) ry(-5.4) rx(0)", head = "rz(20) ry(-5.4) rx(0)", upper_arm_r = "rz(-3.8) ry(-7.4) rx(58.3)", forearm_r = "rz(25.7) ry(17.3) rx(-0.5)", hand_r = "rz(-88.1) ry(3.6) rx(-14)", upper_arm_l = "rz(-45) ry(-25) rx(-40)", forearm_l = "rz(-60) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(10) ry(-46)", shin_l = "ry(78)", foot_l = "ry(-32) rx(-10)", thigh_r = "rx(-10) ry(-14)", shin_r = "ry(74)", foot_r = "ry(-60) rx(10)", offset = [-0.03, 0.0, -0.215] },
+    { at = 0.14, spine = "rz(-20) ry(9) rx(0)", chest = "rz(-20) ry(9) rx(0)", neck = "rz(20) ry(-5.4) rx(0)", head = "rz(20) ry(-5.4) rx(0)", upper_arm_r = "rz(-3.8) ry(-7.4) rx(58.3)", forearm_r = "rz(25.7) ry(17.3) rx(-0.5)", hand_r = "rz(-88.1) ry(3.6) rx(-14)", upper_arm_l = "rz(-45) ry(-25) rx(-40)", forearm_l = "rz(-60) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(10) ry(-46)", shin_l = "ry(78)", foot_l = "ry(-32) rx(-10)", thigh_r = "rx(-10) ry(-14)", shin_r = "ry(74)", foot_r = "ry(-60) rx(10)", offset = [-0.03, 0.0, -0.215] },
+    { at = 0.20, spine = "rz(-2) ry(4) rx(0)", chest = "rz(-2) ry(4) rx(0)", neck = "rz(2) ry(-2.4) rx(0)", head = "rz(2) ry(-2.4) rx(0)", upper_arm_r = "rz(21.1) ry(-36.3) rx(51.5)", forearm_r = "rz(75) ry(-33.3) rx(1.1)", hand_r = "rz(-88.4) ry(-7.1) rx(27.3)", upper_arm_l = "rz(-45) ry(-25) rx(-40)", forearm_l = "rz(-60) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(10) ry(-38)", shin_l = "ry(56)", foot_l = "ry(-18) rx(-10)", thigh_r = "rx(-10) ry(-2)", shin_r = "ry(44)", foot_r = "ry(-42) rx(10)", offset = [0.05, 0.0, -0.13] },
+    { at = 0.27, spine = "rz(15) ry(-3) rx(0)", chest = "rz(15) ry(-3) rx(0)", neck = "rz(-15) ry(1.8) rx(0)", head = "rz(-15) ry(1.8) rx(0)", upper_arm_r = "rz(123.4) ry(-36) rx(-45.2)", forearm_r = "rz(17.1) ry(1.6) rx(0)", hand_r = "rz(-88.7) ry(0.8) rx(-0.9)", upper_arm_l = "rz(10) ry(10) rx(-52)", forearm_l = "rz(-35) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(9) ry(-26)", shin_l = "ry(30)", foot_l = "ry(-4) rx(-9)", thigh_r = "rx(-9) ry(14)", shin_r = "ry(12)", foot_r = "ry(-26) rx(9)", offset = [0.12, 0.0, -0.05] },
+    { at = 0.42, spine = "rz(15) ry(-3) rx(0)", chest = "rz(15) ry(-3) rx(0)", neck = "rz(-15) ry(1.8) rx(0)", head = "rz(-15) ry(1.8) rx(0)", upper_arm_r = "rz(123.4) ry(-36) rx(-45.2)", forearm_r = "rz(17.1) ry(1.6) rx(0)", hand_r = "rz(-88.7) ry(0.8) rx(-0.9)", upper_arm_l = "rz(10) ry(10) rx(-52)", forearm_l = "rz(-35) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(9) ry(-26)", shin_l = "ry(30)", foot_l = "ry(-4) rx(-9)", thigh_r = "rx(-9) ry(14)", shin_r = "ry(12)", foot_r = "ry(-26) rx(9)", offset = [0.12, 0.0, -0.05] },
+    { at = 0.70, spine = "rz(-3) ry(1.5) rx(0)", chest = "rz(-3) ry(1.5) rx(0)", neck = "rz(3) ry(-0.9) rx(0)", head = "rz(3) ry(-0.9) rx(0)", upper_arm_r = "rz(-2.1) ry(7.4) rx(61.6)", forearm_r = "rz(108.3) ry(-9.4) rx(0.3)", hand_r = "rz(-68.9) ry(-3.3) rx(8.7)", upper_arm_l = "rz(-45) ry(-25) rx(-40)", forearm_l = "rz(-60) ry(-20)", hand_l = "rz(0)", thigh_l = "rx(6) ry(-6)", shin_l = "ry(12)", foot_l = "ry(-6) rx(-6)", thigh_r = "rx(-6) ry(-2)", shin_r = "ry(10)", foot_r = "ry(-8) rx(6)", offset = [0.0, 0.0, -0.01] },
+]
+
 # The stride: the three loops at the ground speeds they were recorded at (the library's
 # root motion: 1.3 m, 5.0 m and 5.5 m a loop), in units a second.
 [[play]]
@@ -1387,8 +1427,7 @@ clip = "bash_drawn"
 [[play]]
 state = "blow"
 ability = "pommel"
-clip = "punch"
-path = "pommel"
+clip = "pommel_strike"
 
 [[play]]
 state = "blow"
@@ -1803,6 +1842,13 @@ ability = "thunderclap"
 hold = "staff"
 clip = "rage_two"
 two = "hold"
+
+# ---- the blades' skills' own rows (2026-12-31) ----
+
+[[play]]
+state = "blow"
+ability = "shadow_slash"
+clip = "rise_cut"
 
 [holds]
 blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]

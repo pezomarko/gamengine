@@ -10,7 +10,7 @@ use super::{FxMesh, Rgba};
 
 /// The right half of a knight's shield, from the middle of its top to its point, in half
 /// heights (x to the right, y up): the outline of the icon `ab_will_of_steel`.
-const SHIELD: [(f32, f32); 9] = [
+pub(super) const SHIELD: [(f32, f32); 9] = [
     (0.0, 1.0),
     (0.26, 0.82),
     (0.54, 0.71),
@@ -22,12 +22,12 @@ const SHIELD: [(f32, f32); 9] = [
     (0.0, -1.0),
 ];
 /// How much of the outline the field inside the rim is; the boss's radius and its cap's.
-const FIELD: f32 = 0.84;
+pub(super) const FIELD: f32 = 0.84;
 const BOSS: (f32, f32) = (0.23, 0.15);
 /// How bright the shield is where the light falls on it and where it does not: the rim's outer
 /// and inner edge, the field's two halves, the boss's edge.
-const RIM: (f32, f32) = (1.0, 0.62);
-const HALVES: (f32, f32) = (1.0, 0.78);
+pub(super) const RIM: (f32, f32) = (1.0, 0.62);
+pub(super) const HALVES: (f32, f32) = (1.0, 0.78);
 const BOSS_EDGE: f32 = 0.5;
 /// The right half of a tiger's head from the front, from the middle of its brow to its chin,
 /// in half heights: the ear, then the ruff's three points. A fan from its middle.
@@ -403,8 +403,9 @@ pub(super) fn flashed(ink: Rgba, shade: f32, flash: f32) -> Rgba {
 
 impl FxMesh {
     /// The picture at `at`, facing `eye`, `r` half its height, in its two colours, `flash` of
-    /// the way to white. An eye within twice its size sees it thinner and one inside it not
-    /// at all: a first person's own does not cover his view.
+    /// the way to white and, a shield, its pieces `apart` (`blade.rs`). An eye within twice its
+    /// size sees it thinner and one inside it not at all: a first person's own does not cover
+    /// his view.
     pub fn emblem(
         &mut self,
         picture: Picture,
@@ -412,7 +413,7 @@ impl FxMesh {
         r: f32,
         eye: Vec3,
         inks: [Rgba; 2],
-        flash: f32,
+        (flash, apart): (f32, f32),
     ) {
         let near = ((eye - at).length() / r.max(1e-3) - 1.0).clamp(0.0, 1.0);
         let [field, rim] = inks.map(|c| [c[0], c[1], c[2], c[3] * near]);
@@ -424,6 +425,7 @@ impl FxMesh {
         let up = to.cross(right).normalize_or(Vec3::Z);
         let p = |x: f32, y: f32| at + (right * x + up * y) * r;
         match picture {
+            Picture::Shield if apart > 0.0 => self.broken_shield(p, [field, rim], flash, apart),
             Picture::Shield => self.shield(p, [field, rim], flash),
             // (A head is known by what is dark in it: a flash leaves half of that.)
             Picture::Tiger => self.tiger(p, [field, rim], flash * 0.5),
@@ -576,7 +578,7 @@ mod tests {
 
     fn shield(r: f32, eye: Vec3, flash: f32) -> FxMesh {
         let mut mesh = FxMesh::default();
-        mesh.emblem(Picture::Shield, AT, r, eye, INKS, flash);
+        mesh.emblem(Picture::Shield, AT, r, eye, INKS, (flash, 0.0));
         mesh
     }
 
@@ -613,7 +615,7 @@ mod tests {
     fn a_tiger_faces_the_eye() {
         let eye = Vec3::new(200.0, -60.0, 120.0);
         let mut mesh = FxMesh::default();
-        mesh.emblem(Picture::Tiger, AT, 40.0, eye, INKS, 0.0);
+        mesh.emblem(Picture::Tiger, AT, 40.0, eye, INKS, (0.0, 0.0));
         let to = (eye - AT).normalize();
         let right = Vec3::Z.cross(to).normalize();
         let up = to.cross(right);
@@ -631,7 +633,7 @@ mod tests {
     fn a_seal_faces_the_eye_with_its_mouth_sewn_shut() {
         let eye = Vec3::new(200.0, -60.0, 120.0);
         let mut mesh = FxMesh::default();
-        mesh.emblem(Picture::Seal, AT, 40.0, eye, INKS, 0.0);
+        mesh.emblem(Picture::Seal, AT, 40.0, eye, INKS, (0.0, 0.0));
         let to = (eye - AT).normalize();
         let up = to.cross(Vec3::Z.cross(to).normalize());
         let way = |v: &super::super::FxVertex| Vec3::from(v.pos) - AT;
@@ -657,7 +659,7 @@ mod tests {
     fn a_winged_boot_faces_the_eye() {
         let eye = Vec3::new(200.0, -60.0, 120.0);
         let mut mesh = FxMesh::default();
-        mesh.emblem(Picture::Boot, AT, 40.0, eye, INKS, 0.0);
+        mesh.emblem(Picture::Boot, AT, 40.0, eye, INKS, (0.0, 0.0));
         let to = (eye - AT).normalize();
         let right = Vec3::Z.cross(to).normalize();
         let up = to.cross(right);

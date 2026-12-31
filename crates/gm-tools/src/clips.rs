@@ -680,6 +680,8 @@ mod tests {
                 "arms_folded",
                 "talk",
                 "akimbo",
+                "pommel_strike",
+                "rise_cut",
             ]
         );
         // Nobody in town stands in a fighting stance: the looks' own idles. The smith
@@ -787,7 +789,7 @@ mod tests {
             (None, "maul", "smash_two"),
             (None, "fists", "punch_drawn"),
             (None, "fists_2", "hook"),
-            (None, "pommel", "punch"),
+            (None, "pommel", "pommel_strike"),
         ] {
             assert_eq!(
                 played(&set, &pack, prop, ability),
