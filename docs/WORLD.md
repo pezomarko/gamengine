@@ -4244,7 +4244,10 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     13.5, E08 19.2 to 19.7 and 20.9 to 21.1, E09 15.0 to 15.2 and 15.7 to 16.4, E10 19.7 and
     19.1. E08 stands on Lookout Hill's middle, now its top 90 m over today's ground, and sees
     the whole valley; E09 on Stone Hill's (the built ground of 2026-12-30 gave 15.5 to 16.4
-    there already).
+    there already). 2026-12-31, the orchestrator: E08 and E09 stand on new hilltops and cost
+    1.2 to 1.9 and 0.7 to 1.2 ms more at p99 on the integrated GPU than the same eyes on
+    `main`'s ground; the forest's far-draw card (Monastery 22, TB-211) is charged with bringing
+    them back to `main`'s 19.7 and 15.2 ms.
   - Rejected: the first round's ellipse of `a_front`, `a_back` and `b` (steep, no side of it
     was walked); a fade of 30 degrees between the walked side and the rock (cells of 60
     degrees at the edge, which the guard ate from); dropping Stone Hill and Round Hill (the
