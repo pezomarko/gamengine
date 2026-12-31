@@ -197,10 +197,8 @@ impl Readback {
         self.buffer.map_async(wgpu::MapMode::Read, .., move |r| {
             let _ = tx.send(r);
         });
-        device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .map_err(|e| format!("poll: {e}"))?;
-        rx.recv()
+        gpu_wait(device, "the copy of the saved frame")?;
+        rx.recv_timeout(WAIT)
             .map_err(|e| format!("map: {e}"))?
             .map_err(|e| format!("map: {e}"))?;
         let (w, h) = (self.width, self.height);
@@ -243,6 +241,24 @@ impl Readback {
         std::fs::write(path, &out).map_err(|e| format!("write {path}: {e}"))?;
         Ok(format!("{w}x{h}, pixels {probes}, hash {sum:016x}"))
     }
+}
+
+/// The longest the probe waits for the GPU at one time.
+const WAIT: Duration = Duration::from_secs(10);
+
+/// Waits for the GPU's work so far, at most `WAIT`, saying first what for.
+pub fn gpu_wait(device: &wgpu::Device, what: &str) -> Result<(), String> {
+    say(&format!(
+        "INFO waiting for the GPU ({what}), {} s at most",
+        WAIT.as_secs()
+    ));
+    device
+        .poll(wgpu::PollType::Wait {
+            submission_index: None,
+            timeout: Some(WAIT),
+        })
+        .map(|_| ())
+        .map_err(|e| format!("waiting for the GPU ({what}): {e}"))
 }
 
 /// The adapter's facts that matter for the client's renderer.
@@ -320,6 +336,7 @@ pub fn run(cfg: &Cfg) -> Result<(), String> {
         })
     }
     .map_err(|e| format!("create_surface: {e}"))?;
+    say("INFO triangle: request_adapter");
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         force_fallback_adapter: false,
@@ -328,6 +345,7 @@ pub fn run(cfg: &Cfg) -> Result<(), String> {
     }))
     .map_err(|e| format!("request_adapter: {e}"))?;
     describe(&adapter);
+    say("INFO triangle: request_device");
     let (device, queue) = device(&adapter)?;
     say("PASS triangle.device: made with the downlevel limits");
 
@@ -363,13 +381,16 @@ pub fn run(cfg: &Cfg) -> Result<(), String> {
         config.usage |= wgpu::TextureUsages::COPY_SRC;
     }
     config.desired_maximum_frame_latency = 2;
+    say("INFO triangle: configure");
     surface.configure(&device, &config);
     say(&format!(
         "PASS triangle.surface: {}x{} {:?} drawn as {:?}, {:?}, usage {:?}",
         config.width, config.height, config.format, view_format, config.present_mode, config.usage
     ));
 
+    say("INFO triangle: pipeline (shaders compiled by the driver)");
     let scene = Scene::new(&device, view_format);
+    say("INFO triangle: frames start");
     let aspect = config.width as f32 / config.height as f32;
     let bgra = matches!(
         config.format,
@@ -435,9 +456,7 @@ pub fn run(cfg: &Cfg) -> Result<(), String> {
             say(&format!("INFO triangle: {frames} frames presented"));
         }
     }
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .map_err(|e| format!("poll: {e}"))?;
+    gpu_wait(&device, "the last frames")?;
     let secs = start.elapsed().as_secs_f64();
     say(&format!(
         "PASS triangle.frames: {frames} presented in {secs:.1} s ({:.1} a second), longest {:.1} ms, {not_ready} not ready",

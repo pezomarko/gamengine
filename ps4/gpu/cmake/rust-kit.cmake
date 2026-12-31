@@ -49,9 +49,11 @@ function(ps4_gpu_rust_app target rust)
         target_compile_definitions(${target}_shim PRIVATE "GM_PS4_NAME=\"${GM_PS4_SHIM_NAME}\"")
         target_sources(${target} PRIVATE $<TARGET_OBJECTS:${target}_shim>)
         target_link_options(${target} PRIVATE --wrap=main)
-        # What the game's crates name that no console library defines (__xuname, ALSA).
+        # What the game's crates name that no console library defines (__xuname, ALSA), and the
+        # watchdog of watchdog.txt in the program's folder.
         add_library(${target}_gpu_compat OBJECT ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../compat/ps4_gpu_compat.c)
         target_compile_options(${target}_gpu_compat PRIVATE -O2 -Wall)
+        target_compile_definitions(${target}_gpu_compat PRIVATE "GM_PS4_NAME=\"${GM_PS4_SHIM_NAME}\"")
         target_sources(${target} PRIVATE $<TARGET_OBJECTS:${target}_gpu_compat>)
     else ()
         set(rust_inputs ${rust})
@@ -59,11 +61,15 @@ function(ps4_gpu_rust_app target rust)
     # Stage 1's compat file as it is. Its getrandom and getentropy are the kit's too
     # (runtime/ps4_random.c, the same kern.arandom then /dev/urandom): the kit's are kept, compat's
     # renamed. Its sceNetGetDnsInfo is for musl's resolver, which the kit's getaddrinfo wrap
-    # replaces: renamed too, so that libSceNet's own answers the kit's calls.
+    # replaces: renamed too, so that libSceNet's own answers the kit's calls. Its _Exit and abort
+    # end a program the stage 1 way (LoadExec "exit", or the next eboot of stage 1's chain in
+    # /data/gm-port/chain): a kit program ends through the kit's exit wrap, and a panic's abort
+    # stays musl's (SIGABRT, caught by the kit's crash handler), so both are renamed away and a
+    # stage 1 chain on the console never takes over a kit program.
     add_library(${target}_compat OBJECT ${GM_PS4_RUST_DIR}/compat/ps4_compat.c)
     target_compile_options(${target}_compat PRIVATE -O2 -Wall
         -Dgetrandom=gm_compat_getrandom -Dgetentropy=gm_compat_getentropy
-        -DsceNetGetDnsInfo=gm_compat_sceNetGetDnsInfo)
+        -DsceNetGetDnsInfo=gm_compat_sceNetGetDnsInfo -D_Exit=gm_compat__Exit -Dabort=gm_compat_abort)
     target_sources(${target} PRIVATE $<TARGET_OBJECTS:${target}_compat>)
     target_link_libraries(${target} PRIVATE ${rust_inputs})
     target_link_options(${target} PRIVATE --gc-sections --orphan-handling=warn

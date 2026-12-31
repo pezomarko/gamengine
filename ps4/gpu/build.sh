@@ -42,14 +42,20 @@ status=0
 (cd "$game/$rel" && cargo "$cmd" --release -Zjson-target-spec -Zbuild-std=std,panic_abort \
   --target "$rust/targets/x86_64-sony-ps4.json" --config "$rust/cargo-ps4.toml" \
   --config "$here/cargo-gpu.toml" "$@") || status=$?
-python3 -I - "$game/$rel/Cargo.lock" "/src/$rel/Cargo.lock" <<'EOF' || status=1
+# The crates the PS4's patches replace (stage 1's and these): only their lock entries may differ.
+patched=()
+for p in /src/ps4/rust/patches/crates/*.patch /src/ps4/gpu/patches/crates/*.patch; do
+  p="$(basename "$p")"
+  patched+=("${p%.patch}")
+done
+python3 -I - "$game/$rel/Cargo.lock" "/src/$rel/Cargo.lock" "${patched[@]}" <<'EOF' || status=1
 import sys, tomllib
 a, b = (tomllib.load(open(p, "rb")) for p in sys.argv[1:3])
 key = lambda p: (p["name"], p["version"])
 pa = {key(p): p.get("source") for p in a["package"]}
 pb = {key(p): p.get("source") for p in b["package"]}
 diff = sorted(set(pa) ^ set(pb)) + sorted(k for k in set(pa) & set(pb) if pa[k] != pb[k])
-allowed = {("libc", "0.2.189"), ("libc", "0.2.185"), ("wgpu-hal", "30.0.1")}
+allowed = {tuple(c.rsplit("-", 1)) for c in sys.argv[3:]}
 bad = [d for d in diff if d not in allowed]
 print(f"build.sh: the copy's Cargo.lock differs from the checkout's in {diff or 'nothing'}")
 if bad:

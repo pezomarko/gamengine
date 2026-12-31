@@ -76,6 +76,23 @@ pub fn install_hook() {
     }));
 }
 
+/// `install_hook` on a thread of its own, waited for at most `limit`: std's hook lock is held for
+/// as long as a hook runs, and a thread parked inside a hook holds it for good.
+pub fn install_hook_within(limit: std::time::Duration) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let spawned = std::thread::Builder::new()
+        .name("set-hook".into())
+        .spawn(move || {
+            install_hook();
+            let _ = tx.send(());
+        });
+    match spawned {
+        Ok(_) if rx.recv_timeout(limit).is_ok() => {}
+        Ok(_) => say("INFO panic hook: not replaced (a panicking thread holds std's hook lock)"),
+        Err(e) => say(&format!("INFO panic hook: not replaced ({e})")),
+    }
+}
+
 struct Logger;
 
 impl log::Log for Logger {

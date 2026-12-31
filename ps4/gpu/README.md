@@ -103,4 +103,8 @@ The probe is started through stage 0's loader (`/data/gm-port/loader/next.txt` n
 `/data/gm-port/gpu/probe/eboot.bin`). It reads `/data/gm-port/gpu/probe.cfg` (`parts =
 selftest,triangle`, `triangle_seconds`, `triangle_save_frame`, `present`, `selftest_skip`) and
 `selftest.cfg` (stage 1's keys), and writes `probe.txt` (a line per step, as it happens, also
-to the kernel log as `[gm-gpu] ...`), `selftest.txt` and `triangle.ppm` there.
+to the kernel log as `[gm-gpu] ...`), `selftest.txt` and `triangle.ppm` there. Every wait is bounded
+and announced: GPU waits 10 s at most, the whole probe `probe_timeout` s (default 150; then every
+thread's stack goes to `hang.txt`, `then` is started anyway or the program ends), so a hang never
+needs a hand at the console. A Rust executable linked this way (gm-client) gets the same kind of
+time limit from `ps4/gpu/compat/ps4_gpu_compat.c` when its folder holds `watchdog.txt` (seconds).

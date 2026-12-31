@@ -31,10 +31,13 @@ pub struct Cfg {
     pub triangle_seconds: f32,
     /// Which presented frame of the triangle is saved (`triangle.ppm`).
     pub triangle_save_frame: u32,
-    /// The self-test's `skip` list (its own cfg file says the rest).
+    /// The self-test's `skip` list (its own cfg file says the rest); default `panic_thread`.
     pub selftest_skip: Vec<String>,
     /// The present mode asked for: fifo, mailbox or immediate.
     pub present: String,
+    /// After this many seconds the probe gives up (a hang): a line, every thread's stack in
+    /// `hang.txt`, then `then` is started anyway, or the program ends. 0: no time limit.
+    pub probe_timeout: f32,
     /// A program started when the probe is done (`sceSystemServiceLoadExec`, as the loader starts
     /// one), with no arguments: a Rust executable then reads its own `args.txt`. Empty: none.
     pub then: String,
@@ -46,9 +49,10 @@ impl Default for Cfg {
             parts: vec!["selftest".into(), "triangle".into()],
             triangle_seconds: 12.0,
             triangle_save_frame: 30,
-            selftest_skip: Vec::new(),
+            selftest_skip: vec!["panic_thread".into()],
             present: "fifo".into(),
             then: String::new(),
+            probe_timeout: 150.0,
         }
     }
 }
@@ -85,6 +89,7 @@ impl Cfg {
                 "selftest_skip" => cfg.selftest_skip = list(v),
                 "present" => cfg.present = v.into(),
                 "then" => cfg.then = v.into(),
+                "probe_timeout" => cfg.probe_timeout = v.parse().unwrap_or(cfg.probe_timeout),
                 _ => say(&format!("INFO cfg: unknown key {k}")),
             }
         }
@@ -100,6 +105,9 @@ fn selftest(cfg: &Cfg) -> i32 {
     st.cfg_file = format!("{DIR}/selftest.cfg");
     st.scratch_dir = format!("{DIR}/selftest-tmp");
     st.final_panic = "none".into();
+    // panic_thread leaves its panicking thread parked inside the panic hook, which holds std's
+    // hook lock for good (trip 1, start 3: the probe's next set_hook waited forever): stage 1
+    // runs that case in its own self-test; here it is skipped unless selftest_skip says otherwise.
     st.skip.extend(cfg.selftest_skip.iter().cloned());
     gm_ps4_selftest::run(st)
 }
@@ -117,14 +125,17 @@ pub extern "C" fn gm_gpu_probe_main() -> i32 {
     ));
     say::install_hook();
     say::install_logger();
+    watchdog(&cfg);
     let mut failed = 0;
     for part in &cfg.parts {
+        *PART.lock().unwrap() = part.clone();
         say(&format!("INFO part {part} starts"));
         let ok = match part.as_str() {
             "selftest" => {
                 let r = selftest(&cfg);
-                // the self-test put its own panic hook in
-                say::install_hook();
+                // The self-test put its own panic hook in: ours again, unless a panicking thread
+                // parked in a hook holds the lock (then the probe goes on with the self-test's).
+                say::install_hook_within(std::time::Duration::from_secs(2));
                 say(&format!(
                     "INFO selftest returned {r} (results in {DIR}/selftest.txt)"
                 ));
@@ -153,6 +164,56 @@ pub extern "C" fn gm_gpu_probe_main() -> i32 {
     }
     i32::from(failed != 0)
 }
+
+/// The part running now, for the watchdog's line.
+static PART: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// The probe's time limit (`probe_timeout`): a thread that, when the probe has not ended by then,
+/// says so, has the kit write every thread's stack to `hang.txt` (which wait it hangs in), and
+/// starts `then` anyway (so a hang in one part does not cost the next program) or ends the program
+/// through the kit's exit (the app closes; no hand at the console needed).
+fn watchdog(cfg: &Cfg) {
+    if cfg.probe_timeout <= 0.0 {
+        return;
+    }
+    let limit = std::time::Duration::from_secs_f32(cfg.probe_timeout);
+    let then_path = cfg.then.clone();
+    let started = std::thread::Builder::new()
+        .name("watchdog".into())
+        .spawn(move || {
+            std::thread::sleep(limit);
+            let part = PART.lock().map(|p| p.clone()).unwrap_or_default();
+            say(&format!(
+                "FAIL watchdog: the probe has not ended after {} s (part {part}): every thread's stack in {DIR}/hang.txt",
+                limit.as_secs()
+            ));
+            dump_stacks("gm-gpu-probe watchdog");
+            if !then_path.is_empty() {
+                then(&then_path);
+            }
+            say("INFO watchdog: ending the program");
+            std::process::exit(124);
+        });
+    match started {
+        Ok(_) => say(&format!("INFO watchdog: {} s", limit.as_secs())),
+        Err(e) => say(&format!("INFO watchdog: not started ({e})")),
+    }
+}
+
+/// Every thread's instruction pointer and return addresses into `hang.txt` (the kit's thread
+/// dump, ps4_kit_diag.h).
+#[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+fn dump_stacks(reason: &str) {
+    unsafe extern "C" {
+        fn ps4_dump_thread_stacks(path: *const std::ffi::c_char, reason: *const std::ffi::c_char);
+    }
+    let path = std::ffi::CString::new(format!("{DIR}/hang.txt")).unwrap_or_default();
+    let reason = std::ffi::CString::new(reason).unwrap_or_default();
+    unsafe { ps4_dump_thread_stacks(path.as_ptr(), reason.as_ptr()) };
+}
+
+#[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+fn dump_stacks(_reason: &str) {}
 
 /// Replaces this program with `path` (the loader's way: the same process, title and sandbox).
 /// Returns only when the system refuses.
