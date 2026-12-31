@@ -1578,6 +1578,29 @@ a = "brother Toma"
 line = "A guest of the monastery. He asks questions."
 prompt = "Talk to brother Toma"
 
+# The monastery's people (TB-216, 2026-12-31; docs/story/content/PEOPLE.md 6): the head of the
+# house at the church's altar, the prior where a newcomer arrives, the brethren on its way.
+[person.ciril]
+name = "Sveti Ćiril"
+a = "Sveti Ćiril"
+line = "The head of the house. He made the people's letters."
+prompt = "Talk to Sveti Ćiril"
+hello = "Kneel at this altar after the Dungeon. I hear every oath."
+
+[person.prior]
+name = "Prior Dobrovit"
+a = "prior Dobrovit"
+line = "The prior of the house. He built its church."
+prompt = "Talk to prior Dobrovit"
+hello = "Welcome to the monastery. Newcomers begin at those dummies."
+
+[person.monk]
+name = "Monk"
+a = "a monk"
+line = "One of the brethren of the house."
+prompt = "Talk to the monk"
+hello = "The Templars burnt our roof this winter. The prior has us building again."
+
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
 campfire = "Sit and rest"
