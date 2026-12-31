@@ -4561,6 +4561,32 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     (the clumps from -0.25: a patchwork of wood and meadow on the plan, not the forest asked
     for; the orchestrator's choice on plans and frames side by side); giants on the hills'
     summits as the table has them (above).
+- **2026-12-31 (board card TB-261, the tester's look at TB-208): a view from every hill's top, a
+  ring round every giant.** `[forest] hill_views`, `giants` ring and wedge.
+  - No tree of the forest within 35 m of a hill's middle (`hills.csv`, all nine); from an eye
+    1.6 m over the middle a level line toward the valley's middle (the Green), 800 m long, is a
+    ride of the forest 15 m either side where it runs less than 22 m over the ground, and no
+    tree of any rule but the giants stands with its top within 2 m of it, as the kept sight
+    lines are. The tester's table on TB-208's land: the valley seen from Oak, Bare, Ridge and
+    North Hill, half from Shrine and Lookout Hill, not from Stone, Field and Round Hill (an
+    oak 1.1 m from Field Hill's middle, wood 30 m from Stone Hill's); now from all nine.
+  - Round each giant, within one of its heights of its trunk and in a wedge 15 degrees either
+    side of the bearing to the valley's middle out to three of its heights, no tree of the
+    forest taller than a third of it (about 15 m round a giant of 45 m). The counts hold: the
+    draws take their trees elsewhere (old trees 3,554, ordinary 20,536, dead 395, the edge
+    band 6,000, as before). The valley places 39,368 things (39,380 before: trees of other
+    rules in the views); land check 0 faults on first, lake and country, the flights' whole
+    range unchanged. The fourteen eyes' 99th frame (load 0.6 to 5.3): 3.7 to 9.1 ms under
+    `main`'s, within 0.6 ms of TB-208's at every eye.
+  - Seen: every top's frame opens on the valley; the giants from 500 m and from the ways do
+    not read better: from a way the wood between hides them, and past 150 m every tree is its
+    far crown (the client's 150 m cap), the giant's of its true height but a dark stack of
+    168 triangles. What shows a giant from far is its model drawn farther (`docs/LOOK.md` 16.8,
+    a giant's own near band, not built), not the land.
+  - Not taken: the bearing of the church's tower (the orchestrator gave either): the valley's
+    middle gives each top the view down the valley, and the tower has its own kept lines (T01
+    to T17). A ride 10 m either side, looked at first, left Lookout, Field and Round Hill a
+    slot between firs and oaks; 15 m opens them.
 - **The forest's bounds.** A zone still places at most 65,536 things by rule (the valley places
   38,381 today), and the forest is built to hold one 60 Hz frame at the 99th frame on the
   integrated GPU at 1920x1080 in the measured views. The count is written, by rule, before a tree
@@ -5850,6 +5876,18 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     the floor (84 and 100 units), x and y as they were; a rock of the meadows fewer. The
     cutting's fixed point is 252.5 m, twenty check heights of the road into the cutting are
     the land's.
+  - **The Dungeon's door: its portcullis drawn up, its top on what is drawn** (2026-12-31,
+    board cards TB-57 and TB-159). The portcullis stood edge on, one bay at yaw 180 in an
+    opening that runs along x: a bar down the middle of the arch. It is two bays across the
+    opening now (at 72,208 and 72,272 units, yaw 90), drawn up 140 units over the sill (their
+    foot at 8,204 units, as the Arena's raised grille stands over its lowered one), their teeth
+    under the arch's head and the rest in the masonry, clear of a walking body. The door's model
+    stood 50 units over its colliders (its crown at 8,402 units, the boxes at 8,352): the two
+    piers, the block over the opening and the back built into the face reach 8,402 now, so a
+    body on the door's top stands on what is drawn. `land check`: 0 faults on first, lake and
+    country, and the flights' report as before (the whole range 20,524, 20,524 and 19,344
+    cells beyond the line; on the mover the same ways out by kit); the land one prop and one
+    collider more (the second bay).
   - **The church from the court: the infirmary moved, no cut** (the architect's decision). G18
     read "from the court the church is hidden by a grass bank". Measured, the land does not
     hide it. From every point of the court but its north edge, the ground hides 0.8 to 1.2 m
