@@ -40,7 +40,10 @@ Later stages add layers at the end of the Dockerfile (a pinned nightly Rust with
 
 ## 3. The kit, pinned and built
 
-`ps4/kit.sh` runs its steps in the image, each logged to `logs/kit-STEP.log`:
+`ps4/kit.sh [STEP...]` runs its steps in the image, all of them when none is named, each
+logged to `logs/kit-STEP.log`; from an empty build tree, `ps4/image.sh && ps4/kit.sh` is the
+whole build (the second takes under a minute). `KIT_TEST_VERSION=XX.YY` names the self-test's
+version (default 00.01).
 
 | Step | Does |
 |---|---|
@@ -82,21 +85,23 @@ with Cross") unless `SFO_ATTRIBUTE` says otherwise; `kit.sh check` fails a packa
 
 ## 5. On the console
 
-GoldHEN must be loaded (it is lost at every full shutdown; rest mode keeps it) and its FTP
-server on. `ps4/probe.sh ADDRESS` says whether the console answers, which of GoldHEN's servers
-listen and what the port's folders hold. `ps4/upload.sh FILE ADDRESS [DIR [NAME]]` puts a file
-there (default `/data/pkg`, its own name), reads it back and compares the SHA-256, and looks
-again after 15 s. A package in `/data/pkg` is installed from Settings > Debug Settings > Game >
-Package Installer. `ps4/logs.sh ADDRESS --prepare` makes, once per console, the folders the
-programs write into but do not make themselves (`/data/Crema`, `/data/gm-port`).
+Stage 0 ran these scripts against a stand-in FTP and kernel-log server only; the first run on
+the console is gate 0's. GoldHEN must be loaded (it is lost at every full shutdown; rest mode
+keeps it) and its FTP server on. `ps4/probe.sh ADDRESS` says whether the console answers, which
+of GoldHEN's servers listen and what the port's folders hold. `ps4/upload.sh FILE ADDRESS [DIR
+[NAME]]` puts a file there (default `/data/pkg`, its own name), reads it back and compares the
+SHA-256, and looks again after 15 s. A package in `/data/pkg` is installed from Settings > Debug
+Settings > Game > Package Installer. `ps4/logs.sh ADDRESS --prepare` makes, once per console,
+the folders the programs write into but do not make themselves (`/data/Crema`, `/data/gm-port`).
 
 ## 6. Logs
 
 `ps4/logs.sh ADDRESS [--klog SECONDS]` fetches into `console-logs/<date>_<time>/`: the kit's
 files (`/data/ps4-kit`: the self-test's `kit-test.log`, `boot-trace.log`, `crash.log`,
 `hang.log`), the driver's (`/data/Crema/gpu`: its patches write there whatever the app, when
-`/data/Crema` exists), ours (`/data/gm-port`; programs there are listed, not fetched), and listings of the system's `/data/sce_coredumps` and `/data/sce_logs`. With
-`--klog` it first records GoldHEN's kernel log server (port 3232) for that long, the whole
+`/data/Crema` exists), ours (`/data/gm-port`; programs there are listed, not fetched), and
+listings of the system's `/data/sce_coredumps` and `/data/sce_logs`. With `--klog` it first
+records GoldHEN's kernel log server (port 3232) for that long, the whole
 stream in `klog-raw.txt` and our lines in `klog.txt`: start it, then start the program. A
 `crash.log` is symbolized with the kit's `scripts/crashlog.sh` in the image.
 
