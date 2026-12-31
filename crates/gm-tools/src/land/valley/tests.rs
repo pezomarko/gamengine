@@ -66,6 +66,9 @@ fn the_valley_agrees_with_the_reference_s_check_heights() {
     // 2026-12-31) the table is the generator's own record where they moved it: 343 rows of
     // natural ground are the relief's (their heights and `v_relief` written from the first
     // build), and four by the training ground's terraces the moved road's and the court's.
+    // Since the old training ground is cleared from the heart (TB-200, 2026-12-31) five more:
+    // the road from the Narrows over its last 25 m, 0.08 to 0.14 m lower, now that it ends at
+    // the heart's street's level of its own and not at the Yard's pad 3 m short of its end.
     let b = first();
     let text = std::fs::read_to_string(valley_dir().join("check-heights.csv")).unwrap();
     let s = &b.ground.sheet;
@@ -239,6 +242,8 @@ fn the_valley_s_fixed_points_are_met() {
     // footbridge (289.32 m, under its reach's level now; it was 289.89, over it) and the
     // Captain's hollow 6 m off the stream's line, on its bank (329.66; it was 329.84). And the
     // Spring's shelf beyond the line since it stands over the Leap (TB-232): 363.12 m (360.0).
+    // The Gateway, the Training Yard and the rings' ground are the training ground's in the
+    // monastery's wall since the old site is cleared (TB-200): 285.0, 285.0 and 288.0 m.
     let b = first();
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
     let dir = &b.valley.as_ref().unwrap().dir;
@@ -307,8 +312,9 @@ fn the_stream_s_reaches_and_the_bridges_are_w10_s() {
     assert!((vg.race.tail - 206.27).abs() < 0.005);
     let keys: Vec<&str> = vg.levels.iter().map(|l| l.key.as_str()).collect();
     // 15 since 2026-12-30: the training ground's pads (`training_yard`, `training_rings`),
-    // added to `[levels]` by TB-196.
-    assert_eq!(keys.len(), 15, "{keys:?}");
+    // added to `[levels]` by TB-196; 13 since the heart's `yard` and `rings` went with the old
+    // site (TB-200, 2026-12-31).
+    assert_eq!(keys.len(), 13, "{keys:?}");
     let c = &vg.cutting;
     println!(
         "the door's cutting: {:.1} m from its mouth (s {:.1}) to the door",
@@ -665,8 +671,10 @@ fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
     // the slopes' rock that rounding took; a rock of the meadows fewer where the door's
     // cutting opens to the road (the table's counts follow); 4,247 since the stream's bed was
     // widened to a cell (TB-88): twelve reeds of the banks fewer, where the wider water
-    // reaches; 4,421 since the strong hills (TB-198, 2026-12-31): the slopes' rocks.
-    assert_eq!(drawn40, 4421);
+    // reaches; 4,421 since the strong hills (TB-198, 2026-12-31): the slopes' rocks; 4,424
+    // since the old site is cleared from the heart (TB-200, 2026-12-31): four rocks of the
+    // meadows more on its open ground, a boulder of the slopes fewer where its pads' banks were.
+    assert_eq!(drawn40, 4424);
     assert!(n150 + things150.len() + rows.len() < 65_536);
 }
 
@@ -943,8 +951,13 @@ fn the_dressing_stands_where_its_table_says() {
     // of the heart: the Yard, the Gateway, the rings, the arch, the Green and the arrival
     // framed (G12, the same day); the 6 of G18 (the same day): the two new rest places' log
     // seats and the Dungeon's two standards at its cutting; the bell tower's date stone
-    // (2026-12-30, TB-214).
-    assert_eq!(rows.len(), 612);
+    // (2026-12-30, TB-214). Since the old training ground is cleared from the heart (TB-200,
+    // 2026-12-31) 330 fewer: the Yard's, the rings', the Gateway's and the arrival's (the
+    // arch's and the Green's stay). 324 more since the training ground is dressed in the
+    // monastery's wall (TB-201, 2026-12-31): the old site's 311 rows of its own carried there
+    // (the arrival's framing of the heart left out), the Gateway's two banners and the
+    // arrival's 11 (a cart and its load, stores, two fires, a shrine).
+    assert_eq!(rows.len(), 606);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {
@@ -2029,10 +2042,13 @@ fn kind_at(b: &Built, x: f64, y: f64) -> &str {
 
 #[test]
 fn the_yard_s_ground_is_worn_where_people_tread() {
-    // G14 (docs/WORLD.md 16, the valley's `[yard]`): the heart's packed earth is hard-trodden
-    // on the street from the Gateway to the arch (a line that wanders across one or two
-    // cells), thin turf in the Yard's corners away from the gaps and the crouch course, the
-    // yard's own between; neither kind is a road's, and neither lies outside the heart.
+    // G14 (docs/WORLD.md 16, the valley's `[yard]`): the Yard's packed earth is hard-trodden
+    // on the street from the Gateway through the north gap (a line that wanders across one or
+    // two cells), thin turf in the Yard's corners away from the gaps and the crouch course,
+    // the yard's own between; neither kind is a road's. Since TB-199 (2026-12-31) the Yard
+    // stands inside the monastery's wall, its frame the heart's moved by (524, 1298) m: every
+    // place below is the heart's moved so, but the Yard's south wall row, a cell nearer the
+    // wall (the move is 324.5 cells north); neither kind lies outside its two terraces.
     let b = first();
     let v = super::Valley::load(&valley_dir()).unwrap();
     let (trodden, turf) = (
@@ -2055,8 +2071,8 @@ fn the_yard_s_ground_is_worn_where_people_tread() {
         _ => '?',
     };
     let mut count = std::collections::BTreeMap::new();
-    for y in (2118..=2290).rev().step_by(4) {
-        let row: String = (2364..2500)
+    for y in (3416..=3588).rev().step_by(4) {
+        let row: String = (2888..3024)
             .step_by(4)
             .map(|x| letter(kind_at(b, f64::from(x), f64::from(y))))
             .collect();
@@ -2079,7 +2095,7 @@ fn the_yard_s_ground_is_worn_where_people_tread() {
         count.get(turf).unwrap_or(&0),
         count.get("bo_yard").unwrap_or(&0)
     );
-    // Only the heart's cells (its level areas and their banks) wear them.
+    // Only the training ground's cells (its two terraces) wear them.
     for (t, d) in &b.source.tiles {
         let [cx, cy] = t.corner();
         for (n, &k) in d.kinds.iter().enumerate() {
@@ -2090,34 +2106,34 @@ fn the_yard_s_ground_is_worn_where_people_tread() {
                     cy as f64 / 32.0 + (n / 64) as f64 * 4.0 + 2.0,
                 );
                 assert!(
-                    (2350.0..2510.0).contains(&x) && (2110.0..2300.0).contains(&y),
-                    "{key} at ({x}, {y}), outside the heart"
+                    (2896.0..3012.0).contains(&x) && (3426.0..3566.0).contains(&y),
+                    "{key} at ({x}, {y}), outside the training ground"
                 );
             }
         }
     }
     // The street from the Gateway to the north wall: on every row of cells, its column or
     // one beside it is trodden.
-    for y in (2134..2218).step_by(4) {
-        let on = [2426.0, 2430.0, 2434.0]
+    for y in (3430..3518).step_by(4) {
+        let on = [2950.0, 2954.0, 2958.0]
             .iter()
             .any(|&x| kind_at(b, x, f64::from(y)) == trodden);
         assert!(on, "the street's row {y} is not trodden");
     }
-    // The first cells inside the Yard's walls (their middles 3 m in): most are turf, the
+    // The first cells inside the Yard's walls (their middles 3 m in; 1 m at the south wall): most are turf, the
     // rest broken by a thing standing there or a gap; none is turf in the Gateway or the
     // north gap, nor on the street.
     let (mut ring, mut green) = (0, 0);
     for k in 0..28 {
-        let x = 2378.0 + 4.0 * f64::from(k);
-        for (x, y) in [(x, 2134.0), (x, 2214.0)] {
+        let x = 2902.0 + 4.0 * f64::from(k);
+        for (x, y) in [(x, 3430.0), (x, 3514.0)] {
             ring += 1;
             green += usize::from(kind_at(b, x, y) == turf);
         }
     }
     for k in 0..20 {
-        let y = 2138.0 + 4.0 * f64::from(k);
-        for (x, y) in [(2378.0, y), (2482.0, y)] {
+        let y = 3434.0 + 4.0 * f64::from(k);
+        for (x, y) in [(2902.0, y), (3006.0, y)] {
             ring += 1;
             green += usize::from(kind_at(b, x, y) == turf);
         }
@@ -2127,8 +2143,8 @@ fn the_yard_s_ground_is_worn_where_people_tread() {
         2 * green > ring,
         "{green} of {ring} of the walls' first cells are turf"
     );
-    for x in (2422..=2438).step_by(4) {
-        for y in [2134.0, 2138.0, 2214.0] {
+    for x in (2946..=2962).step_by(4) {
+        for y in [3430.0, 3434.0, 3514.0] {
             assert_ne!(kind_at(b, f64::from(x), y), turf, "({x}, {y}) in a gap");
         }
     }

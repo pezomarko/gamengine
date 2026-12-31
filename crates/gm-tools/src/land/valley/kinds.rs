@@ -3,9 +3,10 @@
 //! the first that matches winning: the ways (the precinct's gravel), under water, the banks,
 //! snow, the quarry and the cutting, scree, rock, the heart's level ground, the monastery's,
 //! the farms' and the mill's yards, the herb garden and the graveyard, the terraces, the
-//! orchard, the woods and the camps' clearings, the cottages' plots, the open land. The heart's
-//! packed earth is worn by use (`[yard]`, G14): hard-trodden where people walk and train, thin
-//! turf inside the Yard's walls where nobody goes.
+//! orchard, the woods and the camps' clearings, the cottages' plots, the open land. The training
+//! ground's packed earth is worn by use (`[yard]`, G14): hard-trodden where people walk and
+//! train, thin turf inside the Yard's walls where nobody goes. Since 2026-12-31 (TB-200) it
+//! stands in the monastery's wall alone: the heart's old Yard and rings are open land.
 
 use std::collections::BTreeMap;
 
@@ -41,8 +42,10 @@ struct Plot {
 /// What the valley's kinds are decided from.
 pub struct ValleyKinds {
     index: BTreeMap<String, u8>,
-    yard: [f64; 4],
-    rings: Vec<P>,
+    /// The training ground's two terraces inside the monastery's wall (west, east, south,
+    /// north) and its rings' middles.
+    training: [[f64; 4]; 2],
+    training_rings: Vec<P>,
     green: [f64; 4],
     market: [f64; 4],
     woods: Vec<Vec<P>>,
@@ -131,8 +134,11 @@ impl Worn {
                 .copied()
                 .ok_or_else(|| anyhow!("[yard] {k}: {key} is no colour of the palette"))
         };
-        // The places the lines join, from the valley's tables.
-        let posts = v.pts(&["things", "heart", "gateway_posts", "at_local"])?;
+        // The places the lines join, from the valley's tables: since 2026-12-31 the training
+        // ground's inside the monastery's wall (`frame.training`, `[things.training]`); where
+        // the heart's street ran on to the arch, the Yard's street leaves the rings' terrace
+        // for the cloister (`[yard] north_end_local`).
+        let posts = v.pts(&["things", "training", "gateway_posts", "at_local"])?;
         let mean = |ps: &[P]| {
             let n = ps.len().max(1) as f64;
             [
@@ -140,18 +146,8 @@ impl Worn {
                 ps.iter().map(|p| p[1]).sum::<f64>() / n,
             ]
         };
-        let gate = v.heart(mean(&posts))?;
-        let piers: Vec<f64> = v
-            .list(&["things", "heart", "arch", "piers_local_x"])?
-            .iter()
-            .filter_map(super::pt)
-            .flatten()
-            .collect();
-        let arch_y = v.f64s(&["things", "heart", "arch", "y_local"])?;
-        let arch = v.heart([
-            piers.iter().sum::<f64>() / piers.len().max(1) as f64,
-            arch_y.iter().sum::<f64>() / arch_y.len().max(1) as f64,
-        ])?;
+        let gate = v.training(mean(&posts))?;
+        let arch = v.training(v.pt(&["yard", "north_end_local"])?)?;
         let path = v.dir.join("entities.map.txt");
         let text = std::fs::read_to_string(&path)
             .map_err(|e| anyhow!("reading {}: {e}", path.display()))?;
@@ -256,10 +252,11 @@ impl Worn {
             .map(|r| [r.at[0] / 32.0, r.at[1] / 32.0])
             .filter(|p| inside(*p))
             .collect();
-        // The lines: the heart street from outside the Gateway through it to the arch; from
-        // the first spawns to the rack, the range's line and up its lane; from the first
-        // spawns to the dummies' ground; from the north gap to each side ring and on to the
-        // arch. The patches: before every dummy, the rack's and the range's goals.
+        // The lines: the Yard's street from outside the Gateway through it to its north end;
+        // from the first spawns to the rack, the range's line and up its lane; from the first
+        // spawns to the dummies' ground and on to the rack; from the north gap to each side
+        // ring and on to the north end. The patches: before every dummy, the rack's and the
+        // range's goals.
         let (street, fork) = (num("street_half_m")?, num("fork_half_m")?);
         let outside = num("outside_m")?;
         let mut lines = vec![
@@ -280,6 +277,9 @@ impl Worn {
         };
         chain(&[spawns, goal("rack")?, range, lane_end]);
         chain(&[spawns, goal("arrival")?]);
+        // From the dummies' ground on to the rack, the next lesson (TB-201, 2026-12-31): seen
+        // from the first spawns it runs under the church and points on at its road.
+        chain(&[goal("arrival")?, goal("rack")?]);
         let north = gaps
             .iter()
             .filter(|g| (g.0[1] - walls[3]).abs() < 1.0)
@@ -438,19 +438,22 @@ impl ValleyKinds {
             .filter(|(_, w)| w.id.starts_with("precinct_"))
             .map(|(k, _)| k)
             .collect();
-        let rings: Vec<P> = [[-28.0, 114.0], [0.0, 114.0], [28.0, 114.0]]
+        // The training ground inside the monastery's wall (2026-12-31): its rings in its own
+        // frame, its two terraces; the worn earth is its Yard's. The heart keeps no Yard and no
+        // rings (TB-200).
+        let training_rings: Vec<P> = [[-28.0, 114.0], [0.0, 114.0], [28.0, 114.0]]
             .iter()
-            .map(|&p| v.heart(p))
+            .map(|&p| v.training(p))
             .collect::<Result<_>>()?;
         let worn = if v.params.contains_key("yard") {
-            Some(Worn::new(v, &index, &rings)?)
+            Some(Worn::new(v, &index, &training_rings)?)
         } else {
             None
         };
         Ok(ValleyKinds {
             index,
-            yard: hbox([-56.0, -3.0, 56.0, 87.0])?,
-            rings,
+            training: [level_rect("training_yard")?, level_rect("training_rings")?],
+            training_rings,
             green: hbox([-42.0, 150.0, 42.0, 246.0])?,
             market: hbox([50.0, 154.0, 92.0, 240.0])?,
             woods: ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"]
@@ -527,21 +530,15 @@ impl ValleyKinds {
         if steep > ROCK_DEG || t == tag::SHELF || t == tag::CLIFF || t == tag::RIDGE {
             return self.key("bo_rock");
         }
+        // The packed earth (the Yard, the rings' ground, the smith's plot, the banks), worn by
+        // use where `[yard]` says.
+        let earth = || {
+            self.worn
+                .as_ref()
+                .and_then(|w| w.of([x, y]))
+                .unwrap_or_else(|| self.key("bo_yard"))
+        };
         if t == tag::HEART {
-            if self.rings.iter().any(|c| dist([x, y], *c) <= 9.0) {
-                return self.key("bo_flats");
-            }
-            // The packed earth (the Yard, the rings' ground, the smith's plot, the banks), worn
-            // by use where `[yard]` says.
-            let earth = || {
-                self.worn
-                    .as_ref()
-                    .and_then(|w| w.of([x, y]))
-                    .unwrap_or_else(|| self.key("bo_yard"))
-            };
-            if inb(self.yard) {
-                return earth();
-            }
             if inb(self.market) {
                 return self.key("bo_gravel");
             }
@@ -551,6 +548,14 @@ impl ValleyKinds {
             return earth();
         }
         if t == tag::MONASTERY {
+            // The training ground's terraces (2026-12-31): the rings' sand and the Yard's
+            // packed earth, as they were in the heart.
+            if self.training_rings.iter().any(|c| dist([x, y], *c) <= 9.0) {
+                return self.key("bo_flats");
+            }
+            if self.training.iter().any(|r| inb(*r)) {
+                return earth();
+            }
             if inb(self.church) || inb(self.cloister) {
                 return self.key("bo_paving");
             }

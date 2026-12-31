@@ -1,10 +1,10 @@
 rule,model,count
 rocks_slopes,rock_b,203
-rocks_slopes,boulder,138
+rocks_slopes,boulder,137
 rocks_slopes,crag,60
 rocks_woods,rock_b,389
 rocks_woods,rock_small,554
-rocks_meadows,rock_small,440
+rocks_meadows,rock_small,444
 rocks_meadows,rock_b,192
 cover_banks,reeds,534
 haystacks_fields,haystack,11
