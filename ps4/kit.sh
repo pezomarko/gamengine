@@ -30,6 +30,7 @@ VERSION="${KIT_TEST_VERSION:-00.01}"
 PKG="/kit/pkg/PS4Kit-Test-v$VERSION.pkg"
 LOADER_PKG=/kit/pkg/IV0000-GMLD00001_00-GMLOADER00000000.pkg
 die() { echo "kit.sh: $*" >&2; exit 1; }
+mkdir -p /kit/build # ~/ps4kit-build is a link to it: nothing can be made under a dangling link
 
 step_fetch() {
   if [[ ! -d /kit/ps4-kit/.git ]]; then
@@ -78,7 +79,6 @@ step_fetch() {
 }
 
 step_sysroot() {
-  mkdir -p /kit/build
   mkdir -p "$PSB/src" "$PSB/build" "$PSB/out" "$PSB/logs" "$PSB/oelf" "$PSB/host-tools/bin"
   LLVM_VER="$LLVM_SRC_VERSION" LLVM_LOCAL_SRC="$DL/llvm-project-$LLVM_SRC_VERSION.src" \
     bash "$KIT/toolchain/build-libcxx.sh"
