@@ -18,7 +18,7 @@ if [[ ! -f "$gen/link.x" || "$oo/link.x" -nt "$gen/link.x" || "$here/linkscript.
   "$here/linkscript.sh" "$gen/link.x"
 fi
 if [[ ! -f "$gen/ps4_compat.o" || "$here/compat/ps4_compat.c" -nt "$gen/ps4_compat.o" ]]; then
-  clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O2 -Wall -c \
+  clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O2 -Wall -DGM_PS4_CHAIN -c \
     -isysroot "$oo" -isystem "$oo/include" "$here/compat/ps4_compat.c" -o "$gen/ps4_compat.o.new"
   mv "$gen/ps4_compat.o.new" "$gen/ps4_compat.o"
 fi
