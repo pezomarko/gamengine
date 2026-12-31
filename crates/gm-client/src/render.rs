@@ -147,7 +147,25 @@ impl TextureChoice {
     }
 }
 
+/// The longest the client waits for the GPU to finish what it was given (a picture read back, a
+/// headless frame): a GPU that takes longer has hung, and the run ends in words instead of
+/// waiting for ever (the PS4's rule for unattended runs, docs/PS4.md 9; no frame of a gate's
+/// software GPU comes near it).
+pub const GPU_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
 impl Gpu {
+    /// Wait for everything submitted so far, `GPU_WAIT` at most.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn wait(&self) -> Result<(), String> {
+        self.device
+            .poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: Some(GPU_WAIT),
+            })
+            .map(drop)
+            .map_err(|e| format!("the GPU did not finish in {} s: {e}", GPU_WAIT.as_secs()))
+    }
+
     /// Whether a chain in `format` goes up as it is (or is decoded on the CPU first).
     pub fn uploads(&self, format: TextureFormat) -> bool {
         match format {

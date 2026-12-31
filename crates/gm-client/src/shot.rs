@@ -90,9 +90,7 @@ impl Grab {
         self.buffer.map_async(wgpu::MapMode::Read, .., move |r| {
             let _ = tx.send(r);
         });
-        gpu.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .map_err(|e| format!("poll: {e}"))?;
+        gpu.wait()?;
         rx.recv()??;
         let (width, height, rgb) = self.rgb()?;
         save(path, width, height, &rgb)?;
@@ -246,9 +244,7 @@ impl Burst<Grab> {
             });
         }
         drop(tx);
-        gpu.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .map_err(|e| format!("poll: {e}"))?;
+        gpu.wait()?;
         for _ in &self.kept {
             rx.recv()
                 .map_err(|_| "a frame of the burst was not read back")??;

@@ -356,9 +356,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         renderer.render(&gpu, &view, vp, &boxes, &avatars.draws);
         avatars.end_frame(&gpu, &mut renderer.characters, &mut content);
         let submitted = Instant::now();
-        gpu.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .map_err(|e| format!("poll: {e}"))?;
+        gpu.wait()?;
         let done = Instant::now();
         // Frames count once every model the crowd wears is on the GPU.
         let loading = avatars.cache.as_ref().is_some_and(|c| c.pending() > 0);
@@ -480,9 +478,7 @@ fn write_ppm(
     buffer.map_async(wgpu::MapMode::Read, .., move |r| {
         let _ = tx.send(r);
     });
-    gpu.device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .map_err(|e| format!("poll: {e}"))?;
+    gpu.wait()?;
     rx.recv()??;
     let mut out = format!("P6\n{w} {h}\n255\n").into_bytes();
     {
@@ -661,9 +657,7 @@ impl Walk {
                 renderer.hud.begin((w, h));
                 avatars.begin_frame();
                 renderer.render(gpu, view, vp, &[], &avatars.draws);
-                gpu.device
-                    .poll(wgpu::PollType::wait_indefinitely())
-                    .map_err(|e| format!("poll: {e}"))?;
+                gpu.wait()?;
                 let took = frame_start.elapsed();
                 times.push((took.as_secs_f32() * 1000.0, [eye.x, eye.y]));
                 spent += dt;

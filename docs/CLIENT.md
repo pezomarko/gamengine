@@ -141,7 +141,10 @@ differs is the platform under it, and nothing of it is in a desktop or browser b
   named there is stage 4's of the port (online).
 
 The `unsafe` the console's libraries need is all in the `gm-ps4` crate (empty on every other
-target); `gm-client` keeps `forbid(unsafe_code)`.
+target); `gm-client` keeps `forbid(unsafe_code)`. Every wait for the GPU outside the frame's own
+pacing is bounded (`render::GPU_WAIT`, 30 s: a picture read back, a headless frame), on every
+platform: a run nobody watches ends in words rather than waiting for ever (no frame of the
+gates' software GPU comes near it).
 
 ## 3. The toolkit
 
