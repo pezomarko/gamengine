@@ -7,6 +7,7 @@
 //! it also runs in tests without any networking.
 
 pub mod aim;
+pub mod gift;
 mod mover;
 mod spar;
 pub mod test_content;

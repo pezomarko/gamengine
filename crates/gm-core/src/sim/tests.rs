@@ -1608,8 +1608,31 @@ fn the_stance_waits_for_a_running_script() {
     assert!((zone.player(a).unwrap().mover.mv.origin.x - stopped).abs() < 0.5);
 }
 
+/// A gift is never a foe's (VOCABULARY.md 5.2): one who is picked, and stands right before the
+/// healer, gets nothing of it, and the healer has it at once.
 #[test]
-fn a_mend_dart_heals_whoever_it_hits_and_is_not_an_attack() {
+fn a_mend_with_a_foe_picked_is_the_healer_s_own() {
+    let world = BoxWorld::floor();
+    let mut zone = zone_with(Vec::new());
+    let mut stands = |name: &str, team, x, yaw| {
+        let build = zone.content.build(name).expect(name).clone();
+        zone.add_player_at(build, team, Vec3::new(x, 0.0, REST_Z), yaw)
+    };
+    let healer = stands("mender", 1, 0.0, 0.0);
+    let foe = stands("ironclad", 2, 200.0, 180.0);
+    let sent = Input {
+        target: foe,
+        ..input(0.0, 0.0, buttons::SECONDARY)
+    };
+    tick(&mut zone, &world, &[(healer, sent)], 0);
+    run(&mut zone, &world, &[(healer, input(0.0, 0.0, 0))], 40);
+    let has = |id| zone.player(id).unwrap().mover.statuses.has(Status::Regen);
+    assert!(has(healer) && !has(foe));
+    assert_eq!(hits(&zone, HitKind::Projectile), 0);
+}
+
+#[test]
+fn a_mend_heals_the_mate_it_goes_to_and_is_not_an_attack() {
     let (world, mut zone, ids) = arena_builds(&[
         ("mender", Vec3::new(0.0, 0.0, REST_Z), 0.0),
         ("ironclad", Vec3::new(200.0, 0.0, REST_Z), 180.0),
@@ -1618,12 +1641,16 @@ fn a_mend_dart_heals_whoever_it_hits_and_is_not_an_attack() {
     zone.player_mut(tank).unwrap().health -= 60;
     let hurt = zone.player(tank).unwrap().health;
     let full_stamina = zone.player(tank).unwrap().mover.stamina;
+    let sent_to = |target| Input {
+        target,
+        ..input(0.0, 0.0, buttons::SECONDARY)
+    };
     // The tank holds its shield wall towards the healer: a zero packet is not blocked.
     let guard = input(180.0, 0.0, buttons::GUARD);
     tick(
         &mut zone,
         &world,
-        &[(healer, input(0.0, 0.0, buttons::SECONDARY)), (tank, guard)],
+        &[(healer, sent_to(tank)), (tank, guard)],
         0,
     );
     run(
@@ -2543,12 +2570,11 @@ fn gear_is_taken_when_a_blow_is_made_and_a_fight_is_damage() {
     zone.player_mut(tank).unwrap().health -= 60;
     let hurt = zone.player(tank).unwrap().health;
     let idle = input(180.0, 0.0, 0);
-    tick(
-        &mut zone,
-        &world,
-        &[(healer, input(0.0, 0.0, buttons::SECONDARY)), (tank, idle)],
-        0,
-    );
+    let sent = Input {
+        target: tank,
+        ..input(0.0, 0.0, buttons::SECONDARY)
+    };
+    tick(&mut zone, &world, &[(healer, sent), (tank, idle)], 0);
     run(
         &mut zone,
         &world,

@@ -185,12 +185,14 @@ fn classify(ab: &Ability) -> Option<Use> {
             }
         }
         Verb::Projectile(p) => Use::Shot {
-            speed: p.speed,
+            // (A gift follows whom the look is on: it is aimed at him, not before him.)
+            speed: if p.a_gift() { f32::MAX } else { p.speed },
             gravity: p.gravity_scale,
             mends: p.damage.amount == 0
-                && p.on_hit.iter().any(
-                    |t| matches!(t, Trigger::Status(s) if s.status == Status::Regen && s.target == StatusTarget::Hit),
-                ),
+                && p.on_hit.iter().any(|t| {
+                    matches!(t, Trigger::Status(s) if s.status == Status::Regen
+                        && matches!(s.target, StatusTarget::Hit | StatusTarget::Allies))
+                }),
             release: step.at,
         },
         Verb::MeleeArc(m) => Use::Swing {
