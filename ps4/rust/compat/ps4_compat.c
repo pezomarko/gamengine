@@ -488,6 +488,31 @@ void _Exit(int code) {
     _exit(code);
 }
 
+// An overall time limit for a program of the chain, so that nothing needs a hand at the console:
+// a thread that ends the program through _Exit (and so starts the chain's next one) after secs
+// seconds. ps4_main.c starts it from /data/gm-port/NAME/limit.txt, the self-test's C entry with
+// its own value.
+extern int pthread_create(void **thread, const void *attr, void *(*fn)(void *), void *arg);
+
+static void *limit_thread(void *arg) {
+    long secs = (long)arg;
+    for (long i = 0; i < secs * 10; i++) {
+        struct timespec_fbsd d = {0, 100000000};
+        nanosleep(&d, NULL);
+    }
+    say_line("time limit reached (s): ", secs);
+    _Exit(124);
+    return NULL;
+}
+
+int gm_ps4_time_limit(long secs) {
+    void *th = NULL;
+    if (secs <= 0) return 0;
+    int r = pthread_create(&th, NULL, limit_thread, (void *)secs);
+    say_line(r == 0 ? "time limit set (s): " : "time limit NOT set (s): ", secs);
+    return r;
+}
+
 // abort (std's panic=abort ends here): the chain goes on if there is one; else as musl's: the
 // process ends by SIGABRT (the console's crash report).
 void abort(void) {
