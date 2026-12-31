@@ -42,6 +42,9 @@ pub mod tag {
     pub const FISHPOND: u8 = 57;
     pub const MILL: u8 = 58;
     pub const CLIFF: u8 = 60;
+    /// The new ground (`relief`, 2026-12-30): natural ground raised by the rolling ground, a
+    /// hill or the foothills; the trees, the kinds and the strewn things read it as natural.
+    pub const RELIEF: u8 = 61;
     /// W8's stream in the Narrows (the six zones' rule; none in the first build).
     pub const W8_STREAM: u8 = 15;
 
@@ -78,6 +81,7 @@ pub mod tag {
             FISHPOND => "v_fishpond",
             MILL => "v_mill",
             CLIFF => "v_cliff",
+            RELIEF => "v_relief",
             _ => "?",
         }
     }
@@ -285,6 +289,8 @@ pub struct ValleyGround {
     pub mountains: Mountains,
     /// What the Spring's shelf over the Leap did (TB-232), in words for the build's notes.
     pub shelf: String,
+    /// What the new ground did (`relief`, 2026-12-30), if the valley has it.
+    pub relief: Option<super::relief::Relief>,
 }
 
 /// The nodes of a box (west, east, south, north), as the reference's `forBox`.
@@ -774,6 +780,7 @@ pub fn apply_with(
         band: 0,
         mountains: Mountains::default(),
         shelf: String::new(),
+        relief: None,
         ways,
         stream,
         levels,
@@ -789,6 +796,9 @@ pub fn apply_with(
     channel(g, v, &vg)?;
     before_fill(g)?;
     fill(g, v, &mut vg)?;
+    // The new ground (2026-12-30): after the hollow fill, so that the fill does not turn its
+    // basins into pans, and before the decks and the mountains (the architect's decision).
+    vg.relief = super::relief::apply(g, inp, v, mv, vg.pool).context("the new ground")?;
     decks(g, v, mv)?;
     vg.shelf = shelf_over_flight(g, v, mv).context("the Spring's shelf over the Leap")?;
     vg.band = (0..n)

@@ -62,6 +62,10 @@ fn the_valley_agrees_with_the_reference_s_check_heights() {
     // through the Spring's hollow, on the wider channel's bed and banks (-0.06 to -0.57 m).
     // Nine more since the Spring's shelf stands over the Leap (TB-232, `[spring] shelf
     // over_flight_m`): through the Spring on the shelf beyond the line (+2.3 to +7.0 m).
+    // Since the new ground (TB-194 to TB-196, 2026-12-30) and the strong hills (TB-198,
+    // 2026-12-31) the table is the generator's own record where they moved it: 343 rows of
+    // natural ground are the relief's (their heights and `v_relief` written from the first
+    // build), and four by the training ground's terraces the moved road's and the court's.
     let b = first();
     let text = std::fs::read_to_string(valley_dir().join("check-heights.csv")).unwrap();
     let s = &b.ground.sheet;
@@ -127,9 +131,11 @@ fn the_pair_s_ground_is_the_same_in_the_first_build() {
 }
 
 /// The reference's first build, dumped by a script beside the reference (`Q.bin`, `tag.bin`:
-/// every node's quarter units and tag), in the directory `GM_VALLEY_REF` names.
+/// every node's quarter units and tag), in the directory `GM_VALLEY_REF` names. Retired on
+/// 2026-12-30: since the new ground (`relief.rs`, TB-194 to TB-196) the valley's ground is no
+/// longer the design study's, rule for rule.
 #[test]
-#[ignore = "needs the reference's dump of the first build (GM_VALLEY_REF)"]
+#[ignore = "retired 2026-12-30 (the new ground is not the design study's); needs the reference's dump of the first build (GM_VALLEY_REF)"]
 fn the_valley_s_nodes_are_the_reference_s() {
     let dir = PathBuf::from(std::env::var("GM_VALLEY_REF").expect("GM_VALLEY_REF"));
     let q: Vec<i32> = std::fs::read(dir.join("Q.bin"))
@@ -300,7 +306,9 @@ fn the_stream_s_reaches_and_the_bridges_are_w10_s() {
     assert!((foot.top - 292.09).abs() < 0.005 && (foot.level - 289.50).abs() < 0.005);
     assert!((vg.race.tail - 206.27).abs() < 0.005);
     let keys: Vec<&str> = vg.levels.iter().map(|l| l.key.as_str()).collect();
-    assert_eq!(keys.len(), 13, "{keys:?}");
+    // 15 since 2026-12-30: the training ground's pads (`training_yard`, `training_rings`),
+    // added to `[levels]` by TB-196.
+    assert_eq!(keys.len(), 15, "{keys:?}");
     let c = &vg.cutting;
     println!(
         "the door's cutting: {:.1} m from its mouth (s {:.1}) to the door",
@@ -519,26 +527,14 @@ fn the_valley_s_trees_are_the_reference_s_by_rule() {
         "at 40 a hectare: {} trees against the table's {want_all}; off: {off:?}",
         table.trees.len()
     );
-    // Two trees stand in the first build that the table refuses: an oak at (2,656.6, 4,094.3
-    // m) under the northern mountains, whose cell's north-east node lies on the south edge of
-    // a tile of half units (column 10, row 16) and is rounded to them: the reference's cell
-    // (quarter units everywhere) is 35.04 degrees steep, the land's as built 34.97, either
-    // side of the rule's 35; and a bush of the understorey at (2,264.0, 4,043.0 m), 1.2 m off a
-    // trunk by the trees' true places, which the reference measures from its trees' places
-    // rounded to the centimetre and their yaws to a tenth of a degree.
     // The table's counts are the land's since the quarry's hill and steep faces (G19,
     // 2026-12-27): wood.04's edge and floor behind the back wall lost 19 trees and 18 bushes;
     // and since the stream's bed was widened to a cell (TB-88): one alder more, its row of
-    // trees 0.85 m farther out.
-    let by_half_units = [
-        "woods wood.06 oak_b: 461 against 460",
-        "understorey bush: 1332 against 1331",
-    ];
-    off.retain(|o| !by_half_units.contains(&o.as_str()));
-    assert!(
-        b.heights.half.contains(&[10, 16]),
-        "tile 10, 16 is of half units"
-    );
+    // trees 0.85 m farther out. Since the new ground and the strong hills (TB-194 to TB-198,
+    // 2026-12-30 and 31) they are the land's own count: no tree grows on a cell steeper than
+    // 35 degrees, so none on the hills' rock sides (the woods 05 to 08, the edge, the meadow
+    // and the understorey lose up to 7%). The two trees the reference refused (an oak whose
+    // cell a tile of half units rounds under 35 degrees, a bush 1.2 m off a trunk) are in it.
     let decided = at(super::trees::UNDER_CELL_M, super::trees::UNDER_CHANCE);
     let under = decided
         .trees
@@ -655,30 +651,22 @@ fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
         s150.left,
         n150 + things150.len() + rows.len()
     );
-    // Two things of the table's differ, each traced (the designer's list against the land's,
-    // place by place): a rock of the woods 2.4978 m from an understorey bush, just inside its
-    // 2.5: the designer measured from the trees' places rounded to the centimetre; and a rock
-    // of the slopes at (4,128.6, 3,485.9 m) stands on a cell 19.97 degrees steep on the land
-    // as built, under the rule's 20 (the designer's ground there differs; not traced
-    // further). The meadows', the woods' and the verges' ground cover is no rule of the land
-    // since 2026-12-26 (the client grows it, CONTENT.md 17), and with it the two things of
-    // the woods' cover that differed went.
-    let by_rounding = [
-        "rocks_slopes rock_b: 86 against 87",
-        "rocks_woods rock_b: 396 against 397",
-    ];
-    let left: Vec<&String> = off40
-        .iter()
-        .filter(|o| !by_rounding.contains(&o.as_str()))
-        .collect();
-    assert!(left.is_empty(), "{left:?}");
+    // The table is the land's own count since the new ground and the strong hills (TB-194 to
+    // TB-198, 2026-12-30 and 31): the rocks of the slopes follow the hills' steeper sides
+    // (boulders 61 to 138, crags 19 to 60, rocks 87 to 203), the woods' and the meadows' a
+    // few fewer where the hills took their ground. The two of the designer's that rounding
+    // made differ (a rock of the woods 2.4978 m from a bush, a rock of the slopes on a cell of
+    // 19.97 degrees) are in it as the land has them. The meadows', the woods' and the verges'
+    // ground cover is no rule of the land since 2026-12-26 (the client grows it, CONTENT.md
+    // 17).
+    assert!(off40.is_empty(), "{off40:?}");
     // 4,263 until the Old Quarry's hill and steep faces (G19, 2026-12-27): a boulder and three
     // rocks fewer about it and one rock of the slopes more on the hill's sides, which makes up
     // the slopes' rock that rounding took; a rock of the meadows fewer where the door's
     // cutting opens to the road (the table's counts follow); 4,247 since the stream's bed was
     // widened to a cell (TB-88): twelve reeds of the banks fewer, where the wider water
-    // reaches.
-    assert_eq!(drawn40, 4247);
+    // reaches; 4,421 since the strong hills (TB-198, 2026-12-31): the slopes' rocks.
+    assert_eq!(drawn40, 4421);
     assert!(n150 + things150.len() + rows.len() < 65_536);
 }
 
@@ -1487,13 +1475,15 @@ fn every_wood_has_its_far_canopy_shell() {
     // shells' paint, its every covered cell's corners topped over the ground.
     let b = first();
     // wood.04's since the quarry's hill and steep faces (G19, 2026-12-27): 19 trees fewer
-    // behind the back wall (was 1,950 trees, 3,465 cells, 1,196 edges).
+    // behind the back wall (was 1,950 trees, 3,465 cells, 1,196 edges). The other four's since
+    // the strong hills (TB-198, 2026-12-31): no tree grows on the hills' rock sides in them
+    // (were 2,138, 2,150, 2,902 and 2,040 trees).
     let want = [
         ("wood.04", 1931, 3446, 1214, 13.5),
-        ("wood.05", 2138, 4004, 1168, 14.0),
-        ("wood.06", 2150, 4042, 1188, 13.9),
-        ("wood.07", 2902, 5200, 1818, 13.5),
-        ("wood.08", 2040, 3673, 986, 13.7),
+        ("wood.05", 2096, 3944, 1196, 14.0),
+        ("wood.06", 2085, 3940, 1330, 13.9),
+        ("wood.07", 2861, 5166, 1824, 13.5),
+        ("wood.08", 1955, 3526, 1024, 13.7),
     ];
     let (mut blocks, mut corners, mut under) = (0, 0, 0);
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
@@ -2407,6 +2397,317 @@ fn the_spring_s_shelf_stands_over_every_leap_from_the_valley_s_floors() {
         least.0,
         at(least.2)
     );
+}
+
+#[test]
+fn the_valley_rolls_and_its_named_hills_stand() {
+    // TB-194 (2026-12-30): the rolling ground on the valley's open natural ground and the
+    // named hills of `hills.csv`, raised by the rule of `relief.rs`; the rule raises more than
+    // 150 ha. Since the strong hills (TB-198, 2026-12-31, the designer's second round) each hill
+    // stands at nine tenths of its height or more at its top, and its walked side is walked to
+    // the top: on the easiest way from its foot (the least, over the ways from the footprint's
+    // edge to the top, of the steepest node on the way) no node is steeper than the slope
+    // guard's 35 degrees and a half (a node takes the steepest of its four cells). The design's
+    // measures are printed for the report: the top on the built ground, among the nodes the rule
+    // raised by four fifths of its most on the hill, over the lowest tenth of the ground at the
+    // relief's time on its footprint. And the land check's own flood (gm-core's floors, from the
+    // land's fork) reaches every top on foot, or a node beside it.
+    let b = first();
+    let g = &b.ground;
+    let s = g.sheet;
+    let mv = b.vground.as_ref().unwrap().mv;
+    let r = b
+        .vground
+        .as_ref()
+        .unwrap()
+        .relief
+        .as_ref()
+        .expect("the new ground");
+    let ha = |n: usize| n as f64 * s.step * s.step / 1e4;
+    println!(
+        "the new ground: {} nodes raised ({:.1} ha), the most {:.2} m; the slope guard {} rounds, \
+         more than 1 m off {} nodes; the walking guard {} rounds, {} nodes reached anew; the \
+         foothills over 0.5 m on {} nodes ({:.1} ha)",
+        r.raised,
+        ha(r.raised),
+        r.most,
+        r.slope_rounds,
+        r.slope_taken,
+        r.guard_rounds,
+        r.guard_new,
+        r.foothills,
+        ha(r.foothills)
+    );
+    assert!(ha(r.raised) > 150.0);
+    let z = |k: usize| f64::from(b.heights.q[k]) / 128.0;
+    let [wi, wj, ww, wh] = r.window;
+    let at_win = |m: usize| {
+        let (i, j) = (m % s.w, m / s.w);
+        (i >= wi && j >= wj && i - wi < ww && j - wj < wh).then(|| (j - wj) * ww + (i - wi))
+    };
+    // A node's slope: the steepest of the cells it touches, on the built ground.
+    let node_rise = |m: usize| -> f64 {
+        let (i, j) = (m % s.w, m / s.w);
+        let mut most = 0.0f64;
+        for (di, dj) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            if i < di || j < dj || i - di + 1 >= s.w || j - dj + 1 >= s.h {
+                continue;
+            }
+            let k = s.idx(i - di, j - dj);
+            let (z00, z10, z01, z11) = (z(k), z(k + 1), z(k + s.w), z(k + s.w + 1));
+            let (ax, ay) = ((z10 - z00) / s.step, (z11 - z10) / s.step);
+            let (bx, by) = ((z11 - z01) / s.step, (z01 - z00) / s.step);
+            most = most.max((ax * ax + ay * ay).sqrt().max((bx * bx + by * by).sqrt()));
+        }
+        most
+    };
+    let v = b.valley.as_ref().unwrap();
+    let rows = super::super::things::table_in(&valley_dir(), "hills.csv").unwrap();
+    let view = first_view();
+    let world = super::super::check::world(view).unwrap();
+    let flood = super::super::check::reached(view, &world, &b.inputs).unwrap();
+    for (hill, row) in super::relief::Hill::table(v).unwrap().iter().zip(&rows) {
+        let name = row.get("name").unwrap();
+        let reach = hill.reach();
+        let foot: Vec<usize> = (0..s.h)
+            .filter(|&j| (s.y(j) - hill.c[1]).abs() <= reach)
+            .flat_map(|j| {
+                (0..s.w)
+                    .filter(move |&i| (s.x(i) - hill.c[0]).abs() <= reach)
+                    .map(move |i| s.idx(i, j))
+            })
+            .filter(|&m| {
+                let (i, j) = (m % s.w, m / s.w);
+                g.zone[m] == mv && hill.frame([s.x(i), s.y(j)]).0 < 1.0 && at_win(m).is_some()
+            })
+            .collect();
+        let raise = |m: usize| f64::from(r.raise[at_win(m).unwrap()]);
+        let most = foot.iter().map(|&m| raise(m)).fold(0.0, f64::max);
+        let top = foot
+            .iter()
+            .copied()
+            .filter(|&m| raise(m) >= 0.8 * most)
+            .max_by(|&a, &b| z(a).total_cmp(&z(b)))
+            .unwrap();
+        let mut before: Vec<f64> = foot
+            .iter()
+            .map(|&m| f64::from(r.before[at_win(m).unwrap()]))
+            .collect();
+        before.sort_by(f64::total_cmp);
+        let floor = before[before.len() / 10];
+        // The easiest climb: a flood in order of the steepest node met, from the footprint's edge.
+        let inside: std::collections::HashSet<usize> = foot.iter().copied().collect();
+        let mut best: std::collections::HashMap<usize, f64> = Default::default();
+        let mut heap = std::collections::BinaryHeap::new();
+        let key = |v: f64| std::cmp::Reverse((v * 1e9) as u64);
+        for &m in &foot {
+            let (i, j) = (m % s.w, m / s.w);
+            let edge = [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .any(|(di, dj)| {
+                    let (a, bb) = (i as i64 + di, j as i64 + dj);
+                    a < 0 || bb < 0 || !inside.contains(&s.idx(a as usize, bb as usize))
+                });
+            if edge {
+                let v0 = node_rise(m);
+                best.insert(m, v0);
+                heap.push((key(v0), m));
+            }
+        }
+        let mut climb = f64::NAN;
+        while let Some((std::cmp::Reverse(kv), m)) = heap.pop() {
+            let v0 = kv as f64 / 1e9;
+            if m == top {
+                climb = v0;
+                break;
+            }
+            if best.get(&m).is_some_and(|&b0| v0 > b0 + 1e-9) {
+                continue;
+            }
+            let (i, j) = (m % s.w, m / s.w);
+            for (di, dj) in [
+                (1i64, 0i64),
+                (-1, 0),
+                (0, 1),
+                (0, -1),
+                (1, 1),
+                (1, -1),
+                (-1, 1),
+                (-1, -1),
+            ] {
+                let (a, bb) = (i as i64 + di, j as i64 + dj);
+                if a < 0 || bb < 0 {
+                    continue;
+                }
+                let q = s.idx(a as usize, bb as usize);
+                if !inside.contains(&q) {
+                    continue;
+                }
+                let w0 = v0.max(node_rise(q));
+                if best.get(&q).is_none_or(|&b0| w0 < b0) {
+                    best.insert(q, w0);
+                    heap.push((key(w0), q));
+                }
+            }
+        }
+        let (ti, tj) = (top % s.w, top / s.w);
+        // The top's node or one of the eight round it (a strewn rock may stand on the top).
+        let walked = (0..9).any(|d| {
+            let (dx, dy) = (f64::from(d % 3) - 1.0, f64::from(d / 3) - 1.0);
+            flood.reached(
+                ((s.x(ti) + dx * s.step) * 32.0) as f32,
+                ((s.y(tj) + dy * s.step) * 32.0) as f32,
+            )
+        });
+        println!(
+            "{name}: its top {:.1} m at ({:.0}, {:.0}), raised {:.1} m of its {:.0}, {:.1} m over \
+             its floor, {:.1} ha; the easiest climb {:.1} degrees; reached on foot: {walked}",
+            z(top),
+            s.x(ti),
+            s.y(tj),
+            raise(top),
+            hill.h,
+            z(top) - floor,
+            ha(foot.len()),
+            climb.atan().to_degrees()
+        );
+        assert!(walked, "{name}: its top is not reached on foot");
+        assert!(
+            raise(top) >= 0.9 * hill.h,
+            "{name} raised {:.1} m",
+            raise(top)
+        );
+        assert!(
+            climb <= 35.5f64.to_radians().tan(),
+            "{name}: the easiest climb {:.1} degrees",
+            climb.atan().to_degrees()
+        );
+    }
+}
+
+/// The generator's own ground for the designer's model of the new ground (TB-236; written again
+/// at every change of the rule, so that the model stands on the land as it is): on the design's
+/// window of 833 by 833 nodes of 4 m from (1280, 1024) m, `gen-relieved.bin` gives each node's
+/// natural ground (with the small relief) and its ground at the relief's time (both f32, little
+/// endian) and a byte, 1 where another rule moved it (what the rule keeps as moved);
+/// `gen-raise.bin` gives the relief's raise and the foothills' part of it before the guards (two
+/// f32). Rows from the south, each from the west. Into the directory `GM_RELIEF_DUMP` names.
+#[test]
+#[ignore = "writes the generator's ground at the relief's time for the designer's model (TB-236) into the directory GM_RELIEF_DUMP names"]
+fn the_ground_at_the_relief_s_time_is_written_for_the_design() {
+    let dir = PathBuf::from(std::env::var("GM_RELIEF_DUMP").expect("GM_RELIEF_DUMP"));
+    let b = first();
+    let r = b.vground.as_ref().unwrap().relief.as_ref().unwrap();
+    let s = b.ground.sheet;
+    let [wi, wj, ww, wh] = r.window;
+    let (mut relieved, mut raise) = (Vec::new(), Vec::new());
+    let mut outside = 0usize;
+    for j in 0..833 {
+        for i in 0..833 {
+            let (x, y) = (1280.0 + 4.0 * i as f64, 1024.0 + 4.0 * j as f64);
+            let (si, sj) = s.node(x, y).expect("the design's window on the sheet");
+            let m = s.idx(si, sj);
+            let k = (si >= wi && sj >= wj && si - wi < ww && sj - wj < wh)
+                .then(|| (sj - wj) * ww + (si - wi));
+            outside += usize::from(k.is_none());
+            let (z, moved, rz, fz) = k.map_or((b.ground.z[m] as f32, false, 0.0, 0.0), |k| {
+                (r.before[k], r.moved[k], r.raise[k], r.foot[k])
+            });
+            relieved.extend_from_slice(&(b.ground.relieved[m] as f32).to_le_bytes());
+            relieved.extend_from_slice(&z.to_le_bytes());
+            relieved.push(u8::from(moved));
+            raise.extend_from_slice(&rz.to_le_bytes());
+            raise.extend_from_slice(&fz.to_le_bytes());
+        }
+    }
+    std::fs::write(dir.join("gen-relieved.bin"), &relieved).unwrap();
+    std::fs::write(dir.join("gen-raise.bin"), &raise).unwrap();
+    println!(
+        "written into {}: 833 x 833 nodes, {outside} outside the rule's window (their final ground)",
+        dir.display()
+    );
+}
+
+#[test]
+fn the_training_ground_s_terraces_stand_level_and_are_walked_to() {
+    // TB-196 (2026-12-30): the Yard's terrace at 285.0 m and the rings' at 288.0 m north of the
+    // outer court (the designer's site A): each level to the quarter unit, reached on foot
+    // from the land's fork as the court and the gate are (the land check's flood), and the
+    // steepest cell of their banks printed for the report.
+    let b = first();
+    let s = b.ground.sheet;
+    let v = b.valley.as_ref().unwrap();
+    let pads: Vec<(String, [f64; 4], f64)> = v
+        .list(&["levels", "monastery"])
+        .unwrap()
+        .iter()
+        .filter_map(|e| {
+            let key = e.get("key")?.as_str()?;
+            key.starts_with("training_").then(|| {
+                let r: Vec<f64> = e
+                    .get("rect_m")?
+                    .as_array()?
+                    .iter()
+                    .filter_map(super::num)
+                    .collect();
+                Some((
+                    key.to_string(),
+                    [r[0], r[1], r[2], r[3]],
+                    super::num(e.get("level_m")?)?,
+                ))
+            })?
+        })
+        .collect();
+    assert_eq!(pads.len(), 2, "{pads:?}");
+    let view = first_view();
+    let world = super::super::check::world(view).unwrap();
+    let flood = super::super::check::reached(view, &world, &b.inputs).unwrap();
+    let z = |i: usize, j: usize| f64::from(b.heights.q[s.idx(i, j)]) / 128.0;
+    for (key, r, level) in &pads {
+        let ([i0, i1], [j0, j1]) = s.nodes_in([r[0], r[2], r[1], r[3]]).unwrap();
+        let mut off = 0;
+        for j in j0..=j1 {
+            for i in i0..=i1 {
+                if (z(i, j) - level).abs() > 1.0 / 128.0 + 1e-9 {
+                    off += 1;
+                }
+            }
+        }
+        let c = [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0];
+        let walked = flood.reached((c[0] * 32.0) as f32, (c[1] * 32.0) as f32);
+        // The steepest cell within 20 m round the pad, outside it.
+        let (mut steep, mut at) = (0.0f64, [0.0, 0.0]);
+        let ([a0, a1], [b0, b1]) = s
+            .nodes_in([r[0] - 20.0, r[2] + 20.0, r[1] - 20.0, r[3] + 20.0])
+            .unwrap();
+        for j in b0..b1 {
+            for i in a0..a1 {
+                let (x, y) = (s.x(i), s.y(j));
+                if x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3] {
+                    continue;
+                }
+                let (h00, h10, h01, h11) = (z(i, j), z(i + 1, j), z(i, j + 1), z(i + 1, j + 1));
+                let g = ((h10 - h00).powi(2) + (h11 - h10).powi(2))
+                    .sqrt()
+                    .max(((h11 - h01).powi(2) + (h01 - h00).powi(2)).sqrt())
+                    / s.step;
+                if g > steep {
+                    (steep, at) = (g, [x, y]);
+                }
+            }
+        }
+        println!(
+            "{key}: level {level} m, {off} nodes off it; walked to: {walked}; its banks' steepest cell \
+             {:.1} deg at ({:.0}, {:.0})",
+            steep.atan().to_degrees(),
+            at[0],
+            at[1]
+        );
+        assert_eq!(off, 0, "{key}");
+        assert!(walked, "{key} is not reached on foot");
+    }
+    let court = flood.reached(2940.0 * 32.0, 3350.0 * 32.0);
+    assert!(court, "the outer court is not reached on foot");
 }
 
 #[test]

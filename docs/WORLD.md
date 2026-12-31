@@ -4079,7 +4079,187 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   tables their heights. A way is given a new profile only where a hill is meant to carry it.
 - **Named hills**, more than eight, of 20 to 60 m, by a table (a middle, a height, a radius), each
   with a reason to climb it. Slopes of 35 degrees or less where trees stand, under 45 degrees
-  wherever a body walks, and no fold a body cannot leave.
+  wherever a body walks, and no fold a body cannot leave. Since 2026-12-31 (the owner's word
+  after the first look): nine strong hills of 55 to 110 m over their floors, one side of each
+  walked, rock on the others (TB-198, below).
+- **Built 2026-12-30 (board card TB-194): the rolling ground and nine named hills**, the rule of
+  `land/valley/relief.rs` with `[relief]` in `params.toml` and the hills by `hills.csv` (a hill a
+  row), by the designer's numbers and model (TB-193). Where it runs: after the hollow fill,
+  before the decks and the mountains; its nodes are tagged `v_relief`, and the trees, the kinds
+  and the strewn things read them as natural ground. It does not look ahead at the mountains,
+  and the mountains' keep counts its nodes as another rule's: the mountains carve no face
+  where it makes ground a body walks. A first version looked ahead (the mountains' moves kept)
+  and read its nodes as natural. With the foothills, 34 walked nodes by the West Pass then
+  differed by up to 1.4 m between the first build with and without the mountains
+  (`nothing_a_body_walks_on_moves_with_the_mountains`), so both were dropped.
+  - The rolling ground is `10 m x smoothstep(-0.30, 0.60, n)`, `n` the land's value noise
+    (192 m, 3 octaves) read on a lattice turned 36.87 degrees.
+  - Each hill is `h (1 - rho^2)^2` over an ellipse whose radius the noise bends by 18%.
+  - Raise only. It is held by a bank in absolute height: 1 in 6.7 for the rolling ground and
+    1 in 3.3 for the hills, rising from every node it keeps. The kept nodes are those another
+    rule moved, 10 m round them, round solids and
+    placed things, 40 m round the precinct's wall, 150 m round the ways out's barriers, 50 m
+    inside the outline (the designer's 30 m; see TB-195 for why), 25 m round the Spring's shelf, the precinct's grounds, and ground
+    steeper than 30 degrees.
+  - The bank is met by a polynomial smooth minimum over 6 m. The raise is capped along the 32
+    kept sight lines, and a slope guard runs last (35 degrees where a body walks today).
+  - Every height is exact on every machine: integer noise, square roots, and slopes compared
+    as tangents, never an arc tangent.
+  - Measured on the first build of TB-194 (30 m kept inside the line): 204,451 nodes raised
+    (327 ha), the most 44.1 m. The slope guard took 112 rounds, more than 1 m off 3,511 nodes. The hills stand 25.6 to 48.0 m over
+    the lowest tenth of their raised footprints (Lookout Hill highest, its top 354.3 m).
+  - Against the designer's model, on its own grid: the median raise 3.12 m against 3.15, the
+    same most. The model's reconstruction of natural ground misses the generator's at 21,007
+    of the valley's nodes, so it held 13,893 nodes down as moved that the generator holds
+    natural. On the generator's own inputs the two agree to 1.01 m at most (818 nodes over a
+    quarter metre). The model's foothills' smooth minimum, negative where there is no
+    foothill, is clamped at nothing.
+  - `land check` 0 faults on first, lake and country, its counts taken again (the strewn rocks
+    of the slopes follow the slopes).
+  - Rejected: running it before the hollow fill (every basin a pan); a fade or a slope gate in
+    place of the bank (cliffs where they cut a raise of 40 m); the model's natural ground in
+    the generator's place (the rule is "natural ground no other rule moved").
+- **Built 2026-12-30 (board card TB-196): the training ground's terraces inside the wall**, the
+  ground only. The areas, the people, the racks and the first spawns move in a later card,
+  after the look, and the old site in the heart is not touched.
+  - The Yard's terrace stands at 285.0 m and the rings' at 288.0 m, north of the outer court
+    (the designer's site A: the heart's frame moved to (2954, 3431), not turned), with W5's
+    banks. They are listed in `[levels] monastery` before the outer court, which now ends at
+    y 3400 (it was 3420).
+  - The church road leaves the court eastward and runs up east of the terraces, past the herb
+    garden's west gate. The cloister's track becomes the Yard's street: through the Gateway
+    into the Yard (1 in 5.6), through its north gap to the rings (1 in 3.7), and on to the
+    cloister. It starts at the court's edge, as it did; the designer's first point lay 2 m
+    from the court's well. The cart track needs nothing: it ends inside the court at 280.0.
+  - Measured on the first build: each pad is level to the quarter unit and reached on foot
+    from the fork, as the court is. Their banks' steepest cells are 30.7 and 32.6 degrees,
+    beside the Yard's street (a floor is 45.6). Round the pads the cut is 8,000 m3 and the
+    fill 13,800 m3, the moved roads with them (the designer's 7,774 and 11,421).
+- **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
+  - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
+    outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
+    Each face counts no higher than its floor (the lowest ground within 200 m) plus 55 to 70 m
+    by the spur noise, and 10 m lower again, so it meets the face as a step no body jumps up
+    (the designer's 6 m; a body rises 9.4 m at the most, below).
+  - The raise is times the spur factor, at most 70 m, fading out inside 420 m and near the
+    border with Lake Country, and held by its own bank. Its smooth minimum is held at nothing:
+    the designer's model let it go negative, taking up to 1.5 m off near kept nodes.
+  - New ground of every kind keeps 50 m inside the line, not the designer's 30 m (25 m for
+    the foothills). The tester's harness on gm-core's mover (TB-233, 2026-12-30) found a body
+    that rises 300 u (9.4 m) and is at the top of its flight 30 m out: 50 m in all.
+  - The walking guard, then the slope guard. The guard is a node flood from the Green with the
+    walls and gates barred; where it reaches anew outside or within 60 m of the line, the
+    foothills go back to nothing within 40 m and rise from there at 1 in 3.3.
+  - Measured on the first build: 48.6 ha raised by more than 0.5 m (44.2 ha inside the four
+    bands). By band: north 13.8 ha, north-east and east 18.3, west south of the West Pass
+    8.5, west north of it 2.9. The designer's were 18.0, 20.6, 10.1 and 3.2, with 30 m kept;
+    the 50 m takes the rest.
+  - New ground of any kind stands at least 50.6 m inside the line, 64 m from the Spring's
+    shelf and 156 m from a way out's barrier. Walked new ground meets a face's foot at 233
+    nodes, raised there by 12.5 m (median) and 17.8 m at most, none nearer the line than
+    50.6 m. Today's ground meets a face's foot 4 m from the line.
+  - The highest new walked ground near the line is on the north side of Shrine Hill. At
+    (3040, 4104), 52 m inside the line, it stands 23.2 m over every node a body stands on
+    today within 50 m. Its kept ground at 50 m is the face's, and the bank rises from it.
+  - How the 50 m is measured (2026-12-31, the tester's read of TB-198): the rule keeps 50 m
+    on the 4 m node grid to the nearest node outside the zone, not to the line itself, and
+    the two distances above (50.6 m, 52 m) are by that measure. Measured to the land's own
+    zone outline, 86 changed nodes of the strong ground stand between 48.1 and 50.0 m inside
+    the line and none nearer: most on the east side at x 4,144 to 4,152 m (raised by up to
+    4.6 m), and Shrine Hill's north side at (3040, 4104), 49.5 m in, raised by 6.9 m. So
+    the distances overstate by up to 2.5 m against the outline. No flight leaves from that
+    ground in the long scan.
+  - The walking guard found nothing in its first round: the 50 m keeps the east edge, where
+    with 30 m it found 310 nodes. The slope guard took 127 rounds, more than 1 m off 7,624
+    nodes. 21 cells with a raised corner that a body walks today are now steeper than 35
+    degrees (1 over 35.2, 1 over 40, none at 45).
+  - The mountains keep the new walked ground. Where the west face's foot is walked now, the
+    face is not carved: up to 57.6 m higher than before at (1704, 3632).
+  - The shut valley's flood on first, lake and country: within 20 m no flight leaves the line.
+    The walk reaches 6,006,831 cells, about 6,200 more than before, none beyond. The whole
+    range's report stays 20,611 / 20,611 / 19,431 cells, as before.
+  - The first build takes 8.9 s to build (5.2 s before), the country 14.0 s.
+- **2026-12-31 (board card TB-198): the designer's second round (r2)**, its corrections after
+  the built ground, by the design kept outside the repository ("Monastery Valley's new ground,
+  second round", TB-236):
+  - North Hill and Shrine Hill stand 50 m further south (y 3935 m): a way's keep held North
+    Hill and the 50 m keep inside the line cut Shrine Hill's north side.
+  - The foothills' top is 76 and 61 m over the floor (it was 70 and 55): with the face 10 m
+    lower and the 50 m keep the four bands had come to 43.5 ha.
+  - The foothills keep 40 m from the west wall's face, rising from there at 1 in 3.3
+    (`west_face_keep_m`): the valley's nodes within 300 m of its border with Quarry Hills whose
+    four cells are all steeper than 45 degrees at the relief's time, the face the mountains'
+    rule carves. Built without it, the apron at the face's foot kept 400 of the face's nodes
+    from the carving, up to 57.6 m higher at (1704, 3632). Rejected: carving the face over the
+    apron (a change to the mountains' rule for a strip a body hardly sees).
+  - A kept line's corridor opens at 1 in 3.3 beyond its 15 m, and behind the eye at the larger
+    of that and the hills' grade (`[relief] corridors.grade`): at the rolling ground's 1 in
+    6.7 it notched every hill within about 150 m of a line.
+  - Measured on the first build: the four bands 57.7 ha (north 18.7, north-east and east 25.0,
+    west south of the West Pass 11.4, north of it 2.5; the designer's model 56.3); 1.6 ha
+    outside them. The slope guard took 140 rounds.
+  - The generator's ground at the relief's time is written for the designer's model by an
+    ignored test, `the_ground_at_the_relief_s_time_is_written_for_the_design` (the directory in
+    `GM_RELIEF_DUMP`), at every change of the rule.
+- **2026-12-31 (board card TB-198): the strong hills, all nine**, the owner's word after the
+  first look, which found that the hills read as low swells: about twice as high, one walked
+  side each and rock on the others (the designer's variant, the same design's part 2; the
+  hills by `hills.csv`, the rule's numbers in `[relief] hills`).
+  - A hill's radius turns with the bearing from its middle: `r_walk_m` (3.2 h) within
+    `walk_sector_deg` (25) of `walk_deg`, the bearing its walked side faces (from east
+    towards north), `r_rock_m` (1.1 h) beyond `walk_sector_deg + walk_fade_deg` (115), a
+    smoothstep between. The height is `h (1 - rho^2)^2` as before, rho bent by the noise. The
+    angle and the walked bearing's sine and cosine are taken by IEEE arithmetic alone (series
+    to fixed powers), exact on every machine.
+  - The hills' own bank rises at 1 in 2 (26.6 degrees, walked) from every kept node
+    (`[relief] hills.grade`); the foothills keep 1 in 3.3. A kept line's corridor opens at 1
+    in 2 (`corridors.grade`): at 1 in 6.7 it notched every strong hill near a line by 20 to
+    67 m.
+  - The slope guard holds a cell to 35 degrees on a hill's walked sector, on its top (rho
+    under `walk_top`, 0.15) and everywhere off the hills, and to 65 degrees (`rock_rise`)
+    where any corner lies on a rock side (more than the sector off the walked bearing, rho
+    from 0.15 to 1.05). Its step is 2% of the raise a round, not 15%: at 15% a cut of a 25 m
+    raise is a step of 3.75 m that the cell above cannot take, and one cell on a walked side
+    sank a whole hill from 72 m to 27 m in the designer's model. A round looks only at the
+    cells round the nodes the last round cut (no other cell changed); the build fails if the
+    guard does not settle in 4,000 rounds. On the first build it took 32.
+  - Measured on the first build (the design's measures: the top among the nodes raised by
+    four fifths of the hill's most; its floor the lowest tenth of the ground at the relief's
+    time on its footprint; the easiest climb the least, over the ways from the footprint's
+    edge to the top, of the steepest node on the way): Oak Hill 307.3 m, 81.8 m over its
+    floor, 25.5 degrees; Stone Hill 290.9, 56.4, 23.2; Lookout Hill 399.6, 110.0, 26.8; North
+    Hill 362.4, 71.5, 26.8; Shrine Hill 362.8, 55.3, 28.4; Field Hill 300.6, 66.2, 27.1; Bare
+    Hill 270.3, 71.4, 27.3; Ridge Hill 278.5, 61.1, 25.9; Round Hill 264.5, 62.0, 26.0. Each
+    top is the design's within 0.1 m and at its place within 4 m. The foothills' four bands
+    are r2's, 57.7 ha.
+  - The rock sides: cells with a raised corner steeper than 35 degrees grow from 0.03 ha (r2)
+    to 10.2 ha, 5.5 ha of them over a floor's 45.6 degrees, where no body climbs and a body
+    slides to the foot. The trees' rule plants nothing on a cell over 35 degrees, so no tree
+    stands on rock: of `main`'s 33,765 trees and bushes in the valley, 870 stood where the
+    strong hills make a cell steeper than that, and the build plants none there (the first
+    build's trees and bushes 680 fewer than `main`'s; the strewn rocks of the slopes 61 to
+    138 boulders, 19 to 60 crags). The counts, `trees.csv`, `dressing-strewn.csv`, the
+    woods' shells and `check-heights.csv` (343 natural rows now the relief's) are the land's.
+  - No fold: the design's node walker from the Green finds the same 147 nodes it cannot leave
+    as on `main` (on the mountains' carved west face), none new. The west face is carved as
+    on `main`: in the strip from (1640, 3300) to (1760, 3740) the 198 nodes that differ from
+    `main`'s, by 1.7 m at most, are all foothills 40 m or more off the face.
+  - `land check`: 0 faults on first, lake and country (15.7, 20.1, 27.5 s). The walk reaches
+    5,955,609 cells (6,006,831 before: the rock sides), none beyond the line; the whole
+    range's report stays 20,611 / 20,611 / 19,431 cells, as on `main`.
+  - The bare ground's frame on the integrated GPU (the first look's eyes, 600 turning frames,
+    load 4 to 9), 99th percentile, `main` and strong: E01 16.6 and 16.0 ms, E02 14.2 and
+    13.5, E08 19.2 to 19.7 and 20.9 to 21.1, E09 15.0 to 15.2 and 15.7 to 16.4, E10 19.7 and
+    19.1. E08 stands on Lookout Hill's middle, now its top 90 m over today's ground, and sees
+    the whole valley; E09 on Stone Hill's (the built ground of 2026-12-30 gave 15.5 to 16.4
+    there already). 2026-12-31, the orchestrator: E08 and E09 stand on new hilltops and cost
+    1.2 to 1.9 and 0.7 to 1.2 ms more at p99 on the integrated GPU than the same eyes on
+    `main`'s ground; the forest's far-draw card (Monastery 22, TB-211) is charged with bringing
+    them back to `main`'s 19.7 and 15.2 ms.
+  - Rejected: the first round's ellipse of `a_front`, `a_back` and `b` (steep, no side of it
+    was walked); a fade of 30 degrees between the walked side and the rock (cells of 60
+    degrees at the edge, which the guard ate from); dropping Stone Hill and Round Hill (the
+    owner chose all nine).
 - **Foothills** at the mountains' feet: walked ground that rises to the faces. The valley stays
   shut: the flood of the shut valley runs with a jump and the Leap in it before the foothills are
   built against it (board card TB-125).

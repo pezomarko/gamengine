@@ -341,7 +341,7 @@ pub fn strew(
                 }
                 if !rule.water_ok
                     && !rule.road_ok
-                    && ![0, tag::FILL, tag::TERRACE].contains(&g.tag[n])
+                    && ![0, tag::FILL, tag::TERRACE, tag::RELIEF].contains(&g.tag[n])
                 {
                     continue;
                 }

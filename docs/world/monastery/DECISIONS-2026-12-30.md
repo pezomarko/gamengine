@@ -249,7 +249,10 @@ zones); a meadow valley with more woods; a second rework of the land after the f
   hundred metres.
 - **Named hills** of 20 to 60 m, more than eight, each with a reason to climb it (a giant
   tree, a shrine, a standing stone, a view). Their number and places are set in the land's
-  design.
+  design. 2026-12-31: after the first look at the bare ground (the hills read as low
+  swells) Josip chose the strong hills, all nine: 55 to 110 m over their floors, one side of
+  each walked to the top at 23 to 29 degrees, rock on the others (built by board card TB-198,
+  `docs/WORLD.md` 16).
 - **What does not move:** every place stays level and where it is, apart from the training
   ground (section 5); the stream and its reaches still run downhill; the roads follow the
   new ground.
