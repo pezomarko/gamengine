@@ -4272,6 +4272,39 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     (to the altar's goal; the bound is 1.5); the strollers from two first spawns keep out of
     the masters' sight.
   - Rejected: typing the new numbers in where the land's places give them.
+- **Built 2026-12-31 (board card TB-216): the monastery's people posted.** Six persons who speak,
+  as the porter does (`npc`, still, sight 0: nothing hurts them and nobody fights them), each in a
+  look of the cast's (`docs/CONTENT.md` 3.2), posted in `entities.map.txt` with their reasons in
+  `[people]` and the people's table:
+  - Prior Dobrovit at the place TB-201 kept for him between the arrival's two braziers (training
+    local 8, 12), 10 m from the first spawns' middle and facing it; his greeting welcomes and
+    points at the dummies behind him. 5 m off the way from the spawns to the nearest dummy.
+  - Brother Toma in the Yard (local -32, 70): 13 m north-east of the Sparring Master and off his
+    front (the master faces east, his pupils come from the rack), 11 m beside the way from the
+    rack to him, far out of the range's line; facing the Yard's middle.
+  - Sveti Ćiril on the church's dais beside the altar, 3.5 m south of its axis (the church's local
+    2536, -112), inside no clip, facing the Rite's place. The scene's own witness set stands on
+    the north side, so he is apart from every mark; its eyes stand on his side and look north at
+    the altar and the one who kneels, none of them past him to the stone. Seen whole from the
+    nave and from the Rite's place (view V54); talked to from the dais west of him, out of the
+    altar's reach (120 u) and in his (160).
+  - Three of the brethren where a newcomer passes: the outer court (18 m east of its well, off the
+    way from the Yard's Gateway to the gate and 9 m from the church road), before the church's
+    west door (2.5 m out, 3.75 m north of its axis), and the cloister's garth before the letters
+    of the east arcade, facing the slype. Three of the house's eight: enough that the precinct
+    reads as lived in, few enough that none stands in a way.
+  - Measured on the journey's stack (slot of the package, the first build of this commit's
+    places): the first frame holds the prior between the braziers, right of the three dummies;
+    brother Toma asked by `E` says his first question and the Attack landed on the Sparring
+    Master lights Az in the cloister ("Az is lit in the cloister."); Sveti Ćiril says his hello;
+    the Rite played at the altar with him standing beside it (the card, the scene with its bars
+    and its eye, the banner). `land check` holds no creature's post (its places are spawns,
+    signposts, signs and goals): the posts are proven on the stack.
+  - Rejected: Toma between the dummies and the master (on the pupils' way, and in the master's
+    front where his fights are); Sveti Ćiril before the altar (the Rite's marks), 2 m behind
+    its stone (the candles and the chalice hid his small figure from the nave) and on its north
+    side (the slab before the dais did, and the witnesses stand there); a brother at the court's
+    well (its rest place's spawns are round it).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
