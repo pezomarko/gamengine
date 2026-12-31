@@ -1027,6 +1027,7 @@ impl App {
                         pointer: cursor,
                         taught: &self.settings.taught,
                         who: &self.opts.name,
+                        teaching: self.screens.notices.teaching(),
                     },
                 )
             }

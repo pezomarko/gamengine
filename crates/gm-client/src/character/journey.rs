@@ -192,7 +192,7 @@ fn questions<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>) {
                 )
             }
             Stands::Open(_) => (
-                todo(v.pack, &sheet, passed, &q.key).unwrap_or_default(),
+                todo(v.pack, &sheet, passed, &q.key, None).unwrap_or_default(),
                 Ink::Bone,
             ),
             Stands::Later(after) => {

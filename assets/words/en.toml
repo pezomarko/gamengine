@@ -2977,6 +2977,8 @@ title = "Brother Toma's questions"
 # The journey's tab's foot: the button to the six (on the stages' page) and back (TB-221).
 show = "Toma's questions"
 stages = "Stages"
+# Over the question's line on the objective's paper, set apart under its own rule (TB-221).
+asks = "Brother Toma asks"
 state_answered = "Answered: {name}"
 state_later = "Asked after {stage}"
 state_empty = "Empty in your hands: not asked"

@@ -121,6 +121,7 @@ display = [
 "quest.*.letter" = 12
 "questsay.*.ask" = 90
 "questions.title" = 28
+"questions.asks" = 28
 "questions.show" = 16
 "questions.stages" = 16
 "questions.lit" = 60

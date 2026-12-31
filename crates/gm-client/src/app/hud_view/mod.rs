@@ -221,12 +221,13 @@ pub(crate) fn draw_hud<C: HudCanvas>(
         }
         None => Vec::new(),
     };
-    // What the Yard's teacher says stands over his head, and the names keep off it.
-    let speech = facts.speech.as_ref();
+    // What the Yard's teacher says stands over his head, and the names keep off it. Not while a
+    // window is up: under it, it ran down across the bar (TB-221 review, F3).
+    let speech = facts.speech.as_ref().filter(|_| view.windows.is_empty());
     let said = speech.and_then(|speech| hud_speech(ui, vp, speech, &marks, &still.all));
     marks.extend(said);
     // A giver of questions with one not heard here: a mark where his words would stand.
-    if let (Some(at), None) = (facts.asks, speech) {
+    if let (Some(at), None, true) = (facts.asks, speech, view.windows.is_empty()) {
         let (s, size) = (ui.scale, ui.size());
         if let Some((x, y)) = project(vp, size, at) {
             let side = 20.0 * s;

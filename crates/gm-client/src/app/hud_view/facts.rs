@@ -472,6 +472,8 @@ pub(crate) struct FrameSeen<'a> {
     /// The lessons' marks of the character (`who`), the questions heard among them.
     pub taught: &'a crate::settings::Taught,
     pub who: &'a str,
+    /// The lesson up in the teaching lane, by its id: a question of its cell waits.
+    pub teaching: Option<&'a str>,
 }
 
 /// A companion as the scene found it this frame.
@@ -681,7 +683,7 @@ impl HudFacts {
                 t.question = o.hud.journey.as_ref().and_then(|j| {
                     let last = crate::quests::last_heard(seen.taught.of(seen.who));
                     let key = o.hud.asked.as_deref().or(last)?;
-                    crate::quests::todo(pack, &c.sheet, &j.passed, key)
+                    crate::quests::todo(pack, &c.sheet, &j.passed, key, seen.teaching)
                 });
                 t.notes.extend(o.hud.closes.map(doors::closes_in));
                 // A land's gate shut to the character, within reach (`keep_gates`).

@@ -32,7 +32,15 @@ pub(crate) fn stands<'a>(
     if has(&q.key) {
         Stands::Answered
     } else if !q.after.is_empty() && !has(&q.after) {
-        Stands::Later(&q.after)
+        // Later where the cell will hold something once its stage opens it; empty where these
+        // hands will find it empty then too (a gun's weapon skill). The Signature is the
+        // Rite's: whether these hands will take a form the sheet cannot tell, so it waits.
+        let opens = q.cell == Cell::Signature || sheet.cell_opens(pack, q.cell);
+        if opens {
+            Stands::Later(&q.after)
+        } else {
+            Stands::Empty
+        }
     } else {
         match sheet.cell_abilities(pack, q.cell).first() {
             Some(&a) => Stands::Open(a),
@@ -145,15 +153,33 @@ impl Toma {
     }
 }
 
-/// The line under the objective (START.md 5, "What a player sees"): what the question `key`
-/// asks one to do, while it is open in these hands.
+/// The client's own lesson of a cell (`teach.rs`, its id in the teaching lane).
+pub(crate) fn lesson_of(cell: Cell) -> &'static str {
+    match cell {
+        Cell::Attack => "attack",
+        Cell::Second => "second",
+        Cell::Guard => "guard",
+        Cell::Skill => "body_skill",
+        Cell::Spell => "weapon_skill",
+        Cell::Signature => "signature",
+    }
+}
+
+/// What the question `key` asks one to do, while it is open in these hands (START.md 5, "What
+/// a player sees"): the objective's paper says it set apart, and the journey's page. While
+/// the client's own lesson of that cell stands (`teaching`), it waits: the two would say one
+/// thing twice.
 pub(crate) fn todo(
     pack: &ContentPack,
     sheet: &Sheet,
     passed: &[String],
     key: &str,
+    teaching: Option<&str>,
 ) -> Option<String> {
     let q = pack.quests.iter().find(|q| q.key == key)?;
+    if teaching == Some(lesson_of(q.cell)) {
+        return None;
+    }
     match stands(pack, sheet, passed, q) {
         Stands::Open(a) => Some(line(pack, q, a, "do")),
         _ => None,
@@ -277,8 +303,25 @@ mod tests {
         let (said, asked) = toma.speak(&pack, &gun, &first, "toma");
         assert_eq!(asked, None);
         assert!(said.starts_with("Guard: nothing sits there"), "{said}");
+        // A gun brings no weapon skill: that cell is empty too, not later (F4).
+        let (said, _) = toma.speak(&pack, &gun, &first, "toma");
+        assert!(
+            said.starts_with("Weapon skill: nothing sits there"),
+            "{said}"
+        );
         let (said, _) = toma.speak(&pack, &gun, &first, "toma");
         assert_eq!(said, "No more for now. I ask again after The Yard.");
+        // Before the Gate a gun's weapon skill is empty, not later: the Gate opens nothing in
+        // those hands (F4); a sword's is later, and every Signature before the Rite is.
+        let weapon = &pack.quests[4];
+        assert_eq!(stands(&pack, &gun, &first, weapon), Stands::Empty);
+        let sword = soldier(&pack, NEW);
+        assert_eq!(stands(&pack, &sword, &first, weapon), Stands::Later("gate"));
+        let signature = &pack.quests[5];
+        assert_eq!(
+            stands(&pack, &gun, &first, signature),
+            Stands::Later("rite")
+        );
         let all: Vec<String> = pack.quests.iter().map(|q| q.key.clone()).collect();
         let (said, asked) = toma.speak(&pack, &soldier(&pack, 0), &all, "toma");
         assert_eq!((said.as_str(), asked), (w(W::QuestionsAll), None));
@@ -304,14 +347,22 @@ mod tests {
             waits(&pack, &opened, &yard, "toma", heard3),
             "the Yard opened the second"
         );
-        assert_eq!(todo(&pack, &new, &none, "toma_second"), None);
-        let line = todo(&pack, &opened, &yard, "toma_second").expect("open");
+        assert_eq!(todo(&pack, &new, &none, "toma_second", None), None);
+        let line = todo(&pack, &opened, &yard, "toma_second", None).expect("open");
         assert!(
             line.starts_with("Use Shield Bash, your second move."),
             "{line}"
         );
+        // While the client's own lesson of the Second move stands, the line waits (F2); the
+        // lesson of another cell does not hold it back.
+        assert_eq!(
+            todo(&pack, &opened, &yard, "toma_second", Some("second")),
+            None
+        );
+        let other = todo(&pack, &opened, &yard, "toma_second", Some("guard"));
+        assert_eq!(other.as_deref(), Some(line.as_str()));
         let answered = passed(&["arrival", "yard", "toma_second"]);
-        assert_eq!(todo(&pack, &opened, &answered, "toma_second"), None);
+        assert_eq!(todo(&pack, &opened, &answered, "toma_second", None), None);
         let marks = passed(&["look", "heard.toma_attack", "move", "heard.toma_guard"]);
         assert_eq!(last_heard(&marks), Some("toma_guard"));
         let lines = lit(

@@ -379,6 +379,18 @@ fn draw_with(
     pops: &[crate::fx::Pop],
     combo: (u32, f32),
 ) -> (Recorder, ui::UiState, HudPlaces) {
+    draw_under(size, facts, fingers, pops, combo, &[])
+}
+
+/// The same with `windows` up in the frame before.
+fn draw_under(
+    size: (f32, f32),
+    facts: &HudFacts,
+    fingers: bool,
+    pops: &[crate::fx::Pop],
+    combo: (u32, f32),
+    windows: &[Rect],
+) -> (Recorder, ui::UiState, HudPlaces) {
     let mut canvas = Recorder::with_bundle(size.0, size.1);
     let mut state = ui::UiState::default();
     let input = UiInput::default();
@@ -414,7 +426,7 @@ fn draw_with(
             },
             fingers,
             over: &[],
-            windows: &[],
+            windows,
         },
     );
     (canvas, state, layout)
@@ -1978,8 +1990,9 @@ fn a_giver_of_questions_is_marked_until_he_speaks() {
 }
 
 /// START.md 5, "A second line under the objective line": what the question heard last asks,
-/// smaller, under the task and inside the objective's paper at every size, whole with the
-/// longest `do` line and the longest ability name.
+/// set apart after all of the stage's own lines (its task, what it earns) under the label
+/// "Brother Toma asks", inside the objective's paper at every size, whole with the longest
+/// `do` line and the longest ability name (TB-221 review, F1).
 #[test]
 fn the_question_heard_last_stands_under_the_objective() {
     let longest = ability_names()
@@ -2006,10 +2019,43 @@ fn the_question_heard_last_stands_under_the_objective() {
             q.y >= paper.y && q.y + q.h <= paper.y + paper.h,
             "{q:?} in {paper:?}"
         );
+        let below = |text: &str| {
+            let seen = state.seen.iter().find(|s| s.text == text);
+            let r = seen
+                .unwrap_or_else(|| panic!("{text:?}: {}", state.dump()))
+                .rect;
+            r.y + r.h <= q.y
+        };
+        assert!(below("Second move: Mend"), "after what the stage earns");
+        assert!(
+            below(gm_words::w(gm_words::W::QuestionsAsks)),
+            "under its label"
+        );
         assert!(
             state.shows(&format!("#hud.question says \"{said}\"")),
             "{}",
             state.dump()
         );
     }
+}
+
+/// TB-221 review, F3: while a window is up, nothing is said over a head and no giver is
+/// marked: under the window, a person's words ran down across the bar.
+#[test]
+fn nothing_stands_over_a_head_while_a_window_is_up() {
+    let size = (1920.0, 1080.0);
+    let window = [Rect::new(340.0, 190.0, 1240.0, 700.0)];
+    let mut speaking = toma();
+    speaking.speech = lesson().speech;
+    let (_, state, _) = draw(size, &speaking, false);
+    assert!(state.shows(&speaking.speech.as_ref().expect("words").words));
+    let (_, state, _) = draw_under(size, &speaking, false, &[], (0, 9.0), &window);
+    let words = &speaking.speech.as_ref().expect("words").words;
+    assert!(
+        !state.seen.iter().any(|s| &s.text == words),
+        "{}",
+        state.dump()
+    );
+    let (_, state, _) = draw_under(size, &toma(), false, &[], (0, 9.0), &window);
+    assert!(state.find_id("hud.asks").is_none());
 }

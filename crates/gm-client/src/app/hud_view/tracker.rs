@@ -54,9 +54,6 @@ fn tracker_height<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, w: f32) -> f3
         y += small - 2.0 * s;
     }
     y += lines_of(ui, Style::Text, room, &t.task) * ui.line_of(Style::Text) - 2.0 * s;
-    if let Some(q) = &t.question {
-        y += 3.0 * s + lines_of(ui, Style::Small, room, q) * small - 2.0 * s;
-    }
     for note in &t.notes {
         y += 3.0 * s + lines_of(ui, Style::Small, room, note) * small - 2.0 * s;
     }
@@ -76,6 +73,9 @@ fn tracker_height<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, w: f32) -> f3
             y + ((side - ascent(ui, Style::Small)) * 0.5).round()
         };
         y = (y + side).max(top + n * small - 3.0 * s);
+    }
+    if let Some(q) = &t.question {
+        y += 8.0 * s + small + lines_of(ui, Style::Small, room, q) * small - 2.0 * s;
     }
     y + (4.0 + 4.0 + 16.0) * s
 }
@@ -140,17 +140,6 @@ fn tracker_body<C: ui::Canvas>(
         y += ui.line_of(Style::Small) - 2.0 * s;
     }
     y = lines(ui, Style::Text, Ink::Bone, (x, y), room, &t.task);
-    // The question heard last, smaller, under the objective.
-    if let Some(q) = &t.question {
-        let top = y + 3.0 * s;
-        y = lines(ui, Style::Small, Ink::Dim, (x, top), room, q);
-        saw(
-            ui,
-            Id::lit("hud.question"),
-            q,
-            Rect::new(x, top, room, y - top),
-        );
-    }
     for note in &t.notes {
         y = lines(ui, Style::Small, Ink::Bad, (x, y + 3.0 * s), room, note);
     }
@@ -189,6 +178,23 @@ fn tracker_body<C: ui::Canvas>(
             ui.text(Style::Small, Ink::Bone, tx, top + i as f32 * line, l);
         }
         y = (y + side).max(top + wrapped.len() as f32 * line - 3.0 * s);
+    }
+    // What brother Toma asks, set apart after all of the stage's own lines under a rule of its
+    // own and a label, in the quieter ink: nothing of the stage waits for it (TB-221 review).
+    if let Some(q) = &t.question {
+        y += 4.0 * s;
+        ui.canvas.rect(x, y, room, s, ui::palette::PAPER_EDGE);
+        y += 4.0 * s;
+        let label = w(W::QuestionsAsks);
+        ui.text(Style::Small, Ink::Dim, x, y, label);
+        let top = y + ui.line_of(Style::Small);
+        y = lines(ui, Style::Small, Ink::Dim, (x, top), room, q);
+        saw(
+            ui,
+            Id::lit("hud.question"),
+            q,
+            Rect::new(x, top, room, y - top),
+        );
     }
     y += 4.0 * s;
     ui.canvas.rect(x, y, room, s, ui::palette::PAPER_EDGE);
