@@ -416,6 +416,86 @@ fn nonblocking_probes(cfg: &Config, r: &mut R) {
         let io = libc::ioctl(s, libc::FIONBIO, &mut one);
         let rw2 = recv_wait(s);
         libc::close(s);
+        // 6. libSceNet's own option SO_NBIO (0x1200), on a connected TCP socket and on a UDP
+        // socket, each followed by a recv with nothing sent.
+        let one: libc::c_int = 1;
+        let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0);
+        guard(s);
+        let c = raw_connect(s, &a);
+        let so = libc::setsockopt(s, libc::SOL_SOCKET, 0x1200, &one as *const _ as *const _, 4);
+        let soe = errno();
+        let rw = if c == 0 {
+            recv_wait(s)
+        } else {
+            "not connected".into()
+        };
+        libc::close(s);
+        r.push((
+            "nb.so_nbio_tcp".into(),
+            Info(format!(
+                "connect {c}; setsockopt(SO_NBIO) {so} (errno {}); {rw}",
+                if so < 0 { soe } else { 0 }
+            )),
+        ));
+        let s = libc::socket(libc::AF_INET, libc::SOCK_DGRAM, 0);
+        guard(s);
+        let any = sin([0, 0, 0, 0], 0);
+        libc::bind(s, &any as *const _ as *const libc::sockaddr, 16);
+        let so = libc::setsockopt(s, libc::SOL_SOCKET, 0x1200, &one as *const _ as *const _, 4);
+        let soe = errno();
+        let rw = recv_wait(s);
+        libc::close(s);
+        r.push((
+            "nb.so_nbio_udp".into(),
+            Info(format!(
+                "setsockopt(SO_NBIO) {so} (errno {}); {rw}",
+                if so < 0 { soe } else { 0 }
+            )),
+        ));
+        // 7. compat's SOCK_NONBLOCK (what mio does), connected, then recv with nothing sent.
+        let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM | libc::SOCK_NONBLOCK, 0);
+        let se = errno();
+        let mut rw = format!("socket {s} (errno {se})");
+        if s >= 0 {
+            guard(s);
+            let c = libc::connect(
+                s,
+                &a as *const _ as *const libc::sockaddr,
+                size_of::<libc::sockaddr_in>() as u32,
+            );
+            let ce = errno();
+            let mut pf = libc::pollfd {
+                fd: s,
+                events: libc::POLLOUT,
+                revents: 0,
+            };
+            let n = libc::poll(&mut pf, 1, 3000);
+            rw = format!(
+                "connect {c} (errno {}), poll {n} revents {:#x}; {}",
+                if c < 0 { ce } else { 0 },
+                pf.revents,
+                recv_wait(s)
+            );
+            libc::close(s);
+        }
+        #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+        let how = {
+            unsafe extern "C" {
+                fn gm_ps4_nonblocking_how(i: i32) -> i32;
+            }
+            format!(
+                " (compat made sockets non-blocking by FIONBIO {}, SO_NBIO {}, fcntl {} times)",
+                gm_ps4_nonblocking_how(1),
+                gm_ps4_nonblocking_how(2),
+                gm_ps4_nonblocking_how(3)
+            )
+        };
+        #[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+        let how = String::new();
+        r.push((
+            "nb.compat_tcp".into(),
+            Info(format!("socket(SOCK_NONBLOCK): {rw}{how}")),
+        ));
         // 5. compat's connect on a non-blocking socket (what mio and socket2 do).
         let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM | libc::SOCK_NONBLOCK, 0);
         let c = libc::connect(

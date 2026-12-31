@@ -644,6 +644,10 @@ fn misc_cases(r: &mut R) {
             "dupfd_cloexec".into(),
             if d >= 0 && fdflags & libc::FD_CLOEXEC != 0 {
                 Pass(format!("fd {d}, FD_CLOEXEC set"))
+            } else if cfg!(target_vendor = "sony") {
+                Info(format!(
+                    "fcntl(F_DUPFD_CLOEXEC) = {d}, errno {de}: the console duplicates no descriptor (dup EPERM, F_DUPFD EINVAL)"
+                ))
             } else {
                 Fail(format!(
                     "fcntl(F_DUPFD_CLOEXEC) = {d}, errno {de}, flags {fdflags}"
