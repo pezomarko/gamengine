@@ -1910,8 +1910,9 @@ blocking in `read` (no libudev, no crate, no `unsafe`, which the client forbids)
 DualShock 4 on USB and Bluetooth (054c:05c4, 054c:09cc, 054c:0ba0), a DualSense (0ce6,
 0df2), and any other pad the kernel reads by its gamepad codes, one pad at a time, Sony's
 first; it looks for one once a second while there is none, and a read that fails (pulled
-out) lets every control go. A test's and a script's hand is `pad::Fake`; a browser reads no
-pad (`Absent`: the Gamepad API was not taken in, to keep both `.wasm` files as they are).
+out) lets every control go. A test's and a script's hand is `pad::Fake`, a run that reads
+none `pad::Absent`. A browser reads no pad: the pad's code is not in its builds (the Gamepad
+API was not taken in, to keep both `.wasm` files as they are).
 
 **The same inputs as the keys** (`app/pad_view.rs`). A control pressed in the game does the
 actions this table gives it in the style played, and they are held in `Input` beside the

@@ -99,8 +99,10 @@ impl App {
     fn pad_play(&mut self, f: &Frame, dt: f32, up: bool, tuning: &Tuning) {
         let acts = self.pad.hands.play(f, self.style());
         for act in acts {
-            if let Act::Action(action, down) = act {
-                self.pad_action(action, down);
+            match act {
+                Act::Action(action, down) => self.pad_action(action, down),
+                Act::Click(false) if self.screens.ui_input.down => self.ui_release(),
+                _ => {}
             }
         }
         // Up on the stick is forward (it reports y down).

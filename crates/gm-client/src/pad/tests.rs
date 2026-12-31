@@ -340,6 +340,17 @@ fn on_a_screen_the_pad_moves_the_focus_or_the_pointer_and_cross_presses() {
         hands.screens(&release(Control::Cross), 0.016),
         [Act::Click(false)]
     );
+    // A screen that goes away under Cross held lets the button come up in the game.
+    assert_eq!(
+        hands.screens(&press(Control::Cross), 0.016),
+        [Act::Click(true)]
+    );
+    assert_eq!(
+        hands.play(&Frame::default(), Style::Action),
+        [Act::Click(false)]
+    );
+    assert!(hands.play(&Frame::default(), Style::Action).is_empty());
+    hands.screens(&pushed, 0.016);
     // The d-pad takes the focus back, and repeats after 0.4 s, every 0.08 s.
     assert_eq!(
         hands.screens(&press(Control::Down), 0.016),

@@ -471,9 +471,12 @@ impl Hands {
     /// style played (the second set's while R1 is held), each released lets go of what its
     /// press did.
     pub fn play(&mut self, f: &Frame, style: Style) -> Vec<Act> {
-        self.clicking = false;
         self.repeat = None;
         let mut acts = self.ups(&f.released);
+        // A screen went away under Cross held as the pointer's button: the button comes up.
+        if std::mem::take(&mut self.clicking) {
+            acts.push(Act::Click(false));
+        }
         let second = f.holds(SECOND);
         for c in &f.pressed {
             if *c == SECOND {
