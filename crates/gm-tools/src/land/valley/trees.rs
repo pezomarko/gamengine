@@ -363,9 +363,80 @@ pub fn trees(
         let j = ((y - s.y0) / s.step).round() as usize;
         f64::from(h.q[s.idx(i, j)]) / 128.0
     };
+    // The hills (`[relief] hills`' table): their middles and the bearings their walked sides
+    // face, for their tops, the views from them and the giants on them.
+    let hills: Vec<(String, P, f64)> = {
+        let hn = v.str(&["relief", "hills", "table"])?;
+        let hp = v.dir.join(hn);
+        let text =
+            std::fs::read_to_string(&hp).map_err(|e| anyhow!("reading {}: {e}", hp.display()))?;
+        let mut ls = text.lines();
+        let head = super::dressing::cells(ls.next().unwrap_or_default());
+        let col = |k: &str| {
+            head.iter()
+                .position(|h| h == k)
+                .ok_or_else(|| anyhow!("{hn} has no column {k}"))
+        };
+        let (cn, hx, hy, cw) = (col("name")?, col("x_m")?, col("y_m")?, col("walk_deg")?);
+        ls.filter(|l| !l.trim().is_empty())
+            .map(|l| {
+                let c = super::dressing::cells(l);
+                let num = |k: usize| {
+                    c[k].trim()
+                        .parse::<f64>()
+                        .map_err(|e| anyhow!("{hn} {}: {e}", c[cn]))
+                };
+                Ok((c[cn].clone(), [num(hx)?, num(hy)?], num(cw)?))
+            })
+            .collect::<Result<_>>()?
+    };
+    // The hills' tops and one view from each (`[forest] hill_views`, since 2026-12-31): no tree
+    // of the forest within `top_m` of a hill's middle; a level line from an eye `eye_m` over the
+    // middle toward the valley's middle, `length_m` long, a ride of the forest where it runs
+    // less than the rides' room over the ground (within `half_m`), and no tree of any rule
+    // whose top comes within `room_m` of it, as the kept sight lines are.
+    struct HillView {
+        e: [f64; 3],
+        d: P,
+    }
+    let hv = |k: &str| v.f64(&["forest", "hill_views", k]);
+    let (top_m, view_half, view_room, view_len) =
+        (hv("top_m")?, hv("half_m")?, hv("room_m")?, hv("length_m")?);
+    let ride_room = v.f64(&["forest", "ride_room_m"])?;
+    let toward = {
+        let t = v.f64s(&["forest", "hill_views", "toward_m"])?;
+        [t[0], t[1]]
+    };
+    let views: Vec<HillView> = hills
+        .iter()
+        .map(|(_, mid, _)| {
+            let (dx, dy) = (toward[0] - mid[0], toward[1] - mid[1]);
+            let l = dx.hypot(dy);
+            Ok(HillView {
+                e: [mid[0], mid[1], gz(mid[0], mid[1]) + hv("eye_m")?],
+                d: [dx / l, dy / l],
+            })
+        })
+        .collect::<Result<_>>()?;
+    // Whether a point lies within a view's half width where its line runs less than `room` over
+    // the ground there raised by `top`.
+    let in_view = |x: f64, y: f64, top: f64, room: f64| {
+        views.iter().any(|w| {
+            let (rx, ry) = (x - w.e[0], y - w.e[1]);
+            let along = rx * w.d[0] + ry * w.d[1];
+            (0.0..=view_len).contains(&along)
+                && (-rx * w.d[1] + ry * w.d[0]).abs() <= view_half
+                && w.e[2] - (gz(x, y) + top) < room
+        })
+    };
+    let on_top = |x: f64, y: f64| hills.iter().any(|(_, mid, _)| dist(*mid, [x, y]) < top_m);
     // In the forest (`[forest]`, TB-207): no clearing, margin or ride (the ground's tag and
-    // slope are the keep's).
-    let in_wood = |x: f64, y: f64| forest.site(x, y, gz(x, y)) == Site::Forest;
+    // slope are the keep's), no hill's top or view.
+    let in_wood = |x: f64, y: f64| {
+        forest.site(x, y, gz(x, y)) == Site::Forest
+            && !on_top(x, y)
+            && !in_view(x, y, 0.0, ride_room)
+    };
     // The places (`entities.map.txt`: every spawn, goal, post, sign, person and thing of
     // a rest place but the areas and the sounds), each kept `[forest] place_m` clear of the
     // forest's own trees and bushes, in buckets of 16 m.
@@ -498,40 +569,18 @@ pub fn trees(
     };
     // The giants by their table (`[forest] giants`), first: the forest keeps off their crowns.
     let mut giants: Vec<(P, f64)> = Vec::new();
+    // Each giant's trunk and height, for its ring.
+    let mut giant_at: Vec<(P, f64)> = Vec::new();
     let (mut left_giants, mut moved_giants, mut off_tops) = (Vec::new(), Vec::new(), Vec::new());
     {
         // The hills' middles and the bearings their walked sides face (`[relief] hills`' table):
         // a giant whose place lies on a hill's top stands off it toward the rock side, so that
         // the walked top and its view stay the climber's (`[forest] giants` off_top, TB-208).
-        let (top_m, brink_m) = (
+        let (giant_top_m, brink_m) = (
             v.f64(&["forest", "giants", "top_m"])?,
             v.f64(&["forest", "giants", "brink_m"])?,
         );
-        let hills: Vec<(String, P, f64)> = {
-            let hn = v.str(&["relief", "hills", "table"])?;
-            let hp = v.dir.join(hn);
-            let text = std::fs::read_to_string(&hp)
-                .map_err(|e| anyhow!("reading {}: {e}", hp.display()))?;
-            let mut ls = text.lines();
-            let head = super::dressing::cells(ls.next().unwrap_or_default());
-            let col = |k: &str| {
-                head.iter()
-                    .position(|h| h == k)
-                    .ok_or_else(|| anyhow!("{hn} has no column {k}"))
-            };
-            let (cn, hx, hy, cw) = (col("name")?, col("x_m")?, col("y_m")?, col("walk_deg")?);
-            ls.filter(|l| !l.trim().is_empty())
-                .map(|l| {
-                    let c = super::dressing::cells(l);
-                    let num = |k: usize| {
-                        c[k].trim()
-                            .parse::<f64>()
-                            .map_err(|e| anyhow!("{hn} {}: {e}", c[cn]))
-                    };
-                    Ok((c[cn].clone(), [num(hx)?, num(hy)?], num(cw)?))
-                })
-                .collect::<Result<_>>()?
-        };
+
         let name = v.str(&["forest", "giants", "table"])?;
         let path = v.dir.join(name);
         let text = std::fs::read_to_string(&path)
@@ -573,8 +622,9 @@ pub fn trees(
             // point within `brink_m` before the keep fails (the rock side's brink), its crown
             // turned to hang out over the rock side.
             let (mut x, mut y) = (x, y);
-            if let Some((hill, mid, walk)) =
-                hills.iter().find(|(_, mid, _)| dist(*mid, [x, y]) < top_m)
+            if let Some((hill, mid, walk)) = hills
+                .iter()
+                .find(|(_, mid, _)| dist(*mid, [x, y]) < giant_top_m)
             {
                 let a = (walk + 180.0).to_radians();
                 let mut best = None;
@@ -617,11 +667,44 @@ pub fn trees(
             }
             let crown = models[m].crown_at([x, y], sc, yaw);
             giants.push((crown, (models[m].crown_m * sc / 2.0).max(clear)));
+            giant_at.push(([x, y], models[m].height_m * sc));
             stood.entry(bucket([x, y])).or_default().push([x, y]);
             put("giant", m, [x, y], sc, yaw);
         }
     }
     let by_giant = |p: P| giants.iter().any(|(c, r)| dist(*c, p) < *r);
+    // A giant's ring (`[forest] giants` ring_heights, ring_over): within so many of its heights
+    // of its trunk no tree of the forest taller than that share of it, so that its whole shape
+    // stands over the wood round it.
+    // The ring widens into a wedge toward the valley's middle (`wedge_heights` of the giant's
+    // height long, `wedge_deg` either side of the bearing to `[forest] hill_views` toward_m):
+    // seen from the valley's floor, a giant on a hill shows its trunk over its hill's own wood.
+    let gv = |k: &str| v.f64(&["forest", "giants", k]);
+    let (ring_k, ring_over, wedge_k, wedge_cos) = (
+        gv("ring_heights")?,
+        gv("ring_over")?,
+        gv("wedge_heights")?,
+        gv("wedge_deg")?.to_radians().cos(),
+    );
+    let in_ring = |g: P, gh: f64, p: P| {
+        let d = dist(g, p);
+        if d < ring_k * gh {
+            return true;
+        }
+        if d >= wedge_k * gh {
+            return false;
+        }
+        let (tx, ty) = (toward[0] - g[0], toward[1] - g[1]);
+        ((p[0] - g[0]) * tx + (p[1] - g[1]) * ty) / (d * tx.hypot(ty)) >= wedge_cos
+    };
+    // And no tree of the forest whose top would stand in a hill's view (drawn elsewhere, so
+    // that the counts hold).
+    let too_tall = |p: P, h: f64| {
+        giant_at
+            .iter()
+            .any(|(g, gh)| h > ring_over * gh && in_ring(*g, *gh, p))
+            || in_view(p[0], p[1], h, view_room)
+    };
     // The forest's candidates (TB-208): one a cell of `cell_m`, by the woods' seed.
     struct Cand {
         at: P,
@@ -693,7 +776,10 @@ pub fn trees(
         let (m, sc) = pick(list, ws + 5, cd.cell.0, cd.cell.1);
         let yaw = 360.0 * cd.u[1];
         let crown = models[m].crown_at(cd.at, sc, yaw);
-        if old_crowns.iter().any(|c| dist(*c, crown) < old_apart) || by_giant(crown) {
+        if old_crowns.iter().any(|c| dist(*c, crown) < old_apart)
+            || by_giant(crown)
+            || too_tall(cd.at, models[m].height_m * sc)
+        {
             continue;
         }
         old_crowns.push(crown);
@@ -723,6 +809,9 @@ pub fn trees(
             _ => &floor_mix,
         };
         let (m, sc) = pick(list, ws, cd.cell.0, cd.cell.1);
+        if too_tall(cd.at, models[m].height_m * sc) {
+            continue;
+        }
         stood.entry(bucket(cd.at)).or_default().push(cd.at);
         taken[k] = true;
         n += 1;
@@ -750,6 +839,9 @@ pub fn trees(
         let (mut m, sc) = pick(&dead_mix, ws + 9, cd.cell.0, cd.cell.1);
         if rise_at(cd.at) >= log_rise {
             m = snag;
+        }
+        if too_tall(cd.at, models[m].height_m * sc) {
+            continue;
         }
         let yaw = if m == log {
             let (gx, gy) = (
@@ -805,6 +897,9 @@ pub fn trees(
             return;
         }
         let (m, sc) = pick(&edge_tree_mix, es, i, j);
+        if too_tall([x, y], models[m].height_m * sc) {
+            return;
+        }
         let u = draw(es + 7, i, j)[0];
         let mut yaw = 360.0 * d;
         if m == edge_tree
@@ -826,8 +921,9 @@ pub fn trees(
                 let ang = std::f64::consts::TAU * (e0 + t as f64 * 0.37);
                 let r = 2.5 + 2.0 * e1;
                 let at = [x + r * ang.cos(), y + r * ang.sin()];
-                if ok(at[0], at[1]) {
-                    band.push((u, tree(birch, at, sc * (0.85 + 0.2 * e2), 360.0 * e2)));
+                let k = sc * (0.85 + 0.2 * e2);
+                if ok(at[0], at[1]) && !too_tall(at, models[birch].height_m * k) {
+                    band.push((u, tree(birch, at, k, 360.0 * e2)));
                 }
             }
         }
@@ -1207,7 +1303,9 @@ pub fn trees(
     let before = out.len();
     out.retain(|t| {
         let m = &models[t.model];
-        !forest.blocks(t.at[0], t.at[1], gz(t.at[0], t.at[1]), m.height_m * t.scale)
+        let top = m.height_m * t.scale;
+        !forest.blocks(t.at[0], t.at[1], gz(t.at[0], t.at[1]), top)
+            && (t.rule == "giant" || !in_view(t.at[0], t.at[1], top, view_room))
     });
     let in_rides = before - out.len();
     let mut by_rule: std::collections::BTreeMap<&str, usize> = Default::default();

@@ -1627,13 +1627,15 @@ fn every_wood_has_its_far_canopy_shell() {
     // the forest's own shells (TB-209). Since the clumps (TB-208, 2026-12-31) of its trees of
     // the shells' seven models in the clumps (were 973, 1,135, 1,134, 1,339 and 988 trees;
     // 2,536, 2,966, 2,919, 3,565 and 2,617 cells): the old trees, the giants, the birches, the
-    // firs and the edge trees are no shell's yet (TB-209).
+    // firs and the edge trees are no shell's yet (TB-209). Since the hills' tops and views and
+    // the giants' rings (TB-261) the counts move a little (were 1,169, 1,329, 1,186, 1,538 and
+    // 1,216 trees).
     let want = [
-        ("wood.04", 1169, 2381, 1682, 14.5),
-        ("wood.05", 1329, 2638, 1732, 14.8),
-        ("wood.06", 1186, 2495, 1986, 14.5),
-        ("wood.07", 1538, 3103, 1968, 14.7),
-        ("wood.08", 1216, 2352, 1434, 14.7),
+        ("wood.04", 1177, 2387, 1672, 14.5),
+        ("wood.05", 1330, 2631, 1710, 14.7),
+        ("wood.06", 1178, 2467, 1922, 14.5),
+        ("wood.07", 1552, 3105, 1958, 14.7),
+        ("wood.08", 1200, 2324, 1448, 14.7),
     ];
     let (mut blocks, mut corners, mut under) = (0, 0, 0);
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);

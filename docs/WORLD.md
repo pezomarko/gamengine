@@ -4561,6 +4561,32 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     (the clumps from -0.25: a patchwork of wood and meadow on the plan, not the forest asked
     for; the orchestrator's choice on plans and frames side by side); giants on the hills'
     summits as the table has them (above).
+- **2026-12-31 (board card TB-261, the tester's look at TB-208): a view from every hill's top, a
+  ring round every giant.** `[forest] hill_views`, `giants` ring and wedge.
+  - No tree of the forest within 35 m of a hill's middle (`hills.csv`, all nine); from an eye
+    1.6 m over the middle a level line toward the valley's middle (the Green), 800 m long, is a
+    ride of the forest 15 m either side where it runs less than 22 m over the ground, and no
+    tree of any rule but the giants stands with its top within 2 m of it, as the kept sight
+    lines are. The tester's table on TB-208's land: the valley seen from Oak, Bare, Ridge and
+    North Hill, half from Shrine and Lookout Hill, not from Stone, Field and Round Hill (an
+    oak 1.1 m from Field Hill's middle, wood 30 m from Stone Hill's); now from all nine.
+  - Round each giant, within one of its heights of its trunk and in a wedge 15 degrees either
+    side of the bearing to the valley's middle out to three of its heights, no tree of the
+    forest taller than a third of it (about 15 m round a giant of 45 m). The counts hold: the
+    draws take their trees elsewhere (old trees 3,554, ordinary 20,536, dead 395, the edge
+    band 6,000, as before). The valley places 39,368 things (39,380 before: trees of other
+    rules in the views); land check 0 faults on first, lake and country, the flights' whole
+    range unchanged. The fourteen eyes' 99th frame (load 0.6 to 5.3): 3.7 to 9.1 ms under
+    `main`'s, within 0.6 ms of TB-208's at every eye.
+  - Seen: every top's frame opens on the valley; the giants from 500 m and from the ways do
+    not read better: from a way the wood between hides them, and past 150 m every tree is its
+    far crown (the client's 150 m cap), the giant's of its true height but a dark stack of
+    168 triangles. What shows a giant from far is its model drawn farther (`docs/LOOK.md` 16.8,
+    a giant's own near band, not built), not the land.
+  - Not taken: the bearing of the church's tower (the orchestrator gave either): the valley's
+    middle gives each top the view down the valley, and the tower has its own kept lines (T01
+    to T17). A ride 10 m either side, looked at first, left Lookout, Field and Round Hill a
+    slot between firs and oaks; 15 m opens them.
 - **The forest's bounds.** A zone still places at most 65,536 things by rule (the valley places
   38,381 today), and the forest is built to hold one 60 Hz frame at the 99th frame on the
   integrated GPU at 1920x1080 in the measured views. The count is written, by rule, before a tree
