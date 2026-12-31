@@ -131,6 +131,18 @@ differs is the platform under it, and nothing of it is in a desktop or browser b
 - **The pad** is the console's (MODES.md 18, `pad::ps4`), read by every run a person plays;
   **Options, L3 and R3 held for 2 s** end the client (the PS button's "Close application" is
   the system's, and always works). **Typing** is the console's keyboard on the screen (3).
+- **A USB keyboard and mouse** (`app/console_usb.rs`, `hid.rs`), looked for from the second
+  frame on, each at most every 5 s while none opens (a failure said once): the keyboard's keys
+  (USB usages, as the console reports them held) are the desktop's keys by their place, so the
+  action table, the screens and the Controls page take them as on the desktop, and the caps go
+  back to the keyboard's when it is used; the console reports what is held, so the strokes and
+  a held key's repeat (from 0.5 s, 30 a second) are made from frame to frame; what a key types
+  is a US layout's, into the field that has the keyboard (the keyboard on the screen comes up
+  for a pad's hands only). The mouse looks while the pointer is held and moves the pad's drawn
+  pointer while it is free (the console has no pointer of its own); its buttons and wheel are
+  the desktop's. winit's key and mouse events cannot be made outside winit, so the loop calls
+  the client's own steps (`App::key_input`, `mouse_press`, `wheel`), which winit's events reach
+  on the desktop.
 - **The sound** is the console's main output (SOUND.md 4).
 - **Files.** The settings (8), the run's log (`client.log`), the model cache and Mesa's
   shader cache (`shaders/`: without it every start compiles the pipelines again) are under

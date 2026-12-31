@@ -249,6 +249,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             rpg_right: None,
             aimed: None,
             lifted: false,
+            #[cfg(target_vendor = "sony")]
+            mouse_drawn: false,
         },
     }
 }

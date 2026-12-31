@@ -91,7 +91,7 @@ impl QuitHold {
 }
 
 #[cfg(target_vendor = "sony")]
-pub use console::{Console, ScreenKeyboard, quit_asked};
+pub use console::{Console, ScreenKeyboard, dialog_up, quit_asked};
 
 #[cfg(target_vendor = "sony")]
 mod console {
@@ -118,6 +118,11 @@ mod console {
 
     pub fn quit_asked() -> bool {
         QUIT.load(Ordering::Relaxed)
+    }
+
+    /// The keyboard on the screen is up (a USB keyboard's keys are the dialog's meanwhile).
+    pub fn dialog_up() -> bool {
+        TYPING.load(Ordering::Relaxed)
     }
 
     /// A pad that cannot be opened is tried again this often.

@@ -144,8 +144,9 @@ window is the TV, the DualShock plays it, the console's keyboard on the screen t
 console's output plays its sound, its files are kept under `/data/gamengine`.
 
 **The console's libraries: `crates/gm-ps4`.** The pad (libScePad), the sound's output
-(libSceAudioOut), the keyboard on the screen (libSceImeDialog and libSceCommonDialog), the
-system (libSceSystemService: its state, the confirm button; libSceUserService: the first
+(libSceAudioOut), the keyboard on the screen (libSceImeDialog and libSceCommonDialog), a USB
+keyboard and mouse (libSceKeyboard, libSceMouse: their modules, internal 0x80000008 and public
+0xA9, loaded at the first open), the system (libSceSystemService: its state, the confirm button; libSceUserService: the first
 user) and the screen the kit's surface is made on (a DRM handle pair, section 8), each behind
 a safe face; every `unsafe` of the port's Rust is there, each block with what makes it sound.
 A workspace crate because the client depends on it (target-specific dependencies are in the
@@ -159,7 +160,9 @@ service's before `main`; the keyboard dialog's (public id 0x96) and the common d
 the dialog's 96-byte parameters) are the toolchain's headers', checked against shadPS4's.
 
 **In the client** (all `cfg(target_vendor = "sony")`): `app/console.rs` (the loop and the window
-in winit's place), `pad/ps4.rs` (the pad's backend, the quit's hold, the typing hook),
+in winit's place), `app/console_usb.rs` (a USB keyboard and mouse through `gm_ps4::usb`; the
+usages' table and the strokes in `hid.rs`, tested on the desktop), `pad/ps4.rs` (the pad's
+backend, the quit's hold, the typing hook),
 `sound/device.rs`'s `console` (the output's thread), the paths (`settings::CONSOLE_HOME`,
 `install_root`), Mesa's shader cache named first thing in `main`. `cpal` and `arboard` are not
 in the console's build, so stage 2's ALSA stand-ins and its `alsa.pc` are gone.

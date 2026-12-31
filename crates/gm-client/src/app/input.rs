@@ -928,23 +928,10 @@ impl App {
                     .fingers
                     .touch(t.id, phase, at, Instant::now(), slop, |_| zone);
             }
-            WindowEvent::MouseWheel { delta, .. } => {
-                #[cfg(not(target_arch = "wasm32"))]
-                self.hands_on_keys();
-                let turn = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => y,
-                    MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
-                };
-                if self.screen_up() {
-                    self.screens.ui_input.wheel += turn;
-                } else if self.rpg_mode() {
-                    // The orbit camera's distance (MODES.md 5.5). (Turned is turned, though
-                    // a wall holds the camera where it is.)
-                    self.screens.lessons.looked();
-                    self.rpg.dist = (self.rpg.dist - turn * 20.0)
-                        .clamp(crate::rpg::DIST_MIN, crate::rpg::DIST_MAX);
-                }
-            }
+            WindowEvent::MouseWheel { delta, .. } => self.wheel(match delta {
+                MouseScrollDelta::LineDelta(_, y) => y,
+                MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
+            }),
             WindowEvent::MouseInput { state, button, .. } => match state {
                 ElementState::Pressed => self.mouse_press(button),
                 ElementState::Released => self.mouse_release(button),
@@ -958,9 +945,25 @@ impl App {
         }
     }
 
+    /// The wheel turned by `turn` notches (up is more): a screen scrolls, the Classic camera
+    /// comes nearer.
+    pub(super) fn wheel(&mut self, turn: f32) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.hands_on_keys();
+        if self.screen_up() {
+            self.screens.ui_input.wheel += turn;
+        } else if self.rpg_mode() {
+            // The orbit camera's distance (MODES.md 5.5). (Turned is turned, though a wall
+            // holds the camera where it is.)
+            self.screens.lessons.looked();
+            self.rpg.dist =
+                (self.rpg.dist - turn * 20.0).clamp(crate::rpg::DIST_MIN, crate::rpg::DIST_MAX);
+        }
+    }
+
     /// A mouse button pressed: a screen's click (CLIENT.md 3), the RPG mode's pick or
     /// orbit (MODES.md 5.5), the click that grabs the pointer, or the game's button.
-    fn mouse_press(&mut self, button: MouseButton) {
+    pub(super) fn mouse_press(&mut self, button: MouseButton) {
         #[cfg(not(target_arch = "wasm32"))]
         self.hands_on_keys();
         if self.screen_up() {
@@ -1007,7 +1010,7 @@ impl App {
     }
 
     /// A mouse button let go.
-    fn mouse_release(&mut self, button: MouseButton) {
+    pub(super) fn mouse_release(&mut self, button: MouseButton) {
         self.input.mouse.remove(&button);
         if button == MouseButton::Left && self.screens.ui_input.down {
             self.ui_release();
@@ -1024,17 +1027,19 @@ impl App {
         }
     }
 
-    /// A key: the screens' while the toolkit has the keyboard (CLIENT.md 6), else the
-    /// game's.
+    /// A key of winit's: the client's own `KeyIn`.
     fn key_event(&mut self, event: winit::event::KeyEvent) {
+        self.key_input(KeyIn::of(&event));
+    }
+
+    /// A key: the screens' while the toolkit has the keyboard (CLIENT.md 6), else the
+    /// game's. (winit's natively, the console's keyboard on the PS4: docs/PS4.md 9.)
+    pub(super) fn key_input(&mut self, event: KeyIn) {
         #[cfg(not(target_arch = "wasm32"))]
-        if event.state == ElementState::Pressed {
+        if event.pressed {
             self.hands_on_keys();
         }
-        let code = match event.physical_key {
-            PhysicalKey::Code(code) => Some(code),
-            PhysicalKey::Unidentified(_) => None,
-        };
+        let code = event.code;
         // The keys the screens act on (CLIENT.md 6).
         let key = toolkit_key(code, self.pointer.shift, self.pointer.command);
         if self.capturing() {
@@ -1042,9 +1047,9 @@ impl App {
             return;
         }
         let Some(code) = code else { return };
-        match event.state {
-            ElementState::Pressed => self.game_key_press(&event, code),
-            ElementState::Released => {
+        match event.pressed {
+            true => self.game_key_press(&event, code),
+            false => {
                 self.input.keys.remove(&code);
             }
         }
@@ -1053,17 +1058,12 @@ impl App {
     /// The toolkit has the keyboard: the game gets nothing. Ctrl+V and Shift+Insert
     /// paste and Ctrl+A picks all of a field (the key that types the letter, whatever the
     /// layout; its place where the layout has no such letter).
-    fn screen_key(
-        &mut self,
-        event: &winit::event::KeyEvent,
-        code: Option<KeyCode>,
-        key: Option<Key>,
-    ) {
-        if event.state != ElementState::Pressed {
+    fn screen_key(&mut self, event: &KeyIn, code: Option<KeyCode>, key: Option<Key>) {
+        if !event.pressed {
             return;
         }
-        let is = |letter: &str, place: KeyCode| match event.logical_key.as_ref() {
-            winit::keyboard::Key::Character(c) if c.is_ascii() => c.eq_ignore_ascii_case(letter),
+        let is = |letter: &str, place: KeyCode| match event.letter.as_deref() {
+            Some(c) if c.is_ascii() => c.eq_ignore_ascii_case(letter),
             _ => code == Some(place),
         };
         #[cfg(not(target_arch = "wasm32"))]
@@ -1142,7 +1142,7 @@ impl App {
     /// chat line, the menu, the pages, the thing the body stands at: `screen_keys`) act
     /// once; the viewport's key switches it outside a zone only (the fitting room, a
     /// replay): in one the character's mode is the camera (MODES.md 2).
-    fn game_key_press(&mut self, event: &winit::event::KeyEvent, code: KeyCode) {
+    fn game_key_press(&mut self, event: &KeyIn, code: KeyCode) {
         self.key_down(code);
         if event.repeat {
             return;
@@ -1185,9 +1185,7 @@ impl App {
         }
     }
 
-    /// The mouse moved while the pointer is held: the look turns. (The PS4's loop has no mouse
-    /// to tell of yet: docs/PS4.md 9.)
-    #[cfg_attr(target_vendor = "sony", allow(dead_code))]
+    /// The mouse moved while the pointer is held: the look turns.
     pub(super) fn device_event(&mut self, event: DeviceEvent) {
         if let DeviceEvent::MouseMotion { delta } = event
             && self.pointer.grabbed
@@ -1204,6 +1202,38 @@ impl App {
     fn camera_dragged(&mut self, dx: f32, dy: f32) {
         if self.rpg_mode() {
             self.screens.lessons.dragged(dx.hypot(dy));
+        }
+    }
+}
+
+/// A key as the client takes it (CLIENT.md 6): winit's event natively, the console's keyboard
+/// on the PS4 (docs/PS4.md 9), which winit's event cannot be made of.
+pub(super) struct KeyIn {
+    /// Where the key is (its place, whatever the layout says it is).
+    pub(super) code: Option<KeyCode>,
+    pub(super) pressed: bool,
+    /// Held down: the system's (or the console loop's) repeat.
+    pub(super) repeat: bool,
+    /// What it types, with the layout and the modifiers.
+    pub(super) text: Option<String>,
+    /// The layout's character on the key (winit's logical key), for a shortcut's letter.
+    pub(super) letter: Option<String>,
+}
+
+impl KeyIn {
+    fn of(event: &winit::event::KeyEvent) -> KeyIn {
+        KeyIn {
+            code: match event.physical_key {
+                PhysicalKey::Code(code) => Some(code),
+                PhysicalKey::Unidentified(_) => None,
+            },
+            pressed: event.state == ElementState::Pressed,
+            repeat: event.repeat,
+            text: event.text.as_ref().map(|t| t.to_string()),
+            letter: match event.logical_key.as_ref() {
+                winit::keyboard::Key::Character(c) => Some(c.to_string()),
+                _ => None,
+            },
         }
     }
 }

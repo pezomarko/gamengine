@@ -26,6 +26,9 @@ mod gm;
 mod goods;
 #[cfg(not(target_arch = "wasm32"))]
 mod headless;
+// A USB keyboard as the PS4 reports it (docs/PS4.md 9): the console's; tested on the desktop.
+#[cfg(any(test, target_vendor = "sony"))]
+mod hid;
 mod hub;
 mod hud;
 mod journey_map;

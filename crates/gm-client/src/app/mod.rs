@@ -111,6 +111,8 @@ macro_rules! solid {
 mod backdrop;
 #[cfg(target_vendor = "sony")]
 mod console;
+#[cfg(target_vendor = "sony")]
+mod console_usb;
 mod doll;
 mod doors;
 mod faces;
@@ -441,6 +443,10 @@ struct Pointer {
     /// A right press in the RPG mode: when and where, and the camera's yaw and pitch
     /// then, to tell a tap on the target (the secondary) from a drag of the orbit.
     rpg_right: Option<(Instant, (f32, f32), f32, f32)>,
+    /// A USB mouse moved on the PS4, which has no system pointer: the pad's drawn pointer is
+    /// the mouse's too (`App::pad_pointer`, docs/PS4.md 9).
+    #[cfg(target_vendor = "sony")]
+    mouse_drawn: bool,
 }
 
 /// The hub this client talks to, if it talks to one (CLIENT.md 2), and the session.

@@ -275,7 +275,12 @@ impl App {
     /// The pad's pointer over the screens, where it moves one (a pointer is the system's
     /// elsewhere; the PS4 has none, and draws this one).
     pub(super) fn pad_pointer<C: ui::Canvas>(&self, ui: &mut Ui<'_, C>) {
-        if !self.pad.pointer {
+        // (On the PS4 a USB mouse moves the same pointer: there is no system's to show.)
+        #[cfg(target_vendor = "sony")]
+        let drawn = self.pad.pointer || (self.pointer.mouse_drawn && self.capturing());
+        #[cfg(not(target_vendor = "sony"))]
+        let drawn = self.pad.pointer;
+        if !drawn {
             return;
         }
         let s = ui.scale;

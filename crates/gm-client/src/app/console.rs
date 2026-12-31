@@ -5,7 +5,8 @@
 //! has its own `ActiveEventLoop` and `Window`, with the few methods the client calls on winit's
 //! (`app/mod.rs` takes these in their place), and a loop that feeds the client the events it
 //! already understands: the frame (`RedrawRequested`), the system's menu coming over the game and
-//! going (`Focused`), and the end (`CloseRequested`, from the pad's quit: `pad::ps4`). The frames
+//! going (`Focused`), and the end (`CloseRequested`, from the pad's quit: `pad::ps4`); a USB
+//! keyboard's and mouse's input goes to the client's own steps (`console_usb.rs`). The frames
 //! are paced by the presenter: a person's run presents by Mailbox, which the kit flips at the
 //! TV's refresh as Fifo does; a benchmark's by Immediate (CLIENT.md 2, `configure`).
 
@@ -158,8 +159,13 @@ pub(super) fn run(app: &mut App) {
     let event_loop = ActiveEventLoop::default();
     app.console_resumed(&event_loop);
     let mut frame = 0u64;
+    // A USB keyboard and mouse, looked for from the second frame on (nothing waits for them).
+    let mut usb = super::console_usb::Usb::new();
     while !event_loop.exiting() {
         app.console_status(&event_loop, frame);
+        if frame > 0 {
+            usb.frame(app);
+        }
         if crate::pad::ps4::quit_asked() {
             log::info!("console: the pad's quit (Options, L3 and R3 held): the client ends");
             app.window_event(&event_loop, WindowEvent::CloseRequested);

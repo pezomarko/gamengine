@@ -2,7 +2,7 @@
 //! platform needs, each behind a safe face. The pad (`pad`: libScePad), the sound's output
 //! (`audio`: libSceAudioOut), the keyboard on the screen (`ime`: libSceImeDialog), the system's
 //! state, its user and the screen's handles (`system`: libSceSystemService, libSceUserService,
-//! the kit's surface).
+//! the kit's surface), a USB keyboard and mouse (`usb`: libSceKeyboard, libSceMouse).
 //!
 //! The whole crate is `cfg(target_vendor = "sony")`: on every other target it is empty, so the
 //! workspace's desktop and browser builds, their clippy and their tests compile nothing of it.
@@ -22,6 +22,7 @@ pub mod audio;
 pub mod ime;
 pub mod pad;
 pub mod system;
+pub mod usb;
 
 /// A call of the console's that answered with an error: its name and its code (Sony's codes
 /// are negative 32-bit numbers, said as `0x8...`).
