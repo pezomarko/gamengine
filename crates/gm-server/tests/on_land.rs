@@ -396,3 +396,129 @@ async fn a_walker_that_walks_into_the_sea_is_carried_back_over_real_udp() {
     assert_eq!(zone.joins, 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// docs/WORLD.md 4 and 16 over real UDP: a client slow to send its first frame (a browser
+/// fetching the land, a phone on a slow line) is not set down for having no footing. Its body
+/// runs no step until a frame comes, so it rests where the zone put it, over the ground and
+/// not yet on it; the zone's look for a body held on no floor counts the body's own frames,
+/// and before the cure it set this one down at the nearest rest place after three seconds
+/// (TB-240). The land: level, the start at (2000, 2000), a rest place 5,657 units off.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_that_sends_nothing_for_seconds_after_it_enters_is_not_set_down() {
+    use std::time::Duration;
+
+    use bytes::Bytes;
+    use gm_core::build::Sheet;
+    use gm_core::sim::Input;
+    use gm_net::control::{self, FromClient, FromZone};
+    use gm_net::transport::{Identity, SERVER_NAME, client_config, server_config};
+    let dir = scratch("land-slow");
+    let tiles = [[0, 0], [1, 0], [0, 1], [1, 1]]
+        .map(|at| (Tile::flat(at, 4096, 64, 0).unwrap(), TileData::default()))
+        .to_vec();
+    let places = "{\n\"classname\" \"info_player_start\"\n\"origin\" \"2000 2000 40\"\n\"angle\" \"0\"\n}\n\
+                  {\n\"classname\" \"gm_spawn\"\n\"rest\" \"r1\"\n\"origin\" \"6000 6000 40\"\n\"angle\" \"90\"\n}\n";
+    Source {
+        side: 4096,
+        spacing: 64,
+        tiles,
+        zones: vec![Zone {
+            key: "monastery_valley".into(),
+            outline: vec![[0, 0], [8192, 0], [8192, 8192], [0, 8192]],
+            air: Vec::new(),
+        }],
+        places: places.into(),
+        ..Source::default()
+    }
+    .write(&dir)
+    .unwrap();
+    let (world, _) = ZoneWorld::load_land(&dir).unwrap();
+    let (walls, _) = ZoneWorld::load_land(&dir).unwrap();
+    assert_eq!(world.rest_places.len(), 1);
+    let identity = Identity::generate(&["localhost"]).unwrap();
+    let listen = "127.0.0.1:0".parse().unwrap();
+    let endpoint = quinn::Endpoint::server(server_config(&identity).unwrap(), listen).unwrap();
+    let addr = endpoint.local_addr().unwrap();
+    let cfg = gm_server::ZoneConfig {
+        wild: true,
+        ..Default::default()
+    };
+    let rate = cfg.rate;
+    let zone = tokio::spawn(gm_server::run(
+        cfg,
+        std::sync::Arc::new(world),
+        endpoint,
+        std::future::pending(),
+    ));
+    let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
+    endpoint
+        .set_default_client_config(client_config(std::slice::from_ref(&identity.cert)).unwrap());
+    let conn = endpoint.connect(addr, SERVER_NAME).unwrap().await.unwrap();
+    let (mut send, recv) = conn.open_bi().await.unwrap();
+    let mut recv = control::Reader::new(recv);
+    let hello = FromClient::Hello {
+        version: gm_net::PROTOCOL_VERSION as u16,
+        name: "Slow".into(),
+        token: Vec::new(),
+        build: None,
+        team: 0,
+    };
+    control::send(&mut send, &hello).await.unwrap();
+    let Some(FromZone::Welcome { entity, .. }) = recv.recv().await.unwrap() else {
+        panic!("no welcome");
+    };
+    let Some(FromZone::Content {
+        pack, own, team, ..
+    }) = recv.recv().await.unwrap()
+    else {
+        panic!("no content");
+    };
+    let mut client = gm_net::client::ClientState::new(entity, rate, Sheet::new(own, &pack, team));
+    let told = gm_words::w(gm_words::W::SaidNoFootingText);
+    let mut heard = Vec::new();
+    // Six seconds of nothing sent (the zone's snapshots read all the while); then a second
+    // and a half of frames that stand still, as a client's first are once it has the land.
+    let start = tokio::time::Instant::now();
+    let (quiet_until, end) = (
+        start + Duration::from_secs(6),
+        start + Duration::from_millis(7500),
+    );
+    let mut next = quiet_until;
+    let mut frames = 0u32;
+    while tokio::time::Instant::now() < end {
+        tokio::select! {
+            _ = tokio::time::sleep_until(next) => {
+                next += rate.period();
+                let input = Input { yaw: 0.0, ..Input::default() };
+                let frame = client.local_tick(walls.collision(), input);
+                conn.send_datagram(Bytes::from(frame.encode())).unwrap();
+                client.prune(client.render_tick(0.0));
+                frames += 1;
+            }
+            dg = conn.read_datagram() => {
+                let _ = client.on_snapshot(walls.collision(), &dg.unwrap());
+            }
+            msg = recv.recv::<FromZone>() => {
+                if let Some(FromZone::ChatFrom { from: 0, text }) = msg.unwrap() {
+                    heard.push((start.elapsed().as_secs_f32(), text));
+                }
+            }
+        }
+    }
+    zone.abort();
+    let at = client.mover.mv.origin;
+    println!(
+        "after {frames} frames: at {at}, on the ground {}, corrections {} (the largest {:.0} u), \
+         heard {heard:?}",
+        client.mover.mv.on_ground, client.stats.corrections, client.stats.max_correction
+    );
+    assert!(client.synced() && frames > 64, "{frames}");
+    assert!(
+        !heard.iter().any(|(_, text)| text == told),
+        "set down for no footing: {heard:?}"
+    );
+    let off = at.truncate().distance(glam::Vec2::new(2000.0, 2000.0));
+    assert!(off < 32.0, "{off:.0} u from where it was put: {at}");
+    assert!(client.mover.mv.on_ground, "{at}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
