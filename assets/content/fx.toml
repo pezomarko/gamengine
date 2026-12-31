@@ -63,7 +63,8 @@
 #          emblem (a picture facing the eye, see-through: what stands for the ability, large:
 #            picture "shield" (its field in the first colour, its rim and boss in the second),
 #            "tiger" (its coat in the first, its white and its outline in the second)
-#            or "boot" (its leather in the first, its wing and its outline in the second),
+#            or "boot" (its leather in the first, its wing and its outline in the second)
+#            or "seal" (round, a mouth sewn shut: its wax in the first, rim and thread in the second),
 #            r half its height, out how far from its anchor toward the eye, ahead how far the
 #            way the body faces, height how far it has risen, flash [seconds, ...]: the moments it flashes white, four at most)
 #          tint (no triangles: the body itself is drawn in the ink, alpha and fade as much of
@@ -1039,4 +1040,208 @@ layers = [
 lasts = 0.4
 layers = [
   { shape = "particles", at = "impact", n = 18, each = "puff", arc = "round", pitch = [30, 80], base = 9, spread = "disc", life = 0.4, out = "2 -> 22 out", fall = "0 -> 26 in", r = 2.8, ink = ["spring.C", "spring"], alpha = [1, 0.8], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 160 },
+]
+
+# ==== HALF1-B: healing and support (2026-12-31): Mend, Purify, Dispel, Seal of Silence, and
+# ==== what silence looks like on whoever has it. Nothing on the floor at any beat.
+
+# --- Mend: green-gold light gathers in the lifted hand; a soft orb leaves it, goes over to the
+# --- friend on an arc (the zone flies it so) shedding motes, and bursts into motes that rise
+# --- on him (`impact_body`, which goes with him). With no friend picked it is the caster's own
+# --- (`release`): the light goes up out of the hand and comes down over the body.
+
+[[ink]]
+key = "mend"
+main = [186, 214, 70]
+core = [255, 244, 176]
+edge = [84, 140, 48]
+
+[[fx]]
+key = "mend"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "palm_l", n = 24, each = "puff", arc = "round", pitch = [-60, 80], born = "0.6 x cast", life = "0.06 + 0.4 x cast", out = "34 -> 0 in", r = "3.4 -> 1.6", ink = ["mend.C", "mend"], alpha = [1, 0.05], fade = "0 -> 1 out", seed = 301 },
+  { shape = "glint", at = "palm_l", r = "3 -> 18 out", ink = "mend", alpha = 0.6 },
+  { shape = "glint", at = "palm_l", r = "1 -> 9 out", ink = "mend.C", alpha = 1 },
+]
+
+[fx.release]
+lasts = 1.4
+layers = [
+  { shape = "particles", at = "palm_l", n = 1, each = "puff", arc = "round", pitch = [89, 90], life = 0.34, out = "0 -> 30 out", r = "10 -> 15", ink = ["mend", "mend"], alpha = [0.7, 0], fade = "1 -> 0 over 0.1 after 0.24", seed = 302 },
+  { shape = "particles", at = "palm_l", n = 1, each = "puff", arc = "round", pitch = [89, 90], life = 0.34, out = "0 -> 30 out", r = "6.5 -> 10.4", ink = ["mend.C", "mend.C"], alpha = [1, 0], fade = "1 -> 0 over 0.1 after 0.24", seed = 302 },
+  { shape = "particles", at = "over", lift = 10, n = 1, each = "puff", arc = "round", pitch = [0, 1], after = 0.26, life = 0.26, out = 0, r = "8 -> 30 out", ink = ["mend.C", "mend"], alpha = [0.95, 0], fade = "1 -> 0", seed = 303 },
+  { shape = "particles", at = "over", lift = 8, n = 60, each = "puff", arc = "round", pitch = [-6, 6], base = 15, after = 0.28, born = 0.6, life = 0.6, out = "0 -> 6", fall = "0 -> 74 out", r = "4.2 -> 2.0", ink = ["mend.C", "mend"], alpha = [1, 0.05], fade = "1 -> 0 in", vary = [0.25, 0.5, 0.1], seed = 304 },
+  { shape = "particles", at = "over", lift = 6, n = 12, each = "puff", arc = "round", pitch = [-6, 6], base = 8, after = 0.28, born = 0.42, life = 0.62, out = "0 -> 5", fall = "0 -> 66 out", r = "10 -> 16", ink = ["mend", "mend"], alpha = [0.34, 0], fade = "1 -> 0 in", vary = [0.2, 0.3, 0.1], seed = 305 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "trail", at = "bolt", length = 90, half = 8, ink = ["mend", "mend"], alpha = [0, 0.5] },
+  { shape = "trail", at = "bolt", length = 60, half = 3.6, ink = ["mend", "mend.C"], alpha = [0, 0.85] },
+  { shape = "glint", at = "bolt", r = 22, ink = "mend", alpha = 0.7 },
+  { shape = "glint", at = "bolt", r = 10, ink = "mend.C", alpha = 1 },
+  { shape = "particles", at = "bolt", n = 1, each = "puff", arc = "round", pitch = [0, 1], life = 30, out = 0, r = 14, ink = ["mend.C", "mend"], alpha = [1, 0], seed = 307 },
+  { shape = "particles", at = "bolt", n = 20, each = "puff", arc = "round", pitch = [-60, 60], born = 0.36, again = true, life = 0.36, out = "3 -> 20 out", fall = "0 -> 16 in", r = "3.6 -> 1.3", ink = ["mend.C", "mend"], alpha = [1, 0.05], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 308 },
+]
+
+[fx.impact_body]
+lasts = 1.25
+layers = [
+  { shape = "particles", at = "impact", n = 1, each = "puff", arc = "round", pitch = [0, 1], life = 0.26, out = 0, r = "14 -> 40 out", ink = ["mend.C", "mend"], alpha = [1, 0], fade = "1 -> 0", seed = 312 },
+  { shape = "particles", at = "impact", n = 14, each = "puff", arc = "round", pitch = [-30, 50], life = 0.5, out = "4 -> 28 out", r = "10 -> 20 out", ink = ["mend", "mend"], alpha = [0.45, 0], fade = "1 -> 0 in", vary = [0.35, 0.3, 0.2], seed = 309 },
+  { shape = "particles", at = "impact", lift = -26, n = 46, each = "puff", arc = "round", pitch = [80, 90], base = 17, born = 0.5, life = 0.72, out = "0 -> 84 out", r = "3.9 -> 1.7", ink = ["mend.C", "mend"], alpha = [1, 0.05], fade = "1 -> 0 in", vary = [0.4, 0.5, 0.2], seed = 310 },
+  { shape = "particles", at = "impact", n = 20, each = "puff", arc = "round", pitch = [-30, 70], life = 0.42, out = "6 -> 46 out", r = "3.6 -> 1.3", ink = ["mend.C", "mend"], alpha = [1, 0.05], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 311 },
+]
+
+# --- Purify: one wave. While it is cast drops are drawn up round the feet; let go, a ring of
+# --- water stands up round the caster to his waist in 0.2 s, white at its top, tips over and
+# --- runs out to the row's radius as a low swell that throws drops before it, and is gone.
+# --- Deep blue water: not Frost Breath's pale ice, not Healing Spring's green well that stays.
+
+[[ink]]
+key = "wash"
+main = [44, 122, 236]
+core = [222, 243, 255]
+edge = [16, 58, 168]
+
+[[fx]]
+key = "purify"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "feet", n = 28, each = "puff", arc = "round", pitch = [84, 90], base = 28, born = "0.7 x cast", life = "0.05 + 0.3 x cast", out = "0 -> 20 out", r = "4.7 -> 3.1", ink = ["wash.C", "wash"], alpha = [1, 0.12], vary = [0.4, 0.3, 0.1], seed = 320 },
+  { shape = "glint", at = "hands", r = "1 -> 9 out", ink = "wash.C", alpha = 0.8 },
+]
+
+[fx.release]
+lasts = 1.05
+layers = [
+  { shape = "particles", at = "impact", n = 30, each = "puff", arc = "round", pitch = [88, 90], base = 29, life = 0.34, out = "4 -> 24 out over 0.18", r = "9 -> 13", spin = 0.2, ink = ["wash", "wash.E"], alpha = [0.75, 0.12], fade = "1 -> 0 over 0.12 after 0.22", vary = [0.15, 0.2, 0.05], seed = 321 },
+  { shape = "particles", at = "impact", n = 34, each = "puff", arc = "round", pitch = [88, 90], base = 29, life = 0.34, out = "6 -> 40 out over 0.2", r = "7.8 -> 10.4", spin = 0.2, ink = ["wash.C", "wash"], alpha = [0.95, 0.08], fade = "1 -> 0 over 0.12 after 0.22", vary = [0.14, 0.25, 0.05], seed = 322 },
+  { shape = "particles", at = "impact", n = 72, each = "puff", arc = "round", pitch = [0, 2], after = 0.2, life = 0.55, out = "29 -> 0.9 x radius out", lift = 27, fall = "0 -> 12 in over 0.4", r = "12 -> 8", spin = 0.3, ink = ["wash", "wash.E"], alpha = [0.8, 0.08], fade = "1 -> 0 over 0.4 after 0.14", vary = [0.12, 0.4, 0.12], seed = 323 },
+  { shape = "particles", at = "impact", n = 72, each = "puff", arc = "round", pitch = [0, 10], after = 0.2, life = 0.56, out = "30 -> 0.95 x radius out", lift = 38, fall = "0 -> 18 in over 0.42", r = "8.5 -> 5.2", spin = 0.3, ink = ["wash.C", "wash"], alpha = [0.95, 0.06], fade = "1 -> 0 over 0.36 after 0.2", vary = [0.14, 0.6, 0.12], seed = 324 },
+  { shape = "particles", at = "impact", n = 84, each = "puff", arc = "round", pitch = [12, 42], after = 0.2, born = 0.2, life = 0.62, out = "28 -> 1.05 x radius out", lift = 22, fall = "0 -> 84 in", r = "6.5 -> 3.6", ink = ["wash.C", "wash"], alpha = [1, 0.12], fade = "1 -> 0 over 0.1 after 0.45", vary = [0.3, 0.4, 0.1], seed = 325 },
+  { shape = "particles", at = "impact", n = 70, each = "puff", arc = "round", pitch = [18, 60], after = 0.2, born = 0.24, life = 0.58, out = "26 -> 0.95 x radius out", lift = 16, fall = "0 -> 100 in", r = "4.2 -> 2.6", ink = ["wash.C", "wash"], alpha = [1, 0.12], fade = "1 -> 0 over 0.1 after 0.4", vary = [0.4, 0.4, 0.1], seed = 326 },
+]
+
+# --- Dispel: a thin violet-white bolt with a short tail. It flashes on whom it meets; then
+# --- each boon it really took off breaks from him as shards of gold flying out (`caught`, one
+# --- burst a boon, by what his statuses say); with none to take a dull grey puff
+# --- (`impact_body`).
+
+[[ink]]
+key = "unbind"
+main = [186, 138, 255]
+core = [250, 243, 255]
+edge = [98, 52, 200]
+
+[[ink]]
+key = "boon"
+main = [255, 200, 92]
+core = [255, 246, 212]
+edge = [184, 112, 36]
+
+[[ink]]
+key = "dull"
+main = [104, 96, 124]
+core = [150, 142, 170]
+edge = [48, 44, 62]
+
+[[fx]]
+key = "dispel"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "tip", n = 14, each = "shard", arc = "round", pitch = [-70, 70], born = "0.6 x cast", life = "0.05 + 0.35 x cast", out = "26 -> 2 in", length = 8, r = 0.9, ink = ["unbind", "unbind.C"], alpha = [0.3, 1], fade = "0 -> 1 out", seed = 330 },
+  { shape = "glint", at = "tip", r = "2 -> 12 out", ink = "unbind", alpha = 0.55 },
+  { shape = "glint", at = "tip", r = "1 -> 6 out", ink = "unbind.C", alpha = 1 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "trail", at = "bolt", length = 96, half = 7, ink = ["unbind.E", "unbind"], alpha = [0, 0.7] },
+  { shape = "trail", at = "bolt", length = 70, half = 3, ink = ["unbind", "unbind.C"], alpha = [0, 1] },
+  { shape = "glint", at = "bolt", r = 17, ink = "unbind", alpha = 0.7 },
+  { shape = "glint", at = "bolt", r = 8.5, ink = "unbind.C" },
+]
+
+[fx.hit]
+lasts = 0.3
+layers = [
+  { shape = "particles", at = "hit", n = 1, each = "puff", arc = "round", pitch = [0, 1], life = 0.22, out = 0, r = "30 -> 12 out", ink = ["unbind.C", "unbind"], alpha = [1, 0], fade = "1 -> 0", seed = 335 },
+  { shape = "particles", at = "hit", n = 14, each = "shard", arc = "round", pitch = [-50, 70], life = 0.3, out = "8 -> 50 out", length = "20 -> 7", r = 2.2, ink = ["unbind", "unbind.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 336 },
+]
+
+[fx.caught]
+lasts = 0.75
+layers = [
+  { shape = "particles", at = "hit", n = 1, each = "puff", arc = "round", pitch = [0, 1], life = 0.2, out = 0, r = "12 -> 38 out", ink = ["boon.C", "boon"], alpha = [1, 0], fade = "1 -> 0", seed = 330 },
+  { shape = "particles", at = "hit", n = 22, each = "shard", arc = "round", pitch = [-35, 60], life = 0.5, out = "8 -> 72 out", fall = "0 -> 26 in", length = "20 -> 9", r = 2.8, ink = ["unbind", "boon.C"], alpha = [0.5, 1], fade = "1 -> 0 over 0.2 after 0.28", vary = [0.4, 0.35, 0.3], seed = 331 },
+  { shape = "particles", at = "hit", n = 20, each = "mote", arc = "round", pitch = [-20, 75], life = 0.72, out = "6 -> 52 out over 0.4", fall = "0 -> 62 in", r = "3 -> 1.8", length = "4.6 -> 3", spin = 2.2, ink = ["boon.C", "boon"], alpha = [1, 0.9], fade = "1 -> 0 over 0.2 after 0.5", vary = [0.45, 0.4, 0.2], seed = 332 },
+]
+
+[fx.impact_body]
+lasts = 0.75
+layers = [
+  { shape = "particles", at = "impact", n = 14, each = "puff", arc = "round", pitch = [-30, 60], life = 0.7, out = "6 -> 34 out", fall = "0 -> 8", r = "9 -> 20 out", spin = 0.2, ink = ["dull.C", "dull"], alpha = [0.85, 0.05], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 333 },
+  { shape = "particles", at = "impact", n = 10, each = "mote", arc = "round", pitch = [0, 60], life = 0.6, out = "6 -> 30 out", fall = "0 -> 46 in", r = 2.6, length = 3.6, spin = 1.2, ink = ["dull.E", "dull.E"], alpha = [1, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 334 },
+]
+
+# --- Seal of Silence: a pale seal with its mouth sewn shut (`picture = "seal"`) stands in the
+# --- air over the spot, drops, and breaks over the foes: a flash, its pieces, and a ring of
+# --- motes that runs out to the row's radius and falls. Whoever it silenced wears a small one
+# --- over his head for as long as it lasts (`status/silence`).
+
+[[ink]]
+key = "silence"
+main = [150, 138, 220]
+core = [244, 240, 255]
+edge = [70, 56, 140]
+
+[[fx]]
+key = "seal_of_silence"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "hands", n = 30, each = "mote", arc = "round", pitch = [-60, 70], born = "0.7 x cast", life = "0.06 + 0.3 x cast", out = "34 -> 0 in", r = "2 -> 1", length = "5 -> 2", spin = 1, ink = ["silence.C", "silence"], alpha = [1, 0.8], fade = "0 -> 1 out", seed = 340 },
+  { shape = "glint", at = "hands", r = "1 -> 10 out", ink = "silence.C", alpha = 0.85 },
+]
+
+[fx.release]
+lasts = 1.5
+layers = [
+  { shape = "emblem", at = "impact", picture = "seal", r = "14 -> 42 out over 0.08", height = "112 -> 44 in over 0.2 after 0.16", ink = ["silence", "silence.C"], alpha = [0.62, 0.95], fade = "1 -> 0 over 0.05 after 0.36", flash = [0.06, 0.36] },
+  { shape = "particles", at = "impact", lift = 44, n = 1, each = "puff", arc = "round", pitch = [0, 1], after = 0.36, life = 0.2, out = 0, r = "26 -> 58 out", ink = ["silence.C", "silence"], alpha = [0.9, 0], fade = "1 -> 0", seed = 341 },
+  { shape = "particles", at = "impact", lift = 44, n = 30, each = "shard", arc = "round", pitch = [-30, 55], base = 16, after = 0.36, life = 0.42, out = "4 -> 74 out", fall = "0 -> 34 in", length = "22 -> 10", r = 3.4, ink = ["silence", "silence.C"], alpha = [0.7, 1], fade = "1 -> 0 over 0.16 after 0.26", vary = [0.4, 0.4, 0.3], seed = 342 },
+  { shape = "particles", at = "impact", lift = 42, n = 72, each = "puff", arc = "round", pitch = [0, 4], after = 0.36, life = 0.95, out = "12 -> 0.95 x radius out over 0.4", fall = "0 -> 38 in", r = "4 -> 2.6", ink = ["silence.C", "silence"], alpha = [1, 0.7], fade = "1 -> 0 over 0.25 after 0.7", vary = [0.07, 0.4, 0.2], seed = 343 },
+  { shape = "particles", at = "impact", lift = 46, n = 48, each = "mote", arc = "round", pitch = [0, 12], after = 0.36, born = 0.1, life = 0.95, out = "10 -> 0.9 x radius out over 0.45", fall = "0 -> 44 in", r = "2.6 -> 1.5", length = "5.4 -> 3", spin = 0.7, ink = ["silence.C", "silence"], alpha = [1, 0.8], fade = "1 -> 0 over 0.25 after 0.68", vary = [0.45, 0.4, 0.2], seed = 344 },
+  { shape = "particles", at = "impact", lift = 36, n = 26, each = "puff", arc = "round", pitch = [0, 4], after = 0.36, life = 0.6, out = "12 -> 0.9 x radius out over 0.4", fall = "0 -> 14 in", r = "12 -> 26", spin = 0.1, ink = ["silence", "silence"], alpha = [0.3, 0], fade = "1 -> 0 in", vary = [0.1, 0.3, 0.1], seed = 345 },
+]
+
+[fx.hit]
+lasts = 0.4
+layers = [
+  { shape = "glint", at = "hit", r = "4 + 14 -> 0 out", ink = "silence.C", fade = "1 -> 0" },
+  { shape = "particles", at = "hit", n = 12, each = "shard", arc = "round", pitch = [-30, 60], life = 0.36, out = "4 -> 34 out", length = "12 -> 5", r = 1.6, fall = "0 -> 8 in", ink = ["silence", "silence.C"], alpha = [0.5, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 346 },
+]
+
+[[fx]]
+key = "status/silence"
+
+[fx.mark]
+layers = [
+  { shape = "emblem", at = "over", picture = "seal", lift = 13, r = "4 -> 10.5 out over 0.25 after 0.36", ink = ["silence", "silence.C"], alpha = [0.6, 0.95], fade = "0 -> 1 over 0.2 after 0.36" },
+]
+
+[fx.ends]
+lasts = 0.4
+layers = [
+  { shape = "emblem", at = "over", picture = "seal", lift = 13, r = "10.5 -> 14", ink = ["silence", "silence.C"], alpha = [0.6, 0.95], fade = "1 -> 0 over 0.18" },
+  { shape = "particles", at = "over", lift = 13, n = 9, each = "shard", arc = "round", pitch = [-40, 60], base = 3, life = 0.36, out = "2 -> 20 out", fall = "0 -> 12 in", length = "7 -> 3", r = 1.2, ink = ["silence", "silence.C"], alpha = [0.6, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 347 },
 ]

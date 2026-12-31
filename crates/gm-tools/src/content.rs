@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (28, 206, 34));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (33, 259, 40));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3106,6 +3106,7 @@ mod tests {
         let finished = [
             "stomp",
             "haste",
+            "mend",
             "sanctuary",
             "slam",
             "briar",
@@ -3117,10 +3118,13 @@ mod tests {
             "static",
             "tiger_roar",
             "whirlwind",
+            "dispel",
+            "purify",
             "primal_rage",
             "will_of_steel",
             "earthshaker",
             "arrow_rain",
+            "seal_of_silence",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
@@ -3138,6 +3142,10 @@ mod tests {
                 // (A blow's own beat; and what is struck or shot shows no gathering.)
                 "whirlwind" => &["strike", "hit"],
                 "slam" | "arrow_rain" => &["release", "hit"],
+                // (A gift is no blow: it is seen on whom it came to. Dispel is a bolt.)
+                "mend" => &["cast", "release", "travel", "impact_body"],
+                "purify" => &["cast", "release"],
+                "dispel" => &["cast", "travel", "impact_body", "hit", "caught"],
                 // (The vines on whom Entangle roots are `status/root`'s.)
                 _ => &["cast", "release", "hit"],
             };
