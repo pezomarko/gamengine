@@ -468,6 +468,34 @@ int gm_ps4_scenet_tcp(uint32_t ip_be, uint16_t port_be, int *step) {
     return r;
 }
 
+// For the self-test's DNS probe: a name through libSceNet's resolver, as ps4-kit's runtime asks
+// it (sceNetInit, a pool, a resolver, StartNtoa with 5 s and 2 retries). Returns the result of
+// StartNtoa (or of the step before it that failed) and the address in *addr (network order).
+int gm_ps4_scenet_resolve(const char *name, uint32_t *addr) {
+    int h = load_system_module("libSceNet.sprx");
+    if (h < 0) return h;
+    int (*init)(void) = NULL;
+    int (*pool_create)(const char *, int, int) = NULL;
+    int (*res_create)(const char *, int, int) = NULL;
+    int (*ntoa)(int, const char *, uint32_t *, int, int, int) = NULL;
+    int (*res_destroy)(int) = NULL;
+    if (sceKernelDlsym(h, "sceNetInit", (void **)&init) != 0 || sceKernelDlsym(h, "sceNetPoolCreate", (void **)&pool_create) != 0 ||
+        sceKernelDlsym(h, "sceNetResolverCreate", (void **)&res_create) != 0 ||
+        sceKernelDlsym(h, "sceNetResolverStartNtoa", (void **)&ntoa) != 0 ||
+        sceKernelDlsym(h, "sceNetResolverDestroy", (void **)&res_destroy) != 0)
+        return -2;
+    init();
+    static int pool = -1;
+    if (pool < 0) pool = pool_create("gm-dns", 64 * 1024, 0);
+    if (pool < 0) return pool;
+    int rid = res_create("gm-dns", pool, 0);
+    if (rid < 0) return rid;
+    *addr = 0;
+    int r = ntoa(rid, name, addr, 5 * 1000 * 1000, 2, 0);
+    res_destroy(rid);
+    return r;
+}
+
 // libc.a's clock_nanosleep is musl's with the clock and TIMER_ABSTIME ignored: an absolute
 // deadline would be slept as a duration. std's sleep and sleep_until use it on FreeBSD.
 // Returns the error number, as POSIX says.

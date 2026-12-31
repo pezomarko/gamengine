@@ -41,6 +41,24 @@ unsafe extern "C" {
     fn _sendmsg(s: i32, m: *const libc::msghdr, flags: i32) -> isize;
     fn gm_ps4_sendmsg_dropped(i: i32, level: *mut i32, ty: *mut i32) -> i32;
     fn gm_ps4_scenet_tcp(ip_be: u32, port_be: u16, step: *mut i32) -> i32;
+    fn gm_ps4_scenet_resolve(name: *const libc::c_char, addr: *mut u32) -> i32;
+}
+
+#[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+fn dns_probes(r: &mut R) {
+    for name in [c"example.com", c"github.com"] {
+        let mut a = 0u32;
+        let t = Instant::now();
+        let rc = unsafe { gm_ps4_scenet_resolve(name.as_ptr(), &mut a) };
+        r.push((
+            format!("dns.scenet_{}", name.to_str().unwrap().replace('.', "_")),
+            Info(format!(
+                "libSceNet's resolver: {rc:#x}, address {:?}, in {:?}",
+                a.to_ne_bytes(),
+                t.elapsed()
+            )),
+        ));
+    }
 }
 
 /// A non-blocking connect, waited for up to 3 s with poll; what came of it.
@@ -96,6 +114,8 @@ fn tcp_probes(cfg: &Config, r: &mut R) {
     let targets = [
         ("pc_echo", pc, cfg.tcp_port),
         ("pc_4433", pc, 4433),
+        ("pc_80", pc, 80),
+        ("pc_443", pc, 443),
         ("router_80", [192, 168, 1, 1], 80),
         ("internet_80", [1, 1, 1, 1], 80),
     ];
@@ -284,5 +304,7 @@ pub fn cases(cfg: &Config) -> R {
     udp_port_probes(cfg, &mut r);
     #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
     cmsg_probes(&mut r);
+    #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+    dns_probes(&mut r);
     r
 }

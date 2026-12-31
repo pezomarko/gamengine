@@ -318,5 +318,15 @@ pub fn run(mut cfg: Config) -> i32 {
 /// The PS4's entry: called from c/main.c.
 #[unsafe(no_mangle)]
 pub extern "C" fn gm_selftest_main(_argc: i32, _argv: *const *const std::ffi::c_char) -> i32 {
-    run(Config::ps4())
+    let mut cfg = Config::ps4();
+    // Started by stage 0's loader from a folder of /data (not from its package's /app0): the
+    // results go next to the eboot, so that a run through the loader and one from the package
+    // do not overwrite each other.
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent().filter(|d| d.starts_with("/data")) {
+            cfg.results = dir.join("selftest.txt").to_string_lossy().into_owned();
+            cfg.scratch_dir = dir.join("selftest-tmp").to_string_lossy().into_owned();
+        }
+    }
+    run(cfg)
 }
