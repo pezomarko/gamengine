@@ -5632,6 +5632,28 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     landing's frame of friction takes back what the air gave); 417.6 goes to 634.9, 498.4 to
     757.7, and 531.3 to 807.7. Whether a body should gain speed so is the mover's owners'
     question (card TB-241).
+    *The hopped ways out are a floor, not the whole* (2026-12-31, the tester's second read).
+    The launch speed is measured on level ground, and the land is not level. From the
+    check's own 1,411 launch cells on the country, a body alone that runs downhill for 8 s
+    without a hop passes 541 u/s from 954 cells and reaches 1,011; hopping downhill with the
+    turn it passes 541 from 1,091 cells, 635 from 917 and 758 from 583, and reaches 1,204
+    (1,272 from a hasted run of 498.4). One cell's run: 430 u/s after 1 s, 784 after 2 s,
+    1,155 after 4 s, over a drop of 48 m. A finer turn than the check's 72 a frame gives
+    548.1 on level ground against 541.2. Flown with the launch set by hand, the Huntress
+    with a staff, alone, has 5,357 ways out on the country at 800 u/s against 3,204, from
+    337 more launch cells and across 49 more 4 m cells, with one more place beside the West
+    Pass, (1,536, 2,880 m), and stands 179 m past the line against 131.5; at 1,200 u/s 540
+    more launch cells, 101 more crossing cells and the places (1,536, 2,816),
+    (1,536, 2,880) and (1,600, 2,816 m). So the report undercounts the ways out of a body
+    that comes to the line at speed off a slope, with or without hops; what holds such a
+    body is the net under the walls, not a count of this check. The farthest stand is
+    fragile too: a launch of exactly 541.2 u/s, in place of the measured speed that
+    rounds to it, moves the Huntress's farthest stand from 131.5 m to 90.1 m (3,198 ways
+    out against 3,204).
+    *The rows hold no height at the crossing* (only where the body stood and how fast it
+    rose off its Leap): they say where along the line a wall is crossed, each crossing
+    within a metre of one the every-kit build finds, and cannot say how tall a wall must
+    be. The walls' card (TB-86) adds the height before it sizes a wall from them.
     *Stamina and focus are not the check's*: a body may come to the line rested and fed. The
     flights on `keys_move` spend none, and on `step_mover` the pools are filled before every
     frame.
@@ -5675,9 +5697,10 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     that the covering build lacks; the flights only it has are the same 54.
     Not modelled: the facing apart from the keys (a Blink or a Leap sideways to the run,
     turning in the air); flights longer than 8 s; presses at other frames than the ones
-    flown; hopping on other than level ground (down a slope a body may carry more); a knock
-    or a launch by another; a body on another's head; the run-up's own ground (a body starts
-    2 m back, already at speed, or hopped at the cell); flights from where a flight of the
+    flown; a run or hops on other than level ground (off a slope a body comes to the line
+    at up to three times its run, see "a floor" above); a knock or a launch by another; a
+    body on another's head; the run-up's own ground (a body starts 2 m back, already at
+    speed, or hopped at the cell); flights from where a flight of the
     mover landed; the cells the ladder locks (every cell is open).
     Rejected: covering only kits that run as fast, which is exact flight by flight but takes
     the every-kit build's 227 s after every build; the hopped launches in the long scan only

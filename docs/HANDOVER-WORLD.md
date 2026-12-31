@@ -837,8 +837,9 @@ cargo run --release -p gm-tools -- land build country --pin       # after a chan
   gateway or the Spring's shelf, also runs the long scan on the country before it is handed
   over, and gives its numbers: `land check target/land/country --band 150` (what holds a
   flight is the face it meets, not the distance; `docs/WORLD.md` 16). On the land of that
-  day the long scan finds the south-west corner, which the everyday scan does not (16 min
-  on the country, the everyday check 70 s).
+  day the long scan finds the south-west corner, which the everyday scan does not (then 16
+  min on the country and the everyday check 70 s; since the rework of the next line 43 min
+  and about 2 min).
 - 2026-12-31, after the tester's read of TB-233: three runs, each in its turn. (1) The
   everyday `land check` after every build of the land; it now flies hopped launches too
   (about 2 min on the country). (2) `--band 150` on the country before a change at the
@@ -847,6 +848,9 @@ cargo run --release -p gm-tools -- land build country --pin       # after a chan
   once, before the valley's walls are called shut and `MOVER_FAULTS` is turned (card TB-86),
   however long it takes (91 min on the country, 2026-12-31). It flies every kit, none left out as covered, and is the proof of
   the covering rule, which holds at the cell, not flight by flight (`docs/WORLD.md` 16).
+  The hopped ways out of every run are a floor: the launch speed is measured on level
+  ground, and off a slope a body comes to the line at up to three times its run
+  (`docs/WORLD.md` 16, "a floor, not the whole").
 - A pin is never merged by hand. Two branches that both move the land conflict in the
   pin files at every merge: take either side and take the pins again on the merged tree.
 - The land's pieces (the valley's church, cloister and smithy, the City's four gates) are
