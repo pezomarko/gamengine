@@ -6,10 +6,11 @@ by letter, is the designer's sheet of 2026-12-30 (kept outside the repository: "
 sheet: the monastery's five stones, letter by letter"), checked against its sources by a tester;
 every text below is held to the sheet's own check string before anything is drawn.
 
-    scripts/art/glagolitic/stones.py              every stone's .glb into assets/scenery/src
-    scripts/art/glagolitic/stones.py --lit DIR    the six lit letters' plaques, gilded, into DIR
-                                                  (as <key>_lit.glb: the state a later prop
-                                                  condition draws; not in the pack yet)
+    scripts/art/glagolitic/stones.py              every stone's .glb into assets/scenery/src, the
+                                                  six lit letters' plaques with them (<key>_lit:
+                                                  the state a prop condition draws in the plain
+                                                  one's place, 2026-12-31, TB-222)
+    scripts/art/glagolitic/stones.py --lit DIR    the six lit ones alone, into DIR
     scripts/art/glagolitic/stones.py --check      the texts against the sheet's check strings
     scripts/art/glagolitic/stones.py --round FONT the round letters' masks (round.png, round.json)
                                                   from the font file Shafarik-Regular.ttf
@@ -289,14 +290,27 @@ class Face:
         g = np.hypot(gx, gy)
         wall = np.clip(g * s * 2.5, 0.0, 1.0)
         facing = (gx * LIGHT[0] + gy * LIGHT[1]) / np.maximum(g, 1e-9)
+        plain = stone * np.clip(0.30 + 0.26 * (wall * facing), 0.06, 1.0)[:, :, None]
         if lit:
+            # Gold leaf laid in the same groove (2026-12-31, TB-222), lit as the plain groove is:
+            # its floor a deep gold, the wall turned from the light brown in shade, the wall facing
+            # it bright and at its brightest paler; a leaf's faint grain. So it reads as the same
+            # cut letter gilded, not as a yellow letter laid on the stone. The stone round it
+            # barely warmed. (Tried first: the groove filled with gold at 0.8 to 1.1 of GOLD and
+            # the stone warmed round it, a sticker close to; then rubbed places, read as dirt; then
+            # the light read over a softer groove, which made the letter look raised.)
+            shade = wall * facing
+            leaf = 1.0 + 0.06 * (value_noise(xm, ym, 0.005, seed + 5) - 0.5)
             gold = linear(GOLD)[None, None, :]
-            cut = gold * (0.80 + 0.30 * (wall * facing))[:, :, None]
+            pale = linear((255, 236, 170))[None, None, :]
+            cut = gold * np.clip(0.42 + 0.55 * shade, 0.10, 1.0)[:, :, None] \
+                + pale * (0.45 * np.clip(2.0 * shade - 1.0, 0.0, 1.0))[:, :, None]
+            cut = cut * leaf[:, :, None]
             glow = blur(m, 2.2 * s)
-            warm = np.array([1.06, 0.97, 0.80])[None, None, :]
+            warm = np.array([1.03, 0.99, 0.90])[None, None, :]
             stone = stone * (1.0 + (warm - 1.0) * np.clip(1.6 * glow, 0, 1)[:, :, None])
         else:
-            cut = stone * np.clip(0.30 + 0.26 * (wall * facing), 0.06, 1.0)[:, :, None]
+            cut = plain
         pic = stone * (1.0 - m)[:, :, None] + cut * m[:, :, None]
         h, w = H // SS, W // SS
         return pic.reshape(h, SS, w, SS, 3).mean(axis=(1, 3))
@@ -533,15 +547,17 @@ def single(key, n, masks, em_px, lit=False):
     """One lit letter's plaque, on its wall (mount wall): a 128 atlas, the face 112 by 99 texels
     (7.6 mm a texel)."""
     c, _, _ = plaque_place(n)
-    seed = seed_of(key)
+    # (A lit one is its plain twin's stone, grain for grain: they are swapped in place.)
+    seed = seed_of(key.removesuffix('_lit'))
     a = Atlas(128, seed)
     face = plaque_face(c, 112, 99, masks, em_px)
     a.put(face.paint(seed, 0.010, lit), 0, 0)
     front = a.rect(3, 3, 112, 99)
     edge = a.rect(4, 110, 118, 14)
+    # (A lit one is its plain twin's shape to the unit: the condition draws one or the other in
+    # the same place, and nothing may move when one becomes the other. The first form stood 3 mm
+    # prouder, to be drawn over the plain one.)
     w, h, d = (v * U for v in PLAQUE)
-    if lit:
-        d += 0.003 * U      # 3 mm prouder than the unlit one, so it may stand over it
     quads = slab(w, h, d, 0.0, (0.0, 0.0, 0.0), ['front', 'top', 'bottom', 'left', 'right'],
                  lambda f, s, t: front(s, t) if f == 'front' else edge(s, t))
     return glb(key, quads, a.png())
@@ -662,14 +678,15 @@ def year():
     return glb(key, quads, a.png())
 
 
-def models(lit=False):
-    """Every stone's key and file."""
+def models(lit_only=False):
+    """Every stone's key and file (`lit_only`: the six lit letters alone)."""
     em_px, masks = round_masks()
     out = {}
     for n, name in enumerate(LIT, start=1):
-        key = f'glag_{name}' + ('_lit' if lit else '')
-        out[key] = single(key, n, masks, em_px, lit)
-    if lit:
+        if not lit_only:
+            out[f'glag_{name}'] = single(f'glag_{name}', n, masks, em_px)
+        out[f'glag_{name}_lit'] = single(f'glag_{name}_lit', n, masks, em_px, lit=True)
+    if lit_only:
         return out
     for key, (numbers, origin) in GROUPS.items():
         out[key] = group(key, numbers, origin, masks, em_px)

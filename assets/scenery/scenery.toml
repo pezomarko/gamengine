@@ -2357,6 +2357,96 @@ maxs = [2, 14, 24]
 blocks = false
 boxes = []
 
+
+[glag_az_lit]
+source = ["gl:glag_az_lit"]
+licence = "CC-BY-SA-4.0"
+place = "the lit state of glag_az (2026-12-31, board card TB-222): the same plaque, stone and letter Az to the unit, its groove gilded; a prop condition draws it in glag_az's place for a character whose answer lit it, so it is placed as glag_az is, at its origin and yaw, and never beside it; the plain one's place: the cloister's east arcade: the letter Az (Ⰰ, U+2C00) on the garth face of the north-east corner pier (512, 512), its west face, the first of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6026
+etc_bytes = 3991
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_buki_lit]
+source = ["gl:glag_buki_lit"]
+licence = "CC-BY-SA-4.0"
+place = "the lit state of glag_buki (2026-12-31, board card TB-222): the same plaque, stone and letter Buki to the unit, its groove gilded; a prop condition draws it in glag_buki's place for a character whose answer lit it, so it is placed as glag_buki is, at its origin and yaw, and never beside it; the plain one's place: the cloister's east arcade: the letter Buki (Ⰱ, U+2C01) on the garth face of the pier at (512, 384), the second of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6387
+etc_bytes = 4431
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_vidi_lit]
+source = ["gl:glag_vidi_lit"]
+licence = "CC-BY-SA-4.0"
+place = "the lit state of glag_vidi (2026-12-31, board card TB-222): the same plaque, stone and letter Vidi to the unit, its groove gilded; a prop condition draws it in glag_vidi's place for a character whose answer lit it, so it is placed as glag_vidi is, at its origin and yaw, and never beside it; the plain one's place: the cloister's east arcade: the letter Vidi (Ⰲ, U+2C02) on the garth face of the pier at (512, 256), the third of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6621
+etc_bytes = 4794
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_glagolje_lit]
+source = ["gl:glag_glagolje_lit"]
+licence = "CC-BY-SA-4.0"
+place = "the lit state of glag_glagolje (2026-12-31, board card TB-222): the same plaque, stone and letter Glagolje to the unit, its groove gilded; a prop condition draws it in glag_glagolje's place for a character whose answer lit it, so it is placed as glag_glagolje is, at its origin and yaw, and never beside it; the plain one's place: the cloister's east arcade: the letter Glagolje (Ⰳ, U+2C03) on the garth face of the pier at (512, 128), the fourth of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6238
+etc_bytes = 4232
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_dobro_lit]
+source = ["gl:glag_dobro_lit"]
+licence = "CC-BY-SA-4.0"
+place = "the lit state of glag_dobro (2026-12-31, board card TB-222): the same plaque, stone and letter Dobro to the unit, its groove gilded; a prop condition draws it in glag_dobro's place for a character whose answer lit it, so it is placed as glag_dobro is, at its origin and yaw, and never beside it; the plain one's place: the cloister's east arcade: the letter Dobro (Ⰴ, U+2C04) on the garth face of the pier at (512, 0), across the garth from the slype, the fifth of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6531
+etc_bytes = 4627
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
+
+[glag_jest_lit]
+source = ["gl:glag_jest_lit"]
+licence = "CC-BY-SA-4.0"
+place = "the lit state of glag_jest (2026-12-31, board card TB-222): the same plaque, stone and letter Jest to the unit, its groove gilded; a prop condition draws it in glag_jest's place for a character whose answer lit it, so it is placed as glag_jest is, at its origin and yaw, and never beside it; the plain one's place: the cloister's east arcade: the letter Jest (Ⰵ, U+2C05) on the garth face of the pier at (512, -128), the sixth of the six letters a newcomer's answers light; a plaque 0.85 by 0.75 m, 0.06 m proud, the letter 0.45 m high in the round hand; the origin on the pier's face under the plaque's middle, at its foot, 2.0 m under its middle; placed by the cloister's table at yaw 180"
+mount = "wall"
+triangles = 10
+texture = 128
+bytes = 6532
+etc_bytes = 4582
+cutout = false
+mins = [0, -14, 0]
+maxs = [2, 14, 24]
+blocks = false
+boxes = []
 [glag_plaques_se]
 source = ["gl:glag_plaques_se"]
 licence = "CC-BY-SA-4.0"
