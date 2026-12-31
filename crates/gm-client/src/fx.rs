@@ -19,10 +19,14 @@ use gm_model::fx::{Beat, Row, Subject};
 
 mod emblem;
 pub mod fire;
+mod gift;
+#[cfg(test)]
+mod gifted;
 mod particles;
 #[cfg(test)]
 mod quake;
 pub mod recipes;
+mod seal;
 #[cfg(test)]
 mod stay;
 mod swath;
@@ -741,6 +745,8 @@ struct Tracer {
     sounded: bool,
     homes: bool,
     follows: Option<u32>,
+    /// It goes to whom it follows and meets nothing on its way (`Tracer::comes`).
+    gift: bool,
     beside: Option<Vec3>,
 }
 
@@ -762,6 +768,7 @@ impl Tracer {
             sounded: false,
             homes: false,
             follows: None,
+            gift: false,
             beside: None,
             shot,
         }
@@ -834,6 +841,9 @@ impl Tracer {
         self.age += dt;
         if self.over {
             return self.landed();
+        }
+        if self.gift {
+            return self.comes(dt, bodies);
         }
         if self.id.is_some() {
             self.bent = (self.bent + dt / BEND_SECS).min(1.0);
@@ -1143,6 +1153,8 @@ pub struct Effects {
     tints: HashMap<u32, ([f32; 3], u64)>,
     catches: Vec<Catch>,
     gained: Vec<Gained>,
+    /// What comes to a body by a bolt that is no blow (`fx/gift.rs`).
+    gifts: gift::Gifts,
     frame: u64,
     dt: f32,
     /// 1 when the own body was just hurt, running down to 0: the frame's red edge.
@@ -1212,6 +1224,7 @@ impl Effects {
             .retain(|s| s.age < if s.arrow { STUCK_SECS } else { DUST_SECS });
         self.own_hurt = (self.own_hurt - dt * 3.0).max(0.0);
         self.caught(dt);
+        self.gifts_begin(dt);
     }
 
     /// Whom the areas let go lately caught, by the statuses the zone gave the bodies near
@@ -1274,6 +1287,7 @@ impl Effects {
             yaw: f.yaw,
             ..Place::default()
         };
+        self.boons_lost(f.key, was, mask);
         let washed = was & !mask & banes() != 0;
         if mask & !was != 0 || washed {
             self.gained.push(Gained {
@@ -1854,10 +1868,14 @@ impl Effects {
             damage: self.book.bolt(of).0,
         };
         for m in self.moments.iter_mut().flatten() {
-            if m.with == Some(f.key) {
+            if m.with == Some(f.key) && m.place.body {
                 m.place = place;
+            } else if m.with == Some(f.key) {
+                // (It stands where it came to him: it goes as far as he does.)
+                m.place.at += f.feet - std::mem::replace(&mut m.place.feet, f.feet);
             }
         }
+        self.gift_cast(f, of, cast, since);
         // (What takes its time is let go as its time is up, by the own body too; what goes at
         // once the own body's prediction told, `on_himself`.)
         let put_on = if cast > AT_ONCE {
@@ -1993,6 +2011,7 @@ impl Effects {
         }
         seen.1 = frame;
         let (flown, age) = ((pos - seen.0).length(), seen.2);
+        self.gift_flies(id, ink.of, pos);
         self.bolt(pos, vel, radius, ink, (flown, age), eye, mesh);
     }
 
@@ -2078,12 +2097,15 @@ impl Effects {
         bodies: &[(u32, Capsule)],
     ) -> Vec<(Vec3, u32)> {
         let dt = self.dt;
-        let mut landed = Vec::new();
+        let (mut landed, mut came) = (Vec::new(), Vec::new());
         for t in &mut self.tracers {
             let Some(at) = t.fly(dt, world, bodies) else {
                 continue;
             };
             landed.push((at, t.shot.tick));
+            if !t.struck {
+                came.push((t.shot.ink.of, at));
+            }
             if !t.struck || t.shot.vel.length() >= BULLET {
                 continue;
             }
@@ -2097,6 +2119,9 @@ impl Effects {
                 arrow: t.arrow,
                 age: 0.0,
             });
+        }
+        for (of, at) in came {
+            self.arrives(of, at);
         }
         landed
     }
@@ -2145,6 +2170,11 @@ impl Effects {
             }
         };
         let t = &mut self.tracers[i];
+        if t.gift {
+            // (It goes to the same body by the same rule: that it is known is enough.)
+            t.id = Some(id);
+            return;
+        }
         if t.id.is_none() {
             t.id = Some(id);
             let age = t.time_to(at);
@@ -2332,6 +2362,7 @@ impl Effects {
     /// The frame ends: what was not seen in it is forgotten.
     pub fn end(&mut self) {
         let frame = self.frame;
+        self.gifts_end();
         self.seen.retain(|_, s| s.frame == frame);
         self.acts.clear();
         self.carried.retain(|c| c.frame == frame);

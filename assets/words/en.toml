@@ -227,7 +227,7 @@ ahead = "In front of you"
 around = "Around you"
 place = "At a place on the ground"
 own = "On yourself"
-side = "On your allies"
+side = "On a friend, or yourself"
 moves = "Movement"
 
 # ---------- words about skills ----------
@@ -774,7 +774,7 @@ line = "A blast of wind that throws back everything in front of you."
 
 [ability.mend]
 name = "Mend"
-line = "Throw a healing charm. Whoever it hits heals over a few seconds."
+line = "Send a healing light to the friend you picked, whoever stands between. With no friend picked it heals you."
 
 [ability.dispel]
 name = "Dispel"
@@ -2430,7 +2430,8 @@ tap_anywhere = "Then tap the ground."
 round = "It works all round you."
 before = "It goes out in front of you."
 own = "It works on you alone."
-friend = "Aim it at the one to heal."
+friend = "Aim it at a friend, or it heals you."
+friend_else = "It goes to a picked friend, or to you."
 friend_click = "Then click the one to heal."
 friend_tap = "Then tap the one to heal."
 side = "Aim it at your side."
@@ -3899,8 +3900,6 @@ text = "No path leads close enough for {ability}. Walk closer yourself."   # an 
 text = "Not enough stamina for {ability}. Let it fill again."
 [said.cast_no_mana]
 text = "Not enough mana for {ability}. {k.sit} to sit down: it fills only then."
-[said.cast_nobody_hurt]
-text = "Nobody near you is hurt."                                # the keyboard alone: a heal picks the most hurt by itself, and there is none (rpg/alone.rs, MODES.md 13.1)
 [said.fight_no_stamina]
 text = "You are out of stamina. You strike on as soon as it is back."
 [said.fight_no_mana]

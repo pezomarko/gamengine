@@ -5,7 +5,7 @@ use gm_core::trace::Hull;
 use gm_core::vocab::{Ability, MoveKind, Verb};
 
 use super::fight::Field;
-use super::{Act, Hands, Rpg, RpgFrame, Spot, Word, enemies_in_sight};
+use super::{Act, Hands, Rpg, RpgFrame, Spot, enemies_in_sight};
 use crate::teach::{Click, How};
 
 const AHEAD: f32 = 4096.0;
@@ -95,7 +95,11 @@ impl Rpg {
             return;
         };
         let ab = &f.sheet.kit.abilities[slot as usize];
+        // (A gift with no friend picked is the caster's own: at once, no click, no step.)
+        let friend = |t: u32| f.bodies.iter().any(|b| b.id == t && !b.enemy && !b.unhurt);
+        let own_gift = How::of(ab) == How::Friend && !self.target.is_some_and(friend);
         let here = ab.on_the_caster_alone()
+            || (own_gift && !self.keys_alone)
             || round(ab, self.target.is_some())
             || (before(ab) && self.target.is_none());
         if !self.keys_alone {
@@ -114,12 +118,9 @@ impl Rpg {
             }
             return;
         }
-        let picked = self
-            .target
-            .and_then(|t| f.bodies.iter().find(|b| b.id == t));
         let free = match How::of(ab).click() {
             _ if here || (carries(ab) && hands.walks()) => true,
-            Click::Friend => picked.is_none_or(|b| b.enemy),
+            Click::Friend => own_gift,
             _ if self.target.is_some() => false,
             Click::Enemy => {
                 self.cycle(&enemies_in_sight(f.world, f.mover, f.bodies));
@@ -155,13 +156,12 @@ impl Rpg {
         let ab = &f.sheet.kit.abilities[slot as usize];
         let (way, eye) = (hands.way(), f.mover.eye());
         let at = match How::of(ab) {
+            // (The keyboard alone finds the most hurt; with nobody hurt, and with the mouse,
+            // it is the caster's own, and no foe who is picked is turned to for it.)
             How::Friend => {
-                let Some(b) = self.most_hurt(f, ab) else {
-                    out.word = Some(Word::NobodyHurt);
-                    return false;
-                };
-                out.target = b.id;
-                b.centre()
+                let hurt = self.keys_alone.then(|| self.most_hurt(f, ab)).flatten();
+                out.target = hurt.map_or(0, |b| b.id);
+                hurt.map_or(eye + way * AHEAD, |b| b.centre())
             }
             How::Place | How::Side => f.ground_before(way, ab),
             _ => eye + way * AHEAD,

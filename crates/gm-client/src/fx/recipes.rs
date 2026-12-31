@@ -11,7 +11,7 @@
 
 use glam::Vec3;
 use gm_core::build::{ContentPack, Kit};
-use gm_core::vocab::{DamageType, Origin, Status, StatusTarget, Verb};
+use gm_core::vocab::{DamageType, Origin, Projectile, Status, StatusTarget, Trigger, Verb};
 use gm_model::fx::{
     Anchor, Arc, BEATS, Beat, Chosen, EYE_UP, Inner, Layer, OVER_UP, Row, SPAWN_OFF, Shape, Term,
     Tone,
@@ -132,6 +132,10 @@ struct Known {
     every: u32,
     /// Its areas take the banes off whom they catch.
     washes: bool,
+    /// Its bolt goes to one of the caster's side or stays with him (`Projectile::a_gift`).
+    gift: bool,
+    /// Its bolt takes the boons off whom it meets.
+    strips: bool,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -378,6 +382,13 @@ impl Book {
                                 if area.effects.iter().any(|s| s.status == Status::Cleanse
                                     && s.target != StatusTarget::Actor))
                         }),
+                        gift: bolt.is_some_and(Projectile::a_gift),
+                        strips: bolt.is_some_and(|p| {
+                            (p.on_hit.iter()).any(|t| {
+                                matches!(t, Trigger::Status(s)
+                                if s.status == Status::Dispel && s.target == StatusTarget::Hit)
+                            })
+                        }),
                     }
                 })
                 .collect();
@@ -470,6 +481,16 @@ impl Book {
     /// Whether the ability's area takes the banes off whom it catches.
     pub fn washes(&self, of: Of) -> bool {
         self.known(of).is_some_and(|k| k.washes)
+    }
+
+    /// Whether the ability's bolt is a gift (`fx/gift.rs`).
+    pub fn gift(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.gift)
+    }
+
+    /// Whether the ability's bolt takes the boons off whom it meets.
+    pub fn strips(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.strips)
     }
 
     /// The recipe of the status whose bit is `bit`, if it has one.
