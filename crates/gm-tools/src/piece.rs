@@ -1230,8 +1230,9 @@ mod tests {
             )
         );
         // With the lintel and the slab and the altar's front (2026-12-30), and the clip over the
-        // slab's top (2026-12-30, TB-238).
-        assert_eq!((t.brushes.len(), t.things.len()), (159, 60));
+        // slab's top (2026-12-30, TB-238); and sixteen clips where a Leap stood a body or let it
+        // out: the altar, the four open door leaves, the windows (2026-12-31, TB-239).
+        assert_eq!((t.brushes.len(), t.things.len()), (175, 60));
         let t = table("smithy");
         assert_eq!((t.study.as_str(), t.name.as_str()), ("W10", "smithy"));
         assert_eq!(
