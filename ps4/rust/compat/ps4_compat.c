@@ -415,24 +415,34 @@ static void say_line(const char *a, long n) {
     sceKernelDebugOutText(0, buf);
 }
 
+// sceSystemServiceLoadExec(path); when the shell takes it, waits up to 10 s for the shell to end
+// the process (as ps4-kit's exit does: the call may return before the kill, and nothing else may
+// run in between, least of all a second LoadExec). -1 when the call was refused, 1 when the
+// shell took it but the process was still there after 10 s.
 static int load_exec(const char *path) {
     int h = load_system_module("libSceSystemService.sprx");
     void *fn = NULL;
     if (h < 0 || sceKernelDlsym(h, "sceSystemServiceLoadExec", &fn) != 0 || !fn) return -1;
-    return ((int (*)(const char *, const char *const *))fn)(path, NULL);
+    if (((int (*)(const char *, const char *const *))fn)(path, NULL) < 0) return -1;
+    for (int i = 0; i < 100; i++) {
+        struct timespec_fbsd d = {0, 100000000};
+        nanosleep(&d, NULL);
+    }
+    return 1;
 }
 
-static void chain_next(void) {
+// 0: no next program; -1: LoadExec refused it; 1: the shell took it (and has not ended us).
+static int chain_next(void) {
     static char list[2048], next[256];
     int f = open("/data/gm-port/chain/list.txt", FBSD_O_RDONLY);
-    if (f < 0) return;
+    if (f < 0) return 0;
     long n = read(f, list, sizeof list - 1);
     close(f);
-    if (n <= 0) return;
+    if (n <= 0) return 0;
     list[n] = 0;
     char num[16] = {0};
     f = open("/data/gm-port/chain/pos.txt", FBSD_O_RDONLY);
-    if (f < 0) return;
+    if (f < 0) return 0;
     long m = read(f, num, sizeof num - 1);
     close(f);
     int pos = 0;
@@ -447,7 +457,7 @@ static void chain_next(void) {
         while (*p == '\n' || *p == '\r') p++;
         if (!len) continue;
         if (line++ == pos) {
-            if (len >= sizeof next) return;
+            if (len >= sizeof next) return 0;
             for (size_t i = 0; i < len; i++) next[i] = start[i];
             next[len] = 0;
             char out[16];
@@ -458,23 +468,23 @@ static void chain_next(void) {
             while (nd) out[k++] = d[--nd];
             out[k++] = '\n';
             f = open("/data/gm-port/chain/pos.txt", FBSD_O_WRONLY | FBSD_O_CREAT | FBSD_O_TRUNC, 0666);
-            if (f < 0) return;
+            if (f < 0) return 0;
             write(f, out, (size_t)k);
             close(f);
             say_line("chain: next ", pos);
             sceKernelDebugOutText(0, next);
             sceKernelDebugOutText(0, "\n");
-            load_exec(next);
-            say_line("chain: LoadExec did not start it", -9999);
-            return;
+            int r = load_exec(next);
+            say_line(r < 0 ? "chain: LoadExec refused it" : "chain: LoadExec took it, still running after 10 s", -9999);
+            return r;
         }
     }
+    return 0;
 }
 
 void _Exit(int code) {
     say_line("exit code ", code);
-    chain_next();
-    load_exec("exit");
+    if (chain_next() <= 0) load_exec("exit");
     _exit(code);
 }
 
@@ -482,7 +492,7 @@ void _Exit(int code) {
 // process ends by SIGABRT (the console's crash report).
 void abort(void) {
     say_line("abort", -9999);
-    chain_next();
+    if (chain_next() > 0) _exit(134);
     raise(6);
     _exit(127);
 }
