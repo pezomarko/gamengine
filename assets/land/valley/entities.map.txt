@@ -283,8 +283,8 @@
 "classname" "gm_creature"
 "creature" "ciril"
 "encounter" "ciril"
-"origin" "105520 115008 9472"
-"angle" "180"
+"origin" "105448 114896 9472"
+"angle" "133"
 }
 {
 "classname" "gm_creature"
