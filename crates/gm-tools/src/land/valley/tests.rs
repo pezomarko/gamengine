@@ -62,6 +62,10 @@ fn the_valley_agrees_with_the_reference_s_check_heights() {
     // through the Spring's hollow, on the wider channel's bed and banks (-0.06 to -0.57 m).
     // Nine more since the Spring's shelf stands over the Leap (TB-232, `[spring] shelf
     // over_flight_m`): through the Spring on the shelf beyond the line (+2.3 to +7.0 m).
+    // Since the new ground (TB-194 to TB-196, 2026-12-30) and the strong hills (TB-198,
+    // 2026-12-31) the table is the generator's own record where they moved it: 343 rows of
+    // natural ground are the relief's (their heights and `v_relief` written from the first
+    // build), and four by the training ground's terraces the moved road's and the court's.
     let b = first();
     let text = std::fs::read_to_string(valley_dir().join("check-heights.csv")).unwrap();
     let s = &b.ground.sheet;
@@ -523,26 +527,14 @@ fn the_valley_s_trees_are_the_reference_s_by_rule() {
         "at 40 a hectare: {} trees against the table's {want_all}; off: {off:?}",
         table.trees.len()
     );
-    // Two trees stand in the first build that the table refuses: an oak at (2,656.6, 4,094.3
-    // m) under the northern mountains, whose cell's north-east node lies on the south edge of
-    // a tile of half units (column 10, row 16) and is rounded to them: the reference's cell
-    // (quarter units everywhere) is 35.04 degrees steep, the land's as built 34.97, either
-    // side of the rule's 35; and a bush of the understorey at (2,264.0, 4,043.0 m), 1.2 m off a
-    // trunk by the trees' true places, which the reference measures from its trees' places
-    // rounded to the centimetre and their yaws to a tenth of a degree.
     // The table's counts are the land's since the quarry's hill and steep faces (G19,
     // 2026-12-27): wood.04's edge and floor behind the back wall lost 19 trees and 18 bushes;
     // and since the stream's bed was widened to a cell (TB-88): one alder more, its row of
-    // trees 0.85 m farther out.
-    let by_half_units = [
-        "woods wood.06 oak_b: 461 against 460",
-        "understorey bush: 1332 against 1331",
-    ];
-    off.retain(|o| !by_half_units.contains(&o.as_str()));
-    assert!(
-        b.heights.half.contains(&[10, 16]),
-        "tile 10, 16 is of half units"
-    );
+    // trees 0.85 m farther out. Since the new ground and the strong hills (TB-194 to TB-198,
+    // 2026-12-30 and 31) they are the land's own count: no tree grows on a cell steeper than
+    // 35 degrees, so none on the hills' rock sides (the woods 05 to 08, the edge, the meadow
+    // and the understorey lose up to 7%). The two trees the reference refused (an oak whose
+    // cell a tile of half units rounds under 35 degrees, a bush 1.2 m off a trunk) are in it.
     let decided = at(super::trees::UNDER_CELL_M, super::trees::UNDER_CHANCE);
     let under = decided
         .trees
@@ -659,30 +651,22 @@ fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
         s150.left,
         n150 + things150.len() + rows.len()
     );
-    // Two things of the table's differ, each traced (the designer's list against the land's,
-    // place by place): a rock of the woods 2.4978 m from an understorey bush, just inside its
-    // 2.5: the designer measured from the trees' places rounded to the centimetre; and a rock
-    // of the slopes at (4,128.6, 3,485.9 m) stands on a cell 19.97 degrees steep on the land
-    // as built, under the rule's 20 (the designer's ground there differs; not traced
-    // further). The meadows', the woods' and the verges' ground cover is no rule of the land
-    // since 2026-12-26 (the client grows it, CONTENT.md 17), and with it the two things of
-    // the woods' cover that differed went.
-    let by_rounding = [
-        "rocks_slopes rock_b: 86 against 87",
-        "rocks_woods rock_b: 396 against 397",
-    ];
-    let left: Vec<&String> = off40
-        .iter()
-        .filter(|o| !by_rounding.contains(&o.as_str()))
-        .collect();
-    assert!(left.is_empty(), "{left:?}");
+    // The table is the land's own count since the new ground and the strong hills (TB-194 to
+    // TB-198, 2026-12-30 and 31): the rocks of the slopes follow the hills' steeper sides
+    // (boulders 61 to 138, crags 19 to 60, rocks 87 to 203), the woods' and the meadows' a
+    // few fewer where the hills took their ground. The two of the designer's that rounding
+    // made differ (a rock of the woods 2.4978 m from a bush, a rock of the slopes on a cell of
+    // 19.97 degrees) are in it as the land has them. The meadows', the woods' and the verges'
+    // ground cover is no rule of the land since 2026-12-26 (the client grows it, CONTENT.md
+    // 17).
+    assert!(off40.is_empty(), "{off40:?}");
     // 4,263 until the Old Quarry's hill and steep faces (G19, 2026-12-27): a boulder and three
     // rocks fewer about it and one rock of the slopes more on the hill's sides, which makes up
     // the slopes' rock that rounding took; a rock of the meadows fewer where the door's
     // cutting opens to the road (the table's counts follow); 4,247 since the stream's bed was
     // widened to a cell (TB-88): twelve reeds of the banks fewer, where the wider water
-    // reaches.
-    assert_eq!(drawn40, 4247);
+    // reaches; 4,421 since the strong hills (TB-198, 2026-12-31): the slopes' rocks.
+    assert_eq!(drawn40, 4421);
     assert!(n150 + things150.len() + rows.len() < 65_536);
 }
 
@@ -1491,13 +1475,15 @@ fn every_wood_has_its_far_canopy_shell() {
     // shells' paint, its every covered cell's corners topped over the ground.
     let b = first();
     // wood.04's since the quarry's hill and steep faces (G19, 2026-12-27): 19 trees fewer
-    // behind the back wall (was 1,950 trees, 3,465 cells, 1,196 edges).
+    // behind the back wall (was 1,950 trees, 3,465 cells, 1,196 edges). The other four's since
+    // the strong hills (TB-198, 2026-12-31): no tree grows on the hills' rock sides in them
+    // (were 2,138, 2,150, 2,902 and 2,040 trees).
     let want = [
         ("wood.04", 1931, 3446, 1214, 13.5),
-        ("wood.05", 2138, 4004, 1168, 14.0),
-        ("wood.06", 2150, 4042, 1188, 13.9),
-        ("wood.07", 2902, 5200, 1818, 13.5),
-        ("wood.08", 2040, 3673, 986, 13.7),
+        ("wood.05", 2096, 3944, 1196, 14.0),
+        ("wood.06", 2085, 3940, 1330, 13.9),
+        ("wood.07", 2861, 5166, 1824, 13.5),
+        ("wood.08", 1955, 3526, 1024, 13.7),
     ];
     let (mut blocks, mut corners, mut under) = (0, 0, 0);
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
@@ -2424,7 +2410,8 @@ fn the_valley_rolls_and_its_named_hills_stand() {
     // guard's 35 degrees and a half (a node takes the steepest of its four cells). The design's
     // measures are printed for the report: the top on the built ground, among the nodes the rule
     // raised by four fifths of its most on the hill, over the lowest tenth of the ground at the
-    // relief's time on its footprint.
+    // relief's time on its footprint. And the land check's own flood (gm-core's floors, from the
+    // land's fork) reaches every top on foot, or a node beside it.
     let b = first();
     let g = &b.ground;
     let s = g.sheet;
@@ -2476,6 +2463,9 @@ fn the_valley_rolls_and_its_named_hills_stand() {
     };
     let v = b.valley.as_ref().unwrap();
     let rows = super::super::things::table_in(&valley_dir(), "hills.csv").unwrap();
+    let view = first_view();
+    let world = super::super::check::world(view).unwrap();
+    let flood = super::super::check::reached(view, &world, &b.inputs).unwrap();
     for (hill, row) in super::relief::Hill::table(v).unwrap().iter().zip(&rows) {
         let name = row.get("name").unwrap();
         let reach = hill.reach();
@@ -2561,9 +2551,17 @@ fn the_valley_rolls_and_its_named_hills_stand() {
             }
         }
         let (ti, tj) = (top % s.w, top / s.w);
+        // The top's node or one of the eight round it (a strewn rock may stand on the top).
+        let walked = (0..9).any(|d| {
+            let (dx, dy) = (f64::from(d % 3) - 1.0, f64::from(d / 3) - 1.0);
+            flood.reached(
+                ((s.x(ti) + dx * s.step) * 32.0) as f32,
+                ((s.y(tj) + dy * s.step) * 32.0) as f32,
+            )
+        });
         println!(
             "{name}: its top {:.1} m at ({:.0}, {:.0}), raised {:.1} m of its {:.0}, {:.1} m over \
-             its floor, {:.1} ha; the easiest climb {:.1} degrees",
+             its floor, {:.1} ha; the easiest climb {:.1} degrees; reached on foot: {walked}",
             z(top),
             s.x(ti),
             s.y(tj),
@@ -2573,6 +2571,7 @@ fn the_valley_rolls_and_its_named_hills_stand() {
             ha(foot.len()),
             climb.atan().to_degrees()
         );
+        assert!(walked, "{name}: its top is not reached on foot");
         assert!(
             raise(top) >= 0.9 * hill.h,
             "{name} raised {:.1} m",
