@@ -4662,9 +4662,9 @@ counted like this, each number a mean that the rule clumps round:
   35 m would be 175 to 245 m), and how their change at 150 m reads is judged at the first
   rough cut. The giants alone are to be drawn as models to seven of their heights with no cap,
   about 315 m for a tree of 45 m, with a crown of more than 72 triangles beyond; that band is
-  not built yet. Which number the forest is held to on those views is Josip's and is asked of
-  him: one 60 Hz period, which three views miss before any forest, or no view worse than it is
-  today.
+  built since 2026-12-31 (board card TB-261, `docs/LOOK.md` 16.8). Which number the forest is
+  held to on those views is Josip's and is asked of him: one 60 Hz period, which three views
+  miss before any forest, or no view worse than it is today.
 - **The scenery pack's cap goes from 128 to 160 models** (Josip, 2026-12-30), with the first
   card that adds a model, in `budgets.toml` and in the tool's own constant together. 122 are
   in it. What this work adds, at most: two old trees, three more kinds by site, two giants, a

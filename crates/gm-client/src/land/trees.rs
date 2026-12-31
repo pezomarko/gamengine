@@ -67,15 +67,21 @@ impl Bands {
         if cpu { Bands::CPU } else { Bands::GPU }
     }
 
-    /// How far off the tree `i` changes from its model to its crown, `by_height` being
-    /// where a tree of its model does at scale 1: the nearer of the band's end and that
-    /// many heights, a twentieth nearer or farther by where the tree stands (the same
-    /// for a tree in every frame and on every machine).
+    /// `change_within` at the band's own end (an ordinary model's).
+    #[cfg(test)]
     fn change(&self, by_height: f32, i: &Instance) -> f32 {
+        self.change_within(self.model, by_height, i)
+    }
+
+    /// How far off the tree `i` changes from its model to its crown, `by_height` being
+    /// where a tree of its model does at scale 1: the nearer of `cap` (the band's end; a
+    /// giant's none on a GPU) and that many heights, a twentieth nearer or farther by where
+    /// the tree stands (the same for a tree in every frame and on every machine).
+    fn change_within(&self, cap: f32, by_height: f32, i: &Instance) -> f32 {
         let mixed = i.at[0].to_bits().wrapping_mul(0x9E37_79B1)
             ^ i.at[1].to_bits().wrapping_mul(0x85EB_CA77);
         let share = (mixed >> 16) as f32 / 65535.0;
-        self.model.min(by_height * i.at[3]) * (1.0 - SCATTER / 2.0 + SCATTER * share)
+        cap.min(by_height * i.at[3]) * (1.0 - SCATTER / 2.0 + SCATTER * share)
     }
 }
 
@@ -271,6 +277,10 @@ struct Shape {
     /// How far off a tree of scale 1 changes from the model to its crown by its height.
     change: f32,
     has_crown: bool,
+    /// Where its model gives way to its crown at the farthest, units: the band's end, or on a
+    /// GPU none for a giant (`<key>` ending in `_giant`): a giant is drawn as its model to
+    /// seven of its heights, uncapped (LOOK.md 16.8, WORLD.md 16).
+    cap: f32,
 }
 
 /// What a frame drew of the trees.
@@ -394,7 +404,7 @@ fn pick(
         }
         // Where its trees change from the model to the crown: no nearer than the smallest
         // of them does, no farther than the largest, the scatter with both.
-        let change = |scale: f32| bands.model.min(shape.change * scale) as f64;
+        let change = |scale: f32| shape.cap.min(shape.change * scale) as f64;
         let all_models =
             !shape.has_crown || farthest <= change(block.least) * (1.0 - SCATTER as f64 / 2.0);
         let all_crowns =
@@ -410,7 +420,8 @@ fn pick(
             if d > crown_end {
                 continue;
             }
-            let as_crown = shape.has_crown && d > bands.change(shape.change, i) as f64;
+            let as_crown =
+                shape.has_crown && d > bands.change_within(shape.cap, shape.change, i) as f64;
             of_model[as_crown as usize].push(*i);
         }
     }
@@ -557,12 +568,18 @@ fn shaped(
     bands: &Bands,
     tree: &Model,
     crown: Option<&Model>,
+    giant: bool,
 ) -> (Kind, Shape) {
     let extent = Extent::of(tree);
     let shape = Shape {
         extent: crown.map_or(extent, |c| extent.with(Extent::of(c))),
         change: bands.heights * extent.up,
         has_crown: crown.is_some(),
+        cap: if giant && bands.heights.is_finite() {
+            f32::INFINITY
+        } else {
+            bands.model
+        },
     };
     let kind = Kind {
         near: maker.put(gpu, pipelines, tree),
@@ -683,8 +700,15 @@ impl Trees {
                 };
                 // Its crown is the pack's `<key>_crown`; a model without one is its own.
                 let crown = read(&format!("{key}_crown"));
-                let (kind, shape) =
-                    shaped(&maker, gpu, &mut pipelines, &bands, &tree, crown.as_ref());
+                let (kind, shape) = shaped(
+                    &maker,
+                    gpu,
+                    &mut pipelines,
+                    &bands,
+                    &tree,
+                    crown.as_ref(),
+                    key.ends_with("_giant"),
+                );
                 (Some(kind), Some(shape))
             })
             .unzip();
@@ -797,6 +821,7 @@ impl Trees {
             &self.bands,
             &tree,
             crown.as_ref(),
+            key.ends_with("_giant"),
         );
         self.kinds[k] = Some(kind);
         self.shapes[k] = Some(shape);
@@ -1008,6 +1033,7 @@ mod tests {
             },
             change: BANDS.heights * 230.0,
             has_crown,
+            cap: BANDS.model,
         }
     }
 
@@ -1022,6 +1048,27 @@ mod tests {
             &mut taken,
         );
         (taken[0][0].len(), taken[0][1].len(), looked_at)
+    }
+
+    #[test]
+    fn a_giant_keeps_its_model_past_the_band_s_end_to_seven_of_its_heights() {
+        // A tree 1,200 units tall at scale 2 (600 as stored): seven of its heights are 8,400
+        // units, past the band's 4,800. An ordinary model gives way to its crown at the band's
+        // end, a giant's at seven of its heights (a twentieth either way from tree to tree).
+        let tall = |cap: f32| Shape {
+            extent: Extent {
+                aside: 60.0,
+                down: 0.0,
+                up: 600.0,
+            },
+            change: BANDS.heights * 600.0,
+            has_crown: true,
+            cap,
+        };
+        let (ordinary, _, _) = picked(Some(tall(BANDS.model)), glam::Vec3::X);
+        let (giant, _, _) = picked(Some(tall(f32::INFINITY)), glam::Vec3::X);
+        assert!((44..=51).contains(&ordinary), "{ordinary}");
+        assert!((78..=89).contains(&giant), "{giant}");
     }
 
     #[test]
@@ -1046,6 +1093,7 @@ mod tests {
         let mut taken = [[Vec::new(), Vec::new()]];
         let shape = Shape {
             change: Bands::CPU.heights * 230.0,
+            cap: Bands::CPU.model,
             ..pine(true)
         };
         pick(
