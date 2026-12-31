@@ -774,7 +774,7 @@ line = "A blast of wind that throws back everything in front of you."
 
 [ability.mend]
 name = "Mend"
-line = "Send a healing light to the friend you picked, whoever stands between. With no friend picked it heals you."
+line = "Send a healing light to the friend you picked. With no friend picked it heals you."
 
 [ability.dispel]
 name = "Dispel"
