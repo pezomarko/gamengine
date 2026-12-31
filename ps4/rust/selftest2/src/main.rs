@@ -30,9 +30,7 @@ unsafe extern "C" {
 fn klog(line: &str) {
     #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
     {
-        let mut s = format!("[gm-selftest2] {line}\n")
-            .replace('%', "#")
-            .into_bytes();
+        let mut s = format!("[gm-selftest2] {line}\n").into_bytes();
         s.push(0);
         unsafe { sceKernelDebugOutText(0, s.as_ptr().cast()) };
     }

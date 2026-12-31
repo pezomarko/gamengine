@@ -374,6 +374,7 @@ long sendmsg(int s, const struct fbsd_msghdr *m, int flags) {
 // The kernel has no F_DUPFD_CLOEXEC (FreeBSD 10; console run 1: EINVAL), which std's try_clone
 // and socket2 use: F_DUPFD and F_SETFD instead. Everything else goes to libkernel's _fcntl.
 extern int _fcntl(int fd, int cmd, ...);
+extern int dup(int fd);
 #define FBSD_F_DUPFD 0
 #define FBSD_F_DUPFD_CLOEXEC 17
 
@@ -386,6 +387,9 @@ int fcntl(int fd, int cmd, ...) {
     int r = _fcntl(fd, FBSD_F_DUPFD_CLOEXEC, arg);
     if (r >= 0 || *__error() != FBSD_EINVAL) return r;
     r = _fcntl(fd, FBSD_F_DUPFD, arg);
+    // Console run 2: F_DUPFD gives EINVAL as well. dup takes the lowest free number instead of
+    // one at or above arg, which only matters to a program that keeps low numbers free.
+    if (r < 0 && *__error() == FBSD_EINVAL) r = dup(fd);
     if (r >= 0) _fcntl(r, FBSD_F_SETFD, FBSD_FD_CLOEXEC);
     return r;
 }
@@ -494,6 +498,161 @@ int gm_ps4_scenet_resolve(const char *name, uint32_t *addr) {
     int r = ntoa(rid, name, addr, 5 * 1000 * 1000, 2, 0);
     res_destroy(rid);
     return r;
+}
+
+// getaddrinfo and freeaddrinfo over libSceNet's resolver. libc.a's (musl's) resolver ends every
+// name lookup in EACCES on the console (runs 1 and 2), while libSceNet's resolver answers in
+// 30 ms (run 2). This replaces both functions for every caller (std's to_socket_addrs among
+// them): numeric IPv4 and IPv6 addresses, "localhost", a NULL host (AI_PASSIVE: the wildcard,
+// else loopback), names through libSceNet (IPv4 only), numeric services and a few names of
+// them. The struct is musl's addrinfo (ai_addr before ai_canonname), as the patched libc crate
+// has it; error codes are musl's EAI_* values, so libc.a's gai_strerror still names them.
+// Each list is one block (freeaddrinfo frees it whole); ai_canonname is never filled.
+extern void *calloc(size_t n, size_t size);
+extern void free(void *p);
+extern int inet_pton(int af, const char *src, void *dst);
+
+struct gm_addrinfo {
+    int ai_flags, ai_family, ai_socktype, ai_protocol;
+    gm_socklen_t ai_addrlen;
+    void *ai_addr;
+    char *ai_canonname;
+    struct gm_addrinfo *ai_next;
+};
+_Static_assert(sizeof(struct gm_addrinfo) == 48, "musl's addrinfo is 48 bytes");
+
+struct gm_ai_slot {
+    struct gm_addrinfo ai;
+    unsigned char sa[28];  // FreeBSD sockaddr_in (16) or sockaddr_in6 (28)
+};
+
+#define GM_AF_UNSPEC 0
+#define GM_AF_INET 2
+#define GM_AF_INET6 28
+#define GM_SOCK_STREAM 1
+#define GM_SOCK_DGRAM 2
+#define GM_IPPROTO_TCP 6
+#define GM_IPPROTO_UDP 17
+#define GM_AI_PASSIVE 0x01
+#define GM_AI_NUMERICHOST 0x04
+#define GM_AI_NUMERICSERV 0x400
+#define GM_EAI_NONAME (-2)
+#define GM_EAI_FAMILY (-6)
+#define GM_EAI_SOCKTYPE (-7)
+#define GM_EAI_SERVICE (-8)
+#define GM_EAI_MEMORY (-10)
+
+int gm_ps4_scenet_resolve(const char *name, uint32_t *addr);
+
+static int eq_nocase(const char *a, const char *b) {
+    for (; *a && *b; a++, b++) {
+        char x = *a >= 'A' && *a <= 'Z' ? (char)(*a + 32) : *a;
+        if (x != *b) return 0;
+    }
+    return *a == *b;
+}
+
+static int service_port(const char *serv, int flags, int *port) {
+    *port = 0;
+    if (!serv || !*serv) return 0;
+    long v = 0;
+    const char *p = serv;
+    while (*p >= '0' && *p <= '9' && v <= 65535) v = v * 10 + (*p++ - '0');
+    if (!*p && v <= 65535) {
+        *port = (int)v;
+        return 0;
+    }
+    if (flags & GM_AI_NUMERICSERV) return GM_EAI_NONAME;
+    if (eq_nocase(serv, "http")) *port = 80;
+    else if (eq_nocase(serv, "https")) *port = 443;
+    else if (eq_nocase(serv, "domain")) *port = 53;
+    else return GM_EAI_SERVICE;
+    return 0;
+}
+
+int getaddrinfo(const char *host, const char *serv, const struct gm_addrinfo *hints, struct gm_addrinfo **res) {
+    int family = hints ? hints->ai_family : GM_AF_UNSPEC;
+    int socktype = hints ? hints->ai_socktype : 0;
+    int protocol = hints ? hints->ai_protocol : 0;
+    int flags = hints ? hints->ai_flags : 0;
+    if (family != GM_AF_UNSPEC && family != GM_AF_INET && family != GM_AF_INET6) return GM_EAI_FAMILY;
+    if (socktype != 0 && socktype != GM_SOCK_STREAM && socktype != GM_SOCK_DGRAM) return GM_EAI_SOCKTYPE;
+    int port, e = service_port(serv, flags, &port);
+    if (e) return e;
+    if (!host && !serv) return GM_EAI_NONAME;
+
+    // Up to two addresses: (family, 16 bytes of address).
+    int fam[2];
+    unsigned char addr[2][16] = {{0}};
+    int n = 0;
+    int want4 = family != GM_AF_INET6, want6 = family != GM_AF_INET;
+    if (!host) {
+        if (want4) {
+            fam[n] = GM_AF_INET;
+            if (!(flags & GM_AI_PASSIVE)) addr[n][0] = 127, addr[n][3] = 1;
+            n++;
+        }
+        if (want6) {
+            fam[n] = GM_AF_INET6;
+            if (!(flags & GM_AI_PASSIVE)) addr[n][15] = 1;
+            n++;
+        }
+    } else if (want4 && inet_pton(GM_AF_INET, host, addr[0]) == 1) {
+        fam[n++] = GM_AF_INET;
+    } else if (want6 && inet_pton(GM_AF_INET6, host, addr[0]) == 1) {
+        fam[n++] = GM_AF_INET6;
+    } else if (flags & GM_AI_NUMERICHOST) {
+        return GM_EAI_NONAME;
+    } else if (eq_nocase(host, "localhost")) {
+        if (want4) {
+            fam[n] = GM_AF_INET;
+            addr[n][0] = 127, addr[n][3] = 1;
+            n++;
+        }
+        if (want6) {
+            fam[n] = GM_AF_INET6;
+            addr[n][15] = 1;
+            n++;
+        }
+    } else {
+        uint32_t a = 0;
+        if (!want4 || gm_ps4_scenet_resolve(host, &a) < 0 || a == 0) return GM_EAI_NONAME;
+        fam[n] = GM_AF_INET;
+        for (int i = 0; i < 4; i++) addr[n][i] = (unsigned char)(a >> (8 * i));
+        n++;
+    }
+
+    int types[2], protos[2], nt = 0;
+    if (socktype == 0 || socktype == GM_SOCK_STREAM) types[nt] = GM_SOCK_STREAM, protos[nt++] = GM_IPPROTO_TCP;
+    if (socktype == 0 || socktype == GM_SOCK_DGRAM) types[nt] = GM_SOCK_DGRAM, protos[nt++] = GM_IPPROTO_UDP;
+    struct gm_ai_slot *s = calloc((size_t)(n * nt), sizeof *s);
+    if (!s) return GM_EAI_MEMORY;
+    int k = 0;
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < nt; j++, k++) {
+            struct gm_ai_slot *x = &s[k];
+            x->ai.ai_family = fam[i];
+            x->ai.ai_socktype = types[j];
+            x->ai.ai_protocol = protocol ? protocol : protos[j];
+            x->ai.ai_addr = x->sa;
+            x->ai.ai_next = k + 1 < n * nt ? &s[k + 1].ai : NULL;
+            x->sa[2] = (unsigned char)(port >> 8), x->sa[3] = (unsigned char)port;
+            if (fam[i] == GM_AF_INET) {
+                x->ai.ai_addrlen = 16;
+                x->sa[0] = 16, x->sa[1] = GM_AF_INET;
+                for (int b = 0; b < 4; b++) x->sa[4 + b] = addr[i][b];
+            } else {
+                x->ai.ai_addrlen = 28;
+                x->sa[0] = 28, x->sa[1] = GM_AF_INET6;
+                for (int b = 0; b < 16; b++) x->sa[8 + b] = addr[i][b];
+            }
+        }
+    *res = &s[0].ai;
+    return 0;
+}
+
+void freeaddrinfo(struct gm_addrinfo *p) {
+    free(p);  // the first entry is the start of its block
 }
 
 // libc.a's clock_nanosleep is musl's with the clock and TIMER_ABSTIME ignored: an absolute
