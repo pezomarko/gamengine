@@ -4213,7 +4213,24 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - The rock sides: cells with a raised corner steeper than 35 degrees grow from 0.03 ha (r2)
     to 10.2 ha, 5.5 ha of them over a floor's 45.6 degrees, where no body climbs and a body
     slides to the foot. The trees' rule plants nothing on a cell over 35 degrees, so no tree
-    stands on rock.
+    stands on rock: of `main`'s 33,765 trees and bushes in the valley, 870 stood where the
+    strong hills make a cell steeper than that, and the build plants none there (the first
+    build's trees and bushes 680 fewer than `main`'s; the strewn rocks of the slopes 61 to
+    138 boulders, 19 to 60 crags). The counts, `trees.csv`, `dressing-strewn.csv`, the
+    woods' shells and `check-heights.csv` (343 natural rows now the relief's) are the land's.
+  - No fold: the design's node walker from the Green finds the same 147 nodes it cannot leave
+    as on `main` (on the mountains' carved west face), none new. The west face is carved as
+    on `main`: in the strip from (1640, 3300) to (1760, 3740) the 198 nodes that differ from
+    `main`'s, by 1.7 m at most, are all foothills 40 m or more off the face.
+  - `land check`: 0 faults on first, lake and country (15.7, 20.1, 27.5 s). The walk reaches
+    5,955,609 cells (6,006,831 before: the rock sides), none beyond the line; the whole
+    range's report stays 20,611 / 20,611 / 19,431 cells, as on `main`.
+  - The bare ground's frame on the integrated GPU (the first look's eyes, 600 turning frames,
+    load 4 to 9), 99th percentile, `main` and strong: E01 16.6 and 16.0 ms, E02 14.2 and
+    13.5, E08 19.2 to 19.7 and 20.9 to 21.1, E09 15.0 to 15.2 and 15.7 to 16.4, E10 19.7 and
+    19.1. E08 stands on Lookout Hill's middle, now its top 90 m over today's ground, and sees
+    the whole valley; E09 on Stone Hill's (the built ground of 2026-12-30 gave 15.5 to 16.4
+    there already).
   - Rejected: the first round's ellipse of `a_front`, `a_back` and `b` (steep, no side of it
     was walked); a fade of 30 degrees between the walked side and the rock (cells of 60
     degrees at the edge, which the guard ate from); dropping Stone Hill and Round Hill (the
