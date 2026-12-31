@@ -78,7 +78,7 @@ fn stat_probe(which: &str, path: &str, r: &mut R) {
         && found == [size_at]
         && st.st_size == STAT_FILE_SIZE as i64
         && (mode as u32 & libc::S_IFMT as u32) == libc::S_IFREG as u32
-        && (nlink == 1 || (which == "stat" && nlink == 0))
+        && (nlink == 1 || (which != "fstat" && nlink == 0))
         && mtime_ok;
     let detail = format!(
         "size {} at offset {size_at} (12345 found at {found:?}), mode {mode:o}, nlink {nlink}, \
@@ -88,7 +88,7 @@ fn stat_probe(which: &str, path: &str, r: &mut R) {
         st.st_mtime,
         if mtime_ok { "today" } else { "not today" },
         past.map_or("no".to_string(), |o| format!("yes, at {}", n + o))
-    ) + if nlink == 0 && which == "stat" {
+    ) + if nlink == 0 && which != "fstat" {
         " (the console's stat by path leaves st_dev, st_ino and st_nlink 0; fstat fills them)"
     } else {
         ""

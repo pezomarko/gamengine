@@ -1,0 +1,31 @@
+std: on the PS4, TcpStream::connect_timeout connects blocking.
+
+std's connect_timeout makes the socket non-blocking with FIONBIO, connects and polls. On the
+PS4 that connect answers EACCES at once and nothing reaches the peer (console run 1: no SYN at
+the PC; run 2: every blocking connect to the same address, by socket, socketex, _connect or
+libSceNet's sceNetConnect, worked). So on the PS4 it is a plain blocking connect (std's own
+Socket::connect); the timeout is not honoured, the kernel's TCP connect timeout applies. A zero
+timeout is still refused as elsewhere.
+
+--- a/std/src/sys/net/connection/socket/unix.rs
++++ b/std/src/sys/net/connection/socket/unix.rs
+@@ -162,6 +162,19 @@
+         }
+     }
+ 
++    /// The PS4: a connect on a socket made non-blocking with FIONBIO answers EACCES at once
++    /// and sends nothing (console runs 1 and 2), while a blocking connect to the same address
++    /// works. So the connection is made blocking; the timeout is not honoured (the kernel's own
++    /// TCP connect timeout applies).
++    #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
++    pub fn connect_timeout(&self, addr: &SocketAddr, timeout: Duration) -> io::Result<()> {
++        if timeout.as_secs() == 0 && timeout.subsec_nanos() == 0 {
++            return Err(io::Error::ZERO_TIMEOUT);
++        }
++        self.connect(addr)
++    }
++
++    #[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+     pub fn connect_timeout(&self, addr: &SocketAddr, timeout: Duration) -> io::Result<()> {
+         self.set_nonblocking(true)?;
+         let r = unsafe {

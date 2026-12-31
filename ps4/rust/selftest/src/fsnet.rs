@@ -391,10 +391,27 @@ pub fn dns(cfg: &Config) -> R {
     for host in ["localhost:80", "example.com:443"] {
         let t1 = Instant::now();
         let res = host.to_socket_addrs().map(|i| i.collect::<Vec<_>>());
-        r.push((
-            host.split(':').next().unwrap().replace('.', "_"),
-            Info(format!("{res:?} in {:?}", t1.elapsed())),
-        ));
+        let what = format!("{res:?} in {:?}", t1.elapsed());
+        // localhost must resolve; a name on the internet passes when it does (it needs the
+        // network's DNS), and says what came back when it does not.
+        let o = match (&res, host.starts_with("localhost")) {
+            (Ok(v), _)
+                if !v.is_empty()
+                    && v.iter().all(|a| {
+                        a.port()
+                            == if host.starts_with("localhost") {
+                                80
+                            } else {
+                                443
+                            }
+                    }) =>
+            {
+                Pass(what)
+            }
+            (_, true) => Fail(what),
+            _ => Info(what),
+        };
+        r.push((host.split(':').next().unwrap().replace('.', "_"), o));
     }
     let _ = t;
     #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]

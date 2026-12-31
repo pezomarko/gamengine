@@ -116,10 +116,8 @@ unsafe extern "C" {
 pub fn klog(line: &str) {
     #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
     {
-        // The text may be read as a format: no '%' reaches it.
-        let mut s: Vec<u8> = format!("[gm-selftest] {line}\n")
-            .replace('%', "#")
-            .into_bytes();
+        // The call takes its text literally (console run 2).
+        let mut s: Vec<u8> = format!("[gm-selftest] {line}\n").into_bytes();
         s.push(0);
         unsafe { sceKernelDebugOutText(0, s.as_ptr().cast()) };
     }

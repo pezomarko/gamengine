@@ -298,8 +298,142 @@ fn cmsg_probes(r: &mut R) {
     }
 }
 
+/// How a socket becomes non-blocking on the console (run 2: std's connect_timeout, which sets
+/// FIONBIO and connects, got EACCES at once, while a socket with O_NONBLOCK by fcntl connected
+/// "at once", as a blocking one would). Each recv waits at most 1 s (SO_RCVTIMEO), so a blocking
+/// socket shows as a 1 s wait instead of a hang.
+fn nonblocking_probes(cfg: &Config, r: &mut R) {
+    let pc = parse_ip(&cfg.server);
+    let a = sin(pc, cfg.tcp_port);
+    unsafe {
+        let tv = libc::timeval {
+            tv_sec: 1,
+            tv_usec: 0,
+        };
+        let guard = |s: i32| {
+            libc::setsockopt(
+                s,
+                libc::SOL_SOCKET,
+                libc::SO_RCVTIMEO,
+                &tv as *const _ as *const _,
+                size_of_timeval(),
+            );
+        };
+        let recv_wait = |s: i32| -> String {
+            let mut b = [0u8; 8];
+            let t = Instant::now();
+            let n = libc::recv(s, b.as_mut_ptr().cast(), 8, 0);
+            let e = errno();
+            format!(
+                "recv {n} (errno {}) after {:?}",
+                if n < 0 { e } else { 0 },
+                t.elapsed()
+            )
+        };
+        // 1. FIONBIO, then connect.
+        let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0);
+        let mut one: libc::c_int = 1;
+        let io = libc::ioctl(s, libc::FIONBIO, &mut one);
+        let ioe = errno();
+        let c = libc::connect(s, &a as *const _ as *const libc::sockaddr, 16);
+        let ce = errno();
+        let mut after = String::new();
+        if c < 0 && ce == libc::EINPROGRESS {
+            let mut pf = libc::pollfd {
+                fd: s,
+                events: libc::POLLOUT,
+                revents: 0,
+            };
+            let n = libc::poll(&mut pf, 1, 3000);
+            let mut so: libc::c_int = 0;
+            let mut len = 4;
+            libc::getsockopt(
+                s,
+                libc::SOL_SOCKET,
+                libc::SO_ERROR,
+                &mut so as *mut _ as *mut _,
+                &mut len,
+            );
+            after = format!(", poll {n} revents {:#x}, SO_ERROR {so}", pf.revents);
+        }
+        libc::close(s);
+        r.push((
+            "nb.fionbio_connect".into(),
+            Info(format!(
+                "ioctl(FIONBIO) {io} (errno {}), connect {c} (errno {}){after}",
+                if io < 0 { ioe } else { 0 },
+                if c < 0 { ce } else { 0 }
+            )),
+        ));
+        // 2. O_NONBLOCK by fcntl before connect; then recv with nothing sent.
+        let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0);
+        guard(s);
+        let fl = libc::fcntl(s, libc::F_GETFL);
+        let sf = libc::fcntl(s, libc::F_SETFL, fl | libc::O_NONBLOCK);
+        let fl2 = libc::fcntl(s, libc::F_GETFL);
+        let t = Instant::now();
+        let c = libc::connect(s, &a as *const _ as *const libc::sockaddr, 16);
+        let ce = errno();
+        let ct = t.elapsed();
+        let rw = if c == 0 {
+            recv_wait(s)
+        } else {
+            "not connected".into()
+        };
+        libc::close(s);
+        r.push(("nb.fcntl_tcp".into(), Info(format!("F_SETFL O_NONBLOCK {sf}, flags {fl:#x} -> {fl2:#x}; connect {c} (errno {}) in {ct:?}; {rw}", if c < 0 { ce } else { 0 }))));
+        // 3. A blocking connect, then FIONBIO, then recv with nothing sent.
+        let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0);
+        guard(s);
+        let c = libc::connect(s, &a as *const _ as *const libc::sockaddr, 16);
+        let mut one: libc::c_int = 1;
+        let io = if c == 0 {
+            libc::ioctl(s, libc::FIONBIO, &mut one)
+        } else {
+            -2
+        };
+        let ioe = errno();
+        let rw = if c == 0 {
+            recv_wait(s)
+        } else {
+            "not connected".into()
+        };
+        libc::close(s);
+        r.push((
+            "nb.connected_fionbio".into(),
+            Info(format!(
+                "blocking connect {c}; then ioctl(FIONBIO) {io} (errno {}); {rw}",
+                if io < 0 { ioe } else { 0 }
+            )),
+        ));
+        // 4. UDP: O_NONBLOCK by fcntl, then FIONBIO, each followed by a recv with nothing sent.
+        let s = libc::socket(libc::AF_INET, libc::SOCK_DGRAM, 0);
+        guard(s);
+        let any = sin([0, 0, 0, 0], 0);
+        libc::bind(s, &any as *const _ as *const libc::sockaddr, 16);
+        let fl = libc::fcntl(s, libc::F_GETFL);
+        libc::fcntl(s, libc::F_SETFL, fl | libc::O_NONBLOCK);
+        let rw1 = recv_wait(s);
+        let mut one: libc::c_int = 1;
+        let io = libc::ioctl(s, libc::FIONBIO, &mut one);
+        let rw2 = recv_wait(s);
+        libc::close(s);
+        r.push((
+            "nb.udp".into(),
+            Info(format!(
+                "after fcntl O_NONBLOCK: {rw1}; after ioctl(FIONBIO) {io}: {rw2}"
+            )),
+        ));
+    }
+}
+
+fn size_of_timeval() -> libc::socklen_t {
+    std::mem::size_of::<libc::timeval>() as libc::socklen_t
+}
+
 pub fn cases(cfg: &Config) -> R {
     let mut r = Vec::new();
+    nonblocking_probes(cfg, &mut r);
     tcp_probes(cfg, &mut r);
     udp_port_probes(cfg, &mut r);
     #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
