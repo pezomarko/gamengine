@@ -20,6 +20,9 @@ pub struct Lists {
     pub letters: String,
     /// Key patterns of the strings the display face draws, which has none of `letters`.
     pub display: Vec<String>,
+    /// Key patterns of the strings another reader holds to printable ASCII, so none of
+    /// `letters` either (a body's blurb: gm-content's `checked_blurb`).
+    pub ascii: Vec<String>,
     /// Length limits by key pattern.
     pub limits: Vec<(String, usize)>,
     /// The placeholders a string may use (`k.*` is always allowed).
