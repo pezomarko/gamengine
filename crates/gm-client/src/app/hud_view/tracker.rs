@@ -294,7 +294,7 @@ fn tracker_foot<C: ui::Canvas>(
     if !touch {
         let cap = keys::cap(keys::Action::OpenJourney, style, platform);
         if !cap.is_empty() {
-            let cw = (ui.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s);
+            let cw = ui.cap_width(cap);
             ui.keycap_for(
                 left_end - cw,
                 row.y,

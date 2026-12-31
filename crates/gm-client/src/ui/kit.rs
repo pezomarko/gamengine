@@ -342,7 +342,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         }
         self.canvas.layer(LAYER_INK);
         let was = self.set_ground(Ground::Paper);
-        self.put(Style::Small, Ink::Dim, r, cap);
+        self.put_cap(Ink::Dim, r, cap);
         self.note_in(SeenKind::Label, cap, r, Style::Small);
         self.set_ground(was);
         w
@@ -351,7 +351,79 @@ impl<'a, C: Canvas> Ui<'a, C> {
     /// How wide the cap of a key is drawn.
     pub fn cap_width(&self, cap: &str) -> f32 {
         let s = self.scale;
-        (self.measure(Style::Small, cap) + 8.0 * s).max(16.0 * s)
+        (self.cap_measure(cap) + 8.0 * s).max(16.0 * s)
+    }
+
+    /// How wide a cap is: in a browser, which reads no pad, its words alone.
+    #[cfg(target_arch = "wasm32")]
+    fn cap_measure(&self, cap: &str) -> f32 {
+        self.measure(Style::Small, cap)
+    }
+
+    /// A cap across the middle of `r`, in `ink` on the ground: in a browser, words alone.
+    #[cfg(target_arch = "wasm32")]
+    fn put_cap(&mut self, ink: Ink, r: Rect, cap: &str) {
+        self.put(Style::Small, ink, r, cap)
+    }
+
+    /// How wide a cap's words and pictures are (`picture`): a picture's dots, a dot between
+    /// a picture and what stands beside it.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn cap_measure(&self, cap: &str) -> f32 {
+        let s = self.scale;
+        let runs = cap_runs(cap);
+        let gaps = runs.len().saturating_sub(1) as f32 * s;
+        let wide: f32 = runs
+            .iter()
+            .map(|run| match run {
+                CapRun::Words(words) => self.measure(Style::Small, words),
+                CapRun::Picture(dots, _) => f32::from(*dots) * s,
+            })
+            .sum();
+        wide + gaps
+    }
+
+    /// A cap's words and pictures across the middle of `r`, in `ink` on the ground.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn put_cap(&mut self, ink: Ink, r: Rect, cap: &str) {
+        let runs = cap_runs(cap);
+        if let [CapRun::Words(_)] | [] = runs.as_slice() {
+            return self.put(Style::Small, ink, r, cap);
+        }
+        let s = self.scale;
+        let (face, scale) = self.face_of(Style::Small);
+        let (_, ascent) = self.canvas.metrics(face);
+        let color = theme::ink_of(ink, self.ground);
+        let mut x = (r.x + (r.w - self.cap_measure(cap)) * 0.5).round();
+        for run in runs {
+            match run {
+                CapRun::Words(words) => {
+                    let ty = (r.y + (r.h - ascent * scale) * 0.5).round();
+                    self.canvas.text_in(face, x, ty, scale, color, words);
+                    x += self.canvas.width_in(face, scale, words) + s;
+                }
+                CapRun::Picture(dots, rows) => {
+                    let top = (r.y + (r.h - 7.0 * s) * 0.5).round();
+                    for (i, row) in rows.iter().enumerate() {
+                        let mut col = 0;
+                        while col < dots {
+                            let on = |c: u8| row >> (dots - 1 - c) & 1 == 1;
+                            if !on(col) {
+                                col += 1;
+                                continue;
+                            }
+                            let from = col;
+                            while col < dots && on(col) {
+                                col += 1;
+                            }
+                            let (dx, long) = (f32::from(from) * s, f32::from(col - from) * s);
+                            self.canvas.rect(x + dx, top + i as f32 * s, long, s, color);
+                        }
+                    }
+                    x += f32::from(dots) * s + s;
+                }
+            }
+        }
     }
 
     /// The key cap with its plate on a layer of one's choosing (over a cell's icon).
@@ -372,7 +444,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let ground = self.piece(r, pieces, BUTTON, Some(EDGE));
         self.canvas.layer(layer.max(LAYER_INK));
         let was = self.set_ground(ground);
-        self.put(Style::Small, Ink::Bone, r, cap);
+        self.put_cap(Ink::Bone, r, cap);
         self.canvas.layer(LAYER_INK);
         self.note_in(SeenKind::Label, cap, r, Style::Small);
         self.ground = was;
@@ -1198,4 +1270,69 @@ impl<'a, C: Canvas> Ui<'a, C> {
         }
         self.canvas.layer(LAYER_INK);
     }
+}
+
+/// A piece of a cap: its words, or a picture of a pad's control (`picture`).
+#[cfg(not(target_arch = "wasm32"))]
+enum CapRun<'c> {
+    Words(&'c str),
+    Picture(u8, [u8; 7]),
+}
+
+/// A cap cut into its words and its pictures: "R1+\u{25a1}" is the words `R1+` and a square.
+#[cfg(not(target_arch = "wasm32"))]
+fn cap_runs(cap: &str) -> Vec<CapRun<'_>> {
+    let mut runs = Vec::new();
+    let mut from = 0;
+    for (i, c) in cap.char_indices() {
+        if let Some((dots, rows)) = picture(c) {
+            if from < i {
+                runs.push(CapRun::Words(&cap[from..i]));
+            }
+            runs.push(CapRun::Picture(dots, rows));
+            from = i + c.len_utf8();
+        }
+    }
+    if from < cap.len() {
+        runs.push(CapRun::Words(&cap[from..]));
+    }
+    runs
+}
+
+/// The pictures of a pad's face buttons and d-pad (MODES.md 18), which no face of the
+/// bundle holds: how many dots wide, and seven rows of dots, the high bit the left one.
+/// Cross, Circle, Square, Triangle; up, down, left, right.
+#[cfg(not(target_arch = "wasm32"))]
+fn picture(c: char) -> Option<(u8, [u8; 7])> {
+    Some(match c {
+        '\u{2715}' => (
+            7,
+            [
+                0b1000001, 0b0100010, 0b0010100, 0b0001000, 0b0010100, 0b0100010, 0b1000001,
+            ],
+        ),
+        '\u{25cb}' => (
+            7,
+            [
+                0b0011100, 0b0100010, 0b1000001, 0b1000001, 0b1000001, 0b0100010, 0b0011100,
+            ],
+        ),
+        '\u{25a1}' => (
+            7,
+            [
+                0b1111111, 0b1000001, 0b1000001, 0b1000001, 0b1000001, 0b1000001, 0b1111111,
+            ],
+        ),
+        '\u{25b3}' => (
+            7,
+            [
+                0b0001000, 0b0010100, 0b0010100, 0b0100010, 0b0100010, 0b1000001, 0b1111111,
+            ],
+        ),
+        '\u{25b2}' => (7, [0, 0, 0b0001000, 0b0011100, 0b0111110, 0b1111111, 0]),
+        '\u{25bc}' => (7, [0, 0, 0b1111111, 0b0111110, 0b0011100, 0b0001000, 0]),
+        '\u{25c0}' => (4, [0b0001, 0b0011, 0b0111, 0b1111, 0b0111, 0b0011, 0b0001]),
+        '\u{25b6}' => (4, [0b1000, 0b1100, 0b1110, 0b1111, 0b1110, 0b1100, 0b1000]),
+        _ => return None,
+    })
 }

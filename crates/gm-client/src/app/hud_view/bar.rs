@@ -111,7 +111,7 @@ fn cell_marks<C: ui::Canvas>(ui: &mut Ui<'_, C>, cell: &HotbarCell, r: Rect, cap
             // Round the box, but not over the key's cap on its corner.
             let rim = ui::FOCUS;
             let (cx, cy) = if cap {
-                let cw = (ui.measure(Style::Small, cell.key) + 8.0 * s).max(16.0 * s);
+                let cw = ui.cap_width(cell.key);
                 ((cw - 4.0 * s).min(r.w), 11.0 * s)
             } else {
                 (0.0, 0.0)
