@@ -130,5 +130,7 @@ Stage 2 (`ps4/gpu/README.md`) links Rust static libraries with the kit's CMake
 thread-local segment aligned to 32 as the console's loader wants it) in an image of its own (`ps4/gpu/image.sh`: `ps4kit:1` plus
 stage 1's nightly). wgpu 30 is built for the kit's RADV with one patch to wgpu-hal, applied only by
 the PS4 build's own cargo settings: the kit's `vkGetInstanceProcAddr` as the Vulkan entry, and the
-kit's headless surface made from a DRM handle pair. `ps4/upload.sh` sends an eboot without reading
-it back (GoldHEN's FTP returns it unsigned) and checks its size in the listing instead.
+kit's headless surface made from a DRM handle pair. The game's client builds for the console
+unchanged and is linked the same way through rustc (`ps4/gpu/ld-kit.sh`); its headless path rendered
+test_room on the console (2026-12-31). `ps4/upload.sh` sends an eboot without reading it back
+(GoldHEN's FTP returns it unsigned) and checks its size in the listing instead.

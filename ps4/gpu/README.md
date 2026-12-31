@@ -1,11 +1,18 @@
 # wgpu on the PS4 (stage 2)
 
-Stage 2 of the PS4 port (card TB-246), in work: Rust linked by ps4-kit's CMake (the kit's runtime, its
+Stage 2 of the PS4 port (card TB-246): Rust linked by ps4-kit's CMake (the kit's runtime, its
 allocator and wraps, RADV and its presenter on VideoOut), and wgpu 30's Vulkan backend on the kit's
 RADV. It stands on stage 0 (`ps4/`, `docs/PS4.md`: the kit, its image, the loader) and stage 1
 (`ps4/rust/`: the target, the patched standard library). The reasons behind each choice and every
 console run are in the stage's notes (`~/ps4dev/gm-port/notes/stage-2.md` on the build PC); this
 file says what is here and how to use it. Nothing here changes the desktop or browser build.
+
+State (2026-12-31, console run "trip 1, start 4"): the probe ran on Josip's PS4 Pro (as a base PS4,
+Boost Mode on) through stage 0's loader. Stage 1's self-test cases ran through the kit's runtime;
+the wgpu triangle was presented on VideoOut at 59.2 frames a second, and its saved frame matches the
+PC's to 1 of 255. The probe then started gm-client, which rendered test_room with its own renderer
+and wrote the frame; against the same frame from the PC (lavapipe): PSNR 52.5 dB, one pixel off by
+more than 8. The numbers and every run are in the stage's notes.
 
 ## What is where
 
