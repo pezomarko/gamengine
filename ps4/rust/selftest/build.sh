@@ -10,8 +10,8 @@ oo="${OO_PS4_TOOLCHAIN:-/opt/openorbis}"
 version="${1:-01.00}"
 out=/work/out/selftest
 mkdir -p "$out"
-"$rust/patches/apply.sh" > "$out/apply.log"
-GM_SELFTEST_BUILD="$(date -u +%Y-%m-%dT%H:%MZ) ${version}" "$rust/build.sh" "$here" --lib
+# Built in the copy of the checkout (build-game.sh), so that its Cargo.lock stays the PC's.
+GM_SELFTEST_BUILD="$(date -u +%Y-%m-%dT%H:%MZ) ${version}" "$rust/build-game.sh" --dir ps4/rust/selftest --lib
 lib=/work/build/selftest/x86_64-sony-ps4/release/libgm_ps4_selftest.a
 clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O2 -Wall -c \
   -isysroot "$oo" -isystem "$oo/include" "$here/c/main.c" -o "$out/main.o"

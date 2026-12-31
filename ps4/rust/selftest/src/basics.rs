@@ -216,6 +216,7 @@ pub fn random(_: &Config) -> R {
             Info(match src {
                 1 => "kern.arandom (sysctl)".into(),
                 2 => "/dev/urandom".into(),
+                3 => "libSceRandom (sceRandomGetRandomNumber)".into(),
                 n => format!("none yet ({n})"),
             }),
         ));

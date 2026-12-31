@@ -83,19 +83,63 @@ static int urandom(unsigned char *buf, size_t n) {
     return 0;
 }
 
+extern int sceKernelLoadStartModule(const char *path, size_t argc, const void *argv, uint32_t flags,
+                                    void *opt, int *res);
+extern int sceKernelDlsym(int handle, const char *symbol, void **addr);
+extern const char *sceKernelGetFsSandboxRandomWord(void);
+
+// A system module by name, from the sandbox's view of /system/common/lib; its handle or < 0.
+static int load_system_module(const char *file) {
+    char path[128] = "/";
+    size_t n = 1;
+    const char *word = sceKernelGetFsSandboxRandomWord();
+    for (size_t i = 0; word && word[i] && n < 40; i++) path[n++] = word[i];
+    const char *mid = "/common/lib/";
+    for (size_t i = 0; mid[i]; i++) path[n++] = mid[i];
+    for (size_t i = 0; file[i] && n < sizeof path - 1; i++) path[n++] = file[i];
+    path[n] = 0;
+    int h = sceKernelLoadStartModule(path, 0, NULL, 0, NULL, NULL);
+    if (h < 0) h = sceKernelLoadStartModule(file, 0, NULL, 0, NULL, NULL);
+    return h;
+}
+
+// The third source: libSceRandom's sceRandomGetRandomNumber (at most 64 bytes a call), loaded
+// on first use only, so that no program depends on the module to start.
+static int (*sce_random)(void *buf, size_t n);
+
+static int scerandom(unsigned char *buf, size_t n) {
+    if (!sce_random) {
+        int h = load_system_module("libSceRandom.sprx");
+        void *fn = NULL;
+        if (h < 0 || sceKernelDlsym(h, "sceRandomGetRandomNumber", &fn) != 0 || !fn) return -1;
+        sce_random = (int (*)(void *, size_t))fn;
+    }
+    while (n > 0) {
+        size_t len = n > 64 ? 64 : n;
+        if (sce_random(buf, len) != 0) return -1;
+        buf += len;
+        n -= len;
+    }
+    return 0;
+}
+
 // FreeBSD's arc4random_buf never fails. With no source of randomness the program cannot
 // keep that promise (hash map seeds, TLS keys), so it says so in the log and stops.
 void arc4random_buf(void *buf, size_t n) {
     int src = random_source;
-    if (src != 2 && arandom(buf, n) == 0) {
+    if ((src == 0 || src == 1) && arandom(buf, n) == 0) {
         random_source = 1;
         return;
     }
-    if (urandom(buf, n) == 0) {
+    if ((src == 0 || src == 2) && urandom(buf, n) == 0) {
         random_source = 2;
         return;
     }
-    sceKernelDebugOutText(0, "[gm-ps4] arc4random_buf: neither kern.arandom nor /dev/urandom works\n");
+    if (scerandom(buf, n) == 0) {
+        random_source = 3;
+        return;
+    }
+    sceKernelDebugOutText(0, "[gm-ps4] arc4random_buf: no source works (kern.arandom, /dev/urandom, libSceRandom)\n");
     abort();
 }
 
@@ -212,6 +256,139 @@ long recvmmsg(int s, struct fbsd_mmsghdr *v, size_t n, int flags, const struct t
     return (long)i;
 }
 
+// The console's kernel refuses some control messages on sendmsg that FreeBSD takes (console run
+// 1: an IP_TOS message gave ENOPROTOOPT); quinn-udp attaches IP_TOS (ECN) and IP_SENDSRCADDR to
+// every datagram and treats that error as fatal. So sendmsg here is libkernel's _sendmsg, and
+// when it fails with ENOPROTOOPT, EINVAL or EOPNOTSUPP on a message that carries control
+// messages, it finds the one the kernel refuses (sending without each in turn, then without
+// all), remembers its (level, type) and leaves it out of every later message: the datagram goes
+// out without that option (no ECN mark, no source address), as on a kernel without it.
+extern long _sendmsg(int s, const struct fbsd_msghdr *msg, int flags);
+
+#define FBSD_ENOPROTOOPT 42
+#define FBSD_EOPNOTSUPP 45
+#define GM_MAX_BAD 8
+
+struct fbsd_cmsghdr {
+    gm_socklen_t cmsg_len;
+    int cmsg_level;
+    int cmsg_type;
+};
+#define CM_ALIGN(n) (((n) + 7) & ~(size_t)7)
+
+static volatile int bad_level[GM_MAX_BAD], bad_type[GM_MAX_BAD];
+static volatile int bad_count;
+
+int gm_ps4_sendmsg_dropped(int i, int *level, int *type) {
+    if (i < 0 || i >= bad_count) return 0;
+    *level = bad_level[i];
+    *type = bad_type[i];
+    return 1;
+}
+
+static int is_bad(int level, int type) {
+    for (int i = 0; i < bad_count; i++)
+        if (bad_level[i] == level && bad_type[i] == type) return 1;
+    return 0;
+}
+
+static void mark_bad(int level, int type) {
+    if (!is_bad(level, type) && bad_count < GM_MAX_BAD) {
+        bad_level[bad_count] = level;
+        bad_type[bad_count] = type;
+        bad_count++;
+    }
+}
+
+// Copies the control messages of m into buf, leaving out the bad ones and the one at index skip
+// (-1: none, -2: all); returns the new length.
+static size_t filter_cmsgs(const struct fbsd_msghdr *m, unsigned char *buf, size_t cap, int skip) {
+    const unsigned char *p = m->msg_control, *end = p + m->msg_controllen;
+    size_t out = 0;
+    int i = 0;
+    while (skip != -2 && p + sizeof(struct fbsd_cmsghdr) <= end) {
+        const struct fbsd_cmsghdr *c = (const struct fbsd_cmsghdr *)p;
+        if (c->cmsg_len < sizeof(struct fbsd_cmsghdr)) break;
+        size_t space = CM_ALIGN(c->cmsg_len);
+        if (i != skip && !is_bad(c->cmsg_level, c->cmsg_type) && out + space <= cap) {
+            for (size_t k = 0; k < c->cmsg_len && p + k < end; k++) buf[out + k] = p[k];
+            for (size_t k = c->cmsg_len; k < space; k++) buf[out + k] = 0;
+            out += space;
+        }
+        p += space;
+        i++;
+    }
+    return out;
+}
+
+static long send_filtered(int s, const struct fbsd_msghdr *m, int flags, int skip) {
+    unsigned char buf[512] __attribute__((aligned(8)));
+    struct fbsd_msghdr copy = *m;
+    copy.msg_controllen = (gm_socklen_t)filter_cmsgs(m, buf, sizeof buf, skip);
+    copy.msg_control = copy.msg_controllen ? buf : NULL;
+    return _sendmsg(s, &copy, flags);
+}
+
+long sendmsg(int s, const struct fbsd_msghdr *m, int flags) {
+    if (m->msg_control == NULL || m->msg_controllen == 0 || m->msg_controllen > 512) return _sendmsg(s, m, flags);
+    long r = bad_count ? send_filtered(s, m, flags, -1) : _sendmsg(s, m, flags);
+    if (r >= 0) return r;
+    int e = *__error();
+    if (e != FBSD_ENOPROTOOPT && e != FBSD_EINVAL && e != FBSD_EOPNOTSUPP) return r;
+    // Which one? Without each control message in turn.
+    const unsigned char *p = m->msg_control, *end = p + m->msg_controllen;
+    for (int i = 0; p + sizeof(struct fbsd_cmsghdr) <= end && i < 8; i++) {
+        const struct fbsd_cmsghdr *c = (const struct fbsd_cmsghdr *)p;
+        if (c->cmsg_len < sizeof(struct fbsd_cmsghdr)) break;
+        if (!is_bad(c->cmsg_level, c->cmsg_type)) {
+            long r2 = send_filtered(s, m, flags, i);
+            if (r2 >= 0) {
+                mark_bad(c->cmsg_level, c->cmsg_type);
+                return r2;
+            }
+        }
+        p += CM_ALIGN(c->cmsg_len);
+    }
+    long r3 = send_filtered(s, m, flags, -2);
+    if (r3 >= 0) {
+        for (p = m->msg_control; p + sizeof(struct fbsd_cmsghdr) <= end;) {
+            const struct fbsd_cmsghdr *c = (const struct fbsd_cmsghdr *)p;
+            if (c->cmsg_len < sizeof(struct fbsd_cmsghdr)) break;
+            mark_bad(c->cmsg_level, c->cmsg_type);
+            p += CM_ALIGN(c->cmsg_len);
+        }
+        return r3;
+    }
+    *__error() = e;
+    return r;
+}
+
+// The kernel has no F_DUPFD_CLOEXEC (FreeBSD 10; console run 1: EINVAL), which std's try_clone
+// and socket2 use: F_DUPFD and F_SETFD instead. Everything else goes to libkernel's _fcntl.
+extern int _fcntl(int fd, int cmd, ...);
+#define FBSD_F_DUPFD 0
+#define FBSD_F_DUPFD_CLOEXEC 17
+
+int fcntl(int fd, int cmd, ...) {
+    __builtin_va_list ap;
+    __builtin_va_start(ap, cmd);
+    long arg = __builtin_va_arg(ap, long);
+    __builtin_va_end(ap);
+    if (cmd != FBSD_F_DUPFD_CLOEXEC) return _fcntl(fd, cmd, arg);
+    int r = _fcntl(fd, FBSD_F_DUPFD_CLOEXEC, arg);
+    if (r >= 0 || *__error() != FBSD_EINVAL) return r;
+    r = _fcntl(fd, FBSD_F_DUPFD, arg);
+    if (r >= 0) _fcntl(r, FBSD_F_SETFD, FBSD_FD_CLOEXEC);
+    return r;
+}
+
+// libkernel's lstat answers EPERM in the sandbox (console run 1); std's symlink_metadata,
+// DirEntry::metadata and remove_dir_all depend on it. stat instead: the same answer for all but
+// a symbolic link, which the console's sandbox does not give a program to make.
+extern int stat(const char *path, void *sb);
+
+int lstat(const char *path, void *sb) { return stat(path, sb); }
+
 long sendmmsg(int s, struct fbsd_mmsghdr *v, size_t n, int flags) {
     size_t i = 0;
     for (; i < n; i++) {
@@ -231,11 +408,6 @@ long sendmmsg(int s, struct fbsd_mmsghdr *v, size_t n, int flags) {
 // name lookup only, and asked through dlsym: a program that never resolves a name never loads
 // it, and one whose load fails gets an error (no DNS) instead of an eboot that does not start.
 // State for the self-test: 0 not tried, 1 found, negative the step that failed.
-extern int sceKernelLoadStartModule(const char *path, size_t argc, const void *argv, uint32_t flags,
-                                    void *opt, int *res);
-extern int sceKernelDlsym(int handle, const char *symbol, void **addr);
-extern const char *sceKernelGetFsSandboxRandomWord(void);
-
 static volatile int net_state;
 static int (*net_dns_info)(void *info, int flags);
 
@@ -243,15 +415,7 @@ int gm_ps4_net_state(void) { return net_state; }
 
 int sceNetGetDnsInfo(void *info, int flags) {
     if (net_state == 0) {
-        char path[96] = "/";
-        const char *word = sceKernelGetFsSandboxRandomWord();
-        size_t n = 1;
-        for (size_t i = 0; word && word[i] && n < 40; i++) path[n++] = word[i];
-        const char *rest = "/common/lib/libSceNet.sprx";
-        for (size_t i = 0; rest[i]; i++) path[n++] = rest[i];
-        path[n] = 0;
-        int h = sceKernelLoadStartModule(path, 0, NULL, 0, NULL, NULL);
-        if (h < 0) h = sceKernelLoadStartModule("libSceNet.sprx", 0, NULL, 0, NULL, NULL);
+        int h = load_system_module("libSceNet.sprx");
         void *fn = NULL;
         if (h < 0) {
             net_state = -1;
@@ -264,6 +428,36 @@ int sceNetGetDnsInfo(void *info, int flags) {
     }
     if (net_state != 1) return -1;
     return net_dns_info(info, flags);
+}
+
+// For the self-test's network probe (console run 1: TCP connect to the LAN gave EACCES): a
+// TCP connection made through libSceNet's own calls, as Sony's libraries make them. Returns 0
+// when connected, else the first failing call's result (an SCE error code, 0x8041xxxx), and the
+// step in *step (1 load, 2 dlsym, 3 sceNetSocket, 4 sceNetConnect).
+int gm_ps4_scenet_tcp(uint32_t ip_be, uint16_t port_be, int *step) {
+    int h = load_system_module("libSceNet.sprx");
+    *step = 1;
+    if (h < 0) return h;
+    int (*init)(void) = NULL;
+    int (*sock)(const char *, int, int, int) = NULL;
+    int (*conn)(int, const void *, gm_socklen_t) = NULL;
+    int (*close_)(int) = NULL;
+    *step = 2;
+    if (sceKernelDlsym(h, "sceNetInit", (void **)&init) != 0 || sceKernelDlsym(h, "sceNetSocket", (void **)&sock) != 0 ||
+        sceKernelDlsym(h, "sceNetConnect", (void **)&conn) != 0 || sceKernelDlsym(h, "sceNetSocketClose", (void **)&close_) != 0)
+        return -1;
+    init();
+    *step = 3;
+    int s = sock("gm-scenet", 2, 1, 0);  // AF_INET, SOCK_STREAM
+    if (s < 0) return s;
+    unsigned char sa[16] = {16, 2};
+    sa[2] = (unsigned char)(port_be & 0xff);
+    sa[3] = (unsigned char)(port_be >> 8);
+    for (int i = 0; i < 4; i++) sa[4 + i] = (unsigned char)(ip_be >> (8 * i));
+    *step = 4;
+    int r = conn(s, sa, 16);
+    close_(s);
+    return r;
 }
 
 // libc.a's clock_nanosleep is musl's with the clock and TIMER_ABSTIME ignored: an absolute

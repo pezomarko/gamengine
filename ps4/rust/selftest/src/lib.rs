@@ -23,6 +23,7 @@ use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 mod abi;
 mod basics;
 mod fsnet;
+mod probe;
 mod sync;
 
 /// Where the results go and what the cases talk to.
@@ -170,6 +171,7 @@ fn cases() -> Vec<Case> {
         ("fs", fsnet::fs),
         ("net_local", fsnet::net_local),
         ("net_pc", fsnet::net_pc),
+        ("net_probe", probe::cases),
         ("dns", fsnet::dns),
         ("process", basics::process),
         ("env", basics::env),
