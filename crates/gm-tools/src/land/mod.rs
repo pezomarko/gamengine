@@ -1019,7 +1019,9 @@ fn valley_things(
     (replaced, hidden): (&[bool], &[u16]),
     extra: &[gm_land::Solid],
 ) -> Result<()> {
-    use valley::things::{Footprint, Rule, Stand, closing_top, platforms, solids, way_out};
+    use valley::things::{
+        Footprint, Rule, Stand, closing_top, platforms, solids, top_arrival, way_out,
+    };
     let rule = Rule::of(v)?;
     let sheet = b.g.sheet;
     let table = solids(v, &|_, _, z0, z1| Ok((z0, z1)))?;
@@ -1099,6 +1101,36 @@ fn valley_things(
             most = most.max(a - b);
         }
     }
+    // The precinct's caps (2026-12-31, board card TB-242; `[things.monastery] wall_caps`). The
+    // rule holds the precinct's wall and the east gate's piers against a running jump only
+    // (they close no way out), and a jump and the Leap stood a body on their tops all round
+    // the court. Over each, on its own footprint, a clip from its top to the top of the
+    // flight of the rule's moves (with the walk's lift up the floor's slope) from the highest
+    // floor within `reach_m`, wherever it is (a hopped Leap with a Blink at its top carries
+    // that top far out), and the moves' margin: unseen, it stops bodies and nothing else, and
+    // it moves with the wall's row.
+    let mut caps = Vec::new();
+    if let Ok(reach) = v.f64(&["things", "monastery", "wall_caps", "reach_m"]) {
+        for (m, fp) in &ruled {
+            let capped = m.kind == "precinct wall"
+                || m.names.iter().any(|n| n.starts_with("the east gate: pier"));
+            if !capped {
+                continue;
+            }
+            let at = f64::from(m.solid.at[2]);
+            let top = at + f64::from(m.solid.top) / 4.0;
+            let arrival = top_arrival(&sheet, heights, fp, reach, &rule.moves);
+            let want = (arrival + rule.moves_margin_u).ceil();
+            if want > top {
+                let mut cap = m.solid.clone();
+                cap.base = m.solid.top;
+                cap.top = ((want - at) * 4.0).round() as i32;
+                cap.roof = gm_land::Roof::Flat;
+                cap.clip = true;
+                caps.push((cap, want - top));
+            }
+        }
+    }
     let n_tops = tops.len();
     if replaced.len() != ruled.len() || hidden.len() != ruled.len() {
         anyhow::bail!("the dressing replaced solids of another table");
@@ -1121,6 +1153,17 @@ fn valley_things(
             b.put(m.kind, m.solid, UNSEEN, UNSEEN)?;
         }
     }
+    let (n_caps, cap_most) = (
+        caps.len(),
+        caps.iter().map(|(_, h)| *h).fold(0.0f64, f64::max),
+    );
+    for (cap, _) in caps {
+        b.put("precinct cap", cap, UNSEEN, UNSEEN)?;
+    }
+    b.out.notes.push(format!(
+        "the precinct's caps: {n_caps} clips over the wall's stretches and the east gate's \
+         piers, the most {cap_most:.0} u over the solid's top"
+    ));
     b.out.notes.push(format!(
         "the valley's closing barriers: {} solids, {} raised over the table by the rule \
          (the most {most:.0} u: {}); {n_tops} tops near them a body gets onto",

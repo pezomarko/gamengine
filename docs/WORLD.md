@@ -4395,6 +4395,22 @@ row of the land's dressing. In each piece's own units:
   under the bounds' top (256), which a Leap from the Green reaches. The generator keeps a clip over a roof clip on every face (a row
   named for a roof that is not a box wore the roof's underside tile). The pieces' point
   hulls and light are the same bytes; the frames show nothing new.
+- **The precinct's caps** (2026-12-31, board card TB-242; the orchestrator's choice (a)).
+  The rule holds the precinct's wall and the east gate's piers against a running jump only
+  (they close no way out of the valley), and a jump and the Leap stood a body on their tops
+  all round the court: it walked the wall and came down on either side. The generator now
+  caps each of the wall's 146 stretches and the east gate's two piers
+  (`[things.monastery] wall_caps`): over the solid's own footprint, mitres and all, a clip
+  painted unseen from its top (after the rule) to the top of the flight of `[barrier_moves]`'
+  moves, with the walk's lift up the floor's slope, from every floor within 40 m wherever it
+  is, and their margin (32). The top and not the arrival at the floor's distance, because a
+  hopped Leap with a Blink at its top carries that top far out: with the arrivals from 24 m
+  a hasted Leap from 33 m still stood a body on the east gate's piers, and a run up a slope
+  of 13 degrees lifted a Leap 50 units onto the south wall's caps. The caps follow the wall's
+  rows: a moved stretch moves its cap. 148 clips, the highest 375 units over its wall;
+  `land check` takes the same time with 148 caps as without (15.4 s first, 19.7 lake, 26.9
+  country, at a load of 7 to 9). Rejected: the walls drawn taller by the rule (a look nobody
+  asked for) and leaving them (the court's training ground beside them).
 - **The bell tower** (`dressing.csv`): the date stone on the shaft's west face (x 106,192 of
   the land), over the door, its foot 0.5 m over the door's head (9,391), set on the door's stone
   hood; read from the court and the path, 5 to 25 m.
