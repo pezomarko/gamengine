@@ -311,6 +311,10 @@ enum MapCmd {
         /// The tiles' directory (textures.toml): a map's textures go unchecked without it.
         #[arg(long, default_value = "assets/textures")]
         tiles: PathBuf,
+        /// The content (trials.toml, quests.toml): a prop's `passed:`/`unpassed:` key must be
+        /// a trial or question of it; unchecked without it.
+        #[arg(long, default_value = "assets/content")]
+        content: PathBuf,
     },
     /// Fail, saying what differs, unless two compiled maps (and their .lit) are byte for
     /// byte the same: a committed map against its rebuild.
@@ -429,7 +433,8 @@ fn map(cmd: MapCmd) -> Result<()> {
             maps,
             scenery,
             tiles,
-        } => mapcheck::check_cli(&maps, &scenery, &tiles),
+            content,
+        } => mapcheck::check_cli(&maps, &scenery, &tiles, &content),
         MapCmd::Same { a, b, light_drift } => mapcheck::same_cli(&a, &b, light_drift),
     }
 }

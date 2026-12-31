@@ -19,6 +19,10 @@
 //! - A thing is a model of the scenery table (its colliders are its row's boxes, as every
 //!   generator writes them), a `gm_flame` (`size` in the note), a `light` (`light` and
 //!   `_color` in the note) or the `gm_spawn` that `map check` asks of every map.
+//! - A model's row may have a fifth field, `when` (the header then `entity,at,angle,note,when`):
+//!   a prop's condition (docs/BUILDING.md, "Props"). One drawn for some and not for others
+//!   writes no collider and no shadow (TB-222): nothing of it is in the world or in the bake,
+//!   as a land's gate leaves are not.
 //!
 //! The generator reads two things into a table that it does not write out (`Reading`): which
 //! tile a roof's underside and ends wear, and the few mends where a row's own neighbours show
@@ -117,6 +121,8 @@ pub struct Thing {
     pub at: [f64; 3],
     pub angle: f64,
     pub note: String,
+    /// A model's condition (`passed:toma_attack`), or none.
+    pub when: Option<String>,
 }
 
 /// The fields of one line of a table: commas split them but inside quotes, `""` is a quote.
@@ -534,7 +540,9 @@ impl Table {
             let f = fields(line).with_context(at)?;
             match (f[0].as_str(), things) {
                 ("name", false) if f == ["name", "kind", "geometry", "tex", "note"] => {}
-                ("entity", _) if f == ["entity", "at", "angle", "note"] => things = true,
+                ("entity", _) if f[..4] == ["entity", "at", "angle", "note"] && f.len() <= 5 => {
+                    things = true
+                }
                 (_, false) => {
                     let [name, kind, geometry, tex, _note] = &f[..] else {
                         bail!("{}: a brush's row is name,kind,geometry,tex,note", at());
@@ -548,9 +556,22 @@ impl Table {
                     table.brushes.push(brush);
                 }
                 (_, true) => {
-                    let [what, place, angle, note] = &f[..] else {
-                        bail!("{}: a thing's row is entity,at,angle,note", at());
+                    let (what, place, angle, note, when) = match &f[..] {
+                        [what, place, angle, note] => (what, place, angle, note, ""),
+                        [what, place, angle, note, when] => {
+                            (what, place, angle, note, when.as_str())
+                        }
+                        _ => bail!("{}: a thing's row is entity,at,angle,note[,when]", at()),
                     };
+                    let when = (!when.is_empty()).then(|| when.to_string());
+                    if let Some(w) = &when
+                        && gm_bsp::When::parse(w).is_none()
+                    {
+                        bail!(
+                            "{}: `{w}` is no condition (open:, locked:, passed:, unpassed:)",
+                            at()
+                        );
+                    }
                     let p: Vec<f64> = place
                         .split_whitespace()
                         .map(num)
@@ -564,6 +585,7 @@ impl Table {
                         at: [x, y, z],
                         angle: num(angle).with_context(at)?,
                         note: note.clone(),
+                        when,
                     });
                 }
             }
@@ -1045,9 +1067,16 @@ pub fn generate(table: &Table) -> Result<String> {
                 // A model the table marks `detail` is one a phone leaves out: so is its prop.
                 let prop = Prop {
                     detail: row.tier == scenery::Tier::Detail,
+                    when: e.when.as_deref(),
                     ..Prop::new(&row.key, at, f(e.angle))
                 };
-                m.prop(&prop, &colliders(row));
+                // (Drawn for some and not for others: nothing of it in the world or the bake.)
+                let solid = if e.when.is_some() {
+                    Vec::new()
+                } else {
+                    colliders(row)
+                };
+                m.prop(&prop, &solid);
             }
         }
     }
@@ -1250,6 +1279,34 @@ mod tests {
             .unwrap()
             .at[0] = 42.0;
         assert!(read(t).is_err());
+    }
+
+    /// A model's row may carry a condition (TB-222): the prop has it, and one drawn for some and
+    /// not for others writes no collider or shadow; a word that is no condition is refused.
+    #[test]
+    fn a_thing_s_condition_reaches_its_prop_and_keeps_it_out_of_the_world() {
+        let text = std::fs::read_to_string(std::path::Path::new(LAND).join("smithy.csv")).unwrap();
+        let plain = generate(&Table::parse(&text).unwrap()).unwrap();
+        let five = text
+            .replace("entity,at,angle,note", "entity,at,angle,note,when")
+            .replace(
+                "\"anvil_log\",\"136 192 0\",\"0\",\"\"",
+                "\"anvil_log\",\"136 192 0\",\"0\",\"\",\"passed:toma_attack\"",
+            );
+        assert_ne!(five, text, "the anvil's row");
+        let lit = generate(&Table::parse(&five).unwrap()).unwrap();
+        assert!(
+            lit.contains(
+                "\"model\" \"anvil_log\"\n\"angle\" \"0\"\n\"when\" \"passed:toma_attack\""
+            )
+        );
+        let brushes = |t: &str| t.matches("\n( ").count();
+        assert!(
+            brushes(&lit) < brushes(&plain),
+            "the anvil's colliders are gone"
+        );
+        let bad = five.replace("passed:toma_attack", "passing:toma_attack");
+        assert!(Table::parse(&bad).is_err());
     }
 
     #[test]

@@ -2218,6 +2218,16 @@ impl App {
     /// the own body's prediction as to the zone's mover, and within reach of one its
     /// sentence is the tracker's.
     fn keep_gates(&mut self) {
+        // The trials and questions on the journey, or none (offline, or before the zone has
+        // said it): a cloister's letter is lit for its character alone (START.md 5).
+        let passed = (self.online.as_ref())
+            .and_then(|o| o.hud.journey.as_ref())
+            .map_or(&[][..], |j| j.passed.as_slice());
+        if let Some(a) = &mut self.active
+            && a.renderer.scenery.passed != passed
+        {
+            a.renderer.scenery.passed = passed.to_vec();
+        }
         let gates = self.land.as_ref().map_or(&[][..], |l| l.world.gates());
         let Some(o) = &mut self.online else {
             return;

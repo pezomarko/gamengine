@@ -300,13 +300,13 @@ pub struct Viewer {
 
 /// What of `placed` (sorted by model) is drawn for `viewer`: each prop whose model is
 /// ready (`shapes`), whom `seen` lets through (its index: the eye's leaf), whose `when`
-/// holds (`open` says whether the way to a zone is open), who is within its reach and
+/// holds (`holds`: by the ways open and the journey passed), who is within its reach and
 /// whose ball touches the view. The instances in order, and a range a model.
 pub fn cull(
     placed: &[Placed],
     shapes: &[Option<Shape>],
     seen: impl Fn(usize) -> bool,
-    open: impl Fn(&str) -> bool,
+    holds: impl Fn(&When) -> bool,
     viewer: &Viewer,
     out: &mut Vec<Instance>,
 ) -> Vec<Range> {
@@ -316,7 +316,7 @@ pub fn cull(
         let Some(shape) = shapes.get(p.model).and_then(Option::as_ref) else {
             continue;
         };
-        if !seen(i) || !p.when.as_ref().is_none_or(|w| w.shows(&open)) {
+        if !seen(i) || !p.when.as_ref().is_none_or(&holds) {
             continue;
         }
         let (centre, radius) = p.ball(shape);
@@ -553,6 +553,9 @@ pub struct Scenery {
     /// The zones the character may travel to (the `when` of a prop): none until whoever
     /// knows the journey says, so a gate stands locked.
     pub open: Vec<String>,
+    /// The trials and questions the character has passed (`passed:`, `unpassed:`): none
+    /// until the zone has said its journey, so a letter stands plain.
+    pub passed: Vec<String>,
     pub drawn: Drawn,
 }
 
@@ -722,6 +725,7 @@ impl Scenery {
             spots: Vec::new(),
             extras: Vec::new(),
             open: Vec::new(),
+            passed: Vec::new(),
             drawn: Drawn::default(),
         }
     }
@@ -1067,12 +1071,13 @@ impl Scenery {
             reach: self.reach,
         };
         let leaf = self.sight.leaf(viewer.eye);
-        let (sight, open) = (&self.sight, &self.open);
+        let (sight, open, passed) = (&self.sight, &self.open, &self.passed);
+        let has = |list: &[String], key: &str| list.iter().any(|k| k == key);
         self.ranges = cull(
             &self.placed,
             &shapes,
             |i| sight.sees(leaf, i),
-            |zone| open.iter().any(|z| z == zone),
+            |w| w.shows(|zone| has(open, zone), |key| has(passed, key)),
             &viewer,
             &mut self.staging,
         );
@@ -1199,7 +1204,7 @@ mod tests {
             placed,
             shapes,
             seen,
-            |z| open.contains(&z),
+            |w| w.shows(|z| open.contains(&z), |k| open.contains(&k)),
             &viewer,
             &mut out,
         );
@@ -1298,6 +1303,44 @@ mod tests {
         assert_eq!(out.len(), 2);
         let (ranges, out) = run(&placed, &[None, None, None], |_| true, &[], &Reach::GPU);
         assert!(ranges.is_empty() && out.is_empty());
+    }
+
+    /// START.md 5: a cloister's letter, plain under `unpassed:` and lit under `passed:`; one of
+    /// the two is drawn, the plain one for nobody's journey (offline, or before the zone said
+    /// it), the lit one once the question is passed, whatever ways are open.
+    #[test]
+    fn a_letter_is_drawn_plain_or_lit_by_the_journey() {
+        let plain = Placed {
+            when: When::parse("unpassed:toma_attack"),
+            ..prop(0, 0.0)
+        };
+        let lit = Placed {
+            when: When::parse("passed:toma_attack"),
+            ..prop(1, 0.0)
+        };
+        let placed = [plain, lit];
+        let shapes = [Some(BALL), Some(BALL)];
+        let drawn = |passed: &[&str], open: &[&str]| {
+            let (eye, planes) = view();
+            let viewer = Viewer {
+                eye,
+                planes,
+                reach: Reach::GPU,
+            };
+            let ranges = cull(
+                &placed,
+                &shapes,
+                |_| true,
+                |w| w.shows(|z| open.contains(&z), |k| passed.contains(&k)),
+                &viewer,
+                &mut Vec::new(),
+            );
+            ranges.iter().map(|r| r.model).collect::<Vec<_>>()
+        };
+        assert_eq!(drawn(&[], &[]), [0]);
+        assert_eq!(drawn(&["arrival", "yard"], &["arena"]), [0]);
+        assert_eq!(drawn(&["arrival", "toma_attack"], &[]), [1]);
+        assert_eq!(drawn(&["toma_attack"], &["arena"]), [1]);
     }
 
     #[test]
