@@ -1,0 +1,23 @@
+# ps4-kit and what its scripts fetch, pinned (docs/PS4.md 3). ps4/kit.sh reads this file and
+# refuses a checkout or a source tree at any other commit. KEY=VALUE, shell syntax.
+
+# The kit: iHaiDeeZ/ps4-kit (MIT, ShiroKlein), main of 2026-12-26.
+KIT_REPO=https://github.com/iHaiDeeZ/ps4-kit.git
+KIT_COMMIT=a59130492a134443ba7ce747e56968127fe11142
+
+# Mesa: the tag gpu/build-mesa.sh applies the kit's 37 patches to (its BASE_TAG; MIT licence),
+# fetched alone instead of the whole 1 GB history (the script's MESA_ORIGIN).
+MESA_REPO=https://gitlab.freedesktop.org/mesa/mesa.git
+MESA_TAG=mesa-26.0.8
+MESA_COMMIT=60e95b787857afbc9a00b693b91c0d9c8923a430
+
+# libdrm: headers only (there is no DRM on the PS4). The kit's script clones the newest; this is
+# the version its pkg-config file names.
+LIBDRM_REPO=https://gitlab.freedesktop.org/mesa/drm.git
+LIBDRM_TAG=libdrm-2.4.125
+LIBDRM_COMMIT=76a1e97a9a7c29fa3035bb370d654791bdc23d90
+
+# libc++ 21's sources: the release toolchain/build-libcxx.sh downloads (its LLVM_VER default),
+# fetched and checked here, then handed to it as LLVM_LOCAL_SRC.
+LLVM_SRC_VERSION=21.1.6
+LLVM_SRC_SHA256=ae67086eb04bed7ca11ab880349b5f1ab6f50e1b88cda376eaf8a845b935762b
