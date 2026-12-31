@@ -4438,6 +4438,64 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   five woods' outlines. Three sizes of tree: ordinary, of 12 to 20 m; old, of 25 to 35 m, about a
   fifth of a wood; a few giants of 40 to 50 m, placed by a table as landmarks. Clumps and glades
   in place of the even grid, kinds by site, dead trunks, and a tree's own tint and lean.
+- **Built 2026-12-31 (board card TB-207): wood unless a clearing**, `land/valley/forest.rs`
+  with `[forest]` in `params.toml` and `clearings.csv` (the land's design's 27 outlines, its
+  second round's hilltops on the strong hills, copied byte for byte), in place of the five
+  woods' outlines (wood.04 to wood.08).
+  - Wood is every point of the valley in no clearing, no margin and no ride, on the trees'
+    keep's ground (natural, the terraces' banks, the hollow fill, the new ground; no cell over
+    35 degrees). The margins: 12 m beyond the formation of the two roads in and the heart's
+    street, 6 m beyond every other way's, 12 m from the stream's line (its alders stand in
+    it) and 30 m inside the valley's line. The rides: 10 m either side of the eight kept
+    lines a canopy would cut (V07, V18, V26, V37, V36, the Green, the West Pass, the Narrows)
+    where the line runs less than 22 m over the ground.
+  - The forest's own trees and bushes keep 6 m off every place's point (spawns, goals,
+    posts, signs, people, the rest places' things) and 6 m off a face (a cell steeper than
+    45 degrees): a first build's oak at the west wall's foot held a body sliding off the face
+    between them (`land check`'s low places). No tree of any rule stands where its top comes
+    within its line's 2 m of a ride's line: 11 left out, among them the Green's north-east
+    oak, which stood on the line from the Green's rest place to the tower, and the abbey
+    slope's first oak before V26's eye. No tree of the forest stands within 30 m of the
+    valley's line: a first build's trunk on the line by the Narrows was taken by the
+    barriers' check for a closing solid that a Leap left the valley from.
+  - Until the clumps (board card TB-208) the woods' even grid of 11 m runs over the whole
+    forest, kept at 0.52 for the count's 43 living trees a hectare. The edge band is the
+    woods' edge trees and edge bushes within 12 m inside the forest's edge, thinned at one
+    chance along the whole edge to the count's 5,000. The forest's bushes that stop a body
+    are one a cell of 25 m kept at 0.375, inside the band; the five woods' understorey (its
+    flowering bushes, ferns and young trees) is no longer placed, until the client grows the
+    understorey that stops nobody (board card TB-209).
+  - The kinds: `bo_forest` wherever it is wood; the camps' grounds `bo_clearing` to 45 m
+    (18 and 24 m before) and the Captain's hollow; the glades, the hilltops, the margins and
+    the rides take the open land's kinds. The meadows' single oaks and groups and the slopes'
+    pines grow on the open land only: the clearings of the Green, the fields and the meadows,
+    not a margin or a ride. The rocks of the woods follow `bo_forest` over the whole forest.
+  - The places' air: unchanged. The two woods' areas (`orchard_wood`, `ridge_wood`, the air
+    `wood`) are the camps' and hold their 45 m grounds. The forest has no air of its own: an
+    area is a box, and boxes over 395 ha of wood with 27 holes in it would be hundreds, each
+    naming a place. Left for a later card: the client taking the air from the kind of ground
+    under the body, as it grows the ground cover.
+  - Measured on the first build: the forest 394.9 ha (the design's model 379.5, which counted
+    the hollow fill as shaped), its edge 44.5 km (the cell sides between wood and what is
+    not, times pi over 4). The forest's trees 16,746 (42.4 a hectare), the edge band 5,000
+    of the 25,777 its rules drew (1,404 trees, 3,596 bushes: one a 8.9 m of edge), the
+    forest's bushes 1,888; the meadows' oaks 19 and the slopes' pines none (166 and 10). The
+    rocks of the woods 3,348 (786), of the slopes 48 (167). The valley places 31,638 things
+    (38,374 on `main` ddb372aa), 24,944 of them growth. Merged with the training ground in the
+    monastery's wall and its people (TB-199 to TB-201, TB-216; 2026-12-31) nothing of the forest
+    moved: the precinct is a clearing (K05), the forest keeps 6 m off every place, and the
+    valley places 31,634 things, 24,943 of them growth (the monastery garden's tree in the range
+    gone).
+  - `land check`: 0 faults on first, lake and country. The flights' whole range: 20,524 cells
+    beyond the line on first and lake and 19,344 on the country (20,611, 20,611 and 19,431
+    with the five woods), none a fault yet (TB-86).
+  - The frame on the integrated GPU (the first look's fourteen eyes, 600 turning frames, the
+    lower 99th percentile of two passes, load 9 to 23): every eye 2.4 to 8 ms under `main`'s,
+    E08 on Lookout Hill 15.1 against 19.8 ms and E13 above the terraces 14.0 against 22.1:
+    the five woods' understorey (900 and 1,368 triangles a bush) is gone. The old trees, the
+    giants and the client's understorey come after.
+  - Rejected: today's woods' rules over the whole forest (about 91,000 placed things); the
+    edge band at today's density (26,000 along 44.5 km of edge); a forest's air by boxes.
 - **The forest's bounds.** A zone still places at most 65,536 things by rule (the valley places
   38,381 today), and the forest is built to hold one 60 Hz frame at the 99th frame on the
   integrated GPU at 1920x1080 in the measured views. The count is written, by rule, before a tree
@@ -4800,7 +4858,11 @@ rules give the table's 21,433 trees but two (an oak whose cell has a corner on a
 units, a bush 1.2 m off a trunk the reference measures from its trees' rounded places); at 150,
 33,502 instances, 51% of the cap of 65,536 a zone, 22,911 trunks' and bushes' boxes; the
 designer's eye-height test leaves 6 to 11% of the level lines of sight clear at 60 m in each
-wood (W13: 6 to 11%): the woods close.
+wood (W13: 6 to 11%): the woods close. Since 2026-12-31 (board card TB-207) the five woods are
+the forest (above) and the understorey is the forest's bushes that stop a body; the test,
+restated, holds the land's share of the closing: from the forest inside its edge band, in
+each of the five woods of before, 25 to 31% of the lines stay clear at 60 m (the median line
+27 to 36 m), the rest of the closing being the client's understorey.
 
 **The far canopy shells** (W13 5, the architect's answer 7 of 2026-12-25: a height grid on
 the land's 8 m lattice; 14 has the section): every wood of the valley's from its placed trees
@@ -4817,7 +4879,9 @@ before `unseen`). Measured: 463 blocks in 55 tiles, 65,173 bytes packed; by wood
 the centimetre. The pair's three woods' shells (W13 5.2: their placeholder pines, 44 68 48) are not
 written yet: in the first build they would be new sections of the pair's tiles, and they
 wait for the package of the pair's corrected tables. The
-client does not draw the shells yet: its drawing's package.
+client does not draw the shells yet: its drawing's package. Since 2026-12-31 (board card
+TB-207) the five outlines' shells are written from the forest's trees inside them (973 to
+1,339 trees a wood), until the forest's own shells (board card TB-209).
 
 **The dressing (2026-12-26, package K4; study W14's table).** `dressing.csv` row for row: an
 instance of its scenery model at its place, yaw and scale, its foot at the row's height (71

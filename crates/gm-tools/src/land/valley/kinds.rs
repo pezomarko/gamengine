@@ -3,7 +3,8 @@
 //! the first that matches winning: the ways (the precinct's gravel), under water, the banks,
 //! snow, the quarry and the cutting, scree, rock, the heart's level ground, the monastery's,
 //! the farms' and the mill's yards, the herb garden and the graveyard, the terraces, the
-//! orchard, the woods and the camps' clearings, the cottages' plots, the open land. The training
+//! orchard, the camps' grounds and the forest (since 2026-12-31, TB-207: wood unless a
+//! clearing, in place of the five woods), the cottages' plots, the open land. The training
 //! ground's packed earth is worn by use (`[yard]`, G14): hard-trodden where people walk and
 //! train, thin turf inside the Yard's walls where nobody goes. Since 2026-12-31 (TB-200) it
 //! stands in the monastery's wall alone: the heart's old Yard and rings are open land.
@@ -24,8 +25,6 @@ use super::things::Footprint;
 /// The graveyard's ground (W10 5.9: three rows of eight stones from (3,226, 3,552), 6 by 4 m
 /// apart) with a few metres round it, as the reference draws it: west, east, south, north.
 const GRAVES: [f64; 4] = [3220.0, 3274.0, 3548.0, 3566.0];
-/// The camps' clearings (`[scatter] woods` keep_out): centre and radius, metres.
-const CLEARINGS: [[f64; 3]; 2] = [[3960.0, 2520.0, 18.0], [1950.0, 2062.0, 24.0]];
 /// The open land above this is rough grass (W10 3, kind 15).
 const ROUGH_OVER_M: f64 = 400.0;
 const SNOW_M: f64 = 850.0;
@@ -48,7 +47,9 @@ pub struct ValleyKinds {
     training_rings: Vec<P>,
     green: [f64; 4],
     market: [f64; 4],
-    woods: Vec<Vec<P>>,
+    /// The forest (`[forest]`, since 2026-12-31, TB-207): its floor wherever it is wood, the
+    /// camps' grounds trodden (`clearings.csv`), in place of the five woods' outlines.
+    forest: super::forest::Forest,
     orchard: Vec<P>,
     terraces: Vec<P>,
     herb: [f64; 4],
@@ -456,10 +457,7 @@ impl ValleyKinds {
             training_rings,
             green: hbox([-42.0, 150.0, 42.0, 246.0])?,
             market: hbox([50.0, 154.0, 92.0, 240.0])?,
-            woods: ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"]
-                .iter()
-                .map(|w| inp.pts(w))
-                .collect::<Result<_>>()?,
+            forest: super::forest::Forest::new(inp, v, vg)?,
             orchard: points(&orchard["outline"]["m"], "the orchard")?,
             terraces: vg.terraces.clone(),
             herb: rect(&["things", "monastery", "herb_garden", "rect_m"])?,
@@ -476,6 +474,11 @@ impl ValleyKinds {
 
     fn key(&self, k: &str) -> u8 {
         self.index[k]
+    }
+
+    /// Whether a point lies on a camp's ground (`clearings.csv`, kind `camp`).
+    pub fn in_camp(&self, x: f64, y: f64) -> bool {
+        self.forest.in_camp(x, y)
     }
 
     /// The kind of cell `(i, j)` (its south-west node in the valley).
@@ -584,12 +587,11 @@ impl ValleyKinds {
         if in_poly(&self.orchard, x, y) {
             return self.key("bo_garden");
         }
-        if self.woods.iter().any(|w| in_poly(w, x, y)) {
-            return if CLEARINGS.iter().any(|c| dist([x, y], [c[0], c[1]]) < c[2]) {
-                self.key("bo_clearing")
-            } else {
-                self.key("bo_forest")
-            };
+        if self.forest.in_camp(x, y) {
+            return self.key("bo_clearing");
+        }
+        if self.forest.site(x, y, (h00 + h10 + h01 + h11) / 4.0) == super::forest::Site::Forest {
+            return self.key("bo_forest");
         }
         if self.plots.iter().any(|p| {
             let a = p.yaw.to_radians();

@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{Result, anyhow, bail};
 
-use super::super::geom::{Indexed, P, SegIndex, dist};
+use super::super::geom::{Indexed, P, SegIndex};
 use super::super::ground::Ground;
 use super::super::heights::Heights;
 use super::super::inputs::Inputs;
@@ -22,7 +22,7 @@ use super::dressing::{Row, model};
 use super::ground::{ValleyGround, tag};
 use super::kinds::ValleyKinds;
 use super::things::{Footprint, upoint};
-use super::trees::{CLEARINGS, mark};
+use super::trees::mark;
 use crate::scenery;
 
 /// "off every solid and 3 m" (the rules' words).
@@ -382,7 +382,7 @@ pub fn strew(
                 if on_way {
                     continue;
                 }
-                if !rule.detail && CLEARINGS.iter().any(|k| dist([x, y], [k[0], k[1]]) < k[2]) {
+                if !rule.detail && at.kinds.in_camp(x, y) {
                     continue;
                 }
                 if near_tree(x, y, off_tree) {

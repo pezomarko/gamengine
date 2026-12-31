@@ -473,110 +473,73 @@ fn every_place_of_the_valley_is_named_in_the_words_table() {
 }
 
 #[test]
-fn the_valley_s_trees_are_the_reference_s_by_rule() {
-    // W13 4.1 (trees13.mjs, `trees.csv`): every rule's count by model at the table's
-    // understorey (a 25 m grid, half the clumps: 40 a hectare); then the decided 150 a
-    // hectare (a 17.7 m grid, every clump: the architect's of 2026-12-25), the count against
-    // the cap of 65,536 a zone.
+fn the_valley_s_trees_are_its_table_s_by_rule() {
+    // `trees.csv`: every rule's count by model, the land's own (since the forest by default,
+    // TB-207, 2026-12-31; until then the reference's, W13 4.1, trees13.mjs, at its table's
+    // understorey of 40 a hectare, and the land's at 150). The count against the cap of 65,536
+    // a zone. `GM_VALLEY_TREES` writes every tree (rule, x, y, model) to that file.
     let b = first();
     let v = b.valley.as_ref().unwrap();
-    let vg = b.vground.as_ref().unwrap();
-    let water = super::water::levels(&b.ground, v, vg).unwrap().level;
-    let fps: Vec<_> = super::things::solids(v, &|_, _, z0, z1| Ok((z0, z1)))
-        .unwrap()
-        .into_iter()
-        .map(|(_, fp)| fp)
-        .collect();
-    let pieces = super::piece_places(v).unwrap();
-    let at = |cell: f64, chance: f64| {
-        super::trees::trees(
-            &b.inputs,
-            v,
-            &b.ground,
-            &b.heights,
-            vg,
-            &water,
-            &fps,
-            &pieces,
-            (cell, chance),
-        )
-        .unwrap()
-    };
-    let table = at(25.0, 0.5);
+    let (decided, _) = valley_trees();
     if let Ok(out) = std::env::var("GM_VALLEY_TREES") {
-        let rows: Vec<String> = table
+        let rows: Vec<String> = decided
             .trees
             .iter()
             .map(|t| {
                 format!(
                     "{},{:.2},{:.2},{}",
-                    t.rule, t.at[0], t.at[1], table.models[t.model].key
+                    t.rule, t.at[0], t.at[1], decided.models[t.model].key
                 )
             })
             .collect();
         std::fs::write(out, rows.join("\n")).unwrap();
     }
-    let got = super::trees::counts(&table);
+    let got = super::trees::counts(&decided);
     let text = std::fs::read_to_string(v.dir.join("trees.csv")).unwrap();
     let mut off = Vec::new();
     let mut want_all = 0;
+    let mut listed = std::collections::BTreeSet::new();
     for row in text.lines().skip(1) {
         let c = quoted(row);
         let want: usize = c[2].parse().unwrap();
         want_all += want;
+        listed.insert((c[0].clone(), c[1].clone()));
         let have = got.get(&(c[0].clone(), c[1].clone())).copied().unwrap_or(0);
         if have != want {
             off.push(format!("{} {}: {have} against {want}", c[0], c[1]));
         }
     }
-    println!(
-        "at 40 a hectare: {} trees against the table's {want_all}; off: {off:?}",
-        table.trees.len()
-    );
-    // The table's counts are the land's since the quarry's hill and steep faces (G19,
-    // 2026-12-27): wood.04's edge and floor behind the back wall lost 19 trees and 18 bushes;
-    // and since the stream's bed was widened to a cell (TB-88): one alder more, its row of
-    // trees 0.85 m farther out. Since the new ground and the strong hills (TB-194 to TB-198,
-    // 2026-12-30 and 31) they are the land's own count: no tree grows on a cell steeper than
-    // 35 degrees, so none on the hills' rock sides (the woods 05 to 08, the edge, the meadow
-    // and the understorey lose up to 7%). The two trees the reference refused (an oak whose
-    // cell a tile of half units rounds under 35 degrees, a bush 1.2 m off a trunk) are in it.
-    let decided = at(super::trees::UNDER_CELL_M, super::trees::UNDER_CHANCE);
-    let under = decided
-        .trees
-        .iter()
-        .filter(|t| t.rule == "understorey")
-        .count();
-    let ha: f64 = ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"]
-        .iter()
-        .map(|w| super::super::contour::area(&b.inputs.pts(w).unwrap()).abs() / 10_000.0)
-        .sum();
+    for ((r, m), n) in &got {
+        if !listed.contains(&(r.clone(), m.clone())) {
+            off.push(format!("{r} {m}: {n}, not in the table"));
+        }
+    }
     let tall = decided
         .trees
         .iter()
         .map(|t| decided.models[t.model].height_m * t.scale)
         .fold(0.0f64, f64::max);
-    let wide = decided
-        .trees
-        .iter()
-        .map(|t| decided.models[t.model].crown_m * t.scale)
-        .fold(0.0f64, f64::max);
     println!(
-        "at 150 a hectare: {} trees, {under} of the understorey ({:.0} a hectare of the woods' \
-         {ha:.1} ha), the tallest {tall:.1} m, the widest crown {wide:.1} m",
+        "{} trees against the table's {want_all}, the tallest {tall:.1} m; off: {off:?}\nthe table \
+         as the land has it:\nrule,model,count\n{}",
         decided.trees.len(),
-        under as f64 / ha
+        got.iter()
+            .map(|((r, m), n)| format!("\"{r}\",{m},{n}"))
+            .collect::<Vec<_>>()
+            .join("\n")
     );
     assert!(off.is_empty(), "{off:?}");
     assert!(decided.trees.len() < 65_536);
 }
 
 #[test]
-fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
-    // W14's rules (`dressing14.mjs`, `dressing-strewn.csv`): every rule's count by model with
-    // the trees the designer strewed by (the table's understorey, 40 a hectare); then with the
-    // land's own (150 a hectare), which keeps more of the woods' cover and rocks off the
-    // understorey's feet; the valley's instances by rule under the cap of 65,536 a zone.
+fn the_valley_s_strewn_things_are_its_table_s_by_rule() {
+    // W14's rules (`dressing14.mjs`): every rule's count by model, the rules' own draws (before
+    // the land's own facts: the sills, the water as the land holds it, a thing met by another)
+    // with the land's trees, against `dressing-strewn.csv`; the valley's instances by rule
+    // under the cap of 65,536 a zone. The table is the land's own since the forest by default
+    // (TB-207, 2026-12-31): until then the designer's, drawn with the reference's trees (40 a
+    // hectare of understorey), 4,421 things since the strong hills.
     let b = first();
     let v = b.valley.as_ref().unwrap();
     let vg = b.vground.as_ref().unwrap();
@@ -599,23 +562,9 @@ fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
         sills: &sills,
         kinds: &kinds,
     };
-    let at = |cell: f64, chance: f64| {
-        let trees = super::trees::trees(
-            &b.inputs,
-            v,
-            &b.ground,
-            &b.heights,
-            vg,
-            &water,
-            &fps,
-            &pieces,
-            (cell, chance),
-        )
-        .unwrap();
-        let spots: Vec<[f64; 2]> = trees.trees.iter().map(|t| t.at).collect();
-        let strewn = super::strewn::strew(v, &land, &fps, &pieces, &rows, &spots, table()).unwrap();
-        (trees.trees.len(), strewn)
-    };
+    let (trees, _) = valley_trees();
+    let spots: Vec<[f64; 2]> = trees.trees.iter().map(|t| t.at).collect();
+    let strewn = super::strewn::strew(v, &land, &fps, &pieces, &rows, &spots, table()).unwrap();
     let text = std::fs::read_to_string(v.dir.join("dressing-strewn.csv")).unwrap();
     let want: Vec<(String, String, usize)> = text
         .lines()
@@ -625,65 +574,56 @@ fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
             (c[0].clone(), c[1].clone(), c[2].parse().unwrap())
         })
         .collect();
-    let off = |counts: &super::strewn::Counts| -> Vec<String> {
-        let mut off = Vec::new();
-        for (r, m, n) in &want {
-            let have = counts.get(&(r.clone(), m.clone())).copied().unwrap_or(0);
-            if have != *n {
-                off.push(format!("{r} {m}: {have} against {n}"));
-            }
+    let mut off = Vec::new();
+    for (r, m, n) in &want {
+        let have = strewn
+            .drawn
+            .get(&(r.clone(), m.clone()))
+            .copied()
+            .unwrap_or(0);
+        if have != *n {
+            off.push(format!("{r} {m}: {have} against {n}"));
         }
-        off
-    };
-    // The rules' own draws (before the land's own facts: the sills, the water as the land
-    // holds it, a thing met by another), with the designer's trees and no sills.
-    let (n40, s40) = at(25.0, 0.5);
-    let off40 = off(&s40.drawn);
-    let drawn40: usize = s40.drawn.values().sum();
+    }
+    for ((r, m), n) in &strewn.drawn {
+        if !want.iter().any(|w| &w.0 == r && &w.1 == m) {
+            off.push(format!("{r} {m}: {n}, not in the table"));
+        }
+    }
+    let drawn: usize = strewn.drawn.values().sum();
     println!(
-        "with the table's {n40} trees: {drawn40} drawn against the table's {}; off: {off40:?}; \
-         left out by the land's facts: {:?}",
+        "with the land's {} trees: {drawn} drawn against the table's {}, {} kept; off: {off:?}; \
+         left out: {:?}; the valley's instances {} of 65,536\nthe table as the land has it:\n\
+         rule,model,count\n{}",
+        trees.trees.len(),
         want.iter().map(|w| w.2).sum::<usize>(),
-        s40.left
+        strewn.things.len(),
+        strewn.left,
+        trees.trees.len() + strewn.things.len() + rows.len(),
+        strewn
+            .drawn
+            .iter()
+            .map(|((r, m), n)| format!("{r},{m},{n}"))
+            .collect::<Vec<_>>()
+            .join("\n")
     );
-    let (n150, s150) = at(super::trees::UNDER_CELL_M, super::trees::UNDER_CHANCE);
-    let things150 = &s150.things;
-    println!(
-        "with the land's {n150} trees: {} drawn, {} kept; off the table: {:?}; left out: {:?}; \
-         the valley's instances {} of 65,536",
-        s150.drawn.values().sum::<usize>(),
-        things150.len(),
-        off(&s150.kept),
-        s150.left,
-        n150 + things150.len() + rows.len()
-    );
-    // The table is the land's own count since the new ground and the strong hills (TB-194 to
-    // TB-198, 2026-12-30 and 31): the rocks of the slopes follow the hills' steeper sides
-    // (boulders 61 to 138, crags 19 to 60, rocks 87 to 203), the woods' and the meadows' a
-    // few fewer where the hills took their ground. The two of the designer's that rounding
-    // made differ (a rock of the woods 2.4978 m from a bush, a rock of the slopes on a cell of
-    // 19.97 degrees) are in it as the land has them. The meadows', the woods' and the verges'
-    // ground cover is no rule of the land since 2026-12-26 (the client grows it, CONTENT.md
-    // 17).
-    assert!(off40.is_empty(), "{off40:?}");
-    // 4,263 until the Old Quarry's hill and steep faces (G19, 2026-12-27): a boulder and three
-    // rocks fewer about it and one rock of the slopes more on the hill's sides, which makes up
-    // the slopes' rock that rounding took; a rock of the meadows fewer where the door's
-    // cutting opens to the road (the table's counts follow); 4,247 since the stream's bed was
-    // widened to a cell (TB-88): twelve reeds of the banks fewer, where the wider water
-    // reaches; 4,421 since the strong hills (TB-198, 2026-12-31): the slopes' rocks; 4,424
-    // since the old site is cleared from the heart (TB-200, 2026-12-31): four rocks of the
-    // meadows more on its open ground, a boulder of the slopes fewer where its pads' banks were.
-    assert_eq!(drawn40, 4424);
-    assert!(n150 + things150.len() + rows.len() < 65_536);
+    assert!(off.is_empty(), "{off:?}");
+    assert!(trees.trees.len() + strewn.things.len() + rows.len() < 65_536);
 }
 
 #[test]
-fn a_wood_closes_at_eye_height() {
-    // The designer's test (W13 4.3, canopy13.mjs): 300 level lines of sight a wood at 1.44 m
-    // from points inside it, stopped by the trunks (taller than the eye) and the bushes (a
-    // disc of 0.8 of their crown), or by the ground; at the decided 150 a hectare about a
-    // tenth stays clear at 60 m (W13: 6 to 11 %), where 40 a hectare left 16 to 19 %.
+fn the_forest_s_trunks_and_bushes_at_eye_height() {
+    // The designer's test (W13 4.3, canopy13.mjs), restated for the forest (TB-207, docs/WORLD.md
+    // 16): 300 level lines of sight at 1.44 m from points of the forest inside its edge band,
+    // in each of the five woods of before, stopped by the trunks (taller than the eye) and the
+    // bushes (a disc of 0.8 of their crown), or by the ground. Until 2026-12-31 a wood closed
+    // at eye height on the land (150 a hectare of understorey: a tenth of the lines clear at
+    // 60 m, W13's 6 to 11 %); the forest's count places 44 trunks and 6 bushes a hectare, and
+    // what closes it at eye height is the understorey that stops nobody, the client's. So
+    // this holds the land's share: the trunks stop most lines and leave a quarter open, between
+    // `CLEAR_60` at 60 m (measured on the first build of TB-207: 0.25 to 0.31, the median line
+    // 27 to 36 m).
+    const CLEAR_60: [f64; 2] = [0.15, 0.45];
     let b = first();
     let v = b.valley.as_ref().unwrap();
     let vg = b.vground.as_ref().unwrap();
@@ -741,7 +681,15 @@ fn a_wood_closes_at_eye_height() {
             .or_default()
             .push(fp);
     }
-    let mut worst: f64 = 0.0;
+    let forest = super::forest::Forest::new(&b.inputs, v, vg).unwrap();
+    let raster = super::forest::Raster::new(&forest, &b.ground, &b.heights, vg);
+    let edge_m = v.f64(&["forest", "edge", "width_m"]).unwrap();
+    let inside = |x: f64, y: f64| {
+        raster
+            .at(&b.ground, x, y)
+            .is_some_and(|k| raster.wood[k] && raster.to_edge[k] > edge_m)
+    };
+    let (mut least, mut most): (f64, f64) = (1.0, 0.0);
     for w in ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"] {
         let pts = b.inputs.pts(w).unwrap();
         let bb = super::lines::bbox(&pts);
@@ -751,7 +699,7 @@ fn a_wood_closes_at_eye_height() {
             let [a, bv, c, _] = super::super::surface::draw(0x5743, k, 7);
             k += 1;
             let (x, y) = (bb[0] + a * (bb[1] - bb[0]), bb[2] + bv * (bb[3] - bb[2]));
-            if !super::super::geom::in_poly(&pts, x, y) {
+            if !super::super::geom::in_poly(&pts, x, y) || !inside(x, y) {
                 continue;
             }
             let ang = std::f64::consts::TAU * c;
@@ -795,12 +743,117 @@ fn a_wood_closes_at_eye_height() {
             clear(60.0),
             clear(100.0)
         );
-        worst = worst.max(clear(60.0));
+        least = least.min(clear(60.0));
+        most = most.max(clear(60.0));
     }
     assert!(
-        worst <= 0.12,
-        "a wood is seen through at 60 m: {worst:.2} of its lines clear"
+        least >= CLEAR_60[0] && most <= CLEAR_60[1],
+        "the forest's lines clear at 60 m: {least:.2} to {most:.2}, not within {CLEAR_60:?}"
     );
+}
+
+/// The valley's trees by rule at the decided understorey, and the forest's rule they stand by.
+fn valley_trees() -> (super::trees::Trees, super::forest::Forest) {
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let vg = b.vground.as_ref().unwrap();
+    let water = super::water::levels(&b.ground, v, vg).unwrap().level;
+    let fps: Vec<_> = super::things::solids(v, &|_, _, z0, z1| Ok((z0, z1)))
+        .unwrap()
+        .into_iter()
+        .map(|(_, fp)| fp)
+        .collect();
+    let pieces = super::piece_places(v).unwrap();
+    let t = super::trees::trees(
+        &b.inputs,
+        v,
+        &b.ground,
+        &b.heights,
+        vg,
+        &water,
+        &fps,
+        &pieces,
+        (super::trees::UNDER_CELL_M, super::trees::UNDER_CHANCE),
+    )
+    .unwrap();
+    (t, super::forest::Forest::new(&b.inputs, v, vg).unwrap())
+}
+
+#[test]
+fn the_forest_keeps_its_clearings_the_ways_the_rides_and_the_places() {
+    // docs/WORLD.md 16, forest by default (TB-207): every tree and bush of the forest's own
+    // rules stands in the forest (no clearing, no way's or the stream's margin, no ride) and
+    // `[forest] place_m` clear of every place's point; no tree of any rule stands on a bare
+    // clearing (a camp's ground, a pass's inner ground, a hilltop, a glade), in a way's margin
+    // but the stream's alders, or in a ride.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let (t, forest) = valley_trees();
+    let s = &b.ground.sheet;
+    let gz = |x: f64, y: f64| {
+        let i = ((x - s.x0) / s.step).round() as usize;
+        let j = ((y - s.y0) / s.step).round() as usize;
+        f64::from(b.heights.q[s.idx(i, j)]) / 128.0
+    };
+    let place_m = v.f64(&["forest", "place_m"]).unwrap();
+    let points: Vec<[f64; 2]> = b
+        .places
+        .iter()
+        .filter(|e| !["gm_area", "gm_sound"].contains(&e.classname()))
+        .filter_map(|e| e.origin())
+        .map(|o| [f64::from(o.x) / 32.0, f64::from(o.y) / 32.0])
+        .collect();
+    let own = ["forest", "forest edge", "edge bushes", "understorey"];
+    let (mut off, mut bare, mut margin, mut ride) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for tr in &t.trees {
+        let [x, y] = tr.at;
+        let site = forest.site(x, y, gz(x, y));
+        if own.contains(&tr.rule.as_str()) {
+            if site != super::forest::Site::Forest {
+                off.push(format!("{} at ({x:.1}, {y:.1}): {site:?}", tr.rule));
+            }
+            if let Some(p) = points
+                .iter()
+                .find(|p| super::super::geom::dist(**p, tr.at) < place_m)
+            {
+                off.push(format!(
+                    "{} at ({x:.1}, {y:.1}): by a place at {p:?}",
+                    tr.rule
+                ));
+            }
+        }
+        match site {
+            // The stream's alders follow the water, through a glade and the Narrows' ground.
+            super::forest::Site::Clearing(k)
+                if tr.rule != "stream"
+                    && ["camp", "pass", "hilltop", "glade"]
+                        .contains(&forest.clearings[k].kind.as_str()) =>
+            {
+                bare.push(format!(
+                    "{} at ({x:.1}, {y:.1}) in {}",
+                    tr.rule, forest.clearings[k].key
+                ));
+            }
+            super::forest::Site::Margin if tr.rule != "stream" => {
+                margin.push(format!("{} at ({x:.1}, {y:.1})", tr.rule))
+            }
+            _ => {}
+        }
+        let top = t.models[tr.model].height_m * tr.scale;
+        if forest.blocks(x, y, gz(x, y), top) {
+            ride.push(format!("{} at ({x:.1}, {y:.1}), {top:.1} m", tr.rule));
+        }
+    }
+    println!(
+        "{} trees; the forest's own off: {off:?}\non a bare clearing: {bare:?}\nin a margin: \
+         {margin:?}\nin a ride's line: {ride:?}",
+        t.trees.len()
+    );
+    assert!(off.is_empty(), "{off:?}");
+    assert!(bare.is_empty(), "{bare:?}");
+    assert!(margin.is_empty(), "{margin:?}");
+    assert!(ride.is_empty(), "{ride:?}");
 }
 
 #[test]
@@ -1490,13 +1543,16 @@ fn every_wood_has_its_far_canopy_shell() {
     // wood.04's since the quarry's hill and steep faces (G19, 2026-12-27): 19 trees fewer
     // behind the back wall (was 1,950 trees, 3,465 cells, 1,196 edges). The other four's since
     // the strong hills (TB-198, 2026-12-31): no tree grows on the hills' rock sides in them
-    // (were 2,138, 2,150, 2,902 and 2,040 trees).
+    // (were 2,138, 2,150, 2,902 and 2,040 trees). Since the forest by default (TB-207,
+    // 2026-12-31) the five outlines' shells are of the forest's trees inside them (43 a
+    // hectare, where the woods had 70; were 1,931, 2,096, 2,085, 2,861 and 1,955 trees), until
+    // the forest's own shells (TB-209).
     let want = [
-        ("wood.04", 1931, 3446, 1214, 13.5),
-        ("wood.05", 2096, 3944, 1196, 14.0),
-        ("wood.06", 2085, 3940, 1330, 13.9),
-        ("wood.07", 2861, 5166, 1824, 13.5),
-        ("wood.08", 1955, 3526, 1024, 13.7),
+        ("wood.04", 973, 2536, 2220, 14.4),
+        ("wood.05", 1135, 2966, 2498, 14.6),
+        ("wood.06", 1134, 2919, 2562, 14.4),
+        ("wood.07", 1339, 3565, 3204, 14.6),
+        ("wood.08", 988, 2617, 2228, 14.6),
     ];
     let (mut blocks, mut corners, mut under) = (0, 0, 0);
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
