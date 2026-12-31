@@ -16,7 +16,12 @@
 //     line), and sends standard output and error to out.txt;
 //   - sets GM_PS4_DIR to the folder (the client finds its assets there: install_root) and tries
 //     chdir there (the kit's file layer keeps a working directory; paths in arguments may be
-//     relative to the folder).
+//     relative to the folder);
+//   - profiles a run when profile.txt has a line "NAME DELAY SECONDS" for it: the kit's burst
+//     profiler (every thread, ps4_profile_start) from DELAY seconds on for SECONDS, written to
+//     kit/profiles/profile_N.txt (addresses symbolized against the run's ELF).
+// The kit's own diagnostics of the client (its boot trace, crash.log, hang dumps, profiles) go to
+// /data/gm-port/client/kit, not to the kit's shared /data/ps4-kit (ps4_diag_config_data_dir).
 // Without the folder (the client installed as a package) nothing changes: the client then runs as
 // a person's start, its log in /data/gamengine/client.log. Only libkernel, the kit's runtime and
 // the C library (the kit's stdio) are called.
@@ -45,6 +50,15 @@ extern void ps4_kit_set_exit_hook(void (*hook)(int status, void *caller));
 
 #define MOST_RUNS 64
 #define MOST_ARGS 48
+
+// The kit's diagnostics folder (runtime/ps4_kit_diag.h, "Configuration"), read before main. The kit
+// makes its last folder; /data/gm-port/client is there for a loader run.
+__attribute__((used)) const char ps4_diag_config_data_dir[] = GM_DIR "/kit";
+
+extern void ps4_profile_set_enabled(int on);
+extern _Bool ps4_profile_start(double seconds, const char *reason);
+extern int pthread_create(void **thread, const void *attr, void *(*fn)(void *), void *arg);
+extern int pthread_detach(void *thread);
 
 static char text[32768];
 static char *argv_run[MOST_ARGS + 1];
@@ -127,6 +141,43 @@ static void next_run(int status, void *caller) {
     say("the next run did not start: ", next_eboot, "");
 }
 
+// The burst profiler for this run (profile.txt): its delay and length, and the run's name.
+static double profile_delay, profile_secs;
+static char profile_name[64];
+
+static void *profile_later(void *arg) {
+    (void)arg;
+    char line[160];
+    snprintf(line, sizeof line, "profile: the run's threads sampled in %.1f s, for %.1f s", profile_delay, profile_secs);
+    say(line, "", "");
+    struct timespec ts = {(long)profile_delay, (long)((profile_delay - (long)profile_delay) * 1e9)};
+    nanosleep(&ts, NULL);
+    ps4_profile_set_enabled(1);
+    if (!ps4_profile_start(profile_secs, profile_name)) say("profile: the kit refused to start one", "", "");
+    return NULL;
+}
+
+// A line of profile.txt for the run `name`: the profiler is started on a thread of its own.
+static void profile_if_asked(const char *name) {
+    static char buf[2048];
+    if (read_all(GM_DIR "/profile.txt", buf, sizeof buf) <= 0) return;
+    char *p = buf;
+    while (*p) {
+        char *line = p;
+        while (*p && *p != '\n') p++;
+        if (*p) *p++ = 0;
+        char *f[4];
+        if (line[0] == '#' || fields(line, f, 3) != 3 || strcmp(f[0], name) != 0) continue;
+        profile_delay = strtod(f[1], NULL);
+        profile_secs = strtod(f[2], NULL);
+        if (profile_secs <= 0 || profile_secs > 60 || profile_delay < 0 || profile_delay > 600) return;
+        snprintf(profile_name, sizeof profile_name, "%s", name);
+        void *t = NULL;
+        if (pthread_create(&t, NULL, profile_later, NULL) == 0) pthread_detach(t);
+        return;
+    }
+}
+
 static void output_to(const char *path) {
     int out = open(path, FBSD_O_WRONLY | FBSD_O_CREAT | FBSD_O_TRUNC, 0666);
     if (out >= 0) {
@@ -166,6 +217,7 @@ int __wrap_main(int argc, char **argv, char **envp) {
         argv_run[k++] = (argc > 0 && argv[0]) ? argv[0] : "gm-client";
         for (int i = 2; i < n && k < MOST_ARGS; i++) argv_run[k++] = f[i];
         argv_run[k] = NULL;
+        if (n > 0) profile_if_asked(f[0]);
         if (at + 1 < runs) {
             char *g[3];
             char copy[600];

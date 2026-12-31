@@ -190,6 +190,19 @@ what a run reads, 154 MB with three eboots), and for unattended runs a list. The
   `args.txt` it is a person's start (the title, CLIENT.md 2);
 - names the folder in `GM_PS4_DIR`, where the client finds what the build ships.
 
+The kit's own diagnostics of the client (its boot trace, `crash.log`, hang dumps) go to
+`/data/gm-port/client/kit` (the shim names it), not to the kit's shared `/data/ps4-kit`; a line
+`NAME DELAY SECONDS` of `profile.txt` there has the kit's burst profiler sample run NAME's
+threads (`kit/profiles/profile_N.txt`, addresses against the run's ELF). Clippy for the PS4
+target, which the desktop's and browser's never see: `ps4/client/clippy.sh` (in the image of
+`ps4/client/image.sh`: stage 2's plus clippy).
+
+**What gate 3 hand-tests** (2026-12-31, the port's plan): what the offline client has, played
+with the DualShock: walking, looking (its speed and invert on the Controls page), jump, crouch,
+sit, the menu and its screens with the pad's caps, the pad's pointer, quitting, the sound; and
+typing through the console probe's keyboard dialog. Offline there is no fight and no text field:
+fighting, the skills, the item bar and typing into the game's own fields are gate 4's, in a zone.
+
 The console probe (`ps4/client/probe`, a line of the list) calls every function of `gm-ps4`
 without the game: the system's state, the pad read for some seconds with the light bar and a
 motor, a tone on the main output with the port's pacing measured, the keyboard's dialog up and
