@@ -7,8 +7,9 @@
 //! in agility; no kit's number is written here, so a skill the content adds or changes moves
 //! the check.
 //!
-//! The shut valley's check flies the strongest of them (`fronts`): a kit is left out when
-//! another carries a body at least as far and as high, which is said beside.
+//! The shut valley's check flies the strongest of them (`front`): a kit is left out only when
+//! a kit flown runs at least as fast and flies every press set of the one left out (its
+//! `Family`, TB-233 after the tester's read), which is said beside.
 
 use std::path::Path;
 
@@ -16,7 +17,6 @@ use anyhow::{Context, Result};
 use gm_content::looks::Looks;
 use gm_core::build::{Build, ContentPack, Sheet};
 use gm_core::matrix::{Aspects, Attributes, Element};
-use gm_core::movement::MoveVars;
 use gm_core::vocab::{Ability, Mode, MoveKind, Status, StatusTarget, Trigger, Verb};
 
 /// A move of a kit that carries a body: the ability's key, gm-core's verb, and its cooldown
@@ -28,6 +28,26 @@ pub struct Move {
     pub cooldown: u32,
     /// Its place among the sheet's actives, as a frame presses it (`Input::ability`, from 1).
     pub slot: u8,
+}
+
+/// The press sets a kit's flights are made of (`flights::Body`): a Leap in the jump's next
+/// frame (and again at each cooldown, or not), else a Dash or a Bull Rush there, else nothing
+/// but the jump; each with its Blink at one of two air ticks, or none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Family {
+    Leap,
+    Rush,
+    Plain,
+}
+
+impl Family {
+    pub fn name(self) -> &'static str {
+        match self {
+            Family::Leap => "leap",
+            Family::Rush => "rush",
+            Family::Plain => "plain",
+        }
+    }
 }
 
 /// What one character moves with.
@@ -109,34 +129,46 @@ impl Kit {
     }
 
     /// Its fastest Dash or Bull Rush (units a second).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn rush(&self) -> Option<f32> {
         self.rush_cooldown().map(|r| r.0)
     }
 
     /// Its fastest Dash or Bull Rush (units a second) and its cooldown (ticks).
     pub fn rush_cooldown(&self) -> Option<(f32, u32)> {
-        self.moves
-            .iter()
-            .filter_map(|m| match m.kind {
-                MoveKind::Dash { speed, .. } | MoveKind::Charge { speed, .. } => {
-                    Some((speed, m.cooldown))
-                }
-                _ => None,
-            })
-            .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
+        self.rush_move().map(|(k, cd)| match k {
+            MoveKind::Dash { speed, .. } | MoveKind::Charge { speed, .. } => (speed, cd),
+            _ => (0.0, cd),
+        })
     }
 
-    /// How it leaves the ground at its strongest (units a second, forward and up): its run
-    /// and gm-core's jump, with the Leap's own added in the jump's next frame; a Dash or a
-    /// Bull Rush carries it on at its own speed when that is faster, with no rise.
-    pub fn launch(&self) -> (f32, f32) {
-        let jump = MoveVars::QUAKE.jump_velocity;
-        let (mut forward, mut up) = (self.run(), jump);
-        if let Some((f, u, _)) = self.leap() {
-            forward += f;
-            up += u;
+    /// Its fastest Dash or Bull Rush, whole, and its cooldown (ticks).
+    pub fn rush_move(&self) -> Option<(MoveKind, u32)> {
+        let speed = |k: &MoveKind| match k {
+            MoveKind::Dash { speed, .. } | MoveKind::Charge { speed, .. } => *speed,
+            _ => 0.0,
+        };
+        self.moves
+            .iter()
+            .filter(|m| matches!(m.kind, MoveKind::Dash { .. } | MoveKind::Charge { .. }))
+            .map(|m| (m.kind, m.cooldown))
+            .max_by(|a, b| {
+                speed(&a.0)
+                    .partial_cmp(&speed(&b.0))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+    }
+
+    /// The press sets its flights are made of: the Leap's when it has one, else the rush's,
+    /// else the plain jump's (`flights::Body::of`).
+    pub fn family(&self) -> Family {
+        if self.leap().is_some() {
+            Family::Leap
+        } else if self.rush_move().is_some() {
+            Family::Rush
+        } else {
+            Family::Plain
         }
-        (forward.max(self.rush().unwrap_or(0.0)), up)
     }
 
     /// The kit in words: speed, haste and moves.
@@ -372,58 +404,119 @@ fn kit_of(
     }
 }
 
-/// Whether kit `a` carries a body wherever kit `b` does, on a land whose ground falls at most
-/// `relief` units (TB-233): `a` leaves the ground at least as high (`Kit::launch`) and at least
-/// as fast, or, faster than it, `b`'s flight rises over `a`'s only lower than `relief` under
-/// the ground left (both ballistic under gm-core's gravity: a body runs as slowly as it
-/// likes, so `a`'s flights at `b`'s speed are among its own); and every other move of `b` is
-/// matched by one of `a`'s, as long or as strong and as often: a Blink by a Blink, a Leap
-/// again in the air by a Leap.
-pub fn covers(a: &Kit, b: &Kit, relief: f32) -> bool {
-    let (fa, ua) = a.launch();
-    let (fb, ub) = b.launch();
-    if ua < ub {
+/// Whether kit `a`, flown, flies every flight of kit `b` (TB-233; after the tester's read of
+/// 2026-12-31 the rule drops only a kit whose every flight is then flown): `a` runs at least
+/// as fast (its haste in it), and flies `b`'s press sets (`Family`): the plain jump's every
+/// kit can fly (a kit flown that covers one flies them besides its own, `flights::Body::plain`),
+/// a Leap's only a kit with the same Leap (forward, up, cooldown), a Dash's or a Bull Rush's
+/// only a kit with the same; and `b`'s Blink, if it has one, is `a`'s, as long (a flight
+/// presses Blink once, so its cooldown does not count). A faster kit's flights stand for a
+/// slower one's with the same presses at the cell, not flight by flight: a build that leaves
+/// nothing out (`land check --every-kit`) finds no launch cell and no 4 m crossing cell that
+/// the covering build lacks, but a faster body does not fly every slower one's flight
+/// (docs/WORLD.md 16).
+pub fn covers(a: &Kit, b: &Kit) -> bool {
+    if a.run() < b.run() {
         return false;
-    }
-    if fb > fa {
-        // Where the faster flight comes level with the slower: d (ua/fa - ub/fb) =
-        // g/2 d^2 (1/fa^2 - 1/fb^2).
-        let g = MoveVars::QUAKE.gravity;
-        let d = (ua / fa - ub / fb) / (0.5 * g * (1.0 / (fa * fa) - 1.0 / (fb * fb)));
-        let z = ub * d / fb - 0.5 * g * d * d / (fb * fb);
-        if z > -relief {
-            return false;
-        }
     }
     let blink = match (a.blink(), b.blink()) {
         (_, None) => true,
-        (Some((da, ca)), Some((db, cb))) => da >= db && ca <= cb,
+        (Some((da, _)), Some((db, _))) => da == db,
         (None, Some(_)) => false,
     };
-    let leap = match (a.leap(), b.leap()) {
-        (_, None) => true,
-        (Some((fa, ua, ca)), Some((fb, ub, cb))) => fa >= fb && ua >= ub && ca <= cb,
-        (None, Some(_)) => false,
+    let presses = match b.family() {
+        Family::Plain => true,
+        Family::Leap => a.family() == Family::Leap && a.leap() == b.leap(),
+        Family::Rush => a.family() == Family::Rush && a.rush_move() == b.rush_move(),
     };
-    blink && leap
+    blink && presses
 }
 
-/// The kits the check flies, of `kits` (each covered by none of the others, the first of two
-/// alike), and each kit left out with the one that covers it.
-pub fn front(kits: &[Kit], relief: f32) -> (Vec<Kit>, Vec<(Kit, String)>) {
-    let mut kept: Vec<Kit> = Vec::new();
-    let mut out: Vec<(Kit, String)> = Vec::new();
-    for (i, k) in kits.iter().enumerate() {
-        let by = kits
-            .iter()
-            .enumerate()
-            .find(|&(j, o)| j != i && covers(o, k, relief) && (!covers(k, o, relief) || j < i));
-        match by {
-            Some((_, o)) => out.push((k.clone(), o.who.clone())),
-            None => kept.push(k.clone()),
-        }
+/// A kit's flights with the move of its family left unpressed (a body may always leave a
+/// move unpressed): the plain jump's press sets at its run, with its Blink; none for a kit of
+/// the plain jump.
+pub fn unpressed(k: &Kit) -> Option<Kit> {
+    let key = k.moves.iter().find(|m| {
+        matches!(
+            (k.family(), m.kind),
+            (Family::Leap, MoveKind::Leap { .. })
+                | (
+                    Family::Rush,
+                    MoveKind::Dash { .. } | MoveKind::Charge { .. }
+                )
+        )
+    })?;
+    let mut b = k.clone();
+    b.who = format!("{} not pressing its {}", k.who, key.key);
+    b.moves.retain(|m| matches!(m.kind, MoveKind::Blink { .. }));
+    Some(b)
+}
+
+/// The kits the check flies, of `kits` and each kit's flights with its move unpressed
+/// (`unpressed`; each covered by none of the others, the first of two alike), and each kit
+/// left out with the place among them of the one flown that flies its flights: for a kit of the plain jump a plain kit flown when one covers it (it flies them
+/// already), else the fastest that covers it (which then flies the plain jump's press sets
+/// besides its own); for another the first that covers it. `covers` is transitive, so every
+/// kit left out is covered by one flown. With `cover` false every kit is flown and none left
+/// out (`land check --every-kit`, the proof of the rule).
+pub fn front(kits: &[Kit], cover: bool) -> (Vec<Kit>, Vec<(Kit, usize)>) {
+    let kits: Vec<Kit> = kits
+        .iter()
+        .flat_map(|k| std::iter::once(k.clone()).chain(unpressed(k)))
+        .collect();
+    if !cover {
+        return (kits, Vec::new());
+    }
+    let flown: Vec<bool> = kits
+        .iter()
+        .enumerate()
+        .map(|(i, k)| {
+            !kits
+                .iter()
+                .enumerate()
+                .any(|(j, o)| j != i && covers(o, k) && (!covers(k, o) || j < i))
+        })
+        .collect();
+    let kept: Vec<Kit> = kits
+        .iter()
+        .zip(&flown)
+        .filter(|(_, f)| **f)
+        .map(|(k, _)| k.clone())
+        .collect();
+    let mut out: Vec<(Kit, usize)> = Vec::new();
+    for (k, _) in kits.iter().zip(&flown).filter(|(_, f)| !**f) {
+        let by: Vec<usize> = (0..kept.len()).filter(|&j| covers(&kept[j], k)).collect();
+        let pick = if k.family() == Family::Plain {
+            by.iter()
+                .copied()
+                .find(|&j| kept[j].family() == Family::Plain)
+                .or_else(|| {
+                    by.iter().copied().max_by(|&x, &y| {
+                        kept[x]
+                            .run()
+                            .partial_cmp(&kept[y].run())
+                            .unwrap_or(std::cmp::Ordering::Equal)
+                            .then(y.cmp(&x))
+                    })
+                })
+        } else {
+            by.first().copied()
+        };
+        out.push((
+            k.clone(),
+            pick.expect("covers is transitive: a kit left out is covered by one flown"),
+        ));
     }
     (kept, out)
+}
+
+/// Whether the kit flown at `i` of `front`'s first list flies the plain jump's press sets
+/// besides its own: it covers a kit of the plain jump and is none itself.
+pub fn flies_plain(kept: &[Kit], out: &[(Kit, usize)], i: usize) -> bool {
+    kept[i].family() != Family::Plain
+        && out
+            .iter()
+            .any(|(k, j)| *j == i && k.family() == Family::Plain)
 }
 
 /// The kits with an ally's haste on them (`Kits::ally`, where it is more than their own).
@@ -447,9 +540,6 @@ pub fn hasted(kits: &Kits) -> Vec<Kit> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// A fall of 400 m: more than any land round the valley has.
-    const RELIEF: f32 = 400.0 * 32.0;
 
     fn content() -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content")
@@ -499,41 +589,70 @@ mod tests {
         }
     }
 
-    /// TB-233: the content's strongest kits, alone, are the Huntress's Leap with a staff's
-    /// Blink, with her spear's Tail Wind, and the Whelp's Dash with a staff's Blink (the Dash
-    /// flies 900 u/s, faster than the unhasted Leap's 756, and the Huntress's Tail Wind kit
-    /// has no Blink); with an ally's Tail Wind, the Huntress's Leap and Blink hasted, which
-    /// covers the Dash and the Bull Rush. Every kit with no move is covered.
+    /// Every kit left out is covered by the kit flown named for it, which flies its press
+    /// sets: its own family, or the plain jump's besides its own (`flies_plain`).
+    fn every_flight_flown(kept: &[Kit], out: &[(Kit, usize)]) {
+        for (k, j) in out {
+            let by = &kept[*j];
+            assert!(covers(by, k), "{} by {}", k.who, by.who);
+            assert!(
+                k.family() == by.family()
+                    || (k.family() == Family::Plain && flies_plain(kept, out, *j)),
+                "{} by {}",
+                k.who,
+                by.who
+            );
+        }
+    }
+
+    /// TB-233 after the tester's read: the content's kits flown alone are the Huntress's Leap
+    /// with a staff's Blink and with her spear's Tail Wind, the Whelp's Dash with a staff's
+    /// Blink and with Tail Wind, the Brute's Bull Rush the same two ways, and the Sorceress's
+    /// plain jump with a staff's Blink (her own haste makes her the fastest of the plain
+    /// jump's Blinks, 417.6 u/s): a Leap no longer covers a Blink without one. With an ally's
+    /// Tail Wind: the Huntress's, the Whelp's and the Brute's with a staff, the Whelp's flying
+    /// the plain jump's press sets for every kit of them (the Thief's Blink at 528.3 among
+    /// them). Every kit left out has its every flight flown.
     #[test]
-    fn the_content_s_strongest_kits_are_the_leap_with_blink_and_with_tail_wind() {
+    fn the_content_s_kits_flown_fly_every_flight_of_the_kits_left_out() {
         let kits = read(&content()).unwrap();
         println!("{} characters, {} kits", kits.characters, kits.all.len());
         print("every kit", &kits.all);
-        let (alone, _) = front(&kits.all, RELIEF);
+        let (alone, out) = front(&kits.all, true);
         print("alone", &alone);
-        let (ally, _) = front(&hasted(&kits), RELIEF);
+        every_flight_flown(&alone, &out);
+        let (ally, ally_out) = front(&hasted(&kits), true);
         print("with an ally", &ally);
-        let leap_blink = |k: &Kit, haste: f32| {
-            k.leap().is_some() && k.blink().is_some() && (k.haste - haste).abs() < 1e-6
+        every_flight_flown(&ally, &ally_out);
+        let has = |list: &[Kit], f: Family, blink: bool, haste: f32| {
+            list.iter().any(|k| {
+                k.family() == f && k.blink().is_some() == blink && (k.haste - haste).abs() < 1e-6
+            })
         };
-        assert_eq!(alone.len(), 3, "alone");
-        assert!(alone.iter().any(|k| leap_blink(k, 0.0)));
-        assert!(
-            alone
-                .iter()
-                .any(|k| k.rush() == Some(900.0) && k.blink().is_some())
-        );
-        assert!(alone.iter().any(|k| {
-            k.leap().is_some() && k.blink().is_none() && (k.haste - 0.4).abs() < 1e-6
-        }));
+        assert_eq!(alone.len(), 7, "alone");
+        assert!(has(&alone, Family::Leap, true, 0.0));
+        assert!(has(&alone, Family::Leap, false, 0.4));
+        assert!(has(&alone, Family::Rush, true, 0.0));
+        assert!(has(&alone, Family::Rush, false, 0.4));
+        assert!(has(&alone, Family::Plain, true, 0.25));
         assert!(
             kits.ally
                 .as_ref()
                 .is_some_and(|(h, k)| (*h - 0.4).abs() < 1e-6 && k == "tail_wind")
         );
-        assert_eq!(ally.len(), 1, "with an ally");
-        assert!(leap_blink(&ally[0], 0.4));
-        assert!(ally.iter().all(|k| k.rush().is_none()));
+        assert_eq!(ally.len(), 3, "with an ally");
+        assert!(has(&ally, Family::Leap, true, 0.4));
+        assert!((0..ally.len()).any(|i| ally[i].rush() == Some(900.0)
+            && ally[i].blink().is_some()
+            && flies_plain(&ally, &ally_out, i)));
+        // The tester's seven cells: a staff's Blink with a plain jump (the plain jump's ticks)
+        // is flown, for every body that holds it, by a kit that flies the plain jump's press
+        // sets (`every_flight_flown` above); and the Huntress's flights without her Leap.
+        assert!(
+            out.iter()
+                .any(|(k, _)| k.who.starts_with("huntress with staff")
+                    && k.who.contains("not pressing its leap"))
+        );
     }
 
     /// TB-233: a kit is read from the content, so a skill the content adds or changes moves
@@ -548,14 +667,14 @@ mod tests {
                  move_self = { leap = { forward = 600, up = 500 }, iframes_ms = 100 }\n";
         t[4] = t[4].replace("skill = \"slip\"", "skill = \"vault\"");
         let after = kits_of(&t);
-        let (alone, _) = front(&after.all, RELIEF);
+        let (alone, _) = front(&after.all, true);
         print("alone", &alone);
         let vault = alone
             .iter()
             .find(|k| k.moves.iter().any(|m| m.key == "vault"))
             .expect("the Thief's Vault is flown");
         assert_eq!(vault.leap().map(|l| (l.0, l.1)), Some((600.0, 500.0)));
-        let (old, _) = front(&before.all, RELIEF);
+        let (old, _) = front(&before.all, true);
         assert!(old.iter().all(|k| k.moves.iter().all(|m| m.key != "vault")));
         // The Leap raised: every kit with it flies the higher one.
         let mut t = texts();
@@ -564,7 +683,7 @@ mod tests {
             "leap = { forward = 400, up = 360 }",
         );
         let raised = kits_of(&t);
-        let (alone, _) = front(&raised.all, RELIEF);
+        let (alone, _) = front(&raised.all, true);
         assert!(alone.iter().all(|k| k.leap().is_none_or(|l| l.1 == 360.0)));
         assert!(alone.iter().any(|k| k.leap().is_some()));
     }
@@ -605,12 +724,13 @@ mod tests {
         }
     }
 
-    /// The Dash is faster than an unhasted Leap's 756 u/s and rises no more than a jump: the
-    /// Leap carries a body higher out to where the Dash's flight has fallen 62 m, so it covers
-    /// the Dash on a land whose ground falls less than that and not on one that falls more.
-    /// Hasted (898 u/s), the Leap covers it on any land.
+    /// A kit covers only what it flies, as fast or faster (TB-233 after the tester's read): a
+    /// Leap never covers a Dash, nor a Leap a faster Leap; a Leap with Blink covers a slower
+    /// Blink with a plain jump (and then flies the plain jump's press sets), not a faster one;
+    /// a Blink only a Blink as long. Kits of the plain jump go to a plain kit flown when one
+    /// covers them, else to the fastest kit that does.
     #[test]
-    fn the_leap_covers_the_dash_down_to_where_its_speed_tells() {
+    fn a_kit_covers_only_the_flights_it_flies() {
         let leap = MoveKind::Leap {
             forward: 400.0,
             up: 320.0,
@@ -620,20 +740,48 @@ mod tests {
             duration: 10,
         };
         let blink = MoveKind::Blink { distance: 256.0 };
-        let (huntress, whelp) = (kit(356.0, 0.0, &[leap]), kit(379.0, 0.0, &[dash]));
-        assert!(covers(&huntress, &whelp, 50.0 * 32.0));
-        assert!(!covers(&huntress, &whelp, 80.0 * 32.0));
-        assert!(covers(
-            &kit(356.0, 0.4, &[leap]),
-            &kit(379.0, 0.4, &[dash]),
-            10_000.0 * 32.0
+        let huntress = kit(356.0, 0.0, &[leap, blink]);
+        assert!(!covers(
+            &kit(400.0, 0.4, &[leap, blink]),
+            &kit(300.0, 0.0, &[dash])
         ));
-        // A Blink is matched by a Blink only, and a Leap by a Leap.
-        assert!(!covers(&huntress, &kit(356.0, 0.0, &[leap, blink]), 1.0));
-        assert!(covers(&kit(356.0, 0.0, &[leap, blink]), &huntress, 1.0));
-        assert!(!covers(&kit(900.0, 0.0, &[]), &huntress, 1.0));
-        // Of two alike the first is flown.
-        let (kept, out) = front(&[huntress.clone(), huntress.clone(), whelp], 50.0 * 32.0);
-        assert_eq!((kept.len(), out.len()), (1, 2));
+        assert!(!covers(&huntress, &kit(379.0, 0.0, &[leap])));
+        assert!(covers(&huntress, &kit(356.0, 0.0, &[leap])));
+        assert!(covers(&huntress, &kit(350.0, 0.0, &[blink])));
+        assert!(!covers(&huntress, &kit(377.4, 0.0, &[blink])));
+        assert!(!covers(
+            &huntress,
+            &kit(300.0, 0.0, &[MoveKind::Blink { distance: 200.0 }])
+        ));
+        assert!(!covers(&kit(356.0, 0.0, &[leap]), &huntress));
+        assert!(covers(&kit(300.0, 0.0, &[]), &kit(300.0, 0.0, &[])));
+        // Of two alike the first is flown; the plain kits (and each kit not pressing its
+        // move) go to the plain kit that covers them, the faster to the fastest that does.
+        let named = |mut k: Kit, who: &str| {
+            k.who = who.to_string();
+            k
+        };
+        let all = [
+            named(huntress.clone(), "huntress"),
+            named(huntress.clone(), "huntress again"),
+            named(kit(417.6, 0.0, &[blink]), "sorceress"),
+            named(kit(318.0, 0.0, &[blink]), "veteran"),
+            named(kit(528.3, 0.0, &[]), "thief"),
+            named(kit(531.3, 0.0, &[dash]), "whelp"),
+        ];
+        let (kept, out) = front(&all, true);
+        let who: Vec<&str> = kept.iter().map(|k| k.who.as_str()).collect();
+        assert_eq!(who, ["huntress", "sorceress", "whelp"]);
+        every_flight_flown(&kept, &out);
+        let by = |w: &str| {
+            let (_, j) = out.iter().find(|(k, _)| k.who.starts_with(w)).unwrap();
+            kept[*j].who.as_str()
+        };
+        assert_eq!(by("huntress again"), "huntress");
+        assert_eq!(by("huntress not pressing"), "sorceress");
+        assert_eq!(by("veteran"), "sorceress");
+        assert_eq!(by("thief"), "whelp");
+        assert_eq!(by("whelp not pressing"), "whelp");
+        assert!(flies_plain(&kept, &out, 2) && !flies_plain(&kept, &out, 0));
     }
 }

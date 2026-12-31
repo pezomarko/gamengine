@@ -7,11 +7,15 @@
 //! presses the kit's moves in the air as gm-core's `resolve_step` applies them: the Leap in
 //! the jump's next frame (and, in half the flights, again each time its cooldown has run),
 //! Blink at half the flight's rise or at its top (or not at all); it tucks from the second air
-//! frame and holds forward until it has stood for half a second. Four ways of leaving: running
-//! from 2 m back at full speed, and the held flight's aimed one (from rest, the run and the
-//! Leap's forward set to all, 0.6 or 0.3 of the most). The frame is gm-core's `crouch_step`
-//! and `keys_move` at 64 ticks a second, as the probe ticks its bodies; a kit with a Dash or a
-//! Bull Rush is flown on `step_mover` itself, its abilities pressed by their slots. A flight
+//! frame and holds forward until it has stood for half a second. A kit flown also flies the
+//! plain jump's press sets (no move, its Blink) for the kits of them it covers
+//! (`kits::covers`). Four ways of leaving: running from 2 m back at full speed, and the held
+//! flight's aimed one (from rest, the run and the Leap's forward set to all, 0.6 or 0.3 of the
+//! most); and a fifth for a body that leaves without a rush, where the scan says: coming into
+//! the jump at the cell at the speed hopping gives it (`hop_speed`). The frame is gm-core's
+//! `crouch_step` and `keys_move` at 64 ticks a second, as the probe ticks its bodies; a kit
+//! with a Dash or a Bull Rush is flown on `step_mover` itself, its abilities pressed by their
+//! slots, its stamina and focus full (they are not the check's). A flight
 //! is a way out when the body stands more than 2 m past the line, not in deep water; where it
 //! crossed the line is kept beside where it stood. A gate's bar the body comes into throws
 //! the flight out, as the flood bars it.
@@ -29,7 +33,7 @@ use gm_land::LandWorld;
 use gm_land::regions::Zone;
 
 use super::check::Bar;
-use super::kits::Kit;
+use super::kits::{Family, Kit};
 
 /// The flights' tick rate: the client's.
 pub const RATE: u32 = 64;
@@ -52,6 +56,10 @@ pub struct Asked<'a> {
 pub struct Scan {
     pub band_u: f32,
     pub fine_u: f32,
+    /// Whether the hopped flights are flown (`hop_speed`).
+    pub hop: bool,
+    /// Every kit flown, none left out as covered (`land check --every-kit`).
+    pub every_kit: bool,
 }
 
 impl Scan {
@@ -62,6 +70,8 @@ impl Scan {
     pub const EVERYDAY: Scan = Scan {
         band_u: 960.0,
         fine_u: 640.0,
+        hop: true,
+        every_kit: false,
     };
 
     /// The long scan (`land check --band M`): a cell every 2 m within `m` metres.
@@ -70,6 +80,8 @@ impl Scan {
         Scan {
             band_u: u,
             fine_u: u,
+            hop: true,
+            every_kit: false,
         }
     }
 
@@ -88,13 +100,24 @@ impl Scan {
         format!(
             "flown from within {band:.0} m inside the line ({grid}), from the cells the held \
              flood reaches; from farther in nothing is flown: the long scan is land check \
-             --band M"
+             --band M{}",
+            if self.every_kit {
+                "; every kit flown, none left out as covered (--every-kit)"
+            } else {
+                ""
+            }
         )
     }
 }
 /// The ways of leaving: 0 runs from `BACK_U` back at full speed; a share is the held flight's
-/// aimed one (`check::flown_out`), from rest.
+/// aimed one (`check::flown_out`), from rest; `HOP` (a body with `Body::hop`) comes into the
+/// jump at the cell itself at the speed hopping gave it.
 pub const AIMS: [f32; 4] = [0.0, 1.0, 0.6, 0.3];
+pub const HOP: f32 = -1.0;
+const AIMS_HOP: [f32; 5] = [0.0, 1.0, 0.6, 0.3, HOP];
+/// How long a body hops before it comes to a flight (`hop_speed`; seconds): the flight's own
+/// limit (the orchestrator's decision of 2026-12-31).
+pub const HOP_SECONDS: u32 = SECONDS;
 const BACK_U: f32 = 64.0;
 /// The air frame from which the body tucks.
 const TUCK: u32 = 2;
@@ -106,6 +129,9 @@ const SET: f32 = 24.031_25;
 pub const OUT_U: f32 = 64.0;
 /// Deep water: its level over the ground by more than a waist (the flood's rule).
 const WAIST_U: f32 = 30.0;
+/// Stamina and focus set before each frame on `step_mover`, more than any press takes (its
+/// regeneration brings them back to the sheet's pools after the frame).
+const FULL_POOL: f32 = 1.0e9;
 
 /// What a kit's flights press (`Body::of`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -126,22 +152,32 @@ pub struct Body {
     /// cooldown run), and then again at every cooldown after (`every`), or that once.
     pub again: u32,
     pub every: bool,
+    /// The speed across the ground its hopped flights leave at (`hop_speed`), running into
+    /// the jump from the cell itself; 0: none flown.
+    pub hop: f32,
 }
 
 impl Body {
     /// The flights of a kit: its run; the Leap pressed in the jump's next frame (else the
     /// Dash or the Bull Rush), and again at each cooldown; Blink at half the rise and at the
-    /// top (the first air ticks at or after them: 24 and 48 for the Leap).
+    /// top (the first air ticks at or after them: 24 and 48 for the Leap, 11 and 22 for the
+    /// plain jump).
     pub fn of(kit: &Kit) -> Body {
+        Body::flying(kit, kit.family())
+    }
+
+    /// A kit's run and Blink with the plain jump's press sets (`Family::Plain`): what a kit
+    /// flown flies besides its own for the kits of the plain jump it covers (`kits::covers`).
+    pub fn plain(kit: &Kit) -> Body {
+        Body::flying(kit, Family::Plain)
+    }
+
+    fn flying(kit: &Kit, family: Family) -> Body {
+        let leap = kit.leap().filter(|_| family == Family::Leap);
+        let rush = kit.rush_cooldown().filter(|_| family == Family::Rush);
         let g = MoveVars::QUAKE.gravity;
-        let up = MoveVars::QUAKE.jump_velocity + kit.leap().map_or(0.0, |l| l.1);
+        let up = MoveVars::QUAKE.jump_velocity + leap.map_or(0.0, |l| l.1);
         let rise = up / g * RATE as f32;
-        let leap = kit.leap();
-        let rush = if leap.is_some() {
-            None
-        } else {
-            kit.rush_cooldown()
-        };
         let first = leap.map(|l| l.2).or(rush.map(|r| r.1));
         Body {
             run: kit.run(),
@@ -152,12 +188,32 @@ impl Body {
                 .map(|(d, _)| (d, [(rise / 2.0).ceil() as u32, rise.ceil() as u32])),
             rush,
             slots: [
-                kit.slot(true, false).unwrap_or(0),
+                if leap.is_some() {
+                    kit.slot(true, false).unwrap_or(0)
+                } else {
+                    0
+                },
                 kit.slot(false, true).unwrap_or(0),
-                kit.slot(false, false).unwrap_or(0),
+                if rush.is_some() {
+                    kit.slot(false, false).unwrap_or(0)
+                } else {
+                    0
+                },
             ],
             again: first.map_or(0, |c| 1 + c),
             every: true,
+            hop: 0.0,
+        }
+    }
+
+    /// Its press sets.
+    pub fn family(&self) -> Family {
+        if self.leap.is_some() {
+            Family::Leap
+        } else if self.rush.is_some() {
+            Family::Rush
+        } else {
+            Family::Plain
         }
     }
 
@@ -195,6 +251,8 @@ pub struct Way {
     /// The air tick it blinked at (0: none), and whether it pressed the Leap again.
     pub blink: u32,
     pub again: bool,
+    /// Its press sets (`Body::family`).
+    pub family: Family,
     /// Where it last crossed the line outward (its origin, the first frame outside).
     pub crossed: Vec3,
     pub stood: Vec3,
@@ -430,7 +488,8 @@ pub fn fly(
                 if dir.x * out[0] + dir.y * out[1] < 0.3 {
                     continue;
                 }
-                for &aim in &AIMS {
+                let aims: &[f32] = if body.hop > 0.0 { &AIMS_HOP } else { &AIMS };
+                for &aim in aims {
                     one(g, body, sheet, at, yaw, aim, &mut f);
                 }
             }
@@ -531,6 +590,7 @@ fn one(
                     aim,
                     blink,
                     again,
+                    family: body.family(),
                     crossed: end.crossed,
                     stood: q,
                     past_u: past,
@@ -543,8 +603,9 @@ fn one(
 }
 
 /// The body set on the ground where a flight starts (2 m back of the cell for a running
-/// one), on the highest ground under its box, at rest or already at full speed, the haste on
-/// it; and the frame it jumps in. `None` where it stands in a solid or on no ground.
+/// one), on the highest ground under its box, at rest or already at full speed (a hopped one
+/// on the cell at its hopped speed, jumping at once), the haste on it; and the frame it jumps
+/// in. `None` where it stands in a solid or on no ground.
 fn start(
     g: &Ground,
     body: &Body,
@@ -554,7 +615,7 @@ fn start(
     aim: f32,
 ) -> Option<(Path, u32)> {
     let (dir, _) = yaw_vectors(yaw);
-    let back = if aim > 0.0 { 0.0 } else { BACK_U };
+    let back = if aim == 0.0 { BACK_U } else { 0.0 };
     let s = [at[0] - dir.x * back, at[1] - dir.y * back];
     let mut h = f32::MIN;
     for j in 0..=8 {
@@ -596,6 +657,8 @@ fn start(
     }
     if aim == 0.0 {
         m.mv.velocity = dir * body.run;
+    } else if aim == HOP {
+        m.mv.velocity = dir * body.hop;
     }
     let run_ticks = (back / body.run * RATE as f32).ceil() as u32;
     Some((
@@ -751,6 +814,10 @@ fn path(
                     ability,
                     ..Input::default()
                 };
+                // Stamina and focus are not the check's (docs/WORLD.md 16: a body may come to
+                // the line rested and fed): the pools are full for every press, as the flights
+                // on `keys_move` take them.
+                (p.m.stamina, p.m.focus) = (FULL_POOL, FULL_POOL);
                 actions.clear();
                 step_mover(
                     g.world,
@@ -835,13 +902,79 @@ fn path(
 /// names this switch.
 pub const MOVER_FAULTS: bool = false;
 
-/// A kit flown, and the flights it is counted from: its own, or those of a kit as fast with
-/// the same Leap and a Blink, counting only the flights that do not blink.
-struct Counted<'a> {
+/// A body a kit flown flies (its own press sets, or the plain jump's for the kits it covers),
+/// and the set of flights it is counted from: its own, or a set as fast with the same presses
+/// and a Blink, counting only the flights that do not blink.
+struct Flying<'a> {
     kit: &'a Kit,
-    with: &'a str,
+    with: &'static str,
+    /// The kit's number in the report (from 1).
+    n: usize,
+    body: Body,
+    sheet: Option<&'a Sheet>,
     set: usize,
     no_blink: bool,
+}
+
+/// The highest speed across the ground (units a second) a body that runs at `run` carries
+/// into a jump after hopping in circles for `seconds` on level ground, on gm-core's own frame
+/// (`keys_move`, in a world that holds to the ground as a land's does): from a run, it jumps
+/// whenever it stands and, every frame, turns to the facing of 72 round its heading that
+/// leaves it fastest (in the air, square to its way: QuakeWorld's air wish cap gives speed
+/// along a facing apart from the way it goes). Measured, not written in the tool: a change of
+/// the mover moves it (TB-233, the tester's 356 to 537 u/s in 8 s; card TB-241 asks whether a
+/// body should gain speed so).
+pub fn hop_speed(run: f32, seconds: u32) -> f32 {
+    struct Level(gm_core::collide::BoxWorld);
+    impl CollisionWorld for Level {
+        fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> gm_core::trace::Trace {
+            self.0.trace(hull, start, end)
+        }
+        fn slide_steps_off(&self) -> bool {
+            true
+        }
+    }
+    let world = Level(gm_core::collide::BoxWorld::floor());
+    let vars = MoveVars {
+        max_speed: run,
+        ..MoveVars::QUAKE
+    };
+    let dt = 1.0 / RATE as f32;
+    let mut st = gm_core::movement::PlayerState::new(Vec3::new(0.0, 0.0, SET));
+    categorize_position(&world, &mut st);
+    st.velocity = Vec3::new(run, 0.0, 0.0);
+    let mut best = run;
+    for _ in 0..seconds * RATE {
+        let v = st.velocity.truncate();
+        if st.on_ground {
+            best = best.max(v.length());
+        }
+        let heading = v.y.atan2(v.x).to_degrees();
+        let jump = st.on_ground;
+        let mut pick: Option<(f32, gm_core::movement::PlayerState)> = None;
+        for k in 0..72 {
+            let mut s = st;
+            let input = MoveInput {
+                yaw: heading + k as f32 * 5.0,
+                forward: 1.0,
+                side: 0.0,
+                jump,
+            };
+            keys_move(&world, &vars, &mut s, &input, dt);
+            let speed = s.velocity.truncate().length();
+            if pick.is_none_or(|p| speed > p.0) {
+                pick = Some((speed, s));
+            }
+        }
+        if let Some((_, s)) = pick {
+            st = s;
+        }
+        // The floor is level: where on it the body hops does not matter.
+        if st.origin.truncate().length() > 2048.0 {
+            (st.origin.x, st.origin.y) = (0.0, 0.0);
+        }
+    }
+    best
 }
 
 /// What the shut valley's flights on the mover say: the lines of the report, and the ways
@@ -886,68 +1019,114 @@ fn squares(points: impl Iterator<Item = [f32; 2]>) -> String {
 }
 
 /// The shut valley's flights on the mover (TB-233): the kits of the content that the check
-/// flies (the strongest one character holds alone, and with an ally's haste: `kits::front`
-/// on a land whose ground falls `relief` units at most), each kit's flights from `reached`
-/// (the held flood's cells), and its ways out by where they cross the line and where they
-/// stand. A way out that crosses within `reach_u` of where it leaves (the held flights'
-/// reach) would be a fault under `MOVER_FAULTS`.
+/// flies (the strongest one character holds alone, and with an ally's haste: `kits::front`),
+/// each with its own press sets and the plain jump's when it covers a kit of them, hopped as
+/// well where the scan says (`hop_speed`, for every body that leaves without a rush, which
+/// sets its own speed); each kit's flights from `reached` (the held flood's cells), and its ways
+/// out by where they cross the line and where they stand. A way out that crosses within
+/// `reach_u` of where it leaves (the held flights' reach) would be a fault under
+/// `MOVER_FAULTS`.
 pub fn shut_on_mover(
     g: &Ground,
     reached: impl Iterator<Item = (f32, f32)>,
     kits: &super::kits::Kits,
-    relief: f32,
     reach_u: f32,
     scan: Scan,
 ) -> Said {
     let t0 = std::time::Instant::now();
     let mut said = Said::default();
-    let (alone, left_alone) = super::kits::front(&kits.all, relief);
+    let cover = !scan.every_kit;
+    let (alone, left_alone) = super::kits::front(&kits.all, cover);
     let hasted = super::kits::hasted(kits);
-    let (ally, left_ally) = super::kits::front(&hasted, relief);
+    let (ally, left_ally) = super::kits::front(&hasted, cover);
     let cells = launches(&g.line, reached, scan);
-    // The kits with a Blink first, so that one without flies with theirs where it can.
-    let mut flown: Vec<(&Kit, &str)> = alone
-        .iter()
-        .map(|k| (k, "alone"))
-        .chain(ally.iter().map(|k| (k, "with an ally")))
-        .collect();
-    flown.sort_by_key(|(k, _)| k.blink().is_none());
+    // The hopped speed of each run flown hopped, measured once.
+    let mut hops: Vec<(f32, f32)> = Vec::new();
+    let mut flying: Vec<Flying> = Vec::new();
+    type List<'k> = (&'k [Kit], &'k [(Kit, usize)], &'static str);
+    let lists: [List; 2] = [
+        (&alone, &left_alone, "alone"),
+        (&ally, &left_ally, "with an ally"),
+    ];
+    let mut n = 0;
+    for (list, left, with) in lists {
+        for (i, kit) in list.iter().enumerate() {
+            n += 1;
+            let mut bodies = vec![Body::of(kit)];
+            if super::kits::flies_plain(list, left, i) {
+                bodies.push(Body::plain(kit));
+            }
+            for mut body in bodies {
+                if scan.hop && body.rush.is_none() {
+                    body.hop = match hops.iter().find(|h| h.0 == body.run) {
+                        Some(h) => h.1,
+                        None => {
+                            let h = hop_speed(body.run, HOP_SECONDS);
+                            hops.push((body.run, h));
+                            h
+                        }
+                    };
+                }
+                flying.push(Flying {
+                    kit,
+                    with,
+                    n,
+                    sheet: body.rush.is_some().then_some(&kit.sheet),
+                    body,
+                    set: 0,
+                    no_blink: false,
+                });
+            }
+        }
+    }
+    // The sets of flights: the bodies with a Blink first, so that one without flies with
+    // theirs where it can.
+    let mut order: Vec<usize> = (0..flying.len()).collect();
+    order.sort_by_key(|&i| flying[i].body.blink.is_none());
     let mut sets: Vec<Body> = Vec::new();
-    let mut sheets: Vec<Option<&gm_core::build::Sheet>> = Vec::new();
-    let mut counted: Vec<Counted> = Vec::new();
-    for (kit, with) in flown {
-        let b = Body::of(kit);
-        let (set, no_blink) = if let Some(i) = sets.iter().position(|s| s.flies_as(&b)) {
-            (i, false)
-        } else if let Some(i) = sets.iter().position(|s| {
+    let mut sheets: Vec<Option<&Sheet>> = Vec::new();
+    for i in order {
+        let b = flying[i].body;
+        let (set, no_blink) = if let Some(k) = sets.iter().position(|s| s.flies_as(&b)) {
+            (k, false)
+        } else if let Some(k) = sets.iter().position(|s| {
             b.blink.is_none() && s.blink.is_some() && Body { blink: None, ..*s }.flies_as(&b)
         }) {
-            (i, true)
+            (k, true)
         } else {
             sets.push(b);
-            sheets.push(b.rush.is_some().then_some(&kit.sheet));
+            sheets.push(flying[i].sheet);
             (sets.len() - 1, false)
         };
-        counted.push(Counted {
-            kit,
-            with,
-            set,
-            no_blink,
-        });
+        (flying[i].set, flying[i].no_blink) = (set, no_blink);
     }
+    let mut times = Vec::new();
     let results: Vec<Flown> = sets
         .iter()
         .zip(&sheets)
-        .map(|(b, s)| fly(g, &cells, b, *s))
+        .map(|(b, s)| {
+            let t = std::time::Instant::now();
+            let f = fly(g, &cells, b, *s);
+            times.push(format!("{:.1}", t.elapsed().as_secs_f64()));
+            f
+        })
         .collect();
     said.csv = "kit,from_x,from_y,yaw,aim,blink,again,crossed_x,crossed_y,stood_x,stood_y,\
-                stood_z,past_m,crossed_from_m,vz_leap\n"
+                stood_z,past_m,crossed_from_m,vz_leap,family\n"
         .to_string();
+    // The kits left out, by the kit flown that flies their flights.
+    let mut left_by: Vec<Vec<String>> = vec![Vec::new(); n];
+    for (k, j) in &left_alone {
+        left_by[*j].push(k.who.clone());
+    }
+    for (k, j) in &left_ally {
+        left_by[alone.len() + *j].push(k.who.clone());
+    }
     said.lines.push(format!(
         "the valley shut on gm-core's mover (TB-233): {} characters of the content read, {} \
          different kits; flown: {} alone and {} with an ally's haste ({}), as {} sets of \
-         flights from {} cells, {}; in {:.1} s; kits not flown, each covered by one flown on \
-         this land (its ground falls {:.0} m at most): alone {}, with an ally {}",
+         flights from {} cells, {}; {}; in {:.1} s (the sets {} s); kits not flown ({} alone, {} with an \
+         ally), each run no faster than one flown that flies all its press sets: {}",
         kits.characters,
         kits.all.len(),
         alone.len(),
@@ -958,28 +1137,110 @@ pub fn shut_on_mover(
         sets.len(),
         cells.len(),
         scan.words(),
+        if hops.is_empty() {
+            "no hopped flights: they are the long scan's (land check --band M)".to_string()
+        } else {
+            format!(
+                "hopped flights for every kit flown that leaves without a rush: a body hopping \
+                 in circles on level ground for {HOP_SECONDS} s on gm-core's mover comes into \
+                 a jump at {}",
+                hops.iter()
+                    .map(|h| format!("{:.1} u/s from a run of {:.1}", h.1, h.0))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        },
         t0.elapsed().as_secs_f64(),
-        relief / 32.0,
+        times.join(", "),
         left_alone.len(),
-        left_ally.len()
-    ));
-    for (n, c) in counted.iter().enumerate() {
-        let r = &results[c.set];
-        let (nb, na) = sets[c.set].variants();
-        let per = if c.no_blink { na } else { nb * na };
-        let flights = r.flights / (nb * na) * per;
-        let started = r.started / (nb * na) * per;
-        let ways: Vec<&Way> = r
-            .ways
+        left_ally.len(),
+        left_by
             .iter()
-            .filter(|w| !c.no_blink || w.blink == 0)
-            .collect();
-        let out: Vec<&Way> = ways.iter().copied().filter(|w| !w.deep).collect();
+            .enumerate()
+            .filter(|(_, l)| !l.is_empty())
+            .map(|(j, l)| format!("in kit {}: {}", j + 1, l.join(", ")))
+            .collect::<Vec<_>>()
+            .join("; ")
+    ));
+    for kn in 1..=n {
+        let mine: Vec<&Flying> = flying.iter().filter(|f| f.n == kn).collect();
+        let Some(first) = mine.first() else {
+            continue;
+        };
+        let (kit, with) = (first.kit, first.with);
+        let (mut flights, mut started) = (0, 0);
+        let mut out: Vec<&Way> = Vec::new();
+        let mut deep = 0;
+        let mut by = Vec::new();
+        for f in &mine {
+            let r = &results[f.set];
+            let (nb, na) = sets[f.set].variants();
+            let per = if f.no_blink { na } else { nb * na };
+            flights += r.flights / (nb * na) * per;
+            started += r.started / (nb * na) * per;
+            let ways: Vec<&Way> = r
+                .ways
+                .iter()
+                .filter(|w| !f.no_blink || w.blink == 0)
+                .collect();
+            deep += ways.iter().filter(|w| w.deep).count();
+            let o: Vec<&Way> = ways.into_iter().filter(|w| !w.deep).collect();
+            let blinks: Vec<u32> = std::iter::once(0)
+                .chain(
+                    f.body
+                        .blink
+                        .filter(|_| !f.no_blink)
+                        .map_or(Vec::new(), |b| b.1.to_vec()),
+                )
+                .collect();
+            let mut part = String::new();
+            for &bl in &blinks {
+                let count = |again: bool| {
+                    o.iter()
+                        .filter(|w| w.blink == bl && w.again == again)
+                        .count()
+                };
+                part += &format!(
+                    "{}{}: {}{}",
+                    if part.is_empty() { "" } else { ", " },
+                    if bl == 0 {
+                        "no Blink".to_string()
+                    } else {
+                        format!("Blink at air tick {bl}")
+                    },
+                    count(false),
+                    if f.body.variants().1 == 2 {
+                        format!(" (and {} more pressing it again)", count(true))
+                    } else {
+                        String::new()
+                    }
+                );
+            }
+            by.push(format!(
+                "{} press sets{}: {part}{}",
+                f.body.family().name(),
+                if f.body.family() == kit.family() {
+                    ""
+                } else {
+                    " (for the kits it covers)"
+                },
+                if f.body.hop > 0.0 {
+                    format!(
+                        "; of them hopped (in at {:.1} u/s): {}",
+                        f.body.hop,
+                        o.iter().filter(|w| w.aim == HOP).count()
+                    )
+                } else {
+                    String::new()
+                }
+            ));
+            out.extend(o);
+        }
         for w in &out {
             said.csv += &format!(
-                "{}{},{:.0},{:.0},{},{},{},{},{:.0},{:.0},{:.0},{:.0},{:.0},{:.1},{:.1},{:.0}\n",
-                if c.with == "alone" { "alone" } else { "ally" },
-                n + 1,
+                "{}{},{:.0},{:.0},{},{},{},{},{:.0},{:.0},{:.0},{:.0},{:.0},{:.1},{:.1},{:.0},{}\n",
+                if with == "alone" { "alone" } else { "ally" },
+                kn,
                 w.from[0],
                 w.from[1],
                 w.yaw,
@@ -993,10 +1254,10 @@ pub fn shut_on_mover(
                 w.stood.z,
                 w.past_u / 32.0,
                 (w.crossed.x - w.from[0]).hypot(w.crossed.y - w.from[1]) / 32.0,
-                w.vz_leap
+                w.vz_leap,
+                w.family.name()
             );
         }
-        let deep = ways.len() - out.len();
         let near: Vec<&Way> = out
             .iter()
             .copied()
@@ -1004,52 +1265,20 @@ pub fn shut_on_mover(
             .collect();
         let far = out.iter().map(|w| w.past_u).fold(0.0f32, f32::max);
         let lift = out.iter().map(|w| w.vz_leap).fold(0.0f32, f32::max);
-        let mut by = String::new();
-        let blinks: Vec<u32> = std::iter::once(0)
-            .chain(
-                sets[c.set]
-                    .blink
-                    .filter(|_| !c.no_blink)
-                    .map_or(Vec::new(), |b| b.1.to_vec()),
-            )
-            .collect();
-        for &bl in &blinks {
-            let n = |again: bool| {
-                out.iter()
-                    .filter(|w| w.blink == bl && w.again == again)
-                    .count()
-            };
-            by += &format!(
-                "{}{}: {}{}",
-                if by.is_empty() { "" } else { ", " },
-                if bl == 0 {
-                    "no Blink".to_string()
-                } else {
-                    format!("Blink at air tick {bl}")
-                },
-                n(false),
-                if sets[c.set].variants().1 == 2 {
-                    format!(" (and {} more pressing it again)", n(true))
-                } else {
-                    String::new()
-                }
-            );
-        }
         said.lines.push(format!(
-            "the valley shut on gm-core's mover, kit {} ({}): {} and {} characters more ({}): {flights} \
-             flights ({started} started), {} end standing more than 2 m past the line ({deep} \
-             more in deep water), the farthest {:.1} m past, rising at up to {lift:.0} u/s in the \
-             frame after the jump (more than the jump and the Leap give where a run up a slope \
-             lifted it); {}; by where they cross the line, in {} places of 64 m: {}; by where \
-             they stand: {}; {} of them cross within {:.1} m of where they leave",
-            n + 1,
-            c.with,
-            c.kit.who,
-            c.kit.holders - 1,
-            c.kit.words(),
+            "the valley shut on gm-core's mover, kit {kn} ({with}): {} and {} characters more \
+             ({}): {flights} flights ({started} started), {} end standing more than 2 m past \
+             the line ({deep} more in deep water), the farthest {:.1} m past, rising at up to \
+             {lift:.0} u/s in the frame after the jump (more than the jump and the Leap give \
+             where a run up a slope lifted it); {}; by where they cross the line, in {} places \
+             of 64 m: {}; by where they stand: {}; {} of them cross within {:.1} m of where \
+             they leave",
+            kit.who,
+            kit.holders - 1,
+            kit.words(),
             out.len(),
             far / 32.0,
-            by,
+            by.join("; "),
             places(out.iter().map(|w| [w.crossed.x, w.crossed.y])),
             squares(out.iter().map(|w| [w.crossed.x, w.crossed.y])),
             squares(out.iter().map(|w| [w.stood.x, w.stood.y])),
@@ -1058,12 +1287,11 @@ pub fn shut_on_mover(
         ));
         if !near.is_empty() {
             said.held.push(format!(
-                "the valley shut on gm-core's mover, {}: {} ways out with both gates shut \
+                "the valley shut on gm-core's mover, {with}: {} ways out with both gates shut \
                  cross the line within {:.1} m of where they leave ({}), in places of 64 m: {}",
-                c.with,
                 near.len(),
                 reach_u / 32.0,
-                c.kit.who,
+                kit.who,
                 squares(near.iter().map(|w| [w.crossed.x, w.crossed.y]))
             ));
         }
@@ -1081,4 +1309,133 @@ pub fn shut_on_mover(
         ));
     }
     said
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gm_land::regions::Zone;
+    use gm_land::{Ground as Tiles, LandWorld, Tile};
+
+    /// A small land: level ground cut by a ditch 6 m deep with faces too steep to be floors
+    /// (x = 1280 to 1664), the valley's line on its far face at x = 1600: a Leap flies over
+    /// it, a plain jump crosses it only with Blink.
+    fn land() -> (LandWorld, Zone) {
+        let h = |x: i64, _: i64| {
+            if (1408..=1536).contains(&x) {
+                -4 * 200
+            } else {
+                0
+            }
+        };
+        let tiles = (-1..=0)
+            .flat_map(|x| (-1..=0).map(move |y| [x, y]))
+            .map(|at| Tile::from_fn(at, 4096, 128, h).unwrap())
+            .collect();
+        let world = LandWorld::new(Tiles::new(tiles).unwrap(), Vec::new()).unwrap();
+        let zone = Zone {
+            key: "valley".to_string(),
+            outline: vec![[-3000, -3000], [1600, -3000], [1600, 3000], [-3000, 3000]],
+            air: Vec::new(),
+        };
+        (world, zone)
+    }
+
+    /// A flight: cell, heading and way of leaving (tenths), Blink tick, again.
+    type Key = (i64, i64, i64, i64, u32, bool);
+
+    /// The ways out of a body's flights from three cells in three headings, every way of
+    /// leaving and every press, by (cell, heading, way of leaving, Blink, again).
+    fn flown(g: &Ground, body: &Body, sheet: Option<&Sheet>) -> Vec<(Key, Vec3)> {
+        let mut ways = Vec::new();
+        for x in [1088.0, 1152.0, 1216.0] {
+            for yaw in [-22.5, 0.0, 22.5] {
+                for &aim in &AIMS_HOP {
+                    for w in ways_from(g, body, sheet, [x, 0.0], yaw, aim) {
+                        let key = (
+                            x as i64,
+                            0,
+                            (yaw * 10.0) as i64,
+                            (aim * 10.0) as i64,
+                            w.blink,
+                            w.again,
+                        );
+                        ways.push((key, w.stood));
+                    }
+                }
+            }
+        }
+        ways.sort_by_key(|w| w.0);
+        ways
+    }
+
+    /// TB-233 after the tester's read: the Leap kits fly on `keys_move` with the moves as
+    /// gm-core's `resolve_step` applies them, copied here (`path`); the same flights on
+    /// gm-core's whole frame, `step_mover`, with the kit's own sheet pressing its abilities,
+    /// find the same ways out and stand where they do, so a change of the mover's moves
+    /// turns this red. The Huntress with a staff of air (Leap and Blink) alone, hasted by an
+    /// ally, and with the plain jump's press sets; hopped too.
+    #[test]
+    fn the_flights_copy_of_the_mover_s_moves_flies_as_step_mover_does() {
+        let (world, zone) = land();
+        let g = Ground {
+            world: &world,
+            line: Line::new(&zone),
+            bars: &[],
+        };
+        let content = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/content");
+        let kits = super::super::kits::read(&content).unwrap();
+        let huntress = kits
+            .all
+            .iter()
+            .find(|k| k.leap().is_some() && k.blink().is_some() && k.haste == 0.0)
+            .expect("the Huntress with a staff of air");
+        let hasted = super::super::kits::hasted(&kits);
+        let ally = hasted.iter().find(|k| k.who == huntress.who).unwrap();
+        let mut found = 0;
+        for (kit, mut body) in [
+            (huntress, Body::of(huntress)),
+            (ally, Body::of(ally)),
+            (huntress, Body::plain(huntress)),
+        ] {
+            body.hop = body.run * 1.4;
+            let copy = flown(&g, &body, None);
+            let mover = flown(&g, &body, Some(&kit.sheet));
+            let keys = |w: &[(_, Vec3)]| w.iter().map(|w| w.0).collect::<Vec<_>>();
+            assert_eq!(keys(&copy), keys(&mover), "{:?}", body.family());
+            for (a, b) in copy.iter().zip(&mover) {
+                assert!(
+                    (a.1 - b.1).length() <= 1.0,
+                    "{:?}: {:?} and {:?}",
+                    a.0,
+                    a.1,
+                    b.1
+                );
+            }
+            println!(
+                "{:?} at {:.1} u/s: {} ways out both ways",
+                body.family(),
+                body.run,
+                copy.len()
+            );
+            found += copy.len();
+        }
+        assert!(found > 0, "the far side is reached");
+    }
+
+    /// TB-233: a body hopping in circles on level ground gains speed on gm-core's mover, up
+    /// to where the friction of each landing's frame takes back what the air gave (the
+    /// tester's turn square to the way: 451 u/s after 2 s, 537 after 8 s, from 356; the
+    /// check's turn, the fastest of 72 each frame, is there within 2 s); the check measures
+    /// it rather than writing it down.
+    #[test]
+    fn a_body_hopping_gains_speed_on_the_mover() {
+        let (two, eight) = (hop_speed(356.0, 2), hop_speed(356.0, 8));
+        println!("hopping from 356 u/s: {two:.1} after 2 s, {eight:.1} after 8 s");
+        assert!(two > 451.0 && eight >= two && eight > 537.0);
+        assert!(
+            hop_speed(498.4, 8) > 566.0,
+            "hasted: the tester's 566 after 4 s"
+        );
+    }
 }

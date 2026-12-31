@@ -1754,7 +1754,6 @@ pub fn valley_shut(
         &ground,
         floor.reached(),
         flying.kits,
-        relief(world, zone),
         Flight::leap().reach_u(),
         flying.scan,
     );
@@ -1884,30 +1883,6 @@ pub fn mover_faults(held: &[String], on: bool) -> Vec<(String, bool)> {
             }
         })
         .collect()
-}
-
-/// How far the ground falls round the valley (units): the highest ground less the lowest,
-/// every 8 m over the valley's outline and 128 m round it.
-fn relief(world: &LandWorld, zone: &Zone) -> f32 {
-    let o = &zone.outline;
-    let x0 = o.iter().map(|p| p[0]).min().unwrap_or(0) as f32 - SHUT_PAD;
-    let x1 = o.iter().map(|p| p[0]).max().unwrap_or(0) as f32 + SHUT_PAD;
-    let y0 = o.iter().map(|p| p[1]).min().unwrap_or(0) as f32 - SHUT_PAD;
-    let y1 = o.iter().map(|p| p[1]).max().unwrap_or(0) as f32 + SHUT_PAD;
-    let (nx, ny) = (
-        ((x1 - x0) / 256.0) as usize + 1,
-        ((y1 - y0) / 256.0) as usize + 1,
-    );
-    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
-    for j in 0..ny {
-        for i in 0..nx {
-            if let Some(g) = world.ground_at(x0 + i as f32 * 256.0, y0 + j as f32 * 256.0) {
-                lo = lo.min(g.height);
-                hi = hi.max(g.height);
-            }
-        }
-    }
-    (hi - lo).max(0.0)
 }
 
 /// A flood's flights in words: what the walk alone reached, how the flight flies, how many
@@ -3715,6 +3690,7 @@ pub fn run(
     scenery: &Path,
     content: &Path,
     band: Option<f64>,
+    every_kit: bool,
     ways: Option<&Path>,
 ) -> Result<()> {
     let t0 = std::time::Instant::now();
@@ -3724,7 +3700,10 @@ pub fn run(
     let kits = super::kits::read(content)?;
     let asked = super::flights::Asked {
         kits: &kits,
-        scan: band.map_or(super::flights::Scan::EVERYDAY, super::flights::Scan::long),
+        scan: super::flights::Scan {
+            every_kit,
+            ..band.map_or(super::flights::Scan::EVERYDAY, super::flights::Scan::long)
+        },
         ways,
     };
     let view = View::open(dir).with_context(|| format!("reading the land in {}", dir.display()))?;

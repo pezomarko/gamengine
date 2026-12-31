@@ -5598,6 +5598,76 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     Rejected: the held flood flown on the mover (it would change what faults); the 60 m scan
     every time (295 s on the country, against the check's 29 s before this card); more threads
     than the probe's eight (other sessions share the machine).
+    2026-12-31, after the tester's read of TB-233 (it failed two claims: the covering rule
+    lost ways out, and the speed a body gains by hopping was not flown). This replaces the
+    covering rule, the four kits and the list of what is not modelled above.
+    *Press sets.* A kit's flights are the press sets of its family: its Leap in the jump's
+    next frame (and again at each cooldown, or not), else its Dash or Bull Rush there, else
+    the plain jump; each with its Blink at one of two air ticks (24 and 48 after a Leap, 11
+    and 22 after a jump) or none. Every kit also flies with its move unpressed: the plain
+    jump's press sets at its run. A kit is left out only when a kit flown runs at least as
+    fast, has the same Blink, and flies its press sets: the same Leap, the same rush, or the
+    plain jump's, which a kit flown flies besides its own for the kits of them it covers. On
+    the content of the day 7 kits are flown alone: the Huntress, the Whelp and the Brute,
+    each with a staff of air and with a spear, and the Sorceress with a staff, whose own haste
+    makes her the fastest plain jump with Blink (417.6 u/s). With an ally's Tail Wind 3 are
+    flown: the Huntress, the Whelp and the Brute with a staff, the Whelp's flying the plain
+    jump's press sets for every kit of them.
+    *The proof* is `land check --every-kit`: every kit, and every kit with its move
+    unpressed, flown, none left out. On the country's everyday scan that is 33 and 33 kits in
+    24 sets of flights, 24,923 ways out, in 227 s. No launch cell and no 4 m crossing cell is
+    found only by it: the covering rule is sound at the cell. It is not sound flight by
+    flight, because a faster body does not fly every slower one's flight on the mover. 54
+    flights of the every-kit build are not in the covering build. They are slower bodies'
+    plain jump and Blink (318 to 490 u/s), at the West Pass and the Narrows. In 48 of them the
+    faster coverer gets out of the same cell, in the same heading and with the same presses,
+    at another way of leaving; the rest cross elsewhere in the same places. The check is for
+    places, where a body leaves from and where it crosses, and that is what it claims.
+    *Hopping.* gm-core's mover is QuakeWorld's, with the air wish cap: a body that hops and
+    turns gains speed. At its start `land check` measures, on gm-core's own frame on level
+    ground, the speed a body carries into a jump after hopping for 8 s, the flight's own limit
+    (`hop_speed`). No number is written in the tool. Every kit flown that leaves without a
+    rush (a rush sets its own speed) also comes into its jump at the cell at that speed. On
+    the mover of the day: 356 u/s goes to 541.2 (541.0 already after 2 s, because each
+    landing's frame of friction takes back what the air gave); 417.6 goes to 634.9, 498.4 to
+    757.7, and 531.3 to 807.7. Whether a body should gain speed so is the mover's owners'
+    question (card TB-241).
+    *Stamina and focus are not the check's*: a body may come to the line rested and fed. The
+    flights on `keys_move` spend none, and on `step_mover` the pools are filled before every
+    frame.
+    *The copy.* The Leap kits fly on `keys_move` with the moves as gm-core's `resolve_step`
+    applies them, copied in `land/flights.rs`. A test flies the same flights on `step_mover`,
+    with the kit's sheet pressing its abilities, on a small land, and holds that they get out
+    and stand alike. A change of gm-core's moves turns it red.
+    *Numbers* of the everyday scan, with the counts before this rework in brackets. On the
+    country the Huntress with a staff, alone, has 3,204 ways out (950), 2,254 of them hopped;
+    with a spear 3,363 (1,307), 2,056 hopped; with an ally's Tail Wind 5,707 (1,784), 3,923
+    hopped. The Sorceress with a staff has 230 (not flown before), 67 hopped. The Whelp with
+    a staff has 194 (194), and with an ally 409 (not flown before). The Brute's kits and the
+    Whelp's with a spear have none. Without the hopped launches each count is the old one,
+    flight for flight. The farthest stands 154.6 m past the line (113.6). They cross at the
+    West Pass, the Narrows and the Spring's shelf, as before: no new place. On the first
+    build, whose Lake Country is bare, the same kits have 2,963, 3,363, 5,509, 120, 108 and
+    236 (779, 1,281, 1,614, not flown, 108, not flown), the farthest 223.0 m past. `land
+    check` takes 116, 120 and 128 s on first, lake and country (59, 63 and 70 before; load
+    about 7, eight threads), of which the flights take 101 s.
+    *The switch.* `MOVER_FAULTS` faults only the ways out that cross the line within 20 m
+    of where they leave, the held flights' reach. Of the Huntress with a staff's 3,204 that is
+    583 (443 of 950 before); most of her ways out cross farther from where they leave.
+    *Three runs* (the orchestrator's decision, the same day). The everyday scan runs after
+    every build of the land. `--band 150` runs on the country before a change at the valley's
+    edge is handed over. `land check --every-kit --band 150` runs on the country once, before
+    the walls are called shut and `MOVER_FAULTS` is turned (card TB-86), however long it
+    takes.
+    Not modelled: the facing apart from the keys (a Blink or a Leap sideways to the run,
+    turning in the air); flights longer than 8 s; presses at other frames than the ones
+    flown; hopping on other than level ground (down a slope a body may carry more); a knock
+    or a launch by another; a body on another's head; the run-up's own ground (a body starts
+    2 m back, already at speed, or hopped at the cell); flights from where a flight of the
+    mover landed; the cells the ladder locks (every cell is open).
+    Rejected: covering only kits that run as fast, which is exact flight by flight but takes
+    the every-kit build's 227 s after every build; the hopped launches in the long scan only
+    (the everyday scan stays at about two minutes on the country).
   - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
     package). The K18 harness walked out of every zone at four places on the world's edge.
     The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh
