@@ -742,6 +742,19 @@ where it will not (a gun's weapon skill); the Signature before the Rite stays la
 sheet cannot tell whether the hands will take a form. For TB-222: an answer is a question's key in `Journey.passed`, on the client as
 `o.hud.journey`; the letter's name is `quest.<key>.letter`.
 
+*As built by TB-222 (2026-12-31):* the lit letter is a prop's condition. `when` takes two more
+words beside `open:` and `locked:`: `passed:<key>`, drawn once the character has that trial or
+question on its journey, and `unpassed:<key>`, drawn while it has not, and for nobody's
+journey (offline, or before the zone has said it: every letter stands plain). Each of the six
+is two props on its pier in `cloister.csv` (WORLD.md 16, the stones), the plain one under
+`unpassed:` and the designer's gilded twin under `passed:`. The client keeps the journey's
+passed keys beside the open zones (`keep_gates`, every online frame), so a character who
+answers in the cloister sees the letter change in the frames after the answer's journey,
+where he stands. A letter has no box, and a piece's prop with a `when` writes no collider and
+no shadow, so nothing of a gilded letter is in the bake or the world: the cloister's light is
+the same bytes. `gm-tools map check` refuses a `passed:`/`unpassed:` key that is no trial or
+question of the pack (`open:` and `locked:` are held to their form only).
+
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that
 every table and test of the seven reads as before). The pack carries it to the hub, the zones and

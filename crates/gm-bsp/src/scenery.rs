@@ -8,36 +8,57 @@ use glam::Vec3;
 
 use crate::{Bsp, Entity};
 
-/// When a prop is drawn: always, or by whether the character may travel to a zone (the
-/// chained gate and the open one stand in the same place).
+/// When a prop is drawn: always, by whether the character may travel to a zone (the chained
+/// gate and the open one stand in the same place), or by whether it has passed a trial or
+/// answered a question (a cloister's letter, plain and lit: START.md 5).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum When {
     /// `open:<zone>`: only while the way to that zone is open to the character.
     Open(String),
     /// `locked:<zone>`: only while it is not.
     Locked(String),
+    /// `passed:<key>`: only once the character has that trial or question on its journey.
+    Passed(String),
+    /// `unpassed:<key>`: only while it has not (and for nobody's journey: offline, or before
+    /// the zone has said it).
+    Unpassed(String),
 }
 
 impl When {
-    /// `open:<zone>` or `locked:<zone>`; anything else is not a condition.
+    /// `open:<zone>`, `locked:<zone>`, `passed:<key>` or `unpassed:<key>`; anything else is
+    /// not a condition.
     pub fn parse(text: &str) -> Option<When> {
-        let (kind, zone) = text.split_once(':')?;
-        let zone = zone.trim();
-        if zone.is_empty() {
+        let (kind, name) = text.split_once(':')?;
+        let name = name.trim();
+        if name.is_empty() {
             return None;
         }
+        let name = name.to_string();
         match kind {
-            "open" => Some(When::Open(zone.to_string())),
-            "locked" => Some(When::Locked(zone.to_string())),
+            "open" => Some(When::Open(name)),
+            "locked" => Some(When::Locked(name)),
+            "passed" => Some(When::Passed(name)),
+            "unpassed" => Some(When::Unpassed(name)),
             _ => None,
         }
     }
 
-    /// Whether the prop is drawn, given whether the way to the zone it names is open.
-    pub fn shows(&self, open: impl Fn(&str) -> bool) -> bool {
+    /// Whether the prop is drawn, given whether the way to a zone is open (`open`) and
+    /// whether the character has passed a trial or question (`passed`).
+    pub fn shows(&self, open: impl Fn(&str) -> bool, passed: impl Fn(&str) -> bool) -> bool {
         match self {
             When::Open(zone) => open(zone),
             When::Locked(zone) => !open(zone),
+            When::Passed(key) => passed(key),
+            When::Unpassed(key) => !passed(key),
+        }
+    }
+
+    /// The trial or question a `passed:` or `unpassed:` names.
+    pub fn passes(&self) -> Option<&str> {
+        match self {
+            When::Passed(key) | When::Unpassed(key) => Some(key),
+            When::Open(_) | When::Locked(_) => None,
         }
     }
 }
@@ -132,7 +153,7 @@ mod tests {
         for open in [false, true] {
             let shown: Vec<&str> = props[1..]
                 .iter()
-                .filter(|p| p.when.as_ref().is_none_or(|w| w.shows(|_| open)))
+                .filter(|p| p.when.as_ref().is_none_or(|w| w.shows(|_| open, |_| false)))
                 .map(|p| p.model.as_str())
                 .collect();
             assert_eq!(
@@ -162,5 +183,33 @@ mod tests {
             When::parse("locked: town"),
             Some(When::Locked("town".into()))
         );
+    }
+
+    /// A letter plain and the same letter lit (START.md 5): exactly one is drawn, the lit one
+    /// once the question is on the character's journey; neither condition reads a zone.
+    #[test]
+    fn a_letter_is_plain_until_its_question_is_passed_and_lit_after() {
+        let props = bsp_of(
+            r#"{ "classname" "gm_prop" "origin" "0 0 0" "model" "glag_az" "when" "unpassed:toma_attack" }
+            { "classname" "gm_prop" "origin" "0 0 0" "model" "glag_az_lit" "when" "passed:toma_attack" }
+            { "classname" "gm_prop" "origin" "0 0 0" "model" "barrel" "when" "passed:" }
+            { "classname" "gm_prop" "origin" "0 0 0" "model" "barrel" "when" "passes:yard" }"#,
+        );
+        assert_eq!(props.len(), 2);
+        assert_eq!(props[0].when, Some(When::Unpassed("toma_attack".into())));
+        assert_eq!(
+            props[1].when.as_ref().and_then(When::passes),
+            Some("toma_attack")
+        );
+        for answered in [false, true] {
+            let passed = |key: &str| answered && key == "toma_attack";
+            let shown: Vec<&str> = props
+                .iter()
+                .filter(|p| p.when.as_ref().is_none_or(|w| w.shows(|_| true, passed)))
+                .map(|p| p.model.as_str())
+                .collect();
+            assert_eq!(shown, [if answered { "glag_az_lit" } else { "glag_az" }]);
+        }
+        assert_eq!(When::Open("arena".into()).passes(), None);
     }
 }
