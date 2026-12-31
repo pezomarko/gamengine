@@ -363,9 +363,10 @@ mod tests {
         assert!(shade.stealth);
         // The Thief's slip first (BODIES.md 7.5), then the blink, the vanish, the cloud.
         assert!(matches!(shade.actives[1], Some((_, Use::Blink { .. }))));
+        // (The cloud is shot where the caster aims, a bowshot off, since 2026-12-31.)
         assert!(matches!(
             shade.actives[3],
-            Some((_, Use::Placed { harmful: true, .. }))
+            Some((_, Use::Aimed { range, harmful: true, .. })) if range == 700.0
         ));
         // The Warden: a frontal swing, a thrown stone, a telegraphed circle, a stomp.
         let (_, def) = pack.creature("warden").unwrap();
