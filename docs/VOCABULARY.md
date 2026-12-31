@@ -129,9 +129,11 @@ every target after its damage, with `target: Allies` on those of them on the cas
 a target like anyone else (a fireball at your feet burns you) unless `exclude_actor` is set,
 which content uses for shockwaves that originate at the caster's own feet. `hurts = "foes"`
 (2026-12-29, the director: "fix briar patch self inflicting damage and ally damage") keeps the
-damage, never the `effects`, to those not of the caster's side: `Allies`' own test turned round, so
-the caster, the team and in the wild the party take none, and a creature or a dummy does. Its
-owner gone, it hurts nobody. The briar is the one row that says it. Areas ignore guards.
+damage to those not of the caster's side: `Allies`' own test turned round, so
+the caster, the team and in the wild the party take none, and a creature or a dummy does; and,
+since 2026-12-31, the harmful statuses (banes) among its `effects` too, which until then reached
+everyone (Venom Cloud's whole harm is its Bleed). A boon goes to whom its `target` says. Its
+owner gone, it hurts nobody. The briar and Venom Cloud (`poison_cloud`) say it. Areas ignore guards.
 A cone opens the way the actor faces: level in the Classic style and for a mind, along the sight
 in the other two (since 2026-12-27, MODES.md 5.3). A body is in it when its edge is, not its middle.
 The area is sent to clients as an entity (its origin and largest extent) for drawing only.

@@ -723,16 +723,25 @@ pub enum Picture {
     /// A boot in profile, its toe to the left, with one wing at the ankle: its leather in the
     /// first colour, the wing, its outline and the streaks behind it in the second.
     Boot,
+    /// A war banner on its pole, blown out to the right and cut in two tails: the cloth in the
+    /// first colour, its device, its hem and the pole in the second.
+    Banner,
 }
 
 impl Picture {
-    pub const ALL: [Picture; 3] = [Picture::Shield, Picture::Tiger, Picture::Boot];
+    pub const ALL: [Picture; 4] = [
+        Picture::Shield,
+        Picture::Tiger,
+        Picture::Boot,
+        Picture::Banner,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             Picture::Shield => "shield",
             Picture::Tiger => "tiger",
             Picture::Boot => "boot",
+            Picture::Banner => "banner",
         }
     }
 
@@ -779,10 +788,14 @@ pub enum Each {
     /// running out to a point `length` before it. Its heart in the first colour, its edge in
     /// the second.
     Flame,
+    /// A streak of wind: a ribbon through where it has itself been in the last `WISP_SECS`, `r`
+    /// either side at its broadest and thin at both ends, so that one whose way turns
+    /// (`swirl`) is bent as it flew. Its tail in the first colour, its head in the second.
+    Wisp,
 }
 
 impl Each {
-    pub const ALL: [Each; 9] = [
+    pub const ALL: [Each; 10] = [
         Each::Mote,
         Each::Shard,
         Each::Puff,
@@ -792,6 +805,7 @@ impl Each {
         Each::Vine,
         Each::Briar,
         Each::Flame,
+        Each::Wisp,
     ];
 
     pub fn name(self) -> &'static str {
@@ -805,6 +819,7 @@ impl Each {
             Each::Vine => "vine",
             Each::Briar => "briar",
             Each::Flame => "flame",
+            Each::Wisp => "wisp",
         }
     }
 
@@ -826,6 +841,7 @@ impl Each {
                 (BRIAR_PARTS as usize + BRIAR_LEAVES as usize) * 6 + BRIAR_THORNS as usize * 3
             }
             Each::Flame => 12,
+            Each::Wisp => WISP_PARTS as usize * 6,
         }
     }
 }
@@ -904,7 +920,7 @@ impl Shape {
                 ("turn", false),
                 ("spin", false),
             ],
-            Shape::Trail => &[("length", true), ("half", true)],
+            Shape::Trail => &[("length", true), ("half", true), ("stays", false)],
             Shape::Rays => &[
                 ("n", true),
                 ("r", true),
@@ -953,6 +969,8 @@ impl Shape {
                 ("every", false),
                 ("coil", false),
                 ("sway", false),
+                ("swirl", false),
+                ("behind", false),
             ],
             Shape::Emblem => &[
                 ("picture", true),
@@ -1238,6 +1256,10 @@ pub const VINE_LEAVES: u8 = 4;
 pub const BRIAR_PARTS: u8 = 8;
 pub const BRIAR_LEAVES: u8 = 3;
 pub const BRIAR_THORNS: u8 = 7;
+/// How many pieces a wisp is drawn in, and how far back along its own way it reaches, in
+/// seconds.
+pub const WISP_PARTS: u8 = 6;
+pub const WISP_SECS: f32 = 0.16;
 
 /// One layer of a beat, as read.
 #[derive(Clone, Debug, PartialEq)]
@@ -1338,6 +1360,14 @@ pub struct Layer {
     pub flash: Vec<f32>,
     /// How far an emblem has gone the way the body faces.
     pub ahead: Term,
+    /// How far a particle's way, and the place it begins at, go round the anchor over its
+    /// life, in degrees leftward: a spiral.
+    pub swirl: f32,
+    /// Of a bolt's flight (`travel`): each particle stays in the air where the bolt was as it
+    /// was born, and lives on there when the bolt has ended (drops, smoke).
+    pub behind: bool,
+    /// How long a trail stays in the air after its bolt has ended, in seconds, fading.
+    pub stays: f32,
 }
 
 impl Layer {
@@ -1729,6 +1759,19 @@ impl Layer {
             picture,
             flash,
             ahead: size("ahead")?,
+            swirl: within("swirl", (-1440.0, 1440.0), "within four turns")?,
+            behind: match get("behind") {
+                None | Some("false") => false,
+                Some("true") if beat == Beat::Travel => true,
+                Some(other) => {
+                    return Err(Problem::Value(
+                        "behind",
+                        other.to_string(),
+                        "`true` or `false`, of a `travel`",
+                    ));
+                }
+            },
+            stays: within("stays", (0.0, 2.0), "from 0 to 2 seconds")?,
         })
     }
 
@@ -1825,6 +1868,7 @@ impl Layer {
             Arc::Row => (share - 0.5) * row.arc_deg,
             Arc::Round => share * 360.0,
         };
+        let swirled = self.swirl * age / life;
         let pitch = self.pitch[0] + (self.pitch[1] - self.pitch[0]) * lot(3);
         let far = 1.0 - self.vary[0] * lot(4);
         let size = 1.0 - self.vary[1] * lot(5);
@@ -1846,7 +1890,8 @@ impl Layer {
             | Each::Arrow
             | Each::Vine
             | Each::Briar
-            | Each::Flame => length,
+            | Each::Flame
+            | Each::Wisp => length,
         };
         let base = self.base.at(row, birth, born);
         let base = match self.disc {
@@ -1856,10 +1901,12 @@ impl Layer {
         Some(Particle {
             base,
             bent: (age / BOLT_LAG) as u32,
-            yaw,
-            way: self
-                .toward
-                .map_or(yaw, |[from, to]| from + (to - from) * lot(9)),
+            yaw: yaw + swirled,
+            way: swirled
+                + self
+                    .toward
+                    .map_or(yaw, |[from, to]| from + (to - from) * lot(9)),
+            age,
             pitch,
             out,
             fall,
@@ -1919,6 +1966,8 @@ pub struct Particle {
     pub base: f32,
     /// Which of its shapes a bolt has now, counted from 0.
     pub bent: u32,
+    /// How long ago it was born, in seconds.
+    pub age: f32,
 }
 
 /// How many parts of the arc apart two particles born one after another fly: the golden
@@ -2029,7 +2078,7 @@ impl Flight {
                 Problem::Value(
                     "each",
                     text.to_string(),
-                    "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar` or `flame`",
+                    "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame` or `wisp`",
                 )
             })?,
         };
@@ -2836,7 +2885,7 @@ mod tests {
         says(&[("length", "")], "no `length`, which this shape needs");
         says(
             &[("each", "star")],
-            "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar` or `flame`",
+            "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame` or `wisp`",
         );
         says(
             &[("pitch", "9 | -6")],

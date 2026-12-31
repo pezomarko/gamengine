@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (28, 206, 34));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (37, 282, 40));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3106,21 +3106,27 @@ mod tests {
         let finished = [
             "stomp",
             "haste",
+            "poison_cloud",
             "sanctuary",
+            "war_standard",
             "slam",
             "briar",
             "entangle",
             "flame_burst",
             "briar_burst",
             "gust",
+            "staff_sweep",
             "chill_wave",
             "static",
             "tiger_roar",
             "whirlwind",
+            "deadeye",
             "primal_rage",
             "will_of_steel",
             "earthshaker",
+            "tail_wind",
             "arrow_rain",
+            "venom_bolt",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
@@ -3132,11 +3138,16 @@ mod tests {
                 // (Areas that lie a while; the spring strikes nobody.)
                 "briar" => &["cast", "release", "hit", "pulse", "ends", "stands"],
                 "sanctuary" => &["cast", "release", "pulse", "ends", "stands"],
-                "primal_rage" => &["cast", "release"],
+                "primal_rage" | "war_standard" | "tail_wind" => &["cast", "release"],
                 // (Whom it struck is told by the status it left.)
                 "tiger_roar" => &["release", "caught"],
                 // (A blow's own beat; and what is struck or shot shows no gathering.)
-                "whirlwind" => &["strike", "hit"],
+                "whirlwind" | "staff_sweep" => &["strike", "hit"],
+                // (Bolts, and what an arrow carries to its place.)
+                "deadeye" | "venom_bolt" => &["cast", "travel", "hit"],
+                "poison_cloud" => &[
+                    "cast", "release", "travel", "hit", "pulse", "ends", "stands",
+                ],
                 "slam" | "arrow_rain" => &["release", "hit"],
                 // (The vines on whom Entangle roots are `status/root`'s.)
                 _ => &["cast", "release", "hit"],

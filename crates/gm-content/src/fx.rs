@@ -759,9 +759,10 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and seventeen rows name a recipe of their
+        // No verb's recipe draws a cast, and twenty-three rows name a recipe of their
         // own: the staff's second moves, the axes' two, Will of Steel, the three blows, the
-        // hammers' leap and vines, Quickening, Briar Patch and Healing Spring (below).
+        // hammers' leap and vines, Quickening, Briar Patch and Healing Spring (below), and since 2026-12-31
+        // the bows', the spear's and the plain staff's.
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
@@ -771,21 +772,27 @@ like = "base"
         let seconds = [
             "stomp",
             "haste",
+            "poison_cloud",
             "sanctuary",
+            "war_standard",
             "slam",
             "briar",
             "entangle",
             "flame_burst",
             "briar_burst",
             "gust",
+            "staff_sweep",
             "chill_wave",
             "static",
             "tiger_roar",
             "whirlwind",
+            "deadeye",
             "primal_rage",
             "will_of_steel",
             "earthshaker",
+            "tail_wind",
             "arrow_rain",
+            "venom_bolt",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));
         // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).

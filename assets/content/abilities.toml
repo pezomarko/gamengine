@@ -414,17 +414,24 @@ apply_status = { status = "stealth", duration_ms = 4000, magnitude = 256, max_st
 key = "poison_cloud"
 name = "Venom Cloud"
 icon = "ab_poison_cloud"
+fx = "poison_cloud"
 slot = "active"
 spell_of = ["bow"]
 aspect = "air"
 cooldown_ms = 12000
 focus = 3
 move_scale = 0.6
+# (The bow is held out while the arrow flies.)
+recovery_ms = 400
 [[ability.step]]
 at_ms = 200
 [ability.step.area_effect]
 shape = { cylinder = { radius = 96, height = 80 } }
-origin = { weapon = [96, 0, -40] }
+# (Shot where the caster aims, 2026-12-31: a bowshot, Arrow Rain's; the delay is the arrow's
+# flight. Its Bleed is for the foes alone.)
+origin = { aim = 700 }
+delay_ms = 450
+hurts = "foes"
 duration_ms = 6000
 interval_ms = 1000
 effects = [ { status = "bleed", duration_ms = 8000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
@@ -523,12 +530,15 @@ exclude_actor = false
 key = "war_standard"
 name = "War Standard"
 icon = "ab_war_standard"
+fx = "war_standard"
 slot = "active"
 spell_of = ["spear"]
 squad = 2
 cooldown_ms = 25000
 stamina = 3
 move_scale = 0.8
+# (The body kneels at the spear while the banner rises.)
+recovery_ms = 400
 [[ability.step]]
 at_ms = 200
 [ability.step.area_effect]
@@ -1182,6 +1192,7 @@ exclude_actor = true
 key = "staff_sweep"
 name = "Sweep"
 icon = "ab_staff_sweep"
+fx = "staff_sweep"
 slot = "secondary"
 secondary_of = ["staff"]
 cooldown_ms = 2000
@@ -1547,6 +1558,7 @@ melee_arc = { reach = 96, arc = 360, half_height = 44, windup_ms = 250, active_m
 key = "deadeye"
 name = "Deadeye"
 icon = "ab_deadeye"
+fx = "deadeye"
 slot = "active"
 spell_of = ["crossbow"]
 cooldown_ms = 15000
@@ -1699,10 +1711,13 @@ exclude_actor = true
 key = "tail_wind"
 name = "Tail Wind"
 icon = "ab_tail_wind"
+fx = "tail_wind"
 slot = "active"
 essence_of = ["spear"]
 cooldown_ms = 35000
 stamina_share = 600
+# (The spear is held up while the wind goes out.)
+recovery_ms = 350
 [[ability.step]]
 at_ms = 200
 [ability.step.area_effect]
@@ -1768,6 +1783,7 @@ exclude_actor = true
 key = "venom_bolt"
 name = "Venom Bolt"
 icon = "ab_venom_bolt"
+fx = "venom_bolt"
 slot = "active"
 essence_of = ["crossbow"]
 cooldown_ms = 30000
@@ -1781,7 +1797,8 @@ speed = 1800
 gravity = 0.3
 radius = 3
 lifetime_ms = 3000
-damage = { amount = 4, type = "pierce", knockback = 60, stagger = 10 }
+# (4 was half a plain crossbow's shot; its base hit now. The lead's number, 2026-12-31.)
+damage = { amount = 8, type = "pierce", knockback = 60, stagger = 10 }
 spawn = { weapon = [16, 4, -2] }
 spread = 0
 on_hit = [

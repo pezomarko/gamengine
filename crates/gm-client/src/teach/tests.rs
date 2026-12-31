@@ -968,12 +968,15 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
         (How::Aimed, &["firebolt", "dispel", "charge"]),
         (
             How::Place,
-            &["arrow_rain", "briar", "entangle", "seal_of_silence"],
+            &[
+                "arrow_rain",
+                "briar",
+                "entangle",
+                "poison_cloud",
+                "seal_of_silence",
+            ],
         ),
-        (
-            How::Close,
-            &["overhead", "kick", "break_armor", "poison_cloud"],
-        ),
+        (How::Close, &["overhead", "kick", "break_armor"]),
         (
             How::Before,
             &["chill_wave", "flame_burst", "static", "gust"],

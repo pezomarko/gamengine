@@ -2637,7 +2637,7 @@ impl Zone {
         self.areas = keep;
     }
 
-    /// Whether the damage of `area` is for `target` (`Hurts`): the sides as a status for
+    /// Whether the harm of `area` is for `target` (`Hurts`): the sides as a status for
     /// `Allies` asks them (`apply_status`), turned round. An area whose caster has left the
     /// zone has no other side.
     fn area_hurts(&self, area: &Area, target: EntityId) -> bool {
@@ -2683,7 +2683,8 @@ impl Zone {
             targets.truncate(area.def.max_targets as usize);
         }
         for (norm, id) in targets {
-            let hurt = area.def.damage.filter(|_| self.area_hurts(area, id));
+            let hurts = self.area_hurts(area, id);
+            let hurt = area.def.damage.filter(|_| hurts);
             if let Some(packet) = hurt {
                 let falloff = match area.def.falloff {
                     Falloff::None => 1.0,
@@ -2711,7 +2712,10 @@ impl Zone {
                 }
             }
             for s in &area.def.effects {
+                let bane = !s.status.is_boon() && s.status != Status::Cleanse;
                 match s.target {
+                    // (What hurts the foes alone lays its banes on them alone.)
+                    StatusTarget::Hit | StatusTarget::Area if bane && !hurts => {}
                     StatusTarget::Actor => self.apply_status(area.owner, area.owner, s),
                     StatusTarget::Hit | StatusTarget::Area | StatusTarget::Allies => {
                         self.apply_status(id, area.owner, s)

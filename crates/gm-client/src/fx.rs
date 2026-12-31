@@ -17,16 +17,21 @@ use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::{DamageType, Status};
 use gm_model::fx::{Beat, Row, Subject};
 
+mod banner;
 mod emblem;
 pub mod fire;
 mod particles;
 #[cfg(test)]
 mod quake;
+#[cfg(test)]
+mod reach;
 pub mod recipes;
 #[cfg(test)]
 mod stay;
 mod swath;
 mod vine;
+mod wake;
+mod wisp;
 pub use recipes::Of;
 use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};
 
@@ -511,6 +516,8 @@ struct Seen {
     frame: u64,
     /// The ability it was last told to act, while it has stayed in the frames.
     acted: Of,
+    /// About where it holds what it lets go: before its chest.
+    hands: Vec3,
 }
 
 /// A moment of a beat (LOOK.md 13.14: a slash, a spark, a burst): the look it draws, where
@@ -742,6 +749,8 @@ struct Tracer {
     homes: bool,
     follows: Option<u32>,
     beside: Option<Vec3>,
+    /// The way it was drawn to fly, for what it leaves behind (`wake.rs`).
+    path: wake::Path,
 }
 
 impl Tracer {
@@ -763,6 +772,7 @@ impl Tracer {
             homes: false,
             follows: None,
             beside: None,
+            path: wake::Path::default(),
             shot,
         }
     }
@@ -1121,6 +1131,10 @@ pub struct Effects {
     /// Where each of the zone's bolts was first seen, when last, and for how long now: its
     /// streak reaches no further back than that.
     bolts: HashMap<u32, (Vec3, u64, f32)>,
+    /// What the others' bolts leave in the air behind them, and what is on its way to the place
+    /// of an area (`wake.rs`).
+    wakes: HashMap<u32, wake::Wake>,
+    flights: Vec<wake::Flight>,
     /// The moments in the air, by what they stand on: a body's (a slash), a hit's (a
     /// spark), a place's (a burst). Drawn in that order.
     moments: [Vec<Moment>; 3],
@@ -1193,6 +1207,7 @@ impl Effects {
             !places.is_empty()
         });
         self.tracers.retain(|t| t.age < t.end + TRACER_KEPT_SECS);
+        self.wakes_on(dt);
         for f in self.flashes.values_mut() {
             *f -= dt / FLASH_SECS;
         }
@@ -1399,6 +1414,26 @@ impl Effects {
     /// recipe of what that body last acted.
     pub fn hit_of(&mut self, striker: u32) {
         self.striker = Some((Some(striker), self.acted(striker)));
+    }
+
+    /// The next word shown is of a pulse of a lasting harm on the body `key` (its statuses in
+    /// `carries`): its spark is that status's own `hit` where one harm alone can have made it
+    /// and has one, and not the splash of the blow that put it there, once a second again.
+    pub fn hit_by_pulse(&mut self, key: u32) {
+        let mask = self.borne(key);
+        let harms = [Status::Bleed, Status::Burn, Status::Venom];
+        let mut borne = harms.iter().filter(|s| mask & (1 << s.index()) != 0);
+        if let (Some(harm), None) = (borne.next(), borne.next())
+            && let Some(of) = self.book.status(harm.index())
+            && self.book.find(of, Beat::Hit, Maker::First(MELEE)).is_some()
+        {
+            self.striker = Some((None, of));
+        }
+    }
+
+    /// The statuses the body `key` was last drawn with (`carries`).
+    pub fn borne(&self, key: u32) -> u32 {
+        self.masks.get(&key).map_or(0, |(mask, ..)| *mask)
     }
 
     /// The next word shown is of a blow of the ability `of`.
@@ -1803,7 +1838,10 @@ impl Effects {
             health: f.health,
             frame,
             acted: Of::Unknown,
+            hands: f.feet,
         });
+        let (sin, cos) = f.yaw.to_radians().sin_cos();
+        seen.hands = f.feet + Vec3::new(cos * 18.0, sin * 18.0, f.chest + 12.0);
         if of != Of::Unknown {
             seen.acted = of;
         }
@@ -1993,6 +2031,7 @@ impl Effects {
         }
         seen.1 = frame;
         let (flown, age) = ((pos - seen.0).length(), seen.2);
+        self.wakes(id, (pos, vel), radius, ink);
         self.bolt(pos, vel, radius, ink, (flown, age), eye, mesh);
     }
 
@@ -2080,7 +2119,16 @@ impl Effects {
         let dt = self.dt;
         let mut landed = Vec::new();
         for t in &mut self.tracers {
-            let Some(at) = t.fly(dt, world, bodies) else {
+            if t.age == 0.0 {
+                let aside = t.hand.map_or(Vec3::ZERO, |hand| hand.at(0.0).0);
+                t.path.goes(0.0, t.shot.from + aside);
+            }
+            let ended = t.fly(dt, world, bodies);
+            if !t.over {
+                let aside = t.hand.map_or(Vec3::ZERO, |hand| hand.at(t.age).0);
+                t.path.goes(t.age, t.pos + aside);
+            }
+            let Some(at) = ended else {
                 continue;
             };
             landed.push((at, t.shot.tick));
@@ -2196,6 +2244,8 @@ impl Effects {
         };
         let (place, row, ctx) = self.area_of(of, lies, radius, arc, harmful);
         let every = self.book.every(of) as f32 / self.hz.max(1.0);
+        // (What carries it lands first: until then its age is what is left of that.)
+        let carried = self.carried_secs(of);
         let age = if fresh {
             let early = self
                 .let_go
@@ -2210,13 +2260,17 @@ impl Effects {
                         m.early = None;
                     }
                 }
+                None if carried > 0.0 => self.carried_to(id, by, of, place.at, carried),
                 None => self.released(of, place, row, ctx, by),
             }
-            0.0
+            -carried
         } else {
             let before = self.areas[&id].age;
             let age = before + self.dt;
-            if every > 0.0 && (age / every).floor() > (before / every).floor() {
+            if before < 0.0 && age >= 0.0 {
+                self.released(of, place, row, ctx, by);
+            }
+            if before >= 0.0 && every > 0.0 && (age / every).floor() > (before / every).floor() {
                 self.catching(by, of, place.at, row.radius, false);
                 self.moment(Beat::Pulse, of, Maker::Verb(AREA), place, row, ctx, None);
             }
@@ -2233,7 +2287,9 @@ impl Effects {
             frame,
         };
         self.areas.insert(id, lies);
-        if let Some(look) = self.book.find(of, Beat::Stands, Maker::Verb(AREA)) {
+        if let Some(look) = self.book.find(of, Beat::Stands, Maker::Verb(AREA))
+            && age >= 0.0
+        {
             self.book.draw(
                 look,
                 &place,
@@ -2264,6 +2320,7 @@ impl Effects {
         for s in &self.struck {
             struck(mesh, s, eye);
         }
+        self.wakes_drawn(eye, mesh);
         for t in self.tracers.iter().filter(|t| !t.over) {
             let shot = &t.shot;
             let vel = shot.vel + t.bend * t.bent - Vec3::Z * (shot.fall * t.age);

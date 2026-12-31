@@ -955,6 +955,10 @@ fn show_hit(
     };
     // (Its spark is its striker's ability's: the own body is `OWN` to the effects.)
     effects.hit_of(if w.by == me { OWN } else { w.by });
+    let struck = if on == me { OWN } else { on };
+    if a_pulse(&w, effects.borne(struck), rate) {
+        effects.hit_by_pulse(struck);
+    }
     if on == me {
         effects.taken(own.chest, own.head, amount);
         return Some(Struck::Own {
@@ -1427,6 +1431,7 @@ impl App {
         self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.own_areas(&predicted, &seen);
+        self.own_carried(&predicted, &seen);
         self.marks(frame_dt, &predicted, &seen);
         self.thin_out(frame_dt, &seen);
         self.draw_doors(seen.at, seen.camera);
@@ -4516,6 +4521,33 @@ impl App {
         }
         if shakes && let Some(o) = self.online.as_mut() {
             o.impulse.add(JOLT_GIVEN);
+        }
+    }
+
+    /// What carries an area of the own body's to where it aims (LOOK.md 13.14: Venom Cloud's
+    /// arrow) leaves the hands on the tick the prediction lets it go, toward where the look
+    /// meets the ground here; the zone's area says, a round trip later, where it truly lands.
+    fn own_carried(&mut self, predicted: &Predicted, seen: &Seen) {
+        use gm_core::vocab::{Origin, Verb};
+        let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
+            return;
+        };
+        let world = &solid!(self);
+        for action in &predicted.own_actions {
+            if let gm_core::sim::Action::Area { ability, step, .. } = action
+                && let Some(ab) = c.sheet.kit.abilities.get(*ability as usize)
+                && let Some(Verb::AreaEffect(ae)) = ab.steps.get(*step as usize).map(|s| &s.verb)
+                && let Origin::Aim { range } = ae.origin
+                && ae.delay > 0
+            {
+                let met = seen.eye + c.mover.view_dir() * range;
+                let met = world.trace(Hull::Point, seen.eye, met).end;
+                let down = world.trace(Hull::Point, met, met - Vec3::Z * 1024.0);
+                let to = if down.start_solid { met } else { down.end };
+                let of = crate::fx::Of::Kit(*ability);
+                let side = crate::fx::Side::Own;
+                self.scene.effects.carry(OWN, of, to, side);
+            }
         }
     }
 

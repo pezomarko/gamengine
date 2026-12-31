@@ -828,7 +828,7 @@ line = "Spin the blade full circle and cut everyone around you."
 
 [ability.deadeye]
 name = "Deadeye"
-line = "One aimed bolt that hits hard and strips the target's armour."
+line = "One aimed, piercing bolt that hits hard and strips the target's armour."
 
 [ability.entangle]
 name = "Entangle"
@@ -844,7 +844,7 @@ line = "Go unseen until someone comes close."
 
 [ability.poison_cloud]
 name = "Venom Cloud"
-line = "A cloud that lingers where you aim. Whoever stands in it starts to bleed."
+line = "Shoot an arrow of venom gas. The cloud lingers where you aim and makes your foes bleed."
 
 [ability.fireball]
 name = "Fireball"
@@ -901,7 +901,7 @@ line = "Shoot into the sky. A second later arrows rain where you aim and slow wh
 
 [ability.venom_bolt]
 name = "Venom Bolt"
-line = "A bolt whose wound bleeds and slows for a long while."
+line = "A piercing bolt whose wound bleeds and slows for a long while."
 
 [ability.seal_of_silence]
 name = "Seal of Silence"

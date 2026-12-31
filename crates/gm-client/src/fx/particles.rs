@@ -191,7 +191,7 @@ const SIXTHS: [(f32, f32); 6] = [
 /// Where a layer of particles is drawn from: its anchor, the forward and the left of the
 /// frame its ways are told in (the body's facing, an area's own), and the eye.
 #[derive(Clone, Copy)]
-pub struct From {
+pub struct From<'a> {
     pub at: Vec3,
     pub fwd: Vec3,
     pub left: Vec3,
@@ -199,6 +199,11 @@ pub struct From {
     /// How much of what the beat draws has gone (`Place::gone`): what stands in the ground
     /// sinks into it, everything else thins.
     pub gone: f32,
+    /// The way a bolt flew, for what it leaves `behind`: each begins where the bolt was as it
+    /// was born, `at` from there.
+    pub path: Option<&'a super::wake::Path>,
+    /// How a bolt flies, for what stands on it: an arrow with no way of its own lies along it.
+    pub flies: Vec3,
 }
 
 /// The way of the particle `k` at the beat's time `t`, swayed as the layer says: to and fro in
@@ -228,6 +233,8 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
         left,
         eye,
         gone,
+        path,
+        flies,
     } = *from;
     let stays = 1.0 - gone;
     let rooted = matches!(l.each, Each::Spike | Each::Vine | Each::Briar);
@@ -244,6 +251,13 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
         let (sin_way, cos_way) = p.way.to_radians().sin_cos();
         let way = (fwd * cos_way + left * sin_way) * cos_pitch + Vec3::Z * sin_pitch;
         let way = swayed(l, k, t, way);
+        let at = match path {
+            None => at,
+            Some(path) => match path.at(t - p.age) {
+                Some(there) => there + at,
+                None => continue,
+            },
+        };
         let base = at + (fwd * cos_yaw + left * sin_yaw) * p.base;
         let place = |(out, fall): (f32, f32)| base + way * out - Vec3::Z * fall;
         let pos = place((p.out, p.fall));
@@ -272,10 +286,12 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
             }
             // (Stuck, it stands as it came in.)
             Each::Arrow => {
-                let along = (pos - place(p.was)).normalize_or(-way);
+                let still = flies.normalize_or(-way);
+                let along = (pos - place(p.was)).normalize_or(still);
                 mesh.arrow(pos - along * p.length, pos, p.r, eye, inks);
             }
             Each::Puff => mesh.puff(pos, p.r, p.turn, eye, inks),
+            Each::Wisp => super::wisp::draw(mesh, (l, k), row, t, from, p.r, inks),
             // (It sinks back the way it came.)
             Each::Spike if p.out > p.fall => {
                 let tall = (p.out - p.fall) * stays;

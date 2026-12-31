@@ -502,8 +502,8 @@ pub enum Trigger {
     Area(AreaEffect),
 }
 
-/// Whom an area's damage hits (VOCABULARY.md 5.3, `hurts`). Its statuses say for themselves
-/// whom they are for (`StatusTarget`).
+/// Whom an area harms (VOCABULARY.md 5.3, `hurts`): its damage, and the banes it lays on
+/// whom it touches. What it gives besides says for itself whom it is for (`StatusTarget`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
 pub enum Hurts {
@@ -526,7 +526,7 @@ pub struct AreaEffect {
     pub duration: Tick,
     pub interval: Tick,
     pub damage: Option<DamagePacket>,
-    /// Whom that damage hits, of those a pulse touches.
+    /// Whom that damage hits and its banes are laid on, of those a pulse touches.
     pub hurts: Hurts,
     /// Statuses put on every entity a pulse touches (`target: Area`) or on the caster
     /// (`Actor`).
@@ -552,10 +552,10 @@ impl AreaEffect {
         })
     }
 
-    /// Nothing it does harms the caster or the caster's side: its damage is for the foes
-    /// alone and it lays no bane.
+    /// Nothing it does harms the caster or the caster's side: its harm is for the foes alone,
+    /// or it does none.
     pub fn spares_its_side(&self) -> bool {
-        !self.lays_a_bane() && (self.hurts == Hurts::Foes || !self.harmful())
+        self.hurts == Hurts::Foes || !self.harmful()
     }
 
     /// Whether it goes out from the body that lets it go (its feet, its eyes, its weapon),

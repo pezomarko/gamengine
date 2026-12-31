@@ -626,7 +626,9 @@ Done:
   self inflicting damage and ally damage"): the patch's damage is for foes alone
   (`hurts = "foes"`, VOCABULARY.md 5.3); its caster and the caster's side in it take none and
   are fed as before. No other row changed, and no number; what is measured below is from
-  before;
+  before. 2026-12-31: Venom Cloud (`poison_cloud`) says it too, and the word now keeps an area's
+  banes to the foes as well as its damage; the cloud is shot to the aim (700 u, 450 ms on its
+  way) and Venom Bolt hits for 8 (4 before);
 - the Keeper stocks the hammer where it stocked the crossbow (no preset's since section
   15); the bot's counter-pick: against Water the shaman now (Grass 2x in, Water 0.5x back)
   over the frostweaver, and a frostweaver re-specs to it; against Grass the shade.

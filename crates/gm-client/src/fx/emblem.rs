@@ -393,7 +393,7 @@ const LINE: f32 = 0.035;
 const FLASH_COVERS: f32 = 0.35;
 const FLASH_WHITE: f32 = 0.75;
 
-fn flashed(ink: Rgba, shade: f32, flash: f32) -> Rgba {
+pub(super) fn flashed(ink: Rgba, shade: f32, flash: f32) -> Rgba {
     let white = flash * FLASH_WHITE;
     let lit = |c: f32| c * shade * (1.0 - white) + white;
     // (Of what it covers now: one that has faded out does not flash.)
@@ -428,6 +428,7 @@ impl FxMesh {
             // (A head is known by what is dark in it: a flash leaves half of that.)
             Picture::Tiger => self.tiger(p, [field, rim], flash * 0.5),
             Picture::Boot => self.boot(p, [field, rim], flash),
+            Picture::Banner => self.banner(p, [field, rim], flash),
         }
     }
 
