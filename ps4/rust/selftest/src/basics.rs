@@ -374,6 +374,22 @@ pub fn stdio(_: &Config) -> R {
     let w2 = unsafe { libc::write(2, l2.as_ptr().cast(), l2.len()) };
     let e2 = std::io::Error::last_os_error();
     let tty = unsafe { (libc::isatty(1), libc::isatty(2)) };
+    // Is sceKernelDebugOutText's text a format? The log shows what came of these two lines.
+    #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+    unsafe {
+        unsafe extern "C" {
+            fn sceKernelDebugOutText(channel: i32, text: *const std::ffi::c_char, ...) -> i32;
+        }
+        sceKernelDebugOutText(
+            0,
+            c"[gm-selftest] marker KLOG-PERCENT 100%% and %d\n".as_ptr(),
+            42i32,
+        );
+        sceKernelDebugOutText(
+            0,
+            c"[gm-selftest] marker KLOG-PLAIN no format here\n".as_ptr(),
+        );
+    }
     vec![
         ("println".into(), Pass("println! and eprintln! returned (markers STDOUT-PRINTLN, STDERR-EPRINTLN in the log, if fd 1 and 2 reach it)".into())),
         ("fds".into(), Info(format!("write(1) = {w1} ({e1}), write(2) = {w2} ({e2}), isatty {tty:?}"))),
