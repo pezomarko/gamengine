@@ -35,6 +35,9 @@ pub struct Cfg {
     pub selftest_skip: Vec<String>,
     /// The present mode asked for: fifo, mailbox or immediate.
     pub present: String,
+    /// A program started when the probe is done (`sceSystemServiceLoadExec`, as the loader starts
+    /// one), with no arguments: a Rust executable then reads its own `args.txt`. Empty: none.
+    pub then: String,
 }
 
 impl Default for Cfg {
@@ -45,6 +48,7 @@ impl Default for Cfg {
             triangle_save_frame: 30,
             selftest_skip: Vec::new(),
             present: "fifo".into(),
+            then: String::new(),
         }
     }
 }
@@ -80,6 +84,7 @@ impl Cfg {
                 }
                 "selftest_skip" => cfg.selftest_skip = list(v),
                 "present" => cfg.present = v.into(),
+                "then" => cfg.then = v.into(),
                 _ => say(&format!("INFO cfg: unknown key {k}")),
             }
         }
@@ -143,5 +148,43 @@ pub extern "C" fn gm_gpu_probe_main() -> i32 {
         say(&format!("INFO part {part} ends"));
     }
     say(&format!("INFO end: {failed} part(s) failed"));
+    if !cfg.then.is_empty() {
+        then(&cfg.then);
+    }
     i32::from(failed != 0)
+}
+
+/// Replaces this program with `path` (the loader's way: the same process, title and sandbox).
+/// Returns only when the system refuses.
+#[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+fn then(path: &str) {
+    unsafe extern "C" {
+        fn sceSystemServiceLoadExec(
+            path: *const std::ffi::c_char,
+            argv: *const *const std::ffi::c_char,
+        ) -> i32;
+    }
+    match fs::metadata(path) {
+        Ok(m) => say(&format!(
+            "INFO then: {path} ({} bytes), starting it",
+            m.len()
+        )),
+        Err(e) => {
+            say(&format!("FAIL then: {path}: {e}"));
+            return;
+        }
+    }
+    let c = std::ffi::CString::new(path).unwrap_or_default();
+    let argv: [*const std::ffi::c_char; 1] = [std::ptr::null()];
+    let r = unsafe { sceSystemServiceLoadExec(c.as_ptr(), argv.as_ptr()) };
+    say(&format!(
+        "FAIL then: sceSystemServiceLoadExec returned {r:#x}"
+    ));
+}
+
+#[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+fn then(path: &str) {
+    say(&format!(
+        "INFO then: {path} would be started on the console"
+    ));
 }

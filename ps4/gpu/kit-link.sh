@@ -6,16 +6,18 @@
 # (they become imports no module exports), the thread-local segment aligned and padded to 64
 # (ps4/rust/tls-check.sh), no input section the linker script does not place. Writes OUT_DIR/eboot.bin,
 # OUT_DIR/NAME.elf, OUT_DIR/NAME.map (lld's link map: which archive member gave what), OUT_DIR/NAME.needed. Runs in the image.
-#   ps4/gpu/kit-link.sh SRC_DIR TARGET LIB OUT_DIR
+#   ps4/gpu/kit-link.sh SRC_DIR TARGET LIB OUT_DIR [CMAKE ARGS...]
+# LIB is a Rust static library, or a list of a Rust executable's inputs (NAME.txt, ld-kit.sh).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 src="$1" target="$2" lib="$3" out="$4"
+shift 4
 b="/work/build/kit-$target"
 mkdir -p "$out" "$b"
 # shellcheck disable=SC1090
 . "$HOME/ps4-kit/toolchain/env.sh"
 ps4_cmake -S "$src" -B "$b" -G Ninja -DPS4_KIT_NETFS=OFF \
-  -DCMAKE_PROJECT_INCLUDE=/src/ps4/cmake/kit-link-fixes.cmake -DGM_RUST_LIB="$lib" \
+  -DCMAKE_PROJECT_INCLUDE=/src/ps4/cmake/kit-link-fixes.cmake -DGM_RUST_LIB="$lib" "$@" \
   >"$out/$target.configure.log"
 free -g | sed -n 2p | awk '{ print "kit-link.sh: memory free " $4 " GB, available " $7 " GB before the link" }'
 # Linked every time: the linker script (rewritten at each configure) and the Rust library are not

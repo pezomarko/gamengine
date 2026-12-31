@@ -20,6 +20,9 @@ file says what is here and how to use it. Nothing here changes the desktop or br
 | `cmake/rust-kit.cmake` | `ps4_gpu_rust_app(TARGET LIB)`: a Rust static library in a kit app (below) |
 | `kit-link.sh` | configures and builds such a CMake project, then checks the ELF |
 | `probe/` | the probe: stage 1's self-test cases through the kit's runtime, and a wgpu triangle on the TV with one frame saved; `probe-host` draws the same frame on the PC |
+| `ld-kit.sh`, `exe/CMakeLists.txt` | a Rust executable (gm-client) linked by the kit's CMake: rustc's linker hands its inputs to the same CMake function |
+| `compat/ps4_gpu_compat.c` | what the game's crates name that no console library has: `__xuname`, ALSA (fails as with no sound card) |
+| `alsa/alsa.pc` | a stand-in for ALSA's pkg-config file: cpal's alsa-sys asks for it at build time |
 
 ## The wgpu-hal patch
 
@@ -57,6 +60,27 @@ then fails on: an input section the script does not place (beyond those the kit'
 programs leave to lld: C++ exception tables, `__lcxx_override`, `.init`/`.fini`), an undefined weak
 symbol, a thread-local segment that is not a multiple of 64 (`ps4/rust/tls-check.sh`), an import
 no needed module's stub exports.
+
+## Rust executables (gm-client)
+
+The game's client builds for the console unchanged: winit, arboard and cpal compile as FreeBSD.
+rustc links it through `ld-kit.sh` (`GM_PS4_LINKER`): rustc's objects, rlibs and static libraries,
+in its order, go to `exe/CMakeLists.txt`, which links them with `ps4_gpu_rust_app` as above plus
+stage 1's main shim (`ps4/rust/compat/ps4_main.c`, `--wrap=main`: in `/data/gm-port/<GM_PS4_SHIM_NAME>`
+it takes the arguments from `args.txt` and sends standard output and error to `out.txt`) and
+`compat/ps4_gpu_compat.c`. FreeBSD's system libraries and `-lasound` (`GM_PS4_NO_LIBS`) are left out.
+The eboot and the checks' files land in `/work/out/<program>/`.
+
+```sh
+ps4/gpu/run.sh sh -c 'CARGO_PROFILE_RELEASE_LTO=off PKG_CONFIG_ALLOW_CROSS=1 \
+    PKG_CONFIG_PATH=/src/ps4/gpu/alsa PKG_CONFIG_SYSROOT_DIR=/ GM_PS4_LINKER=/src/ps4/gpu/ld-kit.sh \
+    GM_PS4_NO_LIBS=asound GM_PS4_SHIM_NAME=gpu/client /src/ps4/gpu/build.sh -p gm-client'
+ps4/gpu/run.sh sh -c 'CARGO_PROFILE_RELEASE_LTO=off /src/ps4/gpu/build-host.sh -p gm-client'   # the PC's
+```
+
+The client's headless path (`--headless --screenshot`) is gate 2's: the same renderer, offscreen,
+a PPM. On the console it reads its assets from `/data/gm-port/gpu/client/assets` (a test_room run
+needs 11 files, 2.6 MB) and is started after the probe (`then =` in `probe.cfg`) or by the loader.
 
 ## Commands
 

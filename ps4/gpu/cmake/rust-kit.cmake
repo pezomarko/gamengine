@@ -28,7 +28,30 @@ file(WRITE ${PS4_LINK_SCRIPT} "${_gm_ls}")
 
 set(GM_PS4_RUST_DIR ${CMAKE_CURRENT_LIST_DIR}/../../rust CACHE PATH "stage 1's ps4/rust")
 
-function(ps4_gpu_rust_app target rust_lib)
+# RUST: a Rust static library, or a file (NAME.txt) listing a Rust executable's link inputs one a
+# line, in rustc's order (written by ps4/gpu/ld-kit.sh): its objects and rlibs, the static native
+# libraries its crates name. For an executable, stage 1's main shim (ps4/rust/compat/ps4_main.c,
+# --wrap=main) is linked too: in /data/gm-port/SHIM_NAME it takes the arguments from args.txt and
+# sends standard output and error to out.txt.
+function(ps4_gpu_rust_app target rust)
+    if (rust MATCHES "\\.txt$")
+        file(STRINGS "${rust}" rust_inputs)
+        set(GM_PS4_SHIM_NAME "" CACHE STRING "the Rust executable's folder under /data/gm-port")
+        if (NOT GM_PS4_SHIM_NAME)
+            message(FATAL_ERROR "a Rust executable needs -DGM_PS4_SHIM_NAME")
+        endif ()
+        add_library(${target}_shim OBJECT ${GM_PS4_RUST_DIR}/compat/ps4_main.c)
+        target_compile_options(${target}_shim PRIVATE -O2 -Wall)
+        target_compile_definitions(${target}_shim PRIVATE "GM_PS4_NAME=\"${GM_PS4_SHIM_NAME}\"")
+        target_sources(${target} PRIVATE $<TARGET_OBJECTS:${target}_shim>)
+        target_link_options(${target} PRIVATE --wrap=main)
+        # What the game's crates name that no console library defines (__xuname, ALSA).
+        add_library(${target}_gpu_compat OBJECT ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../compat/ps4_gpu_compat.c)
+        target_compile_options(${target}_gpu_compat PRIVATE -O2 -Wall)
+        target_sources(${target} PRIVATE $<TARGET_OBJECTS:${target}_gpu_compat>)
+    else ()
+        set(rust_inputs ${rust})
+    endif ()
     # Stage 1's compat file as it is. Its getrandom and getentropy are the kit's too
     # (runtime/ps4_random.c, the same kern.arandom then /dev/urandom): the kit's are kept, compat's
     # renamed. Its sceNetGetDnsInfo is for musl's resolver, which the kit's getaddrinfo wrap
@@ -38,7 +61,7 @@ function(ps4_gpu_rust_app target rust_lib)
         -Dgetrandom=gm_compat_getrandom -Dgetentropy=gm_compat_getentropy
         -DsceNetGetDnsInfo=gm_compat_sceNetGetDnsInfo)
     target_sources(${target} PRIVATE $<TARGET_OBJECTS:${target}_compat>)
-    target_link_libraries(${target} PRIVATE ${rust_lib})
+    target_link_libraries(${target} PRIVATE ${rust_inputs})
     target_link_options(${target} PRIVATE --gc-sections --orphan-handling=warn
         -Map=${CMAKE_BINARY_DIR}/${target}.map)
     ps4_kit_link_mesa(${target})
