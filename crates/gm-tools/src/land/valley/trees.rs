@@ -9,14 +9,15 @@
 use anyhow::{Result, anyhow};
 use gm_land::file::Instance;
 
-use super::super::geom::{Indexed, P, SegIndex, arcs, dist, in_poly};
+use super::super::geom::{Indexed, P, SegIndex, dist, in_poly};
 use super::super::ground::Ground;
 use super::super::heights::Heights;
 use super::super::inputs::{Inputs, points};
 use super::super::surface::{Surface, draw};
 use super::Valley;
+use super::forest::{Forest, Raster, Site};
 use super::ground::{ValleyGround, tag};
-use super::lines::{bbox, closed};
+use super::lines::bbox;
 use super::things::Footprint;
 
 /// A model of `[trees] models`: its trunk box at rule scale 1 (placed units about the origin
@@ -44,19 +45,21 @@ pub struct Tree {
     pub yaw: f64,
 }
 
-/// The valley's trees and what they are made of.
+/// The valley's trees and what they are made of, and what the forest's rule measured, in
+/// words for the build's notes.
 pub struct Trees {
     pub models: Vec<Model>,
     pub trees: Vec<Tree>,
+    pub said: Vec<String>,
 }
 
-/// The camps' clearings (`[scatter] woods` keep_out): centre and radius, metres.
-pub const CLEARINGS: [[f64; 3]; 2] = [[3960.0, 2520.0, 18.0], [1950.0, 2062.0, 24.0]];
-/// The understorey at 150 a hectare (the architect's decision of 2026-12-25, W13 4.3's
-/// variant): a clump of five every 17.7 m, every clump kept (the table's 25 m and half of
-/// them make 40 a hectare).
-pub const UNDER_CELL_M: f64 = 17.7;
-pub const UNDER_CHANCE: f64 = 1.0;
+/// The forest's bushes that stop a body, inside the wood (docs/WORLD.md 16, "the forest's
+/// count", board card TB-204: six a hectare): one a cell of 25 m, kept by a chance of 0.375.
+/// Since 2026-12-31 (TB-207, forest by default); it was the understorey of the five woods, a
+/// clump of five every 17.7 m (150 a hectare), whose flowering bushes, ferns and young trees
+/// stopped nobody but the young trees.
+pub const UNDER_CELL_M: f64 = 25.0;
+pub const UNDER_CHANCE: f64 = 0.375;
 
 /// A list of models with shares and scale ranges (`[trees] woods.models` and the like).
 fn mix(v: &Valley, path: &[&str], models: &[Model]) -> Result<Vec<(usize, f64, f64, f64)>> {
@@ -105,7 +108,8 @@ fn grid(poly: &[P], cell: f64, mut f: impl FnMut(i64, i64)) {
 /// terraces' banks and the hollow fill (the single trees and the garden's also the heart's
 /// and the monastery's level ground); 8 m off every solid of the table and every piece's
 /// bounds (4 m for the orchard's, the stream's, the bushes and the understorey); off water;
-/// 6 m off a way's formation; the camps' clearings; no cell steeper than 35 degrees.
+/// 6 m off a way's formation; the camps' grounds (`clearings.csv`, since TB-207: 45 m round
+/// the two woods' camps, where 18 and 24 m were kept); no cell steeper than 35 degrees.
 struct Keep<'a> {
     g: &'a Ground,
     h: &'a Heights,
@@ -114,6 +118,7 @@ struct Keep<'a> {
     mask4: Vec<bool>,
     water: &'a [f32],
     ways: SegIndex,
+    forest: &'a Forest,
 }
 
 impl Keep<'_> {
@@ -168,7 +173,7 @@ impl Keep<'_> {
                 return false;
             }
         }
-        if CLEARINGS.iter().any(|c| dist([x, y], [c[0], c[1]]) < c[2]) {
+        if self.forest.in_camp(x, y) {
             return false;
         }
         self.steep(x, y) <= 35.0
@@ -268,6 +273,8 @@ pub fn trees(
         mark(s, &fp, 8.0, &mut mask8);
         mark(s, &fp, 8.0, &mut mask4);
     }
+    let forest = Forest::new(inp, v, vg)?;
+    let raster = Raster::new(&forest, g, h, vg);
     let keep = Keep {
         g,
         h,
@@ -275,6 +282,7 @@ pub fn trees(
         mask8,
         mask4,
         water,
+        forest: &forest,
         ways: SegIndex::new(
             vg.ways
                 .iter()
@@ -297,11 +305,59 @@ pub fn trees(
         let j = ((y - s.y0) / s.step).round() as usize;
         g.natural[s.idx(i, j)]
     };
-    let woods: Vec<(&str, Vec<P>)> = ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"]
-        .iter()
-        .map(|w| Ok((*w, inp.pts(w)?)))
-        .collect::<Result<_>>()?;
-    let in_wood = |x: f64, y: f64| woods.iter().any(|(_, p)| in_poly(p, x, y));
+    // The ground's height at a point (its nearest node): a ride runs low over it or not.
+    let gz = |x: f64, y: f64| {
+        let i = ((x - s.x0) / s.step).round() as usize;
+        let j = ((y - s.y0) / s.step).round() as usize;
+        f64::from(h.q[s.idx(i, j)]) / 128.0
+    };
+    // In the forest (`[forest]`, TB-207): no clearing, margin or ride (the ground's tag and
+    // slope are the keep's).
+    let in_wood = |x: f64, y: f64| forest.site(x, y, gz(x, y)) == Site::Forest;
+    // The places (`entities.map.txt`: every spawn, goal, post, sign, person and thing of
+    // a rest place but the areas and the sounds), each kept `[forest] place_m` clear of the
+    // forest's own trees and bushes, in buckets of 16 m.
+    let place_m = v.f64(&["forest", "place_m"])?;
+    let mut places: std::collections::HashMap<(i64, i64), Vec<P>> = Default::default();
+    {
+        let path = v.dir.join("entities.map.txt");
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| anyhow!("reading {}: {e}", path.display()))?;
+        for e in
+            gm_bsp::entity::parse_entities(&text).map_err(|e| anyhow!("{}: {e}", path.display()))?
+        {
+            if ["gm_area", "gm_sound"].contains(&e.classname()) {
+                continue;
+            }
+            if let Some(o) = e.origin() {
+                let p = [f64::from(o.x) / 32.0, f64::from(o.y) / 32.0];
+                places
+                    .entry(((p[0] / 16.0).floor() as i64, (p[1] / 16.0).floor() as i64))
+                    .or_default()
+                    .push(p);
+            }
+        }
+    }
+    let by_place = |x: f64, y: f64| {
+        let (bx, by) = ((x / 16.0).floor() as i64, (y / 16.0).floor() as i64);
+        (-1..=1).any(|a| {
+            (-1..=1).any(|b| {
+                places
+                    .get(&(bx + a, by + b))
+                    .is_some_and(|l| l.iter().any(|p| dist(*p, [x, y]) < place_m))
+            })
+        })
+    };
+    let to_edge = |x: f64, y: f64| raster.at(g, x, y).map_or(0.0, |k| raster.to_edge[k]);
+    // Off the faces' feet (`[forest] face_m`): a trunk beside a face a body slides off holds it
+    // between them (the land check's low places found one at the west wall's foot).
+    let face_m = v.f64(&["forest", "face_m"])?;
+    let by_face = |x: f64, y: f64| {
+        raster
+            .at(g, x, y)
+            .is_none_or(|k| raster.to_face[k] <= face_m)
+    };
+    let edge_m = v.f64(&["forest", "edge", "width_m"])?;
     let wood_mix = mix(v, &["trees", "woods", "models"], &models)?;
     let above_mix = mix(v, &["trees", "woods", "above_330_m"], &models)?;
     let edge_mix = mix(v, &["trees", "wood_edge", "models"], &models)?;
@@ -326,70 +382,111 @@ pub fn trees(
             .as_integer()
             .unwrap_or_default() as u64,
     );
-    for (id, poly) in &woods {
-        let ring = closed(poly);
-        let ri = SegIndex::new(vec![Indexed {
-            s: arcs(&ring),
-            pts: ring,
-            reach: 12.0,
-        }]);
-        let rule = format!("woods {id}");
-        grid(poly, 11.0, |i, j| {
-            let [a, b, c, _] = draw(ws, i, j);
-            if c >= 0.85 {
-                return;
-            }
-            let (x, y) = (
-                11.0 * i as f64 + 1.5 + 8.0 * a,
-                11.0 * j as f64 + 1.5 + 8.0 * b,
-            );
-            if !in_poly(poly, x, y) || !keep.ok(x, y, true, false) {
-                return;
-            }
-            let list = if n0(x, y) > 330.0 {
-                &above_mix
-            } else {
-                &wood_mix
-            };
-            let (m, sc) = pick(list, ws, i, j);
-            put(&rule, m, [x, y], sc, 360.0 * ((a + b) % 1.0));
-        });
-        grid(poly, 7.0, |i, j| {
-            let [a, b, c, d] = draw(es, i, j);
-            if c >= 0.7 {
-                return;
-            }
-            let (x, y) = (
-                7.0 * i as f64 + 1.0 + 5.0 * a,
-                7.0 * j as f64 + 1.0 + 5.0 * b,
-            );
-            if !in_poly(poly, x, y) || ri.query(x, y).first().is_none_or(|q| q.d > 12.0) {
-                return;
-            }
-            if !keep.ok(x, y, true, false) {
-                return;
-            }
-            let (m, sc) = pick(&edge_mix, es, i, j);
-            put("wood edge", m, [x, y], sc, 360.0 * d);
-        });
-        grid(poly, 5.0, |i, j| {
-            let [a, b, c, d] = draw(bs, i, j);
-            if c >= 0.9 {
-                return;
-            }
-            let (x, y) = (
-                5.0 * i as f64 + 0.5 + 4.0 * a,
-                5.0 * j as f64 + 0.5 + 4.0 * b,
-            );
-            if !in_poly(poly, x, y) || ri.query(x, y).first().is_none_or(|q| q.d > 12.0) {
-                return;
-            }
-            if !keep.ok(x, y, false, false) {
-                return;
-            }
-            let (m, sc) = pick(&bush_mix, bs, i, j);
-            put("edge bushes", m, [x, y], sc, 360.0 * d);
-        });
+    // The forest's bounds (metres), the raster's.
+    let fb = {
+        let (x0, y0) = (s.x(raster.i0), s.y(raster.j0));
+        let poly = [
+            [x0, y0],
+            [x0 + raster.w as f64 * s.step, y0 + raster.h as f64 * s.step],
+        ];
+        poly.to_vec()
+    };
+    // The forest's trees (TB-207): the woods' even grid of 11 m over the whole forest, kept
+    // by `[forest] trees.chance` (43 a hectare, the count's living trees, where the five
+    // woods kept 0.85: 70), the models of `[trees] woods` (the pines above 330 m natural).
+    let tree_chance = v.f64(&["forest", "trees", "chance"])?;
+    grid(&fb, 11.0, |i, j| {
+        let [a, b, c, _] = draw(ws, i, j);
+        if c >= tree_chance {
+            return;
+        }
+        let (x, y) = (
+            11.0 * i as f64 + 1.5 + 8.0 * a,
+            11.0 * j as f64 + 1.5 + 8.0 * b,
+        );
+        if !in_wood(x, y) || !keep.ok(x, y, true, false) || by_place(x, y) || by_face(x, y) {
+            return;
+        }
+        let list = if n0(x, y) > 330.0 {
+            &above_mix
+        } else {
+            &wood_mix
+        };
+        let (m, sc) = pick(list, ws, i, j);
+        put("forest", m, [x, y], sc, 360.0 * ((a + b) % 1.0));
+    });
+    // The edge band (the count's): the young trees and the bushes within `[forest] edge
+    // width_m` inside the forest's edge, drawn as the woods' edge was (a tree a cell of 7 m
+    // kept by 0.7, a bush a cell of 5 m kept by 0.9), then thinned at one chance along the
+    // whole edge to `[forest] edge.most`: every candidate's own draw, the lowest kept.
+    let most = v.f64(&["forest", "edge", "most"])? as usize;
+    let mut band: Vec<(f64, Tree)> = Vec::new();
+    grid(&fb, 7.0, |i, j| {
+        let [a, b, c, d] = draw(es, i, j);
+        if c >= 0.7 {
+            return;
+        }
+        let (x, y) = (
+            7.0 * i as f64 + 1.0 + 5.0 * a,
+            7.0 * j as f64 + 1.0 + 5.0 * b,
+        );
+        if to_edge(x, y) > edge_m || !in_wood(x, y) || !keep.ok(x, y, true, false) {
+            return;
+        }
+        if by_place(x, y) || by_face(x, y) {
+            return;
+        }
+        let (m, sc) = pick(&edge_mix, es, i, j);
+        let u = draw(es + 7, i, j)[0];
+        band.push((
+            u,
+            Tree {
+                rule: "forest edge".to_string(),
+                model: m,
+                at: [x, y],
+                scale: sc,
+                yaw: 360.0 * d,
+            },
+        ));
+    });
+    grid(&fb, 5.0, |i, j| {
+        let [a, b, c, d] = draw(bs, i, j);
+        if c >= 0.9 {
+            return;
+        }
+        let (x, y) = (
+            5.0 * i as f64 + 0.5 + 4.0 * a,
+            5.0 * j as f64 + 0.5 + 4.0 * b,
+        );
+        if to_edge(x, y) > edge_m || !in_wood(x, y) || !keep.ok(x, y, false, false) {
+            return;
+        }
+        if by_place(x, y) || by_face(x, y) {
+            return;
+        }
+        let (m, sc) = pick(&bush_mix, bs, i, j);
+        let u = draw(bs + 7, i, j)[0];
+        band.push((
+            u,
+            Tree {
+                rule: "edge bushes".to_string(),
+                model: m,
+                at: [x, y],
+                scale: sc,
+                yaw: 360.0 * d,
+            },
+        ));
+    });
+    let drawn_band = band.len();
+    if band.len() > most {
+        let mut us: Vec<f64> = band.iter().map(|(u, _)| *u).collect();
+        us.sort_by(f64::total_cmp);
+        let cut = us[most];
+        band.retain(|(u, _)| *u < cut);
+    }
+    let band_kept = band.len();
+    for (_, t) in band {
+        put(&t.rule, t.model, t.at, t.scale, t.yaw);
     }
     // The orchard: a 12 m grid along its first edge.
     {
@@ -456,8 +553,14 @@ pub fn trees(
             .filter(|l| l.group == "farm" || l.group == "mill")
             .map(|l| &l.poly)
             .collect();
+        // The open land (since TB-207): a clearing of the Green, the fields or the meadows,
+        // not a way's margin or a ride.
         let open = |x: f64, y: f64| {
-            !in_wood(x, y)
+            forest
+                .clearing(x, y)
+                .is_some_and(|k| forest.clearings[k].open_land())
+                && !forest.margin(x, y)
+                && !forest.ride(x, y, gz(x, y))
                 && !in_poly(&orchard, x, y)
                 && !in_poly(&vg.terraces, x, y)
                 && !in_poly(&heart, x, y)
@@ -503,14 +606,14 @@ pub fn trees(
                     80.0 * i as f64 + 12.0 + 56.0 * a,
                     80.0 * j as f64 + 12.0 + 56.0 * b,
                 );
-                if n0(cx, cy) <= 330.0 || in_wood(cx, cy) {
+                if n0(cx, cy) <= 330.0 || !open(cx, cy) {
                     continue;
                 }
                 let n = 1 + (5.0 * d).floor() as u64;
                 for t in 0..n {
                     let [e0, e1, e2, e3] = draw(sl + 1 + t, i, j);
                     let (x, y) = (cx + 24.0 * (e0 - 0.5), cy + 24.0 * (e1 - 0.5));
-                    if in_wood(x, y) || !keep.ok(x, y, true, false) {
+                    if !open(x, y) || !keep.ok(x, y, true, false) {
                         continue;
                     }
                     put("slopes", pine, [x, y], 0.85 + 0.5 * e2, 360.0 * e3);
@@ -584,52 +687,33 @@ pub fn trees(
             .param(&["trees", "understorey", "seed"])?
             .as_integer()
             .unwrap_or_default() as u64;
-        let (bush, flowers, fern, young) = (
-            model("bush"),
-            model("bush_flowers"),
-            model("fern"),
-            model("broadleaf_b"),
-        );
+        let bush = model("bush");
         let (uc, chance) = understorey;
         let mut under = Vec::new();
-        for (_, poly) in &woods {
-            let ring = closed(poly);
-            let ri = SegIndex::new(vec![Indexed {
-                s: arcs(&ring),
-                pts: ring,
-                reach: 12.0,
-            }]);
-            grid(poly, uc, |i, j| {
-                let [a, b, c, _] = draw(us, i, j);
-                if c >= chance {
-                    return;
-                }
-                let cx = uc * i as f64 + 4.0 * uc / 25.0 + 17.0 * uc / 25.0 * a;
-                let cy = uc * j as f64 + 4.0 * uc / 25.0 + 17.0 * uc / 25.0 * b;
-                if !in_poly(poly, cx, cy) || ri.query(cx, cy).first().is_some_and(|q| q.d <= 12.0) {
-                    return;
-                }
-                for t in 0..5u64 {
-                    let [e0, e1, e2, e3] = draw(us + 1 + t, i, j);
-                    let (x, y) = (cx + 10.0 * (e0 - 0.5), cy + 10.0 * (e1 - 0.5));
-                    if !keep.ok(x, y, false, false) || near_trunk(x, y, 1.2) {
-                        continue;
-                    }
-                    let (m, sc) = match t {
-                        0..=2 => (if e2 < 0.5 { bush } else { flowers }, 0.9 + 0.4 * e3),
-                        3 => (fern, 0.8 + 0.4 * e3),
-                        _ => (young, 0.4 + 0.2 * e3),
-                    };
-                    under.push(Tree {
-                        rule: "understorey".to_string(),
-                        model: m,
-                        at: [x, y],
-                        scale: sc,
-                        yaw: 360.0 * e2,
-                    });
-                }
+        // Since TB-207 the forest's bushes that stop a body, inside the wood (not its edge
+        // band): one a cell of `uc` kept by `chance`, the clump's first draw for its place.
+        grid(&fb, uc, |i, j| {
+            let [a, b, c, _] = draw(us, i, j);
+            if c >= chance {
+                return;
+            }
+            let x = uc * i as f64 + 4.0 * uc / 25.0 + 17.0 * uc / 25.0 * a;
+            let y = uc * j as f64 + 4.0 * uc / 25.0 + 17.0 * uc / 25.0 * b;
+            if to_edge(x, y) <= edge_m || !in_wood(x, y) || !keep.ok(x, y, false, false) {
+                return;
+            }
+            if near_trunk(x, y, 1.2) || by_place(x, y) || by_face(x, y) {
+                return;
+            }
+            let [_, _, e2, e3] = draw(us + 1, i, j);
+            under.push(Tree {
+                rule: "understorey".to_string(),
+                model: bush,
+                at: [x, y],
+                scale: 0.9 + 0.4 * e3,
+                yaw: 360.0 * e2,
             });
-        }
+        });
         out.extend(under);
     }
     // The Old Quarry's top (`[scatter] quarry_top`, G25): a thin stand on the hill behind the
@@ -726,7 +810,36 @@ pub fn trees(
         out.extend(stand);
         out.extend(scrub);
     }
-    Ok(Trees { models, trees: out })
+    // No tree of any rule whose top comes within a ride's line's room of it (the kept lines
+    // a canopy would cut: the Green's north-east oak stood on the line from the Green's rest
+    // place to the tower, the abbey slope's first oaks before V26's eye).
+    let before = out.len();
+    out.retain(|t| {
+        let m = &models[t.model];
+        !forest.blocks(t.at[0], t.at[1], gz(t.at[0], t.at[1]), m.height_m * t.scale)
+    });
+    let in_rides = before - out.len();
+    let mut by_rule: std::collections::BTreeMap<&str, usize> = Default::default();
+    for t in &out {
+        *by_rule.entry(t.rule.as_str()).or_default() += 1;
+    }
+    let said = vec![format!(
+        "the forest: {:.1} ha, its edge {:.0} m; its edge band {band_kept} of the {drawn_band} \
+         the band's rules drew (at most {most}); {in_rides} left out as their tops stood in a \
+         ride's line; the growth by rule: {}",
+        raster.hectares(g),
+        raster.edge_m(g),
+        by_rule
+            .iter()
+            .map(|(r, n)| format!("{r} {n}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )];
+    Ok(Trees {
+        models,
+        trees: out,
+        said,
+    })
 }
 
 /// A tree's trunk box (metres) and its top (units over the origin), its rule scale times the

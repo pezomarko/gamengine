@@ -97,8 +97,11 @@ pub const FIRST: Counts = Counts {
     // follow its slopes and the foothills' feet of the faces, ground a tree grows on. 460 fewer
     // since the strong hills (2026-12-31, TB-198): no tree or bush grows on their rock sides
     // (over 35 deg), and more rocks of the slopes lie on them (boulders 157, crags 84, rock_b
-    // 724, rock_small 889).
-    unseen: 38_084,
+    // 724, rock_small 889). 970 more since the forest by default (2026-12-31, TB-207): the
+    // forest's 16,746 trees and the edge band's 1,404 trees and 1,773 bushes' boxes, the
+    // forest's 1,888 bushes inside it (the five woods' understorey and edge gone), and the
+    // rocks of the woods over the whole forest (rock_b 1,444, rock_small 2,150).
+    unseen: 39_054,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
@@ -118,9 +121,9 @@ pub const FIRST: Counts = Counts {
     // monastery_barn, quarry_shelter (the quarry's, and the masters' by the rings since
     // 2026-12-27), footbridge, bell_tower.
     instances: &[
-        13_433, 652, 3352, 2293, 1784, 6930, 922, 126, 84, 7217, 7159, 3219, 4, 2, 28, 1, 1, 18, 5,
-        2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 157, 84, 742, 889, 10, 9, 12, 21, 2, 8, 724, 10, 1, 2, 3,
-        94, 6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
+        13_433, 652, 5784, 4096, 3370, 4833, 922, 118, 253, 3733, 1877, 0, 4, 2, 28, 1, 1, 18, 5,
+        2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 33, 28, 742, 2150, 10, 9, 12, 21, 2, 8, 1444, 10, 1, 2, 3,
+        94, 6, 2, 4, 6, 3, 11, 1, 1920, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -159,13 +162,14 @@ pub const LAKE: Counts = Counts {
     // three other gates' 12 shut boxes give way to their pieces.
     solids: 11_209,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
-    // the boxes of the four open leaves' models.
-    unseen: 46_456,
+    // the boxes of the four open leaves' models (970 more since the forest by default,
+    // TB-207, as the first build's).
+    unseen: 47_426,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 3352, 2293, 1784, 6930, 922, 126, 84, 7217, 7159, 3219, 4, 2, 28, 1, 1, 18,
-        5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 157, 84, 742, 889, 10, 9, 12, 21, 2, 8, 724, 10, 1, 2, 3,
-        94, 6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
+        13_433, 9017, 5784, 4096, 3370, 4833, 922, 118, 253, 3733, 1877, 0, 4, 2, 28, 1, 1, 18, 5,
+        2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 33, 28, 742, 2150, 10, 9, 12, 21, 2, 8, 1444, 10, 1, 2, 3,
+        94, 6, 2, 4, 6, 3, 11, 1, 1920, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
@@ -195,13 +199,15 @@ pub const COUNTRY: Counts = Counts {
     // two more boxes, and the City's row houses in the place of its drawn parts (docs/WORLD.md
     // 17).
     solids: 11_214,
-    unseen: 101_927,
+    // 970 more since the forest by default (TB-207), as the first build's.
+    unseen: 102_897,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
-        13_433, 64_478, 3352, 2293, 1784, 6930, 922, 126, 84, 7217, 7159, 3219, 4, 2, 28, 1, 1, 18,
-        5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 157, 84, 742, 889, 10, 9, 12, 21, 2, 8, 724, 10, 1, 2, 3,
-        94, 6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
+        13_433, 64_478, 5784, 4096, 3370, 4833, 922, 118, 253, 3733, 1877, 0, 4, 2, 28, 1, 1, 18,
+        5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 33, 28, 742, 2150, 10, 9, 12, 21, 2, 8, 1444, 10, 1, 2,
+        3, 94, 6, 2, 4, 6, 3, 11, 1, 1920, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1,
+        1,
     ],
     zones: 9,
     pieces: 7,

@@ -104,7 +104,7 @@ impl Win {
 
 /// The exact Euclidean distance (metres, at most `cap`) from each node to the nearest node of
 /// `src` (Felzenszwalb and Huttenlocher's lower envelope, rows then columns).
-fn edt(src: &[bool], w: usize, h: usize, step: f64, cap: f64) -> Vec<f64> {
+pub(super) fn edt(src: &[bool], w: usize, h: usize, step: f64, cap: f64) -> Vec<f64> {
     const INF: f64 = 1e12;
     let mut f: Vec<f64> = src.iter().map(|&s| if s { 0.0 } else { INF }).collect();
     let n = w.max(h);

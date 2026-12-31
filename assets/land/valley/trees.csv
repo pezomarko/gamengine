@@ -1,36 +1,22 @@
 rule,model,count
-"woods wood.04",oak,495
-"woods wood.04",broadleaf,311
-"woods wood.04",broadleaf_b,290
-"woods wood.04",oak_b,429
-"woods wood.04",pine_c,9
-"wood edge",broadleaf_b,1875
-"edge bushes",bush_flowers,2347
-"edge bushes",bush,2311
-"woods wood.05",oak,644
-"woods wood.05",oak_b,424
-"woods wood.05",broadleaf,343
-"woods wood.05",broadleaf_b,392
-"woods wood.06",broadleaf_b,348
-"woods wood.06",broadleaf,325
-"woods wood.06",oak,574
-"woods wood.06",oak_b,450
-"woods wood.06",pine_c,65
-"woods wood.07",oak_b,586
-"woods wood.07",broadleaf_b,415
-"woods wood.07",oak,826
-"woods wood.07",broadleaf,466
-"woods wood.08",oak,560
-"woods wood.08",oak_b,380
-"woods wood.08",broadleaf_b,347
-"woods wood.08",broadleaf,327
-"orchard",orchard_tree,920
-"stream",alder,126
-"meadow",oak,159
-"slopes",pine_c,10
-"single",oak,77
+"edge bushes",bush,1773
+"edge bushes",bush_flowers,1823
+"forest",broadleaf,3359
+"forest",broadleaf_b,3379
+"forest",oak,5679
+"forest",oak_b,4076
+"forest",pine_c,253
+"forest edge",broadleaf_b,1404
+"meadow",oak,19
 "monastery garden",orchard_tree,2
-"understorey",bush,1310
-"understorey",bush_flowers,1189
-"understorey",fern,870
-"understorey",broadleaf_b,847
+"orchard",orchard_tree,920
+"quarry top",broadleaf,11
+"quarry top",broadleaf_b,18
+"quarry top",oak,13
+"quarry top",oak_b,20
+"quarry top scrub",broadleaf_b,32
+"quarry top scrub",bush,51
+"quarry top scrub",bush_flowers,33
+"single",oak,73
+"stream",alder,118
+"understorey",bush,1888

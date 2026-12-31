@@ -769,6 +769,7 @@ fn assemble(
             (valley::trees::UNDER_CELL_M, valley::trees::UNDER_CHANCE),
         )
         .context("the valley's trees")?;
+        b.out.notes.extend(trees.said.iter().cloned());
         // The strewn things (W14's rules), off the solids, the pieces, the placed things, the
         // water, the ways and the trees.
         let spots: Vec<P> = trees.trees.iter().map(|t| t.at).collect();
