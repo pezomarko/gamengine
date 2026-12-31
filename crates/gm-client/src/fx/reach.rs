@@ -147,15 +147,18 @@ fn the_worn_statuses_are_light() {
     }
 }
 
-/// A pulse of a harm draws the harm's own `hit` where it can only be that harm's; two of them on
-/// one body, or a harm without one, draw what the striker last did.
+/// A pulse of a harm draws the harm's own `hit` where it can only be that harm's; of two of them
+/// on one body, or of a harm without one, the plain spark. Never the `hit` of what laid it: the
+/// green splash of a Venom Bolt, the dark burst of a Shadow Slash.
 #[test]
 fn a_bleeding_wound_spurts_and_does_not_splash_again() {
     let bit = |s: Status| 1u32 << s.index();
     let (bleed, burn) = (bit(Status::Bleed), bit(Status::Burn));
-    for (mask, own) in [(bleed, true), (bleed | burn, false), (0, false)] {
+    let cases = [(bleed, true), (bleed | burn, false), (burn, false)];
+    let laid = ["venom_bolt", "shadow_slash"].map(|key| cases.map(|(mask, own)| (key, mask, own)));
+    for (key, mask, own) in laid.into_iter().flatten() {
         let (mut fx, pack) = content();
-        let bolt = row(&pack, "venom_bolt");
+        let bolt = row(&pack, key);
         frame(&mut fx, |fx, mesh| {
             fx.acting(CASTER, bolt, 0.0);
             fx.fighter(&body(CASTER, Vec3::ZERO), mesh);
@@ -168,9 +171,17 @@ fn a_bleeding_wound_spurts_and_does_not_splash_again() {
         let of = if own {
             fx.book.status(Status::Bleed.index() as u8).unwrap()
         } else {
-            bolt
+            Of::Unknown
         };
-        let look = fx.book.find(of, Beat::Hit, Maker::First(MELEE));
-        assert_eq!(fx.moments[1].last().map(|m| m.look), look, "{mask:b}");
+        let look = |of| fx.book.find(of, Beat::Hit, Maker::First(MELEE));
+        assert!(
+            look(of).is_some() && look(of) != look(bolt),
+            "{key} {mask:b}"
+        );
+        assert_eq!(
+            fx.moments[1].last().map(|m| m.look),
+            look(of),
+            "{key} {mask:b}"
+        );
     }
 }

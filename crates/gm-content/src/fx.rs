@@ -759,12 +759,12 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and thirty-nine rows name a recipe of their
+        // No verb's recipe draws a cast, and forty-nine rows name a recipe of their
         // own: the staff's second moves, the axes' two, Will of Steel, the three blows, the
         // hammers' leap and vines, Quickening, Briar Patch and Healing Spring, and the first
         // half of the skills that were left (2026-12-31): the staff's five spells; Mend, Purify,
         // Dispel and Seal of Silence (below); the blades' seven; the bows', the spear's and the
-        // plain staff's six.
+        // plain staff's six; the body's own moves and the guards, ten.
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
@@ -772,7 +772,14 @@ like = "base"
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let seconds = [
+            "shield_wall",
+            "parry",
+            "brace",
+            "dash",
+            "leap",
+            "charge",
             "blink",
+            "overhead",
             "stomp",
             "fortify",
             "frost_nova",
@@ -785,7 +792,10 @@ like = "base"
             "mend",
             "sanctuary",
             "war_standard",
+            "kick",
+            "shield_bash",
             "throwing_knife",
+            "bellow",
             "slam",
             "briar",
             "entangle",
@@ -1042,6 +1052,57 @@ like = "base"
         let far = far.map(|l| l.base.at(&row, 1.0, 1.0));
         let far = far.fold(0.0, f32::max);
         assert!((130.0..=160.0).contains(&far), "{far}");
+    }
+
+    /// LOOK.md 13.14, the body's skills and the guards (2026-12-31): no shape of the ground at
+    /// any beat (a shape that is one stands over the knee), a guard and a taunt draw nothing
+    /// but what their moment is, every row names its own recipe, and none is heavier than
+    /// Briar Patch.
+    #[test]
+    fn the_bodys_skills_and_the_guards_draw_no_ground() {
+        for (key, beats) in [
+            (
+                "dash",
+                &[Beat::Release, Beat::Mark, Beat::Pulse, Beat::Ends][..],
+            ),
+            ("leap", &[Beat::Release, Beat::Ends]),
+            (
+                "charge",
+                &[
+                    Beat::Release,
+                    Beat::Mark,
+                    Beat::Pulse,
+                    Beat::Ends,
+                    Beat::Hit,
+                ],
+            ),
+            ("overhead", &[Beat::Windup, Beat::Strike, Beat::Hit]),
+            ("kick", &[Beat::Strike, Beat::Hit]),
+            ("shield_bash", &[Beat::Strike, Beat::Hit]),
+            ("bellow", &[Beat::Cast, Beat::Release, Beat::Caught]),
+            ("shield_wall", &[Beat::Caught, Beat::Hit]),
+            ("brace", &[Beat::Caught]),
+            ("parry", &[Beat::Parried]),
+            ("status/taunt", &[Beat::Mark, Beat::Ends]),
+        ] {
+            let (recipe, pack) = shipped(key);
+            let has: Vec<Beat> = recipe.iter().map(|b| b.beat).collect();
+            assert_eq!(has.len(), beats.len(), "{key}: {has:?}");
+            assert!(beats.iter().all(|b| has.contains(b)), "{key}: {has:?}");
+            let mut weight = 0;
+            for layer in recipe.iter().flat_map(|b| &b.layers).map(|l| &l.layer) {
+                let flat = matches!(layer.shape, Shape::Sector | Shape::Band | Shape::Wall);
+                let over = layer.at == Anchor::Chest || layer.lift[0] > 30.0;
+                assert!(!flat || over, "{key}: {:?} on the floor", layer.shape);
+                weight += layer.particles_vertices();
+            }
+            assert!(weight <= 5514, "{key}: {weight}");
+            if !key.starts_with("status/") {
+                assert!(pack.find(key).is_some(), "{key}");
+            } else {
+                assert!(weight < 200, "eight may wear it: {weight}");
+            }
+        }
     }
 
     /// The beats of the shipped recipe `key`, with its whole pack.

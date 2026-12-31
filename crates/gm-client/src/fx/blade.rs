@@ -397,16 +397,6 @@ mod tests {
         }
     }
 
-    /// Which rows' later hits are the pulses of a bleeding (drawn as the plain spark, not as
-    /// the blow again): those that lay one.
-    #[test]
-    fn a_row_that_leaves_a_bleeding_is_known() {
-        let (fx, pack) = content();
-        let of = |key: &str| Of::acting(pack.find(key).expect("the row") + 1);
-        assert!(fx.book.bleeds(of("shadow_slash")));
-        assert!(!fx.book.bleeds(of("break_armor")) && !fx.book.bleeds(of("pommel")));
-    }
-
     /// None of these rows' beats is over 5,514 vertices at any time: what each draws through
     /// its life, and its swaths as they are at sixty frames a second.
     #[test]

@@ -12,7 +12,7 @@ const AHEAD: f32 = 4096.0;
 const BEFORE: f32 = 320.0;
 const OFF_THE_WALL: f32 = 4.0;
 
-fn carries(ab: &Ability) -> bool {
+pub(super) fn carries(ab: &Ability) -> bool {
     ab.steps.iter().any(
         |s| matches!(&s.verb, Verb::MoveSelf(go) if !matches!(go.kind, MoveKind::Charge { .. })),
     )
@@ -30,6 +30,12 @@ fn round(ab: &Ability, picked: bool) -> bool {
 /// it goes off at once the way the body faces.
 fn before(ab: &Ability) -> bool {
     How::of(ab) == How::Down
+}
+
+/// It only takes the body somewhere (Dash, Leap, Blink): it needs nobody picked and waits for
+/// no click, whoever is picked (`Rpg::heads`).
+fn goes(ab: &Ability) -> bool {
+    How::of(ab) == How::Alone && carries(ab)
 }
 
 impl Hands {
@@ -102,8 +108,7 @@ impl Rpg {
             || (own_gift && !self.keys_alone)
             || round(ab, self.target.is_some())
             || (before(ab) && self.target.is_none())
-            // (There is nobody to pick for it and no place to click.)
-            || How::of(ab) == How::Blink;
+            || goes(ab);
         if !self.keys_alone {
             self.when_free = here.then_some(act);
             if here {
@@ -166,6 +171,7 @@ impl Rpg {
                 hurt.map_or(eye + way * AHEAD, |b| b.centre())
             }
             How::Place | How::Side => f.ground_before(way, ab),
+            How::Alone if carries(ab) => self.heads(act, &hands).unwrap_or(eye + way * AHEAD),
             _ => eye + way * AHEAD,
         };
         out.word = f.purse(act, slot, false);
@@ -179,6 +185,15 @@ impl Rpg {
             (out.forward, out.side) = hands.axes_about(yaw);
         }
         true
+    }
+
+    /// Where the ground was clicked for what takes the body somewhere: the click that came with
+    /// its key, or the one the body walks to with no movement key held. None without one: it
+    /// goes the way the keys hold, else the way the body faces.
+    fn heads(&self, act: Act, hands: &Hands) -> Option<Vec3> {
+        let clicked = self.placed.filter(|(a, _)| *a == act);
+        let walks = self.walk.filter(|_| !hands.walks());
+        clicked.map(|(_, spot)| spot.stand()).or(walks)
     }
 
     fn most_hurt(&self, f: &Field, ab: &Ability) -> Option<super::Body> {

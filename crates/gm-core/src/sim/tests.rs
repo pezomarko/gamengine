@@ -6965,3 +6965,62 @@ fn an_area_for_the_foes_lays_its_bane_on_them_alone() {
         }
     }
 }
+
+/// War Standard's Fortify is for the caster's side alone (`target = "allies"`, 2026-12-31): the
+/// caster and an ally beside the banner have it, a foe as near has not.
+#[test]
+fn a_banner_hardens_its_own_side_alone() {
+    let world = BoxWorld::floor();
+    let pack = test_content::pack(RATE);
+    let banner = pack.find("war_standard").unwrap() as usize;
+    let banner = pack.abilities[banner].ability.clone();
+    let mut zone = Zone::new(RATE, 1, Vec::new(), pack);
+    let build = zone.content.build("ironclad").unwrap().clone();
+    let mut put = |team, y| zone.add_player_at(build.clone(), team, Vec3::new(0.0, y, REST_Z), 0.0);
+    let all = [put(1, 0.0), put(1, 100.0), put(2, -100.0)];
+    let kit = &mut zone.player_mut(all[0]).unwrap().sheet.kit;
+    let slot = kit.push(banner, false);
+    kit.actives[0] = Some(slot);
+    let still = input(0.0, 0.0, 0);
+    let press = Input {
+        ability: 1,
+        ..still
+    };
+    let frames = |first| [(all[0], first), (all[1], still), (all[2], still)];
+    tick(&mut zone, &world, &frames(press), 0);
+    run(&mut zone, &world, &frames(still), 20);
+    let has = all.map(|id| {
+        let p = zone.player(id).unwrap();
+        p.mover.statuses.has(Status::Fortify)
+    });
+    assert_eq!(has, [true, true, false]);
+}
+
+/// A charge that meets somebody strikes them there and then: the blow and the knockdown at the
+/// end of its script come on the tick after the body is stopped, not when the whole run would
+/// have been over.
+#[test]
+fn a_charge_strikes_where_it_stops() {
+    // (Along an axis, and along the diagonal, where a box is met at its corner.)
+    for yaw in [0.0, 45.0, 30.0] {
+        let (world, mut zone, a, b) = duel(yaw, 90.0);
+        let way = crate::movement::yaw_vectors(yaw).0;
+        zone.player_mut(b).unwrap().mover.mv.origin = way * 100.0 + Vec3::Z * REST_Z;
+        let pack = crate::sim::test_content::pack(zone.rate);
+        let charge = &pack.abilities[pack.find("charge").unwrap() as usize].ability;
+        let p = zone.player_mut(a).unwrap();
+        let slot = p.sheet.kit.actives[0].unwrap() as usize;
+        p.sheet.kit.durations[slot] = crate::build::script_duration(charge);
+        p.sheet.kit.abilities[slot] = charge.clone();
+        let whole = zone.player(b).unwrap().health;
+        let still = |buttons| [(a, input(yaw, 0.0, buttons)), (b, input(180.0, 0.0, 0))];
+        tick(&mut zone, &world, &still(buttons::ABILITY1), 0);
+        // Some 70 units to run at 700 a second: there in seven ticks, where the run is of 26.
+        run(&mut zone, &world, &still(0), 15);
+        let struck = zone.player(b).unwrap();
+        assert!(struck.health < whole, "{yaw}: struck on contact");
+        assert!(struck.mover.statuses.downed(), "{yaw}: and put down");
+        let over = zone.player(a).unwrap().mover.script.is_none();
+        assert!(over, "{yaw}: and over");
+    }
+}

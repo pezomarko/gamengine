@@ -432,6 +432,7 @@ impl FxMesh {
             Picture::Boot => self.boot(p, [field, rim], flash),
             Picture::Seal => self.seal(p, [field, rim], flash),
             Picture::Banner => self.banner(p, [field, rim], flash),
+            Picture::Wrath => self.wrath(p, [field, rim], flash),
         }
     }
 
@@ -563,6 +564,53 @@ impl FxMesh {
                     self.tri(at(0), at(i), at(i + 1));
                 }
             }
+        }
+    }
+}
+
+/// The right half of an angry flame, from its highest tongue down to the middle of its foot, in
+/// half heights; a fan from `WRATH_HEART`.
+const WRATH: [(f32, f32); 11] = [
+    (0.0, 1.0),
+    (0.15, 0.56),
+    (0.27, 0.34),
+    (0.52, 0.74),
+    (0.6, 0.27),
+    (0.66, 0.16),
+    (0.94, 0.3),
+    (0.88, -0.25),
+    (0.68, -0.62),
+    (0.36, -0.87),
+    (0.0, -0.95),
+];
+const WRATH_HEART: (f32, f32) = (0.0, -0.25);
+/// Its right eye, slanted down to the middle.
+const WRATH_EYE: [(f32, f32); 4] = [(0.07, -0.36), (0.5, 0.02), (0.52, -0.24), (0.2, -0.46)];
+
+impl FxMesh {
+    /// Dark at its rim, red, and hot at its heart, with two dark slanted eyes in that.
+    fn wrath(&mut self, p: impl Fn(f32, f32) -> Vec3, [red, hot]: [Rgba; 2], flash: f32) {
+        let ink = |of: Rgba, shade: f32| flashed(of, shade, flash);
+        for (size, inner, outer) in [
+            (1.18, ink(red, 0.12), ink(red, 0.12)),
+            (1.0, ink(red, 1.25), ink(red, 0.8)),
+            (0.62, ink(hot, 1.0), ink(red, 1.3)),
+        ] {
+            let (x0, y0) = WRATH_HEART;
+            let at = |(x, y): (f32, f32), side: f32| {
+                p((x0 + (x - x0) * size) * side, y0 + (y - y0) * size)
+            };
+            for side in [-1.0, 1.0] {
+                for pair in WRATH.windows(2) {
+                    let (a, b) = (at(pair[0], side), at(pair[1], side));
+                    self.tri((p(x0, y0), inner), (a, outer), (b, outer));
+                }
+            }
+        }
+        let dark = ink(red, 0.05);
+        for side in [-1.0, 1.0] {
+            let [a, b, c, d] = WRATH_EYE.map(|(x, y)| (p(x * side, y), dark));
+            self.quad(a, b, c, d);
         }
     }
 }

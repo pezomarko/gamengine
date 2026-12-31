@@ -2069,6 +2069,7 @@ mod tests {
             "thunderclap",
             "poison_cloud",
             "war_standard",
+            "bellow",
             "slam",
             "flame_burst",
             "briar_burst",
@@ -2087,9 +2088,9 @@ mod tests {
         let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
         let row = "\nrecovery_ms = 500\n";
         // (All but Primal Rage, which comes down in 300; the staff's two spells round the body,
-        // Frost Nova 400 and Thunderclap 350; and Venom Cloud, War Standard and Tail Wind, which
-        // hold what they do for 400, 400 and 350.)
-        assert_eq!(text.matches(row).count(), seconds.len() - 6);
+        // Frost Nova 400 and Thunderclap 350; Venom Cloud, War Standard and Tail Wind, which
+        // hold what they do for 400, 400 and 350; and Bellow, in 350.)
+        assert_eq!(text.matches(row).count(), seconds.len() - 7);
         let compiled = |ms: u32| {
             let text = text.replace(row, &format!("\nrecovery_ms = {ms}\n"));
             let file: AbilitiesFile = toml::from_str(&text).unwrap();

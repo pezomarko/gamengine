@@ -19,6 +19,7 @@ use gm_model::fx::{
 use gm_model::manifest::Manifest;
 use gm_model::sound::{VERBS, verb_index};
 
+use super::moves::Does;
 use super::swath::{KEPT_SECS, Swath, Swung};
 use super::{FxMesh, Rgba, Side};
 
@@ -141,10 +142,10 @@ struct Known {
     gift: bool,
     /// Its bolt takes the boons off whom it meets.
     strips: bool,
-    /// It is a blow that leaves whom it hits bleeding.
-    bleeds: bool,
     /// How many ticks after it is let go its area, laid where the caster aims, begins.
     delay: u32,
+    /// Its moves and its guards (`fx/moves.rs`).
+    does: Does,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -272,6 +273,7 @@ impl Book {
                         None => Colour::Fixed(tones(&layer.ink[0].key)?[Tone::Edge as usize]),
                     };
                     let pose = match &layer.at {
+                        _ if layer.shape == Shape::Ghost => Some(BETWEEN),
                         Anchor::PalmL => Some(0),
                         Anchor::PalmR => Some(1),
                         Anchor::Hands => Some(BETWEEN),
@@ -344,6 +346,7 @@ impl Book {
                         _ => None,
                     });
                     Known {
+                        does: Does::of(&d.ability),
                         recipe: m
                             .ability(&d.key)
                             .and_then(|a| a.fx.as_deref())
@@ -415,11 +418,6 @@ impl Book {
                                 if s.status == Status::Dispel && s.target == StatusTarget::Hit)
                             })
                         }),
-                        bleeds: matches!(verbs().next(), Some(Verb::MeleeArc(_)))
-                            && verbs().any(|v| {
-                                matches!(v, Verb::ApplyStatus(s) if s.status == Status::Bleed
-                                    && s.target == StatusTarget::Hit)
-                            }),
                         delay: verbs()
                             .find_map(|v| match v {
                                 Verb::AreaEffect(area)
@@ -537,11 +535,6 @@ impl Book {
     /// Whether the ability's bolt takes the boons off whom it meets.
     pub fn strips(&self, of: Of) -> bool {
         self.known(of).is_some_and(|k| k.strips)
-    }
-
-    /// Whether the ability is a blow that leaves whom it hits bleeding.
-    pub fn bleeds(&self, of: Of) -> bool {
-        self.known(of).is_some_and(|k| k.bleeds)
     }
 
     /// How many ticks what carries the ability's area to its place flies (`fx/wake.rs`): the
@@ -1074,8 +1067,58 @@ impl Book {
                     let inks = [ink(0, whole), ink(1, whole)];
                     mesh.knife(centre, way_of(place, fwd), (long, half), turn, eye, inks);
                 }
+                Shape::Ghost => {
+                    if let Pass::Posed(Some(points)) = pass
+                        && let Some(joints) = points.get(self.points.len()..)
+                    {
+                        mesh.ghost(joints, eye, [ink(0, whole), ink(1, whole)]);
+                    }
+                }
             }
         }
+    }
+}
+
+impl Book {
+    /// What an ability does with its body: its moves, its guards.
+    pub fn does(&self, of: Of) -> Does {
+        self.known(of).map_or_else(Does::default, |k| k.does)
+    }
+
+    /// The ability of the pack that `fits` best by `off` (the least).
+    fn nearest(&self, off: impl Fn(&Does) -> Option<f32>) -> Of {
+        let all = self.pack.iter().enumerate();
+        let rated = all.filter_map(|(i, k)| Some((off(&k.does)?, i)));
+        let best = rated.min_by(|a, b| a.0.total_cmp(&b.0));
+        best.map_or(Of::Unknown, |(_, i)| Of::Pack(i as u16 + 1))
+    }
+
+    /// The dash or the charge of the pack that carries a body at `speed`.
+    pub fn goes_at(&self, speed: f32) -> Of {
+        self.nearest(|d| (d.speed > 0.0).then_some((d.speed - speed).abs()))
+    }
+
+    /// The block of the pack that takes `share` of a blow.
+    pub fn block_of(&self, share: f32) -> Of {
+        self.nearest(|d| (d.takes > 0.0).then_some((d.takes - share).abs()))
+    }
+
+    /// The parry of the pack.
+    pub fn parry(&self) -> Of {
+        self.nearest(|d| d.parries.then_some(0.0))
+    }
+
+    /// The own kit's block.
+    pub fn own_guard(&self) -> Option<Of> {
+        let kit = 0..self.kit.len() as u8;
+        kit.map(Of::Kit).find(|&of| self.does(of).takes > 0.0)
+    }
+
+    /// Whether what a blow of `of` leaves on whom it hits is drawn the way the blow went.
+    pub fn shows_the_way(&self, of: Of) -> bool {
+        let look = self.find(of, Beat::Hit, Maker::First(MELEE));
+        let layers = look.map(|l| &self.looks[l as usize].layers);
+        layers.is_some_and(|l| l.iter().any(|d| d.layer.toward.is_some()))
     }
 }
 

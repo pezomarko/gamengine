@@ -2242,7 +2242,7 @@ a strike needs no beat of its own: it is the floor's layers of `windup` or `cast
 
 | Field | Means |
 |---|---|
-| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27); and `emblem` (a picture facing the eye, see-through, that flashes: `picture`, `r`, `out`, `ahead`, `height`, `flash`: "Will of Steel" below; since 2026-12-28); and `tint` (no triangles: the body is drawn in the ink; "Tiger Roar and Primal Rage" below); and `link` (jagged bolts from the striker to the struck: "The staff's five spells" below; since 2026-12-31); and `crescent` and `knife` ("The blades' skills" below; since 2026-12-31) |
+| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27); and `emblem` (a picture facing the eye, see-through, that flashes: `picture`, `r`, `out`, `ahead`, `height`, `flash`: "Will of Steel" below; since 2026-12-28); and `tint` (no triangles: the body is drawn in the ink; "Tiger Roar and Primal Rage" below); and `link` (jagged bolts from the striker to the struck: "The staff's five spells" below; since 2026-12-31); and `crescent` and `knife` ("The blades' skills" below; since 2026-12-31); and `ghost` (the body's outline: "The body's skills and the guards" below; since 2026-12-31) |
 | `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r`, `hands` (between the two palms) and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made for an area that goes out from the body itself, since 2026-12-28: below, "An area let go by the body") |
 | `off` | how far from its anchor it stands, in the body's frame: forward, left, up |
 | `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
@@ -2488,6 +2488,27 @@ spikes"). Nothing of them lies on the floor.
   in 0.3 s, held for as long as the zone says the body is rooted, withered in 0.3 s. Whoever rooted
   it: Thorn Ring's second shows them too, and a root ended early ends them.
 
+**The body's skills and the guards** (2026-12-31). Nothing of them lies on the floor.
+- *Dash*: two pale outlines of the body stay where it set off and 74 units on, and fade in 0.45 s;
+  a streak of dust runs along the way. *Leap*: a ring of dust puffs where it takes off, a wider one
+  with chips where it lands. *Bull Rush* (`charge`, clip `bull_rush` over the sprint's legs): dust
+  and streaks of speed behind the body, a heavy burst on whom it meets.
+- *Mighty Strike* (`overhead`): the way of the weapon's tip as a broad bright ribbon, and Ground
+  Slam's burst, smaller and pale, where it lands. *Kick*: a burst at the foot, dust, a streak of
+  dust the way the struck one goes. *Shield Bash*: the shield's face lights and streaks run ahead.
+- *Bellow* (clip `bellow`): three rings of pushed air at the height of the chest, 0.17 s apart, to
+  the row's radius. **`status/taunt`**: `picture = "wrath"`, the emblem's sixth, an angry flame over
+  the head as long as it lasts, whatever put it there.
+- *Shield Wall*, *Block* and *Parry* draw nothing while they are held. `caught` is a blow the guard
+  stopped, `hit` a bolt it stopped, `parried` a blow turned aside (with the row's arc for the
+  answer's trail); a miss draws nothing. What a guard stopped is told by the hit's `absorbed`;
+  another's parry by its answer landing within 0.35 s of the stance. Nothing new is on the wire.
+- **What carries a body** (`fx/moves.rs`) has `release` where it sets off, `mark` while it is
+  carried, `pulse` at each 74 units of its way and `ends` where it stops or lands. Another's Dash
+  and Bull Rush are told apart by their speed: the wire names no skill for that stance.
+- **`shape = "ghost"`** (`fx/ghost.rs`): the outline of the body as it stood when its beat was made,
+  the inside in the first ink and the edge in the second.
+
 **Quickening, Briar Patch and Healing Spring** (2026-12-29; the director: "quickening we can do
 just those shoes with wings icon, similar will of steel, Briar patch and healing spring also need
 improvements, similar to the entangle"). Nothing of them lies on the floor.
@@ -2595,9 +2616,7 @@ block at the end of `fx.toml`. Nothing of them lies on the floor; no wedge, no r
   others nothing at all, and a brief shimmer as it breaks, for whoever has the body in sight then.
   Who may see a hidden body is the zone's to say, as before (MATRIX.md); inside that distance
   it is drawn as any other.
-- **The way a hit came** is known to its recipe (from the striker, level). A melee row that leaves a
-  bleeding draws its own hit as it lands and the plain spark for each later pulse
-  (`Book::bleeds`). A row that lands on its caster alone may leave layers where it was let go
+- **The way a hit came** is known to its recipe (from the striker, level). A row that lands on its caster alone may leave layers where it was let go
   (`at = "impact"` in its `release`).
 At most 1,800 vertices (Stealth's smoke), by the test `no_blade_s_effect_is_over_the_line`.
 
@@ -2612,14 +2631,15 @@ them lies on the floor.
   will lie and lands with the area's first pulse. The cloud stands over the row's disc: violet low,
   green over it, paler along the rim; it turns, sways, swells at each pulse, and is gone in 0.4 s.
 - *War Standard* (`war_standard`): the spear's butt is driven in (clip `plant_spear`); the icon's
-  banner (`picture = "banner"`, `fx/banner.rs`) rises over the body and flashes twice; a wave of pale
+  banner (`picture = "banner"`, the emblem's fifth, `fx/banner.rs`) rises over the body and flashes twice; a wave of pale
   gold runs out to the radius at the height of the waist.
 - *Tail Wind* (`tail_wind`): streaks wind up round the body, then break outward to the radius.
 - *Sweep* (`staff_sweep`; clip `low_sweep`): the staff's end draws a swath low through the arc; dust.
 - **`status/bleed`** (dark drops now and then), **`status/slow`** (a grey-blue drag round the shins),
   **`status/haste`** (wind round the ankles), on whoever bears them. A status's recipe may have a
   `hit`: a pulse of that harm on a body draws it, where Bleed, Burn or Venom alone can have made the
-  pulse (`Effects::hit_by_pulse`); until then each pulse drew the `hit` of what its striker last did.
+  pulse, else (two of them on one body, or one without a `hit`) the plain spark; never the `hit` of
+  what laid the harm (`Effects::hit_by_pulse`), which until then each pulse drew again.
 - **What a bolt leaves in the air** (`fx/wake.rs`; `travel` only): a particle layer with
   `behind = true` is born where the bolt was at that moment and lives on there when the bolt has
   ended; a `trail` with `stays = SECONDS` fades where it was drawn last.

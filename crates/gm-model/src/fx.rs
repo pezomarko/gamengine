@@ -148,9 +148,9 @@ impl Beat {
 
     /// Whether what the beat dresses has a reach and an arc of its own, about a facing: a
     /// blow (its wedge), and an area where it lies (a cone's length and angle about the
-    /// way it was cast; a disc's radius, all round).
+    /// way it was cast; a disc's radius, all round). A blow turned aside has its answer's.
     pub fn has_an_arc(self) -> bool {
-        self.of_a_blow() || self.subject() == Subject::Place
+        self.of_a_blow() || self.subject() == Subject::Place || self == Beat::Parried
     }
 
     /// The beat's own span, when the row gives it one: what a ramp runs over that names no
@@ -719,6 +719,9 @@ pub enum Shape {
     /// end about its middle along its way (`spin`), or, without, its point at the anchor, stuck
     /// there the way it came.
     Knife,
+    /// The outline of the acting body as it stood when the beat was made, facing the eye, its
+    /// inside in the first colour and its edge in the second: what a quick body leaves behind.
+    Ghost,
 }
 
 /// What an emblem shows: each a flat mesh of the client's (`fx/emblem.rs`).
@@ -740,15 +743,19 @@ pub enum Picture {
     /// A war banner on its pole, blown out to the right and cut in two tails: the cloth in the
     /// first colour, its device, its hem and the pole in the second.
     Banner,
+    /// An angry flame of five points: its body in the first colour, its heart and the slant of
+    /// its two eyes in the second.
+    Wrath,
 }
 
 impl Picture {
-    pub const ALL: [Picture; 5] = [
+    pub const ALL: [Picture; 6] = [
         Picture::Shield,
         Picture::Tiger,
         Picture::Boot,
         Picture::Seal,
         Picture::Banner,
+        Picture::Wrath,
     ];
 
     pub fn name(self) -> &'static str {
@@ -758,6 +765,7 @@ impl Picture {
             Picture::Boot => "boot",
             Picture::Seal => "seal",
             Picture::Banner => "banner",
+            Picture::Wrath => "wrath",
         }
     }
 
@@ -879,7 +887,7 @@ impl Each {
 }
 
 impl Shape {
-    pub const ALL: [Shape; 16] = [
+    pub const ALL: [Shape; 17] = [
         Shape::Sector,
         Shape::Band,
         Shape::Edges,
@@ -896,6 +904,7 @@ impl Shape {
         Shape::Link,
         Shape::Crescent,
         Shape::Knife,
+        Shape::Ghost,
     ];
 
     pub fn name(self) -> &'static str {
@@ -916,6 +925,7 @@ impl Shape {
             Shape::Link => "link",
             Shape::Crescent => "crescent",
             Shape::Knife => "knife",
+            Shape::Ghost => "ghost",
         }
     }
 
@@ -1021,6 +1031,7 @@ impl Shape {
             ],
             Shape::Swath => &[("life", true), ("half", true), ("from", false)],
             Shape::Tint => &[("thin", false)],
+            Shape::Ghost => &[],
             Shape::Link => &[("n", true), ("half", true), ("seed", false)],
             Shape::Crescent => &[
                 ("r", true),

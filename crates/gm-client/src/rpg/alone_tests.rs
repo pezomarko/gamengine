@@ -271,9 +271,6 @@ fn what_carries_the_body_goes_where_the_keys_or_the_body_point() {
                     let at = way(CAMERA + 45.0) * 60.0;
                     a.rpg.target = Some(a.foe(at.x, at.y));
                 }
-                if picked && axes == (0.0, 0.0) {
-                    continue;
-                }
                 a.runs(0.2);
                 let from = a.at();
                 a.hands.axes = axes;
@@ -357,10 +354,14 @@ fn a_heal_finds_the_most_hurt_and_leaves_the_enemy_picked() {
 fn with_a_mouse_a_key_waits_for_its_click_and_an_order_ends_the_wait() {
     let floor = BoxWorld::floor();
     // (But for what goes off all round the body or on it, and what is brought down on the floor
-    // before it, a gift and a blink, which wait for nobody: run_tests.rs.)
+    // before it, a gift and what takes the body somewhere, which wait for nobody: run_tests.rs.)
     let bar = on_a_bar(&content(TickRate::TOWN)).into_iter();
-    let at_once =
-        |how| matches!(how, How::Round | How::Own | How::Down | How::Blink | How::Friend);
+    let at_once = |how| {
+        matches!(
+            how,
+            How::Round | How::Own | How::Down | How::Alone | How::Friend
+        )
+    };
     let waits = |(_, ab): &(String, Ability)| !at_once(How::of(ab));
     for (skill, _) in bar.filter(waits) {
         let mut a = Alone::new(&floor, &skill);

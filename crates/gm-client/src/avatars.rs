@@ -735,7 +735,10 @@ impl Avatars {
             _ if *of_left => left.transform_point3(*at),
             _ => right.transform_point3(*at),
         });
-        Some(points.collect())
+        // (And the body's own joints after them: a copy of it left behind, `fx::ghost`.)
+        let joints = crate::fx::JOINTS.iter().map(|&(bone, _)| palm(bone));
+        let joints = joints.map(|at| at.transform_point3(Vec3::ZERO));
+        Some(points.chain(joints).collect())
     }
 
     /// What a body's right hand holds, as motion reads it (MODELS.md 9.1): nothing when

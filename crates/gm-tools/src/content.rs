@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (60, 466, 52));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (71, 538, 53));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3104,7 +3104,14 @@ mod tests {
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let finished = [
+            "shield_wall",
+            "parry",
+            "brace",
+            "dash",
+            "leap",
+            "charge",
             "blink",
+            "overhead",
             "stomp",
             "fortify",
             "frost_nova",
@@ -3117,7 +3124,10 @@ mod tests {
             "mend",
             "sanctuary",
             "war_standard",
+            "kick",
+            "shield_bash",
             "throwing_knife",
+            "bellow",
             "slam",
             "briar",
             "entangle",
@@ -3174,6 +3184,16 @@ mod tests {
                 "pommel" => &["hit"],
                 "break_armor" | "shadow_slash" => &["windup", "strike", "hit"],
                 "throwing_knife" | "illusion_slash" => &["cast", "travel", "hit"],
+                // (The body's own moves; a guard speaks when it is struck.)
+                "dash" => &["release", "mark", "pulse", "ends"],
+                "leap" => &["release", "ends"],
+                "charge" => &["release", "hit", "mark", "pulse", "ends"],
+                "overhead" => &["windup", "strike", "hit"],
+                "kick" | "shield_bash" => &["strike", "hit"],
+                "bellow" => &["cast", "release", "caught"],
+                "shield_wall" => &["hit", "caught"],
+                "brace" => &["caught"],
+                "parry" => &["parried"],
                 // (The vines on whom Entangle roots are `status/root`'s.)
                 _ => &["cast", "release", "hit"],
             };

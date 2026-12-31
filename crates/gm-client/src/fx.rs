@@ -22,9 +22,11 @@ mod blade;
 mod blink;
 mod emblem;
 pub mod fire;
+mod ghost;
 mod gift;
 #[cfg(test)]
 mod gifted;
+mod moves;
 mod particles;
 #[cfg(test)]
 mod quake;
@@ -39,6 +41,8 @@ mod swath;
 mod vine;
 mod wake;
 mod wisp;
+pub use ghost::JOINTS;
+pub use moves::Way;
 pub use recipes::Of;
 use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};
 
@@ -529,6 +533,8 @@ struct Seen {
     feet: Vec3,
     /// About where it holds what it lets go: before its chest.
     hands: Vec3,
+    /// Seconds since it last stood in a parry's stance (`Effects::answers`).
+    parried: f32,
 }
 
 /// A moment of a beat (LOOK.md 13.14: a slash, a spark, a burst): the look it draws, where
@@ -1184,6 +1190,8 @@ pub struct Effects {
     blinked: blink::Blinks,
     /// What comes to a body by a bolt that is no blow (`fx/gift.rs`).
     gifts: gift::Gifts,
+    /// The bodies that carry themselves along or through the air (`moves`).
+    going: HashMap<u32, moves::Going>,
     frame: u64,
     dt: f32,
     /// 1 when the own body was just hurt, running down to 0: the frame's red edge.
@@ -1458,17 +1466,22 @@ impl Effects {
 
     /// The next word shown is of a pulse of a lasting harm on the body `key` (its statuses in
     /// `carries`): its spark is that status's own `hit` where one harm alone can have made it
-    /// and has one, and not the splash of the blow that put it there, once a second again.
+    /// and has one, else the plain spark; never the `hit` of the blow that put it there, once a
+    /// second again.
     pub fn hit_by_pulse(&mut self, key: u32) {
         let mask = self.borne(key);
         let harms = [Status::Bleed, Status::Burn, Status::Venom];
         let mut borne = harms.iter().filter(|s| mask & (1 << s.index()) != 0);
-        if let (Some(harm), None) = (borne.next(), borne.next())
-            && let Some(of) = self.book.status(harm.index())
-            && self.book.find(of, Beat::Hit, Maker::First(MELEE)).is_some()
-        {
-            self.striker = Some((None, of));
-        }
+        let of = match (borne.next(), borne.next()) {
+            (Some(harm), None) => self.book.status(harm.index()),
+            _ => None,
+        };
+        let has = |of: &Of| {
+            self.book
+                .find(*of, Beat::Hit, Maker::First(MELEE))
+                .is_some()
+        };
+        self.striker = Some((None, of.filter(has).unwrap_or(Of::Unknown)));
     }
 
     /// The statuses the body `key` was last drawn with (`carries`).
@@ -1729,22 +1742,22 @@ impl Effects {
                 && far < l.row.radius + CATCH_ROOM
         };
         let of = self.areas.values().find(pulsed).map_or(of, |l| l.of);
-        // (A blow that leaves a bleeding: what comes of it once its striker is through is the
-        // bleeding's pulse, not the blow again.)
+        // (The way it came: from its striker, level at the height it landed at; and as a facing
+        // for a recipe that shows it: `toward` in its `hit`.)
         let striker = by.and_then(|by| self.seen.get(&by));
-        let through = |s: &Seen| !matches!(s.anim, anim::WINDUP | anim::SWING | anim::RECOVER);
-        let of = match striker {
-            Some(s) if self.book.bleeds(of) && through(s) => Of::Unknown,
-            _ => of,
-        };
-        // (The way it came: from its striker, level at the height it landed at.)
         let vel = striker.map_or(Vec3::ZERO, |s| {
             (at - s.feet).with_z(0.0).normalize_or_zero()
         });
+        let shows = self.book.shows_the_way(of);
         let place = Place {
             at,
             whence: by.and_then(|by| self.chest(by)),
             vel,
+            yaw: if shows {
+                vel.y.atan2(vel.x).to_degrees()
+            } else {
+                0.0
+            },
             ..Place::default()
         };
         let ctx = Ctx {
@@ -1908,11 +1921,17 @@ impl Effects {
             chest: f.chest,
             feet: f.feet,
             hands: f.feet,
+            parried: f32::MAX,
         });
         seen.chest = f.chest;
         seen.feet = f.feet;
         let (sin, cos) = f.yaw.to_radians().sin_cos();
         seen.hands = f.feet + Vec3::new(cos * 18.0, sin * 18.0, f.chest + 12.0);
+        seen.parried = if f.anim == anim::PARRY {
+            0.0
+        } else {
+            seen.parried + dt
+        };
         if of != Of::Unknown {
             seen.acted = of;
         }
@@ -2494,6 +2513,8 @@ impl Effects {
         self.carried.retain(|c| c.frame == frame);
         self.masks.retain(|_, (_, last, _)| *last == frame);
         self.tints.retain(|_, (_, last)| *last == frame);
+        let seen = &self.seen;
+        self.going.retain(|key, _| seen.contains_key(key));
         let over = self.areas.extract_if(|_, l| l.frame != frame);
         for l in over.map(|(_, l)| l).collect::<Vec<_>>() {
             let (maker, made) = (Maker::Verb(AREA), self.moments[0].len());

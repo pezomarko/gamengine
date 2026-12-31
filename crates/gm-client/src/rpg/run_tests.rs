@@ -411,14 +411,19 @@ fn what_lands_on_himself_alone_goes_off_at_the_press_whoever_is_picked() {
     }
 }
 
-/// The staff's spells (2026-12-31): Blink goes at the press the way the body faces, with and
-/// without the mouse, whoever is picked: no click, no turn, no step before it.
+/// Dash, Leap and Blink (2026-12-31) go at the press, with and without the mouse, whoever is
+/// picked: no wait for a click, no turn, no step before it. With no click on the ground they go
+/// the way the body faces (toward one: place_tests.rs).
 #[test]
-fn a_blink_goes_at_the_press_the_way_the_body_faces() {
+fn what_takes_the_body_somewhere_goes_at_the_press_the_way_it_faces() {
     let floor = BoxWorld::floor();
-    for (alone, picked) in [(false, false), (false, true), (true, false), (true, true)] {
-        let what = format!("alone {alone}, picked {picked}");
-        let mut a = Alone::new(&floor, "blink");
+    let picks = [(false, false), (false, true), (true, false), (true, true)];
+    let skills = [("dash", 90.0), ("leap", 90.0), ("blink", 200.0)];
+    for ((skill, least), (alone, picked)) in
+        (skills.into_iter()).flat_map(|s| picks.map(|p| (s, p)))
+    {
+        let what = format!("{skill}, alone {alone}, picked {picked}");
+        let mut a = Alone::new(&floor, skill);
         a.rpg.only_keys(alone);
         a.runs(0.2);
         let far = a.foe(-500.0, 300.0);
@@ -427,11 +432,11 @@ fn a_blink_goes_at_the_press_the_way_the_body_faces() {
         a.rpg.key(KEY);
         assert_eq!(a.rpg.waits(), None, "{what}: asks for a click");
         assert_eq!(a.step().ability, 1, "{what}: at once");
-        a.runs(0.1);
+        a.runs(0.3);
         let gone = (a.at() - from).truncate();
         let ahead = gone.dot(way(faces).truncate());
         assert!(
-            ahead > 200.0 && (gone.length() - ahead) < 2.0,
+            ahead > least && (gone.length() - ahead) < 2.0,
             "{what}: {gone}"
         );
         assert_eq!(a.rpg.target, picked.then_some(far), "{what}");
