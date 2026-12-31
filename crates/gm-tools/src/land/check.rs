@@ -1616,6 +1616,7 @@ pub fn valley_shut(
     world: &LandWorld,
     _inp: &Inputs,
     v: &super::valley::Valley,
+    flying: &super::flights::Asked,
     r: &mut Report,
 ) -> Result<()> {
     // The flood within the flight's top (a fault), and on the flights' whole range (said
@@ -1740,6 +1741,36 @@ pub fn valley_shut(
             places_text(&whole.places)
         ));
     }
+    // The flights on gm-core's mover with the content's kits (TB-233), from the held flood's
+    // cells: said; the ways out that cross within the held flights' reach are a fault only
+    // when `flights::MOVER_FAULTS` is turned.
+    let bars = shut_bars(world, v)?;
+    let ground = super::flights::Ground {
+        world,
+        line: super::flights::Line::new(zone),
+        bars: &bars,
+    };
+    let said = super::flights::shut_on_mover(
+        &ground,
+        floor.reached(),
+        flying.kits,
+        Flight::leap().reach_u(),
+        flying.scan,
+    );
+    if let Some(path) = flying.ways {
+        std::fs::write(path, &said.csv)
+            .with_context(|| format!("writing the ways out to {}", path.display()))?;
+    }
+    for l in said.lines {
+        r.say(l);
+    }
+    for (l, fault) in mover_faults(&said.held, super::flights::MOVER_FAULTS) {
+        if fault {
+            r.fault(l);
+        } else {
+            r.say(l);
+        }
+    }
     held.sort_by(|a, b| {
         (a.y, a.x)
             .partial_cmp(&(b.y, b.x))
@@ -1831,6 +1862,27 @@ pub fn flight_faults(near: &Shut, whole: &Shut, whole_faults: bool) -> Vec<Strin
         )
     })
     .collect()
+}
+
+/// The shut valley's ways out on gm-core's mover that cross the line within the held flights'
+/// reach of where they leave (TB-233; `held`, a line a kit): each a fault when `on`
+/// (`flights::MOVER_FAULTS`), else said as NOT A FAULT YET, naming the switch.
+pub fn mover_faults(held: &[String], on: bool) -> Vec<(String, bool)> {
+    held.iter()
+        .map(|l| {
+            if on {
+                (l.clone(), true)
+            } else {
+                (
+                    format!(
+                        "the valley shut: NOT A FAULT YET (flights.rs MOVER_FAULTS): {l}; the \
+                         held flights' rule applied where the body crosses"
+                    ),
+                    false,
+                )
+            }
+        })
+        .collect()
 }
 
 /// A flood's flights in words: what the walk alone reached, how the flight flies, how many
@@ -2097,6 +2149,21 @@ impl Shut {
     pub fn reached_at(&self, x: f32, y: f32) -> bool {
         self.cells_at(x, y).any(|k| self.seen[k])
     }
+
+    /// The places of the cells the flood reached (x and y, units).
+    pub fn reached(&self) -> impl Iterator<Item = (f32, f32)> + '_ {
+        let (x0, y0, nx) = self.grid;
+        self.seen
+            .iter()
+            .enumerate()
+            .filter(|(_, hit)| **hit)
+            .map(move |(k, _)| {
+                (
+                    x0 + (k % nx) as f32 * SHUT_CELL,
+                    y0 + (k / nx) as f32 * SHUT_CELL,
+                )
+            })
+    }
 }
 
 /// A bar the shut valley's flood meets (units): its footprint (west, east, south, north) and
@@ -2222,6 +2289,21 @@ pub fn valley_shut_with(
         ));
     };
     let zone = &view.manifest.zones[k];
+    let bars = shut_bars(world, v)?;
+    let spawns: Vec<Vec3> = view
+        .places
+        .iter()
+        .filter(|e| e.classname() == "gm_spawn")
+        .filter_map(Entity::origin)
+        .collect();
+    Ok(shut_flood(
+        zone, &spawns, world, &bars, min_nz, more, flights,
+    ))
+}
+
+/// The bars of the shut valley (`valley_shut`): each `gm_gate`'s, or while a land has none,
+/// the box of each gateway's two piers (`boxes.csv`), every height.
+pub fn shut_bars(world: &LandWorld, v: &super::valley::Valley) -> Result<Vec<Bar>> {
     let mut bars: Vec<Bar> = world
         .gates()
         .iter()
@@ -2253,15 +2335,7 @@ pub fn valley_shut_with(
             }
         }
     }
-    let spawns: Vec<Vec3> = view
-        .places
-        .iter()
-        .filter(|e| e.classname() == "gm_spawn")
-        .filter_map(Entity::origin)
-        .collect();
-    Ok(shut_flood(
-        zone, &spawns, world, &bars, min_nz, more, flights,
-    ))
+    Ok(bars)
 }
 
 /// The shut valley's flood over `zone` from `spawns` (those in it) and `more`, `bars` barred
@@ -3610,9 +3684,28 @@ pub fn dressing(
 }
 
 /// `gm-tools land check DIR`.
-pub fn run(dir: &Path, inputs: &Path, scenery: &Path, content: &Path) -> Result<()> {
+pub fn run(
+    dir: &Path,
+    inputs: &Path,
+    scenery: &Path,
+    content: &Path,
+    band: Option<f64>,
+    every_kit: bool,
+    ways: Option<&Path>,
+) -> Result<()> {
     let t0 = std::time::Instant::now();
+
     let inp = Inputs::load(inputs)?;
+    // The kits a body moves with, from the content (TB-233): the shut valley's flights.
+    let kits = super::kits::read(content)?;
+    let asked = super::flights::Asked {
+        kits: &kits,
+        scan: super::flights::Scan {
+            every_kit,
+            ..band.map_or(super::flights::Scan::EVERYDAY, super::flights::Scan::long)
+        },
+        ways,
+    };
     let view = View::open(dir).with_context(|| format!("reading the land in {}", dir.display()))?;
     let known = super::creatures(content)?;
     // The first build (docs/WORLD.md 16): the valley's zone; its inputs beside the pair's.
@@ -3655,7 +3748,7 @@ pub fn run(dir: &Path, inputs: &Path, scenery: &Path, content: &Path) -> Result<
                 if let Err(e) = decks(&w, &v, &mut report) {
                     report.fault(format!("bridges: {e:#}"));
                 }
-                if let Err(e) = valley_shut(&view, &w, &inp, &v, &mut report) {
+                if let Err(e) = valley_shut(&view, &w, &inp, &v, &asked, &mut report) {
                     report.fault(format!("the valley shut: {e:#}"));
                 }
             }
@@ -3675,7 +3768,7 @@ pub fn run(dir: &Path, inputs: &Path, scenery: &Path, content: &Path) -> Result<
                 if let Err(e) = decks(&w, &v, &mut report) {
                     report.fault(format!("bridges: {e:#}"));
                 }
-                if let Err(e) = valley_shut(&view, &w, &inp, &v, &mut report) {
+                if let Err(e) = valley_shut(&view, &w, &inp, &v, &asked, &mut report) {
                     report.fault(format!("the valley shut: {e:#}"));
                 }
             }
@@ -4316,6 +4409,32 @@ mod gate_tests {
         assert_eq!(flight_faults(&out(3), &out(9), true).len(), 2);
         let said = flight_faults(&out(0), &out(9), true);
         assert!(said[0].contains("whole range"), "{said:?}");
+    }
+
+    /// TB-233: the ways out on gm-core's mover that cross within the held reach are said,
+    /// naming the switch, while `MOVER_FAULTS` is off, and are faults when it is turned; none
+    /// is neither.
+    #[test]
+    fn the_mover_s_ways_out_fault_only_when_the_switch_is_turned() {
+        const {
+            assert!(
+                !super::super::flights::MOVER_FAULTS,
+                "off until a card turns it"
+            )
+        };
+        let held = vec!["kit 1: 3 ways out".to_string()];
+        let said = mover_faults(&held, false);
+        assert!(said.len() == 1 && !said[0].1, "{said:?}");
+        assert!(
+            said[0].0.contains("NOT A FAULT YET") && said[0].0.contains("MOVER_FAULTS"),
+            "{said:?}"
+        );
+        let faults = mover_faults(&held, true);
+        assert!(
+            faults.len() == 1 && faults[0].1 && faults[0].0 == held[0],
+            "{faults:?}"
+        );
+        assert!(mover_faults(&[], true).is_empty());
     }
 
     /// The switch-over's first two rows (docs/world/switch-over/NOTES.md, "The test land's
