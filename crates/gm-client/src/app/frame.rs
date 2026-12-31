@@ -1025,6 +1025,9 @@ impl App {
                         hovered,
                         waits: self.rpg.waits(),
                         pointer: cursor,
+                        taught: &self.settings.taught,
+                        who: &self.opts.name,
+                        teaching: self.screens.notices.teaching(),
                     },
                 )
             }

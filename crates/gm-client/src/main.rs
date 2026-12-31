@@ -40,6 +40,7 @@ mod people;
 mod pieces;
 #[cfg(not(target_arch = "wasm32"))]
 mod playback;
+mod quests;
 mod rack;
 mod render;
 mod rpg;

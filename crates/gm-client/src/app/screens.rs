@@ -245,9 +245,10 @@ impl App {
         let o = self.online.as_ref()?;
         let (c, pack) = (o.client.as_ref()?, o.pack.as_ref()?);
         let me = c.mover.mv.origin;
+        // (A giver of questions speaks by the pack's table: brother Toma has no greeting.)
         let speaks = |role: &str| {
             let line = |field| find("person", role, field).is_some_and(|l| !l.is_empty());
-            line("hello") || line("hello_shut")
+            line("hello") || line("hello_shut") || crate::quests::gives(pack, role)
         };
         let near = c.others_at(c.render_tick(0.0));
         near.iter()
@@ -264,7 +265,8 @@ impl App {
     /// `E` at a person who speaks (WORLD.md 16, "A person who speaks"): its `hello` over its
     /// head, as long as a teacher's line stands; a watchman's by whether the gate nearest
     /// him is open to the character (`hello_open`, `hello_shut`; with no gate on the land,
-    /// open once it is bound).
+    /// open once it is bound). A giver of questions says his next (START.md 5, "What
+    /// brother Toma says"), and one he asks is heard on this client from then on.
     fn speak(&mut self, who: u32, role: &str) {
         let gates = self.land.as_ref().map_or(&[][..], |l| l.world.gates());
         let Some(o) = &mut self.online else {
@@ -273,6 +275,16 @@ impl App {
         let (Some(c), Some(j)) = (&o.client, &o.hud.journey) else {
             return;
         };
+        if let Some(pack) = o.pack.as_ref().filter(|p| crate::quests::gives(p, role)) {
+            let (line, asked) = o.hud.toma.speak(pack, &c.sheet, &j.passed, role);
+            if let Some(key) = asked {
+                let mark = crate::quests::heard(&key);
+                self.settings.taught.learn(&self.opts.name, &mark);
+                o.hud.asked = Some(key);
+            }
+            o.hud.said = Some((who, line, Instant::now()));
+            return;
+        }
         let near = c.others_at(c.render_tick(0.0));
         let Some(at) = near.iter().find(|e| e.id == who).map(|e| e.pos) else {
             return;
@@ -282,7 +294,7 @@ impl App {
         let open = gate.map_or(j.bound, |g| !g.shut_to(&j.passed, j.bound));
         let field = if open { "hello_open" } else { "hello_shut" };
         let line = find("person", role, field).or_else(|| find("person", role, "hello"));
-        o.hud.said = line.map(|line| (who, line, Instant::now()));
+        o.hud.said = line.map(|line| (who, line.to_string(), Instant::now()));
     }
 
     /// The smith's wares (ITEMS.md 6.6): of the smith with this entity id.
