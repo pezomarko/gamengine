@@ -623,7 +623,14 @@ six answered he says the letters' names and what they mean together.
   cell opens, and the two stand together without saying one thing twice.
 - **The journey's tab** lists the six under a heading of their own, each with its cell's name and
   its state: answered, with the letter's name; open, with what to do; later, with the stage it
-  waits for; empty.
+  waits for; empty. *(2026-12-31, TB-221: on a page of the tab, reached by a button in its foot
+  beside the map's, `questions.show` "Toma's questions", and back by `questions.stages`; the
+  page's head is `questions.title`. The character window's 240 dots of list hold the seven
+  stages and no more. The button is there from the first second, heard or not: it is how one
+  who has not met him learns that somebody has questions. The tab opens on the stages at every
+  opening of the window. Rejected: one scrolled column, the questions under the stages, which
+  hides them until scrolled; the stages' list scrolled, five of seven shown, with the six
+  always under it, which breaks the stages' list.)*
 - **At an answer**: one short line (a toast, not a banner: the master may be speaking) that names
   the letter, and the letter's plaque in the cloister is lit for that character from then on
   (TB-222 gives a prop the condition `passed:<key>`; a prop knows only `open:` and `locked:`
@@ -702,6 +709,27 @@ lesson in that step), which is when the master's `watch` reads it. TB-221 reads 
 question keys in `Journey.passed` (stages and answers share that list; `ContentPack::quests` says
 which is which), and must work out an empty cell from its own kit as the zone does
 (`questions::cell_abilities`). TB-222's `passed:<key>` is the same list.
+
+*As built by TB-221 (2026-12-31):* the client's half is `gm-client`'s `quests.rs` (where a
+question stands for the character: answered, later, empty or open, from the pack's table, the
+zone's journey and the client's own sheet), with the empty cell by `Sheet::cell_abilities`,
+moved into `gm-core` so that the zone and the client read one rule. A giver of questions is
+somebody who speaks by the pack's table, with no greeting of his own (`person.toma`, name and
+prompt, came with this card; TB-216 keeps the row and adds his look and post). `E` at him:
+`Toma::speak` (his own sentence where `questsay` has the ability's key, else the plain one;
+an empty cell once a run of the client, then on). Heard: a mark `heard.<key>` among the
+settings' lessons of the character (`settings.toml` natively, the browser's storage on the
+web): on another device, or after a fresh settings file, he is marked again and nothing is
+lost. The mark is the skin's `mark_new` where his words would stand, and none while he speaks
+(`#hud.asks`); the line is under the task on the objective's paper, smaller (`#hud.question`):
+the question asked last on this run, else the last `heard.` mark; the toast is the toasts'
+lane's (`quest.<key>`), raised by a journey that brings a question's key and not at a login.
+The foot of the tab's stages' page has the picked stage's line across the tab and the rule
+line beside the buttons: beside three buttons the longest line had no room. Decided on the
+way: a question both later and empty is said later (the Signature before the Rite, the
+Weapon skill before the Gate hold nothing yet); with only empty cells left he says each again
+in turn. For TB-222: an answer is a question's key in `Journey.passed`, on the client as
+`o.hud.journey`; the letter's name is `quest.<key>.letter`.
 
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that

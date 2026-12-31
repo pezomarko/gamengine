@@ -53,8 +53,7 @@ impl MyCharacter {
             ui.text(Style::Text, Ink::Gold, top.x, top.y, w(W::QuestionsTitle));
             questions(ui, list, v);
             ui.rule(Rect::new(foot.x, foot.y, foot.w, s));
-            let line = Rect::new(foot.x, foot.y + 6.0 * s, foot.w, ui.button_height());
-            self.page_button(ui, &mut Row::new(line, 6.0 * s), v);
+            self.page_button(ui, &mut Row::new(buttons_row(ui, foot), 6.0 * s), v);
             return SheetAction::None;
         }
         head(ui, top, v, picked);
@@ -76,8 +75,10 @@ impl MyCharacter {
         }
     }
 
-    /// Under the list: how the picked stage is won, where its trial asks for an own part
-    /// of the fight (the pack's number), and the ways from here: to the stage, to the map.
+    /// Under the list: what the picked stage asks, across the tab; under it how it is won,
+    /// where its trial asks for an own part of the fight (the pack's number), and the ways from
+    /// here: to brother Toma's questions, to the map, to the stage. (Until TB-221 the two lines
+    /// stood beside the buttons; beside three the longest line had no room.)
     fn foot<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -88,13 +89,7 @@ impl MyCharacter {
         let s = ui.scale;
         let walk = v.walk();
         ui.rule(Rect::new(at.x, at.y, at.w, s));
-        let line = Rect::new(
-            at.x,
-            at.y + 6.0 * s,
-            at.w,
-            ui.button_height() + ui.line_of(Style::Small),
-        );
-        let mut row = Row::new(line, 6.0 * s);
+        let mut row = Row::new(buttons_row(ui, at), 6.0 * s);
         let mut action = SheetAction::None;
         self.page_button(ui, &mut row, v);
         let (style, platform) = (v.hands.style, v.hands.platform);
@@ -140,22 +135,23 @@ impl MyCharacter {
             None => crate::words::objective(&stage.key, &stage.zone, v.zone),
         };
         let task = task.as_deref().unwrap_or(&stage.task);
-        let y = rest.y + 3.0 * s;
         let ink = if walk.passed(stage) {
             Ink::Dim
         } else {
             Ink::Bone
         };
-        ui.text(Style::Small, ink, rest.x, y, task);
-        ui.text(
-            Style::Small,
-            Ink::Dim,
-            rest.x,
-            y + ui.line_of(Style::Small),
-            &said,
-        );
+        ui.text(Style::Small, ink, at.x, at.y + 4.0 * s, task);
+        let y = rest.y + ((rest.h - ui.line_of(Style::Small)) * 0.5).round();
+        ui.text(Style::Small, Ink::Dim, rest.x, y, &said);
         action
     }
+}
+
+/// The foot's row of buttons: under a line of words, at the bottom of `foot`.
+fn buttons_row<C: Canvas>(ui: &Ui<'_, C>, foot: Rect) -> Rect {
+    let s = ui.scale;
+    let y = foot.y + 6.0 * s + ui.line_of(Style::Small);
+    Rect::new(foot.x, y, foot.w, ui.button_height())
 }
 
 impl MyCharacter {

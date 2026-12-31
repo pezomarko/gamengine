@@ -797,10 +797,10 @@ fn a_stage_this_raid_cannot_give_is_told_in_the_tab_and_fits() {
             let words = bench.st.seen.iter().find(|s| s.text == said);
             let words = words.unwrap_or_else(|| panic!("{what}: {}", bench.st.dump()));
             let way = bench.st.find_id("sheet.way").expect("the button");
-            assert!(
-                words.rect.x + words.rect.w <= way.rect.x,
-                "{what}: {words:?}"
-            );
+            // (On its own row over the buttons since TB-221: clear of the way's button.)
+            let (a, b) = (words.rect, way.rect);
+            let apart = a.y + a.h <= b.y || a.x + a.w <= b.x;
+            assert!(apart, "{what}: {words:?} {way:?}");
             assert!(!way.off, "{what}");
         }
     }
