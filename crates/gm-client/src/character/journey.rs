@@ -46,9 +46,17 @@ impl MyCharacter {
             .unwrap_or(0)
             .min(stages.len().saturating_sub(1));
         let mut col = Column::new(inner, 0.0);
-        head(ui, col.take(ui.line_of(Style::Text) + 5.0 * s), v, picked);
+        let top = col.take(ui.line_of(Style::Text) + 5.0 * s);
         let foot = col.take_bottom(ui.button_height() + ui.line_of(Style::Small) + 10.0 * s);
         let list = col.rest();
+        if self.questions {
+            ui.text(Style::Text, Ink::Gold, top.x, top.y, w(W::QuestionsTitle));
+            questions(ui, list, v);
+            ui.rule(Rect::new(foot.x, foot.y, foot.w, s));
+            self.page_button(ui, &mut Row::new(buttons_row(ui, foot), 6.0 * s), v);
+            return SheetAction::None;
+        }
+        head(ui, top, v, picked);
         let id = id!("sheet.stage");
         let (rows, event) = ui.rows(&id, list, stages.len(), ROW * s, &mut picked);
         if event != ListEvent::None {
@@ -67,8 +75,10 @@ impl MyCharacter {
         }
     }
 
-    /// Under the list: how the picked stage is won, where its trial asks for an own part
-    /// of the fight (the pack's number), and the ways from here: to the stage, to the map.
+    /// Under the list: what the picked stage asks, across the tab; under it how it is won,
+    /// where its trial asks for an own part of the fight (the pack's number), and the ways from
+    /// here: to brother Toma's questions, to the map, to the stage. (Until TB-221 the two lines
+    /// stood beside the buttons; beside three the longest line had no room.)
     fn foot<C: Canvas>(
         &mut self,
         ui: &mut Ui<'_, C>,
@@ -79,14 +89,9 @@ impl MyCharacter {
         let s = ui.scale;
         let walk = v.walk();
         ui.rule(Rect::new(at.x, at.y, at.w, s));
-        let line = Rect::new(
-            at.x,
-            at.y + 6.0 * s,
-            at.w,
-            ui.button_height() + ui.line_of(Style::Small),
-        );
-        let mut row = Row::new(line, 6.0 * s);
+        let mut row = Row::new(buttons_row(ui, at), 6.0 * s);
         let mut action = SheetAction::None;
+        self.page_button(ui, &mut row, v);
         let (style, platform) = (v.hands.style, v.hands.platform);
         // Half a button under the inventory's window is no button.
         let cut = |r: Rect| v.dock.is_some_and(|x| r.x < x && r.x + r.w > x);
@@ -130,21 +135,101 @@ impl MyCharacter {
             None => crate::words::objective(&stage.key, &stage.zone, v.zone),
         };
         let task = task.as_deref().unwrap_or(&stage.task);
-        let y = rest.y + 3.0 * s;
         let ink = if walk.passed(stage) {
             Ink::Dim
         } else {
             Ink::Bone
         };
-        ui.text(Style::Small, ink, rest.x, y, task);
-        ui.text(
-            Style::Small,
-            Ink::Dim,
-            rest.x,
-            y + ui.line_of(Style::Small),
-            &said,
-        );
+        ui.text(Style::Small, ink, at.x, at.y + 4.0 * s, task);
+        let y = rest.y + ((rest.h - ui.line_of(Style::Small)) * 0.5).round();
+        ui.text(Style::Small, Ink::Dim, rest.x, y, &said);
         action
+    }
+}
+
+/// The foot's row of buttons: under a line of words, at the bottom of `foot`.
+fn buttons_row<C: Canvas>(ui: &Ui<'_, C>, foot: Rect) -> Rect {
+    let s = ui.scale;
+    let y = foot.y + 6.0 * s + ui.line_of(Style::Small);
+    Rect::new(foot.x, y, foot.w, ui.button_height())
+}
+
+impl MyCharacter {
+    /// The button at the right of the foot that turns the tab to brother Toma's questions and
+    /// back to the stages (START.md 5, "What a player sees").
+    fn page_button<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, row: &mut Row, v: &SheetView<'_>) {
+        let s = ui.scale;
+        let words = w(if self.questions {
+            W::QuestionsStages
+        } else {
+            W::QuestionsShow
+        });
+        let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s);
+        let r = r.centre_in(r.w, ui.button_height());
+        let cut = v.dock.is_some_and(|x| r.x < x && r.x + r.w > x);
+        if !cut && ui.button(id!("sheet.questions"), r, words) {
+            self.questions = !self.questions;
+        }
+    }
+}
+
+/// Brother Toma's six, in the table's order (START.md 5): each with its cell's name over where
+/// it stands for this character, as the HUD works it out from the same sheet and journey.
+fn questions<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>) {
+    use crate::quests::{Stands, cell_name, stage_name, stands, todo};
+    let s = ui.scale;
+    let sheet = gm_core::build::Sheet::wearing(v.build.clone(), v.worn.clone(), v.pack, 0);
+    let passed = v.journey.map_or(&[][..], |j| j.passed.as_slice());
+    let mut col = Column::new(at, 0.0);
+    for (i, q) in v.pack.quests.iter().enumerate() {
+        let r = col.take(ROW * s);
+        let (said, ink) = match stands(v.pack, &sheet, passed, q) {
+            Stands::Answered => {
+                let name = find("quest", &q.key, "letter").unwrap_or_default();
+                (
+                    say(W::QuestionsStateAnswered, &[("name", name.into())]),
+                    Ink::Good,
+                )
+            }
+            Stands::Open(_) => (
+                todo(v.pack, &sheet, passed, &q.key, None).unwrap_or_default(),
+                Ink::Bone,
+            ),
+            Stands::Later(after) => {
+                let stage = stage_name(v.pack, after);
+                (
+                    say(W::QuestionsStateLater, &[("stage", stage.into())]),
+                    Ink::Off,
+                )
+            }
+            Stands::Empty => (w(W::QuestionsStateEmpty).to_string(), Ink::Off),
+        };
+        let mark = Rect::new(r.x + 7.0 * s, r.y + 7.0 * s, 16.0 * s, 16.0 * s);
+        match ink {
+            Ink::Good => {
+                let (x, y, side) = (mark.x + 2.0 * s, mark.y + 2.0 * s, 12.0 * s);
+                ui.canvas.image(x, y, side, side, "mark_done", [1.0; 4]);
+            }
+            Ink::Bone => {
+                let (x, y, side) = (mark.x + 3.0 * s, mark.y + 3.0 * s, 10.0 * s);
+                ui.canvas
+                    .image(x, y, side, side, "mark_here", ui::palette::GOLD);
+            }
+            _ => {
+                ui.icon(mark, None, "item", IconState::Locked);
+            }
+        }
+        let x = r.x + 32.0 * s;
+        let name_ink = if ink == Ink::Off { Ink::Off } else { Ink::Bone };
+        ui.text(Style::Head, name_ink, x, r.y, cell_name(q.cell));
+        ui.text(Style::Small, ink, x, r.y + ui.line_of(Style::Head), &said);
+        ui.saw(ui::Seen {
+            id: Some(ui::Id::n("sheet.question", i + 1)),
+            text: said,
+            rect: r,
+            style: Style::Small,
+            ..ui::Seen::default()
+        });
     }
 }
 

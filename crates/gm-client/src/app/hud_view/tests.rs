@@ -154,6 +154,7 @@ fn fight() -> HudFacts {
             task: "Kill the Shield-bearer at the Gate.".to_string(),
             notes: Vec::new(),
             keys: Vec::new(),
+            question: None,
             share: Some(ShareFacts {
                 line: gm_words::part::it_counts([700, 300, 0, 0]),
                 bar: Some(("Your part 31%".into(), 0.31, Some(0.1))),
@@ -163,6 +164,7 @@ fn fight() -> HudFacts {
         }),
         goal: None,
         speech: None,
+        asks: None,
         gun: None,
         // (A bow's.)
         sight: Some(SightFacts {
@@ -198,6 +200,7 @@ fn arrival() -> HudFacts {
         task: "Strike the Sparring Master. He teaches you three things.".to_string(),
         notes: Vec::new(),
         keys: Vec::new(),
+        question: None,
         share: None,
         earns: Some((None, "second", "Second move: Mend".to_string())),
         place: Some(("Sparring Master".to_string(), Some(1024.0))),
@@ -254,6 +257,13 @@ fn lesson() -> HudFacts {
         at: Vec3::new(0.0, 300.0, 60.0),
         words: say(W::MasterTurnHold, &key),
     });
+    facts
+}
+
+/// Brother Toma ahead with a question not heard here (START.md 5, "What a player sees").
+fn toma() -> HudFacts {
+    let mut facts = arrival();
+    facts.asks = Some(Vec3::new(0.0, 300.0, 60.0));
     facts
 }
 
@@ -369,6 +379,18 @@ fn draw_with(
     pops: &[crate::fx::Pop],
     combo: (u32, f32),
 ) -> (Recorder, ui::UiState, HudPlaces) {
+    draw_under(size, facts, fingers, pops, combo, &[])
+}
+
+/// The same with `windows` up in the frame before.
+fn draw_under(
+    size: (f32, f32),
+    facts: &HudFacts,
+    fingers: bool,
+    pops: &[crate::fx::Pop],
+    combo: (u32, f32),
+    windows: &[Rect],
+) -> (Recorder, ui::UiState, HudPlaces) {
     let mut canvas = Recorder::with_bundle(size.0, size.1);
     let mut state = ui::UiState::default();
     let input = UiInput::default();
@@ -404,7 +426,7 @@ fn draw_with(
             },
             fingers,
             over: &[],
-            windows: &[],
+            windows,
         },
     );
     (canvas, state, layout)
@@ -445,6 +467,7 @@ fn the_hud_is_whole_and_legible_at_every_size() {
             ("to the smith", after_the_rite(0)),
             ("to the smith, poor", after_the_rite(1)),
             ("in the arena", after_the_rite(2)),
+            ("brother Toma", toma()),
         ] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);
@@ -1939,4 +1962,100 @@ fn a_stage_s_goal_counts_in_its_own_zone() {
         goal_counts("dungeon", "town", false),
         "the Town's altar, not the door"
     );
+}
+
+/// START.md 5, "A mark over brother Toma": over his head while he has a question not heard
+/// here, where his words would stand; while he speaks, his words stand there and no mark.
+#[test]
+fn a_giver_of_questions_is_marked_until_he_speaks() {
+    for size in SIZES {
+        let (canvas, state, _) = draw(size, &toma(), false);
+        whole(&format!("marked at {size:?}"), &canvas, &state);
+        let mark = rect_of(&state, "hud.asks");
+        let (fw, fh) = size;
+        assert!(mark.x > 0.0 && mark.y > 0.0 && mark.x + mark.w < fw && mark.y < fh * 0.5);
+        let mut speaking = toma();
+        speaking.speech = lesson().speech;
+        let (_, state, _) = draw(size, &speaking, false);
+        assert!(
+            state.find_id("hud.asks").is_none(),
+            "a mark under his words"
+        );
+        let (_, state, _) = draw(size, &arrival(), false);
+        assert!(
+            state.find_id("hud.asks").is_none(),
+            "a mark with nothing to ask"
+        );
+    }
+}
+
+/// START.md 5, "A second line under the objective line": what the question heard last asks,
+/// set apart after all of the stage's own lines (its task, what it earns) under the label
+/// "Brother Toma asks", inside the objective's paper at every size, whole with the longest
+/// `do` line and the longest ability name (TB-221 review, F1).
+#[test]
+fn the_question_heard_last_stands_under_the_objective() {
+    let longest = ability_names()
+        .into_iter()
+        .max_by_key(|n| n.len())
+        .expect("names");
+    let lines = ["toma_attack", "toma_body", "toma_second", "toma_weapon"];
+    let line = lines
+        .iter()
+        .map(|k| gm_words::find("quest", k, "do").expect("a do line"))
+        .max_by_key(|l| l.len())
+        .expect("lines");
+    let said = gm_words::fill(line, &[("ability", longest.as_str().into())]);
+    for size in SIZES {
+        let mut facts = arrival();
+        facts.tracker.as_mut().expect("a tracker").question = Some(said.clone());
+        let (canvas, state, _) = draw(size, &facts, size == (1560.0, 720.0));
+        whole(&format!("asked at {size:?}"), &canvas, &state);
+        let (q, paper) = (
+            rect_of(&state, "hud.question"),
+            rect_of(&state, "hud.tracker"),
+        );
+        assert!(
+            q.y >= paper.y && q.y + q.h <= paper.y + paper.h,
+            "{q:?} in {paper:?}"
+        );
+        let below = |text: &str| {
+            let seen = state.seen.iter().find(|s| s.text == text);
+            let r = seen
+                .unwrap_or_else(|| panic!("{text:?}: {}", state.dump()))
+                .rect;
+            r.y + r.h <= q.y
+        };
+        assert!(below("Second move: Mend"), "after what the stage earns");
+        assert!(
+            below(gm_words::w(gm_words::W::QuestionsAsks)),
+            "under its label"
+        );
+        assert!(
+            state.shows(&format!("#hud.question says \"{said}\"")),
+            "{}",
+            state.dump()
+        );
+    }
+}
+
+/// TB-221 review, F3: while a window is up, nothing is said over a head and no giver is
+/// marked: under the window, a person's words ran down across the bar.
+#[test]
+fn nothing_stands_over_a_head_while_a_window_is_up() {
+    let size = (1920.0, 1080.0);
+    let window = [Rect::new(340.0, 190.0, 1240.0, 700.0)];
+    let mut speaking = toma();
+    speaking.speech = lesson().speech;
+    let (_, state, _) = draw(size, &speaking, false);
+    assert!(state.shows(&speaking.speech.as_ref().expect("words").words));
+    let (_, state, _) = draw_under(size, &speaking, false, &[], (0, 9.0), &window);
+    let words = &speaking.speech.as_ref().expect("words").words;
+    assert!(
+        !state.seen.iter().any(|s| &s.text == words),
+        "{}",
+        state.dump()
+    );
+    let (_, state, _) = draw_under(size, &toma(), false, &[], (0, 9.0), &window);
+    assert!(state.find_id("hud.asks").is_none());
 }

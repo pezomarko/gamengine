@@ -1572,6 +1572,12 @@ line = "Keeps the monastery's gate."
 prompt = "Talk to the porter"
 hello = "The church is at the top of the court. The altar is at its far end."
 
+[person.toma]
+name = "Brother Toma"
+a = "brother Toma"
+line = "A guest of the monastery. He asks questions."
+prompt = "Talk to brother Toma"
+
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
 campfire = "Sit and rest"
@@ -2968,6 +2974,11 @@ ask = "{ability}: the oldest argument there is. Use it, and mean it."
 # The journey's tab, the line at an answer, and what he says when he asks nothing.
 [questions]
 title = "Brother Toma's questions"
+# The journey's tab's foot: the button to the six (on the stages' page) and back (TB-221).
+show = "Toma's questions"
+stages = "Stages"
+# Over the question's line on the objective's paper, set apart under its own rule (TB-221).
+asks = "Brother Toma asks"
 state_answered = "Answered: {name}"
 state_later = "Asked after {stage}"
 state_empty = "Empty in your hands: not asked"

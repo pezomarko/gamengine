@@ -138,7 +138,7 @@ fn props(bsp: &Bsp, scenery: Option<&BTreeSet<String>>, report: &mut Report) {
     if props.len() != written {
         report.faults.push(format!(
             "{} of {written} gm_prop cannot be read (no model, a scale of zero, or a `when` \
-             that is neither open:<zone> nor locked:<zone>)",
+             that is none of open:<zone>, locked:<zone>, passed:<key>, unpassed:<key>)",
             written - props.len()
         ));
     }
@@ -367,6 +367,34 @@ pub fn textures(textures: &[gm_bsp::MipTex], table: &crate::tiles::Table) -> Vec
     faults
 }
 
+/// The props drawn by a trial or question (`passed:<key>`, `unpassed:<key>`) whose key is
+/// none of `keys` (the pack's trials, its questions among them as acts): such a prop would be
+/// drawn the one way for everybody for ever.
+pub fn passes(bsp: &Bsp, keys: &BTreeSet<String>) -> Vec<String> {
+    bsp.props()
+        .iter()
+        .filter_map(|p| {
+            let key = p.when.as_ref()?.passes()?;
+            (!keys.contains(key)).then(|| {
+                format!(
+                    "gm_prop `{}` is drawn by `{key}`, which is no trial or question of the pack",
+                    p.model
+                )
+            })
+        })
+        .collect()
+}
+
+/// The keys a `passed:` may name: the pack's trials, with its questions carried among them.
+pub fn pack_keys(content: &Path) -> Result<BTreeSet<String>> {
+    let pack = gm_content::load_dir(content, gm_core::tick::TickRate::COMBAT)
+        .with_context(|| format!("loading the pack of {}", content.display()))?;
+    let trials = pack.trials.iter().map(|t| t.key.clone());
+    Ok(trials
+        .chain(pack.quests.iter().map(|q| q.key.clone()))
+        .collect())
+}
+
 /// The model keys of a scenery list: the names of the tables of `scenery.toml`.
 pub fn scenery_keys(path: &Path) -> Result<BTreeSet<String>> {
     let text =
@@ -382,7 +410,17 @@ pub fn scenery_keys(path: &Path) -> Result<BTreeSet<String>> {
 }
 
 /// `gm-tools map check`: print each map's report; fail if any has a fault.
-pub fn check_cli(maps: &[std::path::PathBuf], scenery: &Path, tiles: &Path) -> Result<()> {
+pub fn check_cli(
+    maps: &[std::path::PathBuf],
+    scenery: &Path,
+    tiles: &Path,
+    content: &Path,
+) -> Result<()> {
+    let keys = if content.join("trials.toml").is_file() {
+        Some(pack_keys(content)?)
+    } else {
+        None
+    };
     let table = if tiles.join("textures.toml").is_file() {
         Some(crate::tiles::Table::load(tiles)?)
     } else {
@@ -399,6 +437,9 @@ pub fn check_cli(maps: &[std::path::PathBuf], scenery: &Path, tiles: &Path) -> R
         let mut report = check(&bsp, models.as_ref());
         if let Some(table) = &table {
             report.faults.extend(textures(&bsp.textures, table));
+        }
+        if let Some(keys) = &keys {
+            report.faults.extend(passes(&bsp, keys));
         }
         for fault in &report.faults {
             println!("map check: {}: FAULT: {fault}", path.display());
@@ -651,6 +692,40 @@ mod tests {
         assert_eq!(
             faults,
             ["gm_prop model `barrel` is not in the scenery list"]
+        );
+    }
+
+    /// A prop drawn by a trial or question names one of the pack's (TB-222): a key the pack
+    /// has passes, one it has not is refused, a misspelt word is no condition at all.
+    #[test]
+    fn a_prop_drawn_by_a_passed_key_names_a_trial_or_question_of_the_pack() {
+        let mut bsp = load("vocab");
+        let prop = |when: &str| {
+            let text = format!(
+                r#"{{ "classname" "gm_prop" "origin" "0 0 0" "model" "barrel" "when" "{when}" }}"#
+            );
+            gm_bsp::entity::parse_entities(&text).unwrap().remove(0)
+        };
+        bsp.entities.push(prop("passed:toma_attack"));
+        bsp.entities.push(prop("unpassed:toma_attack"));
+        bsp.entities.push(prop("passed:yard"));
+        let content = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+        let keys = pack_keys(content).expect("the pack");
+        assert!(keys.contains("toma_attack") && keys.contains("yard"));
+        assert!(passes(&bsp, &keys).is_empty());
+        bsp.entities.push(prop("unpassed:toma_atack"));
+        assert_eq!(
+            passes(&bsp, &keys),
+            [
+                "gm_prop `barrel` is drawn by `toma_atack`, which is no trial or question of the pack"
+            ]
+        );
+        bsp.entities.push(prop("passing:yard"));
+        assert!(
+            check(&bsp, None)
+                .faults
+                .iter()
+                .any(|f| f.contains("unpassed:<key>"))
         );
     }
 

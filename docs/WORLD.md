@@ -4324,7 +4324,12 @@ row of the land's dressing. In each piece's own units:
   newcomer's answers will light; Dobro faces the slype across the garth. The other 26 are four
   models whose origins are in the garth at the plaques' foot: (320, -372), (-241, -320),
   (-320, 241), (192, 400). Read from anywhere in the garth (it is 32 m square), best from 5 to
-  16 m.
+  16 m. *(2026-12-31, TB-222: each of the six is two props on its pier at the same origin and
+  yaw: the plain stone under `unpassed:<question>` and its gilded twin `glag_<letter>_lit`, the
+  designer's (gold leaf in the groove, the same mesh to the unit), under `passed:<question>`,
+  the table's fifth field `when`: Az toma_attack, Buki toma_guard, Vidi toma_body, Glagolje
+  toma_second, Dobro toma_weapon, Jest toma_signature. Each character sees its own. Neither
+  has a box, and a conditional prop writes none: the cloister's light is the same bytes.)*
 - **The church** (`church.csv`): the lintel over the west door, on the door's head (0, 0, 192),
   0.04 m proud of the west front, read from the outer court; the slab at the dais's west edge
   north of the axis (x 2240, y 32 to 96, on the dais's top), facing the nave, read from the

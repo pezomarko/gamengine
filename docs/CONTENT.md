@@ -2903,6 +2903,25 @@ of the developer's). It is 6 rows more (19 for the stones, 158 in the pack) and 
 bytes on a desktop. A second texture of the same model was rejected: a scenery model has one
 material, so it would need a texture chosen by instance in the client.
 
+**The lit letters in the pack** (2026-12-31, board card TB-222): six rows `glag_az_lit` to
+`glag_jest_lit`, written by `stones.py` with the rest (`--lit DIR` writes the six alone). Each
+is its plain twin to the unit: the same positions, normals, UVs and indices, byte for byte in
+the `.glb`, and the same stone grain (the twin's seed), since the condition draws one or the
+other in the same place and nothing may move when one becomes the other; the first form's 3 mm
+proud, made to be drawn over the plain one, is gone. "Lit" is painted, nothing else: the same
+groove laid with gold leaf and lit as the plain groove is, its floor a deep gold, the wall turned
+from the light brown in shade, the wall facing it bright and at its brightest paler, a leaf's
+faint grain, the stone round it barely warmed. No emissive and nothing of the client that a
+scenery model does not have: a lit letter is an ordinary wall-mounted model of the pack. Tried
+first and not kept: the groove filled with flat gold and the stone warmed round it (a yellow
+sticker at 3 m), rubbed places in the leaf (dirt), the light read over a softer groove (a
+raised letter). In the cloister's light it reads as gold at 12 m and as a cut letter gilded at
+3 m (frames kept outside the repository). The 13 plain stones build to the same bytes.
+**Bytes**: the six rows are 38,335 on a desktop and 26,657 on a phone (128 atlas, 10
+triangles each). The pack: 158 models of 160 (30 hero), 132,667 triangles; desktop 8,264,118
+bytes, phone 138 models 7,066,309. Nothing places them yet, so no first session's share moves
+(`budget check`).
+
 **Colliders.** None but the slab's (a shadowed box 3 units thick, from the dais to its top):
 a body walks past every plaque, the lintel, the altar's front and the date stone as before.
 The church's nav grid loses 6 of its 8,070 nodes to the slab.

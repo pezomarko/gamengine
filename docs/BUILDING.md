@@ -1390,7 +1390,7 @@ against the committed `.bsp` and `.lit` (above), and `map check` on every built 
 | `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `zoom` (the game's field of view divided by this; 1), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
 | `gm_stage` | `name` (`creation`), `angle` | client (`Bsp::stage(name)`) | where a shown body stands |
 | `gm_flame` | `size` (a torch's is 1) | client (`Bsp::flames()`) | a drawn fire; of size 1.5 and over a fire that sounds (SOUND.md 3.3: keep torches at 1) |
-| `gm_prop` | `model`, `angle`, `scale`, `tier` (`detail`), `when` (`open:<zone>`, `locked:<zone>`) | client (`Bsp::props()`) | static models: "Props" |
+| `gm_prop` | `model`, `angle`, `scale`, `tier` (`detail`), `when` (`open:<zone>`, `locked:<zone>`, `passed:<key>`, `unpassed:<key>`) | client (`Bsp::props()`) | static models: "Props" |
 
 Brush entities: `func_group`, `func_detail`, `func_detail_wall`, `func_detail_fence` and
 `func_detail_illusionary` are merged into the world by the compiler. Nothing else is: the
@@ -1474,7 +1474,13 @@ Dungeon Road and its gate.
 - **The models** are `town/props.rs`: colliders from `scenery.toml`, a core in each solid
   one. The Arena Gate's portcullis is two sets of three bays, `when` `locked:arena` (chained,
   down) and `open:arena` (raised): the client draws the one the character's journey says
-  (LOOK.md 16.1).
+  (LOOK.md 16.1). (2026-12-31, TB-222) `passed:<key>` draws a prop once the character has
+  that trial or question on its journey (`Journey.passed`), `unpassed:<key>` while it has not,
+  and for nobody's journey (offline, or before the zone has said it): a cloister's letter is
+  two props, plain and lit (START.md 5). Each is a word, as `open` and `locked` are. A piece's
+  table gives a model's row a fifth field, `when` (`gm-tools map gen-piece`); a prop with a
+  `when` writes no collider and no shadow there, so nothing of it is in the world or in the
+  baked light (a land's gate leaves make none either: `land/things.rs`).
 - **What was brushes and is a model is both** (LOOK.md 17): the well's roof, the signposts,
   the lanterns, the two hanging signs, the anvil, the smith's tools, the long rack and the
   range's fence are built of the brushes they were, every face `trigger` (`unseen(..)`:
@@ -1570,7 +1576,9 @@ ironclad 1.90 and 2.21, blade against frostweaver 0.55 and 0.52, the mirror 0.95
 Fails, in words, on: a class that is not of the vocabulary; a missing key (`gm_prop` without
 `model`, `gm_goal` without `key`, ...); a goal key, an area key, a camera or a stage name
 twice in one map; a `gm_fixture`'s key twice, or one whose `opens` is no other fixture of the
-map, whose `encounter` no `gm_creature` is of, or whose `room` is no `gm_area`; a `gm_prop` that cannot be read (a `when` that is no condition); a prop
+map, whose `encounter` no `gm_creature` is of, or whose `room` is no `gm_area`; a `gm_prop` that cannot be read (a `when` that is no condition); a prop drawn by a
+`passed:` or `unpassed:` key that is no trial or question of the pack (`--content`, default
+`assets/content`; `open:` and `locked:` are held to nothing but their form); a prop
 model that is not a table of `assets/scenery/scenery.toml` (when that file exists); more than
 one BSP model; no crouched hull; lightmaps that do not fit the client's 2048² atlas; more
 than 32 textures (one array); a texture without pixels in the map that is no tile and no
