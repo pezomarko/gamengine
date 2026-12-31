@@ -97,7 +97,9 @@ impl Rpg {
         let ab = &f.sheet.kit.abilities[slot as usize];
         let here = ab.on_the_caster_alone()
             || round(ab, self.target.is_some())
-            || (before(ab) && self.target.is_none());
+            || (before(ab) && self.target.is_none())
+            // (There is nobody to pick for it and no place to click.)
+            || How::of(ab) == How::Blink;
         if !self.keys_alone {
             self.when_free = here.then_some(act);
             if here {

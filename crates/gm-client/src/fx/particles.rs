@@ -230,9 +230,12 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
         gone,
     } = *from;
     let stays = 1.0 - gone;
-    let rooted = matches!(l.each, Each::Spike | Each::Vine | Each::Briar);
+    let rooted = matches!(
+        l.each,
+        Each::Spike | Each::Vine | Each::Briar | Each::Crystal | Each::Slab
+    );
     let thins = if rooted { 1.0 } else { stays };
-    for k in 0..l.n {
+    for k in super::solid::order(l, row, t, from) {
         let Some(p) = l.particle(k, row, t) else {
             continue;
         };
@@ -282,6 +285,21 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
                 mesh.spike(base, base + way * tall, p.r, eye, inks);
             }
             Each::Spike => {}
+            Each::Crystal => {
+                let tall = (p.out - p.fall) * stays;
+                mesh.crystal(base, way * tall, p.r, p.turn, eye, inks);
+            }
+            Each::Slab => {
+                let lots = |i: u8| lot(l.seed, k, 0, 40 + i);
+                let slab = super::solid::Slab {
+                    at: pos - Vec3::Z * (p.length * gone),
+                    ground: base.z,
+                    to: (base - at).truncate().normalize_or(glam::Vec2::X),
+                    tall: p.length,
+                    half: p.r,
+                };
+                mesh.slab(&slab, eye, inks, lots);
+            }
             Each::Vine | Each::Briar => {
                 let vine = super::vine::Vine {
                     foot: base,

@@ -126,12 +126,16 @@ centre (`Linear` = 1 − d/r, `InverseSquare` = (1 − d/r)²). `effects` with `
 every target after its damage, with `target: Allies` on those of them on the caster's side
 (the caster among them; MATRIX.md 17's briar);
 `target: Actor` lands on the caster once per pulse. The caster is
-a target like anyone else (a fireball at your feet burns you) unless `exclude_actor` is set,
+a target like anyone else unless `exclude_actor` is set,
 which content uses for shockwaves that originate at the caster's own feet. `hurts = "foes"`
 (2026-12-29, the director: "fix briar patch self inflicting damage and ally damage") keeps the
-damage, never the `effects`, to those not of the caster's side: `Allies`' own test turned round, so
-the caster, the team and in the wild the party take none, and a creature or a dummy does. Its
-owner gone, it hurts nobody. The briar is the one row that says it. Areas ignore guards.
+damage and (since 2026-12-31) the banes among its `effects` to those not of the caster's side:
+`Allies`' own test turned round, so the caster, the team and in the wild the party take none, and
+a creature or a dummy does; a boon among the `effects` goes by its own `target` alone. Its owner
+gone, it hurts nobody. The rows that say it: the briar, and since 2026-12-31 Fireball's burst (no
+longer does a fireball at your feet burn you), Frost Nova and Thunderclap. An area a bolt lets go
+(`on_hit`, `on_expire`) is of the bolt's own ability (2026-12-31; it was of the kit's first slot):
+what a client draws and sounds it by. Areas ignore guards.
 A cone opens the way the actor faces: level in the Classic style and for a mind, along the sight
 in the other two (since 2026-12-27, MODES.md 5.3). A body is in it when its edge is, not its middle.
 The area is sent to clients as an entity (its origin and largest extent) for drawing only.

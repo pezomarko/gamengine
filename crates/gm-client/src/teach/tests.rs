@@ -962,7 +962,7 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
         let def = pack.abilities.iter().find(|d| d.key == key);
         How::of(&def.expect("an ability").ability)
     };
-    let table: [(How, &[&str]); 10] = [
+    let table: [(How, &[&str]); 11] = [
         (How::Friend, &["mend"]),
         (How::Side, &["sanctuary"]),
         (How::Aimed, &["firebolt", "dispel", "charge"]),
@@ -981,7 +981,8 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
         (How::Down, &["slam", "earthshaker"]),
         (How::Round, &["purify", "frost_nova", "bellow", "whirlwind"]),
         (How::Own, &["haste", "slip", "will_of_steel"]),
-        (How::Alone, &["dash", "leap", "blink"]),
+        (How::Alone, &["dash", "leap"]),
+        (How::Blink, &["blink"]),
     ];
     for (is, keys) in table {
         for key in keys {
@@ -1032,6 +1033,7 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
     // (What goes off all round him waits for no click, whoever is picked.)
     assert_eq!(says(&f, How::Round), "It works all round you.");
     assert_eq!(says(&f, How::Own), "It works on you alone.");
+    assert_eq!(says(&f, How::Blink), "It needs no aim.");
     f.platform = Platform::Touch;
     assert_eq!(says(&f, How::Side), "Then tap where your side stands.");
 }

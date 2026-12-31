@@ -848,15 +848,15 @@ line = "A cloud that lingers where you aim. Whoever stands in it starts to bleed
 
 [ability.fireball]
 name = "Fireball"
-line = "Bursts where it lands and sets everything near on fire."
+line = "A ball of fire that bursts where it lands. It hurts foes near it and sets them alight."
 
 [ability.frost_nova]
 name = "Frost Nova"
-line = "A burst of frost around you. Enemies close by freeze in place."
+line = "Ice bursts out of the ground around you. It hurts and chills foes close by."
 
 [ability.thunderclap]
 name = "Thunderclap"
-line = "A clap of thunder around you that hurts and interrupts."
+line = "Lightning strikes you and leaps to every foe close by. It hurts and interrupts them."
 
 [ability.briar]
 name = "Briar Patch"
@@ -868,7 +868,7 @@ line = "Skin like stone: you take less damage for a while."
 
 [ability.blink]
 name = "Blink"
-line = "Vanish and reappear a few steps ahead. Never through a wall."
+line = "Vanish and reappear a few steps ahead, the way you face. Never through a wall."
 
 # ---------- signatures: the Essence's forms ----------
 [ability.break_armor]

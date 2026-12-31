@@ -708,6 +708,10 @@ pub enum Shape {
     /// No triangles: the acting body itself is drawn in the ink while the beat lasts, as much
     /// as `alpha` and `fade` say (`tinted`): what a state does to the look of who is in it.
     Tint,
+    /// Lightning from whoever struck to where his blow landed: `n` broken streaks (a `bolt`'s)
+    /// from the striker's chest to the anchor, `half` either side. None where the frame does
+    /// not know the striker.
+    Link,
 }
 
 /// What an emblem shows: each a flat mesh of the client's (`fx/emblem.rs`).
@@ -779,10 +783,19 @@ pub enum Each {
     /// running out to a point `length` before it. Its heart in the first colour, its edge in
     /// the second.
     Flame,
+    /// A crystal grown out of the ground along its way as a spike is (`out` less `fall` of it
+    /// is out): a five-sided prism, `r` from its middle to its corners, to a point over its
+    /// upper third, each facet lit by the way it faces. The foot in the first colour, the
+    /// point in the second.
+    Crystal,
+    /// A broken slab of rock standing upright, `length` tall and `r` either side, its broad face
+    /// to the layer's middle, wherever along its way it is; what of it is under the ground its
+    /// way begins at is not seen. Its faces lit by the way they face, foot and top as above.
+    Slab,
 }
 
 impl Each {
-    pub const ALL: [Each; 9] = [
+    pub const ALL: [Each; 11] = [
         Each::Mote,
         Each::Shard,
         Each::Puff,
@@ -792,6 +805,8 @@ impl Each {
         Each::Vine,
         Each::Briar,
         Each::Flame,
+        Each::Crystal,
+        Each::Slab,
     ];
 
     pub fn name(self) -> &'static str {
@@ -805,6 +820,8 @@ impl Each {
             Each::Vine => "vine",
             Each::Briar => "briar",
             Each::Flame => "flame",
+            Each::Crystal => "crystal",
+            Each::Slab => "slab",
         }
     }
 
@@ -812,7 +829,8 @@ impl Each {
         Each::ALL.into_iter().find(|e| e.name() == name)
     }
 
-    /// The vertices one of them is drawn with.
+    /// The vertices one of them is drawn with (a crystal and a slab: the most, for the faces
+    /// turned from the eye are left out).
     pub fn vertices(self) -> usize {
         match self {
             Each::Mote => 12,
@@ -826,12 +844,14 @@ impl Each {
                 (BRIAR_PARTS as usize + BRIAR_LEAVES as usize) * 6 + BRIAR_THORNS as usize * 3
             }
             Each::Flame => 12,
+            Each::Crystal => 33,
+            Each::Slab => 18,
         }
     }
 }
 
 impl Shape {
-    pub const ALL: [Shape; 13] = [
+    pub const ALL: [Shape; 14] = [
         Shape::Sector,
         Shape::Band,
         Shape::Edges,
@@ -845,6 +865,7 @@ impl Shape {
         Shape::Emblem,
         Shape::Swath,
         Shape::Tint,
+        Shape::Link,
     ];
 
     pub fn name(self) -> &'static str {
@@ -862,6 +883,7 @@ impl Shape {
             Shape::Emblem => "emblem",
             Shape::Swath => "swath",
             Shape::Tint => "tint",
+            Shape::Link => "link",
         }
     }
 
@@ -964,6 +986,7 @@ impl Shape {
             ],
             Shape::Swath => &[("life", true), ("half", true), ("from", false)],
             Shape::Tint => &[],
+            Shape::Link => &[("n", true), ("half", true), ("seed", false)],
         }
     }
 
@@ -1846,7 +1869,9 @@ impl Layer {
             | Each::Arrow
             | Each::Vine
             | Each::Briar
-            | Each::Flame => length,
+            | Each::Flame
+            | Each::Crystal
+            | Each::Slab => length,
         };
         let base = self.base.at(row, birth, born);
         let base = match self.disc {
@@ -2029,13 +2054,20 @@ impl Flight {
                 Problem::Value(
                     "each",
                     text.to_string(),
-                    "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar` or `flame`",
+                    "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame`, \
+                     `crystal` or `slab`",
                 )
             })?,
         };
         let long = matches!(
             each,
-            Each::Shard | Each::Bolt | Each::Arrow | Each::Vine | Each::Briar | Each::Flame
+            Each::Shard
+                | Each::Bolt
+                | Each::Arrow
+                | Each::Vine
+                | Each::Briar
+                | Each::Flame
+                | Each::Slab
         );
         if long && get("shape") == Some("particles") && get("length").is_none() {
             return Err(Problem::Missing("length"));
@@ -2836,7 +2868,8 @@ mod tests {
         says(&[("length", "")], "no `length`, which this shape needs");
         says(
             &[("each", "star")],
-            "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar` or `flame`",
+            "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame`, \
+                 `crystal` or `slab`",
         );
         says(
             &[("pitch", "9 | -6")],

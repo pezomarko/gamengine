@@ -1777,6 +1777,33 @@ state = "guard"
 hold = "focus"
 clip = "ward"
 
+# ---- HALF1-A: the staff's and the wand's spells (2026-12-31) ----
+# Frost Nova: the staff brought down on the ground before the feet; a wand pointed down at it.
+[[play]]
+state = "cast"
+ability = "frost_nova"
+clip = "field_plant"
+
+[[play]]
+state = "cast"
+ability = "frost_nova"
+hold = "staff"
+clip = "smash_two"
+two = "hold"
+
+# Thunderclap: the weapon straight up over the head for the bolt to come down on.
+[[play]]
+state = "cast"
+ability = "thunderclap"
+clip = "rage"
+
+[[play]]
+state = "cast"
+ability = "thunderclap"
+hold = "staff"
+clip = "rage_two"
+two = "hold"
+
 [holds]
 blade = ["sword", "katana", "axe", "mace", "hammer", "practice_sword"]
 dagger = ["dagger"]

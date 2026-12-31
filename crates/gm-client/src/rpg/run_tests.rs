@@ -410,3 +410,30 @@ fn what_lands_on_himself_alone_goes_off_at_the_press_whoever_is_picked() {
         }
     }
 }
+
+/// The staff's spells (2026-12-31): Blink goes at the press the way the body faces, with and
+/// without the mouse, whoever is picked: no click, no turn, no step before it.
+#[test]
+fn a_blink_goes_at_the_press_the_way_the_body_faces() {
+    let floor = BoxWorld::floor();
+    for (alone, picked) in [(false, false), (false, true), (true, false), (true, true)] {
+        let what = format!("alone {alone}, picked {picked}");
+        let mut a = Alone::new(&floor, "blink");
+        a.rpg.only_keys(alone);
+        a.runs(0.2);
+        let far = a.foe(-500.0, 300.0);
+        a.rpg.target = picked.then_some(far);
+        let (from, faces) = (a.at(), a.hands.faces);
+        a.rpg.key(KEY);
+        assert_eq!(a.rpg.waits(), None, "{what}: asks for a click");
+        assert_eq!(a.step().ability, 1, "{what}: at once");
+        a.runs(0.1);
+        let gone = (a.at() - from).truncate();
+        let ahead = gone.dot(way(faces).truncate());
+        assert!(
+            ahead > 200.0 && (gone.length() - ahead) < 2.0,
+            "{what}: {gone}"
+        );
+        assert_eq!(a.rpg.target, picked.then_some(far), "{what}");
+    }
+}

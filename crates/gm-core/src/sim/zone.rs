@@ -2210,7 +2210,8 @@ impl Zone {
         if tick_delta(now, proj.dies) >= 0 {
             let at = proj.pos;
             let def = proj.def.clone();
-            self.run_triggered(&def.on_expire, proj.owner, proj.stats, at, None);
+            let by = (proj.owner, proj.ability);
+            self.run_triggered(&def.on_expire, by, proj.stats, at, None);
             return false;
         }
         let dt = self.rate.dt();
@@ -2310,7 +2311,8 @@ impl Zone {
                     Some(proj.pos),
                 );
                 if landed {
-                    self.run_triggered(&def.on_hit, owner, stats, proj.pos, Some(target));
+                    let by = (owner, proj.ability);
+                    self.run_triggered(&def.on_hit, by, stats, proj.pos, Some(target));
                 }
                 if proj.pierce_left == 0 {
                     return false;
@@ -2340,7 +2342,8 @@ impl Zone {
                             normal: world_hit.plane_normal,
                         });
                     }
-                    self.run_triggered(&def.on_hit, proj.owner, proj.stats, at, None);
+                    let by = (proj.owner, proj.ability);
+                    self.run_triggered(&def.on_hit, by, proj.stats, at, None);
                     return false;
                 }
                 proj.pos = end;
@@ -2354,7 +2357,7 @@ impl Zone {
     fn run_triggered(
         &mut self,
         triggers: &[Trigger],
-        owner: EntityId,
+        (owner, ability): (EntityId, u8),
         stats: AttackerStats,
         impact: Vec3,
         hit: Option<EntityId>,
@@ -2374,7 +2377,8 @@ impl Zone {
                         Some(p) => (resolve_origin(p, ae.origin, Some(impact)), p.area_dir()),
                         None => (impact, Vec3::X),
                     };
-                    self.spawn_area(owner, 0, ae.clone(), stats, origin, dir);
+                    // (Of the bolt's own ability: what a client draws and sounds it by.)
+                    self.spawn_area(owner, ability, ae.clone(), stats, origin, dir);
                 }
             }
         }
@@ -2637,9 +2641,9 @@ impl Zone {
         self.areas = keep;
     }
 
-    /// Whether the damage of `area` is for `target` (`Hurts`): the sides as a status for
-    /// `Allies` asks them (`apply_status`), turned round. An area whose caster has left the
-    /// zone has no other side.
+    /// Whether the damage of `area`, and the banes it lays, are for `target` (`Hurts`): the
+    /// sides as a status for `Allies` asks them (`apply_status`), turned round. An area whose
+    /// caster has left the zone has no other side.
     fn area_hurts(&self, area: &Area, target: EntityId) -> bool {
         match area.def.hurts {
             Hurts::Everyone => true,
@@ -2711,6 +2715,11 @@ impl Zone {
                 }
             }
             for s in &area.def.effects {
+                // (Whom it does not hurt it lays no bane on either: `Hurts::Foes`.)
+                let bane = !s.status.is_boon() && s.status != Status::Cleanse;
+                if bane && s.target != StatusTarget::Actor && !self.area_hurts(area, id) {
+                    continue;
+                }
                 match s.target {
                     StatusTarget::Actor => self.apply_status(area.owner, area.owner, s),
                     StatusTarget::Hit | StatusTarget::Area | StatusTarget::Allies => {

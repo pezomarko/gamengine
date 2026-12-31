@@ -4467,6 +4467,10 @@ impl App {
         let feet = seen.centre + Vec3::Z * Hull::Player.mins().z;
         // What it puts on itself alone (LOOK.md 13.14) is the cast's own first tick.
         for (_, cast) in &predicted.own_casts {
+            if let crate::sound::cues::OwnCast::Began(slot) = cast {
+                // (Nothing for one that puts the body nowhere: `fx/blink.rs`.)
+                self.scene.effects.blinks(OWN, crate::fx::Of::Kit(*slot));
+            }
             if let crate::sound::cues::OwnCast::Began(slot) = cast
                 && let Some(ab) = kit.abilities.get(*slot as usize)
                 && ab.on_the_caster_alone()

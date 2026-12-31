@@ -116,6 +116,8 @@ pub(crate) enum How {
     Own,
     /// Nothing to aim: it moves the body.
     Alone,
+    /// It puts the body elsewhere, the way it faces: at the press, whoever is picked.
+    Blink,
 }
 
 impl How {
@@ -138,6 +140,9 @@ impl How {
                 },
                 Verb::MoveSelf(go) if matches!(go.kind, MoveKind::Charge { .. }) => {
                     return How::Aimed;
+                }
+                Verb::MoveSelf(go) if matches!(go.kind, MoveKind::Blink { .. }) => {
+                    return How::Blink;
                 }
                 Verb::MeleeArc(arc) if arc.arc_deg >= 360.0 => How::Round,
                 Verb::MeleeArc(_) => How::Close,
@@ -175,7 +180,7 @@ impl How {
             How::Place | How::Side => W::GoesPlace,
             How::Round => W::GoesAround,
             // (What is left moves nobody: a guard.)
-            How::Own | How::Alone => W::GoesOwn,
+            How::Own | How::Alone | How::Blink => W::GoesOwn,
         }
     }
 
@@ -183,7 +188,9 @@ impl How {
         match self {
             How::Close | How::Before | How::Down | How::Aimed => Click::Enemy,
             How::Friend => Click::Friend,
-            How::Place | How::Side | How::Round | How::Own | How::Alone => Click::Ground,
+            How::Place | How::Side | How::Round | How::Own | How::Alone | How::Blink => {
+                Click::Ground
+            }
         }
     }
 }
@@ -661,6 +668,7 @@ fn reach(f: &Facts, how: How) -> W {
         // (All round him, or on himself: it waits for nobody and no click.)
         (How::Round, _) => W::TeachHintRound,
         (How::Own, _) => W::TeachHintOwn,
+        (How::Blink, _) => W::TeachHintAlone,
         // (Before him, and with nobody picked at once.)
         (How::Down, None) => W::TeachHintBefore,
         // Nobody is picked: the key waits for a click that says where.
@@ -701,9 +709,13 @@ fn at_hand(f: &Facts, cell: &Option<Cell>, up: bool) -> bool {
             How::Friend => (f.wounded, 25.0),
             How::Side if f.health < 0.9 => (Some(0.0), 25.0),
             How::Side => (f.wounded, 25.0),
-            How::Close | How::Before | How::Down | How::Round | How::Own | How::Alone => {
-                (enemy, 12.0)
-            }
+            How::Close
+            | How::Before
+            | How::Down
+            | How::Round
+            | How::Own
+            | How::Alone
+            | How::Blink => (enemy, 12.0),
         };
         within(far, if up { reach + 10.0 } else { reach })
     })

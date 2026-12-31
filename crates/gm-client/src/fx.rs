@@ -17,12 +17,14 @@ use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::{DamageType, Status};
 use gm_model::fx::{Beat, Row, Subject};
 
+mod blink;
 mod emblem;
 pub mod fire;
 mod particles;
 #[cfg(test)]
 mod quake;
 pub mod recipes;
+mod solid;
 #[cfg(test)]
 mod stay;
 mod swath;
@@ -511,6 +513,8 @@ struct Seen {
     frame: u64,
     /// The ability it was last told to act, while it has stayed in the frames.
     acted: Of,
+    /// How far over its feet its chest is.
+    chest: f32,
 }
 
 /// A moment of a beat (LOOK.md 13.14: a slash, a spark, a burst): the look it draws, where
@@ -1143,6 +1147,8 @@ pub struct Effects {
     tints: HashMap<u32, ([f32; 3], u64)>,
     catches: Vec<Catch>,
     gained: Vec<Gained>,
+    /// The bodies that may be put elsewhere at once (`blink.rs`).
+    blinked: blink::Blinks,
     frame: u64,
     dt: f32,
     /// 1 when the own body was just hurt, running down to 0: the frame's red edge.
@@ -1648,6 +1654,7 @@ impl Effects {
         let of = self.areas.values().find(pulsed).map_or(of, |l| l.of);
         let place = Place {
             at,
+            whence: by.and_then(|by| self.chest(by)),
             ..Place::default()
         };
         let ctx = Ctx {
@@ -1803,7 +1810,9 @@ impl Effects {
             health: f.health,
             frame,
             acted: Of::Unknown,
+            chest: f.chest,
         });
+        seen.chest = f.chest;
         if of != Of::Unknown {
             seen.acted = of;
         }
@@ -1865,6 +1874,10 @@ impl Effects {
         } else {
             entered && f.anim == anim::CAST && f.side != Side::Own
         };
+        if put_on {
+            self.blinks(f.key, of);
+        }
+        self.leapt(f);
         if put_on && self.book.own(of) {
             self.on_himself(f.key, of, place, f.side);
         }
@@ -2347,6 +2360,7 @@ impl Effects {
             }
         }
         self.bolts.retain(|_, (_, last, _)| *last == frame);
+        self.blinks_end();
     }
 
     /// How brightly a body that was just hit is lit: 1 down to 0.

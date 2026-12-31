@@ -759,9 +759,10 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and seventeen rows name a recipe of their
+        // No verb's recipe draws a cast, and twenty-two rows name a recipe of their
         // own: the staff's second moves, the axes' two, Will of Steel, the three blows, the
-        // hammers' leap and vines, Quickening, Briar Patch and Healing Spring (below).
+        // hammers' leap and vines, Quickening, Briar Patch and Healing Spring, and the
+        // staff's five spells (2026-12-31).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
@@ -769,8 +770,13 @@ like = "base"
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let seconds = [
+            "blink",
             "stomp",
+            "fortify",
+            "frost_nova",
             "haste",
+            "thunderclap",
+            "fireball",
             "sanctuary",
             "slam",
             "briar",
@@ -969,6 +975,54 @@ like = "base"
         for beat in &fury {
             assert_eq!(beat.layers[0].layer.shape, Shape::Tint);
         }
+    }
+
+    /// LOOK.md 13.14, the staff's spells and what they leave (2026-12-31): nothing of them is
+    /// a shape of the floor, their beats are the row's, and no beat has more vertices, all of
+    /// its particles alive at once, than Briar Patch's fullest frame. The nova's crystals stand
+    /// up to the row's edge and no further.
+    #[test]
+    fn the_staff_s_spells_draw_no_ground() {
+        use Beat::{Cast, Ends, Hit, Impact, Mark, Release, Travel};
+        let mut heaviest = Vec::new();
+        for (key, beats) in [
+            ("fireball", &[Cast, Travel, Impact, Hit][..]),
+            ("frost_nova", &[Cast, Release, Hit]),
+            ("thunderclap", &[Cast, Release, Hit]),
+            ("fortify", &[Release]),
+            ("blink", &[Release]),
+            ("status/burn", &[Mark]),
+            ("status/chill", &[Mark, Ends]),
+            ("status/shock", &[Ends]),
+            ("status/fortify", &[Mark]),
+        ] {
+            let (recipe, _) = shipped(key);
+            let has: Vec<Beat> = recipe.iter().map(|b| b.beat).collect();
+            assert_eq!(has, beats, "{key}");
+            for beat in &recipe {
+                let mut vertices = 0;
+                for l in beat.layers.iter().map(|l| &l.layer) {
+                    let shown = [Shape::Particles, Shape::Glint, Shape::Link, Shape::Tint];
+                    assert!(shown.contains(&l.shape), "{key}: {:?}", l.shape);
+                    vertices += l.particles_vertices().max(12);
+                }
+                assert!(vertices <= 5514, "{key} {:?}: {vertices}", beat.beat);
+                heaviest.push((vertices, key, beat.beat));
+            }
+        }
+        heaviest.sort_by_key(|h| std::cmp::Reverse(h.0));
+        println!("{heaviest:?}");
+        let row = Row {
+            radius: 160.0,
+            ..Row::default()
+        };
+        let (nova, _) = shipped("frost_nova");
+        let release = nova.iter().find(|b| b.beat == Release).unwrap();
+        let far = release.layers.iter().map(|l| &l.layer);
+        let far = far.filter(|l| l.each == gm_model::fx::Each::Crystal);
+        let far = far.map(|l| l.base.at(&row, 1.0, 1.0));
+        let far = far.fold(0.0, f32::max);
+        assert!((130.0..=160.0).contains(&far), "{far}");
     }
 
     /// The beats of the shipped recipe `key`, with its whole pack.

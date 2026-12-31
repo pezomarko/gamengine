@@ -96,6 +96,9 @@ pub enum Pass<'a> {
     Posed(Option<&'a [Vec3]>),
 }
 
+/// How far apart the streaks of a `link` land on whom they strike, in units.
+const LINK_WIDE: f32 = 26.0;
+
 /// The palms at rest in the body's frame (forward, left, up from the feet), where no pose
 /// is drawn: the strike's (SORCERESS-KIT.md 0.3, as built).
 const PALM_REST: [f32; 3] = [18.6, 3.6, 46.7];
@@ -132,6 +135,8 @@ struct Known {
     every: u32,
     /// Its areas take the banes off whom they catch.
     washes: bool,
+    /// It puts its caster elsewhere at once (`blink`).
+    blinks: bool,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -163,6 +168,9 @@ pub struct Place {
     /// How much of it has gone, 0 to 1: an area that is over goes on being drawn while its
     /// `ends` lasts, thinner and sunk by this.
     pub gone: f32,
+    /// The chest of whoever struck the blow that landed here, where the frame knows him: where
+    /// a `link` comes from.
+    pub whence: Option<Vec3>,
 }
 
 /// The recipes a client knows, and what it knows of the pack and its own kit.
@@ -378,6 +386,10 @@ impl Book {
                                 if area.effects.iter().any(|s| s.status == Status::Cleanse
                                     && s.target != StatusTarget::Actor))
                         }),
+                        blinks: verbs().any(|v| {
+                            matches!(v, Verb::MoveSelf(m)
+                                if matches!(m.kind, gm_core::vocab::MoveKind::Blink { .. }))
+                        }),
                     }
                 })
                 .collect();
@@ -470,6 +482,11 @@ impl Book {
     /// Whether the ability's area takes the banes off whom it catches.
     pub fn washes(&self, of: Of) -> bool {
         self.known(of).is_some_and(|k| k.washes)
+    }
+
+    /// Whether the ability puts its caster elsewhere at once.
+    pub fn blinks(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.blinks)
     }
 
     /// The recipe of the status whose bit is `bit`, if it has one.
@@ -665,7 +682,11 @@ impl Book {
             let whole = fade.unwrap_or(1.0);
             // The body's frame: forward and left of its facing.
             let (sin, cos) = place.yaw.to_radians().sin_cos();
-            let (fwd, left) = (Vec3::new(cos, sin, 0.0), Vec3::new(-sin, cos, 0.0));
+            let (fwd, left) = match (&l.at, place.vel.try_normalize()) {
+                // (A bolt's frame is its own way: a tail of flames lies behind it.)
+                (Anchor::Bolt, Some(way)) => (way, Vec3::Z.cross(way).normalize_or(Vec3::Y)),
+                _ => (Vec3::new(cos, sin, 0.0), Vec3::new(-sin, cos, 0.0)),
+            };
             let framed = |v: Vec3| place.feet + fwd * v.x + left * v.y + Vec3::Z * v.z;
             let rest = |i: u8| self.points.get(i as usize).map_or(Vec3::ZERO, |p| p.2);
             let anchor = match (&l.at, d.pose, pass) {
@@ -904,6 +925,22 @@ impl Book {
                         gone: place.gone.clamp(0.0, 1.0),
                     };
                     super::particles::draw(mesh, l, row, t, &from, [rgb(0), rgb(1)]);
+                }
+                Shape::Link => {
+                    let Some(from) = place.whence else { continue };
+                    let bent = (t / gm_model::fx::BOLT_LAG) as u32 + 1;
+                    for k in 0..l.n {
+                        let lots = |i: u8| gm_model::fx::lot(l.seed, k, bent, 32 + i);
+                        let aside = Vec3::new(lots(30) - 0.5, lots(31) - 0.5, lots(32) - 0.5);
+                        let ends = (from, centre + aside * LINK_WIDE);
+                        mesh.bolt(
+                            ends,
+                            value(&l.half),
+                            eye,
+                            [ink(0, whole), ink(1, whole)],
+                            lots,
+                        );
+                    }
                 }
                 // (The body's, not the mesh's: `Book::tint`.)
                 Shape::Tint => {}

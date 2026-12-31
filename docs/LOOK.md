@@ -2242,7 +2242,7 @@ a strike needs no beat of its own: it is the floor's layers of `windup` or `cast
 
 | Field | Means |
 |---|---|
-| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27); and `emblem` (a picture facing the eye, see-through, that flashes: `picture`, `r`, `out`, `ahead`, `height`, `flash`: "Will of Steel" below; since 2026-12-28); and `tint` (no triangles: the body is drawn in the ink; "Tiger Roar and Primal Rage" below) |
+| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27); and `emblem` (a picture facing the eye, see-through, that flashes: `picture`, `r`, `out`, `ahead`, `height`, `flash`: "Will of Steel" below; since 2026-12-28); and `tint` (no triangles: the body is drawn in the ink; "Tiger Roar and Primal Rage" below); and `link` (jagged bolts from the striker to the struck: "The staff's five spells" below; since 2026-12-31) |
 | `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r`, `hands` (between the two palms) and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made for an area that goes out from the body itself, since 2026-12-28: below, "An area let go by the body") |
 | `off` | how far from its anchor it stands, in the body's frame: forward, left, up |
 | `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
@@ -2515,6 +2515,30 @@ improvements, similar to the entangle"). Nothing of them lies on the floor.
   bane at a pulse of an area that cleanses (Purify's too). A bane that ran out by itself at that
   very moment shows it as well: the wire does not say why it went.
 - **`each = "briar"`**: a vine's stalk with seven thorns and three leaves (87 vertices).
+
+**The staff's five spells and what they leave** (2026-12-31). Nothing of them lies on the floor.
+- *Fireball* (`fireball`): flames run together to a ball over the staff's head for the cast; the
+  ball flies with a tail of flames, embers and a thin smoke; it bursts in flames thrown out through
+  the whole of the row's radius, embers that fall and one smoke that rises.
+- *Frost Nova* (`frost_nova`): the staff is struck down and crystals of ice shoot up round the body,
+  the ring running out to the row's radius in 0.3 s, over a low cold mist; they stand about a second
+  and shatter from the inside out.
+- *Thunderclap* (`thunderclap`): the staff goes up, a bolt comes down out of the sky on its head, the
+  body flashes white, and an arc leaps from the caster's chest to each foe struck; with nobody near
+  it is the bolt and a short crown of arcs.
+- *Harden* (`fortify`): slabs of rock rise round the body, close in on it and crumble to dust.
+- *Blink* (`blink`): the body comes apart in pale violet motes where it left, a thin streak runs
+  along its way, and motes rush together where it stands now. Both ends are its `release`: the
+  layers at `impact` are where it left (`reach` is how far it went), the body's go with the body.
+  The jump of the body as drawn tells it (`fx/blink.rs`), once its ability is known.
+- *What they leave*, whoever laid it: `status/burn` (a few small flames and a rare ember),
+  `status/chill` (ice about the feet, a pale rime, a slow falling sparkle), `status/fortify` (a
+  little stone dust and a chip now and then). `status/shock` lasts one tick, too short for a
+  `mark`: its twitch of sparks is its `ends`.
+- **New in the table**: `each = "crystal"` (a faceted prism with a point, grown out of where its way
+  begins; 33 vertices) and `each = "slab"` (a rough block; 18), both lit by their faces and drawn
+  far to near; and `shape = "link"` (`n` jagged bolts from the chest of whoever struck to what was
+  struck: `half`, `seed`; in the beats that have a striker).
 
 **Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
 same way shield does for will of steel"; "some red color on caster, like caster is raging, fire

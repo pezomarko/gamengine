@@ -261,6 +261,8 @@ Each ability once, in the group where it is first needed (`KITS.md` says why thi
 
 #### 26 `fireball`: Fireball
 
+(2026-12-31: 9 at the middle of the burst (was 3), for foes alone; the look is LOOK.md 13.14's. The table below is of before.)
+
 - **State**: in a starter kit; slot active; needs Fire; stance: cast
 - **Who**: Bodies (starter hands, Action and Classic): Sorceress: Weapon skill (staff)
 - **Who**: First Person: Sorceress: Weapon skill (staff)
@@ -1285,6 +1287,8 @@ Each ability once, in the group where it is first needed (`KITS.md` says why thi
 
 #### 20 `frost_nova`: Frost Nova
 
+(2026-12-31: 6 water (was 3), for foes alone, a recovery of 400 ms; the look is LOOK.md 13.14's. The table below is of before.)
+
 - **State**: by weapon (in no starter kit); slot active; needs Water; stance: cast
 - **Who**: Weapons: the Weapon skill of staff, wand (a body of Water)
 - **Who**: Presets (bots, the arena, the lent squad): frostweaver (active)
@@ -1499,6 +1503,8 @@ Each ability once, in the group where it is first needed (`KITS.md` says why thi
 | First Person | not in First Person: a second move that does not shoot (or of a weapon the style does not hold) | by design, none: a second move that does not shoot (or of a weapon the style does not hold) |
 
 #### 22 `thunderclap`: Thunderclap
+
+(2026-12-31: 7 at the middle (was 4), for foes alone, a recovery of 350 ms; the look is LOOK.md 13.14's. The table below is of before.)
 
 - **State**: by weapon (in no starter kit); slot active; needs Electric; stance: cast
 - **Who**: Weapons: the Weapon skill of staff, wand (a body of Electric)

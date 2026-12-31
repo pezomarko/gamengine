@@ -258,6 +258,7 @@ apply_status = { status = "knockdown", duration_ms = 1000, magnitude = 1, target
 key = "blink"
 name = "Blink"
 icon = "ab_blink"
+fx = "blink"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "air"
@@ -313,6 +314,7 @@ exclude_actor = true
 key = "fortify"
 name = "Harden"
 icon = "ab_fortify"
+fx = "fortify"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "ground"
@@ -327,6 +329,7 @@ apply_status = { status = "fortify", duration_ms = 12000, magnitude = 0.3, max_s
 key = "frost_nova"
 name = "Frost Nova"
 icon = "ab_frost_nova"
+fx = "frost_nova"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "water"
@@ -334,12 +337,14 @@ cooldown_ms = 8000
 focus = 3
 move_scale = 0.3
 interrupt = "on_damage"
+recovery_ms = 400
 [[ability.step]]
 at_ms = 300
 [ability.step.area_effect]
 shape = { sphere = { radius = 160 } }
 origin = "self_feet"
-damage = { amount = 3, type = "water", knockback = 60, stagger = 10 }
+damage = { amount = 6, type = "water", knockback = 60, stagger = 10 }
+hurts = "foes"
 effects = [
   { status = "chill", duration_ms = 8000, magnitude = 0, max_stacks = 3, stacking = "extend", target = "area" },
   { status = "chill", duration_ms = 8000, magnitude = 0, max_stacks = 3, stacking = "extend", target = "area" },
@@ -367,6 +372,7 @@ apply_status = { status = "haste", duration_ms = 10000, magnitude = 0.25, max_st
 key = "thunderclap"
 name = "Thunderclap"
 icon = "ab_thunderclap"
+fx = "thunderclap"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "electric"
@@ -374,12 +380,14 @@ cooldown_ms = 8000
 focus = 4
 move_scale = 0.3
 interrupt = "on_damage"
+recovery_ms = 350
 [[ability.step]]
 at_ms = 250
 [ability.step.area_effect]
 shape = { sphere = { radius = 140 } }
 origin = "self_feet"
-damage = { amount = 4, type = "electric", knockback = 80, stagger = 20 }
+damage = { amount = 7, type = "electric", knockback = 80, stagger = 20 }
+hurts = "foes"
 effects = [ { status = "shock", duration_ms = 16, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "linear"
 max_targets = 8
@@ -438,6 +446,7 @@ key = "fireball"
 sound = "fireball"
 name = "Fireball"
 icon = "ab_fireball"
+fx = "fireball"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "fire"
@@ -459,7 +468,8 @@ spread = 0
 [ability.step.projectile.on_hit.area]
 shape = { sphere = { radius = 96 } }
 origin = "impact"
-damage = { amount = 3, type = "fire", knockback = 120, stagger = 15 }
+damage = { amount = 9, type = "fire", knockback = 120, stagger = 15 }
+hurts = "foes"
 effects = [ { status = "burn", duration_ms = 8000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "linear"
 max_targets = 8

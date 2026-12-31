@@ -434,6 +434,10 @@ Vanish, Primal Rage. The rule is the row's shape, `Ability::on_the_caster_alone`
 status with `target = "actor"`. No click, no walk, no turn, the target stays picked. The line that
 asks for a click also no longer shows for the one frame between a press and the tick that reads
 its row (`Rpg::waits`), which Thorn Ring's sheet had caught.)
+(2026-12-31: **and Blink**, which has nobody to pick and no place to click: at the press, the way the
+body faces, or the way the movement keys hold, whoever is picked, who stays picked (`How::Blink`).
+Until then it waited for a click with nobody picked and went at the one who was. Dash and Leap are
+as they were.)
 (2026-12-26: that line and the lesson that teaches the skill had a rule each and said opposite
 things: Frost Nova "click an enemy" over the bar and "Then click the ground" in the lesson, Seal
 of Silence the other way round. Both ask `teach.rs` `How::click` now. **An enemy** for what is

@@ -911,8 +911,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(3, Water, 60.0, 10)),
-                        hurts: Hurts::Everyone,
+                        damage: Some(packet(6, Water, 60.0, 10)),
+                        hurts: Hurts::Foes,
                         effects: vec![
                             status(
                                 Status::Chill,
@@ -989,8 +989,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(4, Electric, 80.0, 20)),
-                        hurts: Hurts::Everyone,
+                        damage: Some(packet(7, Electric, 80.0, 20)),
+                        hurts: Hurts::Foes,
                         effects: vec![status(
                             Status::Shock,
                             16,
@@ -1143,8 +1143,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             delay: 0,
                             duration: 0,
                             interval: 0,
-                            damage: Some(packet(3, Fire, 120.0, 15)),
-                            hurts: Hurts::Everyone,
+                            damage: Some(packet(9, Fire, 120.0, 15)),
+                            hurts: Hurts::Foes,
                             effects: vec![status(
                                 Status::Burn,
                                 8000,
@@ -3894,6 +3894,11 @@ pub fn pack(rate: TickRate) -> ContentPack {
     pack.abilities[quake].ability.recovery = rate.ms_to_ticks(600);
     let stance = id(&pack, "primal_rage") as usize;
     pack.abilities[stance].ability.recovery = rate.ms_to_ticks(300);
+    // The staff's two spells round the body (2026-12-31).
+    for (key, ms) in [("frost_nova", 400), ("thunderclap", 350)] {
+        let spell = id(&pack, key) as usize;
+        pack.abilities[spell].ability.recovery = rate.ms_to_ticks(ms);
+    }
     // The reach of a target-action (MODES.md 5.3), as the loader derives it: an arc's
     // reach, an area's (`AreaEffect::reach`), 600 for a bolt or its flight when that is less, or what
     // content names.
