@@ -11,6 +11,7 @@ name,kind,geometry,tex,note
 "hearth","box","x 40..88 y 152..232 z 0..29","soot_stone; coals (top)","W4: the hearth on the back wall"
 "chimney","box","x 16..64 y 168..216 z 144..224","brick_red","through the roof to 7 m"
 "quench trough","box","x 120..168 y 300..320 z 0..22","wood_dark",""
+"roof clip","prism-xz","x,z 8,144 8,256 248,256 248,96 y 24..360","clip","from the lean-to's underside to the piece's top over its whole span and the chimney, stopping bodies and nothing else (2026-12-31, TB-242): from the Green a Leap stood a body on the roof (3 to 5 m) and on the chimney's top (7 m); no body stands on the smithy's roof"
 entity,at,angle,note
 "anvil_log","136 192 0","0",""
 "workbench","160 80 0","0",""
