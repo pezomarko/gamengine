@@ -1808,6 +1808,18 @@
 }
 {
 "classname" "gm_prop"
+"model" "sign_arm"
+"origin" "93440 106080 9024"
+"angle" "174.6"
+}
+{
+"classname" "gm_sign"
+"text" "place.dungeon.name"
+"origin" "93440 106080 9024"
+"angle" "174.6"
+}
+{
+"classname" "gm_prop"
 "model" "sign_post"
 "origin" "94364 108877 8981"
 "angle" "0"
@@ -1847,6 +1859,48 @@
 "text" "place.yard.name"
 "origin" "94364 108877 9045"
 "angle" "80.3"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "94364 108877 9057"
+"angle" "238.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.dungeon.name"
+"origin" "94364 108877 9057"
+"angle" "238.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_post"
+"origin" "83206 106944 8500"
+"angle" "0"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "83206 106944 8540"
+"angle" "184.7"
+}
+{
+"classname" "gm_sign"
+"text" "place.dungeon.name"
+"origin" "83206 106944 8540"
+"angle" "184.7"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "83206 106944 8552"
+"angle" "349.2"
+}
+{
+"classname" "gm_sign"
+"text" "place.monastery.name"
+"origin" "83206 106944 8552"
+"angle" "349.2"
 }
 {
 "classname" "gm_prop"

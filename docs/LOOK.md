@@ -3859,7 +3859,13 @@ frame the forest starts from. The table above stands until the forest's first ro
 measured; then, by that measure and not before: the middle band is shortened where a wood's
 canopy shell can stand in for its crowns; the understorey gets a light bush; and a giant of
 40 to 50 m has a near band of its own (seven of its heights, about 315 m, with no cap of
-150 m) and a crown of more than 72 triangles beyond it.
+150 m) and a crown of more than 72 triangles beyond it. Built 2026-12-31 (board card TB-261),
+the giant's near band only: on a GPU a model whose key ends in `_giant` gives way to its crown
+at seven of its heights with no 150 m cap (`Bands`, `Shape::cap`; a CPU keeps its own band);
+its crown, of 168 triangles, is the pack's `oak_giant_crown` and `lime_giant_crown` at the
+giant's true size. It adds 192 bytes to the native client and 207 and 192 to the WebGPU and
+WebGL browser builds' wasm (their packed sizes 352 and 499 bytes smaller); at most ten
+giants' 3,000 triangles each are drawn farther.
 
 At seven heights every tree is about 100 pixels tall on a 1920×1080 frame, whatever its size,
 and there each crown is set to cover its tree's pixels and give its light (CONTENT.md 14.6d:
