@@ -393,7 +393,7 @@ const LINE: f32 = 0.035;
 const FLASH_COVERS: f32 = 0.35;
 const FLASH_WHITE: f32 = 0.75;
 
-fn flashed(ink: Rgba, shade: f32, flash: f32) -> Rgba {
+pub(super) fn flashed(ink: Rgba, shade: f32, flash: f32) -> Rgba {
     let white = flash * FLASH_WHITE;
     let lit = |c: f32| c * shade * (1.0 - white) + white;
     // (Of what it covers now: one that has faded out does not flash.)
@@ -428,6 +428,7 @@ impl FxMesh {
             // (A head is known by what is dark in it: a flash leaves half of that.)
             Picture::Tiger => self.tiger(p, [field, rim], flash * 0.5),
             Picture::Boot => self.boot(p, [field, rim], flash),
+            Picture::Seal => self.seal(p, [field, rim], flash),
         }
     }
 
@@ -622,6 +623,32 @@ mod tests {
         assert!((most(right) - most(-right)).abs() < 1e-2);
         assert!((60.0..=85.0).contains(&(most(up) + most(-up))));
         assert!(mesh.verts.len() < 1000, "{}", mesh.verts.len());
+    }
+
+    /// The seal stands the same way, as wide as it is high, its lips and its thread the lightest of
+    /// it and its mouth the darkest, over the middle.
+    #[test]
+    fn a_seal_faces_the_eye_with_its_mouth_sewn_shut() {
+        let eye = Vec3::new(200.0, -60.0, 120.0);
+        let mut mesh = FxMesh::default();
+        mesh.emblem(Picture::Seal, AT, 40.0, eye, INKS, 0.0);
+        let to = (eye - AT).normalize();
+        let up = to.cross(Vec3::Z.cross(to).normalize());
+        let way = |v: &super::super::FxVertex| Vec3::from(v.pos) - AT;
+        assert!(mesh.verts.iter().all(|v| way(v).dot(to).abs() < 1e-3));
+        let most = |d: Vec3| mesh.verts.iter().map(|v| way(v).dot(d)).fold(0.0, f32::max);
+        for d in [up, -up, up.cross(to), to.cross(up)] {
+            assert!((most(d) - 40.0).abs() < 0.6, "{}", most(d));
+        }
+        let light = |v: &&super::super::FxVertex| v.color[..3].iter().sum::<f32>();
+        let by = |a: &&super::super::FxVertex, b: &&super::super::FxVertex| {
+            light(a).total_cmp(&light(b))
+        };
+        let dark = mesh.verts.iter().min_by(by).unwrap();
+        assert!(way(dark).dot(up).abs() < 40.0 * 0.2, "the mouth");
+        let thread = mesh.verts.iter().max_by(by).unwrap();
+        assert!(way(thread).dot(up).abs() < 40.0 * 0.4, "the thread");
+        assert!(mesh.verts.len() < 500, "{}", mesh.verts.len());
     }
 
     /// The winged boot stands the same way, twice `r` high from its sole to its cuff, its toe to

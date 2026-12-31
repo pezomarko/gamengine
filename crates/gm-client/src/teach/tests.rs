@@ -930,8 +930,18 @@ fn a_heal_says_whom_it_goes_to_and_how() {
     };
     use Platform::{Native, Touch};
     for (style, platform, target, says) in [
-        (Style::Action, Native, None, "Aim it at the one to heal."),
-        (Style::Rpg, Native, None, "Then click the one to heal."),
+        (
+            Style::Action,
+            Native,
+            None,
+            "Aim it at a friend, or it heals you.",
+        ),
+        (
+            Style::Rpg,
+            Native,
+            None,
+            "It goes to a picked friend, or to you.",
+        ),
         (
             Style::Rpg,
             Native,
@@ -942,9 +952,14 @@ fn a_heal_says_whom_it_goes_to_and_how() {
             Style::Rpg,
             Native,
             Some(false),
-            "First click one of your side.",
+            "It goes to a picked friend, or to you.",
         ),
-        (Style::Rpg, Touch, None, "Then tap the one to heal."),
+        (
+            Style::Rpg,
+            Touch,
+            None,
+            "It goes to a picked friend, or to you.",
+        ),
     ] {
         let text = said(&mut p, style, platform, target);
         assert!(text.contains("Mend") && text.ends_with(says), "{text:?}");
@@ -1016,7 +1031,7 @@ fn how_a_skill_is_aimed_is_said_by_what_it_does() {
             &["arrow_rain", "entangle", "sanctuary"],
         ),
         ("On yourself", &["haste", "will_of_steel", "fortify"]),
-        ("On your allies", &["mend"]),
+        ("On a friend, or yourself", &["mend"]),
         ("Movement", &["dash", "leap", "blink"]),
     ];
     for (says, keys) in six {

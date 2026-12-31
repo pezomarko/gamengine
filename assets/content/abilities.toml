@@ -483,6 +483,7 @@ exclude_actor = false
 key = "mend"
 name = "Mend"
 icon = "ab_mend"
+fx = "mend"
 slot = "secondary"
 cooldown_ms = 2000
 focus = 1
@@ -491,16 +492,17 @@ interrupt = "on_damage"
 [[ability.step]]
 at_ms = 150
 [ability.step.projectile]
-speed = 1600
-gravity = 0.1
+speed = 800
 radius = 6
 lifetime_ms = 3000
-# A packet of amount 0 is not an attack (MATRIX.md 7): the dart only delivers its Regen,
-# to whoever it hits. No homing: a healer aims.
+# A gift (VOCABULARY.md 5.2, 2026-12-31): its Regen is for the caster's side alone
+# (`target = "allies"`), so it hits nobody on its way. It goes to the friend who is picked (or
+# aimed at) when that one is in reach, over an arc, whoever stands between; else the caster
+# has the Regen at once. Another healing row says it the same way.
 damage = { amount = 0, type = "blunt" }
 spawn = { weapon = [16, 4, -2] }
-spread = 0.3
-on_hit = [ { status = { status = "regen", duration_ms = 8000, magnitude = 5, max_stacks = 1, stacking = "refresh", target = "hit" } } ]
+spread = 0
+on_hit = [ { status = { status = "regen", duration_ms = 8000, magnitude = 5, max_stacks = 1, stacking = "refresh", target = "allies" } } ]
 
 [[ability]]
 key = "sanctuary"
@@ -1580,6 +1582,7 @@ on_hit = [ { status = { status = "expose", duration_ms = 8000, magnitude = 1, ma
 key = "dispel"
 name = "Dispel"
 icon = "ab_dispel"
+fx = "dispel"
 slot = "secondary"
 secondary_of = ["wand"]
 cooldown_ms = 8000
@@ -1594,6 +1597,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 4, lifetime_ms = 1500, dam
 key = "purify"
 name = "Purify"
 icon = "ab_purify"
+fx = "purify"
 slot = "active"
 cooldown_ms = 10000
 focus = 3
@@ -1804,6 +1808,7 @@ key = "seal_of_silence"
 sound = "seal_of_silence"
 name = "Seal of Silence"
 icon = "ab_seal_of_silence"
+fx = "seal_of_silence"
 slot = "active"
 essence_of = ["staff"]
 cooldown_ms = 35000
@@ -1816,6 +1821,7 @@ at_ms = 400
 shape = { cylinder = { radius = 128, height = 96 } }
 origin = { aim = 500 }
 damage = { amount = 5, type = "blunt", knockback = 0, stagger = 10 }
+hurts = "foes"
 effects = [ { status = "silence", duration_ms = 8000, magnitude = 1, target = "area" } ]
 falloff = "none"
 max_targets = 8

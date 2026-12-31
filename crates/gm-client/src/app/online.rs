@@ -3381,7 +3381,6 @@ impl App {
             Word::NoMana(_, true) => w(W::SaidFightNoManaText).to_string(),
             Word::NoStamina(act, false) => of(W::SaidCastNoStaminaText, act),
             Word::NoMana(act, false) => of(W::SaidCastNoManaText, act),
-            Word::NobodyHurt => w(W::SaidCastNobodyHurtText).to_string(),
         };
         log::info!("order: {word:?}");
         self.toast_here("order", Tone::Bad, said);
@@ -4361,6 +4360,14 @@ impl App {
             {
                 let homes = self.settings.homing && c.sheet.kit.primary == Some(*ability);
                 let bodies = rpg_bodies_of(c);
+                // A gift goes to one of the own side, or is the caster's own (`online/gift.rs`).
+                let feet = seen.centre + Vec3::Z * Hull::Player.mins().z;
+                let cast = (p, *ability, *target);
+                let gift = gift::own_gift(&mut self.scene.effects, c, world, cast, &bodies, feet);
+                if gift == Some(None) {
+                    continue;
+                }
+                let gift = gift.flatten();
                 let named = bodies
                     .iter()
                     .find(|b| *target != 0 && b.id == *target)
@@ -4416,6 +4423,11 @@ impl App {
                         side: crate::fx::Side::Own,
                     },
                 };
+                if let Some(to) = gift {
+                    self.scene.effects.launch(shot);
+                    self.scene.effects.it_is_for(to);
+                    continue;
+                }
                 if c.sheet.kit.mode == gm_core::vocab::Mode::Fps {
                     // The First Person style's flies from the eye (3.3), seen from the weapon.
                     let at = (*ability, *step);
@@ -4985,6 +4997,8 @@ fn trace_name(o: &Online, id: u32) -> String {
 fn tone_of(good: bool) -> Tone {
     if good { Tone::Good } else { Tone::Bad }
 }
+
+mod gift;
 
 #[cfg(test)]
 mod strike;

@@ -1181,11 +1181,11 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 vec![(
                     150,
                     Verb::Projectile(Projectile {
-                        speed: 1600.0,
-                        gravity_scale: 0.1,
+                        speed: 800.0,
+                        gravity_scale: 0.0,
                         radius: 6.0,
                         lifetime: r.ms_to_ticks(3000),
-                        // Amount 0: not an attack, only the carrier of its Regen.
+                        // A gift (`Projectile::a_gift`): it hurts nobody and its Regen is for the side.
                         damage: packet(0, Blunt, 0.0, 0),
                         pierce: 0,
                         bounce: Bounce::default(),
@@ -1194,7 +1194,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             offset: [16.0, 4.0, -2.0],
                         },
                         inherit_velocity: 0.0,
-                        spread_deg: 0.3,
+                        spread_deg: 0.0,
                         count: 1,
                         on_hit: vec![Trigger::Status(status(
                             Status::Regen,
@@ -1202,7 +1202,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             5.0,
                             StackRule::Refresh,
                             1,
-                            StatusTarget::Hit,
+                            StatusTarget::Allies,
                             r,
                         ))],
                         on_expire: vec![],
@@ -3660,7 +3660,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(5, Blunt, 0.0, 10)),
-                        hurts: Hurts::Everyone,
+                        hurts: Hurts::Foes,
                         effects: vec![status(
                             Status::Silence,
                             8000,

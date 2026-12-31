@@ -759,10 +759,11 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and twenty-two rows name a recipe of their
+        // No verb's recipe draws a cast, and twenty-six rows name a recipe of their
         // own: the staff's second moves, the axes' two, Will of Steel, the three blows, the
-        // hammers' leap and vines, Quickening, Briar Patch and Healing Spring, and the
-        // staff's five spells (2026-12-31).
+        // hammers' leap and vines, Quickening, Briar Patch and Healing Spring, and the first
+        // half of the skills that were left (2026-12-31): the staff's five spells; Mend, Purify,
+        // Dispel and Seal of Silence (below).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
@@ -777,6 +778,7 @@ like = "base"
             "haste",
             "thunderclap",
             "fireball",
+            "mend",
             "sanctuary",
             "slam",
             "briar",
@@ -788,10 +790,13 @@ like = "base"
             "static",
             "tiger_roar",
             "whirlwind",
+            "dispel",
+            "purify",
             "primal_rage",
             "will_of_steel",
             "earthshaker",
             "arrow_rain",
+            "seal_of_silence",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));
         // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).

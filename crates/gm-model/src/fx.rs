@@ -727,16 +727,25 @@ pub enum Picture {
     /// A boot in profile, its toe to the left, with one wing at the ankle: its leather in the
     /// first colour, the wing, its outline and the streaks behind it in the second.
     Boot,
+    /// A round seal with a mouth sewn shut across it: its field in the first colour (the mouth a
+    /// dark shade of the same), its rim, the lips and the thread in the second.
+    Seal,
 }
 
 impl Picture {
-    pub const ALL: [Picture; 3] = [Picture::Shield, Picture::Tiger, Picture::Boot];
+    pub const ALL: [Picture; 4] = [
+        Picture::Shield,
+        Picture::Tiger,
+        Picture::Boot,
+        Picture::Seal,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             Picture::Shield => "shield",
             Picture::Tiger => "tiger",
             Picture::Boot => "boot",
+            Picture::Seal => "seal",
         }
     }
 

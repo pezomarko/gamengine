@@ -491,6 +491,17 @@ impl Projectile {
     pub fn along_the_sight(&mut self) {
         self.spawn = Origin::SelfEyes;
     }
+
+    /// Whether it is a gift (VOCABULARY.md 5.2): all it carries is for the caster's side
+    /// (`target = "allies"`) and it hurts nobody. It goes to the one of the side who is picked
+    /// or aimed at, else the caster has what it carries at once; it never meets another body
+    /// ([`crate::sim::gift`]).
+    pub fn a_gift(&self) -> bool {
+        self.damage.amount == 0
+            && !self.on_hit.is_empty()
+            && (self.on_hit.iter())
+                .all(|t| matches!(t, Trigger::Status(s) if s.target == StatusTarget::Allies))
+    }
 }
 
 /// What a projectile hit or expiry triggers (VOCABULARY.md 5.2): a status on the entity hit
@@ -502,8 +513,8 @@ pub enum Trigger {
     Area(AreaEffect),
 }
 
-/// Whom an area's damage hits, and the banes it lays (VOCABULARY.md 5.3, `hurts`). Its boons
-/// say for themselves whom they are for (`StatusTarget`).
+/// Whom an area's damage hits, and whom its banes are laid on (VOCABULARY.md 5.3, `hurts`; the
+/// banes since 2026-12-31). Its boons say for themselves whom they are for (`StatusTarget`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
 pub enum Hurts {
@@ -608,7 +619,8 @@ pub enum StatusTarget {
     Hit,
     Area,
     /// `Area`, but only those on the caster's side (the caster among them): a boon an area
-    /// gives its own side whoever its packets hurt (`Hurts`: MATRIX.md 17's briar).
+    /// gives its own side whoever its packets hurt (`Hurts`: MATRIX.md 17's briar). On a bolt
+    /// that hurts nobody: it goes to one of the side, else to the caster (`Projectile::a_gift`).
     Allies,
 }
 

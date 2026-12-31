@@ -112,6 +112,15 @@ ignored for the first 2 ticks after spawn. In a First Person kit every
 projectile is let go from the eyes, whatever its row says, and is thinner near them (MODES.md 15). The client spawns a predicted copy and reconciles it
 by id.
 
+**A gift** (2026-12-31) is the one bolt that seeks: a bolt whose `damage` is 0 and whose `on_hit`
+is nothing but statuses with `target = "allies"` (`Projectile::a_gift`; the content refuses the
+word on any other bolt). It goes to one body of the caster's side and to nobody else: the one
+picked, when that one is in the row's reach and in sight; in the styles that aim, the one nearest
+the sight, within 9 degrees of it. It flies there over an arc at the row's `speed` and meets
+nobody on its way, friend, foe or wall (`gm-core::sim::gift`, one flight for the zone and for the
+own client's drawing), and its statuses land as it comes. With nobody to go to it is the caster's
+own, at the tick it is let go. A foe is never given it, whoever is picked. Mend is the one row.
+
 ### 5.3 AreaEffect
 
 A volume that pulses.
@@ -131,11 +140,12 @@ which content uses for shockwaves that originate at the caster's own feet. `hurt
 (2026-12-29, the director: "fix briar patch self inflicting damage and ally damage") keeps the
 damage and (since 2026-12-31) the banes among its `effects` to those not of the caster's side:
 `Allies`' own test turned round, so the caster, the team and in the wild the party take none, and
-a creature or a dummy does; a boon among the `effects` goes by its own `target` alone. Its owner
-gone, it hurts nobody. The rows that say it: the briar, and since 2026-12-31 Fireball's burst (no
-longer does a fireball at your feet burn you), Frost Nova and Thunderclap. An area a bolt lets go
-(`on_hit`, `on_expire`) is of the bolt's own ability (2026-12-31; it was of the kit's first slot):
-what a client draws and sounds it by. Areas ignore guards.
+a creature or a dummy does; a boon among the `effects`, and what is for the `allies`, goes by its
+own `target` alone. Its owner gone, it hurts nobody. The rows that say it: the briar, and since
+2026-12-31 Fireball's burst (no longer does a fireball at your feet burn you), Frost Nova,
+Thunderclap and Seal of Silence (it would else have silenced the caster's own side). An area a
+bolt lets go (`on_hit`, `on_expire`) is of the bolt's own ability (2026-12-31; it was of the kit's
+first slot): what a client draws and sounds it by. Areas ignore guards.
 A cone opens the way the actor faces: level in the Classic style and for a mind, along the sight
 in the other two (since 2026-12-27, MODES.md 5.3). A body is in it when its edge is, not its middle.
 The area is sent to clients as an entity (its origin and largest extent) for drawing only.
@@ -144,7 +154,8 @@ The area is sent to clients as an entity (its origin and largest extent) for dra
 
 Parameters: `status`, `duration`, `magnitude`, `max_stacks`, `stacking` (`Refresh` |
 `Extend` | `Independent`), `target` (`Actor` | `Hit` | `Area` | `Allies`), `dispellable`.
-`Allies` is `Area` kept to the caster's side (team, or party among the wild): damage does not
+`Allies` is `Area` kept to the caster's side (team, or party among the wild), and in a bolt's
+`on_hit` what makes it a gift (5.2): damage does not
 check sides unless its area says so (`hurts`, 5.3; section 8), a status may, as `Taunt` lands on enemies only (MATRIX.md 8).
 
 Initial status set: `Slow`, `Haste`, `Root`, `Bleed`, `Burn`, `Chill` (stacks to `Freeze`),
@@ -247,7 +258,7 @@ row's steps (`teach.rs`, `How::goes`), never written by hand.
 | In front of you | a cone, an area before the body, a blow that strikes several |
 | Around you | an area at the feet, a blow of the whole turn |
 | At a place on the ground | an area that is aimed |
-| On yourself ("On your allies" for a bolt that mends) | every step a status on the actor; a guard |
+| On yourself ("On a friend, or yourself" for a gift, 5.2) | every step a status on the actor; a guard |
 | Movement | any step that moves the body, but for a charge |
 
 What is on yourself goes off at the press, whoever is picked (MODES.md 5.3).
@@ -270,7 +281,7 @@ What is on yourself goes off at the press, whoever is picked (MODES.md 5.3).
 ## 8. Friendly fire and collision
 
 Damage never checks team, party, guild or alliance (PLAN.md 4.4), but for an area whose row says
-`hurts = "foes"` (5.3, since 2026-12-29). Collision: player-player
+`hurts = "foes"` (5.3, since 2026-12-29; its banes too since 2026-12-31). Collision: player-player
 capsule sweeps always; projectiles collide with every capsule except the shooter's own for the
 first 2 ticks. Team-kill statistics feed the reputation ledger. A body that begins a step
 inside another body is not held by it for that step (PROTOCOL.md 7.5): overlap is an accident

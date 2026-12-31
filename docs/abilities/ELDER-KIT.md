@@ -19,7 +19,8 @@ hurt each second (Briar Patch). The game's own words make her a woman ("A small 
 healing, long statuses on others.", `bodies.toml`); this page says "she".
 
 **What a player cannot use is not dressed first** (the architect, T4's answers): Mend is
-specified on another body (it cannot be cast on oneself in any style), Purify as Action casts it
+specified on another body (it could not be cast on oneself in any style until 2026-12-31; since
+then it is the caster's own with no friend picked, LOOK.md 13.14, "Healing and support"), Purify as Action casts it
 (at her feet where she stands), and Dispel (the wand's second move without the focus) is left out.
 Part 6 says what each would need if the game's rule changes.
 

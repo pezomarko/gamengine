@@ -1105,7 +1105,7 @@ impl Ctx {
     }
 
     fn projectile(&self, p: &ProjectileToml) -> Result<Projectile, ContentError> {
-        Ok(Projectile {
+        let bolt = Projectile {
             speed: p.speed,
             gravity_scale: p.gravity,
             radius: p.radius,
@@ -1131,7 +1131,16 @@ impl Ctx {
                 .iter()
                 .map(|t| self.trigger(t))
                 .collect::<Result<_, _>>()?,
-        })
+        };
+        // (VOCABULARY.md 5.2: a bolt for the caster's side is that and nothing else.)
+        let for_allies =
+            |t: &Trigger| matches!(t, Trigger::Status(s) if s.target == StatusTarget::Allies);
+        if bolt.on_hit.iter().any(for_allies) && !bolt.a_gift() {
+            return self.err(
+                "a bolt whose on_hit is for \"allies\" hurts nobody and carries nothing else",
+            );
+        }
+        Ok(bolt)
     }
 
     fn move_self(&self, m: &MoveToml) -> Result<MoveSelf, ContentError> {
