@@ -1,0 +1,22 @@
+unwind: on the PS4, link LLVM's libunwind.
+
+On FreeBSD the unwind crate links libgcc (gcc, gcc_eh or gcc_s). The PS4 has no libgcc; the
+OpenOrbis toolchain ships LLVM's libunwind (lib/libunwind.a), which has _Unwind_Backtrace and
+the rest. The programs are panic=abort, so it serves backtraces only.
+
+--- a/unwind/src/lib.rs
++++ b/unwind/src/lib.rs
+@@ -164,7 +164,12 @@
+ #[link(name = "gcc_s")]
+ unsafe extern "C" {}
+ 
+-#[cfg(target_os = "freebsd")]
++// The PS4: LLVM's libunwind from the OpenOrbis toolchain (lib/libunwind.a); there is no libgcc.
++#[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
++#[link(name = "unwind", kind = "static", modifiers = "-bundle")]
++unsafe extern "C" {}
++
++#[cfg(all(target_os = "freebsd", not(target_vendor = "sony")))]
+ #[link(name = "gcc", kind = "static", modifiers = "-bundle", cfg(target_feature = "crt-static"))]
+ #[link(name = "gcc_eh", kind = "static", modifiers = "-bundle", cfg(target_feature = "crt-static"))]
+ #[link(name = "gcc_s", cfg(not(target_feature = "crt-static")))]

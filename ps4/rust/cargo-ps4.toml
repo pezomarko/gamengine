@@ -1,0 +1,8 @@
+# Cargo settings of the PS4 build only (ps4/rust/build.sh passes this file with --config); the
+# desktop and browser builds never read it. Crates patched for the console come from the
+# sources of ps4/rust/patches/apply.sh. The patches here apply to the standard library's own
+# dependency graph as well (-Z build-std): libc 0.2.185 is std's, 0.2.189 the game's.
+
+[patch.crates-io]
+libc = { path = "/work/src/crates/libc-0.2.189" }
+libc-std = { path = "/work/src/crates/libc-0.2.185", package = "libc" }

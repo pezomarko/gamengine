@@ -1,0 +1,378 @@
+libc 0.2.189 for the PS4 (target_vendor "sony"): FreeBSD 11 layouts, no symbol versions, musl's addrinfo, passwd and getaddrinfo constants.
+
+Made by ps4/rust/patches/make-libc-patch.py, whose header gives the reasons; every change
+is under target_vendor = "sony", other targets are untouched.
+
+--- a/build.rs
++++ b/build.rs
+@@ -114,7 +114,12 @@
+     // On CI, we detect the actual FreeBSD version and match its ABI exactly,
+     // running tests to ensure that the ABI is correct.
+     // Allow overriding the default version for testing
+-    let which_freebsd = if let Ok(version) = env::var("CARGO_CFG_LIBC_UNSTABLE_FREEBSD_VERSION") {
++    // The PS4 (target_vendor sony, ps4/rust): a FreeBSD 9 based kernel, the FreeBSD 11 ABI.
++    let ps4 = target_os == "freebsd"
++        && env::var("CARGO_CFG_TARGET_VENDOR").unwrap_or_default() == "sony";
++    let which_freebsd = if ps4 {
++        11
++    } else if let Ok(version) = env::var("CARGO_CFG_LIBC_UNSTABLE_FREEBSD_VERSION") {
+         let vers = version.parse().unwrap();
+         println!("cargo:warning=setting FreeBSD version to {vers}");
+         vers
+--- a/src/unix/bsd/freebsdlike/freebsd/freebsd11/mod.rs
++++ b/src/unix/bsd/freebsdlike/freebsd/freebsd11/mod.rs
+@@ -315,7 +315,7 @@
+     // Argument order of the function pointer changed in FreeBSD 14. From 14 onwards the signature
+     // matches the POSIX specification by having the third argument be a mutable pointer, on
+     // earlier versions the first argument is the mutable pointer.
+-    #[link_name = "qsort_r@FBSD_1.0"]
++    #[cfg_attr(not(target_vendor = "sony"), link_name = "qsort_r@FBSD_1.0")]
+     pub fn qsort_r(
+         base: *mut c_void,
+         num: size_t,
+--- a/src/unix/bsd/freebsdlike/freebsd/freebsd12/mod.rs
++++ b/src/unix/bsd/freebsdlike/freebsd/freebsd12/mod.rs
+@@ -353,7 +353,7 @@
+     pub fn dirname(path: *mut c_char) -> *mut c_char;
+     pub fn basename(path: *mut c_char) -> *mut c_char;
+ 
+-    #[link_name = "qsort_r@FBSD_1.0"]
++    #[cfg_attr(not(target_vendor = "sony"), link_name = "qsort_r@FBSD_1.0")]
+     pub fn qsort_r(
+         base: *mut c_void,
+         num: size_t,
+--- a/src/unix/bsd/freebsdlike/freebsd/freebsd13/mod.rs
++++ b/src/unix/bsd/freebsdlike/freebsd/freebsd13/mod.rs
+@@ -392,7 +392,7 @@
+     pub fn dirname(path: *mut c_char) -> *mut c_char;
+     pub fn basename(path: *mut c_char) -> *mut c_char;
+ 
+-    #[link_name = "qsort_r@FBSD_1.0"]
++    #[cfg_attr(not(target_vendor = "sony"), link_name = "qsort_r@FBSD_1.0")]
+     pub fn qsort_r(
+         base: *mut c_void,
+         num: size_t,
+--- a/src/unix/bsd/freebsdlike/freebsd/mod.rs
++++ b/src/unix/bsd/freebsdlike/freebsd/mod.rs
+@@ -2139,12 +2139,30 @@
+ pub const CP_IDLE: c_int = 4;
+ pub const CPUSTATES: c_int = 5;
+ 
++#[cfg(not(target_vendor = "sony"))]
+ pub const NI_NOFQDN: c_int = 0x00000001;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const NI_NOFQDN: c_int = 0x04;
++#[cfg(not(target_vendor = "sony"))]
+ pub const NI_NUMERICHOST: c_int = 0x00000002;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const NI_NUMERICHOST: c_int = 0x01;
++#[cfg(not(target_vendor = "sony"))]
+ pub const NI_NAMEREQD: c_int = 0x00000004;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const NI_NAMEREQD: c_int = 0x08;
++#[cfg(not(target_vendor = "sony"))]
+ pub const NI_NUMERICSERV: c_int = 0x00000008;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const NI_NUMERICSERV: c_int = 0x02;
++#[cfg(not(target_vendor = "sony"))]
+ pub const NI_DGRAM: c_int = 0x00000010;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const NI_DGRAM: c_int = 0x10;
++#[cfg(not(target_vendor = "sony"))]
+ pub const NI_NUMERICSCOPE: c_int = 0x00000020;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const NI_NUMERICSCOPE: c_int = 0x100;
+ 
+ pub const XU_NGROUPS: c_int = 16;
+ 
+@@ -4838,9 +4856,15 @@
+         abstime: *const crate::timespec,
+     ) -> c_int;
+ 
+-    #[cfg_attr(all(target_os = "freebsd", freebsd11), link_name = "statfs@FBSD_1.0")]
++    #[cfg_attr(
++        all(target_os = "freebsd", freebsd11, not(target_vendor = "sony")),
++        link_name = "statfs@FBSD_1.0"
++    )]
+     pub fn statfs(path: *const c_char, buf: *mut statfs) -> c_int;
+-    #[cfg_attr(all(target_os = "freebsd", freebsd11), link_name = "fstatfs@FBSD_1.0")]
++    #[cfg_attr(
++        all(target_os = "freebsd", freebsd11, not(target_vendor = "sony")),
++        link_name = "fstatfs@FBSD_1.0"
++    )]
+     pub fn fstatfs(fd: c_int, buf: *mut statfs) -> c_int;
+ 
+     pub fn dup3(src: c_int, dst: c_int, flags: c_int) -> c_int;
+@@ -4873,7 +4897,7 @@
+     pub fn lgetfh(path: *const c_char, fhp: *mut fhandle_t) -> c_int;
+     pub fn getfsstat(buf: *mut crate::statfs, bufsize: c_long, mode: c_int) -> c_int;
+     #[cfg_attr(
+-        all(target_os = "freebsd", freebsd11),
++        all(target_os = "freebsd", freebsd11, not(target_vendor = "sony")),
+         link_name = "getmntinfo@FBSD_1.0"
+     )]
+     pub fn getmntinfo(mntbufp: *mut *mut crate::statfs, mode: c_int) -> c_int;
+--- a/src/unix/bsd/freebsdlike/mod.rs
++++ b/src/unix/bsd/freebsdlike/mod.rs
+@@ -134,7 +134,11 @@
+         pub ai_socktype: c_int,
+         pub ai_protocol: c_int,
+         pub ai_addrlen: crate::socklen_t,
++        // The PS4's getaddrinfo is musl's (OpenOrbis libc.a): ai_addr comes first.
++        #[cfg(target_vendor = "sony")]
++        pub ai_addr: *mut crate::sockaddr,
+         pub ai_canonname: *mut c_char,
++        #[cfg(not(target_vendor = "sony"))]
+         pub ai_addr: *mut crate::sockaddr,
+         pub ai_next: *mut addrinfo,
+     }
+@@ -704,24 +708,75 @@
+     | crate::POLLHUP
+     | crate::POLLNVAL;
+ 
++#[cfg(not(target_vendor = "sony"))]
+ pub const AI_PASSIVE: c_int = 0x00000001;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const AI_PASSIVE: c_int = 0x01;
++#[cfg(not(target_vendor = "sony"))]
+ pub const AI_CANONNAME: c_int = 0x00000002;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const AI_CANONNAME: c_int = 0x02;
++#[cfg(not(target_vendor = "sony"))]
+ pub const AI_NUMERICHOST: c_int = 0x00000004;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const AI_NUMERICHOST: c_int = 0x04;
++#[cfg(not(target_vendor = "sony"))]
+ pub const AI_NUMERICSERV: c_int = 0x00000008;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const AI_NUMERICSERV: c_int = 0x400;
++#[cfg(not(target_vendor = "sony"))]
+ pub const AI_ALL: c_int = 0x00000100;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const AI_ALL: c_int = 0x10;
++#[cfg(not(target_vendor = "sony"))]
+ pub const AI_ADDRCONFIG: c_int = 0x00000400;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const AI_ADDRCONFIG: c_int = 0x20;
++#[cfg(not(target_vendor = "sony"))]
+ pub const AI_V4MAPPED: c_int = 0x00000800;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const AI_V4MAPPED: c_int = 0x08;
+ 
++#[cfg(not(target_vendor = "sony"))]
+ pub const EAI_AGAIN: c_int = 2;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const EAI_AGAIN: c_int = -3;
++#[cfg(not(target_vendor = "sony"))]
+ pub const EAI_BADFLAGS: c_int = 3;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const EAI_BADFLAGS: c_int = -1;
++#[cfg(not(target_vendor = "sony"))]
+ pub const EAI_FAIL: c_int = 4;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const EAI_FAIL: c_int = -4;
++#[cfg(not(target_vendor = "sony"))]
+ pub const EAI_FAMILY: c_int = 5;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const EAI_FAMILY: c_int = -6;
++#[cfg(not(target_vendor = "sony"))]
+ pub const EAI_MEMORY: c_int = 6;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const EAI_MEMORY: c_int = -10;
++#[cfg(not(target_vendor = "sony"))]
+ pub const EAI_NONAME: c_int = 8;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const EAI_NONAME: c_int = -2;
++#[cfg(not(target_vendor = "sony"))]
+ pub const EAI_SERVICE: c_int = 9;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const EAI_SERVICE: c_int = -8;
++#[cfg(not(target_vendor = "sony"))]
+ pub const EAI_SOCKTYPE: c_int = 10;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const EAI_SOCKTYPE: c_int = -7;
++#[cfg(not(target_vendor = "sony"))]
+ pub const EAI_SYSTEM: c_int = 11;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const EAI_SYSTEM: c_int = -11;
++#[cfg(not(target_vendor = "sony"))]
+ pub const EAI_OVERFLOW: c_int = 14;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const EAI_OVERFLOW: c_int = -12;
+ 
+ pub const F_DUPFD: c_int = 0;
+ pub const F_GETFD: c_int = 1;
+@@ -1177,7 +1232,10 @@
+ 
+ pub const ST_NOSUID: c_ulong = 2;
+ 
++#[cfg(not(target_vendor = "sony"))]
+ pub const NI_MAXHOST: size_t = 1025;
++#[cfg(target_vendor = "sony")] // musl's getaddrinfo (PS4)
++pub const NI_MAXHOST: size_t = 255;
+ 
+ pub const XUCRED_VERSION: c_uint = 0;
+ 
+@@ -1543,7 +1601,7 @@
+     pub fn getutxline(ut: *const utmpx) -> *mut utmpx;
+     pub fn initgroups(name: *const c_char, basegid: crate::gid_t) -> c_int;
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "kevent@FBSD_1.0"
+     )]
+     pub fn kevent(
+@@ -1559,7 +1617,7 @@
+     pub fn memrchr(cx: *const c_void, c: c_int, n: size_t) -> *mut c_void;
+     pub fn mkfifoat(dirfd: c_int, pathname: *const c_char, mode: mode_t) -> c_int;
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "mknodat@FBSD_1.1"
+     )]
+     pub fn mknodat(dirfd: c_int, pathname: *const c_char, mode: mode_t, dev: dev_t) -> c_int;
+--- a/src/unix/bsd/mod.rs
++++ b/src/unix/bsd/mod.rs
+@@ -33,11 +33,14 @@
+         pub pw_passwd: *mut c_char,
+         pub pw_uid: crate::uid_t,
+         pub pw_gid: crate::gid_t,
++        #[cfg(not(target_vendor = "sony"))] // musl's passwd (PS4)
+         pub pw_change: crate::time_t,
++        #[cfg(not(target_vendor = "sony"))] // musl's passwd (PS4)
+         pub pw_class: *mut c_char,
+         pub pw_gecos: *mut c_char,
+         pub pw_dir: *mut c_char,
+         pub pw_shell: *mut c_char,
++        #[cfg(not(target_vendor = "sony"))] // musl's passwd (PS4)
+         pub pw_expire: crate::time_t,
+ 
+         #[cfg(not(any(
+@@ -47,7 +50,8 @@
+             target_os = "watchos",
+             target_os = "visionos",
+             target_os = "netbsd",
+-            target_os = "openbsd"
++            target_os = "openbsd",
++            target_vendor = "sony"
+         )))]
+         pub pw_fields: c_int,
+     }
+@@ -540,12 +544,12 @@
+     pub fn abs(i: c_int) -> c_int;
+     pub fn labs(i: c_long) -> c_long;
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd12, freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd12, freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "rand@FBSD_1.0"
+     )]
+     pub fn rand() -> c_int;
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd12, freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd12, freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "srand@FBSD_1.0"
+     )]
+     pub fn srand(seed: c_uint);
+@@ -579,7 +583,7 @@
+     )]
+     #[cfg_attr(target_os = "netbsd", link_name = "__glob30")]
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "glob@FBSD_1.0"
+     )]
+     pub fn glob(
+@@ -590,7 +594,7 @@
+     ) -> c_int;
+     #[cfg_attr(target_os = "netbsd", link_name = "__globfree30")]
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "globfree@FBSD_1.0"
+     )]
+     pub fn globfree(pglob: *mut crate::glob_t);
+@@ -762,7 +766,7 @@
+         link_name = "wait4$UNIX2003"
+     )]
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd12, freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd12, freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "wait4@FBSD_1.0"
+     )]
+     #[cfg_attr(target_os = "netbsd", link_name = "__wait450")]
+--- a/src/unix/mod.rs
++++ b/src/unix/mod.rs
+@@ -911,7 +911,7 @@
+     )]
+     #[cfg_attr(target_os = "netbsd", link_name = "__fstat50")]
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "fstat@FBSD_1.0"
+     )]
+     #[cfg_attr(gnu_time_bits64, link_name = "__fstat64_time64")]
+@@ -930,7 +930,7 @@
+     )]
+     #[cfg_attr(target_os = "netbsd", link_name = "__stat50")]
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "stat@FBSD_1.0"
+     )]
+     #[cfg_attr(gnu_time_bits64, link_name = "__stat64_time64")]
+@@ -998,7 +998,7 @@
+     )]
+     #[cfg_attr(target_os = "netbsd", link_name = "__readdir30")]
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "readdir@FBSD_1.0"
+     )]
+     #[cfg_attr(gnu_file_offset_bits64, link_name = "readdir64")]
+@@ -1035,7 +1035,7 @@
+         link_name = "fstatat$INODE64"
+     )]
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "fstatat@FBSD_1.1"
+     )]
+     #[cfg_attr(gnu_time_bits64, link_name = "__fstatat64_time64")]
+@@ -1248,7 +1248,7 @@
+     )]
+     #[cfg_attr(target_os = "netbsd", link_name = "__lstat50")]
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "lstat@FBSD_1.0"
+     )]
+     #[cfg_attr(gnu_time_bits64, link_name = "__lstat64_time64")]
+@@ -1535,7 +1535,7 @@
+ 
+     #[cfg_attr(target_os = "netbsd", link_name = "__mknod50")]
+     #[cfg_attr(
+-        all(target_os = "freebsd", any(freebsd11, freebsd10)),
++        all(target_os = "freebsd", any(freebsd11, freebsd10), not(target_vendor = "sony")),
+         link_name = "mknod@FBSD_1.0"
+     )]
+     pub fn mknod(pathname: *const c_char, mode: mode_t, dev: crate::dev_t) -> c_int;
+@@ -2246,13 +2246,13 @@
+             )]
+             #[cfg_attr(target_os = "netbsd", link_name = "__readdir_r30")]
+             #[cfg_attr(
+-                all(target_os = "freebsd", any(freebsd11, freebsd10)),
+-                link_name = "readdir_r@FBSD_1.0"
+-            )]
++        all(target_os = "freebsd", any(freebsd11, freebsd10), not(target_vendor = "sony")),
++        link_name = "readdir_r@FBSD_1.0"
++    )]
+             #[cfg_attr(
+-                all(target_os = "freebsd", not(any(freebsd11, freebsd10))),
+-                link_name = "readdir_r@FBSD_1.5"
+-            )]
++        all(target_os = "freebsd", not(any(freebsd11, freebsd10)), not(target_vendor = "sony")),
++        link_name = "readdir_r@FBSD_1.5"
++    )]
+             /// The 64-bit libc on Solaris and illumos only has readdir_r. If a
+             /// 32-bit Solaris or illumos target is ever created, it should use
+             /// __posix_readdir_r. See libc(3LIB) on Solaris or illumos:
