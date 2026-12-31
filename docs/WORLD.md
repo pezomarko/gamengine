@@ -4526,6 +4526,33 @@ row of the land's dressing. In each piece's own units:
   holds a model's boxes inside its bounds. It casts nothing: the church's light is the same
   bytes, its nav grid the same 8,064 nodes, and of the land's pins only the church's map and
   the manifest that names it move.
+- **Where a Leap cannot take a body in the church** (2026-12-31, board card TB-239). A Leap
+  (forward 400, up 320) pressed as a jump leaves the ground lifts a body's feet about 232
+  units. On 2026-12-31 it stood a body on the altar, on every sill of the choir, the apse
+  and the south transept (6 m up) and of the aisles (2.5 m), on the open door leaves' tops
+  and on the slab clip's top. A body hull passed every one of those 39 openings, and Leaps
+  ended outside the church behind each of them. Clip rows of the church's table now fill every reachable window opening through
+  the wall, cap the four leaves and the altar, and raise the slab clip, each to z 320. That
+  is 296 units over the dais and 64 over the highest feet a Leap reaches from it. The
+  clerestory (sill 288) is left open: no floor in the nave lets a body's feet reach it.
+  A clip is in the body hulls only. The point hull (sight, shots, the camera's boom, the
+  light) is the same bytes as before, as are the church's light, its nav grid and both
+  doorways. Rejected: a sloped or narrow top, because the body hull widens any top into a
+  floor 32 units wide; and one clip box for each opening of the aisles, because one box
+  over each wall's row does the same in fewer rows.
+- **The church from outside** (2026-12-31, board card TB-242; the tester's finding on
+  TB-239). From the court a jump and one Leap stood a body on an aisle's eaves (6 m, under
+  the Leap's 7.25 m); the lean-to is a floor, so it walked up to the nave wall, stepped onto
+  a clerestory sill 16 units over the roof's head and came down in the nave. The rule since
+  that day: nobody stands on the church's roofs. A clip box over each aisle's lean-to and
+  its west gable from the eaves (z 192), and one over each of the other roofs (the nave's,
+  the transept's, the choir's, the apse's) from their eaves (416), all to the piece's top
+  (704), close them past every reach: from the slope north of the pad, 6 m over the floor,
+  a hopped Leap with a Blink at its top stood a body on the nave's roof, and the highest
+  feet any scanned body reached over the church were 621. The clerestory's openings are
+  filled as the aisles' windows are, so that a roof reached some other way still leads
+  nowhere. The point hull and the light are the same bytes as before, as are the nav grid
+  and both doorways. Rejected: clips to the nave's eaves alone, which that Blink cleared.
 - **The bell tower** (`dressing.csv`): the date stone on the shaft's west face (x 106,192 of
   the land), over the door, its foot 0.5 m over the door's head (9,391), set on the door's stone
   hood; read from the court and the path, 5 to 25 m.
