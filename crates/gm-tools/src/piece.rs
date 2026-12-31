@@ -1214,8 +1214,11 @@ mod tests {
                 64
             )
         );
-        // The well's roof, its bucket, the spawn and the ten Glagolitic stones (2026-12-30).
-        assert_eq!((t.brushes.len(), t.things.len()), (53, 13));
+        // The well's roof, its bucket, the spawn and the ten Glagolitic stones (2026-12-30), and
+        // the six letters' gilded twins (2026-12-31, TB-222).
+        assert_eq!((t.brushes.len(), t.things.len()), (53, 19));
+        let lit = t.things.iter().filter(|e| e.when.is_some()).count();
+        assert_eq!(lit, 12, "six letters, plain and lit, each by its question");
         let t = table("church");
         assert_eq!(
             (t.offset, t.mins, t.maxs, t.sky),
