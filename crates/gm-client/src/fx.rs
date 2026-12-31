@@ -19,6 +19,8 @@ use gm_model::fx::{Beat, Row, Subject};
 
 mod emblem;
 pub mod fire;
+mod ghost;
+mod moves;
 mod particles;
 #[cfg(test)]
 mod quake;
@@ -27,6 +29,8 @@ pub mod recipes;
 mod stay;
 mod swath;
 mod vine;
+pub use ghost::JOINTS;
+pub use moves::Way;
 pub use recipes::Of;
 use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};
 
@@ -511,6 +515,8 @@ struct Seen {
     frame: u64,
     /// The ability it was last told to act, while it has stayed in the frames.
     acted: Of,
+    /// Seconds since it last stood in a parry's stance (`Effects::answers`).
+    parried: f32,
 }
 
 /// A moment of a beat (LOOK.md 13.14: a slash, a spark, a burst): the look it draws, where
@@ -1143,6 +1149,10 @@ pub struct Effects {
     tints: HashMap<u32, ([f32; 3], u64)>,
     catches: Vec<Catch>,
     gained: Vec<Gained>,
+    /// The bodies that carry themselves along or through the air (`moves`).
+    going: HashMap<u32, moves::Going>,
+    /// Where each body stood when it was last seen, and in which frame.
+    stands: HashMap<u32, (Vec3, u64)>,
     frame: u64,
     dt: f32,
     /// 1 when the own body was just hurt, running down to 0: the frame's red edge.
@@ -1646,8 +1656,17 @@ impl Effects {
                 && far < l.row.radius + CATCH_ROOM
         };
         let of = self.areas.values().find(pulsed).map_or(of, |l| l.of);
+        // (The way the blow went, for a recipe that shows it: `toward` in its `hit`.)
+        let from = by.and_then(|by| self.stands.get(&by));
+        let way = from.map_or(Vec3::ZERO, |(feet, _)| (at - *feet).with_z(0.0));
+        let shows = self.book.shows_the_way(of);
         let place = Place {
             at,
+            yaw: if shows {
+                way.y.atan2(way.x).to_degrees()
+            } else {
+                0.0
+            },
             ..Place::default()
         };
         let ctx = Ctx {
@@ -1803,7 +1822,13 @@ impl Effects {
             health: f.health,
             frame,
             acted: Of::Unknown,
+            parried: f32::MAX,
         });
+        seen.parried = if f.anim == anim::PARRY {
+            0.0
+        } else {
+            seen.parried + dt
+        };
         if of != Of::Unknown {
             seen.acted = of;
         }
@@ -1821,6 +1846,7 @@ impl Effects {
             seen.since += dt;
         }
         seen.frame = frame;
+        self.stands.insert(f.key, (f.feet, frame));
         // (The own body has no name over its head to clear; its numbers start lower.)
         let over_head = f.feet + Vec3::Z * (f.chest + 26.0);
         // Healed: the own health went up, from a body that was alive (a respawn is not a
@@ -2337,6 +2363,9 @@ impl Effects {
         self.carried.retain(|c| c.frame == frame);
         self.masks.retain(|_, (_, last, _)| *last == frame);
         self.tints.retain(|_, (_, last)| *last == frame);
+        let seen = &self.seen;
+        self.going.retain(|key, _| seen.contains_key(key));
+        self.stands.retain(|_, (_, last)| *last == frame);
         let over = self.areas.extract_if(|_, l| l.frame != frame);
         for l in over.map(|(_, l)| l).collect::<Vec<_>>() {
             let (maker, made) = (Maker::Verb(AREA), self.moments[0].len());

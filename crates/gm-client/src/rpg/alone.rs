@@ -12,7 +12,7 @@ const AHEAD: f32 = 4096.0;
 const BEFORE: f32 = 320.0;
 const OFF_THE_WALL: f32 = 4.0;
 
-fn carries(ab: &Ability) -> bool {
+pub(super) fn carries(ab: &Ability) -> bool {
     ab.steps.iter().any(
         |s| matches!(&s.verb, Verb::MoveSelf(go) if !matches!(go.kind, MoveKind::Charge { .. })),
     )

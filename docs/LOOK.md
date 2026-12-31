@@ -2488,6 +2488,27 @@ spikes"). Nothing of them lies on the floor.
   in 0.3 s, held for as long as the zone says the body is rooted, withered in 0.3 s. Whoever rooted
   it: Thorn Ring's second shows them too, and a root ended early ends them.
 
+**The body's skills and the guards** (2026-12-31). Nothing of them lies on the floor.
+- *Dash*: two pale outlines of the body stay where it set off and 74 units on, and fade in 0.45 s;
+  a streak of dust runs along the way. *Leap*: a ring of dust puffs where it takes off, a wider one
+  with chips where it lands. *Bull Rush* (`charge`, clip `bull_rush` over the sprint's legs): dust
+  and streaks of speed behind the body, a heavy burst on whom it meets.
+- *Mighty Strike* (`overhead`): the way of the weapon's tip as a broad bright ribbon, and Ground
+  Slam's burst, smaller and pale, where it lands. *Kick*: a burst at the foot, dust, a streak of
+  dust the way the struck one goes. *Shield Bash*: the shield's face lights and streaks run ahead.
+- *Bellow* (clip `bellow`): three rings of pushed air at the height of the chest, 0.17 s apart, to
+  the row's radius. **`status/taunt`**: `picture = "wrath"`, the emblem's fourth, an angry flame over
+  the head as long as it lasts, whatever put it there.
+- *Shield Wall*, *Block* and *Parry* draw nothing while they are held. `caught` is a blow the guard
+  stopped, `hit` a bolt it stopped, `parried` a blow turned aside (with the row's arc for the
+  answer's trail); a miss draws nothing. What a guard stopped is told by the hit's `absorbed`;
+  another's parry by its answer landing within 0.35 s of the stance. Nothing new is on the wire.
+- **What carries a body** (`fx/moves.rs`) has `release` where it sets off, `mark` while it is
+  carried, `pulse` at each 74 units of its way and `ends` where it stops or lands. Another's Dash
+  and Bull Rush are told apart by their speed: the wire names no skill for that stance.
+- **`shape = "ghost"`** (`fx/ghost.rs`): the outline of the body as it stood when its beat was made,
+  the inside in the first ink and the edge in the second.
+
 **Quickening, Briar Patch and Healing Spring** (2026-12-29; the director: "quickening we can do
 just those shoes with wings icon, similar will of steel, Briar patch and healing spring also need
 improvements, similar to the entangle"). Nothing of them lies on the floor.

@@ -183,6 +183,7 @@ key = "shield_wall"
 sound = "shield_wall"
 name = "Shield wall"
 icon = "ab_shield_wall"
+fx = "shield_wall"
 slot = "guard"
 prop = "shield"            # in the off hand (LOOK.md 6.5)
 [[ability.step]]
@@ -193,6 +194,7 @@ key = "parry"
 sound = "parry"
 name = "Parry"
 icon = "ab_parry"
+fx = "parry"
 slot = "guard"
 cooldown_ms = 1000
 stamina = 1
@@ -210,6 +212,7 @@ on_success = [
 key = "brace"
 name = "Block"
 icon = "ab_brace"
+fx = "brace"
 slot = "guard"
 [[ability.step]]
 guard = { block = { arc = 120, mitigation = 0.5, stamina_per_hit = 1, stops_projectiles = false, move_speed_scale = 0.7 } }
@@ -220,6 +223,7 @@ guard = { block = { arc = 120, mitigation = 0.5, stamina_per_hit = 1, stops_proj
 key = "dash"
 name = "Dash"
 icon = "ab_dash"
+fx = "dash"
 slot = "active"
 cooldown_ms = 1000
 stamina = 2
@@ -231,6 +235,7 @@ move_self = { dash = { speed = 900, duration_ms = 150 }, iframes_ms = 150, cance
 key = "leap"
 name = "Leap"
 icon = "ab_leap"
+fx = "leap"
 slot = "active"
 cooldown_ms = 1500
 stamina = 2
@@ -241,15 +246,17 @@ move_self = { leap = { forward = 400, up = 320 }, iframes_ms = 100 }
 key = "charge"
 name = "Bull Rush"
 icon = "ab_charge"
+fx = "charge"
 slot = "active"
 cooldown_ms = 6000
 stamina = 3
 [[ability.step]]
 move_self = { charge = { speed = 700, duration_ms = 400, stop_on_hit = true } }
-# The body it stops on is knocked down: a short arc at the charge's end.
+# The body it stops on is knocked down: a short arc at the charge's end. (Damage 1 -> 6,
+# 2026-12-31: a skill of six seconds is worth a blow.)
 [[ability.step]]
 at_ms = 400
-melee_arc = { reach = 60, arc = 90, half_height = 40, windup_ms = 0, active_ms = 60, recovery_ms = 0, damage = { amount = 1, type = "blunt", knockback = 0, stagger = 0 }, max_targets = 1, cleave_falloff = 1.0, parryable = false, hit_stop_ms = 30 }
+melee_arc = { reach = 60, arc = 90, half_height = 40, windup_ms = 0, active_ms = 60, recovery_ms = 0, damage = { amount = 6, type = "blunt", knockback = 0, stagger = 0 }, max_targets = 1, cleave_falloff = 1.0, parryable = false, hit_stop_ms = 30 }
 [[ability.step]]
 at_ms = 400
 apply_status = { status = "knockdown", duration_ms = 1000, magnitude = 1, target = "hit" }
@@ -271,13 +278,15 @@ key = "overhead"
 sound = "overhead"
 name = "Mighty Strike"
 icon = "ab_overhead"
+fx = "overhead"
 slot = "active"
 cooldown_ms = 6000
 stamina = 2
 move_scale = 0.4
 interrupt = "on_stagger"
+# (Damage 8 -> 12, 2026-12-31: 8 was under a greatsword's plain blow of 10.)
 [[ability.step]]
-melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 350, active_ms = 60, recovery_ms = 500, damage = { amount = 8, type = "slash", knockback = 200, stagger = 60 }, max_targets = 3, cleave_falloff = 0.7, parryable = true, hit_stop_ms = 60 }
+melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 350, active_ms = 60, recovery_ms = 500, damage = { amount = 12, type = "slash", knockback = 200, stagger = 60 }, max_targets = 3, cleave_falloff = 0.7, parryable = true, hit_stop_ms = 60 }
 
 # The staff's second move of Ground (BODIES.md 3.6, 2026-10-19): a spell bought with
 # points until then; now what a caster weapon does, coloured by the body's element.
@@ -606,6 +615,7 @@ key = "kick"
 sound = "kick"
 name = "Kick"
 icon = "ab_kick"
+fx = "kick"
 slot = "secondary"
 cooldown_ms = 1500
 stamina = 1
@@ -620,6 +630,7 @@ key = "shield_bash"
 sound = "shield_bash"
 name = "Shield Bash"
 icon = "ab_shield_bash"
+fx = "shield_bash"
 slot = "secondary"
 cooldown_ms = 4000
 stamina = 2
@@ -789,11 +800,15 @@ melee_arc = { reach = 96, arc = 120, half_height = 44, windup_ms = 320, active_m
 key = "bellow"
 name = "Bellow"
 icon = "ab_bellow"
+fx = "bellow"
 slot = "active"
 cooldown_ms = 15000
 stamina = 3
 move_scale = 0.5
 interrupt = "on_stagger"
+# (The body stands in the roar for so long after it, 2026-12-31: with none the gesture was
+# over on the tick the roar left it.)
+recovery_ms = 350
 # The roar is the first step: a mind reads an active by its first verb (gm-ai `KitPlan`,
 # gm-bot `classify`), and this one is a burst at the feet, used with an enemy in reach.
 [[ability.step]]

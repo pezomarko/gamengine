@@ -736,7 +736,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                                 active: r.ms_to_ticks(60),
                                 recovery: 0,
                             },
-                            damage: packet(1, Blunt, 0.0, 0),
+                            damage: packet(6, Blunt, 0.0, 0),
                             max_targets: 1,
                             cleave_falloff: 1.0,
                             parryable: false,
@@ -807,7 +807,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         350,
                         60,
                         500,
-                        packet(8, Slash, 200.0, 60),
+                        packet(12, Slash, 200.0, 60),
                         3,
                         0.7,
                     ) {
@@ -3894,6 +3894,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
     pack.abilities[quake].ability.recovery = rate.ms_to_ticks(600);
     let stance = id(&pack, "primal_rage") as usize;
     pack.abilities[stance].ability.recovery = rate.ms_to_ticks(300);
+    let roar = id(&pack, "bellow") as usize;
+    pack.abilities[roar].ability.recovery = rate.ms_to_ticks(350);
     // The reach of a target-action (MODES.md 5.3), as the loader derives it: an arc's
     // reach, an area's (`AreaEffect::reach`), 600 for a bolt or its flight when that is less, or what
     // content names.

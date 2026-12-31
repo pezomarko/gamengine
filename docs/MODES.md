@@ -1440,6 +1440,10 @@ the camera stands looking at it). While the skill runs the body is turned that w
 movement keys still walk about the camera. A press during a blow goes off as the blow ends (a
 Dash that cuts a recovery, in it); one whose cooldown runs is let go.
 
+**With the mouse, what carries the body goes at once toward the click** (2026-12-31): Dash, Leap
+and Blink have no range, so a click farther than 61 units had the body walk there first and dash
+at the end of the walk.
+
 Open: the screens are still a pointer's (a menu's button, a vendor's row, the settings'
 own box are clicked: the first switching-on needs a pointer, or the line
 `keyboard_only = true` in the settings file); the lessons after the first still name the

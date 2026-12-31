@@ -680,6 +680,8 @@ mod tests {
                 "arms_folded",
                 "talk",
                 "akimbo",
+                "bull_rush",
+                "bellow",
             ]
         );
         // Nobody in town stands in a fighting stance: the looks' own idles. The smith
@@ -719,7 +721,8 @@ mod tests {
         assert_eq!(blow(Some("smith")), blow(None));
         let bytes = set.encode().expect("a set the writer takes");
         assert_eq!(ClipSet::decode(&bytes).expect("and the reader"), set);
-        // (167,343 on 2026-12-28, with the three blows' clips; the limit was 160 KiB.)
+        // (167,343 on 2026-12-28, with the three blows' clips; the limit was 160 KiB.
+        // 178,442 on 2026-12-31, with Bull Rush's and Bellow's.)
         assert!(bytes.len() < 176 * 1024, "{} bytes", bytes.len());
         // A sword is a blade, a shield a shield, and what no list names is `other`.
         assert_ne!(set.hold_of("sword"), hold::OTHER);

@@ -769,9 +769,19 @@ like = "base"
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let seconds = [
+            "shield_wall",
+            "parry",
+            "brace",
+            "dash",
+            "leap",
+            "charge",
+            "overhead",
             "stomp",
             "haste",
             "sanctuary",
+            "kick",
+            "shield_bash",
+            "bellow",
             "slam",
             "briar",
             "entangle",
@@ -968,6 +978,57 @@ like = "base"
         assert!(fury[0].lasts.is_none());
         for beat in &fury {
             assert_eq!(beat.layers[0].layer.shape, Shape::Tint);
+        }
+    }
+
+    /// LOOK.md 13.14, the body's skills and the guards (2026-12-31): no shape of the ground at
+    /// any beat (a shape that is one stands over the knee), a guard and a taunt draw nothing
+    /// but what their moment is, every row names its own recipe, and none is heavier than
+    /// Briar Patch.
+    #[test]
+    fn the_bodys_skills_and_the_guards_draw_no_ground() {
+        for (key, beats) in [
+            (
+                "dash",
+                &[Beat::Release, Beat::Mark, Beat::Pulse, Beat::Ends][..],
+            ),
+            ("leap", &[Beat::Release, Beat::Ends]),
+            (
+                "charge",
+                &[
+                    Beat::Release,
+                    Beat::Mark,
+                    Beat::Pulse,
+                    Beat::Ends,
+                    Beat::Hit,
+                ],
+            ),
+            ("overhead", &[Beat::Windup, Beat::Strike, Beat::Hit]),
+            ("kick", &[Beat::Strike, Beat::Hit]),
+            ("shield_bash", &[Beat::Strike, Beat::Hit]),
+            ("bellow", &[Beat::Cast, Beat::Release, Beat::Caught]),
+            ("shield_wall", &[Beat::Caught, Beat::Hit]),
+            ("brace", &[Beat::Caught]),
+            ("parry", &[Beat::Parried]),
+            ("status/taunt", &[Beat::Mark, Beat::Ends]),
+        ] {
+            let (recipe, pack) = shipped(key);
+            let has: Vec<Beat> = recipe.iter().map(|b| b.beat).collect();
+            assert_eq!(has.len(), beats.len(), "{key}: {has:?}");
+            assert!(beats.iter().all(|b| has.contains(b)), "{key}: {has:?}");
+            let mut weight = 0;
+            for layer in recipe.iter().flat_map(|b| &b.layers).map(|l| &l.layer) {
+                let flat = matches!(layer.shape, Shape::Sector | Shape::Band | Shape::Wall);
+                let over = layer.at == Anchor::Chest || layer.lift[0] > 30.0;
+                assert!(!flat || over, "{key}: {:?} on the floor", layer.shape);
+                weight += layer.particles_vertices();
+            }
+            assert!(weight <= 5514, "{key}: {weight}");
+            if !key.starts_with("status/") {
+                assert!(pack.find(key).is_some(), "{key}");
+            } else {
+                assert!(weight < 200, "eight may wear it: {weight}");
+            }
         }
     }
 

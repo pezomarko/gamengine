@@ -6825,3 +6825,32 @@ fn a_breath_after_two_shards_freezes() {
     zone.apply_status(foe, 0, &chill);
     assert!(frozen(&zone));
 }
+
+/// A charge that meets somebody strikes them there and then: the blow and the knockdown at the
+/// end of its script come on the tick after the body is stopped, not when the whole run would
+/// have been over.
+#[test]
+fn a_charge_strikes_where_it_stops() {
+    // (Along an axis, and along the diagonal, where a box is met at its corner.)
+    for yaw in [0.0, 45.0, 30.0] {
+        let (world, mut zone, a, b) = duel(yaw, 90.0);
+        let way = crate::movement::yaw_vectors(yaw).0;
+        zone.player_mut(b).unwrap().mover.mv.origin = way * 100.0 + Vec3::Z * REST_Z;
+        let pack = crate::sim::test_content::pack(zone.rate);
+        let charge = &pack.abilities[pack.find("charge").unwrap() as usize].ability;
+        let p = zone.player_mut(a).unwrap();
+        let slot = p.sheet.kit.actives[0].unwrap() as usize;
+        p.sheet.kit.durations[slot] = crate::build::script_duration(charge);
+        p.sheet.kit.abilities[slot] = charge.clone();
+        let whole = zone.player(b).unwrap().health;
+        let still = |buttons| [(a, input(yaw, 0.0, buttons)), (b, input(180.0, 0.0, 0))];
+        tick(&mut zone, &world, &still(buttons::ABILITY1), 0);
+        // Some 70 units to run at 700 a second: there in seven ticks, where the run is of 26.
+        run(&mut zone, &world, &still(0), 15);
+        let struck = zone.player(b).unwrap();
+        assert!(struck.health < whole, "{yaw}: struck on contact");
+        assert!(struck.mover.statuses.downed(), "{yaw}: and put down");
+        let over = zone.player(a).unwrap().mover.script.is_none();
+        assert!(over, "{yaw}: and over");
+    }
+}

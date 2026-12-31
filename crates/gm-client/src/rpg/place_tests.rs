@@ -147,3 +147,37 @@ fn the_keys_walk_about_the_camera_while_a_placed_cast_runs() {
         assert!(off(to, CAMERA) < 3.0, "{skill}: {to}");
     }
 }
+
+#[test]
+fn what_carries_the_body_goes_at_once_toward_a_far_click() {
+    let floor = BoxWorld::floor();
+    for skill in ["dash", "leap"] {
+        let mut a = Alone::new(&floor, skill);
+        a.runs(0.2);
+        let from = a.at();
+        click(&mut a, &floor, from + Vec3::new(500.0, 0.0, 0.0));
+        let f = a.step();
+        assert_eq!((f.ability, a.rpg.placed), (1, None), "{skill}");
+        a.runs(0.3);
+        let gone = a.at() - from;
+        assert!(gone.x > 90.0 && gone.y.abs() < 6.0, "{skill}: {gone}");
+    }
+}
+
+#[test]
+fn a_charge_runs_at_the_one_picked_from_as_far_as_it_carries() {
+    let floor = BoxWorld::floor();
+    let mut a = Alone::new(&floor, "charge");
+    a.runs(0.2);
+    let from = a.at();
+    let foe = a.foe(from.x + 150.0, from.y + 150.0);
+    a.rpg.target = Some(foe);
+    a.rpg.key(KEY);
+    let f = a.step();
+    assert_eq!(f.ability, 1, "it does not walk there first");
+    a.runs(0.5);
+    let to = yaw_toward(from, a.at());
+    assert!(off(to, 45.0) < 6.0, "toward the foe: {to}");
+    let foe = a.zone.player(foe).unwrap();
+    assert!(foe.health < foe.sheet.derived.health, "and strikes them");
+}

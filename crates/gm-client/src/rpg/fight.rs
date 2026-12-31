@@ -145,9 +145,28 @@ impl Field<'_> {
         }
     }
 
+    /// How far off an action is begun from: its range; for a charge, whose own is the reach of
+    /// the blow at its end, as far as it carries the body; else an arm's length.
+    pub(super) fn range_of(&self, ab: &Ability) -> f32 {
+        let runs = ab.steps.iter().find_map(|s| match &s.verb {
+            Verb::MoveSelf(go) => match go.kind {
+                MoveKind::Charge {
+                    speed, duration, ..
+                } => Some(speed * duration as f32 / self.hz.max(1) as f32),
+                _ => None,
+            },
+            _ => None,
+        });
+        match runs {
+            Some(far) => far.max(ab.range),
+            None if ab.range > 0.0 => ab.range,
+            None => 64.0,
+        }
+    }
+
     /// The target is within the action's range (95% of it) and in sight.
     pub(super) fn reaches(&self, target: &Body, ab: &Ability) -> bool {
-        let range = if ab.range > 0.0 { ab.range } else { 64.0 };
+        let range = self.range_of(ab);
         let centre = target.centre();
         (centre - self.mover.mv.origin).truncate().length() <= range * 0.95
             && target.seen_from(self.world, self.mover.eye())
