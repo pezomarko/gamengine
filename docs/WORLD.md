@@ -343,7 +343,9 @@ on a land only (a map has no water and asks nothing); the mover knows no water, 
   to it (5).
 - **Held on no floor (2026-12-27).** The same look and the same dry place serve a body at
   rest on no floor for three seconds, wedged between faces or hung on one: it is set down at
-  its dry place and told `said.no_footing` (4, "What the cure took from a body").
+  its dry place and told `said.no_footing` (4, "What the cure took from a body"). The three
+  seconds are the body's own: counted in the frames it runs, not the zone's ticks
+  (2026-12-31, 4).
 - **Saved.** While a body is deep the hub is told its dry place, not where it is: who leaves
   the game in the deep comes back on the strand.
 - **In a fight.** A body knocked into the deep is carried back as any other, after the same
@@ -998,6 +1000,18 @@ This is the rule for every zone and for the hang (nobody stands on a cliff out o
 fight's reach for longer than three seconds). A test walks a body by the mover's own steps
 into a made pit of four faces of 56 degrees: it rests at the point, and is set down on the
 level it left (`gm-server` `zone/water.rs`).
+*2026-12-31: three seconds of the body's own frames (TB-240).* A body runs no step without
+a frame, and a body is on the ground for the zone only once it has stepped: until its client's first
+frame (16, "Not yet in"; a browser fetches the land first, seconds long) it rests on no
+floor where the zone put it. Counted in the zone's ticks, every client that sent nothing for
+three seconds after it entered was set down at the rest place nearest to it (it had no dry
+place yet), 88 m off on the monastery's land for a browser on the software renderer. Now the
+three seconds are counted in the frames the body runs; a mind's body runs one a tick, so
+for minds nothing changed. A test over real UDP has a client send nothing for six seconds
+after it enters: it stands where it was put (`gm-server` `tests/on_land.rs`). Rejected:
+leaving a body that is "not yet in" out of the look, since a client whose frames stop
+mid-jump on a slow line is as still and was set down as well; the deep's second (2.3)
+stays in the zone's ticks, since a body there is deep whether or not it steps.
 *`land check`.* The shut valley's flood (16) followed a slide off reached ground to where a
 body stands and let the slides that end in a low place between faces drop without a word.
 Now gm-core's mover is asked at each such cell: a body let down there slides on to a floor

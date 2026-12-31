@@ -58,6 +58,9 @@ done
 [[ "$BODIES" == all ]] && BODIES="$(sed -n '/^\[\[body\]\]/,/^$/s/^key = "\(.*\)"/\1/p' assets/content/bodies.toml | paste -sd,)"
 [[ "$BODIES" == none ]] && BODIES=""
 IFS=, read -ra BODY <<<"$BODIES"
+# The questions' keys (assets/content/quests.toml), quoted for SQL: an answer is a row of the
+# trials table as a stage's pass is (CONTENT.md 3.5), and `passes` lists the stages alone.
+QUESTIONS="$(sed -n '/^\[\[quest\]\]/,/^$/s/^key = "\(.*\)"/'"'"'\1'"'"'/p' assets/content/quests.toml | paste -sd,)"
 for case in $CASES; do
   [[ " dasher runner stands sips tester pair " == *" $case "* ]] || { echo "check-journey: no case $case"; usage; }
 done
@@ -574,8 +577,9 @@ pair() { # DUNGEON-PORT
   done
   closed "$book"
 }
-# The trials a body has passed, in the order they were written.
-passes() { q "select coalesce(string_agg(t.trial, ',' order by t.passed_at, t.trial), 'none') from trials t join characters c on c.id = t.character_id where c.name = 'New$1'"; }
+# The stages a body has passed, in the order they were written; the questions' answers, rows of
+# the same table, are left out (2026-12-31: "yard,gate; yard" held only while no answer came first).
+passes() { q "select coalesce(string_agg(t.trial, ',' order by t.passed_at, t.trial), 'none') from trials t join characters c on c.id = t.character_id where c.name = 'New$1' and t.trial not in (${QUESTIONS:-''})"; }
 # Passes on the books that came before one of the fought stages ahead of them, of anybody.
 out_of_turn() {
   q "with stage (trial, n) as (values ('yard', 1), ('gate', 2), ('hall', 3), ('antechamber', 4), ('warden', 5), ('rite', 6))

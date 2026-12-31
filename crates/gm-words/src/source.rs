@@ -182,6 +182,7 @@ pub fn lists(text: &str) -> Result<Lists, String> {
         also: chars("also"),
         letters: chars("letters"),
         display: words("charset", "display"),
+        ascii: words("charset", "ascii"),
         limits,
         placeholders: words("placeholders", "names"),
     })

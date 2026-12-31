@@ -685,10 +685,20 @@ fn within(far: Option<f32>, metres: f32) -> bool {
     far.is_some_and(|far| far <= metres * METRE)
 }
 
-/// What the first blow is for: what only stands there, else the nearest enemy.
+/// What the first blow is for: what only stands there, else the nearest enemy. A character
+/// on the journey that has not struck yet is at the Arrival, which asks for a blow on a
+/// training dummy: for him only a dummy is it, and with none near the lesson waits while the
+/// tracker shows the way. (Until 2026-12-31 the nearest enemy was it then too, and a newcomer
+/// back at the yard 80 m from the dummies was sent to the Sparring Master, who refuses him
+/// until he has struck one, TB-240. A person who only speaks is nobody's prey: `lessons.rs`
+/// leaves an `npc` out of both.)
 fn prey(f: &Facts) -> Option<&(String, f32)> {
     let near = |(_, far): &&(String, f32)| *far <= 40.0 * METRE;
-    f.dummy.as_ref().filter(near).or(f.enemy.as_ref())
+    let dummy = f.dummy.as_ref().filter(near);
+    match f.known && !f.struck {
+        true => dummy,
+        false => dummy.or(f.enemy.as_ref()),
+    }
 }
 
 /// A skill can be tried: an enemy stands within what it reaches, or in a few steps of it;
