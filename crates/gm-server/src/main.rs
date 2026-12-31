@@ -576,6 +576,7 @@ async fn main() -> anyhow::Result<()> {
         encounters_cleared = report.encounters_cleared,
         encounters_reset = report.encounters_reset,
         trials_passed = report.trials_passed,
+        questions_answered = report.questions_answered,
         "final report"
     );
     Ok(())

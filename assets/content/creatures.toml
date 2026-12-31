@@ -296,3 +296,24 @@ top = ["core/iron", "frame/yew", "gem/quartz"]
 # The whole kill's, split (ECONOMY.md 12.1): every kill pays, as the Warden's; his 600 s
 # bound it.
 coin = 2
+
+# Brother Toma (START.md 5, "Toma's questions"; 2026-12-30, TB-219): the one who asks the six
+# questions of quests.toml, a person who speaks as the porter is. Here so that a question's
+# `giver` is somebody of the pack; posted nowhere yet: his post, his look and his words come
+# with the card that posts the monastery's people (TB-216). The porter's look is a stand-in.
+[[creature]]
+key = "toma"
+name = "Brother Toma"
+model = "quartermaster"
+holds = ""
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "toma"

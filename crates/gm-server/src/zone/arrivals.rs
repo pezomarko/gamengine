@@ -380,6 +380,7 @@ impl Run {
                 rite_card: None,
                 rounds: Vec::new(),
                 practice: None,
+                answering: Vec::new(),
                 build_seq: h.build_seq,
                 character: h.character,
                 joined: Instant::now(),

@@ -624,6 +624,10 @@ impl Run {
             Ok(pass) => pass,
             Err(why) => {
                 warn!(character, trial = %trial, "a pass was not recorded: {why}");
+                if self.is_question(&trial) {
+                    self.question_answered(body, &trial, false);
+                    return;
+                }
                 // The first blow is reported again by the next one.
                 if trial == control::ARRIVAL
                     && let Some(slot) = body.and_then(|b| self.hub_slots.get_mut(&b))
@@ -645,6 +649,10 @@ impl Run {
             return;
         }
         info!(character, trial = %trial, first = pass.first, paid = ?pass.paid, "trial recorded");
+        if self.is_question(&trial) {
+            self.question_answered(body, &trial, true);
+            return;
+        }
         let Some(body) = body else {
             return;
         };

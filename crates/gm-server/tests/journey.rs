@@ -545,6 +545,19 @@ async fn on_the_land_a_newcomer_s_first_blow_and_the_yard_are_on_the_books_and_t
     a_newcomer_s_first_blow_and_the_yard(Ground::Land).await;
 }
 
+/// A character's books apart: the trials that are no question's, and the answers to brother
+/// Toma's questions (START.md 5, TB-220), which its own deeds put there.
+fn stages_and_answers<'a>(
+    content: &ContentPack,
+    trials: &'a [String],
+) -> (Vec<&'a str>, Vec<&'a str>) {
+    let question = |t: &&str| content.quests.iter().any(|q| q.key == *t);
+    trials
+        .iter()
+        .map(String::as_str)
+        .partition(|t| !question(t))
+}
+
 async fn a_newcomer_s_first_blow_and_the_yard(ground: Ground) {
     use gm_bot::{Behaviour, BotConfig, HubFlowConfig, run_hub_flow};
     let _database = DATABASE.lock().await;
@@ -599,8 +612,18 @@ async fn a_newcomer_s_first_blow_and_the_yard(ground: Ground) {
         .lines("Novak")
         .iter()
         .for_each(|line| println!("{line}"));
-    // On the hub's books: the first blow and the Yard, and the Yard's pay, once.
-    assert_eq!(report.trials, [ARRIVAL, "yard"]);
+    // On the hub's books: the first blow and the Yard, and the Yard's pay, once; beside them
+    // what its own deeds answered of brother Toma's questions (START.md 5): its Attack landed
+    // on the master. Never the Dungeon's question or the Signature's here.
+    let (stages, answers) = stages_and_answers(&stand.content, &report.trials);
+    assert_eq!(stages, [ARRIVAL, "yard"]);
+    assert!(answers.contains(&"toma_attack"), "{:?}", report.trials);
+    let town_s = ["toma_attack", "toma_guard", "toma_body", "toma_second"];
+    assert!(
+        answers.iter().all(|a| town_s.contains(a)),
+        "{:?}",
+        report.trials
+    );
     assert_eq!(report.coin, 1);
     // Told as facts, the first pass first.
     let yards: Vec<_> = b.results.iter().filter(|r| r.key == "yard").collect();
@@ -1124,7 +1147,9 @@ async fn a_second_character_passes_the_yard(ground: Ground) {
         .expect("it plays");
     let b = &report.reports[0];
     println!("{:.1} s, {:?}, {:?}", b.secs, b.results, b.trials);
-    assert_eq!(report.trials, [ARRIVAL, "yard"]);
+    let (stages, answers) = stages_and_answers(&stand.content, &report.trials);
+    assert_eq!(stages, [ARRIVAL, "yard"]);
+    assert!(answers.contains(&"toma_attack"), "{:?}", report.trials);
     assert_eq!(report.coin, 0);
     let verdict = b
         .results
