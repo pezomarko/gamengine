@@ -11,6 +11,7 @@ oo="${OO_PS4_TOOLCHAIN:-/opt/openorbis}"
 mkdir -p "$out"
 weak="$(llvm-readelf --dyn-syms -W "$elf" | awk '$5 == "WEAK" && $7 == "UND" { print $8 }')"
 [[ -z "$weak" ]] || { echo "eboot.sh: undefined weak symbols (they break the eboot): $weak" >&2; exit 1; }
+"$here/tls-check.sh" "$elf"
 needed="$(llvm-readelf -d "$elf" | awk '/NEEDED/ { print $NF }' | tr -d '[]' | tr '\n' ' ')"
 cp "$elf" "$out/program.elf"
 "$oo/bin/linux/create-fself" -in="$out/program.elf" -out="$out/program.oelf" \

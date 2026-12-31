@@ -1,7 +1,7 @@
 //! The PS4's second self-test (gate 1b's ground, ps4/rust/README.md): std's runtime start in a
 //! Rust executable, ring's cryptography, a tokio runtime with its timers and sockets, and QUIC
 //! through gm-net's own transport configuration to a PC. One line per case, `PASS`, `FAIL` or
-//! `INFO`, to `selftest2.txt` in the working directory (on the console the main shim makes that
+//! `INFO`, to `selftest2.txt` in $GM_PS4_DIR or the working directory (the main shim sets it to
 //! /data/gm-port/selftest2) and to the kernel log as `[gm-selftest2]` lines.
 //!
 //!   selftest2 [--server IP] [--tcp-port N] [--udp-port N] [--quic-port N] [--cert PATH]
@@ -67,6 +67,15 @@ fn check(name: &str, ok: bool, detail: String) {
 
 fn info(name: &str, detail: String) {
     emit(&format!("INFO {name}: {detail}"));
+}
+
+thread_local! {
+    static IMG_A: std::cell::Cell<u64> = const { std::cell::Cell::new(0x1111_2222_3333_4444) };
+    static IMG_B: std::cell::Cell<[u32; 5]> = const { std::cell::Cell::new([0xA5A5_0001, 2, 3, 4, 0xA5A5_0005]) };
+}
+
+fn tls_image_ok() -> bool {
+    IMG_A.get() == 0x1111_2222_3333_4444 && IMG_B.get() == [0xA5A5_0001, 2, 3, 4, 0xA5A5_0005]
 }
 
 struct Cfg {
@@ -281,9 +290,13 @@ async fn tokio_cases(cfg: &Cfg) {
 }
 
 async fn quic_cases(cfg: &Cfg) {
-    let cert = match std::fs::read(&cfg.cert) {
+    let cert_path = match std::env::var("GM_PS4_DIR") {
+        Ok(d) if !cfg.cert.starts_with('/') => format!("{d}/{}", cfg.cert),
+        _ => cfg.cert.clone(),
+    };
+    let cert = match std::fs::read(&cert_path) {
         Ok(c) => quinn::rustls::pki_types::CertificateDer::from(c),
-        Err(e) => return check("quic.cert", false, format!("{}: {e}", cfg.cert)),
+        Err(e) => return check("quic.cert", false, format!("{cert_path}: {e}")),
     };
     let client = match gm_net::transport::client_config(&[cert]) {
         Ok(c) => c,
@@ -454,7 +467,9 @@ fn main() {
         rt.expect("runtime").block_on(serve(addr, cert_out));
         return;
     }
-    *OUT.lock().unwrap() = File::create("selftest2.txt").ok();
+    // On the console relative paths do not work: the main shim names the program's folder.
+    let dir = std::env::var("GM_PS4_DIR").unwrap_or_else(|_| ".".into());
+    *OUT.lock().unwrap() = File::create(format!("{dir}/selftest2.txt")).ok();
     emit(&format!(
         "INFO start: gm-ps4-selftest2 {}, args {:?}, cwd {:?}, exe {:?}",
         env!("CARGO_PKG_VERSION"),
@@ -466,6 +481,13 @@ fn main() {
         "std.runtime_start",
         true,
         "std's runtime start (rt::init: stack guard, signal handlers) returned into main".into(),
+    );
+    let here = tls_image_ok();
+    let there = std::thread::spawn(tls_image_ok).join().unwrap_or(false);
+    check(
+        "std.tls_image",
+        here && there,
+        format!("initial values of thread-locals: main {here}, a new thread {there}"),
     );
     info(
         "std.parallelism",

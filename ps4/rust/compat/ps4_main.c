@@ -1,15 +1,17 @@
 // The PS4's main shim for a Rust executable (ps4/rust/README.md, "Executables"). A program
 // started from the home screen gets no arguments, its standard output goes nowhere one can
-// read, and its working directory is not one of ours. ld-ps4.sh links this file with
-// --wrap=main, so OpenOrbis' crt1.o calls __wrap_main, which, when the program's folder
-// /data/gm-port/NAME exists:
-//   - makes it the working directory (relative paths in the arguments work);
-//   - sends file descriptors 1 and 2 to NAME/out.txt there (println!, eprintln!, panics);
-//   - when started without arguments, takes them from NAME/args.txt, one per line (empty lines
-//     and lines starting with '#' are skipped; at most 63 arguments, 16 KiB);
+// read, and relative paths do not work (console run 1: after chdir a relative open did not find
+// the file). ld-ps4.sh links this file with --wrap=main, so OpenOrbis' crt1.o calls __wrap_main,
+// which, when the program's folder /data/gm-port/NAME exists:
+//   - sends file descriptors 1 and 2 to /data/gm-port/NAME/out.txt (println!, eprintln!, panics;
+//     std's patch 0006 mirrors them to the kernel log too);
+//   - when started without arguments, takes them from /data/gm-port/NAME/args.txt, one per line
+//     (empty lines and lines starting with '#' are skipped; at most 63 arguments, 16 KiB);
+//   - sets GM_PS4_DIR to the folder, and tries chdir there (paths in arguments should still be
+//     absolute);
 // then calls the program's own main (rustc's, which runs std's runtime start). NAME is the
 // program's name, given by ld-ps4.sh as GM_PS4_NAME. Without the folder nothing changes.
-// Only libkernel is called, with FreeBSD's values.
+// Only libkernel and libc.a's setenv are called, with FreeBSD's values.
 #include <stddef.h>
 
 #ifndef GM_PS4_NAME
@@ -23,6 +25,8 @@ extern int close(int fd);
 extern int dup2(int from, int to);
 extern int chdir(const char *path);
 extern int sceKernelDebugOutText(int channel, const char *text, ...);
+extern int setenv(const char *name, const char *value, int overwrite);
+extern int *__error(void);
 
 #define FBSD_O_RDONLY 0x0000
 #define FBSD_O_WRONLY 0x0001
@@ -31,6 +35,8 @@ extern int sceKernelDebugOutText(int channel, const char *text, ...);
 #define FBSD_O_DIRECTORY 0x00020000
 
 static char dir[] = "/data/gm-port/" GM_PS4_NAME;
+static char out_path[] = "/data/gm-port/" GM_PS4_NAME "/out.txt";
+static char args_path[] = "/data/gm-port/" GM_PS4_NAME "/args.txt";
 static char text[16384];
 static char *args[64];
 
@@ -51,15 +57,24 @@ int __wrap_main(int argc, char **argv, char **envp) {
         return __real_main(argc, argv, envp);
     }
     close(d);
-    chdir(dir);
-    int out = open("out.txt", FBSD_O_WRONLY | FBSD_O_CREAT | FBSD_O_TRUNC, 0666);
+    setenv("GM_PS4_DIR", dir, 1);
+    if (chdir(dir) != 0) {
+        char num[16] = "chdir errno ";
+        int e = *__error(), k = 12;
+        if (e >= 100) num[k++] = (char)('0' + e / 100 % 10);
+        if (e >= 10) num[k++] = (char)('0' + e / 10 % 10);
+        num[k++] = (char)('0' + e % 10);
+        num[k] = 0;
+        say(num, "");
+    }
+    int out = open(out_path, FBSD_O_WRONLY | FBSD_O_CREAT | FBSD_O_TRUNC, 0666);
     if (out >= 0) {
         dup2(out, 1);
         dup2(out, 2);
         if (out > 2) close(out);
     }
     if (argc <= 1) {
-        int f = open("args.txt", FBSD_O_RDONLY);
+        int f = open(args_path, FBSD_O_RDONLY);
         long n = 0;
         if (f >= 0) {
             long got;
@@ -82,8 +97,8 @@ int __wrap_main(int argc, char **argv, char **envp) {
         args[k] = NULL;
         argc = k;
         argv = args;
-        say("arguments from ", f >= 0 ? "args.txt" : "nowhere (no args.txt)");
+        say("arguments from ", f >= 0 ? args_path : "nowhere (no args.txt)");
     }
-    say("working in ", dir);
+    say("output in ", out >= 0 ? out_path : "nowhere (out.txt not opened)");
     return __real_main(argc, argv, envp);
 }

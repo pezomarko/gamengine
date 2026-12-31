@@ -15,9 +15,8 @@
 # functions) or are broken (lstat calls fstatat, a stub that returns ENOSYS). libc.a still
 # gives what libkernel lacks (malloc, getaddrinfo, readdir, strings, ...).
 #
-# The linker script is OpenOrbis' link.x with the input patterns widened: Rust puts each
-# static and each thread-local in a section of its own (.data.NAME, .tdata.NAME, .tbss.NAME),
-# which link.x's `*(.data)`, `*(.tdata)`, `*(.tbss)` leave out as orphans.
+# The linker script is OpenOrbis' link.x with the input patterns widened and the thread-local
+# segment aligned and padded to 64 bytes (linkscript.sh says why).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$1" name="$2"
@@ -25,13 +24,7 @@ shift 2
 oo="${OO_PS4_TOOLCHAIN:-/opt/openorbis}"
 mkdir -p "$out"
 
-sed -e 's/\*(\.data)$/*(.data .data.*)/' \
-    -e 's/\*(\.tdata);/*(.tdata .tdata.*);/' \
-    -e 's/\*(\.tbss);/*(.tbss .tbss.*);/' \
-    -e 's/\*(\.init_array);/*(.init_array .init_array.*);/' \
-    "$oo/link.x" > "$out/link.x"
-grep -q '\.tdata \.tdata\.\*' "$out/link.x" && grep -q '\.data \.data\.\*' "$out/link.x" \
-  || { echo "link.sh: link.x not as expected; the widened patterns are missing" >&2; exit 1; }
+"$here/linkscript.sh" "$out/link.x"
 
 clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O2 -Wall -c \
   -isysroot "$oo" -isystem "$oo/include" "$here/compat/ps4_compat.c" -o "$out/ps4_compat.o"
@@ -60,6 +53,7 @@ if [[ -n "$weak" ]]; then
   exit 1
 fi
 llvm-readelf -d "$out/$name.elf" | awk '/NEEDED/ { print $NF }' | tr -d '[]' > "$out/$name.needed"
+"$here/tls-check.sh" "$out/$name.elf"
 [[ -f /work/build/ld-ps4/libc-stubs.txt ]] || { mkdir -p /work/build/ld-ps4; python3 -I "$here/stubs.py" list "$oo/lib/libc.a" /work/build/ld-ps4/libc-stubs.txt; }
 python3 -I "$here/stubs.py" check /work/build/ld-ps4/libc-stubs.txt "$out/$name.why-extract" "$out/$name.elf" > "$out/$name.stubs"
 [[ -s "$out/$name.stubs" ]] && echo "link.sh: $name links these ENOSYS stubs of libc.a: $(tr '\n' ' ' < "$out/$name.stubs")"
