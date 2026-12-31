@@ -684,6 +684,71 @@ fn tab_walks_the_focus_in_the_order_drawn_and_enter_presses_the_focused_button()
     assert_eq!((f.ok, f.cancel), (1, 0));
 }
 
+/// MODES.md 18, CLIENT.md 3: a pad's arrows (`UiInput::roam`) move the focus to the
+/// nearest thing that way where no widget takes them: a list keeps its Up and Down, a field
+/// its Left and Right; a keyboard's arrows never move the focus.
+#[test]
+fn a_pad_s_arrows_take_the_focus_to_the_nearest_thing_that_way() {
+    let (mut f, mut st) = form();
+    frame(&mut f, &mut st, &UiInput::default());
+    assert_eq!(st.focus(), Some("t.name"));
+    let roam = |keys: &[Key]| UiInput {
+        keys: keys.to_vec(),
+        roam: true,
+        ..Default::default()
+    };
+    frame(&mut f, &mut st, &keys(&[Key::Down]));
+    assert_eq!(
+        st.focus(),
+        Some("t.name"),
+        "a keyboard's arrow moves no focus"
+    );
+    frame(&mut f, &mut st, &roam(&[Key::Down]));
+    assert_eq!(st.focus(), Some("t.password"));
+    frame(&mut f, &mut st, &roam(&[Key::Down]));
+    assert_eq!(st.focus(), Some("t.rows"));
+    frame(&mut f, &mut st, &roam(&[Key::Down]));
+    assert_eq!(
+        (st.focus(), f.picked),
+        (Some("t.rows"), 1),
+        "the list's own"
+    );
+    frame(&mut f, &mut st, &roam(&[Key::Left]));
+    assert_eq!(st.focus(), Some("t.rows"), "nothing to its left: it stays");
+    frame(&mut f, &mut st, &roam(&[Key::Up]));
+    assert_eq!((st.focus(), f.picked), (Some("t.rows"), 0));
+    frame(&mut f, &mut st, &roam(&[Key::Up]));
+    assert_eq!(st.focus(), Some("t.password"), "out of the list at its top");
+    f.picked = 19;
+    frame(&mut f, &mut st, &roam(&[Key::Down]));
+    frame(&mut f, &mut st, &roam(&[Key::Down]));
+    assert_eq!(
+        st.focus(),
+        Some("t.ok"),
+        "out at its foot, to what is under it"
+    );
+    frame(&mut f, &mut st, &roam(&[Key::Right]));
+    assert_eq!(st.focus(), Some("t.cancel"));
+    frame(&mut f, &mut st, &roam(&[Key::Right]));
+    assert_eq!(st.focus(), Some("t.cancel"), "nothing further: it stays");
+    frame(&mut f, &mut st, &roam(&[Key::Up]));
+    assert_eq!(
+        st.focus(),
+        Some("t.rows"),
+        "the list stands over the buttons"
+    );
+    frame(&mut f, &mut st, &roam(&[Key::Down]));
+    frame(&mut f, &mut st, &roam(&[Key::Enter]));
+    assert_eq!((f.ok, st.focus()), (1, Some("t.ok")), "Enter on the focus");
+    // A field keeps its caret's arrows.
+    let mut st = UiState::default();
+    let mut f = form().0;
+    f.name = "abc".into();
+    frame(&mut f, &mut st, &UiInput::default());
+    frame(&mut f, &mut st, &roam(&[Key::Left]));
+    assert_eq!(st.focus(), Some("t.name"));
+}
+
 #[test]
 fn a_list_selects_scrolls_and_activates() {
     let (mut f, mut st) = form();

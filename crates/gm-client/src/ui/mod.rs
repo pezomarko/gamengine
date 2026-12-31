@@ -263,6 +263,9 @@ pub struct UiInput {
     pub caps: Vec<String>,
     /// Seconds since the client started: the caret blinks by it.
     pub time: f32,
+    /// The arrows came from a pad's d-pad (MODES.md 18): one that no widget takes moves the
+    /// focus to the nearest thing that way (`Ui::roam`). A keyboard's arrows never do.
+    pub roam: bool,
 }
 
 /// What the toolkit keeps between frames.
@@ -954,6 +957,70 @@ impl<'a, C: Canvas> Ui<'a, C> {
         (hot, held && self.input.down, click)
     }
 
+    /// The focus to the nearest thing that takes it, the way of `way` (a pad's arrow that no
+    /// widget took, `UiInput::roam`): of the things that lie that way (in the same row or
+    /// column, or within 45 degrees of the way, middle to middle), the nearest by the gap
+    /// between their edges, a step across counted twice a step along. Nothing that way: the
+    /// focus stays (L1 and R1 go on in the order drawn). With nothing focused the first thing
+    /// drawn takes it, as Tab gives it.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn roam(&mut self, way: (f32, f32)) {
+        // A thing's place: its own record, or its rows' (a list is recorded by its rows).
+        let place = |id: &str| -> Option<Rect> {
+            let rows = format!("{id}.");
+            self.seen
+                .iter()
+                .filter(|s| {
+                    s.id.as_ref()
+                        .is_some_and(|i| i.as_str() == id || i.as_str().starts_with(&rows))
+                })
+                .map(|s| s.rect)
+                .reduce(|a, b| {
+                    let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+                    let right = (a.x + a.w).max(b.x + b.w);
+                    let foot = (a.y + a.h).max(b.y + b.h);
+                    Rect::new(x, y, right - x, foot - y)
+                })
+        };
+        let focus = self.state.focus.clone();
+        let Some(here) = focus.as_deref().and_then(place) else {
+            self.state.focus = self.order.first().cloned();
+            return;
+        };
+        let (hx, hy) = here.centre();
+        let mut best: Option<(f32, String)> = None;
+        for id in &self.order {
+            if Some(id.as_str()) == focus.as_deref() {
+                continue;
+            }
+            let Some(r) = place(id) else { continue };
+            let (dx, dy) = (r.centre().0 - hx, r.centre().1 - hy);
+            let ahead = dx * way.0 + dy * way.1;
+            if ahead < 1.0 {
+                continue;
+            }
+            // The gap between two spans, nothing where they meet.
+            let gap = |a: f32, a_len: f32, b: f32, b_len: f32| {
+                (b - (a + a_len)).max(a - (b + b_len)).max(0.0)
+            };
+            let (along, across) = match way.0 != 0.0 {
+                true => (gap(here.x, here.w, r.x, r.w), gap(here.y, here.h, r.y, r.h)),
+                false => (gap(here.y, here.h, r.y, r.h), gap(here.x, here.w, r.x, r.w)),
+            };
+            let aside = (dx * way.1 - dy * way.0).abs();
+            if across > 0.0 && aside > ahead {
+                continue;
+            }
+            let score = along + 2.0 * across;
+            if best.as_ref().is_none_or(|(b, _)| score < *b) {
+                best = Some((score, id.clone()));
+            }
+        }
+        if let Some((_, id)) = best {
+            self.state.focus = Some(id);
+        }
+    }
+
     /// End the frame: Tab moves the focus through what was drawn, and what was drawn is
     /// kept for scripts and tests.
     pub fn end(mut self) {
@@ -1039,6 +1106,22 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.draw_tip();
         self.canvas.layer(LAYER_INK);
         self.state.drag_ended = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.input.roam {
+            for i in 0..self.input.keys.len() {
+                let way = match self.input.keys[i] {
+                    Key::Up => (0.0, -1.0),
+                    Key::Down => (0.0, 1.0),
+                    Key::Left => (-1.0, 0.0),
+                    Key::Right => (1.0, 0.0),
+                    _ => continue,
+                };
+                if !self.used[i] {
+                    self.used[i] = true;
+                    self.roam(way);
+                }
+            }
+        }
         let step = if self.key(Key::Tab) {
             1
         } else if self.key(Key::BackTab) {

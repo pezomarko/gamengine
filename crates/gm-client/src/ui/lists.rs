@@ -73,6 +73,9 @@ impl<'a, C: Canvas> Ui<'a, C> {
                         *selected = 0;
                         true
                     }
+                    // A pad's arrow at the list's end leaves it (`UiInput::roam`).
+                    Key::Up if self.input.roam && *selected == 0 => false,
+                    Key::Down if self.input.roam && *selected == last => false,
                     Key::Up => {
                         *selected = selected.saturating_sub(1);
                         true
