@@ -1770,6 +1770,20 @@ impl Sheet {
         }
     }
 
+    /// Whether `cell` would hold something in these hands with the ladder's locks lifted (the
+    /// Second move before the Yard, the weapon's skill before the Gate): a question asked only
+    /// after a stage is "later" for a cell that will hold something then, and "empty" for one
+    /// that will not (a gun brings no weapon skill). The Signature is no lock's: before the Rite
+    /// it holds nothing in any hands.
+    pub fn cell_opens(&self, pack: &ContentPack, cell: crate::trial::Cell) -> bool {
+        let worn = Worn {
+            locked: 0,
+            ..self.worn.clone()
+        };
+        let open = Sheet::wearing(self.build.clone(), worn, pack, self.team);
+        !open.cell_abilities(pack, cell).is_empty()
+    }
+
     /// A body in nothing: the build's own kit.
     pub fn new(build: Build, pack: &ContentPack, team: u8) -> Sheet {
         Sheet::wearing(build, Worn::NONE, pack, team)

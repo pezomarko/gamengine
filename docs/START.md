@@ -620,7 +620,13 @@ six answered he says the letters' names and what they mean together.
 - **A second line under the objective line**, smaller: what to do for the question last heard.
   It never stands before he was heard, and it goes when the question is answered. It names no
   key: the client's own lesson for a cell (section 6, `teach.*`) names the key at the moment the
-  cell opens, and the two stand together without saying one thing twice.
+  cell opens. *(2026-12-31, after the tester's read of TB-221: it is a block set apart after all
+  of the stage's own lines, its task, the task's explanation and what it earns, under a rule of
+  its own and the label `questions.asks` ("Brother Toma asks"), in the quieter ink, so that a
+  player reads the stage whole and then, apart, what somebody asks of him: directly under the
+  task it fell between a stage's task and that task's explanation, and read as part of it. While
+  the client's own lesson for the same cell stands, the block waits, and shows when that lesson
+  has ended. Rejected: the two standing together, which said one thing twice.)*
 - **The journey's tab** lists the six under a heading of their own, each with its cell's name and
   its state: answered, with the letter's name; open, with what to do; later, with the stage it
   waits for; empty. *(2026-12-31, TB-221: on a page of the tab, reached by a button in its foot
@@ -721,14 +727,19 @@ an empty cell once a run of the client, then on). Heard: a mark `heard.<key>` am
 settings' lessons of the character (`settings.toml` natively, the browser's storage on the
 web): on another device, or after a fresh settings file, he is marked again and nothing is
 lost. The mark is the skin's `mark_new` where his words would stand, and none while he speaks
-(`#hud.asks`); the line is under the task on the objective's paper, smaller (`#hud.question`):
-the question asked last on this run, else the last `heard.` mark; the toast is the toasts'
+(`#hud.asks`); the block is the objective's paper's last, after the stage's own lines, under
+its rule and label (`#hud.question`), and waits while the lesson of its cell is up
+(`quests::lesson_of`, the teaching lane's id): the question asked last on this run, else the
+last `heard.` mark. Nothing is drawn over a head, words or mark, while a window is up (under
+the window the words ran down across the bar). The toast is the toasts'
 lane's (`quest.<key>`), raised by a journey that brings a question's key and not at a login.
 The foot of the tab's stages' page has the picked stage's line across the tab and the rule
 line beside the buttons: beside three buttons the longest line had no room. Decided on the
-way: a question both later and empty is said later (the Signature before the Rite, the
-Weapon skill before the Gate hold nothing yet); with only empty cells left he says each again
-in turn. For TB-222: an answer is a question's key in `Journey.passed`, on the client as
+way: with only empty cells left he says each again in turn. Changed after the tester's read:
+a question whose stage has not passed is later only where the cell will hold something once
+that stage opens it (`Sheet::cell_opens`: the kit with the ladder's locks lifted), and empty
+where it will not (a gun's weapon skill); the Signature before the Rite stays later, as the
+sheet cannot tell whether the hands will take a form. For TB-222: an answer is a question's key in `Journey.passed`, on the client as
 `o.hud.journey`; the letter's name is `quest.<key>.letter`.
 
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
