@@ -567,8 +567,8 @@ mod linux_tests {
     }
 
     /// The backend finds the pad (and not the keyboard, whose node it never opens), reads
-    /// its buttons, sticks, triggers and hat, sees it pulled out (its node's end) with what
-    /// it sent before that read, and finds it again when it is back.
+    /// its buttons, sticks, triggers and hat, sees it pulled out (its node gone), and finds
+    /// it again when it is back, at another place.
     #[test]
     fn the_kernel_s_pad_is_found_read_lost_and_found_again() {
         let d = Devices::new("read");
@@ -610,11 +610,12 @@ mod linux_tests {
         assert!(!s.held(Control::Down));
         assert!(near(s.left, (1.0, -1.0)), "{:?}", s.left);
         assert_eq!(s.r2, 1.0);
-        // The node ended: pulled out, everything at rest.
+        // Pulled out: its node and its place in sysfs go; everything is at rest.
+        std::fs::remove_file(d.root.join("dev/event7")).unwrap();
+        std::fs::remove_dir_all(d.root.join("sys/event7")).unwrap();
         let s = settled(&mut pad, |s| !s.connected);
         assert!(!s.connected && s.buttons == 0 && s.left == (0.0, 0.0));
         // Plugged in again, at another place (a new node).
-        std::fs::remove_dir_all(d.root.join("sys/event7")).unwrap();
         d.add(
             9,
             (0x03, 0x054c, 0x09cc),

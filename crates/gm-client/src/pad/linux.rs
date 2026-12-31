@@ -345,6 +345,7 @@ impl Device {
         let mut file = std::fs::File::open(node).ok()?;
         let (tx, got) = channel();
         let name = node.display().to_string();
+        let path = node.to_path_buf();
         let spawned = std::thread::Builder::new()
             .name("gm-pad".into())
             .spawn(move || {
@@ -360,8 +361,14 @@ impl Device {
                                 return;
                             }
                         }
+                        // The end of a file standing in for a device (a test's): more may
+                        // be written to it, and it is gone when its node is. (A device's
+                        // read never ends so: it waits, or fails once pulled out.)
+                        Ok(_) if path.exists() => {
+                            std::thread::sleep(Duration::from_millis(10));
+                        }
                         Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                        // Pulled out (`ENODEV`), or the end of a file standing in for one.
+                        // Pulled out (`ENODEV`).
                         _ => {
                             let _ = tx.send(Got::Gone);
                             return;

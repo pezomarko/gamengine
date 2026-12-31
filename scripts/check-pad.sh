@@ -120,7 +120,7 @@ play() { # name, UI script, timeline, client arguments...
     || fail "$name: the client never said it found the pad"
   /usr/bin/grep -aq 'pad: pulled out' "$log" && ok "$name: the client saw it pulled out" \
     || fail "$name: the client never saw the pad go"
-  if /usr/bin/grep -a '^\[ERROR\]' "$log" | head -1 | /usr/bin/grep -q .; then
+  if /usr/bin/grep -aq '^\[ERROR\]' "$log"; then
     fail "$name: the client logged an error: $(/usr/bin/grep -a -m1 '^\[ERROR\]' "$log" | cut -c1-200)"
   fi
 }
