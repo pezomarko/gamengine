@@ -2,7 +2,7 @@
 //! game in the way, each step said before it begins and every wait bounded. Started as a line of
 //! the client's runs.txt (`ps4/client/client_main.c`), its output in runs/NAME.txt.
 //!
-//!   gm-console-probe [--pad-secs N] [--ime-secs N] [--tone-secs N] [--no-rumble]
+//!   gm-console-probe [--pad-secs N] [--ime-secs N] [--tone-secs N] [--usb-secs N] [--no-rumble]
 //!
 //! - the system: the CPU's clock, the confirm button, the system's state;
 //! - the pad: the first user's, read every 50 ms for `--pad-secs` (5), each change said; the light
@@ -10,7 +10,9 @@
 //! - the sound: the main port, a 440 Hz tone a tenth of full scale for `--tone-secs` (1), how
 //!   long each grain waited;
 //! - the keyboard on the screen: the system's dialog up for `--ime-secs` (6) at most, closed by
-//!   the program if the player has not finished it; what was typed is said.
+//!   the program if the player has not finished it; what was typed is said;
+//! - a USB keyboard and mouse (`--usb-secs`, 0: not asked): opened and read every 50 ms, each
+//!   change said (the keys held as USB usages, the modifiers; the mouse's moves, buttons, wheel).
 //!
 //! Off the console it says so and does nothing.
 
@@ -35,6 +37,7 @@ mod console {
         pad_secs: f32,
         ime_secs: f32,
         tone_secs: f32,
+        usb_secs: f32,
         rumble: bool,
     }
 
@@ -43,6 +46,7 @@ mod console {
             pad_secs: 5.0,
             ime_secs: 6.0,
             tone_secs: 1.0,
+            usb_secs: 0.0,
             rumble: true,
         };
         let mut it = args.into_iter();
@@ -52,6 +56,7 @@ mod console {
                 "--pad-secs" => o.pad_secs = num(),
                 "--ime-secs" => o.ime_secs = num(),
                 "--tone-secs" => o.tone_secs = num(),
+                "--usb-secs" => o.usb_secs = num(),
                 "--no-rumble" => o.rumble = false,
                 other => say(&format!("unknown argument {other}: left alone")),
             }
@@ -88,6 +93,9 @@ mod console {
         tone_part(&o);
         if let Some(u) = user {
             ime_part(u, &o);
+            if o.usb_secs > 0.0 {
+                usb_part(u, &o);
+            }
         }
         say(&format!(
             "end: {:.1} s; the system's state {:?}",
@@ -217,6 +225,81 @@ mod console {
             waits.last().copied().unwrap_or(0.0)
         ));
         say("sound: closing the port");
+    }
+
+    fn usb_part(user: i32, o: &Opts) {
+        say("usb: opening the keyboard and the mouse");
+        let keyboard = gm_ps4::usb::Keyboard::open(user)
+            .map_err(|e| say(&format!("usb: no keyboard: {e}")))
+            .ok();
+        let mut mouse = gm_ps4::usb::Mouse::open(user)
+            .map_err(|e| say(&format!("usb: no mouse: {e}")))
+            .ok();
+        say(&format!(
+            "usb: keyboard {}, mouse {}; reading every 50 ms for {} s (each change said)",
+            if keyboard.is_some() {
+                "open"
+            } else {
+                "not open"
+            },
+            if mouse.is_some() { "open" } else { "not open" },
+            o.usb_secs
+        ));
+        let start = Instant::now();
+        let mut last_keys = None;
+        let mut moved = (0i64, 0i64, 0i64);
+        let mut last_buttons = None;
+        while start.elapsed().as_secs_f32() < o.usb_secs {
+            if let Some(k) = &keyboard {
+                match k.read() {
+                    Ok(keys) if last_keys.as_ref() != Some(&keys) => {
+                        say(&format!(
+                            "usb: {:.2} s keyboard connected {} held {:x?} mods 0x{:02x} locks 0x{:x}",
+                            start.elapsed().as_secs_f32(),
+                            keys.connected,
+                            keys.held,
+                            keys.mods,
+                            keys.locks
+                        ));
+                        last_keys = Some(keys);
+                    }
+                    Ok(_) => {}
+                    Err(e) => {
+                        say(&format!("FAIL usb keyboard read: {e}"));
+                        break;
+                    }
+                }
+            }
+            if let Some(m) = &mut mouse {
+                match m.read() {
+                    Ok(mv) => {
+                        moved = (
+                            moved.0 + i64::from(mv.dx),
+                            moved.1 + i64::from(mv.dy),
+                            moved.2 + i64::from(mv.wheel),
+                        );
+                        if last_buttons != Some((mv.connected, mv.buttons)) {
+                            say(&format!(
+                                "usb: {:.2} s mouse connected {} buttons 0x{:x}; moved so far {:?}",
+                                start.elapsed().as_secs_f32(),
+                                mv.connected,
+                                mv.buttons,
+                                moved
+                            ));
+                            last_buttons = Some((mv.connected, mv.buttons));
+                        }
+                    }
+                    Err(e) => {
+                        say(&format!("FAIL usb mouse read: {e}"));
+                        break;
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        say(&format!(
+            "usb: the mouse moved (x, y, wheel) {moved:?} in all; closing"
+        ));
     }
 
     fn ime_part(user: i32, o: &Opts) {
