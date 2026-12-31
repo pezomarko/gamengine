@@ -13,6 +13,7 @@ pub mod dressing;
 pub mod ground;
 pub mod kinds;
 pub mod lines;
+pub mod relief;
 pub mod shapes;
 pub mod strewn;
 pub mod things;

@@ -148,7 +148,7 @@ impl Keep<'_> {
             return false;
         }
         let t = self.g.tag[n];
-        let natural = [0, tag::FILL, tag::TERRACE].contains(&t);
+        let natural = [0, tag::FILL, tag::TERRACE, tag::RELIEF].contains(&t);
         if !natural && !(on_level && (t == tag::HEART || t == tag::MONASTERY)) {
             return false;
         }
