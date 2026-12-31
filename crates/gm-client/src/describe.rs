@@ -617,7 +617,7 @@ mod tests {
             ),
             (
                 "charge",
-                "Charge 9 m \u{b7} 1 Blunt damage \u{b7} arm's length \u{b7} Knocked Down 1 s \u{b7} 3 ST \u{b7} Cooldown 6 s",
+                "Charge 9 m \u{b7} 6 Blunt damage \u{b7} arm's length \u{b7} Knocked Down 1 s \u{b7} 3 ST \u{b7} Cooldown 6 s",
             ),
             (
                 "shield_wall",

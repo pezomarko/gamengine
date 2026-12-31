@@ -1562,7 +1562,9 @@ impl Effects {
             at: place.feet,
             ..place
         };
-        self.moment(Beat::Release, of, maker, place, Row::default(), ctx, None);
+        if (self.moments[2][made..].iter()).any(|m| self.book.left_there(m.look)) {
+            self.moment(Beat::Release, of, maker, place, Row::default(), ctx, None);
+        }
     }
 
     /// An area is let go: the moment it lands (a spell's `release`; made by a bolt, that

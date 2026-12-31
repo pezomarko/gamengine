@@ -570,6 +570,13 @@ impl Book {
         layers.is_some_and(|l| l.iter().any(|d| d.layer.shape == Shape::Emblem))
     }
 
+    /// Whether the look leaves something where it was made (its layers at `impact`): the smoke
+    /// of one who hides.
+    pub fn left_there(&self, look: u16) -> bool {
+        let layers = self.looks.get(look as usize).map(|l| &l.layers);
+        layers.is_some_and(|l| l.iter().any(|d| d.layer.at == Anchor::Impact))
+    }
+
     /// Whether the look shows a knife: where one struck a body it sticks in it, and goes with it.
     pub fn sticks(&self, look: u16) -> bool {
         let layers = self.looks.get(look as usize).map(|l| &l.layers);

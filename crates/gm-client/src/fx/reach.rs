@@ -169,7 +169,7 @@ fn a_bleeding_wound_spurts_and_does_not_splash_again() {
         fx.hit_by_pulse(BODY);
         fx.seen_hit(AT, BODY, 2);
         let of = if own {
-            fx.book.status(Status::Bleed.index() as u8).unwrap()
+            fx.book.status(Status::Bleed.index()).unwrap()
         } else {
             Of::Unknown
         };
