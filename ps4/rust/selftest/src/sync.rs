@@ -453,13 +453,27 @@ impl Drop for Noisy {
 }
 
 thread_local! {
+    // Initialised thread-locals (the TLS image): console run 1 found the loader placing the
+    // block 8 bytes off lld's idea when its size is not a multiple of 16 or more.
+    static IMG_A: Cell<u64> = const { Cell::new(0x1111_2222_3333_4444) };
+    static IMG_B: Cell<[u32; 13]> = const { Cell::new([0xA5A5_0001, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0xA5A5_000D]) };
+    static IMG_C: Cell<u64> = const { Cell::new(0x5555_6666_7777_8888) };
     static COUNTER: Cell<u32> = const { Cell::new(0) };
     static NOISY: RefCell<Option<Noisy>> = const { RefCell::new(None) };
     static LAZY: Vec<u32> = (0..10).collect();
 }
 
+fn tls_image_ok() -> bool {
+    IMG_A.get() == 0x1111_2222_3333_4444
+        && IMG_B.get() == [0xA5A5_0001, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0xA5A5_000D]
+        && IMG_C.get() == 0x5555_6666_7777_8888
+}
+
 pub fn tls(_: &Config) -> R {
     let mut r = Vec::new();
+    let here = tls_image_ok();
+    let there = thread::spawn(tls_image_ok).join().unwrap_or(false);
+    r.push(("init_image".into(), verdict(here && there, format!("initial values of three thread-locals: this thread {here}, a new thread {there} (A {:#x}, C {:#x})", IMG_A.get(), IMG_C.get()))));
     COUNTER.with(|c| c.set(7));
     let other = thread::spawn(|| {
         COUNTER.with(|c| {
