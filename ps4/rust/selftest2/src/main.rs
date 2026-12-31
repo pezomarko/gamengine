@@ -72,6 +72,19 @@ thread_local! {
     static IMG_B: std::cell::Cell<[u32; 5]> = const { std::cell::Cell::new([0xA5A5_0001, 2, 3, 4, 0xA5A5_0005]) };
 }
 
+#[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+fn kevent_emulated() -> i32 {
+    unsafe extern "C" {
+        fn gm_ps4_kevent_emulated() -> i32;
+    }
+    unsafe { gm_ps4_kevent_emulated() }
+}
+
+#[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+fn kevent_emulated() -> i32 {
+    0
+}
+
 fn tls_image_ok() -> bool {
     IMG_A.get() == 0x1111_2222_3333_4444 && IMG_B.get() == [0xA5A5_0001, 2, 3, 4, 0xA5A5_0005]
 }
@@ -507,14 +520,24 @@ fn main() {
             check(
                 "tokio.runtime",
                 true,
-                "multi-thread runtime with 4 workers".into(),
+                format!(
+                    "multi-thread runtime with 4 workers (compat emulated EV_RECEIPT {} time(s))",
+                    kevent_emulated()
+                ),
             );
             rt.block_on(async {
                 tokio_cases(&cfg).await;
                 quic_cases(&cfg).await;
             });
         }
-        Err(e) => check("tokio.runtime", false, format!("{e}")),
+        Err(e) => check(
+            "tokio.runtime",
+            false,
+            format!(
+                "{e} (compat emulated EV_RECEIPT {} time(s))",
+                kevent_emulated()
+            ),
+        ),
     }
     let fails = FAILS.load(Ordering::SeqCst);
     emit(&format!("INFO end: {fails} FAIL line(s)"));

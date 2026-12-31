@@ -172,11 +172,18 @@ int pthread_setname_np(void *thread, const char *name) {
     return 0;
 }
 
+extern int ioctl(int fd, unsigned long req, ...);
+#define FBSD_FIONBIO 0x8004667eUL
+
+// Non-blocking by FIONBIO as well as by O_NONBLOCK: console run 2 showed a socket with
+// O_NONBLOCK from fcntl still connecting as a blocking one would; FIONBIO made UDP sockets
+// non-blocking in run 1 (std's set_nonblocking).
 static int apply_flags(int fd, int flags) {
     if (flags & FBSD_SOCK_CLOEXEC) fcntl(fd, FBSD_F_SETFD, FBSD_FD_CLOEXEC);
     if (flags & FBSD_SOCK_NONBLOCK) {
+        int one = 1;
         int fl = fcntl(fd, FBSD_F_GETFL);
-        if (fl < 0 || fcntl(fd, FBSD_F_SETFL, fl | FBSD_O_NONBLOCK) < 0) {
+        if (fl < 0 || fcntl(fd, FBSD_F_SETFL, fl | FBSD_O_NONBLOCK) < 0 || ioctl(fd, FBSD_FIONBIO, &one) < 0) {
             int e = *__error();
             close(fd);
             *__error() = e;
@@ -203,6 +210,183 @@ int socket(int domain, int type, int protocol) {
     int fd = __sys_socketex("", domain, type, protocol);
     if (fd < 0) return fd;
     return apply_flags(fd, flags);
+}
+
+// A connect on a non-blocking socket answered EACCES at once on the console and sent nothing
+// (runs 1 and 2: std's connect_timeout with FIONBIO), while every blocking connect worked. mio
+// (tokio) and socket2 connect non-blocking sockets. So when the kernel answers EACCES on a
+// non-blocking socket, the socket is made blocking, connected, and made non-blocking again; the
+// caller sees a connection made at once (mio and std take a 0 from connect as connected).
+extern int _connect(int s, const struct sockaddr *addr, gm_socklen_t len);
+#define FBSD_EACCES 13
+
+int connect(int s, const struct sockaddr *addr, gm_socklen_t len) {
+    int r = _connect(s, addr, len);
+    if (r == 0 || *__error() != FBSD_EACCES) return r;
+    int fl = fcntl(s, FBSD_F_GETFL);
+    if (fl < 0 || !(fl & FBSD_O_NONBLOCK)) {
+        *__error() = FBSD_EACCES;
+        return r;
+    }
+    int zero = 0, one = 1;
+    fcntl(s, FBSD_F_SETFL, fl & ~FBSD_O_NONBLOCK);
+    ioctl(s, FBSD_FIONBIO, &zero);
+    r = _connect(s, addr, len);
+    int e = *__error();
+    fcntl(s, FBSD_F_SETFL, fl);
+    ioctl(s, FBSD_FIONBIO, &one);
+    *__error() = e;
+    return r;
+}
+
+// A libkernel function by name, for the few that compat wraps under their own name and that
+// libkernel exports under no other (kevent, socketpair): the handle of libkernel.sprx from the
+// module list, then sceKernelDlsym.
+extern int sceKernelGetModuleList(uint32_t *handles, size_t size, size_t *available);
+struct gm_module_info {
+    size_t size;
+    char name[256];
+    struct {
+        void *address;
+        uint32_t size;
+        int32_t prot;
+    } segment[4];
+    uint32_t segment_count;
+    uint8_t fingerprint[20];
+};
+extern int sceKernelGetModuleInfo(uint32_t handle, struct gm_module_info *info);
+
+static void *libkernel_sym(const char *name) {
+    static int kernel_handle = -1;
+    if (kernel_handle < 0) {
+        uint32_t handles[256];
+        size_t n = 0;
+        if (sceKernelGetModuleList(handles, sizeof handles / sizeof handles[0], &n) != 0) return NULL;
+        for (size_t i = 0; i < n && kernel_handle < 0; i++) {
+            struct gm_module_info info;
+            for (size_t k = 0; k < sizeof info; k++) ((char *)&info)[k] = 0;
+            info.size = sizeof info;
+            if (sceKernelGetModuleInfo(handles[i], &info) != 0) continue;
+            const char *want = "libkernel.sprx";
+            size_t k = 0;
+            while (want[k] && info.name[k] == want[k]) k++;
+            if (!want[k] && !info.name[k]) kernel_handle = (int)handles[i];
+        }
+        if (kernel_handle < 0) return NULL;
+    }
+    void *fn = NULL;
+    return sceKernelDlsym(kernel_handle, name, &fn) == 0 ? fn : NULL;
+}
+
+// kevent with EV_RECEIPT emulated: mio (tokio) registers every change with EV_RECEIPT and reads
+// the receipts back. Console run 2: building a tokio runtime failed with EINVAL; if the kernel
+// refuses EV_RECEIPT so, each change is applied alone without it and a receipt (EV_ERROR with
+// the change's error number, 0 for done) is written for it, as FreeBSD's kernel would.
+struct fbsd_kevent {
+    uintptr_t ident;
+    short filter;
+    unsigned short flags;
+    unsigned fflags;
+    intptr_t data;
+    void *udata;
+};
+_Static_assert(sizeof(struct fbsd_kevent) == 32, "FreeBSD 11's kevent is 32 bytes");
+#define FBSD_EV_RECEIPT 0x0040
+#define FBSD_EV_ERROR 0x4000
+
+static volatile int kevent_emulated;
+
+int gm_ps4_kevent_emulated(void) { return kevent_emulated; }
+
+int kevent(int kq, const struct fbsd_kevent *ch, int nch, struct fbsd_kevent *ev, int nev,
+           const struct timespec_fbsd *timeout) {
+    static int (*real)(int, const struct fbsd_kevent *, int, struct fbsd_kevent *, int,
+                       const struct timespec_fbsd *);
+    if (!real) real = libkernel_sym("kevent");
+    if (!real) {
+        *__error() = 78;  // ENOSYS
+        return -1;
+    }
+    struct fbsd_kevent copy[16];
+    int receipt = 0;
+    for (int i = 0; i < nch && i < 16; i++) {
+        copy[i] = ch[i];
+        if (ch[i].flags & FBSD_EV_RECEIPT) receipt = 1;
+    }
+    int r = real(kq, ch, nch, ev, nev, timeout);
+    if (r >= 0 || !receipt || nch > 16 || *__error() != FBSD_EINVAL) return r;
+    kevent_emulated++;
+    struct timespec_fbsd zero = {0, 0};
+    int out = 0;
+    for (int i = 0; i < nch; i++) {
+        struct fbsd_kevent c = copy[i];
+        c.flags &= (unsigned short)~FBSD_EV_RECEIPT;
+        int rr = real(kq, &c, 1, NULL, 0, &zero);
+        int e = rr < 0 ? *__error() : 0;
+        if (out < nev) {
+            ev[out] = copy[i];
+            ev[out].flags = FBSD_EV_ERROR;
+            ev[out].data = e;
+            out++;
+        }
+    }
+    return out;
+}
+
+// socketpair: the FreeBSD 10 type flags taken off and applied as in socket (tokio's signal
+// driver asks for SOCK_NONBLOCK | SOCK_CLOEXEC: console run 2, EINVAL).
+int socketpair(int domain, int type, int protocol, int *sv) {
+    static int (*real)(int, int, int, int *);
+    if (!real) real = libkernel_sym("socketpair");
+    if (!real) {
+        *__error() = 78;
+        return -1;
+    }
+    int flags = type & (FBSD_SOCK_CLOEXEC | FBSD_SOCK_NONBLOCK);
+    if (type & LINUX_SOCK_CLOEXEC) flags |= FBSD_SOCK_CLOEXEC;
+    if (type & LINUX_SOCK_NONBLOCK) flags |= FBSD_SOCK_NONBLOCK;
+    type &= ~(FBSD_SOCK_CLOEXEC | FBSD_SOCK_NONBLOCK | LINUX_SOCK_CLOEXEC | LINUX_SOCK_NONBLOCK);
+    int r = real(domain, type, protocol, sv);
+    if (r != 0) return r;
+    if (apply_flags(sv[0], flags) < 0) {
+        int e = *__error();
+        close(sv[1]);
+        *__error() = e;
+        return -1;
+    }
+    if (apply_flags(sv[1], flags) < 0) {
+        int e = *__error();
+        close(sv[0]);
+        *__error() = e;
+        return -1;
+    }
+    return 0;
+}
+
+// The end of a program: libkernel's _exit raises SIGSYS for an application (console run 2:
+// selftest 2 ended in a crash report after its last line), so, as ps4-kit does, the program
+// ends with sceSystemServiceLoadExec("exit"), from libSceSystemService loaded on first use.
+// musl's exit (atexit handlers, stdio flush) calls this _Exit last. If the module or the call
+// is not there, libkernel's _exit.
+extern void _exit(int code) __attribute__((noreturn));
+
+void _Exit(int code) {
+    int h = load_system_module("libSceSystemService.sprx");
+    void *fn = NULL;
+    if (h >= 0 && sceKernelDlsym(h, "sceSystemServiceLoadExec", &fn) == 0 && fn) {
+        char buf[64] = "[gm-ps4] exit code ";
+        int k = 19, c = code < 0 ? -code : code;
+        char d[12];
+        int nd = 0;
+        do d[nd++] = (char)('0' + c % 10); while ((c /= 10) && nd < 11);
+        if (code < 0) buf[k++] = '-';
+        while (nd) buf[k++] = d[--nd];
+        buf[k++] = '\n';
+        buf[k] = 0;
+        sceKernelDebugOutText(0, buf);
+        ((int (*)(const char *, const char *const *))fn)("exit", NULL);
+    }
+    _exit(code);
 }
 
 // libc.a's accept4 is a musl stub returning ENOSYS; std and socket2 use it on FreeBSD.

@@ -5,9 +5,7 @@
 //! the verdicts are in the other cases.
 
 use crate::{Config, Info, Outcome};
-#[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
-use std::mem::size_of;
-use std::mem::zeroed;
+use std::mem::{size_of, zeroed};
 use std::time::{Duration, Instant};
 
 type R = Vec<(String, Outcome)>;
@@ -335,7 +333,7 @@ fn nonblocking_probes(cfg: &Config, r: &mut R) {
         let mut one: libc::c_int = 1;
         let io = libc::ioctl(s, libc::FIONBIO, &mut one);
         let ioe = errno();
-        let c = libc::connect(s, &a as *const _ as *const libc::sockaddr, 16);
+        let c = raw_connect(s, &a);
         let ce = errno();
         let mut after = String::new();
         if c < 0 && ce == libc::EINPROGRESS {
@@ -372,7 +370,7 @@ fn nonblocking_probes(cfg: &Config, r: &mut R) {
         let sf = libc::fcntl(s, libc::F_SETFL, fl | libc::O_NONBLOCK);
         let fl2 = libc::fcntl(s, libc::F_GETFL);
         let t = Instant::now();
-        let c = libc::connect(s, &a as *const _ as *const libc::sockaddr, 16);
+        let c = raw_connect(s, &a);
         let ce = errno();
         let ct = t.elapsed();
         let rw = if c == 0 {
@@ -385,7 +383,7 @@ fn nonblocking_probes(cfg: &Config, r: &mut R) {
         // 3. A blocking connect, then FIONBIO, then recv with nothing sent.
         let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM, 0);
         guard(s);
-        let c = libc::connect(s, &a as *const _ as *const libc::sockaddr, 16);
+        let c = raw_connect(s, &a);
         let mut one: libc::c_int = 1;
         let io = if c == 0 {
             libc::ioctl(s, libc::FIONBIO, &mut one)
@@ -418,6 +416,22 @@ fn nonblocking_probes(cfg: &Config, r: &mut R) {
         let io = libc::ioctl(s, libc::FIONBIO, &mut one);
         let rw2 = recv_wait(s);
         libc::close(s);
+        // 5. compat's connect on a non-blocking socket (what mio and socket2 do).
+        let s = libc::socket(libc::AF_INET, libc::SOCK_STREAM | libc::SOCK_NONBLOCK, 0);
+        let c = libc::connect(
+            s,
+            &a as *const _ as *const libc::sockaddr,
+            size_of::<libc::sockaddr_in>() as u32,
+        );
+        let ce = errno();
+        libc::close(s);
+        r.push((
+            "nb.compat_connect".into(),
+            Info(format!(
+                "socket(SOCK_NONBLOCK) + connect through compat: {c} (errno {})",
+                if c < 0 { ce } else { 0 }
+            )),
+        ));
         r.push((
             "nb.udp".into(),
             Info(format!(
@@ -425,6 +439,16 @@ fn nonblocking_probes(cfg: &Config, r: &mut R) {
             )),
         ));
     }
+}
+
+/// The kernel's own connect (libkernel's _connect on the PS4: compat's connect retries an EACCES
+/// on a non-blocking socket, and these probes ask what the kernel itself says).
+unsafe fn raw_connect(s: i32, a: &libc::sockaddr_in) -> i32 {
+    let p = a as *const libc::sockaddr_in as *const libc::sockaddr;
+    #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+    return unsafe { _connect(s, p, 16) };
+    #[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+    return unsafe { libc::connect(s, p, std::mem::size_of::<libc::sockaddr_in>() as u32) };
 }
 
 fn size_of_timeval() -> libc::socklen_t {
