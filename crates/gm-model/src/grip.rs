@@ -1580,8 +1580,7 @@ mod tests {
     /// with the props the content gives them to.
     fn path_blows(set: &ClipSet) -> Vec<PathBlow<'_>> {
         let none = crate::clips::NONE;
-        let acted: [(&str, &[&str]); 4] = [
-            ("pommel", &["sword", "katana", "axe", "mace", "hammer"]),
+        let acted: [(&str, &[&str]); 3] = [
             ("slam", &["hammer", "mace", "warhammer"]),
             ("maul", &["maul"]),
             ("scythe", &["scythe"]),
@@ -1623,14 +1622,16 @@ mod tests {
 
     /// LOOK.md 6.8: on every body of the bundle, in every frame of every blow that goes by
     /// its weapon's path (a hold's own, and the abilities' that the bundle's weapons act: the
-    /// pommel, the slam, the maul, the scythe), no prop's haft goes through its holder's
+    /// slam, the maul, the scythe), no prop's haft goes through its holder's
     /// head or trunk, and on a path of two hands the second palm is within 3 cm of the haft
     /// from a fade's length after the blow begins, to its end.
     #[test]
     fn a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_both_hands_on_it() {
         let set = set();
         let blows = path_blows(&set);
-        assert!(blows.len() >= 18, "{} blows on a path", blows.len());
+        // (Nineteen until 2026-12-31, when the pommel, of five props, got a clip of its own: what is
+        // keyed is held to the same by gm-tools' `grips`.)
+        assert!(blows.len() >= 14, "{} blows on a path", blows.len());
         let act = Act {
             windup: 0.3,
             active: 0.1,

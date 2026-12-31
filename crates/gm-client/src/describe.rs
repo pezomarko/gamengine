@@ -617,7 +617,7 @@ mod tests {
             ),
             (
                 "charge",
-                "Charge 9 m \u{b7} 1 Blunt damage \u{b7} arm's length \u{b7} Knocked Down 1 s \u{b7} 3 ST \u{b7} Cooldown 6 s",
+                "Charge 9 m \u{b7} 6 Blunt damage \u{b7} arm's length \u{b7} Knocked Down 1 s \u{b7} 3 ST \u{b7} Cooldown 6 s",
             ),
             (
                 "shield_wall",
@@ -625,7 +625,7 @@ mod tests {
             ),
             (
                 "fireball",
-                "2 Fire damage \u{b7} 10 toward a stagger \u{b7} then 3 m around where it lands \u{b7} 3 Fire damage \u{b7} 15 toward a stagger \u{b7} Burning: 1 a second for 8 s \u{b7} range 19 m \u{b7} 4 MP \u{b7} Cooldown 8 s \u{b7} Needs Fire",
+                "2 Fire damage \u{b7} 10 toward a stagger \u{b7} then 3 m around where it lands \u{b7} 9 Fire damage \u{b7} 15 toward a stagger \u{b7} Burning: 1 a second for 8 s \u{b7} range 19 m \u{b7} 4 MP \u{b7} Cooldown 8 s \u{b7} Needs Fire",
             ),
             (
                 "chill_wave",

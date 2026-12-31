@@ -410,3 +410,92 @@ fn what_lands_on_himself_alone_goes_off_at_the_press_whoever_is_picked() {
         }
     }
 }
+
+/// Dash, Leap and Blink (2026-12-31) go at the press, with and without the mouse, whoever is
+/// picked: no wait for a click, no turn, no step before it. With no click on the ground they go
+/// the way the body faces (toward one: place_tests.rs).
+#[test]
+fn what_takes_the_body_somewhere_goes_at_the_press_the_way_it_faces() {
+    let floor = BoxWorld::floor();
+    let picks = [(false, false), (false, true), (true, false), (true, true)];
+    let skills = [("dash", 90.0), ("leap", 90.0), ("blink", 200.0)];
+    for ((skill, least), (alone, picked)) in
+        (skills.into_iter()).flat_map(|s| picks.map(|p| (s, p)))
+    {
+        let what = format!("{skill}, alone {alone}, picked {picked}");
+        let mut a = Alone::new(&floor, skill);
+        a.rpg.only_keys(alone);
+        a.runs(0.2);
+        let far = a.foe(-500.0, 300.0);
+        a.rpg.target = picked.then_some(far);
+        let (from, faces) = (a.at(), a.hands.faces);
+        a.rpg.key(KEY);
+        assert_eq!(a.rpg.waits(), None, "{what}: asks for a click");
+        assert_eq!(a.step().ability, 1, "{what}: at once");
+        a.runs(0.3);
+        let gone = (a.at() - from).truncate();
+        let ahead = gone.dot(way(faces).truncate());
+        assert!(
+            ahead > least && (gone.length() - ahead) < 2.0,
+            "{what}: {gone}"
+        );
+        assert_eq!(a.rpg.target, picked.then_some(far), "{what}");
+    }
+}
+
+#[test]
+fn a_mend_goes_to_the_friend_picked_and_is_else_his_own() {
+    let floor = BoxWorld::floor();
+    let regen = |a: &Alone, id: u32| {
+        let p = a.zone.player(id).unwrap();
+        p.mover.statuses.has(Status::Regen)
+    };
+    // How far the friend stands who is picked, and whether he walks up to them.
+    for (far, walks) in [(400.0, false), (1500.0, true)] {
+        let mut a = Alone::new(&floor, "mend");
+        a.rpg.only_keys(false);
+        let friend = a.friend(far, 0.0, 0.5);
+        // (A foe in between takes nothing of it, and does not stop it.)
+        let foe = a.foe(far - 150.0, 0.0);
+        a.rpg.target = Some(friend);
+        a.rpg.key(KEY);
+        for _ in 0..600 {
+            a.step();
+            if regen(&a, friend) {
+                break;
+            }
+        }
+        assert!(regen(&a, friend), "a friend at {far}");
+        assert!(!regen(&a, a.me) && !regen(&a, foe), "a friend at {far}");
+        assert_eq!(a.at().x > 30.0, walks, "a friend at {far}: {}", a.at());
+        assert_eq!(a.rpg.target, Some(friend));
+    }
+    for picked in [false, true] {
+        let mut a = Alone::new(&floor, "mend");
+        a.rpg.only_keys(false);
+        a.friend(200.0, 0.0, 0.5);
+        let foe = a.foe(-200.0, 0.0);
+        a.rpg.target = picked.then_some(foe);
+        let yaw = a.zone.player(a.me).unwrap().mover.yaw;
+        a.rpg.key(KEY);
+        assert_eq!(
+            a.rpg.waits(),
+            None,
+            "a foe picked {picked}: asks for a click"
+        );
+        a.runs(0.5);
+        assert!(regen(&a, a.me), "a foe picked {picked}: his own");
+        assert!(
+            a.zone
+                .players()
+                .filter(|p| p.id != a.me)
+                .all(|p| !regen(&a, p.id))
+        );
+        let p = a.zone.player(a.me).unwrap();
+        assert!(off(p.mover.yaw, yaw) < 0.5, "a foe picked {picked}: turned");
+        assert!(
+            a.at().truncate().length() < 1.0,
+            "a foe picked {picked}: walked"
+        );
+    }
+}

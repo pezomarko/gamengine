@@ -78,6 +78,10 @@ Spark, Thorn) and the staff's plain blow are its techniques.
 First Person: the musket (its Carbine technique), the Kick, Mighty Strike, the knife; his sword,
 shield and skills are not held there.
 
+2026-12-31: Illusion Slash, Break Armor and Pommel Strike have effects of their own, and Exposed a
+mark on its bearer (LOOK.md 13.14, "The blades' skills"); Illusion Slash does 9 (it did 6), Break
+Armor 12 (8).
+
 ### Elder: wand and focus, Grass, Classic first
 
 | Cell | Ability | Timing (ms) | Clip today | Needs |
@@ -108,6 +112,9 @@ Dispel, comes only without the focus.
 | Signature | Shadow Slash (`shadow_slash`) | 150/50/300 | `jab` | a keyed lunge-stab; knockdown and bleed marks |
 
 First Person: the musket, the Kick, Fade, the knife.
+
+2026-12-31: Throwing Knife, Fade, Stealth and Shadow Slash have effects of their own, Shadow Slash a
+clip of its own (`rise_cut`), and Hidden a look on oneself (LOOK.md 13.14, "The blades' skills").
 
 ### Brute: greataxe, Ground, Action first
 

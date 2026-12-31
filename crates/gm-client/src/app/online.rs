@@ -957,8 +957,30 @@ fn show_hit(
         known: true,
         pulse: a_pulse(&w, struck_status(&w, others), rate),
     };
+    let of_hand = |id: u32| if id == me { OWN } else { id };
+    // What a guard took is seen where the guard is held (LOOK.md 13.14), and a parry's answer
+    // on the body that parried: the own one is told of its own (`Said::Parried`).
+    let chest = |id: u32| {
+        let found = others.iter().find(|e| e.id == id);
+        let found =
+            found.map(|e| OwnSpot::of(e.pos + Vec3::Z * Hull::Player.mins().z, false).chest);
+        found.or_else(|| (id == me).then_some(own.chest))
+    };
+    if let (Some(struck), Some(striker)) = (chest(on), chest(w.by)) {
+        if absorbed > 0 {
+            let share = absorbed as f32 / (absorbed + amount) as f32;
+            effects.stopped(on == me, struck, striker, of_hand(w.by), share);
+        }
+        if w.by != me && effects.answers(w.by) {
+            effects.turned_aside(w.by, crate::fx::Side::Foe, striker, struck);
+        }
+    }
     // (Its spark is its striker's ability's: the own body is `OWN` to the effects.)
-    effects.hit_of(if w.by == me { OWN } else { w.by });
+    effects.hit_of(of_hand(w.by));
+    let struck = of_hand(on);
+    if a_pulse(&w, effects.borne(struck), rate) {
+        effects.hit_by_pulse(struck);
+    }
     if on == me {
         effects.taken(own.chest, own.head, amount);
         return Some(Struck::Own {
@@ -1432,6 +1454,7 @@ impl App {
         self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.own_areas(&predicted, &seen);
+        self.own_carried(&predicted, &seen);
         self.marks(frame_dt, &predicted, &seen);
         self.thin_out(frame_dt, &seen);
         self.draw_doors(seen.at, seen.camera);
@@ -3395,7 +3418,6 @@ impl App {
             Word::NoMana(_, true) => w(W::SaidFightNoManaText).to_string(),
             Word::NoStamina(act, false) => of(W::SaidCastNoStaminaText, act),
             Word::NoMana(act, false) => of(W::SaidCastNoManaText, act),
-            Word::NobodyHurt => w(W::SaidCastNobodyHurtText).to_string(),
         };
         log::info!("order: {word:?}");
         self.toast_here("order", Tone::Bad, said);
@@ -3762,7 +3784,12 @@ impl App {
                     o.heals
                         .push((on, amount.min(u16::MAX as u32) as u16, w.by == me));
                 }
-                crate::fx::Said::Parried => self.sound.struck(crate::sound::cues::Struck::Parried),
+                crate::fx::Said::Parried => {
+                    if let Some(e) = seen.others.iter().find(|e| e.id == w.by) {
+                        effects.turned_aside(OWN, crate::fx::Side::Own, own.chest, e.pos);
+                    }
+                    self.sound.struck(crate::sound::cues::Struck::Parried);
+                }
             }
         }
         // The striker of a blow on the own body is held at its drawn strike (FEEL.md 3.6): its
@@ -3910,6 +3937,26 @@ impl App {
             self.scene
                 .effects
                 .carries(&fighter, e.status, &mut self.scene.fx);
+            // How it carries itself (LOOK.md 13.14). (A script's first tick says a leap; with a
+            // dash the wire names no ability, and its pace tells which.)
+            let of = crate::fx::Of::acting(e.acting);
+            self.scene.effects.seen_to_leap(e.id, of);
+            let way = crate::fx::Way {
+                carried: e.anim == gm_core::sim::anim::DASH,
+                on_ground: e.flags & gm_net::snapshot::flags::ON_GROUND != 0,
+                vel: e.vel,
+            };
+            self.scene.effects.moves(&fighter, way, &mut self.scene.fx);
+            // (And the clip of it: a charge has one of its own, a dash the stance's.)
+            let by = self.scene.effects.carried_by(e.id).filter(|_| way.carried);
+            let by = by.zip(o.pack.as_ref()).and_then(|(id, pack)| {
+                let i = (id as usize).checked_sub(1)?;
+                pack.abilities.get(i)
+            });
+            if let (Some(d), Some(a)) = (by, self.active.as_mut()) {
+                let act = gm_model::anim::Act::of(&d.ability, predicted.dt);
+                a.avatars.acting(e.id, act, Some(&d.key));
+            }
             // What a Regen gave it, as the zone said: a number over its head, large
             // for the own hand's, small for another's (LOOK.md 13.8, 13.13); a crouched
             // head is lower (MODES.md 3.5).
@@ -4282,6 +4329,12 @@ impl App {
             self.scene
                 .effects
                 .carries(&fighter, mask, &mut self.scene.fx);
+            let way = crate::fx::Way {
+                carried: c.mover.dash.is_some(),
+                on_ground: c.mover.mv.on_ground,
+                vel: c.mover.mv.velocity,
+            };
+            self.scene.effects.moves(&fighter, way, &mut self.scene.fx);
         }
         own_anim
     }
@@ -4375,6 +4428,14 @@ impl App {
             {
                 let homes = self.settings.homing && c.sheet.kit.primary == Some(*ability);
                 let bodies = rpg_bodies_of(c);
+                // A gift goes to one of the own side, or is the caster's own (`online/gift.rs`).
+                let feet = seen.centre + Vec3::Z * Hull::Player.mins().z;
+                let cast = (p, *ability, *target);
+                let gift = gift::own_gift(&mut self.scene.effects, c, world, cast, &bodies, feet);
+                if gift == Some(None) {
+                    continue;
+                }
+                let gift = gift.flatten();
                 let named = bodies
                     .iter()
                     .find(|b| *target != 0 && b.id == *target)
@@ -4430,6 +4491,11 @@ impl App {
                         side: crate::fx::Side::Own,
                     },
                 };
+                if let Some(to) = gift {
+                    self.scene.effects.launch(shot);
+                    self.scene.effects.it_is_for(to);
+                    continue;
+                }
                 if c.sheet.kit.mode == gm_core::vocab::Mode::Fps {
                     // The First Person style's flies from the eye (3.3), seen from the weapon.
                     let at = (*ability, *step);
@@ -4481,6 +4547,13 @@ impl App {
         let feet = seen.centre + Vec3::Z * Hull::Player.mins().z;
         // What it puts on itself alone (LOOK.md 13.14) is the cast's own first tick.
         for (_, cast) in &predicted.own_casts {
+            if let crate::sound::cues::OwnCast::Began(slot) = cast {
+                // (Each nothing for a row that does not move the body so: `fx/blink.rs`,
+                // `fx/moves.rs`.)
+                let of = crate::fx::Of::Kit(*slot);
+                self.scene.effects.blinks(OWN, of);
+                self.scene.effects.sets_off(OWN, of);
+            }
             if let crate::sound::cues::OwnCast::Began(slot) = cast
                 && let Some(ab) = kit.abilities.get(*slot as usize)
                 && ab.on_the_caster_alone()
@@ -4530,6 +4603,33 @@ impl App {
         }
         if shakes && let Some(o) = self.online.as_mut() {
             o.impulse.add(JOLT_GIVEN);
+        }
+    }
+
+    /// What carries an area of the own body's to where it aims (LOOK.md 13.14: Venom Cloud's
+    /// arrow) leaves the hands on the tick the prediction lets it go, toward where the look
+    /// meets the ground here; the zone's area says, a round trip later, where it truly lands.
+    fn own_carried(&mut self, predicted: &Predicted, seen: &Seen) {
+        use gm_core::vocab::{Origin, Verb};
+        let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
+            return;
+        };
+        let world = &solid!(self);
+        for action in &predicted.own_actions {
+            if let gm_core::sim::Action::Area { ability, step, .. } = action
+                && let Some(ab) = c.sheet.kit.abilities.get(*ability as usize)
+                && let Some(Verb::AreaEffect(ae)) = ab.steps.get(*step as usize).map(|s| &s.verb)
+                && let Origin::Aim { range } = ae.origin
+                && ae.delay > 0
+            {
+                let met = seen.eye + c.mover.view_dir() * range;
+                let met = world.trace(Hull::Point, seen.eye, met).end;
+                let down = world.trace(Hull::Point, met, met - Vec3::Z * 1024.0);
+                let to = if down.start_solid { met } else { down.end };
+                let of = crate::fx::Of::Kit(*ability);
+                let side = crate::fx::Side::Own;
+                self.scene.effects.carry(OWN, of, to, side);
+            }
         }
     }
 
@@ -4995,6 +5095,8 @@ fn trace_name(o: &Online, id: u32) -> String {
 fn tone_of(good: bool) -> Tone {
     if good { Tone::Good } else { Tone::Bad }
 }
+
+mod gift;
 
 #[cfg(test)]
 mod strike;

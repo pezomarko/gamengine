@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (28, 206, 34));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (71, 538, 53));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3104,23 +3104,55 @@ mod tests {
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let finished = [
+            "shield_wall",
+            "parry",
+            "brace",
+            "dash",
+            "leap",
+            "charge",
+            "blink",
+            "overhead",
             "stomp",
+            "fortify",
+            "frost_nova",
             "haste",
+            "thunderclap",
+            "vanish",
+            "slip",
+            "poison_cloud",
+            "fireball",
+            "mend",
             "sanctuary",
+            "war_standard",
+            "kick",
+            "shield_bash",
+            "throwing_knife",
+            "bellow",
             "slam",
             "briar",
             "entangle",
             "flame_burst",
             "briar_burst",
             "gust",
+            "staff_sweep",
+            "pommel",
             "chill_wave",
             "static",
+            "illusion_slash",
             "tiger_roar",
             "whirlwind",
+            "deadeye",
+            "dispel",
+            "purify",
+            "break_armor",
             "primal_rage",
             "will_of_steel",
             "earthshaker",
+            "tail_wind",
+            "shadow_slash",
             "arrow_rain",
+            "venom_bolt",
+            "seal_of_silence",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
@@ -3128,16 +3160,40 @@ mod tests {
             let beats: Vec<&str> = recipe.beats.iter().map(|b| b.beat.as_str()).collect();
             // (What a body puts on itself is let go at once and strikes nobody.)
             let has: &[&str] = match key {
-                "will_of_steel" | "haste" => &["release"],
+                "will_of_steel" | "haste" | "fortify" | "blink" | "vanish" | "slip" => &["release"],
+                // (A bolt flies, and bursts where it lands.)
+                "fireball" => &["cast", "travel", "impact", "hit"],
                 // (Areas that lie a while; the spring strikes nobody.)
                 "briar" => &["cast", "release", "hit", "pulse", "ends", "stands"],
                 "sanctuary" => &["cast", "release", "pulse", "ends", "stands"],
-                "primal_rage" => &["cast", "release"],
+                "primal_rage" | "war_standard" | "tail_wind" => &["cast", "release"],
                 // (Whom it struck is told by the status it left.)
                 "tiger_roar" => &["release", "caught"],
                 // (A blow's own beat; and what is struck or shot shows no gathering.)
-                "whirlwind" => &["strike", "hit"],
+                "whirlwind" | "staff_sweep" => &["strike", "hit"],
+                // (Bolts, and what an arrow carries to its place.)
+                "deadeye" | "venom_bolt" => &["cast", "travel", "hit"],
+                "poison_cloud" => &[
+                    "cast", "release", "travel", "hit", "pulse", "ends", "stands",
+                ],
                 "slam" | "arrow_rain" => &["release", "hit"],
+                // (A gift is no blow: it is seen on whom it came to. Dispel is a bolt.)
+                "mend" => &["cast", "release", "travel", "impact_body"],
+                "purify" => &["cast", "release"],
+                "dispel" => &["cast", "travel", "impact_body", "hit", "caught"],
+                "pommel" => &["hit"],
+                "break_armor" | "shadow_slash" => &["windup", "strike", "hit"],
+                "throwing_knife" | "illusion_slash" => &["cast", "travel", "hit"],
+                // (The body's own moves; a guard speaks when it is struck.)
+                "dash" => &["release", "mark", "pulse", "ends"],
+                "leap" => &["release", "ends"],
+                "charge" => &["release", "hit", "mark", "pulse", "ends"],
+                "overhead" => &["windup", "strike", "hit"],
+                "kick" | "shield_bash" => &["strike", "hit"],
+                "bellow" => &["cast", "release", "caught"],
+                "shield_wall" => &["hit", "caught"],
+                "brace" => &["caught"],
+                "parry" => &["parried"],
                 // (The vines on whom Entangle roots are `status/root`'s.)
                 _ => &["cast", "release", "hit"],
             };

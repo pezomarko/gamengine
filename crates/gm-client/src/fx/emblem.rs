@@ -10,7 +10,7 @@ use super::{FxMesh, Rgba};
 
 /// The right half of a knight's shield, from the middle of its top to its point, in half
 /// heights (x to the right, y up): the outline of the icon `ab_will_of_steel`.
-const SHIELD: [(f32, f32); 9] = [
+pub(super) const SHIELD: [(f32, f32); 9] = [
     (0.0, 1.0),
     (0.26, 0.82),
     (0.54, 0.71),
@@ -22,12 +22,12 @@ const SHIELD: [(f32, f32); 9] = [
     (0.0, -1.0),
 ];
 /// How much of the outline the field inside the rim is; the boss's radius and its cap's.
-const FIELD: f32 = 0.84;
+pub(super) const FIELD: f32 = 0.84;
 const BOSS: (f32, f32) = (0.23, 0.15);
 /// How bright the shield is where the light falls on it and where it does not: the rim's outer
 /// and inner edge, the field's two halves, the boss's edge.
-const RIM: (f32, f32) = (1.0, 0.62);
-const HALVES: (f32, f32) = (1.0, 0.78);
+pub(super) const RIM: (f32, f32) = (1.0, 0.62);
+pub(super) const HALVES: (f32, f32) = (1.0, 0.78);
 const BOSS_EDGE: f32 = 0.5;
 /// The right half of a tiger's head from the front, from the middle of its brow to its chin,
 /// in half heights: the ear, then the ruff's three points. A fan from its middle.
@@ -393,7 +393,7 @@ const LINE: f32 = 0.035;
 const FLASH_COVERS: f32 = 0.35;
 const FLASH_WHITE: f32 = 0.75;
 
-fn flashed(ink: Rgba, shade: f32, flash: f32) -> Rgba {
+pub(super) fn flashed(ink: Rgba, shade: f32, flash: f32) -> Rgba {
     let white = flash * FLASH_WHITE;
     let lit = |c: f32| c * shade * (1.0 - white) + white;
     // (Of what it covers now: one that has faded out does not flash.)
@@ -403,8 +403,9 @@ fn flashed(ink: Rgba, shade: f32, flash: f32) -> Rgba {
 
 impl FxMesh {
     /// The picture at `at`, facing `eye`, `r` half its height, in its two colours, `flash` of
-    /// the way to white. An eye within twice its size sees it thinner and one inside it not
-    /// at all: a first person's own does not cover his view.
+    /// the way to white and, a shield, its pieces `apart` (`blade.rs`). An eye within twice its
+    /// size sees it thinner and one inside it not at all: a first person's own does not cover
+    /// his view.
     pub fn emblem(
         &mut self,
         picture: Picture,
@@ -412,7 +413,7 @@ impl FxMesh {
         r: f32,
         eye: Vec3,
         inks: [Rgba; 2],
-        flash: f32,
+        (flash, apart): (f32, f32),
     ) {
         let near = ((eye - at).length() / r.max(1e-3) - 1.0).clamp(0.0, 1.0);
         let [field, rim] = inks.map(|c| [c[0], c[1], c[2], c[3] * near]);
@@ -424,10 +425,14 @@ impl FxMesh {
         let up = to.cross(right).normalize_or(Vec3::Z);
         let p = |x: f32, y: f32| at + (right * x + up * y) * r;
         match picture {
+            Picture::Shield if apart > 0.0 => self.broken_shield(p, [field, rim], flash, apart),
             Picture::Shield => self.shield(p, [field, rim], flash),
             // (A head is known by what is dark in it: a flash leaves half of that.)
             Picture::Tiger => self.tiger(p, [field, rim], flash * 0.5),
             Picture::Boot => self.boot(p, [field, rim], flash),
+            Picture::Seal => self.seal(p, [field, rim], flash),
+            Picture::Banner => self.banner(p, [field, rim], flash),
+            Picture::Wrath => self.wrath(p, [field, rim], flash),
         }
     }
 
@@ -563,6 +568,53 @@ impl FxMesh {
     }
 }
 
+/// The right half of an angry flame, from its highest tongue down to the middle of its foot, in
+/// half heights; a fan from `WRATH_HEART`.
+const WRATH: [(f32, f32); 11] = [
+    (0.0, 1.0),
+    (0.15, 0.56),
+    (0.27, 0.34),
+    (0.52, 0.74),
+    (0.6, 0.27),
+    (0.66, 0.16),
+    (0.94, 0.3),
+    (0.88, -0.25),
+    (0.68, -0.62),
+    (0.36, -0.87),
+    (0.0, -0.95),
+];
+const WRATH_HEART: (f32, f32) = (0.0, -0.25);
+/// Its right eye, slanted down to the middle.
+const WRATH_EYE: [(f32, f32); 4] = [(0.07, -0.36), (0.5, 0.02), (0.52, -0.24), (0.2, -0.46)];
+
+impl FxMesh {
+    /// Dark at its rim, red, and hot at its heart, with two dark slanted eyes in that.
+    fn wrath(&mut self, p: impl Fn(f32, f32) -> Vec3, [red, hot]: [Rgba; 2], flash: f32) {
+        let ink = |of: Rgba, shade: f32| flashed(of, shade, flash);
+        for (size, inner, outer) in [
+            (1.18, ink(red, 0.12), ink(red, 0.12)),
+            (1.0, ink(red, 1.25), ink(red, 0.8)),
+            (0.62, ink(hot, 1.0), ink(red, 1.3)),
+        ] {
+            let (x0, y0) = WRATH_HEART;
+            let at = |(x, y): (f32, f32), side: f32| {
+                p((x0 + (x - x0) * size) * side, y0 + (y - y0) * size)
+            };
+            for side in [-1.0, 1.0] {
+                for pair in WRATH.windows(2) {
+                    let (a, b) = (at(pair[0], side), at(pair[1], side));
+                    self.tri((p(x0, y0), inner), (a, outer), (b, outer));
+                }
+            }
+        }
+        let dark = ink(red, 0.05);
+        for side in [-1.0, 1.0] {
+            let [a, b, c, d] = WRATH_EYE.map(|(x, y)| (p(x * side, y), dark));
+            self.quad(a, b, c, d);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::recipes::shipped_manifest;
@@ -575,7 +627,7 @@ mod tests {
 
     fn shield(r: f32, eye: Vec3, flash: f32) -> FxMesh {
         let mut mesh = FxMesh::default();
-        mesh.emblem(Picture::Shield, AT, r, eye, INKS, flash);
+        mesh.emblem(Picture::Shield, AT, r, eye, INKS, (flash, 0.0));
         mesh
     }
 
@@ -612,7 +664,7 @@ mod tests {
     fn a_tiger_faces_the_eye() {
         let eye = Vec3::new(200.0, -60.0, 120.0);
         let mut mesh = FxMesh::default();
-        mesh.emblem(Picture::Tiger, AT, 40.0, eye, INKS, 0.0);
+        mesh.emblem(Picture::Tiger, AT, 40.0, eye, INKS, (0.0, 0.0));
         let to = (eye - AT).normalize();
         let right = Vec3::Z.cross(to).normalize();
         let up = to.cross(right);
@@ -624,13 +676,39 @@ mod tests {
         assert!(mesh.verts.len() < 1000, "{}", mesh.verts.len());
     }
 
+    /// The seal stands the same way, as wide as it is high, its lips and its thread the lightest of
+    /// it and its mouth the darkest, over the middle.
+    #[test]
+    fn a_seal_faces_the_eye_with_its_mouth_sewn_shut() {
+        let eye = Vec3::new(200.0, -60.0, 120.0);
+        let mut mesh = FxMesh::default();
+        mesh.emblem(Picture::Seal, AT, 40.0, eye, INKS, (0.0, 0.0));
+        let to = (eye - AT).normalize();
+        let up = to.cross(Vec3::Z.cross(to).normalize());
+        let way = |v: &super::super::FxVertex| Vec3::from(v.pos) - AT;
+        assert!(mesh.verts.iter().all(|v| way(v).dot(to).abs() < 1e-3));
+        let most = |d: Vec3| mesh.verts.iter().map(|v| way(v).dot(d)).fold(0.0, f32::max);
+        for d in [up, -up, up.cross(to), to.cross(up)] {
+            assert!((most(d) - 40.0).abs() < 0.6, "{}", most(d));
+        }
+        let light = |v: &&super::super::FxVertex| v.color[..3].iter().sum::<f32>();
+        let by = |a: &&super::super::FxVertex, b: &&super::super::FxVertex| {
+            light(a).total_cmp(&light(b))
+        };
+        let dark = mesh.verts.iter().min_by(by).unwrap();
+        assert!(way(dark).dot(up).abs() < 40.0 * 0.2, "the mouth");
+        let thread = mesh.verts.iter().max_by(by).unwrap();
+        assert!(way(thread).dot(up).abs() < 40.0 * 0.4, "the thread");
+        assert!(mesh.verts.len() < 500, "{}", mesh.verts.len());
+    }
+
     /// The winged boot stands the same way, twice `r` high from its sole to its cuff, its toe to
     /// the left of who looks and its wing to the right, the wing the lightest of it.
     #[test]
     fn a_winged_boot_faces_the_eye() {
         let eye = Vec3::new(200.0, -60.0, 120.0);
         let mut mesh = FxMesh::default();
-        mesh.emblem(Picture::Boot, AT, 40.0, eye, INKS, 0.0);
+        mesh.emblem(Picture::Boot, AT, 40.0, eye, INKS, (0.0, 0.0));
         let to = (eye - AT).normalize();
         let right = Vec3::Z.cross(to).normalize();
         let up = to.cross(right);

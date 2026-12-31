@@ -1139,11 +1139,15 @@ fn stomp_pulses_once_damages_and_slows_everyone_in_range() {
 
 #[test]
 fn frost_nova_chills_twice_and_a_shard_freezes() {
-    let (world, mut zone, ids) = arena_builds(&[
-        ("frostweaver", Vec3::new(0.0, 0.0, REST_Z), 0.0),
-        ("ironclad", Vec3::new(100.0, 0.0, REST_Z), 180.0),
-    ]);
-    let (a, b) = (ids[0], ids[1]);
+    let world = BoxWorld::floor();
+    let mut zone = Zone::new(RATE, 1, Vec::new(), test_content::pack(RATE));
+    // (Of two sides: the nova is for foes alone, VOCABULARY.md 5.3.)
+    let mut stand = |name: &str, team: u8, x: f32, yaw: f32| {
+        let build = zone.content.build(name).unwrap().clone();
+        zone.add_player_at(build, team, Vec3::new(x, 0.0, REST_Z), yaw)
+    };
+    let a = stand("frostweaver", 1, 0.0, 0.0);
+    let b = stand("ironclad", 2, 100.0, 180.0);
     let idle = input(180.0, 0.0, 0);
     // The nova is the staff's spell (BODIES.md 7.2); the preset in nothing holds it as
     // its first bought active, after the Sorceress's haste (BODIES.md 7.5).
@@ -1157,10 +1161,12 @@ fn frost_nova_chills_twice_and_a_shard_freezes() {
     let pb = zone.player(b).unwrap();
     assert_eq!(pb.mover.statuses.stacks(Status::Chill), 2);
     assert!((pb.mover.statuses.speed_scale() - 0.7).abs() < 1e-6);
-    // Water into Ground is 1.25x (MATRIX.md 19) and ignores plate: 3 * 1.4 (INT 20) *
-    // 1.25 * (1 - 0.2 ward) = 4.2; the Sorceress's Water affinity x1.25 and the magic
-    // group's x1.25 (BODIES.md 7.3): 6.56 -> 7.
-    assert_eq!(pb.max_health() - pb.health, 7);
+    // Water into Ground is 1.25x (MATRIX.md 19) and ignores plate: 6 * 1.4 (INT 20) *
+    // 1.25 * (1 - 0.2 ward) = 8.4; the Sorceress's Water affinity x1.25 and the magic
+    // group's x1.25 (BODIES.md 7.3): 13.1 -> 13.
+    assert_eq!(pb.max_health() - pb.health, 13);
+    // (The nova is held 400 ms after it leaves, and a shard does not cut that.)
+    run(&mut zone, &world, &[(a, input(0.0, 0.0, 0)), (b, idle)], 25);
     // The ice shard (the frostweaver's primary) adds the third stack: frozen (rooted),
     // chill cleared, immune after.
     tick(
@@ -1608,8 +1614,31 @@ fn the_stance_waits_for_a_running_script() {
     assert!((zone.player(a).unwrap().mover.mv.origin.x - stopped).abs() < 0.5);
 }
 
+/// A gift is never a foe's (VOCABULARY.md 5.2): one who is picked, and stands right before the
+/// healer, gets nothing of it, and the healer has it at once.
 #[test]
-fn a_mend_dart_heals_whoever_it_hits_and_is_not_an_attack() {
+fn a_mend_with_a_foe_picked_is_the_healer_s_own() {
+    let world = BoxWorld::floor();
+    let mut zone = zone_with(Vec::new());
+    let mut stands = |name: &str, team, x, yaw| {
+        let build = zone.content.build(name).expect(name).clone();
+        zone.add_player_at(build, team, Vec3::new(x, 0.0, REST_Z), yaw)
+    };
+    let healer = stands("mender", 1, 0.0, 0.0);
+    let foe = stands("ironclad", 2, 200.0, 180.0);
+    let sent = Input {
+        target: foe,
+        ..input(0.0, 0.0, buttons::SECONDARY)
+    };
+    tick(&mut zone, &world, &[(healer, sent)], 0);
+    run(&mut zone, &world, &[(healer, input(0.0, 0.0, 0))], 40);
+    let has = |id| zone.player(id).unwrap().mover.statuses.has(Status::Regen);
+    assert!(has(healer) && !has(foe));
+    assert_eq!(hits(&zone, HitKind::Projectile), 0);
+}
+
+#[test]
+fn a_mend_heals_the_mate_it_goes_to_and_is_not_an_attack() {
     let (world, mut zone, ids) = arena_builds(&[
         ("mender", Vec3::new(0.0, 0.0, REST_Z), 0.0),
         ("ironclad", Vec3::new(200.0, 0.0, REST_Z), 180.0),
@@ -1618,12 +1647,16 @@ fn a_mend_dart_heals_whoever_it_hits_and_is_not_an_attack() {
     zone.player_mut(tank).unwrap().health -= 60;
     let hurt = zone.player(tank).unwrap().health;
     let full_stamina = zone.player(tank).unwrap().mover.stamina;
+    let sent_to = |target| Input {
+        target,
+        ..input(0.0, 0.0, buttons::SECONDARY)
+    };
     // The tank holds its shield wall towards the healer: a zero packet is not blocked.
     let guard = input(180.0, 0.0, buttons::GUARD);
     tick(
         &mut zone,
         &world,
-        &[(healer, input(0.0, 0.0, buttons::SECONDARY)), (tank, guard)],
+        &[(healer, sent_to(tank)), (tank, guard)],
         0,
     );
     run(
@@ -2543,12 +2576,11 @@ fn gear_is_taken_when_a_blow_is_made_and_a_fight_is_damage() {
     zone.player_mut(tank).unwrap().health -= 60;
     let hurt = zone.player(tank).unwrap().health;
     let idle = input(180.0, 0.0, 0);
-    tick(
-        &mut zone,
-        &world,
-        &[(healer, input(0.0, 0.0, buttons::SECONDARY)), (tank, idle)],
-        0,
-    );
+    let sent = Input {
+        target: tank,
+        ..input(0.0, 0.0, buttons::SECONDARY)
+    };
+    tick(&mut zone, &world, &[(healer, sent), (tank, idle)], 0);
     run(
         &mut zone,
         &world,
@@ -4950,6 +4982,46 @@ fn a_briar_hurts_the_foes_and_feeds_its_own_side() {
     assert!(other_side(person, dummy) && !other_side(person, (TEAM_WILD, 7)));
 }
 
+/// VOCABULARY.md 5.3 (2026-12-31): an area that is for the foes lays its harms on them alone,
+/// as it does its damage: Venom Cloud, shot to where its caster looks, bleeds the foe that
+/// stands in it and neither the caster nor its side; and it begins when its arrow has landed.
+#[test]
+fn a_venom_cloud_bleeds_the_foes_alone_once_it_has_landed() {
+    let world = BoxWorld::floor();
+    let mut zone = Zone::new(RATE, 1, Vec::new(), test_content::pack(RATE));
+    let shade = zone.content.build("shade").unwrap().clone();
+    let blade = zone.content.build("blade").unwrap().clone();
+    let caster = zone.add_player_at(shade, 1, Vec3::new(0.0, 0.0, REST_Z), 0.0);
+    // (It lands some 80 u ahead of one that looks 30 down; its round is 96 u.)
+    let ally = zone.add_player_at(blade.clone(), 1, Vec3::new(80.0, 50.0, REST_Z), 0.0);
+    let enemy = zone.add_player_at(blade, 2, Vec3::new(80.0, -50.0, REST_Z), 0.0);
+    let all = [caster, ally, enemy];
+    let still = input(0.0, 0.0, 0);
+    let down = Input {
+        pitch: 30.0,
+        ..still
+    };
+    // The cloud is the shade's fourth active, after its body's own skill.
+    let cast = Input { ability: 4, ..down };
+    let mut first = [None; 3];
+    for t in 0..RATE.ms_to_ticks(3_000) {
+        let mine = if t == 0 { cast } else { down };
+        let frames = [(caster, mine), (ally, still), (enemy, still)];
+        tick(&mut zone, &world, &frames, t);
+        for (id, first) in all.into_iter().zip(&mut first) {
+            let bleeds = zone.player(id).unwrap().mover.statuses.has(Status::Bleed);
+            if bleeds && first.is_none() {
+                *first = Some(t);
+            }
+        }
+    }
+    assert_eq!((first[0], first[1]), (None, None), "its own side is spared");
+    let landed = first[2].expect("the foe in it bleeds");
+    // Let go at 200 ms, 450 ms in the air.
+    assert!(landed >= RATE.ms_to_ticks(640), "at {landed}");
+    assert!(landed <= RATE.ms_to_ticks(1_700), "at {landed}");
+}
+
 /// MATRIX.md 8, 16: a bellow taunts every enemy in earshot and no ally. A taunted body
 /// is turned to the roarer and held there whatever its frames say, until the taunt is
 /// out; the second within ten seconds lasts half (MODES.md 4.5).
@@ -6003,8 +6075,9 @@ fn a_commander_walks_through_its_own_companion_and_a_stranger_does_not() {
 /// Review RA3 (K10): when the zone tells the blows of a Fireball. Its bolt meets a body,
 /// its area is made there (`Trigger::Area`, `spawn_area`, delay 0) and pulses in the same
 /// step (`pulse_areas`): the bolt's own hit, the area's first tick on the wire and the
-/// area's blows on every body it harms are all one tick. A body at the sphere's edge takes
-/// nothing from it (linear falloff, rounded down), is told no blow, and burns all the same.
+/// area's blows on every body it harms are all one tick. A body at the sphere's edge took
+/// nothing from it (linear falloff, rounded) and was told no blow while the burst was 3; at 9
+/// (2026-12-31) it is struck like the others, and burns as it did.
 /// The Burn it lays pulses on the zone's clock, once a second, whenever the area landed:
 /// that pulse is the first word told of a body at the edge. (AP6a's report took those
 /// pulses for the area's blows: "an area's blows come about 0.35 s after the area's first
@@ -6098,8 +6171,8 @@ fn ra3_a_fireball_s_area_strikes_on_the_tick_its_bolt_lands() {
         };
         assert_eq!(
             of(HitKind::Area),
-            [(0, others[0]), (0, others[1])],
-            "the area's blows are told on the tick it is made; the body at its edge none"
+            [(0, others[0]), (0, others[1]), (0, others[2])],
+            "the area's blows are told on the tick it is made, on the body at its edge too"
         );
         let burning: Vec<EntityId> = of(HitKind::Dot).iter().map(|b| b.1).collect();
         assert!(
@@ -6772,4 +6845,130 @@ fn a_breath_after_two_shards_freezes() {
     assert!(!frozen(&zone));
     zone.apply_status(foe, 0, &chill);
     assert!(frozen(&zone));
+}
+
+/// The staff's spells (2026-12-31), VOCABULARY.md 5.3: what an area whose `hurts` is `Foes` does
+/// to its caster, one of the caster's side and a foe, all three in it: how much health each
+/// lost and whether each got the bane it lays.
+fn in_a_burst(key: &str, hurts: Hurts, bane: Status) -> ([(i32, bool); 3], bool) {
+    let world = BoxWorld::floor();
+    let mut pack = test_content::pack(RATE);
+    let row = pack.find(key).unwrap();
+    for step in &mut pack.abilities[row as usize].ability.steps {
+        let area = match &mut step.verb {
+            Verb::AreaEffect(area) => Some(area),
+            Verb::Projectile(p) => p.on_hit.iter_mut().find_map(|t| match t {
+                crate::vocab::Trigger::Area(area) => Some(area),
+                _ => None,
+            }),
+            _ => None,
+        };
+        let area = area.expect("an area");
+        (area.hurts, area.exclude_actor) = (hurts, false);
+    }
+    // (It stands where the Sorceress's haste does, her first active: not the kit's first slot.)
+    let haste = pack.find("haste").unwrap() as usize;
+    pack.abilities[haste].ability = pack.abilities[row as usize].ability.clone();
+    let mut zone = Zone::new(RATE, 1, Vec::new(), pack);
+    let mage = zone.content.build("frostweaver").unwrap().clone();
+    let other = zone.content.build("ironclad").unwrap().clone();
+    let caster = zone.add_player_at(mage, 1, Vec3::new(0.0, 0.0, REST_Z), 0.0);
+    let ally = zone.add_player_at(other.clone(), 1, Vec3::new(30.0, 45.0, REST_Z), 0.0);
+    let foe = zone.add_player_at(other, 2, Vec3::new(50.0, 0.0, REST_Z), 0.0);
+    let slot = zone.player(caster).unwrap().sheet.kit.actives[0].unwrap();
+    assert_ne!(slot, 0);
+    let all = [caster, ally, foe];
+    let begins = all.map(|id| zone.player(id).unwrap().health);
+    let still = input(0.0, 0.0, 0);
+    let (mut got, mut own) = ([false; 3], true);
+    for t in 0..RATE.ms_to_ticks(900) {
+        let cast = Input {
+            ability: if t == 0 { 1 } else { 0 },
+            ..still
+        };
+        let frames = [(caster, cast), (ally, still), (foe, still)];
+        tick(&mut zone, &world, &frames, 0);
+        own &= zone.areas().iter().all(|a| a.ability == slot);
+        for (id, got) in all.into_iter().zip(&mut got) {
+            *got |= zone.player(id).unwrap().mover.statuses.has(bane);
+        }
+    }
+    let lost = all.map(|id| zone.player(id).unwrap().health);
+    let each = std::array::from_fn(|i| (begins[i] - lost[i], got[i]));
+    (each, own)
+}
+
+/// An area for the foes alone neither hurts its caster and the caster's side nor lays its bane
+/// on them; one that does not say so does both. A bolt's burst is of the bolt's own ability.
+#[test]
+fn an_area_for_the_foes_lays_its_bane_on_them_alone() {
+    for (key, bane) in [("frost_nova", Status::Chill), ("fireball", Status::Burn)] {
+        let ([caster, ally, foe], own) = in_a_burst(key, Hurts::Foes, bane);
+        assert_eq!((caster, ally), ((0, false), (0, false)), "{key}");
+        assert!(foe.0 > 0 && foe.1, "{key}: {foe:?}");
+        assert!(own, "{key}: another ability's area");
+        let ([caster, ally, foe], _) = in_a_burst(key, Hurts::Everyone, bane);
+        for (who, one) in [("caster", caster), ("ally", ally), ("foe", foe)] {
+            assert!(one.0 > 0 && one.1, "{key}, everyone's, the {who}: {one:?}");
+        }
+    }
+}
+
+/// War Standard's Fortify is for the caster's side alone (`target = "allies"`, 2026-12-31): the
+/// caster and an ally beside the banner have it, a foe as near has not.
+#[test]
+fn a_banner_hardens_its_own_side_alone() {
+    let world = BoxWorld::floor();
+    let pack = test_content::pack(RATE);
+    let banner = pack.find("war_standard").unwrap() as usize;
+    let banner = pack.abilities[banner].ability.clone();
+    let mut zone = Zone::new(RATE, 1, Vec::new(), pack);
+    let build = zone.content.build("ironclad").unwrap().clone();
+    let mut put = |team, y| zone.add_player_at(build.clone(), team, Vec3::new(0.0, y, REST_Z), 0.0);
+    let all = [put(1, 0.0), put(1, 100.0), put(2, -100.0)];
+    let kit = &mut zone.player_mut(all[0]).unwrap().sheet.kit;
+    let slot = kit.push(banner, false);
+    kit.actives[0] = Some(slot);
+    let still = input(0.0, 0.0, 0);
+    let press = Input {
+        ability: 1,
+        ..still
+    };
+    let frames = |first| [(all[0], first), (all[1], still), (all[2], still)];
+    tick(&mut zone, &world, &frames(press), 0);
+    run(&mut zone, &world, &frames(still), 20);
+    let has = all.map(|id| {
+        let p = zone.player(id).unwrap();
+        p.mover.statuses.has(Status::Fortify)
+    });
+    assert_eq!(has, [true, true, false]);
+}
+
+/// A charge that meets somebody strikes them there and then: the blow and the knockdown at the
+/// end of its script come on the tick after the body is stopped, not when the whole run would
+/// have been over.
+#[test]
+fn a_charge_strikes_where_it_stops() {
+    // (Along an axis, and along the diagonal, where a box is met at its corner.)
+    for yaw in [0.0, 45.0, 30.0] {
+        let (world, mut zone, a, b) = duel(yaw, 90.0);
+        let way = crate::movement::yaw_vectors(yaw).0;
+        zone.player_mut(b).unwrap().mover.mv.origin = way * 100.0 + Vec3::Z * REST_Z;
+        let pack = crate::sim::test_content::pack(zone.rate);
+        let charge = &pack.abilities[pack.find("charge").unwrap() as usize].ability;
+        let p = zone.player_mut(a).unwrap();
+        let slot = p.sheet.kit.actives[0].unwrap() as usize;
+        p.sheet.kit.durations[slot] = crate::build::script_duration(charge);
+        p.sheet.kit.abilities[slot] = charge.clone();
+        let whole = zone.player(b).unwrap().health;
+        let still = |buttons| [(a, input(yaw, 0.0, buttons)), (b, input(180.0, 0.0, 0))];
+        tick(&mut zone, &world, &still(buttons::ABILITY1), 0);
+        // Some 70 units to run at 700 a second: there in seven ticks, where the run is of 26.
+        run(&mut zone, &world, &still(0), 15);
+        let struck = zone.player(b).unwrap();
+        assert!(struck.health < whole, "{yaw}: struck on contact");
+        assert!(struck.mover.statuses.downed(), "{yaw}: and put down");
+        let over = zone.player(a).unwrap().mover.script.is_none();
+        assert!(over, "{yaw}: and over");
+    }
 }

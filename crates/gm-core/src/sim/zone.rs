@@ -2127,6 +2127,16 @@ impl Zone {
             origin
         };
         let lag = tick_delta(self.tick, view_tick).clamp(0, p.max_rewind as i32) as Tick;
+        // (A gift goes to one of the caster's side; with none to go to it is the caster's.)
+        let gift = def.a_gift();
+        let to = match gift {
+            true => self.gift_for(world, p, shot.target, ab.range),
+            false => None,
+        };
+        if gift && to.is_none() {
+            self.run_triggered(&def.on_hit, (owner, ability), stats, origin, Some(owner));
+            return;
+        }
         // Where the bolt goes: at a target, led as a mind leads (MODES.md 5.3), when the
         // target is in sight (the range was the client's to judge); else along the look, turned
         // by the spray so far (3.3): from the eye in the First Person style (`Kit::from_build`),
@@ -2175,7 +2185,8 @@ impl Zone {
                     .map(|t| t.id)
                     .or_else(|| self.under_the_sight(world, p, eye))
             })
-            .flatten();
+            .flatten()
+            .or(to);
         let owner_vel = p.mover.mv.velocity;
         let view_lag =
             tick_delta(self.tick, p.view_claimed).clamp(0, MAX_CLAIMED_VIEW_LAG as i32) as Tick;
@@ -2273,8 +2284,12 @@ impl Zone {
         if tick_delta(now, proj.dies) >= 0 {
             let at = proj.pos;
             let def = proj.def.clone();
-            self.run_triggered(&def.on_expire, proj.owner, proj.stats, at, None);
+            let by = (proj.owner, proj.ability);
+            self.run_triggered(&def.on_expire, by, proj.stats, at, None);
             return false;
+        }
+        if proj.def.a_gift() {
+            return self.step_gift(proj, rewind_to);
         }
         let dt = self.rate.dt();
         // A homing bolt (MODES.md 17) turns toward whom it follows, where that one was at
@@ -2373,7 +2388,8 @@ impl Zone {
                     Some(proj.pos),
                 );
                 if landed {
-                    self.run_triggered(&def.on_hit, owner, stats, proj.pos, Some(target));
+                    let by = (owner, proj.ability);
+                    self.run_triggered(&def.on_hit, by, stats, proj.pos, Some(target));
                 }
                 if proj.pierce_left == 0 {
                     return false;
@@ -2403,7 +2419,8 @@ impl Zone {
                             normal: world_hit.plane_normal,
                         });
                     }
-                    self.run_triggered(&def.on_hit, proj.owner, proj.stats, at, None);
+                    let by = (proj.owner, proj.ability);
+                    self.run_triggered(&def.on_hit, by, proj.stats, at, None);
                     return false;
                 }
                 proj.pos = end;
@@ -2417,7 +2434,7 @@ impl Zone {
     fn run_triggered(
         &mut self,
         triggers: &[Trigger],
-        owner: EntityId,
+        (owner, ability): (EntityId, u8),
         stats: AttackerStats,
         impact: Vec3,
         hit: Option<EntityId>,
@@ -2437,7 +2454,8 @@ impl Zone {
                         Some(p) => (resolve_origin(p, ae.origin, Some(impact)), p.area_dir()),
                         None => (impact, Vec3::X),
                     };
-                    self.spawn_area(owner, 0, ae.clone(), stats, origin, dir);
+                    // (Of the bolt's own ability: what a client draws and sounds it by.)
+                    self.spawn_area(owner, ability, ae.clone(), stats, origin, dir);
                 }
             }
         }
@@ -2556,6 +2574,55 @@ impl Zone {
     /// is on one, of another party; one that nothing hurts is nobody's.
     fn foes(p: &Player, t: &Player) -> bool {
         !t.unhurt && other_side((p.team(), p.party), (t.team(), t.party))
+    }
+
+    /// Whom a gift of `p`'s goes to (`gift::whom`): the one of its side it picked, or, where the
+    /// frame carries a look that aims, is aimed at. (The Classic style's frame carries the
+    /// camera's: nobody picked there is nobody.)
+    fn gift_for(
+        &self,
+        world: &dyn CollisionWorld,
+        p: &Player,
+        target: EntityId,
+        range: f32,
+    ) -> Option<EntityId> {
+        let camera = p.sheet.kit.mode == Mode::Rpg && p.driver == Driver::Client;
+        let look = (!camera).then(|| p.mover.view_dir());
+        let ours = |t: &&Player| {
+            t.id != p.id && t.alive && !other_side((p.team(), p.party), (t.team(), t.party))
+        };
+        let mates = self.players.values().filter(ours);
+        let mates = mates.map(|t| super::gift::Mate {
+            id: t.id,
+            centre: t.capsule().center(),
+        });
+        super::gift::whom(world, p.mover.eye(), look, range, target, mates)
+    }
+
+    /// One tick of a gift on its way: to whom it is for, past everybody and everything else,
+    /// and gone with that one.
+    fn step_gift(&mut self, proj: &mut Projectile, rewind_to: Option<Tick>) -> bool {
+        let to = proj.homing.and_then(|id| self.players.get(&id));
+        let Some(t) = to.filter(|t| t.alive) else {
+            return false;
+        };
+        let (id, cap) = match rewind_to.and_then(|at| self.history.body_at(at, t.id)) {
+            Some((origin, crouched)) => (t.id, t.capsule_then(origin, crouched)),
+            None => (t.id, t.capsule()),
+        };
+        let dt = self.rate.dt();
+        match super::gift::flight(proj.pos, cap.center(), proj.def.speed, dt) {
+            Some(vel) => {
+                (proj.vel, proj.pos) = (vel, proj.pos + vel * dt);
+                true
+            }
+            None => {
+                let def = proj.def.clone();
+                let by = (proj.owner, proj.ability);
+                self.run_triggered(&def.on_hit, by, proj.stats, proj.pos, Some(id));
+                false
+            }
+        }
     }
 
     /// The living enemy the look from `eye` first meets before the world, within the range
@@ -2700,9 +2767,9 @@ impl Zone {
         self.areas = keep;
     }
 
-    /// Whether the damage of `area` is for `target` (`Hurts`): the sides as a status for
-    /// `Allies` asks them (`apply_status`), turned round. An area whose caster has left the
-    /// zone has no other side.
+    /// Whether the damage of `area`, and the banes it lays, are for `target` (`Hurts`): the
+    /// sides as a status for `Allies` asks them (`apply_status`), turned round. An area whose
+    /// caster has left the zone has no other side.
     fn area_hurts(&self, area: &Area, target: EntityId) -> bool {
         match area.def.hurts {
             Hurts::Everyone => true,
@@ -2746,7 +2813,8 @@ impl Zone {
             targets.truncate(area.def.max_targets as usize);
         }
         for (norm, id) in targets {
-            let hurt = area.def.damage.filter(|_| self.area_hurts(area, id));
+            let hurts = self.area_hurts(area, id);
+            let hurt = area.def.damage.filter(|_| hurts);
             if let Some(packet) = hurt {
                 let falloff = match area.def.falloff {
                     Falloff::None => 1.0,
@@ -2774,6 +2842,11 @@ impl Zone {
                 }
             }
             for s in &area.def.effects {
+                // (`hurts = "foes"`: its banes are for whom its damage is for.)
+                let bane = !s.status.is_boon() && s.status != Status::Cleanse;
+                if bane && !hurts && s.target != StatusTarget::Actor {
+                    continue;
+                }
                 match s.target {
                     StatusTarget::Actor => self.apply_status(area.owner, area.owner, s),
                     StatusTarget::Hit | StatusTarget::Area | StatusTarget::Allies => {
@@ -4179,9 +4252,9 @@ mod peace_tests {
         had
     }
 
-    /// Review RV11: Mend (a bolt of amount 0 that carries a Regen) is no harm: it heals a
-    /// mate at peace, and a mate of a healer at peace; with "No friendly fire" on it heals
-    /// none of the own side, as on main (368's answer, not changed here).
+    /// Review RV11: Mend (a gift) is no harm: it heals a mate at peace, and a mate of a healer
+    /// at peace; with "No friendly fire" on too (2026-12-31: it passes over nobody, it goes
+    /// to whom it is for).
     #[test]
     fn mend_heals_a_mate_at_peace() {
         let mended = |peace, spares| helped("mend", false, peace, spares, 1_500);
@@ -4189,7 +4262,7 @@ mod peace_tests {
         assert!(mended([false, true], false), "the mate at peace");
         assert!(mended([true, false], false), "the healer at peace");
         assert!(mended([true, true], false), "two newcomers of one party");
-        assert!(!mended([false, false], true), "368's switch on: as on main");
+        assert!(mended([false, false], true), "368's switch on");
     }
 
     /// Review RV11: a mate at peace in the Briar Patch is fed as the rest of the side is.

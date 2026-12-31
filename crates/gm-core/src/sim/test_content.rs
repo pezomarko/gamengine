@@ -736,7 +736,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                                 active: r.ms_to_ticks(60),
                                 recovery: 0,
                             },
-                            damage: packet(1, Blunt, 0.0, 0),
+                            damage: packet(6, Blunt, 0.0, 0),
                             max_targets: 1,
                             cleave_falloff: 1.0,
                             parryable: false,
@@ -807,7 +807,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         350,
                         60,
                         500,
-                        packet(8, Slash, 200.0, 60),
+                        packet(12, Slash, 200.0, 60),
                         3,
                         0.7,
                     ) {
@@ -911,8 +911,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(3, Water, 60.0, 10)),
-                        hurts: Hurts::Everyone,
+                        damage: Some(packet(6, Water, 60.0, 10)),
+                        hurts: Hurts::Foes,
                         effects: vec![
                             status(
                                 Status::Chill,
@@ -989,8 +989,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         delay: 0,
                         duration: 0,
                         interval: 0,
-                        damage: Some(packet(4, Electric, 80.0, 20)),
-                        hurts: Hurts::Everyone,
+                        damage: Some(packet(7, Electric, 80.0, 20)),
+                        hurts: Hurts::Foes,
                         effects: vec![status(
                             Status::Shock,
                             16,
@@ -1082,14 +1082,12 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             radius: 96.0,
                             height: 80.0,
                         },
-                        origin: Origin::Weapon {
-                            offset: [96.0, 0.0, -40.0],
-                        },
-                        delay: 0,
+                        origin: Origin::Aim { range: 700.0 },
+                        delay: r.ms_to_ticks(450),
                         duration: r.ms_to_ticks(6000),
                         interval: r.ms_to_ticks(1000),
                         damage: None,
-                        hurts: Hurts::Everyone,
+                        hurts: Hurts::Foes,
                         effects: vec![status(
                             Status::Bleed,
                             8000,
@@ -1143,8 +1141,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             delay: 0,
                             duration: 0,
                             interval: 0,
-                            damage: Some(packet(3, Fire, 120.0, 15)),
-                            hurts: Hurts::Everyone,
+                            damage: Some(packet(9, Fire, 120.0, 15)),
+                            hurts: Hurts::Foes,
                             effects: vec![status(
                                 Status::Burn,
                                 8000,
@@ -1181,11 +1179,11 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 vec![(
                     150,
                     Verb::Projectile(Projectile {
-                        speed: 1600.0,
-                        gravity_scale: 0.1,
+                        speed: 800.0,
+                        gravity_scale: 0.0,
                         radius: 6.0,
                         lifetime: r.ms_to_ticks(3000),
-                        // Amount 0: not an attack, only the carrier of its Regen.
+                        // A gift (`Projectile::a_gift`): it hurts nobody and its Regen is for the side.
                         damage: packet(0, Blunt, 0.0, 0),
                         pierce: 0,
                         bounce: Bounce::default(),
@@ -1194,7 +1192,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             offset: [16.0, 4.0, -2.0],
                         },
                         inherit_velocity: 0.0,
-                        spread_deg: 0.3,
+                        spread_deg: 0.0,
                         count: 1,
                         on_hit: vec![Trigger::Status(status(
                             Status::Regen,
@@ -1202,7 +1200,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             5.0,
                             StackRule::Refresh,
                             1,
-                            StatusTarget::Hit,
+                            StatusTarget::Allies,
                             r,
                         ))],
                         on_expire: vec![],
@@ -1298,7 +1296,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                                 0.2,
                                 StackRule::Refresh,
                                 1,
-                                StatusTarget::Area,
+                                StatusTarget::Allies,
                                 r,
                             )],
                             falloff: Falloff::None,
@@ -2988,7 +2986,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         gravity_scale: 0.0,
                         radius: 12.0,
                         lifetime: r.ms_to_ticks(375),
-                        damage: packet(6, Slash, 60.0, 15),
+                        damage: packet(9, Slash, 60.0, 15),
                         pierce: 2,
                         bounce: Bounce::default(),
                         drag: 0.0,
@@ -3263,7 +3261,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                                 active: r.ms_to_ticks(60),
                                 recovery: r.ms_to_ticks(400),
                             },
-                            damage: packet(8, Slash, 150.0, 30),
+                            damage: packet(12, Slash, 150.0, 30),
                             max_targets: 1,
                             cleave_falloff: 1.0,
                             parryable: true,
@@ -3600,7 +3598,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         gravity_scale: 0.3,
                         radius: 3.0,
                         lifetime: r.ms_to_ticks(3000),
-                        damage: packet(4, Pierce, 60.0, 10),
+                        damage: packet(8, Pierce, 60.0, 10),
                         pierce: 0,
                         bounce: Bounce::default(),
                         drag: 0.0,
@@ -3660,7 +3658,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         duration: 0,
                         interval: 0,
                         damage: Some(packet(5, Blunt, 0.0, 10)),
-                        hurts: Hurts::Everyone,
+                        hurts: Hurts::Foes,
                         effects: vec![status(
                             Status::Silence,
                             8000,
@@ -3894,6 +3892,21 @@ pub fn pack(rate: TickRate) -> ContentPack {
     pack.abilities[quake].ability.recovery = rate.ms_to_ticks(600);
     let stance = id(&pack, "primal_rage") as usize;
     pack.abilities[stance].ability.recovery = rate.ms_to_ticks(300);
+    // The staff's two spells round the body (2026-12-31).
+    for (key, ms) in [("frost_nova", 400), ("thunderclap", 350)] {
+        let spell = id(&pack, key) as usize;
+        pack.abilities[spell].ability.recovery = rate.ms_to_ticks(ms);
+    }
+    for (key, ms) in [
+        ("poison_cloud", 400),
+        ("war_standard", 400),
+        ("tail_wind", 350),
+    ] {
+        let held = id(&pack, key) as usize;
+        pack.abilities[held].ability.recovery = rate.ms_to_ticks(ms);
+    }
+    let roar = id(&pack, "bellow") as usize;
+    pack.abilities[roar].ability.recovery = rate.ms_to_ticks(350);
     // The reach of a target-action (MODES.md 5.3), as the loader derives it: an arc's
     // reach, an area's (`AreaEffect::reach`), 600 for a bolt or its flight when that is less, or what
     // content names.

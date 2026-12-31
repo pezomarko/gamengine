@@ -227,7 +227,7 @@ ahead = "In front of you"
 around = "Around you"
 place = "At a place on the ground"
 own = "On yourself"
-side = "On your allies"
+side = "On a friend, or yourself"
 moves = "Movement"
 
 # ---------- words about skills ----------
@@ -774,7 +774,7 @@ line = "A blast of wind that throws back everything in front of you."
 
 [ability.mend]
 name = "Mend"
-line = "Throw a healing charm. Whoever it hits heals over a few seconds."
+line = "Send a healing light to the friend you picked. With no friend picked it heals you."
 
 [ability.dispel]
 name = "Dispel"
@@ -828,7 +828,7 @@ line = "Spin the blade full circle and cut everyone around you."
 
 [ability.deadeye]
 name = "Deadeye"
-line = "One aimed bolt that hits hard and strips the target's armour."
+line = "One aimed, piercing bolt that hits hard and strips the target's armour."
 
 [ability.entangle]
 name = "Entangle"
@@ -844,19 +844,19 @@ line = "Go unseen until someone comes close."
 
 [ability.poison_cloud]
 name = "Venom Cloud"
-line = "A cloud that lingers where you aim. Whoever stands in it starts to bleed."
+line = "Shoot an arrow of venom gas. The cloud lingers where you aim and makes your foes bleed."
 
 [ability.fireball]
 name = "Fireball"
-line = "Bursts where it lands and sets everything near on fire."
+line = "A ball of fire that bursts where it lands. It hurts foes near it and sets them alight."
 
 [ability.frost_nova]
 name = "Frost Nova"
-line = "A burst of frost around you. Enemies close by freeze in place."
+line = "Ice bursts out of the ground around you. It hurts and chills foes close by."
 
 [ability.thunderclap]
 name = "Thunderclap"
-line = "A clap of thunder around you that hurts and interrupts."
+line = "Lightning strikes you and leaps to every foe close by. It hurts and interrupts them."
 
 [ability.briar]
 name = "Briar Patch"
@@ -868,12 +868,12 @@ line = "Skin like stone: you take less damage for a while."
 
 [ability.blink]
 name = "Blink"
-line = "Vanish and reappear a few steps ahead. Never through a wall."
+line = "Vanish and reappear a few steps ahead, the way you face. Never through a wall."
 
 # ---------- signatures: the Essence's forms ----------
 [ability.break_armor]
 name = "Break Armor"
-line = "A cut that strips the target's armour and weakens its blows for a long while."
+line = "Shatter the target's armour, so that blows pass it, and weaken its own for a while."
 
 [ability.primal_rage]
 name = "Primal Rage"
@@ -893,7 +893,7 @@ line = "You and every ally near you move much faster for a while."
 
 [ability.shadow_slash]
 name = "Shadow Slash"
-line = "A stab that knocks the target down and leaves a deep, bleeding wound."
+line = "A cut out of the dark that knocks the target down and leaves a deep, bleeding wound."
 
 [ability.arrow_rain]
 name = "Arrow Rain"
@@ -901,7 +901,7 @@ line = "Shoot into the sky. A second later arrows rain where you aim and slow wh
 
 [ability.venom_bolt]
 name = "Venom Bolt"
-line = "A bolt whose wound bleeds and slows for a long while."
+line = "A piercing bolt whose wound bleeds and slows for a long while."
 
 [ability.seal_of_silence]
 name = "Seal of Silence"
@@ -2430,7 +2430,8 @@ tap_anywhere = "Then tap the ground."
 round = "It works all round you."
 before = "It goes out in front of you."
 own = "It works on you alone."
-friend = "Aim it at the one to heal."
+friend = "Aim it at a friend, or it heals you."
+friend_else = "It goes to a picked friend, or to you."
 friend_click = "Then click the one to heal."
 friend_tap = "Then tap the one to heal."
 side = "Aim it at your side."
@@ -3899,8 +3900,6 @@ text = "No path leads close enough for {ability}. Walk closer yourself."   # an 
 text = "Not enough stamina for {ability}. Let it fill again."
 [said.cast_no_mana]
 text = "Not enough mana for {ability}. {k.sit} to sit down: it fills only then."
-[said.cast_nobody_hurt]
-text = "Nobody near you is hurt."                                # the keyboard alone: a heal picks the most hurt by itself, and there is none (rpg/alone.rs, MODES.md 13.1)
 [said.fight_no_stamina]
 text = "You are out of stamina. You strike on as soon as it is back."
 [said.fight_no_mana]

@@ -17,16 +17,32 @@ use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::{DamageType, Status};
 use gm_model::fx::{Beat, Row, Subject};
 
+mod banner;
+mod blade;
+mod blink;
 mod emblem;
 pub mod fire;
+mod ghost;
+mod gift;
+#[cfg(test)]
+mod gifted;
+mod moves;
 mod particles;
 #[cfg(test)]
 mod quake;
+#[cfg(test)]
+mod reach;
 pub mod recipes;
+mod seal;
+mod solid;
 #[cfg(test)]
 mod stay;
 mod swath;
 mod vine;
+mod wake;
+mod wisp;
+pub use ghost::JOINTS;
+pub use moves::Way;
 pub use recipes::Of;
 use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};
 
@@ -511,6 +527,14 @@ struct Seen {
     frame: u64,
     /// The ability it was last told to act, while it has stayed in the frames.
     acted: Of,
+    /// How far over its feet its chest is.
+    chest: f32,
+    /// Where its feet were when it was last seen.
+    feet: Vec3,
+    /// About where it holds what it lets go: before its chest.
+    hands: Vec3,
+    /// Seconds since it last stood in a parry's stance (`Effects::answers`).
+    parried: f32,
 }
 
 /// A moment of a beat (LOOK.md 13.14: a slash, a spark, a burst): the look it draws, where
@@ -536,6 +560,8 @@ struct Moment {
     /// The end of an area: the look of what stood there and for how long it had, which goes on
     /// being drawn, thinner and sunk, while the end lasts.
     stood: Option<(u16, f32)>,
+    /// A knife stuck in a body: that body, and where in it from its feet.
+    stuck: Option<(u32, Vec3)>,
 }
 
 /// An area that lies in the zone, as it was first seen: what it is of and who laid it, where
@@ -650,6 +676,8 @@ struct Struck {
     at: Vec3,
     way: Vec3,
     arrow: bool,
+    /// What stands there is a knife, not an arrow.
+    knife: bool,
     age: f32,
 }
 
@@ -661,6 +689,8 @@ const STUCK_FADE: f32 = 1.5;
 const STRUCK_MAX: usize = 48;
 /// How much of an arrow stands out of what it struck, in units.
 const STUCK_LONG: f32 = 18.0;
+/// A thrown knife there: how long, and its blade's half width.
+const STUCK_KNIFE: (f32, f32) = (20.0, 1.9);
 /// A bolt as fast as this is a bullet: the zone tells of its mark (`Effects::impact`).
 const BULLET: f32 = 10_000.0;
 
@@ -741,7 +771,11 @@ struct Tracer {
     sounded: bool,
     homes: bool,
     follows: Option<u32>,
+    /// It goes to whom it follows and meets nothing on its way (`Tracer::comes`).
+    gift: bool,
     beside: Option<Vec3>,
+    /// The way it was drawn to fly, for what it leaves behind (`wake.rs`).
+    path: wake::Path,
 }
 
 impl Tracer {
@@ -762,7 +796,9 @@ impl Tracer {
             sounded: false,
             homes: false,
             follows: None,
+            gift: false,
             beside: None,
+            path: wake::Path::default(),
             shot,
         }
     }
@@ -834,6 +870,9 @@ impl Tracer {
         self.age += dt;
         if self.over {
             return self.landed();
+        }
+        if self.gift {
+            return self.comes(dt, bodies);
         }
         if self.id.is_some() {
             self.bent = (self.bent + dt / BEND_SECS).min(1.0);
@@ -1121,6 +1160,10 @@ pub struct Effects {
     /// Where each of the zone's bolts was first seen, when last, and for how long now: its
     /// streak reaches no further back than that.
     bolts: HashMap<u32, (Vec3, u64, f32)>,
+    /// What the others' bolts leave in the air behind them, and what is on its way to the place
+    /// of an area (`wake.rs`).
+    wakes: HashMap<u32, wake::Wake>,
+    flights: Vec<wake::Flight>,
     /// The moments in the air, by what they stand on: a body's (a slash), a hit's (a
     /// spark), a place's (a burst). Drawn in that order.
     moments: [Vec<Moment>; 3],
@@ -1143,6 +1186,12 @@ pub struct Effects {
     tints: HashMap<u32, ([f32; 3], u64)>,
     catches: Vec<Catch>,
     gained: Vec<Gained>,
+    /// The bodies that may be put elsewhere at once (`blink.rs`).
+    blinked: blink::Blinks,
+    /// What comes to a body by a bolt that is no blow (`fx/gift.rs`).
+    gifts: gift::Gifts,
+    /// The bodies that carry themselves along or through the air (`moves`).
+    going: HashMap<u32, moves::Going>,
     frame: u64,
     dt: f32,
     /// 1 when the own body was just hurt, running down to 0: the frame's red edge.
@@ -1193,6 +1242,7 @@ impl Effects {
             !places.is_empty()
         });
         self.tracers.retain(|t| t.age < t.end + TRACER_KEPT_SECS);
+        self.wakes_on(dt);
         for f in self.flashes.values_mut() {
             *f -= dt / FLASH_SECS;
         }
@@ -1212,6 +1262,7 @@ impl Effects {
             .retain(|s| s.age < if s.arrow { STUCK_SECS } else { DUST_SECS });
         self.own_hurt = (self.own_hurt - dt * 3.0).max(0.0);
         self.caught(dt);
+        self.gifts_begin(dt);
     }
 
     /// Whom the areas let go lately caught, by the statuses the zone gave the bodies near
@@ -1274,6 +1325,7 @@ impl Effects {
             yaw: f.yaw,
             ..Place::default()
         };
+        self.boons_lost(f.key, was, mask);
         let washed = was & !mask & banes() != 0;
         if mask & !was != 0 || washed {
             self.gained.push(Gained {
@@ -1350,6 +1402,17 @@ impl Effects {
         self.tints.get(&key).map_or([1.0; 3], |(tint, _)| *tint)
     }
 
+    /// The share of the player's own body that is drawn, for what it carries (`carries`).
+    pub fn own_drawn(&self) -> f32 {
+        let own = self.carried.iter().filter(|c| c.key == crate::avatars::OWN);
+        own.filter_map(|c| {
+            let of = self.book.status(c.bit)?;
+            let look = self.book.find(of, Beat::Mark, Maker::First(PROJECTILE))?;
+            Some(self.book.drawn(look, c.age))
+        })
+        .product()
+    }
+
     /// The recipes of the bundle, resolved for the zone's pack when there is one (LOOK.md
     /// 13.14): what every beat is drawn by from here on.
     pub fn know(
@@ -1401,6 +1464,31 @@ impl Effects {
         self.striker = Some((Some(striker), self.acted(striker)));
     }
 
+    /// The next word shown is of a pulse of a lasting harm on the body `key` (its statuses in
+    /// `carries`): its spark is that status's own `hit` where one harm alone can have made it
+    /// and has one, else the plain spark; never the `hit` of the blow that put it there, once a
+    /// second again.
+    pub fn hit_by_pulse(&mut self, key: u32) {
+        let mask = self.borne(key);
+        let harms = [Status::Bleed, Status::Burn, Status::Venom];
+        let mut borne = harms.iter().filter(|s| mask & (1 << s.index()) != 0);
+        let of = match (borne.next(), borne.next()) {
+            (Some(harm), None) => self.book.status(harm.index()),
+            _ => None,
+        };
+        let has = |of: &Of| {
+            self.book
+                .find(*of, Beat::Hit, Maker::First(MELEE))
+                .is_some()
+        };
+        self.striker = Some((None, of.filter(has).unwrap_or(Of::Unknown)));
+    }
+
+    /// The statuses the body `key` was last drawn with (`carries`).
+    pub fn borne(&self, key: u32) -> u32 {
+        self.masks.get(&key).map_or(0, |(mask, ..)| *mask)
+    }
+
     /// The next word shown is of a blow of the ability `of`.
     pub fn hit_as(&mut self, of: Of) {
         self.striker = Some((None, of));
@@ -1439,6 +1527,7 @@ impl Effects {
             early: None,
             with: None,
             stood: None,
+            stuck: None,
         });
     }
 
@@ -1466,6 +1555,15 @@ impl Effects {
         );
         for m in &mut self.moments[2][made..] {
             m.with = Some(by);
+        }
+        // (What stands at the place and not on the body stays there: the smoke he leaves.)
+        let place = Place {
+            body: false,
+            at: place.feet,
+            ..place
+        };
+        if (self.moments[2][made..].iter()).any(|m| self.book.left_there(m.look)) {
+            self.moment(Beat::Release, of, maker, place, Row::default(), ctx, None);
         }
     }
 
@@ -1632,7 +1730,7 @@ impl Effects {
 
     /// A spark where a blow landed: one a blow (FEEL.md 3.5), by the `hit` of what its
     /// striker last acted.
-    fn spark(&mut self, at: Vec3) {
+    fn spark(&mut self, at: Vec3, on: Option<u32>) {
         let (by, of) = self.striker.take().unwrap_or_default();
         // (What its striker laid down a while ago strikes at its pulses, whatever that body
         // does since: the word of a blow does not say which of the two it was.)
@@ -1646,8 +1744,22 @@ impl Effects {
                 && far < l.row.radius + CATCH_ROOM
         };
         let of = self.areas.values().find(pulsed).map_or(of, |l| l.of);
+        // (The way it came: from its striker, level at the height it landed at; and as a facing
+        // for a recipe that shows it: `toward` in its `hit`.)
+        let striker = by.and_then(|by| self.seen.get(&by));
+        let vel = striker.map_or(Vec3::ZERO, |s| {
+            (at - s.feet).with_z(0.0).normalize_or_zero()
+        });
+        let shows = self.book.shows_the_way(of);
         let place = Place {
             at,
+            whence: by.and_then(|by| self.chest(by)),
+            vel,
+            yaw: if shows {
+                vel.y.atan2(vel.x).to_degrees()
+            } else {
+                0.0
+            },
             ..Place::default()
         };
         let ctx = Ctx {
@@ -1655,6 +1767,7 @@ impl Effects {
             harmful: true,
             damage: self.book.bolt(of).0,
         };
+        let made = self.moments[1].len();
         self.moment(
             Beat::Hit,
             of,
@@ -1664,6 +1777,10 @@ impl Effects {
             ctx,
             None,
         );
+        let stuck = on.and_then(|key| Some((key, at - self.seen.get(&key)?.feet)));
+        for m in &mut self.moments[1][made..] {
+            m.stuck = stuck.filter(|_| self.book.sticks(m.look));
+        }
         #[cfg(test)]
         {
             self.sparked += 1;
@@ -1689,7 +1806,7 @@ impl Effects {
     /// from the wound (LOOK.md 13.11) in gold, or "Blocked". `matchup`: how the blow's
     /// element met the body's (`Pop::matchup`).
     pub fn hit(&mut self, at: Vec3, key: u32, amount: u32, absorbed: u32, matchup: Option<bool>) {
-        self.spark(at);
+        self.spark(at, Some(key));
         if amount > 0 {
             self.flashes.insert(key, 1.0);
         }
@@ -1714,7 +1831,7 @@ impl Effects {
         if amount == 0 {
             return;
         }
-        self.spark(chest);
+        self.spark(chest, Some(crate::avatars::OWN));
         self.flashes.insert(crate::avatars::OWN, 1.0);
         self.own_hurt = 1.0;
         self.number(head, amount, Blow::Taken);
@@ -1739,7 +1856,7 @@ impl Effects {
     /// (LOOK.md 13.13). A blow all blocked has its spark alone; the fight is somebody
     /// else's.
     pub fn seen_hit(&mut self, at: Vec3, key: u32, amount: u32) {
-        self.spark(at);
+        self.spark(at, Some(key));
         if amount > 0 {
             self.flashes.insert(key, 1.0);
             self.number(at, amount, Blow::Seen);
@@ -1803,7 +1920,20 @@ impl Effects {
             health: f.health,
             frame,
             acted: Of::Unknown,
+            chest: f.chest,
+            feet: f.feet,
+            hands: f.feet,
+            parried: f32::MAX,
         });
+        seen.chest = f.chest;
+        seen.feet = f.feet;
+        let (sin, cos) = f.yaw.to_radians().sin_cos();
+        seen.hands = f.feet + Vec3::new(cos * 18.0, sin * 18.0, f.chest + 12.0);
+        seen.parried = if f.anim == anim::PARRY {
+            0.0
+        } else {
+            seen.parried + dt
+        };
         if of != Of::Unknown {
             seen.acted = of;
         }
@@ -1854,10 +1984,17 @@ impl Effects {
             damage: self.book.bolt(of).0,
         };
         for m in self.moments.iter_mut().flatten() {
-            if m.with == Some(f.key) {
+            if m.with == Some(f.key) && m.place.body {
                 m.place = place;
+            } else if m.with == Some(f.key) {
+                // (It stands where it came to him: it goes as far as he does.)
+                m.place.at += f.feet - std::mem::replace(&mut m.place.feet, f.feet);
+            }
+            if let Some((_, off)) = m.stuck.filter(|(key, _)| *key == f.key) {
+                m.place.at = f.feet + off;
             }
         }
+        self.gift_cast(f, of, cast, since);
         // (What takes its time is let go as its time is up, by the own body too; what goes at
         // once the own body's prediction told, `on_himself`.)
         let put_on = if cast > AT_ONCE {
@@ -1865,6 +2002,10 @@ impl Effects {
         } else {
             entered && f.anim == anim::CAST && f.side != Side::Own
         };
+        if put_on {
+            self.blinks(f.key, of);
+        }
+        self.leapt(f);
         if put_on && self.book.own(of) {
             self.on_himself(f.key, of, place, f.side);
         }
@@ -1993,6 +2134,8 @@ impl Effects {
         }
         seen.1 = frame;
         let (flown, age) = ((pos - seen.0).length(), seen.2);
+        self.gift_flies(id, ink.of, pos);
+        self.wakes(id, (pos, vel), radius, ink);
         self.bolt(pos, vel, radius, ink, (flown, age), eye, mesh);
     }
 
@@ -2078,12 +2221,24 @@ impl Effects {
         bodies: &[(u32, Capsule)],
     ) -> Vec<(Vec3, u32)> {
         let dt = self.dt;
-        let mut landed = Vec::new();
+        let (mut landed, mut came) = (Vec::new(), Vec::new());
         for t in &mut self.tracers {
-            let Some(at) = t.fly(dt, world, bodies) else {
+            if t.age == 0.0 {
+                let aside = t.hand.map_or(Vec3::ZERO, |hand| hand.at(0.0).0);
+                t.path.goes(0.0, t.shot.from + aside);
+            }
+            let ended = t.fly(dt, world, bodies);
+            if !t.over {
+                let aside = t.hand.map_or(Vec3::ZERO, |hand| hand.at(t.age).0);
+                t.path.goes(t.age, t.pos + aside);
+            }
+            let Some(at) = ended else {
                 continue;
             };
             landed.push((at, t.shot.tick));
+            if !t.struck {
+                came.push((t.shot.ink.of, at));
+            }
             if !t.struck || t.shot.vel.length() >= BULLET {
                 continue;
             }
@@ -2095,8 +2250,16 @@ impl Effects {
                 at,
                 way: vel.normalize_or(Vec3::X),
                 arrow: t.arrow,
+                knife: t.arrow && {
+                    let maker = Maker::Verb(PROJECTILE);
+                    let look = self.book.find(t.shot.ink.of, Beat::Travel, maker);
+                    look.is_some_and(|look| self.book.sticks(look))
+                },
                 age: 0.0,
             });
+        }
+        for (of, at) in came {
+            self.arrives(of, at);
         }
         landed
     }
@@ -2145,6 +2308,11 @@ impl Effects {
             }
         };
         let t = &mut self.tracers[i];
+        if t.gift {
+            // (It goes to the same body by the same rule: that it is known is enough.)
+            t.id = Some(id);
+            return;
+        }
         if t.id.is_none() {
             t.id = Some(id);
             let age = t.time_to(at);
@@ -2196,6 +2364,8 @@ impl Effects {
         };
         let (place, row, ctx) = self.area_of(of, lies, radius, arc, harmful);
         let every = self.book.every(of) as f32 / self.hz.max(1.0);
+        // (What carries it lands first: until then its age is what is left of that.)
+        let carried = self.carried_secs(of);
         let age = if fresh {
             let early = self
                 .let_go
@@ -2210,13 +2380,17 @@ impl Effects {
                         m.early = None;
                     }
                 }
+                None if carried > 0.0 => self.carried_to(id, by, of, place.at, carried),
                 None => self.released(of, place, row, ctx, by),
             }
-            0.0
+            -carried
         } else {
             let before = self.areas[&id].age;
             let age = before + self.dt;
-            if every > 0.0 && (age / every).floor() > (before / every).floor() {
+            if before < 0.0 && age >= 0.0 {
+                self.released(of, place, row, ctx, by);
+            }
+            if before >= 0.0 && every > 0.0 && (age / every).floor() > (before / every).floor() {
                 self.catching(by, of, place.at, row.radius, false);
                 self.moment(Beat::Pulse, of, Maker::Verb(AREA), place, row, ctx, None);
             }
@@ -2233,7 +2407,9 @@ impl Effects {
             frame,
         };
         self.areas.insert(id, lies);
-        if let Some(look) = self.book.find(of, Beat::Stands, Maker::Verb(AREA)) {
+        if let Some(look) = self.book.find(of, Beat::Stands, Maker::Verb(AREA))
+            && age >= 0.0
+        {
             self.book.draw(
                 look,
                 &place,
@@ -2264,6 +2440,7 @@ impl Effects {
         for s in &self.struck {
             struck(mesh, s, eye);
         }
+        self.wakes_drawn(eye, mesh);
         for t in self.tracers.iter().filter(|t| !t.over) {
             let shot = &t.shot;
             let vel = shot.vel + t.bend * t.bent - Vec3::Z * (shot.fall * t.age);
@@ -2332,11 +2509,14 @@ impl Effects {
     /// The frame ends: what was not seen in it is forgotten.
     pub fn end(&mut self) {
         let frame = self.frame;
+        self.gifts_end();
         self.seen.retain(|_, s| s.frame == frame);
         self.acts.clear();
         self.carried.retain(|c| c.frame == frame);
         self.masks.retain(|_, (_, last, _)| *last == frame);
         self.tints.retain(|_, (_, last)| *last == frame);
+        let seen = &self.seen;
+        self.going.retain(|key, _| seen.contains_key(key));
         let over = self.areas.extract_if(|_, l| l.frame != frame);
         for l in over.map(|(_, l)| l).collect::<Vec<_>>() {
             let (maker, made) = (Maker::Verb(AREA), self.moments[0].len());
@@ -2347,6 +2527,7 @@ impl Effects {
             }
         }
         self.bolts.retain(|_, (_, last, _)| *last == frame);
+        self.blinks_end();
     }
 
     /// How brightly a body that was just hit is lit: 1 down to 0.
@@ -2379,6 +2560,11 @@ fn struck(mesh: &mut FxMesh, s: &Struck, eye: Vec3) {
         return;
     }
     let left = ((STUCK_SECS - s.age) / STUCK_FADE).clamp(0.0, 1.0);
+    if s.knife {
+        let inks = [[0.10, 0.06, 0.04, left], [0.72, 0.78, 0.86, left]];
+        mesh.knife(s.at, s.way, STUCK_KNIFE, None, eye, inks);
+        return;
+    }
     let wood = [0.30, 0.20, 0.11, left];
     let feather = [0.82, 0.80, 0.74, left];
     let tail = s.at - s.way * STUCK_LONG;

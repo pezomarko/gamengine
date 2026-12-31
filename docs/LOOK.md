@@ -2242,7 +2242,7 @@ a strike needs no beat of its own: it is the floor's layers of `windup` or `cast
 
 | Field | Means |
 |---|---|
-| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27); and `emblem` (a picture facing the eye, see-through, that flashes: `picture`, `r`, `out`, `ahead`, `height`, `flash`: "Will of Steel" below; since 2026-12-28); and `tint` (no triangles: the body is drawn in the ink; "Tiger Roar and Primal Rage" below) |
+| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27); and `emblem` (a picture facing the eye, see-through, that flashes: `picture`, `r`, `out`, `ahead`, `height`, `flash`: "Will of Steel" below; since 2026-12-28); and `tint` (no triangles: the body is drawn in the ink; "Tiger Roar and Primal Rage" below); and `link` (jagged bolts from the striker to the struck: "The staff's five spells" below; since 2026-12-31); and `crescent` and `knife` ("The blades' skills" below; since 2026-12-31); and `ghost` (the body's outline: "The body's skills and the guards" below; since 2026-12-31) |
 | `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r`, `hands` (between the two palms) and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made for an area that goes out from the body itself, since 2026-12-28: below, "An area let go by the body") |
 | `off` | how far from its anchor it stands, in the body's frame: forward, left, up |
 | `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
@@ -2432,7 +2432,7 @@ arcs were fewer and thinner; the stones as ice until they were squat and dark.
 **Will of Steel: the emblem** (2026-12-28; the director: "just like icon of armor or shield semi
 translucent emerging from char, growing big and a flash or two"). `shape = "emblem"` is what
 stands for an ability shown large over the body that used it: `picture` (`shield`; `tiger`
-and `boot` below), `r` half its height, `out` how far it stands from its anchor toward the eye, `height` how far
+and `boot` below; `seal`, 2026-12-31), `r` half its height, `out` how far it stands from its anchor toward the eye, `height` how far
 it has risen, `flash` the seconds at which it goes near white (four at most, each up in 0.03 s and
 gone in 0.13), the first ink its field and the second its rim and boss. The effects have no
 texture, so a picture is a flat mesh (`fx/emblem.rs`, 252 vertices), drawn to the outline of the
@@ -2488,6 +2488,27 @@ spikes"). Nothing of them lies on the floor.
   in 0.3 s, held for as long as the zone says the body is rooted, withered in 0.3 s. Whoever rooted
   it: Thorn Ring's second shows them too, and a root ended early ends them.
 
+**The body's skills and the guards** (2026-12-31). Nothing of them lies on the floor.
+- *Dash*: two pale outlines of the body stay where it set off and 74 units on, and fade in 0.45 s;
+  a streak of dust runs along the way. *Leap*: a ring of dust puffs where it takes off, a wider one
+  with chips where it lands. *Bull Rush* (`charge`, clip `bull_rush` over the sprint's legs): dust
+  and streaks of speed behind the body, a heavy burst on whom it meets.
+- *Mighty Strike* (`overhead`): the way of the weapon's tip as a broad bright ribbon, and Ground
+  Slam's burst, smaller and pale, where it lands. *Kick*: a burst at the foot, dust, a streak of
+  dust the way the struck one goes. *Shield Bash*: the shield's face lights and streaks run ahead.
+- *Bellow* (clip `bellow`): three rings of pushed air at the height of the chest, 0.17 s apart, to
+  the row's radius. **`status/taunt`**: `picture = "wrath"`, the emblem's sixth, an angry flame over
+  the head as long as it lasts, whatever put it there.
+- *Shield Wall*, *Block* and *Parry* draw nothing while they are held. `caught` is a blow the guard
+  stopped, `hit` a bolt it stopped, `parried` a blow turned aside (with the row's arc for the
+  answer's trail); a miss draws nothing. What a guard stopped is told by the hit's `absorbed`;
+  another's parry by its answer landing within 0.35 s of the stance. Nothing new is on the wire.
+- **What carries a body** (`fx/moves.rs`) has `release` where it sets off, `mark` while it is
+  carried, `pulse` at each 74 units of its way and `ends` where it stops or lands. Another's Dash
+  and Bull Rush are told apart by their speed: the wire names no skill for that stance.
+- **`shape = "ghost"`** (`fx/ghost.rs`): the outline of the body as it stood when its beat was made,
+  the inside in the first ink and the edge in the second.
+
 **Quickening, Briar Patch and Healing Spring** (2026-12-29; the director: "quickening we can do
 just those shoes with wings icon, similar will of steel, Briar patch and healing spring also need
 improvements, similar to the entangle"). Nothing of them lies on the floor.
@@ -2515,6 +2536,120 @@ improvements, similar to the entangle"). Nothing of them lies on the floor.
   bane at a pulse of an area that cleanses (Purify's too). A bane that ran out by itself at that
   very moment shows it as well: the wire does not say why it went.
 - **`each = "briar"`**: a vine's stalk with seven thorns and three leaves (87 vertices).
+
+**The staff's five spells and what they leave** (2026-12-31). Nothing of them lies on the floor.
+- *Fireball* (`fireball`): flames run together to a ball over the staff's head for the cast; the
+  ball flies with a tail of flames, embers and a thin smoke; it bursts in flames thrown out through
+  the whole of the row's radius, embers that fall and one smoke that rises.
+- *Frost Nova* (`frost_nova`): the staff is struck down and crystals of ice shoot up round the body,
+  the ring running out to the row's radius in 0.3 s, over a low cold mist; they stand about a second
+  and shatter from the inside out.
+- *Thunderclap* (`thunderclap`): the staff goes up, a bolt comes down out of the sky on its head, the
+  body flashes white, and an arc leaps from the caster's chest to each foe struck; with nobody near
+  it is the bolt and a short crown of arcs.
+- *Harden* (`fortify`): slabs of rock rise round the body, close in on it and crumble to dust.
+- *Blink* (`blink`): the body comes apart in pale violet motes where it left, a thin streak runs
+  along its way, and motes rush together where it stands now. Both ends are its `release`: the
+  layers at `impact` are where it left (`reach` is how far it went), the body's go with the body.
+  The jump of the body as drawn tells it (`fx/blink.rs`), once its ability is known.
+- *What they leave*, whoever laid it: `status/burn` (a few small flames and a rare ember),
+  `status/chill` (ice about the feet, a pale rime, a slow falling sparkle), `status/fortify` (a
+  little stone dust and a chip now and then). `status/shock` lasts one tick, too short for a
+  `mark`: its twitch of sparks is its `ends`.
+- **New in the table**: `each = "crystal"` (a faceted prism with a point, grown out of where its way
+  begins; 33 vertices) and `each = "slab"` (a rough block; 18), both lit by their faces and drawn
+  far to near; and `shape = "link"` (`n` jagged bolts from the chest of whoever struck to what was
+  struck: `half`, `seed`; in the beats that have a striker).
+
+**Healing and support: Mend, Purify, Dispel, Seal of Silence** (2026-12-31; the director: "any skill
+that we take and finish, will end up with proper vfx instead of ground trigonometry", "Some real
+particles and animation"). Nothing of them lies on the floor.
+- *Mend* (`mend`): green-gold grains gather in the lifted hand; a soft orb with a tail leaves it, goes
+  over to the friend on an arc at 800 u/s shedding grains, and bursts on him into grains that rise
+  over his head. Kept, the light goes up out of the hand and comes down over the caster (`release`).
+  Where it goes is VOCABULARY.md 5.2, "A gift".
+- *Purify* (`purify`): drops are drawn up round the feet; a ring of water stands up to the waist in
+  0.2 s, white at its top, tips over and runs out as drops to the row's radius, gone in 0.9 s. A
+  deeper blue than the spring's, round drops: shards read as Frost Nova's ice (seen on the second film).
+- *Dispel* (`dispel`): a violet-white bolt with a short tail, a flash on whom it meets; then each boon
+  it took breaks off him as gold shards (`caught`, one burst a boon, four at most, each turned
+  from the last), or, with none to take, a dull grey puff (`impact_body`).
+- *Seal of Silence* (`seal_of_silence`): `picture = "seal"`, the emblem's fourth (`fx/seal.rs`): a pale
+  violet round of wax with a mouth sewn shut. It stands over the spot, 84 u high, drops in 0.2 s
+  and breaks 0.36 s after the strike into its pieces and a ring of motes that runs out to the row's radius
+  and falls.
+- **`status/silence`**: the seal, 21 u high, over the head of whoever is silenced, whatever
+  silenced him, from the moment the large one breaks to the end of the status; then it breaks too.
+- **What comes to a body by a bolt that is no blow** (`fx/gift.rs`). The zone sends no word of a hit
+  for either bolt. So the body nearest where the bolt ended (84 u) shows its beat, which goes with it;
+  what a body lost is read from its own statuses, up to 0.3 s before the bolt ended or 0.6 s after;
+  and another's gift that no bolt followed within 0.12 s of its cast was his own. A boon that runs out by
+  itself in that time breaks as if it had been taken.
+
+**The blades' skills** (2026-12-31, one package; rows `illusion_slash`, `break_armor`, `pommel`,
+`shadow_slash`, `vanish`, `slip`, `throwing_knife`). Each names a recipe of its own key, in one
+block at the end of `fx.toml`. Nothing of them lies on the floor; no wedge, no rim.
+- *Illusion Slash*: the blade's own swath, and out of it a pale crescent 84 units wide that flies,
+  a violet, fainter one a little behind it (its illusion); each it passes gets a slash of light and
+  sparks.
+- *Break Armor*: a light gathers on the point in the turn, the white swath goes round, and before
+  whom it lands on a steel shield stands out, flashes at 0.16 s, cracks and flies to pieces.
+- *Pommel Strike*: a blunt white knock with chalk at the head of whom it hits, and four stars that
+  go round over it for 0.75 s.
+- *Shadow Slash*: violet and black motes run into the crouched body, the cut leaves a black
+  crescent with a violet edge that hangs 0.5 s, black shards and smoke burst out of whom it hits.
+- *Stealth* (`vanish`): a dark smoke out of the ground swallows the body and stands 1.2 s where it
+  was thrown. *Fade* (`slip`): the same, a third of it and half as long, drawn out to his left; the
+  step is the smoke's alone.
+- *Throwing Knife*: a knife end over end with a short glint behind it; it stands in whom it hits
+  for a second, the way it came, and goes with him; one that ends in a wall is a knife there too.
+- **`shape = "crescent"`** (`fx/blade.rs`): a thin moon bulging the way its anchor goes: `r` half
+  its span, `half` its thickness, `length` how far behind its anchor, `turn` its roll about its
+  way, `lean` how far its bulge tips out of it, `sweep` the share there is from its right horn.
+- **`shape = "knife"`**: `length`, `half`, `spin` turns a second; without `spin` it is stuck.
+- **`apart`** of an emblem's shield: 0 whole, 0.1 cracked, 1 flown.
+- **`thin`** of a `tint`: how much of the player's own body is left out, a sieve one sees through;
+  nobody else's body is ever thinned by it.
+- **`status/expose`**: a small cracked shield in rust over the bearer's name (over the head on
+  oneself, who has no name there), whoever laid it; it falls to pieces as the status ends.
+  **`status/stealth`**: on himself alone, a pale figure one sees through and a thin smoke; to
+  others nothing at all, and a brief shimmer as it breaks, for whoever has the body in sight then.
+  Who may see a hidden body is the zone's to say, as before (MATRIX.md); inside that distance
+  it is drawn as any other.
+- **The way a hit came** is known to its recipe (from the striker, level). A row that lands on its caster alone may leave layers where it was let go
+  (`at = "impact"` in its `release`).
+At most 1,800 vertices (Stealth's smoke), by the test `no_blade_s_effect_is_over_the_line`.
+
+**Deadeye, Venom Bolt, Venom Cloud, War Standard, Tail Wind, Sweep** (2026-12-31). Nothing of
+them lies on the floor.
+- *Deadeye* (`deadeye`): while the aim is held a gold point at the bolt's tip draws light in and
+  throws a cross; then a straight tracer from the weapon to what it hits, which hangs in the air a
+  quarter of a second, and a white spark with splinters of steel.
+- *Venom Bolt* (`venom_bolt`): green gathers at the tip; the bolt trails green smoke and drops that
+  fall all along its way after it has struck; a green splash.
+- *Venom Cloud* (`poison_cloud`): an arrow with a green tail is shot in a low bow to where the cloud
+  will lie and lands with the area's first pulse. The cloud stands over the row's disc: violet low,
+  green over it, paler along the rim; it turns, sways, swells at each pulse, and is gone in 0.4 s.
+- *War Standard* (`war_standard`): the spear's butt is driven in (clip `plant_spear`); the icon's
+  banner (`picture = "banner"`, the emblem's fifth, `fx/banner.rs`) rises over the body and flashes twice; a wave of pale
+  gold runs out to the radius at the height of the waist.
+- *Tail Wind* (`tail_wind`): streaks wind up round the body, then break outward to the radius.
+- *Sweep* (`staff_sweep`; clip `low_sweep`): the staff's end draws a swath low through the arc; dust.
+- **`status/bleed`** (dark drops now and then), **`status/slow`** (a grey-blue drag round the shins),
+  **`status/haste`** (wind round the ankles), on whoever bears them. A status's recipe may have a
+  `hit`: a pulse of that harm on a body draws it, where Bleed, Burn or Venom alone can have made the
+  pulse, else (two of them on one body, or one without a `hit`) the plain spark; never the `hit` of
+  what laid the harm (`Effects::hit_by_pulse`), which until then each pulse drew again.
+- **What a bolt leaves in the air** (`fx/wake.rs`; `travel` only): a particle layer with
+  `behind = true` is born where the bolt was at that moment and lives on there when the bolt has
+  ended; a `trail` with `stays = SECONDS` fades where it was drawn last.
+- **What carries an area**: a row with an area where its caster aims and a `delay_ms`, whose recipe
+  has a `travel`, is shot there: it flies from the hands to the place in those `delay_ms`, the own one
+  from the frame of its own prediction, and `release` and `stands` begin as it lands. An `arrow` of
+  a `travel` with `out = 0` lies along its flight.
+- **`swirl`** (degrees over a particle's life, up to 1,440 either way): its place turns about its
+  anchor as it goes. **`each = "wisp"`**: a ribbon along the way it came in the last 0.16 s, thin at
+  its tail (36 vertices): wind.
 
 **Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
 same way shield does for will of steel"; "some red color on caster, like caster is raging, fire

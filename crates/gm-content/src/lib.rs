@@ -1105,7 +1105,7 @@ impl Ctx {
     }
 
     fn projectile(&self, p: &ProjectileToml) -> Result<Projectile, ContentError> {
-        Ok(Projectile {
+        let bolt = Projectile {
             speed: p.speed,
             gravity_scale: p.gravity,
             radius: p.radius,
@@ -1131,7 +1131,16 @@ impl Ctx {
                 .iter()
                 .map(|t| self.trigger(t))
                 .collect::<Result<_, _>>()?,
-        })
+        };
+        // (VOCABULARY.md 5.2: a bolt for the caster's side is that and nothing else.)
+        let for_allies =
+            |t: &Trigger| matches!(t, Trigger::Status(s) if s.target == StatusTarget::Allies);
+        if bolt.on_hit.iter().any(for_allies) && !bolt.a_gift() {
+            return self.err(
+                "a bolt whose on_hit is for \"allies\" hurts nobody and carries nothing else",
+            );
+        }
+        Ok(bolt)
     }
 
     fn move_self(&self, m: &MoveToml) -> Result<MoveSelf, ContentError> {
@@ -2056,6 +2065,11 @@ mod tests {
             .collect();
         let seconds = [
             "stomp",
+            "frost_nova",
+            "thunderclap",
+            "poison_cloud",
+            "war_standard",
+            "bellow",
             "slam",
             "flame_burst",
             "briar_burst",
@@ -2063,6 +2077,7 @@ mod tests {
             "chill_wave",
             "static",
             "primal_rage",
+            "tail_wind",
             "arrow_rain",
         ];
         // (The hammers' signature is held longer than the rest: 600 ms.)
@@ -2072,8 +2087,10 @@ mod tests {
 
         let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
         let row = "\nrecovery_ms = 500\n";
-        // (All but Primal Rage, which comes down in 300.)
-        assert_eq!(text.matches(row).count(), seconds.len() - 1);
+        // (All but Primal Rage, which comes down in 300; the staff's two spells round the body,
+        // Frost Nova 400 and Thunderclap 350; Venom Cloud, War Standard and Tail Wind, which
+        // hold what they do for 400, 400 and 350; and Bellow, in 350.)
+        assert_eq!(text.matches(row).count(), seconds.len() - 7);
         let compiled = |ms: u32| {
             let text = text.replace(row, &format!("\nrecovery_ms = {ms}\n"));
             let file: AbilitiesFile = toml::from_str(&text).unwrap();

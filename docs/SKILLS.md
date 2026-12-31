@@ -160,6 +160,14 @@ Content (keys and row order stay; new rows are appended):
 - new: Illusion Slash (sword, katana: a 450 u bolt through three bodies), Tiger Roar (axes),
   Whirlwind (big blades), Deadeye (crossbow), Dispel (wand), Purify (the Elder's skill in
   place of Sanctuary);
+- (2026-12-31) Bull Rush's damage 1 -> 6 and Mighty Strike's 8 -> 12: skills of six seconds that
+  did less than a plain blow. In Classic a Bull Rush begins from as far as it carries the body
+  (280 units), not from an arm's length. Bellow's caster stands 350 ms in the roar;
+- (2026-12-31) A Bull Rush that is stopped strikes at once, not when its run would have been
+  over (before, the body ran on the spot until then), and it counts as stopped under three
+  quarters of its speed (a half before: met along the map's diagonal it slid past its foe).
+  Shield Wall stops a bolt, Block
+  does not (`stops_projectiles`): a bolt draws sparks at the first alone.
 - Bull Rush knocks down the body it stops on (a short arc after the charge); Leap is
   untouchable for 100 ms;
 - Backstab retired; content rebuilt. Content v29, PROTOCOL 34 (the costs and the statuses
