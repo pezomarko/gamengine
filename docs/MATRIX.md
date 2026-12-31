@@ -626,7 +626,8 @@ Done:
   self inflicting damage and ally damage"): the patch's damage is for foes alone
   (`hurts = "foes"`, VOCABULARY.md 5.3); its caster and the caster's side in it take none and
   are fed as before. No other row changed, and no number; what is measured below is from
-  before;
+  before. (2026-12-31: Seal of Silence says it too, and the word keeps an area's banes as well as
+  its damage to foes);
 - the Keeper stocks the hammer where it stocked the crossbow (no preset's since section
   15); the bot's counter-pick: against Water the shaman now (Grass 2x in, Water 0.5x back)
   over the frostweaver, and a frostweaver re-specs to it; against Grass the shade.

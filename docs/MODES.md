@@ -408,6 +408,11 @@ picture hangs at the pointer, on a plate: the system's cell cursor is a thin cro
 player pressed Mend seven times in a dark room without finding it. `hud_view/waits.rs`; under a
 finger the line alone. No rule changed: a second press waits on; Mend is a dart and never mends
 its caster; with somebody picked the key asks at him at once.)
+(2026-12-31, on the director's word: **Mend waits for nobody and mends its caster**. It goes to the
+friend who is picked, and the body walks into reach of him first; with nobody picked, or a foe, it
+is the caster's own at the press, with no click and no turn. The keyboard alone still finds the
+most hurt first. In the other two styles it goes to the friend aimed at, else it is the caster's
+own: VOCABULARY.md 5.2, a gift.)
 (2026-12-28: **what goes off all round the body waits for nobody**: Thorn Ring, Earth Pulse,
 Frost Nova, a bellow. The director: "as this is self targeted, we don't actually need target
 selected nor someone to be in range, just bam, around self". Until then such a key waited for a

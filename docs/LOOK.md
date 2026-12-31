@@ -2432,7 +2432,7 @@ arcs were fewer and thinner; the stones as ice until they were squat and dark.
 **Will of Steel: the emblem** (2026-12-28; the director: "just like icon of armor or shield semi
 translucent emerging from char, growing big and a flash or two"). `shape = "emblem"` is what
 stands for an ability shown large over the body that used it: `picture` (`shield`; `tiger`
-and `boot` below), `r` half its height, `out` how far it stands from its anchor toward the eye, `height` how far
+and `boot` below; `seal`, 2026-12-31), `r` half its height, `out` how far it stands from its anchor toward the eye, `height` how far
 it has risen, `flash` the seconds at which it goes near white (four at most, each up in 0.03 s and
 gone in 0.13), the first ink its field and the second its rim and boss. The effects have no
 texture, so a picture is a flat mesh (`fx/emblem.rs`, 252 vertices), drawn to the outline of the
@@ -2515,6 +2515,31 @@ improvements, similar to the entangle"). Nothing of them lies on the floor.
   bane at a pulse of an area that cleanses (Purify's too). A bane that ran out by itself at that
   very moment shows it as well: the wire does not say why it went.
 - **`each = "briar"`**: a vine's stalk with seven thorns and three leaves (87 vertices).
+
+**Healing and support: Mend, Purify, Dispel, Seal of Silence** (2026-12-31; the director: "any skill
+that we take and finish, will end up with proper vfx instead of ground trigonometry", "Some real
+particles and animation"). Nothing of them lies on the floor.
+- *Mend* (`mend`): green-gold grains gather in the lifted hand; a soft orb with a tail leaves it, goes
+  over to the friend on an arc at 800 u/s shedding grains, and bursts on him into grains that rise
+  over his head. Kept, the light goes up out of the hand and comes down over the caster (`release`).
+  Where it goes is VOCABULARY.md 5.2, "A gift".
+- *Purify* (`purify`): drops are drawn up round the feet; a ring of water stands up to the waist in
+  0.2 s, white at its top, tips over and runs out as drops to the row's radius, gone in 0.9 s. A
+  deeper blue than the spring's, round drops: shards read as Frost Nova's ice (seen on the second film).
+- *Dispel* (`dispel`): a violet-white bolt with a short tail, a flash on whom it meets; then each boon
+  it took breaks off him as gold shards (`caught`, one burst a boon, four at most, each turned
+  from the last), or, with none to take, a dull grey puff (`impact_body`).
+- *Seal of Silence* (`seal_of_silence`): `picture = "seal"`, the emblem's fourth (`fx/seal.rs`): a pale
+  violet round of wax with a mouth sewn shut. It stands over the spot, 84 u high, drops in 0.2 s
+  and breaks 0.36 s after the strike into its pieces and a ring of motes that runs out to the row's radius
+  and falls.
+- **`status/silence`**: the seal, 21 u high, over the head of whoever is silenced, whatever
+  silenced him, from the moment the large one breaks to the end of the status; then it breaks too.
+- **What comes to a body by a bolt that is no blow** (`fx/gift.rs`). The zone sends no word of a hit
+  for either bolt. So the body nearest where the bolt ended (84 u) shows its beat, which goes with it;
+  what a body lost is read from its own statuses, up to 0.3 s before the bolt ended or 0.6 s after;
+  and another's gift that no bolt followed within 0.12 s of its cast was his own. A boon that runs out by
+  itself in that time breaks as if it had been taken.
 
 **Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
 same way shield does for will of steel"; "some red color on caster, like caster is raging, fire
