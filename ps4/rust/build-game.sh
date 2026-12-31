@@ -43,7 +43,7 @@ key = lambda p: (p["name"], p["version"])
 pa = {key(p): p.get("source") for p in a["package"]}
 pb = {key(p): p.get("source") for p in b["package"]}
 diff = sorted(set(pa) ^ set(pb)) + sorted(k for k in set(pa) & set(pb) if pa[k] != pb[k])
-allowed = {("libc", "0.2.189"), ("libc", "0.2.185")}
+allowed = {("libc", "0.2.189"), ("libc", "0.2.185"), ("mio", "1.2.3"), ("tokio", "1.53.1")}
 bad = [d for d in diff if d not in allowed]
 print(f"build-game.sh: the copy's Cargo.lock differs from the checkout's in {diff or 'nothing'}")
 sys.exit(1 if bad else 0)

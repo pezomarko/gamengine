@@ -515,6 +515,32 @@ fn main() {
         }
     });
     ring_cases();
+    // Which part of a runtime the console refuses, if one is refused (runs 2, 3: EINVAL).
+    for (name, b) in [
+        (
+            "tokio.bisect_current_thread_bare",
+            tokio::runtime::Builder::new_current_thread().build(),
+        ),
+        (
+            "tokio.bisect_current_thread_time",
+            tokio::runtime::Builder::new_current_thread()
+                .enable_time()
+                .build(),
+        ),
+        (
+            "tokio.bisect_current_thread_io",
+            tokio::runtime::Builder::new_current_thread()
+                .enable_io()
+                .build(),
+        ),
+    ] {
+        check(
+            name,
+            b.is_ok(),
+            b.map(|_| "built".to_string())
+                .unwrap_or_else(|e| format!("{e}")),
+        );
+    }
     match rt {
         Ok(rt) => {
             check(

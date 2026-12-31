@@ -23,6 +23,7 @@ extern int sysctl(const int *name, unsigned namelen, void *old, size_t *oldlen, 
                   size_t newlen);
 extern int open(const char *path, int flags, ...);
 extern long read(int fd, void *buf, size_t n);
+extern long write(int fd, const void *buf, size_t n);
 extern int close(int fd);
 extern int fcntl(int fd, int cmd, ...);
 extern int accept(int s, struct sockaddr *addr, gm_socklen_t *len);
@@ -41,6 +42,9 @@ extern void abort(void);
 #define FBSD_F_SETFL 4
 #define FBSD_FD_CLOEXEC 1
 #define FBSD_O_RDONLY 0
+#define FBSD_O_WRONLY 0x0001
+#define FBSD_O_CREAT 0x0200
+#define FBSD_O_TRUNC 0x0400
 #define FBSD_O_NONBLOCK 0x0004
 #define FBSD_O_CLOEXEC 0x00100000
 #define FBSD_SOCK_CLOEXEC 0x10000000
@@ -175,20 +179,40 @@ int pthread_setname_np(void *thread, const char *name) {
 extern int ioctl(int fd, unsigned long req, ...);
 #define FBSD_FIONBIO 0x8004667eUL
 
-// Non-blocking by FIONBIO as well as by O_NONBLOCK: console run 2 showed a socket with
-// O_NONBLOCK from fcntl still connecting as a blocking one would; FIONBIO made UDP sockets
-// non-blocking in run 1 (std's set_nonblocking).
+extern int setsockopt(int s, int level, int name, const void *val, gm_socklen_t len);
+#define FBSD_SOL_SOCKET 0xffff
+#define SCE_SO_NBIO 0x1200  // libSceNet's own "non-blocking I/O" socket option
+
+// A socket made non-blocking, by whichever way the console takes: FIONBIO (std's way; it worked
+// for UDP sockets in runs 1 to 3), then libSceNet's SO_NBIO option, then O_NONBLOCK by fcntl
+// (run 3: FIONBIO answered EACCES on TCP sockets). 0 when one of them took it.
+// Which descriptors compat made non-blocking (for connect's retry below).
+static volatile unsigned char nonblocking_fd[4096];
+static volatile int nonblocking_how[4];  // the self-test reads which way worked: 1 FIONBIO, 2 SO_NBIO, 3 fcntl
+
+int gm_ps4_nonblocking_how(int i) { return i >= 0 && i < 4 ? nonblocking_how[i] : 0; }
+
+int gm_ps4_set_nonblocking(int fd, int on) {
+    int v = on ? 1 : 0, how = 0;
+    if (ioctl(fd, FBSD_FIONBIO, &v) == 0) how = 1;
+    else if (setsockopt(fd, FBSD_SOL_SOCKET, SCE_SO_NBIO, &v, sizeof v) == 0) how = 2;
+    else {
+        int fl = fcntl(fd, FBSD_F_GETFL);
+        if (fl >= 0 && fcntl(fd, FBSD_F_SETFL, on ? (fl | FBSD_O_NONBLOCK) : (fl & ~FBSD_O_NONBLOCK)) == 0) how = 3;
+    }
+    if (!how) return -1;
+    nonblocking_how[how]++;
+    if (fd >= 0 && fd < 4096) nonblocking_fd[fd] = (unsigned char)on;
+    return 0;
+}
+
 static int apply_flags(int fd, int flags) {
     if (flags & FBSD_SOCK_CLOEXEC) fcntl(fd, FBSD_F_SETFD, FBSD_FD_CLOEXEC);
-    if (flags & FBSD_SOCK_NONBLOCK) {
-        int one = 1;
-        int fl = fcntl(fd, FBSD_F_GETFL);
-        if (fl < 0 || fcntl(fd, FBSD_F_SETFL, fl | FBSD_O_NONBLOCK) < 0 || ioctl(fd, FBSD_FIONBIO, &one) < 0) {
-            int e = *__error();
-            close(fd);
-            *__error() = e;
-            return -1;
-        }
+    if ((flags & FBSD_SOCK_NONBLOCK) && gm_ps4_set_nonblocking(fd, 1) != 0) {
+        int e = *__error();
+        close(fd);
+        *__error() = e;
+        return -1;
     }
     return fd;
 }
@@ -223,18 +247,14 @@ extern int _connect(int s, const struct sockaddr *addr, gm_socklen_t len);
 int connect(int s, const struct sockaddr *addr, gm_socklen_t len) {
     int r = _connect(s, addr, len);
     if (r == 0 || *__error() != FBSD_EACCES) return r;
-    int fl = fcntl(s, FBSD_F_GETFL);
-    if (fl < 0 || !(fl & FBSD_O_NONBLOCK)) {
+    if (s < 0 || s >= 4096 || !nonblocking_fd[s]) {
         *__error() = FBSD_EACCES;
         return r;
     }
-    int zero = 0, one = 1;
-    fcntl(s, FBSD_F_SETFL, fl & ~FBSD_O_NONBLOCK);
-    ioctl(s, FBSD_FIONBIO, &zero);
+    gm_ps4_set_nonblocking(s, 0);
     r = _connect(s, addr, len);
     int e = *__error();
-    fcntl(s, FBSD_F_SETFL, fl);
-    ioctl(s, FBSD_FIONBIO, &one);
+    gm_ps4_set_nonblocking(s, 1);
     *__error() = e;
     return r;
 }
@@ -365,28 +385,106 @@ int socketpair(int domain, int type, int protocol, int *sv) {
 
 // The end of a program: libkernel's _exit raises SIGSYS for an application (console run 2:
 // selftest 2 ended in a crash report after its last line), so, as ps4-kit does, the program
-// ends with sceSystemServiceLoadExec("exit"), from libSceSystemService loaded on first use.
-// musl's exit (atexit handlers, stdio flush) calls this _Exit last. If the module or the call
-// is not there, libkernel's _exit.
+// ends with sceSystemServiceLoadExec("exit"), from libSceSystemService loaded on first use
+// (run 3: a clean end). musl's exit (atexit handlers, stdio flush) calls this _Exit last.
+//
+// A chain of programs for one start at the console: when /data/gm-port/chain/list.txt names
+// eboots (one path per line) and /data/gm-port/chain/pos.txt holds the number of the next one
+// (0-based), the end of a program, by exit or by abort (a panic), counts pos.txt on and starts
+// that eboot in its place instead. So a failure in one part still leaves the next one running.
 extern void _exit(int code) __attribute__((noreturn));
+extern int raise(int sig);
+extern int unlink(const char *path);
 
-void _Exit(int code) {
+static void say_line(const char *a, long n) {
+    char buf[200];
+    int k = 0;
+    const char *pre = "[gm-ps4] ";
+    for (int i = 0; pre[i]; i++) buf[k++] = pre[i];
+    for (int i = 0; a[i] && k < 150; i++) buf[k++] = a[i];
+    if (n != -9999) {
+        char d[24];
+        int nd = 0;
+        unsigned long u = n < 0 ? (unsigned long)-n : (unsigned long)n;
+        do d[nd++] = (char)('0' + u % 10); while ((u /= 10) && nd < 22);
+        if (n < 0) buf[k++] = '-';
+        while (nd) buf[k++] = d[--nd];
+    }
+    buf[k++] = '\n';
+    buf[k] = 0;
+    sceKernelDebugOutText(0, buf);
+}
+
+static int load_exec(const char *path) {
     int h = load_system_module("libSceSystemService.sprx");
     void *fn = NULL;
-    if (h >= 0 && sceKernelDlsym(h, "sceSystemServiceLoadExec", &fn) == 0 && fn) {
-        char buf[64] = "[gm-ps4] exit code ";
-        int k = 19, c = code < 0 ? -code : code;
-        char d[12];
-        int nd = 0;
-        do d[nd++] = (char)('0' + c % 10); while ((c /= 10) && nd < 11);
-        if (code < 0) buf[k++] = '-';
-        while (nd) buf[k++] = d[--nd];
-        buf[k++] = '\n';
-        buf[k] = 0;
-        sceKernelDebugOutText(0, buf);
-        ((int (*)(const char *, const char *const *))fn)("exit", NULL);
+    if (h < 0 || sceKernelDlsym(h, "sceSystemServiceLoadExec", &fn) != 0 || !fn) return -1;
+    return ((int (*)(const char *, const char *const *))fn)(path, NULL);
+}
+
+static void chain_next(void) {
+    static char list[2048], next[256];
+    int f = open("/data/gm-port/chain/list.txt", FBSD_O_RDONLY);
+    if (f < 0) return;
+    long n = read(f, list, sizeof list - 1);
+    close(f);
+    if (n <= 0) return;
+    list[n] = 0;
+    char num[16] = {0};
+    f = open("/data/gm-port/chain/pos.txt", FBSD_O_RDONLY);
+    if (f < 0) return;
+    long m = read(f, num, sizeof num - 1);
+    close(f);
+    int pos = 0;
+    for (long i = 0; i < m && num[i] >= '0' && num[i] <= '9'; i++) pos = pos * 10 + (num[i] - '0');
+    // The pos-th non-empty line.
+    int line = 0;
+    char *p = list;
+    while (*p) {
+        char *start = p;
+        while (*p && *p != '\n' && *p != '\r') p++;
+        size_t len = (size_t)(p - start);
+        while (*p == '\n' || *p == '\r') p++;
+        if (!len) continue;
+        if (line++ == pos) {
+            if (len >= sizeof next) return;
+            for (size_t i = 0; i < len; i++) next[i] = start[i];
+            next[len] = 0;
+            char out[16];
+            int k = 0, v = pos + 1;
+            char d[12];
+            int nd = 0;
+            do d[nd++] = (char)('0' + v % 10); while ((v /= 10) && nd < 11);
+            while (nd) out[k++] = d[--nd];
+            out[k++] = '\n';
+            f = open("/data/gm-port/chain/pos.txt", FBSD_O_WRONLY | FBSD_O_CREAT | FBSD_O_TRUNC, 0666);
+            if (f < 0) return;
+            write(f, out, (size_t)k);
+            close(f);
+            say_line("chain: next ", pos);
+            sceKernelDebugOutText(0, next);
+            sceKernelDebugOutText(0, "\n");
+            load_exec(next);
+            say_line("chain: LoadExec did not start it", -9999);
+            return;
+        }
     }
+}
+
+void _Exit(int code) {
+    say_line("exit code ", code);
+    chain_next();
+    load_exec("exit");
     _exit(code);
+}
+
+// abort (std's panic=abort ends here): the chain goes on if there is one; else as musl's: the
+// process ends by SIGABRT (the console's crash report).
+void abort(void) {
+    say_line("abort", -9999);
+    chain_next();
+    raise(6);
+    _exit(127);
 }
 
 // libc.a's accept4 is a musl stub returning ENOSYS; std and socket2 use it on FreeBSD.
@@ -555,26 +653,32 @@ long sendmsg(int s, const struct fbsd_msghdr *m, int flags) {
     return r;
 }
 
-// The kernel has no F_DUPFD_CLOEXEC (FreeBSD 10; console run 1: EINVAL), which std's try_clone
-// and socket2 use: F_DUPFD and F_SETFD instead. Everything else goes to libkernel's _fcntl.
-extern int _fcntl(int fd, int cmd, ...);
+// fcntl over libkernel's own fcntl (found by name: compat defines the name). Console run 3:
+// libkernel's _fcntl, which an earlier compat called, answers F_SETFL O_NONBLOCK on a socket
+// with -1 where libkernel's fcntl answered 0 (run 2). The kernel has no F_DUPFD_CLOEXEC (FreeBSD
+// 10; run 1: EINVAL), refuses F_DUPFD (EINVAL) and dup (EPERM) as well (runs 2, 3): a descriptor
+// cannot be duplicated on the console, and such a call fails with the kernel's answer.
 extern int dup(int fd);
 #define FBSD_F_DUPFD 0
 #define FBSD_F_DUPFD_CLOEXEC 17
 
 int fcntl(int fd, int cmd, ...) {
+    static int (*real)(int, int, ...);
+    if (!real) real = libkernel_sym("fcntl");
+    if (!real) {
+        *__error() = 78;
+        return -1;
+    }
     __builtin_va_list ap;
     __builtin_va_start(ap, cmd);
     long arg = __builtin_va_arg(ap, long);
     __builtin_va_end(ap);
-    if (cmd != FBSD_F_DUPFD_CLOEXEC) return _fcntl(fd, cmd, arg);
-    int r = _fcntl(fd, FBSD_F_DUPFD_CLOEXEC, arg);
+    if (cmd != FBSD_F_DUPFD_CLOEXEC) return real(fd, cmd, arg);
+    int r = real(fd, FBSD_F_DUPFD_CLOEXEC, arg);
     if (r >= 0 || *__error() != FBSD_EINVAL) return r;
-    r = _fcntl(fd, FBSD_F_DUPFD, arg);
-    // Console run 2: F_DUPFD gives EINVAL as well. dup takes the lowest free number instead of
-    // one at or above arg, which only matters to a program that keeps low numbers free.
+    r = real(fd, FBSD_F_DUPFD, arg);
     if (r < 0 && *__error() == FBSD_EINVAL) r = dup(fd);
-    if (r >= 0) _fcntl(r, FBSD_F_SETFD, FBSD_FD_CLOEXEC);
+    if (r >= 0) real(r, FBSD_F_SETFD, FBSD_FD_CLOEXEC);
     return r;
 }
 

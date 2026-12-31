@@ -1,0 +1,49 @@
+mio 1.2.3 for the PS4: a clone of the kqueue selector shares the descriptor.
+
+The PS4 refuses every way of duplicating a file descriptor (console runs 2 and 3: dup gives
+EPERM, F_DUPFD and F_DUPFD_CLOEXEC give EINVAL). tokio's IO driver clones mio's Registry
+(Selector::try_clone) when it builds a runtime, so no tokio runtime could be built ("Failed
+building the Runtime: Invalid argument"). On the PS4 the selector holds its kqueue in an Arc and a
+clone shares it; the kqueue is closed when the last one goes. Other targets are unchanged.
+
+--- a/src/sys/unix/selector/kqueue.rs
++++ b/src/sys/unix/selector/kqueue.rs
+@@ -68,7 +68,12 @@
+ pub struct Selector {
+     #[cfg(debug_assertions)]
+     id: usize,
++    // The PS4 refuses every way of duplicating a descriptor (dup, F_DUPFD, F_DUPFD_CLOEXEC), so
++    // a clone of the selector (tokio's IO driver keeps one in its handle) shares the one kqueue.
++    #[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+     kq: OwnedFd,
++    #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
++    kq: std::sync::Arc<OwnedFd>,
+ }
+ 
+ impl Selector {
+@@ -76,6 +81,8 @@
+         // SAFETY: `kqueue(2)` ensures the fd is valid.
+         let kq = unsafe { OwnedFd::from_raw_fd(syscall!(kqueue())?) };
+         syscall!(fcntl(kq.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC))?;
++        #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
++        let kq = std::sync::Arc::new(kq);
+         Ok(Selector {
+             #[cfg(debug_assertions)]
+             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+@@ -83,6 +90,16 @@
+         })
+     }
+ 
++    #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
++    pub fn try_clone(&self) -> io::Result<Selector> {
++        Ok(Selector {
++            #[cfg(debug_assertions)]
++            id: self.id,
++            kq: self.kq.clone(),
++        })
++    }
++
++    #[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+     pub fn try_clone(&self) -> io::Result<Selector> {
+         self.kq.try_clone().map(|kq| Selector {
+             // It's the same selector, so we use the same id.

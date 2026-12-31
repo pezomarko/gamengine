@@ -6,3 +6,7 @@
 [patch.crates-io]
 libc = { path = "/work/src/crates/libc-0.2.189" }
 libc-std = { path = "/work/src/crates/libc-0.2.185", package = "libc" }
+# The PS4 cannot duplicate descriptors: tokio's runtime clones mio's selector and the signal
+# driver's receiver (patches/crates/mio-1.2.3.patch, tokio-1.53.1.patch).
+mio = { path = "/work/src/crates/mio-1.2.3" }
+tokio = { path = "/work/src/crates/tokio-1.53.1" }

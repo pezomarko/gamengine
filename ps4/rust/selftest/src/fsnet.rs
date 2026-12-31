@@ -164,12 +164,17 @@ pub fn fs(cfg: &Config) -> R {
             )
         },
     );
-    step(
-        &mut r,
-        "try_clone",
-        File::open(&b).and_then(|f| f.try_clone()),
-        |_| (true, "F_DUPFD_CLOEXEC".into()),
-    );
+    // The console refuses every way of duplicating a descriptor (runs 2 and 3: dup EPERM,
+    // F_DUPFD and F_DUPFD_CLOEXEC EINVAL), so try_clone cannot work there: a fact, not a verdict.
+    let tc = File::open(&b).and_then(|f| f.try_clone());
+    r.push((
+        "try_clone".into(),
+        match (&tc, cfg!(target_vendor = "sony")) {
+            (Ok(_), _) => Pass("a second descriptor of the file".into()),
+            (Err(e), true) => Info(format!("{e}: the console duplicates no descriptor")),
+            (Err(e), false) => Fail(format!("{e}")),
+        },
+    ));
     r.push((
         "canonicalize".into(),
         Info(format!("{:?}", fs::canonicalize(&b))),
@@ -302,16 +307,14 @@ pub fn net_pc(cfg: &Config) -> R {
         "tcp_echo",
         TcpStream::connect_timeout(&tcp, Duration::from_secs(5)).and_then(|mut s| {
             s.set_read_timeout(Some(Duration::from_secs(5)))?;
+            // 64 KiB in 4 KiB pieces, each read back before the next goes (no second
+            // descriptor for a writer thread: the console has no dup).
             let msg: Vec<u8> = (0..65_536u32).map(|i| (i % 253) as u8).collect();
             let mut back = vec![0u8; msg.len()];
-            let w = s.try_clone()?;
-            let m2 = msg.clone();
-            let writer = std::thread::spawn(move || {
-                let mut w = w;
-                w.write_all(&m2)
-            });
-            s.read_exact(&mut back)?;
-            let _ = writer.join();
+            for (w, b) in msg.chunks(4096).zip(back.chunks_mut(4096)) {
+                s.write_all(w)?;
+                s.read_exact(b)?;
+            }
             let local = s.local_addr()?;
             s.shutdown(std::net::Shutdown::Both)?;
             Ok((back == msg, local, s.peer_addr()))
