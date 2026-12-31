@@ -1131,7 +1131,7 @@ fn valley_things(
         }
     }
     // The precinct's caps (2026-12-31, board card TB-242; `[things.monastery] wall_caps`). The
-    // rule holds the precinct's wall and the east gate's piers against a running jump only
+    // rule holds the precinct's wall, the east gate's piers and the gate's beam against a running jump only
     // (they close no way out), and a jump and the Leap stood a body on their tops all round
     // the court. Over each, on its own footprint, a clip from its top to the top of the
     // flight of the rule's moves (with the walk's lift up the floor's slope) from the highest
@@ -1141,8 +1141,13 @@ fn valley_things(
     let mut caps = Vec::new();
     if let Ok(reach) = v.f64(&["things", "monastery", "wall_caps", "reach_m"]) {
         for (m, fp) in &ruled {
+            // And the beam over the gate (TB-242's tester, 2026-12-31): the one top in the
+            // wall's line the caps left open, a body's feet within 22 units of it.
             let capped = m.kind == "precinct wall"
-                || m.names.iter().any(|n| n.starts_with("the east gate: pier"));
+                || m.names.iter().any(|n| {
+                    n.starts_with("the east gate: pier")
+                        || n.starts_with("the monastery's gate: beam over the opening")
+                });
             if !capped {
                 continue;
             }
@@ -1190,8 +1195,8 @@ fn valley_things(
         b.put("precinct cap", cap, UNSEEN, UNSEEN)?;
     }
     b.out.notes.push(format!(
-        "the precinct's caps: {n_caps} clips over the wall's stretches and the east gate's \
-         piers, the most {cap_most:.0} u over the solid's top"
+        "the precinct's caps: {n_caps} clips over the wall's stretches, the east gate's \
+         piers and the gate's beam, the most {cap_most:.0} u over the solid's top"
     ));
     b.out.notes.push(format!(
         "the valley's closing barriers: {} solids, {} raised over the table by the rule \

@@ -114,7 +114,7 @@ pub const FIRST: Counts = Counts {
     // infirmary and the barn, and over the smithy's piece past its top; the precinct's 148
     // caps, a clip over each of the wall's 146 stretches and the east gate's two piers; and
     // the gate's beam's cap (TB-242's tester).
-    unseen: 38_237,
+    unseen: 38_238,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
@@ -184,7 +184,7 @@ pub const LAKE: Counts = Counts {
     solids: 11_209,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models; and the first build's TB-242 clips.
-    unseen: 46_609,
+    unseen: 46_610,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
         13_433, 9017, 3352, 2293, 1784, 6930, 921, 126, 84, 7217, 7159, 3219, 5, 2, 28, 1, 1, 17,
@@ -220,7 +220,7 @@ pub const COUNTRY: Counts = Counts {
     // 17).
     solids: 11_214,
     // With the first build's TB-242 clips.
-    unseen: 102_080,
+    unseen: 102_081,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[

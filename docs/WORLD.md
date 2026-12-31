@@ -4719,6 +4719,11 @@ row of the land's dressing. In each piece's own units:
   `land check` takes the same time with 148 caps as without (15.4 s first, 19.7 lake, 26.9
   country, at a load of 7 to 9). Rejected: the walls drawn taller by the rule (a look nobody
   asked for) and leaving them (the court's training ground beside them).
+  - 2026-12-31, after the tester's read: the beam over the gate (its top 9,248 u, 320 over
+    the gate's floor) was the one top in the wall's line the caps left open. At reachable
+    speeds a body's feet came within 22 units of it. It is capped by the same rule, generated
+    with the wall's caps, so that a moved gate moves its cap. 149 clips; the beam's reaches
+    85 units over it (to 9,333).
 - **The bell tower** (`dressing.csv`): the date stone on the shaft's west face (x 106,192 of
   the land), over the door, its foot 0.5 m over the door's head (9,391), set on the door's stone
   hood; read from the court and the path, 5 to 25 m.
