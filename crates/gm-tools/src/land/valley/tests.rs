@@ -2416,9 +2416,15 @@ fn the_spring_s_shelf_stands_over_every_leap_from_the_valley_s_floors() {
 #[test]
 fn the_valley_rolls_and_its_named_hills_stand() {
     // TB-194 (2026-12-30): the rolling ground on the valley's open natural ground and the
-    // named hills of `hills.csv`, raised by the rule of `relief.rs`. Each hill stands at least
-    // 20 m over the lowest tenth of its footprint (the design's measure), and the rule raises
-    // more than 150 ha. The measures are printed for the report, on the ground the rule raised.
+    // named hills of `hills.csv`, raised by the rule of `relief.rs`; the rule raises more than
+    // 150 ha. Since the strong hills (TB-198, 2026-12-31, the designer's second round) each hill
+    // stands at nine tenths of its height or more at its top, and its walked side is walked to
+    // the top: on the easiest way from its foot (the least, over the ways from the footprint's
+    // edge to the top, of the steepest node on the way) no node is steeper than the slope
+    // guard's 35 degrees and a half (a node takes the steepest of its four cells). The design's
+    // measures are printed for the report: the top on the built ground, among the nodes the rule
+    // raised by four fifths of its most on the hill, over the lowest tenth of the ground at the
+    // relief's time on its footprint.
     let b = first();
     let g = &b.ground;
     let s = g.sheet;
@@ -2447,57 +2453,136 @@ fn the_valley_rolls_and_its_named_hills_stand() {
     );
     assert!(ha(r.raised) > 150.0);
     let z = |k: usize| f64::from(b.heights.q[k]) / 128.0;
-    for row in super::super::things::table_in(&valley_dir(), "hills.csv").unwrap() {
-        let c = [row.num("x_m").unwrap(), row.num("y_m").unwrap()];
-        let (front, back, bw) = (
-            row.num("a_front_m").unwrap(),
-            row.num("a_back_m").unwrap(),
-            row.num("b_m").unwrap(),
-        );
-        let (ax, ay) = (row.num("axis_x").unwrap(), row.num("axis_y").unwrap());
-        let len = (ax * ax + ay * ay).sqrt();
-        let (dx, dy) = (ax / len, ay / len);
-        let mut zs = Vec::new();
-        let (mut top, mut at) = (f64::MIN, [0.0, 0.0]);
-        let reach = front.max(back).max(bw);
-        for j in 0..s.h {
-            let y = s.y(j);
-            if (y - c[1]).abs() > reach {
+    let [wi, wj, ww, wh] = r.window;
+    let at_win = |m: usize| {
+        let (i, j) = (m % s.w, m / s.w);
+        (i >= wi && j >= wj && i - wi < ww && j - wj < wh).then(|| (j - wj) * ww + (i - wi))
+    };
+    // A node's slope: the steepest of the cells it touches, on the built ground.
+    let node_rise = |m: usize| -> f64 {
+        let (i, j) = (m % s.w, m / s.w);
+        let mut most = 0.0f64;
+        for (di, dj) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            if i < di || j < dj || i - di + 1 >= s.w || j - dj + 1 >= s.h {
                 continue;
             }
-            for i in 0..s.w {
-                let x = s.x(i);
-                if (x - c[0]).abs() > reach {
+            let k = s.idx(i - di, j - dj);
+            let (z00, z10, z01, z11) = (z(k), z(k + 1), z(k + s.w), z(k + s.w + 1));
+            let (ax, ay) = ((z10 - z00) / s.step, (z11 - z10) / s.step);
+            let (bx, by) = ((z11 - z01) / s.step, (z01 - z00) / s.step);
+            most = most.max((ax * ax + ay * ay).sqrt().max((bx * bx + by * by).sqrt()));
+        }
+        most
+    };
+    let v = b.valley.as_ref().unwrap();
+    let rows = super::super::things::table_in(&valley_dir(), "hills.csv").unwrap();
+    for (hill, row) in super::relief::Hill::table(v).unwrap().iter().zip(&rows) {
+        let name = row.get("name").unwrap();
+        let reach = hill.reach();
+        let foot: Vec<usize> = (0..s.h)
+            .filter(|&j| (s.y(j) - hill.c[1]).abs() <= reach)
+            .flat_map(|j| {
+                (0..s.w)
+                    .filter(move |&i| (s.x(i) - hill.c[0]).abs() <= reach)
+                    .map(move |i| s.idx(i, j))
+            })
+            .filter(|&m| {
+                let (i, j) = (m % s.w, m / s.w);
+                g.zone[m] == mv && hill.frame([s.x(i), s.y(j)]).0 < 1.0 && at_win(m).is_some()
+            })
+            .collect();
+        let raise = |m: usize| f64::from(r.raise[at_win(m).unwrap()]);
+        let most = foot.iter().map(|&m| raise(m)).fold(0.0, f64::max);
+        let top = foot
+            .iter()
+            .copied()
+            .filter(|&m| raise(m) >= 0.8 * most)
+            .max_by(|&a, &b| z(a).total_cmp(&z(b)))
+            .unwrap();
+        let mut before: Vec<f64> = foot
+            .iter()
+            .map(|&m| f64::from(r.before[at_win(m).unwrap()]))
+            .collect();
+        before.sort_by(f64::total_cmp);
+        let floor = before[before.len() / 10];
+        // The easiest climb: a flood in order of the steepest node met, from the footprint's edge.
+        let inside: std::collections::HashSet<usize> = foot.iter().copied().collect();
+        let mut best: std::collections::HashMap<usize, f64> = Default::default();
+        let mut heap = std::collections::BinaryHeap::new();
+        let key = |v: f64| std::cmp::Reverse((v * 1e9) as u64);
+        for &m in &foot {
+            let (i, j) = (m % s.w, m / s.w);
+            let edge = [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .any(|(di, dj)| {
+                    let (a, bb) = (i as i64 + di, j as i64 + dj);
+                    a < 0 || bb < 0 || !inside.contains(&s.idx(a as usize, bb as usize))
+                });
+            if edge {
+                let v0 = node_rise(m);
+                best.insert(m, v0);
+                heap.push((key(v0), m));
+            }
+        }
+        let mut climb = f64::NAN;
+        while let Some((std::cmp::Reverse(kv), m)) = heap.pop() {
+            let v0 = kv as f64 / 1e9;
+            if m == top {
+                climb = v0;
+                break;
+            }
+            if best.get(&m).is_some_and(|&b0| v0 > b0 + 1e-9) {
+                continue;
+            }
+            let (i, j) = (m % s.w, m / s.w);
+            for (di, dj) in [
+                (1i64, 0i64),
+                (-1, 0),
+                (0, 1),
+                (0, -1),
+                (1, 1),
+                (1, -1),
+                (-1, 1),
+                (-1, -1),
+            ] {
+                let (a, bb) = (i as i64 + di, j as i64 + dj);
+                if a < 0 || bb < 0 {
                     continue;
                 }
-                let (u, v) = (
-                    (x - c[0]) * dx + (y - c[1]) * dy,
-                    -(x - c[0]) * dy + (y - c[1]) * dx,
-                );
-                let a = if u >= 0.0 { front } else { back };
-                if (u / a) * (u / a) + (v / bw) * (v / bw) >= 1.0 || g.zone[s.idx(i, j)] != mv {
+                let q = s.idx(a as usize, bb as usize);
+                if !inside.contains(&q) {
                     continue;
                 }
-                if g.tag[s.idx(i, j)] != super::ground::tag::RELIEF {
-                    continue;
-                }
-                let h = z(s.idx(i, j));
-                zs.push(h);
-                if h > top {
-                    (top, at) = (h, [x, y]);
+                let w0 = v0.max(node_rise(q));
+                if best.get(&q).is_none_or(|&b0| w0 < b0) {
+                    best.insert(q, w0);
+                    heap.push((key(w0), q));
                 }
             }
         }
-        zs.sort_by(f64::total_cmp);
-        let floor = zs[zs.len() / 10];
-        let name = row.get("name").unwrap();
+        let (ti, tj) = (top % s.w, top / s.w);
         println!(
-            "{name}: its top {top:.1} m at ({:.0}, {:.0}), {:.1} m over its floor",
-            at[0],
-            at[1],
-            top - floor
+            "{name}: its top {:.1} m at ({:.0}, {:.0}), raised {:.1} m of its {:.0}, {:.1} m over \
+             its floor, {:.1} ha; the easiest climb {:.1} degrees",
+            z(top),
+            s.x(ti),
+            s.y(tj),
+            raise(top),
+            hill.h,
+            z(top) - floor,
+            ha(foot.len()),
+            climb.atan().to_degrees()
         );
-        assert!(top - floor > 20.0, "{name} stands {:.1} m", top - floor);
+        assert!(
+            raise(top) >= 0.9 * hill.h,
+            "{name} raised {:.1} m",
+            raise(top)
+        );
+        assert!(
+            climb <= 35.5f64.to_radians().tan(),
+            "{name}: the easiest climb {:.1} degrees",
+            climb.atan().to_degrees()
+        );
     }
 }
 

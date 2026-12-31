@@ -4065,7 +4065,9 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   tables their heights. A way is given a new profile only where a hill is meant to carry it.
 - **Named hills**, more than eight, of 20 to 60 m, by a table (a middle, a height, a radius), each
   with a reason to climb it. Slopes of 35 degrees or less where trees stand, under 45 degrees
-  wherever a body walks, and no fold a body cannot leave.
+  wherever a body walks, and no fold a body cannot leave. Since 2026-12-31 (the owner's word
+  after the first look): nine strong hills of 55 to 110 m over their floors, one side of each
+  walked, rock on the others (TB-198, below).
 - **Built 2026-12-30 (board card TB-194): the rolling ground and nine named hills**, the rule of
   `land/valley/relief.rs` with `[relief]` in `params.toml` and the hills by `hills.csv` (a hill a
   row), by the designer's numbers and model (TB-193). Where it runs: after the hollow fill,
@@ -4177,6 +4179,45 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - The generator's ground at the relief's time is written for the designer's model by an
     ignored test, `the_ground_at_the_relief_s_time_is_written_for_the_design` (the directory in
     `GM_RELIEF_DUMP`), at every change of the rule.
+- **2026-12-31 (board card TB-198): the strong hills, all nine**, the owner's word after the
+  first look, which found that the hills read as low swells: about twice as high, one walked
+  side each and rock on the others (the designer's variant, the same design's part 2; the
+  hills by `hills.csv`, the rule's numbers in `[relief] hills`).
+  - A hill's radius turns with the bearing from its middle: `r_walk_m` (3.2 h) within
+    `walk_sector_deg` (25) of `walk_deg`, the bearing its walked side faces (from east
+    towards north), `r_rock_m` (1.1 h) beyond `walk_sector_deg + walk_fade_deg` (115), a
+    smoothstep between. The height is `h (1 - rho^2)^2` as before, rho bent by the noise. The
+    angle and the walked bearing's sine and cosine are taken by IEEE arithmetic alone (series
+    to fixed powers), exact on every machine.
+  - The hills' own bank rises at 1 in 2 (26.6 degrees, walked) from every kept node
+    (`[relief] hills.grade`); the foothills keep 1 in 3.3. A kept line's corridor opens at 1
+    in 2 (`corridors.grade`): at 1 in 6.7 it notched every strong hill near a line by 20 to
+    67 m.
+  - The slope guard holds a cell to 35 degrees on a hill's walked sector, on its top (rho
+    under `walk_top`, 0.15) and everywhere off the hills, and to 65 degrees (`rock_rise`)
+    where any corner lies on a rock side (more than the sector off the walked bearing, rho
+    from 0.15 to 1.05). Its step is 2% of the raise a round, not 15%: at 15% a cut of a 25 m
+    raise is a step of 3.75 m that the cell above cannot take, and one cell on a walked side
+    sank a whole hill from 72 m to 27 m in the designer's model. A round looks only at the
+    cells round the nodes the last round cut (no other cell changed); the build fails if the
+    guard does not settle in 4,000 rounds. On the first build it took 32.
+  - Measured on the first build (the design's measures: the top among the nodes raised by
+    four fifths of the hill's most; its floor the lowest tenth of the ground at the relief's
+    time on its footprint; the easiest climb the least, over the ways from the footprint's
+    edge to the top, of the steepest node on the way): Oak Hill 307.3 m, 81.8 m over its
+    floor, 25.5 degrees; Stone Hill 290.9, 56.4, 23.2; Lookout Hill 399.6, 110.0, 26.8; North
+    Hill 362.4, 71.5, 26.8; Shrine Hill 362.8, 55.3, 28.4; Field Hill 300.6, 66.2, 27.1; Bare
+    Hill 270.3, 71.4, 27.3; Ridge Hill 278.5, 61.1, 25.9; Round Hill 264.5, 62.0, 26.0. Each
+    top is the design's within 0.1 m and at its place within 4 m. The foothills' four bands
+    are r2's, 57.7 ha.
+  - The rock sides: cells with a raised corner steeper than 35 degrees grow from 0.03 ha (r2)
+    to 10.2 ha, 5.5 ha of them over a floor's 45.6 degrees, where no body climbs and a body
+    slides to the foot. The trees' rule plants nothing on a cell over 35 degrees, so no tree
+    stands on rock.
+  - Rejected: the first round's ellipse of `a_front`, `a_back` and `b` (steep, no side of it
+    was walked); a fade of 30 degrees between the walked side and the rock (cells of 60
+    degrees at the edge, which the guard ate from); dropping Stone Hill and Round Hill (the
+    owner chose all nine).
 - **Foothills** at the mountains' feet: walked ground that rises to the faces. The valley stays
   shut: the flood of the shut valley runs with a jump and the Leap in it before the foothills are
   built against it (board card TB-125).

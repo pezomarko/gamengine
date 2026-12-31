@@ -25,6 +25,9 @@ use super::things::Footprint;
 const FLOOR_RISE: f64 = 1.0202;
 /// The slope guard's tolerance, as a tangent's growth for a twentieth of a degree.
 const GUARD_TOL: f64 = 0.000_873;
+/// The most rounds the slope guard may take before the build fails (at 2% a round a cut of a
+/// raise to its half takes 35 rounds; with the strong hills it took 32, 2026-12-31).
+const SLOPE_ROUNDS: usize = 4000;
 
 /// What the rule did, for the valley's tests (the land's build prints no line of it).
 #[derive(Clone, Debug, Default)]
@@ -287,14 +290,18 @@ fn cell_rise(hgt: &[f64], w: usize, h: usize, step: f64) -> Vec<f64> {
     let mut out = vec![0.0; (w - 1) * (h - 1)];
     for j in 0..h - 1 {
         for i in 0..w - 1 {
-            let k = j * w + i;
-            let (z00, z10, z01, z11) = (hgt[k], hgt[k + 1], hgt[k + w], hgt[k + w + 1]);
-            let (ax, ay) = ((z10 - z00) / step, (z11 - z10) / step);
-            let (bx, by) = ((z11 - z01) / step, (z01 - z00) / step);
-            out[j * (w - 1) + i] = (ax * ax + ay * ay).sqrt().max((bx * bx + by * by).sqrt());
+            out[j * (w - 1) + i] = rise_at(hgt, w, step, j * w + i);
         }
     }
     out
+}
+
+/// The steeper triangle's rise per run of the cell whose south-west node is `k`.
+fn rise_at(hgt: &[f64], w: usize, step: f64, k: usize) -> f64 {
+    let (z00, z10, z01, z11) = (hgt[k], hgt[k + 1], hgt[k + w], hgt[k + w + 1]);
+    let (ax, ay) = ((z10 - z00) / step, (z11 - z10) / step);
+    let (bx, by) = ((z11 - z01) / step, (z01 - z00) / step);
+    (ax * ax + ay * ay).sqrt().max((bx * bx + by * by).sqrt())
 }
 
 /// The distance (metres) from a point to a polyline.
@@ -411,14 +418,122 @@ struct Line {
     stop: f64,
 }
 
-/// A named hill of `hills.csv`.
-struct Hill {
-    c: P,
-    h: f64,
-    front: f64,
-    back: f64,
-    b: f64,
-    axis: P,
+/// A named hill of `hills.csv` (the strong hills, TB-236 part 2, the owner's word of
+/// 2026-12-31): its radius changes with the bearing from its middle, `r_walk` within
+/// `sector` degrees of the bearing its walked side faces, `r_rock` beyond `sector + fade`, a
+/// smoothstep between.
+pub(super) struct Hill {
+    pub c: P,
+    pub h: f64,
+    /// The unit vector of the bearing its walked side faces (`walk_deg`, from east towards
+    /// north).
+    walk: P,
+    r_walk: f64,
+    r_rock: f64,
+    sector: f64,
+    fade: f64,
+}
+
+impl Hill {
+    /// The hills of `hills.csv`, in its order.
+    pub(super) fn table(v: &Valley) -> Result<Vec<Hill>> {
+        super::super::things::table_in(&v.dir, "hills.csv")?
+            .iter()
+            .map(|r| {
+                let (s, c) = sin_cos_deg(r.num("walk_deg")?);
+                Ok(Hill {
+                    c: [r.num("x_m")?, r.num("y_m")?],
+                    h: r.num("height_m")?,
+                    walk: [c, s],
+                    r_walk: r.num("r_walk_m")?,
+                    r_rock: r.num("r_rock_m")?,
+                    sector: r.num("walk_sector_deg")?,
+                    fade: r.num("walk_fade_deg")?,
+                })
+            })
+            .collect()
+    }
+
+    /// At `p`: its distance from the middle over the hill's radius on that bearing (rho, not
+    /// yet bent), and the angle (degrees, 0 to 180) between that bearing and the walked side's.
+    pub(super) fn frame(&self, p: P) -> (f64, f64) {
+        let (dx, dy) = (p[0] - self.c[0], p[1] - self.c[1]);
+        let dist = (dx * dx + dy * dy).sqrt();
+        let along = dx * self.walk[0] + dy * self.walk[1];
+        let across = (dx * self.walk[1] - dy * self.walk[0]).abs();
+        let phi = angle_deg(across, along);
+        let r = self.r_walk
+            + (self.r_rock - self.r_walk) * smoothstep(self.sector, self.sector + self.fade, phi);
+        (dist / r, phi)
+    }
+
+    /// The widest the hill reaches (metres).
+    pub(super) fn reach(&self) -> f64 {
+        self.r_walk.max(self.r_rock)
+    }
+}
+
+/// The sine and cosine of an angle in degrees, exact on every machine (IEEE arithmetic alone:
+/// the angle brought to an octant, then Taylor series to the 19th power, under 1e-18 there).
+fn sin_cos_deg(deg: f64) -> (f64, f64) {
+    let d = deg.rem_euclid(360.0);
+    let q = (d / 90.0).floor();
+    let r = d - 90.0 * q;
+    let (flip, r) = if r > 45.0 {
+        (true, 90.0 - r)
+    } else {
+        (false, r)
+    };
+    let x = r * (std::f64::consts::PI / 180.0);
+    let x2 = x * x;
+    let (mut s, mut c) = (0.0, 0.0);
+    // sin x = x (1 - x^2/(2 3) (1 - x^2/(4 5) (...))), cos x = 1 - x^2/(1 2) (1 - x^2/(3 4) (...))
+    for k in (1..=9).rev() {
+        let k = f64::from(k);
+        s = 1.0 - x2 / ((2.0 * k) * (2.0 * k + 1.0)) * s;
+        c = 1.0 - x2 / ((2.0 * k - 1.0) * (2.0 * k)) * c;
+    }
+    let (s, c) = (x * s, c);
+    let (s, c) = if flip { (c, s) } else { (s, c) };
+    match (q as i64).rem_euclid(4) {
+        0 => (s, c),
+        1 => (c, -s),
+        2 => (-s, -c),
+        _ => (-c, s),
+    }
+}
+
+/// The angle (degrees, 0 to 180) of the vector (`x`, `y`) with `y` at least 0, from the x axis,
+/// exact on every machine: an arc tangent by IEEE arithmetic alone (brought under tan 15 deg by
+/// two exact identities, then its series to the 29th power, under 1e-17 there).
+fn angle_deg(y: f64, x: f64) -> f64 {
+    use std::f64::consts::PI;
+    if x == 0.0 && y == 0.0 {
+        return 0.0;
+    }
+    let atan01 = |t: f64| -> f64 {
+        // t in [0, 1]
+        let s3 = 3f64.sqrt();
+        let (base, u) = if t > 2.0 - s3 {
+            (PI / 6.0, (t * s3 - 1.0) / (t + s3))
+        } else {
+            (0.0, t)
+        };
+        let u2 = u * u;
+        let mut acc = 0.0;
+        for k in (0..15).rev() {
+            acc = 1.0 / f64::from(2 * k + 1) - u2 * acc;
+        }
+        base + u * acc
+    };
+    let ax = x.abs();
+    let a = if y <= ax {
+        atan01(y / ax)
+    } else {
+        PI / 2.0 - atan01(ax / y)
+    };
+    let a = if x < 0.0 { PI - a } else { a };
+    a * (180.0 / PI)
 }
 
 /// The rule on the valley's ground (`ground::apply_with`, after the hollow fill). A node
@@ -563,7 +678,14 @@ pub fn apply(g: &mut Ground, inp: &Inputs, v: &Valley, mv: i8, pool: P) -> Resul
             .collect()
     };
     let cap_all = cap(&keep_all, grade);
-    let cap_hill = cap(&keep_all, hill_grade);
+    // The hills' own bank (TB-236's strong hills, 2026-12-31): 1 in 2 where `[relief] hills`
+    // has a grade, the foothills keeping the mask's 1 in 3.3.
+    let hills_grade = if v.param(&["relief", "hills", "grade"]).is_ok() {
+        f(&["hills", "grade"])?
+    } else {
+        hill_grade
+    };
+    let cap_hill = cap(&keep_all, hills_grade);
     // The rolling ground (design page 2.1): the land's noise read on a lattice turned 36.87
     // degrees (exact numbers), smoothstepped.
     let noise_at = |seed: u64, period_m: f64, octaves: u32, turn: P, p: P| -> f64 {
@@ -605,44 +727,32 @@ pub fn apply(g: &mut Ground, inp: &Inputs, v: &Valley, mv: i8, pool: P) -> Resul
             r_height * smoothstep(r_from, r_full, nz)
         })
         .collect();
-    // The named hills (design page 3): `h (1 - rho^2)^2` over an ellipse whose radius the
-    // land's noise bends.
-    let hills: Vec<Hill> = super::super::things::table_in(&v.dir, "hills.csv")?
-        .iter()
-        .map(|r| {
-            Ok(Hill {
-                c: [r.num("x_m")?, r.num("y_m")?],
-                h: r.num("height_m")?,
-                front: r.num("a_front_m")?,
-                back: r.num("a_back_m")?,
-                b: r.num("b_m")?,
-                axis: [r.num("axis_x")?, r.num("axis_y")?],
-            })
-        })
-        .collect::<Result<_>>()?;
+    // The named hills (design page 3; TB-236's strong hills, 2026-12-31): `h (1 - rho^2)^2`,
+    // rho the distance over the hill's radius on that bearing (`Hill::frame`), bent by the
+    // land's noise. A node is on a rock side where it lies more than `walk_sector_deg` off the
+    // walked side's bearing, between the top (`walk_top`) and a twentieth past the hill's foot.
+    let hills = Hill::table(v)?;
     let (h_seed, bend, bend_period) = (
         seed_of(&["hills", "seed"])?,
         f(&["hills", "bend"])?,
         f(&["hills", "bend_period_m"])?,
     );
+    let walk_top = f(&["hills", "walk_top"])?;
     let mut hl = vec![0.0; n];
+    let mut rock = vec![false; n];
     for (kh, hill) in hills.iter().enumerate() {
-        let len = (hill.axis[0] * hill.axis[0] + hill.axis[1] * hill.axis[1]).sqrt();
-        let (dx, dy) = (hill.axis[0] / len, hill.axis[1] / len);
         let noise = ValueNoise::new(h_seed.wrapping_add(kh as u64));
+        let reach = hill.reach() * 1.5;
         for (k, z) in hl.iter_mut().enumerate() {
             let p = win.xy(k);
-            let (u, vv) = (
-                (p[0] - hill.c[0]) * dx + (p[1] - hill.c[1]) * dy,
-                -(p[0] - hill.c[0]) * dy + (p[1] - hill.c[1]) * dx,
-            );
-            let a = if u >= 0.0 { hill.front } else { hill.back };
-            let (qa, qb) = (u / a, vv / hill.b);
-            let r2 = qa * qa + qb * qb;
-            if r2 >= 2.0 {
+            if (p[0] - hill.c[0]).abs() > reach || (p[1] - hill.c[1]).abs() > reach {
                 continue;
             }
-            let mut rho = r2.sqrt();
+            let (rho0, phi) = hill.frame(p);
+            if rho0 * rho0 >= 2.0 {
+                continue;
+            }
+            let mut rho = rho0;
             if bend > 0.0 {
                 let (xu, yu) = ((p[0] * 32.0).round() as i64, (p[1] * 32.0).round() as i64);
                 let nn = noise.fractal(xu, yu, (bend_period * 32.0) as u32, 2) as f64 / ONE as f64;
@@ -651,6 +761,9 @@ pub fn apply(g: &mut Ground, inp: &Inputs, v: &Valley, mv: i8, pool: P) -> Resul
             let r2 = rho * rho;
             if r2 < 1.0 {
                 *z += hill.h * (1.0 - r2) * (1.0 - r2);
+            }
+            if phi >= hill.sector && rho >= walk_top && rho < 1.05 {
+                rock[k] = true;
             }
         }
     }
@@ -924,49 +1037,77 @@ pub fn apply(g: &mut Ground, inp: &Inputs, v: &Valley, mv: i8, pool: P) -> Resul
     // body walks today is steeper than the guard's slope, or than it is today if steeper, its
     // highest raised corner gives up a share of its raise.
     let (guard_rise, guard_step) = (m("slope_guard_rise")?, m("slope_guard_step")?);
+    let rock_rise = f(&["hills", "rock_rise"])?;
     let today = cell_rise(&hgt, w, h, step);
+    let cw = w - 1;
+    // Each cell's limit (TB-236's strong hills): the rock's where any corner lies on a rock
+    // side, else the guard's slope (the walked sector, the top, and all ground off the hills).
+    let lim_of: Vec<f64> = (0..cw * (h - 1))
+        .map(|c| {
+            let k = (c / cw) * w + c % cw;
+            if rock[k] || rock[k + 1] || rock[k + w] || rock[k + w + 1] {
+                rock_rise
+            } else {
+                guard_rise
+            }
+        })
+        .collect();
     let first = raise.clone();
+    let mut now: Vec<f64> = (0..n).map(|k| hgt[k] + raise[k]).collect();
+    // A round looks only at the cells round the nodes the last round cut: no other cell changed.
+    let mut cand: Vec<usize> = (0..cw * (h - 1)).collect();
+    let mut seen = vec![false; cw * (h - 1)];
     let mut rounds = 0;
-    for round in 0..200 {
-        let now: Vec<f64> = (0..n).map(|k| hgt[k] + raise[k]).collect();
-        let cr = cell_rise(&now, w, h, step);
-        let mut cut = vec![false; n];
-        let mut any = false;
-        for j in 0..h - 1 {
-            for i in 0..w - 1 {
-                let c = j * (w - 1) + i;
-                let k = j * w + i;
-                let corners = [k, k + 1, k + w, k + w + 1];
-                if !corners.iter().any(|&q| raise[q] > 0.01) || today[c] > FLOOR_RISE {
-                    continue;
-                }
-                let lim = guard_rise.max(today[c]);
-                if cr[c] <= lim + GUARD_TOL * (1.0 + lim * lim) {
-                    continue;
-                }
-                let top = corners.iter().filter(|&&q| raise[q] > 0.01).copied().fold(
-                    None,
-                    |b: Option<usize>, q| match b {
-                        Some(o) if now[o] >= now[q] => Some(o),
-                        _ => Some(q),
-                    },
-                );
-                if let Some(q) = top {
-                    cut[q] = true;
-                    any = true;
-                }
+    loop {
+        let mut cuts: Vec<usize> = Vec::new();
+        for &c in &cand {
+            let k = (c / cw) * w + c % cw;
+            let corners = [k, k + 1, k + w, k + w + 1];
+            if !corners.iter().any(|&q| raise[q] > 0.01) || today[c] > FLOOR_RISE {
+                continue;
+            }
+            let lim = lim_of[c].max(today[c]);
+            if rise_at(&now, w, step, k) <= lim + GUARD_TOL * (1.0 + lim * lim) {
+                continue;
+            }
+            let top = corners.iter().filter(|&&q| raise[q] > 0.01).copied().fold(
+                None,
+                |b: Option<usize>, q| match b {
+                    Some(o) if now[o] >= now[q] => Some(o),
+                    _ => Some(q),
+                },
+            );
+            if let Some(q) = top {
+                cuts.push(q);
             }
         }
-        if !any {
-            rounds = round;
+        if cuts.is_empty() {
             break;
         }
-        for k in 0..n {
-            if cut[k] {
-                raise[k] *= 1.0 - guard_step;
+        if rounds == SLOPE_ROUNDS {
+            bail!("[relief]: the slope guard did not settle in {SLOPE_ROUNDS} rounds");
+        }
+        cuts.sort_unstable();
+        cuts.dedup();
+        cand.clear();
+        for &q in &cuts {
+            raise[q] *= 1.0 - guard_step;
+            now[q] = hgt[q] + raise[q];
+            let (i, j) = (q % w, q / w);
+            for (di, dj) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                if i >= di && j >= dj && i - di < cw && j - dj < h - 1 {
+                    let c = (j - dj) * cw + (i - di);
+                    if !seen[c] {
+                        seen[c] = true;
+                        cand.push(c);
+                    }
+                }
             }
         }
-        rounds = round + 1;
+        for &c in &cand {
+            seen[c] = false;
+        }
+        rounds += 1;
     }
     let mut out = Relief {
         guard_rounds,
@@ -1041,5 +1182,54 @@ mod tests {
         assert_eq!(smin(1.0, 9.0, 6.0), 1.0);
         assert!((smin(5.0, 5.0, 6.0) - 3.5).abs() < 1e-12);
         assert!(smin(4.0, 5.0, 6.0) < 4.0);
+    }
+
+    /// The hills' own sine, cosine and angle (IEEE arithmetic alone) agree with the
+    /// platform's to well under what a node's height can show.
+    #[test]
+    fn the_exact_angles_agree_with_the_platform_s() {
+        for k in -720..=1440 {
+            let d = f64::from(k) * 0.5;
+            let (s, c) = sin_cos_deg(d);
+            let r = d.to_radians();
+            assert!(
+                (s - r.sin()).abs() < 1e-14 && (c - r.cos()).abs() < 1e-14,
+                "{d}"
+            );
+        }
+        for k in 0..=360 {
+            let a = f64::from(k) * 0.5;
+            let (y, x) = (a.to_radians().sin() * 3.0, a.to_radians().cos() * 3.0);
+            assert!(
+                (angle_deg(y.abs(), x) - y.abs().atan2(x).to_degrees()).abs() < 1e-11,
+                "{a}"
+            );
+        }
+        assert_eq!(angle_deg(0.0, 0.0), 0.0);
+    }
+
+    /// A strong hill's radius is its walked side's within the sector, its rock's beyond the
+    /// fade, and between the two by the smoothstep.
+    #[test]
+    fn a_strong_hill_s_radius_turns_with_the_bearing() {
+        let (s, c) = sin_cos_deg(90.0);
+        let hill = Hill {
+            c: [0.0, 0.0],
+            h: 50.0,
+            walk: [c, s],
+            r_walk: 160.0,
+            r_rock: 55.0,
+            sector: 25.0,
+            fade: 90.0,
+        };
+        let (rho, phi) = hill.frame([0.0, 80.0]);
+        assert!((rho - 0.5).abs() < 1e-12 && phi.abs() < 1e-9);
+        let (rho, phi) = hill.frame([55.0, 0.0]);
+        assert!((phi - 90.0).abs() < 1e-9);
+        let t = (90.0 - 25.0) / 90.0;
+        let r = 160.0 + (55.0 - 160.0) * t * t * (3.0 - 2.0 * t);
+        assert!((rho - 55.0 / r).abs() < 1e-12);
+        let (rho, phi) = hill.frame([0.0, -55.0]);
+        assert!((rho - 1.0).abs() < 1e-12 && (phi - 180.0).abs() < 1e-9);
     }
 }
