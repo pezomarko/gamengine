@@ -53,11 +53,11 @@ if [[ -n "$weak" ]]; then
   exit 1
 fi
 llvm-readelf -d "$out/$name.elf" | awk '/NEEDED/ { print $NF }' | tr -d '[]' > "$out/$name.needed"
-"$here/tls-check.sh" "$out/$name.elf"
 [[ -f /work/build/ld-ps4/libc-stubs.txt ]] || { mkdir -p /work/build/ld-ps4; python3 -I "$here/stubs.py" list "$oo/lib/libc.a" /work/build/ld-ps4/libc-stubs.txt; }
 python3 -I "$here/stubs.py" check /work/build/ld-ps4/libc-stubs.txt "$out/$name.why-extract" "$out/$name.elf" > "$out/$name.stubs"
 [[ -s "$out/$name.stubs" ]] && echo "link.sh: $name links these ENOSYS stubs of libc.a: $(tr '\n' ' ' < "$out/$name.stubs")"
 
 "$oo/bin/linux/create-fself" -in="$out/$name.elf" -out="$out/$name.oelf" \
   --eboot "$out/eboot.bin" --paid 0x3800000000000011 > "$out/$name.fself.log"
+"$here/tls-check.sh" "$out/$name.elf" "$out/eboot.bin"
 echo "link.sh: $out/eboot.bin ($(stat -c %s "$out/eboot.bin") bytes; needs $(tr '\n' ' ' < "$out/$name.needed"))"
