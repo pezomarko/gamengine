@@ -737,14 +737,18 @@ pub enum Picture {
     /// A round seal with a mouth sewn shut across it: its field in the first colour (the mouth a
     /// dark shade of the same), its rim, the lips and the thread in the second.
     Seal,
+    /// A war banner on its pole, blown out to the right and cut in two tails: the cloth in the
+    /// first colour, its device, its hem and the pole in the second.
+    Banner,
 }
 
 impl Picture {
-    pub const ALL: [Picture; 4] = [
+    pub const ALL: [Picture; 5] = [
         Picture::Shield,
         Picture::Tiger,
         Picture::Boot,
         Picture::Seal,
+        Picture::Banner,
     ];
 
     pub fn name(self) -> &'static str {
@@ -753,6 +757,7 @@ impl Picture {
             Picture::Tiger => "tiger",
             Picture::Boot => "boot",
             Picture::Seal => "seal",
+            Picture::Banner => "banner",
         }
     }
 
@@ -808,10 +813,14 @@ pub enum Each {
     /// to the layer's middle, wherever along its way it is; what of it is under the ground its
     /// way begins at is not seen. Its faces lit by the way they face, foot and top as above.
     Slab,
+    /// A streak of wind: a ribbon through where it has itself been in the last `WISP_SECS`, `r`
+    /// either side at its broadest and thin at both ends, so that one whose way turns
+    /// (`swirl`) is bent as it flew. Its tail in the first colour, its head in the second.
+    Wisp,
 }
 
 impl Each {
-    pub const ALL: [Each; 11] = [
+    pub const ALL: [Each; 12] = [
         Each::Mote,
         Each::Shard,
         Each::Puff,
@@ -823,6 +832,7 @@ impl Each {
         Each::Flame,
         Each::Crystal,
         Each::Slab,
+        Each::Wisp,
     ];
 
     pub fn name(self) -> &'static str {
@@ -838,6 +848,7 @@ impl Each {
             Each::Flame => "flame",
             Each::Crystal => "crystal",
             Each::Slab => "slab",
+            Each::Wisp => "wisp",
         }
     }
 
@@ -862,6 +873,7 @@ impl Each {
             Each::Flame => 12,
             Each::Crystal => 33,
             Each::Slab => 18,
+            Each::Wisp => WISP_PARTS as usize * 6,
         }
     }
 }
@@ -946,7 +958,7 @@ impl Shape {
                 ("turn", false),
                 ("spin", false),
             ],
-            Shape::Trail => &[("length", true), ("half", true)],
+            Shape::Trail => &[("length", true), ("half", true), ("stays", false)],
             Shape::Rays => &[
                 ("n", true),
                 ("r", true),
@@ -995,6 +1007,8 @@ impl Shape {
                 ("every", false),
                 ("coil", false),
                 ("sway", false),
+                ("swirl", false),
+                ("behind", false),
             ],
             Shape::Emblem => &[
                 ("picture", true),
@@ -1291,6 +1305,10 @@ pub const VINE_LEAVES: u8 = 4;
 pub const BRIAR_PARTS: u8 = 8;
 pub const BRIAR_LEAVES: u8 = 3;
 pub const BRIAR_THORNS: u8 = 7;
+/// How many pieces a wisp is drawn in, and how far back along its own way it reaches, in
+/// seconds.
+pub const WISP_PARTS: u8 = 6;
+pub const WISP_SECS: f32 = 0.16;
 
 /// One layer of a beat, as read.
 #[derive(Clone, Debug, PartialEq)]
@@ -1396,6 +1414,14 @@ pub struct Layer {
     /// How much of the player's own body a `tint` leaves out, a sieve one sees the world
     /// through: 0 none of it. Nobody else's body is thinned by a recipe.
     pub thin: Term,
+    /// How far a particle's way, and the place it begins at, go round the anchor over its
+    /// life, in degrees leftward: a spiral.
+    pub swirl: f32,
+    /// Of a bolt's flight (`travel`): each particle stays in the air where the bolt was as it
+    /// was born, and lives on there when the bolt has ended (drops, smoke).
+    pub behind: bool,
+    /// How long a trail stays in the air after its bolt has ended, in seconds, fading.
+    pub stays: f32,
 }
 
 impl Layer {
@@ -1789,6 +1815,19 @@ impl Layer {
             ahead: size("ahead")?,
             apart: ranged("apart", 0.0, (0.0, 1.0), "from 0 to 1")?,
             thin: ranged("thin", 0.0, (0.0, 0.8), "from 0 to 0.8")?,
+            swirl: within("swirl", (-1440.0, 1440.0), "within four turns")?,
+            behind: match get("behind") {
+                None | Some("false") => false,
+                Some("true") if beat == Beat::Travel => true,
+                Some(other) => {
+                    return Err(Problem::Value(
+                        "behind",
+                        other.to_string(),
+                        "`true` or `false`, of a `travel`",
+                    ));
+                }
+            },
+            stays: within("stays", (0.0, 2.0), "from 0 to 2 seconds")?,
         })
     }
 
@@ -1885,6 +1924,7 @@ impl Layer {
             Arc::Row => (share - 0.5) * row.arc_deg,
             Arc::Round => share * 360.0,
         };
+        let swirled = self.swirl * age / life;
         let pitch = self.pitch[0] + (self.pitch[1] - self.pitch[0]) * lot(3);
         let far = 1.0 - self.vary[0] * lot(4);
         let size = 1.0 - self.vary[1] * lot(5);
@@ -1908,7 +1948,8 @@ impl Layer {
             | Each::Briar
             | Each::Flame
             | Each::Crystal
-            | Each::Slab => length,
+            | Each::Slab
+            | Each::Wisp => length,
         };
         let base = self.base.at(row, birth, born);
         let base = match self.disc {
@@ -1918,10 +1959,12 @@ impl Layer {
         Some(Particle {
             base,
             bent: (age / BOLT_LAG) as u32,
-            yaw,
-            way: self
-                .toward
-                .map_or(yaw, |[from, to]| from + (to - from) * lot(9)),
+            yaw: yaw + swirled,
+            way: swirled
+                + self
+                    .toward
+                    .map_or(yaw, |[from, to]| from + (to - from) * lot(9)),
+            age,
             pitch,
             out,
             fall,
@@ -1981,6 +2024,8 @@ pub struct Particle {
     pub base: f32,
     /// Which of its shapes a bolt has now, counted from 0.
     pub bent: u32,
+    /// How long ago it was born, in seconds.
+    pub age: f32,
 }
 
 /// How many parts of the arc apart two particles born one after another fly: the golden
@@ -2092,7 +2137,7 @@ impl Flight {
                     "each",
                     text.to_string(),
                     "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame`, \
-                     `crystal` or `slab`",
+                     `crystal`, `slab` or `wisp`",
                 )
             })?,
         };
@@ -2906,7 +2951,7 @@ mod tests {
         says(
             &[("each", "star")],
             "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame`, \
-                 `crystal` or `slab`",
+                 `crystal`, `slab` or `wisp`",
         );
         says(
             &[("pitch", "9 | -6")],

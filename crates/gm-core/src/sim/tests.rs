@@ -5034,6 +5034,46 @@ fn a_briar_hurts_the_foes_and_feeds_its_own_side() {
     assert!(other_side(person, dummy) && !other_side(person, (TEAM_WILD, 7)));
 }
 
+/// VOCABULARY.md 5.3 (2026-12-31): an area that is for the foes lays its harms on them alone,
+/// as it does its damage: Venom Cloud, shot to where its caster looks, bleeds the foe that
+/// stands in it and neither the caster nor its side; and it begins when its arrow has landed.
+#[test]
+fn a_venom_cloud_bleeds_the_foes_alone_once_it_has_landed() {
+    let world = BoxWorld::floor();
+    let mut zone = Zone::new(RATE, 1, Vec::new(), test_content::pack(RATE));
+    let shade = zone.content.build("shade").unwrap().clone();
+    let blade = zone.content.build("blade").unwrap().clone();
+    let caster = zone.add_player_at(shade, 1, Vec3::new(0.0, 0.0, REST_Z), 0.0);
+    // (It lands some 80 u ahead of one that looks 30 down; its round is 96 u.)
+    let ally = zone.add_player_at(blade.clone(), 1, Vec3::new(80.0, 50.0, REST_Z), 0.0);
+    let enemy = zone.add_player_at(blade, 2, Vec3::new(80.0, -50.0, REST_Z), 0.0);
+    let all = [caster, ally, enemy];
+    let still = input(0.0, 0.0, 0);
+    let down = Input {
+        pitch: 30.0,
+        ..still
+    };
+    // The cloud is the shade's fourth active, after its body's own skill.
+    let cast = Input { ability: 4, ..down };
+    let mut first = [None; 3];
+    for t in 0..RATE.ms_to_ticks(3_000) {
+        let mine = if t == 0 { cast } else { down };
+        let frames = [(caster, mine), (ally, still), (enemy, still)];
+        tick(&mut zone, &world, &frames, t);
+        for (id, first) in all.into_iter().zip(&mut first) {
+            let bleeds = zone.player(id).unwrap().mover.statuses.has(Status::Bleed);
+            if bleeds && first.is_none() {
+                *first = Some(t);
+            }
+        }
+    }
+    assert_eq!((first[0], first[1]), (None, None), "its own side is spared");
+    let landed = first[2].expect("the foe in it bleeds");
+    // Let go at 200 ms, 450 ms in the air.
+    assert!(landed >= RATE.ms_to_ticks(640), "at {landed}");
+    assert!(landed <= RATE.ms_to_ticks(1_700), "at {landed}");
+}
+
 /// MATRIX.md 8, 16: a bellow taunts every enemy in earshot and no ally. A taunted body
 /// is turned to the roarer and held there whatever its frames say, until the taunt is
 /// out; the second within ten seconds lasts half (MODES.md 4.5).

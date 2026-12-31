@@ -61,7 +61,7 @@ sounds). The sets ride in the bundle's manifest, not in the pack.
 | haste | active | — | Haste 25% for 5 s |
 | thunderclap | active | electric | 140 u sphere: 40 electric + Shock; the Electric staff's spell |
 | vanish | active | air | Stealth 256 u for 6 s |
-| poison_cloud | active | air | 96 u cloud ahead for 5 s: Bleed 6/s |
+| poison_cloud | active | air | the bow's spell: an arrow shot to where the caster aims (within 700 u) lands 0.45 s later in a cloud of 96 u for 6 s: Bleed 1 for 8 s on the foes in it, at each second's pulse |
 | fireball | active | fire | 20 fire bolt, 96 u splash 30 fire + Burn |
 | sanctuary | active | — | a circle of 140 u where the caster aims (within 500 u) for 6 s: Regen 60/s on every body in it; 35 focus, 14 s |
 | war_standard | active | — | two more squad slots (five companions); used: Fortify 15% for 8 s on every body within 256 u, enemies included |

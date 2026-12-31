@@ -630,7 +630,8 @@ Done:
   Burn, Chill and Shock with them, and hurt more (3 to 9 and 4 to 7 at the middle of the first
   and the last, 3 to 6 anywhere in the nova; the nova is held 400 ms after it leaves, the clap
   350): the frostweaver holds the nova, and no arena figure here has been measured again. Seal of
-  Silence says it too: the word keeps an area's banes as well as its damage to foes;
+  Silence and Venom Cloud say it too: the word keeps an area's banes as well as its damage to foes;
+  the cloud is shot to the aim (700 u, 450 ms on its way) and Venom Bolt hits for 8 (4 before);
 - the Keeper stocks the hammer where it stocked the crossbow (no preset's since section
   15); the bot's counter-pick: against Water the shaman now (Grass 2x in, Water 0.5x back)
   over the frostweaver, and a frostweaver re-specs to it; against Grass the shade.

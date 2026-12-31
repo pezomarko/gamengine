@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (51, 390, 46));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (60, 466, 52));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3110,11 +3110,13 @@ mod tests {
             "frost_nova",
             "haste",
             "thunderclap",
-            "fireball",
-            "mend",
             "vanish",
             "slip",
+            "poison_cloud",
+            "fireball",
+            "mend",
             "sanctuary",
+            "war_standard",
             "throwing_knife",
             "slam",
             "briar",
@@ -3122,20 +3124,24 @@ mod tests {
             "flame_burst",
             "briar_burst",
             "gust",
+            "staff_sweep",
             "pommel",
             "chill_wave",
             "static",
             "illusion_slash",
             "tiger_roar",
             "whirlwind",
+            "deadeye",
             "dispel",
             "purify",
             "break_armor",
             "primal_rage",
             "will_of_steel",
             "earthshaker",
+            "tail_wind",
             "shadow_slash",
             "arrow_rain",
+            "venom_bolt",
             "seal_of_silence",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
@@ -3150,11 +3156,16 @@ mod tests {
                 // (Areas that lie a while; the spring strikes nobody.)
                 "briar" => &["cast", "release", "hit", "pulse", "ends", "stands"],
                 "sanctuary" => &["cast", "release", "pulse", "ends", "stands"],
-                "primal_rage" => &["cast", "release"],
+                "primal_rage" | "war_standard" | "tail_wind" => &["cast", "release"],
                 // (Whom it struck is told by the status it left.)
                 "tiger_roar" => &["release", "caught"],
                 // (A blow's own beat; and what is struck or shot shows no gathering.)
-                "whirlwind" => &["strike", "hit"],
+                "whirlwind" | "staff_sweep" => &["strike", "hit"],
+                // (Bolts, and what an arrow carries to its place.)
+                "deadeye" | "venom_bolt" => &["cast", "travel", "hit"],
+                "poison_cloud" => &[
+                    "cast", "release", "travel", "hit", "pulse", "ends", "stands",
+                ],
                 "slam" | "arrow_rain" => &["release", "hit"],
                 // (A gift is no blow: it is seen on whom it came to. Dispel is a bolt.)
                 "mend" => &["cast", "release", "travel", "impact_body"],

@@ -97,7 +97,7 @@ fn the_vines_stand_all_over_the_disc_and_sink() {
 
 /// A rooted body, whoever rooted it, wears the vines round its legs from the moment the zone
 /// says so, where it goes, and for a third of a second more to wither: a root of 2.5 s and one
-/// ended early alike. A body with another status wears none, and Entangle's own blow puts
+/// ended early alike. A body with another status (Weaken: it has no look) wears none, and Entangle's own blow puts
 /// none on: they are the root's, once.
 #[test]
 fn a_rooted_body_wears_the_vines_until_its_root_ends() {
@@ -136,5 +136,5 @@ fn a_rooted_body_wears_the_vines_until_its_root_ends() {
             "{last:?}"
         );
     }
-    assert_eq!(worn(bit(Status::Slow), 2.5, true), (None, None));
+    assert_eq!(worn(bit(Status::Weaken), 2.5, true), (None, None));
 }

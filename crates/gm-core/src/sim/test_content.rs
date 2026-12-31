@@ -1082,14 +1082,12 @@ pub fn pack(rate: TickRate) -> ContentPack {
                             radius: 96.0,
                             height: 80.0,
                         },
-                        origin: Origin::Weapon {
-                            offset: [96.0, 0.0, -40.0],
-                        },
-                        delay: 0,
+                        origin: Origin::Aim { range: 700.0 },
+                        delay: r.ms_to_ticks(450),
                         duration: r.ms_to_ticks(6000),
                         interval: r.ms_to_ticks(1000),
                         damage: None,
-                        hurts: Hurts::Everyone,
+                        hurts: Hurts::Foes,
                         effects: vec![status(
                             Status::Bleed,
                             8000,
@@ -3600,7 +3598,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                         gravity_scale: 0.3,
                         radius: 3.0,
                         lifetime: r.ms_to_ticks(3000),
-                        damage: packet(4, Pierce, 60.0, 10),
+                        damage: packet(8, Pierce, 60.0, 10),
                         pierce: 0,
                         bounce: Bounce::default(),
                         drag: 0.0,
@@ -3898,6 +3896,14 @@ pub fn pack(rate: TickRate) -> ContentPack {
     for (key, ms) in [("frost_nova", 400), ("thunderclap", 350)] {
         let spell = id(&pack, key) as usize;
         pack.abilities[spell].ability.recovery = rate.ms_to_ticks(ms);
+    }
+    for (key, ms) in [
+        ("poison_cloud", 400),
+        ("war_standard", 400),
+        ("tail_wind", 350),
+    ] {
+        let held = id(&pack, key) as usize;
+        pack.abilities[held].ability.recovery = rate.ms_to_ticks(ms);
     }
     // The reach of a target-action (MODES.md 5.3), as the loader derives it: an arc's
     // reach, an area's (`AreaEffect::reach`), 600 for a bolt or its flight when that is less, or what

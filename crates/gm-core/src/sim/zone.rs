@@ -2750,7 +2750,8 @@ impl Zone {
             targets.truncate(area.def.max_targets as usize);
         }
         for (norm, id) in targets {
-            let hurt = area.def.damage.filter(|_| self.area_hurts(area, id));
+            let hurts = self.area_hurts(area, id);
+            let hurt = area.def.damage.filter(|_| hurts);
             if let Some(packet) = hurt {
                 let falloff = match area.def.falloff {
                     Falloff::None => 1.0,
@@ -2777,11 +2778,10 @@ impl Zone {
                     );
                 }
             }
-            // (`hurts = "foes"`: its banes are for whom its damage is for.)
-            let foe = self.area_hurts(area, id);
             for s in &area.def.effects {
+                // (`hurts = "foes"`: its banes are for whom its damage is for.)
                 let bane = !s.status.is_boon() && s.status != Status::Cleanse;
-                if bane && !foe && s.target != StatusTarget::Actor {
+                if bane && !hurts && s.target != StatusTarget::Actor {
                     continue;
                 }
                 match s.target {

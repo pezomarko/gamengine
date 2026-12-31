@@ -2601,6 +2601,36 @@ block at the end of `fx.toml`. Nothing of them lies on the floor; no wedge, no r
   (`at = "impact"` in its `release`).
 At most 1,800 vertices (Stealth's smoke), by the test `no_blade_s_effect_is_over_the_line`.
 
+**Deadeye, Venom Bolt, Venom Cloud, War Standard, Tail Wind, Sweep** (2026-12-31). Nothing of
+them lies on the floor.
+- *Deadeye* (`deadeye`): while the aim is held a gold point at the bolt's tip draws light in and
+  throws a cross; then a straight tracer from the weapon to what it hits, which hangs in the air a
+  quarter of a second, and a white spark with splinters of steel.
+- *Venom Bolt* (`venom_bolt`): green gathers at the tip; the bolt trails green smoke and drops that
+  fall all along its way after it has struck; a green splash.
+- *Venom Cloud* (`poison_cloud`): an arrow with a green tail is shot in a low bow to where the cloud
+  will lie and lands with the area's first pulse. The cloud stands over the row's disc: violet low,
+  green over it, paler along the rim; it turns, sways, swells at each pulse, and is gone in 0.4 s.
+- *War Standard* (`war_standard`): the spear's butt is driven in (clip `plant_spear`); the icon's
+  banner (`picture = "banner"`, `fx/banner.rs`) rises over the body and flashes twice; a wave of pale
+  gold runs out to the radius at the height of the waist.
+- *Tail Wind* (`tail_wind`): streaks wind up round the body, then break outward to the radius.
+- *Sweep* (`staff_sweep`; clip `low_sweep`): the staff's end draws a swath low through the arc; dust.
+- **`status/bleed`** (dark drops now and then), **`status/slow`** (a grey-blue drag round the shins),
+  **`status/haste`** (wind round the ankles), on whoever bears them. A status's recipe may have a
+  `hit`: a pulse of that harm on a body draws it, where Bleed, Burn or Venom alone can have made the
+  pulse (`Effects::hit_by_pulse`); until then each pulse drew the `hit` of what its striker last did.
+- **What a bolt leaves in the air** (`fx/wake.rs`; `travel` only): a particle layer with
+  `behind = true` is born where the bolt was at that moment and lives on there when the bolt has
+  ended; a `trail` with `stays = SECONDS` fades where it was drawn last.
+- **What carries an area**: a row with an area where its caster aims and a `delay_ms`, whose recipe
+  has a `travel`, is shot there: it flies from the hands to the place in those `delay_ms`, the own one
+  from the frame of its own prediction, and `release` and `stands` begin as it lands. An `arrow` of
+  a `travel` with `out = 0` lies along its flight.
+- **`swirl`** (degrees over a particle's life, up to 1,440 either way): its place turns about its
+  anchor as it goes. **`each = "wisp"`**: a ribbon along the way it came in the last 0.16 s, thin at
+  its tail (36 vertices): wind.
+
 **Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
 same way shield does for will of steel"; "some red color on caster, like caster is raging, fire
 comes out of him, stance is something like just raising weapon straight up above the head").

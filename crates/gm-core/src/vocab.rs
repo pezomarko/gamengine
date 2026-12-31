@@ -537,7 +537,7 @@ pub struct AreaEffect {
     pub duration: Tick,
     pub interval: Tick,
     pub damage: Option<DamagePacket>,
-    /// Whom that damage hits, of those a pulse touches.
+    /// Whom that damage hits and its banes are laid on, of those a pulse touches.
     pub hurts: Hurts,
     /// Statuses put on every entity a pulse touches (`target: Area`) or on the caster
     /// (`Actor`).

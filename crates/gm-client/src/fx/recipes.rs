@@ -67,8 +67,8 @@ enum Colour {
 
 /// A layer ready to draw.
 #[derive(Clone, Debug)]
-struct Drawn {
-    layer: Layer,
+pub(super) struct Drawn {
+    pub(super) layer: Layer,
     colour: [Colour; 2],
     /// The first ink's edge tone: a tongue's dark copy.
     dark: Colour,
@@ -143,6 +143,8 @@ struct Known {
     strips: bool,
     /// It is a blow that leaves whom it hits bleeding.
     bleeds: bool,
+    /// How many ticks after it is let go its area, laid where the caster aims, begins.
+    delay: u32,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -418,6 +420,16 @@ impl Book {
                                 matches!(v, Verb::ApplyStatus(s) if s.status == Status::Bleed
                                     && s.target == StatusTarget::Hit)
                             }),
+                        delay: verbs()
+                            .find_map(|v| match v {
+                                Verb::AreaEffect(area)
+                                    if matches!(area.origin, Origin::Aim { .. }) =>
+                                {
+                                    Some(area.delay)
+                                }
+                                _ => None,
+                            })
+                            .unwrap_or(0),
                     }
                 })
                 .collect();
@@ -530,6 +542,28 @@ impl Book {
     /// Whether the ability is a blow that leaves whom it hits bleeding.
     pub fn bleeds(&self, of: Of) -> bool {
         self.known(of).is_some_and(|k| k.bleeds)
+    }
+
+    /// How many ticks what carries the ability's area to its place flies (`fx/wake.rs`): the
+    /// row's delay, where its own recipe has a `travel`; 0 for an area that nothing carries.
+    pub fn carried(&self, of: Of) -> u32 {
+        let known = self.known(of).filter(|k| k.recipe.is_some());
+        let flies = |_: &&Known| self.find(of, Beat::Travel, Maker::Verb(AREA)).is_some();
+        known.filter(flies).map_or(0, |k| k.delay)
+    }
+
+    /// The layers of a look.
+    pub(super) fn layers(&self, look: u16) -> impl Iterator<Item = &Drawn> {
+        let look = self.looks.get(look as usize);
+        look.into_iter().flat_map(|l| &l.layers)
+    }
+
+    /// A layer's first or second colour, for what is drawn.
+    pub(super) fn rgb(&self, d: &Drawn, i: usize, ctx: &Ctx) -> [f32; 3] {
+        match d.colour[i] {
+            Colour::Fixed(rgb) => rgb,
+            Colour::Chosen(chosen, tone) => self.tones(chosen, ctx)[tone as usize],
+        }
     }
 
     /// The recipe of the status whose bit is `bit`, if it has one.
@@ -712,6 +746,10 @@ impl Book {
         for d in &look.layers {
             let l = &d.layer;
             if l.sides & side == 0 || d.pose.is_some() != matches!(pass, Pass::Posed(_)) {
+                continue;
+            }
+            // (What a bolt leaves behind it is `left_behind`'s.)
+            if l.behind {
                 continue;
             }
             // (A release is made at a place or by a body: each draws the layers it has.)
@@ -984,6 +1022,8 @@ impl Book {
                         left,
                         eye,
                         gone: place.gone.clamp(0.0, 1.0),
+                        path: None,
+                        flies: place.vel,
                     };
                     super::particles::draw(mesh, l, row, t, &from, [rgb(0), rgb(1)]);
                 }

@@ -614,10 +614,11 @@ fn the_lesson_and_the_waiting_cast_order_the_same_click() {
         "whirlwind",
         "quake",
         "haste",
+        "poison_cloud",
     ] {
         assert_eq!(click(key), Click::Ground, "{key}");
     }
-    for key in ["firebolt", "sword", "charge", "poison_cloud", "dispel"] {
+    for key in ["firebolt", "sword", "charge", "dispel"] {
         assert_eq!(click(key), Click::Enemy, "{key}");
     }
     assert_eq!(click("mend"), Click::Friend);

@@ -143,9 +143,10 @@ damage and (since 2026-12-31) the banes among its `effects` to those not of the 
 a creature or a dummy does; a boon among the `effects`, and what is for the `allies`, goes by its
 own `target` alone. Its owner gone, it hurts nobody. The rows that say it: the briar, and since
 2026-12-31 Fireball's burst (no longer does a fireball at your feet burn you), Frost Nova,
-Thunderclap and Seal of Silence (it would else have silenced the caster's own side). An area a
-bolt lets go (`on_hit`, `on_expire`) is of the bolt's own ability (2026-12-31; it was of the kit's
-first slot): what a client draws and sounds it by. Areas ignore guards.
+Thunderclap, Seal of Silence (it would else have silenced the caster's own side) and Venom Cloud
+(`poison_cloud`, whose whole harm is its Bleed). An area a bolt lets go (`on_hit`, `on_expire`) is
+of the bolt's own ability (2026-12-31; it was of the kit's first slot): what a client draws and
+sounds it by. Areas ignore guards.
 A cone opens the way the actor faces: level in the Classic style and for a mind, along the sight
 in the other two (since 2026-12-27, MODES.md 5.3). A body is in it when its edge is, not its middle.
 The area is sent to clients as an entity (its origin and largest extent) for drawing only.

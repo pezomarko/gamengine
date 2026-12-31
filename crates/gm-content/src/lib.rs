@@ -2067,6 +2067,8 @@ mod tests {
             "stomp",
             "frost_nova",
             "thunderclap",
+            "poison_cloud",
+            "war_standard",
             "slam",
             "flame_burst",
             "briar_burst",
@@ -2074,6 +2076,7 @@ mod tests {
             "chill_wave",
             "static",
             "primal_rage",
+            "tail_wind",
             "arrow_rain",
         ];
         // (The hammers' signature is held longer than the rest: 600 ms.)
@@ -2083,9 +2086,10 @@ mod tests {
 
         let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
         let row = "\nrecovery_ms = 500\n";
-        // (All but Primal Rage, which comes down in 300, and the staff's two spells round the
-        // body: Frost Nova 400, Thunderclap 350.)
-        assert_eq!(text.matches(row).count(), seconds.len() - 3);
+        // (All but Primal Rage, which comes down in 300; the staff's two spells round the body,
+        // Frost Nova 400 and Thunderclap 350; and Venom Cloud, War Standard and Tail Wind, which
+        // hold what they do for 400, 400 and 350.)
+        assert_eq!(text.matches(row).count(), seconds.len() - 6);
         let compiled = |ms: u32| {
             let text = text.replace(row, &format!("\nrecovery_ms = {ms}\n"));
             let file: AbilitiesFile = toml::from_str(&text).unwrap();

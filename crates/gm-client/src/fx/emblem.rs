@@ -431,6 +431,7 @@ impl FxMesh {
             Picture::Tiger => self.tiger(p, [field, rim], flash * 0.5),
             Picture::Boot => self.boot(p, [field, rim], flash),
             Picture::Seal => self.seal(p, [field, rim], flash),
+            Picture::Banner => self.banner(p, [field, rim], flash),
         }
     }
 
