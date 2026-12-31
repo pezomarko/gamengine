@@ -4357,6 +4357,19 @@ row of the land's dressing. In each piece's own units:
   doorways. Rejected: a sloped or narrow top, because the body hull widens any top into a
   floor 32 units wide; and one clip box for each opening of the aisles, because one box
   over each wall's row does the same in fewer rows.
+- **The church from outside** (2026-12-31, board card TB-242; the tester's finding on
+  TB-239). From the court a jump and one Leap stood a body on an aisle's eaves (6 m, under
+  the Leap's 7.25 m); the lean-to is a floor, so it walked up to the nave wall, stepped onto
+  a clerestory sill 16 units over the roof's head and came down in the nave. The rule since
+  that day: nobody stands on the church's roofs. A clip box over each aisle's lean-to and
+  its west gable from the eaves (z 192), and one over each of the other roofs (the nave's,
+  the transept's, the choir's, the apse's) from their eaves (416), all to the piece's top
+  (704), close them past every reach: from the slope north of the pad, 6 m over the floor,
+  a hopped Leap with a Blink at its top stood a body on the nave's roof, and the highest
+  feet any scanned body reached over the church were 621. The clerestory's openings are
+  filled as the aisles' windows are, so that a roof reached some other way still leads
+  nowhere. The point hull and the light are the same bytes as before, as are the nav grid
+  and both doorways. Rejected: clips to the nave's eaves alone, which that Blink cleared.
 - **The bell tower** (`dressing.csv`): the date stone on the shaft's west face (x 106,192 of
   the land), over the door, its foot 0.5 m over the door's head (9,391), set on the door's stone
   hood; read from the court and the path, 5 to 25 m.

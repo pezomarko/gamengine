@@ -1231,8 +1231,9 @@ mod tests {
         );
         // With the lintel and the slab and the altar's front (2026-12-30), and the clip over the
         // slab's top (2026-12-30, TB-238); and sixteen clips where a Leap stood a body or let it
-        // out: the altar, the four open door leaves, the windows (2026-12-31, TB-239).
-        assert_eq!((t.brushes.len(), t.things.len()), (175, 60));
+        // out: the altar, the four open door leaves, the windows (2026-12-31, TB-239); and eight
+        // more from outside: over the six roofs and in the clerestory (2026-12-31, TB-242).
+        assert_eq!((t.brushes.len(), t.things.len()), (183, 60));
         let t = table("smithy");
         assert_eq!((t.study.as_str(), t.name.as_str()), ("W10", "smithy"));
         assert_eq!(
@@ -1549,7 +1550,9 @@ mod tests {
 
     /// Whether the empty space of `t`'s brushes, with `plugs` (boxes) made solid, joins
     /// `outside` to any of `rooms` (in 8 unit cells over the bounds, from the floor up):
-    /// the path the flood took to the first room it reached, if any.
+    /// the path the flood took to the first room it reached, if any. A clip is no wall
+    /// here: it is in the body hulls only and seals nothing (2026-12-31, TB-242: the clips
+    /// over the church's roofs would close the ways the mends are proved by).
     fn leak(
         t: &Table,
         plugs: &[[f64; 6]],
@@ -1581,7 +1584,7 @@ mod tests {
                 }
             }
         };
-        for b in &t.brushes {
+        for b in t.brushes.iter().filter(|b| b.tex.sides != "clip") {
             let (faces, _) = b.shape.faces().unwrap();
             let planes: Vec<([f64; 3], f64)> = faces
                 .iter()
