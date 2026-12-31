@@ -598,27 +598,37 @@ mod tests {
     }
 
     /// On the first build (`GM_LAND`): from the four spots of the walkers and Bojan's on the
-    /// Green (spawns of its rest place `r1`, the switch-over's people) and from two of the
-    /// Gateway's first spawns.
+    /// Green (spawns of its rest place `r1`, the switch-over's people) and from the first two
+    /// of the Gateway's first spawns, as the land's places put them (inside the monastery's
+    /// wall since 2026-12-31: docs/WORLD.md 16).
     #[test]
     #[ignore = "needs the first build: GM_LAND=DIR (gm-tools land build first --out DIR)"]
     fn a_stroller_walks_the_valley_s_green_and_no_master_ever_sees_one() {
         let dir = std::env::var("GM_LAND").expect("GM_LAND names the first build's directory");
         let found = gm_land::LandDir::open(Path::new(&dir)).expect("the first build");
         let land = Arc::new(Land::new(found.world().expect("its world")));
-        let homes = [
+        let mut homes = vec![
             Vec3::new(77540.0, 74509.0, 6520.0),
             Vec3::new(77966.0, 74554.0, 6520.0),
             Vec3::new(77688.0, 74289.0, 6520.0),
             Vec3::new(77721.0, 74655.0, 6520.0),
             Vec3::new(77920.0, 74310.0, 6520.0),
-            Vec3::new(77760.0, 68448.0, 6488.0),
-            Vec3::new(77696.0, 68448.0, 6488.0),
         ];
-        let on_ground = homes.map(|h| {
-            let g = land.world.ground_at(h.x, h.y).expect("ground").height;
-            h.with_z(g - Hull::Player.mins().z)
-        });
+        let first = land
+            .world
+            .places()
+            .iter()
+            .filter(|e| e.classname() == "gm_spawn" && e.get("first") == Some("1"))
+            .filter_map(|e| e.origin());
+        homes.extend(first.take(2));
+        assert_eq!(homes.len(), 7, "the land has two first spawns");
+        let on_ground: Vec<Vec3> = homes
+            .iter()
+            .map(|h| {
+                let g = land.world.ground_at(h.x, h.y).expect("ground").height;
+                h.with_z(g - Hull::Player.mins().z)
+            })
+            .collect();
         strolls_on_land(&land, &on_ground);
     }
 }
