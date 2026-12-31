@@ -205,6 +205,30 @@ int socket(int domain, int type, int protocol) {
     return apply_flags(fd, flags);
 }
 
+// A connect on a non-blocking socket answered EACCES at once on the console and sent nothing
+// (runs 1 and 2: std's connect_timeout with FIONBIO), while every blocking connect worked. mio
+// (tokio) and socket2 connect non-blocking sockets. So when the kernel answers EACCES on a
+// non-blocking socket, the socket is made blocking, connected, and made non-blocking again; the
+// caller sees a connection made at once (mio and std take a 0 from connect as connected).
+extern int _connect(int s, const struct sockaddr *addr, gm_socklen_t len);
+#define FBSD_EACCES 13
+
+int connect(int s, const struct sockaddr *addr, gm_socklen_t len) {
+    int r = _connect(s, addr, len);
+    if (r == 0 || *__error() != FBSD_EACCES) return r;
+    int fl = fcntl(s, FBSD_F_GETFL);
+    if (fl < 0 || !(fl & FBSD_O_NONBLOCK)) {
+        *__error() = FBSD_EACCES;
+        return r;
+    }
+    fcntl(s, FBSD_F_SETFL, fl & ~FBSD_O_NONBLOCK);
+    r = _connect(s, addr, len);
+    int e = *__error();
+    fcntl(s, FBSD_F_SETFL, fl);
+    *__error() = e;
+    return r;
+}
+
 // libc.a's accept4 is a musl stub returning ENOSYS; std and socket2 use it on FreeBSD.
 int accept4(int s, struct sockaddr *addr, gm_socklen_t *len, int flags) {
     if (flags & ~(FBSD_SOCK_CLOEXEC | FBSD_SOCK_NONBLOCK)) {
