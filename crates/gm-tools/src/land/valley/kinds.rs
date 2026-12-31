@@ -3,9 +3,10 @@
 //! the first that matches winning: the ways (the precinct's gravel), under water, the banks,
 //! snow, the quarry and the cutting, scree, rock, the heart's level ground, the monastery's,
 //! the farms' and the mill's yards, the herb garden and the graveyard, the terraces, the
-//! orchard, the woods and the camps' clearings, the cottages' plots, the open land. The heart's
-//! packed earth is worn by use (`[yard]`, G14): hard-trodden where people walk and train, thin
-//! turf inside the Yard's walls where nobody goes.
+//! orchard, the woods and the camps' clearings, the cottages' plots, the open land. The training
+//! ground's packed earth is worn by use (`[yard]`, G14): hard-trodden where people walk and
+//! train, thin turf inside the Yard's walls where nobody goes. Since 2026-12-31 (TB-200) it
+//! stands in the monastery's wall alone: the heart's old Yard and rings are open land.
 
 use std::collections::BTreeMap;
 
@@ -41,8 +42,6 @@ struct Plot {
 /// What the valley's kinds are decided from.
 pub struct ValleyKinds {
     index: BTreeMap<String, u8>,
-    yard: [f64; 4],
-    rings: Vec<P>,
     /// The training ground's two terraces inside the monastery's wall (west, east, south,
     /// north) and its rings' middles.
     training: [[f64; 4]; 2],
@@ -435,12 +434,9 @@ impl ValleyKinds {
             .filter(|(_, w)| w.id.starts_with("precinct_"))
             .map(|(k, _)| k)
             .collect();
-        let rings: Vec<P> = [[-28.0, 114.0], [0.0, 114.0], [28.0, 114.0]]
-            .iter()
-            .map(|&p| v.heart(p))
-            .collect::<Result<_>>()?;
         // The training ground inside the monastery's wall (2026-12-31): its rings in its own
-        // frame, its two terraces; the worn earth is its Yard's.
+        // frame, its two terraces; the worn earth is its Yard's. The heart keeps no Yard and no
+        // rings (TB-200).
         let training_rings: Vec<P> = [[-28.0, 114.0], [0.0, 114.0], [28.0, 114.0]]
             .iter()
             .map(|&p| v.training(p))
@@ -452,8 +448,6 @@ impl ValleyKinds {
         };
         Ok(ValleyKinds {
             index,
-            yard: hbox([-56.0, -3.0, 56.0, 87.0])?,
-            rings,
             training: [level_rect("training_yard")?, level_rect("training_rings")?],
             training_rings,
             green: hbox([-42.0, 150.0, 42.0, 246.0])?,
@@ -541,12 +535,6 @@ impl ValleyKinds {
                 .unwrap_or_else(|| self.key("bo_yard"))
         };
         if t == tag::HEART {
-            if self.rings.iter().any(|c| dist([x, y], *c) <= 9.0) {
-                return self.key("bo_flats");
-            }
-            if inb(self.yard) {
-                return earth();
-            }
             if inb(self.market) {
                 return self.key("bo_gravel");
             }

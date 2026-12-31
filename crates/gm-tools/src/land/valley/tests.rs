@@ -66,6 +66,9 @@ fn the_valley_agrees_with_the_reference_s_check_heights() {
     // 2026-12-31) the table is the generator's own record where they moved it: 343 rows of
     // natural ground are the relief's (their heights and `v_relief` written from the first
     // build), and four by the training ground's terraces the moved road's and the court's.
+    // Since the old training ground is cleared from the heart (TB-200, 2026-12-31) five more:
+    // the road from the Narrows over its last 25 m, 0.08 to 0.14 m lower, now that it ends at
+    // the heart's street's level of its own and not at the Yard's pad 3 m short of its end.
     let b = first();
     let text = std::fs::read_to_string(valley_dir().join("check-heights.csv")).unwrap();
     let s = &b.ground.sheet;
@@ -239,6 +242,8 @@ fn the_valley_s_fixed_points_are_met() {
     // footbridge (289.32 m, under its reach's level now; it was 289.89, over it) and the
     // Captain's hollow 6 m off the stream's line, on its bank (329.66; it was 329.84). And the
     // Spring's shelf beyond the line since it stands over the Leap (TB-232): 363.12 m (360.0).
+    // The Gateway, the Training Yard and the rings' ground are the training ground's in the
+    // monastery's wall since the old site is cleared (TB-200): 285.0, 285.0 and 288.0 m.
     let b = first();
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
     let dir = &b.valley.as_ref().unwrap().dir;
@@ -307,8 +312,9 @@ fn the_stream_s_reaches_and_the_bridges_are_w10_s() {
     assert!((vg.race.tail - 206.27).abs() < 0.005);
     let keys: Vec<&str> = vg.levels.iter().map(|l| l.key.as_str()).collect();
     // 15 since 2026-12-30: the training ground's pads (`training_yard`, `training_rings`),
-    // added to `[levels]` by TB-196.
-    assert_eq!(keys.len(), 15, "{keys:?}");
+    // added to `[levels]` by TB-196; 13 since the heart's `yard` and `rings` went with the old
+    // site (TB-200, 2026-12-31).
+    assert_eq!(keys.len(), 13, "{keys:?}");
     let c = &vg.cutting;
     println!(
         "the door's cutting: {:.1} m from its mouth (s {:.1}) to the door",
@@ -665,8 +671,10 @@ fn the_valley_s_strewn_things_are_the_designer_s_by_rule() {
     // the slopes' rock that rounding took; a rock of the meadows fewer where the door's
     // cutting opens to the road (the table's counts follow); 4,247 since the stream's bed was
     // widened to a cell (TB-88): twelve reeds of the banks fewer, where the wider water
-    // reaches; 4,421 since the strong hills (TB-198, 2026-12-31): the slopes' rocks.
-    assert_eq!(drawn40, 4421);
+    // reaches; 4,421 since the strong hills (TB-198, 2026-12-31): the slopes' rocks; 4,424
+    // since the old site is cleared from the heart (TB-200, 2026-12-31): four rocks of the
+    // meadows more on its open ground, a boulder of the slopes fewer where its pads' banks were.
+    assert_eq!(drawn40, 4424);
     assert!(n150 + things150.len() + rows.len() < 65_536);
 }
 
@@ -943,8 +951,10 @@ fn the_dressing_stands_where_its_table_says() {
     // of the heart: the Yard, the Gateway, the rings, the arch, the Green and the arrival
     // framed (G12, the same day); the 6 of G18 (the same day): the two new rest places' log
     // seats and the Dungeon's two standards at its cutting; the bell tower's date stone
-    // (2026-12-30, TB-214).
-    assert_eq!(rows.len(), 612);
+    // (2026-12-30, TB-214). Since the old training ground is cleared from the heart (TB-200,
+    // 2026-12-31) 330 fewer: the Yard's, the rings', the Gateway's and the arrival's (the
+    // arch's and the Green's stay).
+    assert_eq!(rows.len(), 282);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {

@@ -398,37 +398,6 @@ field wall; the south-east slot,wall stretch,wall stretch,133196,42062,103,38,-4
 field wall; the south-east slot,wall stretch,wall stretch,133265,41986,103,38,-47.58,9057,9718,bo_stone,,,133230 42024,133300 41948
 field wall; the south-east slot,wall stretch,wall stretch,133335,41910,103,38,-47.52,9190,9718,bo_stone,,,133300 41948,133370 41872
 field wall; the south-east slot,wall stretch,wall stretch,133405,41833,103,38,-47.56,9328,9825,bo_stone,,,133370 41872,133439 41795
-Training Yard (old site),wall stretch,wall stretch,76229,68192,459,19,0,6417,6520,bo_stone,,,75999 68192,76458 68192
-Training Yard (old site),wall stretch,wall stretch,76687,68192,459,19,0,6412,6512,bo_stone,,,76458 68192,76917 68192
-Training Yard (old site),wall stretch,wall stretch,77146,68192,459,19,0,6401,6496,bo_stone,,,76917 68192,77376 68192
-Training Yard (old site),wall stretch,wall stretch,78397,68192,506,19,0,6401,6494,bo_stone,,,78144 68192,78651 68192
-Training Yard (old site),wall stretch,wall stretch,78904,68192,506,19,0,6401,6494,bo_stone,,,78651 68192,79157 68192
-Training Yard (old site),wall stretch,wall stretch,79339,68263,391,19,21.41,6402,6496,bo_stone,,,79157 68192,79521 68335
-Training Yard (old site),wall stretch,wall stretch,79521,68588,506,19,90,6401,6494,bo_stone,,,79521 68335,79521 68841
-Training Yard (old site),wall stretch,wall stretch,79521,69094,506,19,90,6401,6494,bo_stone,,,79521 68841,79521 69347
-Training Yard (old site),wall stretch,wall stretch,79521,69601,506,19,90,6401,6494,bo_stone,,,79521 69347,79521 69854
-Training Yard (old site),wall stretch,wall stretch,79521,70107,506,19,90,6401,6495,bo_stone,,,79521 69854,79521 70360
-Training Yard (old site),wall stretch,wall stretch,79521,70614,506,19,90,6404,6496,bo_stone,,,79521 70360,79521 70867
-Training Yard (old site),wall stretch,wall stretch,79339,70938,391,19,158.59,6414,6496,bo_stone,,,79521 70867,79157 71009
-Training Yard (old site),wall stretch,wall stretch,78904,71009,506,19,180,6416,6496,bo_stone,,,79157 71009,78651 71009
-Training Yard (old site),wall stretch,wall stretch,78397,71009,506,19,180,6416,6496,bo_stone,,,78651 71009,78144 71009
-Training Yard (old site),wall stretch,wall stretch,77143,71009,466,19,180,6416,6496,bo_stone,,,77376 71009,76910 71009
-Training Yard (old site),wall stretch,wall stretch,76677,71009,466,19,180,6416,6496,bo_stone,,,76910 71009,76444 71009
-Training Yard (old site),wall stretch,wall stretch,76221,70999,445,19,-177.25,6416,6507,bo_stone,,,76444 71009,75999 70988
-Training Yard (old site),wall stretch,wall stretch,75999,70755,466,19,-90,6418,6515,bo_stone,,,75999 70988,75999 70522
-Training Yard (old site),wall stretch,wall stretch,75999,70289,466,19,-90,6418,6515,bo_stone,,,75999 70522,75999 70056
-Training Yard (old site),wall stretch,wall stretch,75999,69823,466,19,-90,6418,6515,bo_stone,,,75999 70056,75999 69590
-Training Yard (old site),wall stretch,wall stretch,75999,69357,466,19,-90,6418,6515,bo_stone,,,75999 69590,75999 69124
-Training Yard (old site),wall stretch,wall stretch,75999,68891,466,19,-90,6418,6515,bo_stone,,,75999 69124,75999 68658
-Training Yard (old site),wall stretch,wall stretch,75999,68425,466,19,-90,6418,6520,bo_stone,,,75999 68658,75999 68192
-Gateway (old site),post,box,77366,68192,19,19,0,6405,6600,bo_timber,,,,
-Gateway (old site),post,box,78154,68192,19,19,0,6405,6600,bo_timber,,,,
-crouch course (old site),east wall; south of the hole,box,76151,68224,16,64,0,6416,6552,bo_stone,,,,
-crouch course (old site),east wall; over the hole,box,76151,68288,16,64,0,6488,6552,bo_stone,,,,
-crouch course (old site),east wall; north of the hole,box,76151,68352,16,64,0,6416,6552,bo_stone,,,,
-crouch course (old site),north wall,box,76079,68392,160,16,0,6416,6552,bo_stone,,,,
-crouch course (old site),crates,box,76207,68328,96,96,0,6440,6500,bo_timber,,,,
-Range (old site),butt,box,78977,70721,448,80,0,6416,6528,bo_earthbank,,,,
 Arch,pier,box,77568,72674,128,96,0,6424,6694,bo_stone,,,,
 Arch,pier,box,77952,72674,128,96,0,6421,6694,bo_stone,,,,
 Arch,beam over the opening,box,77760,72674,256,96,0,6630,6694,bo_stone,,,,
@@ -1399,8 +1368,6 @@ shrine (the Upper Farm's gate),pillar,box,120896,87104,26,26,-147.64,7873,7992,b
 shrine (the Upper Farm's gate),roof,gable along len,120896,87104,45,45,-147.64,7992,8008,bo_slate,,,,
 shrine (Ridge Wood's edge),pillar,box,69758,67606,26,26,-88.76,6758,6871,bo_stone,,,,
 shrine (Ridge Wood's edge),roof,gable along len,69758,67606,45,45,-88.76,6871,6887,bo_slate,,,,
-the masters' shelter (old site),walls,box,76640,71194,192,128,0,6439,6560,bo_timber,,,,
-the masters' shelter (old site),roof,gable along len,76640,71194,192,128,0,6560,6599,bo_thatch,,,,
 Training Yard,wall stretch,wall stretch,92997,109728,459,19,0,9080,9168,bo_stone,,,92767 109728,93226 109728
 Training Yard,wall stretch,wall stretch,93455,109728,459,19,0,9088,9168,bo_stone,,,93226 109728,93685 109728
 Training Yard,wall stretch,wall stretch,93914,109728,459,19,0,9088,9168,bo_stone,,,93685 109728,94144 109728

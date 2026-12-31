@@ -85,9 +85,9 @@ pub const FIRST: Counts = Counts {
     // Narrows' shut gate and 14 stretches on the walls' unwalkable ends among them, which
     // stay as colliders, unseen), and its 96 weirs' sills. 32 more since the training ground
     // stands inside the monastery's wall (2026-12-31, TB-199): its Yard's 23 wall stretches,
-    // the Gateway's 2 posts, the crouch course's 5, the range's butt and the masters' shelter,
-    // while the old site's stand until Monastery 11 clears them.
-    solids: 11_229,
+    // the Gateway's 2 posts, the crouch course's 5, the range's butt and the masters' shelter;
+    // and the old site's 32 fewer since Monastery 11 cleared it from the heart (TB-200).
+    solids: 11_197,
     // The pair's 14,148; the valley's 22,911 trunks and bushes' boxes, its 14 props'
     // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate
     // and the 14 wall stretches under the crags,
@@ -102,33 +102,36 @@ pub const FIRST: Counts = Counts {
     // (over 35 deg), and more rocks of the slopes lie on them (boulders 157, crags 84, rock_b
     // 724, rock_small 889). Two more since the training ground stands in the monastery's wall
     // (TB-199): four clips (the Gateway's two posts, the shelter's roof, the moved S7's post), one tree fewer (the
-    // monastery garden's in the range, 4.5 m from its wall).
-    unseen: 38_087,
+    // monastery garden's in the range, 4.5 m from its wall). 127 fewer since the old site is
+    // cleared from the heart (TB-200): the boxes of its dressing's models (the rings' and the
+    // range's rails, the benches, the stores, the cart), and the strewn rocks the open ground
+    // there takes in place of its banks'.
+    unseen: 37_960,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
     // well_ring, glag_year (the bell tower's date stone since 2026-12-30, TB-214), beacon,
-    // crane, cut_blocks, spoil_heap, tent, palisade, boulder, crag, reeds
-    // and rock_small (229 and 2 placed at the yards' wall feet since 2026-12-27, G10, the
-    // rest strewn), war_banner, brazier, crate_big, barrel, anvil_log, crate, rock_b (the
-    // placed ones, and the strewn haystacks, boulders, crags and rocks; the camps' and the
-    // Spring's since 2026-12-27, G11), bench, rack_long, weapon_stand, hay_target, fence,
-    // bucket, banner_yard and torch (the Yard's, the rings' and the arch's since 2026-12-27,
-    // G12), lantern_post, cart, sack and apple_crate (the arrival's and the Green's), then the
-    // strewn ones' in the order of their first thing: vine_row (the ground cover the
-    // client grows since 2026-12-26, CONTENT.md 17, is none of the land's); then the
-    // buildings' in the order of their first row in `buildings.csv`: cottage, cottage_b,
-    // farmhouse, byre, barn, mill_house, porter_lodge, gatehouse, watch_tower, dungeon_front,
-    // mill_bridge, range_butt, crate_stack, street_arch, guest_hall, infirmary,
-    // monastery_barn, quarry_shelter (the quarry's, and the masters' by the rings since
-    // 2026-12-27), footbridge, bell_tower. Since 2026-12-31 (TB-199) one orchard_tree fewer
-    // (the monastery garden's that stood in the range) and a second range_butt and
-    // crate_stack and a third quarry_shelter: the training ground in the monastery's wall
-    // beside the old site's.
+    // crane, cut_blocks, spoil_heap, tent, palisade, boulder, crag, reeds, war_banner,
+    // brazier, crate_big, barrel, anvil_log, crate, rock_b (the placed ones, and the strewn
+    // haystacks, boulders, crags and rocks; the camps' and the Spring's since 2026-12-27,
+    // G11), banner_yard and torch (the arch's), bucket, lantern_post, bench, cart, sack and
+    // apple_crate (the Green's and the market's), fence; then the strewn ones' in the order of
+    // their first thing: rock_small, vine_row (the ground cover the client grows since
+    // 2026-12-26, CONTENT.md 17, is none of the land's); then the buildings' in the order of
+    // their first row in `buildings.csv`: cottage, cottage_b, farmhouse, byre, barn,
+    // mill_house, porter_lodge, gatehouse, watch_tower, dungeon_front, mill_bridge,
+    // street_arch, guest_hall, infirmary, monastery_barn, quarry_shelter (the quarry's and the
+    // masters' by the rings), footbridge, bell_tower, range_butt, crate_stack (the training
+    // ground's in the monastery's wall). Since 2026-12-31 (TB-199) one orchard_tree fewer (the
+    // monastery garden's that stood in the range). Since the old site is cleared (TB-200) its
+    // dressing is gone: the weeds at its walls' feet (196 reeds, 2 rocks), the rack and its
+    // stands, the range's targets and rail, the rings' rails, the benches, the stores, the
+    // straw, the cart and its load, the gate's lamps and four braziers; and its butt, crates
+    // and shelter. The strewn rocks take its open ground (rock_small 891, boulders 156).
     instances: &[
-        13_433, 652, 3352, 2293, 1784, 6930, 921, 126, 84, 7217, 7159, 3219, 4, 2, 28, 1, 1, 18, 5,
-        2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 157, 84, 742, 889, 10, 9, 12, 21, 2, 8, 724, 10, 1, 2, 3,
-        94, 6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 2, 2, 1, 1, 1, 1, 3, 1, 1,
+        13_433, 652, 3352, 2293, 1784, 6930, 921, 126, 84, 7217, 7159, 3219, 4, 2, 28, 1, 1, 14, 4,
+        2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 156, 84, 546, 10, 5, 6, 10, 2, 4, 724, 2, 4, 3, 4, 1, 2, 9,
+        1, 15, 891, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -148,8 +151,9 @@ pub const FIRST: Counts = Counts {
     // Since 2026-12-27 (G18) two more signposts (S12, S13: 2 posts, 7 arms; 7 signs) and two
     // more rest places (r12, r13: a fire's logs and 9 spawns each, 4 log seats; 2 standards at
     // the Dungeon's cutting: 6 colliders more). One more since 2026-12-31 (TB-199): S7's arm
-    // to the Training Yard.
-    props: 214,
+    // to the Training Yard; two fewer since the old site is cleared (TB-200): the old
+    // Gateway's two banners.
+    props: 212,
 };
 
 /// The reach of the valley's south-west tip about the City's north-east corner tower (W8
@@ -167,15 +171,15 @@ pub const LAKE: Counts = Counts {
     // roof one solid, the East Tunnel's 7, the Beacon road's bridge 5); the Narrows' shut
     // block gives way to its two open leaves, which the dressing's leaves replace; the City's
     // three other gates' 12 shut boxes give way to their pieces.
-    solids: 11_241,
+    solids: 11_209,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models.
-    unseen: 46_459,
+    unseen: 46_332,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 3352, 2293, 1784, 6930, 921, 126, 84, 7217, 7159, 3219, 4, 2, 28, 1, 1, 18,
-        5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 157, 84, 742, 889, 10, 9, 12, 21, 2, 8, 724, 10, 1, 2, 3,
-        94, 6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 2, 2, 1, 1, 1, 1, 3, 1, 1,
+        13_433, 9017, 3352, 2293, 1784, 6930, 921, 126, 84, 7217, 7159, 3219, 4, 2, 28, 1, 1, 14,
+        4, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 156, 84, 546, 10, 5, 6, 10, 2, 4, 724, 2, 4, 3, 4, 1, 2,
+        9, 1, 15, 891, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
@@ -190,7 +194,7 @@ pub const LAKE: Counts = Counts {
     // Lake Country's two and the three gates'.
     goals: 28,
     spawns: 260,
-    props: 230,
+    props: 228,
     ..FIRST
 };
 
@@ -204,14 +208,14 @@ pub const COUNTRY: Counts = Counts {
     // ways out over the void broken at their second span, and the Dead Oak's and the Beacon's
     // two more boxes, and the City's row houses in the place of its drawn parts (docs/WORLD.md
     // 17).
-    solids: 11_246,
-    unseen: 101_930,
+    solids: 11_214,
+    unseen: 101_803,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
-        13_433, 64_478, 3352, 2293, 1784, 6930, 921, 126, 84, 7217, 7159, 3219, 4, 2, 28, 1, 1, 18,
-        5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 157, 84, 742, 889, 10, 9, 12, 21, 2, 8, 724, 10, 1, 2, 3,
-        94, 6, 2, 4, 6, 3, 11, 1, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 2, 2, 1, 1, 1, 1, 3, 1, 1,
+        13_433, 64_478, 3352, 2293, 1784, 6930, 921, 126, 84, 7217, 7159, 3219, 4, 2, 28, 1, 1, 14,
+        4, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 156, 84, 546, 10, 5, 6, 10, 2, 4, 724, 2, 4, 3, 4, 1, 2,
+        9, 1, 15, 891, 1852, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     zones: 9,
     pieces: 7,
@@ -222,7 +226,7 @@ pub const COUNTRY: Counts = Counts {
     signs: 133,
     goals: 36,
     spawns: 280,
-    props: 270,
+    props: 268,
     ..FIRST
 };
 

@@ -55,13 +55,13 @@ cart = { width_m = 4, shoulder_m = 1.0 }      # a cart road: one cart and a walk
 track = { width_m = 3, shoulder_m = 0.5 }     # a farm track or a footpath
 heart_paths = "not built: the heart's four short drawn paths are the plan's roads drawn again at the heart's scale (W10 2.6); the roads are built on the plan's lines"
 "road.qhE"     = { kind = "road",  profile_m = [118, 166, 214, 242, 236, 222, 210, 203], from_s_m = 1713.4 }   # W5's profile, from the West Pass (border.qh_mv) to the Green
-"road.eastN"   = { kind = "road",  profile_m = [33, 46, 84, 138, 180, 188, 196, 200], from_s_m = 1566.9 }      # W8's profile, from the Narrows (border.mv_lc) to the Gateway
+"road.eastN"   = { kind = "road",  profile_m = [33, 46, 84, 138, 180, 188, 196, 201.5], from_s_m = 1566.9, end = "TB-200 (2026-12-31): its end 201.5, the heart's street's start (it was 200, W8's, and the road took the Yard's 201.5 where it met the Yard's pad, 3 m before its end; with the pad gone it would end 1.5 m under the street and 0.8 m under the ridge path's start)" }      # W8's profile, from the Narrows (border.mv_lc) to the old Gateway's place, where the heart's street goes on to the Green
 "path.dungeon" = { kind = "cart",  name = "the Dungeon Road", profile_m = [204, 210, 232, 252, 252.0], insert = { at_s_m = 1000, level_m = 255.5 }, note = "the concept's profile to (2310, 3300); then a crest at s 1000 (255.5 m, where the door's cutting begins) and down the cutting to the door's sill at 252.0 (W10 2.8)" }
 "path.abbey"   = { kind = "cart",  profile_m = [204, 210, 218, 240, 271.8, 280], note = "the concept's profile but 271.8 at its fifth point (270): with the gate's forecourt at 280 (s 1054) the concept's last 73 m climbed at 13.7%; this is one grade, 11.2%, from the fourth point to the forecourt, as the land climbs (11.5%)" }
 "path.bridge"  = { kind = "cart",  profile_m = [203, 207, 209, 209.7, 214, 226], note = "the concept's profile but at the bridge: 209.7 (the deck at the reach + 1.5 m), not 211" }
 "path.upper"   = { kind = "track", profile_m = [226, 236, 245.0] }    # ends on the Upper Farm's yard (245.0), not the concept's 242
 "path.lower"   = { kind = "track", profile_m = [214, 207, 206.5] }    # ends on the Lower Farm's yard (206.5)
-heart_street   = { kind = "road", local_m = [[0, -2], [0, 150]], profile_local_m = [[-2, 201.5], [87, 201.5], [98, 202.0], [131, 202.0], [150, 202.5]], note = "the heart's street (valley.heart.street) from the Gateway through the Yard, the rings' ground and the arch to the Green's south edge; on the Green it is the Green (the well stands on its line at local y 194); its drawn 45 m south of the Gateway is road.eastN's end drawn again: neither is built" }
+heart_street   = { kind = "road", local_m = [[0, -2], [0, 150]], profile_local_m = [[-2, 201.5], [87, 201.5], [98, 202.0], [131, 202.0], [150, 202.5]], note = "the heart's street (valley.heart.street) from the old Gateway's place through the Yard's and the rings' old ground and the arch to the Green's south edge (since TB-200, 2026-12-31, the Green's way in from the south, its profile as it stood on the two pads); on the Green it is the Green (the well stands on its line at local y 194); its drawn 45 m south of the Gateway is road.eastN's end drawn again: neither is built" }
 
 # W10's own lines: uniform Catmull-Rom through points_m (open, the end points repeated), sampled every 6 m; the profile at each point
 [roads.cart_track]                            # W6 D2: from the Dungeon Road at the quarry's mouth along the slope to the monastery's gate (decided 2026-12-24)
@@ -106,10 +106,8 @@ footbridge = { way = "east_path", near_m = [3518, 3604], deck_thickness_m = 0.4,
 
 # ------------------------------------------------------------------------------------------------ level areas, cuts and raises
 [levels]                                      # W5 2.3's template: inside the footprint the level, outside banks (fill 1 in 2, cut 1 in 1.5); in this order, a later one wins (W10 2.9)
-heart_local = [                               # the heart, in the plan's local metres (frame.heart): a box x0, y0, x1, y1
-  { key = "yard",    box = [-56, -3, 56, 87],  level_m = 201.5, note = "the Training Yard with its low wall and the Gateway in its south side (natural 198.3 to 203.9)" },
-  { key = "rings",   box = [-45, 98, 45, 131], level_m = 202.0, note = "the three sand rings north of the Yard's wall (natural 201.8 to 202.8)" },
-  { key = "green",   box = [-42, 150, 42, 246], level_m = 202.5, note = "the Green (natural 201.7 to 204.4)" },
+heart_local = [                               # the heart, in the plan's local metres (frame.heart): a box x0, y0, x1, y1; since TB-200 (2026-12-31) without the Yard's and the rings' pads (yard [-56, -3, 56, 87] at 201.5, rings [-45, 98, 45, 131] at 202.0): the training ground stands in the monastery's wall and their ground is natural ground again, the rolling ground on it, the Green's south field (the designer's page 7)
+  { key = "green",  box = [-42, 150, 42, 246], level_m = 202.5, note = "the Green (natural 201.7 to 204.4)" },
   { key = "smithy",  box = [-88, 182, -48, 220], level_m = 202.5, note = "the smith's plot (drawn -88..-50, 182..212), run on 2 m east and 4 m north to take the smithy's piece (W10 5.2): road.qhE crosses the drawn plot's middle" },
   { key = "market",  box = [50, 154, 92, 240], level_m = 202.5, note = "the market's ground (drawn), on the Green's level" },
 ]
@@ -209,7 +207,7 @@ west = { line = "border.qh_mv", ends_m = [[1470, 4140], [1350, 1305]], end_fade_
 trodden = "bo_trodden"
 turf = "bo_yardturf"
 seed = 0x47313459
-moved = "TB-199 (2026-12-31): with the training ground inside the monastery's wall the rule wears its Yard and its rings' terrace (the cells of [levels] monastery training_yard and training_rings, the rings' sand within 9 m of each ring's middle in frame.training), read from the training ground's rows; the heart's Yard keeps its packed earth unworn until Monastery 11 clears it"
+moved = "TB-199 (2026-12-31): with the training ground inside the monastery's wall the rule wears its Yard and its rings' terrace (the cells of [levels] monastery training_yard and training_rings, the rings' sand within 9 m of each ring's middle in frame.training), read from the training ground's rows; the heart's Yard kept its packed earth unworn until Monastery 11 (TB-200, 2026-12-31) cleared it: its ground is the Green's south field, grass"
 north_end_local = [0, 131]                    # in frame.training: where the Yard's street leaves the rings' terrace for the cloister (precinct_cloister's (2954, 3562)); the lines that ran on to the heart's arch run to it
 lines = "trodden within a half width of: the Yard's street from outside_m south of the Gateway's middle (the mean of things.training.gateway_posts) through it to north_end_local; from the first spawns' middle (entities.map.txt) to the rack's goal, the range's goal and the range's farthest dummy (its lane); from the first spawns' middle to the arrival's goal (the dummies' ground); from the north gap's middle (the gap between the Yard's wall stretches in boxes.csv, the rows \"Training Yard\") to each side ring's middle and on to north_end_local (the rails' openings). A line's middle moves sideways by wander_m x n0, every edge by edge_m x n1 (n = ValueNoise::new(seed, seed ^ 0x454447, seed ^ 0x545552).value(x_u, y_u, period_u) / 65536 at the cell's middle, periods wander_period_m, edge_period_m, turf_period_m)"
 outside_m = 6.0
@@ -259,13 +257,9 @@ slot = { line = "border.mv_lc", from_s_m = 2900, to_s_m = 2945, inside_m = 1.5, 
 storey_m = 3.0                                # W4 4.1: the kit's storey, 96 u; a door walked through at least 2 by 3 m (64 x 96 u)
 
 [things.heart]
-# TB-199 (2026-12-31): the Yard's wall, the Gateway's posts, the crouch course, the range's butt and the masters' shelter stand doubled until
-# Monastery 11 clears the old site: their rows here and in boxes.csv and buildings.csv are the old site's, named "(old site)" in those tables,
-# and nothing reads them; the training ground's own stand in the monastery's wall by [things.training].
-yard_wall = { height_m = 1.5, thickness_m = 0.6, chord_m = 16, colour = "bo_stone", lines = "valley.heart.yard.walls (the plan's three polylines, local)", why = "W4 4.4: a low wall of rough stone a newcomer sees over into the valley (1.5 m against an eye at 1.66 m)" }
-gateway_posts = { at_local = [[-12.3, -2], [12.3, -2]], size_m = [0.6, 0.6], height_m = 5.0, colour = "bo_timber", banner = "banner_yard", why = "the Gateway, the Yard's south gate (W6 1.1): the drawn 24 m gap between the wall's ends; two posts mark it; a lintel over 24 m is no timber's: none (W10 12)" }
-crouch_course = { corner_local = [-55, -2], court_m = [4.5, 6.0], wall_u = { thickness = 16, height = 104 }, hole_u = { from_y = 64, width = 64, height = 40 }, crates_u = { size = [96, 96], height = 52 }, colour = "bo_stone", crates_colour = "bo_timber", why = "the Town's crouch course (town/yard.rs, MODES.md 12) in the Yard's south-west corner (W6 1.1): a court behind a wall 104 u high, a crawl hole 40 u high only a crouch (28) goes through, crates 52 u high a jump (45.6) does not reach and a crouch-jump (59.6) does" }
-range_butt = { at_local = [38, 77], size_m = [14, 2.5], height_m = 2.5, colour = "bo_earthbank", why = "an earth butt behind the range's last target (local y 72): stops the eye and the arrows" }
+# TB-200 (2026-12-31): the old training ground is cleared from the heart (Monastery 11); its Yard's wall, Gateway's posts, crouch course,
+# range's butt and masters' shelter stand in the monastery's wall by [things.training]. The arch, the well, the houses, the market and the
+# smithy stay: the heart's street and the arch are the Green's way in from the south (the designer's page 7).
 arch = { piers_local_x = [[-8, -4], [4, 8]], y_local = [136.5, 139.5], top_m = 7.0, lintel_from_m = 5.0, colour = "bo_stone", why = "the drawn Arch (local -10..10, 135..141): two piers 4 by 3 m and a beam over an opening of 8 m by 5 m; the heart's street (6 m) passes, and a cart" }
 well = { at_local = [0, 194], radius_m = 1.0, height_m = 0.9, sides = 12, colour = "bo_stone", prop = "well_roof", why = "the Green's well (W6 R1): a kerb 2 m across at a body's hip" }
 benches = { at_local = [[-6, 186], [6, 186]], model = "bench", angle = 90 }
@@ -447,7 +441,7 @@ list = [
   { key = "S8",  at_m = [3010, 2678], arms = [["place.green", "path.bridge", -30], ["place.upper_farm", "path.bridge", 30], ["place.lower_farm", "path.lower", 30], ["place.orchard", "path.bridge", 30]] },
   { key = "S9",  near_rest = "r8", side_m = 3, arms = [["place.orchard_wood", "orchard_path", 30], ["place.terraces", "east_path", -30], ["place.green", "path.upper", -30]], was_m = [3720, 2730] },
   { key = "S10", post = "west", into_m = 10, along_m = -6, arms = [["place.west_pass", "road.qhE", -30], ["place.quarry_hills", "road.qhE", -30], ["place.green", "road.qhE", 30]], was_m = [1765, 2930], note = "inside the West Pass gateway, beside the road" },
-  { key = "S11", post = "narrows", into_m = 10, along_m = -6, arms = [["place.narrows", "road.eastN", -30], ["place.lake_country", "road.eastN", -30], ["place.gateway", "road.eastN", 30]], was_m = [2640, 1680], note = "inside the Narrows gateway, beside the road" },
+  { key = "S11", post = "narrows", into_m = 10, along_m = -6, arms = [["place.narrows", "road.eastN", -30], ["place.lake_country", "road.eastN", -30], ["place.green", "road.eastN", 30]], was_m = [2640, 1680], note = "inside the Narrows gateway, beside the road; its third arm named the Gateway until the training ground left the heart (TB-200, 2026-12-31): the road leads on to the Green" },
   { key = "S12", at_m = [3495.5, 3611.33], arms = [["place.spring", "spring_path", 30], ["place.upper_farm", "east_path", 30], ["place.monastery", "east_path", -30]], note = "G18: where the spring path leaves the east path west of the footbridge; S7's Spring arm is 560 m back in the court" },
   { key = "S13", at_m = [3149.13, 2659.92], arms = [["place.lower_farm", "path.lower", 30], ["place.upper_farm", "path.bridge", 30], ["place.orchard", "path.bridge", 30], ["place.green", "path.bridge", -30]], note = "G18: where path.lower leaves path.bridge, 140 m east of S8" },
 ]

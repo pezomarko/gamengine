@@ -4184,6 +4184,34 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     taken again.
   - Rejected: the first spawns in the outer court (the nearest dummy 56 m off and 5 m
     higher); the shelter moved onto a terrace (into the rings' rails or the Yard's wall).
+- **Built 2026-12-31 (board card TB-200): the old site cleared.** The heart is the Green's own
+  ground again, as the design's page 7 has it.
+  - Out: the Yard's and the rings' level pads (`[levels] heart_local`), so their ground is
+    natural ground with the rolling ground on it; the old site's 33 rows of `boxes.csv` (the
+    wall's 23 stretches, the Gateway's posts, the crouch course, the butt, the shelter), its 3
+    of `buildings.csv` and its 330 of `dressing.csv` (the weeds at the walls' feet, the rack,
+    the range's targets and rail, the rings' rails, the benches, the stores, the cart, the
+    lamps, four braziers); in `entities.map.txt` the old Gateway's two banners and the four
+    braziers' flames and lights; `[things.heart]`'s rows of them. The kinds keep no Yard and no
+    rings in the heart: the old site is grass, the Green's south field.
+  - Kept: the heart's street and the arch, the Green's way in from the south, with the
+    street's profile as it stood on the pads (201.5 to 202.5 m). The road from the Narrows
+    met the Yard's pad 3 m short of its end and took its 201.5 m there. It now ends at the
+    street's level by its own profile (`road.eastN`, its last height 201.5 m, W8's 200).
+    Without that it would have ended 1.5 m under the street. Its last 25 m lie 0.08 to 0.14 m
+    lower than before (five of `check-heights.csv`'s rows). The ridge path leaves it where it
+    did, on the same ground. S2 keeps its arms. S11, inside the Narrows' gateway, pointed to
+    the Gateway and now points to the Green.
+  - No solid, spawn, post, goal, area, flame or worn ground is left on the old site. No tree
+    grows there. The strewn rocks take its open ground as they take any meadow (rock_small 891,
+    boulders 156). The fixed points of the Gateway, the Yard and the rings are the
+    training ground's in the monastery's wall (285.0, 285.0, 288.0 m).
+  - Measured: `land check` 0 faults on first, lake and country, its counts taken again (32
+    solids, 127 colliders of models, 330 placed things, 3 buildings and 2 props fewer); the
+    three pins taken again.
+  - Rejected: the old site's banners and braziers carried to the new Yard in this card (its
+    dressing is Monastery 12's, TB-201); the street's profile laid on the natural ground (the
+    design keeps it as it stood, and the road from the Narrows and the ridge path meet it).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
