@@ -102,8 +102,12 @@ order of that day, board card TB-190; decided, not built: until the switch-over 
 to be in that monastery", and, asked how much moves there, "whole training ground". The ten beats
 and their order stay; where they happen changes:
 
-- **4 and 5** in the monastery's outer court, inside its wall: the prior greets the newcomer, and
-  the first dummy stands within thirty metres.
+- **4 and 5** at the Yard's Gateway, inside the monastery's wall, above the outer court: the prior
+  greets the newcomer where it arrives, and the first dummy stands within thirty metres. 2026-12-31
+  (TB-199): the first spawns stand there, facing into the Yard, and the nearest dummy stands 18 to
+  23 m from every one of them (in the heart 36 to 42 m, beyond the 25 m the client sees creatures
+  at); the prior's post is placed by the people's card (TB-216). Rejected: the first spawns in the
+  outer court (the nearest dummy 56 m off, 5 m higher and behind the Gateway).
 - **6, the Yard** is the training ground inside the monastery's wall: the practice ground with its
   racks, the range, the three rings and their masters (3.3). Beside it a monk, brother Toma, asks
   six questions that teach the kit (section 5, "Toma's questions"). They are offered: nothing
@@ -445,7 +449,8 @@ its Body skill from the first second and arrives with:
   account). What is left of it, three kits a character that is past the Yard, is counted in
   ECONOMY.md 9.2.
 - A new character appears at `gm_spawn` with `first "1"`, at the Yard's gateway. On the land, from
-  the switch-over on, the first spawns stand in the monastery's outer court (2026-12-30, section 2).
+  the switch-over on, the first spawns stand at the Yard's Gateway, inside the monastery's wall,
+  above the outer court (2026-12-31, TB-199; section 2).
 
 ## 5. The journey and its ladder
 
@@ -1537,10 +1542,11 @@ The to-scale plans are not in the repository. In words:
 - **The arena** keeps its geometry (a balance test fights on it) and gets banners and dust.
 - **On the land** (2026-12-30, section 2; decided, not built): the Yard's parts, the gateway, the
   practice ground with its dummies, racks and crouch course, the range and the three rings, stand
-  inside the wall of Monastery Valley's monastery, and a newcomer arrives in its outer court. The
-  town's other parts are the valley's: the Green with the smith and the market, the Dungeon's door
-  in the Old Quarry, the altar in the monastery's church. `docs/WORLD.md` 16 has the land. The
-  town above stays as it is, as a map for tools and tests.
+  inside the wall of Monastery Valley's monastery, and a newcomer arrives at the Yard's Gateway
+  above its outer court (built 2026-12-31, TB-199). The town's other parts are the valley's: the
+  Green with the smith and the market, the Dungeon's door in the Old Quarry, the altar in the
+  monastery's church. `docs/WORLD.md` 16 has the land. The town above stays as it is, as a map
+  for tools and tests.
 
 LOOK.md carries the style, COMPANIONS.md 12 the dungeon, BUILDING.md the maps' making.
 

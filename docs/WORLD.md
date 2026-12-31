@@ -4063,7 +4063,8 @@ card that builds a line of this paragraph writes what it built, with its measure
 section has the thing today; until then the section below describes the land as it stands. The
 record of the day, with the evidence by file and line, is `docs/world/monastery/`.
 
-- **The start.** A new character arrives in the monastery's outer court, and the whole training
+- **The start.** A new character arrives at the Yard's Gateway above the monastery's outer court
+  (built 2026-12-31, TB-199, below; the outer court was the first word), and the whole training
   ground (the areas `gateway`, `yard`, `range` and `yard_ring`, their people and things) stands
   inside the monastery's wall. Their old site in the valley's heart is cleared; the street and
   the arch are kept as the Green's way in from the south unless the land's design says otherwise.
@@ -4135,6 +4136,54 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     from the fork, as the court is. Their banks' steepest cells are 30.7 and 32.6 degrees,
     beside the Yard's street (a floor is 45.6). Round the pads the cut is 8,000 m3 and the
     fill 13,800 m3, the moved roads with them (the designer's 7,774 and 11,421).
+- **Built 2026-12-31 (board card TB-199): the training ground stands in the monastery.** Its
+  frame is the heart's moved by (524, 1298) m to (2954, 3431) and not turned (`[frame]
+  training`), so its local numbers keep their values; the two terraces above carry it.
+  - The places (`entities.map.txt` and the people's tables): the eight first spawns at the
+    Yard's Gateway, (2954, 3437), facing north into the Yard, 5 m over the outer court and 47
+    m from its well; the four masters, the six dummies, the rack and the goals `arrival`,
+    `yard`, `rack` and `range`, each a post 40 u or a goal 24 u over its terrace. The areas
+    `gateway`, `yard`, `range` and `yard_ring` are listed before the monastery's, with its air
+    (court, holy, the band 960). Their edges are whole units, so the Yard's box touches the
+    range's and the Gateway's; in the heart they missed by half a unit. A teacher's ground
+    takes no region round it (`docs/START.md` 5): the Spar Master's is the Yard, the range
+    and the Gateway, each ring master's the rings.
+  - The Arrival's three dummies and its goal stand (+12, -14) m from the design's places,
+    towards the Gateway (the orchestrator's decision). The nearest dummy now stands 18.4 to
+    23.2 m from every first spawn, inside the 25 m the client sees creatures at. In the heart
+    it stood 36 to 42 m off, so the first lesson there pointed at nothing.
+  - The solids (`boxes.csv`, `buildings.csv`): the Yard's 23 wall stretches, the Gateway's
+    posts, the crouch course, the range's butt and the masters' shelter. Each foot stands 32 u
+    under the lowest ground under it and each top over the ground at its middle, on the land
+    as built; the butt, the crates and the shelter keep their models. The shelter stands on
+    the bank between the terraces, where the ground rises 0.6 m across it, so its model's
+    origin stands on the lowest ground under it.
+  - The monastery's rule against the Leap (2026-12-31). Clips cover the Gateway's two posts
+    and the shelter's roof to 9,900 u, and the moved S7's post to 9,500 u. A Leap stands a
+    body on the range's butt (80 u: a bank, not capped), and a crouch-jump on the Yard's wall
+    (48 u, as on the herb garden's). The crouch course is meant to be climbed. A scan with
+    gm-core's mover from every 64 u of the site found nothing else of it stood on (the Leap,
+    hasted, hopped and with a Blink; the Dash; the Bull Rush).
+  - The court. S7 stood 1.8 m from the church road that TB-196 moved, inside its formation.
+    The signposts' rule pushed it to (2948.86, 3402.42). Its arms read the moved road, and a
+    third points to the Training Yard along the Yard's street. S2, by the old Gateway, points
+    to the Green in place of the Yard (the design's page 7). The court's well (r6) is the
+    rest place nearest to every point of the four areas, 25 to 177 m off; the next, r5, is
+    448 m or more. A body that falls in the Yard gets up at the court.
+  - The worn earth (`[yard]`) reads the training ground's rows. It wears the two terraces,
+    with the rings' sand within 9 m of each ring, and the heart's Yard keeps plain packed
+    earth. The trees' keep (8 m off the Yard's wall) refuses the monastery garden's one tree
+    that stood in the range.
+  - Until Monastery 11 (TB-200) clears the old site, the heart keeps doubles of the Yard's
+    and the rings' terraces, the wall stretches, the posts, the crouch course, the butt and
+    the shelter. They are named "(old site)" in `boxes.csv` and `buildings.csv`, and nothing
+    reads them. The old site's dressing (330 rows), its banners, and its braziers' flames and
+    lights stay there until Monastery 12 (TB-201) dresses the new site.
+  - Measured: `land check` 0 faults on first, lake and country, its counts taken again (32
+    solids, 4 clips, 3 models and an arm with its sign more; a tree fewer); the three pins
+    taken again.
+  - Rejected: the first spawns in the outer court (the nearest dummy 56 m off and 5 m
+    higher); the shelter moved onto a terrace (into the rings' rails or the Yard's wall).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
