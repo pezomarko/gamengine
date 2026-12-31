@@ -35,6 +35,8 @@ mod marks;
 mod menu;
 mod net;
 mod notice;
+#[cfg(not(target_arch = "wasm32"))]
+mod pad;
 mod people;
 #[cfg(not(target_arch = "wasm32"))]
 mod pieces;
@@ -245,6 +247,9 @@ pub struct Options {
     /// The screen is a touch screen (the page's coarse pointer, WEB.md 3.5): the HUD is a
     /// finger's and the UI at the touch scale from the first frame, not the first tap.
     pub touch: bool,
+    /// `--pad`: the machine's game pads are read in a run that would read none (a UI script,
+    /// a benchmark; MODES.md 18), as in one somebody plays.
+    pub pad: bool,
     /// Render the sound into this WAV from the frame clock instead of a device
     /// (SOUND.md 7).
     pub sound_dump: Option<PathBuf>,
@@ -267,7 +272,7 @@ const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--la
 [--scene-set NAME] [--scene-style fp] [--scene-hands touch] [--scene-leave SECS] [--scene-points NAME=X,Y,Z;..] [--scene-words A|B] [--scene-thing MODEL] [--scene-given R,G,B] [--scene-ink N] --film DIR [--film-step SECS] [--film-fps N]\n\
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
        gm-client --hub ADDR --hub-cert PATH [--user EMAIL --password PW [--register] [--character NAME [--zone ID] [--build NAME]]] \
-[--maps-dir DIR] [--lands-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]] [--touch]\n\
+[--maps-dir DIR] [--lands-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR] [--pad]] [--touch]\n\
        gm-client                         the screens, on the hub the settings name (docs/CLIENT.md); --offline walks the map instead";
 
 impl Default for Options {
@@ -354,6 +359,7 @@ impl Default for Options {
             shots: None,
             offline: false,
             touch: false,
+            pad: false,
             sound_dump: None,
             #[cfg(not(target_arch = "wasm32"))]
             sound_trace: None,
@@ -643,6 +649,8 @@ fn parse_args() -> Result<Options, String> {
             // A finger's screen on a desk (WEB.md 3.5): the HUD and the scale of a touch
             // device from the first frame, to look at and to capture.
             "--touch" => o.touch = true,
+            // The machine's pads in a run nobody plays (MODES.md 18): a gate's own pad.
+            "--pad" => o.pad = true,
             // The scenes' bench (docs/SCENES.md 8.1): `--scene KEY` and what goes with it.
             flag if flag.starts_with("--scene") || flag.starts_with("--film") => {
                 let v = value(flag)?;

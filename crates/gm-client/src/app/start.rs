@@ -43,6 +43,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         Viewport::First
     };
     let touch = opts.touch;
+    #[cfg(not(target_arch = "wasm32"))]
+    let pad = super::pad_view::PadView::new(&opts);
     let now = Instant::now();
     #[allow(unused_mut)]
     let mut sound = crate::sound::Sound::new(
@@ -111,6 +113,8 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             path: None,
         },
         settings: start.settings,
+        #[cfg(not(target_arch = "wasm32"))]
+        pad,
         world: World {
             mesh: Some(mesh),
             palette,

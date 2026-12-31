@@ -56,6 +56,51 @@ impl Held {
     }
 }
 
+/// What a script does with a pad of its own (CLIENT.md 9.1, MODES.md 18): `pad plug` puts
+/// one in the machine's place, every control at rest, and the lines after it move it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PadLine {
+    /// Plugged in (`plug`) or pulled out (`unplug`).
+    Plug(bool),
+    /// A button down or up (`down cross`, `up cross`).
+    Button(crate::pad::Control, bool),
+    /// A stick at x and y, −1 to 1, y down (`stick left 0 -1` pushes it all the way up).
+    Stick(crate::pad::Control, (f32, f32)),
+    /// A trigger's travel, 0 to 1 (`trigger r2 1`).
+    Trigger(crate::pad::Control, f32),
+}
+
+impl PadLine {
+    fn parse(rest: &str) -> Result<PadLine, &'static str> {
+        use crate::pad::Control;
+        let words: Vec<&str> = rest.split_whitespace().collect();
+        let control = |name: &str| Control::parse(name).ok_or("no such button of a pad");
+        let number = |n: &str, low: f32| {
+            n.parse::<f32>()
+                .ok()
+                .filter(|v| v.is_finite() && (low..=1.0).contains(v))
+                .ok_or("a pad's stick goes from -1 to 1, a trigger from 0 to 1")
+        };
+        match words.as_slice() {
+            ["plug"] => Ok(PadLine::Plug(true)),
+            ["unplug"] => Ok(PadLine::Plug(false)),
+            ["down", name] => Ok(PadLine::Button(control(name)?, true)),
+            ["up", name] => Ok(PadLine::Button(control(name)?, false)),
+            ["stick", "left", x, y] => Ok(PadLine::Stick(
+                Control::LeftStick,
+                (number(x, -1.0)?, number(y, -1.0)?),
+            )),
+            ["stick", "right", x, y] => Ok(PadLine::Stick(
+                Control::RightStick,
+                (number(x, -1.0)?, number(y, -1.0)?),
+            )),
+            ["trigger", "l2", v] => Ok(PadLine::Trigger(Control::L2, number(v, 0.0)?)),
+            ["trigger", "r2", v] => Ok(PadLine::Trigger(Control::R2, number(v, 0.0)?)),
+            _ => Err("pad plug | unplug | down B | up B | stick left|right X Y | trigger l2|r2 V"),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Cmd {
     /// So many drawn frames let pass.
@@ -93,6 +138,11 @@ pub(super) enum Cmd {
     /// `release` (`None`), while the script goes on.
     Press(Held, Option<f32>),
     Release(Held),
+    /// The script's pad does this (`PadLine`).
+    Pad(PadLine),
+    /// Until the own body stands so many units from where it stood when the line began;
+    /// given up on after so many seconds.
+    WaitMoved(f32, f32),
 }
 
 /// The keys a `press` holds (and the hold under way): when each was put down, by the
@@ -510,6 +560,12 @@ pub(super) fn parse(word: &str, rest: &str) -> Option<Result<Cmd, &'static str>>
         ("wait", "gone") if argument(more).is_empty() => Err("says nothing"),
         ("wait", "gone") => Ok(Cmd::WaitGone(argument(more).to_string())),
         ("wait", what @ ("stance" | "status" | "bolt")) => wait_on_game(what, more),
+        ("wait", "moved") => match numbers(more).as_deref() {
+            Some(&[units]) if units > 0.0 => Ok(Cmd::WaitMoved(units, PATIENCE.as_secs_f32())),
+            Some(&[units, secs]) if units > 0.0 && secs > 0.0 => Ok(Cmd::WaitMoved(units, secs)),
+            _ => Err("wait moved needs a number of units, and may have a number of seconds"),
+        },
+        ("pad", _) => PadLine::parse(rest).map(Cmd::Pad),
         ("pointer", _) => match numbers(rest).as_deref() {
             Some(&[x, y]) => Ok(Cmd::Pointer(x, y)),
             _ => Err("pointer needs X and Y, in pixels"),
@@ -737,6 +793,27 @@ impl UiScript {
                 self.next();
                 self.let_go(now)
             }
+            Cmd::Pad(line) => {
+                self.next();
+                vec![Event::Pad(line)]
+            }
+            Cmd::WaitMoved(units, patience) => {
+                let from = *self.from.get_or_insert(self.game.at.unwrap_or_default());
+                let gone = self.game.at.map(|at| (at - from).truncate().length());
+                match gone {
+                    Some(gone) if gone >= units => {
+                        self.next();
+                    }
+                    _ if waited.as_secs_f32() > patience => {
+                        return Err(format!(
+                            "the own body went {:.0} of {units} units in {patience} s",
+                            gone.unwrap_or(0.0)
+                        ));
+                    }
+                    _ => {}
+                }
+                Vec::new()
+            }
             Cmd::WaitBolt(patience) => {
                 if self.game.bolts > 0 {
                     self.next();
@@ -899,6 +976,73 @@ mod tests {
                 other => panic!("{other:?} is not one of the stage's"),
             })
             .collect()
+    }
+
+    /// CLIENT.md 9.1, MODES.md 18: a script's pad is plugged in, its buttons go down and
+    /// up, its sticks and triggers move, it is pulled out; nonsense is refused in words.
+    /// `wait moved` waits until the own body went so far from where the line found it.
+    #[test]
+    fn a_script_plays_a_pad_of_its_own_and_waits_for_a_walk() {
+        use crate::pad::Control;
+        let s = UiScript::parse(
+            "pad plug\npad down cross\npad up r2\npad stick left 0 -1\npad stick right 0.5 0\n\
+             pad trigger l2 1\npad unplug\nwait moved 200\nwait moved 50 3",
+        )
+        .unwrap();
+        assert_eq!(
+            staged(&s),
+            [
+                Cmd::Pad(PadLine::Plug(true)),
+                Cmd::Pad(PadLine::Button(Control::Cross, true)),
+                Cmd::Pad(PadLine::Button(Control::R2, false)),
+                Cmd::Pad(PadLine::Stick(Control::LeftStick, (0.0, -1.0))),
+                Cmd::Pad(PadLine::Stick(Control::RightStick, (0.5, 0.0))),
+                Cmd::Pad(PadLine::Trigger(Control::L2, 1.0)),
+                Cmd::Pad(PadLine::Plug(false)),
+                Cmd::WaitMoved(200.0, PATIENCE.as_secs_f32()),
+                Cmd::WaitMoved(50.0, 3.0),
+            ]
+        );
+        for bad in [
+            "pad",
+            "pad press cross",
+            "pad down start",
+            "pad stick left 2 0",
+            "pad stick middle 0 0",
+            "pad trigger r2 -1",
+            "wait moved",
+            "wait moved -5",
+            "wait moved far",
+        ] {
+            let e = UiScript::parse(bad)
+                .err()
+                .unwrap_or_else(|| panic!("{bad:?} was accepted"));
+            assert!(e.starts_with("ui-script line 1"), "{e}");
+        }
+        // A pad's line is an event of its own, and the next line rests as any does.
+        let mut s = UiScript::parse("pad plug\npad down cross").unwrap();
+        let f = frames(&mut s, 4);
+        assert_eq!(f[0], [Event::Pad(PadLine::Plug(true))]);
+        assert!(f[1].is_empty() && f[2].is_empty());
+        assert_eq!(f[3], [Event::Pad(PadLine::Button(Control::Cross, true))]);
+        // The walk: from where the body stood when the line began.
+        let mut s = UiScript::parse("wait moved 100 5").unwrap();
+        let at = |x: f32| Game {
+            at: Some(glam::Vec3::new(x, 0.0, 0.0)),
+            ..Game::default()
+        };
+        let t0 = Instant::now();
+        let ui = UiState::default();
+        assert!(s.run(&ui, &at(50.0), t0, false).unwrap().is_empty());
+        assert!(s.run(&ui, &at(120.0), t0, false).unwrap().is_empty());
+        assert_eq!(s.at, 0, "70 of 100 units");
+        s.run(&ui, &at(151.0), t0, false).unwrap();
+        assert_eq!(s.at, 1, "done");
+        let mut s = UiScript::parse("wait moved 100 5").unwrap();
+        s.run(&ui, &at(0.0), t0, false).unwrap();
+        let late = t0 + Duration::from_secs(6);
+        let e = s.run(&ui, &at(30.0), late, false).unwrap_err();
+        assert!(e.contains("went 30 of 100 units"), "{e}");
     }
 
     /// CLIENT.md 9.1: `shots N NAME` reads, refuses nonsense in words, and begins in the

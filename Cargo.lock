@@ -1500,6 +1500,7 @@ dependencies = [
  "gm-replay",
  "gm-words",
  "js-sys",
+ "libc",
  "log",
  "pollster",
  "quinn",

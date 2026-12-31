@@ -1095,6 +1095,8 @@ impl App {
                 #[cfg(not(target_arch = "wasm32"))]
                 crate::script::Event::Hold(held, down) => self.script_hold(held, down),
                 #[cfg(not(target_arch = "wasm32"))]
+                crate::script::Event::Pad(line) => self.script_pad(line),
+                #[cfg(not(target_arch = "wasm32"))]
                 crate::script::Event::Fixture(key, state) => self.script_fixture(&key, &state),
                 // The frame being made now is the one kept (`App::present`).
                 #[cfg(not(target_arch = "wasm32"))]
@@ -1262,6 +1264,8 @@ impl App {
         } else {
             self.game_screens(&mut ui, &mut actions, returns);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.pad_pointer(&mut ui);
         ui.end();
         if std::mem::take(&mut state.presses) > 0 {
             self.sound.play(crate::sound::synth::Cue::Click);
@@ -1520,7 +1524,9 @@ impl App {
             tally,
             time: self.clock.started.elapsed().as_secs_f32(),
             keys: self.style(),
-            platform: self.hands().platform,
+            // The game's words name the pad's controls where it was used last; a card's
+            // buttons are a screen's, and keep the keyboard's (MODES.md 18).
+            platform: self.words_platform(),
             playing,
             covered,
             typing: self.screens.chat.open,
@@ -1531,8 +1537,12 @@ impl App {
             crate::notice::walk(ui, &at, &frame);
         }
         let card = self.screens.notices.frame(ui, &at, &frame);
+        let on_card = crate::notice::Frame {
+            platform: self.hands().platform,
+            ..frame
+        };
         let asked = card.map(|(card, slot)| {
-            let action = self.screens.cards.frame(ui, card, slot, &frame);
+            let action = self.screens.cards.frame(ui, card, slot, &on_card);
             (card, action)
         });
         for line in self.screens.notices.take_said() {
@@ -1801,6 +1811,10 @@ impl App {
         // is played, and why not now (MATRIX.md 25: bound by the rite, in a fight, an
         // answer waited for).
         let restyle = self.restyle();
+        #[cfg(not(target_arch = "wasm32"))]
+        let pad = self.pad_offer();
+        #[cfg(target_arch = "wasm32")]
+        let pad = None;
         match &mut self.screens.menu {
             Some(_) if self.screens.bag.is_some() => {}
             Some(menu) => {
@@ -1830,6 +1844,7 @@ impl App {
                     platform,
                     dash,
                     restyle,
+                    pad,
                 };
                 let place = crate::menu::Place {
                     here: self.online.as_ref().map_or("", |o| o.zone_id.as_str()),

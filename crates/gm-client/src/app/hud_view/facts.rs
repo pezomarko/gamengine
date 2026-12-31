@@ -464,6 +464,9 @@ pub(crate) struct FrameSeen<'a> {
     /// The body under the sight is out of the weapon's reach.
     pub falls_short: bool,
     pub fingers: bool,
+    /// A pad was the hands' last (MODES.md 18): the bar's caps and the HUD's words are its.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub pad: bool,
     /// The cell under a free pointer, as the last frame laid the bar out.
     pub hovered: Option<usize>,
     /// The Classic style's cast that waits for a click, and the pointer.
@@ -620,6 +623,17 @@ impl HudFacts {
             Platform::Touch
         } else {
             Platform::HERE
+        };
+        // A pad's: every cell's cap is its control (the bar's own keys are the keyboard's).
+        #[cfg(not(target_arch = "wasm32"))]
+        let platform = match seen.pad {
+            true => {
+                for cell in &mut cells {
+                    cell.key = keys::cap(cell.action, c.sheet.kit.mode, Platform::Pad);
+                }
+                Platform::Pad
+            }
+            false => platform,
         };
         // The journey is walked: the way goes on by the steps after it.
         let on = match stage {

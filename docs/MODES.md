@@ -1507,7 +1507,8 @@ key. `R` is not on the action style's Keys page: meant (above).
 
 **Not built.** A player's own bindings (they would be rows laid over `TABLE` behind
 `keys::binds`, the one function every question goes through, kept in the settings); a
-gamepad; the squad's commands (the wire has the command stance, `buttons::COMMAND`, and
+gamepad (built since 2026-12-31: section 18, its rows `keys::PAD` beside this table); the
+squad's commands (the wire has the command stance, `buttons::COMMAND`, and
 no key of the client ever set it); a crouch, a reload and the chat under a finger (5.6);
 the corner's hints and the `E` prompts still spell their keys themselves
 (`app/screens.rs`).
@@ -1891,3 +1892,151 @@ Open: **not played in a zone**; a chain's later stages of the first move do not 
 with the lock on and the upgrade on, every move of the action style is led at the locked
 one, as a Classic body's is (the zone turns the body to a named target for any move with a
 range); the numbers (240 degrees, no fall) are the director's.
+
+## 18. The game pad (2026-12-31)
+
+The PS4 port's first step (`~/ps4dev/gm-port/PLAN.md`, the pre-stage): a DualShock 4 plays
+the desktop client, built so that the console's own pad library has only to fill the same
+state. Josip: "DualShock support is wanted and is done first".
+
+**One state, any backend** (`crates/gm-client/src/pad.rs`). A `pad::State` is what a pad is
+doing: connected or not, the buttons a bit each by the DualShock's names (`pad::Control`:
+Cross, Circle, Square, Triangle, L1, R1, L2, R2, L3, R3, Options, Share, PS, the touch pad's
+click, the d-pad), the two sticks (−1 to 1, y down, as the DualShock and the PS4's library
+report them) and the triggers' travel (0 to 1). A `pad::Backend` is asked for it once a
+frame and never blocks. Natively on Linux it is `pad/linux.rs`: the kernel's input devices
+read directly, sysfs for what a device is and its node for its events, a thread a device
+blocking in `read` (no libudev, no crate, no `unsafe`, which the client forbids). It finds a
+DualShock 4 on USB and Bluetooth (054c:05c4, 054c:09cc, 054c:0ba0), a DualSense (0ce6,
+0df2), and any other pad the kernel reads by its gamepad codes, one pad at a time, Sony's
+first; it looks for one once a second while there is none, and a read that fails (pulled
+out) lets every control go. A test's and a script's hand is `pad::Fake`; a browser reads no
+pad (`Absent`: the Gamepad API was not taken in, to keep both `.wasm` files as they are).
+
+**The same inputs as the keys** (`app/pad_view.rs`). A control pressed in the game does the
+actions this table gives it in the style played, and they are held in `Input` beside the
+keys (`PadHeld`): `Input::holds`, `pressed` and `take` answer for both, so the frame sent to
+the zone is the one a key would have made (the wire, `gm-net` and `gm-core` did not change).
+What opens a screen opens it through `keys::screen_key`, the lock, the scope and the
+viewport switch as their keys do, a cell not earned yet says where it is earned. What a
+press did is let go with its control, whatever is held by then. The left stick is the walk
+(a finger's stick's place in `Input::axes`: the keys first), analog: half the push, half the
+speed. The right stick turns the view at a rate, as the keyboard alone's arrows do (13.1),
+and in Classic with R1 held it is the wheel's zoom. Read before the look, so a stick turns
+the view in the frame it moved in.
+
+**Dead zone and curve.** A stick's first 0.12 of travel (radial: a diagonal as a straight
+push) is rest, the rest is stretched to the whole so that the first step past the line is a
+small one, and the last 0.05 is the whole (few sticks reach 1 at every angle). The look's
+push is squared (half the push turns a quarter as fast); its speed is a step of 1 to 10, 60
+to 330 degrees a second, 180 at the step to begin with. Triggers are down from 0.35 of their
+travel and up again under 0.25. In the settings (CLIENT.md 8): `pad_look`, `pad_invert` (the
+look's up and down the other way, apart from the mouse's), `pad_dead_zone` (hundredths).
+
+**The table.** Taken from what 4.6 and 5.5 put under the mouse and the keys: the weapon's
+two moves on the triggers (R2 the left button, L2 the right), the guard held on L1 (the
+action style's X, Classic's Shift), the jump on Cross (and the action style's dash, as Space
+is), the crouch held on Circle, the thing in reach on Square, sitting on Triangle; the four
+skills are the face buttons with **R1 held** (the second set, as a cross bar is: R1 alone
+does nothing), the item bar the d-pad, Options the menu, the touch pad the journey's map. R3
+is the lock where there is one (the action style's Tab, 16: Dark Souls' R3) and the next
+enemy in Classic (its Tab). In Classic no key of the bar waits for a click while the pad is
+the hands' last, as with the keyboard alone (13.1): with nobody picked a skill and R2 go at
+the one R3 would pick, or as 13.1 says of each kind. First Person, which has no guard and no
+lock, has its reload on L1, the soft walk on L3 and its three weapons on R1 and the d-pad.
+What is a row of the menu (my character, its gear and skills, people, the game master's
+page) is opened there; the inventory is R1 and the touch pad, the Controls page R1 and
+Options, the chat R1 and the d-pad's left; the stall's two keys R1 and L1, R1 and L2; the
+report R1 and R3; the developer's travel and viewport R1 and R2, R1 and L3. Not on the pad:
+the action style's Shift (its first skill again, which R1 and Square are) and its R (a
+reload sent to no gun, 13), Classic's click (R3 picks), the arena's four presets (F5, F2 to
+F4, a test of the pack's builds). Share and PS are read and bound to nothing: the PS4 keeps
+them. Printed from `keys::PAD` (`keys::tests::the_modes_doc_prints_the_pad_s_table`):
+
+<!-- pad:begin -->
+| action | action | rpg | fps |
+|---|---|---|---|
+| `forward` | L stick | L stick | L stick |
+| `back` | L stick | L stick | L stick |
+| `left` | L stick | L stick | L stick |
+| `right` | L stick | L stick | L stick |
+| `look` | R stick | R stick | R stick |
+| `zoom` |  | R1+R stick |  |
+| `jump` | Cross | Cross | Cross |
+| `dodge` | Cross |  |  |
+| `crouch` | Circle | Circle | Circle |
+| `walk` |  |  | L3 |
+| `sit` | Triangle | Triangle | Triangle |
+| `attack` | R2 | R2 | R2 |
+| `second` | L2 | L2 |  |
+| `scope` |  |  | L2 |
+| `guard` | L1 | L1 |  |
+| `skill1` | R1+Square | R1+Square | R1+Square |
+| `skill2` | R1+Triangle | R1+Triangle | R1+Triangle |
+| `skill3` | R1+Circle | R1+Circle | R1+Circle |
+| `skill4` | R1+Cross | R1+Cross | R1+Cross |
+| `item1` | D-pad up | D-pad up | D-pad up |
+| `item2` | D-pad right | D-pad right | D-pad right |
+| `item3` | D-pad down | D-pad down | D-pad down |
+| `item4` | D-pad left | D-pad left | D-pad left |
+| `weapon1` |  |  | R1+D-pad up |
+| `weapon2` |  |  | R1+D-pad right |
+| `weapon3` |  |  | R1+D-pad down |
+| `reload` |  |  | L1 |
+| `next_target` |  | R3 |  |
+| `lock` | R3 |  |  |
+| `use` | Square | Square | Square |
+| `bag` | R1+Touch pad | R1+Touch pad | R1+Touch pad |
+| `journey` | Touch pad | Touch pad | Touch pad |
+| `menu` | Options | Options | Options |
+| `controls` | R1+Options | R1+Options | R1+Options |
+| `chat` | R1+D-pad left | R1+D-pad left | R1+D-pad left |
+| `report` | R1+R3 | R1+R3 | R1+R3 |
+| `stall_open` | R1+L1 | R1+L1 | R1+L1 |
+| `stall_close` | R1+L2 | R1+L2 | R1+L2 |
+| `travel` | R1+R2 | R1+R2 | R1+R2 |
+| `viewport` | R1+L3 | R1+L3 | R1+L3 |
+<!-- pad:end -->
+
+**Its words.** Where the game names a key (the bar's caps, the prompt and the lessons, a
+toast's `{k.action}`), it names the pad's control once the pad was the hands' last device (a
+press, a stick), and the keyboard's again after a key or the mouse (`App::words_platform`,
+`Pad::named`). The face buttons and the d-pad are pictures in a cap (`ui::kit`'s `picture`:
+no face of the bundle holds them), spelled ("R1+Square") where a sentence is plain text and
+on the frame's record. The Controls page lists the pad's controls then, with the pad's look
+speed and its invert under its second column (CLIENT.md 4.5); a line of several actions of
+one hand is one cap there (`keys::joined`: the four skills "R1+" and the four face buttons;
+four caps of "R1+" each were wider than the page). **The screens' caps on things to press
+stay the keyboard's**: a cap there is its key's promise (CLIENT.md 3), and the pad works the
+screens by the focus and a pointer (CLIENT.md 3, "A pad on the screens"). What it would take
+to have the pad's there: the screens' pad presses to deliver its caps, and no control of the
+screens' navigation (the d-pad, Cross, Circle) on a thing to press (the inventory's item
+cells show the d-pad's).
+
+**On the screens** the pad moves the focus and a pointer of its own, and Cross presses
+(CLIENT.md 3, "A pad on the screens"); typing stays the keyboard's on the desktop, behind
+the one hook the PS4's on-screen keyboard will answer (`pad::Typing`).
+
+**A player with no pad** sees and feels nothing new: no pad, no `Platform::Pad`, no line of
+the Controls page, no pointer of the pad's; the scan is a look at sysfs once a second. A run
+nobody plays (a benchmark, a script, a UI script, a gate) reads none of the machine's pads
+unless started with `--pad`; a UI script can plug in one of its own (CLIENT.md 9.1).
+
+**The check** (Gate P of the port): the tests of `pad::tests` (the dead zone and the curve,
+each control to its action in each style, the second set let go as it was pressed, plug and
+unplug, the screens' keys, the Linux backend against a sysfs of a test's own), `keys::tests`
+(this table, nothing done twice, nothing lost but the rows above), the menu's and the
+toolkit's; `examples/virtual_pad.rs` makes a virtual DualShock 4 through `/dev/uinput` that
+the kernel and the client take for a real one
+(`pad::tests::the_kernel_reads_a_virtual_dualshock`, ignored without a writable
+`/dev/uinput`), and `scripts/check-pad.sh` plays the windowed client with it on a display of
+its own.
+
+Rejected: gilrs (it needs libudev's headers, which the build machine does not have, and
+brings a crate tree for what is 600 lines); keys pressed for the pad (a pad's hold and a
+key's would let each other go: the pad holds actions); a pad's own row per screen key in the
+toolkit (the focus and the arrows reach everything already: CLIENT.md 3).
+
+Open: the lock is the switch of 16 (`target_lock`, off to begin with) on the pad as on Tab,
+whose box says "Tab"; rumble and the light bar; the DualShock's touch surface (only its
+click is read); a second pad; the presets on the pad; the screens' caps (above).

@@ -135,6 +135,9 @@ impl App {
         let bench = cfg!(not(target_arch = "wasm32")) && self.opts.bench_frames.is_some();
         let returns = self.returns_to_screens();
         let up = self.pointer_frame();
+        // The pad (MODES.md 18), before the look: a stick turns the view in its own frame.
+        #[cfg(not(target_arch = "wasm32"))]
+        self.pad_frame(frame_dt, up, bench);
         self.look_frame(frame_dt, up, bench);
         #[cfg(not(target_arch = "wasm32"))]
         let watching = self.playback.is_some();
@@ -442,7 +445,7 @@ impl App {
         } else {
             self.input.move_input(self.sim.yaw)
         };
-        self.input.just_pressed.clear();
+        self.input.presses_read();
         let steps = match &self.land {
             Some(land) => self.sim.advance(&land.world, &input, frame_dt),
             None => self.sim.advance(&self.bsp, &input, frame_dt),
@@ -1022,6 +1025,8 @@ impl App {
                         scoped: self.input.scoped,
                         falls_short: self.scene.falls_short,
                         fingers,
+                        #[cfg(not(target_arch = "wasm32"))]
+                        pad: self.pad.pad.named(),
                         hovered,
                         waits: self.rpg.waits(),
                         pointer: cursor,

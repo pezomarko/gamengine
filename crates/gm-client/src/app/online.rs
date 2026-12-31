@@ -2272,12 +2272,7 @@ impl App {
     /// A sentence with its `{k.action}` key caps filled for the style played, on what
     /// the hands are on.
     fn keyed(&self, text: &str) -> String {
-        let platform = if self.pointer.fingers.seen {
-            Platform::Touch
-        } else {
-            self.input.platform()
-        };
-        crate::words::caps(text, self.style(), platform)
+        crate::words::caps(text, self.style(), self.words_platform())
     }
 
     /// A refusal in a sentence, a server's own as it comes, as a toast: the same one again
@@ -2853,9 +2848,7 @@ impl App {
             self.screens.menu = None;
             self.screens.bag = None;
             self.screens.chat.drop_line();
-            self.input.keys.clear();
-            self.input.just_pressed.clear();
-            self.input.mouse.clear();
+            self.release_keys();
         }
     }
 
@@ -3092,7 +3085,13 @@ impl App {
             let squad = o.squad.iter().map(|m| m.id).collect();
             self.rpg.know_sides(squad, || rpg_others_of(o));
         }
-        let alone = rpg && self.settings.keyboard_only && !self.pointer.fingers.seen;
+        // A pad has no pointer either (MODES.md 18): while it is the hands' last, Classic's
+        // keys wait for no click, as the keyboard alone's do (13.1).
+        #[cfg(not(target_arch = "wasm32"))]
+        let no_pointer = self.settings.keyboard_only || self.pad.pad.named();
+        #[cfg(target_arch = "wasm32")]
+        let no_pointer = self.settings.keyboard_only;
+        let alone = rpg && no_pointer && !self.pointer.fingers.seen;
         self.rpg.only_keys(alone);
         let faces = self.view.facings.get(&OWN);
         let faces = faces.map_or(self.sim.yaw, Facing::yaw);

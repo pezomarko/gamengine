@@ -108,6 +108,7 @@ looking at the pack in the client and for the bench, not a game map and never co
 | `--offline` | walk the map offline even when the settings name a hub |
 | `--ui-script FILE` | a script that clicks through the screens (docs/CLIENT.md 9): gates use it, a bug report can carry one |
 | `--shots DIR` | with `--ui-script`: where the script's `shot NAME` lines write `NAME.png`, the frame the window showed (docs/CLIENT.md 9; "A stage per slot" below) |
+| `--pad` | read the machine's game pads in a run that reads none (a UI script, a benchmark, a scripted run): a run somebody plays reads them always (docs/MODES.md 18) |
 
 Keys in a zone with a market: `B` opens a stall on the tile you stand on, `N` closes your stall;
 the zone's answer is a toast.
@@ -784,7 +785,18 @@ scripts/check-look.sh --desktop       # also the windowed client: the inventory 
 scripts/check-look.sh --browser       # the same in the WebGPU build, and its wasm against the cap
 scripts/check-scenes.sh               # every scene filmed on the bench with one, two and five players, and the marks against the walls (SCENES.md 7; needs Pillow, no display and no database)
 scripts/check-sound.sh --browser      # also both browser builds: the audio context running after a click, cues started, the same patch bytes as native (--software: no GPU)
+scripts/check-pad.sh                  # the game pad as tests: the dead zone and the curve, each control to its action in each style, plug and unplug, the screens, the Linux reader (MODES.md 18)
+scripts/check-pad.sh --desktop        # also a virtual DualShock 4 through /dev/uinput playing the windowed client on a display of its own: offline, and in a zone in the three styles (PAD_DISPLAY=:N where there is no Xvfb)
 ```
+
+**A game pad by hand** (MODES.md 18). A DualShock 4 on USB or Bluetooth is read by any run
+somebody plays, offline (`cargo run --release -p gm-client -- --offline --map
+assets/maps/built/town.bsp`) and in a zone (the "Multiplayer" commands above); the log says
+`pad: DualShock 4, USB (...) plugged in`. Its node in `/dev/input` must be the user's to
+read, which systemd's `uaccess` gives the seat's user for a joystick. `cargo run -p
+gm-client --example virtual_pad < TIMELINE` makes a virtual one through `/dev/uinput` and
+plays the lines it is given (`stick left 0 -1`, `down cross`, `wait FILE TEXT`, `unplug`:
+the example's head says them all).
 
 `target/` grows without bound across sessions (`target/debug` reached 149 GB and filled the disk
 once): `rm -rf target/debug/incremental` is safe at any time (a cache cargo rebuilds), and a

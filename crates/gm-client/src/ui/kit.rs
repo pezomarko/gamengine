@@ -343,7 +343,8 @@ impl<'a, C: Canvas> Ui<'a, C> {
         self.canvas.layer(LAYER_INK);
         let was = self.set_ground(Ground::Paper);
         self.put_cap(Ink::Dim, r, cap);
-        self.note_in(SeenKind::Label, cap, r, Style::Small);
+        // (On the record a pad's picture is its name: what a script and the lint read.)
+        self.note_in(SeenKind::Label, &crate::keys::spelled(cap), r, Style::Small);
         self.set_ground(was);
         w
     }
@@ -446,7 +447,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
         let was = self.set_ground(ground);
         self.put_cap(Ink::Bone, r, cap);
         self.canvas.layer(LAYER_INK);
-        self.note_in(SeenKind::Label, cap, r, Style::Small);
+        self.note_in(SeenKind::Label, &crate::keys::spelled(cap), r, Style::Small);
         self.ground = was;
         w
     }

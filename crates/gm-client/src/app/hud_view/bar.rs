@@ -3,9 +3,10 @@ use gm_words::{W, w};
 
 /// The id of a cell of the bar: an ability's by its place, counted from one
 /// (`hud.cell.2`); an item's by its key's cap (`hud.item.f`).
-pub(crate) fn cell_id(cell: &HotbarCell, place: usize) -> Id {
+pub(crate) fn cell_id(cell: &HotbarCell, place: usize, style: keys::Style) -> Id {
     match cell.count {
-        Some(_) => Id::of("hud.item", cell.key),
+        // By the keyboard's cap, whatever the cell shows (a pad's control, MODES.md 18).
+        Some(_) => Id::of("hud.item", keys::cap(cell.action, style, Platform::HERE)),
         None => Id::n("hud.cell", place + 1),
     }
 }
@@ -57,7 +58,7 @@ pub(super) fn hud_hotbar<C: HudCanvas>(ui: &mut Ui<'_, C>, facts: &HudFacts, lay
         ui.touch = false;
     }
     for (i, (cell, r)) in facts.cells.iter().zip(&layout.cells).enumerate() {
-        let id = cell_id(cell, i);
+        let id = cell_id(cell, i, facts.style);
         let fresh = cell.opened_by != 0 && facts.fresh & cell.opened_by != 0;
         let state = match cell.state {
             "locked" => ui::IconState::Locked,

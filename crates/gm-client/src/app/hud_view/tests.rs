@@ -559,6 +559,35 @@ fn the_hud_is_whole_and_legible_at_every_size() {
     }
 }
 
+/// MODES.md 18: once a pad was the hands' last the bar's caps are its controls (in Classic
+/// R2 the blow, L2 the second move, L1 the guard, R1 and a face button a skill, the d-pad
+/// the items), each whole on its cell and none on another; an item's cell keeps its id (the
+/// keyboard's cap), and the HUD is whole and legible at every size the screens are held to.
+#[test]
+fn the_bar_names_a_pad_s_controls_once_it_was_the_hands_last() {
+    for size in SIZES.into_iter().filter(|s| *s != (1560.0, 720.0)) {
+        let mut facts = fight();
+        facts.platform = Platform::Pad;
+        for cell in &mut facts.cells {
+            cell.key = keys::cap(cell.action, facts.style, Platform::Pad);
+        }
+        let (canvas, state, _) = draw(size, &facts, false);
+        let at = format!("a pad's bar at {}x{}", size.0, size.1);
+        whole(&at, &canvas, &state);
+        assert_contrast(&canvas, "hud", 4.5, &[]);
+        rect_of(&state, "hud.item.f");
+        for said in ["R2", "L2", "L1", "R1+Triangle", "D-pad up"] {
+            assert!(state.shows(said), "{at}: no {said}:\n{}", state.dump());
+        }
+        let caps: Vec<Rect> = state.caps.iter().map(|c| c.rect).collect();
+        for (i, a) in caps.iter().enumerate() {
+            for b in &caps[..i] {
+                assert!(apart(*a, *b), "{at}: a cap {a:?} lies on {b:?}");
+            }
+        }
+    }
+}
+
 /// LOOK.md 13.8: the own hand's number is drawn with "Weak!" after it where the element
 /// met its match, and the combo is counted in the table's words. (Over the world
 /// wherever a blow lands, they are read by the dark line round them, which a recorder

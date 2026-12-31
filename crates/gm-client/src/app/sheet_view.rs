@@ -162,6 +162,25 @@ impl App {
         }
     }
 
+    /// What the game's words and caps name the keys of (MODES.md 18): a pad's controls
+    /// where the pad was the hands' last, else the hands' own (`hands`). The screens' caps
+    /// on things to press stay the keyboard's: they are its keys' promises (CLIENT.md 3).
+    pub(super) fn words_platform(&self) -> Platform {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.pad.pad.named() {
+            return Platform::Pad;
+        }
+        self.hands().platform
+    }
+
+    /// A pad holds something of the game, or walks: somebody is there (the lessons' clock).
+    pub(super) fn pad_touched(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return !self.input.pad.held.is_empty() || self.input.pad.stick.is_some();
+        #[cfg(target_arch = "wasm32")]
+        false
+    }
+
     /// Whose hands the window's key caps are for.
     pub(super) fn hands(&self) -> crate::bag::Hands {
         crate::bag::Hands {

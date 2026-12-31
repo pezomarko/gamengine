@@ -2,7 +2,7 @@
 //! hands are on. The rows, their keys and their order are the action map's (`keys::PAGE`,
 //! MODES.md 13); the words are the table's (`ui.controls`).
 
-use super::pages::{WINDOW, bar_note, window_for};
+use super::pages::{WINDOW, bar_note, number_row, window_for};
 use super::*;
 
 /// A line of the page: its group, the caps of its keys (none under fingers), what they do.
@@ -125,6 +125,11 @@ pub(super) fn lines(style: keys::Style, platform: Platform, gm: bool, dash: bool
                 }
             }
         }
+        // A pad's hand of several in one cap (`keys::joined`).
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(one) = keys::joined(&caps).filter(|_| platform == Platform::Pad) {
+            caps = vec![one];
+        }
         let words = match fingers {
             true => finger(row.actions[0], style, dash),
             false => does(row.actions[0], style, dash),
@@ -241,6 +246,44 @@ fn body<C: Canvas>(ui: &mut Ui<'_, C>, area: Rect, cols: &[Vec<Drawn<'_>>], widt
     }
 }
 
+/// A pad's two settings (MODES.md 18) in `r`, one over the other (`stacked`) or side by
+/// side: the look's speed, 1 to 10, and its up and down the other way. Whether one changed.
+fn pad_settings<C: Canvas>(
+    ui: &mut Ui<'_, C>,
+    r: Rect,
+    settings: &mut Settings,
+    stacked: bool,
+) -> bool {
+    let h = ui.button_height();
+    let halves = match stacked {
+        true => vec![
+            Rect::new(r.x, r.y, r.w, h),
+            Rect::new(r.x, r.y + r.h - h, r.w, h),
+        ],
+        false => ui::Row::new(r, 8.0 * ui.scale).split(2),
+    };
+    let look = i32::from(settings.pad_look.clamp(1, 10));
+    let said = say(W::UiSettingsSensitivityValue, &[("n", look.into())]);
+    let step = number_row(
+        ui,
+        halves[0],
+        &id!("keys.pad_look"),
+        W::UiControlsPadLook,
+        &said,
+        (look == 1, look == 10),
+    );
+    if step != 0 {
+        settings.pad_look = (look + step).clamp(1, 10) as u8;
+    }
+    let invert = ui.checkbox(
+        id!("keys.pad_invert"),
+        halves[1],
+        w(W::UiControlsPadInvert),
+        &mut settings.pad_invert,
+    );
+    step != 0 || invert
+}
+
 impl GameMenu {
     /// The controls of the style played (the bar says which: it follows a change of
     /// style made while the page is up), on what the hands are on.
@@ -251,7 +294,15 @@ impl GameMenu {
         settings: &mut Settings,
     ) -> MenuAction {
         let s = ui.fit_window(620.0, 352.0);
-        let lines = lines(offers.style, offers.platform, offers.gm, offers.dash);
+        // A pad's controls where it was the hands' last (MODES.md 18).
+        #[cfg(not(target_arch = "wasm32"))]
+        let platform = match offers.pad {
+            Some(true) => Platform::Pad,
+            _ => offers.platform,
+        };
+        #[cfg(target_arch = "wasm32")]
+        let platform = offers.platform;
+        let lines = lines(offers.style, platform, offers.gm, offers.dash);
         let two = ui.size().0 >= (2.0 * COLUMN.0 + COLUMN.1 + 28.0) * s;
         let cols = columns(&lines, two);
         let rows = cols.iter().map(Vec::len).max().unwrap_or(0) as f32;
@@ -269,7 +320,14 @@ impl GameMenu {
             (true, true, false) => 2.0,
             _ => 1.0,
         };
-        let under = foot * (LOCK_GAP * s + h);
+        // A pad's look, on the pad's own page (it was the hands' last): under the windows'
+        // and the people's lines where that column has the room (it has, the pad's windows
+        // being the menu's rows), else a row of its own under the rest.
+        let pad_page = offers.pad == Some(true);
+        let side = cols.get(1).map(|c| c.len() as f32);
+        let beside = side.filter(|n| (n * LINE + 2.0 * LOCK_GAP) * s + 2.0 * h <= rows * LINE * s);
+        let pad_row = pad_page && beside.is_none();
+        let under = (foot + f32::from(u8::from(pad_row))) * (LOCK_GAP * s + h);
         let content = (
             wide + (cols.len() - 1) as f32 * COLUMN.1 * s,
             rows * LINE * s + under,
@@ -339,6 +397,20 @@ impl GameMenu {
                     }
                 }
             }
+        }
+        match (pad_page, beside) {
+            (true, Some(n)) => {
+                let x = win.inner.x + first + COLUMN.1 * s;
+                let y = win.inner.y + n * LINE * s + LOCK_GAP * s;
+                let at = Rect::new(x, y, last, 2.0 * h + LOCK_GAP * s);
+                changed |= pad_settings(ui, at, settings, true);
+            }
+            (true, None) => {
+                let y = win.inner.y + rows * LINE * s + LOCK_GAP * s + foot * (LOCK_GAP * s + h);
+                let at = Rect::new(win.inner.x, y, content.0, h);
+                changed |= pad_settings(ui, at, settings, false);
+            }
+            _ => {}
         }
         match win.closed {
             true if self.alone => return MenuAction::Resume,

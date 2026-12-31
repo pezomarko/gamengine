@@ -100,6 +100,9 @@ pub struct Offers {
     /// (no character of the hub's is played), else why not now (in a fight, an answer is
     /// waited for, the rite bound the build), or nothing: it can.
     pub restyle: Option<Option<&'static str>>,
+    /// A pad is plugged in (MODES.md 18): the Controls page has its settings, and lists its
+    /// controls where it was the hands' last (`Some(true)`). `None`: no pad, nothing of one.
+    pub pad: Option<bool>,
 }
 
 /// Where the menu is open: the zone played, whose character, and the journey's stages

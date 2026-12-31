@@ -69,9 +69,12 @@ pub(crate) fn pieces(text: &str, style: keys::Style, platform: Platform) -> Vec<
                     out.push(Piece::Words(words.trim().to_string()));
                 }
                 words.clear();
-                // The four keys of walking are four caps.
+                // The four keys of walking are four caps (a pad's stick one).
                 let several = token == "move";
-                for one in cap.split(' ').filter(|c| several && !c.is_empty()) {
+                for one in crate::words::walk_caps(style, platform)
+                    .into_iter()
+                    .filter(|c| several && !c.is_empty())
+                {
                     out.push(Piece::Cap(one.to_string()));
                 }
                 if !several {
@@ -465,6 +468,9 @@ fn news<C: Canvas>(ui: &mut Ui<'_, C>, room: Rect, b: &Banner, f: &Frame<'_>, sp
         .cap
         .as_ref()
         .map_or("", |(action, _)| keys::cap(*action, f.keys, f.platform));
+    // (A toast is plain text: a pad's pictures by their names.)
+    let named = keys::spelled(cap);
+    let cap = named.as_str();
     let part = |parts: &[&str]| {
         let said: Vec<&str> = parts.iter().copied().filter(|p| !p.is_empty()).collect();
         said.join(join)

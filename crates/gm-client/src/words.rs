@@ -73,8 +73,7 @@ pub fn cap(token: &str, style: Mode, platform: Platform) -> Option<String> {
         return None;
     }
     if token == "move" {
-        let four = [Action::Forward, Action::Left, Action::Back, Action::Right];
-        return Some(four.map(|a| keys::cap(a, style, platform)).join(" "));
+        return Some(walk_caps(style, platform).join(" "));
     }
     let name = ALIASES
         .iter()
@@ -82,6 +81,18 @@ pub fn cap(token: &str, style: Mode, platform: Platform) -> Option<String> {
         .map_or(token, |(_, name)| *name);
     let cap = keys::cap(Action::named(name)?, style, platform);
     (!cap.is_empty()).then(|| cap.to_string())
+}
+
+/// The caps of walking, each once: the four keys of a keyboard, a pad's one stick.
+pub fn walk_caps(style: Mode, platform: Platform) -> Vec<&'static str> {
+    let four = [Action::Forward, Action::Left, Action::Back, Action::Right];
+    let mut caps: Vec<&'static str> = Vec::new();
+    for cap in four.map(|a| keys::cap(a, style, platform)) {
+        if !caps.contains(&cap) {
+            caps.push(cap);
+        }
+    }
+    caps
 }
 
 /// The way there under fingers, for a sentence that names a key: a server's own (it does not
@@ -111,8 +122,9 @@ pub fn caps(text: &str, style: Mode, platform: Platform) -> String {
             rest = &rest[open..];
             break;
         };
+        // (In a sentence a pad's pictures are their names: `keys::spelled`.)
         match cap(&rest[open + 3..open + close], style, platform) {
-            Some(cap) => out.push_str(&cap),
+            Some(cap) => out.push_str(&keys::spelled(&cap)),
             None if platform == Platform::Touch => {
                 out.push_str(finger(&rest[open + 3..open + close]))
             }

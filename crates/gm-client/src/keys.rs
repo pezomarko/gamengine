@@ -11,6 +11,8 @@ use gm_core::vocab::Mode;
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::pad::Control;
 use crate::touch::Button;
 use crate::ui::Key;
 
@@ -26,6 +28,9 @@ pub enum Platform {
     Browser,
     /// Fingers on the glass (MODES.md 5.6), in a browser or not.
     Touch,
+    /// A game pad (MODES.md 18): the DualShock 4's controls, natively.
+    #[cfg(not(target_arch = "wasm32"))]
+    Pad,
 }
 
 impl Platform {
@@ -38,7 +43,7 @@ impl Platform {
 }
 
 /// Something a player does with a key, a button or a finger. Numbers are 1-based.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Action {
     Forward,
     Back,
@@ -133,6 +138,12 @@ pub enum Input {
     Button(Button),
     /// The action's own cell of the hotbar, under a finger.
     Cell,
+    /// A control of a pad (MODES.md 18), and the same with `pad::SECOND` (R1) held: the
+    /// second set.
+    #[cfg(not(target_arch = "wasm32"))]
+    Pad(Control),
+    #[cfg(not(target_arch = "wasm32"))]
+    PadSecond(Control),
 }
 
 /// One row of the table: `input` does `action` in these styles on these platforms.
@@ -151,11 +162,13 @@ const A: u8 = 1;
 const R: u8 = 2;
 const F: u8 = 4;
 const ALL: u8 = A | R | F;
-/// Platform bits: native, a browser, both keyboards, fingers.
+/// Platform bits: native, a browser, both keyboards, fingers, a pad.
 const N: u8 = 1;
 const B: u8 = 2;
 const KB: u8 = N | B;
 const T: u8 = 4;
+#[cfg(not(target_arch = "wasm32"))]
+const P: u8 = 8;
 
 pub const fn style_bit(style: Style) -> u8 {
     match style {
@@ -170,6 +183,8 @@ pub const fn platform_bit(platform: Platform) -> u8 {
         Platform::Native => N,
         Platform::Browser => B,
         Platform::Touch => T,
+        #[cfg(not(target_arch = "wasm32"))]
+        Platform::Pad => P,
     }
 }
 
@@ -320,14 +335,83 @@ pub const TABLE: &[Bind] = &[
 /// place.
 pub fn binds(style: Style, platform: Platform) -> impl Iterator<Item = &'static Bind> {
     let (s, p) = (style_bit(style), platform_bit(platform));
-    let alone = keyboard_only() && platform != Platform::Touch;
+    let alone = keyboard_only() && matches!(platform, Platform::Native | Platform::Browser);
     let here = move |b: &&'static Bind| b.styles & s != 0 && b.platforms & p != 0;
     TABLE
         .iter()
+        .chain(PAD)
         .filter(here)
         .filter(move |b| !alone || !gives_way(b, s))
         .chain(ALONE.iter().filter(move |_| alone).filter(here))
 }
+
+/// A pad's rows (MODES.md 18): the DualShock 4's controls in the three styles. Moving, the
+/// look and the fight are under the hands as the docs' two styles have them under the
+/// mouse and the keyboard (MODES.md 4.6, 5.5): the weapon's two moves on the triggers, the
+/// guard on L1, the jump on Cross; the four skills are the face buttons with R1 held (the
+/// second set), the items the d-pad. The windows that are rows of the menu are reached there
+/// (Options); the journey's map is the touch pad, the inventory the touch pad with R1.
+#[cfg(not(target_arch = "wasm32"))]
+pub const PAD: &[Bind] = {
+    use crate::pad::Control::*;
+    const fn pad(action: Action, styles: u8, c: Control) -> Bind {
+        bind(action, styles, P, Input::Pad(c))
+    }
+    const fn second(action: Action, styles: u8, c: Control) -> Bind {
+        bind(action, styles, P, Input::PadSecond(c))
+    }
+    &[
+        // Moving.
+        pad(Action::Forward, ALL, LeftStick),
+        pad(Action::Left, ALL, LeftStick),
+        pad(Action::Back, ALL, LeftStick),
+        pad(Action::Right, ALL, LeftStick),
+        pad(Action::Look, ALL, RightStick),
+        second(Action::Zoom, R, RightStick),
+        pad(Action::Jump, ALL, Cross),
+        pad(Action::Dodge, A, Cross),
+        pad(Action::Crouch, ALL, Circle),
+        pad(Action::Walk, F, L3),
+        pad(Action::Sit, ALL, Triangle),
+        // Fighting.
+        pad(Action::Attack, ALL, R2),
+        pad(Action::Second, A | R, L2),
+        pad(Action::Scope, F, L2),
+        pad(Action::Guard, A | R, L1),
+        pad(Action::Reload, F, L1),
+        second(Action::Weapon(1), F, Up),
+        second(Action::Weapon(2), F, Right),
+        second(Action::Weapon(3), F, Down),
+        second(Action::Skill(1), ALL, Square),
+        second(Action::Skill(2), ALL, Triangle),
+        second(Action::Skill(3), ALL, Circle),
+        second(Action::Skill(4), ALL, Cross),
+        pad(Action::NextTarget, R, R3),
+        pad(Action::Lock, A, R3),
+        pad(Action::Item(1), ALL, Up),
+        pad(Action::Item(2), ALL, Right),
+        pad(Action::Item(3), ALL, Down),
+        pad(Action::Item(4), ALL, Left),
+        pad(Action::Use, ALL, Square),
+        // Windows.
+        second(Action::OpenBag, ALL, Touchpad),
+        pad(Action::OpenJourney, ALL, Touchpad),
+        pad(Action::Menu, ALL, Options),
+        second(Action::Controls, ALL, Options),
+        // People.
+        second(Action::Chat, ALL, Left),
+        second(Action::Report, ALL, R3),
+        second(Action::StallOpen, ALL, L1),
+        second(Action::StallClose, ALL, L2),
+        // A developer's.
+        second(Action::Travel, ALL, R2),
+        second(Action::Viewport, ALL, L3),
+    ]
+};
+
+/// A browser has no pad's rows (MODES.md 18: none is read there).
+#[cfg(target_arch = "wasm32")]
+const PAD: &[Bind] = &[];
 
 thread_local! {
     /// The player's switch (`Settings::keyboard_only`): the keyboard is alone.
@@ -489,7 +573,103 @@ pub fn cap_of(input: Input) -> &'static str {
         // (The objective's paper: its foot says "Journey".)
         Input::Button(Button::Journey) => "journey",
         Input::Button(Button::Hot(_)) | Input::Cell => "bar",
+        #[cfg(not(target_arch = "wasm32"))]
+        Input::Pad(c) => c.cap(),
+        #[cfg(not(target_arch = "wasm32"))]
+        Input::PadSecond(c) => second_cap(c),
     }
+}
+
+/// The cap of a control of the pad's second set: R1 and the control.
+#[cfg(not(target_arch = "wasm32"))]
+const fn second_cap(c: Control) -> &'static str {
+    match c {
+        Control::Cross => "R1+\u{2715}",
+        Control::Circle => "R1+\u{25cb}",
+        Control::Square => "R1+\u{25a1}",
+        Control::Triangle => "R1+\u{25b3}",
+        Control::L1 => "R1+L1",
+        Control::R1 => "R1",
+        Control::L2 => "R1+L2",
+        Control::R2 => "R1+R2",
+        Control::L3 => "R1+L3",
+        Control::R3 => "R1+R3",
+        Control::Options => "R1+Options",
+        Control::Share => "R1+Share",
+        Control::Ps => "R1+PS",
+        Control::Touchpad => "R1+Touch pad",
+        Control::Up => "R1+\u{25b2}",
+        Control::Down => "R1+\u{25bc}",
+        Control::Left => "R1+\u{25c0}",
+        Control::Right => "R1+\u{25b6}",
+        Control::LeftStick => "R1+L stick",
+        Control::RightStick => "R1+R stick",
+    }
+}
+
+/// A cap as a sentence says it: a pad's pictures by their names ("R1+Square"), where the
+/// sentence is plain text and no cap is drawn (a toast), and on the frame's record. Any
+/// other cap as it is.
+pub fn spelled(cap: &str) -> String {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use crate::pad::Control as C;
+        let pictures = [
+            C::Cross,
+            C::Circle,
+            C::Square,
+            C::Triangle,
+            C::Up,
+            C::Down,
+            C::Left,
+            C::Right,
+        ];
+        let mut out = String::with_capacity(cap.len() + 8);
+        let mut after_one = false;
+        for ch in cap.chars() {
+            match pictures.iter().find(|c| c.cap().starts_with(ch)) {
+                Some(c) => {
+                    if after_one {
+                        out.push(' ');
+                    }
+                    out.push_str(c.name());
+                    after_one = true;
+                }
+                None => {
+                    out.push(ch);
+                    after_one = false;
+                }
+            }
+        }
+        out
+    }
+    #[cfg(target_arch = "wasm32")]
+    cap.to_string()
+}
+
+/// A pad's caps of a line of the Controls page that are one hand's in one cap: the four
+/// skills R1 and the face buttons, the items the d-pad, First Person's three weapons R1
+/// and the d-pad. (Four caps of "R1+" each were wider than the page.)
+#[cfg(not(target_arch = "wasm32"))]
+pub fn joined(caps: &[&str]) -> Option<&'static str> {
+    const JOINED: [(&[&str], &str); 3] = [
+        (
+            &["R1+\u{25a1}", "R1+\u{25b3}", "R1+\u{25cb}", "R1+\u{2715}"],
+            "R1+\u{25a1}\u{25b3}\u{25cb}\u{2715}",
+        ),
+        (
+            &["\u{25b2}", "\u{25b6}", "\u{25bc}", "\u{25c0}"],
+            "\u{25b2}\u{25b6}\u{25bc}\u{25c0}",
+        ),
+        (
+            &["R1+\u{25b2}", "R1+\u{25b6}", "R1+\u{25bc}"],
+            "R1+\u{25b2}\u{25b6}\u{25bc}",
+        ),
+    ];
+    JOINED
+        .iter()
+        .find(|(parts, _)| *parts == caps)
+        .map(|(_, one)| *one)
 }
 
 const LETTERS: [KeyCode; 26] = [
@@ -933,6 +1113,10 @@ pub fn page(style: Style, platform: Platform, gm: bool) -> Vec<Line> {
         }
         if caps.is_empty() {
             continue;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(one) = joined(&caps).filter(|_| platform == Platform::Pad) {
+            caps = vec![one];
         }
         lines.push(Line {
             group: row.group,

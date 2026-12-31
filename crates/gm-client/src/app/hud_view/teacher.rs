@@ -55,7 +55,10 @@ fn key_of(cells: &[HotbarCell], kind: &str, style: Mode, platform: Platform) -> 
         (_, Some(cell)) => cell.action.name(),
         (_, None) => return String::new(),
     };
-    crate::words::cap(token, style, platform).unwrap_or_default()
+    // (In a sentence a pad's pictures are their names.)
+    crate::words::cap(token, style, platform)
+        .map(|cap| keys::spelled(&cap))
+        .unwrap_or_default()
 }
 
 /// The body's own skill as a sentence names it: `Bull Rush (1)`.

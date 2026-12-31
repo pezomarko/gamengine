@@ -234,7 +234,7 @@ impl App {
         Some(Facts {
             time,
             style,
-            platform: self.hands().platform,
+            platform: self.words_platform(),
             open,
             banner: self.screens.notices.announcing(),
             alive: c.own_alive,
@@ -242,7 +242,8 @@ impl App {
             at: c.mover.mv.origin,
             touched: !self.input.keys.is_empty()
                 || !self.input.mouse.is_empty()
-                || self.pointer.fingers.down(),
+                || self.pointer.fingers.down()
+                || self.pad_touched(),
             dash: style == Mode::Action && dashes(&c.sheet.kit),
             known: journey.is_some(),
             struck: o.hud.struck || journey.is_some_and(struck),

@@ -351,7 +351,7 @@ fn sensitivity_of(speed: i32) -> f32 {
 
 /// A setting that is a number: its name at the left, and at the right the number as a
 /// player reads it between a minus and a plus. Returns the step asked for.
-fn number_row<C: Canvas>(
+pub(super) fn number_row<C: Canvas>(
     ui: &mut Ui<'_, C>,
     r: Rect,
     id: &Id,
@@ -651,6 +651,7 @@ mod tests {
                         platform: keys::Platform::Native,
                         dash: false,
                         restyle: None,
+                        pad: None,
                     };
                     menu.settings(&mut ui, offers, &mut settings);
                     ui.end();

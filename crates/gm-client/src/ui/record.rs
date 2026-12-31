@@ -95,6 +95,24 @@ impl UiState {
         self.focus.as_deref()
     }
 
+    /// The text field that has the keyboard (the hook of typing, `pad::Typing`): its id, its
+    /// label, and whether it is a secret (the record holds no value for one).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn typing_field(&self) -> Option<(String, String, bool)> {
+        let label = self.typing.as_ref()?;
+        let id = self.focus.clone()?;
+        let secret = self.find_id(&id).is_some_and(|s| s.text == *label);
+        Some((id, label.clone(), secret))
+    }
+
+    /// What a field holds, as the last frame drew it (nothing of a secret).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn field_text(&self, id: &str) -> Option<String> {
+        let seen = self.find_id(id)?;
+        let (_, value) = seen.text.split_once(": ")?;
+        Some(value.to_string())
+    }
+
     /// Something on the screen to click. `#id` is the widget of that id, if it is on.
     /// Otherwise what is called `text`: a button of that name; a field, a box or a slider
     /// with that label; a row whose first cells are that. (Not anything that merely

@@ -115,6 +115,8 @@ mod lock;
 mod looks;
 mod moments;
 mod online;
+#[cfg(not(target_arch = "wasm32"))]
+mod pad_view;
 mod rack_view;
 mod report;
 mod screens;
@@ -544,6 +546,9 @@ struct App {
     /// The RPG mode's target, walk and waiting action (MODES.md 5).
     rpg: crate::rpg::Rpg,
     settings: Settings,
+    /// The game pad (MODES.md 18): what it reads and what its controls do.
+    #[cfg(not(target_arch = "wasm32"))]
+    pad: pad_view::PadView,
     /// A replay being watched instead of a game being played (ANTICHEAT.md 3.4).
     #[cfg(not(target_arch = "wasm32"))]
     playback: Option<crate::playback::Playback>,

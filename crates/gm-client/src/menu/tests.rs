@@ -100,6 +100,7 @@ const ALL: Offers = Offers {
     platform: Platform::Native,
     dash: false,
     restyle: None,
+    pad: None,
 };
 
 /// A menu on a frame of its own, and what its last frame put on the record.
@@ -1615,4 +1616,98 @@ fn the_chat_shows_what_was_said_and_sends_what_is_typed() {
             text: "hello".into()
         })
     );
+}
+
+/// MODES.md 18: with a pad plugged in the Controls page has the pad's look speed and its
+/// invert, which change at once; once the pad was the hands' last the page's lines are its
+/// controls. With no pad there is nothing of one, and every page is whole either way.
+#[test]
+fn the_controls_have_the_pad_s_settings_and_its_buttons_while_one_is_there() {
+    let mut b = Bench::new();
+    b.menu.page = Page::Keys;
+    b.idle(None);
+    assert!(
+        !b.has("keys.pad_look") && !b.has("keys.pad_invert"),
+        "no pad"
+    );
+    b.offers.pad = Some(false);
+    b.idle(None);
+    assert!(
+        b.st.shows("LMB"),
+        "the keyboard's lines while it was used last"
+    );
+    assert!(
+        !b.has("keys.pad_look"),
+        "the pad's look is on the pad's page"
+    );
+    b.offers.pad = Some(true);
+    b.idle(None);
+    assert!(b.has("keys.pad_look") && b.has("keys.pad_invert"));
+    assert_eq!(b.click("keys.pad_look.plus", None), MenuAction::Changed);
+    assert_eq!(b.set.pad_look, 6);
+    assert_eq!(b.click("keys.pad_invert", None), MenuAction::Changed);
+    assert!(b.set.pad_invert);
+    b.set.pad_look = 10;
+    b.idle(None);
+    assert!(b.st.shows("#keys.pad_look.plus off"), "{}", b.st.dump());
+    assert!(b.st.shows("R2") && !b.st.shows("LMB"), "the pad's lines");
+    assert!(
+        b.st.shows("R1+Square"),
+        "a skill is R1 and Square, by name on the record"
+    );
+    for style in [keys::Style::Action, keys::Style::Rpg, keys::Style::Fps] {
+        for size in crate::ui::tests::SIZES {
+            for pad in [Some(true), Some(false)] {
+                let mut b = Bench::new();
+                b.menu.page = Page::Keys;
+                b.size = size;
+                b.offers = Offers {
+                    style,
+                    pad,
+                    restyle: Some(None),
+                    ..ALL
+                };
+                b.idle(None);
+                b.tidy(&format!("{style:?} at {size:?}, pad {pad:?}"));
+                b.apart(&format!("{style:?} at {size:?}, pad {pad:?}"));
+            }
+        }
+    }
+}
+
+/// CLIENT.md 3, a pad on the screens: the menu is worked with the d-pad and Cross alone,
+/// the focus going from row to row the way it is pushed (`UiInput::roam`) and Enter
+/// pressing the row it is on.
+#[test]
+fn a_pad_works_the_menu_by_its_focus() {
+    let hub = hub(&[]);
+    let mut b = Bench::new();
+    b.idle(Some(&hub));
+    let roam = |key| UiInput {
+        keys: vec![key],
+        roam: true,
+        ..Default::default()
+    };
+    let mut went = Vec::new();
+    for _ in 0..12 {
+        b.frame(&roam(Key::Down), Some(&hub));
+        let at = b.st.focus().unwrap_or("").to_string();
+        if went.last() != Some(&at) {
+            went.push(at);
+        }
+    }
+    for id in [
+        "menu.character",
+        "menu.inventory",
+        "menu.settings",
+        "menu.keys",
+    ] {
+        assert!(went.iter().any(|w| w == id), "{id} not reached: {went:?}");
+    }
+    // Back up to the settings, and Cross is Enter there.
+    while b.st.focus() != Some("menu.settings") {
+        b.frame(&roam(Key::Up), Some(&hub));
+    }
+    b.key(Key::Enter, Some(&hub));
+    assert_eq!(b.menu.page, Page::Settings);
 }

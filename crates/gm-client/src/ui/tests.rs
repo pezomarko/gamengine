@@ -749,6 +749,33 @@ fn a_pad_s_arrows_take_the_focus_to_the_nearest_thing_that_way() {
     assert_eq!(st.focus(), Some("t.name"));
 }
 
+/// CLIENT.md 3, the hook of typing: the record says which field has the keyboard, its
+/// label, what it holds, and whether it is a secret (whose value it never holds).
+#[test]
+fn the_field_with_the_keyboard_is_told_with_what_it_holds_but_a_secret() {
+    let (mut f, mut st) = form();
+    f.name = "Vesna".into();
+    f.secret = "hunter2".into();
+    frame(&mut f, &mut st, &UiInput::default());
+    assert_eq!(
+        st.typing_field(),
+        Some(("t.name".into(), "name".into(), false))
+    );
+    assert_eq!(st.field_text("t.name").as_deref(), Some("Vesna"));
+    frame(&mut f, &mut st, &keys(&[Key::Tab]));
+    assert_eq!(
+        st.typing_field(),
+        Some(("t.password".into(), "password".into(), true))
+    );
+    assert_eq!(
+        st.field_text("t.password"),
+        None,
+        "a secret's value is never told"
+    );
+    frame(&mut f, &mut st, &keys(&[Key::Tab]));
+    assert_eq!(st.typing_field(), None, "a list has the keyboard: no field");
+}
+
 #[test]
 fn a_list_selects_scrolls_and_activates() {
     let (mut f, mut st) = form();

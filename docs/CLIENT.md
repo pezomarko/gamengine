@@ -322,6 +322,24 @@ redesigned screens are made of, on top of the widgets above:
   the Tab order: Enter picks a picture; in a grid the arrows move the pick from thing to
   thing and Enter acts on it as a double click does; a slot with the keyboard says what is
   in it, and Enter picks one that can be picked (`pick_slot`).
+- **A pad on the screens** (2026-12-31, MODES.md 18; `pad::Hands::screens`). Every screen is
+  worked with a pad alone but for typing, by the focus and by a pointer. The d-pad is the
+  arrows, a held direction repeating after 0.4 s every 0.08 s; an arrow that no widget takes
+  moves the focus to the nearest thing that way (`UiInput::roam`: in the same row or column
+  or within 45 degrees, by the gap between the edges, a step across counted twice), and a
+  list gives its Up and Down away at its ends; a keyboard's arrows never move the focus. L1
+  and R1 are Shift+Tab and Tab, Cross is Enter, Circle and Options are Escape, the touch pad
+  is the journey's key. The left stick moves a pointer of the pad's own (its whole push
+  crosses the frame's height in about a second, a small one slowly), drawn by the client
+  over the screens (`App::pad_pointer`: an arrow; the PS4 has no system pointer) while the
+  system's is hidden; once it moved, Cross is the left button where it is, down and up with
+  Cross, so a drag is a drag; the d-pad, L1 or R1 give Cross back to the focus. The right
+  stick scrolls. The caps on the screens' things to press stay the keyboard's (MODES.md 18
+  says why). **The hook of typing** (`pad::Typing`): when a text field, or the chat's line,
+  takes the keyboard the hook is told its id, its label and what it holds (nothing of a
+  secret), and told again when none has it; what it hands back takes the field's text. On
+  the desktop the keyboard types and the hook answers nothing; the PS4's backend answers it
+  with the console's keyboard on the screen.
 
 Every piece is drawn with the skin's piece of its name (`window`, `window_bar`, `tab`,
 `tab_on`, `paper_inset`, `keycap`, `keycap_dark`, `cell`, `cell_next`, `cell_new`,
@@ -691,7 +709,11 @@ The HUD as before, and:
   any window (which gives way) and from the menu, and puts it away again; opened from the
   game it closes to the game. Where the menu cannot open (before the game, over a card, in the
   chat's line) it does nothing. (Until 2026-12-23 it was one list
-  of 24 rows for everybody; until 2026-12-24 lines of text on a panel.)
+  of 24 rows for everybody; until 2026-12-24 lines of text on a panel.) **With a pad**
+  (2026-12-31, MODES.md 18) the page lists the pad's controls once the pad was the hands'
+  last (its face buttons and d-pad drawn as their pictures), and has its look speed (1 to
+  10) and its invert under the windows' and the people's lines; with no pad plugged in, or
+  the keyboard used last, it is as it was.
   **The style's own switch** (2026-12-26; Josip: "In menu,controls should be able to
   switch control style. When out of combat"): at the foot of the page, beside the lock's
   box (MODES.md 16) where the page has two columns and under it in one, the three styles
@@ -1612,6 +1634,11 @@ Decided once per frame, in this order:
    Phase 12 `P`, and since 2026-10-06 `K`, which open a screen. They are keys only here:
    under rules 1 and 2 they are letters. (`Tab` for the tactical view was removed on 2026-10-06, COMPANIONS.md 6; `V` on 2026-10-07: the camera is the mode's, MODES.md 2. `Space` dodges in the action mode while the kit's dash is ready, `R` reloads in the gun mode; in the RPG mode the pointer is free, a click targets or walks, `Tab` cycles, `1`–`6` are the kit, the right button held turns the camera, MODES.md 5.5.)
 
+**A pad** (2026-12-31, MODES.md 18) follows the same order: while a screen or the chat's
+line has the keys its controls are the screens' (3, "A pad on the screens"), else the game's,
+whose actions it holds beside the keys (`Input::holds` answers for both). A key, the mouse or
+a finger used after it gives the words and the caps back to the keyboard.
+
 ### 6.1 The action map (2026-12-23)
 
 Which key of rule 3 does what is one table, `keys.rs` (MODES.md 13 prints it and says who
@@ -1695,6 +1722,7 @@ client itself:
 | `meter` | the count: damage dealt and healing done by the own hand, in the fight and in the stay, on the HUD and said as each ends (4.7): `false` to begin with |
 | `homing` | the weapon's homing upgrade as a switch of the player's own, for testing: the first move's bolts follow whom they were let go at (MODES.md 17): `false` to begin with |
 | `spare` | no friendly fire: the own blows, bolts, areas and harmful statuses do nothing to the own side (MATRIX.md 26): `false` to begin with |
+| `pad_look`, `pad_invert`, `pad_dead_zone` | a game pad (MODES.md 18): its look's speed, 1 to 10 (5 to begin with: 180 degrees a second at the whole push), its up and down the other way (`false`), and how much of a stick's travel is rest, in hundredths (12; 0 to 40, this file alone); the first two on the Controls page while a pad is played (4.5) |
 | `ignored` | the players not heard (5), comma separated; their lines make no sound either |
 | `taught` | the lessons each character has had here (4.10), the hands' by control style: `Ana: look.action move.action weak; Brann: look.classic` |
 
@@ -1818,7 +1846,19 @@ towards -2208 80448 20        the view kept turned at that place of the world (x
                               own body is within 48 units of it; given up on after 20 s (30 when left out)
 step the inventory            a name for the lines that follow: printed as `ui-script: step ...`,
                               and said by a failure (`ui-script line 41 (step "the inventory"): ...`)
+wait moved 150 20             until the own body stands 150 units from where it stood when the line
+                              began; given up on after 20 s (30 when left out)
+pad plug                      a pad of the script's own in the machine's place, at rest (MODES.md 18);
+pad down cross   pad up cross   `pad unplug` pulls it out; a button down and up (cross circle square
+pad stick left 0 -1           triangle l1 r1 l2 r2 l3 r3 options touchpad up down left right); a stick at
+pad trigger r2 1              x and y, -1 to 1, y down (all the way up here); a trigger's travel
 ```
+
+**A pad in a script** (2026-12-31): the `pad` lines move a pad that stands in for the machine's
+(`pad::Fake`), read by the frame as a real one is: what its controls do is what a person's do.
+A run under `--ui-script` reads none of the machine's pads (one left on a desk would play in a
+gate) unless it is started with `--pad`, which `scripts/check-pad.sh --desktop` does for a
+virtual DualShock 4 made through `/dev/uinput`. Nothing of it is in the browser builds.
 
 **`shot`** keeps the frame the window showed, world and interface: the surface's own
 texture is copied to a buffer after the frame's passes were submitted and before it is

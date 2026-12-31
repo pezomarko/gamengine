@@ -106,6 +106,9 @@ pub enum Event {
     /// NAME`, `shot::Burst`); the script is not stepped again until all are written.
     #[cfg(not(target_arch = "wasm32"))]
     Burst(u32, String),
+    /// The script's pad does something (`pad ...`, MODES.md 18).
+    #[cfg(not(target_arch = "wasm32"))]
+    Pad(stage::PadLine),
 }
 
 pub struct UiScript {
@@ -130,6 +133,9 @@ pub struct UiScript {
     /// The keys of the game a `press` put down, and when they go up (`stage::Keys`).
     #[cfg(not(target_arch = "wasm32"))]
     keys: stage::Keys,
+    /// Where the own body stood when the line under way began (`wait moved`).
+    #[cfg(not(target_arch = "wasm32"))]
+    from: Option<glam::Vec3>,
 }
 
 /// The text of a line's argument: in double quotes or bare.
@@ -240,6 +246,8 @@ impl UiScript {
             game: stage::Game::default(),
             #[cfg(not(target_arch = "wasm32"))]
             keys: stage::Keys::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            from: None,
         })
     }
 
@@ -253,6 +261,10 @@ impl UiScript {
         self.since = None;
         self.phase = 0;
         self.rest = 2;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.from = None;
+        }
     }
 
     /// One frame: what the script does now, given what the last frame showed. An error is

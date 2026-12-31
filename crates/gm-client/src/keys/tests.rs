@@ -29,6 +29,7 @@ fn pinned(input: Input) -> In {
         Input::Button(Button::Journey) => In::T("button journey"),
         Input::Button(Button::Hot(_)) => panic!("a cell is `Input::Cell` in the table"),
         Input::Cell => In::T("cell"),
+        Input::Pad(_) | Input::PadSecond(_) => panic!("a pad's rows are MODES.md 18's, not pinned"),
     }
 }
 
@@ -547,4 +548,133 @@ fn the_keyboard_alone_asks_for_no_mouse_and_gives_no_key_two_jobs() {
     // Fingers are as they were.
     assert!(binds(Style::Action, Platform::Touch).any(|b| b.input == Input::Swipe));
     set_keyboard_only(false);
+}
+
+/// MODES.md 18: what the keyboard and the mouse do in a style a pad does too, but for what
+/// it reaches otherwise: the windows of the menu's own rows (Options opens it), the action
+/// style's Shift (its first skill again: R1 and Square is that skill), the Classic click
+/// (R3 picks), and the arena's test presets.
+#[test]
+fn a_pad_does_what_the_keys_do_but_for_the_menu_s_rows() {
+    for style in Style::ALL {
+        let on = |platform| -> BTreeSet<String> {
+            binds(style, platform)
+                .map(|b| format!("{:?}", b.action))
+                .collect()
+        };
+        let (keyboard, pad) = (on(Platform::Native), on(Platform::Pad));
+        let missing: Vec<&String> = keyboard.difference(&pad).collect();
+        let mut through_the_menu = vec![
+            "OpenCharacter",
+            "OpenGear",
+            "OpenGm",
+            "OpenPeople",
+            "OpenSkills",
+            "Preset(1)",
+            "Preset(2)",
+            "Preset(3)",
+            "Preset(4)",
+        ];
+        match style {
+            // (And the action style's R, which sends a reload to no gun: 13.)
+            Style::Action => through_the_menu.extend(["QuickSkill", "Reload"]),
+            Style::Rpg => through_the_menu.push("Pick"),
+            Style::Fps => {}
+        }
+        through_the_menu.sort();
+        assert_eq!(missing, through_the_menu, "{style:?}");
+        let more: Vec<&String> = pad.difference(&keyboard).collect();
+        assert!(
+            more.is_empty(),
+            "{style:?}: the pad does what no key does: {more:?}"
+        );
+    }
+}
+
+/// No control of a pad does two things in a style, but Cross in the action style, which is
+/// Space there (the jump, the dash while it is ready); and every one has a cap.
+#[test]
+fn a_pad_s_control_does_one_thing_and_shows_its_cap() {
+    for style in Style::ALL {
+        let mut seen: Vec<(Input, Action)> = Vec::new();
+        for b in binds(style, Platform::Pad) {
+            assert!(matches!(b.input, Input::Pad(_) | Input::PadSecond(_)));
+            assert!(!cap_of(b.input).is_empty() && cap_of(b.input) != "?");
+            let twice: Vec<_> = seen.iter().filter(|(i, _)| *i == b.input).collect();
+            let space = style == Style::Action
+                && b.input == Input::Pad(crate::pad::Control::Cross)
+                && matches!(b.action, Action::Jump | Action::Dodge);
+            // The left stick is the four ways of walking.
+            let walk = b.input == Input::Pad(crate::pad::Control::LeftStick);
+            assert!(
+                twice.is_empty() || space || walk,
+                "{style:?}: {:?} is {twice:?} and {:?}",
+                b.input,
+                b.action
+            );
+            seen.push((b.input, b.action));
+        }
+    }
+    assert_eq!(
+        cap(Action::Skill(1), Style::Action, Platform::Pad),
+        "R1+\u{25a1}"
+    );
+    assert_eq!(cap(Action::Attack, Style::Rpg, Platform::Pad), "R2");
+    assert_eq!(cap(Action::Forward, Style::Fps, Platform::Pad), "L stick");
+    assert_eq!(cap(Action::Pick, Style::Rpg, Platform::Pad), "");
+    // The keyboard alone changes nothing of a pad's.
+    set_keyboard_only(true);
+    let alone: Vec<_> = binds(Style::Action, Platform::Pad)
+        .map(|b| b.input)
+        .collect();
+    set_keyboard_only(false);
+    let with: Vec<_> = binds(Style::Action, Platform::Pad)
+        .map(|b| b.input)
+        .collect();
+    assert_eq!(alone, with);
+}
+
+/// The pad's table as docs/MODES.md 18 prints it: a row an action it does, a column a style.
+fn pad_table() -> String {
+    let mut out = String::from("| action | action | rpg | fps |\n|---|---|---|---|\n");
+    for (action, name) in ACTIONS {
+        let cells: Vec<String> = [Style::Action, Style::Rpg, Style::Fps]
+            .iter()
+            .map(|style| {
+                let mut caps: Vec<String> = Vec::new();
+                for input in inputs(*action, *style, Platform::Pad) {
+                    let cap = spelled(cap_of(input));
+                    if !caps.contains(&cap) {
+                        caps.push(cap);
+                    }
+                }
+                caps.join(", ")
+            })
+            .collect();
+        if cells.iter().all(String::is_empty) {
+            continue;
+        }
+        out.push_str(&format!("| `{name}` | {} |\n", cells.join(" | ")));
+    }
+    out
+}
+
+/// docs/MODES.md 18 is the pad's table: `GM_WRITE_KEYS_DOC=1 cargo test -p gm-client
+/// the_modes_doc` writes it there with the keyboard's.
+#[test]
+fn the_modes_doc_prints_the_pad_s_table() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/MODES.md");
+    let doc = std::fs::read_to_string(path).expect("docs/MODES.md");
+    let (begin, end) = ("<!-- pad:begin -->\n", "<!-- pad:end -->");
+    let from = doc.find(begin).expect("the pad table's first mark") + begin.len();
+    let to = doc.find(end).expect("the pad table's last mark");
+    let want = pad_table();
+    if std::env::var_os("GM_WRITE_KEYS_DOC").is_some() {
+        std::fs::write(path, format!("{}{want}{}", &doc[..from], &doc[to..])).unwrap();
+        return;
+    }
+    assert!(
+        doc[from..to] == want,
+        "docs/MODES.md 18 is not the pad's table; it should read:\n{want}"
+    );
 }

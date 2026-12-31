@@ -13,6 +13,11 @@ pub const DEFAULT_MUSIC: u8 = 70;
 /// The sound's volume to begin with (SOUND.md 3.2).
 pub const DEFAULT_VOLUME: u8 = 70;
 
+/// A pad's look speed and dead zone to begin with (MODES.md 18; `pad::LOOK_STEP`,
+/// `pad::DEAD_ZONE`, which a test holds these to).
+pub const PAD_LOOK: u8 = 5;
+pub const PAD_DEAD_ZONE: u8 = 12;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     /// The hub's address (`host:port`) and the file its certificate is in; the desktop only.
@@ -58,6 +63,12 @@ pub struct Settings {
     /// No friendly fire (MATRIX.md 26): the own blows, bolts, areas and harmful statuses do
     /// nothing to the own side. Off, unless turned on: a blow hurts whom it meets.
     pub spare: bool,
+    /// A game pad's look (MODES.md 18): its speed, 1 to 10 (`pad::look_rate`); up and down
+    /// the other way round; and how much of a stick's travel is rest, in hundredths (0 to
+    /// 40). Kept whether or not a pad was ever plugged in.
+    pub pad_look: u8,
+    pub pad_invert: bool,
+    pub pad_dead_zone: u8,
     /// Players whose chat lines are not shown (CLIENT.md 5), by name.
     pub ignored: Vec<String>,
     /// The lessons each character has had (CLIENT.md 4.10).
@@ -149,6 +160,9 @@ impl Default for Settings {
             meter: false,
             homing: false,
             spare: false,
+            pad_look: PAD_LOOK,
+            pad_invert: false,
+            pad_dead_zone: PAD_DEAD_ZONE,
             ignored: Vec::new(),
             taught: Taught::default(),
             unknown: Vec::new(),
@@ -248,6 +262,9 @@ impl Settings {
                 "meter" => s.meter = flag()?,
                 "homing" => s.homing = flag()?,
                 "spare" => s.spare = flag()?,
+                "pad_look" => s.pad_look = text.parse::<u8>().map_err(|_| bad())?.clamp(1, 10),
+                "pad_invert" => s.pad_invert = flag()?,
+                "pad_dead_zone" => s.pad_dead_zone = text.parse::<u8>().map_err(|_| bad())?.min(40),
                 // Names hold no comma.
                 "ignored" => {
                     s.ignored = text
@@ -270,7 +287,8 @@ impl Settings {
              hub = {}\nhub_cert = {}\nemail = {}\ncharacter = {}\nsensitivity = {}\n\
              invert = {}\nfullscreen = {}\nui_scale = {}\nworld_detail = {}\nvolume = {}\nmute = {}\n\
              music = {}\nno_music = {}\njolt = {}\nkeep_striking = {}\nkeyboard_only = {}\ntarget_lock = {}\n\
-             meter = {}\nhoming = {}\nspare = {}\nignored = {}\ntaught = {}\n",
+             meter = {}\nhoming = {}\nspare = {}\npad_look = {}\npad_invert = {}\npad_dead_zone = {}\n\
+             ignored = {}\ntaught = {}\n",
             quoted(&self.hub),
             quoted(&self.hub_cert),
             quoted(&self.email),
@@ -291,6 +309,9 @@ impl Settings {
             self.meter,
             self.homing,
             self.spare,
+            self.pad_look,
+            self.pad_invert,
+            self.pad_dead_zone,
             quoted(&self.ignored.join(",")),
             quoted(&self.taught.to_text())
         );
@@ -445,6 +466,9 @@ mod tests {
             meter: true,
             homing: true,
             spare: true,
+            pad_look: 8,
+            pad_invert: true,
+            pad_dead_zone: 20,
             fullscreen: false,
             ui_scale: 3,
             world_detail: 2,
@@ -565,6 +589,35 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(Settings::parse(&on.to_text()).unwrap(), on);
+    }
+
+    /// A pad's settings (MODES.md 18): the look at its middle step, not inverted, a dead zone
+    /// of twelve hundredths, in a new file and in a file of before them; what was set stays,
+    /// and what is out of range is brought into it.
+    #[test]
+    fn a_pad_s_settings_begin_at_the_middle_and_are_kept() {
+        for s in [
+            Settings::default(),
+            Settings::parse("jolt = true\n").unwrap(),
+        ] {
+            assert_eq!((s.pad_look, s.pad_invert, s.pad_dead_zone), (5, false, 12));
+        }
+        let set = Settings {
+            pad_look: 9,
+            pad_invert: true,
+            pad_dead_zone: 3,
+            ..Settings::default()
+        };
+        assert_eq!(Settings::parse(&set.to_text()).unwrap(), set);
+        let wild = Settings::parse("pad_look = 0\npad_dead_zone = 90\n").unwrap();
+        assert_eq!((wild.pad_look, wild.pad_dead_zone), (1, 40));
+        assert!(Settings::parse("pad_invert = maybe").is_err());
+        assert!(Settings::parse("pad_look = fast").is_err());
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            assert_eq!(PAD_LOOK, crate::pad::LOOK_STEP);
+            assert_eq!(f32::from(PAD_DEAD_ZONE) / 100.0, crate::pad::DEAD_ZONE);
+        }
     }
 
     #[test]

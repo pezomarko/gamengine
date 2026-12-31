@@ -21,6 +21,20 @@ pub(super) struct Input {
     /// Ctrl does Shift's part, WEB.md 3.4); a field so that a test can hold a browser's
     /// keys natively.
     pub(super) shift_crouches: bool,
+    /// What a pad holds of the game (MODES.md 18): its actions, beside the keys.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) pad: PadHeld,
+}
+
+/// A pad's part of the game's input: the actions its controls hold (by the action map, not
+/// by a key standing in for them), those pressed since the last tick, and its left stick.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Debug, Default)]
+pub(super) struct PadHeld {
+    pub(super) held: HashSet<keys::Action>,
+    pub(super) pressed: HashSet<keys::Action>,
+    /// The left stick, forward and side, while it is off rest (`pad::shaped`).
+    pub(super) stick: Option<(f32, f32)>,
 }
 
 impl Default for Input {
@@ -36,6 +50,8 @@ impl Default for Input {
             held: 0,
             scoped: false,
             shift_crouches: matches!(Platform::HERE, Platform::Browser),
+            #[cfg(not(target_arch = "wasm32"))]
+            pad: PadHeld::default(),
         }
     }
 }
@@ -50,24 +66,32 @@ impl Input {
         }
     }
 
-    /// How many of the keys and mouse buttons of `action` are held.
+    /// How many of the keys and mouse buttons of `action` are held, a pad's hold of it
+    /// counted as one more.
     fn count(&self, style: Style, action: keys::Action) -> usize {
-        keys::inputs(action, style, self.platform())
+        let keys = keys::inputs(action, style, self.platform())
             .filter(|input| match input {
                 keys::Input::Key(code) => self.keys.contains(code),
                 keys::Input::Mouse(button) => self.mouse.contains(button),
                 _ => false,
             })
-            .count()
+            .count();
+        #[cfg(not(target_arch = "wasm32"))]
+        let keys = keys + usize::from(self.pad.held.contains(&action));
+        keys
     }
 
-    /// Whether a key or a mouse button of `action` is held.
+    /// Whether a key or a mouse button of `action` is held, or a pad holds it.
     pub(super) fn holds(&self, style: Style, action: keys::Action) -> bool {
         self.count(style, action) > 0
     }
 
-    /// Whether a key of `action` was pressed since the last tick.
+    /// Whether a key of `action` was pressed since the last tick, or a pad's control.
     pub(super) fn pressed(&self, style: Style, action: keys::Action) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.pad.pressed.contains(&action) {
+            return true;
+        }
         keys::inputs(action, style, self.platform()).any(
             |input| matches!(input, keys::Input::Key(code) if self.just_pressed.contains(&code)),
         )
@@ -75,6 +99,9 @@ impl Input {
 
     /// As `pressed`, and the press is taken: the next asking does not see it.
     pub(super) fn take(&mut self, style: Style, action: keys::Action) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut any = self.pad.pressed.remove(&action);
+        #[cfg(target_arch = "wasm32")]
         let mut any = false;
         for input in keys::inputs(action, style, self.platform()) {
             if let keys::Input::Key(code) = input {
@@ -84,10 +111,21 @@ impl Input {
         any
     }
 
+    /// The presses since the last tick are read (a step of the game took them).
+    pub(super) fn presses_read(&mut self) {
+        self.just_pressed.clear();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.pad.pressed.clear();
+    }
+
     pub(super) fn let_go(&mut self) {
         self.keys.clear();
         self.just_pressed.clear();
         self.mouse.clear();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.pad = PadHeld::default();
+        }
     }
 
     /// The arrows as a turn of the view, right and down positive: what the keyboard alone
@@ -101,12 +139,17 @@ impl Input {
     }
 
     /// Forward and side. The walk's keys are every style's (the letters and the arrows:
-    /// one of each held together count twice, as they always did).
+    /// one of each held together count twice, as they always did); a finger's stick, then
+    /// a pad's, where no key walks.
     pub(super) fn axes(&self) -> (f32, f32) {
         use keys::Action::{Back, Forward, Left, Right};
         let n = |action| self.count(Style::default(), action) as f32;
         let keys = (n(Forward) - n(Back), n(Right) - n(Left));
-        match self.stick {
+        #[cfg(not(target_arch = "wasm32"))]
+        let stick = self.stick.or(self.pad.stick);
+        #[cfg(target_arch = "wasm32")]
+        let stick = self.stick;
+        match stick {
             Some(stick) if keys == (0.0, 0.0) => stick,
             _ => keys,
         }
@@ -172,7 +215,7 @@ impl Input {
             b |= buttons::JUMP;
         }
         if let Some(r) = rpg {
-            self.just_pressed.clear();
+            self.presses_read();
             // What a fight's blow held up (MODES.md 5.3): an item's key is used after it,
             // and the guard comes up after it.
             let use_slot = if use_slot > 0 { use_slot } else { r.use_slot };
@@ -234,7 +277,7 @@ impl Input {
         // wall beside it (MODES.md 12). The axes are turned by the difference.
         let (sin, cos) = (walk - yaw).to_radians().sin_cos();
         let (forward, side) = (forward * cos + side * sin, side * cos - forward * sin);
-        self.just_pressed.clear();
+        self.presses_read();
         SimInput {
             buttons: b,
             yaw,
@@ -391,9 +434,12 @@ impl App {
             .map_or(Style::default(), |c| c.sheet.kit.mode)
     }
 
-    /// Keys held when the toolkit takes the keyboard are not held for the game any more.
+    /// Keys held when the toolkit takes the keyboard are not held for the game any more,
+    /// nor what a pad's controls held.
     pub(super) fn release_keys(&mut self) {
         self.input.let_go();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.pad.hands.forget();
     }
 
     /// A left click in the RPG mode (MODES.md 5.2, 5.5): a target, the primary at the
@@ -534,6 +580,11 @@ impl App {
     fn locked_press(&mut self, input: keys::Input) -> bool {
         let (style, platform) = (self.style(), self.input.platform());
         let actions: Vec<_> = keys::actions(input, style, platform).collect();
+        self.locked_actions(&actions)
+    }
+
+    /// The same for a press of these actions (a key's, a pad's control's).
+    pub(super) fn locked_actions(&mut self, actions: &[keys::Action]) -> bool {
         let Some(o) = &self.online else { return false };
         let said = shown_cells(o)
             .iter()
@@ -859,6 +910,8 @@ impl App {
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
+                #[cfg(not(target_arch = "wasm32"))]
+                self.hands_on_keys();
                 self.pointer.cursor = (position.x as f32, position.y as f32);
             }
             WindowEvent::Touch(t) => {
@@ -876,6 +929,8 @@ impl App {
                     .touch(t.id, phase, at, Instant::now(), slop, |_| zone);
             }
             WindowEvent::MouseWheel { delta, .. } => {
+                #[cfg(not(target_arch = "wasm32"))]
+                self.hands_on_keys();
                 let turn = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
@@ -906,17 +961,12 @@ impl App {
     /// A mouse button pressed: a screen's click (CLIENT.md 3), the RPG mode's pick or
     /// orbit (MODES.md 5.5), the click that grabs the pointer, or the game's button.
     fn mouse_press(&mut self, button: MouseButton) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.hands_on_keys();
         if self.screen_up() {
             // The pointer is the screen's (CLIENT.md 3): a click is a widget's.
             if button == MouseButton::Left {
-                let now = Instant::now();
-                let double = self.pointer.last_press.is_some_and(|(at, where_)| {
-                    now.duration_since(at).as_secs_f32() < DOUBLE_CLICK_SECS
-                        && (where_.0 - self.pointer.cursor.0).abs() < DOUBLE_CLICK_PIXELS
-                        && (where_.1 - self.pointer.cursor.1).abs() < DOUBLE_CLICK_PIXELS
-                });
-                self.pointer.last_press = (!double).then_some((now, self.pointer.cursor));
-                self.ui_press(self.pointer.cursor, double);
+                self.press_on_screen();
             }
         } else if self.rpg_mode() {
             // The RPG mode (MODES.md 5.5): the left button picks a body or a place on
@@ -942,6 +992,20 @@ impl App {
         }
     }
 
+    /// The left button down where the pointer is, on a screen: a press of the widget there,
+    /// the second of a double click when the last was as near in time and place. (A pad's
+    /// Cross is this button where its pointer is.)
+    pub(super) fn press_on_screen(&mut self) {
+        let now = Instant::now();
+        let double = self.pointer.last_press.is_some_and(|(at, where_)| {
+            now.duration_since(at).as_secs_f32() < DOUBLE_CLICK_SECS
+                && (where_.0 - self.pointer.cursor.0).abs() < DOUBLE_CLICK_PIXELS
+                && (where_.1 - self.pointer.cursor.1).abs() < DOUBLE_CLICK_PIXELS
+        });
+        self.pointer.last_press = (!double).then_some((now, self.pointer.cursor));
+        self.ui_press(self.pointer.cursor, double);
+    }
+
     /// A mouse button let go.
     fn mouse_release(&mut self, button: MouseButton) {
         self.input.mouse.remove(&button);
@@ -963,6 +1027,10 @@ impl App {
     /// A key: the screens' while the toolkit has the keyboard (CLIENT.md 6), else the
     /// game's.
     fn key_event(&mut self, event: winit::event::KeyEvent) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if event.state == ElementState::Pressed {
+            self.hands_on_keys();
+        }
         let code = match event.physical_key {
             PhysicalKey::Code(code) => Some(code),
             PhysicalKey::Unidentified(_) => None,
@@ -1122,6 +1190,8 @@ impl App {
         if let DeviceEvent::MouseMotion { delta } = event
             && self.pointer.grabbed
         {
+            #[cfg(not(target_arch = "wasm32"))]
+            self.hands_on_keys();
             self.input.mouse_dx += delta.0 as f32;
             self.input.mouse_dy += delta.1 as f32;
             self.camera_dragged(delta.0 as f32, delta.1 as f32);
