@@ -119,8 +119,9 @@ pub const FIRST: Counts = Counts {
     // edge gone), and the rocks of the woods over the whole forest (rock_b 1,444, rock_small
     // 2,154). 14,689 more since the clumps (TB-208, 2026-12-31): 61 living trees a hectare
     // where 43 stood, an old tree's three boxes and a giant's two (`trunk_u` a list), the edge
-    // band's 6,000 trees and no bush, the woods' rocks on the forest's floor alone.
-    unseen: 53_897,
+    // band's 6,000 trees and no bush, the woods' rocks on the forest's floor alone. One more
+    // since the Dungeon's portcullis is two bays (TB-57): the second bay's clip box.
+    unseen: 53_898,
     // bo_pine, bo_tree (the pair's), then the valley's nineteen models in `[trees] models`'
     // order (nine more since TB-208: oak_old, ash_old, birch, edge_tree, fir, snag, log_fallen,
     // oak_giant, lime_giant),
@@ -171,8 +172,9 @@ pub const FIRST: Counts = Counts {
     // more rest places (r12, r13: a fire's logs and 9 spawns each, 4 log seats; 2 standards at
     // the Dungeon's cutting: 6 colliders more). One more since 2026-12-31 (TB-199): S7's arm
     // to the Training Yard; two fewer since the old site is cleared (TB-200): the old
-    // Gateway's two banners.
-    props: 212,
+    // Gateway's two banners. One more since the Dungeon's door's portcullis is two bays drawn up
+    // into the arch (TB-57, 2026-12-31), where one stood edge on.
+    props: 213,
 };
 
 /// The reach of the valley's south-west tip about the City's north-east corner tower (W8
@@ -194,7 +196,7 @@ pub const LAKE: Counts = Counts {
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models; and the first build's TB-242 clips (and the
     // forest's, TB-207, and its clumps', TB-208, as the first build's).
-    unseen: 62_269,
+    unseen: 62_270,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
         13_433, 9017, 7348, 4594, 2780, 5032, 921, 250, 1197, 1860, 54, 0, 2063, 1491, 3335, 1489,
@@ -215,7 +217,8 @@ pub const LAKE: Counts = Counts {
     // Lake Country's two and the three gates'.
     goals: 28,
     spawns: 260,
-    props: 228,
+    // The first build's and the six zones' (the Dungeon's two bays since TB-57).
+    props: 229,
     ..FIRST
 };
 
@@ -231,7 +234,7 @@ pub const COUNTRY: Counts = Counts {
     // 17).
     solids: 11_214,
     // With the first build's TB-242 clips and its forest (TB-207, TB-208).
-    unseen: 117_740,
+    unseen: 117_741,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
@@ -249,7 +252,8 @@ pub const COUNTRY: Counts = Counts {
     signs: 133,
     goals: 36,
     spawns: 280,
-    props: 268,
+    // The Dungeon's two bays since TB-57.
+    props: 269,
     ..FIRST
 };
 

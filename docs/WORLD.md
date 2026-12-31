@@ -5850,6 +5850,18 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     the floor (84 and 100 units), x and y as they were; a rock of the meadows fewer. The
     cutting's fixed point is 252.5 m, twenty check heights of the road into the cutting are
     the land's.
+  - **The Dungeon's door: its portcullis drawn up, its top on what is drawn** (2026-12-31,
+    board cards TB-57 and TB-159). The portcullis stood edge on, one bay at yaw 180 in an
+    opening that runs along x: a bar down the middle of the arch. It is two bays across the
+    opening now (at 72,208 and 72,272 units, yaw 90), drawn up 140 units over the sill (their
+    foot at 8,204 units, as the Arena's raised grille stands over its lowered one), their teeth
+    under the arch's head and the rest in the masonry, clear of a walking body. The door's model
+    stood 50 units over its colliders (its crown at 8,402 units, the boxes at 8,352): the two
+    piers, the block over the opening and the back built into the face reach 8,402 now, so a
+    body on the door's top stands on what is drawn. `land check`: 0 faults on first, lake and
+    country, and the flights' report as before (the whole range 20,524, 20,524 and 19,344
+    cells beyond the line; on the mover the same ways out by kit); the land one prop and one
+    collider more (the second bay).
   - **The church from the court: the infirmary moved, no cut** (the architect's decision). G18
     read "from the court the church is hidden by a grass bank". Measured, the land does not
     hide it. From every point of the court but its north edge, the ground hides 0.8 to 1.2 m

@@ -2282,8 +2282,14 @@
 {
 "classname" "gm_prop"
 "model" "portcullis"
-"origin" "72240 110410 8096"
-"angle" "180"
+"origin" "72208 110410 8204"
+"angle" "90"
+}
+{
+"classname" "gm_prop"
+"model" "portcullis"
+"origin" "72272 110410 8204"
+"angle" "90"
 }
 {
 "classname" "gm_prop"
