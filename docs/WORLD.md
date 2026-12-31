@@ -4238,6 +4238,14 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - The highest new walked ground near the line is on the north side of Shrine Hill. At
     (3040, 4104), 52 m inside the line, it stands 23.2 m over every node a body stands on
     today within 50 m. Its kept ground at 50 m is the face's, and the bank rises from it.
+  - How the 50 m is measured (2026-12-31, the tester's read of TB-198): the rule keeps 50 m
+    on the 4 m node grid to the nearest node outside the zone, not to the line itself, and
+    the two distances above (50.6 m, 52 m) are by that measure. Measured to the land's own
+    zone outline, 86 changed nodes of the strong ground stand between 48.1 and 50.0 m inside
+    the line and none nearer: most on the east side at x 4,144 to 4,152 m (raised by up to
+    4.6 m), and Shrine Hill's north side at (3040, 4104), 49.5 m in, raised by 6.9 m. So
+    the distances overstate by up to 2.5 m against the outline. No flight leaves from that
+    ground in the long scan.
   - The walking guard found nothing in its first round: the 50 m keeps the east edge, where
     with 30 m it found 310 nodes. The slope guard took 127 rounds, more than 1 m off 7,624
     nodes. 21 cells with a raised corner that a body walks today are now steeper than 35
