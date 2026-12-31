@@ -4379,6 +4379,22 @@ row of the land's dressing. In each piece's own units:
   top to 9,500 units, out of every reach; a clip row of the cloister's table covers the
   garth's well roof from its underside to the piece's top. Nothing else changes: the
   cloister's point hull and light are the same bytes.
+- **No body stands on the monastery's roofs** (2026-12-31, board card TB-242; the
+  orchestrator's rule until Josip answers whether a body may: no roof in a newcomer's reach
+  is stood on). A plain Leap from the garth stood a body on the cloister's four walk roofs
+  (lean-tos, feet 144 to 192) and a tucked one on the five parts of the ranges' roofs and
+  over them, from the garth or from the court; from the court a Leap stood a body on the
+  porter's lodge, the guest hall, the infirmary and the barn, and from the Green on the
+  smithy's lean-to and its chimney. Clip rows close them past every reach: in the cloister's
+  table one over each walk's roof from its eaves (z 128) and one over each range from its
+  walls' top (224), to the piece's top (448); in the smithy's one under the lean-to's
+  underside over its whole span and the chimney to its top (256); in the land's table a
+  clip box over each of the four buildings from its eaves to 9,500 units (the barn's 9,700,
+  the infirmary's 9,550), and one over the smithy's whole bounds from 200 units over its
+  floor to 500: a piece is cut at its bounds, so a body stood on its clip's cut top 24 units
+  under the bounds' top (256), which a Leap from the Green reaches. The generator keeps a clip over a roof clip on every face (a row
+  named for a roof that is not a box wore the roof's underside tile). The pieces' point
+  hulls and light are the same bytes; the frames show nothing new.
 - **The bell tower** (`dressing.csv`): the date stone on the shaft's west face (x 106,192 of
   the land), over the door, its foot 0.5 m over the door's head (9,391), set on the door's stone
   hood; read from the court and the path, 5 to 25 m.

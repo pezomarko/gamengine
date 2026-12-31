@@ -880,7 +880,9 @@ pub fn read(mut table: Table) -> Result<Reading> {
     let mut said = Vec::new();
     if let Some((tile, what)) = under_roof(&table.name) {
         for b in &mut table.brushes {
-            if b.name.contains("roof") && !matches!(b.shape, Shape::Box { .. }) {
+            // A clip over a roof is no roof (2026-12-31, TB-242): it stays clip on every face.
+            let clip = b.tex.sides == "clip";
+            if b.name.contains("roof") && !matches!(b.shape, Shape::Box { .. }) && !clip {
                 b.tex = Tex {
                     sides: tile.into(),
                     bottom: tile.into(),
@@ -1215,9 +1217,9 @@ mod tests {
             )
         );
         // The well's roof, its bucket, the spawn and the ten Glagolitic stones (2026-12-30), and
-        // the six letters' gilded twins (2026-12-31, TB-222); a clip over the well's roof
-        // (2026-12-31, TB-242).
-        assert_eq!((t.brushes.len(), t.things.len()), (54, 19));
+        // the six letters' gilded twins (2026-12-31, TB-222); a clip over the well's roof and
+        // eight over the walks' and the ranges' roofs (2026-12-31, TB-242).
+        assert_eq!((t.brushes.len(), t.things.len()), (62, 19));
         let lit = t.things.iter().filter(|e| e.when.is_some()).count();
         assert_eq!(lit, 12, "six letters, plain and lit, each by its question");
         let t = table("church");
@@ -1241,7 +1243,8 @@ mod tests {
             (t.offset, t.mins, t.maxs, t.sky),
             ([75904, 74752, 6480], [0, 0, -128], [256, 384, 256], 64)
         );
-        assert_eq!((t.brushes.len(), t.things.len()), (11, 6));
+        // And a clip over its roof and chimney (2026-12-31, TB-242).
+        assert_eq!((t.brushes.len(), t.things.len()), (12, 6));
     }
 
     #[test]
