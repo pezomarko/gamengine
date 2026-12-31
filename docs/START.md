@@ -1067,7 +1067,15 @@ prize; seconds of peace after arriving (somebody was struck in his first).
   - **His ground is the Yard**: the `gm_area`s that hang together with the one he is posted in.
     He comes to whoever fights him anywhere on it, and not a step off it; a blow from outside does
     nothing. When his pupil leaves it for five seconds, or does nothing for twenty, he says that
-    it is over, and is whole.
+    it is over, and is whole. 2026-12-31 (the training ground inside the monastery's wall): a
+    box that wholly holds another box of that ground is a region round it (the monastery's box
+    round the Yard), not his ground, and nothing hangs together through it, also where his post
+    stands in both; a box that touches or overlaps one of his without holding it hangs together
+    as before. Inside the wall the Spar Master's ground is the Yard, the range and the Gateway,
+    and each ring master's the rings. Rejected: taking the precinct as his ground (he would
+    follow a pupil to the church), and cutting the monastery's box round the Yard (a seam
+    where no area holds the eye). No ground of the Town's map or of a land before the move
+    changes by it (`gm-ai` `director/teacher.rs`, `ground_of`, and its tests).
   - **A guard that failed is told why** by a word over the own head: "Early", "Late", "Mid-swing"
     (no guard comes up in an own swing), "Face him".
   - **His blow lands on who stands in its shape when it lands.** Every other creature's still lands
