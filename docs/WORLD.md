@@ -4370,6 +4370,15 @@ row of the land's dressing. In each piece's own units:
   filled as the aisles' windows are, so that a roof reached some other way still leads
   nowhere. The point hull and the light are the same bytes as before, as are the nav grid
   and both doorways. Rejected: clips to the nave's eaves alone, which that Blink cleared.
+- **Thin tops in the monastery are capped** (2026-12-31, board card TB-242). A Leap stood a
+  body on tops it visibly floats over: the gate's two open leaves (feet 144 over the gate's
+  floor), the roof posts of the court's well and of the garth's well (inside the roof, 103
+  over the ground) and the post tops of the signposts in the court (S7) and before the gate
+  (S6; 96). Clip boxes of the land's table (`boxes.csv`, solid `clip box`, painted `unseen`:
+  never drawn) stand on the leaves and the posts and over the court well's roof, from the
+  top to 9,500 units, out of every reach; a clip row of the cloister's table covers the
+  garth's well roof from its underside to the piece's top. Nothing else changes: the
+  cloister's point hull and light are the same bytes.
 - **The bell tower** (`dressing.csv`): the date stone on the shaft's west face (x 106,192 of
   the land), over the door, its foot 0.5 m over the door's head (9,391), set on the door's stone
   hood; read from the court and the path, 5 to 25 m.

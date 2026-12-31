@@ -92,8 +92,10 @@ pub const FIRST: Counts = Counts {
     // and haystacks) that stop a body. Since 2026-12-27 (G19) 39 fewer: the trees and
     // bushes wood.04 lost to the Old Quarry's hill and steep faces; 169 more since the stand
     // on the hill's top (G25): its 76 trunks and the boxes of 93 of its 121 of scrub; one
-    // more since the stream's bed was widened to a cell (TB-88): an alder.
-    unseen: 38_309,
+    // more since the stream's bed was widened to a cell (TB-88): an alder. Since 2026-12-31
+    // (TB-242) five more: the clips on the gate's leaves, the court well's roof and the
+    // signposts S6 and S7 (`boxes.csv`, painted unseen).
+    unseen: 38_314,
     // bo_pine, bo_tree (the pair's), then the valley's ten models in `[trees] models`' order,
     // then the dressing's models in the order of their first row in `dressing.csv`: shrine,
     // camp_tripod, log_seat, mill_wheel, sluice, haystack, trough, beehives, gate_leaf,
@@ -154,8 +156,8 @@ pub const LAKE: Counts = Counts {
     // three other gates' 12 shut boxes give way to their pieces.
     solids: 11_209,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
-    // the boxes of the four open leaves' models.
-    unseen: 46_681,
+    // the boxes of the four open leaves' models; and the first build's TB-242 clips.
+    unseen: 46_686,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
         13_433, 9017, 3422, 2332, 1831, 7081, 922, 126, 83, 7345, 7327, 3296, 4, 2, 28, 1, 1, 18,
@@ -190,7 +192,8 @@ pub const COUNTRY: Counts = Counts {
     // two more boxes, and the City's row houses in the place of its drawn parts (docs/WORLD.md
     // 17).
     solids: 11_214,
-    unseen: 102_152,
+    // With the first build's TB-242 clips.
+    unseen: 102_157,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[

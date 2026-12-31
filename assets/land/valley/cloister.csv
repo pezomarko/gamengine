@@ -53,6 +53,7 @@ name,kind,geometry,tex,note
 "walk roof east","prism-xz","x,z 496,128 496,144 640,192 640,176 y -640..640","roof_slate",""
 "walk roof west","prism-xz","x,z -496,128 -496,144 -640,192 -640,176 y -640..640","roof_slate",""
 "the garth's well, kerb","prism-xy","x,y 29.564,12.246 12.246,29.564 -12.246,29.564 -29.564,12.246 -29.564,-12.246 -12.246,-29.564 12.246,-29.564 29.564,-12.246 z 0..29","stone_trim",""
+"the well's roof clip","box","x -32..32 y -44..44 z 99..448","clip","from the well roof's underside (70 units over the kerb) to the piece's top, stopping bodies and nothing else (2026-12-31, TB-242): a Leap from the garth stood a body on the roof's post, its feet 103 units up inside the roof"
 entity,at,angle,note,when
 "well_roof","0 0 29","0",""
 "bucket","40 8 2","30",""
