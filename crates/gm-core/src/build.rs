@@ -515,6 +515,10 @@ pub struct ContentPack {
     pub fixtures: Vec<crate::fixture::FixtureKind>,
     /// A raid's numbers, a row a map (`raid.toml`).
     pub raids: Vec<crate::fixture::RaidDef>,
+    /// The questions (`quests.toml`, START.md 5, "Toma's questions"), in the order they are
+    /// asked. Each is carried in `trials` as an act of its map too ([`ContentPack::carry_quests`]),
+    /// which is how the hub writes its answer. Empty for a pack without a `quests.toml`.
+    pub quests: Vec<crate::trial::QuestDef>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1212,6 +1216,9 @@ impl ContentPack {
                 _ => {}
             }
         }
+        // (The questions first: a fault of one is said as the question's, though its act
+        // among the trials would trip on it too.)
+        self.validate_quests()?;
         for (i, t) in self.trials.iter().enumerate() {
             let err = |reason: &str| ContentError {
                 key: t.key.clone(),
@@ -1246,6 +1253,131 @@ impl ContentPack {
             }
         }
         self.validate_journey()
+    }
+
+    /// Each question carried as an act of the pack's trials (no encounter, its own map), the
+    /// trial the hub writes its answer under: a pass of a trial of the zone's map is the one
+    /// thing a zone may report (`gm-hub` `zones.rs`), and a trial no stage completes pays
+    /// nothing (`ladder.rs`). The loader calls it once the questions are read.
+    pub fn carry_quests(&mut self) {
+        let acts: Vec<_> = self
+            .quests
+            .iter()
+            .map(crate::trial::QuestDef::act)
+            .collect();
+        self.trials.extend(acts);
+    }
+
+    /// The questions (START.md 5, "Toma's questions, the contract"; CONTENT.md 3.5): a key is
+    /// unique among the questions and carried by exactly one trial, its own act; the one who
+    /// asks is a person of the pack; the trial that opens it is one, and completes a stage of
+    /// the journey where the pack has one; whom it is done against is a trial of a creature,
+    /// of the question's map; the map is one the trials name; one question asks of a cell; a
+    /// letter is 1 to 6 and lights for one question.
+    pub fn validate_quests(&self) -> Result<(), ContentError> {
+        for (i, q) in self.quests.iter().enumerate() {
+            let err = |reason: String| ContentError {
+                key: format!("quest {}", q.key),
+                reason,
+            };
+            let key_like = q
+                .key
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+            if q.key.is_empty() || !key_like {
+                return Err(err("its key is lower-case letters, digits and _".into()));
+            }
+            if self.quests.iter().filter(|o| o.key == q.key).count() > 1 {
+                return Err(err("its key is another question's too".into()));
+            }
+            // (Its act as carried, whatever name the words gave it.)
+            let unnamed = |t: &crate::trial::TrialDef| crate::trial::TrialDef {
+                name: String::new(),
+                ..t.clone()
+            };
+            let carried: Vec<_> = self.trials.iter().filter(|t| t.key == q.key).collect();
+            match carried.as_slice() {
+                [] => return Err(err("it is not carried as a trial of the pack".into())),
+                [act] if unnamed(act) == q.act() => {}
+                _ => {
+                    return Err(err(
+                        "its key is a trial's too: a key is unique among quests and trials".into(),
+                    ));
+                }
+            }
+            if q.map.is_empty() {
+                return Err(err("it names the map its deed is done on".into()));
+            }
+            // (A map the trials name, theirs and not the questions' own acts: one no zone
+            // plays would have every answer refused by the hub.)
+            let quest_act = |key: &str| self.quests.iter().any(|o| o.key == key);
+            if !self
+                .trials
+                .iter()
+                .any(|t| t.map == q.map && !quest_act(&t.key))
+            {
+                return Err(err(format!(
+                    "its map {:?} is no map the pack's trials name",
+                    q.map
+                )));
+            }
+            if let Some(o) = self.quests[..i].iter().find(|o| o.cell == q.cell) {
+                return Err(err(format!(
+                    "it asks of the cell {}, as {} does: one question a cell",
+                    q.cell.name(),
+                    o.key
+                )));
+            }
+            let person = |c: &&CreatureDef| c.npc && !c.role.is_empty() && c.role == q.giver;
+            if !self.creatures.iter().any(|c| person(&c)) {
+                return Err(err(format!(
+                    "the one who asks, {:?}, is the role of no person of the pack",
+                    q.giver
+                )));
+            }
+            if !q.after.is_empty() {
+                if !self.trials.iter().any(|t| t.key == q.after) {
+                    return Err(err(format!(
+                        "it is opened by {:?}, which is no trial",
+                        q.after
+                    )));
+                }
+                // (What it waits for is said by the stage's name: a pack with a journey
+                // names a trial one of its stages completes.)
+                if !self.stages.is_empty() && self.stage_of(&q.after).is_none() {
+                    return Err(err(format!(
+                        "it is opened by {:?}, which completes no stage of the journey",
+                        q.after
+                    )));
+                }
+            }
+            if !q.against.is_empty() {
+                let against = &q.against;
+                let Some(t) = self.trials.iter().find(|t| &t.key == against) else {
+                    return Err(err(format!(
+                        "it is done against {against:?}, which is no trial"
+                    )));
+                };
+                if t.creature.is_empty() {
+                    return Err(err(format!(
+                        "it is done against {against:?}, a trial of no creature"
+                    )));
+                }
+                if t.map != q.map {
+                    return Err(err(format!(
+                        "it is done against {against:?}, of the map {:?}, and it names the map {:?}",
+                        t.map, q.map
+                    )));
+                }
+            }
+            if !(1..=6).contains(&q.letter) {
+                return Err(err(format!("its letter is 1 to 6, not {}", q.letter)));
+            }
+            if let Some(o) = self.quests[..i].iter().find(|o| o.letter == q.letter) {
+                return Err(err(format!("its letter {} is {}'s too", q.letter, o.key)));
+            }
+        }
+        Ok(())
     }
 
     /// The journey (START.md 5): stage keys are unique, a stage's trial is a trial of
@@ -1599,6 +1731,59 @@ pub struct Sheet {
 }
 
 impl Sheet {
+    /// The abilities that sit in `cell` in these hands now (`AbilityId`s), as the kit has them:
+    /// the Attack and the Second move with their chains' further stages, the Guard, the body's
+    /// own skill, the weapon's skill and the Signature where the ladder has opened them. Empty:
+    /// the cell holds nothing, and nothing answers its question (START.md 5, "An empty cell").
+    /// The zone judges a deed by it and the client says the cell empty by it: one rule.
+    pub fn cell_abilities(&self, pack: &ContentPack, cell: crate::trial::Cell) -> Vec<u16> {
+        use crate::trial::Cell;
+        let kit = &self.kit;
+        let id = |i: u8| kit.abilities.get(i as usize).map(|a| a.id.0);
+        let with_chain = |start: Option<u8>| {
+            let mut out = Vec::new();
+            let mut at = start;
+            while let Some(i) = at {
+                match id(i) {
+                    Some(a) if !out.contains(&a) => out.push(a),
+                    _ => break,
+                }
+                at = kit.chain_next.get(i as usize).copied().flatten();
+            }
+            out
+        };
+        // (Of the pack's, one the kit has: a cell the ladder has not opened is not in it.)
+        let in_kit = |index: Option<u16>| -> Vec<u16> {
+            let held = index
+                .and_then(|i| pack.abilities.get(i as usize))
+                .map(|d| d.ability.id.0)
+                .filter(|a| kit.abilities.iter().any(|k| k.id.0 == *a));
+            held.into_iter().collect()
+        };
+        match cell {
+            Cell::Attack => with_chain(kit.primary),
+            Cell::Second => with_chain(kit.secondary),
+            Cell::Guard => kit.guard.and_then(id).into_iter().collect(),
+            Cell::Skill => in_kit(self.build.body_skill(pack)),
+            Cell::Spell => in_kit(self.worn.spell),
+            Cell::Signature => in_kit(self.worn.signature),
+        }
+    }
+
+    /// Whether `cell` would hold something in these hands with the ladder's locks lifted (the
+    /// Second move before the Yard, the weapon's skill before the Gate): a question asked only
+    /// after a stage is "later" for a cell that will hold something then, and "empty" for one
+    /// that will not (a gun brings no weapon skill). The Signature is no lock's: before the Rite
+    /// it holds nothing in any hands.
+    pub fn cell_opens(&self, pack: &ContentPack, cell: crate::trial::Cell) -> bool {
+        let worn = Worn {
+            locked: 0,
+            ..self.worn.clone()
+        };
+        let open = Sheet::wearing(self.build.clone(), worn, pack, self.team);
+        !open.cell_abilities(pack, cell).is_empty()
+    }
+
     /// A body in nothing: the build's own kit.
     pub fn new(build: Build, pack: &ContentPack, team: u8) -> Sheet {
         Sheet::wearing(build, Worn::NONE, pack, team)
@@ -2009,5 +2194,216 @@ mod tests {
             b.validate(&pack),
             Err(BuildError::MissingAspect { .. })
         ));
+    }
+
+    /// START.md 5, "Toma's questions, the contract": the fixture has brother Toma's six, one
+    /// for each cell, each lighting its own letter and carried once among the trials as an
+    /// act of its map (no encounter, nothing asked), which is the trial the hub writes.
+    #[test]
+    fn the_fixture_has_toma_s_six_questions_carried_as_acts() {
+        use crate::trial::Cell;
+        let pack = test_content::pack(TickRate::COMBAT);
+        pack.validate(TickRate::COMBAT)
+            .expect("the fixture is valid");
+        let keys: Vec<&str> = pack.quests.iter().map(|q| q.key.as_str()).collect();
+        assert_eq!(
+            keys,
+            [
+                "toma_attack",
+                "toma_guard",
+                "toma_body",
+                "toma_second",
+                "toma_weapon",
+                "toma_signature"
+            ]
+        );
+        let mut cells: Vec<Cell> = pack.quests.iter().map(|q| q.cell).collect();
+        cells.sort_by_key(|c| Cell::ALL.iter().position(|o| o == c));
+        assert_eq!(cells, Cell::ALL);
+        let letters: Vec<u8> = pack.quests.iter().map(|q| q.letter).collect();
+        assert_eq!(letters, [1, 2, 3, 4, 5, 6]);
+        // The first three against a Sparring Master, the others against whoever it tells on.
+        let against: Vec<&str> = pack.quests.iter().map(|q| q.against.as_str()).collect();
+        assert_eq!(against, ["yard", "yard", "yard", "", "", ""]);
+        for q in &pack.quests {
+            let carried: Vec<_> = pack.trials.iter().filter(|t| t.key == q.key).collect();
+            assert_eq!(carried.len(), 1, "{}", q.key);
+            let act = carried[0];
+            assert!(act.encounter.is_empty() && act.creature.is_empty() && act.rounds.is_empty());
+            assert_eq!(act.map, q.map, "{}", q.key);
+            // A question is never a stage: it completes none and pays nothing.
+            assert!(pack.stage_of(&q.key).is_none(), "{}", q.key);
+        }
+    }
+
+    /// A question that names what the pack does not have, or that is not what it says, is
+    /// refused with a sentence that names the row and the fault.
+    #[test]
+    fn a_bad_question_is_refused_with_its_row_and_its_fault() {
+        let rate = TickRate::COMBAT;
+        let pack = test_content::pack(rate);
+        let at = |key: &str| pack.quests.iter().position(|q| q.key == key).unwrap();
+        // The change, made to a copy of the fixture whose acts are carried again after it.
+        let refused = |change: &dyn Fn(&mut ContentPack)| -> ContentError {
+            let mut p = pack.clone();
+            let quests: Vec<String> = p.quests.iter().map(|q| q.key.clone()).collect();
+            p.trials.retain(|t| !quests.contains(&t.key));
+            change(&mut p);
+            p.carry_quests();
+            p.validate(rate).expect_err("refused")
+        };
+        let says = |found: ContentError, row: &str, fault: &str| {
+            assert_eq!(found.key, format!("quest {row}"), "{found}");
+            assert!(found.reason.contains(fault), "{row}: {:?}", found.reason);
+        };
+        let attack = at("toma_attack");
+        says(
+            refused(&|p| p.quests[attack].giver = "abbot".into()),
+            "toma_attack",
+            "the role of no person",
+        );
+        // A creature with the role who is no person (no `npc`) asks nothing either.
+        says(
+            refused(&|p| {
+                let toma = p.creatures.iter().position(|c| c.key == "toma").unwrap();
+                p.creatures[toma].npc = false;
+            }),
+            "toma_attack",
+            "the role of no person",
+        );
+        let second = at("toma_second");
+        says(
+            refused(&|p| p.quests[second].after = "the_yard".into()),
+            "toma_second",
+            "which is no trial",
+        );
+        // Whom it is done against: a trial of the pack, of a creature, on the question's map.
+        says(
+            refused(&|p| p.quests[attack].against = "no_such".into()),
+            "toma_attack",
+            "done against \"no_such\", which is no trial",
+        );
+        says(
+            refused(&|p| p.quests[attack].against = "gate".into()),
+            "toma_attack",
+            "done against \"gate\", a trial of no creature",
+        );
+        says(
+            refused(&|p| p.quests[attack].map = "dungeon".into()),
+            "toma_attack",
+            "of the map \"town\", and it names the map \"dungeon\"",
+        );
+        // The Weapon skill's question is done against whoever it tells on, in the Dungeon.
+        let weapon = at("toma_weapon");
+        assert!(pack.quests[weapon].against.is_empty());
+        says(
+            refused(&|p| p.quests[second].map = String::new()),
+            "toma_second",
+            "names the map",
+        );
+        says(
+            refused(&|p| p.quests[second].map = "twon".into()),
+            "toma_second",
+            "its map \"twon\" is no map the pack's trials name",
+        );
+        says(
+            refused(&|p| p.quests[second].cell = crate::trial::Cell::Attack),
+            "toma_second",
+            "it asks of the cell attack, as toma_attack does",
+        );
+        says(
+            refused(&|p| p.quests[second].letter = 0),
+            "toma_second",
+            "1 to 6, not 0",
+        );
+        says(
+            refused(&|p| p.quests[second].letter = 7),
+            "toma_second",
+            "1 to 6, not 7",
+        );
+        says(
+            refused(&|p| p.quests[second].letter = 1),
+            "toma_second",
+            "its letter 1 is toma_attack's too",
+        );
+        says(
+            refused(&|p| p.quests[second].key = "toma_attack".into()),
+            "toma_attack",
+            "another question's too",
+        );
+        says(
+            refused(&|p| p.quests[second].key = "Toma_second".into()),
+            "Toma_second",
+            "lower-case letters",
+        );
+        // A key that is a trial's of trials.toml: two trials carry it.
+        says(
+            refused(&|p| p.quests[second].key = "hall".into()),
+            "hall",
+            "unique among quests and trials",
+        );
+        // A question whose act was never carried has no trial to be written under.
+        let mut bare = pack.clone();
+        bare.trials.retain(|t| t.key != "toma_weapon");
+        says(
+            bare.validate(rate).expect_err("refused"),
+            "toma_weapon",
+            "not carried as a trial",
+        );
+        // An act that asks for something is no question's act.
+        let mut asks = pack.clone();
+        let act = asks
+            .trials
+            .iter()
+            .position(|t| t.key == "toma_weapon")
+            .unwrap();
+        asks.trials[act].encounter = "gate".into();
+        says(
+            asks.validate(rate).expect_err("refused"),
+            "toma_weapon",
+            "unique among quests and trials",
+        );
+        // Where the pack has a journey, what opens a question is a stage's trial: its name
+        // says what the question waits for.
+        let with_stage = |p: &mut ContentPack| {
+            p.stages = vec![StageDef {
+                key: "yard".into(),
+                name: "The Yard".into(),
+                task: "Beat the master.".into(),
+                zone: "town".into(),
+                trial: "yard".into(),
+                ..StageDef::default()
+            }];
+        };
+        says(
+            refused(&|p| {
+                with_stage(p);
+                p.quests.retain(|q| q.after.is_empty() || q.after == "yard");
+                let second = p
+                    .quests
+                    .iter()
+                    .position(|q| q.key == "toma_second")
+                    .unwrap();
+                p.quests[second].after = "warden_leader".into();
+            }),
+            "toma_second",
+            "completes no stage of the journey",
+        );
+        let mut ok = pack.clone();
+        with_stage(&mut ok);
+        ok.quests
+            .retain(|q| q.after.is_empty() || q.after == "yard");
+        ok.validate(rate).expect("a question after a stage's trial");
+        // The act's own name is the words' to give.
+        let mut named = pack.clone();
+        let act = named
+            .trials
+            .iter()
+            .position(|t| t.key == "toma_body")
+            .unwrap();
+        named.trials[act].name = "Vidi".into();
+        named
+            .validate(rate)
+            .expect("a named act is still its question's");
     }
 }

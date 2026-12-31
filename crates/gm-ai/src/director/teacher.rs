@@ -390,6 +390,19 @@ impl Director {
             .is_some_and(|(after, passed)| !passed.contains(after))
     }
 
+    /// The teacher's body whose pupil `human` is now: in his lesson, in any round of it,
+    /// standing or on his knee (not once he has yielded). START.md 5, "Toma's questions": the
+    /// Body skill is judged at its start while a Sparring Master has its body as his pupil,
+    /// the moment he himself takes for "used".
+    pub fn master_of(&self, human: EntityId) -> Option<EntityId> {
+        (0..self.encounters.len()).find_map(|enc| {
+            let teacher = self.teacher(enc)?;
+            let on = matches!(teacher.stand, Stand::Fights(_) | Stand::Kneels(..));
+            let his = teacher.pupil.is_some_and(|p| p.id == human);
+            (on && his).then(|| self.master(enc))
+        })
+    }
+
     /// The round a human's fight with a teacher is in, for its tracker.
     pub fn round_of(&self, encounter: &str, human: EntityId) -> Option<RoundNow> {
         let e = self.encounters.iter().find(|e| e.name == encounter)?;

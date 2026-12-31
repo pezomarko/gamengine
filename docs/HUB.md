@@ -456,6 +456,10 @@ it does not know goes on to the next: one stream, one notice.
   57 (PROTOCOL.md 63).
   2026-12-28: an area of the pack may lie ahead of the body (VOCABULARY.md 4), and the three moved
   once more: `PLAYER_VERSION` 24, `HUB_VERSION` 41, `PROTOCOL_VERSION` 58 (PROTOCOL.md 64).
+  2026-12-30: the pack carries the questions (START.md 5, CONTENT.md 3.5), and the three moved
+  again: `PLAYER_VERSION` 25, `HUB_VERSION` 42, `PROTOCOL_VERSION` 59 (PROTOCOL.md 65). A
+  question's answer is written as a trial's pass, under the question's key, by the code that was
+  there (`zones.rs`, `ladder.rs`).
 - `CharacterSummary.last_zone` is the zone the saved position belongs to (3.2).
 - `Enter` with an empty zone name tries, in order: the zone the character was last in; its
   home (3.12, since 2026-12-27); the hub's `--start-zone ID`; the zone called `town`; every other

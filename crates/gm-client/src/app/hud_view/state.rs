@@ -42,7 +42,11 @@ pub(crate) struct HudState {
     pub gate: Option<&'static str>,
     /// A person of the place spoken to: who, its line, and when (WORLD.md 16, "A person who
     /// speaks").
-    pub said: Option<(u32, &'static str, Instant)>,
+    pub said: Option<(u32, String, Instant)>,
+    /// What brother Toma says at `E` next, and the question he asked last on this client
+    /// (START.md 5, "Toma's questions"): its line stands under the objective.
+    pub toma: crate::quests::Toma,
+    pub asked: Option<String>,
     /// The raid's keys as the tracker has shown them, and when the place closes (START.md 5,
     /// "Doors").
     pub keys: Keys,

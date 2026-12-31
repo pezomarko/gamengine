@@ -46,6 +46,10 @@ nets over what is drawn); section 7 says what is missing and in which order it c
   "Account name" already.
 - A translation is not built. The layer is made for one: a table a language, plural forms
   `one` / `few` / `other`, the letters of Gaj's alphabet already in the atlas.
+- **2026-12-30, Josip: the English table takes Gaj's ten letters** `č ć đ š ž Č Ć Đ Š Ž`, so
+  that the head of the monastery is written Sveti Ćiril ("Increase charset for this"). Every
+  string may hold them but those the display face draws, which keeps the old set (3.8).
+  Rejected: widening the display face for them (no person's name is set in it).
 - **Servers word their sentences from the same table** (`said.*`, section 5.4). Sending codes
   for the client to word was planned and put off on 2026-12-23: it would have changed the same
   messages and version bytes as the journey's packages. A game in two languages will need it.
@@ -226,6 +230,13 @@ every name is in Title Case: "Training Dummy", "Great Helm".
 
 Never: zone, hub, map, instance, level, encounter, engaged, reset, cleared (as a state word),
 "town town", a compass direction as the only help.
+
+**Brother Toma's questions (2026-12-30; START.md 5; decided, not built).** A **question** is one
+of the six that brother Toma asks, one for each cell of the bar; an **answer** is the deed that
+answers it; a **letter** is what an answer lights in the cloister, by its name (Az, Buki, Vidi,
+Glagolje, Dobro, Jest). In what a player reads they are never a quest, a task, a mission or a
+lesson (a lesson is the Sparring Master's), and a question never names a key or a body. The
+content's table and the words' family are named `quest`, which no player reads.
 
 ### 2.10 People
 
@@ -437,8 +448,15 @@ Try again."
 
 - Characters: printable ASCII, plus `×` (a count), `·` (the one separator between facts on a
   line), `…` (an ellipsis the toolkit adds), `→` (a change: `86 → 90`) and `−` (a negative
-  number, written only by the number formatter). Nothing else, so the small fallback face and
-  a later Croatian table (č ć đ š ž are in the atlas) both hold. `gm-tools words check` enforces it.
+  number, written only by the number formatter); and since 2026-12-30 Gaj's ten letters
+  `č ć đ š ž Č Ć Đ Š Ž` (Josip, for Sveti Ćiril; section 1), which every face holds, the small
+  fallback face too, but the display face. A string the display face draws keeps the old set:
+  `[charset] display` of `lint.toml` names them (the game's name, a body's name on the
+  creation card, a card's headline, the journey's and travel's titles, and what a scene names
+  large: a key, the place beyond a door, the Signature). That face is seventy characters and
+  is not widened for the letters (rejected 2026-12-30: no person's name is set in it). Nothing
+  else: no other accented letter, no Cyrillic, no Glagolitic (the monastery's letters are
+  models). `gm-tools words check` enforces it.
 - One separator: ` · `. Never `|`, a double space, or a colon chain.
 - A colon introduces a name or a reason ("Body skill: Fade", "Locked: earned at the Yard").
 - Key caps are drawn, not written: the table says `{k.guard}`, the screen draws the cap of the
@@ -492,6 +510,7 @@ What a family's rows carry:
 | `stage` | `name`, `do` (the objective), `teaches`, `gives`, `done` (the banner), `mark` (what the marker stands on) | do 64; teaches, gives 48; done 32 |
 | `status` | `name` (what you are: Burning), `line` | line 80 |
 | `attribute`, `stat`, `cell`, `style`, `element`, `layer`, `trial` | see the table | |
+| `quest` (2026-12-30; in the table and held to `quests.toml` since TB-219, read by the zone and the client from TB-220 and TB-221) | `ask` (what the one who asks says over his head), `do` (the line under the objective), `letter` (the name of the letter an answer lights) | ask 90; do 64; letter 12 |
 
 ## 5. The layer
 
@@ -663,8 +682,8 @@ inventory prints them when it asks by key (W2).
 | `SnakeCase`, `MaterialId` | `fire_blow`, `core/iron` |
 | `EngineUnit`, `BareMultiplier`, `FloatNoise` | `48 u`, `280 u/s`; `x0.84`; `70.00` |
 | `Pipe`, `DoubleSpace` | the old ribbon's separators |
-| `LowerStart` | a string that starts in lower case (forms read inside a sentence are allow-listed by key pattern) |
-| `Charset` | a character outside printable ASCII and `× · … → −` |
+| `LowerStart` | a string that starts in lower case, `č` as `c` (forms read inside a sentence are allow-listed by key pattern) |
+| `Charset` | a character outside printable ASCII, `× · … → −` and Gaj's ten letters; in a string the display face draws (`[charset] display`), one of those letters too (3.8, 2026-12-30) |
 | `TooLong` | a string over its surface's limit (3.3; the longest matching pattern of `[limit]`) |
 | `Placeholder` | a `{name}` the lists do not know, a brace without its pair |
 | `Missing`, `Orphan` | a content row a player can see without its words; words for a row the content does not have |
@@ -678,7 +697,9 @@ trials, the 20 statuses, the 3 control styles, the 6 elements and the 5 attribut
 confirms that the table on disk is the one the program was built from. It prints the counts
 and exits 1 with the list of what is wrong. `cargo test -p gm-words -p gm-tools` holds the
 same: the shipped table breaks no rule; a banned term, an over-limit string, a missing row and
-an orphan each fail.
+an orphan each fail; Gaj's ten letters pass and no other letter does, nor do they where the
+display face draws (and that face is the one that lacks them, and every pattern of `display`
+names a string of the table).
 
 `lint::drawn(text, &lists)` is the same rule set for a string a screen drew (and it refuses a
 line of the chat log that goes on in lower case, `* not hearing Bojan`: the shape of a fragment
@@ -699,6 +720,22 @@ passes). Two nets call them:
   that reaches the screen, the HUD's too (it is drawn outside the toolkit until it is
   rebuilt); `gm-tools words lint --log FILE` judges them (`--count` to count). It is the only
   net that sees a server's sentence and a string put together at run time.
+
+**The questions' words (2026-12-30; built by TB-219: in `en.toml`, held by the words check).**
+The family `quest` is held to the
+pack's table of quests by `Missing` and `Orphan` as a stage is to the journey's. Beside it stand
+a section of fixed keys, `questions` (the journey tab's heading and states, the line at an
+answer, what brother Toma says when he asks nothing), and a second family, `questsay` (his own
+sentence for an ability, `[questsay.<the ability's key>]` with `ask`, said in place of the
+question's `ask`; limit 90; a family so that code can ask for a row by the ability's key).
+`questsay` is
+optional by design: a key there that no ability has is **not** an `Orphan`, so that an ability
+removed from the content cannot turn the words check red for a sentence nobody will hear; a row
+there whose ability exists is linted like any other. The rows as written, with their lengths
+counted at the longest name a placeholder can take, are
+`docs/world/monastery/TOMA-WORDS-2026-12-30.md`; they entered `en.toml` with the card that built
+the table (TB-219). Rejected: the rows in `en.toml` before their family is in `FAMILIES` (the
+table would hold strings no code can ask for).
 
 The allow-list is short on purpose: `game.name` (the working title is a banned word everywhere
 else), the lower-case forms, and `stat.*.format`. A string a player typed (a name, a chat

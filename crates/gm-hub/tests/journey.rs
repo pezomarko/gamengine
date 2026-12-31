@@ -325,6 +325,64 @@ async fn a_summary_carries_the_journey() {
     assert!(!summary(&client, session, vesna.id).await.journey.bound);
 }
 
+/// START.md 5, "Toma's questions, the contract" (CONTENT.md 3.5, TB-219): a question's
+/// answer is a zone's report of its key, which the pack carries as an act of its map, and the
+/// hub writes it as it writes a trial's pass, with the code that was there: a zone of the
+/// question's map is heard and another map's is not; it waits for no stage, pays nothing and
+/// moves no step of the journey; reported twice it is written once. (What opens a question,
+/// and whether a deed was one, is the zone's to judge: the hub takes the Second move's answer
+/// before the Yard as it takes any act.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_question_s_answer_is_written_as_a_trial_s_pass_and_pays_nothing() {
+    let _database = DATABASE.lock().await;
+    let Some(stand) = stand_up().await else {
+        return;
+    };
+    let town = zone(&stand, "town").await;
+    let (client, session, ana) = newcomer(&stand, "Ana", "soldier").await;
+    enter(&client, session, ana.id, &town, "town").await;
+    let coin = silver(&stand, ana.id).await;
+    // The Weapon skill's question is answered in the Dungeon, not in the town.
+    assert!(matches!(
+        pass(&town, ana.id, "toma_weapon").await,
+        Err(HubError::Invalid(_))
+    ));
+    // The Attack's, before even the first blow: on the books, first, nothing paid.
+    let first = pass(&town, ana.id, "toma_attack").await.unwrap();
+    assert!(first.first);
+    assert_eq!(first.waits_for, None);
+    assert_eq!(first.paid, gm_core::build::Reward::default());
+    assert_eq!(first.coin_went_to, None);
+    let again = pass(&town, ana.id, "toma_attack").await.unwrap();
+    assert!(!again.first);
+    assert_eq!(again.paid, gm_core::build::Reward::default());
+    pass(&town, ana.id, "toma_second").await.unwrap();
+    assert_eq!(silver(&stand, ana.id).await, coin);
+    let now = summary(&client, session, ana.id).await;
+    assert_eq!(now.journey.passed, keys(&["toma_attack", "toma_second"]));
+    // The journey's steps are where they were: the first stage is still the Arrival.
+    assert_eq!(
+        stand
+            .content
+            .current_stage(&now.journey.passed)
+            .unwrap()
+            .1
+            .key,
+        "arrival"
+    );
+    pass(&town, ana.id, ARRIVAL).await.unwrap();
+    let after = summary(&client, session, ana.id).await;
+    assert_eq!(
+        stand
+            .content
+            .current_stage(&after.journey.passed)
+            .unwrap()
+            .1
+            .key,
+        "yard"
+    );
+}
+
 /// START.md 5: the reading a zone is given carries the journey. START.md 3.2: the
 /// Warden's fall binds nobody (it did for a day, unasked): the character that felled him
 /// is not bound, the rite is pending, its build is still its own to change, and the

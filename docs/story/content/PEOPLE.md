@@ -422,7 +422,7 @@ The other four of the seven are hired at the Tavern, for a day at a time (REALM.
 - **Says.** His lines are written and held to the words lint with the board card TB-218; none stands here yet.
 
 ### Dobrovit · the Builder, prior of the house
-- **Where.** The monastery's outer court, inside the gate. A house of the people's rite; he was its abbot, on a river island, until 2026-12-30. The Templars burnt its roof this winter. He wants the church roofed before Lent, and his ninth brother found.
+- **Where.** The monastery's outer court, inside the gate. A house of the people's rite. He was its abbot when he built its church, and gave his chair to Sveti Ćiril when the saint came; the slab in the church, cut before, names him abbot. (These pages had him as the abbot, on a river island, until 2026-12-30.) The Templars burnt its roof this winter. He wants the church roofed before Lent, and his ninth brother found.
 - **Gives.** A newcomer's welcome and first task. The Vale's first tasks, a bed, and a mason's opinion of any wall.
 - **Says.** "I build. When it burns, I build it again. That is the whole of my rule." · "I had nine brethren. I have eight. Find me the ninth."
 

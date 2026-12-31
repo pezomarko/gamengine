@@ -23,6 +23,8 @@ pub(crate) struct HudFacts {
     pub goal: Option<GoalFacts>,
     /// What the Yard's teacher says, over his head.
     pub speech: Option<SpeechFacts>,
+    /// Over the head of a giver of questions with one not heard here (START.md 5).
+    pub asks: Option<Vec3>,
     pub gun: Option<GunFacts>,
     /// The sight of a style that aims with the middle of the frame.
     pub sight: Option<SightFacts>,
@@ -48,6 +50,7 @@ impl Default for HudFacts {
             tracker: None,
             goal: None,
             speech: None,
+            asks: None,
             gun: None,
             sight: None,
             commanding: false,
@@ -245,6 +248,8 @@ pub(crate) struct TrackerFacts {
     pub notes: Vec<String>,
     /// The keys the raid holds and has not used (START.md 5, "Doors").
     pub keys: Vec<KeyFacts>,
+    /// What the question heard last asks, while it is open (START.md 5), under the task.
+    pub question: Option<String>,
     /// The own part in the fight that is on, in words; `None` between fights.
     pub share: Option<ShareFacts>,
     /// What the pass gives: the picture's key, its kind, and the line.
@@ -464,6 +469,11 @@ pub(crate) struct FrameSeen<'a> {
     /// The Classic style's cast that waits for a click, and the pointer.
     pub waits: Option<crate::rpg::Act>,
     pub pointer: (f32, f32),
+    /// The lessons' marks of the character (`who`), the questions heard among them.
+    pub taught: &'a crate::settings::Taught,
+    pub who: &'a str,
+    /// The lesson up in the teaching lane, by its id: a question of its cell waits.
+    pub teaching: Option<&'a str>,
 }
 
 /// A companion as the scene found it this frame.
@@ -570,6 +580,21 @@ pub(super) fn does(
     }
 }
 
+/// Where the mark over a giver of questions stands: over the head of one alive who has a
+/// question for this character that it has not heard.
+fn asks_at(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'_>) -> Option<Vec3> {
+    let passed = &o.hud.journey.as_ref()?.passed;
+    let heard = |k: &str| seen.taught.had(seen.who, &crate::quests::heard(k));
+    let near = c.others_at(c.render_tick(0.0));
+    near.iter().filter(|e| e.alive()).find_map(|e| {
+        let Some(BodyKind::Creature { def }) = o.kinds.get(&e.id) else {
+            return None;
+        };
+        let role = &pack.creatures.get(*def as usize)?.role;
+        crate::quests::waits(pack, &c.sheet, passed, role, heard).then_some(e.pos + Vec3::Z * 40.0)
+    })
+}
+
 impl HudFacts {
     /// The frame's facts from the zone's state. Nothing of the own body before the zone
     /// has sent its content.
@@ -631,6 +656,7 @@ impl HudFacts {
             style: c.sheet.kit.mode,
             platform,
             speech: o.speech(platform),
+            asks: asks_at(o, c, pack, seen),
             own: Some(own_facts(o, c, pack, seen)),
             squad: mates(o, seen),
             statuses: statuses(c, seen.manifest),
@@ -654,6 +680,11 @@ impl HudFacts {
                     t.notes.push(gm_words::order::new_when().to_string());
                 }
                 t.keys = o.hud.keys.facts(doors, pack);
+                t.question = o.hud.journey.as_ref().and_then(|j| {
+                    let last = crate::quests::last_heard(seen.taught.of(seen.who));
+                    let key = o.hud.asked.as_deref().or(last)?;
+                    crate::quests::todo(pack, &c.sheet, &j.passed, key, seen.teaching)
+                });
                 t.notes.extend(o.hud.closes.map(doors::closes_in));
                 // A land's gate shut to the character, within reach (`keep_gates`).
                 t.notes.extend(o.hud.gate.map(str::to_string));
@@ -1010,6 +1041,7 @@ fn tracker_facts(
             .unwrap_or_else(|| stage.task.clone()),
         notes: o.hud.order.notes(),
         keys: Vec::new(),
+        question: None,
         share: match which {
             Some(line) => Some(ShareFacts { line, bar: None }),
             None => part.filter(|part| !part.over).map(ShareFacts::of),

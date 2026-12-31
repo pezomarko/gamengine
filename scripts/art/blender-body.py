@@ -679,6 +679,371 @@ def cut_skin():
           'arms and neckline', sum(len(p.vertices) - 2 for p in body.data.polygons if p.material_index == 2))
 
 
+# -- a habit, before the skin is cut --------------------------------------------------------
+def hull2(points):
+    """The convex hull of 2D points, counter-clockwise (monotone chain)."""
+    pts = sorted(set(points))
+    if len(pts) < 3:
+        return pts
+
+    def turn(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and turn(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and turn(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def reach(hull, c, a):
+    """How far from `c` (inside the convex polygon `hull`) the ray at the angle `a` leaves it."""
+    dx, dy = math.cos(a), math.sin(a)
+    best = 0.0
+    for i in range(len(hull)):
+        (ax, ay), (bx, by) = hull[i], hull[(i + 1) % len(hull)]
+        ex, ey = bx - ax, by - ay
+        den = dx * ey - dy * ex
+        if abs(den) < 1e-12:
+            continue
+        t = ((ax - c[0]) * ey - (ay - c[1]) * ex) / den
+        s = ((ax - c[0]) * dy - (ay - c[1]) * dx) / den
+        if t > 0.0 and -1e-9 <= s <= 1.0 + 1e-9:
+            best = max(best, t)
+    return best
+
+
+def smooth(a, b, x):
+    """0 at `a`, 1 at `b`, smooth between (either way round)."""
+    k = min(max((x - a) / (b - a), 0.0), 1.0)
+    return k * k * (3.0 - 2.0 * k)
+
+
+def habit_mesh(c, name='Habit'):
+    """A habit of ours (2026-12-30, TB-215: the monastery's people), where a cape marker says
+    `habit = true`: one closed cloth from the base of the neck to its hem, made before the skin
+    is cut and counted as clothes, so the skin under it goes and nothing of a shirt, trousers or
+    skin is left to come through it (a person's legs go whole: under a habit there is nothing
+    but the shoes). The gown: rings of `N` corners round the body, each `margin` out of the
+    convex outline of the body and its clothes at its height (the arms left out at the
+    shoulders); from the armpits down never narrower than the ring above (it hangs; with a
+    `belt`, drawn in to the body at the waist and hanging from the hips), below the hips
+    flaring by `flare` to the hem at `bottom` (a share of the way from the neck to the ankle: 1
+    the ankle, more towards the ground). Above the hips it is weighted to the spine
+    and the pelvis by height; below them to each side's thigh and shin by height, the two sides
+    blended across the middle, and less and less to the pelvis, so that it walks with the legs.
+    Sleeves (`sleeves`, a share of the way from the shoulder to the wrist) widen to `cuff`
+    metres at their mouths, weighted to the upper arm and the forearm; a cowl (`cowl`), the
+    hood lying down, rolls round the neck and lies down the back; an apron (`apron`) hangs
+    round the front from the waist, in the hem's band. A hood worn with it is laid over it
+    (below the neck). Lined where its inside is
+    seen (below the knees, the sleeves' mouths, the cowl). One material (MI_Cape): the swatch's
+    hem at the gown's hem and the sleeves' cuffs."""
+    B = {n: (arm.matrix_world @ arm.data.bones[n].head_local).copy()
+         for n in ['pelvis', 'spine_01', 'spine_02', 'neck_01', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r',
+                   'foot_l', 'foot_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r']}
+    N, rows = int(c.get('corners', 20)), int(c.get('rows', 18))
+    margin, skirt_margin = float(c.get('margin', 0.025)), float(c.get('skirt_margin', 0.04))
+    top = B['neck_01'].z
+    ankle = (B['foot_l'].z + B['foot_r'].z) / 2.0
+    hem = top + (ankle - top) * float(c.get('bottom', 1.0))
+    hip = (B['thigh_l'].z + B['thigh_r'].z) / 2.0
+    knee = (B['calf_l'].z + B['calf_r'].z) / 2.0
+    # A skirt long at the sides (`side_bottom`, 2026-12-30, TB-238: the prior's habit hitched up
+    # front and back for work, its two sides hanging to the ankle): below the hips each corner of
+    # a ring comes down by its share of the way from the hem to the sides' hem, all of it at the
+    # sides, nothing in the middle of the front and of the back. An outline of his own: a gap
+    # from the knees down between two long panels (a knee-length tunic over two legs was the
+    # veteran's and the striker's; long at the back only, the back filled the gap seen from the
+    # front and he read as a monk in a robe).
+    side_hem = top + (ankle - top) * float(c['side_bottom']) if c.get('side_bottom') else None
+
+    def drop(z, a):
+        """Where a corner of the ring at the height `z` (the middle's) and the angle `a` lies."""
+        if side_hem is None or z >= hip:
+            return z
+        t = (hip - z) / (hip - hem)
+        return z - t * (hem - side_hem) * smooth(0.35, 0.85, abs(math.cos(a)))
+    shoulder_x = (abs(B['upperarm_l'].x) + abs(B['upperarm_r'].x)) / 2.0
+    armpit = (B['upperarm_l'].z + B['upperarm_r'].z) / 2.0 - 0.10
+    flare = float(c.get('flare', 1.25))
+    xl, xr = B['thigh_l'].x, B['thigh_r'].x
+    # (Fitted to the body and its clothes but a hood: a hood lies on the habit, pushed out
+    # over it after; wrapped in the habit's neck it read as long dark hair.)
+    over = {id(o) for part, ms in worn if part.get('on_head') for o in ms}
+    pts = [o.matrix_world @ v.co for o in [body] + cloth if id(o) not in over for v in o.data.vertices]
+
+    def gown_weights(x, z):
+        ch, s, pv = B['spine_02'].z, B['spine_01'].z, B['pelvis'].z
+        if z >= ch:
+            return {'spine_02': 1.0}
+        if z >= s:
+            k = (z - s) / (ch - s)
+            return {'spine_02': k, 'spine_01': 1.0 - k}
+        if z >= pv:
+            k = (z - pv) / (s - pv)
+            return {'spine_01': k, 'pelvis': 1.0 - k}
+        legs = 0.95 * smooth(hip + 0.02, hip - 0.16, z)
+        left = smooth(0.2, 0.8, (x - xr) / (xl - xr))
+        shin = smooth(knee + 0.10, knee - 0.10, z)
+        w = {'pelvis': 1.0 - legs}
+        for side, share in (('l', left), ('r', 1.0 - left)):
+            if share * legs > 0.0:
+                w[f'thigh_{side}'] = legs * share * (1.0 - shin)
+                w[f'calf_{side}'] = legs * share * shin
+        return {k: v for k, v in w.items() if v > 1e-4}
+
+    verts, uvs, weights, faces, lined = [], [], [], [], []
+
+    def quad(a, b, cc, d, centre_of, line=False):
+        """A face a b cc d, wound so that its normal points away from `centre_of(face middle)`;
+        `line` adds the lining."""
+        p = [Vector(verts[i]) for i in (a, b, cc, d)]
+        n = (p[1] - p[0]).cross(p[2] - p[0])
+        mid = sum(p, Vector()) / 4.0
+        f = (a, b, cc, d) if n.dot(mid - centre_of(mid)) >= 0.0 else (d, cc, b, a)
+        faces.append(f)
+        if line:
+            lined.append((f, centre_of))
+
+    # The gown.
+    # A ring on the neck, two close ones down the slope of the shoulders, then even to the hem.
+    neck = B['neck_01'].z
+    # (`collar`, 2026-12-30, TB-238: how far up the neck its top stands; brother Toma's comes up to
+    # his hood: under the hood the neck's skin is cut, and at 3 cm a band of sky showed round his
+    # throat between the two.)
+    zs = [neck + float(c.get('collar', 0.03)), neck - 0.01, neck - 0.05]
+    zs += [zs[-1] + (hem - zs[-1]) * r / (rows - 3) for r in range(1, rows - 2)]
+    # A belt (`belt`): two rings 5 cm apart at the waist in the hem's colour, the gown drawn in to
+    # the body there and hanging again from the hips below it (without, it hangs from the chest
+    # as a barrel, and a bare forearm hung into it).
+    belt = B['spine_01'].z if c.get('belt') else None
+    if belt is not None:
+        zs = sorted(zs + [belt + 0.025, belt - 0.025], reverse=True)
+        rows = len(zs)
+    angles = [math.pi / 2.0 + 2.0 * math.pi * k / N for k in range(N)]
+    radii, centres, hang = [], [], None
+    # Round the body the swatch's two edges meet at the seam down the back: kept off them, or
+    # the atlas's neighbour bleeds in as a light line (seen down Toma's black back).
+    U = lambda u: 0.04 + 0.92 * u
+
+    def wide(z):
+        """How far out from the middle a point counts at the height `z`: the neck alone on the
+        neck, the shoulders short of their joints down to the armpits (the sleeves cover the
+        joints: a gown out to them stood up in corners), the body without the arms (out in the
+        T-pose at the shoulders' height) down to the hips, everything below."""
+        return (0.10 if z >= neck - 0.005 else shoulder_x * 0.85 if z >= armpit
+                else shoulder_x * 1.25 if z >= hip else 9.0)
+    for z in zs:
+        band = [p for p in pts if abs(p.z - z) < (0.02 if z >= armpit else 0.035) and abs(p.x) < wide(z)]
+        flat = [(p.x, p.y) for p in band]
+        cx = (min(q[0] for q in flat) + max(q[0] for q in flat)) / 2.0 if flat else 0.0
+        cy = (min(q[1] for q in flat) + max(q[1] for q in flat)) / 2.0 if flat else B['pelvis'].y
+        if centres and z < hip:
+            cx, cy = centres[-1]            # the skirt hangs about the hips' middle
+        h = hull2(flat)
+        m = margin if z >= hip else skirt_margin
+        fit = [(reach(h, (cx, cy), a) if len(h) >= 3 else 0.12) + m for a in angles]
+        if z < armpit and belt is not None and z >= belt - 0.03:
+            hang = None                     # to the belt, the body's own shape
+        elif z < armpit:
+            hang = fit if hang is None else [max(f, g) for f, g in zip(fit, hang)]
+            fit = hang
+        if z < hip:
+            u = (hip - z) / (hip - hem)
+            fit = [r * (1.0 + (flare - 1.0) * u ** 1.3) for r in fit]
+        radii.append(fit)
+        centres.append((cx, cy))
+    base = len(verts)
+    for r, z in enumerate(zs):
+        cx, cy = centres[r]
+        for k in range(N + 1):
+            a = angles[k % N]
+            x, y = cx + radii[r][k % N] * math.cos(a), cy + radii[r][k % N] * math.sin(a)
+            verts.append((x, y, drop(z, a)))
+            # (Its top kept off the swatch's top edge, as the seam is, TB-238: the atlas's neighbour
+            # bleeds in at 1.0.)
+            uvs.append((U(k / N), 0.04 if belt is not None and abs(z - belt) < 0.03 else 0.96 * (1.0 - r / (rows - 1))))
+            weights.append(gown_weights(x, drop(z, a)))
+    for r in range(rows - 1):
+        axis = lambda p, r=r: Vector((centres[r][0], centres[r][1], p.z))
+        for k in range(N):
+            a = base + r * (N + 1) + k
+            # (Long sides are seen from inside between the legs: lined from the hips.)
+            quad(a, a + N + 1, a + N + 2, a + 1, axis, line=zs[r + 1] < (hip if side_hem is not None else knee))
+
+    def gown_at(z, a):
+        """The gown's radius and centre at the height `z` and the angle `a` (by its rings)."""
+        k = min(range(N), key=lambda i: abs(math.remainder(angles[i] - a, 2.0 * math.pi)))
+        for r in range(rows - 1):
+            if zs[r] >= z >= zs[r + 1]:
+                t = (zs[r] - z) / (zs[r] - zs[r + 1])
+                return (radii[r][k] * (1 - t) + radii[r + 1][k] * t,
+                        (centres[r][0] * (1 - t) + centres[r + 1][0] * t, centres[r][1] * (1 - t) + centres[r + 1][1] * t))
+        return radii[0][k], centres[0]
+
+    # The sleeves.
+    share = float(c.get('sleeves', 0.0))
+    for s in ('l', 'r') if share > 0.0 else ():
+        d = (B[f'hand_{s}'] - B[f'upperarm_{s}']).normalized()
+        # From inside the shoulder, narrow: its open end stays under the gown as the arm hangs.
+        s0, s1 = B[f'upperarm_{s}'] - d * 0.04, B[f'hand_{s}']
+        e1 = (Vector((0.0, 0.0, 1.0)) - d * d.z).normalized()
+        e2 = d.cross(e1)
+        length = (s1 - s0).length * share
+        elbow = (B[f'lowerarm_{s}'] - s0).dot(d)
+        srows, cuff = 8, float(c.get('cuff', 0.08))
+        start = len(verts)
+        ring = []
+        for j in range(srows):
+            t = j / (srows - 1)
+            along = length * t
+            # The arm's own thickness: what lies within 9 cm of its line, and not at the joint,
+            # where the chest's points are as near.
+            near = [(p - s0 - d * (p - s0).dot(d)).length for p in pts
+                    if abs((p - s0).dot(d) - max(along, 0.06)) < 0.03 and (p - s0 - d * (p - s0).dot(d)).length < 0.09]
+            fit = (max(near) if near else 0.05) + margin
+            ring.append(max(fit, fit + (cuff - fit) * t ** 1.5) if j else fit * 0.6)
+        for j in range(srows):
+            t = j / (srows - 1)
+            centre = s0 + d * length * t
+            # (All of it the arm's: a first ring half the chest's folded up into a point over
+            # the shoulder as the arm came down.)
+            w = {f'upperarm_{s}': 1.0 - smooth(elbow - 0.05, elbow + 0.05, length * t),
+                 f'lowerarm_{s}': smooth(elbow - 0.05, elbow + 0.05, length * t)}
+            w = {k: v for k, v in w.items() if v > 1e-4}
+            for k in range(N // 2 + 1):
+                a = 2.0 * math.pi * k / (N // 2)
+                p = centre + (e1 * math.cos(a) + e2 * math.sin(a)) * ring[j]
+                verts.append(tuple(p))
+                # (Off the swatch's top edge too: at 1.0 its first ring was a light point on each
+                # shoulder's top, TB-238.)
+                uvs.append((U(k / (N // 2)), 0.96 - 0.84 * t if j < srows - 1 else 0.0))
+                weights.append(w)
+        cols = N // 2 + 1
+        for j in range(srows - 1):
+            axis = lambda p, s0=s0, d=d: s0 + d * (p - s0).dot(d)
+            for k in range(N // 2):
+                a = start + j * cols + k
+                quad(a, a + cols, a + cols + 1, a + 1, axis, line=j >= srows - 3)
+
+    # The cowl: the hood lying down, a roll round the neck and down the back.
+    if c.get('cowl'):
+        crows, start = 5, len(verts)
+        for j in range(crows):
+            t = j / (crows - 1)
+            for k in range(N + 1):
+                a = angles[k % N]
+                depth = 0.10 + 0.26 * max(0.0, math.sin(a)) ** 2      # deepest down the back (+Y)
+                z = top + 0.03 - depth * t
+                r, (cx, cy) = gown_at(z, a)
+                r += 0.025 + 0.042 * math.sin(math.pi * min(t * 1.3, 1.0))
+                x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+                verts.append((x, y, z))
+                # Its edge in the hem's band, so that the hood lying down is seen on the habit.
+                uvs.append((U(k / N), 0.95 - 0.7 * t if j < crows - 1 else 0.06))
+                weights.append(gown_weights(x, z))
+        for j in range(crows - 1):
+            for k in range(N):
+                a = start + j * (N + 1) + k
+                axis = lambda p: Vector((centres[0][0], centres[0][1], p.z))
+                quad(a, a + N + 1, a + N + 2, a + 1, axis, line=True)
+
+    # An apron (`apron`, a share of the shoulders across): a panel down the front from the waist
+    # to just above the hem, 1.5 cm out of the gown and weighted as the gown is there, in the
+    # swatch's darker hem band (the prior's, a mason's).
+    width = float(c.get('apron', 0.0))
+    if width > 0.0:
+        half, arows, start = shoulder_x * width, 7, len(verts)
+        waist, foot = B['spine_01'].z, hem + 0.03     # (to a hand under the hem it stood out
+                                                      # from the side as a blade)
+        cols = 7
+        prev = [None] * cols
+
+        def front(z, dx):
+            """How far forward the gown's front is at the height `z`, `dx` across from its middle
+            (between its corners there)."""
+            r0, (cx, cy) = gown_at(z, 1.5 * math.pi)
+            pts2 = sorted((gown_at(z, a)[0] * math.cos(a), gown_at(z, a)[0] * math.sin(a))
+                          for a in angles if math.sin(a) < -0.05)
+            for (x0, y0), (x1, y1) in zip(pts2, pts2[1:]):
+                if x0 <= dx <= x1:
+                    return cx, cy + y0 + (y1 - y0) * (dx - x0) / max(x1 - x0, 1e-6)
+            return cx, cy - r0
+        for j in range(arows):
+            z = waist + (foot - waist) * j / (arows - 1)
+            for k in range(cols):
+                x = -half + 2.0 * half * k / (cols - 1)
+                cx, y = front(z, x)
+                y -= 0.015                                    # round the gown, not a board on it
+                if prev[k] is not None and y > prev[k]:
+                    y = prev[k]                               # it hangs
+                prev[k] = y
+                verts.append((cx + x, y, z))
+                uvs.append((k / (cols - 1), 0.09 - 0.07 * j / (arows - 1)))
+                weights.append(gown_weights(cx + x, z))
+        for j in range(arows - 1):
+            for k in range(cols - 1):
+                a = start + j * cols + k
+                quad(a, a + cols, a + cols + 1, a + 1, lambda p: Vector((p.x, p.y + 1.0, p.z)))
+
+    # The lining: the inner side as faces of their own, 3 mm in, wound the other way.
+    for f, centre_of in lined:
+        ids = []
+        for i in f:
+            p = Vector(verts[i])
+            inward = (centre_of(p) - p)
+            inward = inward.normalized() if inward.length > 1e-6 else Vector()
+            verts.append(tuple(p + inward * 0.003))
+            uvs.append(uvs[i])
+            weights.append(weights[i])
+            ids.append(len(verts) - 1)
+        faces.append(tuple(reversed(ids)))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.update()
+    layer = me.uv_layers.new(name='UVMap')
+    for poly in me.polygons:
+        poly.use_smooth = True
+        for li in poly.loop_indices:
+            layer.data[li].uv = uvs[me.loops[li].vertex_index]
+    mat = bpy.data.materials.get('MI_Cape') or bpy.data.materials.new('MI_Cape')
+    mat.use_backface_culling = False
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    ob.parent = arm
+    ob.matrix_parent_inverse = arm.matrix_world.inverted()
+    ob.modifiers.new('Armature', 'ARMATURE').object = arm
+    groups = {}
+    for i, w in enumerate(weights):
+        for n, x in w.items():
+            if n not in groups:
+                groups[n] = ob.vertex_groups.new(name=n)
+            groups[n].add([i], x, 'REPLACE')
+    print('HABIT', name, len(faces), 'faces, hem at %.2f m, the hips at %.2f, the knees at %.2f' % (hem, hip, knee))
+    return ob
+
+
+habits = [habit_mesh(m) for m in spec.get('markers', []) if m['kind'] == 'cape' and m.get('habit')]
+for h in habits:
+    # A hood worn with a habit lies over it: what of it below the neck and inside the habit goes
+    # out over it (the whole hood pushed to the habit's open neck went into it).
+    below = (arm.matrix_world @ arm.data.bones['neck_01'].head_local).z - 0.02
+    for part, ms in worn:
+        if part.get('on_head'):
+            for o in ms:
+                g = o.vertex_groups.new(name='over_habit')
+                for v in o.data.vertices:
+                    g.add([v.index], 1.0 if (o.matrix_world @ v.co).z < below else 0.0, 'REPLACE')
+                clear(o, h, 0.008, 'over_habit')
+                o.vertex_groups.remove(g)
+cloth += habits
+
 cut_skin()
 
 # -- the head's size ------------------------------------------------------------------------
@@ -748,6 +1113,50 @@ def cape_mesh(c, name='Cape'):
         for col in range(cols - 1):
             a = r * cols + col
             faces.append((a, a + 1, a + cols + 1, a + cols))   # the normal out of the back (+Y)
+    if c.get('lined'):
+        # A lining (2026-12-30, TB-215: the monastery's habits), only where a marker asks for
+        # it: the cloth's inner side as faces of its own, wound the other way, 3 mm nearer the
+        # body. A person is drawn one-sided, so without it a cape is not seen from the front,
+        # and a habit to the heels leaves the gap between the legs open in its outline.
+        n, outer = len(verts), list(faces)
+        verts += [(x, y - 0.003, z) for x, y, z in verts[:n]]
+        uvs += uvs[:n]
+        weights += weights[:n]
+        faces += [tuple(n + i for i in reversed(f)) for f in outer]
+    front = float(c.get('front', 0.0))
+    if front > 0.0:
+        # A scapular (2026-12-30, TB-215), only where a marker asks for it: a panel of the same
+        # cloth down the front, `front` of the shoulders across, from the neck line to the
+        # cape's bottom, on the body down to the hips (each row 1.5 cm in front of the body
+        # at its height) and hanging below them (never farther back than the row above), its
+        # faces out of the front (-Y), lined as the back is.
+        half_f = abs(bone['upperarm_l'].x) * front
+        base, prev = len(verts), None
+        for r in range(rows):
+            t = r / (rows - 1)
+            z = top + (bottom - top) * t
+            band = [p.y for p in pts if abs(p.z - z) < 0.04 and abs(p.x) < half_f]
+            y = (min(band) if band else (prev if prev is not None else bone['spine_02'].y)) - 0.015
+            if prev is not None and z < bone['pelvis'].z and y > prev:
+                y = prev
+            prev = y
+            for col in range(cols):
+                u = col / (cols - 1)
+                verts.append(((u - 0.5) * 2.0 * half_f, y, z))
+                uvs.append((u, 1.0 - t))
+                weights.append(weights_at(z))
+        panel = []
+        for r in range(rows - 1):
+            for col in range(cols - 1):
+                a = base + r * cols + col
+                panel.append((a + cols, a + cols + 1, a + 1, a))   # the normal out of the front (-Y)
+        faces += panel
+        if c.get('lined'):
+            n = len(verts)
+            verts += [(x, y + 0.003, z) for x, y, z in verts[base:n]]
+            uvs += uvs[base:n]
+            weights += weights[base:n]
+            faces += [tuple(i - base + n for i in reversed(f)) for f in panel]
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts, [], faces)
     me.update()
@@ -937,7 +1346,7 @@ def crest(m, helm):
 
 made = []
 for m in spec.get('markers', []):
-    if m['kind'] == 'cape':
+    if m['kind'] == 'cape' and not m.get('habit'):      # (a habit is made before the skin is cut)
         made.append(cape_mesh(m))
     elif m['kind'] == 'rigid':
         made.append(rigid(m))

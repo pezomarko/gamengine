@@ -212,6 +212,16 @@ impl App {
             let banner = Banner::news(said("done"), said("said"));
             self.screens.notices.banner("result.arrival", banner);
         }
+        // An answer to one of brother Toma's questions, as it comes (not at a login): a toast,
+        // not a banner (the master may be speaking).
+        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
+        if let (Some(pack), Some(before)) = (pack, self.journey()) {
+            for (key, line) in crate::quests::lit(pack, &before.passed, &now.passed) {
+                self.screens
+                    .notices
+                    .toast(&format!("quest.{key}"), Tone::Good, line);
+            }
+        }
     }
 
     /// `FromZone::Loot`: what a fight gave, in words, for the card of its stage.

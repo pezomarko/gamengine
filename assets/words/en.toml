@@ -1572,6 +1572,12 @@ line = "Keeps the monastery's gate."
 prompt = "Talk to the porter"
 hello = "The church is at the top of the court. The altar is at its far end."
 
+[person.toma]
+name = "Brother Toma"
+a = "brother Toma"
+line = "A guest of the monastery. He asks questions."
+prompt = "Talk to brother Toma"
+
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
 campfire = "Sit and rest"
@@ -2896,6 +2902,90 @@ early = "Early"
 late = "Late"
 striking = "Mid-swing"
 aside = "Face him"
+
+# ---------- brother Toma's questions (START.md 5, "Toma's questions, the contract") ----------
+# The family `quest`: the second name is a row of quests.toml (WORDS.md 4), held to it both
+# ways by the words check. As written on 2026-12-30 (TB-218); in the table with the rows
+# (TB-219), read by the zone and the client from TB-220 and TB-221.
+#   ask     what he says over his head (a person's line: 90)
+#   do      the line under the objective (64)
+#   letter  the name of the letter an answer lights
+[quest.toma_attack]
+ask = "What is {ability} worth if it lands on nothing? Land it on the Sparring Master."
+do = "Land {ability}, your attack, on the Sparring Master."
+letter = "Az"
+
+[quest.toma_guard]
+ask = "A blow you see coming is half a blow. Turn one of the master's with {ability}."
+do = "Turn a blow of the Sparring Master's with {ability}."
+letter = "Buki"
+
+[quest.toma_body]
+ask = "{ability} was yours before any weapon was. Do you know it? Show the master."
+do = "Use {ability}, your body skill, as you fight the master."
+letter = "Vidi"
+
+[quest.toma_second]
+ask = "The Yard gave you {ability}. Is a thing given a thing known? Use it and see."
+do = "Use {ability}, your second move. A miss is no answer."
+letter = "Glagolje"
+
+[quest.toma_weapon]
+ask = "Past the Gate your weapon has more to say. Will {ability} speak in the Dungeon?"
+do = "Use {ability}, your weapon skill, in the Dungeon."
+letter = "Dobro"
+
+[quest.toma_signature]
+ask = "The Rite woke {ability} in your weapon. Do you know what woke? Use it."
+do = "Use {ability}, your signature. A miss is no answer."
+letter = "Jest"
+
+# His own sentence for an ability, in place of `ask`, where he has one: the key is the ability's.
+# Optional rows: an ability that is renamed keeps its sentence ({ability} is its name), and one
+# that leaves the content leaves its row behind without a fault (the lint's `Orphan` lets the
+# family `questsay` be). A family, so that code can ask for a row by the ability's key.
+[questsay.charge]
+ask = "{ability}: is a wall a door, if you are heavy enough? Show the master."
+
+[questsay.bellow]
+ask = "{ability}: can a voice be a shield? Let the master hear yours."
+
+[questsay.overhead]
+ask = "{ability}: one blow, and meant. Show the master that you mean it."
+
+[questsay.leap]
+ask = "{ability}: is the blow that finds you gone not the best turned? Show the master."
+
+[questsay.haste]
+ask = "{ability}: time is the one coin all men spend. Spend yours before the master."
+
+[questsay.purify]
+ask = "{ability}: what clings to you can be washed off. Show the master how."
+
+[questsay.dash]
+ask = "{ability}: where is the blow, and where are you? Show the master."
+
+[questsay.slip]
+ask = "{ability}: can he strike what he cannot find? Show the master."
+
+[questsay.kick]
+ask = "{ability}: the oldest argument there is. Use it, and mean it."
+
+# The journey's tab, the line at an answer, and what he says when he asks nothing.
+[questions]
+title = "Brother Toma's questions"
+# The journey's tab's foot: the button to the six (on the stages' page) and back (TB-221).
+show = "Toma's questions"
+stages = "Stages"
+# Over the question's line on the objective's paper, set apart under its own rule (TB-221).
+asks = "Brother Toma asks"
+state_answered = "Answered: {name}"
+state_later = "Asked after {stage}"
+state_empty = "Empty in your hands: not asked"
+lit = "{name} is lit in the cloister."
+empty = "{cell}: nothing sits there in these hands. I will not ask."
+later = "No more for now. I ask again after {stage}."
+all = "Az, Buki, Vidi, Glagolje, Dobro, Jest. I, who know the letters, say that it is good."
 
 # ---------- moments: said to the two bodies involved, the first time each happens ----------
 [moment]
