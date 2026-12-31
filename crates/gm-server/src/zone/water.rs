@@ -38,7 +38,12 @@ const WADE_MS: u32 = 1000;
 const TOLD_EVERY_MS: u32 = 5000;
 
 /// How long a body may rest on no floor before it is set down where it last stood, in the
-/// game's time. No jump and no fall rests: the top of a jump is passed in a frame.
+/// body's own time: counted in the frames it runs, a tick's worth each, not in the zone's
+/// ticks. No jump and no fall rests: the top of a jump is passed in a frame. A body runs no
+/// step without a frame, so one whose client is slow to send them (a browser fetching the
+/// land before its first step, a phone on a slow line) rests where the zone put it, over
+/// the ground and not yet on it; counted in the zone's ticks, it was set down at the
+/// nearest rest place three seconds after it entered (2026-12-31, TB-240).
 const HELD_MS: u32 = 3000;
 
 /// A body rests when two looks find it less than this apart (units; 4 units a second). One
@@ -57,8 +62,8 @@ pub(super) struct Wade {
     pub(super) deep_since: Option<u64>,
     /// Where the last look found it, while it was on no floor.
     was: Option<Vec3>,
-    /// The zone's tick at the look that first found it at rest on no floor; `None` while it
-    /// stands, moves or is deep.
+    /// The frames it had run ([`gm_core::sim::Player::executed_frames`]) at the look that
+    /// first found it at rest on no floor; `None` while it stands, moves or is deep.
     pub(super) held_since: Option<u64>,
     /// The zone's tick at which its client was last told the water's sentence.
     told_at: Option<u64>,
@@ -102,7 +107,8 @@ impl Run {
     /// One look, at the zone's tick `now` (docs/WORLD.md 2.3, 4): every living body that is
     /// no ghost and that no scene holds has its dry place remembered where it stands on
     /// ground and is not deep; one found deep at every look for [`WADE_MS`] is carried back,
-    /// and so is one found on no floor, where the look before found it, for [`HELD_MS`].
+    /// and so is one found on no floor, where the look before found it, for [`HELD_MS`] of
+    /// its own frames.
     pub(super) fn look_at_water(&mut self, now: u64) {
         let Some(land) = self.world.land() else {
             return;
@@ -149,8 +155,9 @@ impl Run {
                     w.held_since = None;
                     continue;
                 }
-                let since = *w.held_since.get_or_insert(now);
-                if now.saturating_sub(since) >= hold {
+                let ran = p.executed_frames;
+                let since = *w.held_since.get_or_insert(ran);
+                if ran.saturating_sub(since) >= hold {
                     back.push((p.id, at, p.mover.yaw, w.dry, W::SaidNoFootingText));
                 }
                 continue;
@@ -333,13 +340,24 @@ mod tests {
         run.zone.player(id).unwrap().mover.mv.origin
     }
 
-    /// The looks of `secs` seconds from the tick `from` on, at the zone's own pace; the tick
-    /// after the last.
+    /// The looks of `secs` seconds from the tick `from` on, at the zone's own pace, every
+    /// body running a frame a tick between them as its client's frames would have it; the
+    /// tick after the last.
     fn looks(run: &mut Run, from: u64, secs: f32) -> u64 {
+        looks_framed(run, from, secs, true)
+    }
+
+    /// [`looks`], the bodies running frames between the looks or (`frames` false) none, as
+    /// with a client that has sent nothing yet.
+    fn looks_framed(run: &mut Run, from: u64, secs: f32, frames: bool) -> u64 {
         let every = (run.rate.hz() as u64 / LOOKS_A_SECOND).max(1);
         let n = (secs * LOOKS_A_SECOND as f32).round() as u64;
         for k in 0..n {
             run.look_at_water(from + k * every);
+            let ids: Vec<EntityId> = run.zone.players().map(|p| p.id).collect();
+            for id in ids.into_iter().filter(|_| frames) {
+                run.zone.player_mut(id).unwrap().executed_frames += every;
+            }
         }
         from + n * every
     }
@@ -579,6 +597,26 @@ mod tests {
         assert_eq!(p.mover.mv.origin, floor);
         assert_eq!(p.mover.mv.velocity, Vec3::ZERO);
         assert_eq!(run.wading.saved(id), None);
+    }
+
+    /// TB-240: a body whose client has sent no frame yet rests where the zone put it, over
+    /// the ground and not on it (it runs no step until a frame comes). It is not held, however
+    /// long its client takes; once its frames run and it still rests on no floor, it is set
+    /// down after three seconds of them, as any body is.
+    #[tokio::test]
+    async fn a_body_that_runs_no_frame_is_not_held_however_long_it_rests() {
+        let mut run = a_run(a_shore("quiet", false));
+        let put = on(3000.0, 3000.0, 16.0);
+        let id = a_body(&mut run, put);
+        assert!(!run.zone.player(id).unwrap().mover.mv.on_ground);
+        let t = looks_framed(&mut run, 0, 10.0, false);
+        assert_eq!(at(&run, id), put, "set down before its first frame");
+        assert_eq!(run.wading.saved(id), None);
+        // Its frames come and it still rests on no floor: three seconds of them and a look.
+        let t = looks(&mut run, t, 3.0);
+        assert_eq!(at(&run, id), put);
+        looks(&mut run, t, 0.5);
+        assert_ne!(at(&run, id), put, "held three seconds of its own frames");
     }
 
     /// What is on no floor and not at rest is left alone: a long fall, and the slowest slide

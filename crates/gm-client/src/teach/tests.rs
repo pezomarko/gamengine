@@ -1506,3 +1506,46 @@ fn the_chat_gives_way_in_a_low_frame_but_not_to_somebody_who_speaks() {
     lanes_and_chat(&mut canvas, &mut n, &open(0.0), false, Some(&mut log));
     assert!(n.take_said().is_empty());
 }
+
+/// TB-240: an Arrival character back at the yard, the Sparring Master and brother Toma beside
+/// him and the training dummies 80 m off. The attack lesson does not send him to the master,
+/// who refuses him until he has struck a dummy: it waits while the dummies are far, and when
+/// one is near it sends him to it. Who is not at the Arrival (past it, or with no journey, as
+/// in the Arena) is still sent to the nearest enemy when no dummy is near.
+#[test]
+fn the_first_attack_lesson_sends_an_arrival_character_to_a_dummy() {
+    let master = || Some(("the Sparring Master".to_string(), 150.0));
+    // (Every lesson had but the attack's, and no blow struck: `Play::knows` has one struck.)
+    let mut p = Play::new(quiet());
+    p.learns(&["attack"]);
+    p.here(p.who);
+    assert!(p.facts.known && !p.facts.struck, "at the Arrival");
+    p.facts.enemy = master();
+    p.run(3.0);
+    assert_eq!(p.up(), None, "sent to the master");
+    p.facts.dummy = Some(("a training dummy".to_string(), 80.0 * METRE));
+    p.run(3.0);
+    assert_eq!(
+        p.up(),
+        None,
+        "a dummy 80 m off is not one to walk up to yet"
+    );
+    p.facts.dummy = Some(("a training dummy".to_string(), 600.0));
+    p.run(3.0);
+    assert_eq!(p.up().as_deref(), Some("attack"));
+    let says = up_says(&p);
+    assert!(says.starts_with("Walk up to a training dummy."), "{says}");
+    // Past the Arrival, or on no journey: the nearest enemy, as before.
+    let f = |known, struck| Facts {
+        known,
+        struck,
+        enemy: master(),
+        ..quiet()
+    };
+    for (known, struck) in [(true, true), (false, false)] {
+        let facts = f(known, struck);
+        let to = super::prey(&facts).map(|(a, _)| a.as_str());
+        assert_eq!(to, Some("the Sparring Master"), "{known} {struck}");
+    }
+    assert_eq!(super::prey(&f(true, false)), None);
+}
