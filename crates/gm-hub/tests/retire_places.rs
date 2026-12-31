@@ -128,14 +128,25 @@ async fn the_town_s_places_are_retired_once_and_nothing_else() {
     assert_eq!(trials, 4, "the journey's passes stand");
     // The land saves a place under `town` since (the newcomer at the Gateway); a second run
     // clears nothing.
-    assert!(
-        db.place(newcomer, "town", [77760.0, 68448.0, 6488.0], 90.0)
-            .await
-            .unwrap()
-    );
+    let (gateway, yaw) = first_spawn();
+    assert!(db.place(newcomer, "town", gateway, yaw).await.unwrap());
     assert_eq!(db.retire_places("town").await.unwrap(), Retired::Before);
     assert_eq!(
         place_of(&db, newcomer).await,
-        (Some("town".into()), [77760.0, 68448.0, 6488.0])
+        (Some("town".into()), gateway)
     );
+}
+
+/// The valley's first `first` spawn, where a newcomer arrives on the land, and its yaw: the
+/// land's table of spawns (inside the monastery's wall since 2026-12-31, docs/WORLD.md 16).
+fn first_spawn() -> ([f32; 3], f32) {
+    let table = include_str!("../../../assets/land/valley/spawns.csv");
+    let mut rows = table.lines().map(|l| l.split(',').collect::<Vec<_>>());
+    let head = rows.next().expect("the table's head");
+    let col = |name: &str| head.iter().position(|h| *h == name).expect(name);
+    let row = rows
+        .find(|r| r[col("first")] == "1")
+        .expect("a first spawn");
+    let num = |name: &str| row[col(name)].parse::<f32>().expect(name);
+    ([num("x_u"), num("y_u"), num("z_u")], num("angle"))
 }
