@@ -362,6 +362,39 @@ fn kevent_case(r: &mut R) {
             },
         ));
 
+        // mio's way (tokio): every change with EV_RECEIPT, the receipts read back into the same
+        // array (run 2: a tokio runtime would not build, EINVAL).
+        let mut ch = [zeroed::<libc::kevent>(); 2];
+        ch[0].ident = 43;
+        ch[0].filter = libc::EVFILT_USER;
+        ch[0].flags = libc::EV_ADD | libc::EV_CLEAR | libc::EV_RECEIPT;
+        ch[1].ident = fds[0] as usize;
+        ch[1].filter = libc::EVFILT_READ;
+        ch[1].flags = libc::EV_ADD | libc::EV_CLEAR | libc::EV_RECEIPT;
+        let n3 = libc::kevent(kq, ch.as_ptr(), 2, ch.as_mut_ptr(), 2, std::ptr::null());
+        let e3 = errno();
+        let receipts = n3 == 2
+            && ch
+                .iter()
+                .all(|e| e.flags & libc::EV_ERROR != 0 && e.data == 0);
+        #[cfg(all(target_os = "freebsd", target_vendor = "sony"))]
+        let emulated = {
+            unsafe extern "C" {
+                fn gm_ps4_kevent_emulated() -> i32;
+            }
+            gm_ps4_kevent_emulated()
+        };
+        #[cfg(not(all(target_os = "freebsd", target_vendor = "sony")))]
+        let emulated = 0;
+        let detail = format!(
+            "kevent with EV_RECEIPT: {n3} (errno {e3}), receipts {:?}, compat emulated it {emulated} time(s)",
+            ch.iter().map(|e| (e.flags, e.data)).collect::<Vec<_>>()
+        );
+        r.push((
+            "kevent_receipt".into(),
+            if receipts { Pass(detail) } else { Fail(detail) },
+        ));
+
         let mut p = libc::pollfd {
             fd: fds[0],
             events: libc::POLLIN,
