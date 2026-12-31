@@ -1724,7 +1724,8 @@ serves the lands a page is meant to name: `country` by default, or what `LANDS="
 (empty: none), each built into `target/land` first when it is not there or is not its
 pin's (its manifest's hash against the first line of the land's `pin.txt`: review RV9); no
 other land under `target/land` reaches the site (2026-12-27, review RV7). A page
-walks one offline: `?land=country&start=77760,68448,6472,90` (the Gateway), with
+walks one offline: `?land=country&start=94528,109984,9160,48` (the Gateway's first spawn,
+inside the monastery's wall since 2026-12-31), with
 `land-cpu=1` on a software page, `route=X,Y X,Y ...` to run to each place in turn and
 `report=1` for the land's line (`land_held=... land_net_bytes=...`).
 Online through the land stack (2026-12-27): `scripts/dev/land-stack.sh start --slot S --land
