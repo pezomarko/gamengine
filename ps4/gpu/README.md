@@ -23,6 +23,8 @@ file says what is here and how to use it. Nothing here changes the desktop or br
 | `ld-kit.sh`, `exe/CMakeLists.txt` | a Rust executable (gm-client) linked by the kit's CMake: rustc's linker hands its inputs to the same CMake function |
 | `compat/ps4_gpu_compat.c` | what the game's crates name that no console library has: `__xuname`, ALSA (fails as with no sound card) |
 | `alsa/alsa.pc` | a stand-in for ALSA's pkg-config file: cpal's alsa-sys asks for it at build time |
+| `fetch.sh` | after a run: stage 2's files on the console, the kit's logs and the driver's, a crash log symbolized |
+| `compare.py` | two PPM frames compared: mean and largest differences, shares of pixels, PSNR, by tile, a difference picture |
 
 ## The wgpu-hal patch
 
