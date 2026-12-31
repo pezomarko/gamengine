@@ -377,6 +377,9 @@ training_local = [                            # TB-199 (2026-12-31): the trainin
   # the Arrival's three: TB-199 moved them (+12, -14) m towards the Gateway (the orchestrator's decision of 2026-12-31; in the heart they stood 36 to 42 m off); TB-201 (the same day, the orchestrator's choice of three framed variants, "B") stands them east of the Yard's street, each facing the first spawns' middle, so that the first frame (the spawns facing yaw 48) holds them on its left and the church and its tower free on its right, at 16:9 and 4:3: the nearest 13.1 to 17.1 m from every first spawn, all three within 24.7 m (the client sees creatures to 25 m)
   { creature = "dummy", encounter = "dummy", at = [5.5, 20], angle = 248.6, was = [-23, 12] }, { creature = "dummy", encounter = "dummy", at = [10.5, 26], angle = 242.3, was = [-11, 24] }, { creature = "dummy", encounter = "dummy", at = [4.5, 28], angle = 258.4, was = [-23, 36] },
   { creature = "dummy", encounter = "range", at = [38, 48], angle = 270 }, { creature = "dummy", encounter = "range", at = [38, 60], angle = 270 }, { creature = "dummy", encounter = "range", at = [38, 72], angle = 270 },
+  # TB-216 (2026-12-31): the monastery's people who speak. The prior at the place TB-201 kept for him between the arrival's two braziers, facing the first spawns' middle (10 m off); brother Toma 13 m north-east of the Sparring Master and off his front, 11 m beside the way from the rack to him, out of the range's line, facing the Yard's middle
+  { creature = "prior", encounter = "prior", at = [8, 12], angle = 216.7 },
+  { creature = "toma", encounter = "toma", at = [-32, 70], angle = 315 },
 ]
 heart_local = [
   { creature = "smith", encounter = "smith", at = [-48.5, 208.9], angle = 0, was = [-48, 197], note = "2 m before the smithy's open front; the smithy moved off road.qhE's formation (W10 5.3)" },
@@ -385,6 +388,10 @@ land = [
   { creature = "miller", encounter = "miller", at_stream = [1683, 21.0], angle = "out", was = [2925, 2622], note = "at the mill's door in its north-west wall, facing out to the yard" },
   { creature = "farmer", encounter = "farmer", at = [3752, 2738], angle = 315, was = [3760, 2725], note = "in the Upper Farm's yard, facing south-east to the orchard and the wood" },
   { creature = "porter", encounter = "porter", at = [2904, 3342], angle = 296.6, was = [2915, 3345], note = "inside the monastery's gate by his lodge, facing it; off the court's road (G18, 2026-12-27)" },
+  { creature = "ciril", encounter = "ciril", at = [3297.5, 3594], angle = 180, note = "TB-216: Sveti Ćiril on the church's dais behind the altar, 2 m east of its stone (church.csv local 2608, 0), inside no clip, east of every mark and eye of the Rite's scene; facing down the nave" },
+  { creature = "monk", encounter = "monk", at = [2968, 3394], angle = 235, note = "TB-216: one of the brethren in the outer court, 18 m east of its well, 9 m south of the church road, off the way from the Yard's Gateway to the gate; facing the gate" },
+  { creature = "monk", encounter = "monk#2", at = [3213.5, 3597.75], angle = 180, note = "TB-216: before the church's west door, 2.5 m out of the front, 3.75 m north of its axis" },
+  { creature = "monk", encounter = "monk#3", at = [3012.5, 3622], angle = 180, note = "TB-216: in the cloister's garth, 2.5 m before the east arcade between the letters Vidi and Glagolje (cloister.csv local 400, 192), facing the slype" },
   { creature = "watchman", encounter = "watch_west", post = "west", along_m = 6.0, into_m = 3.0, note = "inside the West Pass gateway, beside its opening on the tower's side, facing the opening" },
   { creature = "watchman", encounter = "watch_narrows", post = "narrows", along_m = 6.0, into_m = 3.0, note = "inside the Narrows gateway, likewise" },
   { creature = "shieldbearer", encounter = "orchard", at = [3960, 2520], angle = 135, leash_u = 700, sight_u = 400, note = "Orchard Wood's leader at the clearing's middle, facing the farm (north-west)" },
