@@ -517,6 +517,9 @@ pub struct Ui<'a, C: Canvas> {
     /// A touch device (WEB.md 3.5): `Style::Small` is drawn in the text face there, a
     /// finger's distance being a shorter one than a desk's. The app says so after `begin`.
     pub touch: bool,
+    /// A pad is the hands' last device (MODES.md 18): the caps on things to press name what
+    /// the pad presses them with (`Ui::drawn_cap`). The app says so after `begin`.
+    pub pad: bool,
 }
 
 impl<'a, C: Canvas> Ui<'a, C> {
@@ -612,6 +615,7 @@ impl<'a, C: Canvas> Ui<'a, C> {
             windows: Vec::new(),
             dimmed: false,
             touch: false,
+            pad: false,
         }
     }
 
@@ -740,9 +744,11 @@ impl<'a, C: Canvas> Ui<'a, C> {
     }
 
     /// Whether a screen can hear the key of this cap now: a letter goes to the text field
-    /// that has the keyboard, and then no thing has it drawn on it.
+    /// that has the keyboard, and then no thing has it drawn on it. (A pad's picture is no
+    /// letter: `Ui::drawn_cap`.)
     fn hears(&self, cap: &str) -> bool {
-        self.state.typing.is_none() || cap.chars().count() > 1
+        let picture = |c: char| ('\u{2500}'..='\u{27ff}').contains(&c);
+        self.state.typing.is_none() || cap.chars().count() > 1 || cap.chars().all(picture)
     }
 
     fn outline(&mut self, r: Rect, color: [f32; 4]) {

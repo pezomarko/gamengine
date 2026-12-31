@@ -314,8 +314,30 @@ impl<'a, C: Canvas> Ui<'a, C> {
         if !self.hears(cap) {
             return (self.cap_width(cap), false);
         }
-        let w = self.cap_at(x, y, cap, LAYER_PLATES, Heard::Here);
+        let drawn = self.drawn_cap(cap);
+        let w = match drawn.is_empty() {
+            true => 0.0,
+            false => self.cap_at(x, y, drawn, LAYER_PLATES, Heard::Here),
+        };
         (w, self.cap_pressed(id, cap))
+    }
+
+    /// The cap drawn for a key's `cap` on a thing to press: the key's own; while a pad is the
+    /// hands' last (`Ui::pad`, MODES.md 18) the pad's control that presses it: Cross for
+    /// Enter and Circle for Escape (a pad on the screens is those keys, `pad::Hands::screens`),
+    /// and none for a letter, a digit or a function key, which no control of the pad's is (the
+    /// pad reaches the thing by the focus and Cross). The press is still heard by the key's
+    /// own cap: a keyboard beside the pad keeps its promise.
+    fn drawn_cap<'c>(&self, cap: &'c str) -> &'c str {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.pad {
+            return match cap {
+                c if c == crate::keys::ENTER => crate::pad::Control::Cross.cap(),
+                c if c == crate::keys::ESCAPE => crate::pad::Control::Circle.cap(),
+                _ => "",
+            };
+        }
+        cap
     }
 
     /// A key named in a sentence or in a list of keys: it tells what the key does elsewhere
@@ -1035,6 +1057,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
         } else {
             self.claim(id);
         }
+        // What is drawn of the cap: the key's, or the pad's control that presses it (the
+        // press above was heard by the key's own).
+        let inside = match inside {
+            Inside::Cap(cap) => Inside::Cap(self.drawn_cap(cap)),
+            Inside::Row(cap) => Inside::Row(self.drawn_cap(cap)),
+            inside => inside,
+        };
         let (piece, style, flat) = match look {
             Look::Lead => (LEAD[state], Style::Head, BUTTON),
             Look::Plain => (

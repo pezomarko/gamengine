@@ -1253,6 +1253,10 @@ impl App {
             chosen,
         );
         ui.touch = self.pointer.fingers.seen;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            ui.pad = self.pad.pad.named();
+        }
         if let Some(title) = &self.screens.title {
             match crate::menu::title(&mut ui, title) {
                 Some(true) => {

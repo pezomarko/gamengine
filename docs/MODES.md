@@ -2015,12 +2015,17 @@ no face of the bundle holds them), spelled ("R1+Square") where a sentence is pla
 on the frame's record. The Controls page lists the pad's controls then, with the pad's look
 speed and its invert under its second column (CLIENT.md 4.5); a line of several actions of
 one hand is one cap there (`keys::joined`: the four skills "R1+" and the four face buttons;
-four caps of "R1+" each were wider than the page). **The screens' caps on things to press
-stay the keyboard's**: a cap there is its key's promise (CLIENT.md 3), and the pad works the
-screens by the focus and a pointer (CLIENT.md 3, "A pad on the screens"). What it would take
-to have the pad's there: the screens' pad presses to deliver its caps, and no control of the
-screens' navigation (the d-pad, Cross, Circle) on a thing to press (the inventory's item
-cells show the d-pad's).
+four caps of "R1+" each were wider than the page). **The screens' caps on things to press**
+name the pad's control that presses them while the pad is named (2026-12-31, stage 3 of the
+port: the PS4 has no keyboard; `Ui::pad`, `Ui::drawn_cap`): a cap there is its key's promise
+(CLIENT.md 3), and on the screens the pad's Cross is Enter and Circle is Escape, so Enter's cap
+is drawn as Cross, Escape's as Circle, and a letter's, a digit's or a function key's as
+nothing (the pad goes to such a thing by the focus and presses it with Cross). The press is
+heard by the key's own cap as before, so a keyboard beside the pad keeps its promise; with
+the keyboard used last the caps are the keys' again. The Controls page's lock box names the
+hands' key (`{binding}`: Tab, R3). Still the keyboard's: the inventory's item cells show the
+bar's caps (the d-pad's, with the pad named), which on the inventory are its cells' names, not
+presses.
 
 **On the screens** the pad moves the focus and a pointer of its own, and Cross presses
 (CLIENT.md 3, "A pad on the screens"); typing stays the keyboard's on the desktop, behind
@@ -2046,6 +2051,6 @@ brings a crate tree for what is 600 lines); keys pressed for the pad (a pad's ho
 key's would let each other go: the pad holds actions); a pad's own row per screen key in the
 toolkit (the focus and the arrows reach everything already: CLIENT.md 3).
 
-Open: the lock is the switch of 16 (`target_lock`, off to begin with) on the pad as on Tab,
-whose box says "Tab"; rumble and the light bar; the DualShock's touch surface (only its
-click is read); a second pad; the presets on the pad; the screens' caps (above).
+Open: the lock is the switch of 16 (`target_lock`, off to begin with) on the pad as on Tab
+(asked at gate 4 of the port); rumble (the light bar is the HUD's lamp colour on the PS4); the
+DualShock's touch surface (only its click is read); a second pad; the presets on the pad.

@@ -349,12 +349,19 @@ impl GameMenu {
                 first,
                 h,
             );
-            changed = ui.checkbox(
-                id!("keys.lock"),
-                at,
-                w(W::UiControlsLockBox),
-                &mut settings.target_lock,
+            // The key that locks, on the hands of this page: the action style's lock, the
+            // Classic style's next enemy (Tab on a keyboard, R3 on a pad).
+            let lock = [keys::Action::Lock, keys::Action::NextTarget]
+                .into_iter()
+                .map(|a| keys::cap(a, offers.style, platform))
+                .find(|cap| !cap.is_empty())
+                .unwrap_or_default();
+            let spelled = keys::spelled(lock);
+            let words = say(
+                W::UiControlsLockBox,
+                &[("binding", spelled.as_str().into())],
             );
+            changed = ui.checkbox(id!("keys.lock"), at, &words, &mut settings.target_lock);
         }
         // The control style (the owner, 2026-12-26: "In menu,controls should be able to
         // switch control style. When out of combat"): the three, the one played picked;

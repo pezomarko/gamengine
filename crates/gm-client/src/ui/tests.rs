@@ -1991,6 +1991,42 @@ fn the_key_drawn_on_a_button_presses_it() {
     }
 }
 
+/// MODES.md 18 (the PS4, stage 3): while a pad is the hands' last the caps on things to press
+/// name the pad's controls that press them: Cross for Enter, Circle for Escape, none for a
+/// letter or a function key (the pad goes to it by the focus); Enter and Escape still press
+/// what had them, and a keyboard's letter still presses its button. No pad: the keys' caps.
+#[test]
+fn a_pad_s_hands_see_the_pad_s_caps_on_the_screens() {
+    let run = |pad: bool, input: &UiInput| {
+        let mut st = UiState::default();
+        let mut got = [false; 4];
+        one_frame(&mut st, input, |ui| {
+            ui.pad = pad;
+            let r = |y: f32| Rect::new(100.0, y, 300.0, 40.0);
+            got[0] = ui.button_lead_key(&id!("t.go"), r(100.0), "Go", "Enter", None);
+            got[1] = ui.button_key(&id!("t.shut"), r(160.0), "Close", "Esc", None);
+            got[2] = ui.button_row(&id!("t.map"), r(220.0), "Journey", Some("J"), None);
+            got[3] = ui.keycap_on(&id!("t.keys"), 100.0, 280.0, "F1").1;
+        });
+        assert!(dead_caps(&st).is_empty());
+        let drawn: Vec<String> = st.caps.iter().map(|c| c.cap.clone()).collect();
+        (got, drawn)
+    };
+    let pictures = |caps: &[String]| {
+        caps.iter()
+            .map(|c| crate::keys::spelled(c))
+            .collect::<Vec<_>>()
+    };
+    let (_, keys) = run(false, &UiInput::default());
+    assert_eq!(keys, ["Enter", "Esc", "J", "F1"]);
+    let (_, pad) = run(true, &UiInput::default());
+    assert_eq!(pictures(&pad), ["Cross", "Circle"]);
+    assert_eq!(run(true, &cap("Enter")).0, [true, false, false, false]);
+    assert_eq!(run(true, &cap("Esc")).0, [false, true, false, false]);
+    assert_eq!(run(true, &cap("J")).0, [false, false, true, false]);
+    assert_eq!(run(true, &cap("F1")).0, [false, false, false, true]);
+}
+
 /// Enter is the button's that Tab went to, whatever the lead has drawn on it.
 #[test]
 fn enter_is_the_focused_buttons_first() {

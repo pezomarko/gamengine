@@ -608,10 +608,8 @@ fn the_lock_has_a_box_on_the_controls_of_the_third_person() {
                     continue;
                 }
                 let row = b.st.find_id(ID).unwrap();
-                assert!(
-                    !row.picked && row.text.contains(w(W::UiControlsLockBox)),
-                    "{at}"
-                );
+                let said = say(W::UiControlsLockBox, &[("binding", "Tab".into())]);
+                assert!(!row.picked && row.text.contains(&said), "{at}");
                 assert_eq!(b.click(ID, None), MenuAction::Changed, "{at}");
                 assert!(b.set.target_lock, "{at}");
                 assert_eq!(b.click(ID, None), MenuAction::Changed, "{at}");

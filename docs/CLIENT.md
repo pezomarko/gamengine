@@ -370,8 +370,8 @@ redesigned screens are made of, on top of the widgets above:
   over the screens (`App::pad_pointer`: an arrow; the PS4 has no system pointer) while the
   system's is hidden; once it moved, Cross is the left button where it is, down and up with
   Cross, so a drag is a drag; the d-pad, L1 or R1 give Cross back to the focus. The right
-  stick scrolls. The caps on the screens' things to press stay the keyboard's (MODES.md 18
-  says why). **The hook of typing** (`pad::Typing`): when a text field, or the chat's line,
+  stick scrolls. While the pad is named, the caps on the screens' things to press are its
+  controls: Enter's drawn as Cross, Escape's as Circle, a letter's as none (MODES.md 18). **The hook of typing** (`pad::Typing`): when a text field, or the chat's line,
   takes the keyboard the hook is told its id, its label and what it holds (nothing of a
   secret), and told again when none has it; what it hands back takes the field's text. On
   the desktop the keyboard types and the hook answers nothing; on the PS4 (2.2) it is
