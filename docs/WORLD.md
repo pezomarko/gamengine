@@ -5634,8 +5634,8 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     question (card TB-241).
     *The hopped ways out are a floor, not the whole* (2026-12-31, the tester's second read).
     The launch speed is measured on level ground, and the land is not level. From the
-    check's own 1,411 launch cells on the country, a body alone that runs downhill for 8 s
-    without a hop passes 541 u/s from 954 cells and reaches 1,011; hopping downhill with the
+    check's own 1,411 launch cells of the country (flown on the first build, whose valley
+    is the same ground), a body alone that runs downhill for 8 s without a hop passes 541 u/s from 954 cells and reaches 1,011; hopping downhill with the
     turn it passes 541 from 1,091 cells, 635 from 917 and 758 from 583, and reaches 1,204
     (1,272 from a hasted run of 498.4). One cell's run: 430 u/s after 1 s, 784 after 2 s,
     1,155 after 4 s, over a drop of 48 m. A finer turn than the check's 72 a frame gives
@@ -5644,16 +5644,19 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     337 more launch cells and across 49 more 4 m cells, with one more place beside the West
     Pass, (1,536, 2,880 m), and stands 179 m past the line against 131.5; at 1,200 u/s 540
     more launch cells, 101 more crossing cells and the places (1,536, 2,816),
-    (1,536, 2,880) and (1,600, 2,816 m). So the report undercounts the ways out of a body
-    that comes to the line at speed off a slope, with or without hops; what holds such a
-    body is the net under the walls, not a count of this check. The farthest stand is
+    (1,536, 2,880) and (1,600, 2,816 m). These speeds are reached wherever the
+    downhill leads (the cell of the example ends 139 m away and 48 m lower); no flight that
+    carries such a speed to the line was flown, and the 800 and 1,200 u/s are launches set
+    by hand at the cells. So the report undercounts the ways out of a body that may come to
+    the line at speed off a slope, with or without hops; what holds such a body is the net
+    under the walls, not a count of this check. The farthest stand is
     fragile too: a launch of exactly 541.2 u/s, in place of the measured speed that
     rounds to it, moves the Huntress's farthest stand from 131.5 m to 90.1 m (3,198 ways
     out against 3,204).
     *The rows hold no height at the crossing* (only where the body stood and how fast it
-    rose off its Leap): they say where along the line a wall is crossed, each crossing
-    within a metre of one the every-kit build finds, and cannot say how tall a wall must
-    be. The walls' card (TB-86) adds the height before it sizes a wall from them.
+    rose off its Leap): they say where along the line a wall is crossed (every crossing
+    the every-kit build finds lies within 0.8 m of one of the covering build's rows), and
+    cannot say how tall a wall must be. The walls' card (TB-86) adds the height before it sizes a wall from them.
     *Stamina and focus are not the check's*: a body may come to the line rested and fed. The
     flights on `keys_move` spend none, and on `step_mover` the pools are filled before every
     frame.
@@ -5697,8 +5700,9 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     that the covering build lacks; the flights only it has are the same 54.
     Not modelled: the facing apart from the keys (a Blink or a Leap sideways to the run,
     turning in the air); flights longer than 8 s; presses at other frames than the ones
-    flown; a run or hops on other than level ground (off a slope a body comes to the line
-    at up to three times its run, see "a floor" above); a knock or a launch by another; a
+    flown; a run or hops on other than level ground (running or hopping downhill a body
+    reaches up to 2.8 and 3.4 times its run; whether it carries that to the line was not
+    flown; see "a floor" above); a knock or a launch by another; a
     body on another's head; the run-up's own ground (a body starts 2 m back, already at
     speed, or hopped at the cell); flights from where a flight of the
     mover landed; the cells the ladder locks (every cell is open).

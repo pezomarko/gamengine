@@ -849,8 +849,9 @@ cargo run --release -p gm-tools -- land build country --pin       # after a chan
   however long it takes (91 min on the country, 2026-12-31). It flies every kit, none left out as covered, and is the proof of
   the covering rule, which holds at the cell, not flight by flight (`docs/WORLD.md` 16).
   The hopped ways out of every run are a floor: the launch speed is measured on level
-  ground, and off a slope a body comes to the line at up to three times its run
-  (`docs/WORLD.md` 16, "a floor, not the whole").
+  ground, and running or hopping downhill from the check's own launch cells a body reaches
+  up to 1,011 and 1,204 u/s (2.8 and 3.4 times a run of 356); whether that speed is carried
+  to the line was not flown (`docs/WORLD.md` 16, "a floor, not the whole").
 - A pin is never merged by hand. Two branches that both move the land conflict in the
   pin files at every merge: take either side and take the pins again on the merged tree.
 - The land's pieces (the valley's church, cloister and smithy, the City's four gates) are
