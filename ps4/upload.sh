@@ -6,6 +6,8 @@
 # REMOTE-DIR default /data/pkg, REMOTE-NAME default FILE's own name (the loader wants eboot.bin).
 # Then, as the kit's own upload script does, it looks again after PS4_SETTLE seconds (15): the
 # kit's author saw the console take uploads back a minute later (sent from WSL).
+# A signed program (an eboot: the fake SELF magic 4F 15 3D 1D) is not read back: GoldHEN's FTP hands
+# it back unsigned, so its bytes differ although the upload is fine; the listing's size is checked.
 # Environment: PS4_FTP_PORT (2121), PS4_SETTLE.
 set -euo pipefail
 # shellcheck source=ps4/env.sh
@@ -26,15 +28,19 @@ start=$SECONDS
 ftp --ftp-create-dirs -T "$FILE" "$URL$NAME"
 echo "upload.sh: $NAME ($SIZE bytes) sent to $URL in $((SECONDS - start)) s"
 
-back="$(mktemp)"
-trap 'rm -f "$back"' EXIT
-ftp -o "$back" "$URL$NAME"
-GOT="$(sha256sum "$back" | cut -d' ' -f1)"
-if [[ "$GOT" != "$WANT" ]]; then
-  echo "upload.sh: read back $(stat -c %s "$back") bytes, sha256 $GOT; sent $WANT" >&2
-  exit 1
+if [[ "$(head -c 4 "$FILE" | od -An -tx1 | tr -d ' \n')" == 4f153d1d ]]; then
+  echo "upload.sh: a signed program (SELF): not read back (the console hands it back unsigned); size checked"
+else
+  back="$(mktemp)"
+  trap 'rm -f "$back"' EXIT
+  ftp -o "$back" "$URL$NAME"
+  GOT="$(sha256sum "$back" | cut -d' ' -f1)"
+  if [[ "$GOT" != "$WANT" ]]; then
+    echo "upload.sh: read back $(stat -c %s "$back") bytes, sha256 $GOT; sent $WANT" >&2
+    exit 1
+  fi
+  echo "upload.sh: read back, sha256 $GOT the same"
 fi
-echo "upload.sh: read back, sha256 $GOT the same"
 
 # The listing's size, now and after the pause.
 listed() { ftp "$URL" | tr -d '\r' | awk -v n="$NAME" '$NF == n { print $5 }'; }

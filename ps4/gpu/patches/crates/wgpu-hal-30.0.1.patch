@@ -1,0 +1,101 @@
+wgpu-hal 30.0.1 for the PS4 (ps4/gpu/README.md, "The wgpu-hal patch"). Applied only by the PS4
+build's own cargo settings (ps4/gpu/cargo-gpu.toml); nothing changes on other targets: every
+hunk is behind cfg(target_vendor = "sony").
+
+1. The Vulkan entry: the console has no Vulkan loader (no libvulkan.so to dlopen). RADV is
+   linked into the program, and ps4-kit's presenter hands out its vkGetInstanceProcAddr
+   (ps4kit_vk_get_instance_proc_addr, gpu/ps4_vk_wsi.h), which ash takes as a static entry.
+2. The surface: wgpu-hal makes a VkSurfaceKHR only from a window system's handle, and its way
+   to wrap a raw VkSurfaceKHR is private. The console's one surface is ps4-kit's
+   VK_EXT_headless_surface (presented on VideoOut): the extension is asked for, and a DRM
+   handle pair (a plane of the display: what VideoOut is) makes such a surface.
+
+--- a/src/vulkan/instance.rs
++++ b/src/vulkan/instance.rs
+@@ -272,6 +272,11 @@
+             extensions.push(khr::get_display_properties2::NAME);
+         }
+ 
++        if cfg!(target_vendor = "sony") {
++            // VK_EXT_headless_surface: the PS4's one surface (ps4-kit's presenter on VideoOut)
++            extensions.push(ext::headless_surface::NAME);
++        }
++
+         if flags.contains(wgt::InstanceFlags::DEBUG) {
+             // VK_EXT_debug_utils
+             extensions.push(ext::debug_utils::NAME);
+@@ -384,6 +389,27 @@
+         })
+     }
+ 
++    /// The PS4's surface: VK_EXT_headless_surface of ps4-kit's presenter, which shows the
++    /// swapchain's images on VideoOut (the console's one screen).
++    #[cfg(target_vendor = "sony")]
++    fn create_surface_headless(&self) -> Result<super::Surface, crate::InstanceError> {
++        if !self.shared.extensions.contains(&ext::headless_surface::NAME) {
++            return Err(crate::InstanceError::new(String::from(
++                "Vulkan driver does not support VK_EXT_headless_surface",
++            )));
++        }
++
++        let surface = {
++            let loader = ext::headless_surface::Instance::new(&self.shared.entry, &self.shared.raw);
++            let info = vk::HeadlessSurfaceCreateInfoEXT::default();
++            unsafe { loader.create_headless_surface(&info, None) }.map_err(|e| {
++                crate::InstanceError::with_source(String::from("vkCreateHeadlessSurfaceEXT failed"), e)
++            })?
++        };
++
++        Ok(self.create_surface_from_vk_surface_khr(surface, None))
++    }
++
+     fn create_surface_from_xlib(
+         &self,
+         dpy: *mut vk::Display,
+@@ -579,8 +605,10 @@
+             // a new release can happen.
+             #[cfg(target_env = "ohos")]
+             let loaded = ash::Entry::load_from("libvulkan.so");
+-            #[cfg(not(target_env = "ohos"))]
++            #[cfg(not(any(target_env = "ohos", target_vendor = "sony")))]
+             let loaded = ash::Entry::load();
++            #[cfg(target_vendor = "sony")]
++            let loaded = Ok::<_, ash::LoadingError>(ps4_entry());
+             loaded
+         }
+         .map_err(|err| {
+@@ -859,6 +887,23 @@
+     }
+ }
+ 
++/// The PS4 has no Vulkan loader: RADV is linked into the program, and ps4-kit's presenter
++/// (`gpu/ps4_vk_wsi.h`) hands out its `vkGetInstanceProcAddr`, with the headless surface and
++/// the swapchain on VideoOut added.
++#[cfg(target_vendor = "sony")]
++unsafe fn ps4_entry() -> ash::Entry {
++    unsafe extern "C" {
++        fn ps4kit_vk_get_instance_proc_addr() -> *mut c_void;
++    }
++    let get_instance_proc_addr: vk::PFN_vkGetInstanceProcAddr =
++        unsafe { core::mem::transmute(ps4kit_vk_get_instance_proc_addr()) };
++    unsafe {
++        ash::Entry::from_static_fn(ash::StaticFn {
++            get_instance_proc_addr,
++        })
++    }
++}
++
+ impl Drop for super::InstanceShared {
+     fn drop(&mut self) {
+         unsafe {
+@@ -891,6 +936,10 @@
+         // TODO: Replace with ash-window, which also lazy-loads the extension based on handle type
+ 
+         match (window_handle, display_handle) {
++            // PS4: one screen and no window system; the platform names it with a DRM handle
++            // (a plane of the display) and gets ps4-kit's headless surface on VideoOut.
++            #[cfg(target_vendor = "sony")]
++            (Rwh::Drm(_), Rdh::Drm(_)) => self.create_surface_headless(),
+             (Rwh::Wayland(handle), Rdh::Wayland(display)) => {
+                 self.create_surface_from_wayland(display.display.as_ptr(), handle.surface.as_ptr())
+             }

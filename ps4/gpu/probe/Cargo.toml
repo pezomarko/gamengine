@@ -1,0 +1,38 @@
+[package]
+name = "gm-ps4-gpu-probe"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Stage 2 of the PS4 port: Rust through ps4-kit's link, and wgpu on the kit's RADV (ps4/gpu/README.md)."
+publish = false
+
+# The PS4 links the static library into an eboot behind a C main (c/main.c) with ps4-kit's CMake;
+# the PC renders the same triangle offscreen through src/bin/host.rs, for the comparison.
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "probe-host"
+path = "src/bin/host.rs"
+
+[dependencies]
+# Stage 1's self-test cases, run through the kit's runtime (step A).
+gm-ps4-selftest = { path = "../../rust/selftest" }
+# The game's own wgpu (Cargo.toml of the workspace: the same version and features).
+wgpu = { version = "30.0.1", default-features = false, features = ["std", "vulkan", "wgsl"] }
+raw-window-handle = "0.6.2"
+pollster = "1.0.1"
+log = "0.4"
+libc = { version = "=0.2.189", default-features = false }
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+debug = 1
+codegen-units = 16
+
+[profile.dev]
+panic = "abort"
+
+# Not a member of the game's workspace.
+[workspace]

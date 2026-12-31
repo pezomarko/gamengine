@@ -15,6 +15,8 @@ turns this into the whole port's document.
 | `ps4/*.sh` | `image.sh`, `run.sh`, `kit.sh`, `fetch.sh` (build), `probe.sh`, `upload.sh`, `logs.sh` (console) |
 | `ps4/cmake/kit-link-fixes.cmake` | three link flags the kit's CMake leaves out (section 3) |
 | `ps4/loader/` | the loader's source (section 7) |
+| `ps4/rust/` | stage 1: Rust's standard library for the console (its own `README.md`) |
+| `ps4/gpu/` | stage 2: Rust linked by the kit's CMake, and wgpu on the kit's RADV (section 8, its own `README.md`) |
 | `~/ps4dev/gm-port/kit/` (`PS4_KIT_DIR`) | everything big: the kit's checkout `ps4-kit/`, its build tree `build/` (sysroot, Mesa), downloads `dl/`, packages `pkg/`, build logs `logs/`, fetched console logs `console-logs/` |
 
 Nothing is installed on the host. The kit is third-party code: its scripts, and everything
@@ -120,3 +122,13 @@ ps4/upload.sh build/eboot.bin ADDRESS /data/gm-port/loader eboot.bin
 
 and is started from the loader's tile. A start from `/data` is how the homebrew store's loader
 starts its program; whether this console allows it is the loader's first test.
+
+## 8. wgpu on the console
+
+Stage 2 (`ps4/gpu/README.md`) links Rust static libraries with the kit's CMake
+(`ps4/gpu/cmake/rust-kit.cmake`: the kit's runtime, RADV and presenter, stage 1's compat file, the
+thread-local segment aligned to 64) in an image of its own (`ps4/gpu/image.sh`: `ps4kit:1` plus
+stage 1's nightly). wgpu 30 is built for the kit's RADV with one patch to wgpu-hal, applied only by
+the PS4 build's own cargo settings: the kit's `vkGetInstanceProcAddr` as the Vulkan entry, and the
+kit's headless surface made from a DRM handle pair. `ps4/upload.sh` sends an eboot without reading
+it back (GoldHEN's FTP returns it unsigned) and checks its size in the listing instead.

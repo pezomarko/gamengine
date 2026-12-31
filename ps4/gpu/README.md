@@ -1,0 +1,77 @@
+# wgpu on the PS4 (stage 2)
+
+Stage 2 of the PS4 port (card TB-246), in work: Rust linked by ps4-kit's CMake (the kit's runtime, its
+allocator and wraps, RADV and its presenter on VideoOut), and wgpu 30's Vulkan backend on the kit's
+RADV. It stands on stage 0 (`ps4/`, `docs/PS4.md`: the kit, its image, the loader) and stage 1
+(`ps4/rust/`: the target, the patched standard library). The reasons behind each choice and every
+console run are in the stage's notes (`~/ps4dev/gm-port/notes/stage-2.md` on the build PC); this
+file says what is here and how to use it. Nothing here changes the desktop or browser build.
+
+## What is where
+
+| Path | What |
+|---|---|
+| `docker/Dockerfile`, `image.sh` | the image `gm-ps4-gpu:<nightly date>`: the kit's `ps4kit:1` plus stage 1's nightly (same rustup-init and checksum), `patch`, a host `cc` for build scripts, ALSA's headers for the PC client |
+| `run.sh` | runs a command in it: this checkout read-only at `/src`, the work folder (`~/ps4dev/gm-port/gpu/work`) at `/work`, the kit's folder read-only at `/kit`; 12 cores, 24 GB |
+| `patches/crates/*.patch`, `SHA256SUMS`, `patches/apply.sh` | the patched crates (wgpu-hal 30.0.1), made in `/work/gpu-src` |
+| `cargo-gpu.toml` | the PS4 build's `[patch.crates-io]` for them, beside stage 1's `ps4/rust/cargo-ps4.toml` |
+| `build.sh` | `cargo build` (or `check`) for the PS4 in a copy of the checkout, with stage 1's sources and these patches; the copy's lock may differ only in the patched crates |
+| `build-host.sh` | the same code for the PC (`--locked`), for the comparisons |
+| `cmake/rust-kit.cmake` | `ps4_gpu_rust_app(TARGET LIB)`: a Rust static library in a kit app (below) |
+| `kit-link.sh` | configures and builds such a CMake project, then checks the ELF |
+| `probe/` | the probe: stage 1's self-test cases through the kit's runtime, and a wgpu triangle on the TV with one frame saved; `probe-host` draws the same frame on the PC |
+
+## The wgpu-hal patch
+
+`patches/crates/wgpu-hal-30.0.1.patch`, one file, everything behind
+`cfg(target_vendor = "sony")`:
+
+1. **The entry.** The console has no Vulkan loader to dlopen. ash gets the kit's
+   `vkGetInstanceProcAddr` (`ps4kit_vk_get_instance_proc_addr()`, `gpu/ps4_vk_wsi.h`) as a static
+   entry, so `wgpu::Instance::new` works unchanged.
+2. **The surface.** wgpu-hal makes surfaces only from window-system handles, and its wrapper of a
+   raw `VkSurfaceKHR` is private. On the console a `(RawWindowHandle::Drm, RawDisplayHandle::Drm)`
+   pair (a plane of the display: what VideoOut is) makes the kit's `VK_EXT_headless_surface`, and
+   the extension is asked for. A platform layer creates the surface with
+   `SurfaceTargetUnsafe::RawHandle` and `DrmWindowHandle::new(0)` / `DrmDisplayHandle::new(-1)`.
+
+Instance, adapter and device need nothing more: wgpu's own code is used for them. The kit's presenter does
+the rest: 1920x1080, `Bgra8Unorm`/`Rgba8Unorm` with an sRGB view through `view_formats` (as the
+client asks for it), binary semaphores dropped (one in-order queue), timeline ones kept.
+
+## The kit link
+
+`cmake/rust-kit.cmake`, included after `ps4-kit.cmake`, gives `ps4_gpu_rust_app(TARGET LIB)`:
+
+- the kit's runtime, wraps and eboot (`ps4_kit_app`) with RADV and the presenter
+  (`ps4_kit_link_mesa`);
+- stage 1's `ps4/rust/compat/ps4_compat.c` as it is, with `getrandom` and `getentropy` (the kit
+  defines its own, from the same sources) and `sceNetGetDnsInfo` (the kit's resolver asks
+  libSceNet itself) renamed away at compile time;
+- the kit's generated linker script with the thread-local segment aligned and padded to 64 bytes
+  (`ps4/rust/linkscript.sh` says why), rewritten after every configure;
+- `--gc-sections` (std's members carry calls the console lacks), `--orphan-handling=warn`, a map.
+
+`kit-link.sh` links every time (ninja does not see the linker script or the library change),
+then fails on: an input section the script does not place (beyond those the kit's own
+programs leave to lld: C++ exception tables, `__lcxx_override`, `.init`/`.fini`), an undefined weak
+symbol, a thread-local segment that is not a multiple of 64 (`ps4/rust/tls-check.sh`), an import
+no needed module's stub exports.
+
+## Commands
+
+```sh
+ps4/gpu/image.sh                                        # once: the image (ps4kit:1 first)
+ps4/gpu/run.sh /src/ps4/gpu/build.sh --dir ps4/gpu/probe --lib      # the probe's static library
+ps4/gpu/run.sh /src/ps4/gpu/kit-link.sh /src/ps4/gpu/probe gm_gpu_probe \
+    /work/build/probe/x86_64-sony-ps4/release/libgm_ps4_gpu_probe.a /work/out/probe
+ps4/upload.sh ~/ps4dev/gm-port/gpu/work/out/probe/eboot.bin CONSOLE /data/gm-port/gpu/probe eboot.bin
+ps4/gpu/run.sh /src/ps4/gpu/build-host.sh --dir ps4/gpu/probe --bin probe-host     # the PC side
+~/ps4dev/gm-port/gpu/work/build/host-probe/release/probe-host triangle-pc.ppm --software
+```
+
+The probe is started through stage 0's loader (`/data/gm-port/loader/next.txt` names
+`/data/gm-port/gpu/probe/eboot.bin`). It reads `/data/gm-port/gpu/probe.cfg` (`parts =
+selftest,triangle`, `triangle_seconds`, `triangle_save_frame`, `present`, `selftest_skip`) and
+`selftest.cfg` (stage 1's keys), and writes `probe.txt` (a line per step, as it happens, also
+to the kernel log as `[gm-gpu] ...`), `selftest.txt` and `triangle.ppm` there.

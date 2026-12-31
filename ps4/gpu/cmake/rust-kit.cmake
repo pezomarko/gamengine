@@ -1,0 +1,46 @@
+# A Rust program for the PS4 linked by ps4-kit's CMake (ps4/gpu/README.md, "The kit link"). Included
+# after include(ps4-kit.cmake); gives ps4_gpu_rust_app(TARGET RUST_STATICLIB):
+#   - the kit's runtime, wraps and eboot (ps4_kit_app) and RADV with the presenter (ps4_kit_link_mesa);
+#   - stage 1's compat file (ps4/rust/compat/ps4_compat.c), with the two functions the kit's runtime
+#     defines too renamed away (the table in ps4/gpu/README.md);
+#   - the linker script ps4-kit.cmake wrote, with the thread-local segment aligned and padded to 64
+#     bytes (stage 1's ps4/rust/linkscript.sh says why: the console's loader places a block whose
+#     size is not such a multiple 8 bytes off);
+#   - --gc-sections, as stage 1's link: std's archive members carry functions whose system calls
+#     the console lacks (getpeereid); only what the program reaches must resolve.
+
+# --- The linker script's thread-local segment -------------------------------------------------
+# (Plain string(REPLACE) calls: the script's text has ';' in it, which a CMake list would split.)
+function(_gm_replace_once var old new)
+    string(FIND "${${var}}" "${old}" _at)
+    string(FIND "${${var}}" "${old}" _last REVERSE)
+    if (_at EQUAL -1 OR NOT _at EQUAL _last)
+        message(FATAL_ERROR "rust-kit.cmake: '${old}' is not in ${PS4_LINK_SCRIPT} once")
+    endif ()
+    string(REPLACE "${old}" "${new}" _text "${${var}}")
+    set(${var} "${_text}" PARENT_SCOPE)
+endfunction()
+file(READ ${PS4_LINK_SCRIPT} _gm_ls)
+_gm_replace_once(_gm_ls ".tls : {" ".tls : ALIGN(64) {")
+# (the semicolon after the pattern stays where it is and ends the inserted line)
+_gm_replace_once(_gm_ls "*(.tbss .tbss.*)" "*(.tbss .tbss.*);\n\t\t. = ALIGN(64)")
+file(WRITE ${PS4_LINK_SCRIPT} "${_gm_ls}")
+
+set(GM_PS4_RUST_DIR ${CMAKE_CURRENT_LIST_DIR}/../../rust CACHE PATH "stage 1's ps4/rust")
+
+function(ps4_gpu_rust_app target rust_lib)
+    # Stage 1's compat file as it is. Its getrandom and getentropy are the kit's too
+    # (runtime/ps4_random.c, the same kern.arandom then /dev/urandom): the kit's are kept, compat's
+    # renamed. Its sceNetGetDnsInfo is for musl's resolver, which the kit's getaddrinfo wrap
+    # replaces: renamed too, so that libSceNet's own answers the kit's calls.
+    add_library(${target}_compat OBJECT ${GM_PS4_RUST_DIR}/compat/ps4_compat.c)
+    target_compile_options(${target}_compat PRIVATE -O2 -Wall
+        -Dgetrandom=gm_compat_getrandom -Dgetentropy=gm_compat_getentropy
+        -DsceNetGetDnsInfo=gm_compat_sceNetGetDnsInfo)
+    target_sources(${target} PRIVATE $<TARGET_OBJECTS:${target}_compat>)
+    target_link_libraries(${target} PRIVATE ${rust_lib})
+    target_link_options(${target} PRIVATE --gc-sections --orphan-handling=warn
+        -Map=${CMAKE_BINARY_DIR}/${target}.map)
+    ps4_kit_link_mesa(${target})
+    ps4_kit_app(${target})
+endfunction()

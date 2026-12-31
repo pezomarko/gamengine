@@ -1,0 +1,6 @@
+# Cargo settings of stage 2's PS4 builds (ps4/gpu/build.sh passes this file with --config, after
+# stage 1's ps4/rust/cargo-ps4.toml, which patches std's and the game's libc). The desktop and
+# browser builds never read it. The crate here comes from ps4/gpu/patches/apply.sh.
+
+[patch.crates-io]
+wgpu-hal = { path = "/work/gpu-src/crates/wgpu-hal-30.0.1" }
