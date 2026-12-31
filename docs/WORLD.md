@@ -4249,6 +4249,29 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     tower's top; the Yard's street and rings leave the frame). Also rejected: the fires across
     the prior's facing (the right one stood on the church's bearing, its smoke over it), and
     lantern posts (102 u, a thin top) in the arrival's framing.
+- **What named the old site by a number follows the new one** (2026-12-31, board card TB-202;
+  the land does not move, no pin changes).
+  - Read from the land, so that they follow its next move: the land's pages of
+    `scripts/check-web.sh` start at the valley's first `first` spawn (its places' table) and
+    run 100 m north of it, up the Yard and through its north gap onto the rings' terrace, as
+    they ran in the heart; the journey on land's part 30 (`journey-land.conf`) stands the
+    character 140 u before the first of the Arrival's dummies by `before`; gm-bot's ignored
+    tests on the first build (`church.rs`, the stroll on the Green) take the Gateway's first
+    spawns from the land's places; the hub's test of a saved place takes the first spawn
+    from `spawns.csv`.
+  - The views table (read by people): V01 is the arrival from the first spawn and V02 the
+    Yard from its north-west corner, both inside the monastery's wall; V06 no longer names
+    the Yard's wall.
+  - Unchanged on purpose: both walk loops (`walk-loop-valley.csv`, `six/walk-loop.csv`) run
+    the heart's street through the old site, which TB-200 kept; gm-ai's test of a teacher's
+    ground at the old site keeps the heart's boxes as they were; the pair's `world-plan.json`
+    still holds the old Yard (`valley.heart.yard`), which nothing reads.
+  - Measured on the first build (its pin as before): a newcomer bot's way from the Gateway to
+    the altar is 503 m and to the Dungeon's door 873 m (1.3 km from the heart); the minds'
+    ways from it to every place the journey names are at most 1.35 times the straight line
+    (to the altar's goal; the bound is 1.5); the strollers from two first spawns keep out of
+    the masters' sight.
+  - Rejected: typing the new numbers in where the land's places give them.
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.

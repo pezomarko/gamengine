@@ -101,7 +101,8 @@ fn a_newcomer_finds_its_way_into_the_church_and_through_every_piece() {
         LONG_EXPANSIONS,
     );
     // The newcomer's other long walk (`--travel-to dungeon`, docs/WORLD.md 16): from the
-    // Gateway to the Dungeon's door, the land's `gm_travel to=dungeon`, about 1.3 km.
+    // Gateway to the Dungeon's door, the land's `gm_travel to=dungeon`: 873 m from the Gateway
+    // in the monastery's wall (2026-12-31), 1.3 km from the heart before.
     let door = gm_bsp::marks::travels_in(land.world.places())
         .into_iter()
         .find(|t| t.to == "dungeon")
