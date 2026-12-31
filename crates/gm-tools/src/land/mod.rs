@@ -4,11 +4,13 @@
 
 mod check;
 mod contour;
+mod flights;
 mod geom;
 mod ground;
 mod heights;
 mod inputs;
 mod kinds;
+mod kits;
 mod nav;
 mod picture;
 mod pin;
@@ -83,9 +85,20 @@ pub enum LandCmd {
         /// build's dressing is checked by them).
         #[arg(long, default_value = "assets/scenery")]
         scenery: PathBuf,
-        /// The content's tables: every post's creature is held to `creatures.toml`.
+        /// The content's tables: every post's creature is held to `creatures.toml`, and the
+        /// shut valley's flights fly the kits read from them.
         #[arg(long, default_value = "assets/content")]
         content: PathBuf,
+        /// The long scan of the shut valley's flights on gm-core's mover (TB-233): from every
+        /// 2 m within this many metres inside the valley's line (the everyday scan: 2 m to
+        /// 20 m, 4 m to 30 m). A change that raises ground within 150 m of the line, or touches
+        /// a wall, a gateway or the Spring's shelf, runs `--band 150` on the country.
+        #[arg(long)]
+        band: Option<f64>,
+        /// Write every way out of the shut valley's flights on gm-core's mover to this file,
+        /// a row a flight (CSV; TB-233).
+        #[arg(long)]
+        ways: Option<PathBuf>,
     },
     /// Draw a plan of a land's directory from its files alone, as a PNG.
     Picture {
@@ -271,7 +284,9 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             inputs,
             scenery: table,
             content,
-        } => check::run(&dir, &inputs, &table, &content),
+            band,
+            ways,
+        } => check::run(&dir, &inputs, &table, &content, band, ways.as_deref()),
         LandCmd::Nav {
             dir,
             tiles,

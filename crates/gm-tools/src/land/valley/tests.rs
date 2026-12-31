@@ -2408,3 +2408,49 @@ fn the_spring_s_shelf_stands_over_every_leap_from_the_valley_s_floors() {
         at(least.2)
     );
 }
+
+#[test]
+fn the_huntress_leaps_out_over_the_spring_s_shelf_on_the_mover() {
+    // TB-233 (the tester's cold read of TB-125, its proof `flyout mode=fly at=116864,130240
+    // yaw=45 haste=1.0`): on the cliff top 11.1 m inside the line, a Huntress with nothing but
+    // her Leap runs north-east up the slope, jumps and presses the Leap; the run up a floor
+    // lifts the jump (631 u/s up after the Leap, where gm-core's jump and the Leap give 590),
+    // and she comes to stand on the Spring's shelf 24.3 m past the line. The shut valley's
+    // flights on the mover, with the kit read from the content, find it.
+    use super::super::check;
+    use super::super::flights::{Body, Ground, Line, OUT_U, ways_from};
+    let view = first_view();
+    let world = check::world(view).unwrap();
+    let zone = view
+        .manifest
+        .zones
+        .iter()
+        .find(|z| z.key == "monastery_valley")
+        .unwrap();
+    let bars = check::shut_bars(&world, first().valley.as_ref().unwrap()).unwrap();
+    let kits = super::super::kits::read(&maps_dir().join("../../content")).unwrap();
+    let huntress = kits
+        .all
+        .iter()
+        .find(|k| k.leap().is_some() && k.blink().is_none() && k.haste == 0.0)
+        .expect("the Huntress with her Leap alone");
+    let body = Body::of(huntress);
+    let g = Ground {
+        world: &world,
+        line: Line::new(zone),
+        bars: &bars,
+    };
+    let ways = ways_from(&g, &body, None, [116_864.0, 130_240.0], 45.0, 0.0);
+    let way = ways
+        .iter()
+        .find(|w| !w.deep && !w.again && w.blink == 0)
+        .unwrap_or_else(|| panic!("no way out: {ways:?}"));
+    println!("{way:?}");
+    assert!(way.past_u > OUT_U, "{way:?}");
+    assert!(
+        (way.stood.x / 32.0 - 3690.2).abs() < 2.0 && (way.stood.y / 32.0 - 4095.9).abs() < 2.0,
+        "on the shelf: {way:?}"
+    );
+    assert!(way.vz_leap > 600.0, "the slope's lift: {way:?}");
+    assert!(!zone.holds(way.crossed.x, way.crossed.y));
+}

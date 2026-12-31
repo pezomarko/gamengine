@@ -5517,6 +5517,82 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     of the hollow's west and east rims, by up to 11.23 m). That is fewer nodes, but it cuts
     walked ground beside the valley's third fight and the rim that V40 shows, and the next
     cards reshape that ground.
+    2026-12-31 (board card TB-233; the tester's cold read of TB-125): **the shut valley's
+    flights are flown on gm-core's mover, with the kits a character really holds.** The flood
+    flies one hasted Leap, with Quickening's 0.25, which no Leaper holds. A body does more: a
+    run up a slope lifts its jump (669 u/s up after the Leap, where the flight has 590); Tail
+    Wind hastes by 0.4; Blink works in the air; the Leap goes again once its cooldown has run.
+    A Huntress with nothing but her Leap stood on the Spring's shelf, 24.3 m past the line,
+    where the check said shut. What faults does not change in this card.
+    *The kits* (`land/kits.rs`) are read from the content. Every character one can make is
+    read: each body with every free point in agility, each control style, no element or each
+    one, empty hands or each weapon with its Essence in it, every cell open. For each, the
+    kit is its sheet as gm-core compiles it: the moves of its actives that carry a body
+    (`MoveSelf`) and the haste it puts on itself. Beside them, the largest haste one character
+    puts on another. A kit is flown unless another covers it: one that leaves the ground at
+    least as high and as fast (or, faster, whose flight rises over it only lower than the land
+    round the valley falls), with a Blink and a Leap wherever it has one. On the content of
+    the day, 5,040 characters give 24 kits, and four are flown. Alone: the Huntress with a staff
+    of air (Leap and Blink, 356 u/s); with a spear (Leap, her Tail Wind's 1.4); and the Whelp
+    with a staff of air (Dash and Blink: the Dash's 900 u/s is faster than the unhasted Leap's
+    756, so past a fall of 62 m it flies farther). With an ally's Tail Wind: the Huntress with
+    a staff, hasted. A skill the content adds or changes moves the kits; no kit's number is in
+    the tool.
+    *The flights* (`land/flights.rs`, the tester's harness on these kits) leave from the cells
+    the held flood reaches inside the line, in the 16 headings that point outward. A body runs
+    from 2 m back at full speed, or leaves from rest as the held flight's aimed one (all, 0.6
+    or 0.3 of its speed). It jumps and presses its Leap (else its Dash) in the next frame, and
+    in half the flights again each time gm-core's cooldown has run. It presses Blink at half
+    the rise, at its top, or not at all. It tucks from the second air frame and holds forward
+    until it has stood half a second, on `crouch_step` and `keys_move` at 64 ticks a second; a
+    kit with a Dash is flown on `step_mover` itself, whose dash frame is gm-core's alone. A
+    way out is a body that stands more than 2 m past the line, not in deep water.
+    *The report* gives, for each kit, its flights and its ways out by where they cross the line
+    and where they stand (places of 64 m), the farthest, and how many cross within the held
+    flights' 20.0 m of where they leave. Those would be faults by the held rule. They are said
+    as NOT A FAULT YET until a card turns `MOVER_FAULTS` in `land/flights.rs`; a test holds
+    both sides.
+    *Two scans* (the orchestrator's decision, the same day). The everyday scan flies from within
+    30 m of the line, a cell every 2 m to 20 m and every 4 m beyond, and its line says so. The
+    long scan is `land check --band M`, every 2 m to M metres. A change that raises ground
+    within 150 m of the valley's line, or touches a wall, a gateway or the Spring's shelf, runs
+    `land check --band 150` on the country before it is handed over and gives its numbers:
+    what holds a flight is the face it meets, not the distance.
+    On the country, over 60 m, the tester's counts are the check's, flight for flight: a plain
+    Leaper 143, Tail Wind 784, Tail Wind and Blink 1,033, all without a second Leap. With it
+    the check counts 3,192 against the tester's 3,198. He pressed it once at a fixed frame
+    (96); the check presses it when the cooldown has run (97), and again at each cooldown
+    after. The everyday scan, on lake and country: the Huntress with a staff, alone, 950 ways
+    out; the Whelp 194; the Huntress with a spear 1,307; with an ally's Tail Wind 1,784; on the
+    first build 779, 108, 1,281 and 1,614 (its Lake Country is bare). They cross at the West
+    Pass, the Narrows and the Spring's shelf: for every kit, the places of 64 m of the 60 m
+    scan. 443, 194, 102 and 363 of them cross within 20 m of where they leave. The 150 m scan
+    finds two places more for each Leap kit, at the south-west corner, (1,440, 1,312 m) and
+    (1,440, 1,376 m); with it the counts are 1,170, 194, 2,637 and 3,220. These are 9
+    flights from two cells 87 to 88 m inside the line, which
+    press the Leap again in a long fall and cross 195 to 200 m from where they leave: the
+    everyday scan does not prove that corner shut, and only the full long scan finds it (the
+    two cells lie off a 4 m grid). Such a flight is no single arc: the Huntress goes down a
+    long falling slope, touching it for a frame twice, presses the Leap again four times as
+    its cooldown runs, and crosses at about 2,080 u/s, 6 s after the jump. That is why the
+    everyday scan cannot be made equal to the long one. A flight ends when the body has stood
+    half a second or after 8 s; a body that touches down can go on down a slope and Leap
+    again, 400 u/s more each time, so only the 8 s limit bounds its reach, and a launch set
+    cut by a bound on reach was rejected with the coarser grids. The chain itself is board
+    card TB-241, for the mover's and the abilities' owners. `land check` takes 59, 63 and
+    70 s on first, lake and country (18, 22 and 29 before this card); `--band 60` 295 s and
+    `--band 150` 942 s on the country (load 8 to 12, eight threads).
+    That the everyday scan's places are the long scan's cannot be held by a test (a test's
+    build of gm-core takes hours over the long scan): it is the rule above, for people.
+    Not modelled: stamina and focus (the Leap costs 2 stamina, Blink 3 focus; a flight spends
+    none, and the chain above presses five Leaps); a knock or
+    a launch by another; a body on another's head; the run-up's own ground (a body starts
+    2 m back, already at speed); Blink and the Leap at other frames than these; flights from
+    where a flight of the mover landed; the cells the ladder locks (every cell is open, so the
+    signature is flown, though a character past the Rite is no longer shut in by the gates).
+    Rejected: the held flood flown on the mover (it would change what faults); the 60 m scan
+    every time (295 s on the country, against the check's 29 s before this card); more threads
+    than the probe's eight (other sessions share the machine).
   - **The world's edge where it is the sea** (2026-12-27, package G22, for the water rule's
     package). The K18 harness walked out of every zone at four places on the world's edge.
     The shut valley's flood, started at each place: three of them are the sea. At Salt Marsh

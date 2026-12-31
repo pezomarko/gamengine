@@ -831,6 +831,14 @@ cargo run --release -p gm-tools -- land build country --pin       # after a chan
 
 - After any change of the land: all four pins taken again, `--check` on all four, `land
   check` on first, lake and country.
+- 2026-12-31 (TB-233): `land check` flies the shut valley's ways out on gm-core's mover
+  with the content's kits, everyday from within 30 m of the valley's line only, and says
+  so. A change that raises ground within 150 m of the valley's line, or touches a wall, a
+  gateway or the Spring's shelf, also runs the long scan on the country before it is handed
+  over, and gives its numbers: `land check target/land/country --band 150` (what holds a
+  flight is the face it meets, not the distance; `docs/WORLD.md` 16). On the land of that
+  day the long scan finds the south-west corner, which the everyday scan does not (16 min
+  on the country, the everyday check 70 s).
 - A pin is never merged by hand. Two branches that both move the land conflict in the
   pin files at every merge: take either side and take the pins again on the merged tree.
 - The land's pieces (the valley's church, cloister and smithy, the City's four gates) are
