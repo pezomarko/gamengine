@@ -64,9 +64,10 @@ pub struct Scan {
 
 impl Scan {
     /// The everyday scan (the orchestrator's decision, 2026-12-31): a cell every 2 m within
-    /// 20 m of the line, every 4 m from 20 to 30 m. On the lands of that day it finds every
-    /// place of the 60 m scan's; the 150 m scan finds the south-west corner besides, from two
-    /// cells 88 m inside (docs/WORLD.md 16), so a change at the valley's edge runs it.
+    /// 20 m of the line, every 4 m from 20 to 30 m. The 150 m scan finds the south-west corner
+    /// besides, from two cells 88 m inside, and with the hopped launches a place beside the
+    /// West Pass from a cell off the 4 m grid (docs/WORLD.md 16), so a change at the valley's
+    /// edge runs it.
     pub const EVERYDAY: Scan = Scan {
         band_u: 960.0,
         fine_u: 640.0,

@@ -5648,17 +5648,31 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     flight for flight. The farthest stands 154.6 m past the line (113.6). They cross at the
     West Pass, the Narrows and the Spring's shelf, as before: no new place. On the first
     build, whose Lake Country is bare, the same kits have 2,963, 3,363, 5,509, 120, 108 and
-    236 (779, 1,281, 1,614, not flown, 108, not flown), the farthest 223.0 m past. `land
+    236 (779, 1,281, 1,614, not flown, 108, not flown), the farthest 223.0 m past.
+    `--band 150` on the country has the Huntress with a staff 5,642 ways out (1,170 before),
+    with a spear 9,128 (2,637), with an ally 12,358 (3,220); the other kits as in the
+    everyday scan. Besides the everyday places it finds the south-west corner, as before. For
+    the Huntress with an ally it also finds one place beside the West Pass, (1,568, 2,848 m):
+    two hopped flights from a cell 37.5 m before where they cross, on the 2 m grid and not
+    the 4 m one. So the everyday scan no longer finds every place of the 60 m scan, and the
+    long scan before a hand-over carries it. `land
     check` takes 116, 120 and 128 s on first, lake and country (59, 63 and 70 before; load
-    about 7, eight threads), of which the flights take 101 s.
+    about 7, eight threads), of which the flights take 101 s; `--band 150` takes 2,559 s
+    on the country (942 before; load about 8).
     *The switch.* `MOVER_FAULTS` faults only the ways out that cross the line within 20 m
     of where they leave, the held flights' reach. Of the Huntress with a staff's 3,204 that is
     583 (443 of 950 before); most of her ways out cross farther from where they leave.
+    Which kit the walls are to hold was decided on 2026-12-31: one character alone, at a run,
+    with a plain jump and one press of its body's movement skill. Hopping speed, a Blink, a
+    second Leap and an ally's haste are left to the net under the walls. TB-86 turns a way out
+    of that kit into a fault, and `land check` goes on reporting the others.
     *Three runs* (the orchestrator's decision, the same day). The everyday scan runs after
     every build of the land. `--band 150` runs on the country before a change at the valley's
     edge is handed over. `land check --every-kit --band 150` runs on the country once, before
     the walls are called shut and `MOVER_FAULTS` is turned (card TB-86), however long it
-    takes.
+    takes. On the land of the day it took 5,466 s, at a load of 8 to 22. It found 53,371 ways
+    out against the covering build's 27,961, and again no launch cell and no 4 m crossing cell
+    that the covering build lacks; the flights only it has are the same 54.
     Not modelled: the facing apart from the keys (a Blink or a Leap sideways to the run,
     turning in the air); flights longer than 8 s; presses at other frames than the ones
     flown; hopping on other than level ground (down a slope a body may carry more); a knock

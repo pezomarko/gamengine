@@ -842,9 +842,10 @@ cargo run --release -p gm-tools -- land build country --pin       # after a chan
 - 2026-12-31, after the tester's read of TB-233: three runs, each in its turn. (1) The
   everyday `land check` after every build of the land; it now flies hopped launches too
   (about 2 min on the country). (2) `--band 150` on the country before a change at the
-  valley's edge is handed over. (3) `land check target/land/country --every-kit --band 150`
+  valley's edge is handed over (43 min); it alone finds the south-west corner and a place
+  beside the West Pass. (3) `land check target/land/country --every-kit --band 150`
   once, before the valley's walls are called shut and `MOVER_FAULTS` is turned (card TB-86),
-  however long it takes. It flies every kit, none left out as covered, and is the proof of
+  however long it takes (91 min on the country, 2026-12-31). It flies every kit, none left out as covered, and is the proof of
   the covering rule, which holds at the cell, not flight by flight (`docs/WORLD.md` 16).
 - A pin is never merged by hand. Two branches that both move the land conflict in the
   pin files at every merge: take either side and take the pins again on the merged tree.
