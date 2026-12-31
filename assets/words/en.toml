@@ -873,7 +873,7 @@ line = "Vanish and reappear a few steps ahead. Never through a wall."
 # ---------- signatures: the Essence's forms ----------
 [ability.break_armor]
 name = "Break Armor"
-line = "A cut that strips the target's armour and weakens its blows for a long while."
+line = "Shatter the target's armour, so that blows pass it, and weaken its own for a while."
 
 [ability.primal_rage]
 name = "Primal Rage"
@@ -893,7 +893,7 @@ line = "You and every ally near you move much faster for a while."
 
 [ability.shadow_slash]
 name = "Shadow Slash"
-line = "A stab that knocks the target down and leaves a deep, bleeding wound."
+line = "A cut out of the dark that knocks the target down and leaves a deep, bleeding wound."
 
 [ability.arrow_rain]
 name = "Arrow Rain"

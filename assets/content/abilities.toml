@@ -390,6 +390,7 @@ exclude_actor = true
 key = "vanish"
 name = "Stealth"
 icon = "ab_vanish"
+fx = "vanish"
 slot = "active"
 spell_of = ["dagger"]
 aspect = "air"
@@ -404,6 +405,7 @@ apply_status = { status = "stealth", duration_ms = 10000, magnitude = 256, max_s
 key = "slip"
 name = "Fade"
 icon = "ab_slip"
+fx = "slip"
 slot = "active"
 cooldown_ms = 12000
 stamina = 2
@@ -633,6 +635,7 @@ melee_arc = { reach = 60, arc = 60, half_height = 40, windup_ms = 150, active_ms
 key = "throwing_knife"
 name = "Throwing Knife"
 icon = "ab_throwing_knife"
+fx = "throwing_knife"
 slot = "secondary"
 secondary_of = ["dagger"]
 cooldown_ms = 2000
@@ -1197,6 +1200,7 @@ melee_arc = { reach = 72, arc = 140, half_height = 40, windup_ms = 150, active_m
 key = "pommel"
 name = "Pommel Strike"
 icon = "ab_pommel"
+fx = "pommel"
 slot = "secondary"
 secondary_of = ["sword", "katana", "axe"]
 cooldown_ms = 1500
@@ -1483,11 +1487,13 @@ exclude_actor = true
 
 # ---------- the skills rework (SKILLS.md 3, 2026-10-22) ----------
 
+# Damage 6 -> 9 (2026-12-31): 6 is one plain blow of the sword that casts it.
 [[ability]]
 key = "illusion_slash"
 sound = "illusion_slash"
 name = "Illusion Slash"
 icon = "ab_illusion_slash"
+fx = "illusion_slash"
 slot = "active"
 spell_of = ["sword", "katana"]
 cooldown_ms = 6000
@@ -1496,7 +1502,7 @@ move_scale = 0.6
 interrupt = "on_stagger"
 [[ability.step]]
 at_ms = 150
-projectile = { speed = 1200, gravity = 0, radius = 12, lifetime_ms = 375, damage = { amount = 6, type = "slash", knockback = 60, stagger = 15 }, spawn = { weapon = [16, 4, -2] }, spread = 0, count = 1, pierce = 2 }
+projectile = { speed = 1200, gravity = 0, radius = 12, lifetime_ms = 375, damage = { amount = 9, type = "slash", knockback = 60, stagger = 15 }, spawn = { weapon = [16, 4, -2] }, spread = 0, count = 1, pierce = 2 }
 
 [[ability]]
 key = "tiger_roar"
@@ -1605,11 +1611,13 @@ exclude_actor = false
 
 # ---------- the Essence's forms (SKILLS.md 4): a weapon's signature, a share of a pool ----------
 
+# Damage 8 -> 12 (2026-12-31): two plain blows of the sword, for a signature on 30 s.
 [[ability]]
 key = "break_armor"
 sound = "break_armor"
 name = "Break Armor"
 icon = "ab_break_armor"
+fx = "break_armor"
 slot = "active"
 essence_of = ["sword", "katana"]
 cooldown_ms = 30000
@@ -1618,7 +1626,7 @@ move_scale = 0.5
 interrupt = "on_stagger"
 [[ability.step]]
 at_ms = 0
-melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 200, active_ms = 60, recovery_ms = 400, damage = { amount = 8, type = "slash", knockback = 150, stagger = 30 }, max_targets = 1, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 40 }
+melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 200, active_ms = 60, recovery_ms = 400, damage = { amount = 12, type = "slash", knockback = 150, stagger = 30 }, max_targets = 1, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 40 }
 [[ability.step]]
 at_ms = 200
 apply_status = { status = "expose", duration_ms = 12000, magnitude = 1, target = "hit" }
@@ -1718,6 +1726,7 @@ exclude_actor = false
 key = "shadow_slash"
 name = "Shadow Slash"
 icon = "ab_shadow_slash"
+fx = "shadow_slash"
 slot = "active"
 essence_of = ["dagger"]
 cooldown_ms = 30000

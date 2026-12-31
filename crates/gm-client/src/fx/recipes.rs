@@ -132,6 +132,8 @@ struct Known {
     every: u32,
     /// Its areas take the banes off whom they catch.
     washes: bool,
+    /// It is a blow that leaves whom it hits bleeding.
+    bleeds: bool,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -163,6 +165,16 @@ pub struct Place {
     /// How much of it has gone, 0 to 1: an area that is over goes on being drawn while its
     /// `ends` lasts, thinner and sunk by this.
     pub gone: f32,
+}
+
+/// The way a thing at a place goes: a bolt's, the way a blow came where one landed, else the
+/// facing of the body.
+fn way_of(place: &Place, fwd: Vec3) -> Vec3 {
+    if place.vel.length_squared() > 1e-6 {
+        place.vel.normalize()
+    } else {
+        fwd
+    }
 }
 
 /// The recipes a client knows, and what it knows of the pack and its own kit.
@@ -378,6 +390,11 @@ impl Book {
                                 if area.effects.iter().any(|s| s.status == Status::Cleanse
                                     && s.target != StatusTarget::Actor))
                         }),
+                        bleeds: matches!(verbs().next(), Some(Verb::MeleeArc(_)))
+                            && verbs().any(|v| {
+                                matches!(v, Verb::ApplyStatus(s) if s.status == Status::Bleed
+                                    && s.target == StatusTarget::Hit)
+                            }),
                     }
                 })
                 .collect();
@@ -472,6 +489,11 @@ impl Book {
         self.known(of).is_some_and(|k| k.washes)
     }
 
+    /// Whether the ability is a blow that leaves whom it hits bleeding.
+    pub fn bleeds(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.bleeds)
+    }
+
     /// The recipe of the status whose bit is `bit`, if it has one.
     pub fn status(&self, bit: u8) -> Option<Of> {
         (*self.statuses.get(bit as usize)?).map(Of::Recipe)
@@ -481,6 +503,12 @@ impl Book {
     pub fn stands_for(&self, look: u16) -> bool {
         let layers = self.looks.get(look as usize).map(|l| &l.layers);
         layers.is_some_and(|l| l.iter().any(|d| d.layer.shape == Shape::Emblem))
+    }
+
+    /// Whether the look shows a knife: where one struck a body it sticks in it, and goes with it.
+    pub fn sticks(&self, look: u16) -> bool {
+        let layers = self.looks.get(look as usize).map(|l| &l.layers);
+        layers.is_some_and(|l| l.iter().any(|d| d.layer.shape == Shape::Knife))
     }
 
     /// What the `tint` layers of a look multiply the colours of its body by, at the beat's
@@ -502,6 +530,18 @@ impl Book {
             }
         }
         all
+    }
+
+    /// The share of the player's own body a look's `tint` layers leave to be seen (`thin`).
+    pub fn drawn(&self, look: u16, t: f32) -> f32 {
+        let layers = self.looks.get(look as usize).map(|l| &l.layers);
+        let own = Side::Own.bit();
+        layers
+            .into_iter()
+            .flatten()
+            .filter(|d| d.layer.shape == Shape::Tint && d.layer.sides & own != 0)
+            .map(|d| 1.0 - d.layer.thin.at(&Row::default(), t, 0.0))
+            .product()
     }
 
     /// What `beat` draws for `of`, as a place among the book's looks: its row's recipe's,
@@ -912,10 +952,30 @@ impl Book {
                     let toward = (eye - centre).normalize_or(Vec3::X) * value(&l.out);
                     let at = centre + toward + Vec3::Z * value(&l.height);
                     let inks = [ink(0, whole), ink(1, whole)];
-                    mesh.emblem(l.picture, at, value(&l.r), eye, inks, l.flashes(t));
+                    let how = (l.flashes(t), value(&l.apart));
+                    mesh.emblem(l.picture, at, value(&l.r), eye, inks, how);
                 }
                 // (`swaths`: through the frames before this one.)
                 Shape::Swath => {}
+                Shape::Crescent => {
+                    let moon = super::blade::Moon {
+                        at: centre,
+                        way: way_of(place, fwd),
+                        span: value(&l.r),
+                        thick: value(&l.half),
+                        behind: value(&l.length),
+                        roll: l.turn,
+                        lean: l.lean.to_radians(),
+                        swept: l.sweep.as_ref().map_or(1.0, &value),
+                    };
+                    mesh.crescent(&moon, eye, [ink(0, whole), ink(1, whole)]);
+                }
+                Shape::Knife => {
+                    let (long, half) = (value(&l.length), value(&l.half));
+                    let turn = (l.spin != 0.0).then_some(l.spin * tau * t);
+                    let inks = [ink(0, whole), ink(1, whole)];
+                    mesh.knife(centre, way_of(place, fwd), (long, half), turn, eye, inks);
+                }
             }
         }
     }
