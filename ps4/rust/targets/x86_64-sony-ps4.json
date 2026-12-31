@@ -27,7 +27,7 @@
     "gnu-lld": ["-m", "elf_x86_64", "--eh-frame-hdr"]
   },
   "relocation-model": "pic",
-  "relro-level": "off",
+  "relro-level": "full",
   "requires-uwtable": true,
   "stack-probes": {
     "kind": "inline"

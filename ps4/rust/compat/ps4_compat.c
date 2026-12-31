@@ -164,6 +164,67 @@ int accept4(int s, struct sockaddr *addr, gm_socklen_t *len, int flags) {
     return apply_flags(fd, flags);
 }
 
+// libc.a's recvmmsg and sendmmsg are musl stubs returning ENOSYS; quinn-udp's FreeBSD path
+// receives every datagram with recvmmsg. Here they are loops of the kernel's recvmsg and
+// sendmsg, with FreeBSD's struct mmsghdr (the libc crate's): a 48-byte msghdr and an ssize_t.
+// recvmmsg: the first message as the flags say, the rest without waiting when MSG_WAITFORONE
+// is given (quinn's sockets are non-blocking anyway); the timeout is not supported (quinn
+// passes none). Both return how many messages went, or -1 with errno when the first failed.
+struct gm_iovec;
+struct fbsd_msghdr {
+    void *msg_name;
+    gm_socklen_t msg_namelen;
+    struct gm_iovec *msg_iov;
+    int msg_iovlen;
+    void *msg_control;
+    gm_socklen_t msg_controllen;
+    int msg_flags;
+};
+struct fbsd_mmsghdr {
+    struct fbsd_msghdr msg_hdr;
+    long msg_len;
+};
+_Static_assert(sizeof(struct fbsd_msghdr) == 48, "FreeBSD's msghdr is 48 bytes");
+_Static_assert(sizeof(struct fbsd_mmsghdr) == 56, "FreeBSD's mmsghdr is 56 bytes");
+
+extern long recvmsg(int s, struct fbsd_msghdr *msg, int flags);
+extern long sendmsg(int s, const struct fbsd_msghdr *msg, int flags);
+
+#define FBSD_MSG_DONTWAIT 0x80
+#define FBSD_MSG_WAITFORONE 0x80000
+
+long recvmmsg(int s, struct fbsd_mmsghdr *v, size_t n, int flags, const struct timespec_fbsd *t) {
+    if (t != NULL) {
+        *__error() = FBSD_EINVAL;
+        return -1;
+    }
+    size_t i = 0;
+    for (; i < n; i++) {
+        int f = flags & ~FBSD_MSG_WAITFORONE;
+        if (i > 0 && (flags & FBSD_MSG_WAITFORONE)) f |= FBSD_MSG_DONTWAIT;
+        long r = recvmsg(s, &v[i].msg_hdr, f);
+        if (r < 0) {
+            if (i == 0) return -1;
+            break;
+        }
+        v[i].msg_len = r;
+    }
+    return (long)i;
+}
+
+long sendmmsg(int s, struct fbsd_mmsghdr *v, size_t n, int flags) {
+    size_t i = 0;
+    for (; i < n; i++) {
+        long r = sendmsg(s, &v[i].msg_hdr, flags);
+        if (r < 0) {
+            if (i == 0) return -1;
+            break;
+        }
+        v[i].msg_len = r;
+    }
+    return (long)i;
+}
+
 // OpenOrbis' getaddrinfo (musl's resolver in libc.a) asks libSceNet for the console's DNS
 // servers. A program that links libSceNet needs the module loaded before its first call (the
 // net_http sample loads it through libSceSysmodule), so instead it is loaded here, on the first

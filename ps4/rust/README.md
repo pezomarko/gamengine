@@ -21,6 +21,11 @@ to use it. Nothing here changes the desktop or browser build.
 | `build.sh` | `cargo build` of a crate for the PS4 with `-Z build-std` from `/work/src` |
 | `compat/ps4_compat.c` | FreeBSD functions the console lacks or has as stubs: `arc4random_buf`, `getrandom`, `getentropy`, `socket` and `accept4` with FreeBSD's type flags, `pthread_setname_np`, `clock_nanosleep`, `sceNetGetDnsInfo` (loads libSceNet on the first name lookup) |
 | `link.sh`, `package.sh`, `make-icon.py` | the final link (compat + libkernel before libc.a + a widened `link.x` + `--gc-sections`, checks for orphans and undefined weak symbols) and the `.pkg` |
+| `ld-ps4.sh`, `compat/ps4_main.c`, `eboot.sh` | a Rust *executable* for the console: rustc links it through `ld-ps4.sh` (link.sh's recipe, the libc crate's FreeBSD `-l` flags dropped), with the main shim (`--wrap=main`): in `/data/gm-port/NAME/` it takes arguments from `args.txt`, sends fd 1 and 2 to `out.txt` and works in that folder; `eboot.sh` makes the eboot and package |
+| `build-game.sh`, `build-host.sh` | crates of the game's tree for the console (in a copy of the checkout, `/work/game`, so the PS4 `[patch]` never rewrites the checkout's Cargo.lock; the copy's lock is checked to differ in the patched crates only) and for the PC (`/work/game-host`, `--locked`) |
+| `stubs.py` | lists the ENOSYS stubs of libc.a a link took and the program's code refers to (printed by both links) |
+| `zone.sh` | gm-server on the PC for the console's bot (UDP 4433, certificate in the work folder) |
+| `selftest2/` | the second self-test: std's runtime start, ring, tokio (timers, TCP, UDP), QUIC through gm-net's transport; `--serve` is its PC side; `host.sh`, `serve.sh` |
 | `libc-check/` | the libc crate measured against OpenOrbis' C headers, every difference explained (`spec.py`) |
 | `selftest/` | the self-test of gate 1a: a Rust static library behind a C `main` (`c/main.c`), title JRAK00002; `host.sh` runs it on the PC; `pc-server.py` and `serve.sh` are its PC side |
 
@@ -43,6 +48,22 @@ ps4/rust/run.sh /src/ps4/rust/selftest/build.sh     # /work/out/selftest/IV0000-
 ps4/rust/selftest/serve.sh start                    # the PC side: TCP 47101, UDP 47102
 curl --disable-epsv --ftp-create-dirs -T PKG ftp://CONSOLE:2121/data/pkg/
 ```
+
+For gate 1b:
+
+```sh
+ps4/rust/run.sh /src/ps4/rust/build-host.sh -p gm-server -p gm-bot   # the PC side
+ps4/rust/zone.sh start                                               # the zone, UDP 4433
+ps4/rust/run.sh /src/ps4/rust/build-game.sh -p gm-bot                # gm-bot for the console
+ps4/rust/run.sh /src/ps4/rust/eboot.sh /work/build/game/x86_64-sony-ps4/release/gm-bot \
+    /work/out/gm-bot JRAK00004 GMBOT00000000000 "gm bot" 01.00
+ps4/rust/run.sh /src/ps4/rust/build-game.sh --dir ps4/rust/selftest2  # selftest2, likewise
+```
+
+The bot on the console reads `/data/gm-port/gm-bot/args.txt` (one argument per line, e.g.
+`--connect`, `192.168.1.20:4433`, `--cert`, `zone-cert.der`, `--map`, `arena.bsp`, `--bots`,
+`1`, `--secs`, `600`) with `zone-cert.der` and `arena.bsp` next to it, and writes its report to
+`out.txt` there.
 
 On the console the self-test writes `/data/gm-port/selftest.txt` (one `PASS`, `FAIL`, `INFO`
 or `SKIP` line per case, `[gm-selftest]` lines in the kernel log too) and
