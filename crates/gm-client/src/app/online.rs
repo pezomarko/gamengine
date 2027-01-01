@@ -4072,11 +4072,6 @@ impl App {
             self.scene.effects.ride(input_tick, e.id, e.pos, e.vel);
             return;
         }
-        self.scene.entities.push(EntityDraw {
-            mins: e.pos - Vec3::splat(1.2),
-            maxs: e.pos + Vec3::splat(1.2),
-            color: [1.0, 0.95, 0.6, 1.0],
-        });
         let c = self.online.as_ref().and_then(|o| o.client.as_ref());
         // The own one by its ability (the kit's slot the zone names); another's by what its
         // owner last acted, where that row names a recipe of its own (LOOK.md 13.14).
@@ -4112,6 +4107,14 @@ impl App {
             }
             _ => (3.0, crate::fx::BOLT),
         };
+        // (A bolt whose recipe draws it whole, to where it breaks, has no core in it.)
+        if !self.scene.effects.whole(ink.of, e.vel) {
+            self.scene.entities.push(EntityDraw {
+                mins: e.pos - Vec3::splat(1.2),
+                maxs: e.pos + Vec3::splat(1.2),
+                color: [1.0, 0.95, 0.6, 1.0],
+            });
+        }
         self.scene.effects.projectile(
             e.id,
             e.pos,
