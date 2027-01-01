@@ -54,6 +54,7 @@ melee_arc = { reach = 64, arc = 70, half_height = 40, windup_ms = 150, active_ms
 
 [[ability]]
 key = "dagger"
+fx = "dagger"
 name = "Dagger"
 icon = "ab_dagger"
 slot = "primary"
@@ -723,6 +724,7 @@ apply_status = { status = "knockdown", duration_ms = 1500, magnitude = 1, target
 
 [[ability]]
 key = "dagger_2"
+fx = "dagger_2"
 name = "Dagger II"
 icon = "ab_dagger"
 slot = "extra"
@@ -737,6 +739,7 @@ melee_arc = { reach = 58, arc = 80, half_height = 40, windup_ms = 80, active_ms 
 
 [[ability]]
 key = "dagger_3"
+fx = "dagger_3"
 name = "Dagger III"
 icon = "ab_dagger"
 slot = "extra"
@@ -755,6 +758,7 @@ apply_status = { status = "launched", duration_ms = 900, magnitude = 300, target
 # The knife of every gun build (MODES.md 3.7): a dagger's blow at full speed, silent.
 [[ability]]
 key = "knife"
+fx = "knife"
 sound = "knife"
 name = "Knife"
 icon = "ab_dagger"
@@ -973,6 +977,7 @@ melee_arc = { reach = 70, arc = 80, half_height = 40, windup_ms = 200, active_ms
 # target, 100 units), a thrust. Both hands.
 [[ability]]
 key = "spear"
+fx = "spear"
 name = "Spear"
 icon = "ab_spear"
 slot = "primary"
@@ -1333,6 +1338,7 @@ melee_arc = { reach = 56, arc = 40, half_height = 40, windup_ms = 150, active_ms
 # Both cost nothing and are nobody's choice: `bare_hands` finds them by key.
 [[ability]]
 key = "fists"
+fx = "fists"
 sound = "fists"
 name = "Fists"
 icon = "ab_fists"
@@ -1348,6 +1354,7 @@ melee_arc = { reach = 48, arc = 60, half_height = 40, windup_ms = 90, active_ms 
 
 [[ability]]
 key = "fists_2"
+fx = "fists_2"
 sound = "fists_2"
 name = "Fists"
 icon = "ab_fists"
@@ -1361,6 +1368,7 @@ melee_arc = { reach = 48, arc = 60, half_height = 40, windup_ms = 80, active_ms 
 
 [[ability]]
 key = "knife_hands"
+fx = "knife_hands"
 name = "Knife"
 icon = "ab_knife_hands"
 slot = "primary"

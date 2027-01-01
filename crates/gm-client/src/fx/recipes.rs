@@ -789,6 +789,11 @@ impl Book {
         }
     }
 
+    /// Where a right palm is in the body's frame when no pose is drawn.
+    pub fn palm(&self) -> Vec3 {
+        self.points.get(1).map_or(Vec3::ZERO, |p| p.2)
+    }
+
     /// Whether the look has a swath: the frame remembers where the weapon was.
     pub fn sweeps(&self, look: u16) -> bool {
         let look = self.looks.get(look as usize);
@@ -1481,7 +1486,7 @@ pub(crate) mod tests {
         };
         for (key, recipe) in [
             ("staff", "blow/blunt"),
-            ("knife_hands", "blow/slash"),
+            ("knife_hands", "dagger"),
             ("sword", "blow/slash"),
             ("thrust", "blow/pierce"),
             ("sword_3", "sword_3"),

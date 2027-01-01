@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Quat, Vec3};
 use gm_core::geom::{Capsule, sweep_sphere_capsule};
 use gm_core::sim::anim;
 use gm_core::trace::{CollisionWorld, Hull};
@@ -1791,9 +1791,19 @@ impl Effects {
             let row = (&m.row, m.age, m.lasts);
             book.swaths(m.look, row, &m.ctx, eye, (swung, 1.0), mesh);
             let place = Place { armed, ..m.place };
+            let before = mesh.verts.len();
             book.draw(
                 m.look, &place, &m.row, m.age, m.lasts, &m.ctx, eye, pass, mesh,
             );
+            // (At rest, the own fist in the first person: a hand's width from the eye, a blow's
+            // sparks there are drawn smaller about it, as its hit is.)
+            let fist = place.feet + Quat::from_rotation_z(place.yaw.to_radians()) * book.palm();
+            let near = book.near(m.look, (fist - eye).length());
+            if m.points.as_ref().is_some_and(Option::is_none) && near < 1.0 {
+                for v in &mut mesh.verts[before..] {
+                    v.pos = (fist + (Vec3::from(v.pos) - fist) * near).into();
+                }
+            }
         }
     }
 
@@ -3599,20 +3609,12 @@ mod tests {
     fn a_blow_lies_on_no_floor_and_is_soon_gone() {
         let pack = recipes::shipped_pack();
         let mut heavy = Vec::new();
-        let blows = [
-            "sword",
-            "sword_2",
-            "sword_3",
-            "thrust",
-            "staff",
-            "fists",
-            "katana",
-            "claymore",
-            "greatsword",
-            "scythe",
-            "axe",
-            "greataxe",
-        ];
+        let mut blows = vec!["sword", "sword_2", "sword_3", "thrust", "staff"];
+        // (The long and heavy blades, 2027-01-01.)
+        blows.extend(["katana", "claymore", "greatsword", "scythe", "axe", "greataxe"]);
+        // (The short blades, the spear and the fists, 2027-01-01.)
+        blows.extend(["dagger", "dagger_2", "dagger_3", "knife", "knife_hands"]);
+        blows.extend(["spear", "fists", "fists_2"]);
         for (key, hz) in blows
             .into_iter()
             .flat_map(|k| [60.0, 120.0, 144.0].map(|hz| (k, hz)))
@@ -3673,6 +3675,43 @@ mod tests {
             }
         }
         assert!(heavy.is_empty(), "{heavy:?}");
+    }
+
+    /// LOOK.md 13.14, the short blades and the fists: a fist's sparks stand at the fist, and in
+    /// the first person, where it is a hand's width from the eye and no pose is drawn, they are
+    /// as much smaller as its hit is; from afar they are as large as the recipe says.
+    #[test]
+    fn a_fist_near_the_eye_does_not_fill_the_view() {
+        let pack = recipes::shipped_pack();
+        let at = |key| pack.abilities.iter().position(|a| a.key == key).unwrap() as u16 + 1;
+        for key in ["fists", "fists_2"] {
+            let wide = |eye: Vec3| {
+                let mut fx = Effects::with(Book::shipped(Some(&pack)));
+                let (mut wide, f) = (0.0_f32, body(anim::WINDUP, None));
+                let fist = f.feet + Quat::from_rotation_z(f.yaw.to_radians()) * fx.book.palm();
+                for n in 0..14 {
+                    // (The strike begins as the wind-up ends.)
+                    let f = body(if n < 2 { anim::WINDUP } else { anim::SWING }, None);
+                    let mut mesh = FxMesh::default();
+                    fx.begin(1.0 / 60.0);
+                    fx.acting(f.key, Of::Pack(at(key)), 0.0);
+                    fx.fighter(&f, &mut mesh);
+                    for body in fx.posing() {
+                        fx.posed(body, None, eye, &mut mesh);
+                    }
+                    fx.end();
+                    let far = |v: &FxVertex| (Vec3::from(v.pos) - fist).length();
+                    wide = mesh.verts.iter().map(far).fold(wide, f32::max);
+                }
+                wide
+            };
+            let feet = body(anim::SWING, None).feet;
+            let (near, whole) = (wide(feet + Vec3::Z * 58.0), wide(feet + Vec3::Z * 400.0));
+            assert!(
+                whole > 15.0 && near < whole * 0.25,
+                "{key}: {near}, {whole}"
+            );
+        }
     }
 
     /// FEEL.md 3.5: a blow's word lights the body it took health from, whether or not its

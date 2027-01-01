@@ -87,6 +87,9 @@ is drawn by its kind, in the air (LOOK.md 13.14, "The blows"); no wind-up draws 
 The same day the katana, the claymore, the greatsword, the scythe, the axe and the greataxe got
 effects of their own, and all but the greataxe, which had one, an icon.
 
+2027-01-01: the dagger's three, the knives, the spear and the fists have effects of their own (LOOK.md
+13.14), and the Rising Stab a clip of its own, `rise_stab` (MODELS.md 9.1).
+
 ### Elder: wand and focus, Grass, Classic first
 
 | Cell | Ability | Timing (ms) | Clip today | Needs |
@@ -108,7 +111,7 @@ Dispel, comes only without the focus.
 |---|---|---|---|---|
 | Attack | Dagger (`dagger`) | 100/40/200 | `jab` | slash identity, light |
 | chain | Second Stab (`dagger_2`) | 80/40/180 | `stab` (own) | pierce identity |
-| chain | Rising Stab (`dagger_3`) | 180/50/360 | `jab` (the first stab again) | a keyed rising stab; the Launched clip |
+| chain | Rising Stab (`dagger_3`) | 180/50/360 | `rise_stab` (own, 2027-01-01) | the Launched clip |
 | technique | Belt Knife (`knife_hands`) | 100/40/200 | `jab` | |
 | Second move | Throwing Knife (`throwing_knife`) | cast 100 | `throw` (own) | a spinning blade in flight |
 | Guard | Parry (`parry`) | window 150 | `block` | |

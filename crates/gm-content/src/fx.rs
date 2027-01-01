@@ -763,8 +763,9 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and fifty-nine rows name a recipe of their
-        // own: the long and heavy blades (2027-01-01); the sword's three and its thrust (2027-01-01); the staff's second moves, the axes' two, Will of Steel, the three blows, the
+        // No verb's recipe draws a cast, and sixty-one rows name a recipe of their
+        // own: the dagger's three, the knives, the spear and the fists, the sword's three and its
+        // thrust (2027-01-01); the staff's second moves, the axes' two, Will of Steel, the three blows, the
         // hammers' leap and vines, Quickening, Briar Patch and Healing Spring, and the first
         // half of the skills that were left (2026-12-31): the staff's five spells; Mend, Purify,
         // Dispel and Seal of Silence (below); the blades' seven; the bows', the spear's and the
@@ -777,6 +778,7 @@ like = "base"
             .collect();
         let seconds = [
             "sword",
+            "dagger",
             "shield_wall",
             "parry",
             "brace",
@@ -802,12 +804,16 @@ like = "base"
             "throwing_knife",
             "sword_2",
             "sword_3",
+            "dagger_2",
+            "dagger_3",
+            "knife",
             "greatsword",
             "bellow",
             "slam",
             "briar",
             "entangle",
             "axe",
+            "spear",
             "katana",
             "claymore",
             "greataxe",
@@ -818,6 +824,9 @@ like = "base"
             "staff_sweep",
             "pommel",
             "thrust",
+            "fists",
+            "fists_2",
+            "knife_hands",
             "chill_wave",
             "static",
             "illusion_slash",

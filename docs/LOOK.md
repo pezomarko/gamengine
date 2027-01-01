@@ -2701,6 +2701,20 @@ are gone.
 At most 800 vertices a blow, its hit too, at 60, 120 and 144 frames a second, and each half gone
 within 0.35 s, by the test `a_blow_lies_on_no_floor_and_is_soon_gone`.
 
+**The short blades, the spear and the fists** (2027-01-01; rows `dagger`, `dagger_2`, `dagger_3`,
+`knife`, `knife_hands`, `spear`, `fists`, `fists_2`): like their kind's (above), small and quick.
+- *The dagger*: the first, and the knives, a crescent and a cut about two thirds of the sword's,
+  gone sooner; the second, a stab, a short leaf of light and a small star; the third, on a clip of
+  its own (`rise_stab`, MODELS.md 9.1), a leaf of light straight up the blade's way, one tall cut,
+  and shards, dust and chips that go up from under whom it met as they are thrown.
+- *The spear*: a thin leaf at its point and one thin line on from it, along the way the body faces, to
+  the reach of its row; a longer flat star and shards that go straight on, half as far again as a
+  sword's thrust.
+- *The fists*: no trail. A little pushed air off the knuckles (the right hand's, in both clips: the
+  cross and the hook; the hook's goes across with it) and a small hammer's thud, with little dust. They
+  need no `hand = "bare"`: a gun build strikes them with the hand that holds the gun. In the first
+  person, where no fist is drawn, those sparks are as much smaller as the hit is (`Effects::posed`).
+
 **Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
 same way shield does for will of steel"; "some red color on caster, like caster is raging, fire
 comes out of him, stance is something like just raising weapon straight up above the head").

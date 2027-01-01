@@ -686,6 +686,7 @@ mod tests {
                 "rise_cut",
                 "bull_rush",
                 "bellow",
+                "rise_stab",
             ]
         );
         // Nobody in town stands in a fighting stance: the looks' own idles. The smith
@@ -788,6 +789,7 @@ mod tests {
             (Some("greatsword"), "whirlwind", "whirl"),
             (Some("dagger"), "dagger", "jab"),
             (Some("dagger"), "dagger_2", "stab"),
+            (Some("dagger"), "dagger_3", "rise_stab"),
             (Some("dagger"), "throwing_knife", "throw"),
             (Some("musket"), "musket", "shoot"),
             (Some("greataxe"), "kick", "kick"),
