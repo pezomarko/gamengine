@@ -4588,7 +4588,11 @@ pub fn pack(rate: TickRate) -> ContentPack {
         brother("stjepan", "Brother Stjepan"),
         brother("gardener", "Gardener"),
         brother("cook", "Cook"),
-        brother("sacristan", "Sacristan"),
+        // He prays before the altar: on his knees (TB-293).
+        CreatureDef {
+            kneels: true,
+            ..brother("sacristan", "Sacristan")
+        },
         brother("infirmarian", "Infirmarian"),
         brother("mason", "Mason"),
         brother("carpenter", "Carpenter"),

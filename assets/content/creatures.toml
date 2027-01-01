@@ -451,6 +451,7 @@ secondary = "kick"
 sight = 0
 leash = 0
 still = true
+kneels = true   # he prays before the altar (TB-293): on his knees, turned to nobody
 npc = true
 role = "sacristan"
 
