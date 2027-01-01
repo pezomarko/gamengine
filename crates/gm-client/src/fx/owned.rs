@@ -14,6 +14,9 @@ use crate::avatars::OWN;
 const TOLD_SECS: f32 = 0.35;
 const AHEAD_SECS: f32 = 0.12;
 const BODY_ROOM: f32 = 40.0;
+/// How long a bolt whose owner is not yet known to act anything is not drawn: the word of what
+/// it acts is a few frames behind the first bolt of a body just come into sight.
+const ASKED_SECS: f32 = 0.1;
 
 /// A bolt of another body: what it was first drawn by, and where it was last seen.
 #[derive(Clone, Copy, Debug)]
@@ -25,25 +28,35 @@ pub(super) struct Owned {
     speed: f32,
     frame: u64,
     gone: f32,
+    /// For how long it has been in sight.
+    seen: f32,
 }
 
 impl Effects {
     /// What the bolt `id` of the body `owner`, now at `at` going `vel`, is drawn at and by: what
     /// its owner acted when it was first seen (`bolt_of`), or, where that was nothing known,
-    /// what it acts now.
+    /// what it acts now. None for the moment in which its owner's act is not known at all: it
+    /// is not drawn as a bolt of nothing first and as itself after.
     pub fn bolt_from(
         &mut self,
         (id, owner): (u32, u32),
         side: Side,
         (at, vel): (Vec3, Vec3),
-    ) -> (f32, By) {
+    ) -> Option<(f32, By)> {
         let known = self.owned.get(&id).filter(|o| o.owner == owner);
         let (radius, by) = match known.filter(|o| self.book.named(o.by.of)) {
             Some(o) => (o.radius, By { side, ..o.by }),
             None => self.bolt_of(owner, side),
         };
         let (speed, frame) = (vel.length(), self.frame);
-        let seen = Owned {
+        let old = self.owned.get(&id).filter(|o| o.owner == owner);
+        let aged = if old.is_some_and(|o| o.frame != frame) {
+            self.dt
+        } else {
+            0.0
+        };
+        let seen = old.map_or(0.0, |o| o.seen) + aged;
+        let bolt = Owned {
             owner,
             radius,
             by,
@@ -51,9 +64,11 @@ impl Effects {
             speed,
             frame,
             gone: 0.0,
+            seen,
         };
-        self.owned.insert(id, seen);
-        (radius, by)
+        self.owned.insert(id, bolt);
+        let asked = self.acted(owner) == Of::Unknown && by.of == Of::Unknown;
+        (!asked || seen >= ASKED_SECS).then_some((radius, by))
     }
 
     /// What let the bolt go by which the body `by` can have landed a blow at `at`: one of its
@@ -129,7 +144,8 @@ mod tests {
         let at = |n: usize| Vec3::new(n as f32 * 700.0 * DT, 0.0, 44.0);
         for n in 0..12 {
             frame(&mut fx, if n < 3 { ball } else { next }, |fx| {
-                let (_, by) = fx.bolt_from((5, THROWER), Side::Foe, (at(n), vel));
+                let bolt = fx.bolt_from((5, THROWER), Side::Foe, (at(n), vel));
+                let (_, by) = bolt.expect("drawn");
                 assert_eq!(by.of, ball, "frame {n}");
             });
         }
@@ -138,12 +154,37 @@ mod tests {
         assert_eq!(fx.struck_with(8, at(13)), None, "nor another's");
         // Another bolt of the same body is of what it acts now.
         frame(&mut fx, next, |fx| {
-            let (_, by) = fx.bolt_from((6, THROWER), Side::Foe, (Vec3::ZERO, vel));
-            assert_eq!(by.of, next);
+            let bolt = fx.bolt_from((6, THROWER), Side::Foe, (Vec3::ZERO, vel));
+            assert_eq!(bolt.expect("drawn").1.of, next);
         });
         for _ in 0..12 {
             frame(&mut fx, next, |_| {});
         }
         assert_eq!(fx.struck_with(THROWER, at(13)), None, "long gone");
+    }
+
+    /// A body just come into sight lets a bolt go before the frames know what it acts: nothing is
+    /// drawn until they do, and then the bolt as it is; of a body that goes on telling
+    /// nothing the plain bolt is drawn a moment later.
+    #[test]
+    fn a_bolt_of_nobody_known_waits_a_moment() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+        let pack = gm_content::load_dir(std::path::Path::new(dir), TickRate::TOWN).expect("it");
+        let ball = Of::acting(pack.find("fireball").expect("it") + 1);
+        for (told_at, drawn_at) in [(Some(2), 2), (None, 3)] {
+            let mut fx = Effects::default();
+            fx.know(Some(&shipped_manifest()), Some(&pack));
+            let mut first = None;
+            for n in 0..8 {
+                let told = told_at.is_some_and(|at| n >= at);
+                frame(&mut fx, if told { ball } else { Of::Unknown }, |fx| {
+                    let at = Vec3::X * (n as f32 * 20.0);
+                    let bolt = fx.bolt_from((5, THROWER), Side::Foe, (at, Vec3::X * 700.0));
+                    first = first.or(bolt.map(|(_, by)| (n, by.of)));
+                });
+            }
+            let of = if told_at.is_some() { ball } else { Of::Unknown };
+            assert_eq!(first, Some((drawn_at, of)));
+        }
     }
 }
