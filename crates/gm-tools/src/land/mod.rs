@@ -4,11 +4,13 @@
 
 mod check;
 mod contour;
+mod flights;
 mod geom;
 mod ground;
 mod heights;
 mod inputs;
 mod kinds;
+mod kits;
 mod nav;
 mod picture;
 mod pin;
@@ -83,9 +85,25 @@ pub enum LandCmd {
         /// build's dressing is checked by them).
         #[arg(long, default_value = "assets/scenery")]
         scenery: PathBuf,
-        /// The content's tables: every post's creature is held to `creatures.toml`.
+        /// The content's tables: every post's creature is held to `creatures.toml`, and the
+        /// shut valley's flights fly the kits read from them.
         #[arg(long, default_value = "assets/content")]
         content: PathBuf,
+        /// The long scan of the shut valley's flights on gm-core's mover (TB-233): from every
+        /// 2 m within this many metres inside the valley's line (the everyday scan: 2 m to
+        /// 20 m, 4 m to 30 m). A change that raises ground within 150 m of the line, or touches
+        /// a wall, a gateway or the Spring's shelf, runs `--band 150` on the country.
+        #[arg(long)]
+        band: Option<f64>,
+        /// Fly every kit of the content and every kit not pressing its move, none left out as
+        /// covered by another (TB-233): the proof of the covering rule, run once on the
+        /// country at the long band before the valley's walls are called shut (with `--band`).
+        #[arg(long)]
+        every_kit: bool,
+        /// Write every way out of the shut valley's flights on gm-core's mover to this file,
+        /// a row a flight (CSV; TB-233).
+        #[arg(long)]
+        ways: Option<PathBuf>,
     },
     /// Draw a plan of a land's directory from its files alone, as a PNG.
     Picture {
@@ -271,7 +289,18 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             inputs,
             scenery: table,
             content,
-        } => check::run(&dir, &inputs, &table, &content),
+            band,
+            every_kit,
+            ways,
+        } => check::run(
+            &dir,
+            &inputs,
+            &table,
+            &content,
+            band,
+            every_kit,
+            ways.as_deref(),
+        ),
         LandCmd::Nav {
             dir,
             tiles,
@@ -740,9 +769,10 @@ fn assemble(
             (valley::trees::UNDER_CELL_M, valley::trees::UNDER_CHANCE),
         )
         .context("the valley's trees")?;
+        b.out.notes.extend(trees.said.iter().cloned());
         // The strewn things (W14's rules), off the solids, the pieces, the placed things, the
         // water, the ways and the trees.
-        let spots: Vec<P> = trees.trees.iter().map(|t| t.at).collect();
+        let spots: Vec<P> = valley::trees::spots(&trees);
         let strewn = valley::strewn::strew(
             v,
             &valley::strewn::Land {
@@ -1019,7 +1049,9 @@ fn valley_things(
     (replaced, hidden): (&[bool], &[u16]),
     extra: &[gm_land::Solid],
 ) -> Result<()> {
-    use valley::things::{Footprint, Rule, Stand, closing_top, platforms, solids, way_out};
+    use valley::things::{
+        Footprint, Rule, Stand, closing_top, platforms, solids, top_arrival, way_out,
+    };
     let rule = Rule::of(v)?;
     let sheet = b.g.sheet;
     let table = solids(v, &|_, _, z0, z1| Ok((z0, z1)))?;
@@ -1099,6 +1131,41 @@ fn valley_things(
             most = most.max(a - b);
         }
     }
+    // The precinct's caps (2026-12-31, board card TB-242; `[things.monastery] wall_caps`). The
+    // rule holds the precinct's wall, the east gate's piers and the gate's beam against a running jump only
+    // (they close no way out), and a jump and the Leap stood a body on their tops all round
+    // the court. Over each, on its own footprint, a clip from its top to the top of the
+    // flight of the rule's moves (with the walk's lift up the floor's slope) from the highest
+    // floor within `reach_m`, wherever it is (a hopped Leap with a Blink at its top carries
+    // that top far out), and the moves' margin: unseen, it stops bodies and nothing else, and
+    // it moves with the wall's row.
+    let mut caps = Vec::new();
+    if let Ok(reach) = v.f64(&["things", "monastery", "wall_caps", "reach_m"]) {
+        for (m, fp) in &ruled {
+            // And the beam over the gate (TB-242's tester, 2026-12-31): the one top in the
+            // wall's line the caps left open, a body's feet within 22 units of it.
+            let capped = m.kind == "precinct wall"
+                || m.names.iter().any(|n| {
+                    n.starts_with("the east gate: pier")
+                        || n.starts_with("the monastery's gate: beam over the opening")
+                });
+            if !capped {
+                continue;
+            }
+            let at = f64::from(m.solid.at[2]);
+            let top = at + f64::from(m.solid.top) / 4.0;
+            let arrival = top_arrival(&sheet, heights, fp, reach, &rule.moves);
+            let want = (arrival + rule.moves_margin_u).ceil();
+            if want > top {
+                let mut cap = m.solid.clone();
+                cap.base = m.solid.top;
+                cap.top = ((want - at) * 4.0).round() as i32;
+                cap.roof = gm_land::Roof::Flat;
+                cap.clip = true;
+                caps.push((cap, want - top));
+            }
+        }
+    }
     let n_tops = tops.len();
     if replaced.len() != ruled.len() || hidden.len() != ruled.len() {
         anyhow::bail!("the dressing replaced solids of another table");
@@ -1121,6 +1188,17 @@ fn valley_things(
             b.put(m.kind, m.solid, UNSEEN, UNSEEN)?;
         }
     }
+    let (n_caps, cap_most) = (
+        caps.len(),
+        caps.iter().map(|(_, h)| *h).fold(0.0f64, f64::max),
+    );
+    for (cap, _) in caps {
+        b.put("precinct cap", cap, UNSEEN, UNSEEN)?;
+    }
+    b.out.notes.push(format!(
+        "the precinct's caps: {n_caps} clips over the wall's stretches, the east gate's \
+         piers and the gate's beam, the most {cap_most:.0} u over the solid's top"
+    ));
     b.out.notes.push(format!(
         "the valley's closing barriers: {} solids, {} raised over the table by the rule \
          (the most {most:.0} u: {}); {n_tops} tops near them a body gets onto",

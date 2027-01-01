@@ -218,6 +218,18 @@ silenced = "Silenced"
 empty_item = "Empty"
 reloading = "Reloading"
 
+# ---------- where a skill goes, in the tip of its cell (docs/VOCABULARY.md 6.1) -
+# The director's six (2026-12-28); on yourself has two wordings. By the ability's own row
+# (gm-client teach.rs `Goes`), never by hand.
+[goes]
+target = "At a target"
+ahead = "In front of you"
+around = "Around you"
+place = "At a place on the ground"
+own = "On yourself"
+side = "On a friend, or yourself"
+moves = "Movement"
+
 # ---------- words about skills ----------
 [skillword]
 skill = "Skill"
@@ -349,87 +361,92 @@ hover = "An element is what your spells are made of, and it changes what spells 
 [status.slow]
 name = "Slowed"
 line = "You move slower."
-foe = "Moves slower."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "Moves slower."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.haste]
 name = "Quickened"
 line = "You move faster."
+foe = "Moves faster."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.root]
 name = "Rooted"
 line = "You cannot move. You can still turn, guard and strike."
-foe = "Cannot move."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "Cannot move."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.bleed]
 name = "Bleeding"
 line = "You lose health every second, armour or not. Each new wound adds to it."
-foe = "Loses health every second, armour or not."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "Loses health every second, armour or not."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.burn]
 name = "Burning"
 line = "Fire damage every second."
-foe = "Fire damage every second."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "Fire damage every second."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.chill]
 name = "Chilled"
 line = "You move slower with each layer. The third freezes you in place."
-foe = "Slower with each layer; the third freezes it."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "Slower with each layer; the third freezes it."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.shock]
 name = "Shocked"
 line = "Your move and your guard are interrupted."
-foe = "Its move and its guard are interrupted."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "Its move and its guard are interrupted."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.silence]
 name = "Silenced"
 line = "You cannot cast spells."
-foe = "Cannot cast spells."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "Cannot cast spells."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.stagger]
 name = "Staggered"
 line = "You cannot act or guard, and you barely move."
-foe = "Cannot act or guard."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "Cannot act or guard."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.fortify]
 name = "Hardened"
 line = "You take less damage."
+foe = "Takes less damage."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.weaken]
 name = "Weakened"
 line = "You deal less damage."
-foe = "Deals less damage."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "Deals less damage."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.expose]
 name = "Exposed"
 line = "Your armour counts for nothing."
-foe = "Its armour counts for nothing."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "Its armour counts for nothing."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.regen]
 name = "Mending"
 line = "You gain health every second."
+foe = "Gains health every second."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.stealth]
 name = "Hidden"
 line = "Nobody sees you until they are close."
+foe = "Not seen until one is close."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.knockdown]
 name = "Knocked Down"
 line = "You are on the ground: no moves, no guard, and every hit lands in full."
-foe = "On the ground: every hit lands in full."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "On the ground: every hit lands in full."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.launched]
 name = "Airborne"
 line = "Thrown into the air. You can do nothing until you land and get up."
-foe = "In the air: it can do nothing."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "In the air: it can do nothing."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.taunt]
 name = "Taunted"
 line = "You are turned to face whoever roared, and held there."
-foe = "Held facing whoever roared."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "Held facing whoever roared."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.fury]
 name = "Fury"
 line = "You deal more damage."
+foe = "Deals more damage."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [status.cleanse]
 name = "Cleanse"
@@ -443,7 +460,7 @@ line = "Removes every helpful effect."
 name = "Venom"
 being = "full of venom"      # "You are {being}", where the name is no word for that (the other harms' are)
 line = "You lose health every second for each dose, until a shrine washes it off."
-foe = "Loses health every second for each dose."   # the same, said of an enemy on its plate (LOOK.md 3.4)
+foe = "Loses health every second for each dose."   # the same, said of another on its plate (LOOK.md 3.4)
 
 [statusword]
 harm = "Harmful effect"
@@ -725,7 +742,7 @@ line = "Throw a knife without putting the dagger down."
 
 [ability.slam]
 name = "Ground Slam"
-line = "Smash the ground and hurt everything around you."
+line = "Smash the ground in front of you and hurt everything around the blow."
 
 [ability.staff_sweep]
 name = "Sweep"
@@ -737,7 +754,7 @@ line = "A burst of fire in front of you that sets enemies burning."
 
 [ability.chill_wave]
 name = "Frost Breath"
-line = "A breath of frost that hurts everything in front of you."
+line = "A cone of frost in front of you. It hurts and chills everyone it reaches."
 
 [ability.briar_burst]
 name = "Thorn Ring"
@@ -745,11 +762,11 @@ line = "Thorns erupt around you and root enemies for a moment."
 
 [ability.static]
 name = "Static Shock"
-line = "A crackle of lightning in front of you."
+line = "Lightning leaps from your hands at everyone in front of you and interrupts them."
 
 [ability.stomp]
-name = "Stomp"
-line = "Shake the ground around you. Everything near is hurt and slowed."
+name = "Earth Pulse"
+line = "A pulse of rock runs out around you. Everything near is hurt and slowed."
 
 [ability.gust]
 name = "Gust"
@@ -757,7 +774,7 @@ line = "A blast of wind that throws back everything in front of you."
 
 [ability.mend]
 name = "Mend"
-line = "Throw a healing charm. Whoever it hits heals over a few seconds."
+line = "Send a healing light to the friend you picked. With no friend picked it heals you."
 
 [ability.dispel]
 name = "Dispel"
@@ -811,7 +828,7 @@ line = "Spin the blade full circle and cut everyone around you."
 
 [ability.deadeye]
 name = "Deadeye"
-line = "One aimed bolt that hits hard and strips the target's armour."
+line = "One aimed, piercing bolt that hits hard and strips the target's armour."
 
 [ability.entangle]
 name = "Entangle"
@@ -827,23 +844,23 @@ line = "Go unseen until someone comes close."
 
 [ability.poison_cloud]
 name = "Venom Cloud"
-line = "A cloud that lingers where you aim. Whoever stands in it starts to bleed."
+line = "Shoot an arrow of venom gas. The cloud lingers where you aim and makes your foes bleed."
 
 [ability.fireball]
 name = "Fireball"
-line = "Bursts where it lands and sets everything near on fire."
+line = "A ball of fire that bursts where it lands. It hurts foes near it and sets them alight."
 
 [ability.frost_nova]
 name = "Frost Nova"
-line = "A burst of frost around you. Enemies close by freeze in place."
+line = "Ice bursts out of the ground around you. It hurts and chills foes close by."
 
 [ability.thunderclap]
 name = "Thunderclap"
-line = "A clap of thunder around you that hurts and interrupts."
+line = "Lightning strikes you and leaps to every foe close by. It hurts and interrupts them."
 
 [ability.briar]
 name = "Briar Patch"
-line = "Briars grow where you aim. They tear at everyone in them and heal your side."
+line = "Briars grow where you aim. They tear at your foes and heal your side."
 
 [ability.fortify]
 name = "Harden"
@@ -851,12 +868,12 @@ line = "Skin like stone: you take less damage for a while."
 
 [ability.blink]
 name = "Blink"
-line = "Vanish and reappear a few steps ahead. Never through a wall."
+line = "Vanish and reappear a few steps ahead, the way you face. Never through a wall."
 
 # ---------- signatures: the Essence's forms ----------
 [ability.break_armor]
 name = "Break Armor"
-line = "A cut that strips the target's armour and weakens its blows for a long while."
+line = "Shatter the target's armour, so that blows pass it, and weaken its own for a while."
 
 [ability.primal_rage]
 name = "Primal Rage"
@@ -868,7 +885,7 @@ line = "You take far less damage and heal slowly for a while."
 
 [ability.earthshaker]
 name = "Earthshaker"
-line = "Everything around you is knocked down, then slowed for a long while."
+line = "Leap and smash the ground. Everyone around the blow falls, then is slow for a long while."
 
 [ability.tail_wind]
 name = "Tail Wind"
@@ -876,15 +893,15 @@ line = "You and every ally near you move much faster for a while."
 
 [ability.shadow_slash]
 name = "Shadow Slash"
-line = "A stab that knocks the target down and leaves a deep, bleeding wound."
+line = "A cut out of the dark that knocks the target down and leaves a deep, bleeding wound."
 
 [ability.arrow_rain]
 name = "Arrow Rain"
-line = "Arrows fall where you aim for a few seconds and slow whoever stays."
+line = "Shoot into the sky. A second later arrows rain where you aim and slow whoever stays."
 
 [ability.venom_bolt]
 name = "Venom Bolt"
-line = "A bolt whose wound bleeds and slows for a long while."
+line = "A piercing bolt whose wound bleeds and slows for a long while."
 
 [ability.seal_of_silence]
 name = "Seal of Silence"
@@ -901,7 +918,7 @@ line = "A wide, crushing swing."
 
 [ability.quake]
 name = "Quake"
-line = "The ground bursts under a marked spot a moment later. Move off it."
+line = "Dust and sparks rise in a ring; the ground inside it bursts a moment later. Step out."
 
 [ability.drill]
 name = "Drill Swing"
@@ -913,7 +930,7 @@ line = "A thorn that leaves venom in you. It stays until a shrine or Purify wash
 
 [ability.tremor]
 name = "Tremor"
-line = "The ground bursts under a marked ring a moment later. Step out of it."
+line = "Dust and sparks rise in a ring; the ground inside it bursts a moment later. Step out."
 
 [ability.hurled_stone]
 name = "Hurled Stone"
@@ -1453,7 +1470,7 @@ tip_venom = "The venom killed you, not the thorn. Wash it off at the shrine, and
 name = "The Warden"
 a = "the Warden"
 line = "The dungeon's keeper. Enormous, slow, and the ground shakes where it points."
-tip = "When a ring appears on the ground, leave it. The Quake lands a moment later."
+tip = "When dust and sparks rise in a ring around you, leave it. The Quake lands a moment later."
 
 [creature.sentinel]
 name = "Sentinel"
@@ -1555,6 +1572,35 @@ line = "Keeps the monastery's gate."
 prompt = "Talk to the porter"
 hello = "The church is at the top of the court. The altar is at its far end."
 
+[person.toma]
+name = "Brother Toma"
+a = "brother Toma"
+line = "A guest of the monastery. He asks questions."
+prompt = "Talk to brother Toma"
+
+# The monastery's people (TB-216, 2026-12-31; docs/story/content/PEOPLE.md 6): the head of the
+# house at the church's altar, the prior where a newcomer arrives, the brethren on its way.
+[person.ciril]
+name = "Sveti Ćiril"
+a = "Sveti Ćiril"
+line = "The head of the house. He made the people's letters."
+prompt = "Talk to Sveti Ćiril"
+hello = "Kneel at this altar after the Dungeon. I hear every oath."
+
+[person.prior]
+name = "Prior Dobrovit"
+a = "prior Dobrovit"
+line = "The prior of the house. He built its church."
+prompt = "Talk to prior Dobrovit"
+hello = "Welcome to the monastery. Newcomers begin at those dummies."
+
+[person.monk]
+name = "Monk"
+a = "a monk"
+line = "One of the brethren of the house."
+prompt = "Talk to the monk"
+hello = "The Templars burnt our roof this winter. The prior has us building again."
+
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
 campfire = "Sit and rest"
@@ -1567,6 +1613,9 @@ signpost = "Read the sign"
 door_dungeon = "Enter the Dungeon"
 door_arena = "Enter the Arena"
 door_town = "Back to the Town"
+# the same stairs for one whose journey began elsewhere: {place} is that place's `the` form
+# (app/screens.rs way_prompt; CLIENT.md 4.2)
+door_home = "Back to {place}"
 
 # ---------- the lent squad (builds.toml presets; zone/mod.rs:451 capitalises the key today) ----------
 [companion.ironclad]
@@ -2206,10 +2255,10 @@ done = "The Yard is behind you"
 [stage.gate]
 name = "The Gate"
 do = "Kill the Shield-bearer at the Gate."
-teaches = "Leaving a blow that shows on the ground"
+teaches = "Leaving a blow that warns before it lands"
 gives = "{cell}: {unlock}"
 gives_none = "The Hall's key (your weapon has no skill)"
-win = "When a ring shows under you, step out of it. His shield covers only his front."
+win = "When dust rises in a ring around you, step out of it. His shield covers only his front."
 done = "The Gate is open"
 again = "The Shield-bearer is back at the Gate and whole again."
 
@@ -2238,7 +2287,7 @@ name = "The Warden"
 do = "Kill the Warden."
 teaches = "A boss that shows every blow before it lands"
 gives = "The Rite may be performed"
-win = "Every heavy blow shows on the ground before it lands. Step out of it."
+win = "Every heavy blow shows before it lands: his maul glows, dust rises in a ring. Step out."
 done = "The Warden is dead"
 again = "The Warden is back in the chamber and whole again."
 
@@ -2404,12 +2453,14 @@ click = "Then click an enemy."
 click_anywhere = "Then click the ground."
 tap = "Then tap an enemy."
 tap_anywhere = "Then tap the ground."
-# (By what the ability does in the content, teach.rs `How`: all round, on oneself, a charm
+# (By what the ability does in the content, teach.rs `How`: all round, a cone before him, on oneself, a charm
 # thrown to one friend, a thing set on the ground for the own side. In the Classic style
 # what is picked decides: `pick_*` with an enemy picked, for he would be healed.)
 round = "It works all round you."
+before = "It goes out in front of you."
 own = "It works on you alone."
-friend = "Aim it at the one to heal."
+friend = "Aim it at a friend, or it heals you."
+friend_else = "It goes to a picked friend, or to you."
 friend_click = "Then click the one to heal."
 friend_tap = "Then tap the one to heal."
 side = "Aim it at your side."
@@ -2437,12 +2488,12 @@ text = "That was {who}. Your blows wound your own side."
 
 # ---------- a fight ----------
 [teach.guard]
-text = "Hold {k.guard} to guard, or step out of the red shape before the blow lands."
-text_touch = "Hold {guard} on the bar, your guard, or step out of the red shape."
+text = "Hold {k.guard} to guard, or step out of reach before the blow lands."
+text_touch = "Hold {guard} on the bar, your guard, or step out of reach."
 
 [teach.parry]
-text = "Tap {k.guard} to guard just before the blow lands, or leave the red shape."
-text_touch = "Tap {guard}, your guard, just before the blow lands, or leave the red shape."
+text = "Tap {k.guard} to guard just before the blow lands, or step out of reach."
+text_touch = "Tap {guard}, your guard, just before the blow lands, or step out of reach."
 
 [teach.dodge]
 text = "You have no guard. Step back when an enemy raises a weapon."
@@ -2726,8 +2777,8 @@ own_cleanse = "Your {ability} washes that off you. Use it as soon as you see it.
 alone = "You were ahead of your squad. Let your vanguard go in first."
 effect = "{effect} did most of it. A shrine or Purify washes it off."
 weak_element = "{element} hits you hard. A second element or a cape changes that."
-stood_in_ring = "You stood in the ring. When the ground is marked, leave it."
-hit_all_round = "That hits all round it with no ring first. Stay back between your own blows."
+stood_in_ring = "You stood in the ring. When dust and sparks rise around you, leave it."
+hit_all_round = "That hits all round it with no warning first. Stay back between your own blows."
 low_health_start = "You went in hurt. Sit and rest before a fight."
 unbound = "Your build is still free. Try another weapon or spread in the Yard."
 dodge_heavy = "That was a heavy blow. When you see the long windup, step out of it."
@@ -2854,7 +2905,7 @@ strike = "Good. Again! Show me a few more like that."
 practice = "With a weapon off the rack? Good practice, but it does not count."
 turn_hold = "You hit hard enough. Now your guard: hold {guard} when I swing."
 turn_tap = "You hit hard enough. Now your guard: tap {guard} just before I hit."
-turn_leave = "You hit hard enough. Now step out of the red shape when I swing."
+turn_leave = "You hit hard enough. Now step out of my reach when my weapon glows."
 skill = "Now your body skill: {body_skill}."
 skill_blocked = "Good. That is a guard. Now your body skill: {body_skill}."
 skill_parried = "Good. That is a parry. Now your body skill: {body_skill}."
@@ -2868,13 +2919,97 @@ round = "Round {n} of {max}"
 task_strike = "Strike the Sparring Master: {done} of {need} blows."
 task_turn_hold = "Turn one of his blows: hold {guard} when he swings."
 task_turn_tap = "Turn one of his blows: tap {guard} just before it lands."
-task_turn_leave = "Turn one of his blows: step out of the red shape when he swings."
+task_turn_leave = "Turn one of his blows: step out of his reach when his weapon glows."
 task_skill = "Use your body skill: {body_skill}."
 # Over the own head, when a guard did not turn his blow.
 early = "Early"
 late = "Late"
 striking = "Mid-swing"
 aside = "Face him"
+
+# ---------- brother Toma's questions (START.md 5, "Toma's questions, the contract") ----------
+# The family `quest`: the second name is a row of quests.toml (WORDS.md 4), held to it both
+# ways by the words check. As written on 2026-12-30 (TB-218); in the table with the rows
+# (TB-219), read by the zone and the client from TB-220 and TB-221.
+#   ask     what he says over his head (a person's line: 90)
+#   do      the line under the objective (64)
+#   letter  the name of the letter an answer lights
+[quest.toma_attack]
+ask = "What is {ability} worth if it lands on nothing? Land it on the Sparring Master."
+do = "Land {ability}, your attack, on the Sparring Master."
+letter = "Az"
+
+[quest.toma_guard]
+ask = "A blow you see coming is half a blow. Turn one of the master's with {ability}."
+do = "Turn a blow of the Sparring Master's with {ability}."
+letter = "Buki"
+
+[quest.toma_body]
+ask = "{ability} was yours before any weapon was. Do you know it? Show the master."
+do = "Use {ability}, your body skill, as you fight the master."
+letter = "Vidi"
+
+[quest.toma_second]
+ask = "The Yard gave you {ability}. Is a thing given a thing known? Use it and see."
+do = "Use {ability}, your second move. A miss is no answer."
+letter = "Glagolje"
+
+[quest.toma_weapon]
+ask = "Past the Gate your weapon has more to say. Will {ability} speak in the Dungeon?"
+do = "Use {ability}, your weapon skill, in the Dungeon."
+letter = "Dobro"
+
+[quest.toma_signature]
+ask = "The Rite woke {ability} in your weapon. Do you know what woke? Use it."
+do = "Use {ability}, your signature. A miss is no answer."
+letter = "Jest"
+
+# His own sentence for an ability, in place of `ask`, where he has one: the key is the ability's.
+# Optional rows: an ability that is renamed keeps its sentence ({ability} is its name), and one
+# that leaves the content leaves its row behind without a fault (the lint's `Orphan` lets the
+# family `questsay` be). A family, so that code can ask for a row by the ability's key.
+[questsay.charge]
+ask = "{ability}: is a wall a door, if you are heavy enough? Show the master."
+
+[questsay.bellow]
+ask = "{ability}: can a voice be a shield? Let the master hear yours."
+
+[questsay.overhead]
+ask = "{ability}: one blow, and meant. Show the master that you mean it."
+
+[questsay.leap]
+ask = "{ability}: is the blow that finds you gone not the best turned? Show the master."
+
+[questsay.haste]
+ask = "{ability}: time is the one coin all men spend. Spend yours before the master."
+
+[questsay.purify]
+ask = "{ability}: what clings to you can be washed off. Show the master how."
+
+[questsay.dash]
+ask = "{ability}: where is the blow, and where are you? Show the master."
+
+[questsay.slip]
+ask = "{ability}: can he strike what he cannot find? Show the master."
+
+[questsay.kick]
+ask = "{ability}: the oldest argument there is. Use it, and mean it."
+
+# The journey's tab, the line at an answer, and what he says when he asks nothing.
+[questions]
+title = "Brother Toma's questions"
+# The journey's tab's foot: the button to the six (on the stages' page) and back (TB-221).
+show = "Toma's questions"
+stages = "Stages"
+# Over the question's line on the objective's paper, set apart under its own rule (TB-221).
+asks = "Brother Toma asks"
+state_answered = "Answered: {name}"
+state_later = "Asked after {stage}"
+state_empty = "Empty in your hands: not asked"
+lit = "{name} is lit in the cloister."
+empty = "{cell}: nothing sits there in these hands. I will not ask."
+later = "No more for now. I ask again after {stage}."
+all = "Az, Buki, Vidi, Glagolje, Dobro, Jest. I, who know the letters, say that it is good."
 
 # ---------- moments: said to the two bodies involved, the first time each happens ----------
 [moment]
@@ -3014,6 +3149,19 @@ in_hand = "In hand: {item}."
 in_hands = "In hand: {a} and {b}."
 empty_handed = "Empty-handed."
 journey = "The journey"
+
+# where a character begins, asked after Play when the hub runs more than one place to begin
+# in: the valley on the land beside today's Town (front/begin.rs; CLIENT.md 4.2, HUB.md 3.12).
+# A row is the place's own name (place.<zone>.name) and, under it, the card's own line for
+# it (ui.begin.line.<zone>): the two written as a pair, for one about to begin there
+# (CLIENT.md 4.2, 2026-12-27). A zone without one here shows its place.<zone>.line.
+[ui.begin]
+title = "Where do you begin?"
+back = "Back"
+
+[ui.begin.line]
+monastery_valley = "Open land and a monastery. Your journey begins in the open."
+town = "A walled town and its Yard. Your journey begins inside the walls."
 
 # ---------- creation, step 1: who are you? (front.rs:900-976; showcase.rs:118-160, 345-490) ----------
 [ui.create_body]
@@ -3865,8 +4013,6 @@ text = "No path leads close enough for {ability}. Walk closer yourself."   # an 
 text = "Not enough stamina for {ability}. Let it fill again."
 [said.cast_no_mana]
 text = "Not enough mana for {ability}. {k.sit} to sit down: it fills only then."
-[said.cast_nobody_hurt]
-text = "Nobody near you is hurt."                                # the keyboard alone: a heal picks the most hurt by itself, and there is none (rpg/alone.rs, MODES.md 13.1)
 [said.fight_no_stamina]
 text = "You are out of stamina. You strike on as soon as it is back."
 [said.fight_no_mana]
@@ -4036,6 +4182,8 @@ text = "{the} is locked. Its key lies in {place}."               # the tracker, 
 text = "Your squad is on its feet."                               # after a stage's `again`, to one who has a squad
 [said.lend_all_out]
 text = "Every recruit here is out with a squad. Yours join you when one comes back."   # zone/lend.rs: `--lend-most` squads are out (COMPANIONS.md 3.4)
+[said.lend_idle]
+text = "You stood idle while others waited, so your recruits went to them. Play on to get a squad again."   # zone/lend.rs: an idle commander's squad goes to the line (COMPANIONS.md 3.4)
 [said.fight_undone]
 text = "Your side is out of the fight. What you did in {place} is undone, and others fight on there."
 [said.fight_from_nothing]
@@ -4324,3 +4472,7 @@ text = "{stage} done in {secs}."
 text = "The Narrows open when you are bound. Perform the Rite at the monastery's altar."
 [said.gate_pass]
 text = "The West Pass opens when the Captain is dead. Kill him at the Spring."
+[said.deep_water]
+text = "Deep water carried you back. You can wade to the waist and no deeper."   # zone/water.rs: set down at its dry place (WORLD.md 2.3)
+[said.no_footing]
+text = "No footing there. You were set down where you last stood."   # zone/water.rs: at rest on no floor for three seconds (WORLD.md 4)

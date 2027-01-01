@@ -42,6 +42,9 @@ pub mod tag {
     pub const FISHPOND: u8 = 57;
     pub const MILL: u8 = 58;
     pub const CLIFF: u8 = 60;
+    /// The new ground (`relief`, 2026-12-30): natural ground raised by the rolling ground, a
+    /// hill or the foothills; the trees, the kinds and the strewn things read it as natural.
+    pub const RELIEF: u8 = 61;
     /// W8's stream in the Narrows (the six zones' rule; none in the first build).
     pub const W8_STREAM: u8 = 15;
 
@@ -78,6 +81,7 @@ pub mod tag {
             FISHPOND => "v_fishpond",
             MILL => "v_mill",
             CLIFF => "v_cliff",
+            RELIEF => "v_relief",
             _ => "?",
         }
     }
@@ -283,6 +287,10 @@ pub struct ValleyGround {
     pub band: usize,
     /// What the mountains' rule did (G13).
     pub mountains: Mountains,
+    /// What the Spring's shelf over the Leap did (TB-232), in words for the build's notes.
+    pub shelf: String,
+    /// What the new ground did (`relief`, 2026-12-30), if the valley has it.
+    pub relief: Option<super::relief::Relief>,
 }
 
 /// The nodes of a box (west, east, south, north), as the reference's `forBox`.
@@ -402,6 +410,18 @@ pub fn stream(inp: &Inputs, v: &Valley) -> Result<Stream> {
                 ReachKind::Reach
             },
         });
+    }
+    // A reach's flat bed is no narrower than `[stream] bed_half_min_m` each side of the line,
+    // its half width widened to hold it with W8 2.7's banks: within the template the bed of a
+    // 4 m channel is 1.3 m wide and its water 2.5 m, which the 4 m cells do not resolve where
+    // the line runs between their nodes, and the water of the steep reaches (every reach from
+    // the pool to the mill falls 1 in 26 to 1 in 10) broke into puddles (TB-88).
+    let bed_min = v.f64(&["stream", "bed_half_min_m"])?;
+    let freeboard = v.f64(&["stream", "bank_top_over_reach_m"])?;
+    let depth = v.f64(&["stream", "depth_m"])?;
+    let run = v.f64(&["stream", "bank_run_per_rise"])?;
+    for r in reaches.iter_mut().filter(|r| r.kind == ReachKind::Reach) {
+        r.hw = r.hw.max(bed_min + run * (freeboard + depth));
     }
     // The valley's last metres take W8's first reach: from its start, a weir wherever the
     // concept has fallen 3 m (W8's stepped model; W8 lifts its reaches to the lake's 30 m,
@@ -759,6 +779,8 @@ pub fn apply_with(
         filled: Filled::default(),
         band: 0,
         mountains: Mountains::default(),
+        shelf: String::new(),
+        relief: None,
         ways,
         stream,
         levels,
@@ -767,18 +789,124 @@ pub fn apply_with(
     super::shapes::quarry_hill(g, inp, v, mv).context("the quarry's hill")?;
     quarry(g, inp, v, &vg)?;
     super::shapes::quarry_faces(g, inp, v, mv).context("the quarry's faces")?;
+    super::shapes::quarry_talus(g, inp, v, mv).context("the quarry's talus")?;
     roads(g, inp, &mut vg, None, None)?;
     level_areas(g, inp, v, &mut vg)?;
     super::shapes::door_way(g, v, &vg).context("the door's way")?;
     channel(g, v, &vg)?;
     before_fill(g)?;
     fill(g, v, &mut vg)?;
+    // The new ground (2026-12-30): after the hollow fill, so that the fill does not turn its
+    // basins into pans, and before the decks and the mountains (the architect's decision).
+    vg.relief = super::relief::apply(g, inp, v, mv, vg.pool).context("the new ground")?;
     decks(g, v, mv)?;
+    vg.shelf = shelf_over_flight(g, v, mv).context("the Spring's shelf over the Leap")?;
     vg.band = (0..n)
         .filter(|&k| g.zone[k] < 0 && g.z[k] != before[k])
         .count();
     vg.mountains = mountains(g, inp, v).context("the mountains")?;
     Ok(vg)
+}
+
+/// The Spring's shelf over the Leap (board card TB-232, 2026-12-30). The shelf lies beyond
+/// the valley's line, and from the walked west rim of the Captain's hollow a body leapt onto
+/// it (TB-125: `land check`'s flood, and gm-core's own mover). Every node of the shelf now
+/// stands `[spring] shelf over_flight_m` over every flight onto it from a floor of the valley
+/// within the flight's whole range: the fastest body with the Leap, hasted (`check::Flight`,
+/// from gm-core and the content), at its top within its reach, falling beyond, tucked. A
+/// floor of the valley is a node of a triangle whose normal's z is 0.7 or more. Raise only,
+/// the shelf's own nodes alone. Beside it, what cutting the valley's floors down instead
+/// would have moved is counted for the notes.
+fn shelf_over_flight(g: &mut Ground, v: &Valley, mv: i8) -> Result<String> {
+    let over = v.f64(&["spring", "shelf", "over_flight_m"])?;
+    let f = super::super::check::Flight::leap().whole();
+    let range = f64::from(f.range_u()) / 32.0;
+    let tuck = f64::from(gm_core::sim::CROUCH_TUCK) / 32.0;
+    // How high over a floor a flight from it comes over a place `d` metres off, tucked, and
+    // the margin (metres).
+    let lift = |d: f64| f64::from(f.height_at((d * 32.0) as f32)) / 32.0 + tuck + over;
+    let s = g.sheet;
+    let shelf: Vec<usize> = (0..s.w * s.h).filter(|&k| g.tag[k] == tag::SHELF).collect();
+    if shelf.is_empty() {
+        return Ok(String::new());
+    }
+    let at = |k: usize| [s.x(k % s.w), s.y(k / s.w)];
+    let b = shelf
+        .iter()
+        .fold([f64::MAX, f64::MIN, f64::MAX, f64::MIN], |b, &k| {
+            let p = at(k);
+            [
+                b[0].min(p[0]),
+                b[1].max(p[0]),
+                b[2].min(p[1]),
+                b[3].max(p[1]),
+            ]
+        });
+    // The valley's floors within the range of the shelf's bounds.
+    let mut floors: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
+    if let Some(([i0, i1], [j0, j1])) =
+        s.nodes_in([b[0] - range, b[1] + range, b[2] - range, b[3] + range])
+    {
+        for j in j0..j1.min(s.h - 1) {
+            for i in i0..i1.min(s.w - 1) {
+                let q = |a: usize, c: usize| g.z[s.idx(i + a, j + c)];
+                let (h00, h10, h01, h11) = (q(0, 0), q(1, 0), q(0, 1), q(1, 1));
+                for (tri, (a, c)) in [
+                    ([(0, 0), (1, 0), (1, 1)], (h00 - h10, h10 - h11)),
+                    ([(0, 0), (1, 1), (0, 1)], (h01 - h11, h00 - h01)),
+                ] {
+                    if s.step / (a * a + c * c + s.step * s.step).sqrt() < 0.7 {
+                        continue;
+                    }
+                    for (di, dj) in tri {
+                        let k = s.idx(i + di, j + dj);
+                        if g.zone[k] == mv {
+                            floors.insert(k);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let before: Vec<f64> = shelf.iter().map(|&k| g.z[k]).collect();
+    let (mut raised, mut most) = (0usize, 0.0f64);
+    for &k in &shelf {
+        let p = at(k);
+        let need = floors
+            .iter()
+            .filter_map(|&w| {
+                let d = dist(p, at(w));
+                (d <= range).then(|| g.z[w] + lift(d))
+            })
+            .fold(f64::MIN, f64::max);
+        if need > g.z[k] {
+            most = most.max(need - g.z[k]);
+            raised += 1;
+            g.z[k] = need;
+        }
+    }
+    // The other way: the valley's floors cut down under every flight onto the shelf as it was.
+    let (mut cut, mut deepest) = (0usize, 0.0f64);
+    for &w in &floors {
+        let p = at(w);
+        let allowed = shelf
+            .iter()
+            .zip(&before)
+            .filter_map(|(&k, &z)| {
+                let d = dist(p, at(k));
+                (d <= range).then(|| z - lift(d))
+            })
+            .fold(f64::MAX, f64::min);
+        if g.z[w] > allowed {
+            cut += 1;
+            deepest = deepest.max(g.z[w] - allowed);
+        }
+    }
+    Ok(format!(
+        "the Spring's shelf over the Leap: {raised} of its {} nodes raised, the most {most:.2} \
+         m (cutting the valley's floors down instead: {cut} nodes, the most {deepest:.2} m)",
+        shelf.len()
+    ))
 }
 
 /// How far under a bridge's deck the ground under and beside it is kept (2026-12-26, the

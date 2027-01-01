@@ -71,7 +71,7 @@ pub struct Row {
 pub const BUILDING_REACH_M: u16 = 256;
 
 /// A line of a table with quoted cells (a quote in a quoted cell doubled).
-fn cells(line: &str) -> Vec<String> {
+pub(super) fn cells(line: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut quoted = false;

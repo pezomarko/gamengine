@@ -535,6 +535,7 @@ pub(super) mod tests {
                 rounds: Vec::new(),
                 look: Look::NONE,
                 practice: None,
+                answering: Vec::new(),
             },
         );
         run.restock(id);

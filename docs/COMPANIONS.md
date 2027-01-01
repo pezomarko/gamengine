@@ -199,6 +199,26 @@ without it is refused at the start. A map lends as before, everywhere in it.
   tiles (section 14); sixty-four bound players in the starting valley at once is not the
   valley's case, and a number in the stack moves when a measure says so. Rejected: no bound
   (the tick's line crossed by a crowd of the bound); moving `max_tick_p99_us`.
+- **Who holds a squad, and who waits** (2026-12-27, after review RV14's findings 2 to 4).
+  **An idle commander lets go.** While somebody on its feet waits in the line, a commander
+  whose player has done nothing for three minutes (`--lend-idle SECS` beside `--lend-most`,
+  180; the session's clock of play, the last frame that differed from the one before it,
+  which the raid's idle rule reads) is let go of its recruits, the longest idle first, one
+  for each who waits, and told so ("You stood idle while others waited, so your recruits
+  went to them. Play on to get a squad again."); the first who waits is lent them at the
+  same check. A fight is finished first, as at the line, and hires stay. He is lent
+  nothing more until he plays; then he is asked as one who has just come, so in a full
+  valley he joins the line's end. Nobody waiting, nobody is let go. Before, a squad was
+  held for as long as its commander's client sent frames, and a client sends one every
+  tick, keys or none: thirty-two open windows held all thirty-two squads for ever.
+  **No slot, no place in the line.** A commander whose slots are all its hires' is lent
+  nothing, so it is not asked, does not wait and is not told (it was put in the line,
+  asked first when a squad freed, lent nothing, and told again each time). **A body whose
+  client has gone on to another zone** (a ghost, kept up to ten seconds) is passed over
+  and leaves the line; if its way does not open it is asked again. Rejected: letting an
+  idle commander go with nobody waiting (three bodies vanish beside a player who reads the
+  map, for nobody's gain); the kick's clock (it asks for no datagram at all, which only a
+  hidden tab gives); a place kept in the line for the idle one (he is not there to take it).
 - **What stays.** Hires are never let go by this (`Director::dismiss_recruits` takes the
   recruits alone); on land they come along wherever the zone allows squads, as on a map. A
   session that ends, a travel or a logout takes the whole squad, as before (3.2).
@@ -231,7 +251,8 @@ commander on the squad panel:
 | **Dps** | anything else | melee kits attack from outside the target's guard arc and its swing arc; ranged kits keep their distance and a clear line |
 
 The first match from the top decides. Every role uses its whole kit by the shape of each
-ability (a burst at the feet when the target is inside it, a placed area on the target, a
+ability (a burst at the feet when the target is inside it, a cone, since 2026-12-27, when the
+target is within four fifths of its length and before the body, with no friend in it, a placed area on the target, a
 gap closer to close or to flee, a buff when a fight starts), steps out of hostile areas
 before they pulse, and guards when a windup it can see will reach it (after the reaction
 time). No role knows a script it was not shown.
@@ -537,8 +558,8 @@ Valley's one, alone at the Spring on the land (the encounter `spring`, the post 
 already had; the land's build left it out until the row was there). A row of existing parts:
 the shield-bearer's look at 1.25, a striker (CONTENT.md 3.2), Water, the mace with the
 shield's wall, the crossbow in the second slot (he shoots whoever hangs back), Overhead and
-War Standard (the rally hardens up to eight bodies within 8 m in his sight for 12 s, his foes
-too; back after 25 s), sight 700, leash 900, back 600 s after he falls. His drop is fixed:
+War Standard (the rally hardens up to eight bodies within 8 m in his sight for 12 s, his
+own side alone since 2026-12-31, his foes too until then; back after 25 s), sight 700, leash 900, back 600 s after he falls. His drop is fixed:
 iron, oak and a quartz (yew for oak, people only), and 2 silver split, every kill, the
 Warden's rule (ECONOMY.md 12.1, the row first). His health, might and stagger threshold are
 the numbers the valley's measure sets (section 11); no other row moved. The stages and trials

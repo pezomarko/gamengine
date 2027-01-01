@@ -1,0 +1,28 @@
+key,name,kind,shape,points_m,why
+K01,the Green and the village,green,poly,2290 2050; 2590 2050; 2640 2220; 2645 2400; 2595 2530; 2470 2575; 2330 2575; 2200 2595; 2105 2565; 2115 2470; 2230 2330; 2265 2200,the plan's heart built area (world-plan.json valley.heart.built_area) and 50 to 120 m round it; the old Yard's ground (K16) inside it; north-west along road.qhE to view V06's eye (the heart from the West Pass road)
+K02,the east fields,field,poly,3170 2080; 3290 2030; 3770 2040; 3790 2200; 3860 2380; 3875 2600; 3840 2790; 3700 2815; 3420 2705; 3300 2665; 3175 2625; 3150 2400; 3165 2200,the Lower Farm's yard and the plan's six fields (world-plan.json land.fields block 11: x 3290 to 3754); the orchard (valley.orchard); the Upper Farm's yard; path.lower and path.upper
+K03,the terraces,terraces,poly,3440 3275; 3850 3335; 3910 3345; 4010 2985; 3630 2785; 3325 2935; 3355 3160,valley.terraces and about 20 m round it (the vines and the crop)
+K04,the mill,farm,poly,2880 2570; 3070 2585; 3080 2720; 2890 2725,the mill's yard ([levels] farms mill_yard) the pond and the bridge
+K05,the monastery,precinct,poly,2850 3330; 3345 3330; 3345 3795; 2850 3795,inside the precinct's wall ([things.monastery] wall): the court and the training ground and the gardens; its own trees by rule
+K06,the abbey meadow,meadow,poly,2830 3330; 3360 3330; 3360 3245; 3100 3195; 2900 3205; 2830 3255,below the precinct's south wall: the wall and the gate stay seen from the valley (views V07 V26 V37); the abbey slope's avenue and groves stand in it
+K07,the Old Quarry,quarry,poly,1880 3360; 2345 3330; 2355 3600; 2330 3790; 2100 3860; 1900 3780,the pit and its works and the door's cutting (areas.csv old_quarry); the hill's thin stand is its own rule ([scatter] quarry_top)
+K08,Orchard Wood's camp,camp,circle,3960 2520 45,the camp's fighting ground (today 18 m kept clear: [scatter] woods keep_out); 45 m
+K09,Ridge Wood's camp,camp,circle,1950 2062 45,the camp's fighting ground (today 24 m); 45 m
+K10,the Captain's hollow,camp,poly,3640 3960; 3700 3925; 3775 3965; 3800 4040; 3760 4085; 3700 4095; 3645 4060; 3630 4010,[spring] hollow outline and about 25 m round it: the boss's ground and the pool
+K11,the West Pass's inner ground,pass,poly,1576 2930; 1720 2920; 1740 3075; 1576 3080,the watch post and the gate's ground inside the West Pass
+K12,the Narrows' inner ground,pass,poly,2555 1500; 2725 1500; 2725 1660; 2555 1660,the watch post and the gate's ground inside the Narrows
+K13,Oak Hill's top,hilltop,circle,2132 2960 35,"a view: the heart and the West Pass; its giant stands at the edge (TB-236 strong variant: on the hill's top, was 2140 2955)"
+K14,Stone Hill's top,hilltop,circle,2564 3060 30,"a standing stone in a glade (TB-236 strong variant: on the hill's top, was 2570 3065)"
+K15,Lookout Hill's top,hilltop,circle,3840 3568 40,"a view over the terraces and the east fields; its giant (TB-236 strong variant: on the hill's top, was 3850 3585)"
+K16,the south field,field,poly,2370 2112; 2510 2112; 2512 2265; 2368 2265,the old Yard's and rings' ground (the heart's [levels] yard and rings) after the training ground has left: hay meadow either side of the street (inside K01)
+K17,Bare Hill's top,hilltop,circle,3040 1860 35,a view down the valley to the Narrows
+G01,the west glade,glade,circle,2040 2420 40,a glade in the forest between road.qhE and Ridge Wood
+G02,the quarry road glade,glade,circle,2280 2840 35,a glade beside the Dungeon Road's middle
+G03,the east glade,glade,circle,3170 3040 45,a glade east of the stream below the precinct
+G04,the south wood's glade,glade,circle,3560 1860 40,a glade in the south wood beside its giant
+G05,the north-west glade,glade,circle,1815 3480 30,a glade at the west wall's foot
+G06,the north glade,glade,circle,2900 3960 35,a glade in the north wood between North Hill and Shrine Hill
+K18,the abbey meadows,meadow,poly,2470 2555; 2620 2500; 3250 3200; 3100 3225; 2900 3235; 2790 3290,the slope from the Green's clearing up to the abbey meadow between the sight lines from view V07's eye to the precinct wall's west end (66 deg from east) and to its east end (47 deg): the wall and the church's roof seen from the Green (V07) and the gate from the abbey path's shrine (V26); the abbey path runs up it
+K19,the gate's meadow,meadow,poly,2750 3295; 2850 3295; 2850 3470; 2750 3430,west of the gate along the precinct's west wall: the cloister's roofs seen from the cart track (V37); the cart track's woods begin 100 m west of the gate
+K20,the stream meadow,meadow,poly,3340 3245; 3530 3245; 3530 3500; 3345 3500,below the east gate either side of the stream: the precinct's east end and the church seen from the terraces (V18)
+K21,the Upper Farm's slope,field,poly,3600 2760; 3860 2770; 3880 2850; 3640 2860,joins the east fields to the terraces across the east path (V32 over the farms)

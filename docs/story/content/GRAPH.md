@@ -28,8 +28,8 @@ What opens a land (`../LAND.md` 1), in this graph's terms.
 
 | Land | Opens when | Which is |
 |---|---|---|
-| Pomer | the character arrives | the Yard and the oath are the start |
-| Queen's Vale, Quarry Hills | sworn | the oath on the first stone |
+| Monastery Valley | the character arrives | the monastery's training ground and the oath are the start (2026-12-30; before: Pomer) |
+| Pomer, Quarry Hills | sworn | the oath at the altar of the valley's church (before: Queen's Vale and Quarry Hills, by the oath on the first stone) |
 | The Saltmarsh, Mirine | one stone | any one of the five below |
 | Perun's Brow, the Unsworn Shore, the Ponor | two stones | any two |
 | The Five Churches | five stones and the Five Hands | all five stones below, and all five Hands |
@@ -40,7 +40,7 @@ end. Tuga's, the sixth, is inside the Five Churches and opens nothing: it ends a
 
 | Stone | Land | Wakes at | The line |
 |---|---|---|---|
-| Buga's | Queen's Vale | QV-S5 | QV-S1 to S5, braided with the Seal's hunt: S4 needs QV-H3, S5 needs QV-H4 |
+| Buga's | Monastery Valley | QV-S5 | QV-S1 to S5, braided with the Seal's hunt: S4 needs QV-H3, S5 needs QV-H4 |
 | Klukas's | Quarry Hills | QH-S6 | QH-S1 to S6 |
 | Lobel's | The Saltmarsh | SM-S4 | SM-S1 to S4; S4 waits for the lowest tide or for SM-H2 |
 | Kosenc's | Perun's Brow | PB-S3 | PB-S1 to S3 |
@@ -144,7 +144,7 @@ rows say which.
 | Quest | Needs | Led from | Opens |
 |---|---|---|---|
 | PM-B1 Soldier: the dusk watch | a Soldier | - | PM-B2 |
-| PM-B2 Soldier: the man on your left | PM-B1; a Soldier; Queen's Vale open | QV-T1 | PM-B17, GV-R2 |
+| PM-B2 Soldier: the man on your left | PM-B1; a Soldier; Monastery Valley open | QV-T1 | PM-B17, GV-R2 |
 | PM-B17 Soldier: a file of ten | PM-B2; a Soldier; the Saltmarsh open | - | PM-B18 |
 | PM-B18 Soldier: the third charge | PM-B17, GV-R3; a Soldier; at Gvozd | - | GV-R5 |
 | PM-B3 Veteran: before he is asked | a Veteran | - | PM-B4 |
@@ -155,12 +155,12 @@ rows say which.
 | PM-B6 Brute: tall family | PM-B5; a Brute; Quarry Hills open | - | PM-B21, QH-T7 |
 | PM-B21 Brute: the other end | PM-B6; a Brute; the Unsworn Shore open | - | PM-B22 |
 | PM-B22 Brute: the king's stone | PM-B21, GV-R6; a Brute; at Gvozd | - | GV-R7 |
-| PM-B7 Huntress: whose are you | a Huntress; Queen's Vale open | - | PM-B8 |
-| PM-B8 Huntress: over the ice | PM-B7; a Huntress; Queen's Vale open | - | PM-B23, QV-T3 |
+| PM-B7 Huntress: whose are you | a Huntress; Monastery Valley open | - | PM-B8 |
+| PM-B8 Huntress: over the ice | PM-B7; a Huntress; Monastery Valley open | - | PM-B23, QV-T3 |
 | PM-B23 Huntress: the white hind | PM-B8; a Huntress; Perun's Brow open | - | PM-B24 |
 | PM-B24 Huntress: the way down | PM-B23, GV-R3; a Huntress; at Gvozd | - | GV-R4 |
 | PM-B9 Sorceress: whom she does not name | a Sorceress | - | PM-B10 |
-| PM-B10 Sorceress: the margin | PM-B9; a Sorceress; Queen's Vale open | - | PM-B25, FC-N2 |
+| PM-B10 Sorceress: the margin | PM-B9; a Sorceress; Monastery Valley open | - | PM-B25, FC-N2 |
 | PM-B25 Sorceress: the man who watches | PM-B10; a Sorceress; the Ponor open | - | PM-B26 |
 | PM-B26 Sorceress: the door | PM-B25, FC-W2; a Sorceress; the Five Churches open | - | FC-N2 |
 | PM-B11 Elder: the cut leaf | a Elder; the Saltmarsh open | - | PM-B27 |
@@ -186,7 +186,7 @@ rows say which.
 | PM-F4 The table that is laid | PM-F3 | - | PM-F5 |
 | PM-F5 Seal it again | PM-F4 | - | QV-F1 |
 
-## 4. Queen's Vale
+## 4. Monastery Valley
 
 Opens when: sworn.
 
@@ -610,7 +610,7 @@ Sixteen were found. Two of them were in quests added this round.
 | Two quests with one name | PM-B27, new this round, had the title and the cure of MI-T4. | Retitled, and paired with it: at the Baths the name is found, at Slapovi it has to be given. |
 | The Brute's second step | PM-B5 pointed at the Footing and not at PM-B6. | It points at both. |
 | The pearl | US-T8 asks for a pearl of the reef and did not say where one is had. | It names US-F2. |
-| The hole and the map | QV-F3 hung on QV-F2, the bone-digger's map. The abbot's ruling follows from the boy's hole and not from the map, and a first slice of the Vale leaves the digger out (SLICE-QUEENS-VALE.md). | QV-F3 needs QV-F1 alone, and QV-F1 points at both. |
+| The hole and the map | QV-F3 hung on QV-F2, the bone-digger's map. The prior's ruling follows from the boy's hole and not from the map, and a first slice of the Vale leaves the digger out (SLICE-QUEENS-VALE.md). | QV-F3 needs QV-F1 alone, and QV-F1 points at both. |
 | The muster in a closed land | GV-R2 is for everyone sworn, and is held at the Watch, which stands in a land that opens only to five stones and five Hands. | GV-R2 says that on that day the Watch and the road are open to everyone sworn. |
 
 ## 16. Dead ends found, and what was done
@@ -681,7 +681,7 @@ and asks. The eight bodies' first steps are eight more.
 | Land | Starts |
 |---|---|
 | Pomer | PM-C1, PM-C2, PM-C3, PM-C6, PM-C7, PM-K3, PM-K4, PM-K5, PM-K6, PM-L1, PM-L3, PM-L5, PM-L7, PM-E1, PM-E4, PM-E5, PM-A1, PM-A3 |
-| Queen's Vale | QV-S1, QV-T1, QV-T2, QV-T4, QV-T5, QV-T6, QV-T7 |
+| Monastery Valley | QV-S1, QV-T1, QV-T2, QV-T4, QV-T5, QV-T6, QV-T7 |
 | Quarry Hills | QH-T1, QH-T2, QH-T4, QH-T5, QH-T6 |
 | The Saltmarsh | SM-T1, SM-T2, SM-T3, SM-T4, SM-T5, SM-T6, SM-F1 |
 | Mirine | MI-T1, MI-T2, MI-T3, MI-T4, MI-T5, MI-T6, MI-F1 |
@@ -719,7 +719,7 @@ Hands, and act III. Where either of two will do, the one already on the way is t
 | Land | Quests on the spine |
 |---|---|
 | Pomer | 3: PM-C3, PM-C4, PM-C5 |
-| Queen's Vale | 9: QV-S1, QV-S2, QV-S3, QV-S4, QV-S5, QV-H1, QV-H2, QV-H3, QV-H4 |
+| Monastery Valley | 9: QV-S1, QV-S2, QV-S3, QV-S4, QV-S5, QV-H1, QV-H2, QV-H3, QV-H4 |
 | Quarry Hills | 6: QH-S1, QH-S2, QH-S3, QH-S4, QH-S5, QH-S6 |
 | The Saltmarsh | 8: SM-S1, SM-S2, SM-S3, SM-S4, SM-H1, SM-H2, SM-H3, SM-H4 |
 | Mirine | 5: MI-H1, MI-H2, MI-H3, MI-H4, MI-H5 |

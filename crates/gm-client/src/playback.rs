@@ -252,6 +252,7 @@ impl Playback {
                         model: None,
                         distance: (e.pos - eye).length(),
                         lit: 0.0,
+                        tint: [1.0; 3],
                         prop: None,
                         off: None,
                         worn: [None; BODY_PLACES],

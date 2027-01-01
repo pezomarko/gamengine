@@ -10,9 +10,11 @@
 //! (W10 1.4); so the pair's nodes are the pair's, to the bit, in the first build.
 
 pub mod dressing;
+pub mod forest;
 pub mod ground;
 pub mod kinds;
 pub mod lines;
+pub mod relief;
 pub mod shapes;
 pub mod strewn;
 pub mod things;
@@ -170,6 +172,15 @@ impl Valley {
     pub fn heart(&self, l: P) -> Result<P> {
         let o = self.pt(&["frame", "heart", "origin_m"])?;
         let k = self.f64(&["frame", "heart", "scale"])?;
+        Ok([o[0] + k * l[0], o[1] + k * l[1]])
+    }
+
+    /// A point of the training ground's frame in the land's metres (`frame.training`, since
+    /// 2026-12-31: the heart's frame moved into the monastery's wall, not turned, so that every
+    /// local number of the Yard keeps its value).
+    pub fn training(&self, l: P) -> Result<P> {
+        let o = self.pt(&["frame", "training", "origin_m"])?;
+        let k = self.f64(&["frame", "training", "scale"])?;
         Ok([o[0] + k * l[0], o[1] + k * l[1]])
     }
 }

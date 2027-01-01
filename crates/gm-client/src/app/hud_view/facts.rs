@@ -23,6 +23,8 @@ pub(crate) struct HudFacts {
     pub goal: Option<GoalFacts>,
     /// What the Yard's teacher says, over his head.
     pub speech: Option<SpeechFacts>,
+    /// Over the head of a giver of questions with one not heard here (START.md 5).
+    pub asks: Option<Vec3>,
     pub gun: Option<GunFacts>,
     /// The sight of a style that aims with the middle of the frame.
     pub sight: Option<SightFacts>,
@@ -48,6 +50,7 @@ impl Default for HudFacts {
             tracker: None,
             goal: None,
             speech: None,
+            asks: None,
             gun: None,
             sight: None,
             commanding: false,
@@ -122,22 +125,45 @@ pub(crate) struct TargetFacts {
     pub elements: Vec<Element>,
     pub weak: Vec<Element>,
     pub shrugs: Vec<Element>,
-    /// What ails a foe (LOOK.md 3.4): the harmful statuses on it, under its health.
-    pub harms: Vec<HarmFacts>,
+    /// Every status on it, friend or foe, the harmful ones first (LOOK.md 3.4).
+    pub statuses: Vec<OnTarget>,
 }
 
-/// A harmful status on the one fought: its name, how long it still lasts where the own
-/// hand put it there (`6 s`; the zone sends that a body has it, not for how long), and what
-/// it does to it, in a few words.
+/// A status on the one fought (LOOK.md 3.4): its picture, whether it harms, and the whole
+/// seconds it still lasts where the own hand put it there (the zone sends that a body has
+/// it, not for how long).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct HarmFacts {
+pub(crate) struct OnTarget {
+    pub key: &'static str,
     pub name: String,
-    pub left: Option<String>,
+    pub icon: Option<String>,
+    pub harm: bool,
+    pub left: Option<u32>,
+    /// What it does to who has it, in a few words.
     pub line: String,
 }
 
-/// The most statuses the plate of the one fought tells of.
-pub(crate) const HARMS_SHOWN: usize = 3;
+impl OnTarget {
+    /// What a pointer that rests on its indicator is told: its name, whether it helps or
+    /// harms and for how long yet, and what it does.
+    pub(crate) fn tip(&self) -> ui::TipLines {
+        let mut what = w(match self.harm {
+            true => W::StatuswordHarm,
+            false => W::StatuswordBoon,
+        })
+        .to_string();
+        if let Some(left) = self.left {
+            let secs = num::secs(left * 1000);
+            what.push_str(w(W::RulesJoin));
+            what.push_str(&say(W::StatuswordLeft, &[("secs", secs.as_str().into())]));
+        }
+        let mut lines = vec![(self.name.clone(), ui::TEXT), (what, ui::FAINT)];
+        if !self.line.is_empty() {
+            lines.push((self.line.clone(), ui::TEXT));
+        }
+        lines
+    }
+}
 
 /// The harmful statuses the moves of a kit put on whom they strike, each with the longest
 /// any of them puts it there for, in ticks: what the own hand may have put on a body it hit.
@@ -174,28 +200,34 @@ pub(crate) fn kit_puts(kit: &gm_core::build::Kit) -> Vec<(gm_core::vocab::Status
     out
 }
 
-/// What ails the foe `id`, whose statuses are `mask`: each harmful one by the table's name
-/// and its line about an enemy, with the time left of one the own hand put there (`put`).
-pub(crate) fn harms_of(
+/// Every status on the body `id`, whose mask the zone sent as `mask`, the harmful ones
+/// first: each by the table's name and its line about another, with the time left of one
+/// the own hand put there (`put`).
+pub(crate) fn statuses_on(
     id: u32,
     mask: u32,
     put: &[(u32, gm_core::vocab::Status, web_time::Instant)],
     now: web_time::Instant,
-) -> Vec<HarmFacts> {
+    manifest: Option<&gm_model::manifest::Manifest>,
+) -> Vec<OnTarget> {
     use gm_core::vocab::Status;
-    Status::ALL
+    let mut on: Vec<Status> = Status::ALL
         .into_iter()
         .filter(|status| mask & (1 << status.index()) != 0)
-        .filter(|status| !status.is_boon() && !matches!(status, Status::Cleanse | Status::Dispel))
-        .take(HARMS_SHOWN)
+        .collect();
+    on.sort_by_key(|status| status.is_boon());
+    on.into_iter()
         .map(|status| {
             let key = status.name();
             let until = put.iter().find(|(on, s, _)| *on == id && *s == status);
             let left = until
                 .and_then(|(.., until)| until.checked_duration_since(now))
-                .map(|left| num::secs((left.as_millis() as u32 / 1000 + 1) * 1000));
-            HarmFacts {
+                .map(|left| left.as_secs() as u32 + 1);
+            OnTarget {
+                key,
                 name: find("status", key, "name").unwrap_or(key).to_string(),
+                icon: manifest.and_then(|m| m.status_icon(key).map(str::to_string)),
+                harm: !status.is_boon(),
                 left: left.filter(|_| !status.lingers()),
                 line: find("status", key, "foe").unwrap_or_default().to_string(),
             }
@@ -216,6 +248,8 @@ pub(crate) struct TrackerFacts {
     pub notes: Vec<String>,
     /// The keys the raid holds and has not used (START.md 5, "Doors").
     pub keys: Vec<KeyFacts>,
+    /// What the question heard last asks, while it is open (START.md 5), under the task.
+    pub question: Option<String>,
     /// The own part in the fight that is on, in words; `None` between fights.
     pub share: Option<ShareFacts>,
     /// What the pass gives: the picture's key, its kind, and the line.
@@ -435,6 +469,11 @@ pub(crate) struct FrameSeen<'a> {
     /// The Classic style's cast that waits for a click, and the pointer.
     pub waits: Option<crate::rpg::Act>,
     pub pointer: (f32, f32),
+    /// The lessons' marks of the character (`who`), the questions heard among them.
+    pub taught: &'a crate::settings::Taught,
+    pub who: &'a str,
+    /// The lesson up in the teaching lane, by its id: a question of its cell waits.
+    pub teaching: Option<&'a str>,
 }
 
 /// A companion as the scene found it this frame.
@@ -541,6 +580,21 @@ pub(super) fn does(
     }
 }
 
+/// Where the mark over a giver of questions stands: over the head of one alive who has a
+/// question for this character that it has not heard.
+fn asks_at(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'_>) -> Option<Vec3> {
+    let passed = &o.hud.journey.as_ref()?.passed;
+    let heard = |k: &str| seen.taught.had(seen.who, &crate::quests::heard(k));
+    let near = c.others_at(c.render_tick(0.0));
+    near.iter().filter(|e| e.alive()).find_map(|e| {
+        let Some(BodyKind::Creature { def }) = o.kinds.get(&e.id) else {
+            return None;
+        };
+        let role = &pack.creatures.get(*def as usize)?.role;
+        crate::quests::waits(pack, &c.sheet, passed, role, heard).then_some(e.pos + Vec3::Z * 40.0)
+    })
+}
+
 impl HudFacts {
     /// The frame's facts from the zone's state. Nothing of the own body before the zone
     /// has sent its content.
@@ -602,6 +656,7 @@ impl HudFacts {
             style: c.sheet.kit.mode,
             platform,
             speech: o.speech(platform),
+            asks: asks_at(o, c, pack, seen),
             own: Some(own_facts(o, c, pack, seen)),
             squad: mates(o, seen),
             statuses: statuses(c, seen.manifest),
@@ -625,6 +680,11 @@ impl HudFacts {
                     t.notes.push(gm_words::order::new_when().to_string());
                 }
                 t.keys = o.hud.keys.facts(doors, pack);
+                t.question = o.hud.journey.as_ref().and_then(|j| {
+                    let last = crate::quests::last_heard(seen.taught.of(seen.who));
+                    let key = o.hud.asked.as_deref().or(last)?;
+                    crate::quests::todo(pack, &c.sheet, &j.passed, key, seen.teaching)
+                });
                 t.notes.extend(o.hud.closes.map(doors::closes_in));
                 // A land's gate shut to the character, within reach (`keep_gates`).
                 t.notes.extend(o.hud.gate.map(str::to_string));
@@ -791,9 +851,9 @@ fn target_facts(
         elements: aspects.iter().collect(),
         weak: against(|m| m > 1.0),
         shrugs: against(|m| m < 1.0),
-        harms: match t.side {
-            BodySide::Foe => harms_of(t.id, t.status, &o.hud.put, web_time::Instant::now()),
-            _ => Vec::new(),
+        statuses: {
+            let now = web_time::Instant::now();
+            statuses_on(t.id, t.status, &o.hud.put, now, manifest)
         },
     }
 }
@@ -981,6 +1041,7 @@ fn tracker_facts(
             .unwrap_or_else(|| stage.task.clone()),
         notes: o.hud.order.notes(),
         keys: Vec::new(),
+        question: None,
         share: match which {
             Some(line) => Some(ShareFacts { line, bar: None }),
             None => part.filter(|part| !part.over).map(ShareFacts::of),
@@ -1081,11 +1142,17 @@ fn cell_tip(o: &Online, c: &ClientState, pack: &ContentPack, cell: &HotbarCell) 
         }
         return lines;
     }
-    lines.push((cell_name(cell.kind).to_string(), ui::FAINT));
+    let def = pack.abilities.iter().find(|d| d.key == cell.ability);
+    let mut kind = cell_name(cell.kind).to_string();
+    if let Some(def) = def {
+        kind += w(W::RulesJoin);
+        kind += w(crate::teach::How::goes(&def.ability));
+    }
+    lines.push((kind, ui::FAINT));
     if let Some(line) = find("ability", &cell.ability, "line") {
         lines.push((line.to_string(), ui::TEXT));
     }
-    if let Some(def) = pack.abilities.iter().find(|d| d.key == cell.ability) {
+    if let Some(def) = def {
         let rules = crate::describe::rules_line(def, c.rate);
         if !rules.is_empty() {
             lines.push((rules, ui::FAINT));

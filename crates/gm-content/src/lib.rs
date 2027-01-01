@@ -7,9 +7,11 @@
 pub mod cover;
 pub mod fixtures;
 pub mod fx;
+pub mod grips;
 pub mod item_words;
 pub mod items;
 pub mod looks;
+pub mod quests;
 pub mod scenes;
 pub mod sounds;
 pub mod tuning;
@@ -28,9 +30,9 @@ use gm_core::tick::{Tick, TickRate};
 use gm_core::trial::{Lens, TrialDef};
 use gm_core::vocab::{
     Ability, AbilityId, ApplyStatus, ArchetypeFrame, AreaEffect, Block, Bounce, Bypass, Chain,
-    Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Guard, Interrupt,
-    MeleeArc, Mode, MoveKind, MoveSelf, Origin, Parry, Projectile, Riposte, Shape, StackRule,
-    Status, StatusTarget, Step, Timing, Trigger, Verb,
+    Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Guard, Hurts,
+    Interrupt, MeleeArc, Mode, MoveKind, MoveSelf, Origin, Parry, Projectile, Riposte, Shape,
+    StackRule, Status, StatusTarget, Step, Timing, Trigger, Verb,
 };
 use serde::Deserialize;
 
@@ -335,8 +337,12 @@ pub(crate) struct AbilityToml {
     #[serde(default)]
     ammo: String,
     /// How far a target-action reaches (MODES.md 5.3); without it, a melee arc's reach,
-    /// an aimed area's range, or 600 for a bolt.
+    /// an aimed area's range, the length of a cone from the body, or 600 for a bolt.
     range: Option<f32>,
+    /// How long the script goes on after its last step (VOCABULARY.md 6): the body held
+    /// in the pose while what it let go is in the air. At most 2000.
+    #[serde(default)]
+    recovery_ms: u32,
     #[serde(default)]
     step: Vec<StepToml>,
 }
@@ -529,6 +535,10 @@ enum OriginToml {
     Aim {
         aim: f32,
     },
+    /// On the floor this far before the body.
+    Ahead {
+        ahead: f32,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -579,6 +589,8 @@ struct AreaToml {
     #[serde(default)]
     interval_ms: u32,
     damage: Option<DamageToml>,
+    #[serde(default = "everyone_s")]
+    hurts: String,
     #[serde(default)]
     effects: Vec<StatusToml>,
     #[serde(default = "none_s")]
@@ -589,6 +601,10 @@ struct AreaToml {
     requires_los: bool,
     #[serde(default)]
     exclude_actor: bool,
+}
+
+fn everyone_s() -> String {
+    "everyone".into()
 }
 
 fn none_s() -> String {
@@ -996,6 +1012,7 @@ impl Ctx {
             OriginToml::Weapon { weapon } => Origin::Weapon { offset: *weapon },
             OriginToml::Point { point } => Origin::Point(*point),
             OriginToml::Aim { aim } => Origin::Aim { range: *aim },
+            OriginToml::Ahead { ahead } => Origin::Ahead { distance: *ahead },
         })
     }
 
@@ -1058,6 +1075,11 @@ impl Ctx {
             duration: self.ticks(a.duration_ms),
             interval: self.ticks(a.interval_ms),
             damage: a.damage.as_ref().map(|d| self.damage(d)).transpose()?,
+            hurts: match a.hurts.as_str() {
+                "everyone" => Hurts::Everyone,
+                "foes" => Hurts::Foes,
+                other => return self.err(format!("unknown side {other:?} for `hurts`")),
+            },
             effects: a
                 .effects
                 .iter()
@@ -1084,7 +1106,7 @@ impl Ctx {
     }
 
     fn projectile(&self, p: &ProjectileToml) -> Result<Projectile, ContentError> {
-        Ok(Projectile {
+        let bolt = Projectile {
             speed: p.speed,
             gravity_scale: p.gravity,
             radius: p.radius,
@@ -1110,7 +1132,16 @@ impl Ctx {
                 .iter()
                 .map(|t| self.trigger(t))
                 .collect::<Result<_, _>>()?,
-        })
+        };
+        // (VOCABULARY.md 5.2: a bolt for the caster's side is that and nothing else.)
+        let for_allies =
+            |t: &Trigger| matches!(t, Trigger::Status(s) if s.target == StatusTarget::Allies);
+        if bolt.on_hit.iter().any(for_allies) && !bolt.a_gift() {
+            return self.err(
+                "a bolt whose on_hit is for \"allies\" hurts nobody and carries nothing else",
+            );
+        }
+        Ok(bolt)
     }
 
     fn move_self(&self, m: &MoveToml) -> Result<MoveSelf, ContentError> {
@@ -1314,10 +1345,7 @@ fn compile_ability(
             .find_map(|s| match &s.verb {
                 Verb::MeleeArc(m) => Some(m.reach),
                 Verb::Projectile(_) => Some(DEFAULT_BOLT_RANGE.min(flight)),
-                Verb::AreaEffect(ae) => match ae.origin {
-                    Origin::Aim { range } => Some(range),
-                    _ => None,
-                },
+                Verb::AreaEffect(ae) => ae.reach(),
                 _ => None,
             })
             .unwrap_or(0.0)
@@ -1348,6 +1376,7 @@ fn compile_ability(
             chain,
             firearm,
             range,
+            recovery: ctx.ticks(a.recovery_ms),
             heavy: a.heavy,
             ammo: a.ammo.clone(),
         },
@@ -1849,6 +1878,11 @@ pub fn load_dir(dir: &Path, rate: TickRate) -> Result<ContentPack, ContentError>
     pack.raids = fixtures::load_raids(&read("raid.toml", true)?)?;
     // The scenes (docs/SCENES.md 3): a table of their own, read beside the six.
     pack.scenes = scenes::load(&read("scenes.toml", true)?)?;
+    // The questions (CONTENT.md 3.5): read, carried as acts of the trials, and held to the
+    // pack, which has the persons, the stages and the rounds they name.
+    pack.quests = quests::load(&read("quests.toml", true)?)?;
+    pack.carry_quests();
+    pack.validate_quests()?;
     if dir.join("items.toml").exists() {
         let items = items::load_items(dir)?;
         check_start(&pack, &items)?;
@@ -1911,6 +1945,7 @@ mod tests {
             assert_eq!(a.ability.cooldown, b.ability.cooldown, "{}", a.key);
             assert_eq!(a.ability.move_scale, b.ability.move_scale, "{}", a.key);
             assert_eq!(a.ability.interrupt, b.ability.interrupt, "{}", a.key);
+            assert_eq!(a.ability.recovery, b.ability.recovery, "{}", a.key);
             assert_eq!(a.ability.heavy, b.ability.heavy, "{}", a.key);
             assert_eq!(a.ability.ammo, b.ability.ammo, "{}", a.key);
             assert_eq!(a.ability.chain, b.ability.chain, "{}", a.key);
@@ -1921,6 +1956,7 @@ mod tests {
         assert_eq!(pack.creatures, fixture.creatures);
         assert_eq!(pack.trials, fixture.trials);
         assert_eq!(pack.bodies, fixture.bodies);
+        assert_eq!(pack.quests, fixture.quests);
     }
 
     /// MODES.md 5.3: no ability is aimed at a target farther than its bolt flies, in any
@@ -1963,6 +1999,118 @@ mod tests {
             assert_eq!(range("crossbow"), DEFAULT_BOLT_RANGE);
             assert_eq!(range("musket"), 1500.0);
         }
+    }
+
+    /// MODES.md 5.3 (2026-12-27): a cone from the body reaches a target as far as it is
+    /// long, whatever its row is called; what goes off all round the body aims at nobody;
+    /// a range the row names stands.
+    #[test]
+    fn a_cone_from_the_body_reaches_as_far_as_it_is_long() {
+        let pack = load_dir(Path::new(DIR), TickRate::COMBAT).expect("content loads");
+        let mut cones = 0;
+        for def in &pack.abilities {
+            for step in &def.ability.steps {
+                if let Verb::AreaEffect(ae) = &step.verb
+                    && let Shape::Cone { length, .. } = ae.shape
+                {
+                    cones += 1;
+                    assert_eq!(def.ability.range, length, "{}", def.key);
+                }
+            }
+        }
+        assert!(cones >= 4, "{cones} cones looked at");
+        let range = |key: &str| {
+            let at = pack.find(key).unwrap() as usize;
+            pack.abilities[at].ability.range
+        };
+        assert_eq!((range("chill_wave"), range("flame_burst")), (200.0, 220.0));
+        assert_eq!((range("bellow"), range("briar_burst")), (0.0, 0.0));
+        // (A round before the body: to its far edge.)
+        assert_eq!(range("slam"), 44.0 + 56.0);
+        assert_eq!(range("earthshaker"), 44.0 + 200.0);
+
+        // (A range the row names stands.)
+        let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
+        let key = "key = \"chill_wave\"\n";
+        assert!(text.contains(key));
+        let text = text.replace(key, &format!("{key}range = 120\n"));
+        let file: AbilitiesFile = toml::from_str(&text).unwrap();
+        let keys: Vec<String> = file.ability.iter().map(|a| a.key.clone()).collect();
+        let at = keys
+            .iter()
+            .position(|k| k == "chill_wave")
+            .expect("the row");
+        let named = compile_ability(&file.ability[at], at, &keys, TickRate::COMBAT).unwrap();
+        assert_eq!(named.ability.range, 120.0);
+    }
+
+    /// VOCABULARY.md 6: a row's `recovery_ms` holds the body in its script so long after
+    /// the last verb is done (the breath is out, the pose is held), and past 2 s it is
+    /// refused. The finished rows that name one are listed here.
+    #[test]
+    fn a_row_s_recovery_is_time_after_its_last_step() {
+        use gm_core::build::{script_commit, script_duration, script_release};
+        let pack = load_dir(Path::new(DIR), TickRate::COMBAT).expect("content loads");
+        let breath = &pack.abilities[pack.find("chill_wave").unwrap() as usize].ability;
+        assert_eq!(breath.recovery, 32);
+        assert_eq!(
+            script_release(breath),
+            26,
+            "the 400 ms wind-up, and the breath"
+        );
+        assert_eq!(script_duration(breath), 26 + 32);
+        assert_eq!(
+            script_commit(breath),
+            26,
+            "what follows is cut as a recovery is"
+        );
+        let held: Vec<&str> = pack
+            .abilities
+            .iter()
+            .filter(|d| d.ability.recovery > 0)
+            .map(|d| d.key.as_str())
+            .collect();
+        let seconds = [
+            "stomp",
+            "frost_nova",
+            "thunderclap",
+            "poison_cloud",
+            "war_standard",
+            "bellow",
+            "slam",
+            "flame_burst",
+            "briar_burst",
+            "gust",
+            "chill_wave",
+            "static",
+            "primal_rage",
+            "tail_wind",
+            "arrow_rain",
+        ];
+        // (The hammers' signature is held longer than the rest: 600 ms.)
+        let (longer, rest): (Vec<&str>, Vec<&str>) =
+            held.into_iter().partition(|key| *key == "earthshaker");
+        assert_eq!((longer, rest), (vec!["earthshaker"], seconds.to_vec()));
+
+        let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
+        let row = "\nrecovery_ms = 500\n";
+        // (All but Primal Rage, which comes down in 300; the staff's two spells round the body,
+        // Frost Nova 400 and Thunderclap 350; Venom Cloud, War Standard and Tail Wind, which
+        // hold what they do for 400, 400 and 350; and Bellow, in 350.)
+        assert_eq!(text.matches(row).count(), seconds.len() - 7);
+        let compiled = |ms: u32| {
+            let text = text.replace(row, &format!("\nrecovery_ms = {ms}\n"));
+            let file: AbilitiesFile = toml::from_str(&text).unwrap();
+            let keys: Vec<String> = file.ability.iter().map(|a| a.key.clone()).collect();
+            let at = keys.iter().position(|k| k == "chill_wave").unwrap();
+            compile_ability(&file.ability[at], at, &keys, TickRate::COMBAT)
+        };
+        let longest = compiled(2000).unwrap().ability;
+        assert_eq!(longest.recovery, 128);
+        assert!(longest.validate(TickRate::COMBAT).is_ok());
+        let refused = compiled(2100).unwrap().ability.validate(TickRate::COMBAT);
+        let refused = refused.unwrap_err().to_string();
+        assert!(refused.contains("recovery past 2 s"), "{refused}");
     }
 
     #[test]
@@ -2251,6 +2399,28 @@ melee_arc = { reach = 9999, arc = 90, windup_ms = 1, active_ms = 1, recovery_ms 
 "#;
         let e = load_str(bad, "", TickRate::COMBAT).unwrap_err();
         assert!(e.to_string().contains("x"), "{e}");
+        // Whom an area's damage is for is one of two words (VOCABULARY.md 5.3).
+        let area = |hurts: &str| {
+            let row = format!(
+                r#"
+[[ability]]
+key = "z"
+name = "Z"
+slot = "active"
+[[ability.step]]
+[ability.step.area_effect]
+shape = {{ sphere = {{ radius = 50 }} }}
+origin = "self_feet"
+damage = {{ amount = 1, type = "blunt" }}
+{hurts}
+"#
+            );
+            load_str(&row, "", TickRate::COMBAT).map_err(|e| e.to_string())
+        };
+        assert_eq!(area("").err(), None);
+        assert_eq!(area("hurts = \"foes\"").err(), None);
+        let e = area("hurts = \"allies\"").unwrap_err();
+        assert!(e.contains("allies") && e.contains("hurts"), "{e}");
         let unknown = r#"
 [[ability]]
 key = "y"
