@@ -712,6 +712,7 @@ pub fn trees(
         u: [f64; 4],
         cell: (i64, i64),
         age: super::forest::Age,
+        walk: bool,
     }
     let cell = tf("cell_m")?;
     let mut cands: Vec<Cand> = Vec::new();
@@ -734,6 +735,7 @@ pub fn trees(
             u: [c, d, e[0], e[1]],
             cell: (i, j),
             age: forest.age(x, y),
+            walk: forest.on_walk(x, y),
         });
     });
     // A weighted draw without return: the candidates by ln(u) / w, highest first.
@@ -764,6 +766,10 @@ pub fn trees(
         ta("grove_ordinary")?,
         ta("grove_scale")?,
     );
+    // Along the first walk (TB-264) the wood is drawn as closely as before the ages: its old
+    // and ordinary trees walk_old and walk_ordinary times as often.
+    let (walk_old, walk_ord) = (ta("walk_old")?, ta("walk_ordinary")?);
+    let on_walk = |cd: &Cand, g: f64| if cd.walk { g } else { 1.0 };
     // The old trees.
     let (n_old, old_apart, old_face) = (
         (tf("old_ha")? * ha).round() as usize,
@@ -772,10 +778,13 @@ pub fn trees(
     );
     let mut old_crowns: Vec<P> = Vec::new();
     let mut old_at: std::collections::HashMap<(i64, i64), Vec<P>> = Default::default();
-    let old_w = |cd: &Cand| match cd.age {
-        Age::Young => 0.0,
-        Age::Grown => 0.25 + 0.75 * cd.c,
-        Age::Old => grove_first * (0.25 + 0.75 * cd.c),
+    let old_w = |cd: &Cand| {
+        on_walk(cd, walk_old)
+            * match cd.age {
+                Age::Young => 0.0,
+                Age::Grown => 0.25 + 0.75 * cd.c,
+                Age::Old => grove_first * (0.25 + 0.75 * cd.c),
+            }
     };
     for k in order(&old_w, 2) {
         if old_crowns.len() >= n_old {
@@ -821,10 +830,13 @@ pub fn trees(
         tf("under_old_m")?,
     );
     let mut n = 0;
-    let ord_w = |cd: &Cand| match cd.age {
-        Age::Young => young_first * cd.c,
-        Age::Grown => cd.c,
-        Age::Old => grove_ord * cd.c,
+    let ord_w = |cd: &Cand| {
+        on_walk(cd, walk_ord)
+            * match cd.age {
+                Age::Young => young_first * cd.c,
+                Age::Grown => cd.c,
+                Age::Old => grove_ord * cd.c,
+            }
     };
     for k in order(&ord_w, 0) {
         if n >= n_ord {

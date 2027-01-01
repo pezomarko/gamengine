@@ -4633,6 +4633,23 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   grove's ashes on one side and the young stand, low under the mountains, on the other. Rejected:
   stands by the clumps' noise (young where the wood opens: the openings would read as young wood
   everywhere); a young stand in a view's ride (the rides hold as they are).
+- **2027-01-01 (board card TB-264, the tester's measure of TB-261): the first walk closed
+  again.** The young stands let the eye through: on a newcomer's first walk, from the
+  monastery's gate down the cart track and the Dungeon Road to the Dungeon's door, the median
+  line of sight went from 128 m to 776 m. So, by `[forest] ages` `off_walk`: within 80 m of
+  the cart track and of the Dungeon Road from the cart track to the door, a young stand is
+  grown wood, and the wood there draws its old trees 1.65 and its ordinary trees 1.2 times as
+  often, as closely as it stood before the ages (the groves and the young stands elsewhere
+  take a larger share of the counts). Measured on the first build (16 bearings every 25 m of
+  the walk, the second look's measure): the walk's median line 128 m, its first quarter 32 m
+  (776 and 40 m with the ages, 128 and 32 m before them); over all ways 1,008 m (1,032;
+  920); the ground seen from a point on a way 16.7 ha (16.7; 14.9); the nine tops 58.7 to
+  137.2 ha (59.1 to 139.5). Young stands 96.4 ha (98.0); the 114 places where the three ages
+  show within 70 m of a way all stay, none of them on the walk. The counts hold (3,554 old
+  trees); the valley places 39,177 things (39,179). Rejected: only the young stands off the
+  walk (the median 392 m at 80 m, 256 to 392 m out to 320 m: the distance alone does not
+  close it, the walk's grown wood is thinner than before the ages); 60 m with the gains
+  (160 m).
 - **The forest's bounds.** A zone still places at most 65,536 things by rule (the valley places
   38,381 today), and the forest is built to hold one 60 Hz frame at the 99th frame on the
   integrated GPU at 1920x1080 in the measured views. The count is written, by rule, before a tree
