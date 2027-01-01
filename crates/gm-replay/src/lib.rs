@@ -22,7 +22,8 @@ pub const REPLAY_VERSION: u16 = 2;
 /// Version of the snapshot records inside the frames (PROTOCOL.md 2 and 5). It is the
 /// replay's own number and not the protocol's: a new control message bumps the protocol and
 /// leaves every recorded fight readable.
-pub const SNAPSHOT_CODEC: u8 = 2;
+/// 3 since 2027-01-01: a projectile and an area say their ability (section 68).
+pub const SNAPSHOT_CODEC: u8 = 3;
 /// Every this many frames a frame is a full snapshot: a file can begin there.
 pub const KEYFRAME_EVERY: u32 = 128;
 /// The largest file a reader takes, and the largest it inflates to.

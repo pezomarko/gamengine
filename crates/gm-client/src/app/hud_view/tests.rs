@@ -1655,6 +1655,7 @@ fn a_burn_s_own_pulses_do_not_begin_its_time_again() {
                 absorbed: 0,
                 matchup: None,
                 killed: false,
+                ability: 0,
             },
         };
         let now = begun + secs(at);

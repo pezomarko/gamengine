@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (99, 657, 58));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (106, 756, 59));
         // A blow with no recipe of its own is drawn by its kind's, which shows no wind-up; one of
         // nobody knows what falls dully; a spark's rays run out in 0.22 s.
         for kind in ["slash", "pierce", "blunt"] {
@@ -3110,6 +3110,9 @@ mod tests {
             "hammer",
             "staff",
             "dagger",
+            "firebolt",
+            "ice_shard",
+            "stone_throw",
             "shield_wall",
             "parry",
             "brace",
@@ -3162,6 +3165,9 @@ mod tests {
             "fists",
             "fists_2",
             "knife_hands",
+            "fire_blow",
+            "water_blow",
+            "ground_blow",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -3180,6 +3186,7 @@ mod tests {
             "venom_bolt",
             "seal_of_silence",
             "drill",
+            "hurled_stone",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
@@ -3189,7 +3196,10 @@ mod tests {
             let has: &[&str] = match key {
                 "will_of_steel" | "haste" | "fortify" | "blink" | "vanish" | "slip" => &["release"],
                 // (A bolt flies, and bursts where it lands.)
-                "fireball" => &["cast", "travel", "impact", "hit"],
+                "fireball" | "firebolt" | "ice_shard" | "stone_throw" | "fire_blow"
+                | "water_blow" | "ground_blow" | "hurled_stone" => {
+                    &["cast", "travel", "impact", "hit"]
+                }
                 // (Areas that lie a while; the spring strikes nobody.)
                 "briar" => &["cast", "release", "hit", "pulse", "ends", "stands"],
                 "sanctuary" => &["cast", "release", "pulse", "ends", "stands"],

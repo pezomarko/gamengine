@@ -223,6 +223,7 @@ fn a_party_is_told_of_the_fight_it_pulled_from_afar() {
         absorbed: 0,
         at: Vec3::ZERO,
         matchup: None,
+        ability: 0,
     };
     director.post_step(&mut zone, &world, &[hit]);
     let mut told: Vec<_> = director

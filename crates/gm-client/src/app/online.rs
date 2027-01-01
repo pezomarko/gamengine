@@ -942,6 +942,7 @@ fn show_hit(
         absorbed,
         matchup,
         killed,
+        ability,
     } = w.said
     else {
         return None;
@@ -972,9 +973,9 @@ fn show_hit(
         }
     }
     // (Its spark is its striker's ability's: the own body is `OWN` to the effects.)
-    effects.hit_of(of_hand(w.by));
+    effects.hit_by(of_hand(w.by), ability);
     let struck = of_hand(on);
-    if a_pulse(&w, effects.borne(struck), rate) {
+    if ability == 0 && a_pulse(&w, effects.borne(struck), rate) {
         effects.hit_by_pulse(struck);
     }
     if on == me {
@@ -2172,7 +2173,8 @@ impl App {
                 absorbed,
                 at,
                 matchup,
-            } => self.on_hit((attacker, target), (amount, absorbed), at, matchup),
+                ability,
+            } => self.on_hit((attacker, target), (amount, absorbed), at, matchup, ability),
             // (The own body's healing is its own health's to say.)
             FromZone::Healed {
                 source,
@@ -2884,6 +2886,7 @@ impl App {
         (amount, absorbed): (u16, u16),
         at: [f32; 3],
         matchup: Option<bool>,
+        ability: u16,
     ) {
         let me = self
             .online
@@ -2914,6 +2917,7 @@ impl App {
                     absorbed: absorbed as u32,
                     matchup,
                     killed: false,
+                    ability,
                 },
             };
             o.told.push(word);
@@ -4072,11 +4076,6 @@ impl App {
             self.scene.effects.ride(input_tick, e.id, e.pos, e.vel);
             return;
         }
-        self.scene.entities.push(EntityDraw {
-            mins: e.pos - Vec3::splat(1.2),
-            maxs: e.pos + Vec3::splat(1.2),
-            color: [1.0, 0.95, 0.6, 1.0],
-        });
         let c = self.online.as_ref().and_then(|o| o.client.as_ref());
         // The own one by its ability (the kit's slot the zone names); another's by what its
         // owner last acted, where that row names a recipe of its own (LOOK.md 13.14).
@@ -4107,11 +4106,24 @@ impl App {
                         ..crate::fx::BOLT
                     },
                 )),
-            (SpawnInfo::Projectile { owner, .. }, _) => {
-                self.scene.effects.bolt_of(owner, crate::fx::Side::Foe)
+            (SpawnInfo::Projectile { owner, ability, .. }, _) => {
+                let side = crate::fx::Side::Foe;
+                let effects = &mut self.scene.effects;
+                let Some(bolt) = effects.bolt_from((e.id, owner), ability, side) else {
+                    return;
+                };
+                bolt
             }
             _ => (3.0, crate::fx::BOLT),
         };
+        // (A bolt whose recipe draws it whole, to where it breaks, has no core in it.)
+        if !self.scene.effects.whole(ink.of, e.vel) {
+            self.scene.entities.push(EntityDraw {
+                mins: e.pos - Vec3::splat(1.2),
+                maxs: e.pos + Vec3::splat(1.2),
+                color: [1.0, 0.95, 0.6, 1.0],
+            });
+        }
         self.scene.effects.projectile(
             e.id,
             e.pos,
@@ -4127,7 +4139,7 @@ impl App {
     /// hurts is orange, what helps is green (PROTOCOL.md 5).
     fn other_area(&mut self, e: gm_net::client::RenderEntity) {
         let me = self.online.as_ref().and_then(|o| o.client.as_ref());
-        // Its ability: the own kit's slot the zone names, or what its owner last acted.
+        // Its ability: the own kit's slot, or the ability, the zone names.
         // And the body that let it go, as the effects know the bodies: one that goes out
         // from that body is released on its pose (LOOK.md 13.14), and the own body's, drawn
         // on the tick its prediction let it go (`own_areas`), is not released again.
@@ -4137,10 +4149,11 @@ impl App {
                 def,
                 radius,
                 harmful,
+                ability,
             } => {
                 let of = match me {
                     Some(c) if owner == c.my_id => (crate::fx::Of::Kit(def as u8), Some(OWN)),
-                    _ => (self.scene.effects.acted(owner), Some(owner)),
+                    _ => (self.scene.effects.area_from(owner, ability), Some(owner)),
                 };
                 (radius as f32, harmful, of)
             }

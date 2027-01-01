@@ -20,6 +20,9 @@ use gm_model::fx::{Beat, Row, Subject};
 mod banner;
 mod blade;
 mod blink;
+#[cfg(test)]
+mod bolts_one;
+mod broken;
 mod cut;
 mod emblem;
 pub mod fire;
@@ -28,12 +31,14 @@ mod gift;
 #[cfg(test)]
 mod gifted;
 mod moves;
+mod owned;
 mod particles;
 #[cfg(test)]
 mod quake;
 #[cfg(test)]
 mod reach;
 pub mod recipes;
+mod rock;
 mod seal;
 mod solid;
 #[cfg(test)]
@@ -1014,7 +1019,8 @@ pub struct Word {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Said {
     /// A blow took `amount` off `on`'s health where it landed (`at`), after its block took
-    /// `absorbed`; `matchup` as `Pop::matchup`; `killed`: it was the death blow.
+    /// `absorbed`; `matchup` as `Pop::matchup`; `killed`: it was the death blow; `ability`:
+    /// what struck, as a sample's `acting` (0: no ability's).
     Hit {
         on: u32,
         at: Vec3,
@@ -1022,6 +1028,7 @@ pub enum Said {
         absorbed: u32,
         matchup: Option<bool>,
         killed: bool,
+        ability: u16,
     },
     /// A Regen gave `on` back `amount`.
     Healed { on: u32, amount: u32 },
@@ -1178,6 +1185,11 @@ pub struct Effects {
     /// What the others' bolts leave in the air behind them, and what is on its way to the place
     /// of an area (`wake.rs`).
     wakes: HashMap<u32, wake::Wake>,
+    /// The others' bolts that break by a look of their own where they meet the world
+    /// (`broken.rs`).
+    aloft: HashMap<u32, broken::Aloft>,
+    /// What each of the others' bolts was first drawn by (`owned.rs`).
+    owned: HashMap<u32, owned::Owned>,
     flights: Vec<wake::Flight>,
     /// The moments in the air, by what they stand on: a body's (a slash), a hit's (a
     /// spark), a place's (a burst). Drawn in that order.
@@ -1186,6 +1198,8 @@ pub struct Effects {
     pending: Vec<Pending>,
     /// Whose blow the next word shown is (`hit_of`): what it last acted.
     striker: Option<(Option<u32>, Of)>,
+    /// Whether the zone said which ability that blow is of (`hit_by`).
+    told: bool,
     /// Where the eye was when the last frame's effects were drawn: what a body's beat
     /// faces, whose layers are drawn before the frame's eye is told.
     eye: std::cell::Cell<Vec3>,
@@ -1467,7 +1481,11 @@ impl Effects {
     /// that row names a recipe of its own (its size and its damage's ink then); else a bolt
     /// of which nothing more is known, at 3 units.
     pub fn bolt_of(&self, owner: u32, side: Side) -> (f32, By) {
-        let of = self.acted(owner);
+        self.bolt_as(self.acted(owner), side)
+    }
+
+    /// As `bolt_of`, of a bolt of the ability `of`.
+    fn bolt_as(&self, of: Of, side: Side) -> (f32, By) {
         match self.book.bolt(of) {
             (damage, radius) if self.book.named(of) && radius > 0.0 => {
                 (radius, By { of, damage, side })
@@ -1480,6 +1498,17 @@ impl Effects {
     /// recipe of what that body last acted.
     pub fn hit_of(&mut self, striker: u32) {
         self.striker = Some((Some(striker), self.acted(striker)));
+    }
+
+    /// As `hit_of`, of a blow the zone says the `ability` of (`FromZone::Hit`, a sample's
+    /// `acting`): its spark is that one's, whatever its striker has begun since; where it says
+    /// none, as `hit_of`.
+    pub fn hit_by(&mut self, striker: u32, ability: u16) {
+        self.hit_of(striker);
+        self.told = ability != 0;
+        if self.told {
+            self.striker = Some((Some(striker), Of::acting(ability)));
+        }
     }
 
     /// The next word shown is of a pulse of a lasting harm on the body `key` (its statuses in
@@ -1811,11 +1840,13 @@ impl Effects {
     /// striker last acted.
     fn spark(&mut self, at: Vec3, on: Option<u32>) {
         let (by, of) = self.striker.take().unwrap_or_default();
+        let told = std::mem::take(&mut self.told);
         // (What its striker laid down a while ago strikes at its pulses, whatever that body
-        // does since: the word of a blow does not say which of the two it was.)
+        // does since: where the word of a blow does not say which of the two it was.)
         let pulsed = |l: &&Lies| {
             let far = (at - l.place.at).truncate().length();
-            by.is_some()
+            !told
+                && by.is_some()
                 && l.by == by
                 && l.ctx.harmful
                 && l.every > 0.0
@@ -2223,6 +2254,7 @@ impl Effects {
         let (flown, age) = ((pos - seen.0).length(), seen.2);
         self.gift_flies(id, ink.of, pos);
         self.wakes(id, (pos, vel), radius, ink);
+        self.aloft(id, (pos, vel), radius, ink);
         self.bolt(pos, vel, radius, ink, (flown, age), eye, mesh);
     }
 
@@ -2308,7 +2340,7 @@ impl Effects {
         bodies: &[(u32, Capsule)],
     ) -> Vec<(Vec3, u32)> {
         let dt = self.dt;
-        let (mut landed, mut came) = (Vec::new(), Vec::new());
+        let (mut landed, mut came, mut broke) = (Vec::new(), Vec::new(), Vec::new());
         for t in &mut self.tracers {
             if t.age == 0.0 {
                 let aside = t.hand.map_or(Vec3::ZERO, |hand| hand.at(0.0).0);
@@ -2329,10 +2361,18 @@ impl Effects {
             if !t.struck || t.shot.vel.length() >= BULLET {
                 continue;
             }
+            let vel = t.shot.vel - Vec3::Z * (t.shot.fall * t.age);
+            // (A look of its own where it broke, and no dust; an arrow stands there all the same.)
+            let breaks = self.book.breaks(t.shot.ink.of, t.shot.vel);
+            if breaks {
+                broke.push((t.shot.ink, at, vel, t.shot.radius));
+                if !t.arrow {
+                    continue;
+                }
+            }
             if self.struck.len() >= STRUCK_MAX {
                 self.struck.remove(0);
             }
-            let vel = t.shot.vel - Vec3::Z * (t.shot.fall * t.age);
             self.struck.push(Struck {
                 at,
                 way: vel.normalize_or(Vec3::X),
@@ -2342,8 +2382,11 @@ impl Effects {
                     let look = self.book.find(t.shot.ink.of, Beat::Travel, maker);
                     look.is_some_and(|look| self.book.sticks(look))
                 },
-                age: 0.0,
+                age: if breaks { DUST_SECS } else { 0.0 },
             });
+        }
+        for (ink, at, vel, radius) in broke {
+            self.breaks(ink, at, vel, radius);
         }
         for (of, at) in came {
             self.arrives(of, at);
@@ -2625,6 +2668,8 @@ impl Effects {
         }
         self.bolts.retain(|_, (_, last, _)| *last == frame);
         self.blinks_end();
+        self.aloft_end();
+        self.owned_end();
     }
 
     /// How brightly a body that was just hit is lit: 1 down to 0.
@@ -3774,6 +3819,7 @@ mod tests {
                 absorbed: 0,
                 matchup: None,
                 killed: false,
+                ability: 0,
             },
         };
         let due = |told: &mut Told, t: f32, winding: bool, inbound: bool| {
@@ -4105,6 +4151,7 @@ mod tests {
                 absorbed: 0,
                 matchup: None,
                 killed: false,
+                ability: 0,
             },
         };
         let mut shown = Vec::new();

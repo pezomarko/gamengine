@@ -29,6 +29,9 @@ pub enum SpawnInfo {
         def: u32,
         /// The owner's client tick that fired it.
         input_tick: u32,
+        /// v61: the ability that let it go (`AbilityId`: the pack's index and one; 0 none),
+        /// whatever its owner does when it is first seen.
+        ability: u16,
     },
     Area {
         owner: u32,
@@ -38,6 +41,8 @@ pub enum SpawnInfo {
         radius: u32,
         /// It hurts who stands in it (`AreaEffect::harmful`): what its look says.
         harmful: bool,
+        /// v61: the ability that made it, as a projectile's.
+        ability: u16,
     },
 }
 
@@ -519,21 +524,25 @@ fn write_entity(w: &mut BitWriter, e: &EntityState, base: Option<&EntityState>) 
                 owner,
                 def,
                 input_tick,
+                ability,
             } => {
                 w.write_uvar(owner as u64);
                 w.write_uvar(def as u64);
                 w.write_uvar(input_tick as u64);
+                w.write_uvar(ability as u64);
             }
             SpawnInfo::Area {
                 owner,
                 def,
                 radius,
                 harmful,
+                ability,
             } => {
                 w.write_uvar(owner as u64);
                 w.write_uvar(def as u64);
                 w.write_uvar(radius as u64);
                 w.write_bits(harmful as u64, 1);
+                w.write_uvar(ability as u64);
             }
         }
     }
@@ -583,12 +592,14 @@ fn read_entity(
                 owner: r.read_uvar32()?,
                 def: r.read_uvar32()?,
                 input_tick: r.read_uvar32()?,
+                ability: r.read_uvar32()?.min(u16::MAX as u32) as u16,
             },
             2 => SpawnInfo::Area {
                 owner: r.read_uvar32()?,
                 def: r.read_uvar32()?,
                 radius: r.read_uvar32()?,
                 harmful: r.read_bits(1)? != 0,
+                ability: r.read_uvar32()?.min(u16::MAX as u32) as u16,
             },
             _ => return Err(NetError::Malformed("unknown entity kind")),
         }
@@ -860,6 +871,7 @@ mod tests {
                 owner: 1,
                 def: 2,
                 input_tick: 4321,
+                ability: 300,
             },
             pos: [10, 20, 30],
             yaw: 0,
@@ -878,6 +890,7 @@ mod tests {
                 def: 3,
                 radius: 128,
                 harmful: true,
+                ability: 301,
             },
             pos: [10, 20, 30],
             yaw: 0,

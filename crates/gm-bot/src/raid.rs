@@ -357,6 +357,7 @@ impl Raid {
                     def,
                     radius,
                     harmful,
+                    ..
                 } => {
                     // The own kit says whether an own shockwave spares its caster, and an
                     // own patch the caster's side.

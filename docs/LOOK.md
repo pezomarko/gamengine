@@ -2730,6 +2730,31 @@ beats, in the air.
   point to its whole breadth. A broad trail else begins with a square end.
 - A four-pointed star is two layers of `mote` with one seed, `r` and `length` the other way about.
 
+**The bolts of fire, water and ground** (2027-01-01; rows `firebolt`, `ice_shard`, `stone_throw`,
+the empty hand's `fire_blow`, `water_blow`, `ground_blow`, and a creature's `hurled_stone`). Nothing
+of them lies on the floor; each bursts in half a second on a body (`hit`) and on a wall or the
+ground (`impact`).
+- *Firebolt*: embers and tongues run to the staff's head; a ball of fire with a tail of flames and
+  sparks; a puff of flame that flies on the way the bolt came.
+- *Ice Shard*: needles of ice run together; one faceted shard, point first, in a cold mist;
+  splinters that fall.
+- *Stone Throw*: gravel and dust gather to a stone that tumbles as it flies and breaks into chips,
+  lumps and pale dust.
+- *The blows*: the same three, about 0.6 of the size, out of the open palm.
+- *Hurled Stone*: for its 0.7 s dust and pebbles rise over the creature's head, above its name,
+  and grow into a rock half a body wide: the warning. It comes down to the hand as it is let go,
+  flies slowly with dust behind it, and bursts wide.
+- **New in the table**: `each = "rock"` (a lump of twenty flat faces, its corners broken off by its
+  seed; at most 42 vertices) and `each = "chip"` (a small one of eight faces; 12): both tumble the
+  way they fly by `spin`, are lit by their faces and drawn far to near (`fx/rock.rs`).
+- **`clear = 50`** (units; of particles): none of the layer is drawn so near the eye, and at half
+  as far again it is whole: in First Person a spark the own bolt left a hand before the eye was as
+  large as the staff's head.
+- **Whose look another's bolt, an area and a blow have**: the zone says which ability made
+  each (PROTOCOL.md 68), whatever its owner does by then (`fx/owned.rs`, `Effects::hit_by`).
+At most 1,284 vertices at once (Hurled Stone on a wall), by the test
+`the_bolts_of_fire_water_and_ground_are_light_and_soon_gone`.
+
 **Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
 same way shield does for will of steel"; "some red color on caster, like caster is raging, fire
 comes out of him, stance is something like just raising weapon straight up above the head").

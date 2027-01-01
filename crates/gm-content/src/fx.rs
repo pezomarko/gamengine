@@ -770,6 +770,7 @@ like = "base"
         // half of the skills that were left (2026-12-31): the staff's five spells; Mend, Purify,
         // Dispel and Seal of Silence (below); the blades' seven; the bows', the spear's and the
         // plain staff's six; the body's own moves and the guards, ten.
+        // And the bolts of fire, water and ground, seven (2027-01-01).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
@@ -781,6 +782,9 @@ like = "base"
             "hammer",
             "staff",
             "dagger",
+            "firebolt",
+            "ice_shard",
+            "stone_throw",
             "shield_wall",
             "parry",
             "brace",
@@ -833,6 +837,9 @@ like = "base"
             "fists",
             "fists_2",
             "knife_hands",
+            "fire_blow",
+            "water_blow",
+            "ground_blow",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -851,6 +858,7 @@ like = "base"
             "venom_bolt",
             "seal_of_silence",
             "drill",
+            "hurled_stone",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));
         // A blow's strike stays as long as its sweep and a tenth of a second at most, and its hit

@@ -829,10 +829,17 @@ pub enum Each {
     /// either side at its broadest and thin at both ends, so that one whose way turns
     /// (`swirl`) is bent as it flew. Its tail in the first colour, its head in the second.
     Wisp,
+    /// A lump of rock in the air, `r` from its middle to its corners, tumbling end over end
+    /// (`spin`): no two alike, its faces between the two colours and lit by the way they face.
+    Rock,
+    /// A splinter of something hard, as far as `length` either way along its own axis (`r`
+    /// without) and `r` across, tumbling: eight faces, coloured and lit as a rock's. Gravel,
+    /// broken ice.
+    Chip,
 }
 
 impl Each {
-    pub const ALL: [Each; 12] = [
+    pub const ALL: [Each; 14] = [
         Each::Mote,
         Each::Shard,
         Each::Puff,
@@ -845,6 +852,8 @@ impl Each {
         Each::Crystal,
         Each::Slab,
         Each::Wisp,
+        Each::Rock,
+        Each::Chip,
     ];
 
     pub fn name(self) -> &'static str {
@@ -861,6 +870,8 @@ impl Each {
             Each::Crystal => "crystal",
             Each::Slab => "slab",
             Each::Wisp => "wisp",
+            Each::Rock => "rock",
+            Each::Chip => "chip",
         }
     }
 
@@ -868,7 +879,7 @@ impl Each {
         Each::ALL.into_iter().find(|e| e.name() == name)
     }
 
-    /// The vertices one of them is drawn with (a crystal and a slab: the most, for the faces
+    /// The vertices one of them is drawn with (a crystal, a slab and a rock: the most, for the faces
     /// turned from the eye are left out).
     pub fn vertices(self) -> usize {
         match self {
@@ -886,6 +897,8 @@ impl Each {
             Each::Crystal => 33,
             Each::Slab => 18,
             Each::Wisp => WISP_PARTS as usize * 6,
+            Each::Rock => 42,
+            Each::Chip => 12,
         }
     }
 }
@@ -1026,6 +1039,7 @@ impl Shape {
                 ("swirl", false),
                 ("behind", false),
                 ("way", false),
+                ("clear", false),
             ],
             Shape::Emblem => &[
                 ("picture", true),
@@ -1457,6 +1471,10 @@ pub struct Layer {
     /// Of a bolt's flight (`travel`): each particle stays in the air where the bolt was as it
     /// was born, and lives on there when the bolt has ended (drops, smoke).
     pub behind: bool,
+    /// Within so many units of the eye no particle of the layer is drawn, and half as far again
+    /// it has come back to its own strength: what flies past the eye of a First Person caster is
+    /// not seen as large as a door.
+    pub clear: f32,
     /// How long a trail stays in the air after its bolt has ended, in seconds, fading.
     pub stays: f32,
     /// How much of the weapon's way before the beat began a swath shows too, in seconds: a
@@ -1896,6 +1914,7 @@ impl Layer {
                     ));
                 }
             },
+            clear: within("clear", (0.0, 200.0), "from 0 to 200 units of the eye")?,
             stays: within("stays", (0.0, 2.0), "from 0 to 2 seconds")?,
             lead: within("lead", (0.0, 0.3), "from 0 to 0.3 seconds")?,
             narrows: within("narrows", (0.0, 1.0), "from 0 to 1")?,
@@ -2053,7 +2072,9 @@ impl Layer {
             | Each::Flame
             | Each::Crystal
             | Each::Slab
-            | Each::Wisp => length,
+            | Each::Wisp
+            | Each::Rock
+            | Each::Chip => length,
         };
         let base = self.base.at(row, birth, born);
         let base = match self.disc {
@@ -2241,7 +2262,7 @@ impl Flight {
                     "each",
                     text.to_string(),
                     "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame`, \
-                     `crystal`, `slab` or `wisp`",
+                     `crystal`, `slab`, `wisp`, `rock` or `chip`",
                 )
             })?,
         };
@@ -3114,7 +3135,7 @@ mod tests {
         says(
             &[("each", "star")],
             "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame`, \
-                 `crystal`, `slab` or `wisp`",
+                 `crystal`, `slab`, `wisp`, `rock` or `chip`",
         );
         says(
             &[("pitch", "9 | -6")],
