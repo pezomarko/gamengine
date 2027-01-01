@@ -1,19 +1,19 @@
 rule,model,count
-"forest",alder,132
-"forest",birch,85
+"forest",alder,111
+"forest",birch,81
 "forest",broadleaf,2787
-"forest",broadleaf_b,3744
-"forest",fir,784
-"forest",oak,7266
-"forest",oak_b,4592
-"forest",pine_c,1146
-"forest dead",log_fallen,130
-"forest dead",snag,265
+"forest",broadleaf_b,3722
+"forest",fir,745
+"forest",oak,7261
+"forest",oak_b,4680
+"forest",pine_c,1149
+"forest dead",log_fallen,133
+"forest dead",snag,262
 "forest edge",birch,3252
 "forest edge",broadleaf_b,1259
 "forest edge",edge_tree,1489
-"forest old",ash_old,1498
-"forest old",oak_old,2056
+"forest old",ash_old,1490
+"forest old",oak_old,2064
 "giant",lime_giant,1
 "giant",oak_giant,9
 "meadow",oak,19
@@ -28,4 +28,4 @@ rule,model,count
 "quarry top scrub",bush_flowers,33
 "single",oak,73
 "stream",alder,118
-"understorey",bush,1782
+"understorey",bush,1823

@@ -1786,14 +1786,16 @@ fn every_wood_has_its_far_canopy_shell() {
     // 1,216 trees). Since the forest's own shells (TB-209, 2027-01-01) the old trees, birches,
     // firs and edge trees are the shells' too (were 1,177, 1,330, 1,178, 1,552 and 1,200 trees;
     // 2,387, 2,631, 2,467, 3,105 and 2,324 cells), and the forest outside the five woods has a
-    // shell of its own, of the cells no wood's shell has.
+    // shell of its own, of the cells no wood's shell has. Since the stands' ages (TB-261,
+    // 2027-01-01) the young stands' low trees and the old groves move them (were 1,658, 1,765,
+    // 1,709, 2,010, 1,533 and 21,426 trees, 16.1 to 16.8 m in the woods, 15.8 in the forest).
     let want = [
-        ("wood.04", 1658, 3050, 1272, 16.1),
-        ("wood.05", 1765, 3331, 1254, 16.5),
-        ("wood.06", 1709, 3321, 1472, 16.2),
-        ("wood.07", 2010, 4050, 1648, 16.8),
-        ("wood.08", 1533, 2968, 1138, 16.7),
-        ("forest", 21426, 36791, 16478, 15.8),
+        ("wood.04", 1815, 2862, 1416, 13.0),
+        ("wood.05", 1571, 3412, 1202, 18.5),
+        ("wood.06", 1734, 3131, 1542, 13.8),
+        ("wood.07", 1938, 3845, 1808, 15.3),
+        ("wood.08", 1612, 2806, 1326, 13.3),
+        ("forest", 21429, 35070, 18108, 14.0),
     ];
     let (mut blocks, mut corners, mut under) = (0, 0, 0);
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
@@ -3069,4 +3071,156 @@ fn the_huntress_leaps_out_over_the_spring_s_shelf_on_the_mover() {
     );
     assert!(way.vz_leap > 600.0, "the slope's lift: {way:?}");
     assert!(!zone.holds(way.crossed.x, way.crossed.y));
+}
+
+#[test]
+fn the_forest_shows_young_stands_grown_wood_and_old_groves() {
+    // Three sizes side by side (TB-261, `[forest] ages`): the tester found "one taller tree over
+    // an even wood". By the stands' ages the old trees stand together in old groves, none in a
+    // young stand, and a young stand's trees are low; the counts hold (the trees' table test).
+    // Printed: each age's share of the forest and, along the ways a newcomer walks, the places
+    // where a young stand, grown wood and an old grove all lie within 70 m of the way.
+    use super::forest::Age;
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let vg = b.vground.as_ref().unwrap();
+    let water = super::water::levels(&b.ground, v, vg).unwrap().level;
+    let (t, forest) = valley_trees();
+    let raster = super::forest::Raster::new(&forest, &b.ground, &b.heights, vg, &water);
+    let idx = |a: Age| match a {
+        Age::Young => 0,
+        Age::Grown => 1,
+        Age::Old => 2,
+    };
+    // The forest's area by age, on a grid of 8 m.
+    let sh = &b.ground.sheet;
+    let bb = [
+        sh.x0,
+        sh.x0 + sh.step * (sh.w - 1) as f64,
+        sh.y0,
+        sh.y0 + sh.step * (sh.h - 1) as f64,
+    ];
+    let mut area = [0.0f64; 3];
+    let mut y = bb[2];
+    while y <= bb[3] {
+        let mut x = bb[0];
+        while x <= bb[1] {
+            if raster.at(&b.ground, x, y).is_some_and(|k| raster.wood[k]) {
+                area[idx(forest.age(x, y))] += 64.0 / 10_000.0;
+            }
+            x += 8.0;
+        }
+        y += 8.0;
+    }
+    let (mut old, mut ord_h, mut ord_n) = ([0usize; 3], [0.0f64; 3], [0usize; 3]);
+    for tr in &t.trees {
+        let a = idx(forest.age(tr.at[0], tr.at[1]));
+        match tr.rule.as_str() {
+            "forest old" => old[a] += 1,
+            "forest" => {
+                ord_h[a] += t.models[tr.model].height_m * tr.scale;
+                ord_n[a] += 1;
+            }
+            _ => {}
+        }
+    }
+    let whole: f64 = area.iter().sum();
+    let dens = |a: usize| old[a] as f64 / area[a].max(1e-9);
+    let mean = old.iter().sum::<usize>() as f64 / whole;
+    let h = |a: usize| ord_h[a] / ord_n[a].max(1) as f64;
+    println!(
+        "the forest {whole:.1} ha: young {:.1} ha ({:.0}%), grown {:.1}, old groves {:.1} ({:.0}%); \
+         old trees {old:?} ({:.1}, {:.1}, {:.1} a hectare, the forest's {mean:.1}); ordinary \
+         trees {ord_n:?}, mean height {:.1}, {:.1}, {:.1} m",
+        area[0],
+        100.0 * area[0] / whole,
+        area[1],
+        area[2],
+        100.0 * area[2] / whole,
+        dens(0),
+        dens(1),
+        dens(2),
+        h(0),
+        h(1),
+        h(2)
+    );
+    // Along the ways: every 20 m, the ages within 70 m of the way on either side.
+    let params: toml::Table = std::fs::read_to_string(valley_dir().join("params.toml"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let cart: Vec<[f64; 2]> = params["roads"]["cart_track"]["points_m"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            let p = p.as_array().unwrap();
+            [
+                p[0].as_float()
+                    .unwrap_or_else(|| p[0].as_integer().unwrap() as f64),
+                p[1].as_float()
+                    .unwrap_or_else(|| p[1].as_integer().unwrap() as f64),
+            ]
+        })
+        .collect();
+    let mut ways: Vec<(String, Vec<[f64; 2]>)> = vec![("cart_track".into(), cart)];
+    for w in [
+        "path.dungeon",
+        "path.abbey",
+        "path.upper",
+        "path.lower",
+        "road.qhE",
+        "road.eastN",
+    ] {
+        if let Ok(p) = b.inputs.pts(w) {
+            ways.push((w.to_string(), p.iter().map(|q| [q[0], q[1]]).collect()));
+        }
+    }
+    let mut spots = Vec::new();
+    for (w, pts) in &ways {
+        for seg in pts.windows(2) {
+            let (dx, dy) = (seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]);
+            let len = dx.hypot(dy);
+            let n = (len / 20.0).ceil().max(1.0) as usize;
+            for s in 0..n {
+                let (x, y) = (
+                    seg[0][0] + dx * s as f64 / n as f64,
+                    seg[0][1] + dy * s as f64 / n as f64,
+                );
+                let mut seen = [false; 3];
+                let mut toward = [0.0f64; 3];
+                for r in [20.0, 40.0, 70.0] {
+                    for k in 0..12 {
+                        let ang = std::f64::consts::TAU * f64::from(k) / 12.0;
+                        let (px, py) = (x + r * ang.cos(), y + r * ang.sin());
+                        if raster.at(&b.ground, px, py).is_some_and(|c| raster.wood[c]) {
+                            let a = idx(forest.age(px, py));
+                            if !seen[a] {
+                                toward[a] = ang.to_degrees();
+                            }
+                            seen[a] = true;
+                        }
+                    }
+                }
+                if seen.iter().all(|s| *s) {
+                    spots.push(format!(
+                        "{w} ({x:.0}, {y:.0}) young {:.0} grown {:.0} old {:.0}",
+                        toward[0], toward[1], toward[2]
+                    ));
+                }
+            }
+        }
+    }
+    println!(
+        "the three ages within 70 m of a way: {} places: {}",
+        spots.len(),
+        spots.join("; ")
+    );
+    assert_eq!(old[0], 0, "old trees in a young stand");
+    assert!(h(0) < 12.0, "a young stand's trees {:.1} m", h(0));
+    assert!(
+        dens(2) > 2.5 * mean,
+        "the old groves' old trees {:.1} a hectare",
+        dens(2)
+    );
 }
