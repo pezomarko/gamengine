@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (78, 553, 56));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (85, 597, 58));
         // A blow with no recipe of its own is drawn by its kind's, which shows no wind-up; one of
         // nobody knows what falls dully; a spark's rays run out in 0.22 s.
         for kind in ["slash", "pierce", "blunt"] {
@@ -3107,6 +3107,8 @@ mod tests {
             .collect();
         let finished = [
             "sword",
+            "hammer",
+            "staff",
             "shield_wall",
             "parry",
             "brace",
@@ -3127,6 +3129,7 @@ mod tests {
             "mend",
             "sanctuary",
             "war_standard",
+            "maul",
             "kick",
             "shield_bash",
             "throwing_knife",
@@ -3136,12 +3139,15 @@ mod tests {
             "slam",
             "briar",
             "entangle",
+            "mace",
+            "warhammer",
             "flame_burst",
             "briar_burst",
             "gust",
             "staff_sweep",
             "pommel",
             "thrust",
+            "hammer_sweep",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -3159,6 +3165,7 @@ mod tests {
             "arrow_rain",
             "venom_bolt",
             "seal_of_silence",
+            "drill",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
@@ -3191,6 +3198,9 @@ mod tests {
                 // (As its kind's: `blow/slash`, `blow/pierce`.)
                 "sword" | "thrust" => &[],
                 "sword_2" | "sword_3" => &["strike", "hit"],
+                "staff" | "mace" | "hammer" | "hammer_sweep" | "warhammer" => &["strike", "hit"],
+                // (A creature's are read before they fall.)
+                "maul" | "drill" => &["windup", "strike", "hit"],
                 "break_armor" | "shadow_slash" => &["windup", "strike", "hit"],
                 "throwing_knife" | "illusion_slash" => &["cast", "travel", "hit"],
                 // (The body's own moves; a guard speaks when it is struck.)

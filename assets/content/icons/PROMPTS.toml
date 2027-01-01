@@ -156,6 +156,30 @@ motif = "a plain wooden quarterstaff, large, straight and diagonal across the wh
 seed = 2
 
 [[icon]]
+key = "ab_hammer"
+kind = "attack"
+motif = "a one-handed war hammer with a short wooden shaft and one big square block of a bright steel head, large and diagonal across the square, the head at the upper right, two short pale motion streaks behind the head"
+seed = 1
+
+[[icon]]
+key = "ab_hammer_sweep"
+kind = "attack"
+motif = "a war hammer with a big square bright steel head lying level across the lower half of the square, swung sideways, its head at the right, and one very wide flat pale crescent of moved air sweeping from the left edge over to the head, wide and low like a lying half ring"
+seed = 1
+
+[[icon]]
+key = "ab_mace"
+kind = "attack"
+motif = "a mace with a round ball head of bright steel set with thick short flanges, a short dark leather handle, large and diagonal across the square, the round head at the upper right, a small white four-pointed star of impact beside the head"
+seed = 1
+
+[[icon]]
+key = "ab_warhammer"
+kind = "attack"
+motif = "an enormous two-handed war hammer standing upright on its head, seen from the front: a huge wide double-faced bright steel head filling the lower half of the square, a long thick wooden shaft rising straight up from its middle, a low burst of pale dust to both sides of the head"
+seed = 1
+
+[[icon]]
 key = "ab_wand"
 kind = "attack"
 motif = "a short wooden wand, large and diagonal, its tip at the upper right throwing a bright four-pointed star of white light"

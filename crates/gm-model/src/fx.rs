@@ -1044,6 +1044,7 @@ impl Shape {
                 ("narrows", false),
                 ("cools", false),
                 ("pointed", false),
+                ("swells", false),
             ],
             Shape::Cut => &[
                 ("length", true),
@@ -1467,6 +1468,9 @@ pub struct Layer {
     /// Over which share of a swath's life its band grows from a point at the head to its whole
     /// breadth: what a thrust's point leaves. 0: whole from the head on.
     pub pointed: f32,
+    /// How much of the head's way from where a swath begins it takes to grow from a point to
+    /// its whole breadth, in units: a broad one else begins with a square end. 0: none.
+    pub swells: f32,
     /// Drawn only where the body's right hand holds nothing (`hand = "bare"`): what a beast's
     /// or a fist's blow shows where a weapon's would show its `swath`.
     pub bare: bool,
@@ -1884,6 +1888,7 @@ impl Layer {
             narrows: within("narrows", (0.0, 1.0), "from 0 to 1")?,
             cools: within("cools", (0.0, 0.9), "from 0 to 0.9")?,
             pointed: within("pointed", (0.0, 0.9), "from 0 to 0.9")?,
+            swells: within("swells", (0.0, 200.0), "from 0 to 200 units")?,
             bare: match get("hand") {
                 None => false,
                 Some("bare") if beat.of_a_blow() && beat.subject() == Subject::Body => true,
@@ -2947,8 +2952,8 @@ mod tests {
         }
     }
 
-    /// The blows' own words (LOOK.md 13.14, 2027-01-01): a swath that leads, narrows and
-    /// cools, a cut, what a bare hand's blow shows, and particles thrown on along the blade.
+    /// The blows' own words (LOOK.md 13.14, 2027-01-01): a swath that leads, narrows,
+    /// cools and swells, a cut, what a bare hand's blow shows, and particles thrown on along the blade.
     #[test]
     fn a_blow_s_words_read() {
         let swath = [
@@ -2961,10 +2966,12 @@ mod tests {
             ("narrows", "0.9"),
             ("cools", "0.3"),
             ("pointed", "0.4"),
+            ("swells", "40"),
         ];
         let read = layer(&swath, Beat::Strike).expect("a swath");
         assert_eq!((read.lead, read.narrows), (0.06, 0.9));
         assert_eq!((read.cools, read.pointed), (0.3, 0.4));
+        assert_eq!(read.swells, 40.0);
         let cut = [
             ("shape", "cut"),
             ("at", "hit"),

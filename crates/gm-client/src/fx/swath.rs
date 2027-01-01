@@ -32,6 +32,9 @@ pub struct Swath {
     pub narrows: f32,
     /// Over which share of its life its band grows from a point at the head to its whole breadth.
     pub pointed: f32,
+    /// Over how much of the head's way from where it begins it grows from a point to its whole
+    /// breadth, in units.
+    pub swells: f32,
     /// By which share of its life the head's colour is the first of these, and at its end the
     /// second: none keeps its own.
     pub cools: Option<(f32, [[f32; 3]; 2])>,
@@ -59,6 +62,14 @@ impl Swath {
         match self.pointed > 0.0 {
             true => left * ((1.0 - left) / self.pointed).min(1.0),
             false => left,
+        }
+    }
+
+    /// How much of its breadth it has come to, so far along the head's way from where it begins.
+    fn swelled(&self, along: f32) -> f32 {
+        match self.swells > 0.0 {
+            true => (along / self.swells).min(1.0),
+            false => 1.0,
         }
     }
 
@@ -153,11 +164,14 @@ impl FxMesh {
             (s.age, s.palm + (s.tip - s.palm) * how.from, s.tip)
         };
         let mut before: Option<Rib> = None;
+        // How far the head has come from where the ribbon begins.
+        let mut along = 0.0;
         for i in 0..swung.len().saturating_sub(1) {
             let around = [i.saturating_sub(1), i, i + 1, (i + 2).min(swung.len() - 1)];
             let [a, b, c, d] = around.map(point);
             let last = i + 2 == swung.len();
             let pieces = how.pieces(b.2 - b.1, c.2 - c.1);
+            let far = b.2.distance(c.2);
             for k in 0..pieces + u8::from(last) {
                 let u = k as f32 / pieces as f32;
                 let left = 1.0 - (b.0 + (c.0 - b.0) * u) / how.life;
@@ -167,14 +181,17 @@ impl FxMesh {
                 }
                 let head = round([a.2, b.2, c.2, d.2], u);
                 let inner = round([a.1, b.1, c.1, d.1], u);
+                let whole = how.swelled(along + far * u);
+                let narrowed = how.narrows * (1.0 - left);
+                let drawn_up = narrowed + (1.0 - narrowed) * (1.0 - whole);
                 let rib = Rib {
-                    inner: inner + (head - inner) * (how.narrows * (1.0 - left)),
+                    inner: inner + (head - inner) * drawn_up,
                     head,
                     ink: how.head_ink(inks[1], left),
                     side: way([a.2, b.2, c.2, d.2], u)
                         .cross(eye - head)
                         .normalize_or_zero()
-                        * (how.half * how.broad(left)),
+                        * (how.half * how.broad(left) * whole),
                     left,
                 };
                 if let Some(was) = before {
@@ -182,6 +199,7 @@ impl FxMesh {
                 }
                 before = Some(rib);
             }
+            along += far;
         }
     }
 
@@ -342,5 +360,29 @@ mod tests {
             (how.broad(1.0), how.broad(0.5), how.broad(0.25)),
             (0.0, 0.5, 0.25)
         );
+
+        // One that swells begins as a point and is whole so far on along the head's way: no
+        // square end, and nothing of it changes past there.
+        let how = Swath {
+            life: 1.0,
+            half: 6.0,
+            from: 0.5,
+            ..Swath::default()
+        };
+        let ends = |how: &Swath| {
+            let mut mesh = FxMesh::default();
+            mesh.swath(&swung, how, eye, [[1.0; 4]; 2]);
+            let at = |i: usize| Vec3::from(mesh.verts[i].pos);
+            (at(0).distance(at(1)), mesh.verts.len(), at(18 * 30))
+        };
+        let (square, swelling) = (
+            ends(&how),
+            ends(&Swath {
+                swells: 40.0,
+                ..how
+            }),
+        );
+        assert!((square.0 - 20.0).abs() < 0.01 && swelling.0 < 0.01);
+        assert_eq!((square.1, square.2), (swelling.1, swelling.2));
     }
 }

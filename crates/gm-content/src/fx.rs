@@ -759,8 +759,8 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and fifty-three rows name a recipe of their
-        // own: the sword's three and its thrust (2027-01-01); the staff's second moves, the axes' two, Will of Steel, the three blows, the
+        // No verb's recipe draws a cast, and sixty rows name a recipe of their
+        // own: the sword's three and its thrust, and the seven blunt blows (2027-01-01); the staff's second moves, the axes' two, Will of Steel, the three blows, the
         // hammers' leap and vines, Quickening, Briar Patch and Healing Spring, and the first
         // half of the skills that were left (2026-12-31): the staff's five spells; Mend, Purify,
         // Dispel and Seal of Silence (below); the blades' seven; the bows', the spear's and the
@@ -773,6 +773,8 @@ like = "base"
             .collect();
         let seconds = [
             "sword",
+            "hammer",
+            "staff",
             "shield_wall",
             "parry",
             "brace",
@@ -793,6 +795,7 @@ like = "base"
             "mend",
             "sanctuary",
             "war_standard",
+            "maul",
             "kick",
             "shield_bash",
             "throwing_knife",
@@ -802,12 +805,15 @@ like = "base"
             "slam",
             "briar",
             "entangle",
+            "mace",
+            "warhammer",
             "flame_burst",
             "briar_burst",
             "gust",
             "staff_sweep",
             "pommel",
             "thrust",
+            "hammer_sweep",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -825,6 +831,7 @@ like = "base"
             "arrow_rain",
             "venom_bolt",
             "seal_of_silence",
+            "drill",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));
         // A blow's strike stays as long as its sweep and a tenth of a second at most, and its hit

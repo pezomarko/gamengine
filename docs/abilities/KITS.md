@@ -85,6 +85,10 @@ Armor 12 (8).
 2027-01-01: the sword's three and the Thrust have effects of their own, and every blow without one
 is drawn by its kind, in the air (LOOK.md 13.14, "The blows"); no wind-up draws on the floor.
 
+2027-01-01: the Staff, Mace, Hammer, Hammer Sweep and Warhammer, and the creatures' Maul and Drill,
+have effects of their own (LOOK.md 13.14, "The blunt weapons' blows"), and the Hammer, Hammer Sweep,
+Mace and Warhammer icons of their own. Only Maul and Drill draw at the wind-up, in the air.
+
 ### Elder: wand and focus, Grass, Classic first
 
 | Cell | Ability | Timing (ms) | Clip today | Needs |

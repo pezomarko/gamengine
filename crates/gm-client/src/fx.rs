@@ -3573,17 +3573,18 @@ mod tests {
 
     /// LOOK.md 13.14, the blows (2027-01-01): the sword's three, its thrust and every blow that
     /// names no recipe: nothing of them lies on the floor at any moment, a weapon in the hand or
-    /// none; nothing is drawn at the wind-up; the strike is gone 0.35 s after it began and the
-    /// hit as long after it landed; and a frame holds no more than 800 of their vertices, at 60
-    /// frames a second, at 120 and at 144.
+    /// none; nothing is drawn at the wind-up but the maul's and the drill's tell; the strike is
+    /// gone 0.35 s after it began and the hit as long after it landed; and a frame holds no more
+    /// than 800 of their vertices, at 60 frames a second, at 120 and at 144.
     #[test]
     fn a_blow_lies_on_no_floor_and_is_soon_gone() {
         let pack = recipes::shipped_pack();
-        let blows = ["sword", "sword_2", "sword_3", "thrust", "staff", "fists"];
-        for (key, hz) in blows
-            .into_iter()
-            .flat_map(|k| [60.0, 120.0, 144.0].map(|hz| (k, hz)))
-        {
+        let blows = ["sword", "sword_2", "sword_3", "thrust", "fists"];
+        // (The blunt weapons'; and two a creature's, whose long wind-up is told at the head.)
+        let blunt = ["staff", "mace", "hammer", "hammer_sweep", "warhammer"];
+        let told = ["maul", "drill"];
+        let blows = blows.into_iter().chain(blunt).chain(told);
+        for (key, hz) in blows.flat_map(|k| [60.0, 120.0, 144.0].map(|hz| (k, hz))) {
             let at = pack.abilities.iter().position(|a| a.key == key);
             let of = Of::Pack(at.expect(key) as u16 + 1);
             for bare in [false, true] {
@@ -3627,7 +3628,8 @@ mod tests {
                         assert!(over > 4.0, "{key} at {t:.3}: {over} over the floor");
                     }
                     let n = mesh.verts.len();
-                    assert!(t >= windup || n == 0, "{key} at its wind-up");
+                    let tells = told.contains(&key);
+                    assert!(t >= windup || n == 0 || tells, "{key} at its wind-up");
                     assert!(t < windup + 0.1 + dt + 0.35 || n == 0, "{key} at {t:.3}");
                     (most, drew) = (most.max(n), drew || n > 0);
                     t += dt;
