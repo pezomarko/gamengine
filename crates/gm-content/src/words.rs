@@ -207,6 +207,29 @@ mod tests {
         assert_eq!(raw.abilities.len(), named.abilities.len());
     }
 
+    #[test]
+    fn a_weapon_says_both_hands_where_it_takes_both_and_nowhere_else() {
+        let looks = crate::looks::Looks::load_dir(Path::new(DIR)).expect("looks load");
+        let says = |family: &str, key: &str| {
+            let line = find(family, key, "line").unwrap_or_default().to_lowercase();
+            ["both hands", "two hands", "two-handed"]
+                .iter()
+                .any(|said| line.contains(said))
+        };
+        let mut two = 0;
+        for t in &looks.templates {
+            let takes_both = t.held == "two";
+            two += usize::from(takes_both);
+            assert_eq!(says("item", &t.key), takes_both, "item {}", t.key);
+            for a in &looks.abilities {
+                if t.model.is_some() && a.prop == t.model {
+                    assert!(takes_both || !says("ability", &a.key), "ability {}", a.key);
+                }
+            }
+        }
+        assert!(two >= 7, "{two} weapons take both hands");
+    }
+
     /// Every reason the rules have against a build is a sentence for the player, with the
     /// table's names in it, and says more than "not possible" where a page could be wrong.
     #[test]
