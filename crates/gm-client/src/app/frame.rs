@@ -993,7 +993,8 @@ impl App {
         // A free pointer rests on the HUD's cells (the Classic style, a finger): a tip
         // stands beside the one it is on. Under a screen, and with the pointer the
         // game's, the HUD has none.
-        let free = !up && (!self.pointer.grabbed || fingers);
+        let free =
+            !up && self.screens.notices.card_up().is_none() && (!self.pointer.grabbed || fingers);
         let cursor = if free {
             self.pointer.cursor
         } else {

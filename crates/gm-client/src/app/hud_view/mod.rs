@@ -70,7 +70,12 @@ pub(crate) trait HudCanvas: ui::Canvas {
 }
 
 #[cfg(test)]
-impl HudCanvas for crate::ui::tests::Recorder {}
+impl HudCanvas for crate::ui::tests::Recorder {
+    fn one_layer(&mut self, on: bool) {
+        self.layer = ui::LAYER_PLATES;
+        self.one_layer = on;
+    }
+}
 
 impl HudCanvas for Hud {
     fn wedge(&mut self, centre: Vec2, radius: f32, from: f32, to: f32, color: [f32; 4]) -> bool {
@@ -190,6 +195,7 @@ pub(crate) fn build_hud<C: HudCanvas>(
     let mut ui = Ui::begin_at(canvas, state, input, "hud", PANEL_UNITS, view.chosen);
     ui.touch = view.fingers;
     let layout = draw_hud(&mut ui, facts, vp, &view);
+    ui.canvas.one_layer(false);
     ui.end();
     canvas.one_layer(false);
     layout
