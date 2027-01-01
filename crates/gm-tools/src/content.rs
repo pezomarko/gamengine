@@ -3191,9 +3191,11 @@ mod tests {
                 "break_armor" | "shadow_slash" => &["windup", "strike", "hit"],
                 "throwing_knife" | "illusion_slash" => &["cast", "travel", "hit"],
                 // (A shot leaves what the body holds, flies, and ends in a body or the world.)
-                "bow" | "volley" | "crossbow" | "musket" | "carbine" | "pistol" => {
-                    &["release", "travel", "hit", "impact"]
+                "bow" | "volley" | "crossbow" | "musket" | "carbine" => {
+                    &["release", "travel", "impact", "hit"]
                 }
+                // (It hits as the carbine it is like.)
+                "pistol" => &["release", "travel"],
                 // (The body's own moves; a guard speaks when it is struck.)
                 "dash" => &["release", "mark", "pulse", "ends"],
                 "leap" => &["release", "ends"],
