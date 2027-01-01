@@ -4112,7 +4112,9 @@ impl App {
                     },
                 )),
             (SpawnInfo::Projectile { owner, .. }, _) => {
-                self.scene.effects.bolt_of(owner, crate::fx::Side::Foe)
+                let side = crate::fx::Side::Foe;
+                let effects = &mut self.scene.effects;
+                effects.bolt_from((e.id, owner), side, (e.pos, e.vel))
             }
             _ => (3.0, crate::fx::BOLT),
         };
