@@ -70,7 +70,12 @@ pub(crate) trait HudCanvas: ui::Canvas {
 }
 
 #[cfg(test)]
-impl HudCanvas for crate::ui::tests::Recorder {}
+impl HudCanvas for crate::ui::tests::Recorder {
+    fn one_layer(&mut self, on: bool) {
+        self.layer = ui::LAYER_PLATES;
+        self.one_layer = on;
+    }
+}
 
 impl HudCanvas for Hud {
     fn wedge(&mut self, centre: Vec2, radius: f32, from: f32, to: f32, color: [f32; 4]) -> bool {
@@ -190,6 +195,7 @@ pub(crate) fn build_hud<C: HudCanvas>(
     let mut ui = Ui::begin_at(canvas, state, input, "hud", PANEL_UNITS, view.chosen);
     ui.touch = view.fingers;
     let layout = draw_hud(&mut ui, facts, vp, &view);
+    ui.canvas.one_layer(false);
     ui.end();
     canvas.one_layer(false);
     layout
@@ -226,26 +232,12 @@ pub(crate) fn draw_hud<C: HudCanvas>(
     let speech = facts.speech.as_ref().filter(|_| view.windows.is_empty());
     let said = speech.and_then(|speech| hud_speech(ui, vp, speech, &marks, &still.all));
     marks.extend(said);
-    // A giver of questions with one not heard here: a mark where his words would stand.
-    if let (Some(at), None, true) = (facts.asks, speech, view.windows.is_empty()) {
-        let (s, size) = (ui.scale, ui.size());
-        if let Some((x, y)) = project(vp, size, at) {
-            let side = 20.0 * s;
-            let r = Rect::new(
-                (x - side * 0.5).round(),
-                (y - side - 28.0 * s).round(),
-                side,
-                side,
-            );
-            ui.canvas.image(r.x, r.y, r.w, r.h, "mark_new", [1.0; 4]);
-            saw(ui, Id::lit("hud.asks"), "", r);
-            marks.push(r);
-        }
-    }
+    // (A giver of questions with one not heard here has the mark on his name: `facts.asks`.)
     hud_tags(
         ui,
         vp,
         (view.tags, view.picked, view.stand),
+        &facts.asks,
         &marks,
         &still.all,
     );
