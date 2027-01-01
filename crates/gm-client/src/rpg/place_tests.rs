@@ -3,7 +3,7 @@ use gm_core::collide::BoxWorld;
 use gm_core::sim::yaw_toward;
 use gm_core::trace::{CollisionWorld, Hull, Trace};
 
-use super::alone_tests::{Alone, CAMERA, KEY, off};
+use super::alone_tests::{Alone, CAMERA, KEY, laid_by_a_click, off};
 
 const PLACED: [&str; 3] = ["quake", "sanctuary", "briar"];
 
@@ -87,6 +87,63 @@ fn what_is_placed_by_a_click_lands_on_it() {
             }
         }
     }
+}
+
+/// The director, 2027-01-01, of Healing Spring with the training dummy picked: "instead of
+/// selected cast point, it stills casts at the target". A point that was clicked is where it
+/// lands, whoever is picked, and he stays picked; what is asked at the one picked, with no
+/// click, goes under him as before.
+#[test]
+fn a_clicked_point_is_where_it_lands_whoever_is_picked() {
+    let floor = BoxWorld::floor();
+    let (point, aside) = (Vec3::new(300.0, 0.0, 0.0), Vec3::new(200.0, 250.0, 0.0));
+    let skills = laid_by_a_click();
+    for known in PLACED {
+        assert!(skills.iter().any(|s| s == known), "{known}: {skills:?}");
+    }
+    let mut astray = Vec::new();
+    for skill in &skills {
+        for who in ["nobody", "a foe", "a friend"] {
+            let mut a = Alone::new(&floor, skill);
+            a.rpg.only_keys(false);
+            let picked = match who {
+                "a foe" => Some(a.foe(aside.x, aside.y)),
+                "a friend" => Some(a.friend(aside.x, aside.y, 0.5)),
+                _ => None,
+            };
+            a.rpg.wait_for_click(KEY);
+            a.rpg.target = picked;
+            a.step();
+            let from = point + Vec3::new(-300.0, 40.0, 260.0);
+            a.rpg
+                .press_on(&floor, from, (point - from).normalize(), None);
+            let there = lands(&mut a, 8).unwrap_or_else(|| panic!("{skill}, {who}"));
+            if (there - point).length() >= 16.0 {
+                astray.push(format!("{skill}, {who} picked: {there}"));
+            }
+            assert_eq!(a.rpg.target, picked, "{skill}, {who}");
+        }
+    }
+    assert!(astray.is_empty(), "not at {point}: {astray:#?}");
+    // As he did it: the key with a foe picked asks for the click.
+    let mut a = Alone::new(&floor, "sanctuary");
+    a.rpg.only_keys(false);
+    a.rpg.target = Some(a.foe(aside.x, aside.y));
+    a.rpg.key(KEY);
+    a.step();
+    assert_eq!(a.rpg.waits(), Some(KEY));
+    let from = point + Vec3::new(-300.0, 40.0, 260.0);
+    a.rpg
+        .press_on(&floor, from, (point - from).normalize(), None);
+    let there = lands(&mut a, 8).expect("the spring");
+    assert!((there - point).length() < 16.0, "the spring: {there}");
+    // No click: under the one who is picked.
+    let mut a = Alone::new(&floor, "briar");
+    a.rpg.only_keys(false);
+    a.rpg.target = Some(a.foe(aside.x, aside.y));
+    a.rpg.key(KEY);
+    let there = lands(&mut a, 8).expect("the patch");
+    assert!((there - aside).length() < 3.0, "the patch: {there}");
 }
 
 #[test]
