@@ -1135,6 +1135,12 @@ prize; seconds of peace after arriving (somebody was struck in his first).
   number, kept): the banner and the lines under it stand five seconds each, and with four
   masters nobody waits for one. A master in whose fight somebody practised is up after his five
   seconds. (Since 2026-12-25 he strikes nobody first, whoever it is, and rests on his knee.)
+  Since 2027-01-01 (board card TB-259) he gets up when his rest is over wherever he knelt: a
+  master who knelt within 24 units of his post used to stay seated, his rest over, until a
+  blow reached him (a calm creature at home only idled, and a seat ends on a press, a move or
+  a knock); now a calm creature at home presses to rise, no oftener than twice the 500 ms
+  getting up takes. The picture journey sets its striker 60 units before the first master's
+  post, not 78 (the sword reaches 72 and his radius is 14).
 - **Nothing is earned at the arrival** (2026-12-24): what the first blow finds in his hands was
   his from the first second. `stage.arrival.gives` is empty, and the tracker has no "Earns"
   row there; the pass says what it is (`done`: "Your first blow"; `said`: a welcome, and the
