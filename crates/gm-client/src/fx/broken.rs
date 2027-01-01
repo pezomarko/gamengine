@@ -13,7 +13,7 @@ use super::recipes::{Book, Ctx, Maker, Of, PROJECTILE, Place};
 use super::{BULLET, By, Effects, Side};
 
 /// How much farther another's bolt may have come than the frame last saw it, in seconds of its
-/// flight, and how wide and how tall a body is that may have stopped it there.
+/// flight over the frame's own length, and how wide and how tall a body is that may have stopped it there.
 const UNSEEN_SECS: f32 = 0.06;
 const BODY_WIDE: f32 = 32.0;
 const BODY_TALL: (f32, f32) = (-20.0, 84.0);
@@ -28,9 +28,8 @@ pub(super) struct Aloft {
     frame: u64,
 }
 
-/// Whether a bolt at `at` going `vel` may have met the body whose feet are at `feet`.
-fn may_have_met(at: Vec3, vel: Vec3, feet: Vec3) -> bool {
-    let on = vel * UNSEEN_SECS;
+/// Whether a bolt at `at` that goes `on` may have met the body whose feet are at `feet`.
+fn may_have_met(at: Vec3, on: Vec3, feet: Vec3) -> bool {
     let level = on.truncate();
     let along = (feet - at).truncate().dot(level) / level.length_squared().max(1e-6);
     let near = at + on * along.clamp(0.0, 1.0) - feet;
@@ -99,12 +98,13 @@ impl Effects {
     /// The frame ends: the others' bolts that are gone since the last one broke where they
     /// were, unless a body (or the eye, which the First Person style has no body for) was there.
     pub(super) fn aloft_end(&mut self) {
-        let frame = self.frame;
+        // (Longer in a slow frame: the bolt flew on through all of it.)
+        let (frame, unseen) = (self.frame, UNSEEN_SECS + self.dt);
         let gone = self.aloft.extract_if(|_, a| a.frame != frame);
         for (_, a) in gone.collect::<Vec<_>>() {
             let eye = self.eye.get() - Vec3::Z * gm_model::fx::EYE_UP;
             let mut feet = self.seen.values().map(|s| s.feet).chain([eye]);
-            if !feet.any(|feet| may_have_met(a.at, a.vel, feet)) {
+            if !feet.any(|feet| may_have_met(a.at, a.vel * unseen, feet)) {
                 self.breaks(a.by, a.at, a.vel, a.radius);
             }
         }
@@ -225,11 +225,11 @@ mod tests {
     /// bolt lays an area (that area says where it struck).
     #[test]
     fn anothers_bolt_breaks_where_it_was_last_seen() {
-        let gone = |key: &str, body: Option<Vec3>| {
+        let gone_at = |key: &str, body: Option<Vec3>, dt: f32| {
             let (mut fx, of) = content(key);
             for n in 0..6 {
                 let mut mesh = FxMesh::default();
-                fx.begin(1.0 / 64.0);
+                fx.begin(dt);
                 if let Some(feet) = body {
                     let f = Fighter {
                         key: 9,
@@ -253,11 +253,16 @@ mod tests {
             }
             impacts(&fx)
         };
+        let gone = |key: &str, body: Option<Vec3>| gone_at(key, body, 1.0 / 64.0);
         let open = gone("force_blow", None);
         assert!(open.len() == 1 && open[0].0 == Vec3::new(60.0, 0.0, 40.0));
         let far = Vec3::new(60.0, 200.0, 0.0);
         assert_eq!(gone("force_blow", Some(far)).len(), 1);
         assert!(gone("force_blow", Some(Vec3::new(120.0, 0.0, 0.0))).is_empty());
+        // (At eight frames a second it may have flown on to a body a fifth of a second off.)
+        let off = Some(Vec3::new(280.0, 0.0, 0.0));
+        assert_eq!(gone("force_blow", off).len(), 1);
+        assert!(gone_at("force_blow", off, 0.125).is_empty());
         assert!(gone("fireball", None).is_empty());
     }
 }
