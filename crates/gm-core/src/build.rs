@@ -1274,7 +1274,7 @@ impl ContentPack {
     pub fn is_quest_act(&self, key: &str) -> bool {
         self.quests
             .iter()
-            .any(|q| q.key == key || q.part_roles().iter().any(|r| q.part_key(r) == key))
+            .any(|q| q.key == key || q.parts().iter().any(|p| q.part_key(p) == key))
     }
 
     /// The questions (START.md 5, "Toma's questions, the contract"; CONTENT.md 3.5): a key is
@@ -1300,18 +1300,25 @@ impl ContentPack {
             if self.quests.iter().filter(|o| o.key == q.key).count() > 1 {
                 return Err(err("its key is another question's too".into()));
             }
-            // (A speak deed's persons: each a person of the pack, none twice, not the giver.)
-            for (n, role) in q.part_roles().iter().enumerate() {
-                if !self
-                    .creatures
+            // (The persons a deed names: each a person of the pack; a speak deed's none twice
+            // and not the giver; a carry deed's receiver not the giver.)
+            let is_person = |role: &str| {
+                self.creatures
                     .iter()
-                    .any(|c| c.npc && !c.role.is_empty() && &c.role == role)
-                {
+                    .any(|c| c.npc && !c.role.is_empty() && c.role == role)
+            };
+            let names: Vec<&str> = match &q.deed {
+                crate::trial::Deed::Cell { .. } => Vec::new(),
+                crate::trial::Deed::Speak { to } => to.iter().map(String::as_str).collect(),
+                crate::trial::Deed::Carry { to } => vec![to.as_str()],
+            };
+            for (n, role) in names.iter().enumerate() {
+                if !is_person(role) {
                     return Err(err(format!(
                         "it asks to speak to {role:?}, the role of no person of the pack"
                     )));
                 }
-                if q.part_roles()[..n].contains(role) || *role == q.giver {
+                if names[..n].contains(role) || *role == q.giver {
                     return Err(err(format!(
                         "it asks to speak to {role:?} twice, or to its own giver"
                     )));
@@ -1396,7 +1403,7 @@ impl ContentPack {
             }
             let against = match &q.deed {
                 crate::trial::Deed::Cell { against, .. } => against.as_str(),
-                crate::trial::Deed::Speak { .. } => "",
+                crate::trial::Deed::Speak { .. } | crate::trial::Deed::Carry { .. } => "",
             };
             if !against.is_empty() {
                 let Some(t) = self.trials.iter().find(|t| t.key == against) else {
@@ -2276,7 +2283,7 @@ mod tests {
             .iter()
             .map(|q| match &q.deed {
                 crate::trial::Deed::Cell { against, .. } => against.as_str(),
-                crate::trial::Deed::Speak { .. } => "",
+                crate::trial::Deed::Speak { .. } | crate::trial::Deed::Carry { .. } => "",
             })
             .collect();
         assert_eq!(against, ["yard", "yard", "yard", "", "", ""]);
@@ -2579,5 +2586,40 @@ mod tests {
         bare.trials.push(ok.act());
         let found = bare.validate(rate).expect_err("refused").reason;
         assert!(found.contains("greet_porter is not carried"), "{found}");
+    }
+
+    /// TB-308: a quest of carrying names its receiver, a person of the pack and not its giver;
+    /// its one part, the thing taken, is carried as the act `<key>_taken`.
+    #[test]
+    fn a_quest_of_carrying_names_its_receiver_and_carries_the_thing_taken() {
+        use crate::trial::{Deed, QuestDef};
+        let rate = TickRate::COMBAT;
+        let pack = test_content::pack(rate);
+        let bring = |to: &str| QuestDef {
+            key: "bring".into(),
+            giver: "prior".into(),
+            deed: Deed::Carry { to: to.into() },
+            after: "yard".into(),
+            map: "town".into(),
+            letter: None,
+        };
+        let with = |q: QuestDef| {
+            let mut p = pack.clone();
+            p.trials.extend(q.acts());
+            p.quests.push(q);
+            p.validate(rate)
+        };
+        let ok = bring("porter");
+        let keys: Vec<String> = ok.acts().into_iter().map(|t| t.key).collect();
+        assert_eq!(keys, ["bring", "bring_taken"]);
+        assert_eq!((ok.back_to(), ok.parts()), ("porter", vec!["taken"]));
+        with(ok).expect("to the porter");
+        let found = with(bring("abbot")).expect_err("no such person").reason;
+        assert!(
+            found.contains("\"abbot\", the role of no person"),
+            "{found}"
+        );
+        let found = with(bring("prior")).expect_err("to its own giver").reason;
+        assert!(found.contains("its own giver"), "{found}");
     }
 }

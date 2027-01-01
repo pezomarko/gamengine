@@ -11,6 +11,11 @@
 //! speaking to the giver answers the quest. Parts count from the moment the quest is open,
 //! whether or not its giver was heard.
 //!
+//! **Carrying a thing** (`Deed::Carry`, TB-308): the thing is a part, `<key>_taken`, taken
+//! when its giver is spoken to ([`Run::takes`]: TB-309 adds a place); with it on the books,
+//! speaking to the receiver answers the quest. Nothing is lost by dying or leaving: the part is
+//! on the books.
+//!
 //! **The cell's deed** (`Deed::Cell`, brother Toma's six): an answer is the asked cell's own
 //! ability, used by the character's own body; what "used" asks is said cell by cell:
 //!
@@ -35,7 +40,7 @@
 //! its own body's: nothing of it reaches here as its commander's.
 
 use gm_core::build::Sheet;
-use gm_core::trial::{Cell, Deed, QuestDef};
+use gm_core::trial::{Cell, Deed, QuestDef, TAKEN};
 use gm_core::vocab::{Ability, AreaEffect, Trigger, Verb};
 use gm_net::control::Journey;
 
@@ -246,7 +251,26 @@ impl Run {
                     None
                 }
             }
+            Deed::Carry { to } => {
+                let taken = q.part_key(TAKEN);
+                let has_it = journey.has(&taken);
+                if !has_it && !answering.contains(&taken) && self.takes(q, told) {
+                    Some(taken)
+                } else {
+                    (has_it && self.spoke_to(told, to)).then(|| q.key.clone())
+                }
+            }
         }
+    }
+
+    /// Whether `told` is `E` at a person of `role`.
+    fn spoke_to(&self, told: Told, role: &str) -> bool {
+        matches!(told, Told::Spoke { person } if self.person_role(person) == Some(role))
+    }
+
+    /// Whether `told` takes a carry quest's thing: its giver spoken to (TB-309 adds a place).
+    fn takes(&self, q: &QuestDef, told: Told) -> bool {
+        self.spoke_to(told, &q.giver)
     }
 
     /// Whether `told` answers a cell's deed of a body whose cell holds `held` (with `sheet`),
@@ -930,6 +954,57 @@ mod tests {
         run.on_talk(id, prior);
         assert_eq!(answering(&run, id), NONE, "answered once");
         assert_eq!(run.report.questions_answered, 3);
+    }
+
+    /// TB-308: a quest of carrying (the prior's thing for the porter). Spoken to, the prior
+    /// gives it (a part, once); the porter without it gives nothing, with it answers the quest;
+    /// the giver spoken to again takes nothing more.
+    #[tokio::test]
+    async fn a_thing_is_taken_from_the_giver_and_handed_to_its_receiver() {
+        let mut content =
+            gm_content::load_dir(std::path::Path::new(CONTENT), TickRate::COMBAT).expect("content");
+        let bring = QuestDef {
+            key: "bring".into(),
+            giver: "prior".into(),
+            deed: Deed::Carry {
+                to: "porter".into(),
+            },
+            after: "yard".into(),
+            map: "town".into(),
+            letter: None,
+        };
+        content.trials.extend(bring.acts());
+        content.quests.push(bring);
+        content
+            .validate(TickRate::COMBAT)
+            .expect("the prior's quest is the pack's");
+        let people = [("porter", 0.0), ("prior", 0.0)];
+        let (mut run, id) = a_yard_of(
+            content,
+            &people,
+            false,
+            "soldier",
+            Mode::Action,
+            ["sword", "shield"],
+        );
+        let body = |run: &Run, key: &str| run.director.creatures_of(&run.zone, key)[0].0;
+        let (porter, prior) = (body(&run, "porter"), body(&run, "prior"));
+        let here = run.zone.player(id).unwrap().mover.mv.origin;
+        for (who, x) in [(porter, 120.0), (prior, -120.0)] {
+            run.zone.player_mut(who).unwrap().mover.mv.origin = here + Vec3::X * x;
+        }
+        has_passed(&mut run, id, &["arrival", "yard"]);
+        assert!(run.is_question("bring_taken"));
+        run.on_talk(id, porter);
+        assert_eq!(answering(&run, id), NONE, "nothing to hand over yet");
+        run.on_talk(id, prior);
+        run.on_talk(id, prior);
+        assert_eq!(answering(&run, id), ["bring_taken"]);
+        run.question_answered(Some(id), "bring_taken", true);
+        run.on_talk(id, prior);
+        assert_eq!(answering(&run, id), NONE, "taken once");
+        run.on_talk(id, porter);
+        assert_eq!(answering(&run, id), ["bring"]);
     }
 
     /// A question of another map is not answered here (the Weapon skill's is the Dungeon's),

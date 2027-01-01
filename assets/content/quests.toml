@@ -29,9 +29,13 @@
 #            pass of its own act `<key>_<role>`; with every part in, speaking to the giver
 #            answers the quest.
 #
-# A later kind of deed (to carry a thing to a person, to take a thing at a place) is a field of
-# its own, with what it names beside it, and one arm in the zone's judging and one in the
-# client's lines.
+#   carry    the person a thing is carried to, by role, a person of the pack and not the giver
+#            (TB-308). Speaking to the giver takes the thing (a part, the act `<key>_taken`;
+#            the thing is that part on the books, no item in the bag); with it taken, speaking
+#            to this person answers the quest.
+#
+# A later kind of deed (to take a thing at a place) is a field of its own, with what it names
+# beside it, and one arm in the zone's judging and one in the client's lines.
 #
 # Their words are the family `quest` of `assets/words/en.toml` (WORDS.md 4): `ask` and `do`
 # for every row, `letter` for a row that lights one and `done` (the line at its answer) for one

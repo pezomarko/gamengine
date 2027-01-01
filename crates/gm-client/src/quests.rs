@@ -34,16 +34,21 @@ pub(crate) fn stands<'a>(
     let has = |k: &str| passed.iter().any(|p| p == k);
     let cell = match &q.deed {
         Deed::Cell { cell, .. } => *cell,
-        // A quest of parts: how many of its parts the journey holds (TB-307).
-        Deed::Speak { .. } if has(&q.key) => return Stands::Answered,
-        Deed::Speak { .. } if !q.after.is_empty() && !has(&q.after) => {
-            return Stands::Later(&q.after);
-        }
+        // A quest of parts: how many of its parts the journey holds (TB-307); a thing carried
+        // is one part, taken (TB-308). All in, it waits for whom it goes back to.
+        _ if has(&q.key) => return Stands::Answered,
+        _ if !q.after.is_empty() && !has(&q.after) => return Stands::Later(&q.after),
         Deed::Speak { to } => {
             let done = to.iter().filter(|r| q.part_done(r, passed)).count();
             return match done == to.len() {
                 true => Stands::Return,
                 false => Stands::Open(done as u16),
+            };
+        }
+        Deed::Carry { .. } => {
+            return match q.part_done(gm_core::trial::TAKEN, passed) {
+                true => Stands::Return,
+                false => Stands::Open(0),
             };
         }
     };
@@ -115,7 +120,10 @@ fn line(pack: &ContentPack, q: &QuestDef, n: u16, field: &str) -> String {
     let text = own
         .or_else(|| find("quest", &q.key, field))
         .unwrap_or_default();
-    let all = q.part_roles().len() as i64;
+    let all = match &q.deed {
+        Deed::Speak { to } => to.len() as i64,
+        _ => 0,
+    };
     let args = [
         ("ability", name.as_str().into()),
         ("done", (n as i64).into()),
