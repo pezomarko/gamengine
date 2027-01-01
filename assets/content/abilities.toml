@@ -809,7 +809,9 @@ projectile = { speed = 20000, gravity = 0.02, radius = 2, lifetime_ms = 400, dam
 # magic shield any more.
 [[ability]]
 key = "greatsword"
+fx = "greatsword"
 name = "Greatsword"
+icon = "ab_greatsword"
 slot = "primary"
 prop = "greatsword"
 heavy = true                 # GEAR.md 7: a blocker pays twice, a stagger does not stop the swing past its windup
@@ -955,7 +957,9 @@ exclude_actor = true
 # knockback, two targets. Held either hand, like the sword.
 [[ability]]
 key = "axe"
+fx = "axe"
 name = "Axe"
+icon = "ab_axe"
 slot = "primary"
 prop = "axe"
 cooldown_ms = 800
@@ -1038,7 +1042,9 @@ melee_arc = { reach = 65, arc = 75, half_height = 40, windup_ms = 180, active_ms
 # The katana: the quickest blade, light.
 [[ability]]
 key = "katana"
+fx = "katana"
 name = "Katana"
+icon = "ab_katana"
 slot = "primary"
 prop = "katana"
 cooldown_ms = 520
@@ -1051,7 +1057,9 @@ melee_arc = { reach = 72, arc = 70, half_height = 40, windup_ms = 120, active_ms
 # The claymore: a striker's great sword, both hands, a wide reaching swing.
 [[ability]]
 key = "claymore"
+fx = "claymore"
 name = "Claymore"
+icon = "ab_claymore"
 slot = "primary"
 prop = "claymore"
 heavy = true                 # GEAR.md 7: a blocker pays twice, a stagger does not stop the swing past its windup
@@ -1065,6 +1073,7 @@ melee_arc = { reach = 90, arc = 110, half_height = 40, windup_ms = 280, active_m
 # The greataxe: both hands, the axe's weight twice over.
 [[ability]]
 key = "greataxe"
+fx = "greataxe"
 name = "Greataxe"
 icon = "ab_greataxe"
 slot = "primary"
@@ -1094,7 +1103,9 @@ melee_arc = { reach = 85, arc = 100, half_height = 40, windup_ms = 320, active_m
 # The scythe: both hands, the widest sweep, three targets, for less each.
 [[ability]]
 key = "scythe"
+fx = "scythe"
 name = "Scythe"
+icon = "ab_scythe"
 slot = "primary"
 prop = "scythe"
 heavy = true                 # GEAR.md 7: a blocker pays twice, a stagger does not stop the swing past its windup

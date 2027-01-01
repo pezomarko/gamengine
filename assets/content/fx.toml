@@ -99,7 +99,12 @@
 #            wind-up runs out), narrows how far its inner side has drawn up to the head at its
 #            tail (1: a crescent that ends in a point), cools the share of its life by which the
 #            head's colour is its ink's main tone, going on to the edge tone at the tail, pointed
-#            the share of its life over which its band grows from a point at the head: a thrust's)
+#            the share of its life over which its band grows from a point at the head: a thrust's,
+#            root the [[point]] its inner side is swept from in place of the palm (an axe's heel,
+#            with at = its toe), slim the most its depth and its band are of how far its head has
+#            come from its tail (0.4: a sweep begun is a sliver that grows, never a sheet),
+#            keen the share of its depth beside the head that carries the head's light: a bright
+#            edge with a thin sheet behind it, where without it the light falls evenly inward)
 #          cut (a thin line across its anchor, pointed at both ends, facing the eye, along the way
 #            the weapon that struck was moving: length, half, out how far toward the eye, turn
 #            degrees from that way, sweep the share of it drawn, from where the blade came in; its
@@ -2442,7 +2447,7 @@ like = "blow/slash"
 [fx.strike]
 lasts = "0.16 + sweep"
 layers = [
-  { shape = "swath", at = "tip", life = 0.22, half = "0.09 x reach", from = 0.25, lead = 0.07, narrows = 0.8, cools = 0.4, ink = ["blow_steel", "blow_steel.C"], alpha = [0.18, 1], fade = "1 -> 0 after sweep over 0.16" },
+  { shape = "swath", at = "tip", life = 0.2, half = "0.09 x reach", from = 0.25, lead = 0.05, narrows = 0.8, cools = 0.4, slim = 0.36, keen = 0.35, ink = ["blow_steel", "blow_steel.C"], alpha = [0.18, 1], fade = "1 -> 0 after sweep over 0.16" },
 ]
 
 [fx.hit]
@@ -2457,3 +2462,164 @@ layers = [
 [[fx]]
 key = "thrust"
 like = "blow/pierce"
+
+# ==== HALF2-K: the long and heavy blades (2027-01-01) ====
+# --- What tells them apart is weight: how broad the ribbon is and how long it lives, and how deep
+# --- the cut. Every ribbon here is `slim`: it grows from a sliver as the blade gathers way, so a
+# --- heavy blade that rises slowly shows no sheet. An axe's and a scythe's blade is not at the end
+# --- of the haft: each is swept from its own bit, heel to toe.
+
+[[point]]
+key = "axe_toe"
+on = "right"
+at = [18.5, 9.5, 0]
+rest = [22, -8, 30]
+
+[[point]]
+key = "axe_heel"
+on = "right"
+at = [5.5, 8.5, 0]
+rest = [16, -8, 30]
+
+[[point]]
+key = "greataxe_toe"
+on = "right"
+at = [37.5, 12.8, 0]
+rest = [30, -8, 34]
+
+[[point]]
+key = "greataxe_heel"
+on = "right"
+at = [18, 12.4, 0]
+rest = [20, -8, 32]
+
+[[point]]
+key = "scythe_point"
+on = "right"
+at = [20, 23.2, 0]
+rest = [24, 12, 34]
+
+# --- The katana: a hair of light that is there and gone, a long fine cut, three shards.
+[[fx]]
+key = "katana"
+like = "blow/slash"
+
+[fx.strike]
+lasts = "0.07 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.12, half = "0.028 x reach", from = 0.78, lead = 0.07, narrows = 1, cools = 0.6, slim = 0.5, ink = ["blow_steel", "blow_steel.C"], alpha = [0.3, 1], fade = "1 -> 0 after sweep over 0.07" },
+]
+
+[fx.hit]
+lasts = 0.24
+layers = [
+  { shape = "cut", at = "hit", out = 12, length = "20 -> 78 out over 0.05", half = "2.2 -> 0.5", ink = ["blow_steel", "blow_steel.C"], alpha = [0.5, 1], fade = "1 -> 0 in over 0.22" },
+  { shape = "glint", at = "hit", r = "9 -> 0 over 0.09", ink = "blow_steel.C", fade = "1 -> 0 over 0.09" },
+  { shape = "particles", at = "hit", way = "blade", n = 3, each = "shard", arc = "round", toward = [-10, 10], pitch = [-10, 10], life = 0.2, out = "14 -> 58 out", length = "26 -> 8", r = 1, ink = ["blow_steel", "blow_steel.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.1], seed = 1500 },
+]
+
+# --- The claymore: a broad ribbon, a heavy cut, and the dust its weight drives from under whom it
+# --- meets, low in the air about the shins.
+[[fx]]
+key = "claymore"
+like = "blow/slash"
+
+[fx.strike]
+lasts = "0.13 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.19, half = "0.06 x reach", from = 0.35, lead = 0.07, narrows = 0.85, cools = 0.35, slim = 0.32, keen = 0.4, ink = ["blow_steel", "blow_steel.C"], alpha = [0.12, 0.95], fade = "1 -> 0 after sweep over 0.13" },
+]
+
+[fx.hit]
+lasts = 0.34
+layers = [
+  { shape = "cut", at = "hit", out = 12, length = "24 -> 64 out over 0.07", half = "4.4 -> 0.8", ink = ["blow_steel", "blow_steel.C"], alpha = [0.65, 1], fade = "1 -> 0 in over 0.27" },
+  { shape = "glint", at = "hit", r = "15 -> 0 over 0.14", ink = "blow_steel.C", fade = "1 -> 0 over 0.14" },
+  { shape = "particles", at = "hit", way = "blade", n = 9, each = "shard", arc = "round", toward = [-28, 28], pitch = [-26, 26], life = 0.27, out = "8 -> 50 out", length = "22 -> 7", r = 1.5, ink = ["blow_steel", "blow_steel.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.5, 0.35, 0.2], seed = 1510 },
+  { shape = "particles", at = "hit", off = [0, 0, -20], n = 6, each = "puff", arc = "round", pitch = [2, 14], life = 0.33, out = "6 -> 26 out", r = "9 -> 17 out", spin = 0.2, ink = ["blow_dust", "blow_dust"], alpha = [0.75, 0], fade = "1 -> 0 in", vary = [0.3, 0.3, 0.1], seed = 1511 },
+]
+
+# --- The greatsword, the heaviest blade: broader again and white along its whole first half, and
+# --- where it lands a flash, the deepest cut, splinters and sparks. Under Mighty Strike: no dust of
+# --- the ground, no ring, and gone in a third of a second.
+[[fx]]
+key = "greatsword"
+like = "blow/slash"
+
+[fx.strike]
+lasts = "0.16 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.22, half = "0.075 x reach", from = 0.28, lead = 0.07, narrows = 0.8, cools = 0.55, slim = 0.32, keen = 0.35, ink = ["blow_steel", "blow_steel.C"], alpha = [0.2, 1], fade = "1 -> 0 after sweep over 0.16" },
+]
+
+[fx.hit]
+lasts = 0.34
+layers = [
+  { shape = "glint", at = "hit", r = "21 -> 4 over 0.11", ink = "blow_steel.C", fade = "1 -> 0 over 0.11" },
+  { shape = "cut", at = "hit", out = 12, length = "30 -> 84 out over 0.07", half = "6.5 -> 1", ink = ["blow_steel", "blow_steel.C"], alpha = [0.75, 1], fade = "1 -> 0 in over 0.3" },
+  { shape = "cut", at = "hit", out = 14, turn = 90, length = "16 -> 40 out over 0.05", half = "4.5 -> 0.5", ink = ["blow_steel", "blow_steel.C"], alpha = [0.6, 1], fade = "1 -> 0 in over 0.16" },
+  { shape = "particles", at = "hit", way = "blade", n = 10, each = "shard", arc = "round", toward = [-38, 38], pitch = [-34, 34], life = 0.3, out = "10 -> 66 out", length = "28 -> 8", r = 1.8, ink = ["blow_steel", "blow_steel.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.5, 0.35, 0.2], seed = 1521 },
+  { shape = "particles", at = "hit", n = 6, each = "mote", arc = "round", pitch = [5, 75], life = 0.34, out = "6 -> 40 out", fall = "0 -> 28 in", r = 1.4, length = 2.6, spin = 2, ink = ["spark.C", "spark"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.24", vary = [0.5, 0.4, 0.1], seed = 1522 },
+]
+
+# --- The scythe: one long thin crescent off the blade's point, wide round, and a cut to match.
+[[fx]]
+key = "scythe"
+like = "blow/slash"
+
+[fx.strike]
+lasts = "0.15 + sweep"
+layers = [
+  { shape = "swath", at = "scythe_point", life = 0.24, half = "0.035 x reach", from = 0.66, lead = 0.1, narrows = 0.95, cools = 0.45, slim = 0.35, keen = 0.4, ink = ["blow_steel", "blow_steel.C"], alpha = [0.15, 1], fade = "1 -> 0 after sweep over 0.15" },
+]
+
+[fx.hit]
+lasts = 0.3
+layers = [
+  { shape = "cut", at = "hit", out = 12, length = "22 -> 76 out over 0.08", half = "3.2 -> 0.6", ink = ["blow_steel", "blow_steel.C"], alpha = [0.55, 1], fade = "1 -> 0 in over 0.26" },
+  { shape = "glint", at = "hit", r = "12 -> 0 over 0.12", ink = "blow_steel.C", fade = "1 -> 0 over 0.12" },
+  { shape = "particles", at = "hit", way = "blade", n = 7, each = "shard", arc = "round", toward = [-14, 30], pitch = [-12, 30], life = 0.27, out = "10 -> 54 out", length = "24 -> 7", r = 1.3, ink = ["blow_steel", "blow_steel.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.5, 0.35, 0.2], seed = 1530 },
+]
+
+# --- The axe: a short thick ribbon off the bit alone, and a chop: a short deep cut with a dull
+# --- burst under it, for it pushes.
+[[fx]]
+key = "axe"
+like = "blow/slash"
+
+[fx.strike]
+lasts = "0.09 + sweep"
+layers = [
+  { shape = "swath", at = "axe_toe", root = "axe_heel", life = 0.13, half = "0.045 x reach", from = 0, lead = 0.07, narrows = 0.6, cools = 0.4, slim = 0.5, ink = ["blow_steel", "blow_steel.C"], alpha = [0.45, 0.95], fade = "1 -> 0 after sweep over 0.09" },
+]
+
+[fx.hit]
+lasts = 0.32
+layers = [
+  { shape = "particles", at = "hit", n = 6, each = "puff", arc = "round", pitch = [-40, 50], life = 0.3, out = "4 -> 20 out", r = "8 -> 15 out", spin = 0.2, ink = ["blow_dust", "blow_dust"], alpha = [0.7, 0], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.1], seed = 1540 },
+  { shape = "cut", at = "hit", out = 12, length = "20 -> 42 out over 0.05", half = "6 -> 1.2", ink = ["blow_steel", "blow_steel.C"], alpha = [0.75, 1], fade = "1 -> 0 in over 0.22" },
+  { shape = "glint", at = "hit", r = "14 -> 0 over 0.13", ink = "blow_steel.C", fade = "1 -> 0 over 0.13" },
+  { shape = "particles", at = "hit", n = 8, each = "shard", arc = "round", pitch = [-55, 65], life = 0.22, out = "9 -> 30 out", length = "18 -> 6", r = 1.8, ink = ["blow_air", "blow_air.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.35, 0.4, 0.15], seed = 1541 },
+  { shape = "particles", at = "hit", n = 5, each = "mote", arc = "round", pitch = [-5, 65], life = 0.31, out = "5 -> 30 out", fall = "0 -> 18 in", r = 2, length = 2.6, spin = 2, ink = ["blow_dust.E", "blow_dust"], alpha = [1, 1], fade = "1 -> 0 over 0.08 after 0.23", vary = [0.5, 0.45, 0.1], seed = 1542 },
+]
+
+# --- The greataxe: the same, broad and heavy.
+[[fx]]
+key = "greataxe"
+like = "blow/slash"
+
+[fx.strike]
+lasts = "0.14 + sweep"
+layers = [
+  { shape = "swath", at = "greataxe_toe", root = "greataxe_heel", life = 0.19, half = "0.07 x reach", from = 0, lead = 0.07, narrows = 0.6, cools = 0.4, slim = 0.45, ink = ["blow_steel", "blow_steel.C"], alpha = [0.4, 1], fade = "1 -> 0 after sweep over 0.14" },
+]
+
+[fx.hit]
+lasts = 0.34
+layers = [
+  { shape = "particles", at = "hit", n = 8, each = "puff", arc = "round", pitch = [-40, 50], life = 0.33, out = "6 -> 30 out", r = "8 -> 14 out", spin = 0.2, ink = ["blow_dust", "blow_dust"], alpha = [0.75, 0], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.1], seed = 1550 },
+  { shape = "cut", at = "hit", out = 12, length = "26 -> 58 out over 0.06", half = "8.5 -> 1.6", ink = ["blow_steel", "blow_steel.C"], alpha = [0.8, 1], fade = "1 -> 0 in over 0.27" },
+  { shape = "glint", at = "hit", r = "15 -> 0 over 0.12", ink = "blow_steel.C", fade = "1 -> 0 over 0.15" },
+  { shape = "particles", at = "hit", n = 12, each = "shard", arc = "round", pitch = [-55, 65], life = 0.26, out = "12 -> 44 out", length = "26 -> 8", r = 2.2, ink = ["blow_air", "blow_air.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.35, 0.4, 0.15], seed = 1551 },
+  { shape = "particles", at = "hit", n = 7, each = "mote", arc = "round", pitch = [-5, 65], life = 0.33, out = "6 -> 42 out", fall = "0 -> 24 in", r = 2.5, length = 3, spin = 2, ink = ["blow_dust.E", "blow_dust"], alpha = [1, 1], fade = "1 -> 0 over 0.08 after 0.25", vary = [0.5, 0.45, 0.1], seed = 1552 },
+]

@@ -2684,6 +2684,20 @@ are gone.
 - **Near the eye** a blow's hit is drawn smaller and before the body it is on (`Book::near`: whole
   from 150 units on), and in the first person the swath goes along the weapon in view, thinner and
   fainter (`Effects::in_view`).
+- **The long and heavy blades** (2027-01-01; rows `katana`, `claymore`, `greatsword`, `scythe`, `axe`,
+  `greataxe`): one family with the sword, told apart by weight. *Katana*: a hair of light, gone
+  first, and the longest thin cut. *Claymore*: a broad ribbon, a deep cut, dust low about the shins of
+  whom it meets. *Greatsword*: broader, white the longest, a flash, splinters and sparks. *Scythe*: one
+  long thin crescent off the blade's point. *Axe* and *greataxe*: a short thick ribbon off the bit
+  alone, and a chop: a short deep cut, a dull burst and chunks under it.
+- **A blade that is not at the end of its haft**: a `swath` stands `at` any `[[point]]` of what the
+  right hand holds, and `root` names the point its inner side is swept from in place of the palm
+  (an axe's toe and heel). The frame keeps the way of each such pair (`Effects::swung`,
+  `Book::sweepers`), in the first person too.
+- **`slim`** (a `swath`'s): the most its depth and its band come to of how far its head has come from
+  its tail. Without it a blade just begun to move shows its whole length lit, a white sheet. **`keen`**:
+  the share of its depth beside the head that carries the head's light; further in is a thin sheet.
+  `sword_3` has both since.
 At most 800 vertices a blow, its hit too, at 60, 120 and 144 frames a second, and each half gone
 within 0.35 s, by the test `a_blow_lies_on_no_floor_and_is_soon_gone`.
 

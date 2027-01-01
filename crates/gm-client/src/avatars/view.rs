@@ -144,8 +144,7 @@ impl Avatars {
         let stands = place(eye, row.left, arm, still) * on_palm;
         let (mut pose, attach) = in_view_at(&rig_of(info), &row, &held, stands.inverse() * weapon);
         let world = weapon * attach.inverse();
-        self.in_view =
-            Some([Vec3::ZERO, Vec3::X * row.outline.hi].map(|at| weapon.transform_point3(at)));
+        self.in_view = Some((weapon, row.outline.hi));
         if let Some(hands) = info.hands.as_ref() {
             let main = [InHand::of(Some(prop), false, grip), InHand::Nothing];
             let shapes = InHand::both(main, grip, held.arms == [true; 2])
