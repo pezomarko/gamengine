@@ -1651,6 +1651,8 @@ Each ability once, in the group where it is first needed (`KITS.md` says why thi
 
 #### 31 `quake`: Quake
 
+(2027-01-01: its numbers as they were; the disc on the floor is gone, the edge rises in dust and stones through the delay and the ground bursts as it ends, LOOK.md 13.14; Tremor the same. What is below is of before.)
+
 - **State**: creature only; slot active; needs Ground; stance: cast
 - **Who**: Creatures: The Warden (active; posted in the dungeon)
 - **Verbs**: at 300: area cylinder r 150 h 96 at the aim point (within 700 u), 7 ground, one pulse, strikes 1300 ms after it is placed

@@ -10,7 +10,7 @@ use super::particles::From;
 use super::{FxMesh, Rgba};
 
 /// Where the light on them comes from: high, over the left shoulder of whoever looks north.
-const LIGHT: Vec3 = Vec3::new(-0.45, -0.35, 0.82);
+pub(super) const LIGHT: Vec3 = Vec3::new(-0.45, -0.35, 0.82);
 /// A crystal's sides, and the share of it under its point.
 const SIDES: usize = 5;
 const SHOULDER: f32 = 0.68;
@@ -22,7 +22,11 @@ const TAPER: f32 = 0.78;
 /// is solid, from the farthest from the eye to the nearest.
 pub fn order(l: &Layer, row: &Row, t: f32, from: &From) -> impl Iterator<Item = u8> + use<> {
     let mut all: Vec<u8> = (0..l.n).collect();
-    if matches!(l.each, Each::Crystal | Each::Slab | Each::Rock | Each::Chip) {
+    let solid = matches!(
+        l.each,
+        Each::Crystal | Each::Slab | Each::Rock | Each::Chip | Each::Stone
+    );
+    if solid {
         let far = |k: &u8| {
             l.particle(*k, row, t).map_or(0.0, |p| {
                 let (sin, cos) = p.yaw.to_radians().sin_cos();

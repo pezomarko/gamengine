@@ -809,6 +809,7 @@ like = "base"
             "sanctuary",
             "war_standard",
             "maul",
+            "quake",
             "musket",
             "kick",
             "shield_bash",
@@ -873,6 +874,7 @@ like = "base"
             "seal_of_silence",
             "drill",
             "venom_thorn",
+            "tremor",
             "hurled_stone",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));

@@ -607,6 +607,7 @@ melee_arc = { reach = 125, arc = 120, half_height = 62, windup_ms = 550, active_
 [[ability]]
 key = "quake"
 name = "Quake"
+fx = "quake"
 slot = "active"
 creature = true
 aspect = "ground"
@@ -1965,6 +1966,7 @@ projectile = { speed = 1300, gravity = 0.15, radius = 4, lifetime_ms = 3000, dam
 [[ability]]
 key = "tremor"
 name = "Tremor"
+fx = "tremor"
 slot = "active"
 creature = true
 aspect = "ground"

@@ -43,6 +43,7 @@ mod quake;
 mod reach;
 pub mod recipes;
 mod rock;
+mod rubble;
 mod seal;
 mod shot;
 mod solid;
@@ -52,6 +53,8 @@ mod swath;
 mod thorn;
 mod vine;
 mod wake;
+#[cfg(test)]
+mod warned;
 mod wisp;
 pub use ghost::JOINTS;
 pub use moves::Way;
@@ -590,6 +593,8 @@ struct Lies {
     every: f32,
     age: f32,
     frame: u64,
+    /// It warned, and its blow has been drawn: what is left of it in the zone shows nothing.
+    struck: bool,
 }
 
 impl Lies {
@@ -1236,6 +1241,8 @@ pub struct Effects {
     shots: shot::Shots,
     /// The bodies that carry themselves along or through the air (`moves`).
     going: HashMap<u32, moves::Going>,
+    /// The bodies that have just come down from a leap: of which, and how long ago.
+    landed: HashMap<u32, (Of, f32)>,
     frame: u64,
     dt: f32,
     /// 1 when the own body was just hurt, running down to 0: the frame's red edge.
@@ -1729,6 +1736,7 @@ impl Effects {
             radius,
             reach: radius,
             arc_deg: arc.unwrap_or_else(|| self.book.arc(of)),
+            delay: self.book.warns(of) as f32 / self.hz.max(1.0),
             ..Row::default()
         };
         let ctx = Ctx {
@@ -2564,6 +2572,10 @@ impl Effects {
             }
             age
         };
+        // (What warns of a blow is over as its row's delay is, which is when the harm is told:
+        // the zone's word that it is gone comes a few frames behind that.)
+        let struck = !fresh && self.areas[&id].struck;
+        let strikes = !struck && row.delay > 0.0 && age >= row.delay && self.book.warned(of);
         let lies = Lies {
             of,
             by,
@@ -2573,10 +2585,15 @@ impl Effects {
             every,
             age,
             frame,
+            struck: struck || strikes,
         };
+        if strikes {
+            self.over(&lies);
+        }
+        let shown = age >= 0.0 && !lies.struck;
         self.areas.insert(id, lies);
         if let Some(look) = self.book.find(of, Beat::Stands, Maker::Verb(AREA))
-            && age >= 0.0
+            && shown
         {
             self.book.draw(
                 look,
@@ -2640,7 +2657,8 @@ impl Effects {
         }
         // (What lay there until the last frame and does not in this one: its end is made as the
         // frame ends, and begins here.)
-        for l in self.areas.values().filter(|l| l.frame != self.frame) {
+        let gone = |l: &&Lies| l.frame != self.frame && !l.struck;
+        for l in self.areas.values().filter(gone) {
             for (beat, t) in [(Beat::Stands, l.age), (Beat::Ends, 0.0)] {
                 let ends = self.book.find(l.of, Beat::Ends, Maker::Verb(AREA));
                 let look = self.book.find(l.of, beat, Maker::Verb(AREA));
@@ -2688,6 +2706,16 @@ impl Effects {
         }
     }
 
+    /// An area is over: its `ends` is made, over what it stood for.
+    fn over(&mut self, l: &Lies) {
+        let (maker, made) = (Maker::Verb(AREA), self.moments[0].len());
+        self.moment(Beat::Ends, l.of, maker, l.place, l.row, l.ctx, None);
+        let stood = self.book.find(l.of, Beat::Stands, maker);
+        for m in &mut self.moments[0][made..] {
+            m.stood = stood.map(|look| (look, l.age));
+        }
+    }
+
     /// The frame ends: what was not seen in it is forgotten.
     pub fn end(&mut self) {
         let frame = self.frame;
@@ -2699,14 +2727,11 @@ impl Effects {
         self.tints.retain(|_, (_, last)| *last == frame);
         let seen = &self.seen;
         self.going.retain(|key, _| seen.contains_key(key));
+        self.landed.retain(|key, _| seen.contains_key(key));
         let over = self.areas.extract_if(|_, l| l.frame != frame);
-        for l in over.map(|(_, l)| l).collect::<Vec<_>>() {
-            let (maker, made) = (Maker::Verb(AREA), self.moments[0].len());
-            self.moment(Beat::Ends, l.of, maker, l.place, l.row, l.ctx, None);
-            let stood = self.book.find(l.of, Beat::Stands, maker);
-            for m in &mut self.moments[0][made..] {
-                m.stood = stood.map(|look| (look, l.age));
-            }
+        let over = over.map(|(_, l)| l).filter(|l| !l.struck);
+        for l in over.collect::<Vec<_>>() {
+            self.over(&l);
         }
         self.bolts.retain(|_, (_, last, _)| *last == frame);
         self.blinks_end();
@@ -3950,7 +3975,7 @@ mod tests {
     }
 
     #[test]
-    fn an_area_bursts_once_and_lies_on_the_floor() {
+    fn an_area_bursts_once_inside_its_round() {
         let mut fx = Effects::shipped();
         let mut mesh = FxMesh::default();
         for _ in 0..3 {
@@ -3969,7 +3994,7 @@ mod tests {
         assert_eq!(fx.moments[2].len(), 1);
         for v in &mesh.verts {
             let p = Vec3::from(v.pos);
-            assert!(p.truncate().length() <= 64.01 && (10.0..12.0).contains(&p.z));
+            assert!(p.truncate().length() <= 80.0 && p.z < 60.0, "{p}");
         }
         // Not seen for a frame, then again: another area as far as anyone can tell.
         fx.begin(0.016);
@@ -4540,7 +4565,8 @@ mod tests {
     /// that package (f6ceeed1), by the vertices' bits. A package that means to change what
     /// the online frame draws changes these numbers and says so in LOOK.md 13. (AP6a: a
     /// slash is a frame old as it is made, FEEL.md 3.2; it was 229,620 vertices. 2027-01-01: no
-    /// wedge, and a blow nobody poses leaves no slash, LOOK.md 13.14; it was 229,182.)
+    /// wedge, a blow nobody poses leaves no slash, and an area draws nothing on the floor,
+    /// LOOK.md 13.14; it was 229,182.)
     #[test]
     fn the_online_frame_draws_what_it_drew() {
         assert_eq!(online_fight(), (207_228, 3_511_207_440_151_317_042));

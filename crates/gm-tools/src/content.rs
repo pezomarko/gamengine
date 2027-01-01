@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (121, 920, 68));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (123, 939, 68));
         // A blow with no recipe of its own is drawn by its kind's, which shows no wind-up; one of
         // nobody knows what falls dully; a spark's rays run out in 0.22 s.
         for kind in ["slash", "pierce", "blunt"] {
@@ -3137,6 +3137,7 @@ mod tests {
             "sanctuary",
             "war_standard",
             "maul",
+            "quake",
             "musket",
             "kick",
             "shield_bash",
@@ -3201,6 +3202,7 @@ mod tests {
             "seal_of_silence",
             "drill",
             "venom_thorn",
+            "tremor",
             "hurled_stone",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
@@ -3231,6 +3233,9 @@ mod tests {
                     "cast", "release", "travel", "hit", "pulse", "ends", "stands",
                 ],
                 "slam" | "arrow_rain" => &["release", "hit"],
+                // (A warning, and the blast when it is over; the second is the first's look.)
+                "quake" => &["release", "ends", "stands"],
+                "tremor" => &[],
                 // (A gift is no blow: it is seen on whom it came to. Dispel is a bolt.)
                 "mend" => &["cast", "release", "travel", "impact_body"],
                 "purify" => &["cast", "release"],

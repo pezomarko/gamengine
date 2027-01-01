@@ -1481,6 +1481,9 @@ fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
         "cast-walking" => (anim::RUN, 174.0, None),
         "dash" if t < 0.4 => (anim::DASH, 0.0, times),
         "use" if t < 1.2 => (anim::USE, 0.0, None),
+        // (`leap`, with `--crowd-act 0,0,0,leap`: the time in the air of one, and its landing.)
+        "leap" if t < 0.76 => (anim::AIR, 0.0, Some(Act::default())),
+        "leap" if t < 1.1 => (anim::RECOVER, 0.0, Some(Act::default())),
         _ => (anim::IDLE, 0.0, None),
     }
 }
