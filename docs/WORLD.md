@@ -4334,6 +4334,17 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     beside the way, take herbs and cabbages too until their own crops are made: 704 lengths,
     128,128 triangles. The solids' counts (18 more) and the pins move; V12 sees the beds' west
     ends stepped up, whole, at its left, the pond, the church and its tower as before.
+  - **Beds 7 and 8 their own crops** (the same day, with the models of CONTENT.md 14.6n). Bed 7:
+    two rows of beans on poles, 1.75 m either side of its middle line, the whole bed (44 lengths).
+    Bed 8, the one nearest the way: standing grain over its west 56 m (strips 2 m across, four
+    side by side, 8 m end to end: 28), its east 32 m reaped, 29 stooks in three rows 3 m apart,
+    and the scarecrow at the standing grain's east edge on the bed's middle line, facing the way
+    (its post a clip). On the walks a barrow and a basket by the beans' east end and a basket
+    between beds 2 and 3 (`detail`, their feet on the walks' ground). Beds 1 to 6 keep their
+    rows (528 lengths). All of it stands on the beds' tops as stepped (each length of a row or a
+    strip on one of a bed's lengths). The frame with all of it (as above, load 10 to 16): M05
+    7.24 and 7.31 ms, M01 7.22 and 7.25, the middle of the way (M03) 7.93 and 8.04, M04 10.01
+    and 10.10: 0.1 ms or less at every eye, the median at most 0.2 ms more (M05).
   - **The way sees it.** The tester's measure of a newcomer's round inside the wall (TB-284's
     `empty.py`, 928 m; nothing placed and nobody within 30 m): 33.5% and a longest stretch of
     189 m on `main` (the court to the church), 25.0% and 121 m with the garden whole (the church

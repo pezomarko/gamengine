@@ -1406,16 +1406,114 @@ boxes = [
 source = ["fp:T_Trim_Cloth_BaseColor"]
 licence = "CC0-1.0"
 place = "four metres of a herb bed's row (the herb garden's beds, placed by the dressing end to end every 4 m): the row along the model's Y, seven clumps by turns lavender, sage, marigold, parsley, 0.25 to 0.55 m high; opaque and one-sided in flat colours on a 64 atlas, as vine_row; not detail (a crop shows on a phone too); stops nobody; the box is the row's footprint for the dressing's check"
-triangles = 189
-texture = 64
-bytes = 7634
-etc_bytes = 7644
+triangles = 265
+texture = 128
+bytes = 14592
+etc_bytes = 14354
 cutout = false
-mins = [-11, -64, 0]
-maxs = [11, 63, 18]
+mins = [-7, -61, 0]
+maxs = [9, 62, 19]
 blocks = false
 boxes = [
   { solid = "shadow_only", mins = [-8, -60, 0], maxs = [8, 60, 12] },
+]
+
+[bean_row]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "four metres of a row of runner beans on poles (the herb garden's beds, placed by the dressing end to end every 4 m): the row along the model's Y, five A-frames of poles grown over with leaves to 2 m, scarlet flowers; opaque and one-sided in flat colours on a 64 atlas, as vine_row; not detail; stops nobody; the box is the row's footprint for the dressing's check"
+triangles = 515
+texture = 128
+bytes = 18199
+etc_bytes = 18034
+cutout = false
+mins = [-14, -63, 0]
+maxs = [14, 63, 70]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-11, -60, 0], maxs = [11, 60, 64] },
+]
+
+[grain_strip]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "eight metres of a strip of standing grain, 2 m across (the model's X) and about 1 m high (a bed's or a field's, strips side by side every 2 m and end to end every 8 m); opaque and one-sided in flat colours on a 64 atlas, as vine_row; not detail; stops nobody (a body wades through a field); the box is the strip's footprint for the dressing's check"
+triangles = 280
+texture = 64
+bytes = 8461
+etc_bytes = 8533
+cutout = false
+mins = [-34, -128, 0]
+maxs = [34, 128, 40]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-30, -124, 0], maxs = [30, 124, 28] },
+]
+
+[sheaf]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "a stook of six sheaves stood leaning together, 1 m high: the harvest standing in a reaped bed or field; opaque and one-sided in flat colours on a 64 atlas; not detail; stops nobody"
+triangles = 150
+texture = 64
+bytes = 6119
+etc_bytes = 6288
+cutout = false
+mins = [-12, -13, 0]
+maxs = [12, 12, 32]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-10, -10, 0], maxs = [10, 10, 30] },
+]
+
+[scarecrow]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "a field's scarecrow, 2 m high: a post, its arms along the model's Y, an old habit, a sackcloth head and a straw hat; opaque and one-sided in flat colours on a 64 atlas; not detail; its post stops a body (clip), the rest nobody"
+triangles = 168
+texture = 64
+bytes = 5606
+etc_bytes = 5656
+cutout = false
+mins = [-9, -25, 0]
+maxs = [9, 25, 66]
+blocks = true
+boxes = [
+  { solid = "clip", mins = [-4, -4, 0], maxs = [4, 4, 60] },
+]
+
+[barrow]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "a wheelbarrow of planks, its wheel to the model's +X, three cabbages in it: by a garden's beds; flat colours on a 64 atlas; detail: never on a phone, never solid"
+tier = "detail"
+triangles = 190
+texture = 64
+bytes = 6161
+etc_bytes = 6307
+cutout = false
+mins = [-31, -11, 0]
+maxs = [27, 11, 21]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-28, -10, 0], maxs = [24, 10, 20] },
+]
+
+[basket]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "a round wicker basket heaped with herbs and marigolds, 0.5 m across: by a garden's beds; flat colours on a 64 atlas; detail: never on a phone, never solid"
+tier = "detail"
+triangles = 38
+texture = 64
+bytes = 2370
+etc_bytes = 2383
+cutout = false
+mins = [-8, -8, 0]
+maxs = [8, 8, 14]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-8, -8, 0], maxs = [8, 8, 13] },
 ]
 
 [gate_leaf]
