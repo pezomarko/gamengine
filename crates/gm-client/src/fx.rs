@@ -33,6 +33,7 @@ mod quake;
 #[cfg(test)]
 mod reach;
 pub mod recipes;
+mod rock;
 mod seal;
 mod solid;
 #[cfg(test)]

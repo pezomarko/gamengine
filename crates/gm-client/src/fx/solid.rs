@@ -22,7 +22,10 @@ const TAPER: f32 = 0.78;
 /// is solid, from the farthest from the eye to the nearest.
 pub fn order(l: &Layer, row: &Row, t: f32, from: &From) -> impl Iterator<Item = u8> + use<> {
     let mut all: Vec<u8> = (0..l.n).collect();
-    if matches!(l.each, Each::Crystal | Each::Slab) {
+    if matches!(
+        l.each,
+        Each::Crystal | Each::Slab | Each::Rock | Each::Chip
+    ) {
         let far = |k: &u8| {
             l.particle(*k, row, t).map_or(0.0, |p| {
                 let (sin, cos) = p.yaw.to_radians().sin_cos();
@@ -37,7 +40,7 @@ pub fn order(l: &Layer, row: &Row, t: f32, from: &From) -> impl Iterator<Item = 
 }
 
 /// A colour on a face turned `normal`: darker away from the light, a glint on what faces it.
-fn lit(ink: Rgba, normal: Vec3, shine: f32) -> Rgba {
+pub(super) fn lit(ink: Rgba, normal: Vec3, shine: f32) -> Rgba {
     let f = normal.normalize_or_zero().dot(LIGHT.normalize()).max(-0.4);
     let (k, glint) = (0.62 + 0.5 * f, shine * f.max(0.0).powi(4));
     let c = |i: usize| (ink[i] * k + glint).max(0.0);

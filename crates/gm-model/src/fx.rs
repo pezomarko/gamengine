@@ -825,10 +825,17 @@ pub enum Each {
     /// either side at its broadest and thin at both ends, so that one whose way turns
     /// (`swirl`) is bent as it flew. Its tail in the first colour, its head in the second.
     Wisp,
+    /// A lump of rock in the air, `r` from its middle to its corners, tumbling end over end
+    /// (`spin`): no two alike, its faces between the two colours and lit by the way they face.
+    Rock,
+    /// A splinter of something hard, as far as `length` either way along its own axis (`r`
+    /// without) and `r` across, tumbling: eight faces, coloured and lit as a rock's. Gravel,
+    /// broken ice.
+    Chip,
 }
 
 impl Each {
-    pub const ALL: [Each; 12] = [
+    pub const ALL: [Each; 14] = [
         Each::Mote,
         Each::Shard,
         Each::Puff,
@@ -841,6 +848,8 @@ impl Each {
         Each::Crystal,
         Each::Slab,
         Each::Wisp,
+        Each::Rock,
+        Each::Chip,
     ];
 
     pub fn name(self) -> &'static str {
@@ -857,6 +866,8 @@ impl Each {
             Each::Crystal => "crystal",
             Each::Slab => "slab",
             Each::Wisp => "wisp",
+            Each::Rock => "rock",
+            Each::Chip => "chip",
         }
     }
 
@@ -864,7 +875,7 @@ impl Each {
         Each::ALL.into_iter().find(|e| e.name() == name)
     }
 
-    /// The vertices one of them is drawn with (a crystal and a slab: the most, for the faces
+    /// The vertices one of them is drawn with (a crystal, a slab and a rock: the most, for the faces
     /// turned from the eye are left out).
     pub fn vertices(self) -> usize {
         match self {
@@ -882,6 +893,8 @@ impl Each {
             Each::Crystal => 33,
             Each::Slab => 18,
             Each::Wisp => WISP_PARTS as usize * 6,
+            Each::Rock => 42,
+            Each::Chip => 12,
         }
     }
 }
@@ -1960,7 +1973,9 @@ impl Layer {
             | Each::Flame
             | Each::Crystal
             | Each::Slab
-            | Each::Wisp => length,
+            | Each::Wisp
+            | Each::Rock
+            | Each::Chip => length,
         };
         let base = self.base.at(row, birth, born);
         let base = match self.disc {
@@ -2148,7 +2163,7 @@ impl Flight {
                     "each",
                     text.to_string(),
                     "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame`, \
-                     `crystal`, `slab` or `wisp`",
+                     `crystal`, `slab`, `wisp`, `rock` or `chip`",
                 )
             })?,
         };
@@ -2962,7 +2977,7 @@ mod tests {
         says(
             &[("each", "star")],
             "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame`, \
-                 `crystal`, `slab` or `wisp`",
+                 `crystal`, `slab`, `wisp`, `rock` or `chip`",
         );
         says(
             &[("pitch", "9 | -6")],

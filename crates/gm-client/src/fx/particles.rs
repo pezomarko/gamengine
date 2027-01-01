@@ -316,6 +316,19 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
                 };
                 mesh.slab(&slab, eye, inks, lots);
             }
+            Each::Rock | Each::Chip => {
+                let lots = |i: u8| lot(l.seed, k, 0, 40 + i);
+                let rock = super::rock::Rock {
+                    at: pos,
+                    half: p.r,
+                    long: p.length,
+                    turned: super::rock::tumbled((fwd, left), p.turn, lots),
+                };
+                match l.each {
+                    Each::Rock => mesh.rock(&rock, eye, inks, lots),
+                    _ => mesh.chip(&rock, eye, inks, lots),
+                }
+            }
             Each::Vine | Each::Briar => {
                 let vine = super::vine::Vine {
                     foot: base,
