@@ -139,7 +139,8 @@ pub const FIRST: Counts = Counts {
     // G11), banner_yard and torch (the arch's and the Yard's Gateway's), bucket, lantern_post,
     // bench, cart, sack and apple_crate (the Green's and the market's), fence, rock_small
     // (the Yard's two at its walls' feet, the rest strewn), rack_long, weapon_stand,
-    // hay_target (the Yard's, since TB-201); then the strewn ones' in the order of their first
+    // hay_target (the Yard's, since TB-201), herb_row and cabbage_row (the herb garden's six
+    // beds, four rows each, since TB-286); then the strewn ones' in the order of their first
     // thing: vine_row (the ground cover the client grows since 2026-12-26, CONTENT.md 17, is
     // none of the land's); then the buildings' in the order of their first row in
     // `buildings.csv`: cottage, cottage_b, farmhouse, byre, barn, mill_house, porter_lodge,
@@ -152,11 +153,13 @@ pub const FIRST: Counts = Counts {
     // weeds at the walls' feet (196 reeds, 2 rocks), the rack and its stands, the range's
     // targets, rail and stores, the rings' rails, the benches, the stores, the straw and four
     // braziers; with the arrival's own: a cart and its load, stores, two fires and a shrine.
+    // Since 2027-01-01 (TB-286) the herb garden planted: 231 rows of herbs and 218 of
+    // cabbages on its beds, 32 reeds in the fishpond's margins, two hives.
     instances: &[
         13_433, 652, 7366, 4700, 2798, 5031, 921, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
-        745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 69, 40, 742, 10,
-        11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 1926, 4, 4, 2, 2, 2, 1,
-        1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
+        745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 5, 4, 10, 2, 1, 2, 1, 6, 3, 5, 8, 69, 40, 774, 10,
+        11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 231, 218, 1926, 4, 4, 2,
+        2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -209,9 +212,9 @@ pub const LAKE: Counts = Counts {
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
         13_433, 9017, 7366, 4700, 2798, 5031, 921, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
-        745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 69, 40, 742, 10,
-        11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 1926, 4, 4, 2, 2, 2, 1,
-        1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
+        745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 5, 4, 10, 2, 1, 2, 1, 6, 3, 5, 8, 69, 40, 774, 10,
+        11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 231, 218, 1926, 4, 4, 2,
+        2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
@@ -248,9 +251,9 @@ pub const COUNTRY: Counts = Counts {
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
         13_433, 64_478, 7366, 4700, 2798, 5031, 921, 229, 1149, 1895, 54, 0, 2064, 1490, 3333,
-        1489, 745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 5, 2, 10, 2, 1, 2, 1, 6, 3, 5, 8, 69, 40,
-        742, 10, 11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 1926, 4, 4, 2,
-        2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
+        1489, 745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 5, 4, 10, 2, 1, 2, 1, 6, 3, 5, 8, 69, 40,
+        774, 10, 11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 231, 218, 1926,
+        4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     zones: 9,
     pieces: 7,
