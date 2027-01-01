@@ -77,6 +77,28 @@ pub(super) fn named_look(
     content.avatar_by_key(key, gpu, characters, avatars)
 }
 
+/// Whether a body cannot be drawn as itself yet: the zone has not said its look (`look`:
+/// none), or the official look it wears is still on its way (a browser fetches one when it
+/// is first in sight). `Avatars` would draw what stands in for its frame, which is somebody
+/// else (TB-282: the training dummy was the Sorceress for its first second), so it is not
+/// put in the scene until this is over. A look that never comes is not waited for.
+pub(super) fn not_itself_yet(
+    content: &Content,
+    pack: Option<&ContentPack>,
+    props: &[String],
+    look: Option<Look>,
+    (body, frame): (Option<u16>, u8),
+) -> bool {
+    let Some(look) = look else {
+        return true;
+    };
+    match props.get(look.body as usize) {
+        Some(key) if content.avatar_here(key) => false,
+        Some(key) if content.avatar_to_come(key) => true,
+        _ => content.look_to_come(body_key(pack, body), frame),
+    }
+}
+
 /// How large a body is drawn against its model (CONTENT.md 3.2): a boss creature's
 /// `scale`, 1 for everybody else. The zone's hitbox is as large (`Derived.scale`). What is
 /// drawn round a body goes by it: its name stands `(scale - 1) x` its frame's height
@@ -259,3 +281,6 @@ pub(super) fn reload_progress(c: &gm_net::client::ClientState) -> f32 {
 pub(super) fn kit_progress(c: &gm_net::client::ClientState) -> f32 {
     c.mover.use_progress(c.tick, c.rate.dt()).unwrap_or(0.0)
 }
+
+#[cfg(test)]
+mod tests;
