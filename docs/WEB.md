@@ -173,8 +173,9 @@ pinned certificate the hash changes at every restart.
 ### 3.1 Build
 
 `scripts/build-web.sh`: `cargo build -p gm-client --target wasm32-unknown-unknown --profile
-web` (the release profile with `opt-level = "s"`), `wasm-bindgen --target web`, `wasm-opt
--Oz`, twice (3.2), and the page with its assets into `target/web/`:
+web` (the release profile with `opt-level = "z"`, made for size since 2027-01-01: 9; `"s"`
+before), `wasm-bindgen --target web`, `wasm-opt -Oz`, twice (3.2), and the page with its
+assets into `target/web/`:
 
 ```
 index.html  boot.js  config.json
@@ -852,10 +853,10 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 
 | What | Budget | Measured |
 |---|---|---|
-| `gm-client-webgpu_bg.wasm` | 1 MiB; 2 MiB from Phase 14 (below); **3 MiB from 2026-12-24** (below); **3.25 MiB from 2026-12-27** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1); 3,146,913 on 2026-12-27 |
-| the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24**; **1.0625 MiB from 2026-12-27** (below) | 298,756 bytes then; 1,053,413 on 2026-12-27 |
-| `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below); **5 MiB from 2026-12-25** (below); **5.25 MiB from 2026-12-27** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI); 5,245,418 on 2026-12-27 |
-| the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23**; **1.5 MiB from 2026-12-25**; **1.625 MiB from 2026-12-27** (below) | 871,977 bytes then; 1,585,677 on 2026-12-27 |
+| `gm-client-webgpu_bg.wasm` | 1 MiB; 2 MiB from Phase 14 (below); **3 MiB from 2026-12-24** (below); **3.25 MiB from 2026-12-27** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1); 3,146,913 on 2026-12-27; 2,941,399 on 2027-01-01 at `opt-level = "z"` (3,527,498 at `"s"`: below) |
+| the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24**; **1.0625 MiB from 2026-12-27** (below) | 298,756 bytes then; 1,053,413 on 2026-12-27; 1,045,506 on 2027-01-01 at `"z"` (1,161,057 at `"s"`) |
+| `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below); **5 MiB from 2026-12-25** (below); **5.25 MiB from 2026-12-27** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI); 5,245,418 on 2026-12-27; 4,604,086 on 2027-01-01 at `"z"` (5,490,201 at `"s"`) |
+| the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23**; **1.5 MiB from 2026-12-25**; **1.625 MiB from 2026-12-27** (below) | 871,977 bytes then; 1,585,677 on 2026-12-27; 1,544,053 on 2027-01-01 at `"z"` (1,719,674 at `"s"`) |
 | JavaScript: glue + loader + page | 176 KiB; **256 KiB from 2026-12-23** | 111 KB (WebGPU), 166 KB (WebGL2), uncompressed |
 | navigation to the first frame, loopback | 3 s | 142–192 ms (WebGPU), 258–292 ms (WebGL2) |
 | wasm linear memory, 8v8 arena | 64 MiB | 3.3 MiB (WebGPU), 4.5 MiB (WebGL2) |
@@ -906,6 +907,36 @@ once, to **4 MiB**, **1.25 MiB** and **256 KiB**, with the native client's cap (
 the WebGPU caps stay (1,471,360 of 2,097,152, 492,324 packed of 786,432). Every client pull
 request reports what it adds to both builds. The art a browser streams is not in these
 numbers: `budgets.toml [art]`, CONTENT.md 4.
+
+**The browser build made for size: `opt-level = "z"` (2027-01-01, card TB-314).** The
+skills pass (pull request 590) put `main` over three of the four lines at `"s"`: on 321584eeb
+WebGPU 3,522,809 raw (line 3,407,872) and 1,160,175 packed (1,114,112), WebGL2 5,487,737
+raw (5,505,024, 17,287 under) and 1,719,180 packed (1,703,936), so the sizes step failed on
+`main` alone. Of the WebGPU build's +159,301 bytes over c6c8e70d, 97% was the pass's own
+code (the client's effects module, +107 KB, and effects inlined into the scene step); no
+library came or grew. At `"z"` (every crate, stripped as shipped) `main` f4179687d measured
+WebGPU 2,940,487 raw / 1,043,690 packed and WebGL2 4,602,537 / 1,543,350, and 19512bbb
+2,941,399 / 1,045,506 and 4,604,086 / 1,544,053: all four under their lines, with no line
+moved. What it costs, measured in headless Chromium by turns (`"s"`, `"z"`, three times
+each, a run under the GPU's lock with the machine's load written beside it; the numbers are
+the package's log, kept outside the repository): on the real GPU no frame (the land's three
+pages, the arena with 15 bots and a phone's page on a processor slowed four times all hold
+60 fps, the mean frame 16.67 ms and vsync-bound, the worst p99 within its own repeats'
+spread); where the processor is the limit, the software GPU's WebGL2 land pages, about 5% of
+the frame (29.2 to 30.6 ms mean; one view varies 5 to 15% between repeats); the wasm's own
+work, about a millisecond of a 16.7 ms frame, is 0.1 to 0.2 ms slower (the tiles' meshing
++9% on the real GPU, 0.80 to 0.87 ms, and +25 to 30% on software, 0.71 to 0.92 ms; the HUD
++13 to 18%, 0.15 to 0.17 ms); the first frame +10% on the
+software WebGPU build (777 to 858 ms) and faster on the slowed processor (827 to 696 ms: less
+wasm to compile). The real GPU gave headless Chromium no WebGPU adapter on the measuring
+machine, so there every page measured the WebGL2 build, and the WebGPU build was measured on
+the software GPU only. The builds carry no wasm SIMD, so `"z"` gives up inlining and
+unrolling, not vector code. Rejected: moving three lines (the rule of 2026-12-27 moves a
+packed line only with nothing cheap left to cut, and this was cheap); a diet of the pass's
+code (its two new general sorts and a little text: 2 to 3 KB packed, far short of the 46 KB
+over); single crates kept at `"s"` (gm-land alone, or gm-land, gm-core, gm-model and gm-bsp:
+neither gave the meshing or the first frame back, because the final crate's level governs
+the fat-LTO pass that optimizes all the code again). It is one line to take back.
 
 **The WebGL2 build's raw line, moved by 256 KiB (2026-12-27, the evening).** Main 365225f7
 stood at about 5,234,970 of 5,242,880 raw bytes in the WebGL2 build (the merged tree's
