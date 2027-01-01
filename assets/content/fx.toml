@@ -78,6 +78,9 @@
 #            or "wrath" (an angry flame: its body in the first, its heart and eyes in the second),
 #            r half its height, out how far from its anchor toward the eye, ahead how far the
 #            way the body faces, height how far it has risen, flash [seconds, ...]: the moments it flashes white, four at most)
+#          arrow (a shaft with a head and three vanes: length from nock to point, half, width how
+#            far the vanes stand out, sway [degrees, times a second] its quiver when stuck; the
+#            shaft in the first colour and its .E at the head, the vanes in the second): block HALF2-H
 #          link (n jagged bolts from the chest of whoever struck to what was struck: n, half,
 #            seed; in hit and caught)
 #          ghost (the outline of the acting body as it stood when the beat was made, facing the
@@ -2505,7 +2508,7 @@ layers = [
 lasts = 0.5
 layers = [
   { shape = "glint", at = "hit", r = "4 + 7 -> 0", ink = "spark.C", fade = "1 -> 0 over 0.13" },
-  { shape = "particles", at = "hit", n = 15, each = "shard", arc = "round", toward = [100, 260], pitch = [-40, 65], life = 0.26, out = "4 -> 52 out", length = "19 -> 5", r = 1.3, fall = "0 -> 12 in", ink = ["spark", "spark.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1234 },
+  { shape = "particles", at = "hit", n = 15, each = "shard", arc = "round", toward = [100, 260], pitch = [-40, 65], life = 0.26, out = "4 -> 52 out", length = "19 -> 5", r = 0.85, fall = "0 -> 12 in", ink = ["spark", "spark.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1234 },
   { shape = "particles", at = "hit", n = 7, each = "puff", arc = "round", toward = [100, 260], pitch = [-10, 70], life = 0.46, out = "3 -> 24 out", r = "5 -> 15 out", spin = 0.3, ink = ["dust.C", "dust"], alpha = [0.65, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1235 },
 ]
 
@@ -2514,7 +2517,7 @@ lasts = 0.5
 layers = [
   { shape = "glint", at = "impact", r = "4 + 6 -> 0", ink = "spark.C", fade = "1 -> 0 over 0.12" },
   { shape = "particles", at = "impact", n = 9, each = "puff", arc = "round", toward = [-75, 75], pitch = [-5, 75], life = 0.48, out = "3 -> 34 out", r = "5 -> 17 out", spin = 0.3, ink = ["dust.C", "dust"], alpha = [0.75, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1236 },
-  { shape = "particles", at = "impact", n = 13, each = "shard", arc = "round", toward = [-75, 75], pitch = [-20, 70], life = 0.3, out = "3 -> 54 out", length = "15 -> 5", r = 1.3, fall = "0 -> 22 in", ink = ["dust.E", "spark.C"], alpha = [0.8, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1237 },
+  { shape = "particles", at = "impact", n = 13, each = "shard", arc = "round", toward = [-75, 75], pitch = [-20, 70], life = 0.3, out = "3 -> 54 out", length = "15 -> 5", r = 0.85, fall = "0 -> 22 in", ink = ["dust.E", "spark.C"], alpha = [0.8, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1237 },
 ]
 
 # --- Carbine: the musket's at six tenths, its smoke thinner and gone in 0.6 s: ten shots a second.
@@ -2542,7 +2545,7 @@ layers = [
 lasts = 0.34
 layers = [
   { shape = "glint", at = "hit", r = "3 + 4 -> 0", ink = "spark.C", fade = "1 -> 0 over 0.1" },
-  { shape = "particles", at = "hit", n = 8, each = "shard", arc = "round", toward = [100, 260], pitch = [-35, 60], life = 0.2, out = "3 -> 32 out", length = "12 -> 4", r = 1, fall = "0 -> 7 in", ink = ["spark", "spark.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1243 },
+  { shape = "particles", at = "hit", n = 8, each = "shard", arc = "round", toward = [100, 260], pitch = [-35, 60], life = 0.2, out = "3 -> 32 out", length = "12 -> 4", r = 0.7, fall = "0 -> 7 in", ink = ["spark", "spark.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1243 },
   { shape = "particles", at = "hit", n = 3, each = "puff", arc = "round", toward = [100, 260], pitch = [0, 60], life = 0.32, out = "2 -> 14 out", r = "3 -> 9 out", spin = 0.3, ink = ["dust.C", "dust"], alpha = [0.5, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1244 },
 ]
 
@@ -2551,7 +2554,7 @@ lasts = 0.36
 layers = [
   { shape = "glint", at = "impact", r = "3 + 4 -> 0", ink = "spark.C", fade = "1 -> 0 over 0.1" },
   { shape = "particles", at = "impact", n = 5, each = "puff", arc = "round", toward = [-75, 75], pitch = [-5, 75], life = 0.34, out = "2 -> 20 out", r = "3 -> 11 out", spin = 0.3, ink = ["dust.C", "dust"], alpha = [0.65, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1245 },
-  { shape = "particles", at = "impact", n = 7, each = "shard", arc = "round", toward = [-75, 75], pitch = [-20, 70], life = 0.22, out = "2 -> 34 out", length = "10 -> 4", r = 1, fall = "0 -> 12 in", ink = ["dust.E", "spark.C"], alpha = [0.8, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1246 },
+  { shape = "particles", at = "impact", n = 7, each = "shard", arc = "round", toward = [-75, 75], pitch = [-20, 70], life = 0.22, out = "2 -> 34 out", length = "10 -> 4", r = 0.7, fall = "0 -> 12 in", ink = ["dust.E", "spark.C"], alpha = [0.8, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1246 },
 ]
 
 # --- Pistol: smaller again: a flash, a wisp of smoke, next to no line in the air.

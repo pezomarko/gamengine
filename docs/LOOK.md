@@ -2242,7 +2242,7 @@ a strike needs no beat of its own: it is the floor's layers of `windup` or `cast
 
 | Field | Means |
 |---|---|
-| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27); and `emblem` (a picture facing the eye, see-through, that flashes: `picture`, `r`, `out`, `ahead`, `height`, `flash`: "Will of Steel" below; since 2026-12-28); and `tint` (no triangles: the body is drawn in the ink; "Tiger Roar and Primal Rage" below); and `link` (jagged bolts from the striker to the struck: "The staff's five spells" below; since 2026-12-31); and `crescent` and `knife` ("The blades' skills" below; since 2026-12-31); and `ghost` (the body's outline: "The body's skills and the guards" below; since 2026-12-31) |
+| `shape` | `sector` (a flat piece of ring: `arc`, `r`, `r0` or `width`, `sweep`, `taper`); `band` (standing on an arc: `arc`, `r`, `z` its foot and top, `sweep`, `taper`); `edges` (the two straight sides of the row's arc, on the floor: `r`, `width`); `wall` (standing on a circle: `r`, `height`); `glint` (a diamond facing the eye: `r`); `trail` (a bolt's streak back along its way, never longer than it has flown: `length`, `half`); `rays` (`n` streaks out from a point in the plane facing the eye: `r`, `half`, `from` or `length`, `turn`); for the kits (below): `tongue`, `ring`; and `particles` (`n` of them flying out of the anchor, each its own way and for its own life: the table below; since 2026-12-27); and `emblem` (a picture facing the eye, see-through, that flashes: `picture`, `r`, `out`, `ahead`, `height`, `flash`: "Will of Steel" below; since 2026-12-28); and `tint` (no triangles: the body is drawn in the ink; "Tiger Roar and Primal Rage" below); and `link` (jagged bolts from the striker to the struck: "The staff's five spells" below; since 2026-12-31); and `crescent` and `knife` ("The blades' skills" below; since 2026-12-31); and `ghost` (the body's outline: "The body's skills and the guards" below; since 2026-12-31); and `arrow` ("The shots" below; since 2027-01-01) |
 | `at` | where it stands: `feet`, `chest`, `over` (66 units up), `eye` (46 up: where the zone measures an arc from), `spawn` (where its bolts begin) of the acting body, in the beats of a body, and on its pose `palm_l`, `palm_r`, `hands` (between the two palms) and a point of the table; `bolt` (a bolt's place, in `travel`); `impact` (where a bolt ended or an area lies: `stands`, `release`, `impact`, `impact_body`); `hit` (where a blow landed: `hit`, `caught`). A `release` is an area landing at its place or a bolt leaving a body: its layers may stand on either, and each is drawn by the moment that has it (the body's is made for an area that goes out from the body itself, since 2026-12-28: below, "An area let go by the body") |
 | `off` | how far from its anchor it stands, in the body's frame: forward, left, up |
 | `ink` | an ink's key, with `.C`, `.M`, `.E` for its tone (the main one without); two for the shape's two edges (a sector's inner and outer, a band's foot and top, a streak's tail and head). An ink may be chosen by what is drawn: `side` (whose it is: `side/own`, `side/ally`, `side/foe`), `intent` (an area that hurts or helps: `intent/harm`, `intent/help`), `aspect` (the colour a damage was drawn in before the identity: `aspect/<element>`, `aspect/steel` for a blow, `aspect/unknown` where the ability is not known), `element` (the identity's ink of the damage: its element's, its kind's for a blow) |
@@ -2650,6 +2650,34 @@ them lies on the floor.
 - **`swirl`** (degrees over a particle's life, up to 1,440 either way): its place turns about its
   anchor as it goes. **`each = "wisp"`**: a ribbon along the way it came in the last 0.16 s, thin at
   its tail (36 vertices): wind.
+
+**The shots: Bow, Volley, Crossbow, Musket, Carbine, Pistol** (2027-01-01). Nothing of them lies on
+the floor; no streak, no halo.
+- *Bow* (`bow`): slivers of air snap off the string; an arrow with a steel head and three pale vanes
+  lies along its way as it rises and drops, a short thin line of air behind it. It stands in whom it
+  hits for most of a second and goes with him; in a wall or the ground it quivers 1.5 s, then fades.
+- *Volley* (`volley`): three such, a little shorter, half the air behind each. They are drawn 8 units
+  apart from the first frame (`Effects::lane`): the zone's own fan is 2 degrees wide, and they lay on
+  each other. Where each flies and lands is the zone's.
+- *Crossbow* (`crossbow`): a short thick bolt with rust-red vanes, a hard thin line behind it, a kick
+  of slivers forward at the bow, a harder spark and a knock of dust where it hits.
+- *Musket* (`musket`): a star and a tongue of flame with sparks at the muzzle, gone in 0.1 s; the
+  smoke rolls forward and hangs, thinning for 1.2 s; a pale hair of a line for 0.1 s; a spark and
+  dust where the ball ends. *Carbine*: six tenths of it, its smoke gone in 0.6 s. *Pistol*: a small
+  star, a wisp, next to no line.
+- **A bolt's `release`** (`fx/shot.rs`): the moment a body lets it go, at `tip` or a palm, in that
+  frame's pose, staying there in the air; its forward is the shot's way, up and down with it.
+- **In the First Person** it is at the weapon in the view: 0.55 of the size, its flash on the muzzle
+  for the 0.1 s of the kick, its smoke turned 17 degrees outward, and nothing within 1.4 degrees of
+  the line of the look (half of it at 3). With the scope up none of it is drawn.
+- **`shape = "arrow"`** (`fx/arrow.rs`, 36 vertices): `length` from nock to point, `half` the
+  shaft's half width, `width` how far its vanes stand out, `sway` [degrees, times a second] its
+  quiver when stuck. In a body its point stands at the skin and not at the hull (`to_the_body`).
+- **A ball's `impact`** is drawn where the zone says it met the world (`FromZone::Impact`, which
+  names no ability: the last gun seen to shoot draws it). Another's ball is over before a frame has
+  it: its line is drawn from the hands to where it ended, as its blow or that word comes.
+At most 594 vertices (the musket's flash and smoke); a bolt with its end at most 312, by the test
+`no_shot_is_over_the_line`.
 
 **Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
 same way shield does for will of steel"; "some red color on caster, like caster is raging, fire

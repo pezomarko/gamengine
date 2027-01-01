@@ -4118,7 +4118,7 @@ impl App {
         };
         // (A bolt whose recipe draws it whole, to where it breaks, has no core in it.)
         let effects = &self.scene.effects;
-        if !effects.whole(ink.of, e.vel) {
+        if !effects.whole(ink.of, e.vel) && !effects.is_ball(ink.of, e.vel) {
             self.scene.entities.push(EntityDraw {
                 mins: e.pos - Vec3::splat(1.2),
                 maxs: e.pos + Vec3::splat(1.2),
@@ -4517,6 +4517,7 @@ impl App {
                     });
                     self.scene.effects.it_homes(follows.map(|b| b.id));
                 }
+                self.scene.effects.it_is_all();
             }
         }
     }

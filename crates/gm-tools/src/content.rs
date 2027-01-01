@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (71, 538, 53));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (77, 598, 58));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3104,6 +3104,7 @@ mod tests {
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let finished = [
+            "crossbow",
             "shield_wall",
             "parry",
             "brace",
@@ -3124,18 +3125,23 @@ mod tests {
             "mend",
             "sanctuary",
             "war_standard",
+            "musket",
             "kick",
             "shield_bash",
             "throwing_knife",
+            "pistol",
+            "carbine",
             "bellow",
             "slam",
             "briar",
             "entangle",
+            "bow",
             "flame_burst",
             "briar_burst",
             "gust",
             "staff_sweep",
             "pommel",
+            "volley",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -3184,6 +3190,10 @@ mod tests {
                 "pommel" => &["hit"],
                 "break_armor" | "shadow_slash" => &["windup", "strike", "hit"],
                 "throwing_knife" | "illusion_slash" => &["cast", "travel", "hit"],
+                // (A shot leaves what the body holds, flies, and ends in a body or the world.)
+                "bow" | "volley" | "crossbow" | "musket" | "carbine" | "pistol" => {
+                    &["release", "travel", "hit", "impact"]
+                }
                 // (The body's own moves; a guard speaks when it is struck.)
                 "dash" => &["release", "mark", "pulse", "ends"],
                 "leap" => &["release", "ends"],

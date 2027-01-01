@@ -778,6 +778,8 @@ struct Tracer {
     /// It goes to whom it follows and meets nothing on its way (`Tracer::comes`).
     gift: bool,
     beside: Option<Vec3>,
+    /// How far beside its line it is drawn, one of several let go at once (`fx/shot.rs`).
+    lane: Vec3,
     /// The way it was drawn to fly, for what it leaves behind (`wake.rs`).
     path: wake::Path,
 }
@@ -802,6 +804,7 @@ impl Tracer {
             follows: None,
             gift: false,
             beside: None,
+            lane: Vec3::ZERO,
             path: wake::Path::default(),
             shot,
         }
@@ -1766,9 +1769,11 @@ impl Effects {
         let vel = striker.map_or(Vec3::ZERO, |s| {
             (at - s.feet).with_z(0.0).normalize_or_zero()
         });
+        let of = self.of_his_gun(by, of);
         let shows = self.book.shows_the_way(of);
+        self.a_ball_struck(by, of, at, on);
         let place = Place {
-            at,
+            at: self.on_the_skin(of, at, on, vel),
             whence: by.and_then(|by| self.chest(by)),
             vel,
             yaw: if shows {
@@ -1796,6 +1801,11 @@ impl Effects {
         let stuck = on.and_then(|key| Some((key, at - self.seen.get(&key)?.feet)));
         for m in &mut self.moments[1][made..] {
             m.stuck = stuck.filter(|_| self.book.sticks(m.look));
+            if let Some((_, off)) = &mut m.stuck
+                && self.book.shows(m.look, gm_model::fx::Shape::Arrow)
+            {
+                *off = shot::to_the_body(*off, vel);
+            }
         }
         #[cfg(test)]
         {
@@ -2153,8 +2163,9 @@ impl Effects {
         seen.1 = frame;
         let (flown, age) = ((pos - seen.0).length(), seen.2);
         self.gift_flies(id, ink.of, pos);
-        self.wakes(id, (pos, vel), radius, ink);
         self.aloft(id, (pos, vel), radius, ink);
+        let pos = pos + self.lane(ink.of, id, vel);
+        self.wakes(id, (pos, vel), radius, ink);
         self.bolt(pos, vel, radius, ink, (flown, age), eye, mesh);
     }
 
@@ -2250,12 +2261,12 @@ impl Effects {
         for t in &mut self.tracers {
             if t.age == 0.0 {
                 let aside = t.hand.map_or(Vec3::ZERO, |hand| hand.at(0.0).0);
-                t.path.goes(0.0, t.shot.from + aside);
+                t.path.goes(0.0, t.shot.from + aside + t.lane);
             }
             let ended = t.fly(dt, world, bodies);
             if !t.over {
                 let aside = t.hand.map_or(Vec3::ZERO, |hand| hand.at(t.age).0);
-                t.path.goes(t.age, t.pos + aside);
+                t.path.goes(t.age, t.pos + aside + t.lane);
             }
             let Some(at) = ended else {
                 continue;
@@ -2482,11 +2493,12 @@ impl Effects {
             let vel = shot.vel + t.bend * t.bent - Vec3::Z * (shot.fall * t.age);
             let Some(hand) = &t.hand else {
                 let flown = (t.pos - shot.from).length();
-                self.bolt(t.pos, vel, shot.radius, shot.ink, (flown, t.age), eye, mesh);
+                let at = t.pos + t.lane;
+                self.bolt(at, vel, shot.radius, shot.ink, (flown, t.age), eye, mesh);
                 continue;
             };
             let (aside, closing) = hand.at(t.age);
-            let at = t.pos + aside;
+            let at = t.pos + aside + t.lane;
             let flown = (at - shot.from - hand.aside).length();
             let before = mesh.verts.len();
             self.bolt(

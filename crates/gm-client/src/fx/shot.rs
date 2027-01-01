@@ -17,7 +17,7 @@ use gm_core::trace::{CollisionWorld, Hull};
 use gm_model::fx::{Beat, Row, Shape};
 
 use super::recipes::{Book, Ctx, Maker, Of, PROJECTILE, Pass, Place, TIP};
-use super::{AT_ONCE, BULLET, By, Effects, Fighter, FxMesh, Rgba, Side};
+use super::{AT_ONCE, BULLET, By, Effects, Fighter, FxMesh, Rgba, Side, Tracer};
 use crate::avatars::OWN;
 
 /// Two shots of one body no further apart than this are one, told twice (its cast and its bolt,
@@ -40,6 +40,20 @@ const KICK_SECS: f32 = 0.1;
 /// A bullet's line is no wider than this at a unit from the eye: near it, it is a hair.
 const HAIR: f32 = 0.0011;
 
+/// A ball's end that is told this much after or before its shot is that shot's [s]; and how
+/// old the line to it is as it is first drawn.
+const SAME_SHOT: f32 = 0.25;
+const LINE_SECS: f32 = 0.02;
+
+/// How far before the middle of a body its skin is, about.
+const BODY_HALF: f32 = 5.0;
+/// And how far before it a ball's spark is, which must not be inside it.
+const BEFORE_IT: f32 = 9.0;
+
+/// How far from each other the bolts of one shot are drawn, side by side: a volley's leave the
+/// one string within a degree or two, and lay on each other for half their way.
+const LANE: f32 = 8.0;
+
 /// How much farther than it was last seen another's bolt may have come before it met a wall, in
 /// seconds of its flight, and from how far behind there the wall is looked for.
 const UNSEEN_SECS: f32 = 0.12;
@@ -59,11 +73,28 @@ struct Muzzle {
     in_view: bool,
 }
 
+/// A blow of `by`, drawn as of `of`.
+struct Blow {
+    by: u32,
+    of: Of,
+    at: Vec3,
+    on: Option<u32>,
+    frame: u64,
+}
+
 #[derive(Default)]
 pub(super) struct Shots {
     muzzles: Vec<Muzzle>,
-    /// How long ago each body shot last.
-    loosed: HashMap<u32, f32>,
+    /// How long ago each body shot last, and what.
+    loosed: HashMap<u32, (f32, Of)>,
+    /// Where balls met the world, the surfaces' ways out, and how long ago that was told: the
+    /// zone tells it at once, and other bodies are seen to shoot a little later.
+    ends: Vec<(Vec3, Vec3, f32)>,
+    /// The blows of bodies not known to have shot: the word of a ball's blow may come in the
+    /// frame before its shooter is seen to shoot.
+    blows: Vec<Blow>,
+    /// How many lines of others' balls were drawn: each is remembered under a name of its own.
+    lines: u32,
     /// What the last bullet was shot with.
     bullet: Option<Of>,
     /// The far end of the weapon in the view and the way the player looks, when there is one.
@@ -77,10 +108,13 @@ impl Effects {
             m.age += dt;
         }
         self.shots.muzzles.retain(|m| m.age < m.lasts);
-        for age in self.shots.loosed.values_mut() {
+        self.balls_end(dt);
+        for (age, _) in self.shots.loosed.values_mut() {
             *age += dt;
         }
-        self.shots.loosed.retain(|_, age| *age < 1.0);
+        self.shots.loosed.retain(|_, (age, _)| *age < 1.0);
+        let frame = self.frame;
+        self.shots.blows.retain(|b| b.frame + 2 > frame);
     }
 
     /// The weapon in the first person's view this frame: its far end, and the way the player
@@ -97,7 +131,7 @@ impl Effects {
     /// The body `by` lets a bolt of `of` go at `vel`: its `release`, if its recipe has one.
     /// `in_view`: its own player sees it in the first person.
     pub fn lets_fly(&mut self, by: u32, of: Of, vel: Vec3, side: Side, in_view: bool) {
-        if vel.length() >= BULLET {
+        if self.book.a_gun(of) {
             self.shots.bullet = Some(of);
         }
         if self.book.verb(of) != Some(PROJECTILE) || self.book.own(of) {
@@ -110,13 +144,8 @@ impl Effects {
         let Some(look) = self.book.find(of, Beat::Release, maker) else {
             return;
         };
-        if self
-            .shots
-            .loosed
-            .insert(by, 0.0)
-            .is_some_and(|age| age < ONE_SHOT)
-            && side != Side::Own
-        {
+        let last = self.shots.loosed.insert(by, (0.0, of));
+        if last.is_some_and(|(age, _)| age < ONE_SHOT) && side != Side::Own {
             return;
         }
         let place = Place {
@@ -177,6 +206,39 @@ impl Effects {
         }
     }
 
+    /// How far beside its line the `k`th bolt of one shot of `of` is drawn: where it flies and
+    /// what it meets is the zone's, as of any bolt.
+    pub(super) fn lane(&self, of: Of, k: u32, vel: Vec3) -> Vec3 {
+        let n = self.book.count(of);
+        let right = vel.cross(Vec3::Z).normalize_or_zero();
+        right * (((k % n.max(1)) as f32 - (n.max(1) - 1) as f32 / 2.0) * LANE)
+    }
+
+    /// The bolt just let go is one of as many as its ability lets go at once: all of them are
+    /// seen from the first frame, before the zone has told of each (`heard`).
+    pub fn it_is_all(&mut self) {
+        let Some(mut first) = self.tracers.pop() else {
+            return;
+        };
+        let (of, vel) = (first.shot.ink.of, first.shot.vel);
+        for k in 1..self.book.count(of) {
+            let mut another = Tracer::new(first.shot.clone());
+            (another.hand, another.arrow) = (first.hand, first.arrow);
+            (another.homes, another.follows) = (first.homes, first.follows);
+            another.lane = self.lane(of, k, vel);
+            self.tracers.push(another);
+        }
+        first.lane = self.lane(of, 0, vel);
+        self.tracers.push(first);
+    }
+
+    /// Whether what flies is a ball out of a barrel with a look of its own: it is a line in the
+    /// air, and no solid core is put in it.
+    pub fn is_ball(&self, of: Of, vel: Vec3) -> bool {
+        let maker = Maker::Verb(PROJECTILE);
+        vel.length() >= BULLET && self.book.find(of, Beat::Release, maker).is_some()
+    }
+
     /// A body whose cast is one tick long acts it in this frame: it shoots.
     pub(super) fn shoots_at_once(&mut self, f: &Fighter, of: Of, cast: f32, entered: bool) {
         if entered
@@ -187,6 +249,10 @@ impl Effects {
         {
             let (sin, cos) = f.yaw.to_radians().sin_cos();
             self.lets_fly(f.key, of, Vec3::new(cos, sin, 0.0), f.side, false);
+            if self.book.a_gun(of) {
+                self.it_was_this_shot(f.key, of);
+                self.balls_end(0.0);
+            }
         }
     }
 
@@ -259,9 +325,114 @@ impl Effects {
         });
     }
 
-    /// The zone says a bullet met the world at `at`, a surface facing `normal`.
+    /// The blows told before their shooter `by` was seen to shoot `of` are of that shot.
+    fn it_was_this_shot(&mut self, by: u32, of: Of) {
+        let blows = std::mem::take(&mut self.shots.blows);
+        let (his, others) = blows.into_iter().partition(|b| b.by == by);
+        self.shots.blows = others;
+        for b in his {
+            if b.of == of {
+                self.line(by, of, b.at);
+                continue;
+            }
+            self.moments[1].retain(|m| m.place.at != b.at);
+            self.striker = Some((Some(by), of));
+            self.spark(b.at, b.on);
+        }
+    }
+
+    /// What a blow of `by` is of that is known as `of`: one that nothing known made, of a body
+    /// that shot a moment ago, is that gun's. (Its shots are an act of one tick each, and where
+    /// frames are few some of them are never seen.)
+    pub(super) fn of_his_gun(&self, by: Option<u32>, of: Of) -> Of {
+        let shot = by.and_then(|by| self.shots.loosed.get(&by));
+        let gun = shot.map(|(_, gun)| *gun);
+        let gun = gun.filter(|gun| of == Of::Unknown && self.book.a_gun(*gun));
+        gun.unwrap_or(of)
+    }
+
+    /// Where the spark of a blow of `of` at `at` is drawn: a ball's on the body it is on.
+    pub(super) fn on_the_skin(&self, of: Of, at: Vec3, on: Option<u32>, vel: Vec3) -> Vec3 {
+        let on = on.filter(|_| self.book.a_gun(of));
+        let feet = on.and_then(|on| self.seen.get(&on)).map(|s| s.feet);
+        feet.map_or(at, |feet| feet + sunk(at - feet, vel, BEFORE_IT))
+    }
+
+    /// A blow of `by` landed at `at` and is drawn as of `of`: of a ball it has just shot, or
+    /// perhaps of one it is not yet seen to shoot.
+    pub(super) fn a_ball_struck(&mut self, by: Option<u32>, of: Of, at: Vec3, on: Option<u32>) {
+        let Some(by) = by.filter(|by| *by != OWN) else {
+            return;
+        };
+        let shot = self.shots.loosed.get(&by);
+        if shot.is_some_and(|(_, was)| *was == of) && self.book.a_gun(of) {
+            self.line(by, of, at);
+            return;
+        }
+        let frame = self.frame;
+        self.shots.blows.push(Blow {
+            by,
+            of,
+            at,
+            on,
+            frame,
+        });
+    }
+
+    /// Another's ball is over before a frame has it: the line it leaves in the air, from the
+    /// hands that shot it to where it ended.
+    fn line(&mut self, by: u32, of: Of, to: Vec3) {
+        let Some(from) = self.seen.get(&by).map(|s| s.hands) else {
+            return;
+        };
+        self.shots.lines = (self.shots.lines + 1) % 1024;
+        let ink = By {
+            of,
+            damage: self.book.bolt(of).0,
+            side: Side::Foe,
+        };
+        let vel = (to - from) / LINE_SECS;
+        let id = u32::MAX - self.shots.lines;
+        self.wakes.remove(&id);
+        self.wakes(id, (to, vel.normalize_or_zero() * BULLET), 2.0, ink);
+        self.wakes_from(id, from);
+        // (Over as it is drawn: what is seen of it is what it left.)
+        self.wakes_age(id, 1e-3);
+    }
+
+    /// The zone says a bullet met the world at `at`, a surface facing `normal`: drawn as soon as
+    /// whoever shot it is seen to have.
     pub(super) fn bullet_ends(&mut self, at: Vec3, normal: Vec3) {
-        let Some(of) = self.shots.bullet else { return };
+        self.shots.ends.push((at, normal, 0.0));
+    }
+
+    /// The balls that ended are drawn where they did, once their shots are seen.
+    fn balls_end(&mut self, dt: f32) {
+        for (at, normal, age) in std::mem::take(&mut self.shots.ends) {
+            let gun = self.gun_just_shot();
+            if gun.is_none() && age < SAME_SHOT {
+                self.shots.ends.push((at, normal, age + dt));
+                continue;
+            }
+            self.ball_ends(at, normal, gun);
+        }
+    }
+
+    /// Who shot a gun last, a moment ago, and which.
+    fn gun_just_shot(&self) -> Option<(u32, Of)> {
+        let all = self.shots.loosed.iter();
+        let guns = all.filter(|(_, (age, of))| *age < SAME_SHOT && self.book.a_gun(*of));
+        let last = guns.min_by(|a, b| a.1.0.total_cmp(&b.1.0));
+        last.map(|(by, (_, of))| (*by, *of))
+    }
+
+    fn ball_ends(&mut self, at: Vec3, normal: Vec3, gun: Option<(u32, Of)>) {
+        let Some(of) = gun.map(|(_, of)| of).or(self.shots.bullet) else {
+            return;
+        };
+        if let Some((by, _)) = gun.filter(|(by, _)| *by != OWN) {
+            self.line(by, of, at);
+        }
         let place = Place {
             at,
             vel: -normal,
@@ -312,6 +483,19 @@ impl Book {
         let look = self.find(of, Beat::Impact, Maker::Verb(PROJECTILE));
         look.is_some_and(|look| self.shows(look, Shape::Arrow))
     }
+}
+
+/// Where an arrow that met a body at `off` from its feet, flying `vel`, stands in it: a blow is
+/// told where it met the body's hull, which is wider than what is seen of the body (a straw
+/// man's post: an arrow stood in the air before it).
+pub(super) fn to_the_body(off: Vec3, vel: Vec3) -> Vec3 {
+    sunk(off, vel, BODY_HALF)
+}
+
+/// `off` from a body's feet moved on the way `vel` until it is `before` the body's middle.
+fn sunk(off: Vec3, vel: Vec3, before: f32) -> Vec3 {
+    let way = vel.with_z(0.0).normalize_or_zero();
+    off + way * (-off.dot(way) - before).max(0.0)
 }
 
 /// How much of what is at `off` from the eye is drawn, for an eye that looks along `look`:
@@ -408,7 +592,7 @@ mod tests {
                 fx.shots_posed(OWN, None, eye, &mut mesh);
                 for v in &mesh.verts {
                     let off = Vec3::from(v.pos) - eye;
-                    let out = off.yz().length() / off.x.max(0.1);
+                    let out = off.y.hypot(off.z) / off.x.max(0.1);
                     assert!(v.color[3] < 0.01 || out > CLEAR.0, "{key}: {off:?}");
                 }
                 seen += mesh.verts.iter().filter(|v| v.color[3] > 0.1).count();
@@ -430,16 +614,49 @@ mod tests {
         let (mut fx, of) = content("musket");
         let (at, out) = (Vec3::new(300.0, 0.0, 50.0), Vec3::NEG_X);
         fx.bullet_ends(at, out);
-        assert!(fx.moments[2].is_empty());
+        for _ in 0..6 {
+            fx.shots_begin(1.0 / 60.0);
+        }
+        assert!(fx.moments[2].is_empty(), "nobody is seen to shoot yet");
         let mut mesh = FxMesh::default();
         fx.begin(1.0 / 60.0);
         body(&mut fx, 9, Side::Foe, &mut mesh);
-        fx.lets_fly(9, of, Vec3::X * 20_000.0, Side::Foe, false);
-        fx.bullet_ends(at, out);
+        fx.lets_fly(9, of, Vec3::X, Side::Foe, false);
+        fx.shots_begin(1.0 / 60.0);
+        assert_eq!(fx.wakes.len(), 1, "and its line");
         let [m] = &fx.moments[2][..] else {
             panic!("one end")
         };
         assert!(m.place.at == at && (m.place.yaw.abs() - 180.0).abs() < 1e-3);
+    }
+
+    /// The word of a ball's blow that comes a frame before its shooter is seen to shoot is drawn
+    /// as that gun's, once; a blow of a body that does not shoot stays what it was.
+    #[test]
+    fn a_ball_s_blow_told_early_is_its_gun_s() {
+        let (mut fx, of) = content("musket");
+        let looks = |fx: &Effects| fx.moments[1].iter().map(|m| m.look).collect::<Vec<_>>();
+        let mut mesh = FxMesh::default();
+        fx.begin(1.0 / 60.0);
+        body(&mut fx, 9, Side::Foe, &mut mesh);
+        fx.striker = Some((Some(9), Of::Unknown));
+        fx.spark(Vec3::new(200.0, 0.0, 40.0), None);
+        let common = looks(&fx);
+        fx.it_was_this_shot(7, of);
+        assert_eq!(looks(&fx), common, "another's shot");
+        fx.lets_fly(9, of, Vec3::X, Side::Foe, false);
+        fx.it_was_this_shot(9, of);
+        let hit = fx.book.find(of, Beat::Hit, Maker::Verb(PROJECTILE));
+        assert_eq!(looks(&fx), vec![hit.expect("its own")]);
+        assert_eq!(fx.wakes.len(), 1, "one line");
+        // The next shot fell between two frames: nothing known struck, and it is his gun's.
+        for _ in 0..24 {
+            fx.shots_begin(1.0 / 60.0);
+        }
+        fx.striker = Some((Some(9), Of::Unknown));
+        fx.spark(Vec3::new(200.0, 9.0, 40.0), None);
+        assert_eq!(looks(&fx), vec![hit.expect("its own"); 2]);
+        assert_eq!(fx.wakes.len(), 2, "its line too");
     }
 
     /// Another's arrow stands in the wall behind the place it was last seen at, and where there
@@ -471,6 +688,14 @@ mod tests {
         }
     }
 
+    /// An arrow's point stands at the body and not at its hull, by no more than is between them.
+    #[test]
+    fn an_arrow_stands_in_the_body() {
+        let at = |x: f32, y: f32| to_the_body(Vec3::new(x, y, 30.0), Vec3::new(1600.0, 0.0, -90.0));
+        assert_eq!(at(-16.0, 3.0), Vec3::new(-BODY_HALF, 3.0, 30.0));
+        assert_eq!(at(-2.0, 3.0), Vec3::new(-2.0, 3.0, 30.0), "never back out");
+    }
+
     /// A bullet's line is a hair at the muzzle before the eye and its own width far off.
     #[test]
     fn a_bullet_s_line_is_a_hair_at_the_eye() {
@@ -493,6 +718,7 @@ mod tests {
     fn no_shot_is_over_the_line() {
         for key in ["bow", "volley", "crossbow", "musket", "carbine", "pistol"] {
             let (fx, of) = content(key);
+            let points = vec![TIP_AT; fx.book.points().len().max(TIP + 1)];
             let most = |beat: Beat| {
                 let look = fx.book.find(of, beat, Maker::Verb(PROJECTILE));
                 let look = look.unwrap_or_else(|| panic!("{key}: no {}", beat.name()));
@@ -501,6 +727,7 @@ mod tests {
                     vel: Vec3::X * 1600.0,
                     flown: 400.0,
                     chest: 32.0,
+                    body: beat == Beat::Release,
                     ..Place::default()
                 };
                 let ctx = Ctx {
@@ -510,7 +737,7 @@ mod tests {
                 };
                 let at = |t: f32| {
                     let mut mesh = FxMesh::default();
-                    for pass in [Pass::Unposed, Pass::Posed(None)] {
+                    for pass in [Pass::Unposed, Pass::Posed(Some(&points))] {
                         let row = Row::default();
                         let lasts = fx.book.lasts(look, &row);
                         fx.book
@@ -522,7 +749,8 @@ mod tests {
             };
             let beats = [Beat::Release, Beat::Travel, Beat::Hit, Beat::Impact].map(most);
             println!("{key}: release, travel, hit, impact: {beats:?} vertices at most");
-            let [_, travel, hit, impact] = beats;
+            let [release, travel, hit, impact] = beats;
+            assert!((1..=1500).contains(&release), "{key}");
             assert!(travel > 0 && travel + hit.max(impact) <= 1500, "{key}");
         }
     }

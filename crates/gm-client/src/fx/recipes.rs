@@ -120,6 +120,10 @@ struct Known {
     verb: u8,
     damage: Option<DamageType>,
     radius: f32,
+    /// How many bolts it lets go at once.
+    count: u32,
+    /// How fast it flies.
+    speed: f32,
     arc_deg: f32,
     /// Its area goes out from the body itself (`self_feet`, `self_eyes`, a weapon's place),
     /// not from where it is aimed or where something struck.
@@ -363,6 +367,8 @@ impl Book {
                             })
                         }),
                         radius: bolt.map_or(0.0, |p| p.radius),
+                        count: bolt.map_or(1, |p| p.count.max(1) as u32),
+                        speed: bolt.map_or(0.0, |p| p.speed),
                         arc_deg: verbs()
                             .find_map(|v| match v {
                                 Verb::AreaEffect(area) => match area.shape {
@@ -483,6 +489,16 @@ impl Book {
     /// The kind of the ability's damage and its bolt's size, when the client knows them.
     pub fn bolt(&self, of: Of) -> (Option<DamageType>, f32) {
         self.known(of).map_or((None, 0.0), |k| (k.damage, k.radius))
+    }
+
+    /// How many bolts the ability lets go at once.
+    pub(super) fn count(&self, of: Of) -> u32 {
+        self.known(of).map_or(1, |k| k.count)
+    }
+
+    /// Whether the ability shoots a ball out of a barrel.
+    pub(super) fn a_gun(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.speed >= super::BULLET)
     }
 
     /// The whole angle of the ability's area: its cone's, where the client knows the

@@ -154,6 +154,13 @@ impl Effects {
         }
     }
 
+    /// The bolt `id` ended so long ago.
+    pub(super) fn wakes_age(&mut self, id: u32, over: f32) {
+        if let Some(w) = self.wakes.get_mut(&id) {
+            w.age += over;
+        }
+    }
+
     /// For how long what carries an area of `of` to its place flies: 0 for an area that
     /// nothing carries.
     pub(super) fn carried_secs(&self, of: Of) -> f32 {
