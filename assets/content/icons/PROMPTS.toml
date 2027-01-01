@@ -747,3 +747,36 @@ shapes = [
   ["fill", "M6 8.500h12a2 2 0 0 1 2 2V16a5 5 0 0 1-5 5H9.500A3.500 3.500 0 0 1 6 17.500z"],
   ["fill", "M7 4h3v4H7zM11 3h3v5h-3zM15 4h3v4h-3z"],
 ]
+
+# ==== HALF2-K: the long and heavy blades (2027-01-01) ====
+# Told apart by silhouette: the katana is a thin curve, the claymore a cross of slanting arms, the
+# greatsword a slab, the axe one bit on a short haft, the scythe a hook without Whirlwind's circle.
+[[icon]]
+key = "ab_katana"
+kind = "attack"
+motif = "a slender gently curved Japanese katana, one long thin bright steel blade, a small round golden guard and a long crimson wrapped handle, diagonal, its point up and to the right, one hair-thin straight white line of light crossing behind it"
+seed = 1
+
+[[icon]]
+key = "ab_claymore"
+kind = "attack"
+motif = "a Scottish claymore, large, diagonal, its point up and to the right: a long straight steel blade, and a wide crossguard whose two long arms slant forward toward the point and end in rings, a long dark green leather grip with a round pommel, a short pale arc of its swing beside the blade"
+seed = 1
+
+[[icon]]
+key = "ab_greatsword"
+kind = "attack"
+motif = "an enormous two-handed greatsword seen close, standing upright, point up: a very broad heavy slab of bright blue-grey steel as wide as a hand with a deep groove down its middle, a thick golden crossguard and a short brown grip at the bottom of the square, a broad white glow along its right edge"
+seed = 1
+
+[[icon]]
+key = "ab_axe"
+kind = "attack"
+motif = "a one-handed battle axe with a single broad curved steel bit on one side only, on a short straight pale wooden haft, diagonal, its head up and to the right, two short thick white chop marks before its edge"
+seed = 1
+
+[[icon]]
+key = "ab_scythe"
+kind = "attack"
+motif = "a reaper's scythe standing upright, large, filling the whole height of the square, its long thick shaft of pale golden wood slightly to the right of the middle, at the top one huge curved blade of bright steel hooking over to the left and down like a beak, a thin violet gleam along the blade's inner edge, nothing else"
+seed = 1

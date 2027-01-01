@@ -84,6 +84,8 @@ Armor 12 (8).
 
 2027-01-01: the sword's three and the Thrust have effects of their own, and every blow without one
 is drawn by its kind, in the air (LOOK.md 13.14, "The blows"); no wind-up draws on the floor.
+The same day the katana, the claymore, the greatsword, the scythe, the axe and the greataxe got
+effects of their own, and all but the greataxe, which had one, an icon.
 
 ### Elder: wand and focus, Grass, Classic first
 

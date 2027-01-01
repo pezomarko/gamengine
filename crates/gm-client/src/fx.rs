@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 use gm_core::geom::{Capsule, sweep_sphere_capsule};
 use gm_core::sim::anim;
 use gm_core::trace::{CollisionWorld, Hull};
@@ -1164,8 +1164,9 @@ pub struct Effects {
     hz: f32,
     /// The areas let go early whose zone's area has not come yet.
     let_go: Vec<LetGo>,
-    /// Where the weapons that leave a swath were drawn, oldest first (`posed`).
-    swung: HashMap<u32, Vec<swath::Swung>>,
+    /// Where the weapons that leave a swath were drawn, oldest first (`posed`): of each body, for
+    /// each of what the book's swaths are swept by (`Book::sweepers`).
+    swung: HashMap<u32, Vec<Vec<swath::Swung>>>,
     /// The bodies winding up a blow whose strike shows some of the way before it (`lead`): posed
     /// this frame so that it is remembered.
     watched: Vec<u32>,
@@ -1249,12 +1250,14 @@ impl Effects {
             l.age += dt;
         }
         self.let_go.retain(|l| l.age < LET_GO_SECS);
-        self.swung.retain(|_, places| {
-            for s in places.iter_mut() {
-                s.age += dt;
+        self.swung.retain(|_, swept| {
+            for places in swept.iter_mut() {
+                for s in places.iter_mut() {
+                    s.age += dt;
+                }
+                places.retain(|s| s.age < swath::KEPT_SECS);
             }
-            places.retain(|s| s.age < swath::KEPT_SECS);
-            !places.is_empty()
+            swept.iter().any(|places| !places.is_empty())
         });
         self.tracers.retain(|t| t.age < t.end + TRACER_KEPT_SECS);
         self.wakes_on(dt);
@@ -1707,25 +1710,43 @@ impl Effects {
         self.book.points()
     }
 
-    /// The own body's weapon in the first person's view: where it is gripped and its far end. A
+    /// Where the weapon of `key` is this frame, kept for each of what the swaths are swept by.
+    fn swing_on(&mut self, key: u32, points: &[Vec3], quiet: bool) {
+        let swept = self.swung.entry(key).or_default();
+        for (i, [palm, tip]) in self.book.sweepers(points).enumerate() {
+            if swept.len() <= i {
+                swept.push(Vec::new());
+            }
+            swept[i].push(swath::Swung {
+                age: 0.0,
+                palm,
+                tip,
+                quiet,
+            });
+        }
+    }
+
+    /// The own body's weapon in the first person's view: its frame and how far it reaches. A
     /// blow whose swath has a `lead` is drawn along it there, thinner than in the world for it
     /// is a hand's width from the eye; no other swath is.
-    pub fn in_view(&mut self, key: u32, [palm, tip]: [Vec3; 2], eye: Vec3, mesh: &mut FxMesh) {
+    pub fn in_view(&mut self, key: u32, held: (Mat4, f32), eye: Vec3, mesh: &mut FxMesh) {
         self.armed = Some((key, self.frame));
         let made = self.moments[0].iter().filter(|m| m.owner == Some(key));
-        let strikes: Vec<&Moment> = made.filter(|m| self.book.led(m.look)).collect();
-        if strikes.is_empty() && !self.watched.contains(&key) {
+        let strikes = made.filter(|m| self.book.led(m.look)).count();
+        if strikes == 0 && !self.watched.contains(&key) {
             return;
         }
-        let swung = self.swung.entry(key).or_default();
-        swung.push(swath::Swung {
-            age: 0.0,
-            palm,
-            tip,
-            quiet: true,
-        });
+        let (weapon, reach) = held;
+        let mut points: Vec<Vec3> = self.book.points().iter().map(|(_, at)| *at).collect();
+        points[recipes::TIP] = Vec3::X * reach;
+        for p in &mut points {
+            *p = weapon.transform_point3(*p);
+        }
+        self.swing_on(key, &points, true);
+        let swung: Vec<&[swath::Swung]> = self.swung[&key].iter().map(Vec::as_slice).collect();
         let before = mesh.verts.len();
-        for m in strikes {
+        let made = self.moments[0].iter().filter(|m| m.owner == Some(key));
+        for m in made.filter(|m| self.book.led(m.look)) {
             let (row, ctx) = ((&m.row, m.age, m.lasts), &m.ctx);
             let swung = (&swung[..], IN_VIEW.0);
             self.book.swaths(m.look, row, ctx, eye, swung, mesh);
@@ -1740,27 +1761,22 @@ impl Effects {
     /// body in the first person, a body out of the models' reach). A moment keeps the
     /// points it was made on.
     pub fn posed(&mut self, key: u32, points: Option<&[Vec3]>, eye: Vec3, mesh: &mut FxMesh) {
-        let book = &self.book;
         let looks = self.pending.iter().filter(|p| p.key == key).map(|p| p.look);
         let made = self.moments.iter().flatten();
         let made = made.filter(|m| m.owner == Some(key)).map(|m| m.look);
-        let sweeps = looks.chain(made).any(|look| book.sweeps(look));
+        let sweeps = looks.chain(made).any(|look| self.book.sweeps(look));
         if let Some(points) = points.filter(|p| p.len() > recipes::TIP)
             && (sweeps || self.watched.contains(&key))
         {
-            self.swung.entry(key).or_default().push(swath::Swung {
-                age: 0.0,
-                palm: points[1],
-                tip: points[recipes::TIP],
-                quiet: !sweeps,
-            });
+            self.swing_on(key, points, !sweeps);
         }
+        let book = &self.book;
         let armed = self.armed == Some((key, self.frame));
         // (In the first person its swaths were drawn along the weapon in view: `in_view`.)
-        let swung = match armed && points.is_none() {
-            true => &[][..],
-            false => self.swung.get(&key).map_or(&[][..], Vec::as_slice),
-        };
+        let swept = self.swung.get(&key);
+        let swept = swept.filter(|_| !(armed && points.is_none()));
+        let swung: Vec<&[swath::Swung]> = swept.into_iter().flatten().map(Vec::as_slice).collect();
+        let swung = &swung[..];
         for p in self.pending.iter().filter(|p| p.key == key) {
             let pass = Pass::Posed(points);
             let row = (&p.row, p.t, p.own);
@@ -1809,7 +1825,7 @@ impl Effects {
             at,
             whence: by.and_then(|by| self.chest(by)),
             blade: by
-                .and_then(|by| swath::way_of_the_blade(self.swung.get(&by)?, to))
+                .and_then(|by| swath::way_of_the_blade(self.swung.get(&by)?.first()?, to))
                 .unwrap_or_default(),
             vel,
             yaw: if shows {
@@ -3021,14 +3037,17 @@ pub mod crowd {
         pub aspects: u8,
     }
 
-    /// The points of a pose (as `Effects::points` lists them, so many) of a body that swings a
+    /// The points of a pose (as `Effects::points` lists them) of a body that swings a
     /// sword level round its chest, so much of the swing done: from behind its right side to
     /// before its left.
-    pub fn swing_pose(points: usize, feet: Vec3, yaw: f32, done: f32) -> Vec<Vec3> {
+    pub fn swing_pose(points: &[(bool, Vec3)], feet: Vec3, yaw: f32, done: f32) -> Vec<Vec3> {
         let (sin, cos) = (yaw - 100.0 + 170.0 * done).to_radians().sin_cos();
         let way = Vec3::new(cos, sin, 0.0);
         let palm = feet + Vec3::Z * 34.0 + way * 18.0;
-        let mut pose = vec![palm; points];
+        // (The weapon's own frame: its haft along the way it points, its edge the way it goes.)
+        let edge = Vec3::new(-sin, cos, 0.0);
+        let at = |p: Vec3| palm + way * p.x + edge * p.y + Vec3::Z * p.z;
+        let mut pose: Vec<Vec3> = points.iter().map(|(_, p)| at(*p)).collect();
         pose[recipes::TIP] = palm + way * 40.0;
         pose
     }
@@ -3200,7 +3219,7 @@ pub mod crowd {
             }
             // (No pose is drawn here: what a beat draws on one stands at rest, but for the
             // swing, whose swath is where the weapon went.)
-            let points = fx.points().len();
+            let points = fx.points();
             for key in fx.posing() {
                 let member = members.iter().enumerate().find(|(_, m)| m.key == key);
                 let pose = member.and_then(|(i, m)| {
@@ -3208,7 +3227,7 @@ pub mod crowd {
                     let struck = q.checked_sub(STRIKING.start)?;
                     let done = struck as f32 / (STRIKING.end - STRIKING.start) as f32;
                     (has(Kind::Slash) && q < RECOVERING.end)
-                        .then(|| swing_pose(points, m.feet, m.yaw, done.min(1.0)))
+                        .then(|| swing_pose(&points, m.feet, m.yaw, done.min(1.0)))
                 });
                 fx.posed(key, pose.as_deref(), eye, mesh);
             }
@@ -3530,9 +3549,9 @@ mod tests {
         let mut mesh = FxMesh::default();
         fx.begin(dt);
         fx.fighter(f, &mut mesh);
-        let points = fx.points().len();
+        let points = fx.points();
         for key in fx.posing() {
-            let pose = crowd::swing_pose(points, f.feet, f.yaw, done);
+            let pose = crowd::swing_pose(&points, f.feet, f.yaw, done);
             fx.posed(key, Some(&pose), EYE, &mut mesh);
         }
         fx.draw(EYE, &mut mesh);
@@ -3579,7 +3598,21 @@ mod tests {
     #[test]
     fn a_blow_lies_on_no_floor_and_is_soon_gone() {
         let pack = recipes::shipped_pack();
-        let blows = ["sword", "sword_2", "sword_3", "thrust", "staff", "fists"];
+        let mut heavy = Vec::new();
+        let blows = [
+            "sword",
+            "sword_2",
+            "sword_3",
+            "thrust",
+            "staff",
+            "fists",
+            "katana",
+            "claymore",
+            "greatsword",
+            "scythe",
+            "axe",
+            "greataxe",
+        ];
         for (key, hz) in blows
             .into_iter()
             .flat_map(|k| [60.0, 120.0, 144.0].map(|hz| (k, hz)))
@@ -3609,11 +3642,11 @@ mod tests {
                         fx.seen_hit(f.feet + Vec3::new(0.0, 60.0, 40.0), 9, 5);
                     }
                     fx.fighter(&f, &mut mesh);
-                    let points = fx.points().len();
+                    let points = fx.points();
                     // (Swung, it does not stand: it is taken on and back a little.)
                     let done = ((t - windup) / active).max(0.0);
                     let done = done.min(1.0 + 0.05 * (done - 1.0));
-                    let mut pose = crowd::swing_pose(points, f.feet, f.yaw, done);
+                    let mut pose = crowd::swing_pose(&points, f.feet, f.yaw, done);
                     if bare {
                         pose[recipes::TIP] = pose[1];
                     }
@@ -3633,9 +3666,13 @@ mod tests {
                     t += dt;
                 }
                 println!("{key} bare {bare} at {hz}: {most} vertices");
-                assert!(drew && most <= 800, "{key} at {hz}: {most}");
+                assert!(drew, "{key} at {hz}: nothing");
+                if most > 800 {
+                    heavy.push((key, hz, most));
+                }
             }
         }
+        assert!(heavy.is_empty(), "{heavy:?}");
     }
 
     /// FEEL.md 3.5: a blow's word lights the body it took health from, whether or not its

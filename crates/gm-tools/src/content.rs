@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (78, 553, 56));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (84, 584, 56));
         // A blow with no recipe of its own is drawn by its kind's, which shows no wind-up; one of
         // nobody knows what falls dully; a spark's rays run out in 0.22 s.
         for kind in ["slash", "pierce", "blunt"] {
@@ -3132,10 +3132,16 @@ mod tests {
             "throwing_knife",
             "sword_2",
             "sword_3",
+            "greatsword",
             "bellow",
             "slam",
             "briar",
             "entangle",
+            "axe",
+            "katana",
+            "claymore",
+            "greataxe",
+            "scythe",
             "flame_burst",
             "briar_burst",
             "gust",
@@ -3191,6 +3197,9 @@ mod tests {
                 // (As its kind's: `blow/slash`, `blow/pierce`.)
                 "sword" | "thrust" => &[],
                 "sword_2" | "sword_3" => &["strike", "hit"],
+                "katana" | "claymore" | "greatsword" | "scythe" | "axe" | "greataxe" => {
+                    &["strike", "hit"]
+                }
                 "break_armor" | "shadow_slash" => &["windup", "strike", "hit"],
                 "throwing_knife" | "illusion_slash" => &["cast", "travel", "hit"],
                 // (The body's own moves; a guard speaks when it is struck.)

@@ -154,10 +154,10 @@ impl Stage {
     /// The bodies of the frame are posed, each where its swing has its weapon; then the frame
     /// ends: what is in the air is drawn, and the frame's vertices are kept.
     fn end(&mut self) {
-        let (points, posing) = (self.fx.points().len(), self.fx.posing());
+        let (points, posing) = (self.fx.points(), self.fx.posing());
         for (key, feet, yaw, done) in std::mem::take(&mut self.bodies) {
             if posing.contains(&key) {
-                let pose = crowd::swing_pose(points, feet, yaw, done);
+                let pose = crowd::swing_pose(&points, feet, yaw, done);
                 self.fx.posed(key, Some(&pose), self.eye, &mut self.mesh);
             }
         }

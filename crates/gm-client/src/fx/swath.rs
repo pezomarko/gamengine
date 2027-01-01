@@ -32,12 +32,26 @@ pub struct Swath {
     pub narrows: f32,
     /// Over which share of its life its band grows from a point at the head to its whole breadth.
     pub pointed: f32,
+    /// The most of how far its head has come from its tail that its depth and its band come to,
+    /// as a share (0: unbounded), so that a sweep just begun is a sliver and not a sheet.
+    pub slim: f32,
+    /// The share of its depth beside the head that carries the head's light (0: all of it,
+    /// falling evenly to the inner side): a bright edge with a thin sheet behind it.
+    pub keen: f32,
     /// By which share of its life the head's colour is the first of these, and at its end the
     /// second: none keeps its own.
     pub cools: Option<(f32, [[f32; 3]; 2])>,
 }
 
 impl Swath {
+    /// The most of its depth and of its band where its head has gone so far since its tail.
+    fn most(&self, gone: f32) -> f32 {
+        match self.slim > 0.0 {
+            true => self.slim * gone,
+            false => f32::INFINITY,
+        }
+    }
+
     /// The head's colour where so much of its life is left.
     fn head_ink(&self, own: Rgba, left: f32) -> Rgba {
         let Some((by, [main, edge])) = self.cools else {
@@ -95,6 +109,9 @@ const PIECES: u8 = 4;
 /// between two places it stood, in units.
 const PIECE_TURN: f32 = 11.0 * std::f32::consts::PI / 180.0;
 const STOOD: f32 = 2.5;
+/// How much of the head's strength over the inner side's is left where a `keen` swath's light
+/// ends and its thin sheet begins.
+const KEEN_LEFT: f32 = 0.22;
 
 /// Which part of what is remembered a swath draws, `age` into its beat: where the weapon has
 /// been since the beat began, and of its `lead` before that as much as it went the same way (not
@@ -153,6 +170,9 @@ impl FxMesh {
             (s.age, s.palm + (s.tip - s.palm) * how.from, s.tip)
         };
         let mut before: Option<Rib> = None;
+        // (Where the tail is, and how far from it the head has come: not by what it wandered
+        // about there as the wind-up ran out.)
+        let (mut tail, mut gone) = (None, 0.0_f32);
         for i in 0..swung.len().saturating_sub(1) {
             let around = [i.saturating_sub(1), i, i + 1, (i + 2).min(swung.len() - 1)];
             let [a, b, c, d] = around.map(point);
@@ -162,38 +182,56 @@ impl FxMesh {
                 let u = k as f32 / pieces as f32;
                 let left = 1.0 - (b.0 + (c.0 - b.0) * u) / how.life;
                 if left <= 0.0 {
-                    before = None;
+                    (before, tail, gone) = (None, None, 0.0);
                     continue;
                 }
                 let head = round([a.2, b.2, c.2, d.2], u);
                 let inner = round([a.1, b.1, c.1, d.1], u);
+                gone = gone.max(head.distance(*tail.get_or_insert(head)));
+                let most = how.most(gone);
+                let inner = inner + (head - inner) * (how.narrows * (1.0 - left));
                 let rib = Rib {
-                    inner: inner + (head - inner) * (how.narrows * (1.0 - left)),
+                    inner: match most < inner.distance(head) {
+                        true => head + (inner - head).clamp_length_max(most),
+                        false => inner,
+                    },
                     head,
                     ink: how.head_ink(inks[1], left),
                     side: way([a.2, b.2, c.2, d.2], u)
                         .cross(eye - head)
                         .normalize_or_zero()
-                        * (how.half * how.broad(left)),
+                        * (how.half * how.broad(left)).min(most),
                     left,
                 };
                 if let Some(was) = before {
-                    self.stretch(&was, &rib, inks[0]);
+                    self.stretch(&was, &rib, inks[0], how.keen);
                 }
                 before = Some(rib);
             }
         }
     }
 
-    fn stretch(&mut self, was: &Rib, now: &Rib, inner: Rgba) {
+    fn stretch(&mut self, was: &Rib, now: &Rib, inner: Rgba, keen: f32) {
         let faded = |c: Rgba, left: f32| [c[0], c[1], c[2], c[3] * left];
         let (was_ink, now_ink) = (faded(was.ink, was.left), faded(now.ink, now.left));
-        self.quad(
-            (was.inner, faded(inner, was.left)),
-            (was.head, was_ink),
-            (now.head, now_ink),
-            (now.inner, faded(inner, now.left)),
-        );
+        let foot = |r: &Rib| (r.inner, faded(inner, r.left));
+        // (Where the light beside the head ends: the inner ink, little stronger than at its foot.)
+        let waist = |r: &Rib| {
+            let ink = [
+                inner[0],
+                inner[1],
+                inner[2],
+                inner[3] + (r.ink[3] - inner[3]) * KEEN_LEFT,
+            ];
+            (r.head.lerp(r.inner, keen), faded(ink, r.left))
+        };
+        let (mut from, mut to) = (foot(was), foot(now));
+        if keen > 0.0 {
+            let (mid, then) = (waist(was), waist(now));
+            self.quad(from, mid, then, to);
+            (from, to) = (mid, then);
+        }
+        self.quad(from, (was.head, was_ink), (now.head, now_ink), to);
         for to in [1.0, -1.0] {
             self.quad(
                 (was.head, was_ink),
@@ -333,9 +371,59 @@ mod tests {
         );
         assert!(mesh.verts.len() <= 5 * 4 * 18);
 
+        // Slim, a sweep just begun is a sliver no deeper than its share of the way so far; grown,
+        // it is as deep as the weapon made it.
+        let how = Swath {
+            slim: 0.5,
+            life: 0.3,
+            narrows: 0.0,
+            cools: None,
+            ..how
+        };
+        let deepest = |swung: &[Swung], how: &Swath| {
+            let mut mesh = FxMesh::default();
+            mesh.swath(swung, how, eye, [[1.0; 4]; 2]);
+            let head = swung[swung.len() - 1].tip;
+            let centre = Vec3::Z * 40.0;
+            let out = |v: &super::super::FxVertex| (Vec3::from(v.pos) - centre).length();
+            let inmost = mesh.verts.iter().map(out).fold(f32::MAX, f32::min);
+            (head - centre).length() - inmost
+        };
+        let sheet = Swath { slim: 0.0, ..how };
+        let begun = &swung[..2];
+        assert!((deepest(begun, &sheet) - 20.0).abs() < 1.0, "a sheet");
+        let way = begun[0].tip.distance(begun[1].tip);
+        let sliver = deepest(begun, &how);
+        assert!(sliver > 1.0 && sliver <= way * 0.5 + 0.1, "{sliver}");
+        assert!((deepest(&swung, &how) - 20.0).abs() < 1.0, "grown");
+        // (A weapon that wandered about where it began has come no farther for it; between two
+        // places its head is half a unit inside the arc.)
+        let there = |age: f32, at: usize| Swung { age, ..swung[at] };
+        let wandered = [
+            there(0.2, 0),
+            there(0.18, 1),
+            there(0.16, 0),
+            there(0.14, 1),
+        ];
+        assert!(deepest(&wandered, &how) <= way * 0.5 + 0.6);
+
+        // Keen, its light is beside the head: a third of the way in it is nearly the inner
+        // side's own, and no place of it moved.
+        let keen = Swath { keen: 0.3, ..how };
+        let [mut even, mut edged] = [FxMesh::default(), FxMesh::default()];
+        let inks = [[1.0, 1.0, 1.0, 0.1], [1.0; 4]];
+        even.swath(&swung, &how, eye, inks);
+        edged.swath(&swung, &keen, eye, inks);
+        assert_eq!(edged.verts.len() * 3, even.verts.len() * 4);
+        let waist = swung[10].tip.lerp(half(&swung[10]), 0.3);
+        let lit = |v: &&super::super::FxVertex| (Vec3::from(v.pos) - waist).length() < 0.1;
+        let lit = edged.verts.iter().find(lit).expect("its waist").color[3];
+        assert!(lit > 0.1 && lit < 0.35, "{lit}");
+
         // A thrust's: no breadth at the point, the most of it a share of its life behind.
         let how = Swath {
             pointed: 0.5,
+            slim: 0.0,
             ..how
         };
         assert_eq!(

@@ -1044,6 +1044,9 @@ impl Shape {
                 ("narrows", false),
                 ("cools", false),
                 ("pointed", false),
+                ("root", false),
+                ("slim", false),
+                ("keen", false),
             ],
             Shape::Cut => &[
                 ("length", true),
@@ -1467,6 +1470,16 @@ pub struct Layer {
     /// Over which share of a swath's life its band grows from a point at the head to its whole
     /// breadth: what a thrust's point leaves. 0: whole from the head on.
     pub pointed: f32,
+    /// Where on the pose a swath's inner side begins, when it is not the right palm: the heel of
+    /// a blade that does not lie along its haft (`from` is then a share of the way from there).
+    pub root: Option<Anchor>,
+    /// The most of how far a swath's head has come from its tail that its depth and its band
+    /// come to, as a share: a sweep just begun is a sliver that grows into a crescent and never
+    /// a sheet. 0: no such bound.
+    pub slim: f32,
+    /// The share of a swath's depth beside its head that carries the head's light; what is
+    /// further in is a faint sheet. 0: the light falls evenly all the way in.
+    pub keen: f32,
     /// Drawn only where the body's right hand holds nothing (`hand = "bare"`): what a beast's
     /// or a fist's blow shows where a weapon's would show its `swath`.
     pub bare: bool,
@@ -1884,6 +1897,14 @@ impl Layer {
             narrows: within("narrows", (0.0, 1.0), "from 0 to 1")?,
             cools: within("cools", (0.0, 0.9), "from 0 to 0.9")?,
             pointed: within("pointed", (0.0, 0.9), "from 0 to 0.9")?,
+            root: get("root")
+                .map(|v| {
+                    (Anchor::named(v).filter(Anchor::posed))
+                        .ok_or_else(|| Problem::Value("root", v.into(), "a place of the pose"))
+                })
+                .transpose()?,
+            slim: within("slim", (0.0, 2.0), "from 0 to 2")?,
+            keen: within("keen", (0.0, 0.9), "from 0 to 0.9")?,
             bare: match get("hand") {
                 None => false,
                 Some("bare") if beat.of_a_blow() && beat.subject() == Subject::Body => true,
@@ -2961,10 +2982,17 @@ mod tests {
             ("narrows", "0.9"),
             ("cools", "0.3"),
             ("pointed", "0.4"),
+            ("root", "axe_heel"),
+            ("slim", "0.5"),
+            ("keen", "0.3"),
         ];
         let read = layer(&swath, Beat::Strike).expect("a swath");
         assert_eq!((read.lead, read.narrows), (0.06, 0.9));
         assert_eq!((read.cools, read.pointed), (0.3, 0.4));
+        assert_eq!((read.slim, read.keen), (0.5, 0.3));
+        assert_eq!(read.root, Some(Anchor::Point("axe_heel".into())));
+        let feet = swath.map(|(k, v)| (k, if k == "root" { "feet" } else { v }));
+        assert!(layer(&feet, Beat::Strike).is_err(), "no pose has feet");
         let cut = [
             ("shape", "cut"),
             ("at", "hit"),

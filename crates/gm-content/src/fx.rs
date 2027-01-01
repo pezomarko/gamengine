@@ -525,9 +525,13 @@ impl FxTable {
             }
             for b in &r.beats {
                 for (i, l) in b.layers.iter().enumerate() {
-                    if let Anchor::Point(key) = &l.layer.at
-                        && !self.points.iter().any(|p| &p.key == key)
-                    {
+                    for at in [Some(&l.layer.at), l.layer.root.as_ref()] {
+                        let Some(Anchor::Point(key)) = at else {
+                            continue;
+                        };
+                        if self.points.iter().any(|p| &p.key == key) {
+                            continue;
+                        }
                         problems.push(format!(
                             "{FILE}: recipe {}, beat {}, layer {} ({}): at `{key}` is no anchor \
                              and no point of the table (`[[point]]`)",
@@ -759,8 +763,8 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and fifty-three rows name a recipe of their
-        // own: the sword's three and its thrust (2027-01-01); the staff's second moves, the axes' two, Will of Steel, the three blows, the
+        // No verb's recipe draws a cast, and fifty-nine rows name a recipe of their
+        // own: the long and heavy blades (2027-01-01); the sword's three and its thrust (2027-01-01); the staff's second moves, the axes' two, Will of Steel, the three blows, the
         // hammers' leap and vines, Quickening, Briar Patch and Healing Spring, and the first
         // half of the skills that were left (2026-12-31): the staff's five spells; Mend, Purify,
         // Dispel and Seal of Silence (below); the blades' seven; the bows', the spear's and the
@@ -798,10 +802,16 @@ like = "base"
             "throwing_knife",
             "sword_2",
             "sword_3",
+            "greatsword",
             "bellow",
             "slam",
             "briar",
             "entangle",
+            "axe",
+            "katana",
+            "claymore",
+            "greataxe",
+            "scythe",
             "flame_burst",
             "briar_burst",
             "gust",

@@ -79,6 +79,8 @@ pub(super) struct Drawn {
     /// The point of the pose it stands on (`Book::points`' place), when it stands on one;
     /// `BETWEEN` for the middle between the two palms.
     pose: Option<u8>,
+    /// Which of the book's ways through the air a swath lies in (`Book::swept`).
+    swept: u8,
 }
 
 impl Drawn {
@@ -257,6 +259,9 @@ pub struct Book {
     /// of what the right hand holds, then the table's (`[[point]]`): which hand's prop, where
     /// in the prop's space, where at rest.
     points: Vec<(bool, Vec3, Vec3)>,
+    /// What the swaths are swept by, each once: the point its inner side begins at and its
+    /// head. The first is the right palm and the far end of what the right hand holds.
+    swept: Vec<[u8; 2]>,
     /// The looks that have a layer standing on the pose.
     posed: Vec<bool>,
     /// The looks of the blows' families and of what is like them (`blow/<kind>`): what of them
@@ -274,7 +279,10 @@ impl Book {
     /// client cannot read (a newer table's shape or field, an ink the manifest has not) is
     /// left out: it draws what it knows.
     pub fn new(manifest: Option<&Manifest>, pack: Option<&ContentPack>) -> Book {
-        let mut book = Book::default();
+        let mut book = Book {
+            swept: vec![[1, TIP as u8]],
+            ..Book::default()
+        };
         let Some(m) = manifest else {
             return book;
         };
@@ -325,17 +333,28 @@ impl Book {
                         None => Some(Colour::Fixed(tones(&layer.ink[1].key)?[tone as usize])),
                     };
                     let cool = [cool(Tone::Main)?, cool(Tone::Edge)?];
-                    let pose = match &layer.at {
-                        _ if layer.shape == Shape::Ghost => Some(BETWEEN),
-                        Anchor::PalmL => Some(0),
-                        Anchor::PalmR => Some(1),
-                        Anchor::Hands => Some(BETWEEN),
-                        Anchor::Tip => Some(TIP as u8),
+                    let stands = |at: &Anchor| match at {
+                        Anchor::PalmL => Some(Some(0)),
+                        Anchor::PalmR => Some(Some(1)),
+                        Anchor::Hands => Some(Some(BETWEEN)),
+                        Anchor::Tip => Some(Some(TIP as u8)),
                         Anchor::Point(key) => {
                             let i = m.points.iter().position(|p| &p.key == key)?;
-                            Some((OWN_POINTS + i) as u8)
+                            Some(Some((OWN_POINTS + i) as u8))
                         }
-                        _ => None,
+                        _ => Some(None),
+                    };
+                    let pose = match layer.shape {
+                        Shape::Ghost => Some(BETWEEN),
+                        _ => stands(&layer.at)?,
+                    };
+                    let root = match &layer.root {
+                        Some(at) => stands(at)??,
+                        None => 1,
+                    };
+                    let swept = match (layer.shape, pose) {
+                        (Shape::Swath, Some(head)) => book.sweeper([root, head]),
+                        _ => 0,
                     };
                     Some(Drawn {
                         layer,
@@ -343,6 +362,7 @@ impl Book {
                         dark,
                         cool,
                         pose,
+                        swept,
                     })
                 });
                 let look = Look {
@@ -736,6 +756,28 @@ impl Book {
             .collect()
     }
 
+    /// The place among what the swaths are swept by of this one, taken up if it is new.
+    fn sweeper(&mut self, by: [u8; 2]) -> u8 {
+        let at = self.swept.iter().position(|s| *s == by);
+        at.unwrap_or_else(|| {
+            self.swept.push(by);
+            self.swept.len() - 1
+        }) as u8
+    }
+
+    /// Where the inner side and the head of each swath are on this pose, in the order of its
+    /// layers' `swept`. A hand that holds nothing has no blade: both are its palm.
+    pub fn sweepers<'a>(&'a self, points: &'a [Vec3]) -> impl Iterator<Item = [Vec3; 2]> + 'a {
+        let palm = points[1];
+        let bare = points[TIP].distance_squared(palm) < BARE_REACH * BARE_REACH;
+        let at = move |i: u8| match points.get(i as usize) {
+            Some(p) if !bare => *p,
+            _ => palm,
+        };
+        let own = std::iter::once([palm, points[TIP]]);
+        own.chain(self.swept.iter().skip(1).map(move |by| by.map(at)))
+    }
+
     /// How large a hit of the look is drawn so far from the eye: the blows' own shrink as they
     /// come near it, so that a blow struck in the first person does not fill the frame.
     pub fn near(&self, look: u16, far: f32) -> f32 {
@@ -800,16 +842,16 @@ impl Book {
         Book::new(Some(&shipped_manifest()), pack)
     }
 
-    /// The swaths of a beat, through where the weapon has been (`swung`, oldest first): what
-    /// `draw` leaves to this, for it alone needs more than the frame's pose. Its band is
-    /// `slender` of its breadth.
+    /// The swaths of a beat, through where the weapon has been (`swung`: for each of what they
+    /// are swept by, oldest first): what `draw` leaves to this, for it alone needs more than the
+    /// frame's pose. Its band is `slender` of its breadth.
     pub fn swaths(
         &self,
         look: u16,
         (row, t, own): (&Row, f32, f32),
         ctx: &Ctx,
         eye: Vec3,
-        (swung, slender): (&[Swung], f32),
+        (swung, slender): (&[&[Swung]], f32),
         mesh: &mut FxMesh,
     ) {
         let layers = self.looks.get(look as usize).map(|l| &l.layers);
@@ -833,8 +875,11 @@ impl Book {
                 from: 1.0 - (1.0 - l.from) * slender,
                 narrows: l.narrows,
                 pointed: l.pointed,
+                slim: l.slim,
+                keen: l.keen,
                 cools: (l.cools > 0.0).then(|| (l.cools, d.cool.map(rgb))),
             };
+            let swung = swung.get(d.swept as usize).copied().unwrap_or_default();
             mesh.swath(drawn(swung, t, l.lead), &how, eye, [ink(0), ink(1)]);
         }
     }
@@ -1323,6 +1368,8 @@ pub(crate) mod tests {
     /// and the Hammer's none.
     pub(crate) fn own_recipes() -> Manifest {
         let mut m = shipped_manifest();
+        // (A test names the points it needs.)
+        m.points.clear();
         // (In place of those the finished rows' recipes name already.)
         m.inks
             .retain(|i| !gm_model::fx::DAMAGES.contains(&i.key.as_str()));
