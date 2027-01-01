@@ -1,5 +1,14 @@
 # The rest of the Queen's Vale: a second sheet (story content 18, v0)
 
+> **2026-12-30.** This sheet was written for "Queen's Vale": a valley in the south with its
+> monastery on a river island and Dobrovit as its abbot. By Josip's word of that day the
+> starting valley is the land as built, Monastery Valley in the north-east; the head of its
+> monastery is Sveti Ćiril and Dobrovit is his prior (`docs/STORY.md` 2 and 7,
+> `docs/story/LAND.md` 3). The sheet is kept as it was written and is not built in the
+> round that moves the start. Whoever builds from it places its posts on the built land
+> first, and does not type its rows `place.queens_vale` and `place.vale_monastery`: the
+> words table's `place.monastery_valley` stands.
+
 Every row a builder would add to make the rest of the Queen's Vale playable, in the engine's
 own formats, as SLICE-QUEENS-VALE.md did for the Vale: creature rows as
 `assets/content/creatures.toml` has them, ability rows as `abilities.toml`, words as

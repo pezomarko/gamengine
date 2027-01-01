@@ -12,7 +12,7 @@ click #login.submit
 wait screen characters
 click #roster.play
 wait screen game
-expect #game.zone says "Town"
+expect #game.zone says "{TOWN}"
 
 step the first lesson is to look
 @action expect #notice.teach says "look around"
@@ -35,6 +35,9 @@ shot 19b-lesson-walk
 hold W 0.7
 
 step the next is to strike
+# (On the land a newcomer arrives at the Gateway, some thirty metres from the Yard's dummies,
+# and the first blow's lesson comes when one stands within a few steps: CLIENT.md 4.10.)
+@land go to "Training Dummy" 160
 expect #notice.teach says "training dummy"
 wait frames 3
 shot 19c-lesson-attack

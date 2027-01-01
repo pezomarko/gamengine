@@ -229,6 +229,33 @@ def eased(keys, t):
     return a, b, u * u * (3 - 2 * u)
 
 
+def through(keys, t, span):
+    """The value at `t` on the smooth way through the keys inside `span` (cubic between two
+    keys, its speed at each the mean of what comes and goes): what is swung does not stop at
+    the keys on its way. It leaves the first from rest and comes to the last at full speed."""
+    keys = [k for k in keys if span[0] - 1e-6 <= k[0] <= span[1] + 1e-6]
+    even = [keys[0][1]]
+    for _, v in keys[1:]:
+        # (A rotation's four numbers and their negatives are one rotation: the nearer.)
+        near = len(v) < 4 or sum(x * y for x, y in zip(even[-1], v)) >= 0
+        even.append(v if near else tuple(-x for x in v))
+    at = [k[0] for k in keys]
+
+    def speed(i):
+        if i == 0:
+            return tuple(0.0 for _ in even[0])
+        a, b = i - 1, min(i + 1, len(at) - 1)
+        return tuple((y - x) / (at[b] - at[a]) for x, y in zip(even[a], even[b]))
+
+    i = next(i for i in range(len(at) - 1) if t < at[i + 1] or i == len(at) - 2)
+    long = at[i + 1] - at[i]
+    u = (t - at[i]) / long
+    h = (2 * u ** 3 - 3 * u ** 2 + 1, (u ** 3 - 2 * u ** 2 + u) * long,
+         3 * u ** 2 - 2 * u ** 3, (u ** 3 - u ** 2) * long)
+    parts = zip(even[i], speed(i), even[i + 1], speed(i + 1))
+    return tuple(sum(k * x for k, x in zip(h, p)) for p in parts)
+
+
 def left_hand(frames, spec, fps, clip):
     """The left hand brought to what the right hand holds: `at` units along the prop's
     business end from the grip (a number, or [seconds, units] keys), the prop lying
@@ -291,11 +318,13 @@ def changed(frames, row, fps):
     exchanged), `turn` (a constant turn of a bone in its own frame, in every frame),
     `pose` (keys: bones set outright at times, eased from key to key, a bone in any key
     being the keys' for the whole clip; `offset` is the body's, in hips' heights, added to
-    the source's), `point` (the right wrist turned, the same in every frame, so that at
+    the source's; between the two moments of `through` the keys are passed without a stop),
+    `point` (the right wrist turned, the same in every frame, so that at
     the moment `at` the prop points where the body faces, or `to`, a direction in model
     space: a blade that runs on from the arm of a stab, a wand that points at what it is
     cast at, a bow that stands upright; `roll` turns it about itself as well), `left_hand` (the left hand brought to the prop
-    in the right)."""
+    in the right), `flip` (left and right exchanged at the end: what was keyed on the right
+    hand is the left's)."""
     if row.get('mirror'):
         frames = mirrored(frames)
     for name, text in (row.get('turn') or {}).items():
@@ -303,21 +332,29 @@ def changed(frames, row, fps):
         frames = [([mul(r, q) if i == b else r for i, r in enumerate(rot)], off) for rot, off in frames]
     keys = sorted(row.get('pose') or [], key=lambda k: k['at'])
     named = sorted({n for k in keys for n in k if n != 'at'})
+    span = row.get('through')
     for name in named:
         if name == 'offset':
             mine = [(k['at'], tuple(k[name])) for k in keys if name in k]
             out = []
             for f, (rot, off) in enumerate(frames):
-                a, b, u = eased(mine, f / fps)
-                out.append((rot, tuple(o + x + (y - x) * u for o, x, y in zip(off, a, b))))
+                if span and span[0] <= f / fps < span[1]:
+                    here = through(mine, f / fps, span)
+                else:
+                    a, b, u = eased(mine, f / fps)
+                    here = tuple(x + (y - x) * u for x, y in zip(a, b))
+                out.append((rot, tuple(o + x for o, x in zip(off, here))))
             frames = out
             continue
         b = bone(name, row['key'])
         mine = [(k['at'], turns(k[name])) for k in keys if name in k]
         out = []
         for f, (rot, off) in enumerate(frames):
-            q0, q1, u = eased(mine, f / fps)
-            out.append(([nlerp(q0, q1, u) if i == b else r for i, r in enumerate(rot)], off))
+            if span and span[0] <= f / fps < span[1]:
+                q = unit(through(mine, f / fps, span))
+            else:
+                q = nlerp(*eased(mine, f / fps))
+            out.append(([q if i == b else r for i, r in enumerate(rot)], off))
         frames = out
     if 'point' in row:
         spec = row['point']
@@ -335,6 +372,9 @@ def changed(frames, row, fps):
         frames = [([mul(r, q) if i == b else r for i, r in enumerate(rot)], off) for rot, off in frames]
     if 'left_hand' in row:
         frames = left_hand(frames, row['left_hand'], fps, row['key'])
+    if row.get('flip'):
+        # Keyed on the right hand, for what the left holds (a bow): exchanged at the end.
+        frames = mirrored(frames)
     return frames
 
 

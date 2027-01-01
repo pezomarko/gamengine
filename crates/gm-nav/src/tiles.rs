@@ -21,6 +21,12 @@
 //! One store a process ([`Tiles`]) builds a tile when it is first asked for, shares it with
 //! every mind (an `Arc`), and drops it when nothing but the store holds it
 //! ([`Tiles::drop_unused`]); a [`Hold`] keeps the tiles around a post or a body.
+//!
+//! A build can also be a job ([`Tiles::job`], [`TileJob::run`], [`Tiles::take`]): a copy of
+//! what it reads, built anywhere, taken into the store later; what is taken in is what
+//! [`Tiles::get`] would have built when the job was made (docs/WORLD.md 7, "As built: tiles
+//! built off the tick's thread"). The thread that runs it is its user's: this crate is in the
+//! browser's build, which has none.
 
 use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -377,6 +383,30 @@ impl NavTile {
         tile
     }
 
+    /// Whether `other` is this tile to the byte: every node, height (to the bit), link, drop,
+    /// exit, road mark and count.
+    pub fn identical(&self, other: &NavTile) -> bool {
+        let bits = |v: &[f32]| v.iter().map(|z| z.to_bits()).collect::<Vec<u32>>();
+        let exits = |t: &NavTile| {
+            t.exits
+                .iter()
+                .map(|e| (e.node, e.dir, e.z.to_bits()))
+                .collect::<Vec<_>>()
+        };
+        self.at == other.at
+            && self.cells == other.cells
+            && self.first == other.first
+            && bits(&self.z) == bits(&other.z)
+            && self.cell == other.cell
+            && self.links == other.links
+            && self.drops == other.drops
+            && exits(self) == exits(other)
+            && self.cut == other.cut
+            && self.seeds == other.seeds
+            && self.entered == other.entered
+            && self.road == other.road
+    }
+
     /// Whether node `k` stands on a road's ground.
     pub fn is_road(&self, k: u32) -> bool {
         self.road
@@ -577,8 +607,9 @@ struct State {
     held: HashMap<[i32; 2], Arc<NavTile>>,
     /// Each tile's entries: floors of it that a neighbour's flood leads onto and that its own
     /// ground may not (a floor off the ground, or one its flood was seen to miss). Kept when
-    /// the tiles are dropped, so that every later build of the tile has them.
-    entries: HashMap<[i32; 2], Vec<Vec3>>,
+    /// the tiles are dropped, so that every later build of the tile has them. Shared with a
+    /// job made of the store ([`Tiles::job`]), and copied when written while one has it.
+    entries: Arc<Entries>,
     /// The earlier builds of a tile built again for an entry: a hold that took the tile before
     /// keeps that build, and the tile counts as held while it does ([`Tiles::drop_idle`]).
     superseded: HashMap<[i32; 2], Vec<Weak<NavTile>>>,
@@ -601,9 +632,171 @@ pub struct Stats {
     pub unheld: usize,
 }
 
+/// Each tile's entries, by tile.
+type Entries = HashMap<[i32; 2], Vec<Vec3>>;
+
+impl State {
+    /// `tile` held at its place; an earlier build there is kept as superseded while a hold has
+    /// it.
+    fn replace(&mut self, tile: Arc<NavTile>) {
+        let k = tile.at;
+        if let Some(earlier) = self.held.insert(k, tile) {
+            self.superseded
+                .entry(k)
+                .or_default()
+                .push(Arc::downgrade(&earlier));
+        }
+    }
+
+    /// The most bytes held at once, with what is held now.
+    fn note_peak(&mut self) {
+        let bytes: usize = self.held.values().map(|t| t.bytes()).sum();
+        self.stats.peak_bytes = self.stats.peak_bytes.max(bytes);
+    }
+}
+
 /// The eight tiles around a tile.
 fn around(at: [i32; 2]) -> impl Iterator<Item = [i32; 2]> {
     DIRS.iter().map(move |d| [at[0] + d.0, at[1] + d.1])
+}
+
+/// What a build of `k` is seeded with besides its places and its ground: what its neighbours'
+/// floods lead onto in it, the entries remembered and every exit of a held neighbour into it
+/// (passed over at once where its own flood found the floor already).
+fn entries_for(
+    held: &HashMap<[i32; 2], Arc<NavTile>>,
+    entries: &Entries,
+    k: [i32; 2],
+) -> Vec<Vec3> {
+    let mut e = entries.get(&k).cloned().unwrap_or_default();
+    for nb in around(k) {
+        if let Some(t) = held.get(&nb) {
+            e.extend(t.exits_into(k));
+        }
+    }
+    e
+}
+
+/// What `tile`, just held, shows its neighbours: where it leads onto a floor a neighbour lacks
+/// or may lack, the neighbour's new entries. The neighbours that gained one, in order, and
+/// whether each is held (a held one is built again with them).
+fn learn(
+    held: &HashMap<[i32; 2], Arc<NavTile>>,
+    entries: &mut Entries,
+    ground: &dyn Fn(f32, f32) -> Option<f32>,
+    tile: &NavTile,
+) -> Vec<([i32; 2], bool)> {
+    let mut gained = Vec::new();
+    for nb in around(tile.at) {
+        let fresh: Vec<Vec3> = match held.get(&nb) {
+            Some(u) => tile.dangling(u),
+            None => tile
+                .exits_into(nb)
+                .filter(|p| ground(p.x, p.y).is_none_or(|g| (p.z - (g + STAND)).abs() >= LAYER))
+                .collect(),
+        };
+        let known = entries.entry(nb).or_default();
+        let fresh: Vec<Vec3> = fresh.into_iter().filter(|p| !known.contains(p)).collect();
+        if fresh.is_empty() {
+            continue;
+        }
+        known.extend(fresh);
+        gained.push((nb, held.contains_key(&nb)));
+    }
+    gained
+}
+
+/// Tiles to build away from their store (docs/WORLD.md 7, "As built: tiles built off the
+/// tick's thread"): which, in order, and the store as it was when the job was made, its held
+/// tiles and its entries (shared: a tile is never changed once built). It borrows nothing, so
+/// a worker can run it ([`TileJob::run`]) on what it floods against.
+#[derive(Debug)]
+pub struct TileJob {
+    asks: Vec<[i32; 2]>,
+    cells: u32,
+    held: HashMap<[i32; 2], Arc<NavTile>>,
+    entries: Arc<Entries>,
+}
+
+/// What a job built, to be taken into its store ([`Tiles::take`]).
+#[derive(Debug)]
+pub struct TileBuilt {
+    asks: Vec<[i32; 2]>,
+    /// Every tile built, in the order built: each asked one, then the rebuilds it called for.
+    tiles: Vec<Arc<NavTile>>,
+    /// The entries learned, by tile, in the order first learned (each tile's in its order).
+    entries: Vec<([i32; 2], Vec<Vec3>)>,
+    rebuilt: usize,
+}
+
+impl TileJob {
+    /// The tiles it builds, in order.
+    pub fn asks(&self) -> &[[i32; 2]] {
+        &self.asks
+    }
+
+    /// Build, from the job's copy of the store alone, what [`Tiles::get`] would have built in
+    /// the store for each tile asked, one after the other: the tile, and every held neighbour
+    /// built again for the entries it gained. A tile asked that was held is passed over.
+    pub fn run(self, land: &Land) -> TileBuilt {
+        let TileJob {
+            asks,
+            cells,
+            mut held,
+            entries,
+        } = self;
+        let mut entries = Arc::unwrap_or_clone(entries);
+        // The tiles whose entries grew, and how many each had before.
+        let mut grew: Vec<([i32; 2], usize)> = Vec::new();
+        let (mut tiles, mut rebuilt) = (Vec::new(), 0);
+        for &at in &asks {
+            if held.contains_key(&at) {
+                continue;
+            }
+            let mut work = vec![at];
+            while let Some(k) = work.pop() {
+                let seeds = entries_for(&held, &entries, k);
+                let tile = Arc::new(NavTile::build(land, k, cells, &seeds));
+                held.insert(k, tile.clone());
+                let before: Vec<([i32; 2], usize)> = around(k)
+                    .map(|nb| (nb, entries.get(&nb).map_or(0, Vec::len)))
+                    .collect();
+                for (nb, is_held) in learn(&held, &mut entries, land.ground, &tile) {
+                    if !grew.iter().any(|(g, _)| *g == nb) {
+                        let had = before.iter().find(|(b, _)| *b == nb).map_or(0, |b| b.1);
+                        grew.push((nb, had));
+                    }
+                    if is_held && !work.contains(&nb) {
+                        rebuilt += 1;
+                        work.push(nb);
+                    }
+                }
+                tiles.push(tile);
+            }
+        }
+        let entries = grew
+            .into_iter()
+            .map(|(k, had)| (k, entries.get(&k).map_or(&[][..], |e| &e[had..]).to_vec()))
+            .collect();
+        TileBuilt {
+            asks,
+            tiles,
+            entries,
+            rebuilt,
+        }
+    }
+}
+
+impl TileBuilt {
+    /// The tiles asked of the job, in order.
+    pub fn asks(&self) -> &[[i32; 2]] {
+        &self.asks
+    }
+
+    /// How many tiles it built, the rebuilds among them.
+    pub fn built(&self) -> (usize, usize) {
+        (self.tiles.len(), self.rebuilt)
+    }
 }
 
 /// Tiles kept for one user (a creature's post, a body that is followed): while it lives the
@@ -681,33 +874,20 @@ impl Tiles {
         let mut asked = None;
         let mut work = vec![at];
         while let Some(k) = work.pop() {
-            // What its neighbours' floods lead onto in it: what is remembered, and every exit
-            // of a held neighbour into it (passed over at once where its own flood found the
-            // floor already).
-            let entries: Vec<Vec3> = {
+            let entries = {
                 let st = self.state();
-                let mut e = st.entries.get(&k).cloned().unwrap_or_default();
-                for nb in around(k) {
-                    if let Some(t) = st.held.get(&nb) {
-                        e.extend(t.exits_into(k));
-                    }
-                }
-                e
+                entries_for(&st.held, &st.entries, k)
             };
             // Built outside the lock: another mind may build the same tile meanwhile, and the
             // first one in is kept (the two are the same).
             let built = Arc::new(NavTile::build(land, k, self.cells, &entries));
-            let mut st = self.state();
+            let mut guard = self.state();
+            let st = &mut *guard;
             st.stats.built += 1;
             let tile = if k == at {
                 st.held.entry(k).or_insert(built).clone()
             } else {
-                if let Some(earlier) = st.held.insert(k, built.clone()) {
-                    st.superseded
-                        .entry(k)
-                        .or_default()
-                        .push(Arc::downgrade(&earlier));
-                }
+                st.replace(built.clone());
                 built
             };
             if k == at {
@@ -715,32 +895,49 @@ impl Tiles {
             }
             // Where it leads onto a floor a neighbour lacks or may lack: the neighbour's
             // entries, and a held neighbour that lacks it is built again with them.
-            for nb in around(k) {
-                let fresh: Vec<Vec3> = match st.held.get(&nb) {
-                    Some(u) => tile.dangling(u),
-                    None => tile
-                        .exits_into(nb)
-                        .filter(|p| {
-                            (land.ground)(p.x, p.y)
-                                .is_none_or(|g| (p.z - (g + STAND)).abs() >= LAYER)
-                        })
-                        .collect(),
-                };
-                let known = st.entries.entry(nb).or_default();
-                let fresh: Vec<Vec3> = fresh.into_iter().filter(|p| !known.contains(p)).collect();
-                if fresh.is_empty() {
-                    continue;
-                }
-                known.extend(fresh);
-                if st.held.contains_key(&nb) && !work.contains(&nb) {
+            let gained = learn(&st.held, Arc::make_mut(&mut st.entries), land.ground, &tile);
+            for (nb, is_held) in gained {
+                if is_held && !work.contains(&nb) {
                     st.stats.rebuilt += 1;
                     work.push(nb);
                 }
             }
-            let bytes: usize = st.held.values().map(|t| t.bytes()).sum();
-            st.stats.peak_bytes = st.stats.peak_bytes.max(bytes);
+            st.note_peak();
         }
         asked.expect("the asked tile is built first")
+    }
+
+    /// A job that builds `asks`, in that order, as [`Tiles::get`] would build them now (those
+    /// held already are passed over): a copy of the store as it is, its held tiles and its
+    /// entries, shared and not copied. Run it anywhere ([`TileJob::run`]) and take its tiles in
+    /// with [`Tiles::take`]. Nothing may build in the store in between, or what is taken in is
+    /// not what `get` would have built (the director's renewals keep to that: docs/WORLD.md 7).
+    pub fn job(&self, asks: Vec<[i32; 2]>) -> TileJob {
+        let st = self.state();
+        TileJob {
+            asks,
+            cells: self.cells,
+            held: st.held.clone(),
+            entries: Arc::clone(&st.entries),
+        }
+    }
+
+    /// A job's tiles into the store as [`Tiles::get`] puts in its own: each in the order built
+    /// (an earlier build of a tile kept as superseded while a hold has it), the entries it
+    /// learned, the counts and the most bytes held.
+    pub fn take(&self, built: TileBuilt) {
+        let mut guard = self.state();
+        let st = &mut *guard;
+        let entries = Arc::make_mut(&mut st.entries);
+        for (k, more) in built.entries {
+            entries.entry(k).or_default().extend(more);
+        }
+        st.stats.built += built.tiles.len();
+        st.stats.rebuilt += built.rebuilt;
+        for tile in built.tiles {
+            st.replace(tile);
+            st.note_peak();
+        }
     }
 
     /// The tile at `at` if it is held.
@@ -778,6 +975,17 @@ impl Tiles {
         radius: f32,
         builds: usize,
     ) -> (Hold, usize, usize) {
+        let (mut hold, missing) = self.hold_built(around, radius);
+        let built = missing.len().min(builds);
+        hold.tiles
+            .extend(missing[..built].iter().map(|&at| self.get(land, at)));
+        (hold, built, missing.len() - built)
+    }
+
+    /// The tiles within `radius` of `around` that are held, kept for as long as the hold
+    /// lives, and the others, the nearest to `around` first: nothing is built (a zone builds
+    /// those away from its tick: [`Tiles::job`]).
+    pub fn hold_built(&self, around: Vec3, radius: f32) -> (Hold, Vec<[i32; 2]>) {
         let side = self.side();
         let mut missing: Vec<(f32, [i32; 2])> = Vec::new();
         let mut tiles = Vec::new();
@@ -791,9 +999,8 @@ impl Tiles {
             }
         }
         missing.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        let built = missing.len().min(builds);
-        tiles.extend(missing[..built].iter().map(|&(_, at)| self.get(land, at)));
-        (Hold { tiles }, built, missing.len() - built)
+        let missing = missing.into_iter().map(|(_, at)| at).collect();
+        (Hold { tiles }, missing)
     }
 
     /// Drop every tile that nothing but the store holds; how many were dropped. (The entries

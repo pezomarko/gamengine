@@ -58,6 +58,12 @@ pub(super) struct Run {
     pub(super) scenes: scenes::Scenes,
     /// The hub's characters who fell and are not up again.
     pub(super) fell: std::collections::BTreeSet<EntityId>,
+    /// Where the zone lends at most `--lend-most` squads at once: the commanders who came
+    /// while that many were out, in the order they came, each told once (`lend.rs`).
+    pub(super) lend_waiting: Vec<EntityId>,
+    /// The commanders let go of their lent recruits because their players did nothing while
+    /// others waited, and when: none is lent again until he has played since (`lend.rs`).
+    pub(super) lend_idled: HashMap<EntityId, Instant>,
     /// The journey's rooms on this map, and what was told of them (START.md 5, "In order").
     pub(super) order: order::Order,
     /// The map's doors and chests, and what its chests hold (START.md 5, "Doors").
@@ -85,6 +91,9 @@ pub(super) struct Run {
     /// 5; review RV2, F5): a character that leaves while down comes back where it would have
     /// got up, not where it fell.
     pub(super) fell_rest: HashMap<EntityId, (Vec3, f32)>,
+    /// On land: the waters as the zone asks them, each body's dry place and since when it
+    /// is deep (WORLD.md 2.3: deep water carries a body back).
+    pub(super) wading: water::Wading,
     /// The sky's probe: the bodies looked at, and those no line of sight reached.
     pub(super) probed: (u64, u64),
     pub(super) pvs: PvsCache,
@@ -148,6 +157,7 @@ impl Run {
         let order = order::Order::of(&cfg, &world, &pack, &mut zone, &mut director);
         let raid = raid::Raid::of(&pack, &world.name, cfg.raid_empty);
         let recorder = recorder_of(&cfg, &world, rate);
+        let wading = water::Wading::of(&world);
         let (written_tx, written_rx) = mpsc::unbounded_channel::<Written>();
         upload_leftovers(&cfg);
         let now = Instant::now();
@@ -180,6 +190,8 @@ impl Run {
             early_presses: BTreeMap::new(),
             scenes: Default::default(),
             fell: Default::default(),
+            lend_waiting: Vec::new(),
+            lend_idled: HashMap::new(),
             order,
             fixed,
             raid,
@@ -195,6 +207,7 @@ impl Run {
             fights: HashMap::new(),
             fell_at: HashMap::new(),
             fell_rest: HashMap::new(),
+            wading,
             probed: (0, 0),
             pvs: PvsCache::default(),
             table: TickTable::default(),
@@ -280,7 +293,8 @@ impl Run {
         };
         for (&id, slot) in &self.hub_slots {
             if !slot.claimed_elsewhere
-                && let Some(state) = character_state(&self.zone, link, id, slot, &self.fell_rest)
+                && let Some(state) =
+                    character_state(&self.zone, link, id, slot, &self.fell_rest, &self.wading)
             {
                 let _ = link.save(slot.character, state, true).await;
             }
@@ -398,8 +412,32 @@ fn tuned_content(cfg: &ZoneConfig, rate: TickRate) -> (Tuning, Arc<ContentPack>)
     (tuning, pack)
 }
 
+/// The land's collider as the tiles' worker keeps it: the zone's world, shared. It answers as
+/// `ZoneWorld::collision` does, every question passed on, so that a tile the worker builds is
+/// the tile the zone's thread would have built (the fixture boxes come with each job).
+struct LandCollider(Arc<ZoneWorld>);
+
+impl gm_core::trace::CollisionWorld for LandCollider {
+    fn trace(&self, hull: Hull, start: glam::Vec3, end: glam::Vec3) -> gm_core::trace::Trace {
+        self.0.collision().trace(hull, start, end)
+    }
+
+    fn point_contents(&self, hull: Hull, point: glam::Vec3) -> Contents {
+        self.0.collision().point_contents(hull, point)
+    }
+
+    fn slide_steps_off(&self) -> bool {
+        self.0.collision().slide_steps_off()
+    }
+
+    fn fixture_boxes(&self) -> &[gm_core::collide::Aabb] {
+        self.0.collision().fixture_boxes()
+    }
+}
+
 /// Minds (COMPANIONS.md): the nav grid, the creatures on their posts, the squads. On land
-/// the grid is the land's tiles, each post's held from the start (docs/WORLD.md 7).
+/// the grid is the land's tiles, each post's held from the start (docs/WORLD.md 7), and the
+/// tiles its renewals build are built by a worker of its own.
 fn minds(
     cfg: &ZoneConfig,
     world: &Arc<ZoneWorld>,
@@ -445,6 +483,14 @@ fn minds(
                     .and_then(|g| g.kind)
                     .is_some_and(|k| kinds.contains(&k))
             }));
+        }
+        if minded {
+            // The renewals' tiles are built on a thread of their own, which lives as long as
+            // the director, and so the zone (docs/WORLD.md 7, "As built: tiles built off the
+            // tick's thread"); the posts' below are built here, before the zone serves.
+            let collider: Arc<gm_ai::director::Collider> =
+                Arc::new(LandCollider(Arc::clone(world)));
+            grid = grid.with_worker(gm_ai::TileWorker::start(collider));
         }
         let mut director = Director::on_land(zone, &ways, &world.name, grid, &posts, cfg.seed);
         if minded {

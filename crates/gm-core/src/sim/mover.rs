@@ -7,15 +7,19 @@ use crate::build::Sheet;
 use crate::collide::{Aabb, sweep_box};
 use crate::geom::Capsule;
 use crate::matrix::EVADING_GRACE_TICKS;
-use crate::movement::{MoveInput, MoveVars, PlayerState, player_move, yaw_vectors};
+use crate::movement::{
+    MoveInput, MoveVars, PlayerState, categorize_position, player_move, yaw_vectors,
+};
 use crate::sim::{
     BAR_CELLS, COMMAND_EXIT_MS, KIT_USE_MS, MAX_ABILITIES, REGEN_PAUSE_MS, REST_MS, STAND_MS,
     tick_delta,
 };
 use crate::status::Statuses;
 use crate::tick::{Tick, ms_ticks};
-use crate::trace::{CollisionWorld, Hull};
-use crate::vocab::{ArchetypeFrame, FireMode, Guard, MeleeArc, Mode, MoveKind, StatusTarget, Verb};
+use crate::trace::{CollisionWorld, Hull, Trace};
+use crate::vocab::{
+    Ability, ArchetypeFrame, FireMode, Guard, MeleeArc, Mode, MoveKind, StatusTarget, Verb,
+};
 
 /// Button bits (PROTOCOL.md 4). Movement direction is in the axes, not here.
 pub mod buttons {
@@ -248,6 +252,11 @@ pub struct Mover {
     pub use_until: Option<Tick>,
     pub use_cell: u8,
     pub used: Option<u8>,
+    /// The kit index of the script carried through this frame: its last step resolved, for the
+    /// zone to take (`ZoneEvent::Carried`). A recovery cut short afterwards takes nothing back;
+    /// a script cut before its last step (a stagger, a blow that breaks a casting, let go)
+    /// leaves it empty.
+    pub carried: Option<u8>,
     pub seat: Seat,
     /// Crouching (MODES.md 3.4, 3.5, 10.2): the button held, on the ground or in the
     /// air, in every mode. The world hull is `Hull::Crouch` (half the player's), the eye,
@@ -290,6 +299,7 @@ impl Mover {
             use_until: None,
             use_cell: 0,
             used: None,
+            carried: None,
             seat: Seat::Up,
             crouched: false,
             stance_lift: 0.0,
@@ -360,6 +370,18 @@ impl Mover {
         let slot = self.in_hand(kit)?;
         let f = kit.abilities[slot as usize].firearm.as_ref()?;
         Some((f, &self.guns[self.held.min(1) as usize]))
+    }
+
+    /// The frame of a tick nobody played (PROTOCOL.md 4): no key, no press, and the body
+    /// looking and holding what it did. The zone lives a client body's tick with it when
+    /// the client brought none, and the client predicts the same of a number it skips.
+    pub fn idle_input(&self) -> Input {
+        Input {
+            yaw: self.yaw,
+            pitch: self.pitch,
+            held: self.held,
+            ..Input::default()
+        }
     }
 
     pub fn reloading(&self, now: Tick) -> bool {
@@ -608,6 +630,129 @@ const DASH_VARS: MoveVars = MoveVars {
     ..MoveVars::QUAKE
 };
 
+/// A floor's least normal z (gm-core's movement: a surface steeper than this is a wall).
+const FLOOR_Z: f32 = 0.7;
+
+/// The speed across the ground above which the ground's clip can lift a body off a floor
+/// (docs/SKILLS.md 3.1): on the steepest floor (45 degrees) the clip turns half of it into
+/// vertical speed, and at 180 u/s gm-core's movement lets a body leave the ground. No body
+/// runs that fast (a walker turning at 330 reaches 348); a held move does, and what it
+/// leaves, until friction has taken it.
+const LIFT_SPEED: f32 = 360.0;
+
+/// How far past its own run a body's speed goes by turning (a walker at 330 u/s reaches 348):
+/// a body faster than its run by more than this is carried by something else. Since main's
+/// 7a47b676 the fastest runs at 379.5 u/s (474 hasted), over [`LIFT_SPEED`]: the rule takes the
+/// larger of the two (docs/SKILLS.md 3.1, 2026-12-27).
+const TURN_OVERSHOOT: f32 = 1.1;
+
+/// Whether the cure of docs/SKILLS.md 3.1 holds in `world`: a land's world says so by
+/// asking for the slide's step (`CollisionWorld::slide_steps_off`, docs/WORLD.md 4), and
+/// every world that wraps it (the zone's, the client's prediction) answers as it does; no
+/// map asks, so on a map every move is what it was, to the bit.
+fn holds_to_ground<W: CollisionWorld + ?Sized>(world: &W) -> bool {
+    world.slide_steps_off()
+}
+
+/// The world every move is swept through on a land (a held move's since K18, every frame's
+/// since 2026-12-27): a face steeper than a floor that a sweep runs into, and that would turn
+/// it upward, meets it as a wall (its normal laid level), so the body slides along the face
+/// and does not climb it.
+struct Held<'a, W: ?Sized>(&'a W);
+
+impl<W: CollisionWorld + ?Sized> CollisionWorld for Held<'_, W> {
+    fn trace(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        let mut t = self.0.trace(hull, start, end);
+        let n = t.plane_normal;
+        let d = end - start;
+        if n.z > 0.0 && n.z < FLOOR_Z && d.x * n.x + d.y * n.y < 0.0 {
+            // What the slide's clip would leave of the sweep: upward, it would climb.
+            let clipped_z = d.z - n.z * d.dot(n);
+            if clipped_z > d.z.max(0.0) {
+                t.plane_normal = Vec3::new(n.x, n.y, 0.0).normalize();
+            }
+        }
+        t
+    }
+
+    fn point_contents(&self, hull: Hull, point: Vec3) -> crate::trace::Contents {
+        self.0.point_contents(hull, point)
+    }
+
+    fn trace_walls(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        self.0.trace_walls(hull, start, end)
+    }
+
+    fn slide_steps_off(&self) -> bool {
+        self.0.slide_steps_off()
+    }
+
+    fn fixture_boxes(&self) -> &[Aabb] {
+        self.0.fixture_boxes()
+    }
+}
+
+/// One frame of gm-core's movement in which no clip lifts the body (docs/SKILLS.md 3.1):
+/// the vertical speed a clip gives beyond what the frame gives without one (gravity, a
+/// jump) is taken off again, and a body with a floor under it then stands on it. `held`: a
+/// held move's frame, swept through [`Held`].
+fn move_unlifted<W: CollisionWorld + ?Sized>(
+    world: &W,
+    vars: &MoveVars,
+    mv: &mut PlayerState,
+    mi: &MoveInput,
+    dt: f32,
+    held: bool,
+) {
+    // Where the frame starts, as `player_move`'s own first look finds it.
+    let mut first = *mv;
+    categorize_position(&world, &mut first);
+    let jumps = mi.jump && first.on_ground && !first.jump_held;
+    let free = if jumps {
+        first.velocity.z + vars.jump_velocity - vars.gravity * dt
+    } else if first.on_ground {
+        0.0
+    } else {
+        first.velocity.z - vars.gravity * dt
+    };
+    if held {
+        player_move(&Held(world), vars, mv, mi, dt);
+    } else {
+        player_move(&world, vars, mv, mi, dt);
+    }
+    // A clip may take speed away (a landing) but give none upward.
+    let most = free.max(0.0);
+    if mv.velocity.z > most {
+        mv.velocity.z = most;
+        categorize_position(&world, mv);
+    }
+}
+
+/// One frame of a body moved by its keys (no dash, no script): gm-core's movement as
+/// [`step_mover`] runs it, with what a land asks of it (docs/WORLD.md 4). The land's tools
+/// walk their bodies by this, so that where they say a body walks the zone moves it (review
+/// RV15, 3: they called `player_move` bare and still climbed what a body no longer climbs).
+pub fn keys_move<W: CollisionWorld + ?Sized>(
+    world: &W,
+    vars: &MoveVars,
+    mv: &mut PlayerState,
+    mi: &MoveInput,
+    dt: f32,
+) {
+    // What a held move leaves is spent along the ground, not up it.
+    let lift = LIFT_SPEED.max(vars.max_speed * TURN_OVERSHOOT);
+    if holds_to_ground(world) && mv.velocity.truncate().length() > lift {
+        move_unlifted(world, vars, mv, mi, dt, false);
+    } else if holds_to_ground(world) {
+        // On a land no face steeper than a floor turns a sweep upward, on foot or in
+        // the air (docs/WORLD.md 4, 2026-12-27): the air control clipped into such a
+        // face climbed it at 64 frames a second.
+        player_move(&Held(world), vars, mv, mi, dt);
+    } else {
+        player_move(&world, vars, mv, mi, dt);
+    }
+}
+
 /// Advance one mover by one tick: statuses, guard, ability activation, script steps, movement,
 /// regeneration. `now` is the **client tick of the frame** on both sides (the server passes the
 /// frame's tick, never its own), so cooldowns, scripts, statuses and dashes elapse identically
@@ -636,6 +781,24 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
         Some((yaw, until)) if tick_delta(now, until) < 0 => m.yaw = yaw,
         Some(_) => m.lock_yaw = None,
         None => {}
+    }
+    // A body that winds up an area it lets go out from itself at a target (a breath) keeps
+    // turned to that target until it is let go (MODES.md 5.3): it may walk meanwhile, at its
+    // `move_scale`, and the area leaves the way the body faces. From then on the turn
+    // stands as it was.
+    if let (Some(s), Some((_, until))) = (m.script, m.lock_yaw)
+        && s.target != 0
+        && let Some(ab) = kit.abilities.get(s.ability as usize)
+        && ab
+            .steps
+            .iter()
+            .skip(s.next_step as usize)
+            .any(|st| matches!(&st.verb, Verb::AreaEffect(ae) if ae.from_the_body()))
+        && let Some(b) = company.find(s.target)
+    {
+        let yaw = yaw_toward(m.mv.origin, b.centre);
+        m.lock_yaw = Some((yaw, until));
+        m.yaw = yaw;
     }
     m.statuses.expire(now);
     // Taunted (MATRIX.md 8): the body is turned to whoever taunted it and held there,
@@ -743,6 +906,7 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
     if let Some(mut s) = m.script {
         let ab = &kit.abilities[s.ability as usize];
         let elapsed = tick_delta(now, s.started).max(0) as Tick;
+        let was = s.next_step as usize;
         while (s.next_step as usize) < ab.steps.len()
             && ab.steps[s.next_step as usize].at <= elapsed
         {
@@ -760,6 +924,10 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
                 actions,
             );
             s.next_step += 1;
+        }
+        // Carried through: its last step resolved in this frame.
+        if was < ab.steps.len() && s.next_step as usize == ab.steps.len() {
+            m.carried = Some(s.ability);
         }
         m.script = if tick_delta(now, s.ends) >= 0 {
             None
@@ -831,9 +999,15 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
                 side: 0.0,
                 jump: false,
             };
-            player_move(&world, &DASH_VARS, &mut m.mv, &mi, dt);
-            if dsh.stop_on_hit && m.mv.velocity.truncate().length() < dsh.speed * 0.5 {
+            if holds_to_ground(world) {
+                move_unlifted(world, &DASH_VARS, &mut m.mv, &mi, dt, true);
+            } else {
+                player_move(&world, &DASH_VARS, &mut m.mv, &mi, dt);
+            }
+            if dsh.stop_on_hit && m.mv.velocity.truncate().length() < dsh.speed * BLOCKED {
                 m.dash = None;
+                (m.mv.velocity.x, m.mv.velocity.y) = (0.0, 0.0);
+                strikes_where_it_stops(kit, m, now);
             }
         }
         _ => {
@@ -844,7 +1018,7 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
                 side: input.side.clamp(-1.0, 1.0) * scale,
                 jump,
             };
-            player_move(&world, &vars, &mut m.mv, &mi, dt);
+            keys_move(world, &vars, &mut m.mv, &mi, dt);
         }
     }
 
@@ -1273,10 +1447,22 @@ const DUCK_DONE: f32 = 1e-3;
 /// the other bodies as solids: the trace stops a unit before the body's own `bounds`,
 /// wherever the line meets them, so the body itself is not in its own way.
 pub fn sees<W: CollisionWorld + ?Sized>(world: &W, eye: Vec3, centre: Vec3, bounds: &Aabb) -> bool {
+    let line = line_to(eye, centre, bounds);
+    line.start_solid || world.trace(Hull::Point, eye, line.end).fraction >= 1.0
+}
+
+/// The same past every body: only a wall or a shut door hides. It is what the client asks
+/// before it presses at a target (its world there holds no bodies), and so what the press
+/// asks too (MODES.md 5.3).
+fn sees_past_bodies<W: CollisionWorld + ?Sized>(world: &W, eye: Vec3, b: &Nearby) -> bool {
+    let line = line_to(eye, b.centre, &b.bounds);
+    line.start_solid || world.trace_walls(Hull::Point, eye, line.end).fraction >= 1.0
+}
+
+fn line_to(eye: Vec3, centre: Vec3, bounds: &Aabb) -> Trace {
     let skin = Vec3::splat(OWN_BOX_SKIN);
     let own = Aabb::new(bounds.mins - skin, bounds.maxs + skin);
-    let line = sweep_box(Hull::Point, eye, centre, &own);
-    line.start_solid || world.trace(Hull::Point, eye, line.end).fraction >= 1.0
+    sweep_box(Hull::Point, eye, centre, &own)
 }
 
 const OWN_BOX_SKIN: f32 = 1.0;
@@ -1364,6 +1550,75 @@ pub fn press_now<W: CollisionWorld + ?Sized>(
     }
 }
 
+/// Where a press at a target sends the body (`mark_of`).
+enum Mark {
+    /// Turned this way.
+    At(f32),
+    /// As the frame has it.
+    AsAimed,
+    /// Nowhere: the press does not begin.
+    Hidden,
+}
+
+/// The part of a charge's speed under which its way is blocked. A body is a box: met at its
+/// middle along the map's diagonal it lets seven tenths of the speed slide by its side, and
+/// at a half (until 2026-12-31) a charge ran past the one it was aimed at.
+const BLOCKED: f32 = 0.75;
+
+/// A charge that is stopped is at its end: what its script does there (the blow of a Bull
+/// Rush) comes on the next tick and not when the whole run would have been over, with the
+/// body running on the spot until then (2026-12-31).
+fn strikes_where_it_stops(kit: &crate::build::Kit, m: &mut Mover, now: Tick) {
+    let Some(s) = &mut m.script else { return };
+    let steps = &kit.abilities[s.ability as usize].steps;
+    let Some(next) = steps.get(s.next_step as usize) else {
+        return;
+    };
+    let elapsed = tick_delta(now, s.started).max(0) as Tick;
+    let early = next.at.saturating_sub(elapsed.wrapping_add(1));
+    s.started = s.started.wrapping_sub(early);
+    s.ends = s.ends.wrapping_sub(early);
+}
+
+/// The way to the target a press names (MODES.md 5.3): the body turns to it for the script,
+/// at any distance and whoever stands between. Range is the client's to judge before it
+/// presses (it walks until the target is within it); the zone does not re-judge it here, as
+/// its live picture and the client's interpolated one differ by a stride at the edge, and a
+/// press let go at the edge then swung the camera's way, beside the target (the director
+/// 2026-10-19). A body in the line did the same until 2026-12-28, as the client asks for a
+/// line past walls alone.
+///
+/// A target behind a wall or gone is not turned to. A player's frame in Classic carries the
+/// camera's yaw, which is nobody's aim: there such a press does not begin and costs nothing,
+/// but for what carries the body, which goes where the keys say.
+fn mark_of<W: CollisionWorld + ?Sized>(
+    world: &W,
+    mode: Mode,
+    m: &Mover,
+    ab: &Ability,
+    target: u32,
+    company: Company<'_>,
+) -> Mark {
+    if target == 0 || ab.range <= 0.0 {
+        return Mark::AsAimed;
+    }
+    let seen = company
+        .find(target)
+        .filter(|b| sees_past_bodies(world, m.eye(), b));
+    let carries =
+        |v: &Verb| matches!(v, Verb::MoveSelf(go) if !matches!(go.kind, MoveKind::Charge { .. }));
+    match seen {
+        Some(b) => Mark::At(yaw_toward(m.mv.origin, b.centre)),
+        None if mode == Mode::Rpg
+            && company.camera_frames
+            && !ab.steps.iter().any(|s| carries(&s.verb)) =>
+        {
+            Mark::Hidden
+        }
+        None => Mark::AsAimed,
+    }
+}
+
 /// Start the pressed slot's ability, or what its chain or its target make of it.
 #[allow(clippy::too_many_arguments)]
 fn try_activate<W: CollisionWorld + ?Sized>(
@@ -1391,6 +1646,10 @@ fn try_activate<W: CollisionWorld + ?Sized>(
         return false;
     }
     let ab = &kit.abilities[slot];
+    let mark = mark_of(world, kit.mode, m, ab, input.target, company);
+    if matches!(mark, Mark::Hidden) {
+        return false;
+    }
     if let Some(s) = m.script {
         // A script in its recovery is cut short by its chain's next stage or by a dash
         // that cancels (MODES.md 4.4); nothing else starts while one runs.
@@ -1490,19 +1749,10 @@ fn try_activate<W: CollisionWorld + ?Sized>(
         (Some(c), Some(next)) => Some((pressed_slot as u8, next, ends.wrapping_add(c.window))),
         _ => None,
     };
-    // A target-action (MODES.md 5.3): the body turns to its target for the script, when
-    // the target is in sight. Range is the client's to judge before it presses (it walks
-    // until the target is within it); the zone does not re-judge it here, as its live
-    // picture and the client's interpolated one differ by a stride at the edge, and a
-    // press let go at the edge then swung the camera's way, beside the target (the
-    // director 2026-10-19).
-    if input.target != 0
-        && ab.range > 0.0
-        && let Some(b) = company.find(input.target)
-        && sees(world, m.eye(), b.centre, &b.bounds)
-    {
-        let yaw = yaw_toward(m.mv.origin, b.centre);
-        m.lock_yaw = Some((yaw, ends));
+    // (Through the tick the script ends in: a script that ends with its last step, a
+    // cone's, lets it go in that very tick, and the frame's yaw is the camera's.)
+    if let Mark::At(yaw) = mark {
+        m.lock_yaw = Some((yaw, ends.wrapping_add(1)));
         m.yaw = yaw;
     }
     true

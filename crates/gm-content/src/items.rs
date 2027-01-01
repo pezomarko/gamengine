@@ -167,7 +167,8 @@ pub struct ItemTemplate {
     pub price: Option<i64>,
     /// The look fields (CONTENT.md 3): the prop drawn in the hand of whoever wears an item
     /// of this template, its picture (baked from the model when absent), which hand, how
-    /// the file is fitted into the hand and into the first-person view, and whether the
+    /// the prop sits in the first-person view (how its file is fitted into the hand is
+    /// the prop's own row of `grips.toml`, since 2026-12-27), and whether the
     /// template is retired (nothing new is made of it; what exists keeps its row).
     #[serde(default)]
     pub model: Option<String>,
@@ -178,10 +179,6 @@ pub struct ItemTemplate {
     /// EQUIPMENT.md 3: worn, it takes the left hand too), `back`.
     #[serde(default)]
     pub held: Option<String>,
-    #[serde(default)]
-    pub fit: Option<Fit>,
-    #[serde(default)]
-    pub fit_view: Option<Fit>,
     /// An armour's overlay (CONTENT.md 3.3): the standard bones (MODELS.md 2) whose part
     /// of the body it covers, hidden under it when it is worn.
     #[serde(default)]
@@ -219,8 +216,9 @@ impl ItemTemplate {
     }
 }
 
-/// How a prop's file is moved into hand space (CONTENT.md 3.1): metres, degrees about
-/// glTF's X, Y and Z in that order, a scale; scaled first, then turned, then moved.
+/// How a prop's file is moved (CONTENT.md 3.1): metres, degrees about glTF's X, Y and Z
+/// in that order, a scale; scaled first, then turned, then moved. A prop's own row of
+/// `grips.toml` brings its file into the props' convention with one.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Fit {

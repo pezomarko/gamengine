@@ -53,7 +53,8 @@ struct AnimsToml {
     holds: BTreeMap<String, Vec<String>>,
 }
 
-/// A `[[clip]]` row. `source`, `cut`, `mirror`, `turn`, `point`, `pose` and `left_hand` are the
+/// A `[[clip]]` row. `source`, `cut`, `mirror`, `turn`, `point`, `pose`, `through`,
+/// `left_hand` and `flip` are the
 /// pipeline's (`scripts/art/clips.py`): where the motion is taken from and what is
 /// changed in it; the build reads the file the pipeline wrote.
 #[derive(Debug, Deserialize)]
@@ -73,7 +74,11 @@ struct ClipToml {
     #[allow(dead_code)]
     pose: Option<toml::Value>,
     #[allow(dead_code)]
+    through: Option<toml::Value>,
+    #[allow(dead_code)]
     left_hand: Option<toml::Value>,
+    #[allow(dead_code)]
+    flip: Option<bool>,
     #[serde(default, rename = "loop")]
     looped: bool,
     strike: Option<f32>,
@@ -101,6 +106,14 @@ struct PlayToml {
     /// On an idle row: the arms keep this clip's hold on the move.
     #[serde(default)]
     carry: bool,
+    /// The second hand is on the haft through the row's clip, the hands apart as carried:
+    /// "hold" (its palm as the hold's `second` lays it), "over" or "under".
+    two: Option<String>,
+    /// The path the weapon takes while the row plays: a `[blow.NAME]` of grips.toml.
+    path: Option<String>,
+    /// On a blow's row: the whole body turns once over the active part (`play::SPIN`).
+    #[serde(default)]
+    spin: bool,
 }
 
 fn any() -> String {
@@ -118,6 +131,20 @@ pub fn state_name(state: u8) -> &'static str {
 pub struct Built {
     pub set: ClipSet,
     pub holds: Vec<String>,
+    /// The names of the set's paths, in its `blows`' order.
+    pub paths: Vec<String>,
+}
+
+impl Built {
+    /// Each prop's outline measured from its built model (LOOK.md 6.8): what a held thing
+    /// keeps out of its holder by. A row of grips.toml does not write it.
+    pub fn outline(&mut self, props: &std::collections::BTreeMap<String, gm_model::Model>) {
+        for ((key, _), grip) in self.set.holds.iter().zip(&mut self.set.grips) {
+            if let Some(model) = props.get(key) {
+                grip.outline = gm_model::blow::Outline::of_model(model);
+            }
+        }
+    }
 }
 
 impl Built {
@@ -275,8 +302,27 @@ fn play_of(
     if row.carry && states != [anim::IDLE] {
         return Err("`carry` is an idle row's".into());
     }
+    if row.spin && !states.contains(&anim::SWING) {
+        return Err("`spin` is a blow's row's: it turns over the active part".into());
+    }
+    let two = match row.two.as_deref() {
+        None => 0,
+        Some("hold") => clips::play::TWO,
+        Some("over") => clips::play::TWO | clips::play::TWO_OVER,
+        Some("under") => clips::play::TWO | clips::play::TWO_UNDER,
+        Some(_) => return Err("`two` is \"hold\", \"over\" or \"under\"".into()),
+    };
     let flags = if row.over { clips::play::OVER } else { 0 }
-        | if row.carry { clips::play::CARRY } else { 0 };
+        | if row.carry { clips::play::CARRY } else { 0 }
+        | if row.spin { clips::play::SPIN } else { 0 }
+        | two;
+    let path = match &row.path {
+        Some(name) => {
+            let at = built.paths.iter().position(|p| p == name);
+            at.ok_or(format!("no path `{name}` ([blow.{name}] of grips.toml)"))? as u8
+        }
+        None => clips::NO_PATH,
+    };
     let play = |state: &u8| Play {
         state: *state,
         hold: held,
@@ -286,6 +332,7 @@ fn play_of(
         ability,
         model,
         flags,
+        path,
     };
     Ok(states.iter().map(play).collect())
 }
@@ -328,8 +375,25 @@ pub fn build(
             ..Default::default()
         },
         holds: Vec::new(),
+        paths: Vec::new(),
     };
     holds_of(&table, props, &mut built, problems);
+    // Each prop's grip (LOOK.md 6.3): its row of grips.toml on its hold's, in the holds'
+    // order. (What the table lacks, `Grips::problems` has said.)
+    let grips = gm_content::grips::Grips::load(dir)?;
+    let rows: Vec<_> = built
+        .set
+        .holds
+        .iter()
+        .map(|(key, _)| grips.grip(key))
+        .collect();
+    if rows.iter().all(|g| g.is_some()) {
+        built.set.grips = rows.into_iter().flatten().collect();
+    } else if grips.problems().is_empty() {
+        problems.push("grips.toml: a prop of a hold has no grip".to_string());
+    }
+    // The blows' paths (LOOK.md 6.8), which a row names by `path`.
+    (built.paths, built.set.blows) = grips.paths().into_iter().unzip();
     for row in &table.play {
         match play_of(row, &mut built, abilities, models) {
             Ok(plays) => built.set.plays.extend(plays),
@@ -567,11 +631,11 @@ mod tests {
                 "stab",
                 "jab",
                 "shoot",
-                "aim",
                 "bolt",
                 "zap",
                 "staff_bolt",
                 "staff_burst",
+                "staff_breath",
                 "staff_cast",
                 "bolt_r",
                 "quicken",
@@ -606,12 +670,24 @@ mod tests {
                 "drink",
                 "kick",
                 "draw",
-                "idle_blade",
-                "idle_heavy",
-                "idle_spear",
+                "draw_high",
+                "whirl",
+                "ground_slam",
+                "leap_smash",
+                "leap_smash_one",
+                "rage",
+                "rage_two",
+                "low_sweep",
+                "plant_spear",
                 "arms_folded",
                 "talk",
                 "akimbo",
+                "pommel_strike",
+                "rise_cut",
+                "bull_rush",
+                "bellow",
+                "rise_stab",
+                "leap",
             ]
         );
         // Nobody in town stands in a fighting stance: the looks' own idles. The smith
@@ -628,12 +704,21 @@ mod tests {
         assert_eq!(idle(hammer, Some("smith")), "arms_folded");
         assert_eq!(idle(hold::EMPTY, Some("keeper")), "talk");
         assert_eq!(idle(hold::EMPTY, Some("yard_master")), "arms_folded");
-        assert_eq!(idle(sword, Some("yard_master")), "idle_blade");
+        assert_eq!(idle(sword, Some("yard_master")), "idle");
         assert_eq!(idle(hold::EMPTY, Some("armourer")), "akimbo");
         assert_eq!(idle(hold::EMPTY, Some("ironclad")), "idle");
         assert_eq!(idle(hold::EMPTY, Some("warden")), "idle");
         assert_eq!(idle(hold::EMPTY, None), "idle");
-        assert_eq!(idle(sword, None), "idle_blade");
+        // (A drawn blade has no idle of its own: its hold's stance is laid over
+        // everybody's, LOOK.md 6.3.)
+        assert_eq!(idle(sword, None), "idle");
+        let grip = set.grip_of("practice_sword").expect("a row");
+        assert!(grip.carried(anim::IDLE) && grip.carried(anim::RUN));
+        assert!(!grip.carried(anim::WINDUP));
+        // Every prop of a hold has its row, in the holds' order.
+        assert_eq!(set.grips.len(), set.holds.len());
+        assert!(set.grip_of("greataxe").is_some_and(|g| g.second.is_some()));
+        assert!(set.grip_of("bow").is_some_and(|g| g.left));
         assert_eq!(idle(set.hold_of("wand"), None), "idle_focus");
         let blow = |look| {
             set.play(anim::WINDUP, hammer, None, look, None)
@@ -642,7 +727,10 @@ mod tests {
         assert_eq!(blow(Some("smith")), blow(None));
         let bytes = set.encode().expect("a set the writer takes");
         assert_eq!(ClipSet::decode(&bytes).expect("and the reader"), set);
-        assert!(bytes.len() < 160 * 1024, "{} bytes", bytes.len());
+        // (167,343 on 2026-12-28, with the three blows' clips; the limit was 160 KiB.
+        // 183,867 on 2026-12-31, with the six clips of the first half of the skills left; the
+        // limit was 176 KiB. 186,539 on 2027-01-01, with the leap's.)
+        assert!(bytes.len() < 200 * 1024, "{} bytes", bytes.len());
         // A sword is a blade, a shield a shield, and what no list names is `other`.
         assert_ne!(set.hold_of("sword"), hold::OTHER);
         assert_eq!(set.hold_of("sword"), set.hold_of("katana"));
@@ -665,10 +753,14 @@ mod tests {
             (Some("sword"), "illusion_slash", "wave_cut"),
             (Some("bow"), "bow", "draw"),
             (Some("staff"), "firebolt", "staff_bolt"),
-            (Some("staff"), "flame_burst", "staff_burst"),
+            (Some("staff"), "flame_burst", "staff_breath"),
             (Some("staff"), "fireball", "staff_cast"),
             (Some("staff"), "seal_of_silence", "staff_cast"),
-            (Some("staff"), "chill_wave", "staff_burst"),
+            (Some("staff"), "chill_wave", "staff_breath"),
+            (Some("staff"), "gust", "staff_breath"),
+            (Some("staff"), "static", "staff_breath"),
+            (Some("staff"), "briar_burst", "staff_breath"),
+            (Some("staff"), "stomp", "staff_breath"),
             (Some("staff"), "haste", "quicken"),
             (None, "fire_blow", "bolt_r"),
             (None, "fireball", "cast"),
@@ -679,9 +771,26 @@ mod tests {
             (Some("wand"), "briar", "field_plant"),
             (Some("wand"), "sanctuary", "field_raise"),
             (None, "grass_blow", "flick_focus"),
-            (Some("spear"), "spear", "thrust"),
+            // (The spear's thrust is its weapon's path, on the side cut's lunging legs.)
+            (Some("spear"), "spear", "slash"),
+            (Some("scythe"), "scythe", "slash"),
+            (Some("warhammer"), "slam", "smash"),
+            (Some("hammer"), "slam", "ground_slam"),
+            (Some("mace"), "slam", "ground_slam"),
+            (Some("warhammer"), "earthshaker", "leap_smash"),
+            (Some("hammer"), "earthshaker", "leap_smash_one"),
+            (Some("mace"), "earthshaker", "leap_smash_one"),
+            (Some("bow"), "arrow_rain", "draw_high"),
+            (Some("axe"), "primal_rage", "rage"),
+            (Some("greataxe"), "primal_rage", "rage_two"),
+            (Some("staff"), "staff_sweep", "low_sweep"),
+            (Some("spear"), "war_standard", "plant_spear"),
+            (Some("spear"), "tail_wind", "rage"),
+            (Some("scythe"), "whirlwind", "whirl"),
+            (Some("greatsword"), "whirlwind", "whirl"),
             (Some("dagger"), "dagger", "jab"),
             (Some("dagger"), "dagger_2", "stab"),
+            (Some("dagger"), "dagger_3", "rise_stab"),
             (Some("dagger"), "throwing_knife", "throw"),
             (Some("musket"), "musket", "shoot"),
             (Some("greataxe"), "kick", "kick"),
@@ -692,7 +801,7 @@ mod tests {
             (None, "maul", "smash_two"),
             (None, "fists", "punch_drawn"),
             (None, "fists_2", "hook"),
-            (None, "pommel", "punch"),
+            (None, "pommel", "pommel_strike"),
         ] {
             assert_eq!(
                 played(&set, &pack, prop, ability),
@@ -878,7 +987,8 @@ mod tests {
         let (set, _, _) = official();
         // The clips a body leaves the floor in, or goes down in: the rest keep a foot on it.
         // (The knockdown's `fall` throws the body up and back before it lands; Break Armor's
-        // turn, `round_cut`, hops: 4.8 u on the striker, 8.6 on the colossus.)
+        // turn, `round_cut`, hops: 4.8 u on the striker, 8.6 on the colossus; Earthshaker's two
+        // are a leap, and so is `leap`.)
         let off_the_floor = [
             "walk",
             "jog",
@@ -889,6 +999,9 @@ mod tests {
             "punch",
             "fall",
             "round_cut",
+            "leap_smash",
+            "leap_smash_one",
+            "leap",
         ];
         for frame in rig::FRAMES {
             let hips = rig::rest_pivots(frame)[bone::HIPS].z;

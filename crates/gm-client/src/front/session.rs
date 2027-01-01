@@ -186,6 +186,7 @@ impl Front {
         self.notice = why.to_string();
         self.entering.clear();
         self.retry = None;
+        (self.zones_asked, self.begin) = (None, None);
         // (Sent away because another window plays it now: nobody is saving, it is played.)
         self.left = why != w(W::SaidKickedTakenText);
         self.taking_over = false;
@@ -234,6 +235,7 @@ impl Front {
 
     /// The hub's answer to the request the machine waited on, if it has come.
     pub(super) fn poll(&mut self) -> Action {
+        self.zones_came();
         self.retry_now();
         let Some((step, pending)) = &self.wait else {
             return Action::None;
@@ -398,11 +400,17 @@ impl Front {
         self.picked = self.characters.len() - 1;
         self.name.clear();
         self.check = NameCheck::default();
-        if self.auto.is_none() {
-            self.entering.clear();
-            self.screen = Screen::Entering;
+        match zone {
+            // The command line named where to (or nothing: where the hub says).
+            Some(zone) => self.enter(id, zone),
+            // Begin begins: the way in is asked for at once, by way of the places to
+            // begin in when the hub runs several.
+            None => {
+                self.entering.clear();
+                self.screen = Screen::Entering;
+                self.play(id);
+            }
         }
-        self.enter(id, zone.unwrap_or_default());
         Action::None
     }
 

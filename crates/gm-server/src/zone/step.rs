@@ -28,6 +28,7 @@ impl Run {
         self.practice_bounds();
         self.expire_hires();
         self.lend_by_place();
+        self.deep_water();
         self.refresh_lag();
         self.phases.events += t_events.elapsed();
         self.simulate();
@@ -39,7 +40,10 @@ impl Run {
         };
         self.practice_marks(&events);
         self.note_fights(&events);
+        self.skills_used();
         self.direct(&events);
+        self.skills_used();
+        self.deeds(&events);
         self.scenes_step(&events);
         self.outcomes(events);
         self.snapshots();
@@ -122,9 +126,10 @@ impl Run {
         }
     }
 
-    /// Once a second: the body of a client that has gone quiet lets go of what it was doing
-    /// (`QUIET_SECS`), and a client that sent no input leaves (`INPUT_IDLE_SECS`,
-    /// `FIRST_INPUT_SECS`).
+    /// Once a second: a client that sent no input leaves (`INPUT_IDLE_SECS`,
+    /// `FIRST_INPUT_SECS`). (Its body lives on meanwhile, in the zone's time: PROTOCOL.md 4.
+    /// Until 2026-12-28 it stood still in time, and `Zone::quiet` ended by hand, after two
+    /// seconds, what would have lasted: a dash, a guard, a leap.)
     pub(super) fn quiet_clients(&mut self) {
         if self.scheduler.tick().is_multiple_of(self.rate.hz() as u64) {
             let hz = self.rate.hz() as u64;
@@ -139,11 +144,6 @@ impl Run {
                     .get(id)
                     .is_some_and(|h| h.ghost_since.is_some());
                 let idle = self.scheduler.tick().saturating_sub(s.last_input_at);
-                let quiet = crate::session::QUIET_SECS;
-                if !ghost && s.had_input && (quiet * hz..(quiet + 1) * hz).contains(&idle) {
-                    self.zone
-                        .quiet(*id, &fixtures::walled(&self.world, &self.fixed));
-                }
                 if !ghost && (secs * hz..(secs + 1) * hz).contains(&idle) {
                     info!(entity = *id, name = %s.name, "kicked: no input");
                     s.kick(w(W::SaidKickedIdleText), 5);
@@ -187,7 +187,7 @@ impl Run {
                 if slot.ghost_since.is_none()
                     && now.duration_since(slot.last_save) >= SAVE_EVERY
                     && let Some(state) =
-                        character_state(&self.zone, link, id, slot, &self.fell_rest)
+                        character_state(&self.zone, link, id, slot, &self.fell_rest, &self.wading)
                 {
                     slot.last_save = now;
                     let link = link.clone();
@@ -224,7 +224,7 @@ impl Run {
                 );
                 if let Some(slot) = slot
                     && let Some(state) =
-                        character_state(&self.zone, link, id, &slot, &self.fell_rest)
+                        character_state(&self.zone, link, id, &slot, &self.fell_rest, &self.wading)
                 {
                     let (link, tx) = (link.clone(), self.event_tx.clone());
                     let character = slot.character;
@@ -309,6 +309,19 @@ impl Run {
                 solids: &open,
             };
             self.director.renew_tiles(&self.zone, &ways);
+            // The renewal took in the tiles its worker built since the last one, and waited
+            // for them if they were not finished: a stall (docs/WORLD.md 7, "As built: tiles
+            // built off the tick's thread", rule 4).
+            if let Some(stats) = self.director.land().map(|l| l.stats)
+                && stats.wait_last_ms > 5.0
+            {
+                warn!(
+                    tick = self.zone.tick,
+                    wait_ms = format_args!("{:.1}", stats.wait_last_ms),
+                    waits = stats.waits,
+                    "a renewal waited for its tiles"
+                );
+            }
         }
         self.director
             .pre_step(&mut self.zone, &fixtures::walled(&self.world, &self.fixed));
@@ -502,6 +515,8 @@ impl Run {
             self.report.tiles_built = stats.built;
             self.report.tiles_unheld = grid.stats.unheld;
             self.report.tiles_renew_max_ms = grid.stats.renew_max_ms;
+            self.report.tiles_waits = grid.stats.waits;
+            self.report.tiles_wait_max_ms = grid.stats.wait_max_ms;
             self.report.mind_searches = grid.stats.searches;
             self.report.mind_searches_gave_up = grid.stats.gave_up;
             self.report.mind_searches_held_back = grid.stats.held_back;
@@ -543,6 +558,8 @@ impl Run {
             tiles_built = self.report.tiles_built,
             tiles_unheld = self.report.tiles_unheld,
             tiles_renew_ms = format_args!("{:.0}", self.report.tiles_renew_max_ms),
+            tiles_waits = self.report.tiles_waits,
+            tiles_wait_ms = format_args!("{:.0}", self.report.tiles_wait_max_ms),
             searches = self.report.mind_searches,
             gave_up = self.report.mind_searches_gave_up,
             held_back = self.report.mind_searches_held_back,

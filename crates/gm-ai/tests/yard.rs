@@ -913,3 +913,94 @@ fn learns_from_afar(
     let blows = ring.struck(me, him);
     Err(format!("{asks:?}, {blows} blows, {:?}", ring.heard(me)))
 }
+
+/// A newcomer set down at `at`, past the arrival, its mind its own.
+fn join_at(ring: &mut Ring, (body, mode): (&str, Mode), at: Vec3) -> EntityId {
+    let (build, worn) = newcomer(&ring.pack, body, mode);
+    let sheet = Sheet::wearing(build, worn.clone(), &ring.pack, 1);
+    let me = ring.zone.add_body(sheet, at, 0.0, Driver::Mind);
+    ring.zone.set_worn(me, worn);
+    ring.director.set_passed(me, &["arrival".into()]);
+    me
+}
+
+/// One blow of `id`'s aimed at `aim` (a press of 120 ms, then 1.4 s): how many of its hits
+/// landed on `him`, and what he said to `id` meanwhile.
+fn one_blow(ring: &mut Ring, id: EntityId, him: EntityId, aim: Vec3) -> (usize, Vec<Lesson>) {
+    let (hits, said) = (ring.struck(id, him), ring.heard(id).len());
+    for t in 0..common::RATE.ms_to_ticks(1500) {
+        let at = ring.zone.player(id).unwrap().mover.mv.origin;
+        let (yaw, _) = angles_to(at, aim);
+        let input = Input {
+            buttons: if t < common::RATE.ms_to_ticks(120) {
+                buttons::PRIMARY
+            } else {
+                0
+            },
+            yaw,
+            ..Input::default()
+        };
+        ring.step(&[(id, input)]);
+    }
+    (ring.struck(id, him) - hits, ring.heard(id)[said..].to_vec())
+}
+
+#[test]
+fn a_master_who_knelt_on_his_post_stands_after_his_rest_and_takes_the_next_blow() {
+    // TB-259 (2026-12-31): a ring's master who yielded within 24 u of his post knelt there for
+    // his rest and stayed seated after it (a calm creature at home only idled, and a seat ends
+    // on a press, a move or a knock), until a blow reached him; from the picture journey's
+    // place before the post one did not. Here he kneels 15 u behind his post as he yields, the
+    // pupil leaves 2 s later, his rest of 30 s goes by: he stands, and a newcomer's blow from
+    // 60 u before the post lands and begins his trial.
+    let pack = content();
+    let hz = common::RATE.hz();
+    for seed in 1..=3 {
+        let mut ring = Ring::new(&pack, &[("yard", MASTER)], seed);
+        let (me, sheet) = ring.join(("soldier", Mode::Action), -300.0, true);
+        let him = ring.master("yard");
+        let mut novice = Novice::new(me, &sheet, Manner::Learns, seed ^ 0x90f1ce);
+        for _ in 0..120 * hz {
+            let input = ring.play(&mut novice, him);
+            let before = ring.said.len();
+            ring.step(&[(me, input)]);
+            for (_, lesson) in &ring.said[before..] {
+                if let Lesson::Asks { round, .. } = lesson {
+                    novice.asks = *round;
+                }
+            }
+            if ring.cleared > 0 {
+                break;
+            }
+        }
+        assert!(ring.cleared > 0, "seed {seed}: the lesson was not cleared");
+        let p = ring.zone.player_mut(him).unwrap();
+        p.mover.mv.origin = MASTER + Vec3::new(15.0, 0.0, 0.0);
+        p.mover.mv.velocity = Vec3::ZERO;
+        ring.hold(me, 0, 2_000);
+        ring.director.human_left(&mut ring.zone, me);
+        ring.zone.remove_player(me);
+        for _ in 0..40 * hz {
+            ring.step(&[]);
+        }
+        let p = ring.zone.player(him).unwrap();
+        assert!(
+            !p.mover.seated(),
+            "seed {seed}: still seated after his rest"
+        );
+        let new = join_at(
+            &mut ring,
+            ("soldier", Mode::Action),
+            MASTER + Vec3::new(-60.0, 0.0, 0.0),
+        );
+        let (hits, said) = one_blow(&mut ring, new, him, MASTER);
+        assert!(
+            hits > 0,
+            "seed {seed}: the blow from 60 u landed nothing ({said:?})"
+        );
+        assert!(
+            said.iter().any(|l| matches!(l, Lesson::Asks { .. })),
+            "seed {seed}: his trial did not begin ({said:?})"
+        );
+    }
+}

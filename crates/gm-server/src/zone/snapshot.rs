@@ -174,7 +174,18 @@ pub(super) mod tests {
 
     /// A zone's run on a level land of one tile, nobody in it.
     fn a_run_on_land() -> Run {
-        let dir = std::env::temp_dir().join(format!("gm-fights-{}", std::process::id()));
+        a_run_on_land_as(
+            "fights",
+            ZoneConfig {
+                wild: true,
+                ..ZoneConfig::default()
+            },
+        )
+    }
+
+    /// The same with `cfg` (its land written under a directory named for `name`).
+    fn a_run_on_land_as(name: &str, cfg: ZoneConfig) -> Run {
+        let dir = std::env::temp_dir().join(format!("gm-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let places = "{\n\"classname\" \"info_player_start\"\n\"origin\" \"1000 1000 40\"\n}\n";
@@ -198,10 +209,6 @@ pub(super) mod tests {
             "127.0.0.1:0".parse().unwrap(),
         )
         .unwrap();
-        let cfg = ZoneConfig {
-            wild: true,
-            ..ZoneConfig::default()
-        };
         Run::start(cfg, Arc::new(world), endpoint, None)
     }
 
@@ -214,6 +221,7 @@ pub(super) mod tests {
             absorbed: 0,
             at: Vec3::ZERO,
             matchup: None,
+            ability: 0,
         }
     }
 
@@ -258,5 +266,56 @@ pub(super) mod tests {
         }
         run.note_fights(&[]);
         assert!(run.fights.is_empty(), "forgotten after the lock");
+    }
+
+    /// On land the tiles a renewal picks are built by the zone's worker (docs/WORLD.md 7, "As
+    /// built: tiles built off the tick's thread"), started with a zone that has minds: they
+    /// come into use at the renewal after the one that picked them, one a renewal, and the
+    /// worker is joined when the run is dropped.
+    #[tokio::test]
+    async fn on_land_a_renewal_s_tiles_are_the_worker_s_and_taken_in_at_the_next() {
+        let cfg = ZoneConfig {
+            squads: true,
+            ..ZoneConfig::default()
+        };
+        let mut run = a_run_on_land_as("worker", cfg);
+        let build = run.zone.content.build("blade").unwrap().clone();
+        let commander = run
+            .zone
+            .add_player_at(build, 1, Vec3::new(1000.0, 1000.0, 40.0), 0.0);
+        let spec = gm_ai::director::CompanionSpec {
+            name: "tank".into(),
+            build: run.zone.content.build("ironclad").unwrap().clone(),
+            recruit: true,
+            hire: None,
+        };
+        let world = Arc::clone(&run.world);
+        let squad = run
+            .director
+            .add_companion(&mut run.zone, world.collision(), commander, spec);
+        assert!(squad.is_some());
+        // Each renewal: how many tiles it took in, and whether the land's tile is held.
+        let mut renewals: Vec<(u64, usize, bool)> = Vec::new();
+        for _ in 0..run.rate.hz() * 4 {
+            run.scheduler.advance();
+            run.simulate();
+            let grid = run.director.land().expect("on land");
+            let now = (
+                grid.stats.renewals,
+                grid.stats.built_renewing,
+                grid.tiles().held([0, 0]).is_some(),
+            );
+            if renewals.last().map(|r| r.0) != Some(now.0) {
+                renewals.push(now);
+            }
+        }
+        println!("renewals (count, taken in, the land's tile held): {renewals:?}");
+        // The first renewal picked the commander's tile and built nothing on the tick; the
+        // second took it in; each after took in the one picked before.
+        assert!(renewals.len() >= 4, "{renewals:?}");
+        assert_eq!(renewals[0], (1, 0, false));
+        assert_eq!(renewals[1], (2, 1, true));
+        assert_eq!(renewals[3].1, 3, "{renewals:?}");
+        drop(run);
     }
 }

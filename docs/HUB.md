@@ -451,9 +451,22 @@ it does not know goes on to the next: one stream, one notice.
   and `PROTOCOL_VERSION` 56 (the zone's `Content`, PROTOCOL.md 62). Until then an old client
   passed the player's version, failed to read the pack at the roster ("invalid utf8") and
   asked again every second, never told it was another build.
+  2026-12-28: an ability of the pack grew by its `recovery` (VOCABULARY.md 6), and the three
+  moved again, by the same rule: `PLAYER_VERSION` 23, `HUB_VERSION` 40, `PROTOCOL_VERSION`
+  57 (PROTOCOL.md 63).
+  2026-12-28: an area of the pack may lie ahead of the body (VOCABULARY.md 4), and the three moved
+  once more: `PLAYER_VERSION` 24, `HUB_VERSION` 41, `PROTOCOL_VERSION` 58 (PROTOCOL.md 64).
+  2026-12-30: the pack carries the questions (START.md 5, CONTENT.md 3.5), and the three moved
+  again: `PLAYER_VERSION` 25, `HUB_VERSION` 42, `PROTOCOL_VERSION` 59 (PROTOCOL.md 65). A
+  question's answer is written as a trial's pass, under the question's key, by the code that was
+  there (`zones.rs`, `ladder.rs`).
+  2026-12-29 (joined onto main 2027-01-01, after the questions): an area of the pack says whom it
+  hurts (VOCABULARY.md 5.3), and the three moved again: `PLAYER_VERSION` 26, `HUB_VERSION` 43,
+  `PROTOCOL_VERSION` 61 (PROTOCOL.md 67).
 - `CharacterSummary.last_zone` is the zone the saved position belongs to (3.2).
-- `Enter` with an empty zone name tries, in order: the zone the character was last in; the
-  hub's `--start-zone ID`; the zone called `town`; every other zone by name. It takes the
+- `Enter` with an empty zone name tries, in order: the zone the character was last in; its
+  home (3.12, since 2026-12-27); the hub's `--start-zone ID`; the zone called `town`; every other
+  zone by name. It takes the
   first that is up, has room, asks for no trial or trust tier the character lacks, and has
   a web listener if the request came from a browser. With none: `NotFound`. A zone named
   outright is refused for what is wrong with it (`NotFound`, `Full`, `Locked`, `Invalid`
@@ -878,6 +891,73 @@ changed, no column was added and no version moved.
   character arrives on the land, at its `first` spawns.
 - Rejected (the architect's, 2026-12-25): a place on land saved by the zone and not by the hub;
   an arrival point the client chooses; a second zone process for the City.
+- **The Town's places at the switch-over** (2026-12-27, package K19; review RV8, finding 1). The
+  land is served under the Town's id `town` (D8), so a place saved there before the switch is
+  the Town map's (within some 2,000 units of 0,0), and on the land those coordinates lie in the
+  City's zone, kilometres from where their owners stood. An operator's command, run once by the
+  switch's package with the stack stopped, clears them: `gm-hub --database-url URL
+  --retire-places town`. Every character whose place is in `town` has none after it and enters
+  where one that has been nowhere does (the start zone, the land's `first` spawns, WORLD.md 16);
+  its journey, bag, coin and bind are untouched (one `update` of the place's columns). It is told
+  apart from a land's place by the time it was saved: the first run writes the mark
+  `places_retired:town` (table `hub_marks`, migration 0031) in the same transaction, and a run
+  after it clears nothing, so a place the land saved under `town` since is kept. It refuses,
+  writing nothing, while a character plays in the zone or is on its way in. A command and not a
+  migration: the hub runs its migrations at every start, and this one would clear the Town's
+  places of a play stack that still plays the Town, the moment the code reaches `main`. Proof:
+  `gm-hub --test retire_places` (a newcomer mid-journey in the Yard, one bound at the tavern and
+  one playing are cleared; one in the Dungeon and one on another land kept; the rest of every row
+  equal; refused while one plays; the second run clears nothing) and `gm-server --test land_stack`
+  (on a land, a map's place under the land's id is stood on; retired, the body arrives at the
+  first spawns). Rejected: the coordinates' range (the City's Great Square is at the land's 0,0:
+  a land place there is a Town place by its numbers); a column saying a place is a land's (every
+  save path and the zone's word on the wire, for a question asked once); clearing by the zone at
+  an arrival (a zone cannot tell either).
+
+### 3.12 Two places to begin (2026-12-27; the owner's order, board card TB-131)
+
+The owner, 2026-12-27: "an option when entering world, to choose between starting valley and
+that testing town which is current". Until the switch-over (WORLD.md 16) retires the Town, one
+hub can run both: today's Town as the zone `town`, and the journey's land as a zone of its own
+id, `monastery_valley`, whose map's name is still `town` (the name the journey's stages and
+trials are read against, by zones and by the hub: 3.5). No message changed and no version moved;
+one column was added.
+
+- **Entered by name.** `Enter` has always taken a zone's name, and `ListZones` says each zone's
+  id and map. The client asks the list when Play is pressed and, where more than one zone that
+  is open to all plays the map of the journey's first stage, asks the player which (CLIENT.md
+  4.2); the pick is the name `Enter` carries. With one such zone nothing is asked and `Enter`
+  names none, as before. A bot, a command line and an older client name none or one: nothing
+  changes for them. A character that has been nowhere and names no zone goes to the hub's
+  `--start-zone` (the stack names the valley there).
+- **A character's home** (`characters.home_zone`, migration 0032): the last zone it was sent
+  into, by `Enter` or by a handoff, that stands behind no door (3.5). Written as the ticket is
+  given.
+- **Sent home.** The journey's data name `town` where they mean "the place one begins in": the
+  Dungeon takes its people home to `town` (`raid.toml`), a door leads to `town`. A handoff to a
+  zone `to`, asked by a zone that plays another map, is given a ticket for the traveller's home
+  instead when the home is another zone that is up and plays the same map as `to`. So one who
+  came down from the valley comes up in the valley, and one from the Town in the Town: from
+  another map either of the two names leads home (the hub cannot tell a door from a row of the
+  Travel card: a handoff carries a name). Between two zones of one map the name asked for
+  stands (the Travel card from the valley to the Town is a choice), and that zone is home from
+  then on; so is the place picked at the next Play.
+- **`Enter` with no zone named** tries the character's home after the zone it was last in and
+  before the start zone (3.8).
+- With one zone a map (every stack but this one) `homeward` answers the zone asked for, and the
+  home is written and never read.
+- The stack: `scripts/dev/land-stack.sh start --beside-town` (BUILDING.md, "The play stack on
+  land"). Tests: `gm-hub --test journey of_two_zones_that_play_one_map_a_traveller_is_sent_home`;
+  the client's `front::tests::begin`.
+- Rejected: two stacks with a login each (two accounts and two characters for one player); the
+  switch-over itself (it retires the Town: this is the way to have both until then); the zone
+  of the land under the id `town` and the Town under another (the same question the other way
+  round); a door's target translated by the client (the Dungeon takes bodies home itself, by
+  the zone's word); the journey's `town` renamed in the content (every stage, trial, raid and
+  word of it, for a state of things that ends with the switch-over); a new refusal of `Enter`
+  that lists the places (a new variant on the wire, and every bot that names no zone would have
+  to answer it); the home kept in the hub's memory (lost at a restart, with people in the
+  Dungeon).
 
 ## 4. Database (PLAN.md 11.4)
 

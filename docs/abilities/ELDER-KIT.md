@@ -19,7 +19,8 @@ hurt each second (Briar Patch). The game's own words make her a woman ("A small 
 healing, long statuses on others.", `bodies.toml`); this page says "she".
 
 **What a player cannot use is not dressed first** (the architect, T4's answers): Mend is
-specified on another body (it cannot be cast on oneself in any style), Purify as Action casts it
+specified on another body (it could not be cast on oneself in any style until 2026-12-31; since
+then it is the caster's own with no friend picked, LOOK.md 13.14, "Healing and support"), Purify as Action casts it
 (at her feet where she stands), and Dispel (the wand's second move without the focus) is left out.
 Part 6 says what each would need if the game's rule changes.
 
@@ -650,7 +651,7 @@ Seal's, `field_check.txt`); the walls 211, 70, 35 px tall. Heard: the release 0.
 **The row.** An area at 300 ms where she aims, within 500 u: a cylinder r 140, 96 tall, for **10 s,
 pulsing each 1,000 ms** (11 pulses, the first on the release tick, the last at 10 s, when it is
 removed); each pulse **1 grass to every body in it** (her own side and herself too:
-`exclude_actor = false`; the thorns hurt everyone a little), **and Regen 3 for 1.5 s to her side** in
+`exclude_actor = false`; the thorns hurt everyone a little; since 2026-12-29 foes alone, `hurts = "foes"`), **and Regen 3 for 1.5 s to her side** in
 it (refreshed at each pulse while one stays); up to 8 bodies; no sight needed. Cooldown 15 s; 4
 focus; cut by damage; 0.5x. Grass. Her weapon skill (4 in Classic, 2 in Action; not in First Person).
 In Classic under her target when it is within 500 u and in sight, else placed by a click (2.5).
@@ -1132,7 +1133,7 @@ Regen heals on the zone's whole seconds, up to a second apart from the pulse (0.
 at 20 Hz a field released on tick 1173 pulses on 1173, 1193 ... and heals on 1180, 1200 ...). Each is
 drawn on its own word: the field's pulse (the thorns' jab, the ripple) on the pulse's tick; the hurt
 on the zone's word of each hit; the heal on each `Healed`. Briar's thorns hurt everyone in it, herself
-too (`exclude_actor = false`): its first pulse lands on the release tick, which the circle has
+too (`exclude_actor = false`; since 2026-12-29 foes alone): its first pulse lands on the release tick, which the circle has
 counted down since the press, so for the first time there is something to step out of (T4 12 item 8:
 "the first pulse lands on the frame the field is first drawn, so there is nothing to step out of").
 
@@ -1642,7 +1643,8 @@ the Soldier's 236 in 66.
     does not.
   - Briar Patch's first pulse is its release tick, and it hurts her where she stands in it
     (`exclude_actor = false`): the circle counts down to it; do not "fix" it by excluding her (it is the
-    row's intent: "the thorns hurt everyone a little").
+    row's intent: "the thorns hurt everyone a little"). Not so since 2026-12-29: the thorns are for
+    foes alone (`hurts = "foes"`), and she stands in it and is only fed.
   - The focus has no hold today (`OTHER`): her guard is the procedural shield arm until
     `[holds] focus = ["focus"]` and the `ward` row are in.
   - `wand_zap` replaces `zap`'s row for the wand hold: a wand without the focus (Dispel's build) plays it

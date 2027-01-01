@@ -481,6 +481,8 @@ def recipes():
     model('bo_pine', bo_pine(), **blocked)
     model('bo_tree', bo_tree(), **blocked)
     valley_growth(model)
+    valley_trees(model)
+    valley_giants(model)
     valley_things(model)
     valley_houses(model)
     # A far crown is made from its tree's .glb: its sources are the tree's, and it needs to
@@ -602,6 +604,128 @@ def valley_growth(model):
           cutout=True, shared={'Leaves_NormalTree': LEAF_RECT}, rest=BARK_RECT, fill='near')
     model('fern', kit('sn:Fern_1', hsv=(0.553, 0.97, 0.56)), cutout=True, shared={'Leaves': (0.0, 0.0, 1.0, 1.0)},
           fill='near')
+
+
+# The forest's models (docs/CONTENT.md 14.6h, 2026-12-30): old trees of 25 to 35 m, three more
+# kinds by site, two dead trunks and a light bush, each living tree with its far crown. An old
+# tree is a kit tree grown (`grow`, blender-scenery.py): taller and wider, its bole thickened
+# less so that the trunk stays in proportion, its leaf cards moved whole and only a little
+# larger. Stored at a quarter of its size (a model reaches at most 256 units from its origin: a
+# tree of 30 m at a third would be 320), so a land stands it at four times its rule's scale.
+OLD_STORED = 0.25
+# The bark's islands packed closer (`island_margin` 0.004 for 0.012: two texels at 512, one at the
+# second level) and for the bark half's shape (`aspect`), as the giants' (2026-12-30, TB-234 and
+# TB-236): every tree of 14.6h, which no land places yet. The dead trunks bake to the whole atlas
+# (no bark half to shape), so they take the margin alone; the light bush is leaf cards only. The
+# seven trees of 14.6d keep 0.012 and no `aspect` until the forest's land moves their bytes.
+MARGIN = 0.004
+CLOSE = dict(island_margin=MARGIN, aspect=True)
+TW = ('Leaves_TwistedTree', 'Bark_TwistedTree')
+NT = ('Leaves_NormalTree', 'Bark_NormalTree')
+
+
+def broad_crown(model, key, size, gain, lumps=4, **kw):
+    model(key + '_crown', [], crown=dict(tree=key, lumps=lumps, rings=2, n=4, cone=0.86, percentile=95, trunk=4,
+                                         size=size, gain=gain, **kw),
+          texture=64, origin=(0.0, 0.0, 0.0), ao=0.0, two_sided=False, island_margin=0.08)
+
+
+def valley_trees(model):
+    """The forest's old trees, kinds by site, dead trunks and light bush (CONTENT.md 14.6h)."""
+    def tree_model(key, parts, leaves, scale, **kw):
+        model(key, parts, cutout=True, shared={leaves: LEAF_RECT}, rest=BARK_RECT, foot=(0.0, 0.0), fill='near',
+              scale=scale, weld=True, **kw)
+
+    def old(file, leaf_hsv, height, spread, trunk, bole, cards):
+        g = dict(height=height, spread=spread, trunk=trunk, bole=bole, ease=2.5)
+        return [kit(file, keep=[TW[1]], grow=g),
+                kit(file, keep=[TW[0]], hsv=leaf_hsv, grow=dict(g, cards=cards))]
+    # The old oak: the oak's own kit tree grown to 28 m and 26 m across, a broad crown that
+    # covers ground, its trunk 2.4 m across at a body's height (the kit's 2.1 m times 1.15).
+    tree_model('oak_old', old('sn:TwistedTree_1', (0.79, 0.85, 0.22), 1.68, 1.9, 1.15, 2.5, 1.32), TW[0],
+               OLD_STORED, triangles=3000, texture=512, hero=True, **CLOSE)
+    broad_crown(model, 'oak_old', 1.03, 0.777, lumps=6)
+    # The tall old tree, an ash's habit: the kit's upright forked tree grown to 30 m and 16 m
+    # across, a high domed crown on a clear bole, its leaves a lighter, yellower green.
+    tree_model('ash_old', old('sn:TwistedTree_2', (0.745, 0.78, 0.31), 1.59, 1.52, 1.2, 4.4, 1.25), TW[0],
+               OLD_STORED, triangles=3000, texture=512, hero=True, **CLOSE)
+    broad_crown(model, 'ash_old', 1.022, 0.8, lumps=6)
+    # Wet ground's second kind beside the alder: a birch, the kit's small round tree on a tall
+    # clear trunk (the habit it has), its bark pale and grey (the bark tile's grade, then
+    # nearly all colour taken out and lifted), its leaves a light yellow-green, 12.4 m.
+    tree_model('birch', [kit('sn:CommonTree_1', keep=[NT[1]], hsv=(0.5, 0.12, 1.0), tint=(2.2, 2.2, 2.15)),
+                         kit('sn:CommonTree_1', keep=[NT[0]], hsv=(0.5, 0.88, 0.8))], NT[0], 0.85, cards=0.45, **CLOSE)
+    broad_crown(model, 'birch', 1.124, 0.99)
+    # The forest's edge: the kit's leaning twisted tree, its crown reaching low (an edge tree
+    # has light from the side), a fresher green than the wood's, 13 m; a hero's triangles for
+    # its twisted bark, so the rule places it sparingly among the edge's bushes and young trees.
+    tree_model('edge_tree', [kit('sn:TwistedTree_4', keep=[TW[1]]),
+                             kit('sn:TwistedTree_4', keep=[TW[0]], hsv=(0.775, 0.84, 0.29))],
+               TW[0], 0.35, cards=0.55, triangles=3000, texture=512, hero=True, **CLOSE)
+    broad_crown(model, 'edge_tree', 1.012, 0.768)
+    # The foothills' slopes: a full-skirted fir, darker than the three pines, 14.8 m.
+    tree_model('fir', tree('sn:Pine_2', 'Leaves_Pine', 'Bark_NormalTree', (0.53, 0.8, 0.62)), 'Leaves_Pine', 1.0, **CLOSE)
+    # Its far crown: three stacked cones as the pines' (LOOK.md 16.8), fitted to its needles
+    # (the 90th percentile of their reach in each tier's band, times 1.29, the ratio pine_c's
+    # committed tiers stand to the same fit), painted in their mean colour.
+    model('fir_crown', conifer_crown(tiers=[(1.8, 2.66, 4.27, -0.23, 0.14), (3.34, 1.99, 5.81, 0.04, 0.37),
+                                            (4.88, 1.47, 7.35, -0.06, 0.36)],
+                                     trunk=0.16, needles=(37, 69, 29), bark=(92, 72, 66), size=1.028, gain=0.944),
+          **CONE_MODEL)
+    # Dead trunks: a standing snag, the kit's tall dead tree's trunk and four limbs, 14 m; a
+    # fallen trunk, the lower half of the same kind of trunk broken off (`below`), lying along
+    # the model's x, 7.4 m: laid, then rolled 310 degrees about its line and tilted 2.1, the
+    # turn at which its bent trunk lies flattest (at most 6 cm stored under it, measured). Light, because a model with
+    # no crown is drawn as itself as far as the crowns are (LOOK.md 16.8). Bark as the bare
+    # tree's, a notch lighter and warmer than the kit's charcoal.
+    dead = dict(tint=(1.6, 1.42, 1.25))
+    model('snag', kit('sn:DeadTree_5', pieces=5, **dead), foot=(0.0, 0.0), scale=0.425, weld=True,
+          triangles=700, ao=0.45, fill='near', island_margin=MARGIN)
+    model('log_fallen', kit('sn:DeadTree_5', pieces=1, below=8.0, scale=0.8, turn=(-93.25, -49.95, 2.49), **dead), scale=0.5,
+          weld=True, triangles=300, ao=0.45, fill='near', island_margin=MARGIN)
+    # The understorey's light bush: the bush's cards, two in five of them, each a third larger.
+    model('bush_light', kit('sn:Bush_Common', hsv=(0.83, 0.75, 0.62), grow=dict(height=1.0, spread=1.0, cards=1.35)),
+          cutout=True, shared={'Leaves_TwistedTree': (0.0, 0.0, 1.0, 1.0)}, cards=0.4, triangles=400)
+
+
+# The valley's giants (docs/CONTENT.md 14.6i, 2026-12-30): ten trees of 42 to 50 m that a
+# player steers by (the land's design places them), two models: a giant oak and the court's
+# lime. Grown as the old trees are, stored at a sixth (a fifth would put a tree of 46 m at 294
+# units; a sixth holds 48 m), so a land stands them at six times the rule's scale. Their far
+# crowns have more lumps than a common tree's: a giant is looked at for two kilometres. A body
+# stands against a giant's bole: it keeps the kit's shape and three times the limbs' texels
+# (`bole`), the bark's islands are packed closer (`island_margin`) and the occlusion looks 3 m
+# (`ao_distance`), not 6.
+GIANT_STORED = 1.0 / 6.0
+# The bole's bark in its one material (2026-12-30, TB-234): the kit's ridges half as many
+# (`uv_scale`), shaded in by the height its normal map gives (`relief`), a third lighter, the
+# islands packed for the bark half's shape (`aspect`) and the occlusion weaker (`ao`): the bole
+# from near black and smooth to a grey trunk with broad ridges. Not bark at arm's length: that
+# takes a second material (CONTENT.md 14.6k).
+GIANT_BARK = dict(relief=0.5, uv_scale=0.5, hsv=(0.5, 1.0, 1.45))
+
+
+def valley_giants(model):
+    """The valley's two giant trees and their far crowns (CONTENT.md 14.6i)."""
+    def giant(key, file, leaf_hsv, grow, cards, share, crown, bole, mirror=False):
+        m = dict(scale=(-1.0, 1.0, 1.0)) if mirror else {}
+        model(key, [kit(file, keep=[TW[1]], grow=grow, **m, **GIANT_BARK), kit(file, keep=[TW[0]], hsv=leaf_hsv, grow=dict(grow, cards=cards), **m)],
+              cutout=True, shared={TW[0]: LEAF_RECT}, rest=BARK_RECT, foot=(0.0, 0.0), fill='near', scale=GIANT_STORED,
+              weld=True, cards=share, triangles=3000, texture=512, hero=True, bole=bole, island_margin=MARGIN, ao_distance=0.5,
+              aspect=True, ao=0.4)
+        size, gain, lumps = crown
+        broad_crown(model, key, size, gain, lumps=lumps, line=True)
+    # The giant oak: the kit's broad gnarled tree (oak_old's), mirrored and grown taller than
+    # it is broad (oak_old is 28 m by 24), to 46 m and 29 m across on a trunk 3.9 m across.
+    giant('oak_giant', 'sn:TwistedTree_1', (0.78, 0.84, 0.25),
+          dict(height=2.75, spread=2.22, trunk=1.55, bole=2.5, ease=2.5), 2.2, 0.8, (0.993, 0.784, 10),
+          dict(top=7.0, keep=True, texels=3.0), mirror=True)
+    # The court's lime: a broad, dense, rounded crown on a short thick trunk, a fresher green:
+    # the kit's upright tree with the rounded crown, its bole kept short (`low`: 4 m) while
+    # its crown grows to 41 m and 29 m across, its trunk 3.9 m across.
+    giant('lime_giant', 'sn:TwistedTree_3', (0.74, 0.8, 0.34),
+          dict(height=2.79, low=1.6, spread=2.55, trunk=2.0, bole=2.5, ease=2.0), 2.4, 0.8, (0.979, 0.751, 10),
+          dict(top=4.5, keep=True, texels=3.0))
 
 
 # The valley's things (docs/CONTENT.md 14.6e): what its landmarks need to be read as what they

@@ -4,7 +4,7 @@
 
 use glam::Vec3;
 use gm_core::build::{ContentPack, Sheet};
-use gm_core::sim::{Mover, anim};
+use gm_core::sim::{Mover, anim, other_side};
 use gm_core::tick::Tick;
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::{ArchetypeFrame, EntityId, Status};
@@ -107,6 +107,9 @@ pub struct AreaSight {
     pub harmful: bool,
     /// It never touches its owner.
     pub spares_owner: bool,
+    /// What it does for harm is for the other side alone (`Hurts::Foes`): a mind of its
+    /// owner's side has nothing to step out of.
+    pub spares_side: bool,
 }
 
 /// Everything one mind is shown for one frame.
@@ -150,6 +153,12 @@ impl Senses<'_> {
 
     pub fn body(&self, id: EntityId) -> Option<&Body> {
         self.bodies.iter().find(|b| b.id == id)
+    }
+
+    /// Whether the area is of this body's own side (or its own) and spares that.
+    pub fn spared_by(&self, a: &AreaSight) -> bool {
+        let sided = |b: &Body| !other_side((self.team, self.party), (b.team, b.party));
+        a.spares_side && (a.owner == self.id || self.body(a.owner).is_some_and(sided))
     }
 
     /// Ground distance to a body.

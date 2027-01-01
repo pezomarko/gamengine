@@ -32,7 +32,7 @@ PEOPLE.md; sections 4.2 and 7 say which and why.
 ## 2. The walk
 
 What a character does in the land, start to end. Every step is a quest of section 8. The
-land opens to the sworn, beside the Queen's Vale, and its stone is the second most will wake.
+land opens to the sworn, beside Monastery Valley, and its stone is the second most will wake.
 
 1. **Klesari.** The zupan wants his carts moving and sends you to the Door (QH-S1). The
    master cutter wants eleven men out from under a spoil heap, with a thing of stone
@@ -1862,7 +1862,7 @@ an opening in another land is named with its land.
 | QH-T8 Quiet | `kosmat` | nothing | none |
 | QH-F1 Where the quarry stops | `draga` | nothing | QH-F2 |
 | QH-F2 Not from the head | `draga` | QH-F1 | QH-F3 |
-| QH-F3 Courses | `gvozden` | QH-F2 | QV-F4 (Queen's Vale) |
+| QH-F3 Courses | `gvozden` | QH-F2 | QV-F4 (Monastery Valley) |
 
 PM-B6 is a Brute's second step and is done here (GRAPH.md 3). QH-S3 and QH-S4 are given in
 Pomer. QH-F3 ends in the Vale, with brother Krsevan, whose row is on

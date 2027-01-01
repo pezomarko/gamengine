@@ -278,7 +278,8 @@ margin is 1.2 (one matrix step and a little) where it was 1.5.
   `flame_burst` (Fire: a cone of 60, Burn), `briar_burst` (Grass: a cylinder of 40, Root
   0.8 s), `gust` (Air: a cone of 30, knockback 300), `staff_sweep` (no element: an arc of
   30 blunt, stagger 40), `pommel` (a sword's, a katana's and an axe's: 25 blunt, stagger
-  50, 1.5 s). The slam is the hammer's, the warhammer's and the mace's; the throwing
+  50, 1.5 s). The slam is the hammer's, the warhammer's and the mace's (since 2026-12-28 it strikes round where
+  the head lands, 44 units ahead, for 10); the throwing
   knife the dagger's. Numbers are the review's, **not yet tuned at the dummy**.
 - The presets: the frostweaver stores the nova as its secondary (what plays in nothing)
   and takes blink; the mender keeps sanctuary and haste; the ironclad takes fortify
@@ -585,6 +586,38 @@ now, as the bolt and the blast already were, and nothing is learned.
 - The two new cones (30 of the element, 20 focus, 4 s) are the Water and Electric
   staffs' second move; the frostweaver preset stores the chill wave as what plays in
   nothing and the nova among its own actives, so the arena's frostweaver is what it was.
+- **Frost Breath** (the chill wave) since 2026-12-27, the first skill of the director's one-by-one
+  pass ("3 water damage is like joke here ... it needs to at least match the base attack, ice
+  shard + potential status effect"): 8 water (a shard is 5) and the shard's own Chill on
+  everybody in the cone (6 s, the third stack freezes), let go 400 ms after the press so that
+  the pose is seen. The cone (200 units, 35 degrees to each side), 4 s and 2 MP are as they
+  were. The numbers are Claude's proposal. Content 88. Since 2026-12-28 the body holds the
+  pose 500 ms after the breath has left (`recovery_ms`, VOCABULARY.md 6: staggered or dashed
+  out of), and keeps turned to its target through the wind-up (MODES.md 5.3). Content 89.
+- **Flame Burst** since 2026-12-28, the second skill of the same pass, as the breath is: 8 fire
+  (a firebolt is 6) and the bolt's own Burn (6 s) on everybody in the cone, let go 400 ms after
+  the press, the pose held 500 ms after. The cone (220 units, 30 degrees to each side), 2.5 s
+  and 2 MP are as they were. The numbers are Claude's proposal. Content 90.
+- **The staff's four others** since 2026-12-28, finished as those two: let go 400 ms after the
+  press (150 the cones, 250 the round ones), held 500 ms after. A second move deals its
+  element's bolt and 2, no less than 6: **Gust** 6 (was 3), **Static Shock** 7 (3) and the
+  spark's own Shock, **Thorn Ring** 6 (4), **Earth Pulse** 10 (4; "Stomp" until then, the key
+  `stomp` stays). Shapes, cooldowns, mana, pushes and the other statuses are as they were. The
+  Warden has the last of them among his skills, so his is as strong and as slow. Thorn Ring and
+  Earth Pulse go off where the caster stands, whoever is picked (MODES.md 5.3). Content 91.
+- **Will of Steel and Quickening** since 2026-12-28: at the press, on yourself (MODES.md 5.3).
+  Will of Steel shows its shield (LOOK.md 13.14) and has its icon, Whirlwind has its own too.
+  No number of the three moved. Content 92.
+- **Primal Rage** since 2026-12-28 is a stance: the weapon goes straight up and at 300 ms Fury
+  and Exposed land (they did at the press), 300 ms more to come down, at half pace meanwhile;
+  no blow and no stagger takes it back. It still goes off whoever is picked. Its price, its
+  cooldown and the two statuses are as they were, and so is every number of **Tiger Roar**.
+  Ground Slam, Earthshaker and Entangle have icons of their own, Earth Pulse a new one (a ring
+  of rock). Content 94.
+- **Earthshaker and Entangle** since 2026-12-28. Earthshaker lands 550 ms after the press (was 300)
+  and holds 600, round the point where the head lands, 44 units ahead (was the feet), radius 200 as
+  it was, and deals 10 (was 6). Entangle deals 10 (was 2); its 300 ms, 112 units and 2.5 s of root
+  are as they were. Both tens are the warhammer's base hit. Content 95, joined with the next as 97.
 - Not yet moved: vanish, poison cloud and entangle (nobody's but the presets'), war
   standard, the four techniques: 7.5. Content v26, protocol v31 (`Worn.spell`).
 

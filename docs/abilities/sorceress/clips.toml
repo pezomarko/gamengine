@@ -54,6 +54,54 @@ pose = [
     { at = 1.10, upper_arm_r = "rz(-9.1) ry(4.8) rx(80.8)", forearm_r = "rz(43.4) ry(13.9) rx(13.2)", hand_r = "rz(14.4) ry(-0.9) rx(5.1)" },
 ]
 
+# Frost Breath (2026-12-27, the owner: "the pose will be 2 hands forward - in front of char,
+# both hands holding onto weapon, shoulder width apart"): keyed on the idle. From the hold's
+# carry the staff is drawn in and across beside the chest, then put out level before the
+# chest in both fists, the arms out, the shoulders squared and the trunk leaning into it
+# (the wind-up, to the strike); a push forward as the breath leaves (0.48), then the pose
+# held, trembling (two poses turn about from 0.62 on), to the clip's end: a cast's
+# stance lasts as long as its script and plays on from the strike at the clip's own speed,
+# so the hold fits whatever the row's times are. The right arm's keys are solved on the
+# Sorceress by the grips' own solver; the left arm's are where the second hand's solve has
+# it on her, and what an empty left hand shows: with a staff in the right the row's `two`
+# brings the left hand to the haft on each body's own arms.
+[[clip]]
+key = "staff_breath"
+source = "ual1:Idle_Loop"
+cut = [0.0, 2.4]
+strike = 0.40
+pose = [
+    { at = 0.00, spine = "rz(0) ry(0) rx(0)", chest = "rz(0.1) ry(21.3) rx(0.1)", neck = "rz(0) ry(-10.6) rx(0)", head = "rz(11.2) ry(8.7) rx(1.8)", upper_arm_r = "rz(7.9) ry(-5.9) rx(58.4)", forearm_r = "rz(71.5) ry(-20) rx(0.6)", hand_r = "rz(7.1) ry(-19.9) rx(-2.6)", upper_arm_l = "rz(6.5) ry(3.2) rx(-82.8)", forearm_l = "rz(-30.7) ry(4.6) rx(-1.8)", hand_l = "rz(-13.2) ry(0.4) rx(-3)" },
+    { at = 0.13, spine = "rz(0) ry(0) rx(0)", chest = "rz(4.5) ry(20.5) rx(0.4)", neck = "rz(4.5) ry(-5.6) rx(-1)", head = "rz(4.5) ry(-5.6) rx(-1)", upper_arm_r = "rz(21.2) ry(0.1) rx(65.8)", forearm_r = "rz(103.6) ry(7.2) rx(-0.2)", hand_r = "rz(-27.8) ry(6.4) rx(-3.1)", upper_arm_l = "rz(-23.1) ry(-23.3) rx(-65.5)", forearm_l = "rz(-136.2) ry(59.8) rx(2.8)", hand_l = "rz(-33.4) ry(55.9) rx(-25.6)" },
+    { at = 0.26, spine = "rz(0) ry(0) rx(0)", chest = "rz(10.6) ry(18.3) rx(1)", neck = "rz(1.5) ry(-4.9) rx(-0.3)", head = "rz(1.5) ry(-4.9) rx(-0.3)", upper_arm_r = "rz(26) ry(-16.4) rx(62.1)", forearm_r = "rz(106.8) ry(29.9) rx(-1)", hand_r = "rz(-44.4) ry(22.5) rx(-19.2)", upper_arm_l = "rz(-3.6) ry(-15.7) rx(-56.4)", forearm_l = "rz(-124.6) ry(42.7) rx(1.5)", hand_l = "rz(29.5) ry(36.4) rx(28.5)" },
+    { at = 0.40, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.9) ry(29.7) rx(1.3)", neck = "rz(0) ry(-9.4) rx(0)", head = "rz(0) ry(-9.4) rx(0)", upper_arm_r = "rz(54.4) ry(-49.6) rx(29)", forearm_r = "rz(65.9) ry(29.8) rx(-1)", hand_r = "rz(-32.7) ry(25.6) rx(-15.4)", upper_arm_l = "rz(-37.8) ry(-47.9) rx(-28.9)", forearm_l = "rz(-80.1) ry(33.1) rx(1.1)", hand_l = "rz(35.4) ry(29.6) rx(12.5)" },
+    { at = 0.48, spine = "rz(0) ry(0) rx(0)", chest = "rz(14) ry(33.4) rx(1.2)", neck = "rz(0) ry(-10.9) rx(0)", head = "rz(0) ry(-10.9) rx(0)", upper_arm_r = "rz(83.9) ry(-53.3) rx(0.1)", forearm_r = "rz(42.2) ry(27.2) rx(-0.9)", hand_r = "rz(-26.7) ry(24.5) rx(-12.1)", upper_arm_l = "rz(-66) ry(-51.8) rx(-0.4)", forearm_l = "rz(-57.8) ry(29.2) rx(0.9)", hand_l = "rz(31.3) ry(28.3) rx(4.4)" },
+    { at = 0.62, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.8) ry(29.8) rx(1.1)", neck = "rz(0) ry(-9.8) rx(0)", head = "rz(0) ry(-9.8) rx(0)", upper_arm_r = "rz(63.7) ry(-51.5) rx(20.1)", forearm_r = "rz(57.5) ry(28.9) rx(-0.9)", hand_r = "rz(-30.7) ry(25.2) rx(-14.2)", upper_arm_l = "rz(-46.9) ry(-49.8) rx(-19.7)", forearm_l = "rz(-72.3) ry(31.9) rx(1)", hand_l = "rz(34) ry(29.3) rx(9.8)" },
+    { at = 0.69, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.8) ry(30.1) rx(1)", neck = "rz(0) ry(-9.9) rx(0)", head = "rz(0) ry(-9.9) rx(0)", upper_arm_r = "rz(65.5) ry(-51.8) rx(17.7)", forearm_r = "rz(56.6) ry(28.1) rx(-0.9)", hand_r = "rz(-30.5) ry(24.5) rx(-13.8)", upper_arm_l = "rz(-49.5) ry(-50.4) rx(-16.9)", forearm_l = "rz(-71.8) ry(32.1) rx(1)", hand_l = "rz(34.1) ry(29.5) rx(9.7)" },
+    { at = 0.75, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.8) ry(29.8) rx(1)", neck = "rz(0) ry(-9.8) rx(0)", head = "rz(0) ry(-9.8) rx(0)", upper_arm_r = "rz(63.7) ry(-51.7) rx(20.1)", forearm_r = "rz(57.5) ry(28.9) rx(-0.9)", hand_r = "rz(-30.7) ry(25.2) rx(-14.2)", upper_arm_l = "rz(-46.8) ry(-50) rx(-19.8)", forearm_l = "rz(-72.3) ry(31.9) rx(1)", hand_l = "rz(34) ry(29.3) rx(9.8)" },
+    { at = 0.82, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.8) ry(30.3) rx(1.1)", neck = "rz(0) ry(-9.9) rx(0)", head = "rz(0) ry(-9.9) rx(0)", upper_arm_r = "rz(65.6) ry(-52.3) rx(17.6)", forearm_r = "rz(56.6) ry(28.1) rx(-0.9)", hand_r = "rz(-30.5) ry(24.5) rx(-13.8)", upper_arm_l = "rz(-49.4) ry(-50.9) rx(-17.1)", forearm_l = "rz(-71.8) ry(32.1) rx(1)", hand_l = "rz(34.2) ry(29.6) rx(9.7)" },
+    { at = 0.92, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.9) ry(30.1) rx(1.1)", neck = "rz(0) ry(-9.8) rx(0)", head = "rz(0) ry(-9.8) rx(0)", upper_arm_r = "rz(63.8) ry(-52.6) rx(20)", forearm_r = "rz(57.5) ry(28.9) rx(-0.9)", hand_r = "rz(-30.7) ry(25.2) rx(-14.2)", upper_arm_l = "rz(-46.6) ry(-51) rx(-20.2)", forearm_l = "rz(-72.3) ry(31.9) rx(1)", hand_l = "rz(34.1) ry(29.3) rx(9.9)" },
+    { at = 0.99, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.9) ry(30.7) rx(1.2)", neck = "rz(0) ry(-9.9) rx(0)", head = "rz(0) ry(-9.9) rx(0)", upper_arm_r = "rz(65.7) ry(-53.3) rx(17.4)", forearm_r = "rz(56.6) ry(28.1) rx(-0.9)", hand_r = "rz(-30.5) ry(24.5) rx(-13.8)", upper_arm_l = "rz(-49.2) ry(-51.9) rx(-17.6)", forearm_l = "rz(-71.9) ry(32.2) rx(1)", hand_l = "rz(34.2) ry(29.6) rx(9.8)" },
+    { at = 1.05, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.9) ry(30.5) rx(1.2)", neck = "rz(0) ry(-9.8) rx(0)", head = "rz(0) ry(-9.8) rx(0)", upper_arm_r = "rz(63.9) ry(-53.4) rx(19.9)", forearm_r = "rz(57.5) ry(28.9) rx(-0.9)", hand_r = "rz(-30.7) ry(25.2) rx(-14.2)", upper_arm_l = "rz(-46.4) ry(-51.8) rx(-20.6)", forearm_l = "rz(-72.4) ry(32) rx(1)", hand_l = "rz(34.2) ry(29.4) rx(9.9)" },
+    { at = 1.12, spine = "rz(0) ry(0) rx(0)", chest = "rz(14) ry(31.2) rx(1.3)", neck = "rz(0) ry(-9.9) rx(0)", head = "rz(0) ry(-9.9) rx(0)", upper_arm_r = "rz(65.8) ry(-54) rx(17.3)", forearm_r = "rz(56.6) ry(28.1) rx(-0.9)", hand_r = "rz(-30.5) ry(24.5) rx(-13.8)", upper_arm_l = "rz(-49) ry(-52.7) rx(-17.8)", forearm_l = "rz(-71.9) ry(32.2) rx(1)", hand_l = "rz(34.3) ry(29.6) rx(9.8)" },
+    { at = 1.22, spine = "rz(0) ry(0) rx(0)", chest = "rz(14) ry(31.1) rx(1.4)", neck = "rz(0) ry(-9.8) rx(0)", head = "rz(0) ry(-9.8) rx(0)", upper_arm_r = "rz(63.9) ry(-54.1) rx(19.8)", forearm_r = "rz(57.5) ry(28.9) rx(-0.9)", hand_r = "rz(-30.7) ry(25.2) rx(-14.2)", upper_arm_l = "rz(-46.2) ry(-52.5) rx(-21)", forearm_l = "rz(-72.4) ry(32) rx(1)", hand_l = "rz(34.2) ry(29.4) rx(10)" },
+    { at = 1.29, spine = "rz(0) ry(0) rx(0)", chest = "rz(14) ry(31.6) rx(1.5)", neck = "rz(0) ry(-9.9) rx(0)", head = "rz(0) ry(-9.9) rx(0)", upper_arm_r = "rz(65.9) ry(-54.4) rx(17.2)", forearm_r = "rz(56.6) ry(28.1) rx(-0.9)", hand_r = "rz(-30.5) ry(24.5) rx(-13.8)", upper_arm_l = "rz(-48.9) ry(-53.1) rx(-18)", forearm_l = "rz(-71.9) ry(32.3) rx(1)", hand_l = "rz(34.3) ry(29.7) rx(9.9)" },
+    { at = 1.35, spine = "rz(0) ry(0) rx(0)", chest = "rz(14) ry(31.3) rx(1.5)", neck = "rz(0) ry(-9.8) rx(0)", head = "rz(0) ry(-9.8) rx(0)", upper_arm_r = "rz(63.9) ry(-54) rx(19.8)", forearm_r = "rz(57.5) ry(28.9) rx(-0.9)", hand_r = "rz(-30.7) ry(25.2) rx(-14.2)", upper_arm_l = "rz(-46.2) ry(-52.4) rx(-20.9)", forearm_l = "rz(-72.4) ry(32) rx(1)", hand_l = "rz(34.2) ry(29.4) rx(10)" },
+    { at = 1.42, spine = "rz(0) ry(0) rx(0)", chest = "rz(14.1) ry(31.8) rx(1.5)", neck = "rz(0) ry(-9.9) rx(0)", head = "rz(0) ry(-9.9) rx(0)", upper_arm_r = "rz(65.8) ry(-54) rx(17.3)", forearm_r = "rz(56.6) ry(28.1) rx(-0.9)", hand_r = "rz(-30.5) ry(24.5) rx(-13.8)", upper_arm_l = "rz(-49) ry(-52.7) rx(-17.8)", forearm_l = "rz(-71.9) ry(32.2) rx(1)", hand_l = "rz(34.3) ry(29.6) rx(9.8)" },
+    { at = 1.52, spine = "rz(0) ry(0) rx(0)", chest = "rz(14) ry(31.3) rx(1.5)", neck = "rz(0) ry(-9.8) rx(0)", head = "rz(0) ry(-9.8) rx(0)", upper_arm_r = "rz(63.8) ry(-53.2) rx(19.9)", forearm_r = "rz(57.5) ry(28.9) rx(-0.9)", hand_r = "rz(-30.7) ry(25.2) rx(-14.2)", upper_arm_l = "rz(-46.4) ry(-51.6) rx(-20.5)", forearm_l = "rz(-72.4) ry(32) rx(1)", hand_l = "rz(34.2) ry(29.4) rx(9.9)" },
+    { at = 1.59, spine = "rz(0) ry(0) rx(0)", chest = "rz(14) ry(31.5) rx(1.4)", neck = "rz(0) ry(-9.9) rx(0)", head = "rz(0) ry(-9.9) rx(0)", upper_arm_r = "rz(65.7) ry(-53) rx(17.5)", forearm_r = "rz(56.6) ry(28.1) rx(-0.9)", hand_r = "rz(-30.5) ry(24.5) rx(-13.8)", upper_arm_l = "rz(-49.2) ry(-51.6) rx(-17.4)", forearm_l = "rz(-71.9) ry(32.2) rx(1)", hand_l = "rz(34.2) ry(29.6) rx(9.8)" },
+    { at = 1.65, spine = "rz(0) ry(0) rx(0)", chest = "rz(14) ry(30.8) rx(1.3)", neck = "rz(0) ry(-9.8) rx(0)", head = "rz(0) ry(-9.8) rx(0)", upper_arm_r = "rz(63.8) ry(-52.4) rx(20)", forearm_r = "rz(57.5) ry(28.9) rx(-0.9)", hand_r = "rz(-30.7) ry(25.2) rx(-14.2)", upper_arm_l = "rz(-46.7) ry(-50.7) rx(-20.1)", forearm_l = "rz(-72.3) ry(31.9) rx(1)", hand_l = "rz(34.1) ry(29.3) rx(9.9)" },
+    { at = 1.72, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.9) ry(30.9) rx(1.2)", neck = "rz(0) ry(-9.9) rx(0)", head = "rz(0) ry(-9.9) rx(0)", upper_arm_r = "rz(65.6) ry(-52.3) rx(17.6)", forearm_r = "rz(56.6) ry(28.1) rx(-0.9)", hand_r = "rz(-30.5) ry(24.5) rx(-13.8)", upper_arm_l = "rz(-49.4) ry(-50.8) rx(-17.1)", forearm_l = "rz(-71.8) ry(32.1) rx(1)", hand_l = "rz(34.1) ry(29.6) rx(9.7)" },
+    { at = 1.82, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.8) ry(30) rx(1.1)", neck = "rz(0) ry(-9.8) rx(0)", head = "rz(0) ry(-9.8) rx(0)", upper_arm_r = "rz(63.7) ry(-51.6) rx(20.1)", forearm_r = "rz(57.5) ry(28.9) rx(-0.9)", hand_r = "rz(-30.7) ry(25.2) rx(-14.2)", upper_arm_l = "rz(-46.9) ry(-49.9) rx(-19.8)", forearm_l = "rz(-72.3) ry(31.9) rx(1)", hand_l = "rz(34) ry(29.3) rx(9.8)" },
+    { at = 1.89, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.8) ry(30.2) rx(1.1)", neck = "rz(0) ry(-9.9) rx(0)", head = "rz(0) ry(-9.9) rx(0)", upper_arm_r = "rz(65.5) ry(-51.7) rx(17.7)", forearm_r = "rz(56.6) ry(28.1) rx(-0.9)", hand_r = "rz(-30.5) ry(24.5) rx(-13.8)", upper_arm_l = "rz(-49.5) ry(-50.3) rx(-16.9)", forearm_l = "rz(-71.8) ry(32.1) rx(1)", hand_l = "rz(34.1) ry(29.5) rx(9.7)" },
+    { at = 1.95, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.8) ry(29.7) rx(1)", neck = "rz(0) ry(-9.8) rx(0)", head = "rz(0) ry(-9.8) rx(0)", upper_arm_r = "rz(63.7) ry(-51.5) rx(20.1)", forearm_r = "rz(57.5) ry(28.9) rx(-0.9)", hand_r = "rz(-30.7) ry(25.2) rx(-14.2)", upper_arm_l = "rz(-46.9) ry(-49.8) rx(-19.7)", forearm_l = "rz(-72.3) ry(31.9) rx(1)", hand_l = "rz(34) ry(29.3) rx(9.8)" },
+    { at = 2.02, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.8) ry(30.2) rx(1)", neck = "rz(0) ry(-9.9) rx(0)", head = "rz(0) ry(-9.9) rx(0)", upper_arm_r = "rz(65.5) ry(-52) rx(17.7)", forearm_r = "rz(56.6) ry(28.1) rx(-0.9)", hand_r = "rz(-30.5) ry(24.5) rx(-13.8)", upper_arm_l = "rz(-49.4) ry(-50.6) rx(-17)", forearm_l = "rz(-71.8) ry(32.1) rx(1)", hand_l = "rz(34.1) ry(29.6) rx(9.7)" },
+    { at = 2.12, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.8) ry(29.9) rx(1.1)", neck = "rz(0) ry(-9.8) rx(0)", head = "rz(0) ry(-9.8) rx(0)", upper_arm_r = "rz(63.7) ry(-52.2) rx(20)", forearm_r = "rz(57.5) ry(28.9) rx(-0.9)", hand_r = "rz(-30.7) ry(25.2) rx(-14.2)", upper_arm_l = "rz(-46.7) ry(-50.5) rx(-20.1)", forearm_l = "rz(-72.3) ry(31.9) rx(1)", hand_l = "rz(34.1) ry(29.3) rx(9.9)" },
+    { at = 2.19, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.9) ry(30.5) rx(1.1)", neck = "rz(0) ry(-9.9) rx(0)", head = "rz(0) ry(-9.9) rx(0)", upper_arm_r = "rz(65.7) ry(-52.9) rx(17.5)", forearm_r = "rz(56.6) ry(28.1) rx(-0.9)", hand_r = "rz(-30.5) ry(24.5) rx(-13.8)", upper_arm_l = "rz(-49.2) ry(-51.5) rx(-17.4)", forearm_l = "rz(-71.9) ry(32.2) rx(1)", hand_l = "rz(34.2) ry(29.6) rx(9.8)" },
+    { at = 2.25, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.9) ry(30.3) rx(1.2)", neck = "rz(0) ry(-9.8) rx(0)", head = "rz(0) ry(-9.8) rx(0)", upper_arm_r = "rz(63.8) ry(-53) rx(19.9)", forearm_r = "rz(57.5) ry(28.9) rx(-0.9)", hand_r = "rz(-30.7) ry(25.2) rx(-14.2)", upper_arm_l = "rz(-46.5) ry(-51.4) rx(-20.4)", forearm_l = "rz(-72.4) ry(32) rx(1)", hand_l = "rz(34.1) ry(29.4) rx(9.9)" },
+    { at = 2.32, spine = "rz(0) ry(0) rx(0)", chest = "rz(13.9) ry(30.9) rx(1.3)", neck = "rz(0) ry(-9.9) rx(0)", head = "rz(0) ry(-9.9) rx(0)", upper_arm_r = "rz(65.8) ry(-53.7) rx(17.3)", forearm_r = "rz(56.6) ry(28.1) rx(-0.9)", hand_r = "rz(-30.5) ry(24.5) rx(-13.8)", upper_arm_l = "rz(-49.1) ry(-52.3) rx(-17.7)", forearm_l = "rz(-71.9) ry(32.2) rx(1)", hand_l = "rz(34.3) ry(29.6) rx(9.8)" },
+]
+
 # The Fireball, the Seal of Silence and every long staff spell: the library's long cast,
 # its left palm kept; the staff from the idle's hold out to the right and up (so the head
 # passes outside hers), high over the right shoulder, down to the spawn point at the strike
@@ -118,27 +166,46 @@ hold = "staff"
 clip = "staff_cast"
 # after = true            (once the animator has it: the coder's clips package)
 
-# The staff's cones: Flame Burst, Frost Breath, Static Shock, Gust.
-[[play]]
-state = "cast"
-ability = "flame_burst"
-clip = "staff_burst"
-# after = true            (and on the three cones below)
-
+# Frost Breath (2026-12-27) and Flame Burst (2026-12-28) have a clip of their own: the staff
+# held out across in both hands, both palms over it as on a bar pushed out (`two`).
 [[play]]
 state = "cast"
 ability = "chill_wave"
-clip = "staff_burst"
+clip = "staff_breath"
+two = "over"
 
 [[play]]
 state = "cast"
+ability = "flame_burst"
+clip = "staff_breath"
+two = "over"
+
+# The four others of the staff's second move (2026-12-28).
+[[play]]
+state = "cast"
 ability = "static"
-clip = "staff_burst"
+clip = "staff_breath"
+two = "over"
 
 [[play]]
 state = "cast"
 ability = "gust"
-clip = "staff_burst"
+clip = "staff_breath"
+two = "over"
+
+[[play]]
+state = "cast"
+ability = "briar_burst"
+clip = "staff_breath"
+two = "over"
+
+# (The staff's alone: the Warden stomps too, with a maul in his hands.)
+[[play]]
+state = "cast"
+hold = "staff"
+ability = "stomp"
+clip = "staff_breath"
+two = "over"
 
 # Empty hands flick with the right palm, the side the bolt leaves from; a long spell keeps the
 # long cast (a hold's own rows take the place of the rows for any hold).

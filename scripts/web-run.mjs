@@ -20,6 +20,15 @@
 //   say page upright              the phone turned: its two sides change places
 //   say page keyboard N           the phone's keyboard up, N CSS pixels high (0: away)
 //   say page elements             where the page's own elements lie, one line each
+// And of any page, what a script's own keys cannot do (docs/CLIENT.md 9: a browser's
+// scripts have the screens' keys alone):
+//   say key CODE [SECS]           a key of the keyboard down and, SECS later (0.1), up, as
+//                                 the browser's own events: Digit1, Space, KeyW, Tab ...
+//   say page hidden SECS          the tab hidden for so long, then shown again: another tab
+//                                 is opened in front of it and closed (the page's
+//                                 `visibilityState` goes to "hidden", no frame is drawn and
+//                                 no script line runs meanwhile). Prints
+//                                 "web-run: page hidden|shown ..." with what the page says.
 // --hand reads the same lines from the standard input, without the `say` ("finger press 0.5
 // 0.4", "shot NAME"): a hand led by whoever reads the page's reports.
 // --cache NAME reads every entry of that Cache API cache back at the end and prints
@@ -188,7 +197,9 @@ async function main() {
       const shot = /^GM-SAY shot ([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/.exec(line);
       if (shot && shotsDir) asked.push(["shot", shot[1]]);
       const hand = /^GM-SAY (finger|page|where) (.*)$/.exec(line);
-      if (hand && mobile) asked.push([hand[1], ...hand[2].split(" ")]);
+      const any = /^GM-SAY (key .*|page hidden .*)$/.exec(line);
+      if (any) asked.push(["any", ...any[1].split(" ")]);
+      else if (hand && mobile) asked.push([hand[1], ...hand[2].split(" ")]);
       if (line.startsWith("GM-STATS")) { reports++; lastReport = line; }
       if (line.startsWith("GM-DONE")) verdict ??= 0;
       if (line.startsWith("GM-ERROR")) verdict ??= 1;
@@ -317,6 +328,35 @@ async function main() {
       .concat("view 0 0 " + innerWidth + " " + innerHeight + " " + JSON.stringify(document.fullscreenElement ? "fullscreen" : "not fullscreen"))
       .join("\\n")`);
     for (const line of String(lines).split("\n")) console.log(`web-run: element ${when} ${line}`);
+  };
+  // What a script asked of the keyboard or of the tab (`say key ...`, `say page hidden`).
+  const VKEYS = { Space: 32, Tab: 9, Enter: 13, Escape: 27 };
+  const anyPage = async (rest) => {
+    if (rest[0] === "key") {
+      const code = rest[1];
+      const letter = /^Key([A-Z])$/.exec(code), digit = /^Digit([0-9])$/.exec(code);
+      const key = letter ? letter[1].toLowerCase() : digit ? digit[1] : code === "Space" ? " " : code;
+      const vk = letter ? letter[1].charCodeAt(0) : digit ? 48 + Number(digit[1]) : VKEYS[code] || 0;
+      const base = { key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
+      await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...base });
+      await new Promise((r) => setTimeout(r, (Number(rest[2]) || 0.1) * 1000));
+      await send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
+      return;
+    }
+    // page hidden SECS: another tab in front of this one, for so long.
+    const secs = Number(rest[2]) || 1;
+    const says = async () => evaluate("document.visibilityState + ' frame ' + (window.gmFramesSeen ?? '?')");
+    await evaluate(`(() => { if (window.gmFramesSeen === undefined) { window.gmFramesSeen = 0;
+      const count = () => { window.gmFramesSeen++; requestAnimationFrame(count); }; requestAnimationFrame(count); } })()`);
+    const other = await send("Target.createTarget", { url: "about:blank" });
+    await new Promise((r) => setTimeout(r, 300));
+    console.log(`web-run: page hidden for ${secs} s: ${await says()}`);
+    await new Promise((r) => setTimeout(r, secs * 1000));
+    console.log(`web-run: page still hidden: ${await says()}`);
+    await send("Page.bringToFront");
+    await send("Target.closeTarget", { targetId: other.targetId });
+    await new Promise((r) => setTimeout(r, 100));
+    console.log(`web-run: page shown: ${await says()}`);
   };
   // What a script asked of the hand or of the phone (`say finger ...`, `say page ...`).
   let pending = null;
@@ -513,6 +553,7 @@ async function main() {
     while (asked.length && !finished) {
       const [what, ...rest] = asked.shift();
       if (what === "shot") await picture(rest[0]);
+      else if (what === "any") await anyPage(rest);
       else await handed(what, rest);
     }
     if (!shot && (Date.now() - started >= shotAt * 1000 || verdict !== null)) {

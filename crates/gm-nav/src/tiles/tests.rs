@@ -454,3 +454,149 @@ fn a_search_that_finds_no_way_on_the_hills_looks_at_each_node_once() {
         }
     }
 }
+
+/// Whether two stores are the same: the same tiles held, each to the byte, the same entries
+/// (by tile, in their order, to the bit) and the same counts.
+fn same_store(a: &Tiles, b: &Tiles) -> Result<(), String> {
+    let (sa, sb) = (a.state(), b.state());
+    let keys = |s: &State| {
+        let mut k: Vec<[i32; 2]> = s.held.keys().copied().collect();
+        k.sort();
+        k
+    };
+    if keys(&sa) != keys(&sb) {
+        return Err(format!("held {:?} and {:?}", keys(&sa), keys(&sb)));
+    }
+    for k in keys(&sa) {
+        if !sa.held[&k].identical(&sb.held[&k]) {
+            return Err(format!("the tile at {k:?} differs"));
+        }
+    }
+    let entries = |s: &State| {
+        let mut e: Vec<([i32; 2], Vec<[u32; 3]>)> = s
+            .entries
+            .iter()
+            .filter(|(_, e)| !e.is_empty())
+            .map(|(k, e)| {
+                (
+                    *k,
+                    e.iter().map(|p| p.to_array().map(f32::to_bits)).collect(),
+                )
+            })
+            .collect();
+        e.sort_by_key(|x| x.0);
+        e
+    };
+    if entries(&sa) != entries(&sb) {
+        return Err("the entries differ".into());
+    }
+    if sa.stats != sb.stats {
+        return Err(format!("counts {:?} and {:?}", sa.stats, sb.stats));
+    }
+    Ok(())
+}
+
+/// A build as a job (docs/WORLD.md 7, "As built: tiles built off the tick's thread") puts into
+/// its store what `Tiles::get` puts, to the byte: on the tests' land in the three orders above
+/// (the last builds the platform's eastern tile before its stairs, and again for its entries),
+/// one job a tile, and one job for all nine run on another thread.
+#[test]
+fn tiles_built_as_jobs_are_the_tiles_get_builds_to_the_byte() {
+    fn send<T: Send>() {}
+    send::<TileJob>();
+    send::<TileBuilt>();
+    let forward = row_by_row();
+    let mut backward = forward.clone();
+    backward.reverse();
+    let mut columns: Vec<[i32; 2]> = (0..3)
+        .rev()
+        .flat_map(|c| (0..3).map(move |r| [c, r]))
+        .collect();
+    columns.swap(0, 4);
+    let mut rebuilt = 0;
+    for order in [forward, backward, columns] {
+        let inline = built(&order);
+        let each = Tiles::new(SIDE).unwrap();
+        for &at in &order {
+            each.take(each.job(vec![at]).run(&land()));
+        }
+        let all = Tiles::new(SIDE).unwrap();
+        let job = all.job(order.clone());
+        let done = std::thread::spawn(move || job.run(&land()))
+            .join()
+            .expect("the job");
+        assert_eq!(done.built().0, inline.stats().built);
+        all.take(done);
+        same_store(&inline, &each).unwrap_or_else(|e| panic!("{order:?}, a job a tile: {e}"));
+        same_store(&inline, &all).unwrap_or_else(|e| panic!("{order:?}, one job: {e}"));
+        // A tile asked again is held: its job builds nothing.
+        let again = all.job(vec![order[0]]).run(&land());
+        assert_eq!(again.built(), (0, 0));
+        println!("{order:?}: {:?}", inline.stats());
+        rebuilt += inline.stats().rebuilt;
+    }
+    assert!(rebuilt > 0, "an order built a held tile again for an entry");
+}
+
+/// The same on the first build (`GM_LAND`, `gm-tools land build first --out DIR`): Monastery
+/// Valley's tiles (those whose middle is in its zone), row by row, seeded at the valley's
+/// posts, one job a tile against `Tiles::get`, to the byte (`GM_TILES` keeps the first so
+/// many). A tile of the land takes a fifth of a second: run in a release build.
+#[test]
+#[ignore = "a measurement: needs the first build in GM_LAND; run in a release build"]
+fn the_valley_s_tiles_built_as_jobs_are_get_s_to_the_byte() {
+    let dir = std::env::var("GM_LAND").expect("GM_LAND names the first build's directory");
+    let found = gm_land::LandDir::open(std::path::Path::new(&dir)).expect("the land");
+    let side = found.manifest.side;
+    let world = found.world().expect("its world");
+    let valley = world
+        .zones()
+        .iter()
+        .position(|z| z.key == "monastery_valley")
+        .expect("Monastery Valley's zone");
+    let s = side as f32;
+    let mut asks: Vec<[i32; 2]> = world
+        .ground()
+        .tiles()
+        .iter()
+        .map(|t| t.at())
+        .filter(|at| {
+            let (x, y) = ((at[0] as f32 + 0.5) * s, (at[1] as f32 + 0.5) * s);
+            world.zone_at(x, y).is_some_and(|z| z.zone == valley)
+        })
+        .collect();
+    asks.sort_by_key(|at| [at[1], at[0]]);
+    if let Some(n) = std::env::var("GM_TILES").ok().and_then(|v| v.parse().ok()) {
+        asks.truncate(n);
+    }
+    let places: Vec<Vec3> = gm_bsp::creature_posts_in(world.places())
+        .into_iter()
+        .map(|p| p.origin)
+        .collect();
+    let ground = |x: f32, y: f32| world.ground_at(x, y).map(|g| g.height);
+    let land = Land {
+        world: &world,
+        ground: &ground,
+        places: &places,
+        roads: None,
+    };
+    let started = std::time::Instant::now();
+    let inline = Tiles::new(side).unwrap();
+    for &at in &asks {
+        inline.get(&land, at);
+    }
+    let inline_s = started.elapsed().as_secs_f64();
+    let started = std::time::Instant::now();
+    let jobs = Tiles::new(side).unwrap();
+    for &at in &asks {
+        jobs.take(jobs.job(vec![at]).run(&land));
+    }
+    let jobs_s = started.elapsed().as_secs_f64();
+    println!(
+        "{} tiles of the valley ({} posts): inline {inline_s:.1} s, as jobs {jobs_s:.1} s; {:?}",
+        asks.len(),
+        places.len(),
+        inline.stats()
+    );
+    same_store(&inline, &jobs).unwrap_or_else(|e| panic!("{e}"));
+}

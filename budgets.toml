@@ -10,7 +10,7 @@
 # 1,297,382 and 2,974,904 bytes, and 90 of 100 fitted the client's 256 MiB, so the atlas stays.
 # An overlay's ceiling (2,500, from 1,500) is a constant of gm-model's limits alone (CONTENT.md 4).
 max_triangles = 9000        # PLAN 2.6. The floor is an art guideline, not a gate.
-max_bones = 32
+max_bones = 54              # the rig's 24 of the body and 30 of the fingers (2026-12-27, MODELS.md 2; 32 until then, and 24 bones): 3,456 bytes of matrices a body a frame
 max_texture_size = 1024     # per axis
 max_textures = 1            # one atlas, one draw call
 max_payload_bytes = 1572864 # 1.5 MiB ceiling for the whole .glb
@@ -52,6 +52,18 @@ max_bytes_per_player_s = 30720
 # Acceptance test network: round trip and independent datagram loss per direction.
 test_rtt_ms = 150
 test_loss = 0.03
+# WORLD.md 11, "The world walk" (2026-12-27, K17; the orchestrator's approval of that day): a
+# walker's corrections a minute on land, the world walk's bound on a loss of position
+# (scripts/check-world-walk.sh). Measured 0 on all eight legs of the 42 km loop over loopback UDP.
+max_walk_corrections_per_min = 1
+# The same walk, after review RV16 (2026-12-27; a rate over a leg of nine minutes let eight
+# corrections of any size through, and a stop of 2.4 s at a border passed the walk's stall
+# line): the largest correction a walker may take, in units (measured 0.0 on every leg), and
+# the longest it may wait for a snapshot by the wall, in milliseconds (15.6 is none missed at
+# 64 Hz; measured 28 on every leg on a machine at load 5.4 falling to 0.5). Bounds of the
+# gate, not of a player's link.
+max_walk_correction_units = 16
+max_walk_snapshot_wait_ms = 250
 
 [server]
 # HUB.md 5: one zone with 200 duelist bots in the arena hall on the reference machine (the bots
@@ -59,6 +71,13 @@ test_loss = 0.03
 max_tick_mean_us = 8000
 max_tick_p99_us = 12000
 max_rss_bytes = 536870912   # 512 MiB with 200 players
+# The world walk (scripts/check-world-walk.sh; review RV16, 2026-12-27): no tick of the zone's
+# while the walkers walk takes more of its own thread's time than WORLD.md 1's 50 ms, which a
+# mean and a p99 over thirty seconds do not see (one tick of a second adds half a millisecond
+# to the mean). Its own time, not the wall's: a loaded machine makes a tick late, not long.
+# Measured 877 us for the longest tick of nineteen windows with eight walkers (by the wall
+# 12,413 us, on a zone at nice 10).
+max_walk_tick_own_us = 50000
 
 [companions]
 # COMPANIONS.md 14, PLAN.md 11.8 Phase 7 (scripts/check-dungeon.sh): the tutorial dungeon with
@@ -78,6 +97,9 @@ max_nav_build_ms = 500      # flooding the map at zone start; measured 6 (dungeo
 # with 64 awake and 16 bots the minds cost 129 to 331 us a tick, 2 to 5 a mind (max_mind_us);
 # a mind's search on land stops at 20,000 nodes. The line for tiles held is proposed in
 # WORLD.md 13 (WN2).
+# Sixteen lent squads in the valley with the tiles off the tick's thread (COMPANIONS.md 14,
+# package K16, 2026-12-27, Ryzen 9 9950X, load 4 to 15): a mind 11.9 the worst five seconds
+# (66.6 with the tiles built in the tick), the tick's p99 3,392, its worst 9.3 ms.
 max_tick_p99_us = 4000      # 16 humans + 48 companions + 3 creatures; measured 1,830-2,360
 min_clear_s = 45            # the Warden, engaged to dead, for the reference squad
 max_clear_s = 300           # (also the trial's limit)
@@ -97,8 +119,8 @@ round_trip_ms = 2000
 # shader translator. Sizes are of the .wasm after wasm-opt; "packed" is brotli -q 11 (what a
 # static host serves), gzip -9 where brotli is not installed.
 max_webgpu_wasm_bytes = 3407872         # 3.25 MiB, raised from 3 MiB on 2026-12-27 (WEB.md 9: measured 3,146,913 on main ff3df8af merged with the journey on land's second part, +4,850, and the far faces of rock, +4,916); 3 MiB raised from 2 MiB on 2026-12-24 by the director for the start phase's screens (WEB.md 9; measured 1,789,960 with the notices and the HUD, and five screen packages still to come); raised from 1 MiB by the director on 2026-10-03 (WEB.md 9); measured 1,249,355 with the fingers (2026-10-08), 1,009,465 after Phase 13 (977,242 in Phase 12, 1,005,086 in Phase 11, 967,052 in Phase 10); measured 1,436,426 after the browser diet (2026-12-23, WEB.md 9)
-max_webgpu_packed_bytes = 1048576       # 1 MiB, raised from 768 KiB with it on 2026-12-24; raised with it; measured 421,092 with the fingers (2026-10-08), 345,287 after Phase 13; measured 478,856 after the browser diet (2026-12-23, WEB.md 9)
-max_webgl_wasm_bytes = 5242880          # 5 MiB, raised from 4 MiB on 2026-12-25 (PLAN.md 2.6: measured 4,050,148 on main 9f4b85e5; the music's player +51,644, the effects' recipes +65,891, the land in a trial build +118,981); 4 MiB from 3.375 MiB on 2026-12-23 by the director ([client] says why; measured 3,464,316); raised from 3.25 MiB on 2026-10-19 (the bodies, BODIES.md: measured 3,423,171); 3,240,891 (2026-10-08), 3,003,328 after Phase 13; measured 3,429,114 after the browser diet (2026-12-23, WEB.md 9)
+max_webgpu_packed_bytes = 1114112       # 1.0625 MiB, raised from 1 MiB on 2026-12-27 (WEB.md 9: main 0705b5ca measured 1,045,379, 3,197 under it; the hands that close round what they hold, MODELS.md 9.2, +8,034); 1 MiB raised from 768 KiB with it on 2026-12-24; raised with it; measured 421,092 with the fingers (2026-10-08), 345,287 after Phase 13; measured 478,856 after the browser diet (2026-12-23, WEB.md 9)
+max_webgl_wasm_bytes = 5505024          # 5.25 MiB, raised from 5 MiB on 2026-12-27 (WEB.md 9: the run's merged tree measured 5,245,418: main 365225f7 about 5,234,970 by it, 7,900 under the line, and the valley's sound, SOUND.md 3.3, +10,446); 5 MiB raised from 4 MiB on 2026-12-25 (PLAN.md 2.6: measured 4,050,148 on main 9f4b85e5; the music's player +51,644, the effects' recipes +65,891, the land in a trial build +118,981); 4 MiB from 3.375 MiB on 2026-12-23 by the director ([client] says why; measured 3,464,316); raised from 3.25 MiB on 2026-10-19 (the bodies, BODIES.md: measured 3,423,171); 3,240,891 (2026-10-08), 3,003,328 after Phase 13; measured 3,429,114 after the browser diet (2026-12-23, WEB.md 9)
 max_webgl_packed_bytes = 1703936        # 1.625 MiB, raised from 1.5 MiB on 2026-12-27 (WEB.md 9: measured 1,585,677 on main 3d4a2486 merged with the effects drawn by recipes, +18,374, and a browser's waiting on land; the journey on land in the client still to come); 1.5 MiB raised from 1.25 MiB with it on 2026-12-25 (measured 1,256,588 on main 9f4b85e5; the music's player +18,153, the effects' recipes +20,821, the land in a trial build about +36,000); 1.25 MiB raised with the wasm's on 2026-12-23 (measured 1,062,541); raised from 1 MiB on 2026-10-19 (measured 1,048,455 with the bodies); 991,920 (2026-10-08), 918,847 after Phase 13; measured 1,049,895 after the browser diet (2026-12-23, WEB.md 9)
 max_js_bytes = 262144                   # 256 KiB, raised from 192 KiB with them (measured 185,123, webgl); wasm-bindgen glue + loader + page, per build; measured 184,786 (webgl) with the phone's keyboard (2026-10-08), 170,358 before it
 max_wasm_memory_bytes = 67108864        # linear memory in the 8v8 arena; measured 3.3 MiB
@@ -240,7 +262,7 @@ texture_side_phone = 256              # ... that a phone never asks for
 max_zone_texture_vram_desktop = 8388608  # 32 x 174,760 = 5.6 MB; the town wears 23 tiles: 4.0 MB (2026-12-24)
 max_zone_texture_vram_phone = 2097152    # 32 x 43,688 = 1.4 MB
 # Scenery: props that stand in a map. "hero" is for the few marked models.
-max_scenery_models = 128             # from 64 on 2026-12-25 by the architect (CONTENT.md 14.6d): the pack is 72 with the valley's seven trees, their seven crowns, a bush and a fern, and the valley's inventory comes to about 113 (ground cover, rocks, the monastery's, the farm's and the mill's parts, the quarry, the camp); a model costs a client bytes only where a map or a land places it (a hero tree 153 to 170 KB, a common tree 66 to 69 KB, a crown 3.2 to 3.7 KB), so the first session's shares do not move. Rejected: 96, which the valley alone would reach; more than 256, which a land's instances cannot index (gm-land). Measured 101 on 2026-12-25 (the valley's things and the pines' crowns, CONTENT.md 14.6e: desktop 4,635,687 bytes, phone 81 models 3,735,994)
+max_scenery_models = 160             # from 128 on 2026-12-30 by Josip, for the valley's forest (old trees, more kinds by site, dead trunks, a light bush, the giants, their crowns) and the monastery's Glagolitic stones: 157 at most by docs/WORLD.md 16 ("The forest's count"), 122 in the pack that day; a land's instances index a model by one byte, so nothing else moves. Before: from 64 on 2026-12-25 by the architect (CONTENT.md 14.6d): the pack is 72 with the valley's seven trees, their seven crowns, a bush and a fern, and the valley's inventory comes to about 113 (ground cover, rocks, the monastery's, the farm's and the mill's parts, the quarry, the camp); a model costs a client bytes only where a map or a land places it (a hero tree 153 to 170 KB, a common tree 66 to 69 KB, a crown 3.2 to 3.7 KB), so the first session's shares do not move. Rejected: 96, which the valley alone would reach; more than 256, which a land's instances cannot index (gm-land). Measured 101 on 2026-12-25 (the valley's things and the pines' crowns, CONTENT.md 14.6e: desktop 4,635,687 bytes, phone 81 models 3,735,994)
 max_scenery_triangles = 1500
 max_scenery_triangles_hero = 3000
 max_scenery_texture = 256             # per axis
@@ -254,7 +276,7 @@ max_zone_scenery_triangles_phone = 100000    # with those marked detail dropped
 max_map_bytes = 1572864               # .bsp + .lit of one zone as fetched; measured 1,286,680 (town, 2026-12-24: no pixels in it since the tiles)
 # Memory, the browser's store and frames, for check-art.sh when there is art to run it on: the
 # town with its tier, its scenery and 48 bodies.
-max_rss_bytes_desktop = 335544320     # 320 MiB; on land (WORLD.md 8, 2026-12-24, the pair to 5 km from the fork) 228 to 253 MB on the integrated GPU, 248 to 300 MB on the GTX 1070 Ti, and 309 to 312 MB on the software GPU to its 3 km (359 to 405 MB to 5 km: why its horizon is 3); measured 121 MB before the art; with the tiles the town alone is 130.5 MB on the iGPU and 218.7 MB on the software GPU, which is given them decoded (2026-12-24)
+max_rss_bytes_desktop = 335544320     # 320 MiB; on land (WORLD.md 8, 2026-12-24, the pair to 5 km from the fork) 228 to 253 MB on the integrated GPU, 248 to 300 MB on the GTX 1070 Ti, and 309 to 312 MB on the software GPU to its 3 km (359 to 405 MB to 5 km: why its horizon is 3); measured 121 MB before the art; with the tiles the town alone is 130.5 MB on the iGPU and 218.7 MB on the software GPU, which is given them decoded (2026-12-24); 2026-12-27 (K17, the architect's decision through the orchestrator; WORLD.md 11, "Why the software GPU holds the country over 320 MiB"): this is the line of a desktop with a GPU and holds, the country at North Street 245 MiB on the integrated GPU to its range; the software GPU, the gates' tool and no player's machine, holds in its process what a GPU holds in its own memory and is measured beside the line with no line of its own (the country at North Street 445 MiB, 176 of it the client before any land, and still 359 when held to 750 m): its 3 km horizon no longer keeps it inside, and was not what put it over
 max_store_bytes_desktop = 67108864    # the browser's art store
 max_store_bytes_phone = 25165824
 min_fps_reference = 60                # 1080p on the reference iGPU (--gate-fps)
