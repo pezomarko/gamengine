@@ -451,14 +451,25 @@ fn check_cover(dir: &Path) -> Result<()> {
         .with_context(|| format!("reading {}", scenery_path.display()))?
         .parse()
         .with_context(|| format!("reading {}", scenery_path.display()))?;
-    let detail = |key: &str| {
-        scenery
-            .get(key)
-            .and_then(|m| m.get("tier"))
-            .and_then(|t| t.as_str())
-            == Some("detail")
+    // A model the cover may grow: a detail model, or since 2027-01-01 (board card TB-263) one
+    // that stops nobody (`blocks = false`, every box of it a shadow's only), which the client
+    // grows without a collider as it grows the rest.
+    let grows = |key: &str| {
+        let Some(m) = scenery.get(key) else {
+            return false;
+        };
+        let detail = m.get("tier").and_then(|t| t.as_str()) == Some("detail");
+        let nobody = m.get("blocks").and_then(|b| b.as_bool()) == Some(false)
+            && m.get("boxes")
+                .and_then(|b| b.as_array())
+                .is_none_or(|boxes| {
+                    boxes
+                        .iter()
+                        .all(|b| b.get("solid").and_then(|s| s.as_str()) == Some("shadow_only"))
+                });
+        detail || nobody
     };
-    let bad = table.problems(|k| paints.contains(k), detail);
+    let bad = table.problems(|k| paints.contains(k), grows);
     if !bad.is_empty() {
         bail!(
             "{}: {} problems:\n  {}",
@@ -468,7 +479,7 @@ fn check_cover(dir: &Path) -> Result<()> {
         );
     }
     println!(
-        "content: {FILE}: {} grounds grow {} detail models of the pack, every kind a paint of the lands' palettes ({})",
+        "content: {FILE}: {} grounds grow {} models of the pack, every kind a paint of the lands' palettes ({})",
         table.ground.len(),
         table.models.len(),
         if table.on {

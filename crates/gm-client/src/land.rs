@@ -725,8 +725,10 @@ pub struct Mesh {
     /// What the land wears (CONTENT.md 16).
     wears: wear::Wears,
     /// The models the client grows round the eye (`cover`), none where it grows none:
-    /// the land's own instances of them are not drawn.
+    /// the land's own instances of them are not drawn, but of those that keep the land's
+    /// (`cover_kept`, TB-263).
     cover: Vec<String>,
+    cover_kept: Vec<String>,
 }
 
 /// What opening a land came to, for whoever measures it.
@@ -995,6 +997,7 @@ impl Land {
                 wears
             },
             cover: Vec::new(),
+            cover_kept: Vec::new(),
         };
         let palette = making
             .land
@@ -1310,6 +1313,12 @@ impl Land {
             // switch or `--grown-cover` says, and the pack's scenery is drawn.
             let table = cover::table();
             if mesh.pack.is_some() && (table.on || opts.grown_cover) {
+                mesh.cover_kept = table
+                    .models
+                    .iter()
+                    .filter(|m| m.keeps_land)
+                    .map(|m| m.key.clone())
+                    .collect();
                 let grower = cover::Cover::new(table, &land.palette, cpu);
                 mesh.cover.clone_from(&grower.keys);
                 land.cover = Some(grower);
@@ -3788,7 +3797,13 @@ impl Drawn {
         let cover = match &mesh.pack {
             Some(pack) if !mesh.cover.is_empty() => {
                 if let Some(trees) = &mut trees {
-                    trees.hide(&mesh.cover);
+                    let hidden: Vec<String> = mesh
+                        .cover
+                        .iter()
+                        .filter(|k| !mesh.cover_kept.contains(k))
+                        .cloned()
+                        .collect();
+                    trees.hide(&hidden);
                 }
                 Some(trees::Trees::new(
                     gpu,

@@ -50,6 +50,14 @@ scale = [0.6, 1.0]
 key = "fern"
 scale = [0.8, 1.3]
 
+# the woods' shrubs at eye height: the flowering bush (1.4 to 2.1 m tall, 1.8 to 2.6 m across),
+# grown with no collider as the rest; the land's own (the gardens', by its tables) stay drawn
+# (2027-01-01, board card TB-263)
+[[model]]
+key = "bush_flowers"
+scale = [0.9, 1.3]
+keeps_land = true
+
 # --------------------------------------------------------------------- the open grass
 
 # meadow, the Green, the terraces' banks; the City's Green and Castle Hill; River Mouth's
@@ -143,12 +151,13 @@ gone_m = 40.0
 # the woods' floors (the valley's, Old Forest, Lake Country's, River Mouth's, Sea Cliffs'):
 # mushrooms and sparse tufts under the trees, not a meadow's; since 2027-01-01 (TB-209)
 # ferns among them, 0.07 a square metre (the forest's understorey that stops nobody: the
-# tufts, mushrooms and pebbles keep their 0.15)
+# tufts, mushrooms and pebbles keep their 0.15); since TB-263 the flowering bush over them,
+# 0.012 a square metre
 [[ground]]
 kind = "bo_forest"
-grows = [["grass_tuft", 0.375], ["fern", 0.32], ["pebbles", 0.17], ["mushrooms", 0.135]]
-feet = 0.22
-at_30 = 0.22
+grows = [["grass_tuft", 0.356], ["fern", 0.302], ["pebbles", 0.162], ["mushrooms", 0.128], ["bush_flowers", 0.052]]
+feet = 0.232
+at_30 = 0.232
 gone_m = 40.0
 
 # Quarry Hills' pine woods: as bo_forest without mushrooms

@@ -51,12 +51,16 @@ pub fn cell_unit(h: u32) -> f32 {
 }
 
 /// A model the cover grows: the pack's scenery model `key`, at a scale from `scale[0]` to
-/// `scale[1]`.
+/// `scale[1]`. The land's own instances of a model the cover grows are not drawn, unless
+/// `keeps_land` (2027-01-01, board card TB-263: the gardens' flowering bushes, which the land
+/// places by its tables, stay where the client also grows the model in the woods).
 #[derive(Clone, Debug, PartialEq, Deserialize, bitcode::Encode, bitcode::Decode)]
 #[serde(deny_unknown_fields)]
 pub struct Model {
     pub key: String,
     pub scale: [f32; 2],
+    #[serde(default)]
+    pub keeps_land: bool,
 }
 
 /// What grows on the kind of ground `kind`: the models by their shares of the count, the
@@ -165,7 +169,7 @@ impl Table {
 
     /// What is wrong with the table: a sentence a problem. `paint` says whether some
     /// land's palette has a paint of that key; `model` whether the pack's scenery has a
-    /// detail model of that key.
+    /// model of that key the cover may grow (a detail model, or one that stops nobody).
     pub fn problems(
         &self,
         paint: impl Fn(&str) -> bool,
@@ -195,7 +199,7 @@ impl Table {
             }
             if !model(&m.key) {
                 bad.push(format!(
-                    "model {}: no detail model of the pack's scenery (assets/scenery/scenery.toml)",
+                    "model {}: no detail model of the pack's scenery, nor one that stops nobody (assets/scenery/scenery.toml)",
                     m.key
                 ));
             }
