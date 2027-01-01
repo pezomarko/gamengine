@@ -72,6 +72,15 @@ pub enum Site {
     Ride,
 }
 
+/// How old a stand of the forest is (TB-261): young trees close and low, grown wood, or an
+/// old grove where the old trees stand together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Age {
+    Young,
+    Grown,
+    Old,
+}
+
 /// The forest's rule and its numbers (`[forest]`).
 pub struct Forest {
     pub clearings: Vec<Clearing>,
@@ -88,6 +97,9 @@ pub struct Forest {
     /// The clumps' noise (`[forest] clumps`), its period (units) and octaves, and the noise
     /// below which the wood opens and above which it stands closed.
     clumps: (gm_land::noise::ValueNoise, u32, u32, f64, f64),
+    /// The stands' ages (`[forest] ages`, TB-261): the noise, its period (units) and octaves,
+    /// and the noise below which a stand is young and above which it is an old grove.
+    ages: (gm_land::noise::ValueNoise, u32, u32, f64, f64),
     /// Under this clumps' weight the wood's floor is the open land's kind (an opening).
     pub grass_below: f64,
 }
@@ -242,6 +254,16 @@ impl Forest {
                 )
             },
             grass_below: v.f64(&["forest", "clumps", "grass_below"])?,
+            ages: {
+                let c = |k: &str| v.f64(&["forest", "ages", k]);
+                (
+                    gm_land::noise::ValueNoise::new(c("seed")? as u64),
+                    (c("period_m")? * 32.0).round() as u32,
+                    c("octaves")? as u32,
+                    c("young_below")?,
+                    c("old_above")?,
+                )
+            },
             steep_deg: f("steep_deg")?,
         })
     }
@@ -299,6 +321,26 @@ impl Forest {
         ) as f64
             / gm_land::noise::ONE as f64;
         super::relief::smoothstep(*open, *closed, v)
+    }
+
+    /// The stand's age at a point (TB-261): a young stand, grown wood or an old grove, by the
+    /// land's value noise (`[forest] ages`) under `young_below` or over `old_above`.
+    pub fn age(&self, x: f64, y: f64) -> Age {
+        let (n, period, octaves, young, old) = &self.ages;
+        let v = n.fractal(
+            (x * 32.0).round() as i64,
+            (y * 32.0).round() as i64,
+            *period,
+            *octaves,
+        ) as f64
+            / gm_land::noise::ONE as f64;
+        if v < *young {
+            Age::Young
+        } else if v > *old {
+            Age::Old
+        } else {
+            Age::Grown
+        }
     }
 
     /// Whether a tree on ground `z` whose top stands `top` over it, within a ride's half width

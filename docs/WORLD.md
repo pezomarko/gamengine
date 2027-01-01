@@ -4624,6 +4624,27 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     places 39,122 things (39,368), 106 fewer boxes of models (`rock_b`'s). The bushes
     that stop a body stay as they are: 4.5 a hectare inside the wood against the table's 6, none
     in the edge band (TB-208), and nothing thins them.
+- **2027-01-01 (board card TB-261, the tester's look at TB-208): three sizes side by side.** A
+  stand showed "one taller tree over an even wood": the old trees stood evenly 13 m apart and three
+  quarters of the trees were the middle size. By `[forest] ages` the land's value noise (150 m,
+  two octaves) gives each point of the forest an age: a young stand under -0.25, an old grove
+  over 0.25, grown wood between. A young stand has no old tree, and its ordinary trees are
+  drawn twice as often, 0.7 of their spacing apart, at 0.55 of their scale; an old grove draws the
+  old trees six times as often, 8 m apart (13 m elsewhere), over ordinary trees drawn 0.6 times as
+  often at 1.15 of their scale. The counts hold (3,554 old, 20,536 ordinary, 395 dead, the edge band's
+  6,000); the hills' views, the giants' rings and the kept sight lines hold as they are (a tree
+  is drawn elsewhere when its top would stand in one). Measured on the first build: young stands
+  98.0 ha (25% of the forest), grown wood 224.8, old groves 71.8 (18%); the old trees 0, 1,353 and
+  2,201 (0, 6.0 and 30.6 a hectare against the forest's 9.0); the ordinary trees 8,815, 9,996 and
+  1,725, their mean height 8.2, 14.9 and 17.2 m. The valley places 39,179 things (39,122): the
+  trees moved leave room for 41 more of the forest's bushes and 16 more rocks. The fourteen eyes'
+  99th frame (integrated GPU, the lower of two passes, load 0.7 to 2.6): within 0.4 ms of `main`'s
+  at every eye, 3.5 ms or more under the morning before the forest (E09, 11.92 against 15.42 ms). The three ages lie within 70 m of a way at 114
+  places 20 m apart: on the Dungeon path (29), the road in from Quarry Hills (54), the east road
+  (27) and the lower path (3); at (2021, 2705) on the road from Quarry Hills a walker sees the old
+  grove's ashes on one side and the young stand, low under the mountains, on the other. Rejected:
+  stands by the clumps' noise (young where the wood opens: the openings would read as young wood
+  everywhere); a young stand in a view's ride (the rides hold as they are).
 - **The forest's bounds.** A zone still places at most 65,536 things by rule (the valley places
   38,381 today), and the forest is built to hold one 60 Hz frame at the 99th frame on the
   integrated GPU at 1920x1080 in the measured views. The count is written, by rule, before a tree
