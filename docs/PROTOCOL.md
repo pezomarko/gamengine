@@ -1933,5 +1933,6 @@ beside this one.
 - *Rejected:* a client that works it out from where the striker's bolts are: the word of a hit comes
   about 0.15 s before another body's bolt is drawn there, and a second bolt a tenth of a second
   after the first got the first one's look.
-- A recording (`gm-replay`) does not keep it; its format is unchanged. The pack and the hub's wires
-  are unchanged.
+- A recording (`gm-replay`) keeps a bolt's and an area's with its snapshots, and not a hit's: its
+  `SNAPSHOT_CODEC` is 3, and a recording of an older build is not read. The pack and the hub's
+  wires are unchanged.
