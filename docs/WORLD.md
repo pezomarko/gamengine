@@ -4305,6 +4305,33 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     its stone (the candles and the chalice hid his small figure from the nave) and on its north
     side (the slab before the dais did, and the witnesses stand there); a brother at the court's
     well (its rest place's spawns are round it).
+- **Built 2027-01-01 (board card TB-291): the house's eight brethren, each at his office.** Josip
+  found the starting zone empty ("can we add ... some monks"): eleven people stood inside 23 ha and
+  the three monks shared one line. The story's eight brethren (`docs/story/content/PEOPLE.md` 6)
+  are posted as eight persons of their own (`docs/CONTENT.md` 3.5), the three monks of TB-216
+  among them, moved to an office: in `entities.map.txt`, with their reasons in `[people]` and the
+  people's table. Each z is where a body let down on the built land comes to rest, 16 u over it.
+  - Brother Krševan at the writing room's door: the cloister's north walk, 1.25 m before the
+    north range, between two piers (seen from the slype through the arcade); the garth's monk
+    moved there.
+  - Brother Stjepan the cellarer at the stores: 4 m outside the west range, 10 m north of the
+    slype, facing the way up from the rings.
+  - The gardener on the herb garden's walk between beds 5 and 6, 9 m north of its gate, seen over
+    its wall from the church road; the cook at the fishpond's north-west corner, seen past the
+    garden's south-west corner.
+  - The sacristan in the choir, 1.5 m before the dais's steps and 3.5 m north of the axis, facing
+    the altar: off the Rite's place, 4.5 m from its witnesses' nearest mark, north of every line
+    from the nave to Sveti Ćiril. He stands; kneeling is TB-293's.
+  - The infirmarian by the infirmary's porch, 4 m north of its door, facing the court and the
+    gate (the court's monk moved there); the mason and the carpenter at the church's works, 5 and
+    8 m south of the south aisle (the west door's monk moved there), where TB-290's builders' yard
+    is to stand round them.
+  - Kept clear: the journey's way (the Gateway to the gate, the church road, the nave's axis),
+    every way's formation, the doors' gaps, the dummies. Only `land.gmlm` moves (the places, +163
+    bytes); no tile, tree or count.
+  - Rejected: a brother left in the court and at the west door beside the eight (the story has
+    eight; the court keeps the porter and the infirmarian, and the guest hall's pilgrims are
+    TB-292's); the sacristan south of the axis or on the dais.
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
