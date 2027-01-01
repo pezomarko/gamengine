@@ -112,7 +112,7 @@ impl App {
             return Some(prompt);
         }
         self.session.hub.as_ref()?;
-        if let Some(does) = self.altar_does() {
+        if let Some(does) = self.altar_first() {
             return Some(at("", w(does).to_string()));
         }
         if self.rack_in_reach() {
@@ -137,6 +137,14 @@ impl App {
         // (A stall's sentence names whose it is: it needs no name before it.)
         Self::stall_in_reach(self.online.as_ref())
             .map(|s| at("", say(W::UseStall, &[("name", s.owner.as_str().into())])))
+    }
+
+    /// What `E` does at an altar in reach, where the altar comes before a person: always, but
+    /// while it would refuse the Rite for a stage before it and a person who speaks stands in
+    /// reach (Sveti Ćiril at the church's), who is asked instead (START.md 3.2, TB-294).
+    fn altar_first(&self) -> Option<W> {
+        let does = self.altar_does()?;
+        (!self.rite_early() || self.speaker_in_reach().is_none()).then_some(does)
     }
 
     /// A way out of the zone within the body's reach (CLIENT.md 4.7): a door of the map
@@ -211,7 +219,7 @@ impl App {
             self.screens.lessons.washed();
         } else if let Some((fixture, _)) = self.fixture_prompt() {
             self.use_fixture(fixture);
-        } else if self.altar_does().is_some() {
+        } else if self.altar_first().is_some() {
             self.ask_altar();
         } else if self.rack_in_reach() && self.owner().is_some() {
             self.look_at_rack();

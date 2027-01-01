@@ -222,6 +222,17 @@ CLIENT.md 4.8 the card).**
   shut until he is dead, so "too early" is said in the town alone: "The Rite is the end of the
   journey. Finish the Hall first.", by the client in place of a card and by the hub to a bind,
   from one place (`gm_words::order::rite_waits`).
+  *(2027-01-01, TB-294: beside a person who speaks the Rite is offered only when it can be
+  begun.* Sveti Ćiril stands at the church's altar, and a newcomer's `E` there asked the altar,
+  was refused ("Finish Arrival first.") and never heard him. Now while a stage of the journey's
+  own before the Rite is not passed and a person who speaks stands in reach, the prompt and `E`
+  are the person's (`person.ciril.hello`); once the Rite can be begun, or a bound character's
+  Essence can wake, the altar is offered as before, and an altar with nobody in reach refuses as
+  before. The client works it out from the journey it holds and the pack's stages by the hub's
+  rule (`rite::first_missing`; the client's `rite_open`, `App::altar_first`); the zone and the
+  hub are unchanged. Rejected: the refusal and the greeting at one key (two lines at once); the
+  person always first (the Rite would never be offered beside him); Ćiril moved out of the
+  altar's reach (the land, and he belongs at it).)
 - **One transaction**: the trial `rite`, the Essence's form and the item it sits in. Then
   the zone tells the client `Bound`, and what the reading after it brings: the journey, the
   kit with the Signature when the weapon in hand holds the Essence, and what opened.
