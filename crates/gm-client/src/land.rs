@@ -1365,27 +1365,9 @@ impl Land {
     }
 
     /// The map of nothing that stands where the client expects a map, its entities the
-    /// land's places and, where each stands on the land, what a piece's map stands in it
-    /// for the eye: its props and its flames. (A piece's spawns and lights are its map's
-    /// own: the land's places are the land's.)
+    /// land's places. What a piece brings joins it with the piece (`stand`).
     pub fn bare_map(&self) -> Bsp {
         let mut entities = self.places.clone();
-        for piece in self.world.pieces() {
-            let offset = Vec3::from(piece.offset.map(|v| v as f32));
-            for e in &piece.bsp.entities {
-                let (Some(at), "gm_prop" | "gm_flame") = (e.origin(), e.classname()) else {
-                    continue;
-                };
-                let at = at + offset;
-                let mut moved = e.clone();
-                for (key, value) in &mut moved.props {
-                    if key == "origin" {
-                        *value = format!("{} {} {}", at.x, at.y, at.z);
-                    }
-                }
-                entities.push(moved);
-            }
-        }
         entities.extend(self.running_water());
         bare_map(entities)
     }
@@ -1639,6 +1621,29 @@ pub struct PiecePlace {
     pub offset: [i32; 3],
     pub low: [f32; 3],
     pub high: [f32; 3],
+}
+
+/// What a piece's map stands in it for the eye joins `map`, the land's map of nothing, where
+/// each stands on the land: its props and its flames. (A piece's spawns and lights are its
+/// map's own: the land's places are the land's.)
+pub fn stand(map: &mut Bsp, piece: &gm_land::Piece) -> Vec<Entity> {
+    let offset = Vec3::from(piece.offset.map(|v| v as f32));
+    let mut came = Vec::new();
+    for e in &piece.bsp.entities {
+        let (Some(at), "gm_prop" | "gm_flame") = (e.origin(), e.classname()) else {
+            continue;
+        };
+        let at = at + offset;
+        let mut moved = e.clone();
+        for (key, value) in &mut moved.props {
+            if key == "origin" {
+                *value = format!("{} {} {}", at.x, at.y, at.z);
+            }
+        }
+        came.push(moved);
+    }
+    map.entities.extend(came.iter().cloned());
+    came
 }
 
 /// A map with no face and nothing solid in it, as BSP29's bytes: one plane far below
@@ -4499,7 +4504,7 @@ impl Drawn {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use gm_core::trace::{CollisionWorld, Hull};
     use gm_land::land::Paint;
@@ -5501,7 +5506,7 @@ mod tests {
     }
 
     /// One level tile with the North Gate's own map standing on it as a piece.
-    pub(super) fn land_with_the_gate(name: &str) -> (std::path::PathBuf, Land) {
+    pub(crate) fn land_with_the_gate(name: &str) -> (std::path::PathBuf, Land) {
         let maps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/maps/built");
         let tile = Tile::flat([0, 0], 8192, 128, 1088 * 4).unwrap();
         let source = gm_land::Source {
@@ -5576,9 +5581,11 @@ mod tests {
         assert_eq!((reach(0), reach(1)), ((-1024.0, 1024.0), (-448.0, 576.0)));
         // Its lightmap came with it: an atlas of more than the two plain blocks.
         assert!(mesh.lightmap.width * mesh.lightmap.height > 16);
-        // The map of nothing holds the land's start and the piece's props and flames where
-        // they stand on the land, and not the piece's own spawn.
-        let map = land.bare_map();
+        // The map of nothing holds the land's start and, with the piece, its props and flames
+        // where they stand on the land, and not the piece's own spawn.
+        let mut map = land.bare_map();
+        assert_eq!((map.props().len(), map.flames().len()), (0, 0));
+        stand(&mut map, &land.world.pieces()[0]);
         let props = map.props();
         assert_eq!((props.len(), map.flames().len()), (12, 6));
         let grille = props.iter().find(|p| p.model == "portcullis").unwrap();

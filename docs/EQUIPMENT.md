@@ -189,8 +189,9 @@ two-handed holds are "a later phase". Proposed, the fifth value and the rule for
 Which rows become two-handed, if the director takes it: staff, musket (the gun mode's
 hand still draws it as it does), crossbow, and the new claymore, maul, double axe, spear
 and bow. The hammer stays one-handed (the shaman's slam is a one-hand blow) and so does
-the greatsword. Dagger, sword and pistol stay `either`; a pistol in the left hand beside a
-sword is a later ability's.
+the greatsword. Dagger and sword stay `either`. The pistol is `left` (2026-12-27): its shot
+is the left hand's second move (BODIES.md 3.4), so the right hand has no use for it; beside
+a sword it is a later ability's.
 
 ## 4. The character window, apart from the bag
 
@@ -419,7 +420,7 @@ read with the ability in these presets' kits:
 |---|---|---|---|---|---|
 | sword | slash | either | have | blade | one in each hand (1) |
 | dagger | slash / pierce | either | have | shade, musketeer | |
-| greatsword | slash | two; one on the colossus | have | ironclad | 3 |
+| greatsword | slash | right, one hand for everyone | have | ironclad | 3 |
 | claymore | slash | two | weapons pack (built 2026-10-14, 10.7: `Sword_Big`) | a custom build's | its own ability: wider and further than the greatsword, for less |
 | katana | slash | either | knight pack (built 2026-10-14, 10.7) | a custom build's | the quickest blade |
 | mace | blunt | either | weapons pack (built 2026-10-14, 10.7: `Hammer_Small`) | a custom build's | a one-hand blow that staggers |
@@ -434,7 +435,7 @@ read with the ability in these presets' kits:
 | bow | pierce | two | weapons pack (built 2026-10-14) | a custom build's | arrows as a stack would be the firearm's mechanism: not done |
 | crossbow | pierce | two | have | no preset's since MATRIX.md 15 | |
 | musket | pierce | two | have | musketeer | the gun mode |
-| pistol | pierce | either | have | musketeer | |
+| pistol | pierce | left | have | musketeer | beside the long gun; its shot is the second move |
 | shield (heater), buckler (round), tower shield (square) | guards | left | have (the buckler and the tower shield KayKit's, built 2026-10-14, 10.7) | everyone (a shield fits all hands) | |
 
 Proposed first additions, in order of what they give the roster: the **axe** (the blade

@@ -743,6 +743,22 @@ fn town() -> (Air, Vec3) {
     (air, fire)
 }
 
+#[test]
+fn the_fires_of_a_piece_that_comes_later_join_the_maps() {
+    let entities = |text: &str| gm_bsp::entity::parse_entities(text).unwrap();
+    let came = entities(
+        r#"{ "classname" "gm_flame" "origin" "0 0 32" "size" "2" }
+        { "classname" "gm_flame" "origin" "9 0 32" }
+        { "classname" "gm_prop" "origin" "5 0 0" "model" "barrel" }"#,
+    );
+    let (mut air, _) = town();
+    let had: Vec<Vec3> = air.things.iter().map(|t| t.at).collect();
+    air.join(&came);
+    let has: Vec<Vec3> = air.things.iter().map(|t| t.at).collect();
+    assert_eq!(has[..had.len()], had);
+    assert_eq!(has[had.len()..], [Vec3::new(0.0, 0.0, 32.0)]);
+}
+
 /// SOUND.md 3.3: the things of a place sound "from where they stand" to the listener, and
 /// while the own body is not in the zone (a join's frames, a travel's) nobody listens. Such
 /// a frame handed the air a listener at the map's origin, and what stands about the origin
