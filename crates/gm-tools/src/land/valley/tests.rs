@@ -624,9 +624,11 @@ fn the_forest_at_eye_height_by_its_trunks_bushes_and_ferns() {
     // open at 60 m (measured on the first build of TB-207: 0.25 to 0.31, the median line 27 to
     // 36 m; since the clumps, TB-208, 61 living trees a hectare in stands: 0.17 to 0.24, the
     // median line 20.5 to 29 m). Since 2027-01-01 (TB-209) also with the ferns the client grows
-    // on the woods' floor, `GROWN_60` (while the table grows nothing over the eye, the land's).
+    // on the woods' floor, `GROWN_60`: at their own size (0.7 to 1.1 m, 0.07 a square metre)
+    // a fern stands over the eye only on ground that rises, and the cover grows to 40 m, so
+    // the land's 0.17 to 0.24 becomes 0.15 to 0.22 (the median line 15 to 23 m).
     const LAND_60: [f64; 2] = [0.15, 0.45];
-    const GROWN_60: [f64; 2] = [0.15, 0.45];
+    const GROWN_60: [f64; 2] = [0.12, 0.40];
     let b = first();
     let v = b.valley.as_ref().unwrap();
     let vg = b.vground.as_ref().unwrap();
