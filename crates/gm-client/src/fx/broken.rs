@@ -46,6 +46,12 @@ impl Book {
 }
 
 impl Effects {
+    /// Whether a bolt of `of` is drawn by its recipe from its flight to where it breaks: no solid
+    /// core is put in it.
+    pub fn whole(&self, of: Of, vel: Vec3) -> bool {
+        self.book.breaks(of, vel)
+    }
+
     /// A bolt drawn by `by` that flew `vel` met the world at `at`: its `impact`. What is drawn
     /// there knows the way it came (`Place::vel`), and its frame looks back along it: forward
     /// is off the wall.
