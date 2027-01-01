@@ -2032,6 +2032,34 @@ scripts/dev/capture/take.sh test                                       # no phon
 - **A take is named `weapon_skill`** by the game's keys (`greataxe_parry`; the folder
   `greataxe_parry-20261228-184815-body`), and its `take.toml` has both as `weapon` and `skill`.
 - `take.sh keep --weapon KEY --skill KEY` puts a clip under that name into `clips/` and makes no take.
+- **The second camera** (2027-01-01) is an IP camera that sends its film over RTSP (made for a Dahua
+  IPC-HDW2441T-S, tried against a stand-in only so far). Its film is kept, found for each take and put in
+  time with the phone's. Nothing reads the two together yet.
+  - **The login** goes into `~/.config/gamengine/cam2.env` on the dev box, mode 600: `HOST=`, `USER=`,
+    `PASS=`, and `STREAM=` where its stream has another name than Dahua's
+    (`/cam/realmonitor?channel=1&subtype=0`). It is never printed, and ffmpeg gets it through a pipe, so
+    no process list shows it.
+  - **Before filming**: `take.sh cam2 check` says whether it answers and what it sends, and leaves a still to
+    look at (`cam2/still.jpg`). A refusal names the cause: no login, no wire, no answer, the login refused.
+    Then `take.sh cam2 record start`, and `record stop` at the end, which says what is missing. `status` in between.
+  - **While filming**: half a second still, **one clap in sight of both cameras**, then the blow. He has to
+    be whole in both pictures. The clap is in the sound of both as well, which is a second opinion.
+  - **Kept** is the main stream as it comes, in pieces of two minutes, in `$GM_CAPTURE_DIR/cam2/`, 6 GB at the
+    most (`GM_CAM2_GB`; the oldest goes first, and 5 GB of the disk stay free). `RUN.times` beside them has,
+    once a second, the film's second and the dev box's clock. A cut connection is taken up again.
+  - **In time**: `import` and `body` do it themselves and say it in one line, "second camera: found, in time to
+    about N ms" or why not; it costs them about 35 s. By hand: `take.sh cam2 sync CLIP` or `TAKE`. The clocks say roughly where
+    the clip is in the film (6 s are searched on either side, 1 s with the phone on the dev box's cable);
+    what both films saw change, in all and at four heights of the picture, says it exactly (`sync.py`).
+    "To about N ms" is meant for 95 of 100 takes, and it is cautious: on drawn films the error was a
+    quarter of it as a rule. A clap in both sounds is compared and never overrules the movement.
+    It refuses where nothing moved, where the films do not overlap, or where two places fit as well.
+  - **In the take** then lie `cam2.mkv` (the camera's own film of those seconds, not encoded again, from the
+    last whole picture before them), `sync.toml` (second `start` + t of it is the take's second t; how sure, by
+    what), `both.jpg` (six moments, both films beside each other) and `both.mp4` (the same at a quarter of the
+    speed). **At the cut the weapon must be at the same place in both**: if it is not, the time is wrong,
+    whatever the number says. `ship` leaves these four behind, the tray brings them to his PC.
+  - **Not measured**: that the rows of a picture are not taken at one moment.
 - **A take of the whole body** (`take.sh body`) is a folder in `$GM_CAPTURE_DIR/takes/`, about a minute's
   work a movement. `--from` and `--to` are seconds of the clip, with half a second of standing still
   first; without them the movements are searched, one take each. `ship` puts it into `takes/` beside

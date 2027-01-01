@@ -22,6 +22,14 @@
 #       clip (the phone at his PC or at this one) to a take in his bench. It starts with his login.
 #       Again: the newer program over the old, and the menu's list (skills.txt) made anew from this
 #       tree's tables; his own lines (my-skills.txt) are kept. tray-remove [USER@HOST] undoes it.
+#   take.sh cam2 check | record start | record stop | status
+#       the second camera (an IP camera; its login in ~/.config/gamengine/cam2.env: HOST=, USER=, PASS=):
+#       does it answer and what does it send; its film kept as it comes, in pieces, in cam2/, at most
+#       6 GB ($GM_CAM2_GB), the oldest goes first.
+#   take.sh cam2 sync CLIP|TAKE
+#       its film of a clip's seconds, found and put in time with the phone's by what both saw, into the
+#       takes of that clip: cam2.mkv, sync.toml, both.jpg and both.mp4 to look at. import and body do
+#       this themselves.
 #   take.sh test       the tests (no phone, no footage)
 # Clips and takes lie in $GM_CAPTURE_DIR (clips/, takes/), never in the repo. Needs docker, ffmpeg.
 set -euo pipefail
@@ -68,7 +76,7 @@ reader() { # ARG...: read.py's; its own words come through, what its libraries s
   [[ -z "${TAKE:-}" ]] || mounts+=(-v "$TAKE:/take:ro")
   docker run --rm -i --init --network none -u "$(id -u):$(id -g)" "${mounts[@]}" \
     -e PYTHONDONTWRITEBYTECODE=1 -e MPLCONFIGDIR=/tmp -e OPENBLAS_NUM_THREADS=1 "$IMAGE" \
-    python /capture/read.py "$@" 2>"$WORK/reader.log" && return
+    python "/capture/${READS:-read.py}" "$@" 2>"$WORK/reader.log" && return
   local code=$?
   [[ $code == 3 || $code == 4 ]] || { echo "The reader broke off:" >&2; tail -n 5 "$WORK/reader.log" >&2; }
   return "$code"
@@ -232,6 +240,7 @@ import() {
   [[ -z "$skill" ]] || args+=(--skill "$skill")
   [[ -z "$force" ]] || args+=(--force)
   reader fit "${args[@]}" || exit $?
+  beside
   awk -v ns="$(($(date +%s%N) - began))" -v me="$HERE/take.sh" 'BEGIN { printf "Done in %.0f seconds. To his PC: %s ship TAKE\n", ns / 1e9, me }'
 }
 
@@ -276,7 +285,51 @@ body() {
   [[ -z "$weapon" ]] || args+=(--weapon "$weapon")
   [[ -z "$skill" ]] || args+=(--skill "$skill")
   reader body "${args[@]}" || exit $?
+  beside
   awk -v ns="$(($(date +%s%N) - began))" -v me="$HERE/take.sh" 'BEGIN { printf "Done in %.0f seconds. To his PC: %s ship TAKE\n", ns / 1e9, me }'
+}
+
+cam2() { # the second camera: cam2.py's own, and its film laid into takes
+  [[ "${1:-}" == sync ]] || exec python3 -B "$HERE/cam2.py" "$@"
+  (($# > 1)) || no "Which one? take.sh cam2 sync CLIP or TAKE"
+  local into clip said
+  said="$(python3 -B "$HERE/cam2.py" what "$2")" || exit $?
+  mapfile -t into <<<"$said"
+  clip="${into[0]}"
+  (($# == 2)) || into=("$clip" "${@:3}") # (the clip, and the takes of it that are meant)
+  ready
+  second_film "$clip" "${into[@]:1}"
+}
+
+second_film() { # CLIP FOLDER...: the second camera's film of the clip, into each folder
+  local clip="$1" into READS=sync.py
+  shift
+  WORK="$(mktemp -d "${TMPDIR:-/tmp}/gm-take.XXXXXX")"
+  trap done_with_work EXIT
+  python3 -B "$HERE/cam2.py" find "$clip" "$WORK" || exit $?
+  reader time </dev/null || exit $?
+  for into in "$@"; do
+    python3 -B "$HERE/cam2.py" lay "$into" "$clip" "$WORK" || exit $?
+    reader show </dev/null | ffmpeg -nostdin -v error -y -f image2pipe -c:v mjpeg -framerate 30 -i pipe:0 \
+      -c:v libx264 -preset veryfast -crf 25 -pix_fmt yuv420p -movflags +faststart "$into/.both.part.mp4" 2>>"$WORK/film.log" \
+      || no "The two films could not be drawn side by side."
+    mv "$into/.both.part.mp4" "$into/both.mp4"
+    mv "$WORK/both.jpg" "$into/both.jpg"
+    echo "Look at it: $into/both.jpg and both.mp4. At the cut the weapon must be at the same place in both."
+  done
+}
+
+beside() { # after an import, one line on the second camera; never a reason for it to fail
+  local made=() t said
+  while IFS= read -r t; do made+=("${t%/take.toml}"); done < <(find "$TAKES" -mindepth 2 -maxdepth 2 -name take.toml -newer "$WORK/times.txt" ! -path '*/.*')
+  ((${#made[@]})) || return 0
+  if [[ ! -d "$HOME_OF/cam2" ]]; then
+    echo "second camera: none (it was never recorded; take.sh cam2 record start, before you film)"
+  elif said="$(timeout -k 5 120 "$HERE/take.sh" cam2 sync "$CLIP" "${made[@]}" 2>&1)"; then
+    echo "second camera: found, $(sed -n 's/^Second camera: //p' <<<"$said" | sed -n 1p)"
+  else
+    echo "second camera: not in this take. $(tail -n 1 <<<"$said")"
+  fi
 }
 
 ship_body() { # DIR USER@HOST BENCH: a new folder in takes/ there; one of that name stays as it is
@@ -393,6 +446,8 @@ run_tests() {
     -v "$REPO/assets/content:/content:ro" -v "$REPO/assets/words:/words:ro" -v "$HERE/take.sh:/take.sh:ro" -e PYTHONDONTWRITEBYTECODE=1 -e MPLCONFIGDIR=/tmp -e OPENBLAS_NUM_THREADS=1 \
     -v "$REPO/scripts/art:/art:ro" -w /capture "$IMAGE" python -m unittest discover -s tests
   "$HERE/tests/words.sh"
+  # (Outside the image: the second camera's stand-in, with this machine's ffmpeg.)
+  IMAGE="$IMAGE" python3 -B "$HERE/tests/live.py"
 }
 
 case "${1:-}" in
@@ -403,5 +458,6 @@ case "${1:-}" in
   tray-install) shift && tray_install "$@" ;;
   tray-remove) shift && tray_remove "$@" ;;
   test) run_tests ;;
+  cam2) shift && cam2 "$@" ;;
   *) sed -n '2,/^set -/{/^#/s/^# \{0,1\}//p}' "$0" && exit 2 ;;
 esac

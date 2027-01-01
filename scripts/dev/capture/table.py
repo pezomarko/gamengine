@@ -45,6 +45,7 @@ def take(a, f, say, view, right, row):
         f"# ([blow.{a.blow}] of grips.toml). The edge is laid along the cut.",
         f"# View {'guessed' if say['guessed'] else 'as told'}: {view}. He stood about {say['slant']:.0f} degrees off, by his {say['by']}.",
         f"# Marks found: tip {say['tip']:.0f}%, butt {say['butt']:.0f}%; haft filled in in {say['filled']} frames, from the hand in {say['from_hand']}.",
+        f"# Its first picture is second {begin:.4f} of the clip.",
         "format = 1",
         f"name = {json.dumps(a.name, ensure_ascii=False)}",
         f"like = {json.dumps(a.blow)}",
