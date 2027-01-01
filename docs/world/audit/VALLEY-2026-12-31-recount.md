@@ -259,3 +259,40 @@ bot leaves the valley 11 u from the door's middle. New eyes:
 
 Counts on 691403b0e: **the 147 rows 126 yes, 21 partly, 0 no** (no change); **the new rows 22
 yes, 5 partly, 0 no**.
+
+## Held again on main d1b87f7b (the giants from far and the Dungeon's posts, 2027-01-01 01:00)
+
+Main d1b87f7b holds pull request 564, the coder's tip 3cfea2c55 (board cards TB-261 and TB-262).
+What it changes:
+- a giant keeps its full model to seven of its heights (about 315 m for a giant of 45 m), where
+  every tree gave way to its far crown at 150 m (the client's `land/trees.rs`);
+- the Dungeon on the first walk's posts: a board "Dungeon" on S6 outside the gate and on S7 in
+  the court, and a new post S14 halfway along the cart track in the wood, at (2600.2, 3342.0),
+  with "Dungeon" on and "Monastery" back.
+
+Its land is 0xd0bd02bc3d84132b, equal to its pin. Against the land before it: nine entities added
+(S14's post, its two arms and signs, S6's and S7's Dungeon arm and sign), none gone; the trees
+and the ways' cells unchanged. S14 stands 4.0 m north of the cart track's centre, 1 m past its
+formation, on the verge before the wood, 310 m from the next post. Each Dungeon board points along
+the way to within 1 to 7 degrees. The land journey gate passes once on 3cfea2c55: 42 steps ok;
+the valley 136.8 s of 600 with 35,174 units walked; the Dungeon 857.7 s of 900, with the
+repository's whole check running beside it and the Warden reset three times before the bot beat
+him. New eyes (metres, yaw):
+- G120, G200, G300, G400: the Green's Oak from 120, 200, 300 and 400 m on one line clear of trees
+  (bearing 75 degrees from the oak): 2490.6, 2416.3; 2511.3, 2493.6; 2537.1, 2590.2; 2563.0,
+  2686.8; all facing 255. F10 and F17's line enters a wood at about 250 m.
+- P7, P6, P14, P4: the four posts through the hub with the tracker, from 7 to 9 m: 2950.0,
+  3409.5, 261; 2912.0, 3321.0, 323; 2608.0, 3338.5, 155.8; 2297.0, 3341.0, 110.
+
+| Row | Was | Now | Frame |
+|---|---|---|---|
+| New: the Court Lime reads as the court's landmark | partly | yes | V02, V37, P7: from the Yard's corner (158 m) and the cart track (162 m) it is a tree over the roofs and the wall now, no longer a blocky far crown; close it is a broad lime (F14) |
+| V02, V37 (the views table) | no | yes | the same two frames |
+| New: really big trees | partly | partly | G120 to G400, F17, F11: on one clear line the Green's Oak is a really big tree at 120 m, a whole tree taller than the wood behind it at 200 m (a stack of dark blocks before), a tree just over the far tree line at 300 m, and its far crown again at 400 m. No giant on a hill comes within seven of its heights from any place on a newcomer's walk (the nearest is 487 m off), so from the floor they are as before (F11) |
+| New: three sizes of tree | partly | partly | F12: unchanged; a giant among old and ordinary trees reads as one taller tree |
+| P. No minimap; signposts and landmarks to steer by | partly | partly | P7, P6, P14, P4: S7, S6 and S14 name the Dungeon, and from S4, which does not, the door shows between the standards 90 m on: a newcomer who reads only the posts reaches the door. The tower is still not seen from the cart track's middle (N10) |
+| F. The cart track to the gate | partly | partly | V37, W04: the Court Lime over the wall is a tree now, and S14 stands halfway; neither the precinct wall nor the tower is seen from the track's middle |
+
+Counts on d1b87f7b: **the 147 rows 126 yes, 21 partly, 0 no** (no change); **the new rows 23
+yes, 4 partly, 0 no**. Not run: the frame times of this tip were measured apart (board card
+TB-212); sound is not rendered headless.
