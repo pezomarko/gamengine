@@ -117,6 +117,9 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
     // A step of the journey is named as its stage; the other trials are named as trials,
     // but a question's act, which is named as its question (`quest`).
     let question = |key: &str| pack.quests.iter().any(|q| q.key == key);
+    let mut givers: Vec<String> = pack.quests.iter().map(|q| q.giver.clone()).collect();
+    givers.sort();
+    givers.dedup();
     let (stages, trials): (Vec<_>, Vec<_>) = pack
         .trials
         .iter()
@@ -192,6 +195,12 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
                     .collect(),
                 LETTER,
             )
+        },
+        // A giver of quests has his own line for when every one of his is answered (TB-306).
+        Rows {
+            unique_names: false,
+            closed: false,
+            ..family("person", givers, &["done"])
         },
         Rows {
             family: "stage",

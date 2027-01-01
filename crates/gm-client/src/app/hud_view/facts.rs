@@ -248,8 +248,9 @@ pub(crate) struct TrackerFacts {
     pub notes: Vec<String>,
     /// The keys the raid holds and has not used (START.md 5, "Doors").
     pub keys: Vec<KeyFacts>,
-    /// What the question heard last asks, while it is open (START.md 5), under the task.
-    pub question: Option<String>,
+    /// Who asks the quest heard last and what it asks, while it is open (START.md 5), under
+    /// the task.
+    pub question: Option<(String, String)>,
     /// The own part in the fight that is on, in words; `None` between fights.
     pub share: Option<ShareFacts>,
     /// What the pass gives: the picture's key, its kind, and the line.
@@ -683,7 +684,8 @@ impl HudFacts {
                 t.question = o.hud.journey.as_ref().and_then(|j| {
                     let last = crate::quests::last_heard(seen.taught.of(seen.who));
                     let key = o.hud.asked.as_deref().or(last)?;
-                    crate::quests::todo(pack, &c.sheet, &j.passed, key, seen.teaching)
+                    let todo = crate::quests::todo(pack, &c.sheet, &j.passed, key, seen.teaching);
+                    Some((crate::quests::asker(pack, key), todo?))
                 });
                 t.notes.extend(o.hud.closes.map(doors::closes_in));
                 // A land's gate shut to the character, within reach (`keep_gates`).

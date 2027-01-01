@@ -276,7 +276,8 @@ impl App {
             return;
         };
         if let Some(pack) = o.pack.as_ref().filter(|p| crate::quests::gives(p, role)) {
-            let (line, asked) = o.hud.toma.speak(pack, &c.sheet, &j.passed, role);
+            let talk = crate::quests::talk(&mut o.hud.talks, role);
+            let (line, asked) = talk.speak(pack, &c.sheet, &j.passed, role);
             if let Some(key) = asked {
                 let mark = crate::quests::heard(&key);
                 self.settings.taught.learn(&self.opts.name, &mark);

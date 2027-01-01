@@ -849,9 +849,13 @@ Brother Toma's questions (2026-12-31, TB-221; START.md 5) are a page of this tab
 the list to the six, `sheet.question.<n>` in the table's order, each with its cell's name
 over where it stands (answered with its letter, open with its `do` line, later with the
 stage, empty), as `quests.rs` works it out from the same sheet and journey the HUD reads.
-The tab opens on the stages at every opening of the window (`MyCharacter::questions`). Since
+The tab opens on the stages at every opening of the window (`MyCharacter::page`). Since
 then the foot has the picked stage's line on a row of its own across the tab and the rule
-line beside the buttons.
+line beside the buttons. *(2027-01-01, TB-306, START.md 5 "Any giver's quests": the pages are
+the table's first giver's (brother Toma's, as above) and, where the pack has quests of other
+givers, a third of theirs, `questions.more`, a row a quest with the giver's name over where it
+stands; the same button turns them in that order and names the page it turns to. With no other
+giver the button and the pages are as before.)*
 
 Rejected: the mockup's words where the table has others (Toughness, Mind, "Back to her
 beginning", "melee damage": WORDS.md 2); a number on both a row and the totals (WORDS.md

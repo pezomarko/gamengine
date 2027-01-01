@@ -74,7 +74,7 @@ fn tracker_height<C: ui::Canvas>(ui: &Ui<'_, C>, t: &TrackerFacts, w: f32) -> f3
         };
         y = (y + side).max(top + n * small - 3.0 * s);
     }
-    if let Some(q) = &t.question {
+    if let Some((_, q)) = &t.question {
         y += 8.0 * s + small + lines_of(ui, Style::Small, room, q) * small - 2.0 * s;
     }
     y + (4.0 + 4.0 + 16.0) * s
@@ -179,13 +179,13 @@ fn tracker_body<C: ui::Canvas>(
         }
         y = (y + side).max(top + wrapped.len() as f32 * line - 3.0 * s);
     }
-    // What brother Toma asks, set apart after all of the stage's own lines under a rule of its
-    // own and a label, in the quieter ink: nothing of the stage waits for it (TB-221 review).
-    if let Some(q) = &t.question {
+    // What a giver asks, set apart after all of the stage's own lines under a rule of its own
+    // and a label that names him, in the quieter ink: nothing of the stage waits for it (TB-221
+    // review; TB-306).
+    if let Some((label, q)) = &t.question {
         y += 4.0 * s;
         ui.canvas.rect(x, y, room, s, ui::palette::PAPER_EDGE);
         y += 4.0 * s;
-        let label = w(W::QuestionsAsks);
         ui.text(Style::Small, Ink::Dim, x, y, label);
         let top = y + ui.line_of(Style::Small);
         y = lines(ui, Style::Small, Ink::Dim, (x, top), room, q);

@@ -1993,8 +1993,9 @@ fn a_giver_of_questions_is_marked_until_he_speaks() {
 
 /// START.md 5, "A second line under the objective line": what the question heard last asks,
 /// set apart after all of the stage's own lines (its task, what it earns) under the label
-/// "Brother Toma asks", inside the objective's paper at every size, whole with the longest
-/// `do` line and the longest ability name (TB-221 review, F1).
+/// that names who asks ("Brother Toma asks"; TB-306: the longest giver's name of the pack's
+/// persons), inside the objective's paper at every size, whole with the longest `do` line and
+/// the longest ability name (TB-221 review, F1).
 #[test]
 fn the_question_heard_last_stands_under_the_objective() {
     let longest = ability_names()
@@ -2008,9 +2009,16 @@ fn the_question_heard_last_stands_under_the_objective() {
         .max_by_key(|l| l.len())
         .expect("lines");
     let said = gm_words::fill(line, &[("ability", longest.as_str().into())]);
+    let who = ["toma", "prior", "ciril", "monk"]
+        .map(|role| gm_words::find("person", role, "name").expect("a person's name"))
+        .into_iter()
+        .max_by_key(|n| n.chars().count())
+        .expect("names");
+    let label = gm_words::say(gm_words::W::QuestionsAsks, &[("who", who.into())]);
     for size in SIZES {
         let mut facts = arrival();
-        facts.tracker.as_mut().expect("a tracker").question = Some(said.clone());
+        let asked = (label.clone(), said.clone());
+        facts.tracker.as_mut().expect("a tracker").question = Some(asked);
         let (canvas, state, _) = draw(size, &facts, size == (1560.0, 720.0));
         whole(&format!("asked at {size:?}"), &canvas, &state);
         let (q, paper) = (
@@ -2029,10 +2037,7 @@ fn the_question_heard_last_stands_under_the_objective() {
             r.y + r.h <= q.y
         };
         assert!(below("Second move: Mend"), "after what the stage earns");
-        assert!(
-            below(gm_words::w(gm_words::W::QuestionsAsks)),
-            "under its label"
-        );
+        assert!(below(&label), "under its label");
         assert!(
             state.shows(&format!("#hud.question says \"{said}\"")),
             "{}",

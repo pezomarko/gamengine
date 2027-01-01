@@ -504,13 +504,13 @@ What a family's rows carry:
 | `item`, `material` | `name`, `line` | 20, 90 |
 | `body` | `name`, `who`, `blurb`, `good` and `weak` (lists), `play`, `element` (what one does for this body) | 10; blurb 160, ASCII, three sentences; a strength 28 |
 | `creature` | `name`, `a` (the form in a sentence), `line`, `tip` (the death card's advice; `tip_<status>` in its place when that effect of its was the last blow) | line and tip 90 |
-| `person` | `name`, `a`, `line`, `hello`, `prompt` | 90 |
+| `person` | `name`, `a`, `line`, `hello`, `prompt`; a giver of quests also `done` (what he says when all his are answered; TB-306) | 90 |
 | `companion` | `name`, `line` | 90 |
 | `place` | `name`, `the` (the form in a sentence), `line`, `line_bound` (what it is once the journey is done) | 20, 80 |
 | `stage` | `name`, `do` (the objective), `teaches`, `gives`, `done` (the banner), `mark` (what the marker stands on) | do 64; teaches, gives 48; done 32 |
 | `status` | `name` (what you are: Burning), `line` | line 80 |
 | `attribute`, `stat`, `cell`, `style`, `element`, `layer`, `trial` | see the table | |
-| `quest` (2026-12-30; in the table and held to `quests.toml` since TB-219, read by the zone and the client from TB-220 and TB-221) | `ask` (what the one who asks says over his head), `do` (the line under the objective), `letter` (the name of the letter an answer lights) | ask 90; do 64; letter 12 |
+| `quest` (2026-12-30; in the table and held to `quests.toml` since TB-219, read by the zone and the client from TB-220 and TB-221) | `ask` (what the one who asks says over his head), `do` (the line under the objective), `letter` (the name of the letter an answer lights; since TB-306 only for a quest that lights one) | ask 90; do 64; letter 12 |
 
 ## 5. The layer
 
@@ -745,6 +745,15 @@ counted at the longest name a placeholder can take, are
 `docs/world/monastery/TOMA-WORDS-2026-12-30.md`; they entered `en.toml` with the card that built
 the table (TB-219). Rejected: the rows in `en.toml` before their family is in `FAMILIES` (the
 table would hold strings no code can ask for).
+
+*(2027-01-01, TB-306: any giver's quests.)* `letter` is held to the quests that light one: the
+words check asks it of them (`Missing`) and calls one of a quest that lights none an `Orphan`
+(`gm-tools` `words.rs`, `stray_letters`). A giver's line when all his are answered is his own,
+`person.<role>.done` (held by the check for every giver; `questions.all`, which was brother
+Toma's, became `person.toma.done`). `questions.asks` is `{who} asks`, with the giver's name, and
+`questions.more` names the journey tab's page of the other givers' quests. WORDS.md 2.9's "never
+a task" is said of brother Toma's six; the other givers' quests are named in the plain words of
+the card that adds them.
 
 The allow-list is short on purpose: `game.name` (the working title is a banned word everywhere
 else), the lower-case forms, and `stat.*.format`. A string a player typed (a name, a chat

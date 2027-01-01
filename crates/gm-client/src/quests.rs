@@ -1,10 +1,11 @@
-//! Brother Toma's questions as the client shows them (START.md 5, "Toma's questions, the
-//! contract"; TB-221): what he says at `E`, the mark over him, the line under the objective,
-//! the journey's page of them and the line at an answer. Where a question stands is worked
-//! out here from the pack's table, the journey the zone sent and the client's own sheet; an
-//! empty cell by `Sheet::cell_abilities`, the rule the zone judges a deed by. Whether he was
-//! heard is this client's alone: a mark among the settings' lessons of the character
-//! (`heard`), on this device.
+//! The quests as the client shows them (START.md 5, "Toma's questions, the contract", "Any
+//! giver's quests"; TB-221, TB-306): what a giver says at `E`, the mark over him, the line
+//! under the objective, the journey's pages of them and the line at an answer. Where a quest
+//! stands is worked out here from the pack's table, the journey the zone sent and the client's
+//! own sheet, by its kind of deed ([`stands`], an arm a kind): a cell's empty by
+//! `Sheet::cell_abilities`, the rule the zone judges a deed by. Whether a quest was heard is
+//! this client's alone: a mark among the settings' lessons of the character (`heard`), on
+//! this device.
 
 use gm_core::build::{ContentPack, Sheet};
 use gm_core::trial::{Cell, Deed, QuestDef};
@@ -97,20 +98,34 @@ fn line(pack: &ContentPack, q: &QuestDef, id: u16, field: &str) -> String {
     fill(text, &[("ability", name.as_str().into())])
 }
 
-/// What brother Toma says at `E`, by turns (START.md 5, "What brother Toma says").
+/// What a giver of quests says at `E`, by turns (START.md 5, "What brother Toma says"): one a
+/// giver, so that each keeps his own turn ([`talk`]).
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Toma {
-    /// Where in the table the next `E` begins.
+pub(crate) struct Talk {
+    /// Where in his quests the next `E` begins.
     next: usize,
-    /// The questions whose cell he has said is empty.
+    /// The quests whose cell he has said is empty.
     empty: Vec<String>,
 }
 
-impl Toma {
-    /// His next line for this character, and the key of the question it asks (none: he asks
-    /// nothing with it). The first question after the last he said, in the table's order,
+/// The talk of `giver` among `talks` (a giver's role and his talk), begun where he has none.
+pub(crate) fn talk<'a>(talks: &'a mut Vec<(String, Talk)>, giver: &str) -> &'a mut Talk {
+    let i = match talks.iter().position(|(g, _)| g == giver) {
+        Some(i) => i,
+        None => {
+            talks.push((giver.to_string(), Talk::default()));
+            talks.len() - 1
+        }
+    };
+    &mut talks[i].1
+}
+
+impl Talk {
+    /// His next line for this character, and the key of the quest it asks (none: he asks
+    /// nothing with it). The first of his quests after the last he said, in the table's order,
     /// that is open, not answered and not empty; an empty cell said once on the way; with
-    /// nothing open, the stage he waits for; with all answered, the letters.
+    /// nothing open, the stage he waits for; with all answered, his own line for it
+    /// (`person.<role>.done`: brother Toma's is the letters').
     pub(crate) fn speak(
         &mut self,
         pack: &ContentPack,
@@ -150,7 +165,8 @@ impl Toma {
                 self.empty.clear();
             }
         }
-        (w(W::QuestionsAll).to_string(), None)
+        let done = find("person", giver, "done").unwrap_or_default();
+        (done.to_string(), None)
     }
 }
 
@@ -187,12 +203,23 @@ pub(crate) fn todo(
     }
 }
 
+/// Who asks the quest `key`, as the block under the objective heads it ("Brother Toma asks").
+pub(crate) fn asker(pack: &ContentPack, key: &str) -> String {
+    let giver = pack
+        .quests
+        .iter()
+        .find(|q| q.key == key)
+        .map(|q| q.giver.as_str());
+    let name = find("person", giver.unwrap_or_default(), "name").unwrap_or_default();
+    say(W::QuestionsAsks, &[("who", name.into())])
+}
+
 /// The question heard last among `marks` (the settings' marks of the character).
 pub(crate) fn last_heard(marks: &[String]) -> Option<&str> {
     marks.iter().rev().find_map(|m| m.strip_prefix("heard."))
 }
 
-/// Whether `giver` has a question this character has not heard (`heard`): open, not answered
+/// Whether `giver` has a quest this character has not heard (`heard`): open, not answered
 /// and not empty (START.md 5, "A mark over brother Toma").
 pub(crate) fn waits(
     pack: &ContentPack,
@@ -220,7 +247,7 @@ pub(crate) fn lit(pack: &ContentPack, before: &[String], now: &[String]) -> Vec<
         .collect()
 }
 
-/// Whether `giver` gives questions.
+/// Whether `giver` gives quests.
 pub(crate) fn gives(pack: &ContentPack, giver: &str) -> bool {
     pack.quests.iter().any(|q| q.giver == giver)
 }
@@ -274,14 +301,14 @@ mod tests {
     fn he_asks_the_open_ones_by_turns() {
         let pack = pack();
         let soldier = soldier(&pack, NEW);
-        let mut toma = Toma::default();
+        let mut toma = Talk::default();
         let none = passed(&[]);
         let asked: Vec<Option<String>> = (0..4)
             .map(|_| toma.speak(&pack, &soldier, &none, "toma").1)
             .collect();
         let keys = ["toma_attack", "toma_guard", "toma_body", "toma_attack"];
         assert_eq!(asked, keys.map(|k| Some(k.to_string())));
-        let mut toma = Toma::default();
+        let mut toma = Talk::default();
         let (said, _) = toma.speak(&pack, &soldier, &none, "toma");
         assert!(
             said.starts_with("What is ") && !said.contains('{'),
@@ -299,7 +326,7 @@ mod tests {
         let pack = pack();
         let gun = sheet(&pack, "veteran", Mode::Fps, ["musket", ""], NEW);
         assert_eq!(stands(&pack, &gun, &[], &pack.quests[1]), Stands::Empty);
-        let mut toma = Toma::default();
+        let mut toma = Talk::default();
         let first = passed(&["toma_attack", "toma_body"]);
         let (said, asked) = toma.speak(&pack, &gun, &first, "toma");
         assert_eq!(asked, None);
@@ -325,7 +352,8 @@ mod tests {
         );
         let all: Vec<String> = pack.quests.iter().map(|q| q.key.clone()).collect();
         let (said, asked) = toma.speak(&pack, &soldier(&pack, 0), &all, "toma");
-        assert_eq!((said.as_str(), asked), (w(W::QuestionsAll), None));
+        let letters = find("person", "toma", "done").expect("his line when all are answered");
+        assert_eq!((said.as_str(), asked), (letters, None));
     }
 
     /// The mark waits for a question not heard; the line under the objective is the heard
@@ -377,5 +405,58 @@ mod tests {
         );
         assert_eq!(lines, [az]);
         assert!(lit(&pack, &answered, &answered).is_empty());
+    }
+
+    /// TB-306: a second giver (the prior, of a pack that has him ask of the Attack with no
+    /// letter) keeps his own turn and his own mark; brother Toma's turn is not moved by him;
+    /// the block under the objective names who asks; with all his answered the prior says
+    /// his own line and never the letters.
+    #[test]
+    fn two_givers_keep_their_own_turns() {
+        let mut pack = pack();
+        let prior = QuestDef {
+            key: "prior_attack".into(),
+            giver: "prior".into(),
+            deed: Deed::Cell {
+                cell: Cell::Attack,
+                against: "yard".into(),
+            },
+            after: String::new(),
+            map: "town".into(),
+            letter: None,
+        };
+        pack.trials.push(prior.act());
+        pack.quests.push(prior);
+        let soldier = soldier(&pack, NEW);
+        let none = passed(&[]);
+        let mut talks = Vec::new();
+        let mut asks = |giver: &str| {
+            talk(&mut talks, giver)
+                .speak(&pack, &soldier, &none, giver)
+                .1
+        };
+        assert_eq!(asks("toma").as_deref(), Some("toma_attack"));
+        assert_eq!(asks("prior").as_deref(), Some("prior_attack"));
+        assert_eq!(
+            asks("toma").as_deref(),
+            Some("toma_guard"),
+            "his turn is his own"
+        );
+        assert_eq!(
+            asks("prior").as_deref(),
+            Some("prior_attack"),
+            "and round again"
+        );
+        assert!(waits(&pack, &soldier, &none, "prior", |_| false));
+        assert!(!waits(&pack, &soldier, &none, "prior", |k| k == "prior_attack"));
+        assert!(waits(&pack, &soldier, &none, "toma", |k| k == "prior_attack"));
+        assert_eq!(asker(&pack, "toma_attack"), "Brother Toma asks");
+        assert_eq!(asker(&pack, "prior_attack"), "Prior Dobrovit asks");
+        let answered = passed(&["prior_attack"]);
+        let (said, asked) = Talk::default().speak(&pack, &soldier, &answered, "prior");
+        assert_eq!(asked, None);
+        assert_ne!(said, find("person", "toma", "done").unwrap_or_default());
+        // A letterless quest lights nothing at its answer.
+        assert!(lit(&pack, &none, &answered).is_empty());
     }
 }
