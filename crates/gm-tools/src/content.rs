@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (78, 553, 56));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (86, 582, 56));
         // A blow with no recipe of its own is drawn by its kind's, which shows no wind-up; one of
         // nobody knows what falls dully; a spark's rays run out in 0.22 s.
         for kind in ["slash", "pierce", "blunt"] {
@@ -3107,6 +3107,7 @@ mod tests {
             .collect();
         let finished = [
             "sword",
+            "dagger",
             "shield_wall",
             "parry",
             "brace",
@@ -3132,16 +3133,23 @@ mod tests {
             "throwing_knife",
             "sword_2",
             "sword_3",
+            "dagger_2",
+            "dagger_3",
+            "knife",
             "bellow",
             "slam",
             "briar",
             "entangle",
+            "spear",
             "flame_burst",
             "briar_burst",
             "gust",
             "staff_sweep",
             "pommel",
             "thrust",
+            "fists",
+            "fists_2",
+            "knife_hands",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -3191,6 +3199,10 @@ mod tests {
                 // (As its kind's: `blow/slash`, `blow/pierce`.)
                 "sword" | "thrust" => &[],
                 "sword_2" | "sword_3" => &["strike", "hit"],
+                // (The short blades, the spear and the fists, 2027-01-01.)
+                "dagger" | "dagger_2" | "dagger_3" | "spear" | "fists" => &["strike", "hit"],
+                "knife" | "knife_hands" => &[],
+                "fists_2" => &["strike"],
                 "break_armor" | "shadow_slash" => &["windup", "strike", "hit"],
                 "throwing_knife" | "illusion_slash" => &["cast", "travel", "hit"],
                 // (The body's own moves; a guard speaks when it is struck.)

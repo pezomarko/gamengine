@@ -2457,3 +2457,138 @@ layers = [
 [[fx]]
 key = "thrust"
 like = "blow/pierce"
+
+# ==== HALF2-L: the short blades, the spear and the fists (2027-01-01) ====
+# --- Like J's families, small and quick. The dagger's first and the knife: a crescent half the
+# --- sword's and one fine cut. (What blinks in 0.3 s is made of few, bright pieces.)
+
+[[fx]]
+key = "dagger"
+like = "blow/slash"
+
+[fx.strike]
+lasts = "0.07 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.11, half = "0.045 x reach", from = 0.15, lead = 0.07, narrows = 0.9, cools = 0.45, ink = ["blow_steel", "blow_steel.C"], alpha = [0.2, 1], fade = "1 -> 0 after sweep over 0.07" },
+  { shape = "particles", at = "chest", off = [34, -16, 14], hand = "bare", n = 2, each = "shard", arc = "round", toward = [84, 96], pitch = [-34, -28], base = 5, spread = "disc", born = 0.02, life = 0.13, out = "4 -> 28 out", length = "22 -> 10", r = 1.6, ink = ["blow_steel", "blow_steel.C"], alpha = [0, 0.95], fade = "1 -> 0 in", vary = [0.2, 0.2, 0.1], seed = 1600 },
+]
+
+[fx.hit]
+lasts = 0.22
+layers = [
+  { shape = "cut", at = "hit", out = 12, length = "14 -> 32 out over 0.04", half = "2.3 -> 0.5", ink = ["blow_steel", "blow_steel.C"], alpha = [0.7, 1], fade = "1 -> 0 in over 0.18" },
+  { shape = "glint", at = "hit", r = "8 -> 0 over 0.09", ink = "blow_steel.C", fade = "1 -> 0 over 0.09" },
+  { shape = "particles", at = "hit", way = "blade", n = 3, each = "shard", arc = "round", toward = [-20, 20], pitch = [-18, 18], life = 0.18, out = "8 -> 30 out", length = "12 -> 5", r = 1.2, ink = ["blow_steel", "blow_steel.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 1601 },
+]
+
+[[fx]]
+key = "knife"
+like = "dagger"
+
+[[fx]]
+key = "knife_hands"
+like = "dagger"
+
+# --- The dagger's second is a stab with the hips in it: a short leaf of light off the point, a
+# --- small star and three shards out of the far side.
+
+[[fx]]
+key = "dagger_2"
+like = "blow/pierce"
+
+[fx.strike]
+lasts = "0.07 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.13, half = "0.055 x reach", from = 0.3, lead = 0.08, narrows = 1, cools = 0.45, pointed = 0.3, ink = ["blow_steel", "blow_steel.C"], alpha = [0.3, 1], fade = "1 -> 0 after sweep over 0.07" },
+]
+
+[fx.hit]
+lasts = 0.22
+layers = [
+  { shape = "cut", at = "hit", out = 12, turn = 0, length = "12 -> 30 out over 0.04", half = "3 -> 0.9", ink = ["blow_steel", "blow_steel.C"], alpha = [0.7, 1], fade = "1 -> 0 in over 0.14" },
+  { shape = "cut", at = "hit", out = 12, turn = 90, length = "8 -> 20 out over 0.04", half = "3 -> 0.9", ink = ["blow_steel", "blow_steel.C"], alpha = [0.7, 1], fade = "1 -> 0 in over 0.14" },
+  { shape = "glint", at = "hit", r = "9 -> 0 in over 0.14", ink = "blow_steel.C", fade = "1 -> 0 in over 0.14" },
+  { shape = "particles", at = "hit", n = 4, each = "shard", arc = "round", toward = [-14, 14], pitch = [0, 20], life = 0.18, out = "12 -> 38 out", length = "20 -> 7", r = 1.4, ink = ["blow_steel", "blow_steel.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1610 },
+]
+
+# --- The dagger's third throws them up: the rising blade leaves a tall hot leaf, and from under
+# --- whom it met shards, dust and a draught go up with them, one upright cut through the middle.
+
+[[fx]]
+key = "dagger_3"
+like = "blow/pierce"
+
+[fx.strike]
+lasts = "0.11 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.17, half = "0.07 x reach", from = 0.2, lead = 0.08, narrows = 0.9, cools = 0.45, pointed = 0.25, ink = ["blow_steel", "blow_steel.C"], alpha = [0.25, 1], fade = "1 -> 0 after sweep over 0.11" },
+]
+
+[fx.hit]
+lasts = 0.34
+layers = [
+  { shape = "cut", at = "hit", out = 12, lift = 7, length = "20 -> 62 out over 0.07", half = "4.2 -> 0.8", ink = ["blow_steel", "blow_steel.C"], alpha = [0.7, 1], fade = "1 -> 0 in over 0.26" },
+  { shape = "glint", at = "hit", r = "13 -> 0 over 0.12", ink = "blow_steel.C", fade = "1 -> 0 over 0.12" },
+  { shape = "particles", at = "hit", lift = -22, n = 9, each = "shard", arc = "round", pitch = [66, 86], base = 9, spread = "disc", born = 0.05, life = 0.28, out = "2 -> 62 out", length = "24 -> 8", r = 1.7, ink = ["blow_steel", "blow_steel.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.5, 0.35, 0.2], seed = 1620 },
+  { shape = "particles", at = "hit", lift = -22, n = 7, each = "puff", arc = "round", pitch = [40, 80], base = 8, spread = "disc", life = 0.32, out = "2 -> 34 out", r = "6 -> 11 out", spin = 0.2, ink = ["blow_dust.C", "blow_dust"], alpha = [0.7, 0], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.1], seed = 1621 },
+  { shape = "particles", at = "hit", lift = -20, n = 6, each = "mote", arc = "round", pitch = [60, 85], base = 8, spread = "disc", life = 0.32, out = "4 -> 48 out", r = 1.8, length = 2.6, spin = 2, ink = ["blow_dust.E", "blow_dust"], alpha = [1, 1], fade = "1 -> 0 over 0.08 after 0.24", vary = [0.5, 0.45, 0.1], seed = 1622 },
+]
+
+# --- The spear: a thin straight line as far as the point went, a hard point where it went in and
+# --- the shards straight on out of the far side. Thinner and longer than the sword's thrust.
+
+[[fx]]
+key = "spear"
+like = "blow/pierce"
+
+[fx.strike]
+lasts = "0.12 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.17, half = "0.026 x reach", from = 0.95, lead = 0.1, narrows = 1, cools = 0.5, pointed = 0.25, ink = ["blow_steel", "blow_steel.C"], alpha = [0.3, 1], fade = "1 -> 0 after sweep over 0.12" },
+  { shape = "particles", at = "tip", off = [-16, 0, 0], n = 1, each = "shard", arc = "round", toward = [-1, 1], pitch = [0, 1], life = 0.18, out = "34 -> 74 out over 0.06", length = 90, r = "2 -> 0.7", ink = ["blow_steel", "blow_steel.C"], alpha = [0.5, 1], fade = "1 -> 0 in", seed = 1631 },
+]
+
+[fx.hit]
+lasts = 0.3
+layers = [
+  { shape = "cut", at = "hit", out = 12, turn = 0, length = "16 -> 40 out over 0.05", half = "2.6 -> 0.8", ink = ["blow_steel", "blow_steel.C"], alpha = [0.7, 1], fade = "1 -> 0 in over 0.16" },
+  { shape = "cut", at = "hit", out = 12, turn = 90, length = "10 -> 22 out over 0.05", half = "2.6 -> 0.8", ink = ["blow_steel", "blow_steel.C"], alpha = [0.7, 1], fade = "1 -> 0 in over 0.16" },
+  { shape = "glint", at = "hit", r = "14 -> 0 in over 0.16", ink = "blow_steel.C", fade = "1 -> 0 in over 0.16" },
+  { shape = "particles", at = "hit", n = 7, each = "shard", arc = "round", toward = [-7, 7], pitch = [0, 12], life = 0.24, out = "14 -> 76 out", length = "40 -> 10", r = 1.6, ink = ["blow_steel", "blow_steel.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.55, 0.35, 0.2], seed = 1630 },
+]
+
+# --- The fists: no trail. Air pushed off the knuckles, and a small thud: half a hammer's. (A gun
+# --- build strikes them with the hand that holds the gun, hence no `hand = "bare"`.)
+
+[[fx]]
+key = "fists"
+like = "blow/blunt"
+
+[fx.strike]
+lasts = "0.06 + sweep"
+layers = [
+  { shape = "glint", at = "palm_r", off = [7, 0, 0], r = "7 -> 2 out over 0.09", ink = "blow_air.C", alpha = 0.8, fade = "1 -> 0 over 0.09" },
+  { shape = "particles", at = "palm_r", off = [7, 0, 0], n = 5, each = "shard", arc = "round", toward = [-50, 50], pitch = [-40, 40], base = 3, spread = "disc", life = 0.13, out = "3 -> 17 out", length = "14 -> 6", r = 1.8, ink = ["blow_air", "blow_air.C"], alpha = [0, 0.9], fade = "1 -> 0 in", vary = [0.3, 0.3, 0.1], seed = 1640 },
+]
+
+[fx.hit]
+lasts = 0.24
+layers = [
+  { shape = "glint", at = "hit", r = "15 -> 4 out over 0.11", ink = "blow_air.C", fade = "1 -> 0 in over 0.11" },
+  { shape = "glint", at = "hit", n = 8, round = "eye", out = "4 -> 14 out over 0.14", r = "5 -> 7", ink = "blow_air.C", alpha = 0.5, fade = "1 -> 0 in over 0.18" },
+  { shape = "particles", at = "hit", n = 9, each = "shard", arc = "round", pitch = [-65, 75], life = 0.18, out = "10 -> 25 out", length = "19 -> 6", r = 1.8, ink = ["blow_air", "blow_air.C"], alpha = [0.25, 1], fade = "1 -> 0 in", vary = [0.3, 0.35, 0.15], seed = 1641 },
+  { shape = "particles", at = "hit", n = 4, each = "puff", arc = "round", pitch = [-50, 60], life = 0.22, out = "4 -> 15 out", r = "4 -> 8 out", spin = 0.2, ink = ["blow_dust.C", "blow_dust"], alpha = [0.55, 0], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.1], seed = 1642 },
+]
+
+# --- The second, the hook: round from the right, so its air goes across with the fist; the same
+# --- thud.
+
+[[fx]]
+key = "fists_2"
+like = "fists"
+
+[fx.strike]
+lasts = "0.06 + sweep"
+layers = [
+  { shape = "particles", at = "palm_r", n = 4, each = "shard", arc = "round", toward = [48, 74], pitch = [-8, 14], base = 4, spread = "disc", born = 0.03, life = 0.12, out = "4 -> 30 out", length = "20 -> 8", r = 1.9, ink = ["blow_air", "blow_air.C"], alpha = [0, 0.9], fade = "1 -> 0 in", vary = [0.3, 0.3, 0.1], seed = 1650 },
+]
