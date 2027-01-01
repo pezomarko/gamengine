@@ -2071,7 +2071,8 @@ section 4).
   ability that made it; for what a bolt leaves where it lands, the bolt's own.
 - **`Hit` gains `ability: u16`** at its end: the ability that struck, as a body's `acting` is told
   (the pack's index and one). Of a bolt or an area it is the one that let it go, kept with it from
-  that moment (`Projectile::of`, `Area::of`), whatever its owner does by the time it lands; 0 for a
+  that moment (`Projectile::source`, `Area::source`: the zone's own word of a blow's ability,
+  MODES.md 10.2, is the same field), whatever its owner does by the time it lands; 0 for a
   status's pulse and a parry's answer. One or two bytes a blow.
 - A client draws the blow's `hit` by it (`Effects::hit_by`). Where it says 0 the blow is drawn as
   before: as what the striker acts, or as the area of its that pulses there.

@@ -761,6 +761,10 @@ Built as section 3 says, with these readings:
     its last step resolved (a recovery cut short afterwards takes nothing back; a script cut
     before its last step is not told). The zone reads both to judge a cell's own use; nothing
     a body does, takes or is sent changed, and neither is on the wire.
+    2027-01-01 (the skills pass joined onto main): a hit's `ability` is on the wire now
+    (`FromZone::Hit`, and a bolt's and an area's spawn, PROTOCOL.md 68), for a client to draw
+    the blow by. It is the same fact kept once: `source` on a swing, a bolt and an area.
+    `Carried` is still the zone's alone.
   - **The rounds**: the director: "no way to use rounds from inventory, they should be
     auto equipped or something". They are: a stack carried is the reserve, nothing is
     equipped; the hub's logs show his balls and carbine rounds bought at 14:39–14:43 and
