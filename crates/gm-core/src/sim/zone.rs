@@ -452,6 +452,8 @@ pub struct Projectile {
     pub id: EntityId,
     pub owner: EntityId,
     pub ability: u8,
+    /// The same as the pack's (`AbilityId`; 0 none): what its hits say ([`ZoneEvent::Hit`]).
+    pub of: u16,
     pub input_tick: u32,
     pub def: ProjectileDef,
     pub stats: AttackerStats,
@@ -481,6 +483,8 @@ pub struct Area {
     pub id: EntityId,
     pub owner: EntityId,
     pub ability: u8,
+    /// The same as the pack's, as a bolt's ([`Projectile::of`]).
+    pub of: u16,
     pub def: AreaEffect,
     pub stats: AttackerStats,
     pub origin: Vec3,
@@ -560,6 +564,10 @@ pub enum ZoneEvent {
         at: Vec3,
         /// How its element met the body ([`crate::matrix::Aspects::matchup`]).
         matchup: Option<bool>,
+        /// The ability that struck (`AbilityId`): of a bolt or an area the one that let it go,
+        /// whatever its owner does by now; 0 for what is no ability's (a pulse of a status, a
+        /// parry's answer).
+        ability: u16,
     },
     /// A bullet met the world (MODES.md 10.2, the director 2026-10-07): where, and the
     /// surface's normal; the mark it leaves is the client's.
@@ -1915,6 +1923,7 @@ impl Zone {
             on_hit: Vec<ApplyStatus>,
             dir: Vec3,
             point: Vec3,
+            of: u16,
         }
         let mut hits: Vec<Landed> = Vec::new();
         for s in self.swings.iter_mut() {
@@ -1975,6 +1984,9 @@ impl Zone {
                 s.hit.push(target.id);
                 let mut packet = s.arc.damage;
                 packet.amount = ((packet.amount as f32) * scale).round() as u16;
+                // (A parry's answer is no ability's.)
+                let slot = (!s.riposte).then_some(s.ability);
+                let of = slot.map_or(0, |slot| ability_of(Some(attacker), slot));
                 hits.push(Landed {
                     target: target.id,
                     attacker: s.attacker,
@@ -1985,6 +1997,7 @@ impl Zone {
                     on_hit: s.on_hit.clone(),
                     dir,
                     point,
+                    of,
                 });
             }
         }
@@ -1999,6 +2012,7 @@ impl Zone {
                 Some(h.parryable),
                 h.heavy,
                 Some(h.point),
+                h.of,
             );
             if landed {
                 for st in &h.on_hit {
@@ -2148,6 +2162,7 @@ impl Zone {
                 id,
                 owner,
                 ability,
+                of: ability_of(self.players.get(&owner), ability),
                 input_tick,
                 stats,
                 pos: origin,
@@ -2323,6 +2338,7 @@ impl Zone {
                     None,
                     false,
                     Some(proj.pos),
+                    proj.of,
                 );
                 if landed {
                     let by = (owner, proj.ability);
@@ -2660,10 +2676,12 @@ impl Zone {
         let id = self.alloc_id();
         let now = self.tick;
         let ends = now.wrapping_add(def.delay).wrapping_add(def.duration);
+        let of = ability_of(self.players.get(&owner), ability);
         self.areas.push(Area {
             id,
             owner,
             ability,
+            of,
             next_pulse: now.wrapping_add(def.delay),
             ends,
             pulses: 0,
@@ -2775,6 +2793,7 @@ impl Zone {
                         None,
                         false,
                         None,
+                        area.of,
                     );
                 }
             }
@@ -2859,6 +2878,7 @@ impl Zone {
                             None,
                             false,
                             None,
+                            0,
                         );
                     }
                     Some(Status::Regen) if amount > 0 => {
@@ -3066,6 +3086,7 @@ impl Zone {
         parryable: Option<bool>,
         heavy: bool,
         at: Option<Vec3>,
+        ability: u16,
     ) -> bool {
         let now = self.tick;
         let respawn_ticks = self.respawn_ticks;
@@ -3312,6 +3333,7 @@ impl Zone {
             absorbed,
             at: at.unwrap_or_else(|| t.capsule().center()),
             matchup: defender.aspects.matchup(packet.dtype),
+            ability,
         });
         // Stagger build-up (guard mitigation does not reduce it), immunity window.
         let mut stagger = guard_broke;
@@ -3585,6 +3607,12 @@ pub fn script_anim(ability: &crate::vocab::Ability, elapsed: Tick) -> u8 {
         };
     }
     anim::CAST
+}
+
+/// The pack's name of the ability in a slot of a body's kit (`AbilityId`; 0 none).
+fn ability_of(p: Option<&Player>, slot: u8) -> u16 {
+    p.and_then(|p| p.sheet.kit.abilities.get(slot as usize))
+        .map_or(0, |a| a.id.0)
 }
 
 /// The ability a stance belongs to (`Player::acting`): the running script's, while the

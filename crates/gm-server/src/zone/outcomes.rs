@@ -49,7 +49,15 @@ impl Run {
                     absorbed,
                     at,
                     matchup,
-                } => self.happened_hit(kind, (attacker, target), amount, absorbed, at, matchup),
+                    ability,
+                } => self.happened_hit(
+                    (kind, ability),
+                    (attacker, target),
+                    amount,
+                    absorbed,
+                    at,
+                    matchup,
+                ),
                 ZoneEvent::Impact { at, normal } => self.happened_impact(at, normal),
                 ZoneEvent::Killed {
                     victim,
@@ -115,7 +123,7 @@ impl Run {
     /// `ZoneEvent::Hit`.
     pub(super) fn happened_hit(
         &mut self,
-        kind: HitKind,
+        (kind, ability): (HitKind, u16),
         (attacker, target): (EntityId, EntityId),
         amount: i32,
         absorbed: i32,
@@ -150,6 +158,7 @@ impl Run {
                 absorbed: absorbed.clamp(0, u16::MAX as i32) as u16,
                 at: at.to_array(),
                 matchup,
+                ability,
             });
         }
     }

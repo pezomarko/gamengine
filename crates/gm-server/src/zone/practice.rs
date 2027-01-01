@@ -1209,6 +1209,7 @@ pub(super) mod tests {
             absorbed: 0,
             at: Vec3::ZERO,
             matchup: None,
+            ability: 0,
         };
         let over =
             |run: &mut Run| run.directed_encounter(POST.into(), EncounterState::Reset, vec![]);
