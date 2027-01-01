@@ -86,8 +86,10 @@ pub const FIRST: Counts = Counts {
     // stay as colliders, unseen), and its 96 weirs' sills. 32 more since the training ground
     // stands inside the monastery's wall (2026-12-31, TB-199): its Yard's 23 wall stretches,
     // the Gateway's 2 posts, the crouch course's 5, the range's butt and the masters' shelter;
-    // and the old site's 32 fewer since Monastery 11 cleared it from the heart (TB-200).
-    solids: 11_197,
+    // and the old site's 32 fewer since Monastery 11 cleared it from the heart (TB-200). 18
+    // more since the herb garden's eight beds are stepped down the slope in 26 lengths
+    // (TB-285, 2027-01-01).
+    solids: 11_215,
     // The pair's 14,148; the valley's 22,911 trunks and bushes' boxes, its 14 props'
     // colliders (the stands, the carts...: the ten benches gone), the Narrows' shut gate
     // and the 14 wall stretches under the crags,
@@ -139,7 +141,7 @@ pub const FIRST: Counts = Counts {
     // G11), banner_yard and torch (the arch's and the Yard's Gateway's), bucket, lantern_post,
     // bench, cart, sack and apple_crate (the Green's and the market's), fence, rock_small
     // (the Yard's two at its walls' feet, the rest strewn), rack_long, weapon_stand,
-    // hay_target (the Yard's, since TB-201), herb_row and cabbage_row (the herb garden's six
+    // hay_target (the Yard's, since TB-201), herb_row and cabbage_row (the herb garden's
     // beds, four rows each, since TB-286); then the strewn ones' in the order of their first
     // thing: vine_row (the ground cover the client grows since 2026-12-26, CONTENT.md 17, is
     // none of the land's); then the buildings' in the order of their first row in
@@ -154,11 +156,13 @@ pub const FIRST: Counts = Counts {
     // targets, rail and stores, the rings' rails, the benches, the stores, the straw and four
     // braziers; with the arrival's own: a cart and its load, stores, two fires and a shrine.
     // Since 2027-01-01 (TB-286) the herb garden planted: 231 rows of herbs and 218 of
-    // cabbages on its beds, 32 reeds in the fishpond's margins, two hives.
+    // cabbages on its beds, 32 reeds in the fishpond's margins, two hives; 352 of each since
+    // the beds are stepped down the slope, a row runs its bed's whole length and beds 7 and 8
+    // are planted too (TB-285).
     instances: &[
         13_433, 652, 7366, 4700, 2798, 5031, 921, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
         745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 5, 4, 10, 2, 1, 2, 1, 6, 3, 5, 8, 69, 40, 774, 10,
-        11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 231, 218, 1926, 4, 4, 2,
+        11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 352, 352, 1926, 4, 4, 2,
         2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
@@ -204,7 +208,7 @@ pub const LAKE: Counts = Counts {
     // roof one solid, the East Tunnel's 7, the Beacon road's bridge 5); the Narrows' shut
     // block gives way to its two open leaves, which the dressing's leaves replace; the City's
     // three other gates' 12 shut boxes give way to their pieces.
-    solids: 11_209,
+    solids: 11_227,
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models; and the first build's TB-242 clips (and the
     // forest's, TB-207, and its clumps', TB-208, as the first build's).
@@ -213,7 +217,7 @@ pub const LAKE: Counts = Counts {
     instances: &[
         13_433, 9017, 7366, 4700, 2798, 5031, 921, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
         745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 5, 4, 10, 2, 1, 2, 1, 6, 3, 5, 8, 69, 40, 774, 10,
-        11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 231, 218, 1926, 4, 4, 2,
+        11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 352, 352, 1926, 4, 4, 2,
         2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     zones: 4,
@@ -244,7 +248,7 @@ pub const COUNTRY: Counts = Counts {
     // ways out over the void broken at their second span, and the Dead Oak's and the Beacon's
     // two more boxes, and the City's row houses in the place of its drawn parts (docs/WORLD.md
     // 17).
-    solids: 11_214,
+    solids: 11_232,
     // With the first build's TB-242 clips and its forest (TB-207, TB-208).
     unseen: 117_673,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
@@ -252,7 +256,7 @@ pub const COUNTRY: Counts = Counts {
     instances: &[
         13_433, 64_478, 7366, 4700, 2798, 5031, 921, 229, 1149, 1895, 54, 0, 2064, 1490, 3333,
         1489, 745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 5, 4, 10, 2, 1, 2, 1, 6, 3, 5, 8, 69, 40,
-        774, 10, 11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 231, 218, 1926,
+        774, 10, 11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 352, 352, 1926,
         4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     zones: 9,

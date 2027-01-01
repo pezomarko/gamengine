@@ -1243,8 +1243,9 @@ fn the_dressing_stands_where_its_table_says() {
     // (the arrival's framing of the heart left out), the Gateway's two banners and the
     // arrival's 11 (a cart and its load, stores, two fires, a shrine). 483 more since the herb
     // garden is planted (TB-286, 2027-01-01): 449 lengths of rows on six beds, 32 reeds in the
-    // fishpond's margins, two hives.
-    assert_eq!(rows.len(), 1089);
+    // fishpond's margins, two hives; 704 lengths since the beds are stepped, a row runs its
+    // bed's whole length and all eight beds are planted (TB-285).
+    assert_eq!(rows.len(), 1344);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {

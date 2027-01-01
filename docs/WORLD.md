@@ -4309,17 +4309,37 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   played the start: the zone "feels empty, can we add some crops there". `dressing.csv` (483 rows
   more, at its end) plants six of the garden's eight beds with the first two crop models
   (`cabbage_row`, `herb_row`: CONTENT.md 14.6l), herbs and cabbages by turns from the south (beds
-  1, 3, 5 herbs; 2, 4, 6 cabbages; 7 and 8 are kept for the crops of the card's second part).
+  1, 3, 5 herbs; 2, 4, 6 cabbages; 7 and 8 were kept for the crops of the card's second part).
   - A bed holds four rows along it, 2.5 and 0.83 m either side of its middle line, each of
-    four-metre lengths end to end from 2 m short of the bed's east end; rows by turns shifted half
-    a plant and turned about (so a herb row's order runs the other way beside its neighbour). A
-    row's foot is its bed's top (`boxes.csv` z1): 449 lengths, 81,809 triangles in all.
+    four-metre lengths end to end; rows by turns turned about (so a herb row's order runs the
+    other way beside its neighbour). A row's foot is its bed's top (`boxes.csv` z1). First 449
+    lengths, 81,809 triangles, from 2 m short of the east end; since the beds' steps (below) the
+    whole bed.
   - **The beds' west ends lie under the slope.** The ground rises to the north-west across the
     garden, and at the west ends it stands over the beds' tops: by up to about 0.4 m on beds 1
     to 4 and 0.5 to 1.1 m on beds 5 to 8 (measured by a body set down on the land as built). A row
-    there would stand in the ground, so each row begins where the ground is at or under its bed's
-    top along the whole row (the first 2 to 34 m of a row stay bare, the north rows longest).
-    The beds' boxes and the ground are as they were; raising the west ends is not this card's.
+    there would stand in the ground, so each row began where the ground is at or under its bed's
+    top along the whole row (the first 2 to 34 m of a row stayed bare, the north rows longest).
+  - **The beds stepped down the slope** (the same day, TB-285's second part, the orchestrator's
+    word: a bed a third bare reads as unfinished). Each bed is cut into lengths of 8 m from its
+    west end; a length's top is the bed's own, or where the ground under it stands higher (at the
+    bed's north edge, over the length and 2 m beyond its ends) 6 units over that ground;
+    neighbouring lengths whose tops lie within 7 units of each other are one box at the higher,
+    so no step is lower than 0.22 m. `boxes.csv`'s 8 beds become 26 boxes (`bed N (length K of
+    M)`; the ground is as it was): the west ends rise 0.44 to 1.4 m in one to three steps, and
+    all beds but bed 4 rise 0.13 to 0.6 m along the rest, where their north edges stood within
+    6 units of their tops or over them. A body set down 0.6 m inside each bed's edges every 4 to 8 m, 240
+    places, stands on the bed's top at every one. The rows run each bed's whole length, every
+    four-metre length on one of its lengths at that length's top, and beds 7 and 8, the two
+    beside the way, take herbs and cabbages too until their own crops are made: 704 lengths,
+    128,128 triangles. The solids' counts (18 more) and the pins move; V12 sees the beds' west
+    ends stepped up, whole, at its left, the pond, the church and its tower as before.
+  - **The way sees it.** The tester's measure of a newcomer's round inside the wall (TB-284's
+    `empty.py`, 928 m; nothing placed and nobody within 30 m): 33.5% and a longest stretch of
+    189 m on `main` (the court to the church), 25.0% and 121 m with the garden whole (the church
+    to the cloister; the court to the church keeps 110 m empty beyond the garden, the orchard's
+    to fill, TB-287). From the church road at the garden's west gate and from the round's cut
+    across its north-west corner the rows show over the low wall.
   - 32 reeds (`detail`) in the fishpond's margins, 1.2 to 1.9 m in from its edge on the wading
     shelf, their feet 0.5 m under the water, in nine clumps; two hives (`detail`) between the
     garden's south wall and bed 1, their entrances to the beds.
