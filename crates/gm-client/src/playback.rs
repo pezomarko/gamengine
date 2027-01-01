@@ -230,7 +230,7 @@ impl Playback {
         for e in &entities {
             match e.kind {
                 EntityKind::Player => {
-                    let SpawnInfo::Player { frame, aspects, .. } = e.spawn else {
+                    let SpawnInfo::Player { frame, .. } = e.spawn else {
                         continue;
                     };
                     let own = e.id == self.follow;
@@ -245,7 +245,6 @@ impl Playback {
                         anim: e.anim,
                         crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
                         frame,
-                        aspects,
                         body: None,
                         named: None,
                         status: e.status,

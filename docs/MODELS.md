@@ -801,11 +801,11 @@ armour a character **wears** is drawn over the body as an overlay with the body'
 (LOOK.md 6.6), and the parts of the body it covers are not drawn (a mask of bones in the
 block's spare number; the shader drops the triangle whole).
 
-What a custom model must not hide is drawn by the client around it: **aspects are a ring at
-the feet** (the armour class was in the gait, the heavier the longer the stride, until
-2026-10-17: there is none, and every body walks light; the animator's weight knob stays for
-a frame's own gait) in the element colours
-(two halves for a dual aspect), and the side is the colour of the name over the head (a
+What a custom model must not hide is said by the client around it: **its elements by the HUD**
+(the plates, and beside the name over its head; a ring at its feet in their colours until
+2027-01-01, LOOK.md 13. The armour class was in the gait, the heavier the longer the stride,
+until 2026-10-17: there is none, and every body walks light; the animator's weight knob stays
+for a frame's own gait), and the side is the colour of the name over the head (a
 pip until the director asked what it was: LOOK.md 13.4).
 
 ### 9.2 The hands (2026-12-27)

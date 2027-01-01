@@ -79,9 +79,8 @@ pub struct Body {
     pub anim: u8,
     /// Crouched (MODES.md 3.5): the squat over the stance, the body `CROUCH_DROP` lower.
     pub crouched: bool,
-    /// Frame and aspect mask as in the snapshot's spawn info.
+    /// The frame as in the snapshot's spawn info.
     pub frame: u8,
-    pub aspects: u8,
     /// The body it is (BODIES.md 3.1), an index into the pack's bodies, when the zone
     /// said one: it wears its body's official look (CONTENT.md 3.2) before its frame's.
     pub body: Option<u16>,
@@ -1228,7 +1227,7 @@ impl Avatars {
                 });
             }
         }
-        // The marks round a body (its aspects' ring, its name) are the frame's: the
+        // The marks round a body (its side's ring, its name) are the frame's: the
         // effects and the HUD draw them (LOOK.md 13); nothing solid stands for them.
         let _ = (feet, boxes);
     }
@@ -1287,7 +1286,6 @@ impl Avatars {
                     key: i as u32,
                     feet: m.origin + feet,
                     yaw: m.yaw,
-                    aspects: crowd_aspects(i),
                 })
                 .collect();
             fight.frame(n, &members, camera);
@@ -1317,7 +1315,6 @@ impl Avatars {
                 anim: state,
                 crouched: false,
                 frame,
-                aspects: crowd_aspects(i),
                 body: None,
                 named: None,
                 status: 0,
@@ -1486,12 +1483,6 @@ fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
         "leap" if t < 1.1 => (anim::RECOVER, 0.0, Some(Act::default())),
         _ => (anim::IDLE, 0.0, None),
     }
-}
-
-/// The elements of member `i` of the offline crowd: one each, the six in turn.
-#[cfg(not(target_arch = "wasm32"))]
-fn crowd_aspects(i: usize) -> u8 {
-    1 << (i % 6)
 }
 
 /// What member `i` of an offline crowd of `len` plays at `time` seconds and frame `n`: the
@@ -1730,7 +1721,6 @@ pub fn stall_keeper(stall: &gm_net::control::StallEntry, camera: Vec3) -> Body {
         anim: anim::IDLE,
         crouched: false,
         frame: stall.frame,
-        aspects: 0,
         body: stall.body,
         named: None,
         status: 0,
