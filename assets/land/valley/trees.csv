@@ -1,19 +1,19 @@
 rule,model,count
-"forest",alder,111
+"forest",alder,112
 "forest",birch,81
-"forest",broadleaf,2787
-"forest",broadleaf_b,3722
+"forest",broadleaf,2779
+"forest",broadleaf_b,3725
 "forest",fir,745
-"forest",oak,7261
-"forest",oak_b,4680
-"forest",pine_c,1149
+"forest",oak,7265
+"forest",oak_b,4679
+"forest",pine_c,1150
 "forest dead",log_fallen,133
 "forest dead",snag,262
 "forest edge",birch,3252
 "forest edge",broadleaf_b,1259
 "forest edge",edge_tree,1489
-"forest old",ash_old,1490
-"forest old",oak_old,2064
+"forest old",ash_old,1495
+"forest old",oak_old,2059
 "giant",lime_giant,1
 "giant",oak_giant,9
 "meadow",oak,19

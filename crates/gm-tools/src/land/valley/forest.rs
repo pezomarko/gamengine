@@ -100,6 +100,9 @@ pub struct Forest {
     /// The stands' ages (`[forest] ages`, TB-261): the noise, its period (units) and octaves,
     /// and the noise below which a stand is young and above which it is an old grove.
     ages: (gm_land::noise::ValueNoise, u32, u32, f64, f64),
+    /// The first walk's ways (`[forest] ages` off_walk, TB-264), each within off_walk_m: no
+    /// young stand there, grown wood in its place.
+    off_walk: SegIndex,
     /// Under this clumps' weight the wood's floor is the open land's kind (an opening).
     pub grass_below: f64,
 }
@@ -234,8 +237,36 @@ impl Forest {
                 room: g("room_m")?,
             });
         }
+        // The first walk (TB-264): the first way whole, every later one from its point nearest
+        // the first's start (where the cart track leaves the Dungeon Road) to its end.
+        let off_walk = {
+            let off_m = v.f64(&["forest", "ages", "off_walk_m"])?;
+            let mut lines = Vec::new();
+            let mut start: Option<P> = None;
+            for id in v.list(&["forest", "ages", "off_walk"])?.iter() {
+                let id = id
+                    .as_str()
+                    .ok_or_else(|| anyhow!("[forest] ages off_walk: a way's id is a string"))?;
+                let w =
+                    vg.ways.iter().find(|w| w.id == id).ok_or_else(|| {
+                        anyhow!("[forest] ages off_walk: the valley has no way {id}")
+                    })?;
+                let from = match start {
+                    None => {
+                        start = w.pts.first().copied();
+                        0
+                    }
+                    Some(s) => (0..w.pts.len())
+                        .min_by(|&a, &b| dist(w.pts[a], s).total_cmp(&dist(w.pts[b], s)))
+                        .unwrap_or(0),
+                };
+                lines.push(Indexed::new(w.pts[from..].to_vec(), off_m));
+            }
+            SegIndex::new(lines)
+        };
         Ok(Forest {
             clearings,
+            off_walk,
             margins: SegIndex::new(indexed),
             margin_of,
             rides,
@@ -324,7 +355,8 @@ impl Forest {
     }
 
     /// The stand's age at a point (TB-261): a young stand, grown wood or an old grove, by the
-    /// land's value noise (`[forest] ages`) under `young_below` or over `old_above`.
+    /// land's value noise (`[forest] ages`) under `young_below` or over `old_above`; within
+    /// `off_walk_m` of the first walk's ways (TB-264) a young stand is grown wood.
     pub fn age(&self, x: f64, y: f64) -> Age {
         let (n, period, octaves, young, old) = &self.ages;
         let v = n.fractal(
@@ -335,12 +367,21 @@ impl Forest {
         ) as f64
             / gm_land::noise::ONE as f64;
         if v < *young {
-            Age::Young
+            if self.on_walk(x, y) {
+                Age::Grown
+            } else {
+                Age::Young
+            }
         } else if v > *old {
             Age::Old
         } else {
             Age::Grown
         }
+    }
+
+    /// Whether a point lies within `off_walk_m` of the first walk's ways (TB-264).
+    pub fn on_walk(&self, x: f64, y: f64) -> bool {
+        !self.off_walk.query(x, y).is_empty()
     }
 
     /// Whether a tree on ground `z` whose top stands `top` over it, within a ride's half width

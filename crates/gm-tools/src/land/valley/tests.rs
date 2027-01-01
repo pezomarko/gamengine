@@ -1789,13 +1789,15 @@ fn every_wood_has_its_far_canopy_shell() {
     // shell of its own, of the cells no wood's shell has. Since the stands' ages (TB-261,
     // 2027-01-01) the young stands' low trees and the old groves move them (were 1,658, 1,765,
     // 1,709, 2,010, 1,533 and 21,426 trees, 16.1 to 16.8 m in the woods, 15.8 in the forest).
+    // Since the first walk's wood (TB-264, 2027-01-01) no young stand stands beside the cart
+    // track and the Dungeon Road (were 1,815, 1,571, 1,734, 1,938, 1,612 and 21,429 trees).
     let want = [
-        ("wood.04", 1815, 2862, 1416, 13.0),
-        ("wood.05", 1571, 3412, 1202, 18.5),
-        ("wood.06", 1734, 3131, 1542, 13.8),
-        ("wood.07", 1938, 3845, 1808, 15.3),
-        ("wood.08", 1612, 2806, 1326, 13.3),
-        ("forest", 21429, 35070, 18108, 14.0),
+        ("wood.04", 1818, 2865, 1410, 12.9),
+        ("wood.05", 1568, 3411, 1206, 18.4),
+        ("wood.06", 1733, 3125, 1544, 13.8),
+        ("wood.07", 1941, 3848, 1814, 15.3),
+        ("wood.08", 1613, 2807, 1328, 13.3),
+        ("forest", 21426, 35116, 18048, 14.0),
     ];
     let (mut blocks, mut corners, mut under) = (0, 0, 0);
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
@@ -3216,6 +3218,45 @@ fn the_forest_shows_young_stands_grown_wood_and_old_groves() {
         spots.len(),
         spots.join("; ")
     );
+    // No young stand beside the first walk (TB-264): the cart track, then the Dungeon Road from
+    // its point nearest the track's start to the door; the wood within 70 m of them, on rings of
+    // 20, 40 and 70 m every 20 m of the way, is never young.
+    let cart0 = ways[0].1[0];
+    let road = &ways.iter().find(|(w, _)| w == "path.dungeon").unwrap().1;
+    let from = (0..road.len())
+        .min_by(|&a, &b| {
+            let d = |q: [f64; 2]| (q[0] - cart0[0]).hypot(q[1] - cart0[1]);
+            d(road[a]).total_cmp(&d(road[b]))
+        })
+        .unwrap();
+    let (mut walk_wood, mut walk_young) = (0, 0);
+    for pts in [&ways[0].1, &road[from..].to_vec()] {
+        for seg in pts.windows(2) {
+            let (dx, dy) = (seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]);
+            let n = (dx.hypot(dy) / 20.0).ceil().max(1.0) as usize;
+            for s in 0..n {
+                let (x, y) = (
+                    seg[0][0] + dx * s as f64 / n as f64,
+                    seg[0][1] + dy * s as f64 / n as f64,
+                );
+                for r in [20.0, 40.0, 70.0] {
+                    for k in 0..12 {
+                        let ang = std::f64::consts::TAU * f64::from(k) / 12.0;
+                        let (px, py) = (x + r * ang.cos(), y + r * ang.sin());
+                        if raster.at(&b.ground, px, py).is_some_and(|c| raster.wood[c]) {
+                            walk_wood += 1;
+                            if forest.age(px, py) == Age::Young {
+                                walk_young += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    println!("the first walk: {walk_wood} points of wood within 70 m, {walk_young} young");
+    assert!(walk_wood > 100, "the first walk's wood: {walk_wood} points");
+    assert_eq!(walk_young, 0, "young stands beside the first walk");
     assert_eq!(old[0], 0, "old trees in a young stand");
     assert!(h(0) < 12.0, "a young stand's trees {:.1} m", h(0));
     assert!(
