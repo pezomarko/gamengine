@@ -1542,7 +1542,7 @@ numbers, the bullet's mark and the rings stay code.)
 | a body winds up a swing | **the wedge on the floor** at its feet: outline, a faint fill, and a brighter fill running out to the reach as the windup runs out |
 | the swing lands (the stance turns to `swing`) | **the slash**: the wedge lit, and at chest height a band standing at the reach and a flat ribbon inside it, sweeping from the right edge of the arc to the left in the active time (never under 0.10 s: a sword's 45 ms would be three frames), bright at its leading edge, gone 0.24 s after |
 | a bolt in flight | a streak along its way, never longer than it has flown (13.8), and a bright head in a halo five times its radius (seen end-on by whoever shot it); the own bolts in their damage's colour (the aspects' colours; steel for a blow), from the hand at once and to the end of the flight (13.8), the zone's alone for everybody else's |
-| an area | a disc of its radius on the floor with a rim and a ring running outward, orange if it hurts and green if it helps; **a burst** when it appears: a wall rising on its edge and a flash, 0.35 s |
+| an area | since 2027-01-01 nothing on the floor: dust and sparks that rise along its edge, in the colour of harm or help, and run out to it when it appears (13.14); until then a disc of its radius with a rim and a ring, and a wall on its edge for 0.35 s |
 | the zone says a blow took health from a body (any body since 2026-12-24; until then a body whose health the frame knew, the own, the party's, the squad's, a creature's, as its health dropped) | the body lit for 0.14 s; the own: a spark at its chest, the frame's edge red for a third of a second, and the number lost (13.8) |
 | the zone says the own hand landed | the number dealt, in gold over the body hit (13.8) |
 | the zone says the own hand's Regen gave another body health back | the number, in green over the body healed (13.8) |
@@ -2343,6 +2343,7 @@ skill writes rows:
 | `born` | they are born one after another over so long (seconds, or of the row's times: `0.7 x cast`); without it all at once |
 | `life` | how long each lives; the layer's terms run over the particle's OWN life, not the beat's |
 | `again` | `true`: born again every `born`, each round on other ways: a stream, for a beat that lasts (a wind-up, a cast, `stands`) |
+| `sudden` | (2027-01-01) `true`, of a `stands`: gone at once when what it stood for is over, when all else thins or sinks over the `ends`: a warning |
 | `after`, `every` | (2026-12-28) seconds before the first is born; and with `again` the seconds from one round to the next where that is more than `born`: a burst and a wait |
 | `coil` | (2026-12-28) a `vine`'s two distances from its way: `[17, 9]` winds round a leg, `[0, 5]` waves |
 | `sway` | (2026-12-29) `[degrees, times a second]`: how far its way swings to and fro about its foot |
@@ -2650,6 +2651,33 @@ them lies on the floor.
 - **`swirl`** (degrees over a particle's life, up to 1,440 either way): its place turns about its
   anchor as it goes. **`each = "wisp"`**: a ribbon along the way it came in the last 0.16 s, thin at
   its tail (36 vertices): wind.
+
+**Quake, Tremor and the common area; what the first half left weak** (2027-01-01). Nothing of them
+lies on the floor; the place a player is choosing keeps its marker until he lets go.
+- *Quake* and *Tremor* (`quake`; `tremor` is `like` it: the radius and the wait are the row's).
+  The warning is their `stands`: a curtain of dust and sparks in the colour of harm all along the
+  edge, there within 0.15 s and climbing to a man's chest by the end, chips of rock lifting under
+  it, and a thinner haze with pebbles over the whole round. When the row's `delay_ms` is over it is
+  gone in one frame and the ground bursts inside the same round (`ends`: Earth Pulse's rocks, stones
+  thrown over a man's head, dust). The client strikes at the delay itself, when the harm is told: the
+  zone's word that the area is gone comes about 0.25 s later and would have shown it late.
+- *`verb/area_effect`* (an area whose row the client does not know: every row that lays one has
+  its own look now): the same language, smaller: dust and sparks rising along the edge while it
+  stands, thrown out to the row's radius at its `release` and its `impact`.
+- *Venom Cloud* is a cloud to the chest and the head, of `billow`s; *Fireball*'s smoke the same.
+  *Harden* breaks into `stone`s that turn in the air. *Throwing Knife* leaves a long glint behind it;
+  *Kick* a burst at the foot, a wider one with chips on whom it meets, and rolling dust along the
+  way he is driven. *Chill* puts a cold blue over the whole body and ice to its knees. *War
+  Standard*'s banner stands 3 s. *Purify*'s wave stands to the chest and tips over from there. *Seal
+  of Silence* forms over the caster, comes down on the spot and breaks 0.07 s after it is let go,
+  with the numbers. *Dispel* has a wave of its own over whom it strips.
+- *Leap* has a clip of its own (`leap`, MODELS.md): the client plays it from the leap's first tick in
+  the air and a third of a second past the landing (`Effects::leaping`), for the picture alone.
+- **New words**: `each = "stone"` (a chip turning over by `spin`, each side lit by the way it faces;
+  18 vertices) and `each = "billow"` (a ball of smoke lit from above, its crown in the first colour
+  and its foot in the second; 54); `delay`, the row's own wait, as a length of time in a term;
+  `sudden = true` of a `stands`: gone at once when what it stood for is over. An area one of whose
+  layers is `sudden` is a warning: its `ends` is made as its `delay` is over (`Effects::over`).
 
 **Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
 same way shield does for will of steel"; "some red color on caster, like caster is raging, fire

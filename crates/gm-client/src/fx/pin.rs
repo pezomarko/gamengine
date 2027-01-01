@@ -672,6 +672,8 @@ fn cases() -> Vec<(&'static str, Vec<FxVertex>)> {
 /// numbers for the two slashes (a slash is a frame old as it is made, FEEL.md 3.2: 27,756
 /// and 109,836 vertices before) and for the bolt from the hand (2,550 before), and the
 /// other twelve as they stood; the recipes give the same fifteen.
+/// The area was taken again on 2027-01-01, when its disc on the floor became dust and sparks along
+/// its edge (LOOK.md 13.14; 638,064 vertices before).
 const PINNED: [(&str, usize, u64); 15] = [
     ("wedge", 8_676, 12_969_046_026_002_117_147),
     ("wedge, every shape", 43_200, 17_450_904_270_472_653_133),
@@ -680,7 +682,7 @@ const PINNED: [(&str, usize, u64); 15] = [
     ("bolt of another", 1_344, 5_831_222_274_634_741_776),
     ("bolt of one's own", 2_106, 3_314_930_502_960_954_304),
     ("bolt from the hand", 2_874, 1_506_101_223_394_767_192),
-    ("area and burst", 638_064, 2_918_864_401_619_888_773),
+    ("area and burst", 615_552, 13_557_458_857_949_312_673),
     ("spark", 9_600, 12_881_431_615_291_740_131),
     ("flash", 27, 9_778_474_845_447_562_063),
     ("rings", 6_552, 6_745_304_022_537_880_261),

@@ -456,12 +456,16 @@ impl Book {
     }
 
     fn known(&self, of: Of) -> Option<&Known> {
-        let id = match of {
-            Of::Pack(id) => id,
-            Of::Kit(slot) => *self.kit.get(slot as usize)?,
-            Of::Recipe(_) | Of::Unknown => return None,
-        };
-        self.pack.get((id as usize).checked_sub(1)?)
+        self.pack.get((self.id_of(of)? as usize).checked_sub(1)?)
+    }
+
+    /// The ability by the pack's id (its place in the pack and one).
+    pub fn id_of(&self, of: Of) -> Option<u16> {
+        match of {
+            Of::Pack(id) => Some(id),
+            Of::Kit(slot) => self.kit.get(slot as usize).copied(),
+            Of::Recipe(_) | Of::Unknown => None,
+        }
     }
 
     /// The verb of an ability's first step, when the client knows the ability.
@@ -543,6 +547,19 @@ impl Book {
         let known = self.known(of).filter(|k| k.recipe.is_some());
         let flies = |_: &&Known| self.find(of, Beat::Travel, Maker::Verb(AREA)).is_some();
         known.filter(flies).map_or(0, |k| k.delay)
+    }
+
+    /// How many ticks the ability's area lies where it was aimed before it strikes, and warns;
+    /// 0 for one that strikes at once or that something carries there.
+    pub fn warns(&self, of: Of) -> u32 {
+        let waits = self.known(of).map_or(0, |k| k.delay);
+        waits - self.carried(of)
+    }
+
+    /// Whether what stands of the ability's area is a warning: some of it is `sudden`.
+    pub fn warned(&self, of: Of) -> bool {
+        let look = self.find(of, Beat::Stands, Maker::Verb(AREA));
+        look.is_some_and(|look| self.layers(look).any(|d| d.layer.sudden))
     }
 
     /// The layers of a look.
@@ -1518,6 +1535,7 @@ pub(crate) mod tests {
         windup: 0.2,
         active: 0.06,
         cast: 0.4,
+        delay: 0.5,
     };
 
     pub(crate) fn place() -> Place {

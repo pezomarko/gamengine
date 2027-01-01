@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (71, 538, 53));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (73, 557, 53));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3124,6 +3124,7 @@ mod tests {
             "mend",
             "sanctuary",
             "war_standard",
+            "quake",
             "kick",
             "shield_bash",
             "throwing_knife",
@@ -3153,6 +3154,7 @@ mod tests {
             "arrow_rain",
             "venom_bolt",
             "seal_of_silence",
+            "tremor",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
@@ -3177,6 +3179,9 @@ mod tests {
                     "cast", "release", "travel", "hit", "pulse", "ends", "stands",
                 ],
                 "slam" | "arrow_rain" => &["release", "hit"],
+                // (A warning, and the blast when it is over; the second is the first's look.)
+                "quake" => &["release", "ends", "stands"],
+                "tremor" => &[],
                 // (A gift is no blow: it is seen on whom it came to. Dispel is a bolt.)
                 "mend" => &["cast", "release", "travel", "impact_body"],
                 "purify" => &["cast", "release"],

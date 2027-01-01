@@ -770,6 +770,21 @@ fn pressed_slot(
     kit.actives[i]
 }
 
+/// A body in a leap, or just down from one, plays the leap's own clip (`Effects::leaping`): the
+/// clip is told, and the stance it is drawn in returned.
+fn leapt(
+    leap: Option<(u16, u8)>,
+    pack: Option<&ContentPack>,
+    active: Option<&mut Active>,
+    key: u32,
+) -> Option<u8> {
+    let (id, stance) = leap?;
+    let def = pack?.abilities.get((id as usize).checked_sub(1)?)?;
+    let act = gm_model::anim::Act::default();
+    active?.avatars.acting(key, act, Some(&def.key));
+    Some(stance)
+}
+
 /// The own body's stance as the frame draws it (LOOK.md 13): what the zone says of it,
 /// except that its own script is shown from the prediction, a round trip sooner, at the
 /// predicted tick (`own_script_of`): its swing on the tick the blow becomes active.
@@ -3993,6 +4008,8 @@ impl App {
         {
             a.avatars.acting(e.id, SMITHING, Some("smithing"));
         }
+        let leap = self.scene.effects.leaping(e.id, anim);
+        let anim = leapt(leap, o.pack.as_ref(), self.active.as_mut(), e.id).unwrap_or(anim);
         self.scene.bodies.push(Body {
             key: e.id,
             origin: e.pos,
@@ -5011,6 +5028,8 @@ impl App {
         let stance = facing.stance(own_anim, travel, frame_dt);
         let yaw = facing.turn(look, travel, stance, free, frame_dt);
         crate::trace::told(OWN, || "own".into(), look, c.mover.mv.velocity);
+        let leap = self.scene.effects.leaping(OWN, stance);
+        let stance = leapt(leap, o.pack.as_ref(), self.active.as_mut(), OWN).unwrap_or(stance);
         if let Some(body) = self.own_drawn(stance, yaw, seen.centre) {
             self.scene.bodies.push(body);
         }

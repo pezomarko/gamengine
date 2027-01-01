@@ -59,7 +59,7 @@ fn far(v: &FxVertex) -> f32 {
 
 /// The arrow flies from the caster to the place in the row's delay, and nothing is there until
 /// it lands; then the cloud stands over the row's round as long as the area lies, swells at its
-/// pulses, and is gone half a second after it.
+/// pulses, and is gone three quarters of a second after it.
 #[test]
 fn a_cloud_begins_where_and_when_its_arrow_lands() {
     let (mut fx, pack) = content();
@@ -91,7 +91,7 @@ fn a_cloud_begins_where_and_when_its_arrow_lands() {
     println!("poison_cloud {most}");
     let after: Vec<usize> = (0..60).map(|_| frame(&mut fx, |_, _| {}).len()).collect();
     assert!(
-        after[5] > 0 && after[35..].iter().all(|n| *n == 0),
+        after[5] > 0 && after[48..].iter().all(|n| *n == 0),
         "{after:?}"
     );
 }

@@ -686,6 +686,7 @@ mod tests {
                 "rise_cut",
                 "bull_rush",
                 "bellow",
+                "leap",
             ]
         );
         // Nobody in town stands in a fighting stance: the looks' own idles. The smith
@@ -727,7 +728,7 @@ mod tests {
         assert_eq!(ClipSet::decode(&bytes).expect("and the reader"), set);
         // (167,343 on 2026-12-28, with the three blows' clips; the limit was 160 KiB.
         // 183,867 on 2026-12-31, with the six clips of the first half of the skills left; the
-        // limit was 176 KiB.)
+        // limit was 176 KiB. 186,539 on 2027-01-01, with the leap's.)
         assert!(bytes.len() < 200 * 1024, "{} bytes", bytes.len());
         // A sword is a blade, a shield a shield, and what no list names is `other`.
         assert_ne!(set.hold_of("sword"), hold::OTHER);
@@ -985,7 +986,7 @@ mod tests {
         // The clips a body leaves the floor in, or goes down in: the rest keep a foot on it.
         // (The knockdown's `fall` throws the body up and back before it lands; Break Armor's
         // turn, `round_cut`, hops: 4.8 u on the striker, 8.6 on the colossus; Earthshaker's two
-        // are a leap.)
+        // are a leap, and so is `leap`.)
         let off_the_floor = [
             "walk",
             "jog",
@@ -998,6 +999,7 @@ mod tests {
             "round_cut",
             "leap_smash",
             "leap_smash_one",
+            "leap",
         ];
         for frame in rig::FRAMES {
             let hips = rig::rest_pivots(frame)[bone::HIPS].z;
