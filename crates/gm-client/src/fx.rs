@@ -20,6 +20,7 @@ use gm_model::fx::{Beat, Row, Subject};
 mod banner;
 mod blade;
 mod blink;
+mod broken;
 mod emblem;
 pub mod fire;
 mod ghost;
@@ -1163,6 +1164,9 @@ pub struct Effects {
     /// What the others' bolts leave in the air behind them, and what is on its way to the place
     /// of an area (`wake.rs`).
     wakes: HashMap<u32, wake::Wake>,
+    /// The others' bolts that break by a look of their own where they meet the world
+    /// (`broken.rs`).
+    aloft: HashMap<u32, broken::Aloft>,
     flights: Vec<wake::Flight>,
     /// The moments in the air, by what they stand on: a body's (a slash), a hit's (a
     /// spark), a place's (a burst). Drawn in that order.
@@ -2136,6 +2140,7 @@ impl Effects {
         let (flown, age) = ((pos - seen.0).length(), seen.2);
         self.gift_flies(id, ink.of, pos);
         self.wakes(id, (pos, vel), radius, ink);
+        self.aloft(id, (pos, vel), radius, ink);
         self.bolt(pos, vel, radius, ink, (flown, age), eye, mesh);
     }
 
@@ -2221,7 +2226,7 @@ impl Effects {
         bodies: &[(u32, Capsule)],
     ) -> Vec<(Vec3, u32)> {
         let dt = self.dt;
-        let (mut landed, mut came) = (Vec::new(), Vec::new());
+        let (mut landed, mut came, mut broke) = (Vec::new(), Vec::new(), Vec::new());
         for t in &mut self.tracers {
             if t.age == 0.0 {
                 let aside = t.hand.map_or(Vec3::ZERO, |hand| hand.at(0.0).0);
@@ -2242,10 +2247,18 @@ impl Effects {
             if !t.struck || t.shot.vel.length() >= BULLET {
                 continue;
             }
+            let vel = t.shot.vel - Vec3::Z * (t.shot.fall * t.age);
+            // (A look of its own where it broke, and no dust; an arrow stands there all the same.)
+            let breaks = self.book.breaks(t.shot.ink.of, t.shot.vel);
+            if breaks {
+                broke.push((t.shot.ink, at, vel, t.shot.radius));
+                if !t.arrow {
+                    continue;
+                }
+            }
             if self.struck.len() >= STRUCK_MAX {
                 self.struck.remove(0);
             }
-            let vel = t.shot.vel - Vec3::Z * (t.shot.fall * t.age);
             self.struck.push(Struck {
                 at,
                 way: vel.normalize_or(Vec3::X),
@@ -2255,8 +2268,11 @@ impl Effects {
                     let look = self.book.find(t.shot.ink.of, Beat::Travel, maker);
                     look.is_some_and(|look| self.book.sticks(look))
                 },
-                age: 0.0,
+                age: if breaks { DUST_SECS } else { 0.0 },
             });
+        }
+        for (ink, at, vel, radius) in broke {
+            self.breaks(ink, at, vel, radius);
         }
         for (of, at) in came {
             self.arrives(of, at);
@@ -2528,6 +2544,7 @@ impl Effects {
         }
         self.bolts.retain(|_, (_, last, _)| *last == frame);
         self.blinks_end();
+        self.aloft_end();
     }
 
     /// How brightly a body that was just hit is lit: 1 down to 0.
