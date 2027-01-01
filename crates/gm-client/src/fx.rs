@@ -20,6 +20,8 @@ use gm_model::fx::{Beat, Row, Subject};
 mod banner;
 mod blade;
 mod blink;
+#[cfg(test)]
+mod bolts_one;
 mod broken;
 mod emblem;
 pub mod fire;

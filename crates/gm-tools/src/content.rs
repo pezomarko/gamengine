@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (71, 538, 53));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (78, 637, 54));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3104,6 +3104,9 @@ mod tests {
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let finished = [
+            "firebolt",
+            "ice_shard",
+            "stone_throw",
             "shield_wall",
             "parry",
             "brace",
@@ -3136,6 +3139,9 @@ mod tests {
             "gust",
             "staff_sweep",
             "pommel",
+            "fire_blow",
+            "water_blow",
+            "ground_blow",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -3153,6 +3159,7 @@ mod tests {
             "arrow_rain",
             "venom_bolt",
             "seal_of_silence",
+            "hurled_stone",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
@@ -3162,7 +3169,10 @@ mod tests {
             let has: &[&str] = match key {
                 "will_of_steel" | "haste" | "fortify" | "blink" | "vanish" | "slip" => &["release"],
                 // (A bolt flies, and bursts where it lands.)
-                "fireball" => &["cast", "travel", "impact", "hit"],
+                "fireball" | "firebolt" | "ice_shard" | "stone_throw" | "fire_blow"
+                | "water_blow" | "ground_blow" | "hurled_stone" => {
+                    &["cast", "travel", "impact", "hit"]
+                }
                 // (Areas that lie a while; the spring strikes nobody.)
                 "briar" => &["cast", "release", "hit", "pulse", "ends", "stands"],
                 "sanctuary" => &["cast", "release", "pulse", "ends", "stands"],

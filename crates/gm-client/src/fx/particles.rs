@@ -221,6 +221,14 @@ fn swayed(l: &Layer, k: u8, t: f32, way: Vec3) -> Vec3 {
     (way + (across * cos + over * sin) * bent).normalize_or(way)
 }
 
+/// How much is drawn of what is `far` from the eye, of a layer that is `clear` so near it.
+fn cleared(clear: f32, far: f32) -> f32 {
+    if clear <= 0.0 {
+        return 1.0;
+    }
+    ((far - clear) / (clear * 0.5)).clamp(0.0, 1.0)
+}
+
 /// The particles of the layer `l` at the beat's time `t`, out of `from`, in the layer's two
 /// colours `rgb` (each times its alpha and the particle's own fade).
 pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [[f32; 3]; 2]) {
@@ -264,13 +272,17 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
         let base = at + (fwd * cos_yaw + left * sin_yaw) * p.base;
         let place = |(out, fall): (f32, f32)| base + way * out - Vec3::Z * fall;
         let pos = place((p.out, p.fall));
+        let seen = cleared(l.clear, pos.distance(eye));
+        if seen <= 0.0 {
+            continue;
+        }
         let ink = |i: usize| -> Rgba {
             let c = rgb[i];
             [
                 c[0],
                 c[1],
                 c[2],
-                (p.fade * thins * l.alpha[i]).clamp(0.0, 1.0),
+                (p.fade * thins * seen * l.alpha[i]).clamp(0.0, 1.0),
             ]
         };
         let inks = [ink(0), ink(1)];

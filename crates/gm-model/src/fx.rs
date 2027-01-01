@@ -1032,6 +1032,7 @@ impl Shape {
                 ("sway", false),
                 ("swirl", false),
                 ("behind", false),
+                ("clear", false),
             ],
             Shape::Emblem => &[
                 ("picture", true),
@@ -1444,6 +1445,10 @@ pub struct Layer {
     /// Of a bolt's flight (`travel`): each particle stays in the air where the bolt was as it
     /// was born, and lives on there when the bolt has ended (drops, smoke).
     pub behind: bool,
+    /// Within so many units of the eye no particle of the layer is drawn, and half as far again
+    /// it has come back to its own strength: what flies past the eye of a First Person caster is
+    /// not seen as large as a door.
+    pub clear: f32,
     /// How long a trail stays in the air after its bolt has ended, in seconds, fading.
     pub stays: f32,
 }
@@ -1851,6 +1856,7 @@ impl Layer {
                     ));
                 }
             },
+            clear: within("clear", (0.0, 200.0), "from 0 to 200 units of the eye")?,
             stays: within("stays", (0.0, 2.0), "from 0 to 2 seconds")?,
         })
     }

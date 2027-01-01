@@ -49,8 +49,8 @@ const FACES: [[u8; 3]; 20] = [
 ];
 /// How much nearer its middle than `half` a corner may be broken off, and its three sizes, of
 /// the largest.
-const BROKEN: f32 = 0.24;
-const SIZES: Vec3 = Vec3::new(1.0, 0.86, 0.76);
+const BROKEN: f32 = 0.34;
+const SIZES: Vec3 = Vec3::new(1.0, 0.82, 0.68);
 /// A chip's two lesser sizes, of its width.
 const CHIP: (f32, f32) = (1.0, 0.62);
 
@@ -161,7 +161,7 @@ mod tests {
                 assert!((18..=Each::Rock.vertices()).contains(&n), "{n}");
                 for v in &mesh.verts {
                     let far = (Vec3::from(v.pos) - s.at).length();
-                    assert!((5.0..=10.01).contains(&far), "{far}");
+                    assert!((4.4..=10.01).contains(&far), "{far}");
                 }
                 mesh.clear();
                 mesh.chip(&s, EYE, INKS, lots);
@@ -184,7 +184,11 @@ mod tests {
             mesh.rock(&lump(turn, seed), EYE, INKS, |i| lot(seed, 0, 0, i));
             mesh.verts.iter().map(|v| v.pos).collect::<Vec<_>>()
         };
-        assert_eq!(drawn(0.1, 3), drawn(0.1, 3), "the same turn is the same frame");
+        assert_eq!(
+            drawn(0.1, 3),
+            drawn(0.1, 3),
+            "the same turn is the same frame"
+        );
         assert_ne!(drawn(0.1, 3), drawn(0.35, 3));
         assert_ne!(drawn(0.1, 3), drawn(0.1, 4));
     }
