@@ -656,7 +656,13 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   are three person rows more, each in a look of the cast's: `ciril` (Sveti Ćiril, the saint, a
   caster's frame as his look has), `prior` (Dobrovit, the prior) and `monk` (the brethren's,
   worn by each of them). Their posts are the valley's (`docs/WORLD.md` 16), their words
-  `person.ciril`, `person.prior` and `person.monk`.
+  `person.ciril`, `person.prior` and `person.monk`. 2027-01-01 (TB-291): the house's eight
+  brethren are eight person rows, each his own role and so his own words (`krsevan`, `stjepan`,
+  `gardener`, `cook`, `sacristan`, `infirmarian`, `mason`, `carpenter`), all in the `monk` look
+  and told apart by their places and by what they hold: Krševan the book (`off = "focus"`),
+  the gardener a scythe, the mason a hammer, the carpenter an axe. Rejected: one row for all
+  eight (one role is one line), and looks of their own here (a look is a cast row of
+  `people.toml` built and held to the budgets: an art card of its own; this one is data).
 - **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
   words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
 

@@ -1601,6 +1601,65 @@ line = "One of the brethren of the house."
 prompt = "Talk to the monk"
 hello = "The Templars burnt our roof this winter. The prior has us building again."
 
+# The house's eight brethren (TB-291, 2027-01-01; docs/story/content/PEOPLE.md 6), each at his
+# office's place: Krševan and Stjepan are the story's, with lines of their own from it; the others
+# are named by their office until the story names them (working text, listed for the story).
+[person.krsevan]
+name = "Brother Krševan"
+a = "brother Krševan"
+line = "One of the brethren. He counts the years of the world."
+prompt = "Talk to brother Krševan"
+hello = "The Greeks' books say 6,605 years. The stones say ten thousand. I have counted twice."
+
+[person.stjepan]
+name = "Brother Stjepan"
+a = "brother Stjepan"
+line = "The cellarer of the house. He keeps its stores and its wine."
+prompt = "Talk to brother Stjepan"
+hello = "A boar is a sin against vines. I absolve whoever kills one."
+
+[person.gardener]
+name = "Gardener"
+a = "the gardener"
+line = "One of the brethren. He keeps the herb garden."
+prompt = "Talk to the gardener"
+hello = "Sage for the throat, rue for the eyes. Walk on the paths, not the beds."
+
+[person.cook]
+name = "Cook"
+a = "the cook"
+line = "One of the brethren. He cooks for the house and keeps its fishpond."
+prompt = "Talk to the cook"
+hello = "No meat in Lent. The pond feeds the house until Easter."
+
+[person.sacristan]
+name = "Sacristan"
+a = "the sacristan"
+line = "One of the brethren. He keeps the church, its candles and its altar."
+prompt = "Talk to the sacristan"
+hello = "Quietly. I pray for our ninth brother, missing on the mill road."
+
+[person.infirmarian]
+name = "Infirmarian"
+a = "the infirmarian"
+line = "One of the brethren. He keeps the infirmary and tends the sick."
+prompt = "Talk to the infirmarian"
+hello = "The Yard sends me its cracked heads. Try not to be one of them."
+
+[person.mason]
+name = "Mason"
+a = "the mason"
+line = "One of the brethren. He builds the church again with the prior."
+prompt = "Talk to the mason"
+hello = "Stone does not burn. The walls held, and the prior says that is a sign."
+
+[person.carpenter]
+name = "Carpenter"
+a = "the carpenter"
+line = "One of the brethren. He cuts the beams for the church's new roof."
+prompt = "Talk to the carpenter"
+hello = "The Templars burnt our roof this winter. The prior wants it back before Lent."
+
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
 campfire = "Sit and rest"
