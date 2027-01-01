@@ -4606,6 +4606,12 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     (12 to 20%): a gain in the look, but the cover's check and the client's hiding of the land's
     own instances of a cover model (the gardens' 21 flowering bushes) would change for it: a
     card of its own, with a new plant of the pack as the other way.
+  - The woods' rocks to their table (the count's 5 a hectare; 5.6 since TB-208): `rocks_woods`
+    draws with a chance of 0.22 a cell of 16 m (0.25 before), 1,973 rocks of the woods (794
+    `rock_b`, 1,179 `rock_small`; 2,219 before), 5.0 a hectare of the forest's 394.9; the valley
+    places 39,122 things (39,368), 106 fewer boxes of models (`rock_b`'s). The bushes
+    that stop a body stay as they are: 4.5 a hectare inside the wood against the table's 6, none
+    in the edge band (TB-208), and nothing thins them.
 - **The forest's bounds.** A zone still places at most 65,536 things by rule (the valley places
   38,381 today), and the forest is built to hold one 60 Hz frame at the 99th frame on the
   integrated GPU at 1920x1080 in the measured views. The count is written, by rule, before a tree
