@@ -691,7 +691,7 @@ async fn what_is_worn_is_the_hub_s_and_changes_through_the_zone() {
     );
     assert!(!find(&have, cuirass).off);
     // Not an armour, not a two-handed staff (held right only); the words say why. A pistol
-    // is held right and is a firearm: the mode's rule refuses it in the hand it goes in.
+    // is held left and is a firearm: the mode's rule refuses it in the hand it goes in.
     // A dagger would go into the left: any one-hander beside the sword (GEAR.md 2).
     assert_eq!(
         wear_in(&town, smith, cuirass, PLACE_OFF).await,
