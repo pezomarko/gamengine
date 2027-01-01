@@ -4606,6 +4606,12 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     (12 to 20%): a gain in the look, but the cover's check and the client's hiding of the land's
     own instances of a cover model (the gardens' 21 flowering bushes) would change for it: a
     card of its own, with a new plant of the pack as the other way.
+  - The woods' rocks to their table (the count's 5 a hectare; 5.6 since TB-208): `rocks_woods`
+    draws with a chance of 0.22 a cell of 16 m (0.25 before), 1,973 rocks of the woods (794
+    `rock_b`, 1,179 `rock_small`; 2,219 before), 5.0 a hectare of the forest's 394.9; the valley
+    places 39,122 things (39,368), 106 fewer boxes of models (`rock_b`'s). The bushes
+    that stop a body stay as they are: 4.5 a hectare inside the wood against the table's 6, none
+    in the edge band (TB-208), and nothing thins them.
 - **The forest's bounds.** A zone still places at most 65,536 things by rule (the valley places
   38,381 today), and the forest is built to hold one 60 Hz frame at the 99th frame on the
   integrated GPU at 1920x1080 in the measured views. The count is written, by rule, before a tree
@@ -5003,7 +5009,16 @@ written yet: in the first build they would be new sections of the pair's tiles, 
 wait for the package of the pair's corrected tables. The
 client does not draw the shells yet: its drawing's package. Since 2026-12-31 (board card
 TB-207) the five outlines' shells are written from the forest's trees inside them (973 to
-1,339 trees a wood), until the forest's own shells (board card TB-209).
+1,339 trees a wood), until the forest's own shells (board card TB-209). Since 2027-01-01 (board
+card TB-209) the forest's old trees, birches, firs and edge trees make the shells too (not the
+giants, whose crowns stand 40 to 50 m over a wood of 15, nor the dead trunks, the bushes or the
+ferns), and the forest outside the five woods has a sixth shell of its own (the rules `forest`,
+`forest old` and `forest edge`), of the cells no wood's shell has: 1,428 blocks in 121 tiles;
+the five woods 1,533 to 2,010 trees, 2,968 to 4,050 cells, 16.1 to 16.8 m; the forest 21,426
+trees, 36,791 cells, 16,478 edges, 15.8 m. The land's files are about 149 KB larger (the first
+build 8,118,244 to 8,267,551 bytes, the country 10,686,495 to 10,835,767). The client still does
+not draw them. Rejected: one shell for the whole forest (the five woods' counts against W13's
+table would go) and the giants in it (a spike of 30 m in a lid of 16).
 
 **The dressing (2026-12-26, package K4; study W14's table).** `dressing.csv` row for row: an
 instance of its scenery model at its place, yaw and scale, its foot at the row's height (71
@@ -5793,6 +5808,9 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     the court have an arm "Dungeon" (S6's down the cart track, S7's back along the church
     road to the gate), and **S14** stands halfway along the cart track in the wood, 4 m north
     of its line (1 m beyond the formation; the way has no fork there): Dungeon, Monastery.
+  - 2027-01-01 (TB-262's follow-up, with TB-209): S4 at the quarry's mouth, the walk's last post
+    87 m before the door, named the Old Quarry only; it has an arm "Dungeon" on the Old Quarry's
+    bearing along the Dungeon Road (110.1 degrees), its fourth, over the three it had.
   - Two rest places for the parts of the valley that had none. Each is a campfire with two log
     seats and nine spawns, in W6 5.1's form:
     - **r12**, at the south wood's south edge. The south-east floor lay 1.0 to 1.4 km from any
