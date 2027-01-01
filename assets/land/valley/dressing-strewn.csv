@@ -1,11 +1,11 @@
 rule,model,count
 cover_banks,reeds,534
 haystacks_fields,haystack,11
-rocks_meadows,rock_b,107
+rocks_meadows,rock_b,106
 rocks_meadows,rock_small,232
-rocks_slopes,boulder,51
-rocks_slopes,crag,15
+rocks_slopes,boulder,50
+rocks_slopes,crag,16
 rocks_slopes,rock_b,72
-rocks_woods,rock_b,794
-rocks_woods,rock_small,1179
+rocks_woods,rock_b,795
+rocks_woods,rock_small,1195
 vineyards,vine_row,1947
