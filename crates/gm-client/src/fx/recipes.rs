@@ -144,6 +144,8 @@ struct Known {
     strips: bool,
     /// How many ticks after it is let go its area, laid where the caster aims, begins.
     delay: u32,
+    /// Its bolt lays an area where it ends: that area makes the `impact`.
+    bursts: bool,
     /// Its moves and its guards (`fx/moves.rs`).
     does: Does,
 }
@@ -418,6 +420,10 @@ impl Book {
                                 if s.status == Status::Dispel && s.target == StatusTarget::Hit)
                             })
                         }),
+                        bursts: bolt.is_some_and(|p| {
+                            let mut ends = p.on_hit.iter().chain(&p.on_expire);
+                            ends.any(|t| matches!(t, Trigger::Area(_)))
+                        }),
                         delay: verbs()
                             .find_map(|v| match v {
                                 Verb::AreaEffect(area)
@@ -535,6 +541,11 @@ impl Book {
     /// Whether the ability's bolt takes the boons off whom it meets.
     pub fn strips(&self, of: Of) -> bool {
         self.known(of).is_some_and(|k| k.strips)
+    }
+
+    /// Whether the bolt of `of` lays an area where it ends.
+    pub fn bursts(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.bursts)
     }
 
     /// How many ticks what carries the ability's area to its place flies (`fx/wake.rs`): the
