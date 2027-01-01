@@ -52,6 +52,9 @@ started="$(date +%s)"
 load_before="$(cut -d' ' -f1-3 /proc/loadavg)"
 "$STACK" start --journey --fresh --people 0 >"$LOGS/start.log" 2>&1 \
   || { cat "$LOGS/start.log"; echo "FAIL: the journey's stack did not start"; exit 1; }
+# Which land the gate runs on, in its first lines (TB-260): the stack builds its own land again
+# when it is not its pin's, and says so.
+grep -E '^land-stack: (land |the land in )' "$LOGS/start.log" | sed 's/^land-stack: /land-journey: /' || true
 
 plain() { sed 's/\x1b\[[0-9;]*m//g' "$@"; }
 field() { echo "$1" | sed -n "s/.*[ :]$2=\([^ ]*\).*/\1/p"; }
