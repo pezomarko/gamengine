@@ -124,6 +124,9 @@ and their order stay; where they happen changes:
 - **10** is at the altar of the monastery's church, where Sveti Ćiril, the head of the house,
   stands. 2026-12-31 (TB-216): he stands on the dais beside the altar, on the side away from the
   Rite's witnesses, facing the one who kneels; the scene plays with him there (`docs/WORLD.md` 16).
+  2027-01-01 (TB-291): a brother of the house, the sacristan, stands in the choir before the
+  dais's steps, north of the axis: off the Rite's place and its marks, out of the line from the
+  nave to Sveti Ćiril.
 
 Goal 3 holds as it is: the first blow inside 60 seconds and the first unlock inside 5 minutes, on
 the land as in the Town. Rejected: the arrival alone moved and the Yard left in the valley's heart
