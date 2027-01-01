@@ -754,6 +754,7 @@ fn on_land_a_blow_between_strangers_at_one_foe_is_answered() {
             absorbed: 0,
             at: Vec3::ZERO,
             matchup: None,
+            ability: 0,
         };
         director.post_step(&mut zone, world(), &[blow]);
     }

@@ -94,6 +94,7 @@ impl Two {
             absorbed: 0,
             at: Vec3::ZERO,
             matchup: None,
+            ability: 0,
         }]);
     }
 
