@@ -4045,7 +4045,6 @@ impl App {
             named: named_look(&mut self.content, self.active.as_mut(), &o.props, look),
             crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
             frame,
-            aspects,
             status: e.status,
             model: o.names.get(&e.id).and_then(|n| n.2),
             distance: (e.pos - camera).length(),
@@ -5011,7 +5010,6 @@ impl App {
             // (MODES.md 12).
             crouched: c.mover.crouched || c.mover.duck > 0.0,
             frame,
-            aspects: build.aspects.0,
             status: c.mover.statuses.mask(),
             model: o.names.get(&c.my_id).and_then(|n| n.2),
             distance: 0.0,
