@@ -5799,6 +5799,9 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     the court have an arm "Dungeon" (S6's down the cart track, S7's back along the church
     road to the gate), and **S14** stands halfway along the cart track in the wood, 4 m north
     of its line (1 m beyond the formation; the way has no fork there): Dungeon, Monastery.
+  - 2027-01-01 (TB-262's follow-up, with TB-209): S4 at the quarry's mouth, the walk's last post
+    87 m before the door, named the Old Quarry only; it has an arm "Dungeon" on the Old Quarry's
+    bearing along the Dungeon Road (110.1 degrees), its fourth, over the three it had.
   - Two rest places for the parts of the valley that had none. Each is a campfire with two log
     seats and nine spawns, in W6 5.1's form:
     - **r12**, at the south wood's south edge. The south-east floor lay 1.0 to 1.4 km from any

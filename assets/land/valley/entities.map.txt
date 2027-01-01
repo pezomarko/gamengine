@@ -1748,6 +1748,18 @@
 }
 {
 "classname" "gm_prop"
+"model" "sign_arm"
+"origin" "73280 107072 8156"
+"angle" "110.1"
+}
+{
+"classname" "gm_sign"
+"text" "place.dungeon.name"
+"origin" "73280 107072 8156"
+"angle" "110.1"
+}
+{
+"classname" "gm_prop"
 "model" "sign_post"
 "origin" "87858 96549 7767"
 "angle" "0"
