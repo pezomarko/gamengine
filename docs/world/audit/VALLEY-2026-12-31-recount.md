@@ -296,3 +296,46 @@ him. New eyes (metres, yaw):
 Counts on d1b87f7b: **the 147 rows 126 yes, 21 partly, 0 no** (no change); **the new rows 23
 yes, 4 partly, 0 no**. Not run: the frame times of this tip were measured apart (board card
 TB-212); sound is not rendered headless.
+
+## Held again on main ae14854e (the three ages of wood, the woods' rocks, S4's Dungeon board, the ferns, the master's rest; 2027-01-01 05:34)
+
+Main ae14854e holds pull requests 567, 568, 571 and 573 since the last section (board cards TB-259,
+TB-209 and TB-261). What they change:
+- ferns on the woods' floor, grown by the client inside the wood (main 1eb8b8a6, TB-209);
+- the first ring's master gets up within about a second of his rest's end (main 1eb8b8a6, TB-259);
+- the woods' rocks thinned to the forest's count: 1,973 (5.0 a hectare; 2,219 before);
+- S4 at the quarry's mouth has a fourth board, "Dungeon", on its Old Quarry board's bearing;
+- the forest's far canopy shells are in the land's files, not yet drawn by the client;
+- every place of the forest has an age: young stands (about a quarter: no old tree, the ordinary
+  trees low and close, 8.2 m on average), old groves (about a fifth: the old trees gathered, 30.6 a
+  hectare against the forest's 9.0) and grown wood as before; the old and the ordinary trees unchanged in number.
+
+The rocks and S4 (main aeb6155e, land 0x859112a06b00cb56, equal to its pin), against main
+1eb8b8a6's land: two entities added (S4's arm and sign), none gone; 246 plants gone, all rocks of the woods (106 rock_b, 140
+rock_small), none added, none within 216 m of the monastery's gate or 249 m of the start's spawns;
+the ways' cells unchanged. S4's Dungeon board points 2.5 degrees off the door, 107 m on. The land
+journey gate passes once on this land: 42 steps ok; the valley 136.8 s of 600 with 34,810 units
+walked; the Dungeon 472.6 s of 900 with no reset. Frames of a wood and an edge are drawn as on main
+1eb8b8a6 but for the rocks (F02, F05).
+
+The ages (land 0xe0b2737c4afa6ff4, equal to its pin), against main aeb6155e's land: the old trees
+(3,554) and the ordinary trees unchanged in number, their kinds moved with the sites; no entity
+and no way cell changed; nothing new inside the wall, in the court, the Yard, its ring or the
+cloister; no new plant within 6 m of the 188 posts, spawns and goals; the nine tops' 35 m and
+the giants' rings as before. In cells of 40 m the tiles hold 439 young and 334 old-grove cells
+(12 and 114 on the land before), and 71 places on the ways see all three ages within 110 m (2
+before). The land journey gate passes once: 42 steps ok; the valley 137.2 s of 600; the Dungeon
+436.6 s of 900 with no reset. New eyes (metres, yaw): C1 2021, 2705, 0; M2 2040, 2660, 306; Z1
+2615, 3342, 178; A2 2326, 3254, 195; A3 2242, 2398, 225.
+
+| Row | Was | Now | Frame |
+|---|---|---|---|
+| P. No minimap; signposts and landmarks to steer by | partly | partly | P7, P6, P14, P4: every post on the first walk names the Dungeon now, S4 too; through the hub its four boards read Dungeon, Old Quarry, The Green and Monastery, and from it the door shows straight ahead between the standards. The landmarks part stands as it was: the tower is not seen from the cart track's middle (N10) |
+| New: three sizes of tree | partly | partly | C1, M2, Z1, A2, A3: young wood reads, where it stands beside grown wood: lower and thinner, with the valley's wall or the hills over it. An old grove does not read as a third age: its old trees rise no higher over the ordinary trees round them than elsewhere, and from a way it looks like the wood beside it. H2 and E04 as before |
+| New: really big trees | partly | partly | G120 to G400, F17, F11: unchanged by the ages; a giant reads as a really big tree to about 200 m and as a tree to about 300 m, and no hill giant comes within its band from a newcomer's walk |
+| The forest at eye height | partly | partly | F02, F03, F04: the floor is green with ferns now, knee to hip high and spread out, and one still sees far between the boles; F02 and F03 stand inside the wood again. Lines clear at 60 m: 15 to 22% |
+| J. Sparring Masters ×3, sparring partner, training dummies ×6 | yes | yes | the first ring's master gets up within about a second of his rest's end; a blow from 60 u then begins his trial (TB-259) |
+
+Counts on ae14854e: **the 147 rows 126 yes, 21 partly, 0 no** (no change); **the new rows 23 yes,
+4 partly, 0 no** (no change). Not run: frame times (measured apart, TB-212); sound is not
+rendered headless.
