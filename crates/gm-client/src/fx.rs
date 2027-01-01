@@ -29,6 +29,7 @@ mod gift;
 #[cfg(test)]
 mod gifted;
 mod moves;
+mod owned;
 mod particles;
 #[cfg(test)]
 mod plain;
@@ -1171,6 +1172,8 @@ pub struct Effects {
     /// The others' bolts that break by a look of their own where they meet the world
     /// (`broken.rs`).
     aloft: HashMap<u32, broken::Aloft>,
+    /// What each of the others' bolts was first drawn by (`owned.rs`).
+    owned: HashMap<u32, owned::Owned>,
     flights: Vec<wake::Flight>,
     /// The moments in the air, by what they stand on: a body's (a slash), a hit's (a
     /// spark), a place's (a burst). Drawn in that order.
@@ -1740,6 +1743,8 @@ impl Effects {
     /// striker last acted.
     fn spark(&mut self, at: Vec3, on: Option<u32>) {
         let (by, of) = self.striker.take().unwrap_or_default();
+        // (A bolt's blow is of what let that bolt go, whatever its striker does by now.)
+        let of = by.and_then(|by| self.struck_with(by, at)).unwrap_or(of);
         // (What its striker laid down a while ago strikes at its pulses, whatever that body
         // does since: the word of a blow does not say which of the two it was.)
         let pulsed = |l: &&Lies| {
@@ -2549,6 +2554,7 @@ impl Effects {
         self.bolts.retain(|_, (_, last, _)| *last == frame);
         self.blinks_end();
         self.aloft_end();
+        self.owned_end();
     }
 
     /// How brightly a body that was just hit is lit: 1 down to 0.
