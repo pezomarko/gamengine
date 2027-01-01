@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (106, 756, 59));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (115, 860, 63));
         // A blow with no recipe of its own is drawn by its kind's, which shows no wind-up; one of
         // nobody knows what falls dully; a spark's rays run out in 0.22 s.
         for kind in ["slash", "pierce", "blunt"] {
@@ -3113,6 +3113,8 @@ mod tests {
             "firebolt",
             "ice_shard",
             "stone_throw",
+            "shadow_dart",
+            "spark",
             "shield_wall",
             "parry",
             "brace",
@@ -3149,12 +3151,14 @@ mod tests {
             "entangle",
             "axe",
             "spear",
+            "wand",
             "mace",
             "katana",
             "claymore",
             "greataxe",
             "warhammer",
             "scythe",
+            "thorn",
             "flame_burst",
             "briar_burst",
             "gust",
@@ -3165,9 +3169,13 @@ mod tests {
             "fists",
             "fists_2",
             "knife_hands",
+            "force_blow",
             "fire_blow",
             "water_blow",
+            "grass_blow",
+            "electric_blow",
             "ground_blow",
+            "air_blow",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -3186,6 +3194,7 @@ mod tests {
             "venom_bolt",
             "seal_of_silence",
             "drill",
+            "venom_thorn",
             "hurled_stone",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
@@ -3197,7 +3206,9 @@ mod tests {
                 "will_of_steel" | "haste" | "fortify" | "blink" | "vanish" | "slip" => &["release"],
                 // (A bolt flies, and bursts where it lands.)
                 "fireball" | "firebolt" | "ice_shard" | "stone_throw" | "fire_blow"
-                | "water_blow" | "ground_blow" | "hurled_stone" => {
+                | "water_blow" | "ground_blow" | "hurled_stone" | "shadow_dart" | "spark"
+                | "thorn" | "wand" | "force_blow" | "air_blow" | "electric_blow" | "grass_blow"
+                | "venom_thorn" => {
                     &["cast", "travel", "impact", "hit"]
                 }
                 // (Areas that lie a while; the spring strikes nobody.)

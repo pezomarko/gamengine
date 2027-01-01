@@ -307,6 +307,16 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
             }
             Each::Puff => mesh.puff(pos, p.r, p.turn, eye, inks),
             Each::Wisp => super::wisp::draw(mesh, (l, k), row, t, from, p.r, inks),
+            Each::Thorn => {
+                let thorn = super::thorn::Thorn {
+                    foot: base,
+                    way: way * (p.out - p.fall),
+                    half: p.r,
+                    bend: p.length,
+                    turn: p.turn,
+                };
+                mesh.thorn(&thorn, eye, inks);
+            }
             // (It sinks back the way it came.)
             Each::Spike if p.out > p.fall => {
                 let tall = (p.out - p.fall) * stays;

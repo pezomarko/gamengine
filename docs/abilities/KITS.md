@@ -201,6 +201,9 @@ built, BODIES.md 6.3), and the blasts are the staff's alone in the data (`second
 | Air | Shadow Dart | Gust (cone) | Blink | Gale Flick | none |
 | none | the staff's blow | Sweep (`staff_sweep`) | none | Force Bolt | none |
 
+The bolts of Air, Electric and Grass, the wand's, their empty hands' and the Venom Thorn have
+recipes of their own since 2027-01-01 (`docs/LOOK.md` 13.14).
+
 Closed after the eight bodies, one element at a time: each is the Fire row's recipes in another
 identity row (IDENTITY 2), the same clips, the same telegraphs. Thunderclap and Static Shock are
 held by no starter body and no preset: nobody sees them unless a player picks Electric.

@@ -2624,6 +2624,31 @@ block at the end of `fx.toml`. Nothing of them lies on the floor; no wedge, no r
   (`at = "impact"` in its `release`).
 At most 1,800 vertices (Stealth's smoke), by the test `no_blade_s_effect_is_over_the_line`.
 
+**The plain bolts of air, lightning, grass and of no element** (2027-01-01; rows `shadow_dart`,
+`spark`, `thorn`, `wand`, the empty hand's `air_blow`, `electric_blow`, `grass_blow`, `force_blow`, and
+the venomer's `venom_thorn`). Each is a thing seen flying, by its own outline, and quick: nothing of
+one is in the air half a second after it struck. The empty hand's are the same at six tenths, out of
+the right palm.
+- *Shadow Dart*: a long dark needle with a pale edge, a thin violet line of moved air behind it for
+  0.1 s; on what it strikes a ring of dark motes closes and splinters fall inward on a pale flash, where
+  every other bolt bursts outward.
+- *Spark*: no thing but a line, a jagged one from where it was let go to where it is, bent anew every
+  0.045 s and gone 0.1 s after it struck; it forks on in three behind whom it hits.
+- *Thorn*: a green thorn, point first, that sheds two leaves; it goes to splinters.
+- *Wand*: a pale mote with a short tail and a soft pop, the least of all.
+- *Venom Thorn*: the thorn in a sick yellow under a violet smoke, dripping; it splashes.
+- **`each = "thorn"`** (`fx/thorn.rs`, 54 vertices): a rose's thorn, round at its foot and bent to a point, one
+  side in the shade; `length` is how far its point is bent up, `spin` rolls it about its way.
+- **`impact` of a plain bolt** (`fx/broken.rs`): a row whose recipe names one draws it where its bolt met
+  a wall or the ground, in place of the common dust: the own bolt's where its drawn flight ended,
+  another's where it was last seen, unless a body was in its way (that body's `hit` shows it). Its
+  frame looks back the way the bolt came, so `toward = [-80, 80]` is off the wall. A bolt that lays an
+  area is as before (the area makes the `impact`), and so is a bullet.
+- **`link` in a `travel`** (`fx/arc.rs`): `n` jagged lines from where the bolt was let go to where it is;
+  `stays` as a trail's. Nearer to the eye than 170 units it is drawn thinner and less bent by as much. The own
+  one's foot goes with the far end of what the right hand holds (the empty hand's: the palm); another's, and the
+  own in First Person, stands where the bolt was let go.
+
 **Deadeye, Venom Bolt, Venom Cloud, War Standard, Tail Wind, Sweep** (2026-12-31). Nothing of
 them lies on the floor.
 - *Deadeye* (`deadeye`): while the aim is held a gold point at the bolt's tip draws light in and

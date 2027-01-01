@@ -152,6 +152,7 @@ projectile = { speed = 1100, gravity = 0.6, radius = 6, lifetime_ms = 3000, dama
 key = "shadow_dart"
 name = "Shadow Dart"
 icon = "ab_shadow_dart"
+fx = "shadow_dart"
 slot = "primary"
 prop = "staff"
 aspect = "air"
@@ -166,6 +167,7 @@ projectile = { speed = 2000, gravity = 0.05, radius = 2, lifetime_ms = 3000, dam
 key = "spark"
 name = "Spark"
 icon = "ab_spark"
+fx = "spark"
 slot = "primary"
 prop = "staff"
 aspect = "electric"
@@ -1022,6 +1024,7 @@ projectile = { speed = 1600, gravity = 0.4, radius = 2, lifetime_ms = 3000, dama
 key = "wand"
 name = "Wand"
 icon = "ab_wand"
+fx = "wand"
 slot = "primary"
 prop = "wand"
 cooldown_ms = 700
@@ -1141,6 +1144,7 @@ melee_arc = { reach = 85, arc = 150, half_height = 40, windup_ms = 300, active_m
 key = "thorn"
 name = "Thorn"
 icon = "ab_thorn"
+fx = "thorn"
 slot = "primary"
 prop = "staff"
 aspect = "grass"
@@ -1404,6 +1408,7 @@ melee_arc = { reach = 56, arc = 70, half_height = 40, windup_ms = 100, active_ms
 key = "force_blow"
 name = "Force Bolt"
 icon = "ab_force_blow"
+fx = "force_blow"
 slot = "primary"
 gun_melee = true
 cooldown_ms = 600
@@ -1448,6 +1453,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 key = "grass_blow"
 name = "Grass blow"
 icon = "ab_grass_blow"
+fx = "grass_blow"
 slot = "primary"
 gun_melee = true
 aspect = "grass"
@@ -1462,6 +1468,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 key = "electric_blow"
 name = "Electric blow"
 icon = "ab_electric_blow"
+fx = "electric_blow"
 slot = "primary"
 gun_melee = true
 aspect = "electric"
@@ -1491,6 +1498,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 key = "air_blow"
 name = "Air blow"
 icon = "ab_air_blow"
+fx = "air_blow"
 slot = "primary"
 gun_melee = true
 aspect = "air"
@@ -1932,6 +1940,7 @@ melee_arc = { reach = 76, arc = 90, half_height = 40, windup_ms = 700, active_ms
 [[ability]]
 key = "venom_thorn"
 name = "Venom Thorn"
+fx = "venom_thorn"
 slot = "primary"
 creature = true
 prop = "thorn_staff"
