@@ -225,6 +225,17 @@ CLIENT.md 4.8 the card).**
   shut until he is dead, so "too early" is said in the town alone: "The Rite is the end of the
   journey. Finish the Hall first.", by the client in place of a card and by the hub to a bind,
   from one place (`gm_words::order::rite_waits`).
+  *(2027-01-01, TB-294: beside a person who speaks the Rite is offered only when it can be
+  begun.* Sveti Ćiril stands at the church's altar, and a newcomer's `E` there asked the altar,
+  was refused ("Finish Arrival first.") and never heard him. Now while a stage of the journey's
+  own before the Rite is not passed and a person who speaks stands in reach, the prompt and `E`
+  are the person's (`person.ciril.hello`); once the Rite can be begun, or a bound character's
+  Essence can wake, the altar is offered as before, and an altar with nobody in reach refuses as
+  before. The client works it out from the journey it holds and the pack's stages by the hub's
+  rule (`rite::first_missing`; the client's `rite_open`, `App::altar_first`); the zone and the
+  hub are unchanged. Rejected: the refusal and the greeting at one key (two lines at once); the
+  person always first (the Rite would never be offered beside him); Ćiril moved out of the
+  altar's reach (the land, and he belongs at it).)
 - **One transaction**: the trial `rite`, the Essence's form and the item it sits in. Then
   the zone tells the client `Bound`, and what the reading after it brings: the journey, the
   kit with the Signature when the weapon in hand holds the Essence, and what opened.
@@ -629,7 +640,19 @@ six answered he says the letters' names and what they mean together.
 *What a player sees.*
 
 - **A mark over brother Toma** while he has a question that is open, not answered, not empty and
-  not yet heard on this client.
+  not yet heard on this client. *(2027-01-01, TB-294.)* Drawn over his head and kept clear of by
+  the names, it had a Sparring Master's name, 13 m behind him, lifted over it: seen from the
+  court the star hung directly under "Sparring Master" and read as his. Now:
+  - where the giver's name is drawn (within 28 m and in sight), the mark is on his name's plate,
+    at its left end, and goes wherever the name is set;
+  - where it is not (too far for a name: the court sees Toma from 96 m, the gate from 160 m; in
+    a phone's frame, beyond the few that are named), the mark stands alone over his head as
+    before, the star one walks to, but only where no name or plate stands within a plate's
+    height of it, so that it is never read as another's;
+  - every giver who waits has his mark, not only the first found (`HudFacts::asks`).
+  Rejected: the mark on the plate only (the star from the court and the gate was lost); the
+  mark directly over the plate (a name lifted over his stands on it); Toma moved away from the
+  master (the land, and a second giver can stand anywhere).
 - **A second line under the objective line**, smaller: what to do for the question last heard.
   It never stands before he was heard, and it goes when the question is answered. It names no
   key: the client's own lesson for a cell (section 6, `teach.*`) names the key at the moment the
@@ -743,11 +766,14 @@ an empty cell once a run of the client, then on). Heard: a mark `heard.<key>` am
 settings' lessons of the character (`settings.toml` natively, the browser's storage on the
 web): on another device, or after a fresh settings file, he is marked again and nothing is
 lost. The mark is the skin's `mark_new` where his words would stand, and none while he speaks
-(`#hud.asks`); the block is the objective's paper's last, after the stage's own lines, under
+(`#hud.asks`; since 2027-01-01, TB-294, `#hud.asks.<entity>`, on his name's plate by
+`draw_tag`, or alone by `hud_tags` where his name is not drawn); the block is the objective's
+paper's last, after the stage's own lines, under
 its rule and label (`#hud.question`), and waits while the lesson of its cell is up
 (`quests::lesson_of`, the teaching lane's id): the question asked last on this run, else the
 last `heard.` mark. Nothing is drawn over a head, words or mark, while a window is up (under
-the window the words ran down across the bar). The toast is the toasts'
+the window the words ran down across the bar; since TB-294 the mark, on a name or alone, keeps
+off a window as the names do). The toast is the toasts'
 lane's (`quest.<key>`), raised by a journey that brings a question's key and not at a login.
 The foot of the tab's stages' page has the picked stage's line across the tab and the rule
 line beside the buttons: beside three buttons the longest line had no room. Decided on the

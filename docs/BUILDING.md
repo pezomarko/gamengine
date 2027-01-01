@@ -1726,7 +1726,8 @@ pin's (its manifest's hash against the first line of the land's `pin.txt`: revie
 other land under `target/land` reaches the site (2026-12-27, review RV7). A page
 walks one offline: `?land=country&start=94528,109984,9160,48` (the Gateway's first spawn,
 inside the monastery's wall since 2026-12-31), with
-`land-cpu=1` on a software page, `route=X,Y X,Y ...` to run to each place in turn and
+`land-cpu=1` on a software page, `route=X,Y X,Y ...` to run to each place in turn,
+`walk-seconds=N` to end after so many seconds of the body's own time (WEB.md 8, 4d) and
 `report=1` for the land's line (`land_held=... land_net_bytes=...`).
 Online through the land stack (2026-12-27): `scripts/dev/land-stack.sh start --slot S --land
 target/land/country`, then `scripts/dev/land-stack.sh play --slot S -- web` serves the page
