@@ -359,11 +359,35 @@ still = true
 npc = true
 role = "prior"
 
-# One of the brethren, posted where a newcomer passes (the outer court, the church's west door,
-# the cloister's garth by the letters): one row, one look worn by each of the three.
+# The house's eight brethren (docs/story/content/PEOPLE.md 6: "I had nine brethren. I have
+# eight."; TB-291, 2027-01-01): persons as the porter is, each a role of his own so that each
+# has his own words (`person.<role>`; the one row `monk` that three of them shared, and so
+# their one line, is gone), all in the brethren's one look, told apart by their
+# office's place (the valley's posts, docs/WORLD.md 16) and by what they hold: Krševan, who
+# counts the years, the book of the elder's hand (`off = "focus"`); the gardener a scythe; the
+# mason a hammer; the carpenter an axe; the rest nothing. The story names Krševan and
+# Stjepan the cellarer; the others are named by their office until it names them.
 [[creature]]
-key = "monk"
-name = "Monk"
+key = "krsevan"
+name = "Brother Krševan"
+model = "monk"
+holds = ""
+off = "focus"
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "krsevan"
+
+[[creature]]
+key = "stjepan"
+name = "Brother Stjepan"
 model = "monk"
 holds = ""
 frame = "striker"
@@ -376,4 +400,106 @@ sight = 0
 leash = 0
 still = true
 npc = true
-role = "monk"
+role = "stjepan"
+
+[[creature]]
+key = "gardener"
+name = "Gardener"
+model = "monk"
+holds = "scythe"
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "gardener"
+
+[[creature]]
+key = "cook"
+name = "Cook"
+model = "monk"
+holds = ""
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "cook"
+
+[[creature]]
+key = "sacristan"
+name = "Sacristan"
+model = "monk"
+holds = ""
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "sacristan"
+
+[[creature]]
+key = "infirmarian"
+name = "Infirmarian"
+model = "monk"
+holds = ""
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "infirmarian"
+
+[[creature]]
+key = "mason"
+name = "Mason"
+model = "monk"
+holds = "hammer"
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "mason"
+
+[[creature]]
+key = "carpenter"
+name = "Carpenter"
+model = "monk"
+holds = "axe"
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "carpenter"
