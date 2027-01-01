@@ -5775,7 +5775,12 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   stands over the person as the teacher's does). *(2027-01-01, TB-294)* Beside an altar that
   would refuse the Rite (a stage before it not passed) the person comes first, so Sveti Ćiril
   greets a newcomer at the church's altar; the altar is offered once the Rite can be begun
-  (START.md 3.2).
+  (START.md 3.2). *(2027-01-02, TB-326)* Of two or more in reach, the one the body faces
+  (within 45 degrees of its way, the most faced of them), else the nearest, where the first
+  in the list was taken before: with two in reach `E` often spoke to the one behind. The
+  prompt, `E` and a click on a person go through the one choice (`speaker_in_reach`,
+  `one_faced`), so they agree; a click asks for the one clicked. Rejected: the nearest alone
+  (a player turned to a man 4 m off would hear the one at his elbow behind him).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the
