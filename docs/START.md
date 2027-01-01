@@ -821,8 +821,11 @@ brethren").* Speaking to a person was the client's alone; now the zone hears of 
   parts are in work; every part in: `E` answers it and he says its `thanks`; after that,
   `person.<role>.done`.
 - **What a player sees**: under the objective, "Prior Dobrovit asks" and the quest's `do`
-  with its count (`{done}` of `{all}`); every part in, its `back` line; the journey tab's
-  page the same, and "Done" at the answer. The mark over the giver while the quest is open
+  with its count (`{done}` of `{max}`); every part in, its `back` line; the journey tab's
+  page the same, and "Done" at the answer. On that page another giver's quest is headed by a
+  name of its own (`quest.<key>.name`, asked by the words check of every quest with no cell),
+  the giver's name beside it in the quieter ink: headed by the giver alone, two quests of one
+  giver read alike (the tester's judgement of TB-306 in the game). The mark over the giver while the quest is open
   and not heard, and again when every part is in and he waits. At the answer a line as at
   one of Toma's, the quest's own `done` in place of a letter's.
 

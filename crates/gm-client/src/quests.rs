@@ -19,8 +19,10 @@ pub(crate) enum Stands<'a> {
     Later(&'a str),
     /// Asked, and nothing sits in the cell in these hands.
     Empty,
-    /// Asked: the ability in the cell (its id).
+    /// Asked: the ability in the cell (its id); of a quest of parts, how many are in.
     Open(u16),
+    /// Every part in: its giver waits to be spoken to.
+    Return,
 }
 
 pub(crate) fn stands<'a>(
@@ -30,14 +32,20 @@ pub(crate) fn stands<'a>(
     q: &'a QuestDef,
 ) -> Stands<'a> {
     let has = |k: &str| passed.iter().any(|p| p == k);
-    let cell = match q.deed {
-        Deed::Cell { cell, .. } => cell,
-        // (A quest of parts: answered, later or open, until its count is read here.)
+    let cell = match &q.deed {
+        Deed::Cell { cell, .. } => *cell,
+        // A quest of parts: how many of its parts the journey holds (TB-307).
         Deed::Speak { .. } if has(&q.key) => return Stands::Answered,
         Deed::Speak { .. } if !q.after.is_empty() && !has(&q.after) => {
             return Stands::Later(&q.after);
         }
-        Deed::Speak { .. } => return Stands::Open(0),
+        Deed::Speak { to } => {
+            let done = to.iter().filter(|r| q.part_done(r, passed)).count();
+            return match done == to.len() {
+                true => Stands::Return,
+                false => Stands::Open(done as u16),
+            };
+        }
     };
     if has(&q.key) {
         Stands::Answered
@@ -93,17 +101,27 @@ pub(crate) fn stage_name<'a>(pack: &'a ContentPack, trial: &'a str) -> &'a str {
         .map_or(trial, |(_, s)| crate::journey_map::stage_name(s))
 }
 
-/// A question's line with the ability in its cell (`{ability}`): `field` of its row, or his
-/// own sentence for that ability (`questsay`) where he has one and asks.
-fn line(pack: &ContentPack, q: &QuestDef, id: u16, field: &str) -> String {
-    let (key, name) = ability(pack, id);
+/// A quest's line, `field` of its row: a cell's with the ability in it (`{ability}`, of the
+/// id `n`), or brother Toma's own sentence for that ability (`questsay`) where he has one and
+/// asks; a quest of parts' with its count (`{done}` of `{max}`, `n` of them in).
+fn line(pack: &ContentPack, q: &QuestDef, n: u16, field: &str) -> String {
+    let (key, name) = match q.cell() {
+        Some(_) => ability(pack, n),
+        None => ("", String::new()),
+    };
     let own = (field == "ask")
         .then(|| find("questsay", key, "ask"))
         .flatten();
     let text = own
         .or_else(|| find("quest", &q.key, field))
         .unwrap_or_default();
-    fill(text, &[("ability", name.as_str().into())])
+    let all = q.part_roles().len() as i64;
+    let args = [
+        ("ability", name.as_str().into()),
+        ("done", (n as i64).into()),
+        ("max", all.into()),
+    ];
+    fill(text, &args)
 }
 
 /// What a giver of quests says at `E`, by turns (START.md 5, "What brother Toma says"): one a
@@ -132,8 +150,10 @@ impl Talk {
     /// His next line for this character, and the key of the quest it asks (none: he asks
     /// nothing with it). The first of his quests after the last he said, in the table's order,
     /// that is open, not answered and not empty; an empty cell said once on the way; with
-    /// nothing open, the stage he waits for; with all answered, his own line for it
-    /// (`person.<role>.done`: brother Toma's is the letters').
+    /// nothing open, his `hello` where he has one (he goes on sending newcomers on), else the
+    /// stage he waits for; a quest whose parts are all in is answered by this `E` and he says
+    /// its `thanks`; with all answered, his own line for it (`person.<role>.done`: brother
+    /// Toma's is the letters').
     pub(crate) fn speak(
         &mut self,
         pack: &ContentPack,
@@ -148,6 +168,7 @@ impl Talk {
                 let q = his[i];
                 let said = match stands(pack, sheet, passed, q) {
                     Stands::Open(a) => (line(pack, q, a, "ask"), Some(q.key.clone())),
+                    Stands::Return => (line(pack, q, 0, "thanks"), Some(q.key.clone())),
                     Stands::Empty if !self.empty.contains(&q.key) => {
                         self.empty.push(q.key.clone());
                         let cell = q.cell().map_or("", cell_name);
@@ -165,6 +186,9 @@ impl Talk {
                     _ => None,
                 });
             if let Some(after) = later {
+                if let Some(hello) = find("person", giver, "hello") {
+                    return (hello.to_string(), None);
+                }
                 let stage = stage_name(pack, after);
                 return (say(W::QuestionsLater, &[("stage", stage.into())]), None);
             }
@@ -207,6 +231,7 @@ pub(crate) fn todo(
     }
     match stands(pack, sheet, passed, q) {
         Stands::Open(a) => Some(line(pack, q, a, "do")),
+        Stands::Return => Some(line(pack, q, 0, "back")),
         _ => None,
     }
 }
@@ -228,7 +253,8 @@ pub(crate) fn last_heard(marks: &[String]) -> Option<&str> {
 }
 
 /// Whether `giver` has a quest this character has not heard (`heard`): open, not answered
-/// and not empty (START.md 5, "A mark over brother Toma").
+/// and not empty (START.md 5, "A mark over brother Toma"); or one whose parts are all in, heard
+/// or not, that waits for him to be spoken to (TB-307).
 pub(crate) fn waits(
     pack: &ContentPack,
     sheet: &Sheet,
@@ -238,19 +264,26 @@ pub(crate) fn waits(
 ) -> bool {
     pack.quests.iter().any(|q| {
         q.giver == giver
-            && matches!(stands(pack, sheet, passed, q), Stands::Open(_))
-            && !heard(&q.key)
+            && match stands(pack, sheet, passed, q) {
+                Stands::Open(_) => !heard(&q.key),
+                Stands::Return => true,
+                _ => false,
+            }
     })
 }
 
 /// The lines at the answers a journey brings (START.md 5, "At an answer"): one a question
-/// newly on the books, by its key, with the letter it lights.
+/// newly on the books, by its key, with the letter it lights, or its own line at the answer
+/// where it lights none (`done`, TB-307).
 pub(crate) fn lit(pack: &ContentPack, before: &[String], now: &[String]) -> Vec<(String, String)> {
     let new = now.iter().filter(|k| !before.contains(k));
     new.filter(|k| pack.quests.iter().any(|q| q.key == **k))
         .filter_map(|k| {
-            let name = find("quest", k, "letter")?;
-            Some((k.clone(), say(W::QuestionsLit, &[("name", name.into())])))
+            let said = match find("quest", k, "letter") {
+                Some(name) => say(W::QuestionsLit, &[("name", name.into())]),
+                None => find("quest", k, "done")?.to_string(),
+            };
+            Some((k.clone(), said))
         })
         .collect()
 }
@@ -466,5 +499,69 @@ mod tests {
         assert_ne!(said, find("person", "toma", "done").unwrap_or_default());
         // A letterless quest lights nothing at its answer.
         assert!(lit(&pack, &none, &answered).is_empty());
+    }
+
+    /// TB-307: a quest of parts (the prior's, to greet the porter and Sveti Ćiril, after the
+    /// Yard). Before it opens the prior greets as he always has; open, it counts the parts the
+    /// journey holds, whether or not he was heard; all in, it waits for him (his mark again,
+    /// heard or not) and `E` at him is its answer; the line under the objective follows it.
+    #[test]
+    fn a_quest_of_parts_counts_and_sends_back_to_its_giver() {
+        let mut pack = pack();
+        let greet = QuestDef {
+            key: "greet".into(),
+            giver: "prior".into(),
+            deed: Deed::Speak {
+                to: vec!["porter".into(), "ciril".into()],
+            },
+            after: "yard".into(),
+            map: "town".into(),
+            letter: None,
+        };
+        pack.trials.extend(greet.acts());
+        pack.quests.push(greet);
+        let q = pack.quests.last().expect("the quest").clone();
+        let soldier = soldier(&pack, locked::SPELL);
+        let at = |keys: &[&str]| stands(&pack, &soldier, &passed(keys), &q);
+        assert_eq!(at(&["arrival"]), Stands::Later("yard"));
+        let hello = find("person", "prior", "hello").expect("his greeting");
+        let mut talks = Vec::new();
+        let (said, asked) = talk(&mut talks, "prior").speak(&pack, &soldier, &passed(&[]), "prior");
+        assert_eq!(
+            (said.as_str(), asked),
+            (hello, None),
+            "he greets while nothing is open"
+        );
+        let yard = ["arrival", "yard"];
+        assert_eq!(at(&yard), Stands::Open(0));
+        let one = ["arrival", "yard", "greet_ciril"];
+        assert_eq!(at(&one), Stands::Open(1), "counted before he was heard");
+        let (_, asked) = talk(&mut talks, "prior").speak(&pack, &soldier, &passed(&one), "prior");
+        assert_eq!(asked.as_deref(), Some("greet"));
+        let waits_at = |keys: &[&str], heard: bool| {
+            waits(&pack, &soldier, &passed(keys), "prior", |k| {
+                heard && k == "greet"
+            })
+        };
+        assert!(waits_at(&one, false) && !waits_at(&one, true));
+        let all = ["arrival", "yard", "greet_ciril", "greet_porter"];
+        assert_eq!(at(&all), Stands::Return);
+        assert!(
+            waits_at(&all, true),
+            "all in: he waits for the return, heard or not"
+        );
+        assert!(todo(&pack, &soldier, &passed(&all), "greet", None).is_some());
+        let (_, asked) = talk(&mut talks, "prior").speak(&pack, &soldier, &passed(&all), "prior");
+        assert_eq!(
+            asked.as_deref(),
+            Some("greet"),
+            "his thanks, the quest heard"
+        );
+        let done = ["arrival", "yard", "greet_ciril", "greet_porter", "greet"];
+        assert_eq!(at(&done), Stands::Answered);
+        assert!(!waits_at(&done, false));
+        assert_eq!(todo(&pack, &soldier, &passed(&done), "greet", None), None);
+        // A part is no answer: it lights nothing and says nothing at a toast.
+        assert!(lit(&pack, &passed(&yard), &passed(&one)).is_empty());
     }
 }
