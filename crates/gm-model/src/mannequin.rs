@@ -8,7 +8,7 @@ use gm_core::vocab::ArchetypeFrame;
 use crate::rig::{self, ALL_BONES, BONES, bone};
 
 /// A mesh in model space, before quantisation.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct MeshData {
     pub positions: Vec<Vec3>,
     pub normals: Vec<Vec3>,
@@ -17,12 +17,35 @@ pub struct MeshData {
     pub weights: Vec<[f32; 4]>,
     pub indices: Vec<u32>,
     pub pivots: [Vec3; BONES],
-    pub bone_mask: u32,
+    pub bone_mask: u64,
+}
+
+impl Default for MeshData {
+    fn default() -> Self {
+        MeshData {
+            pivots: [Vec3::ZERO; BONES],
+            bone_mask: 0,
+            positions: Vec::new(),
+            normals: Vec::new(),
+            uvs: Vec::new(),
+            joints: Vec::new(),
+            weights: Vec::new(),
+            indices: Vec::new(),
+        }
+    }
 }
 
 impl MeshData {
     pub fn triangles(&self) -> usize {
         self.indices.len() / 3
+    }
+
+    /// Each vertex's place, its bones and their weights: what `rest::Fit` and `hand::Hands`
+    /// are measured from.
+    pub fn weighed(&self) -> impl Iterator<Item = (Vec3, [u8; 4], [f32; 4])> + '_ {
+        let bones = self.joints.iter().zip(&self.weights);
+        let all = self.positions.iter().zip(bones);
+        all.map(|(p, (j, w))| (*p, *j, *w))
     }
 }
 

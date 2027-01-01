@@ -883,6 +883,431 @@ fn the_air_s_words_never_outrun_the_device_s_callback() {
     );
 }
 
+/// The valley's things that sound (`assets/land/valley/entities.map.txt`: the bell, the
+/// mill's wheel and weir, the Spring's fall and the Narrows' fall), placed as a map's
+/// `gm_sound`s are, with the reach and gain each says.
+fn valley() -> (Air, Vec<gm_bsp::air::AirSound>) {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/land/valley/entities.map.txt"
+    );
+    let text = std::fs::read_to_string(path).expect("the valley's places");
+    let entities = gm_bsp::entity::parse_entities(&text).expect("they parse");
+    let sounds = gm_bsp::air::air_in(&entities).sounds;
+    let mut air = Air::new(false);
+    air.named("vale");
+    air.place(&[], &[], Vec::new());
+    air.place_sounds(&sounds);
+    (air, sounds)
+}
+
+/// The one-shots of a frame: `(patch, left, right)`.
+fn shots_of(air: &Air) -> Vec<(Cue, f32, f32)> {
+    air.out
+        .iter()
+        .filter_map(|c| match c {
+            Command::AirCue {
+                cue, left, right, ..
+            } => Some((*cue, *left, *right)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The loops a thing holds this frame: `(patch, pitch, left, right)`.
+fn loops_of(air: &Air, thing: usize) -> Vec<(Cue, f32, f32, f32)> {
+    (0..SLOTS)
+        .filter(|&s| matches!(air.holds[s], Some(Key::Thing(i, _)) if usize::from(i) == thing))
+        .filter_map(|s| air.told[s])
+        .filter_map(|t| t.patch.map(|p| (p, t.pitch, t.left, t.right)))
+        .collect()
+}
+
+/// SOUND.md 3.3 (since 2026-12-27): the valley's five `gm_sound`s are five things of the
+/// table where they stand; each fall, heard from beside it, takes its three loops (the roar
+/// and two of water) at its own gain, and beyond eight times its reach adds nothing; the
+/// wheel's paddles are heard by the mill and not from 100 m off.
+#[test]
+fn the_valley_s_falls_wheel_and_bell_sound_where_they_stand() {
+    let (mut air, sounds) = valley();
+    let names: Vec<&str> = sounds.iter().map(|s| s.thing.as_str()).collect();
+    assert_eq!(names, ["bell", "wheel", "falls", "falls", "falls"]);
+    assert_eq!(air.things.len(), 5);
+    let dt = 1.0 / 60.0;
+    for (i, s) in sounds
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.thing == "falls")
+    {
+        let reach = s.reach.unwrap_or(16.0);
+        let gain = s.gain.unwrap_or(1.0);
+        // Two metres off, to the listener's left (the listener faces +x).
+        let by = Listener {
+            pos: s.at + Vec3::new(0.0, -64.0, 0.0),
+            yaw: 0.0,
+        };
+        air.frame(dt, by, 32);
+        let held = loops_of(&air, i);
+        assert_eq!(held.len(), 3, "fall {i}: {held:?}");
+        let near = reach / (reach + 2.0) * gain;
+        let (_, pitch, left, right) = held[0];
+        assert_eq!(pitch, 2.3, "the roar is the wind high");
+        assert!(right < left * 0.2, "on the right: {left} {right}");
+        let ear = (left * left + right * right).sqrt();
+        assert!((ear - near * 0.3921).abs() < 1e-3, "{ear} {near}");
+        // Past eight times its reach (and away from the others): nothing of it.
+        let far = Listener {
+            pos: s.at + Vec3::new(0.0, -(8.0 * reach * 32.0 + 64.0), 0.0),
+            yaw: 0.0,
+        };
+        air.frame(dt, far, 32);
+        assert!(loops_of(&air, i).is_empty(), "fall {i} beyond its hearing");
+    }
+    // At the mill (two metres from the wheel): its paddles come and its axle with them.
+    let wheel = sounds[1].at;
+    let mut paddles = 0;
+    let mut creaks = 0;
+    for _ in 0..60 * 10 {
+        air.frame(
+            dt,
+            Listener {
+                pos: wheel + Vec3::new(64.0, 0.0, 0.0),
+                yaw: 0.0,
+            },
+            32,
+        );
+        for (cue, ..) in shots_of(&air) {
+            match cue {
+                Cue::Slosh => paddles += 1,
+                Cue::Creak => creaks += 1,
+                Cue::Bell => {}
+                other => panic!("{other:?} at the mill"),
+            }
+        }
+    }
+    assert!((15..=17).contains(&paddles), "{paddles} paddles in 10 s");
+    assert!((2..=3).contains(&creaks), "{creaks} creaks in 10 s");
+    // 100 m from it (past 96 m), no paddle.
+    for _ in 0..60 * 3 {
+        air.frame(
+            dt,
+            Listener {
+                pos: wheel + Vec3::new(3200.0, 0.0, 0.0),
+                yaw: 0.0,
+            },
+            32,
+        );
+        assert!(
+            !shots_of(&air)
+                .iter()
+                .any(|s| matches!(s.0, Cue::Slosh | Cue::Creak)),
+            "a paddle from 100 m"
+        );
+    }
+}
+
+/// AIR.md 6.6: a paddle every 0.62 s give or take 4 %, the axle once a turn of eight 0.12 s
+/// after the turn's first paddle; at most two one-shots a frame.
+#[test]
+fn a_wheel_turns_a_paddle_every_0_62_s_and_creaks_once_a_turn() {
+    let mut air = Air::new(false);
+    air.place(&[], &[], Vec::new());
+    air.place_sounds(&[gm_bsp::air::AirSound {
+        thing: "wheel".into(),
+        at: Vec3::new(160.0, 0.0, 0.0),
+        reach: None,
+        gain: None,
+        pitch: None,
+        line: Vec::new(),
+    }]);
+    let dt = 1.0 / 60.0;
+    let (mut paddles, mut creaks) = (Vec::new(), Vec::new());
+    for f in 0..60 * 60 {
+        air.frame(dt, HERE, 32);
+        assert!(shots_of(&air).len() <= CUES_A_FRAME);
+        for (cue, left, right) in shots_of(&air) {
+            let t = f64::from(f) * f64::from(dt);
+            assert!((left - right).abs() < 1e-4, "ahead");
+            match cue {
+                Cue::Slosh => paddles.push(t),
+                Cue::Creak => creaks.push(t),
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+    for w in paddles.windows(2) {
+        let gap = w[1] - w[0];
+        assert!((0.58..=0.67).contains(&gap), "{gap}");
+    }
+    let mean = (paddles[paddles.len() - 1] - paddles[0]) / (paddles.len() - 1) as f64;
+    assert!((0.6..=0.64).contains(&mean), "{mean}");
+    assert_eq!(
+        creaks.len(),
+        paddles.len().div_ceil(8),
+        "{} paddles",
+        paddles.len()
+    );
+    for (k, c) in creaks.iter().enumerate() {
+        let after = c - paddles[8 * k];
+        assert!((0.1..=0.14).contains(&after), "{after}");
+    }
+}
+
+/// SOUND.md 3.3, "When a bell rings": coming within its reach, after being outside it (and
+/// the bell silent) for five minutes or more, three strokes 2.8 s apart, the first a second
+/// later; back within it sooner, nothing; at every whole ten minutes of the world's clock
+/// three strokes wherever it is heard, and none where it is not.
+#[test]
+fn a_bell_rings_on_coming_within_its_reach_and_by_the_world_s_clock() {
+    let mut air = Air::new(false);
+    air.place(&[], &[], Vec::new());
+    let bell = Vec3::new(0.0, 0.0, 1000.0);
+    air.place_sounds(&[gm_bsp::air::AirSound {
+        thing: "bell".into(),
+        at: bell,
+        reach: Some(300.0),
+        gain: None,
+        pitch: None,
+        line: Vec::new(),
+    }]);
+    let m = 32.0;
+    let at = |metres: f32| Listener {
+        pos: Vec3::new(metres * m, 0.0, 0.0),
+        yaw: 0.0,
+    };
+    let dt = 1.0 / 50.0;
+    // The world's clock 1,000 s after a whole ten minutes: no peal of the clock for 200 s.
+    let start = 600.0 * 3_000_000.0 + 100.0;
+    let mut strokes: Vec<f64> = Vec::new();
+    let run = |air: &mut Air, l: Listener, secs: f64, strokes: &mut Vec<f64>| {
+        let frames = (secs / f64::from(dt)).round() as usize;
+        for _ in 0..frames {
+            air.wall = start + air.clock;
+            air.frame(dt, l, 32);
+            for (cue, left, right) in shots_of(air) {
+                assert_eq!(cue, Cue::Bell);
+                assert!(left > 0.0 && right > 0.0);
+                strokes.push(air.clock);
+            }
+        }
+    };
+    // Far off (1 km: heard, but outside its reach) for a minute: silent.
+    run(&mut air, at(1000.0), 60.0, &mut strokes);
+    assert!(strokes.is_empty(), "{strokes:?}");
+    // In (200 m): three strokes, 1 s, 3.8 s and 6.6 s after.
+    let came = air.clock;
+    run(&mut air, at(200.0), 20.0, &mut strokes);
+    let after: Vec<f64> = strokes.iter().map(|t| t - came).collect();
+    assert_eq!(after.len(), 3, "{after:?}");
+    for (k, a) in after.iter().enumerate() {
+        let want = 1.0 + 2.8 * k as f64;
+        // (Within the frames it takes to come in and to reach the time: 50 a second.)
+        assert!((a - want).abs() <= 0.045, "stroke {k} at {a}, not {want}");
+    }
+    // Out for two minutes and back: nothing.
+    strokes.clear();
+    run(&mut air, at(400.0), 120.0, &mut strokes);
+    run(&mut air, at(100.0), 10.0, &mut strokes);
+    assert!(strokes.is_empty(), "{strokes:?}");
+    // The clock's whole ten minutes (at 500 s of the world's 600): three strokes at once,
+    // within its reach or not, while it is heard.
+    let secs = 500.0 - air.clock - 2.0;
+    run(&mut air, at(1500.0), secs, &mut strokes);
+    assert!(strokes.is_empty());
+    run(&mut air, at(1500.0), 10.0, &mut strokes);
+    assert_eq!(strokes.len(), 3, "{strokes:?}");
+    assert!((strokes[0] - 500.0).abs() <= 0.045, "{}", strokes[0]);
+    assert!((strokes[2] - strokes[1] - 2.8).abs() <= 0.045);
+    // Out of hearing (2.5 km, past eight times 300 m) at the next ten minutes: nothing; and
+    // coming within its reach then, having been out of it for over five minutes, rings it.
+    strokes.clear();
+    let secs = 1100.0 - air.clock + 5.0;
+    run(&mut air, at(2500.0), secs, &mut strokes);
+    assert!(strokes.is_empty(), "{strokes:?}");
+    let came = air.clock;
+    run(&mut air, at(50.0), 10.0, &mut strokes);
+    assert_eq!(strokes.len(), 3, "{strokes:?}");
+    assert!((strokes[0] - came - 1.0).abs() <= 0.045);
+}
+
+/// SOUND.md 3.3 (since 2026-12-27): running water is heard from the loudest point of all the
+/// lines that say it (one stream), from the stretches of the nine bins about the listener:
+/// the same point a search of every stretch finds; louder where it runs faster; nothing
+/// beyond eight times its reach of every line; still water says no line and is silent.
+#[test]
+fn running_water_is_heard_along_its_banks_from_its_loudest_point() {
+    let mut air = Air::new(false);
+    air.place(&[], &[], Vec::new());
+    let line = |x0: f32, y0: f32, n: usize| -> Vec<[f32; 2]> {
+        // A winding channel 4 m wide, a corner every 2 m along it, as a closed outline.
+        let mid: Vec<[f32; 2]> = (0..n)
+            .map(|k| {
+                let x = x0 + 64.0 * k as f32;
+                [x, y0 + 400.0 * (x / 1500.0).sin()]
+            })
+            .collect();
+        let mut o: Vec<[f32; 2]> = mid.iter().map(|p| [p[0], p[1] - 64.0]).collect();
+        o.extend(mid.iter().rev().map(|p| [p[0], p[1] + 64.0]));
+        o
+    };
+    let fast = line(0.0, 0.0, 200);
+    let slow = line(0.0, 6000.0, 200);
+    let sound = |l: &Vec<[f32; 2]>, gain: f32| gm_bsp::air::AirSound {
+        thing: "stream".into(),
+        at: Vec3::new(l[0][0], l[0][1], 0.0),
+        reach: None,
+        gain: Some(gain),
+        pitch: None,
+        line: l.clone(),
+    };
+    air.place_sounds(&[sound(&fast, 1.0), sound(&slow, 0.63)]);
+    assert_eq!(air.things.len(), 1, "one stream for all its lines");
+    assert_eq!(air.lines.len(), 1);
+    let segs: Vec<Seg> = air.lines[0].segs.clone();
+    let mut rng = 0x1234_5678_u32;
+    let mut draw = || {
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        (rng >> 8) as f32 / (1u32 << 24) as f32
+    };
+    let mut heard = 0;
+    for _ in 0..400 {
+        let from = Vec3::new(draw() * 13_000.0, draw() * 8000.0 - 1000.0, 50.0);
+        let found = air.lines[0].loudest(from, 12.0);
+        // Every stretch, the long way.
+        let want = segs
+            .iter()
+            .map(|s| {
+                let p = nearest(*s, from);
+                (p, table::falloff(p.distance(from) / 32.0, 12.0) * s.gain)
+            })
+            .filter(|(_, g)| *g > 0.0)
+            .max_by(|a, b| a.1.total_cmp(&b.1));
+        match (found, want) {
+            (None, None) => {}
+            (Some((p, _)), Some((q, _))) => {
+                heard += 1;
+                assert!(p.distance(q) < 1.0, "{from}: {p} against {q}");
+            }
+            other => panic!("{from}: {other:?}"),
+        }
+    }
+    assert!(heard > 50, "{heard} of 400 points hear the water");
+    // Ten metres from the fast bank and from the slow one: the slow is 4 dB under.
+    let dt = 1.0 / 60.0;
+    // (A held voice is told again no sooner than 20 ms after: a few frames.)
+    let level = |air: &mut Air, pos: Vec3| -> f32 {
+        for _ in 0..4 {
+            air.frame(dt, Listener { pos, yaw: 0.0 }, 32);
+        }
+        loops_of(air, 0)
+            .iter()
+            .map(|(_, _, l, r)| l * l + r * r)
+            .sum::<f32>()
+            .sqrt()
+    };
+    let bank = |l: &Vec<[f32; 2]>| Vec3::new(l[100][0], l[100][1] - 320.0, 0.0);
+    let f = level(&mut air, bank(&fast));
+    let s = level(&mut air, bank(&slow));
+    let db = 20.0 * (s / f).log10();
+    assert!((-4.2..=-3.8).contains(&db), "{db} dB");
+    // At 10 m: 12 / (12 + 10) of the stream's own, its two voices.
+    let own = (0.4314_f32.powi(2) + 0.4336_f32.powi(2)).sqrt();
+    assert!((f - own * 12.0 / 22.0).abs() < 0.02, "{f}");
+    // 110 m from every line (past eight times 12 m): nothing.
+    let away = Vec3::new(fast[100][0], -4000.0, 0.0);
+    assert_eq!(level(&mut air, away), 0.0);
+}
+
+/// SOUND.md 3.3 (since 2026-12-27): an offline land says its zone's word every frame; the
+/// same word again changes nothing, and after a zone is left (`quiet`) it places its kinds
+/// again.
+#[test]
+fn the_same_word_again_changes_nothing_until_the_place_is_left() {
+    let mut air = Air::new(false);
+    air.named("vale");
+    let vale = air.kinds.clone();
+    assert_eq!(vale.len(), 1);
+    air.named("vale");
+    assert_eq!(air.kinds, vale);
+    air.named("wood");
+    assert_ne!(air.kinds, vale);
+    air.quiet();
+    assert!(air.kinds.is_empty());
+    air.named("wood");
+    assert_eq!(air.kinds.len(), 1, "placed again after the place was left");
+}
+
+/// By hand: what the air's frame costs walking along a stream of the country's size (about
+/// 8,000 stretches, the valley's bed, two falls and a wheel near), against the same walk with
+/// no water placed (SOUND.md 3.3: "nothing may show in the frame time").
+/// `cargo test --release -p gm-client --bin gm-client a_frame_along_the_stream -- --ignored --nocapture`
+#[test]
+#[ignore = "a measure of time, by hand"]
+fn a_frame_along_the_stream_costs_microseconds() {
+    use web_time::Instant;
+    let line = |x0: f32, y0: f32, n: usize| -> Vec<[f32; 2]> {
+        let mid: Vec<[f32; 2]> = (0..n)
+            .map(|k| {
+                let x = x0 + 64.0 * k as f32;
+                [x, y0 + 400.0 * (x / 1500.0).sin()]
+            })
+            .collect();
+        let mut o: Vec<[f32; 2]> = mid.iter().map(|p| [p[0], p[1] - 64.0]).collect();
+        o.extend(mid.iter().rev().map(|p| [p[0], p[1] + 64.0]));
+        o
+    };
+    let sounds: Vec<gm_bsp::air::AirSound> = (0..20)
+        .map(|k| {
+            let l = line(0.0, 3000.0 * k as f32, 200);
+            gm_bsp::air::AirSound {
+                thing: "stream".into(),
+                at: Vec3::new(l[0][0], l[0][1], 0.0),
+                reach: None,
+                gain: Some(0.8),
+                pitch: None,
+                line: l,
+            }
+        })
+        .collect();
+    let point = |thing: &str, x: f32| gm_bsp::air::AirSound {
+        thing: thing.into(),
+        at: Vec3::new(x, 300.0, 0.0),
+        reach: None,
+        gain: None,
+        pitch: None,
+        line: Vec::new(),
+    };
+    for with_water in [false, true] {
+        let mut air = Air::new(false);
+        air.named("vale");
+        air.place(&[], &[], Vec::new());
+        let mut placed = vec![
+            point("falls", 2000.0),
+            point("falls", 6000.0),
+            point("wheel", 4000.0),
+        ];
+        if with_water {
+            placed.extend(sounds.iter().cloned());
+        }
+        air.place_sounds(&placed);
+        let frames = 20_000;
+        let t = Instant::now();
+        for f in 0..frames {
+            // A runner along the bank, 10 m off: 6 m/s at 250 frames a second.
+            let x = f as f32 * 0.77;
+            let pos = Vec3::new(x, 400.0 * (x / 1500.0).sin() - 384.0, 50.0);
+            air.frame(1.0 / 250.0, Listener { pos, yaw: 0.0 }, 32);
+        }
+        let us = t.elapsed().as_secs_f64() * 1e6 / f64::from(frames);
+        println!(
+            "water placed: {with_water}; {} stretches; {us:.2} us a frame",
+            air.lines.iter().map(|l| l.segs.len()).sum::<usize>()
+        );
+    }
+}
+
 #[test]
 fn every_zone_of_a_land_names_an_air_the_game_has() {
     let lands = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/land");

@@ -1628,6 +1628,29 @@ pub enum Shots {
         apart_s: (f32, f32),
         pause_s: (f32, f32),
     },
+    /// A mill's wheel (since 2026-12-27): a paddle every `apart_s` give or take 4 %, each
+    /// pitched within 6 % and at a gain times 0.8 to 1; with every `paddles`th, from the
+    /// first, its axle (`turn_patch`) 0.12 s later, pitched within 8 %.
+    Turn {
+        patch: Cue,
+        gain: f32,
+        apart_s: f32,
+        paddles: u8,
+        turn_patch: Cue,
+        turn_gain: f32,
+    },
+    /// A bell (since 2026-12-27; SOUND.md 3.3, "When a bell rings"): a peal of `strokes`
+    /// strokes `apart_s` apart, at every whole `every_s` of the world's clock while it is
+    /// heard, and on coming within its reach after `away_s` or more outside it.
+    Peal {
+        patch: Cue,
+        gain: f32,
+        pitch: f32,
+        apart_s: f32,
+        strokes: u8,
+        every_s: u32,
+        away_s: f32,
+    },
 }
 
 /// A thing that sounds from where it stands (AIR.md 6): its reach in metres (half as loud
@@ -1668,6 +1691,85 @@ pub static FORGE: Thing = Thing {
         pause_s: (4.0, 14.0),
     }),
 };
+
+/// A weir, a fall (AIR.md 6.3): the roar (`wind` high) and two voices of water, -24.9 LUFS
+/// at it. Placed by a `gm_sound` of `sound` `falls`.
+pub static FALLS: Thing = Thing {
+    name: "falls",
+    reach_m: 16.0,
+    layers: &[
+        (Cue::Wind, 0.3921, 2.3),
+        (Cue::Water, 0.5121, 0.8),
+        (Cue::Water, 0.5093, 0.825),
+    ],
+    shots: None,
+};
+
+/// A mill's wheel turning (AIR.md 6.6): a paddle's slosh every 0.62 s, its axle's creak once
+/// a turn of eight; -30 LUFS a paddle at it.
+pub static WHEEL: Thing = Thing {
+    name: "wheel",
+    reach_m: 12.0,
+    layers: &[],
+    shots: Some(Shots::Turn {
+        patch: Cue::Slosh,
+        gain: 0.5501,
+        apart_s: 0.62,
+        paddles: 8,
+        turn_patch: Cue::Creak,
+        turn_gain: 0.5519,
+    }),
+};
+
+/// The monastery's bell (AIR.md 6.7): three strokes on D, 2.8 s apart, -20 LUFS a stroke at
+/// it; heard to 2.4 km. When it rings is the rule of SOUND.md 3.3.
+pub static BELL_THING: Thing = Thing {
+    name: "bell",
+    reach_m: 300.0,
+    layers: &[],
+    shots: Some(Shots::Peal {
+        patch: Cue::Bell,
+        gain: 0.6821,
+        pitch: 1.0,
+        apart_s: 2.8,
+        strokes: 3,
+        every_s: 600,
+        away_s: 300.0,
+    }),
+};
+
+/// Running water heard along its banks (AIR.md 6.1): two voices of water 3 % apart, -30.1
+/// LUFS at the bank of a stream that runs [`STREAM_FULL`] metres a second; placed along the
+/// outline of every running body of a land (a `gm_sound` with a `line`), heard from the
+/// loudest point of them all. Its reach is 12 m, heard to 96 m (2026-12-27, SOUND.md 3.3:
+/// the composer's 6 m left it level with the valley's bed 10 m from the bank).
+pub static STREAM: Thing = Thing {
+    name: "stream",
+    reach_m: 12.0,
+    layers: &[(Cue::Water, 0.4314, 1.0), (Cue::Water, 0.4336, 1.031)],
+    shots: None,
+};
+
+/// A stream this fast (m/s) is heard at its full gain; a slower one by the square root of its
+/// share of it, down to [`STREAM_LEAST`] (SOUND.md 3.3): the Spring's channel (about 2 m/s)
+/// in full, the reach by the mill (0.8) 4 dB under it.
+pub const STREAM_FULL: f32 = 2.0;
+pub const STREAM_LEAST: f32 = 0.4;
+
+/// The gain running water of `speed` metres a second is heard at (0.4 to 1).
+pub fn stream_gain(speed: f32) -> f32 {
+    (speed.max(0.0) / STREAM_FULL)
+        .sqrt()
+        .clamp(STREAM_LEAST, 1.0)
+}
+
+/// The things a place may name (a `gm_sound`'s `sound`), by name.
+pub static THINGS: [&Thing; 6] = [&FIRE, &FORGE, &FALLS, &WHEEL, &BELL_THING, &STREAM];
+
+/// The thing of this name.
+pub fn thing_named(name: &str) -> Option<&'static Thing> {
+    THINGS.iter().copied().find(|t| t.name == name)
+}
 
 #[cfg(test)]
 mod tests {
@@ -1752,5 +1854,42 @@ mod tests {
         assert!(falloff(70.0, 10.0) < 10.0 / 80.0 * 0.51);
         assert_eq!(falloff(80.0, 10.0), 0.0);
         assert_eq!(falloff(500.0, 3.0), 0.0);
+    }
+
+    /// AIR.md 6 and 10: the things a `gm_sound` names are the composer's rows, each named
+    /// once; their loops are loop patches and their one-shots are not; running water is
+    /// louder the faster it runs, within 0.4 and 1.
+    #[test]
+    fn the_things_a_place_names_are_the_composer_s() {
+        for (i, t) in THINGS.iter().enumerate() {
+            assert_eq!(
+                THINGS.iter().position(|o| o.name == t.name),
+                Some(i),
+                "{} once",
+                t.name
+            );
+            assert!(std::ptr::eq(thing_named(t.name).unwrap(), *t));
+            assert!(t.reach_m > 0.0);
+            assert!(!t.layers.is_empty() || t.shots.is_some(), "{}", t.name);
+            for (patch, gain, pitch) in t.layers {
+                assert!(patch.is_loop(), "{}", t.name);
+                assert!((0.0..=1.0).contains(gain) && (0.25..=4.0).contains(pitch));
+            }
+            let one = match t.shots {
+                None => vec![],
+                Some(Shots::Pops { patch, .. } | Shots::Bouts { patch, .. }) => vec![patch],
+                Some(Shots::Peal { patch, .. }) => vec![patch],
+                Some(Shots::Turn {
+                    patch, turn_patch, ..
+                }) => vec![patch, turn_patch],
+            };
+            assert!(one.iter().all(|p| !p.is_loop()), "{}", t.name);
+        }
+        assert!(thing_named("great_bell").is_none() && thing_named("").is_none());
+        assert_eq!(stream_gain(STREAM_FULL), 1.0);
+        assert_eq!(stream_gain(9.0), 1.0);
+        assert_eq!(stream_gain(0.0), STREAM_LEAST);
+        let mill = 20.0 * stream_gain(0.8).log10();
+        assert!((-4.1..=-3.9).contains(&mill), "{mill} dB");
     }
 }

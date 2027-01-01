@@ -107,7 +107,9 @@ And on the orcs:
   church made him. The Glagolites, priests, monks and nuns, pray in the people's tongue
   from books in the people's letters, and theirs is the people's church. The bishops and
   their clergy pray in Latin and answer to the pope. A monk or a nun who is a friend in
-  this story is of the people's rite.
+  this story is of the people's rite, with one exception since 2026-12-30: brother Toma,
+  who is of no church, and is a guest in a house of that rite and not one of its brethren
+  (section 3, "The four ways").
 - **The saints are not the pope's.** Elijah, Blaise, George, Mary and Peter are God's, and
   the Glagolites keep their days. The first covenant was sworn on Saint Peter, never to
   carry war into a foreign land, and it stands. The war over the sea that Zvonimir called
@@ -146,8 +148,11 @@ And on the orcs:
   worn (`content/INDEX.md` 3). A special place of the Giants is one of the traces of
   LAND.md, "What the Mudflood left", or a new one. The monk is of no church and no host,
   which is Josip's "neutral": he is not for hire, and stronger than anybody he lets find
-  him. He is not placed yet. The content has two near him, the Hermit of the Ponor and
-  the monk of the Vale who counts the years. The blessing asks for game time and for
+  him. He is placed since 2026-12-30 (Josip's Toma Akvinski, STORY.md 2): brother Toma, the
+  guest of the monastery in Monastery Valley. In the valley he gives nothing of the old
+  knowledge: he asks a newcomer six questions about its own weapon and body. What he gives
+  later, and where, is not decided. The content has two near him, the Hermit of the Ponor
+  and the monk of the Vale who counts the years; they stay what they are. The blessing asks for game time and for
   righteousness: the game counts neither yet, and righteousness will be read from what a
   character did (REALM.md 8).
 - **The traitor's share.** The pope gave Zvonimir a little of the dark knowledge with the

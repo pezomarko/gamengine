@@ -131,7 +131,8 @@ impl App {
             return Some(at(word("name"), word("prompt").to_string()));
         }
         if let Some(way) = self.way_in_reach() {
-            return Some(Self::way_prompt(way.as_deref()));
+            let home = self.online.as_ref().and_then(|o| o.home.as_deref());
+            return Some(Self::way_prompt(way.as_deref(), home));
         }
         // (A stall's sentence names whose it is: it needs no name before it.)
         Self::stall_in_reach(self.online.as_ref())
@@ -153,18 +154,24 @@ impl App {
     }
 
     /// The prompt at a way out: the key that takes it, and what it does (the sentence
-    /// names where it leads).
-    fn way_prompt(to: Option<&str>) -> Prompt {
-        let does = match to {
-            Some("dungeon") => W::UseDoorDungeon,
-            Some("arena") => W::UseDoorArena,
-            Some("town") => W::UseDoorTown,
-            _ => W::UseSignpost,
+    /// names where it leads). The door to the Town takes one home to where its journey
+    /// began (HUB.md 3.12), so it names that place when this connection knows it
+    /// (`home`, CLIENT.md 4.2): "Back to Monastery Valley" for one from the valley.
+    fn way_prompt(to: Option<&str>, home: Option<&str>) -> Prompt {
+        let does = match (to, home) {
+            (Some("dungeon"), _) => w(W::UseDoorDungeon).to_string(),
+            (Some("arena"), _) => w(W::UseDoorArena).to_string(),
+            (Some("town"), Some(home)) => {
+                let the = crate::words::place(home).1;
+                say(W::UseDoorHome, &[("place", the.into())])
+            }
+            (Some("town"), None) => w(W::UseDoorTown).to_string(),
+            _ => w(W::UseSignpost).to_string(),
         };
         Prompt {
             action: keys::Action::Use,
             name: String::new(),
-            does: w(does).to_string(),
+            does,
             why_not: None,
         }
     }
@@ -238,9 +245,10 @@ impl App {
         let o = self.online.as_ref()?;
         let (c, pack) = (o.client.as_ref()?, o.pack.as_ref()?);
         let me = c.mover.mv.origin;
+        // (A giver of questions speaks by the pack's table: brother Toma has no greeting.)
         let speaks = |role: &str| {
             let line = |field| find("person", role, field).is_some_and(|l| !l.is_empty());
-            line("hello") || line("hello_shut")
+            line("hello") || line("hello_shut") || crate::quests::gives(pack, role)
         };
         let near = c.others_at(c.render_tick(0.0));
         near.iter()
@@ -257,7 +265,8 @@ impl App {
     /// `E` at a person who speaks (WORLD.md 16, "A person who speaks"): its `hello` over its
     /// head, as long as a teacher's line stands; a watchman's by whether the gate nearest
     /// him is open to the character (`hello_open`, `hello_shut`; with no gate on the land,
-    /// open once it is bound).
+    /// open once it is bound). A giver of questions says his next (START.md 5, "What
+    /// brother Toma says"), and one he asks is heard on this client from then on.
     fn speak(&mut self, who: u32, role: &str) {
         let gates = self.land.as_ref().map_or(&[][..], |l| l.world.gates());
         let Some(o) = &mut self.online else {
@@ -266,6 +275,16 @@ impl App {
         let (Some(c), Some(j)) = (&o.client, &o.hud.journey) else {
             return;
         };
+        if let Some(pack) = o.pack.as_ref().filter(|p| crate::quests::gives(p, role)) {
+            let (line, asked) = o.hud.toma.speak(pack, &c.sheet, &j.passed, role);
+            if let Some(key) = asked {
+                let mark = crate::quests::heard(&key);
+                self.settings.taught.learn(&self.opts.name, &mark);
+                o.hud.asked = Some(key);
+            }
+            o.hud.said = Some((who, line, Instant::now()));
+            return;
+        }
         let near = c.others_at(c.render_tick(0.0));
         let Some(at) = near.iter().find(|e| e.id == who).map(|e| e.pos) else {
             return;
@@ -275,7 +294,7 @@ impl App {
         let open = gate.map_or(j.bound, |g| !g.shut_to(&j.passed, j.bound));
         let field = if open { "hello_open" } else { "hello_shut" };
         let line = find("person", role, field).or_else(|| find("person", role, "hello"));
-        o.hud.said = line.map(|line| (who, line, Instant::now()));
+        o.hud.said = line.map(|line| (who, line.to_string(), Instant::now()));
     }
 
     /// The smith's wares (ITEMS.md 6.6): of the smith with this entity id.
@@ -1462,6 +1481,21 @@ impl App {
         {
             self.sound.air_named(air);
         }
+        // Offline the zone the body stands in names the air too, as online (SOUND.md 3.3,
+        // since 2026-12-27); the same word again changes nothing.
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.opts.offline
+            && let Some(land) = self.land.as_ref()
+        {
+            let at = self.sim.origin();
+            let zones = land.world.zones();
+            if let Some(key) =
+                gm_land::regions::zone_at(zones, at.x, at.y).map(|z| &zones[z.zone].key)
+                && let Some(air) = crate::land::zone_ambience(zones, key)
+            {
+                self.sound.air_named(air);
+            }
+        }
         // Its music is the zone's too, as a map's is its worldspawn's (MUSIC.md 11), and the
         // holy places are the land's: taken when the body is in another zone than the last
         // (the music keeps which), so that a join and a border are one rule.
@@ -1797,7 +1831,7 @@ impl App {
                     restyle,
                 };
                 let place = crate::menu::Place {
-                    here: self.online.as_ref().map_or("", |o| o.zone_name.as_str()),
+                    here: self.online.as_ref().map_or("", |o| o.zone_id.as_str()),
                     character: self.session.character,
                     stages: self
                         .online
@@ -1809,5 +1843,27 @@ impl App {
             }
             None => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Dungeon's stairs name the place the traveller goes home to (CLIENT.md 4.2):
+    /// the valley for one whose journey began there, the Town for one of the Town, and
+    /// today's words for one the client does not know the home of.
+    #[test]
+    fn the_stairs_name_the_place_the_traveller_goes_home_to() {
+        let does = |home| App::way_prompt(Some("town"), home).does;
+        assert_eq!(does(Some("monastery_valley")), "Back to Monastery Valley");
+        assert_eq!(does(Some("town")), "Back to the Town");
+        assert_eq!(does(None), "Back to the Town");
+        assert_eq!(does(None), w(W::UseDoorTown));
+        // The other ways are as they were, whatever the home.
+        let other = |to| App::way_prompt(to, Some("monastery_valley")).does;
+        assert_eq!(other(Some("dungeon")), w(W::UseDoorDungeon));
+        assert_eq!(other(Some("arena")), w(W::UseDoorArena));
+        assert_eq!(other(None), w(W::UseSignpost));
     }
 }

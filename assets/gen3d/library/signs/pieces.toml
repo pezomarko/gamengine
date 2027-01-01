@@ -1,0 +1,111 @@
+# Signs, banners, notices, flags. Flat things with one face.
+[family]
+title = "Signs and banners"
+kind = "scenery"
+texture = 256
+beside = "signpost"
+pose = "standing upright, seen from the front and a little from the side"
+back = "#6b4a2e"
+
+[[piece]]
+key = "sign_tavern"
+height = 0.75
+motif = "a hanging tavern sign: a thick wooden shield-shaped board with a big golden beer mug carved on it, two short iron straps at its top edge."
+grade = "holds"
+
+[[piece]]
+key = "sign_smith"
+height = 0.75
+motif = "a hanging smithy sign: a thick round dark wooden board with a big grey iron anvil and hammer carved on it, an iron rim, two short iron straps at its top edge."
+grade = "holds"
+
+[[piece]]
+key = "sign_potion"
+height = 0.75
+motif = "a hanging alchemist's sign: a thick wooden board with a big red round potion bottle carved on it, a green painted rim, two short iron straps at its top edge."
+grade = "holds"
+
+[[piece]]
+key = "sign_bow"
+height = 0.75
+motif = "a hanging bowyer's sign: a thick round wooden board with a big yellow bow and arrow carved on it, a dark green rim, two short iron straps at its top edge."
+grade = "holds"
+
+[[piece]]
+key = "sign_bread"
+height = 0.75
+motif = "a hanging baker's sign: a thick round red wooden board with a big golden round loaf of bread and one ear of wheat carved on it, two short iron straps at its top edge."
+grade = "holds"
+
+[[piece]]
+key = "sign_coin"
+height = 0.75
+motif = "a hanging banker's sign: a thick dark blue wooden board with a big golden coin with a crown carved on it, a golden rim, two short iron straps at its top edge."
+grade = "holds"
+
+[[piece]]
+key = "sign_post_one"
+back = ""
+height = 1.7
+motif = "a wooden signpost: a thick crooked brown post with one thick arrow-shaped board without any writing, small stones and grass at its foot."
+grade = "holds"
+
+[[piece]]
+key = "sign_post_three"
+back = ""
+height = 2.1
+motif = "a wooden signpost: a thick crooked brown post with three thick arrow-shaped boards without any writing pointing left and right, stones at its foot."
+grade = "holds"
+
+[[piece]]
+key = "sign_elven"
+back = ""
+height = 1.8
+motif = "an elven signpost: a thick pale twisted living branch with two green leaf-shaped boards without any writing, a small golden bird on top."
+grade = "holds"
+
+[[piece]]
+key = "sign_danger"
+height = 1.4
+motif = "a warning sign: a crooked wooden post with a rough board with a big white painted skull, a real animal skull nailed on top."
+grade = "holds"
+
+[[piece]]
+key = "notice_board"
+height = 1.9
+motif = "a town notice board: a wide thick wooden board under a small shingled roof on two thick posts, six cream and yellow papers pinned on it."
+grade = "holds"
+
+[[piece]]
+key = "banner_stand_red"
+back = ""
+height = 2.2
+motif = "a standing banner: a thick wooden pole on a stone foot with a crossbar and a long thick deep red cloth with a golden lion, its foot cut in two points."
+grade = "holds"
+
+[[piece]]
+key = "banner_stand_blue"
+of = "banner_stand_red"
+change = "the cloth royal blue with a white eagle in the place of the lion"
+grade = "holds"
+
+[[piece]]
+key = "banner_stand_green"
+of = "banner_stand_red"
+change = "the cloth forest green with a golden tree in the place of the lion, the pole pale wood"
+grade = "holds"
+
+[[piece]]
+key = "banner_dungeon"
+back = ""
+height = 2.0
+motif = "a torn cult banner: a thick black iron pole on an iron foot with a crossbar of bone and a long ragged dark purple cloth with a big white skull."
+grade = "weak"
+note = "a side of the cloth is missing"
+
+[[piece]]
+key = "flag_pole"
+back = ""
+height = 1.6
+motif = "a small marker flag: a thick short wooden pole in a heap of stones with a red three-cornered flag."
+grade = "holds"

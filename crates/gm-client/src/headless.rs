@@ -72,7 +72,12 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             renderer.scenery.light_from(piece);
         }
     }
-    let mut avatars = Avatars::new(&gpu, &mut renderer.characters, opts, &bsp, None)?;
+    let ground = land
+        .as_ref()
+        .map(|l| &l.world as &dyn gm_core::trace::CollisionWorld);
+    let mut avatars = Avatars::new(&gpu, &mut renderer.characters, opts, &bsp, ground, None)?;
+    // A body on land is lit by the sun and the dome, as the windowed client lights it.
+    avatars.land_light = land.as_ref().map(|land| land.body_light());
     let mut content = crate::content::Content::load(&crate::install_root().join(&opts.assets));
     content.prefer(gpu.wanted);
     // The official avatars of the bundle (CONTENT.md 3.2), worn as the windowed client
@@ -213,6 +218,19 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         }
         None => sim.advance(&bsp, &idle, 2.0),
     };
+    // `--pieces FILE`: loose models stood and pictured one after another, and nothing else.
+    if let Some(book) = &opts.pieces {
+        let mut studio = crate::pieces::Studio {
+            gpu: &gpu,
+            renderer: &mut renderer,
+            avatars: &mut avatars,
+            bsp: &bsp,
+            content: &mut content,
+            target: &target,
+            at: (sim.feet(), sim.yaw),
+        };
+        return crate::pieces::run(opts, book, &mut studio);
+    }
     // `--walk FILE`: the body walks the file's places at a run (WORLD.md 8).
     if let (Some(file), Some(land)) = (&opts.walk, &mut land) {
         let walk = Walk::read(file)?;

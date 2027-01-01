@@ -22,6 +22,13 @@
 >   (`docs/WORLD.md` 16). The built land has thirteen rest places, not eleven, and two more
 >   signposts (S12, S13): the audit `docs/world/audit/VALLEY-2026-12-27.md` has the land
 >   as built, and the land's tables (`assets/land/valley/`) have every coordinate.
+> - **Decided otherwise on 2026-12-30** (Josip's orders of that day; `docs/world/monastery/`,
+>   `docs/START.md` 2 and 5, `docs/WORLD.md` 16): the start and the whole training ground move
+>   into the monastery, so section 1's walk from the Gateway and its first frame are
+>   superseded; the Green comes after the Rite; 0.2's "no giver" no longer holds (brother Toma
+>   asks six questions that teach the kit, offered; still no count, no fetch and no log); and
+>   the valley's floor and woods of sections 2 and 3 become a ground with hills and a forest
+>   with clearings.
 >
 > Its sections 6 (sound) and 7 (the asks E1 to E20, A1 to A15) are the source of the keys
 > other pages use (E5, E10, A12).

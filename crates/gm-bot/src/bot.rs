@@ -27,7 +27,7 @@ use crate::lure::Lure;
 use crate::raid::{Raid, flood};
 use crate::stroll::Stroll;
 use crate::walk::{Walker, Wanderer, Way};
-use crate::world::World;
+use crate::world::{Grid, World, land_grid};
 
 /// Counter-picking bots look at the enemy every this many seconds (after the first look).
 pub const COUNTER_PICK_PERIOD_S: u32 = 10;
@@ -212,6 +212,14 @@ pub struct WalkReport {
     /// correction not counted), units, and how far along the way that stretch began.
     pub ground_5s: f32,
     pub ground_5s_along: f32,
+    /// The same in any one second: a stop of two seconds still covers half of five seconds'
+    /// running (review RV16, finding 1).
+    pub ground_1s: f32,
+    pub ground_1s_along: f32,
+    /// The longest it waited for a snapshot on its first leg, by the wall, in milliseconds:
+    /// the prediction steps on the bot's own clock, so a zone that stands still shows
+    /// here and not in the ground covered.
+    pub snapshot_wait_ms: f32,
     /// The zone a player would be told he is in (`walk::zone_said`), read every quarter of
     /// a second of its first leg: each zone it was told, with the second it was told it.
     pub zones: Vec<(f32, String)>,
@@ -369,8 +377,9 @@ struct BotRun {
     /// The market's tiles; a vendor walks to its tile, a taken tile sends it to the next.
     tiles: Vec<glam::Vec3>,
     stall_tile: Option<u32>,
-    /// A vendor's way to its tile: it may arrive with houses between (the town's Yard).
-    way: Option<(gm_ai::NavGrid, gm_ai::Navigator)>,
+    /// A vendor's way to its tile: it may arrive with houses between (the town's Yard), by
+    /// a map's grid or a land's tiles.
+    way: Option<(Grid, gm_ai::Navigator)>,
     /// A stroller's legs.
     stroll: Option<Stroll>,
     /// On land: a walker's way (taken at its first place), and a wanderer's legs; the walk's
@@ -381,6 +390,9 @@ struct BotRun {
     /// The ground it had covered at each tick of its first leg (beside `walk_trail`); the
     /// zone it was told it is in, and each one with its second; the tick a leg was done.
     walk_ground: Vec<f32>,
+    /// When the last snapshot came, and the longest wait between two while it walked.
+    snapshot_at: Option<Instant>,
+    snapshot_wait: Duration,
     zone_said: String,
     zone_trail: Vec<(f32, String)>,
     leg_done_at: Option<u32>,
@@ -442,24 +454,23 @@ impl BotRun {
             other => anyhow::bail!("unexpected handshake message {other:?}"),
         };
         let world: World = load_map(&map_name)?.into();
-        // On land a bot walks, wanders, keeps a stall, plays a newcomer's journey or fights
-        // where it stands: what thinks with a map's rooms needs a map (docs/WORLD.md 7: minds
-        // on land are navigation's). A keeper of a stall (`stall_tile`) walks to the land's
-        // market as on a map, and does not stroll; a newcomer plays the land's places and
+        // On land a bot walks, wanders, strolls, keeps a stall, plays a newcomer's journey or
+        // fights where it stands: what thinks with a map's rooms needs a map (docs/WORLD.md 7:
+        // minds on land are navigation's). A keeper of a stall (`stall_tile`) walks to the
+        // land's market by its tiles as on a map, and does not stroll; a stroller walks legs
+        // about where it arrived by the same tiles; a newcomer plays the land's places and
         // walks its tiles (docs/WORLD.md 16, "The journey on land").
         let on_map = matches!(world, World::Map(_));
-        let keeps = cfg.stall_tile.is_some();
         if !on_map
-            && ((cfg.behaviour == Behaviour::Stroll && !keeps)
-                || matches!(
-                    cfg.behaviour,
-                    Behaviour::Raid
-                        | Behaviour::Dash
-                        | Behaviour::First
-                        | Behaviour::Stands
-                        | Behaviour::Sips
-                        | Behaviour::Lure
-                ))
+            && matches!(
+                cfg.behaviour,
+                Behaviour::Raid
+                    | Behaviour::Dash
+                    | Behaviour::First
+                    | Behaviour::Stands
+                    | Behaviour::Sips
+                    | Behaviour::Lure
+            )
         {
             anyhow::bail!(
                 "{:?} needs a map: on land a bot walks or wanders",
@@ -560,16 +571,37 @@ impl BotRun {
                     (0..g.cols).filter_map(move |col| g.centre(g.base_x + col, g.base_y + row))
                 })
             })
+            // (On a land a tile is where a body standing on its ground is: the City's grid
+            // lies 40 units under the Great Market's paving, out of a way's reach.)
+            .map(|t| match world.land() {
+                Some(land) => land.world.ground_at(t.x, t.y).map_or(t, |g| {
+                    t.with_z(g.height - gm_core::trace::Hull::Player.mins().z)
+                }),
+                None => t,
+            })
             .collect();
-        let stall_tile = cfg.stall_tile.filter(|_| !tiles.is_empty());
+        // (A land's market named by a point is counted from its tile nearest that point.)
+        let from = world
+            .land()
+            .and_then(|land| land.market)
+            .and_then(|at| nearest_tile(&tiles, at))
+            .unwrap_or(0);
+        let stall_tile = cfg
+            .stall_tile
+            .filter(|_| !tiles.is_empty())
+            .map(|t| (from + t) % tiles.len() as u32);
         let strolls = cfg.behaviour == Behaviour::Stroll && stall_tile.is_none();
-        let stroll = strolls
-            .then_some(map)
-            .flatten()
-            .map(|map| Stroll::new(map, &pack, cfg.seed));
-        let way = stall_tile
-            .and(map)
-            .map(|map| (flood(map, &pack.fixtures), Default::default()));
+        let stroll = strolls.then(|| match &world {
+            World::Map(map) => Stroll::new(map, &pack, cfg.seed),
+            World::Land(land) => Stroll::on_land(land, &pack, cfg.seed),
+        });
+        let way = stall_tile.map(|_| {
+            let grid = match &world {
+                World::Map(map) => Grid::Map(flood(map, &pack.fixtures)),
+                World::Land(land) => Grid::Land(Box::new(land_grid(land))),
+            };
+            (grid, Default::default())
+        });
         let wanderer = world
             .land()
             .filter(|_| cfg.behaviour == Behaviour::Wander)
@@ -578,7 +610,9 @@ impl BotRun {
             .get(1)
             .map_or(32.0, |t| (*t - tiles[0]).truncate().length() * 0.5);
         if let Some(t) = stall_tile {
-            brain.goal = Some(tiles[t as usize % tiles.len()]);
+            let tile = tiles[t as usize % tiles.len()];
+            brain.goal = Some(tile);
+            info!(name = %cfg.name, tile = t, x = tile.x, y = tile.y, "keeper's tile");
         }
         let report = BotReport {
             name: cfg.name.clone(),
@@ -620,6 +654,8 @@ impl BotRun {
             walk_trail: Vec::new(),
             walk_secs: None,
             walk_ground: Vec::new(),
+            snapshot_at: None,
+            snapshot_wait: Duration::ZERO,
             zone_said: String::new(),
             zone_trail: Vec::new(),
             leg_done_at: None,
@@ -732,7 +768,7 @@ impl BotRun {
             return input;
         }
         let Some(raid) = self.raid.as_mut() else {
-            if let (Some((nav, navigator)), Some(goal)) = (self.way.as_mut(), self.brain.goal) {
+            if let (Some((grid, navigator)), Some(goal)) = (self.way.as_mut(), self.brain.goal) {
                 let (me, tick) = (self.client.mover.mv.origin, self.client.tick);
                 let hz = self.rate.hz();
                 let shut = self.client.fixtures().solids_at(self.client.zone_tick());
@@ -740,7 +776,10 @@ impl BotRun {
                     base: self.world.collision(),
                     solids: &shut,
                 };
-                let steer = navigator.steer(nav, &walled, me, goal, 12.0, tick, hz);
+                // (A land's tiles are built of the land alone: it has no doors.)
+                let steer = grid.walk(self.world.collision(), |nav, _| {
+                    navigator.steer(nav, &walled, me, goal, 12.0, tick, hz)
+                });
                 self.brain.toward = Some(steer.toward);
             }
             // (Before the first snapshot the body is still at the origin.)
@@ -900,6 +939,9 @@ impl BotRun {
         let (ground_5s, from) =
             crate::walk::slowest_window(&self.walk_ground, 5 * self.rate.hz() as usize)
                 .unwrap_or((0.0, 0));
+        let (ground_1s, from_1s) =
+            crate::walk::slowest_window(&self.walk_ground, self.rate.hz() as usize)
+                .unwrap_or((0.0, 0));
         Some(WalkReport {
             way: *way,
             length,
@@ -913,6 +955,9 @@ impl BotRun {
             to_end: end.truncate().distance(walker.end_point()),
             ground_5s,
             ground_5s_along: trail.get(from).copied().unwrap_or(0.0),
+            ground_1s,
+            ground_1s_along: trail.get(from_1s).copied().unwrap_or(0.0),
+            snapshot_wait_ms: self.snapshot_wait.as_secs_f32() * 1000.0,
             zones: self.zone_trail.clone(),
             run_speed: self.client.sheet.derived.max_speed,
         })
@@ -976,6 +1021,9 @@ impl BotRun {
         } else {
             3 * hz
         };
+        // (Only once it stands: the zone reads where the body is when the ask arrives, and
+        // the ask outruns the steps that brought it there by the input's delay; one asked on
+        // the way in was refused, and sent the keeper on round the City's market.)
         if let Some(goal) = self.brain.goal
             && !self.report.stall_opened
             && self.stall_asked.is_none_or(|t| self.ticks - t > wait)
@@ -985,6 +1033,7 @@ impl BotRun {
                 .abs()
                 .max_element()
                 < 56.0
+            && self.client.mover.mv.velocity.truncate().length() < 24.0
         {
             self.stall_asked = Some(self.ticks);
             self.stall_answered = false;
@@ -1044,7 +1093,8 @@ impl BotRun {
             self.report.send_failures += 1;
         }
         self.client.prune(t);
-        self.next += self.period;
+        // (And the ticks its clock is asked to wait, a fast one's: PROTOCOL.md 7.1.)
+        self.next += self.period * (1 + self.client.take_slip());
         let now = Instant::now();
         if now.saturating_duration_since(self.next) > Duration::from_secs(1) {
             self.next = now;
@@ -1063,6 +1113,13 @@ impl BotRun {
     fn on_datagram(&mut self, dg: Result<Bytes, LinkError>) -> Flow {
         match dg {
             Ok(bytes) => {
+                // The wait for it, while a walker is on its first leg.
+                let now = Instant::now();
+                let walking = self.walker.as_ref().is_some_and(|(_, w)| w.ends == 0);
+                if let Some(last) = self.snapshot_at.filter(|_| walking) {
+                    self.snapshot_wait = self.snapshot_wait.max(now.duration_since(last));
+                }
+                self.snapshot_at = Some(now);
                 if let Err(e) = self.client.on_snapshot(self.world.collision(), &bytes) {
                     debug!(name = %self.cfg.name, "snapshot dropped: {e}");
                 }
@@ -1589,9 +1646,10 @@ fn build_name(pack: &gm_core::build::ContentPack, b: &gm_core::build::Build) -> 
 }
 
 /// The market a keeper of a stall walks to: every stall grid of a map; on land the one grid
-/// nearest to where newcomers arrive (its first `first` spawn, else its first spawn), so that
-/// a keeper of the first build keeps its stall on the valley's Green and not 3 km off in the
-/// City (docs/WORLD.md 16, "The journey on land").
+/// nearest to the point the land names for it (`--market X,Y`: the City's Great Market for
+/// the Fine Goods seller), else nearest to where newcomers arrive (its first `first` spawn,
+/// else its first spawn), so that a keeper of the first build keeps its stall on the
+/// valley's Green and not 3 km off in the City (docs/WORLD.md 16, "The journey on land").
 fn market_of(world: &World) -> Vec<gm_bsp::StallGrid> {
     let land = match world {
         World::Map(map) => return map.stall_grids(),
@@ -1607,16 +1665,25 @@ fn market_of(world: &World) -> Vec<gm_bsp::StallGrid> {
     let arrive = spawns()
         .find(|e| e.f32("first").unwrap_or(0.0) != 0.0)
         .or_else(|| spawns().next())
-        .and_then(|e| e.origin());
-    let Some(at) = arrive else {
+        .and_then(|e| e.origin())
+        .map(|at| at.truncate());
+    let Some(at) = land.market.or(arrive) else {
         return grids;
     };
-    let far = |g: &gm_bsp::StallGrid| (g.origin - at).truncate().length();
+    let far = |g: &gm_bsp::StallGrid| (g.origin.truncate() - at).length();
     grids
         .into_iter()
         .min_by(|a, b| far(a).total_cmp(&far(b)))
         .into_iter()
         .collect()
+}
+
+/// The index of the tile of `tiles` nearest to `at`, on the floor.
+fn nearest_tile(tiles: &[glam::Vec3], at: glam::Vec2) -> Option<u32> {
+    let far = |t: &glam::Vec3| (t.truncate() - at).length();
+    (0..tiles.len())
+        .min_by(|a, b| far(&tiles[*a]).total_cmp(&far(&tiles[*b])))
+        .map(|k| k as u32)
 }
 
 /// The first tile from `from` on (round the market) that no stall of `spots` stands on,
@@ -1636,4 +1703,49 @@ fn free_tile(
                 .any(|s| (*s - tiles[k]).truncate().length() < near)
         })
         .map(|k| k as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::court;
+    use glam::Vec2;
+    use std::sync::Arc;
+
+    /// On a land of two markets (the court's beside the Green, and another far from where
+    /// newcomers arrive, as the City's Great Market is from the valley's Gateway): a keeper
+    /// keeps its stall in the one nearest the first spawns, or in the one the land names
+    /// (`--market X,Y`), from the tile nearest that point on.
+    #[test]
+    fn a_keeper_keeps_its_stall_in_the_market_its_land_names() {
+        let far = Vec2::new(400.0, 3800.0);
+        let mut source = court::source();
+        source.places += &format!(
+            "{{\n\"classname\" \"gm_stall_grid\"\n\"origin\" \"{} {} 100\"\n\"cols\" \"4\"\n\"rows\" \"4\"\n\"pitch\" \"64\"\n\"tile\" \"32\"\n\"angle\" \"0\"\n\"base_x\" \"0\"\n\"base_y\" \"0\"\n}}\n",
+            far.x, far.y
+        );
+        let dir = court::scratch("markets");
+        source.write(&dir).expect("the court of two markets");
+        let world = gm_land::LandDir::open(&dir).unwrap().world().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut land = crate::world::Land::new(world);
+        let first = market_of(&World::Land(Arc::new(crate::world::Land::new(
+            land.world.clone(),
+        ))));
+        assert_eq!(first.len(), 1);
+        assert!((first[0].origin.truncate() - court::STALLS).length() < 1.0);
+        let at = far + Vec2::new(64.0, 128.0);
+        land.market = Some(at);
+        let named = market_of(&World::Land(Arc::new(land)));
+        assert_eq!(named.len(), 1);
+        assert!((named[0].origin.truncate() - far).length() < 1.0);
+        let g = &named[0];
+        let tiles: Vec<glam::Vec3> = (0..g.rows)
+            .flat_map(|row| {
+                (0..g.cols).filter_map(move |col| g.centre(g.base_x + col, g.base_y + row))
+            })
+            .collect();
+        // Row 2, column 1: the tile under the point named.
+        assert_eq!(nearest_tile(&tiles, at), Some(9));
+    }
 }

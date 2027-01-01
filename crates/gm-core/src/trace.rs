@@ -161,6 +161,12 @@ pub trait CollisionWorld {
     fn fixture_boxes(&self) -> &[Aabb] {
         &[]
     }
+
+    /// The same sweep with no body in it: the walls and the shut doors alone. A world that
+    /// holds bodies, or wraps one that may, says so.
+    fn trace_walls(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        self.trace(hull, start, end)
+    }
 }
 
 impl<W: CollisionWorld + ?Sized> CollisionWorld for &W {
@@ -174,5 +180,9 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for &W {
 
     fn fixture_boxes(&self) -> &[Aabb] {
         (**self).fixture_boxes()
+    }
+
+    fn trace_walls(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        (**self).trace_walls(hull, start, end)
     }
 }

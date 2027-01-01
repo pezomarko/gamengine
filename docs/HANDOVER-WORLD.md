@@ -1,5 +1,14 @@
 # The world: one country of nine zones. A handover (2026-12-27)
 
+> **Since 2026-12-30** the starting valley's open work is carried on under new orders of
+> Josip's: the start and the training ground move into the monastery, the valley gets hills
+> and a forest, and a monk asks questions that teach the kit. `docs/world/monastery/` has
+> the decisions and their review, and the cards are TB-190 to TB-230 ("Monastery 1" to
+> "41"). Of this page's cards, World 7, 9, 11, 17, 18 and 19 (TB-84, 86, 88, 94, 95, 96) are
+> taken into that work, some of them changed: each card's note of 2026-12-30 says how.
+> Sections 1 to 4 and 6 to 9 stand as the record of 2026-12-27; section 7 is still how the
+> land is worked on.
+
 For whoever goes on with the open country: nine zones of about 3 km walked on foot with no
 loading screen, a walled city in their middle, a starting valley finished in full. The team
 that built it from 2026-12-24 wrapped up on 2026-12-27 on the owner's order and wrote the
@@ -822,6 +831,27 @@ cargo run --release -p gm-tools -- land build country --pin       # after a chan
 
 - After any change of the land: all four pins taken again, `--check` on all four, `land
   check` on first, lake and country.
+- 2026-12-31 (TB-233): `land check` flies the shut valley's ways out on gm-core's mover
+  with the content's kits, everyday from within 30 m of the valley's line only, and says
+  so. A change that raises ground within 150 m of the valley's line, or touches a wall, a
+  gateway or the Spring's shelf, also runs the long scan on the country before it is handed
+  over, and gives its numbers: `land check target/land/country --band 150` (what holds a
+  flight is the face it meets, not the distance; `docs/WORLD.md` 16). On the land of that
+  day the long scan finds the south-west corner, which the everyday scan does not (then 16
+  min on the country and the everyday check 70 s; since the rework of the next line 43 min
+  and about 2 min).
+- 2026-12-31, after the tester's read of TB-233: three runs, each in its turn. (1) The
+  everyday `land check` after every build of the land; it now flies hopped launches too
+  (about 2 min on the country). (2) `--band 150` on the country before a change at the
+  valley's edge is handed over (43 min); it alone finds the south-west corner and a place
+  beside the West Pass. (3) `land check target/land/country --every-kit --band 150`
+  once, before the valley's walls are called shut and `MOVER_FAULTS` is turned (card TB-86),
+  however long it takes (91 min on the country, 2026-12-31). It flies every kit, none left out as covered, and is the proof of
+  the covering rule, which holds at the cell, not flight by flight (`docs/WORLD.md` 16).
+  The hopped ways out of every run are a floor: the launch speed is measured on level
+  ground, and running or hopping downhill from the check's own launch cells a body reaches
+  up to 1,011 and 1,204 u/s (2.8 and 3.4 times a run of 356); whether that speed is carried
+  to the line was not flown (`docs/WORLD.md` 16, "a floor, not the whole").
 - A pin is never merged by hand. Two branches that both move the land conflict in the
   pin files at every merge: take either side and take the pins again on the merged tree.
 - The land's pieces (the valley's church, cloister and smithy, the City's four gates) are

@@ -1839,7 +1839,7 @@ an opening in another land is named with its land.
 
 | Quest | Giver | Needs | Opens |
 |---|---|---|---|
-| PM-B23 Huntress: the white hind | `vila_of_brow` | PM-B8 (Queen's Vale) | PM-B24 (Gvozd) |
+| PM-B23 Huntress: the white hind | `vila_of_brow` | PM-B8 (Monastery Valley) | PM-B24 (Gvozd) |
 | PM-B29 Whelp: word for word | `hranimir` | PM-B14 (Pomer) | PM-B30 (Gvozd) |
 | PB-S1 The line they walked | `desimir` | nothing | PB-S2 |
 | PB-S2 An acorn | `svetoslav` | PB-S1; a storm of the kams' drumming | PB-S3 |
@@ -1861,7 +1861,7 @@ an opening in another land is named with its land.
 | PB-T7 The liar at the stone | `medivoj` | PB-T4 | FC-R3 (The Five Churches) |
 | PB-F1 Two hollows | `grgur` | PB-T3 | PB-F2 |
 | PB-F2 The seam | `alerija` | PB-F1, PB-J2 | PB-F3 |
-| PB-F3 The fourth oak | `svetoslav` | PB-F2 | QV-F4 (Queen's Vale) |
+| PB-F3 The fourth oak | `svetoslav` | PB-F2 | QV-F4 (Monastery Valley) |
 
 PM-B23 is a Huntress's third step and PM-B29 a Whelp's third; both are done here
 (GRAPH.md 3). PB-S1 and PB-K3 are given in Pomer, and PB-K2 in Klesari.

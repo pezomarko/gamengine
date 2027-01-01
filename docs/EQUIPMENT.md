@@ -125,6 +125,66 @@ two-handed holds are "a later phase". Proposed, the fifth value and the rule for
   posed to it) is Phase 17's animation work (CONTENT.md 3.1 said so); until then a
   two-hander is drawn in the right fist and the left hand is empty. The rule can come
   first: it is a hub rule, a `held` value and a ghosted slot.
+  **Built 2026-12-27** (LOOK.md 6.3): each prop held in two has a **second point** on its
+  haft in its row of `grips.toml` (`second`: units along the haft from the first hand's
+  palm, towards the head for an axe, a hammer, a scythe, a maul, a spear and a staff,
+  towards the pommel for a greatsword and a claymore, under the fore-end for a musket and
+  a crossbow; `radius2` the haft's radius there), and the other arm is bent onto it **on
+  each body by its own reach, in every frame**: after the clip's pose and after the fade
+  between two stances (`gm_model::grip::second_hand`, called by the player,
+  `Animator::advance_motion`). The hand is turned about the haft so that it runs on from
+  its forearm, and holds over the haft or under it (its thumb to the business end or to
+  the butt), whichever lays its palm on the arm's own side; the haft lies on that palm by
+  its seat (`hand::Hands::seat`).
+  **A long haft is held in a mixed grip, the hands apart (2026-12-27, the owner after he
+  played: "hammers and axes are held wrongly, both hands from upper side").** It is a rule
+  of the hold, `second` in its row of `grips.toml`, so a new hafted weapon has it by
+  naming its hold (`hafted`: great axe, war hammer, maul, scythe; and the spear's and the
+  staff's): `apart`, how far up the haft from the rear hand the leading hand is carried,
+  in breadths of the body's own shoulders (17 units on the Brute, 9 on the Sorceress),
+  and no further than the prop's own `second`, which for such a prop is the furthest a
+  hand may hold, under the head (less on a short haft); `palm = "under"`, the leading
+  hand turned the other way than the rear one, its thumb to the head too, so that its
+  palm is under the haft and its fingers close up round it where the rear palm is over
+  it, as a felling axe or a sledge is carried (`gm_model::grip::Palm`); and `slide`, the
+  share of that spacing left when the leading hand has slid down to the rear one, as it
+  does in a blow (in the states the stance is not laid in), turning over on the way to
+  hold as the arm reaches nearest; it goes back up after, over a fade's length. The rear
+  fist is near the butt: the great axe's and the maul's palms are set back on their hafts
+  (`palm` of their rows). A hilt (great sword, claymore) and a stock keep the fixed
+  point. A test holds, on every body of the bundle, the hands apart by that measure with
+  the leading palm under the haft and the rear palm not, standing, striding and guarding.
+  **In a blow the weapon leads (LOOK.md 6.8)**: the blow's path says, moment by moment,
+  how far the leading hand has slid down (`slide` of its keys): apart in the lift, down
+  to the rear hand through the cut, and it stays down on the way home and goes back up
+  once the weapon is carried again. A weapon on a path is not drawn in to a hand that
+  cannot reach it past what it was led round: where it is placed, the trunk is turned for
+  the reach (by the least turn that does, found smoothly), then the weapon is held
+  nearer the middle before the chest, and only what is still short draws it in. A point out of reach is first slid towards the first
+  hand (down to four tenths of the way: a broad body with short arms holds its hands
+  nearer together); then the shoulders are turned under the weapon, which stays where
+  the clip has it (the trunk turned step by step, the head left looking where it looked,
+  the first arm bent again); and what is out of reach even so draws the weapon in,
+  towards a place before the other shoulder and not through it. In a hold's stance of
+  two hands the trunk is turned first, the other shoulder brought forward, until the hand
+  reaches. The hand is on the haft in the stance where the hold's row
+  says `two` and in the states its `two` list names (the wind-up, the blow, the recovery,
+  the guard, the stagger), comes to it and leaves it over a fade's length, and is the
+  clip's own otherwise: a hand that casts beside a great weapon, a staff's free palm. An
+  ability's own play row may say `two` itself (2026-12-27; `anims.toml`, `play::TWO`):
+  then the hand is on the haft for as long as that row plays, whatever the hold's list
+  says of the state, the hands apart as in the carry (not slid together as in a blow),
+  the second palm as the hold has it (`"hold"`) or `"over"` or `"under"` the haft. Frost
+  Breath's row holds a staff so, both palms over it; let go, the pose goes back to the
+  carry over 0.26 s (`anim::RETURN_SECS`), the hand leaving within the common fade. What
+  has no second point in its grip row (a wand) is not held so: the clip's own arms play.
+  A test (`gm-model`, `tests/held_in_two.rs`) holds every such row of the bundle to the
+  3 cm on every body, standing and walking. The
+  **spear**'s thrust is one hand's (its clip is a punch: the second hand is on the shaft
+  in its stance and its guard). The
+  **bow** has no second point: it is the left hand's, and the right draws a string that
+  does not bend. A test holds the palm within 3 cm of the haft on every body of the
+  bundle in every frame of every such clip and under every stride.
 
 Which rows become two-handed, if the director takes it: staff, musket (the gun mode's
 hand still draws it as it does), crossbow, and the new claymore, maul, double axe, spear
@@ -245,7 +305,7 @@ Since 2026-10-22 Ctrl crouches in every mode and the action mode's guard is `X` 
 > 20, the legs 5, the head 3, the accessory half. The rest of this section stands as the
 > proposal it was.
 
-Grounded in: the rig (MODELS.md 2: 24 bones, `covers` masks name them), the overlay
+Grounded in: the rig (MODELS.md 2: the body's 24 bones, `covers` masks name them; a finger goes with its hand), the overlay
 budgets (CONTENT.md 4: 1,500 triangles, 2,500 since 2026-12-23, 512², 262,144 bytes **per overlay per frame**),
 the gear term (ITEMS.md 3.1: one cap of 250 per damage type over every place), and the
 models we have or can have (7). Twelve places, in three groups; the director picks the
@@ -579,10 +639,8 @@ client's 115 unit tests, the content's and the tool's pass; clippy is clean.
    (`Player.acting`) for the fight lock's ten seconds (the one timer, 8.1 finding 10),
    cleared the tick it does any of those, told to everyone on the change when the body
    holds something and carried in the roster; a gun build's never. The client draws the
-   held prop at `prop_back` instead of `prop_r` (`gm_model::pose::prop_attach_back`: the
-   pivot lifted 10 units up and 5 to the right, over the right shoulder, the sheath's
-   grip laying the business end down across the back towards the left hip at 32° from
-   upright, the flat against the back); a two-hander the same way; no view model in the
+   held prop at `prop_back` instead of `prop_r` (since 2026-12-27 `gm_model::stow`: laid
+   against the body's own back by its row of `grips.toml`, LOOK.md 6.7); no view model in the
    own first person while sheathed; the selector keeps the weapon in the hand. Fitting
    rooms: `gm-tools content look KEY --back`, `gm-client --offline --prop KEY
    --sheathed`. Tests: the zone's items test hears the buyer's sword sheathed once the

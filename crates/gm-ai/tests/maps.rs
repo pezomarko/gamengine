@@ -1,15 +1,25 @@
 //! The navigation grid on the shipped maps (COMPANIONS.md 7, 14): built from collision alone,
-//! inside the build-time budget, and connected the way the maps are.
+//! inside the build-time budget, and connected the way the maps are. And the Town's two tests
+//! in the valley's form (docs/WORLD.md 16, "The journey on land"), on a land's tiles as its
+//! minds walk them: on the tests' own court always, and on the first build when `GM_TEST_LAND`
+//! names its directory (`gm-tools land build first --out DIR`).
 
 use std::path::Path;
 use std::time::Instant;
 
 use glam::Vec3;
-use gm_ai::nav::NavGrid;
+use gm_ai::nav::tiles::{EDGE_COST, Land, ROAD_KINDS, TiledNav, Tiles};
+use gm_ai::nav::{NavGrid, Search};
 use gm_bsp::Bsp;
 use gm_core::collide::{Aabb, Composite};
 use gm_core::tick::TickRate;
 use gm_core::trace::{CollisionWorld, Contents, Hull};
+use gm_land::LandWorld;
+
+/// The tests' own court (`gm_bot::court`: a land of sixteen tiles with the valley's keys), read
+/// from its source: gm-bot stands on this crate, so this crate's tests cannot stand on gm-bot.
+#[path = "../../gm-bot/src/court.rs"]
+mod court;
 
 const MAPS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/built");
 
@@ -135,6 +145,230 @@ fn the_town_is_walkable_from_the_gateway_to_everything_in_it() {
             "{shut:?} is walked: {near:?}"
         );
     }
+}
+
+// ---------- the valley's forms (docs/WORLD.md 16, "The journey on land") ----------
+
+/// A land the valley's forms walk: its collider and its places, its tiles' side, and the
+/// ground's kinds that are a road's (none on the court).
+struct Valley {
+    world: LandWorld,
+    side: u32,
+    road_kinds: Vec<u8>,
+}
+
+/// The court, written and read back (a directory of its own for each test: they run at once).
+fn the_court(test: &str) -> Valley {
+    let dir = court::scratch(test);
+    let world = court::write(&dir).expect("the court");
+    let _ = std::fs::remove_dir_all(&dir);
+    Valley {
+        world,
+        side: court::SIDE,
+        road_kinds: Vec::new(),
+    }
+}
+
+/// The first build `GM_TEST_LAND` names.
+fn the_first_build() -> Valley {
+    let dir = std::env::var("GM_TEST_LAND").expect("GM_TEST_LAND: the first build's directory");
+    let found = gm_land::LandDir::open(Path::new(&dir)).expect("a built land");
+    let road_kinds = (0..)
+        .zip(&found.manifest.palette)
+        .filter(|(_, p)| ROAD_KINDS.contains(&p.key.as_str()))
+        .map(|(k, _)| k)
+        .collect();
+    Valley {
+        world: found.world().expect("the land's world"),
+        side: found.manifest.side,
+        road_kinds,
+    }
+}
+
+impl Valley {
+    /// Where a new character arrives, and every place the journey names in the valley, each
+    /// where the land's places put it: the first of the `first` spawns (the Gateway's), then
+    /// the goals by their keys.
+    fn named(&self) -> Vec<(&'static str, Vec3)> {
+        let places = self.world.places();
+        let first = |e: &&gm_bsp::Entity| {
+            e.classname() == "gm_spawn" && e.f32("first").unwrap_or(0.0) != 0.0
+        };
+        let gateway = places.iter().find(first).and_then(|e| e.origin());
+        let goals = gm_bsp::areas::goals_in(places);
+        let goal = |key: &str| {
+            let found = goals.iter().find(|g| g.key == key);
+            found
+                .unwrap_or_else(|| panic!("the land has no goal {key}"))
+                .origin
+        };
+        vec![
+            ("the Gateway", gateway.expect("a first spawn")),
+            ("the first dummy", goal("arrival")),
+            ("the Yard", goal("yard")),
+            ("the rack", goal("rack")),
+            ("the market", goal("market")),
+            ("the smith", goal("smith")),
+            ("the Green's well", goal("well")),
+            ("the altar's goal", goal("rite")),
+            ("the Dungeon's door", goal("to:dungeon")),
+        ]
+    }
+
+    /// `f` on the land's tiles as its minds walk them (docs/WORLD.md 7): seeded at its spawns
+    /// and posts, at the land's cost of an edge, its roads at half.
+    fn walked<R>(&self, f: impl FnOnce(&TiledNav) -> R) -> R {
+        let seeds: Vec<Vec3> = self
+            .world
+            .places()
+            .iter()
+            .filter(|e| {
+                matches!(
+                    e.classname(),
+                    "gm_spawn" | "info_player_start" | "gm_creature"
+                )
+            })
+            .filter_map(|e| e.origin())
+            .collect();
+        let ground = |x: f32, y: f32| self.world.ground_at(x, y).map(|g| g.height);
+        let road = |x: f32, y: f32| {
+            let kind = self.world.ground_at(x, y).and_then(|g| g.kind);
+            kind.is_some_and(|k| self.road_kinds.contains(&k))
+        };
+        let roads: Option<&dyn Fn(f32, f32) -> bool> = match self.road_kinds.is_empty() {
+            true => None,
+            false => Some(&road),
+        };
+        let tiles = Tiles::new(self.side).expect("the land's tiles are a grid's");
+        let land = Land {
+            world: &self.world,
+            ground: &ground,
+            places: &seeds,
+            roads,
+        };
+        f(&TiledNav {
+            tiles: &tiles,
+            land,
+            edges: EDGE_COST,
+        })
+    }
+}
+
+/// The valley's form of `the_town_and_the_test_room_flood_too`: the Gateway and every place
+/// the journey names stand on a floor of the land's tiles, and each tile one of them stands
+/// in floods to `min_nodes` at least.
+fn the_valley_floods(valley: &Valley, min_nodes: usize) {
+    valley.walked(|nav| {
+        let mut tiles = Vec::new();
+        for (what, at) in valley.named() {
+            assert!(
+                nav.nearest(at).is_some(),
+                "{what} at {at:?} stands on no floor"
+            );
+            let tile = nav.tiles.tile_of(at);
+            if !tiles.contains(&tile) {
+                tiles.push(tile);
+            }
+        }
+        for at in tiles {
+            let nodes = nav.tiles.get(&nav.land, at).len();
+            println!("the tile {at:?}: {nodes} nodes");
+            assert!(nodes >= min_nodes, "the tile {at:?}: {nodes} nodes");
+        }
+    });
+}
+
+/// The valley's form of `the_town_is_walkable_from_the_gateway_to_everything_in_it`: from the
+/// Gateway's first spawn a mind's way to every place the journey names in the valley, found
+/// within `budget` nodes looked at and no longer than the straight line times `slack`; and at
+/// every tile of the market (the stall grid nearest the Gateway: the
+/// Green's) a keeper stands, and before each its buyers. (The Town's shut gates and its sound
+/// gate's walk have no form here: the land's gates are rows of the switch-over's own data, and
+/// the walk on the Green is measured there.)
+fn the_valley_is_walked(valley: &Valley, budget: usize, slack: f32) {
+    let places = valley.named();
+    let (_, from) = places[0];
+    valley.walked(|nav| {
+        for &(what, to) in &places[1..] {
+            let (found, looked) = nav.path_between_counted(from, to, budget);
+            let Search::Way(path) = found else {
+                panic!(
+                    "the Gateway to {what}: {found:?} after {looked} nodes looked at (budget \
+                     {budget})"
+                );
+            };
+            let (len, straight) = (length(&path), (to - from).length());
+            println!(
+                "the Gateway to {what}: {len:.0} u ({straight:.0} u straight), {looked} nodes \
+                 looked at"
+            );
+            assert!(
+                len <= straight * slack,
+                "{what}: {len:.0} u for {straight:.0} u straight"
+            );
+        }
+    });
+    let grids = gm_bsp::stall_grids_in(valley.world.places());
+    let off = |g: &&gm_bsp::StallGrid| (g.origin - from).truncate().length();
+    let grid = grids.iter().min_by(|a, b| off(a).total_cmp(&off(b)));
+    let grid = grid.expect("the land has a market");
+    let (sin, cos) = grid.yaw.to_radians().sin_cos();
+    for (x, y) in (0..grid.cols).flat_map(|x| (0..grid.rows).map(move |y| (x, y))) {
+        let tile = grid.centre(grid.base_x + x, grid.base_y + y);
+        for ahead in [0.0, 52.0, 72.0, 100.0] {
+            // (40 over the land's ground under it, as a body is placed on a land; the Town's
+            // 25 is over a level floor.)
+            let at = tile.expect("a tile") + Vec3::new(cos * ahead, sin * ahead, 0.0);
+            let ground = valley.world.ground_at(at.x, at.y).expect("ground").height;
+            let at = Vec3::new(at.x, at.y, ground + 40.0);
+            let there = valley.world.point_contents(Hull::Player, at);
+            assert_eq!(
+                there,
+                Contents::Empty,
+                "tile {x} {y}, {ahead} before it: {at:?}"
+            );
+        }
+    }
+}
+
+/// What a tile of the court floods to at least: 1,024 cells of 32 units, less what a house
+/// stands on.
+const COURT_TILE_NODES: usize = 900;
+
+#[test]
+fn the_court_floods_too() {
+    the_valley_floods(&the_court("floods"), COURT_TILE_NODES);
+}
+
+/// On the court a way is a few thousand units: found within what one search of a mind may
+/// expand, and never more than a quarter over the straight line (it has four houses to go
+/// round and no walls).
+#[test]
+fn the_court_is_walkable_from_the_gateway_to_everything_in_it() {
+    let budget = gm_ai::nav::MAX_EXPANSIONS;
+    the_valley_is_walked(&the_court("walked"), budget, 1.25);
+}
+
+/// The most nodes a way across the first build is found within: a newcomer bot's one long
+/// search (gm-bot's `LONG_EXPANSIONS`; the Gateway to the altar took about a million of them on
+/// 2026-12-27). A mind's own searches share 4,096 a tick: these are ways a journey walks, not
+/// ways one mind plans in one go.
+const VALLEY_EXPANSIONS: usize = 2_000_000;
+
+/// On the first build a tile is 65,536 cells, and those the journey's places stand in are
+/// floor for more than half (63,812 to 65,017 nodes on 2026-12-27).
+#[test]
+#[ignore = "needs a built land in GM_TEST_LAND"]
+fn the_valley_floods_too() {
+    the_valley_floods(&the_first_build(), 32_768);
+}
+
+/// On the first build no way is half again as long as the straight line (at most 1.14 of it
+/// on 2026-12-27: to the altar 61,891 units for 54,214, through the church's west door).
+#[test]
+#[ignore = "needs a built land in GM_TEST_LAND"]
+fn the_valley_is_walkable_from_the_gateway_to_everything_in_it() {
+    the_valley_is_walked(&the_first_build(), VALLEY_EXPANSIONS, 1.5);
 }
 
 #[test]

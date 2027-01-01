@@ -25,7 +25,7 @@ themselves.
 | Posts | 28 bodies at 6 posts | the map |
 
 **Waits for** is as SLICE-QUEENS-VALE.md 1 has it. The year is not a land. It is six feasts
-in a ring, kept in Pomer and the Queen's Vale, which every sworn character can reach. A
+in a ring, kept in Pomer and Monastery Valley, which every sworn character can reach. A
 feast is open for its own days, every year, before Gvozd and after it, and a character who
 arrives between feasts begins with the next.
 

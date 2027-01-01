@@ -380,6 +380,7 @@ impl Run {
                 rite_card: None,
                 rounds: Vec::new(),
                 practice: None,
+                answering: Vec::new(),
                 build_seq: h.build_seq,
                 character: h.character,
                 joined: Instant::now(),
@@ -707,7 +708,8 @@ impl Run {
         let leaver = self.raid_leaver(id);
         if let (Some(link), Some(slot)) = (&self.cfg.hub, self.hub_slots.remove(&id))
             && !slot.claimed_elsewhere
-            && let Some(state) = character_state(&self.zone, link, id, &slot, &self.fell_rest)
+            && let Some(state) =
+                character_state(&self.zone, link, id, &slot, &self.fell_rest, &self.wading)
         {
             let (link, tx) = (link.clone(), self.event_tx.clone());
             let character = slot.character;

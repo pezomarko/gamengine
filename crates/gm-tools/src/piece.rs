@@ -19,6 +19,10 @@
 //! - A thing is a model of the scenery table (its colliders are its row's boxes, as every
 //!   generator writes them), a `gm_flame` (`size` in the note), a `light` (`light` and
 //!   `_color` in the note) or the `gm_spawn` that `map check` asks of every map.
+//! - A model's row may have a fifth field, `when` (the header then `entity,at,angle,note,when`):
+//!   a prop's condition (docs/BUILDING.md, "Props"). One drawn for some and not for others
+//!   writes no collider and no shadow (TB-222): nothing of it is in the world or in the bake,
+//!   as a land's gate leaves are not.
 //!
 //! The generator reads two things into a table that it does not write out (`Reading`): which
 //! tile a roof's underside and ends wear, and the few mends where a row's own neighbours show
@@ -117,6 +121,8 @@ pub struct Thing {
     pub at: [f64; 3],
     pub angle: f64,
     pub note: String,
+    /// A model's condition (`passed:toma_attack`), or none.
+    pub when: Option<String>,
 }
 
 /// The fields of one line of a table: commas split them but inside quotes, `""` is a quote.
@@ -534,7 +540,9 @@ impl Table {
             let f = fields(line).with_context(at)?;
             match (f[0].as_str(), things) {
                 ("name", false) if f == ["name", "kind", "geometry", "tex", "note"] => {}
-                ("entity", _) if f == ["entity", "at", "angle", "note"] => things = true,
+                ("entity", _) if f[..4] == ["entity", "at", "angle", "note"] && f.len() <= 5 => {
+                    things = true
+                }
                 (_, false) => {
                     let [name, kind, geometry, tex, _note] = &f[..] else {
                         bail!("{}: a brush's row is name,kind,geometry,tex,note", at());
@@ -548,9 +556,22 @@ impl Table {
                     table.brushes.push(brush);
                 }
                 (_, true) => {
-                    let [what, place, angle, note] = &f[..] else {
-                        bail!("{}: a thing's row is entity,at,angle,note", at());
+                    let (what, place, angle, note, when) = match &f[..] {
+                        [what, place, angle, note] => (what, place, angle, note, ""),
+                        [what, place, angle, note, when] => {
+                            (what, place, angle, note, when.as_str())
+                        }
+                        _ => bail!("{}: a thing's row is entity,at,angle,note[,when]", at()),
                     };
+                    let when = (!when.is_empty()).then(|| when.to_string());
+                    if let Some(w) = &when
+                        && gm_bsp::When::parse(w).is_none()
+                    {
+                        bail!(
+                            "{}: `{w}` is no condition (open:, locked:, passed:, unpassed:)",
+                            at()
+                        );
+                    }
                     let p: Vec<f64> = place
                         .split_whitespace()
                         .map(num)
@@ -564,6 +585,7 @@ impl Table {
                         at: [x, y, z],
                         angle: num(angle).with_context(at)?,
                         note: note.clone(),
+                        when,
                     });
                 }
             }
@@ -858,7 +880,9 @@ pub fn read(mut table: Table) -> Result<Reading> {
     let mut said = Vec::new();
     if let Some((tile, what)) = under_roof(&table.name) {
         for b in &mut table.brushes {
-            if b.name.contains("roof") && !matches!(b.shape, Shape::Box { .. }) {
+            // A clip over a roof is no roof (2026-12-31, TB-242): it stays clip on every face.
+            let clip = b.tex.sides == "clip";
+            if b.name.contains("roof") && !matches!(b.shape, Shape::Box { .. }) && !clip {
                 b.tex = Tex {
                     sides: tile.into(),
                     bottom: tile.into(),
@@ -1045,9 +1069,16 @@ pub fn generate(table: &Table) -> Result<String> {
                 // A model the table marks `detail` is one a phone leaves out: so is its prop.
                 let prop = Prop {
                     detail: row.tier == scenery::Tier::Detail,
+                    when: e.when.as_deref(),
                     ..Prop::new(&row.key, at, f(e.angle))
                 };
-                m.prop(&prop, &colliders(row));
+                // (Drawn for some and not for others: nothing of it in the world or the bake.)
+                let solid = if e.when.is_some() {
+                    Vec::new()
+                } else {
+                    colliders(row)
+                };
+                m.prop(&prop, &solid);
             }
         }
     }
@@ -1185,7 +1216,12 @@ mod tests {
                 64
             )
         );
-        assert_eq!((t.brushes.len(), t.things.len()), (53, 3));
+        // The well's roof, its bucket, the spawn and the ten Glagolitic stones (2026-12-30), and
+        // the six letters' gilded twins (2026-12-31, TB-222); a clip over the well's roof and
+        // eight over the walks' and the ranges' roofs (2026-12-31, TB-242).
+        assert_eq!((t.brushes.len(), t.things.len()), (62, 19));
+        let lit = t.things.iter().filter(|e| e.when.is_some()).count();
+        assert_eq!(lit, 12, "six letters, plain and lit, each by its question");
         let t = table("church");
         assert_eq!(
             (t.offset, t.mins, t.maxs, t.sky),
@@ -1196,14 +1232,19 @@ mod tests {
                 64
             )
         );
-        assert_eq!((t.brushes.len(), t.things.len()), (158, 58));
+        // With the lintel and the slab and the altar's front (2026-12-30), and the clip over the
+        // slab's top (2026-12-30, TB-238); and sixteen clips where a Leap stood a body or let it
+        // out: the altar, the four open door leaves, the windows (2026-12-31, TB-239); and eight
+        // more from outside: over the six roofs and in the clerestory (2026-12-31, TB-242).
+        assert_eq!((t.brushes.len(), t.things.len()), (183, 60));
         let t = table("smithy");
         assert_eq!((t.study.as_str(), t.name.as_str()), ("W10", "smithy"));
         assert_eq!(
             (t.offset, t.mins, t.maxs, t.sky),
             ([75904, 74752, 6480], [0, 0, -128], [256, 384, 256], 64)
         );
-        assert_eq!((t.brushes.len(), t.things.len()), (11, 6));
+        // And a clip over its roof and chimney (2026-12-31, TB-242).
+        assert_eq!((t.brushes.len(), t.things.len()), (12, 6));
     }
 
     #[test]
@@ -1247,6 +1288,34 @@ mod tests {
             .unwrap()
             .at[0] = 42.0;
         assert!(read(t).is_err());
+    }
+
+    /// A model's row may carry a condition (TB-222): the prop has it, and one drawn for some and
+    /// not for others writes no collider or shadow; a word that is no condition is refused.
+    #[test]
+    fn a_thing_s_condition_reaches_its_prop_and_keeps_it_out_of_the_world() {
+        let text = std::fs::read_to_string(std::path::Path::new(LAND).join("smithy.csv")).unwrap();
+        let plain = generate(&Table::parse(&text).unwrap()).unwrap();
+        let five = text
+            .replace("entity,at,angle,note", "entity,at,angle,note,when")
+            .replace(
+                "\"anvil_log\",\"136 192 0\",\"0\",\"\"",
+                "\"anvil_log\",\"136 192 0\",\"0\",\"\",\"passed:toma_attack\"",
+            );
+        assert_ne!(five, text, "the anvil's row");
+        let lit = generate(&Table::parse(&five).unwrap()).unwrap();
+        assert!(
+            lit.contains(
+                "\"model\" \"anvil_log\"\n\"angle\" \"0\"\n\"when\" \"passed:toma_attack\""
+            )
+        );
+        let brushes = |t: &str| t.matches("\n( ").count();
+        assert!(
+            brushes(&lit) < brushes(&plain),
+            "the anvil's colliders are gone"
+        );
+        let bad = five.replace("passed:toma_attack", "passing:toma_attack");
+        assert!(Table::parse(&bad).is_err());
     }
 
     #[test]
@@ -1485,7 +1554,9 @@ mod tests {
 
     /// Whether the empty space of `t`'s brushes, with `plugs` (boxes) made solid, joins
     /// `outside` to any of `rooms` (in 8 unit cells over the bounds, from the floor up):
-    /// the path the flood took to the first room it reached, if any.
+    /// the path the flood took to the first room it reached, if any. A clip is no wall
+    /// here: it is in the body hulls only and seals nothing (2026-12-31, TB-242: the clips
+    /// over the church's roofs would close the ways the mends are proved by).
     fn leak(
         t: &Table,
         plugs: &[[f64; 6]],
@@ -1517,7 +1588,7 @@ mod tests {
                 }
             }
         };
-        for b in &t.brushes {
+        for b in t.brushes.iter().filter(|b| b.tex.sides != "clip") {
             let (faces, _) = b.shape.faces().unwrap();
             let planes: Vec<([f64; 3], f64)> = faces
                 .iter()

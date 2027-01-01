@@ -61,8 +61,9 @@ pub enum ContentCmd {
         #[arg(long)]
         out: PathBuf,
     },
-    /// The fitting room (CONTENT.md 9): the mannequin holding a prop in every stance of
-    /// the shared animation set, from the front and from its right, as one PNG.
+    /// The fitting room (CONTENT.md 9): a body holding a prop as the game has it held, in
+    /// every stance through the client's own player, from the front and from its right, as
+    /// one PNG.
     Look {
         /// The prop's key (`sword`, `staff`, ...).
         key: String,
@@ -70,10 +71,14 @@ pub enum ContentCmd {
         dir: PathBuf,
         #[arg(long)]
         out: PathBuf,
-        /// In the left hand (LOOK.md 6.5: a shield), with the right one empty.
+        /// Whose hands: a body of bodies.toml, or a look of the bundle.
+        #[arg(long, default_value = "soldier")]
+        body: String,
+        /// In the left hand (LOOK.md 6.5), and one in the right. (What its template puts in
+        /// the left hand, a shield, is there without, beside its bearer's weapon.)
         #[arg(long)]
         left: bool,
-        /// On the back (LOOK.md 6.7: the sheathed weapon), with both hands empty.
+        /// On the back (LOOK.md 6.7: the sheathed weapon), standing and running.
         #[arg(long)]
         back: bool,
         /// A clip of the shared animation set (MODELS.md 9.1) in twelve moments from its
@@ -98,7 +103,7 @@ pub enum ContentCmd {
         /// So many moments of the way down, from the right, in place of the four sides.
         #[arg(long)]
         moments: Option<usize>,
-        /// The other way round (a shield on the left arm).
+        /// The other way round: leaning on the left hand, the right one on the left knee.
         #[arg(long)]
         mirrored: bool,
         /// A prop on the back.
@@ -107,6 +112,38 @@ pub enum ContentCmd {
         /// The ground falls ahead of the body by so many degrees.
         #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         slope: f32,
+    },
+    /// Every weapon in the hands of every body (LOOK.md 6.3), in each stance of its hold,
+    /// from the front, the side and behind: sheets of 1920 x 1080 in a directory, and in
+    /// `counts.tsv` how many frames of each clip it goes through the head or the trunk in, and
+    /// how many a hand is off the haft in. Reads the built bundle: `content build` first.
+    Grips {
+        /// The directory the sheets and `counts.tsv` go to.
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value = "assets/content")]
+        dir: PathBuf,
+        #[arg(long, default_value = "assets/built/content")]
+        built: PathBuf,
+        /// These props alone (`greataxe,spear`); none: every one a hold names.
+        #[arg(long, value_delimiter = ',')]
+        weapons: Vec<String>,
+        /// These bodies (or official looks) alone; one alone has its three sides on one sheet.
+        #[arg(long, value_delimiter = ',')]
+        bodies: Vec<String>,
+        /// The holding hand near, in place of the whole body.
+        #[arg(long)]
+        close: bool,
+        /// On the back, standing and running, in place of in the hand.
+        #[arg(long, conflicts_with = "close")]
+        back: bool,
+        /// At rest on the ground from its four sides, and the way down to it; of one body
+        /// alone its two hands there too.
+        #[arg(long, conflicts_with_all = ["close", "back"])]
+        rest: bool,
+        /// No sheets.
+        #[arg(long)]
+        count_only: bool,
     },
     /// Every look of a built bundle beside its face (CONTENT.md 5.3): `<key>.png`, the
     /// portrait as the build bakes it at four texels a dot, and `<key>_body.png`, the
@@ -153,6 +190,7 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             // palettes beside the content.
             check_wear(&dir)?;
             check_cover(&dir)?;
+            crate::grips::check(&dir, &bundle.files)?;
             if let Some(committed) = built {
                 compare(&bundle, &committed)?;
                 println!(
@@ -167,7 +205,8 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             write(&bundle, &out)?;
             print_summary(&bundle);
             println!("content: bundle written to {}", out.display());
-            Ok(())
+            // (After the writing: what is refused is there to be looked at, `content grips`.)
+            crate::grips::check(&dir, &bundle.files)
         }
         ContentCmd::Report { dir, atlas } => {
             ATLAS_COSTS.store(atlas, std::sync::atomic::Ordering::Relaxed);
@@ -201,22 +240,27 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             key,
             dir,
             out,
+            body,
             left,
             back,
             clip,
         } => {
             let bundle = build(&dir)?;
-            let Some(model) = bundle.props.get(&key) else {
+            if !bundle.props.contains_key(&key) {
                 bail!(
                     "no prop `{key}`: {}",
                     bundle.props.keys().cloned().collect::<Vec<_>>().join(", ")
                 );
+            }
+            let asked = crate::grips::Look {
+                content: &dir,
+                key: &key,
+                body: &body,
+                left,
+                back,
+                clip: clip.as_deref(),
             };
-            let poses = match &clip {
-                Some(name) => clip_moments(&bundle, name)?,
-                None => stances(),
-            };
-            let (w, h, rgba) = fitting_room(model, left, back, &poses);
+            let (w, h, rgba) = crate::grips::look(&bundle.files, &asked)?;
             std::fs::write(&out, gm_ingest::write::png(w, h, &rgba))
                 .with_context(|| format!("writing {}", out.display()))?;
             let place = if back { "on the back" } else { "in the hand" };
@@ -247,6 +291,27 @@ pub fn run(cmd: ContentCmd) -> Result<()> {
             println!("content: {stance}, {w} x {h} -> {}", out.display());
             Ok(())
         }
+        ContentCmd::Grips {
+            out,
+            dir,
+            built,
+            weapons,
+            bodies,
+            close,
+            back,
+            rest,
+            count_only,
+        } => crate::grips::run(&crate::grips::Asked {
+            content: &dir,
+            built: &built,
+            out: &out,
+            weapons: &weapons,
+            bodies: &bodies,
+            close,
+            back,
+            rest,
+            count_only,
+        }),
         ContentCmd::Faces { built, out } => faces(&built, &out),
         ContentCmd::Synth { what, out } => {
             let glb = match what.as_str() {
@@ -925,31 +990,24 @@ pub fn build(dir: &Path) -> Result<Bundle> {
         Default::default()
     });
 
-    // Props, from the templates (with their fits) and the abilities (bare, no fit). An
-    // armour's model is its overlay (CONTENT.md 3.3), not a prop: built below.
+    // Props, from the templates and the abilities; each is brought into the props'
+    // convention by its own row of grips.toml (CONTENT.md 3.1). An armour's model is its
+    // overlay (CONTENT.md 3.3), not a prop: built below.
+    let grips = gm_content::grips::Grips::load(dir)?;
+    problems.extend(grips.problems());
     let mut prop_fits: BTreeMap<String, Fit> = BTreeMap::new();
-    for t in looks.templates.iter().filter(|t| t.kind != "armour") {
-        if let Some(model) = &t.model {
-            let fit = Fit {
-                mov: t.fit.mov,
-                turn: t.fit.turn,
-                scale: t.fit.scale,
-            };
-            if let Some(other) = prop_fits.get(model)
-                && *other != fit
-            {
-                problems.push(format!(
-                    "template {}: names model `{model}` with another fit than an earlier row; one model, one fit",
-                    t.key
-                ));
-            }
-            prop_fits.insert(model.clone(), fit);
-        }
-    }
-    for a in &looks.abilities {
-        if let Some(p) = &a.prop {
-            prop_fits.entry(p.clone()).or_default();
-        }
+    let held = looks.templates.iter().filter(|t| t.kind != "armour");
+    let named = held
+        .filter_map(|t| t.model.as_ref())
+        .chain(looks.abilities.iter().filter_map(|a| a.prop.as_ref()));
+    for model in named {
+        let fit = grips.fit(model);
+        let fit = Fit {
+            mov: fit.mov,
+            turn: fit.turn,
+            scale: fit.scale,
+        };
+        prop_fits.insert(model.clone(), fit);
     }
     for (key, fit) in &prop_fits {
         let file = format!("models/props/{}.glb", key.replace('/', "_"));
@@ -1407,11 +1465,6 @@ pub fn build(dir: &Path) -> Result<Bundle> {
                 "two" => HELD_TWO,
                 _ => HELD_RIGHT,
             },
-            fit_view: t.fit_view.map(|f| {
-                [
-                    f.mov[0], f.mov[1], f.mov[2], f.turn[0], f.turn[1], f.turn[2], f.scale,
-                ]
-            }),
             covers: t.covers,
             patch: t.patch,
             retired: t.retired,
@@ -1655,13 +1708,26 @@ pub fn build(dir: &Path) -> Result<Bundle> {
 
     // The clips of the shared animation set (MODELS.md 9.1): `anims.toml` and the files
     // scripts/art/clips.py wrote, packed below as one file the manifest names.
-    let clip_set = {
+    let mut clip_set = {
         let props: Vec<&String> = props.keys().collect();
         let abilities: Vec<&str> = pack.abilities.iter().map(|a| a.key.as_str()).collect();
         let models = crate::clips::look_keys(&looks);
         let models: Vec<&str> = models.iter().map(String::as_str).collect();
         crate::clips::build(dir, &props, &abilities, &models, &mut problems)?
     };
+    if let Some(built) = &mut clip_set {
+        built.outline(&props);
+    }
+    // Each prop of a hold against the convention and its row (LOOK.md 6.3).
+    for (key, grip) in clip_set
+        .iter()
+        .flat_map(|b| b.set.holds.iter().zip(&b.set.grips))
+    {
+        if let Some(model) = props.get(&key.0) {
+            let shape = grips.shape(&key.0);
+            problems.extend(gm_model::grip::off_convention(&key.0, model, grip, shape));
+        }
+    }
 
     if !problems.is_empty() {
         for p in &problems {
@@ -1848,198 +1914,6 @@ fn atlas_costs(b: &Bundle) {
             .collect();
         println!("{name:<14} {}", row.join(" "));
     }
-}
-
-/// The stances of the fitting room: the snapshot's state, the moment it is drawn at, and
-/// whether the body crouches (MODES.md 3.5: still and creeping); last, seated (SKILLS.md 2).
-const STANCES: [(u8, f32, f32, bool); 12] = [
-    (gm_core::sim::anim::IDLE, 0.0, 0.0, false),
-    (gm_core::sim::anim::RUN, 1.0, 1.2, false),
-    (gm_core::sim::anim::WINDUP, 0.3, 0.0, false),
-    (gm_core::sim::anim::SWING, 0.3, 0.0, false),
-    (gm_core::sim::anim::RECOVER, 0.3, 0.0, false),
-    (gm_core::sim::anim::GUARD, 0.3, 0.0, false),
-    (gm_core::sim::anim::PARRY, 0.3, 0.0, false),
-    (gm_core::sim::anim::CAST, 0.3, 0.0, false),
-    (gm_core::sim::anim::DASH, 0.3, 0.0, false),
-    (gm_core::sim::anim::IDLE, 0.0, 0.0, true),
-    (gm_core::sim::anim::RUN, 1.0, 1.2, true),
-    (gm_core::sim::anim::SIT, 1.0, 0.0, false),
-];
-
-/// The height of the fitting room's mannequin's hips: what a clip's offsets are scaled by.
-fn fitting_hips() -> f32 {
-    let frame = gm_core::vocab::ArchetypeFrame::Striker;
-    mannequin::build(frame, &mannequin::Shape::MANNEQUIN).pivots[rig::bone::HIPS].z
-}
-
-/// The fitting room's poses: every stance of `STANCES`, procedural.
-fn stances() -> Vec<gm_model::Pose> {
-    let hips_z = fitting_hips();
-    STANCES
-        .iter()
-        .map(|(state, t, cycle, crouched)| {
-            gm_model::anim::pose(&gm_model::anim::AnimInput {
-                state: *state,
-                t: *t,
-                cycle: *cycle,
-                speed: gm_model::anim::FULL_SPEED,
-                pitch: 0.0,
-                hips_z,
-                weight: 0.0,
-                crouched: *crouched,
-            })
-        })
-        .collect()
-}
-
-/// Twelve moments of a clip of the bundle's set (MODELS.md 9.1), first frame to last.
-fn clip_moments(bundle: &Bundle, name: &str) -> Result<Vec<gm_model::Pose>> {
-    const MOMENTS: usize = 12;
-    let set = &bundle
-        .clips
-        .as_ref()
-        .context("this content has no anims.toml")?
-        .set;
-    let Some(clip) = set.clip(name) else {
-        bail!(
-            "no clip `{name}`: {}",
-            set.clips
-                .iter()
-                .map(|c| c.key.as_str())
-                .collect::<Vec<_>>()
-                .join(", ")
-        );
-    };
-    let hips_z = fitting_hips();
-    // A loop's last frame is its first: twelve moments of one turn, not eleven and a repeat.
-    let span = if clip.looped { MOMENTS } else { MOMENTS - 1 };
-    Ok((0..MOMENTS)
-        .map(|i| clip.sample(clip.seconds() * i as f32 / span as f32, hips_z))
-        .collect())
-}
-
-/// The striker's mannequin holding `prop` in every pose given, seen from the front (top
-/// row) and from its right (bottom row): RGBA, its width and height. `left`: in the left
-/// hand; `back`: sheathed on the back (LOOK.md 6.7).
-fn fitting_room(
-    prop: &Model,
-    left: bool,
-    back: bool,
-    poses: &[gm_model::Pose],
-) -> (u32, u32, Vec<u8>) {
-    use gm_ingest::raster::{self, Dir, ModelSoup, Soup, Window};
-    let frame = gm_core::vocab::ArchetypeFrame::Striker;
-    let mesh = mannequin::build(frame, &mannequin::Shape::MANNEQUIN);
-    let held = ModelSoup::new(prop);
-    let (cw, ch) = (220usize, 275usize);
-    let window = Window {
-        x0: -44.0,
-        x1: 44.0,
-        z0: -6.0,
-        z1: 104.0,
-        width: cw,
-        height: ch,
-    };
-    let (w, h) = (cw * poses.len(), ch * 2);
-    let mut out = vec![0u8; w * h * 4];
-    for px in out.chunks_exact_mut(4) {
-        px.copy_from_slice(&[58, 62, 70, 255]);
-    }
-    let cut = prop.cutout();
-    for (col, pose) in poses.iter().enumerate() {
-        let skin = gm_model::skin_matrices(&mesh.pivots, mesh.bone_mask, pose);
-        let body: Vec<glam::Vec3> = (0..mesh.positions.len())
-            .map(|i| {
-                let mut p = glam::Vec3::ZERO;
-                for k in 0..4 {
-                    p += skin[mesh.joints[i][k] as usize].transform_point3(mesh.positions[i])
-                        * mesh.weights[i][k];
-                }
-                p
-            })
-            .collect();
-        let body_normals: Vec<glam::Vec3> = (0..mesh.normals.len())
-            .map(|i| skin[mesh.joints[i][0] as usize].transform_vector3(mesh.normals[i]))
-            .collect();
-        let attach = if back {
-            gm_model::pose::prop_attach_back(&mesh.pivots, &skin)
-        } else if left {
-            gm_model::pose::prop_attach_left(&mesh.pivots, &skin)
-        } else {
-            gm_model::pose::prop_attach(&mesh.pivots, &skin)
-        };
-        let prop_at: Vec<glam::Vec3> = held
-            .positions
-            .iter()
-            .map(|p| attach.transform_point3(*p))
-            .collect();
-        let prop_normals: Vec<glam::Vec3> = held
-            .normals
-            .iter()
-            .map(|n| attach.transform_vector3(*n))
-            .collect();
-        for (row, dir) in [Dir::Front, Dir::Right].into_iter().enumerate() {
-            // Lit from the camera's side and above, so neither view is in its own shade.
-            let (right, toward) = match dir {
-                Dir::Front => (glam::Vec3::Y, glam::Vec3::X),
-                _ => (glam::Vec3::X, glam::Vec3::NEG_Y),
-            };
-            let light = (toward * 0.6 + glam::Vec3::Z * 0.7 - right * 0.3).normalize();
-            let a = raster::draw_axes(
-                &Soup {
-                    positions: &body,
-                    normals: &body_normals,
-                    uvs: &mesh.uvs,
-                    indices: &mesh.indices,
-                    two_sided: false,
-                },
-                right,
-                glam::Vec3::Z,
-                toward,
-                light,
-                window,
-                &|_, _| true,
-            );
-            let b = raster::draw_axes(
-                &Soup {
-                    positions: &prop_at,
-                    normals: &prop_normals,
-                    uvs: &held.uvs,
-                    indices: &held.indices,
-                    two_sided: true,
-                },
-                right,
-                glam::Vec3::Z,
-                toward,
-                light,
-                window,
-                &|u, v| !cut || raster::sample(prop, u, v)[3] >= 128,
-            );
-            for y in 0..ch {
-                for x in 0..cw {
-                    let at = y * cw + x;
-                    let o = ((row * ch + y) * w + col * cw + x) * 4;
-                    let px = if b.depth[at] > f32::MIN && b.depth[at] >= a.depth[at] {
-                        let [u, v, shade] = b.frag[at];
-                        let c = raster::sample(prop, u, v);
-                        [0, 1, 2].map(|k| (c[k] as f32 * shade) as u8)
-                    } else if a.depth[at] > f32::MIN {
-                        let shade = a.frag[at][2];
-                        [150.0, 152.0, 160.0].map(|c: f32| (c * shade) as u8)
-                    } else if (window.z1 - (y as f32 + 0.5) * (window.z1 - window.z0) / ch as f32)
-                        < 0.0
-                    {
-                        [44, 46, 52]
-                    } else {
-                        continue;
-                    };
-                    out[o..o + 3].copy_from_slice(&px);
-                }
-            }
-        }
-    }
-    (w as u32, h as u32, out)
 }
 
 /// The mannequin of a frame, tinted, as a model the rasteriser draws (for its portrait).
@@ -3166,10 +3040,47 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// LOOK.md 13.14 (2027-01-01, the second half of the skills joined): nothing of the game
+    /// draws on the floor. No recipe of the built content has, at any beat, a shape that lies on
+    /// the ground (a `sector`, the `edges` of an arc) or stands on it as a rim (a `wall`, a
+    /// `band`) at a body's feet or where a bolt ended and an area lies, unless it is lifted a
+    /// hand's breadth and more over it (Whirlwind's sweep is at the waist). The marker shown
+    /// while a player chooses a place is no recipe's beat and is not meant.
+    #[test]
+    fn no_recipe_draws_on_the_floor() {
+        use gm_model::fx::{Anchor, Beat, Layer, Shape};
+        const HAND: f32 = 4.0;
+        let bundle = build(&sources()).expect("the content builds");
+        let mut on_the_floor = Vec::new();
+        for r in &bundle.manifest.fx {
+            for b in &r.beats {
+                let beat = Beat::named(&b.beat).unwrap_or_else(|| panic!("{}: {}", r.key, b.beat));
+                for l in &b.layers {
+                    let fields: Vec<(&str, &str)> = l
+                        .iter()
+                        .map(|f| (f.name.as_str(), f.value.as_str()))
+                        .collect();
+                    let read = Layer::parse(&fields, beat, b.lasts.is_some());
+                    let layer = read.unwrap_or_else(|p| panic!("{}: {}: {p}", r.key, b.beat));
+                    let low = matches!(layer.at, Anchor::Feet | Anchor::Impact);
+                    let of_the_floor = matches!(
+                        layer.shape,
+                        Shape::Sector | Shape::Edges | Shape::Wall | Shape::Band
+                    );
+                    if low && of_the_floor && layer.lift[0] < HAND {
+                        on_the_floor.push(format!("{} {}: {:?}", r.key, b.beat, layer.shape));
+                    }
+                }
+            }
+        }
+        assert!(on_the_floor.is_empty(), "{on_the_floor:#?}");
+    }
+
     /// CONTENT.md 3 and 5.2, LOOK.md 13.14: the effect recipes and their inks are in the
     /// manifest as the table has them, a recipe for every verb, every layer one the
-    /// client's reader reads; the rows name none of them yet (each is drawn by its verbs'
-    /// recipes: today's look, as data).
+    /// client's reader reads; one row names a recipe of its own, Frost Breath (2026-12-27:
+    /// fifteen layers of particles and glints and the ink `water`), every other is drawn
+    /// by its verbs' recipes (the look of before the table, as data).
     #[test]
     fn the_effect_recipes_are_in_the_manifest() {
         use gm_model::fx::{Beat, Layer};
@@ -3209,21 +3120,197 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (7, 23, 14));
-        // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
-        let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
-        assert_eq!(windup.beat, "windup");
-        assert!(
-            windup.layers[1]
-                .iter()
-                .any(|f| f.name == "r" && f.value == "0 -> reach")
-        );
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (123, 939, 68));
+        // A blow with no recipe of its own is drawn by its kind's, which shows no wind-up; one of
+        // nobody knows what falls dully; a spark's rays run out in 0.22 s.
+        for kind in ["slash", "pierce", "blunt"] {
+            let recipe = m.recipe(&format!("blow/{kind}")).expect(kind);
+            let beats: Vec<&str> = recipe.beats.iter().map(|b| b.beat.as_str()).collect();
+            assert_eq!(beats, ["strike", "hit"], "{kind}");
+        }
+        let melee = m.recipe("verb/melee_arc").unwrap();
+        assert_eq!(melee.like.as_deref(), Some("blow/blunt"));
+        assert!(melee.beats.is_empty());
         let hit = &m.recipe("base").unwrap().beats[0];
         assert_eq!(
             (hit.beat.as_str(), hit.lasts.as_deref()),
             ("hit", Some("0.22"))
         );
-        assert!(m.abilities.iter().all(|a| a.fx.is_none()));
+        let own: Vec<(&str, &str)> = m
+            .abilities
+            .iter()
+            .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
+            .collect();
+        let finished = [
+            "sword",
+            "hammer",
+            "staff",
+            "dagger",
+            "crossbow",
+            "firebolt",
+            "ice_shard",
+            "stone_throw",
+            "shadow_dart",
+            "spark",
+            "shield_wall",
+            "parry",
+            "brace",
+            "dash",
+            "leap",
+            "charge",
+            "blink",
+            "overhead",
+            "stomp",
+            "fortify",
+            "frost_nova",
+            "haste",
+            "thunderclap",
+            "vanish",
+            "slip",
+            "poison_cloud",
+            "fireball",
+            "mend",
+            "sanctuary",
+            "war_standard",
+            "maul",
+            "quake",
+            "musket",
+            "kick",
+            "shield_bash",
+            "throwing_knife",
+            "sword_2",
+            "sword_3",
+            "dagger_2",
+            "dagger_3",
+            "knife",
+            "pistol",
+            "carbine",
+            "greatsword",
+            "bellow",
+            "slam",
+            "briar",
+            "entangle",
+            "axe",
+            "spear",
+            "bow",
+            "wand",
+            "mace",
+            "katana",
+            "claymore",
+            "greataxe",
+            "warhammer",
+            "scythe",
+            "thorn",
+            "flame_burst",
+            "briar_burst",
+            "gust",
+            "staff_sweep",
+            "pommel",
+            "thrust",
+            "hammer_sweep",
+            "volley",
+            "fists",
+            "fists_2",
+            "knife_hands",
+            "force_blow",
+            "fire_blow",
+            "water_blow",
+            "grass_blow",
+            "electric_blow",
+            "ground_blow",
+            "air_blow",
+            "chill_wave",
+            "static",
+            "illusion_slash",
+            "tiger_roar",
+            "whirlwind",
+            "deadeye",
+            "dispel",
+            "purify",
+            "break_armor",
+            "primal_rage",
+            "will_of_steel",
+            "earthshaker",
+            "tail_wind",
+            "shadow_slash",
+            "arrow_rain",
+            "venom_bolt",
+            "seal_of_silence",
+            "drill",
+            "venom_thorn",
+            "tremor",
+            "hurled_stone",
+        ];
+        assert_eq!(own, finished.map(|key| (key, key)));
+        for key in finished {
+            let recipe = m.recipe(key).expect(key);
+            let beats: Vec<&str> = recipe.beats.iter().map(|b| b.beat.as_str()).collect();
+            // (What a body puts on itself is let go at once and strikes nobody.)
+            let has: &[&str] = match key {
+                "will_of_steel" | "haste" | "fortify" | "blink" | "vanish" | "slip" => &["release"],
+                // (A bolt flies, and bursts where it lands.)
+                "fireball" | "firebolt" | "ice_shard" | "stone_throw" | "fire_blow"
+                | "water_blow" | "ground_blow" | "hurled_stone" | "shadow_dart" | "spark"
+                | "thorn" | "wand" | "force_blow" | "air_blow" | "electric_blow" | "grass_blow"
+                | "venom_thorn" => &["cast", "travel", "impact", "hit"],
+                // (Areas that lie a while; the spring strikes nobody.)
+                "briar" => &["cast", "release", "hit", "pulse", "ends", "stands"],
+                "sanctuary" => &["cast", "release", "pulse", "ends", "stands"],
+                "primal_rage" | "war_standard" | "tail_wind" => &["cast", "release"],
+                // (Whom it struck is told by the status it left.)
+                "tiger_roar" => &["release", "caught"],
+                // (A blow's own beat; and what is struck or shot shows no gathering.)
+                "whirlwind" | "staff_sweep" => &["strike", "hit"],
+                // (Bolts, and what an arrow carries to its place.)
+                "deadeye" | "venom_bolt" => &["cast", "travel", "hit"],
+                "poison_cloud" => &[
+                    "cast", "release", "travel", "hit", "pulse", "ends", "stands",
+                ],
+                "slam" | "arrow_rain" => &["release", "hit"],
+                // (A warning, and the blast when it is over; the second is the first's look.)
+                "quake" => &["release", "ends", "stands"],
+                "tremor" => &[],
+                // (A gift is no blow: it is seen on whom it came to. Dispel is a bolt.)
+                "mend" => &["cast", "release", "travel", "impact_body"],
+                "purify" => &["cast", "release"],
+                "dispel" => &["cast", "travel", "impact_body", "hit", "caught"],
+                "pommel" => &["hit"],
+                // (As its kind's: `blow/slash`, `blow/pierce`.)
+                "sword" | "thrust" => &[],
+                "sword_2" | "sword_3" => &["strike", "hit"],
+                "katana" | "claymore" | "greatsword" | "scythe" | "axe" | "greataxe" => {
+                    &["strike", "hit"]
+                }
+                // (The short blades, the spear and the fists, 2027-01-01.)
+                "dagger" | "dagger_2" | "dagger_3" | "spear" | "fists" => &["strike", "hit"],
+                "knife" | "knife_hands" => &[],
+                "fists_2" => &["strike"],
+                "staff" | "mace" | "hammer" | "hammer_sweep" | "warhammer" => &["strike", "hit"],
+                // (A creature's are read before they fall.)
+                "maul" | "drill" => &["windup", "strike", "hit"],
+                "break_armor" | "shadow_slash" => &["windup", "strike", "hit"],
+                "throwing_knife" | "illusion_slash" => &["cast", "travel", "hit"],
+                // (A shot leaves what the body holds, flies, and ends in a body or the world.)
+                "bow" | "volley" | "crossbow" | "musket" | "carbine" => {
+                    &["release", "travel", "impact", "hit"]
+                }
+                // (It hits as the carbine it is like.)
+                "pistol" => &["release", "travel"],
+                // (The body's own moves; a guard speaks when it is struck.)
+                "dash" => &["release", "mark", "pulse", "ends"],
+                "leap" => &["release", "ends"],
+                "charge" => &["release", "hit", "mark", "pulse", "ends"],
+                "overhead" => &["windup", "strike", "hit"],
+                "kick" | "shield_bash" => &["strike", "hit"],
+                "bellow" => &["cast", "release", "caught"],
+                "shield_wall" => &["hit", "caught"],
+                "brace" => &["caught"],
+                "parry" => &["parried"],
+                // (The vines on whom Entangle roots are `status/root`'s.)
+                _ => &["cast", "release", "hit"],
+            };
+            assert_eq!(beats, has, "{key}");
+        }
         let file = Manifest::decode(&bundle.files["manifest.gmc"]).expect("it decodes");
         assert_eq!((&file.fx, &file.inks), (&m.fx, &m.inks));
     }
@@ -3300,7 +3387,17 @@ mod tests {
                 ..Default::default()
             });
             let skin = gm_model::skin_matrices(&pivots, rig::ALL_BONES, &pose);
-            let attach = gm_model::pose::prop_attach(&pivots, &skin);
+            // (Each by its row of grips.toml: a haft through the fist, a bore along the
+            // knuckles. These are the arm's own poses, without the holds' stances.)
+            let grips = &bundle.clips.as_ref().expect("the set").set;
+            let grip = grips.grip_of(key).expect("a row");
+            let rig = gm_model::grip::Rig {
+                pivots: &pivots,
+                mask: rig::ALL_BONES,
+                hull: Default::default(),
+                hands: None,
+            };
+            let attach = grip.attach(false, &rig, &skin);
             let arm = (skin[rig::bone::HAND_R].transform_point3(pivots[rig::bone::HAND_R])
                 - skin[rig::bone::FOREARM_R].transform_point3(pivots[rig::bone::FOREARM_R]))
             .normalize();

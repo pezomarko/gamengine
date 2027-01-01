@@ -13,7 +13,7 @@ click #login.submit
 wait screen characters
 click #roster.play
 wait screen game
-expect #game.zone says "Town"
+expect #game.zone says "{TOWN}"
 sleep 2
 
 step the altar's prompt

@@ -467,7 +467,7 @@ fn ra3_k2_a_burn_s_pulse_near_an_area_s_landing_is_heard_as_a_body_caught() {
     let burning = Vec3::new(-700.0, 0.0, 24.0);
     let mut lines = Vec::new();
     let mut total = 0;
-    // Her Flame Burst (a cast of 13 ticks) and her Seal (26 ticks), each after a Firebolt.
+    // Her Flame Burst and her Seal (a cast of 26 ticks each), each after a Firebolt.
     for key in ["flame_burst", "seal_of_silence"] {
         let area_s = id(key);
         let mut wrong = Vec::new();
@@ -552,7 +552,7 @@ fn ra3_k2_a_caught_body_s_own_first_pulse_is_caught_again() {
         let lands = 640 + phase;
         let mut caught = 0;
         for k in 600..=lands + 64 {
-            let (stance, acting) = if (lands - 13..lands).contains(&k) {
+            let (stance, acting) = if (lands - 26..lands).contains(&k) {
                 (anim::CAST, flame)
             } else {
                 (anim::IDLE, 0)
@@ -993,9 +993,9 @@ fn ra3_k1_an_area_read_in_the_frame_of_its_maker_s_next_cast() {
         let o = Vec3::ZERO;
         let (flame, firebolt) = (id("flame_burst"), id("firebolt"));
         let her = Vec3::new(200.0, 0.0, 24.0);
-        s.sample(body(3, 99, her, anim::IDLE, 0));
+        s.sample(body(3, 86, her, anim::IDLE, 0));
         let mut charge = 0;
-        for k in 100..113u32 {
+        for k in 87..113u32 {
             s.sample(body(3, k, her, anim::CAST, flame));
             let h = s.take(o);
             if let Some(c) = h.iter().find(|h| h.beat == Beat::Cast as u8) {

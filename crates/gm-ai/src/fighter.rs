@@ -302,7 +302,7 @@ impl Fighter {
         let me = s.pos();
         let mut out: Option<Vec3> = None;
         for a in s.areas {
-            if !a.harmful || (a.spares_owner && a.owner == s.id) {
+            if !a.harmful || (a.spares_owner && a.owner == s.id) || s.spared_by(a) {
                 continue;
             }
             let since = match self.areas.iter().find(|(id, _)| *id == a.id) {
@@ -646,6 +646,26 @@ impl Fighter {
         if let Some(out) = self.flee_areas(s) {
             f.wish = out;
         }
+        self.finish(s, f)
+    }
+
+    /// Stand up from a seat, then stand and look at `face` (a teacher whose rest is over: a
+    /// press stands a seated body up, `mover.rs`'s seat). Pressed again until it stands, but
+    /// no oftener than twice the time getting up takes: a press as it is up would seat it
+    /// again.
+    pub fn rise(&mut self, s: &Senses<'_>, face: Option<Vec3>) -> Input {
+        if !s.me.seated() {
+            return self.idle(s, face);
+        }
+        let f = Frame {
+            aim: face,
+            buttons: if s.tick % s.ticks(2 * gm_core::sim::STAND_MS) < 2 {
+                buttons::SIT
+            } else {
+                0
+            },
+            ..Frame::default()
+        };
         self.finish(s, f)
     }
 
@@ -1113,6 +1133,16 @@ impl Fighter {
                     radius,
                     harmful: true,
                 } => near_hostiles(radius * 0.8) >= 1 && near_allies(me, radius) == 0,
+                // (Well within it: he steps back while it is drawn in.)
+                Use::Cone {
+                    length,
+                    arc,
+                    release,
+                } => {
+                    seen && d - t.radius() <= length * 0.8
+                        && self.aimed(eye, t.centre(), arc * 0.25)
+                        && !self.wedge_blocked(s, (length, arc, release), t, e.ally)
+                }
                 Use::Burst {
                     radius,
                     harmful: false,

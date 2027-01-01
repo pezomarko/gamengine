@@ -11,7 +11,7 @@
 
 use glam::Vec3;
 use gm_core::build::{ContentPack, Kit};
-use gm_core::vocab::{DamageType, Verb};
+use gm_core::vocab::{DamageType, Origin, Projectile, Status, StatusTarget, Trigger, Verb};
 use gm_model::fx::{
     Anchor, Arc, BEATS, Beat, Chosen, EYE_UP, Inner, Layer, OVER_UP, Row, SPAWN_OFF, Shape, Term,
     Tone,
@@ -19,12 +19,15 @@ use gm_model::fx::{
 use gm_model::manifest::Manifest;
 use gm_model::sound::{VERBS, verb_index};
 
+use super::moves::Does;
+use super::swath::{KEPT_SECS, Swath, Swung, drawn};
 use super::{FxMesh, Rgba, Side};
 
 /// The verbs, as `gm_model::sound::VERBS` counts them.
 pub const MELEE: u8 = 0;
 pub const PROJECTILE: u8 = 1;
 pub const AREA: u8 = 2;
+pub const STATUS: u8 = 3;
 
 /// Whose a beat is: an ability of the zone's pack (`acting`: its id, from 1), a slot of the
 /// own kit, a recipe by its place in the table (the offline crowd's, a test's), or nobody
@@ -66,14 +69,36 @@ enum Colour {
 
 /// A layer ready to draw.
 #[derive(Clone, Debug)]
-struct Drawn {
-    layer: Layer,
+pub(super) struct Drawn {
+    pub(super) layer: Layer,
     colour: [Colour; 2],
     /// The first ink's edge tone: a tongue's dark copy.
     dark: Colour,
-    /// The point of the pose it stands on (`Book::points`' place), when it stands on one.
+    /// The second ink's main and edge tones: what a swath cools to.
+    cool: [Colour; 2],
+    /// The point of the pose it stands on (`Book::points`' place), when it stands on one;
+    /// `BETWEEN` for the middle between the two palms.
     pose: Option<u8>,
+    /// Which of the book's ways through the air a swath lies in (`Book::swept`).
+    swept: u8,
 }
+
+impl Drawn {
+    /// Whether it waits for the body to be posed: it stands on a point of the pose, or is there
+    /// only where the pose's hand is bare.
+    fn of_the_pose(&self) -> bool {
+        self.pose.is_some() || self.layer.bare
+    }
+}
+
+/// A layer's `pose` that is no point of its own: between the palms (`at = "hands"`).
+const BETWEEN: u8 = u8::MAX;
+/// The points every pose has before the table's: the palms, and the far end of what the
+/// right hand holds.
+const OWN_POINTS: usize = 3;
+pub const TIP: usize = 2;
+/// Where that end is at rest, in the body's frame: over the right shoulder.
+const TIP_REST: [f32; 3] = [-6.0, -10.0, 74.0];
 
 /// Which of a beat's layers a call draws: those that stand on the body itself or on a
 /// place (drawn when the frame hands the thing over), or those that stand on its pose
@@ -84,6 +109,13 @@ pub enum Pass<'a> {
     Unposed,
     Posed(Option<&'a [Vec3]>),
 }
+
+/// From how far on a blow's mark on whom it met is as large as its recipe says, in units: the
+/// Action camera's distance and more.
+const HIT_NEAR: f32 = 150.0;
+
+/// How far apart the streaks of a `link` land on whom they strike, in units.
+const LINK_WIDE: f32 = 26.0;
 
 /// The palms at rest in the body's frame (forward, left, up from the feet), where no pose
 /// is drawn: the strike's (SORCERESS-KIT.md 0.3, as built).
@@ -97,13 +129,48 @@ struct Look {
 }
 
 /// What the client knows of an ability of the zone's pack: its row's own recipe, the verb
-/// of its first step, the kind of its first damage, and its bolt's size.
+/// of its first step, the kind of its first damage, its bolt's size, and the whole angle
+/// of its area where that is a cone (360 for every other).
 #[derive(Clone, Copy, Debug)]
 struct Known {
     recipe: Option<u16>,
     verb: u8,
     damage: Option<DamageType>,
+    /// The kind of its first blow's damage.
+    blow: Option<DamageType>,
     radius: f32,
+    /// How many bolts it lets go at once.
+    count: u32,
+    /// How fast it flies.
+    speed: f32,
+    arc_deg: f32,
+    /// Its area goes out from the body itself (`self_feet`, `self_eyes`, a weapon's place),
+    /// not from where it is aimed or where something struck.
+    afoot: bool,
+    /// All it does lands on its caster alone (`Ability::on_the_caster_alone`).
+    own: bool,
+    /// How far before the body's feet its area lies (`ahead`), else 0.
+    ahead: f32,
+    /// Its area is laid where its caster aims.
+    aimed: bool,
+    /// The statuses its areas put on whom they catch, a bit each.
+    lays: u32,
+    /// Every how many ticks an area of it that lies a while pulses; 0 for one that does not.
+    every: u32,
+    /// Its areas take the banes off whom they catch.
+    washes: bool,
+    /// It puts its caster elsewhere at once (`blink`).
+    blinks: bool,
+    /// Its bolt goes to one of the caster's side or stays with him (`Projectile::a_gift`).
+    gift: bool,
+    /// Its bolt takes the boons off whom it meets.
+    strips: bool,
+    /// How many ticks after it is let go its area, laid where the caster aims, begins.
+    delay: u32,
+    /// Its bolt lays an area where it ends: that area makes the `impact`.
+    bursts: bool,
+    /// Its moves and its guards (`fx/moves.rs`).
+    does: Does,
 }
 
 /// What a beat is drawn for: whose it is, whether its area hurts, the kind of its damage
@@ -128,6 +195,51 @@ pub struct Place {
     pub at: Vec3,
     pub vel: Vec3,
     pub flown: f32,
+    /// The row's `reach` is counted from the feet (an area the body lets go: the zone
+    /// measures it on the floor plan from there), so a layer that stands before the feet
+    /// has that much less of it to go, and ends where the area ends.
+    pub afoot: bool,
+    /// How much of it has gone, 0 to 1: an area that is over goes on being drawn while its
+    /// `ends` lasts, thinner and sunk by this.
+    pub gone: f32,
+    /// The own body in the first person with a weapon in its view: no pose says what it holds.
+    pub armed: bool,
+    /// Of a hit: the way the head of the weapon that struck was moving (zero: nobody knows).
+    pub blade: Vec3,
+    /// The chest of whoever struck the blow that landed here, where the frame knows him: where
+    /// a `link` comes from.
+    pub whence: Option<Vec3>,
+}
+
+/// The way a thing at a place goes: a bolt's, the way a blow came where one landed, else the
+/// facing of the body.
+fn way_of(place: &Place, fwd: Vec3) -> Vec3 {
+    if place.vel.length_squared() > 1e-6 {
+        place.vel.normalize()
+    } else {
+        fwd
+    }
+}
+
+/// Whether the body a pass draws strikes with nothing in its right hand: its weapon's far end
+/// is its palm. A body drawn without a pose counts as one, but for the own in the first person
+/// with a weapon in its view.
+fn bare_handed(pass: Pass, place: &Place) -> bool {
+    match pass {
+        Pass::Posed(Some(points)) if points.len() > TIP => {
+            points[TIP].distance_squared(points[1]) < BARE_REACH * BARE_REACH
+        }
+        _ => !place.armed,
+    }
+}
+
+/// A right hand that reaches no farther than this past its palm holds nothing, in units.
+const BARE_REACH: f32 = 4.0;
+
+/// The way a cut runs: the blade's, else level across the way the blow came.
+fn cut_of(place: &Place, fwd: Vec3) -> Vec3 {
+    let across = || Vec3::Z.cross(way_of(place, fwd)).normalize_or(Vec3::Y);
+    place.blade.try_normalize().unwrap_or_else(across)
 }
 
 /// The recipes a client knows, and what it knows of the pack and its own kit.
@@ -140,17 +252,30 @@ pub struct Book {
     keys: Vec<String>,
     /// The recipe of each verb (`verb/<verb>`).
     verbs: [Option<u16>; VERBS.len()],
+    /// The recipe of each kind of blow (`blow/<kind>`), in `DamageType`'s order: what draws a
+    /// blow whose row names none (`common`).
+    blows: [Option<u16>; gm_model::fx::KINDS],
     /// The inks that are chosen, by `Chosen` and its case.
     chosen: [Vec<Tones>; 4],
     /// The zone's pack, by `acting - 1`.
     pack: Vec<Known>,
     /// The own kit's slots: the pack's id of each.
     kit: Vec<u16>,
-    /// The points of a pose the layers stand on: the left palm, the right palm, then the
-    /// table's (`[[point]]`): which hand's prop, where in the prop's space, where at rest.
+    /// The points of a pose the layers stand on: the left palm, the right palm, the far end
+    /// of what the right hand holds, then the table's (`[[point]]`): which hand's prop, where
+    /// in the prop's space, where at rest.
     points: Vec<(bool, Vec3, Vec3)>,
+    /// What the swaths are swept by, each once: the point its inner side begins at and its
+    /// head. The first is the right palm and the far end of what the right hand holds.
+    swept: Vec<[u8; 2]>,
     /// The looks that have a layer standing on the pose.
     posed: Vec<bool>,
+    /// The looks of the blows' families and of what is like them (`blow/<kind>`): what of them
+    /// stands where a blow landed is drawn no larger for an eye a hand's width from it.
+    of_blows: Vec<bool>,
+    /// The recipe of each status (`status/<key>`), by its bit: what a body that carries it
+    /// looks like.
+    statuses: Vec<Option<u16>>,
 }
 
 const WHITE: Tones = [[1.0; 3]; 3];
@@ -160,7 +285,10 @@ impl Book {
     /// client cannot read (a newer table's shape or field, an ink the manifest has not) is
     /// left out: it draws what it knows.
     pub fn new(manifest: Option<&Manifest>, pack: Option<&ContentPack>) -> Book {
-        let mut book = Book::default();
+        let mut book = Book {
+            swept: vec![[1, TIP as u8]],
+            ..Book::default()
+        };
         let Some(m) = manifest else {
             return book;
         };
@@ -206,27 +334,48 @@ impl Book {
                         Some(chosen) => Colour::Chosen(chosen, Tone::Edge),
                         None => Colour::Fixed(tones(&layer.ink[0].key)?[Tone::Edge as usize]),
                     };
-                    let pose = match &layer.at {
-                        Anchor::PalmL => Some(0),
-                        Anchor::PalmR => Some(1),
+                    let cool = |tone: Tone| match layer.ink[1].chosen {
+                        Some(chosen) => Some(Colour::Chosen(chosen, tone)),
+                        None => Some(Colour::Fixed(tones(&layer.ink[1].key)?[tone as usize])),
+                    };
+                    let cool = [cool(Tone::Main)?, cool(Tone::Edge)?];
+                    let stands = |at: &Anchor| match at {
+                        Anchor::PalmL => Some(Some(0)),
+                        Anchor::PalmR => Some(Some(1)),
+                        Anchor::Hands => Some(Some(BETWEEN)),
+                        Anchor::Tip => Some(Some(TIP as u8)),
                         Anchor::Point(key) => {
-                            Some(2 + m.points.iter().position(|p| &p.key == key)? as u8)
+                            let i = m.points.iter().position(|p| &p.key == key)?;
+                            Some(Some((OWN_POINTS + i) as u8))
                         }
-                        _ => None,
+                        _ => Some(None),
+                    };
+                    let pose = match layer.shape {
+                        Shape::Ghost => Some(BETWEEN),
+                        _ => stands(&layer.at)?,
+                    };
+                    let root = match &layer.root {
+                        Some(at) => stands(at)??,
+                        None => 1,
+                    };
+                    let swept = match (layer.shape, pose) {
+                        (Shape::Swath, Some(head)) => book.sweeper([root, head]),
+                        _ => 0,
                     };
                     Some(Drawn {
                         layer,
                         colour,
                         dark,
+                        cool,
                         pose,
+                        swept,
                     })
                 });
                 let look = Look {
                     layers: layers.collect(),
                     lasts,
                 };
-                book.posed
-                    .push(look.layers.iter().any(|d| d.pose.is_some()));
+                book.posed.push(look.layers.iter().any(|d| d.of_the_pose()));
                 if book.looks.len() < u16::MAX as usize {
                     beats[beat as usize] = Some(book.looks.len() as u16);
                     book.looks.push(look);
@@ -249,13 +398,38 @@ impl Book {
                 at = like;
             }
         }
+        book.of_blows = vec![false; book.looks.len()];
+        for (i, beats) in book.recipes.iter().enumerate() {
+            // (By the whole chain of what it is like, which is four long at most.)
+            let like = |at: &usize| m.fx[*at].like.as_deref().and_then(index);
+            let chain = std::iter::successors(Some(i), like).take(5);
+            if chain
+                .into_iter()
+                .any(|at| m.fx[at].key.starts_with("blow/"))
+            {
+                for look in beats.iter().flatten() {
+                    book.of_blows[*look as usize] = true;
+                }
+            }
+        }
         for (v, name) in VERBS.iter().enumerate() {
             book.verbs[v] = index(&format!("verb/{name}")).map(|i| i as u16);
         }
+        for (kind, name) in gm_model::fx::DAMAGES[..gm_model::fx::KINDS]
+            .iter()
+            .enumerate()
+        {
+            book.blows[kind] = index(&format!("blow/{name}")).map(|i| i as u16);
+        }
+        book.statuses = Status::ALL
+            .iter()
+            .map(|s| index(&format!("status/{}", s.name())).map(|i| i as u16))
+            .collect();
         let rest = Vec3::from(PALM_REST);
         book.points = vec![
             (true, Vec3::ZERO, rest),
             (false, Vec3::ZERO, rest * Vec3::new(1.0, -1.0, 1.0)),
+            (false, Vec3::ZERO, Vec3::from(TIP_REST)),
         ];
         let table = m.points.iter().take(64);
         book.points
@@ -271,6 +445,7 @@ impl Book {
                         _ => None,
                     });
                     Known {
+                        does: Does::of(&d.ability),
                         recipe: m
                             .ability(&d.key)
                             .and_then(|a| a.fx.as_deref())
@@ -284,7 +459,84 @@ impl Book {
                                 _ => None,
                             })
                         }),
+                        blow: verbs().find_map(|v| match v {
+                            Verb::MeleeArc(arc) => Some(arc.damage.dtype),
+                            _ => None,
+                        }),
                         radius: bolt.map_or(0.0, |p| p.radius),
+                        count: bolt.map_or(1, |p| p.count.max(1) as u32),
+                        speed: bolt.map_or(0.0, |p| p.speed),
+                        arc_deg: verbs()
+                            .find_map(|v| match v {
+                                Verb::AreaEffect(area) => match area.shape {
+                                    gm_core::vocab::Shape::Cone { half_angle_deg, .. } => {
+                                        Some(half_angle_deg * 2.0)
+                                    }
+                                    _ => None,
+                                },
+                                _ => None,
+                            })
+                            .unwrap_or(360.0),
+                        afoot: verbs()
+                            .any(|v| matches!(v, Verb::AreaEffect(area) if area.from_the_body())),
+                        own: d.ability.on_the_caster_alone(),
+                        ahead: verbs()
+                            .find_map(|v| match v {
+                                Verb::AreaEffect(area) => match area.origin {
+                                    Origin::Ahead { distance } => Some(distance),
+                                    _ => None,
+                                },
+                                _ => None,
+                            })
+                            .unwrap_or(0.0),
+                        aimed: verbs().any(|v| {
+                            matches!(v, Verb::AreaEffect(area)
+                                if matches!(area.origin, Origin::Aim { .. }))
+                        }),
+                        lays: verbs()
+                            .filter_map(|v| match v {
+                                Verb::AreaEffect(area) => Some(&area.effects),
+                                _ => None,
+                            })
+                            .flatten()
+                            .filter(|s| s.target != StatusTarget::Actor)
+                            .fold(0, |mask, s| mask | 1 << s.status.index()),
+                        every: verbs()
+                            .find_map(|v| match v {
+                                Verb::AreaEffect(area) if area.duration > 0 => Some(area.interval),
+                                _ => None,
+                            })
+                            .unwrap_or(0),
+                        washes: verbs().any(|v| {
+                            matches!(v, Verb::AreaEffect(area)
+                                if area.effects.iter().any(|s| s.status == Status::Cleanse
+                                    && s.target != StatusTarget::Actor))
+                        }),
+                        blinks: verbs().any(|v| {
+                            matches!(v, Verb::MoveSelf(m)
+                                if matches!(m.kind, gm_core::vocab::MoveKind::Blink { .. }))
+                        }),
+                        gift: bolt.is_some_and(Projectile::a_gift),
+                        strips: bolt.is_some_and(|p| {
+                            (p.on_hit.iter()).any(|t| {
+                                matches!(t, Trigger::Status(s)
+                                if s.status == Status::Dispel && s.target == StatusTarget::Hit)
+                            })
+                        }),
+                        bursts: bolt.is_some_and(|p| {
+                            let mut ends = p.on_hit.iter().chain(&p.on_expire);
+                            ends.any(|t| matches!(t, Trigger::Area(_)))
+                        }),
+                        delay: verbs()
+                            .find_map(|v| match v {
+                                Verb::AreaEffect(area)
+                                    if matches!(area.origin, Origin::Aim { .. }) =>
+                                {
+                                    Some(area.delay)
+                                }
+                                _ => None,
+                            })
+                            .unwrap_or(0),
                     }
                 })
                 .collect();
@@ -313,12 +565,16 @@ impl Book {
     }
 
     fn known(&self, of: Of) -> Option<&Known> {
-        let id = match of {
-            Of::Pack(id) => id,
-            Of::Kit(slot) => *self.kit.get(slot as usize)?,
-            Of::Recipe(_) | Of::Unknown => return None,
-        };
-        self.pack.get((id as usize).checked_sub(1)?)
+        self.pack.get((self.id_of(of)? as usize).checked_sub(1)?)
+    }
+
+    /// The ability by the pack's id (its place in the pack and one).
+    pub fn id_of(&self, of: Of) -> Option<u16> {
+        match of {
+            Of::Pack(id) => Some(id),
+            Of::Kit(slot) => self.kit.get(slot as usize).copied(),
+            Of::Recipe(_) | Of::Unknown => None,
+        }
     }
 
     /// The verb of an ability's first step, when the client knows the ability.
@@ -336,6 +592,176 @@ impl Book {
         self.known(of).map_or((None, 0.0), |k| (k.damage, k.radius))
     }
 
+    /// How many bolts the ability lets go at once.
+    pub(super) fn count(&self, of: Of) -> u32 {
+        self.known(of).map_or(1, |k| k.count)
+    }
+
+    /// Whether the ability shoots a ball out of a barrel.
+    pub(super) fn a_gun(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.speed >= super::BULLET)
+    }
+
+    /// The whole angle of the ability's area: its cone's, where the client knows the
+    /// ability and its area is one; else all round.
+    pub fn arc(&self, of: Of) -> f32 {
+        self.known(of).map_or(360.0, |k| k.arc_deg)
+    }
+
+    /// Whether the ability's area goes out from the body that lets it go: a breath, a
+    /// burst round the feet. What the client knows of the row; no for one it does not know.
+    pub fn afoot(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.afoot)
+    }
+
+    /// How far before the feet of the body the ability's area lies, when it goes out there.
+    pub fn ahead(&self, of: Of) -> f32 {
+        self.known(of).map_or(0.0, |k| k.ahead)
+    }
+
+    /// Whether the ability's area is laid where its caster aims, away from the body.
+    pub fn aimed(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.aimed)
+    }
+
+    /// Whether all the ability does lands on its caster alone; no for one the client does not
+    /// know.
+    pub fn own(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.own)
+    }
+
+    /// The statuses its areas put on whom they catch, a bit each.
+    pub fn lays(&self, of: Of) -> u32 {
+        self.known(of).map_or(0, |k| k.lays)
+    }
+
+    /// Every how many ticks the ability's area pulses while it lies (0: it does not).
+    pub fn every(&self, of: Of) -> u32 {
+        self.known(of).map_or(0, |k| k.every)
+    }
+
+    /// Whether the ability's area takes the banes off whom it catches.
+    pub fn washes(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.washes)
+    }
+
+    /// Whether the ability puts its caster elsewhere at once.
+    pub fn blinks(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.blinks)
+    }
+
+    /// Whether the ability's bolt is a gift (`fx/gift.rs`).
+    pub fn gift(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.gift)
+    }
+
+    /// Whether the ability's bolt takes the boons off whom it meets.
+    pub fn strips(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.strips)
+    }
+
+    /// Whether the bolt of `of` lays an area where it ends.
+    pub fn bursts(&self, of: Of) -> bool {
+        self.known(of).is_some_and(|k| k.bursts)
+    }
+
+    /// How many ticks what carries the ability's area to its place flies (`fx/wake.rs`): the
+    /// row's delay, where its own recipe has a `travel`; 0 for an area that nothing carries.
+    pub fn carried(&self, of: Of) -> u32 {
+        let known = self.known(of).filter(|k| k.recipe.is_some());
+        let flies = |_: &&Known| self.find(of, Beat::Travel, Maker::Verb(AREA)).is_some();
+        known.filter(flies).map_or(0, |k| k.delay)
+    }
+
+    /// How many ticks the ability's area lies where it was aimed before it strikes, and warns;
+    /// 0 for one that strikes at once or that something carries there.
+    pub fn warns(&self, of: Of) -> u32 {
+        let waits = self.known(of).map_or(0, |k| k.delay);
+        waits - self.carried(of)
+    }
+
+    /// Whether what stands of the ability's area is a warning: some of it is `sudden`.
+    pub fn warned(&self, of: Of) -> bool {
+        let look = self.find(of, Beat::Stands, Maker::Verb(AREA));
+        look.is_some_and(|look| self.layers(look).any(|d| d.layer.sudden))
+    }
+
+    /// The layers of a look.
+    pub(super) fn layers(&self, look: u16) -> impl Iterator<Item = &Drawn> {
+        let look = self.looks.get(look as usize);
+        look.into_iter().flat_map(|l| &l.layers)
+    }
+
+    /// A layer's first or second colour, for what is drawn.
+    pub(super) fn rgb(&self, d: &Drawn, i: usize, ctx: &Ctx) -> [f32; 3] {
+        match d.colour[i] {
+            Colour::Fixed(rgb) => rgb,
+            Colour::Chosen(chosen, tone) => self.tones(chosen, ctx)[tone as usize],
+        }
+    }
+
+    /// The recipe of the status whose bit is `bit`, if it has one.
+    pub fn status(&self, bit: u8) -> Option<Of> {
+        (*self.statuses.get(bit as usize)?).map(Of::Recipe)
+    }
+
+    /// Whether the look shows an emblem: what stands for the ability goes with its body.
+    pub fn stands_for(&self, look: u16) -> bool {
+        let layers = self.looks.get(look as usize).map(|l| &l.layers);
+        layers.is_some_and(|l| l.iter().any(|d| d.layer.shape == Shape::Emblem))
+    }
+
+    /// Whether the look leaves something where it was made (its layers at `impact`): the smoke
+    /// of one who hides.
+    pub fn left_there(&self, look: u16) -> bool {
+        let layers = self.looks.get(look as usize).map(|l| &l.layers);
+        layers.is_some_and(|l| l.iter().any(|d| d.layer.at == Anchor::Impact))
+    }
+
+    /// Whether the look shows a knife or an arrow: where one struck a body it sticks in it, and
+    /// goes with it.
+    pub fn sticks(&self, look: u16) -> bool {
+        self.shows(look, Shape::Knife) || self.shows(look, Shape::Arrow)
+    }
+
+    /// Whether the look has a layer of that shape.
+    pub fn shows(&self, look: u16, shape: Shape) -> bool {
+        self.layers(look).any(|d| d.layer.shape == shape)
+    }
+
+    /// What the `tint` layers of a look multiply the colours of its body by, at the beat's
+    /// time `t`.
+    pub fn tint(&self, look: u16, t: f32, own: f32, ctx: &Ctx) -> [f32; 3] {
+        let mut all = [1.0; 3];
+        let layers = self.looks.get(look as usize).map(|l| &l.layers);
+        for d in layers.into_iter().flatten() {
+            if d.layer.shape != Shape::Tint || d.layer.sides & ctx.side.bit() == 0 {
+                continue;
+            }
+            let rgb = match d.colour[0] {
+                Colour::Fixed(rgb) => rgb,
+                Colour::Chosen(chosen, tone) => self.tones(chosen, ctx)[tone as usize],
+            };
+            let fade = d.layer.fade.map_or(1.0, |f| f.at(&Row::default(), t, own));
+            for (a, k) in all.iter_mut().zip(d.layer.tinted(rgb, fade)) {
+                *a *= k;
+            }
+        }
+        all
+    }
+
+    /// The share of the player's own body a look's `tint` layers leave to be seen (`thin`).
+    pub fn drawn(&self, look: u16, t: f32) -> f32 {
+        let layers = self.looks.get(look as usize).map(|l| &l.layers);
+        let own = Side::Own.bit();
+        layers
+            .into_iter()
+            .flatten()
+            .filter(|d| d.layer.shape == Shape::Tint && d.layer.sides & own != 0)
+            .map(|d| 1.0 - d.layer.thin.at(&Row::default(), t, 0.0))
+            .product()
+    }
+
     /// What `beat` draws for `of`, as a place among the book's looks: its row's recipe's,
     /// else that of the verb that makes it; nothing where the recipe has no layers for the
     /// beat.
@@ -349,10 +775,20 @@ impl Book {
                     Maker::Verb(v) => v,
                     Maker::First(otherwise) => known.map_or(otherwise, |k| k.verb),
                 };
-                (*self.verbs.get(verb as usize)?)?
+                self.common(verb, known)?
             }
         };
         *self.recipes.get(recipe as usize)?.get(beat as usize)?
+    }
+
+    /// The recipe of a beat of a verb whose row names none: `verb/<verb>`; but a blow's is its
+    /// kind's, `blow/<kind>` by the damage of the row's first blow (one of an element, and one
+    /// of a row nobody knows, falls dully: `blow/blunt`, which `verb/melee_arc` is like).
+    fn common(&self, verb: u8, known: Option<&Known>) -> Option<u16> {
+        let kind = known.filter(|_| verb == MELEE).and_then(|k| k.blow);
+        let blow = kind.map(|d| (d as usize).min(DamageType::Blunt as usize));
+        blow.and_then(|k| self.blows[k])
+            .or(*self.verbs.get(verb as usize)?)
     }
 
     /// Whether the look has a layer that stands on the pose.
@@ -367,6 +803,62 @@ impl Book {
             .iter()
             .map(|(left, at, _)| (*left, *at))
             .collect()
+    }
+
+    /// The place among what the swaths are swept by of this one, taken up if it is new.
+    fn sweeper(&mut self, by: [u8; 2]) -> u8 {
+        let at = self.swept.iter().position(|s| *s == by);
+        at.unwrap_or_else(|| {
+            self.swept.push(by);
+            self.swept.len() - 1
+        }) as u8
+    }
+
+    /// Where the inner side and the head of each swath are on this pose, in the order of its
+    /// layers' `swept`. A hand that holds nothing has no blade: both are its palm.
+    pub fn sweepers<'a>(&'a self, points: &'a [Vec3]) -> impl Iterator<Item = [Vec3; 2]> + 'a {
+        let palm = points[1];
+        let bare = points[TIP].distance_squared(palm) < BARE_REACH * BARE_REACH;
+        let at = move |i: u8| match points.get(i as usize) {
+            Some(p) if !bare => *p,
+            _ => palm,
+        };
+        let own = std::iter::once([palm, points[TIP]]);
+        own.chain(self.swept.iter().skip(1).map(move |by| by.map(at)))
+    }
+
+    /// How large a hit of the look is drawn so far from the eye: the blows' own shrink as they
+    /// come near it, so that a blow struck in the first person does not fill the frame.
+    pub fn near(&self, look: u16, far: f32) -> f32 {
+        let of_a_blow = self.of_blows.get(look as usize).copied().unwrap_or(false);
+        if of_a_blow {
+            (far / HIT_NEAR).clamp(0.2, 1.0)
+        } else {
+            1.0
+        }
+    }
+
+    /// Where a right palm is in the body's frame when no pose is drawn.
+    pub fn palm(&self) -> Vec3 {
+        self.points.get(1).map_or(Vec3::ZERO, |p| p.2)
+    }
+
+    /// Whether the look has a swath: the frame remembers where the weapon was.
+    pub fn sweeps(&self, look: u16) -> bool {
+        let look = self.looks.get(look as usize);
+        look.is_some_and(|l| l.layers.iter().any(|d| d.layer.shape == Shape::Swath))
+    }
+
+    /// Whether the strike of `of` has a swath that shows some of the way before it began
+    /// (`lead`): the frame remembers the weapon from the wind-up on.
+    pub fn leads(&self, of: Of) -> bool {
+        let look = self.find(of, Beat::Strike, Maker::Verb(MELEE));
+        look.is_some_and(|l| self.led(l))
+    }
+
+    /// Whether the look has a swath with a `lead`.
+    pub fn led(&self, look: u16) -> bool {
+        self.layers(look).any(|d| d.layer.lead > 0.0)
     }
 
     /// How long a moment of the look stays, for the row's times.
@@ -404,6 +896,49 @@ impl Book {
         Book::new(Some(&shipped_manifest()), pack)
     }
 
+    /// The swaths of a beat, through where the weapon has been (`swung`: for each of what they
+    /// are swept by, oldest first): what `draw` leaves to this, for it alone needs more than the
+    /// frame's pose. Its band is `slender` of its breadth.
+    pub fn swaths(
+        &self,
+        look: u16,
+        (row, t, own): (&Row, f32, f32),
+        ctx: &Ctx,
+        eye: Vec3,
+        (swung, slender): (&[&[Swung]], f32),
+        mesh: &mut FxMesh,
+    ) {
+        let layers = self.looks.get(look as usize).map(|l| &l.layers);
+        for d in layers.into_iter().flatten() {
+            let l = &d.layer;
+            let whole = l.fade.map_or(1.0, |f| f.at(row, t, own));
+            if l.shape != Shape::Swath || whole <= 0.0 {
+                continue;
+            }
+            let rgb = |colour: Colour| match colour {
+                Colour::Fixed(rgb) => rgb,
+                Colour::Chosen(chosen, tone) => self.tones(chosen, ctx)[tone as usize],
+            };
+            let ink = |i: usize| -> Rgba {
+                let c = rgb(d.colour[i]);
+                [c[0], c[1], c[2], (whole * l.alpha[i]).clamp(0.0, 1.0)]
+            };
+            let how = Swath {
+                life: l.life.at(row, 0.0, 0.0).clamp(1e-3, KEPT_SECS),
+                half: l.half.at(row, t, own) * slender,
+                from: 1.0 - (1.0 - l.from) * slender,
+                narrows: l.narrows,
+                pointed: l.pointed,
+                slim: l.slim,
+                keen: l.keen,
+                swells: l.swells,
+                cools: (l.cools > 0.0).then(|| (l.cools, d.cool.map(rgb))),
+            };
+            let swung = swung.get(d.swept as usize).copied().unwrap_or_default();
+            mesh.swath(drawn(swung, t, l.lead), &how, eye, [ink(0), ink(1)]);
+        }
+    }
+
     /// One beat drawn: its layers in order, for the row's numbers, at the beat's time `t`
     /// (`own`: the beat's own span, in seconds).
     #[allow(clippy::too_many_arguments)]
@@ -419,25 +954,34 @@ impl Book {
         pass: Pass,
         mesh: &mut FxMesh,
     ) {
-        let side = 1
-            << match ctx.side {
-                Side::Own => 0,
-                Side::Friend => 1,
-                Side::Foe => 2,
-            };
+        let side = ctx.side.bit();
         let Some(look) = self.looks.get(look as usize) else {
             return;
         };
         for d in &look.layers {
             let l = &d.layer;
-            if l.sides & side == 0 || d.pose.is_some() != matches!(pass, Pass::Posed(_)) {
+            if l.sides & side == 0 || d.of_the_pose() != matches!(pass, Pass::Posed(_)) {
+                continue;
+            }
+            if l.bare && !bare_handed(pass, place) {
+                continue;
+            }
+            // (What a bolt leaves behind it is `left_behind`'s, and so is a bolt that is a line.)
+            if l.behind || (l.shape == Shape::Link && l.at == Anchor::Bolt) {
                 continue;
             }
             // (A release is made at a place or by a body: each draws the layers it has.)
             if (l.at.subject() == gm_model::fx::Subject::Body) != place.body {
                 continue;
             }
-            let fade = l.fade.map(|f| f.at(row, t, own));
+            // (A particle's fade runs over its own life: `particles::draw` asks for it.)
+            let fade = match l.shape {
+                Shape::Particles => None,
+                _ if place.gone > 0.0 => {
+                    Some(l.fade.map_or(1.0, |f| f.at(row, t, own)) * (1.0 - place.gone))
+                }
+                _ => l.fade.map(|f| f.at(row, t, own)),
+            };
             if fade.is_some_and(|f| f <= 0.0) {
                 continue;
             }
@@ -455,13 +999,25 @@ impl Book {
             let whole = fade.unwrap_or(1.0);
             // The body's frame: forward and left of its facing.
             let (sin, cos) = place.yaw.to_radians().sin_cos();
-            let (fwd, left) = (Vec3::new(cos, sin, 0.0), Vec3::new(-sin, cos, 0.0));
+            let (fwd, left) = match (&l.at, place.vel.try_normalize()) {
+                // (A bolt's frame is its own way: a tail of flames lies behind it.)
+                // (And a body's that lets one go, the way of its shot: `fx/shot.rs`.)
+                (at, Some(way)) if *at == Anchor::Bolt || place.body => {
+                    (way, Vec3::Z.cross(way).normalize_or(Vec3::Y))
+                }
+                _ => (Vec3::new(cos, sin, 0.0), Vec3::new(-sin, cos, 0.0)),
+            };
             let framed = |v: Vec3| place.feet + fwd * v.x + left * v.y + Vec3::Z * v.z;
+            let rest = |i: u8| self.points.get(i as usize).map_or(Vec3::ZERO, |p| p.2);
             let anchor = match (&l.at, d.pose, pass) {
+                (_, Some(BETWEEN), Pass::Posed(Some(points))) if points.len() >= 2 => {
+                    (points[0] + points[1]) * 0.5
+                }
+                (_, Some(BETWEEN), _) => framed((rest(0) + rest(1)) * 0.5),
                 (_, Some(i), Pass::Posed(Some(points))) if (i as usize) < points.len() => {
                     points[i as usize]
                 }
-                (_, Some(i), _) => framed(self.points.get(i as usize).map_or(Vec3::ZERO, |p| p.2)),
+                (_, Some(i), _) => framed(rest(i)),
                 (Anchor::Feet, ..) => place.feet,
                 (Anchor::Chest, ..) => place.feet + Vec3::Z * place.chest,
                 (Anchor::Over, ..) => place.feet + Vec3::Z * OVER_UP,
@@ -484,19 +1040,29 @@ impl Book {
             } else {
                 at
             };
+            // (An area's reach is the zone's, from the feet: see `Place::afoot`.)
+            let ahead = (anchor - place.feet).dot(fwd);
+            let nearer = Row {
+                reach: (row.reach - ahead).max(0.0),
+                ..*row
+            };
+            let row = if place.afoot && ahead > 0.0 {
+                &nearer
+            } else {
+                row
+            };
             let value = |term: &Term| term.at(row, t, own);
             let half = row.arc_deg * 0.5;
+            let facing = place.yaw + l.turn.to_degrees();
             let angles = || match (l.arc, &l.sweep) {
                 (Arc::Round, _) => (0.0, 360.0),
-                (Arc::Row, None) => (place.yaw - half, place.yaw + half),
-                (Arc::Row, Some(sweep)) if l.leftward => (
-                    place.yaw + half - row.arc_deg * value(sweep),
-                    place.yaw + half,
-                ),
-                (Arc::Row, Some(sweep)) => (
-                    place.yaw - half,
-                    place.yaw - half + row.arc_deg * value(sweep),
-                ),
+                (Arc::Row, None) => (facing - half, facing + half),
+                (Arc::Row, Some(sweep)) if l.leftward => {
+                    (facing + half - row.arc_deg * value(sweep), facing + half)
+                }
+                (Arc::Row, Some(sweep)) => {
+                    (facing - half, facing - half + row.arc_deg * value(sweep))
+                }
             };
             // Where a copy stands, and which way is out from the anchor there: the copies
             // go round the anchor in the plane facing the eye, or on the floor.
@@ -606,7 +1172,16 @@ impl Book {
                     if speed > 1.0 && length > 1.0 {
                         let tail = centre - place.vel / speed * length;
                         let (tail_ink, head_ink) = (ink(0, whole), ink(1, whole));
-                        mesh.streak(tail, centre, value(&l.half), eye, tail_ink, head_ink);
+                        match speed >= super::BULLET {
+                            true => {
+                                let inks = (tail_ink, head_ink);
+                                mesh.bullet_line((tail, centre), value(&l.half), eye, inks);
+                            }
+                            false => {
+                                let inks = (tail_ink, head_ink);
+                                mesh.trail_line((tail, centre), value(&l.half), eye, inks);
+                            }
+                        }
                     }
                 }
                 Shape::Rays => {
@@ -670,8 +1245,156 @@ impl Book {
                         mesh.streak(point(k), point(k + 1), half, eye, tail_ink, head_ink);
                     }
                 }
+                Shape::Particles => {
+                    let (fwd, left) = match l.blade {
+                        true => {
+                            let way = cut_of(place, fwd);
+                            (way, Vec3::Z.cross(way).normalize_or(left))
+                        }
+                        false => (fwd, left),
+                    };
+                    let from = super::particles::From {
+                        at: centre,
+                        fwd,
+                        left,
+                        eye,
+                        gone: place.gone.clamp(0.0, 1.0),
+                        path: None,
+                        flies: place.vel,
+                    };
+                    super::particles::draw(mesh, l, row, t, &from, [rgb(0), rgb(1)]);
+                }
+                Shape::Link => {
+                    let Some(from) = place.whence else { continue };
+                    let bent = (t / gm_model::fx::BOLT_LAG) as u32 + 1;
+                    for k in 0..l.n {
+                        let lots = |i: u8| gm_model::fx::lot(l.seed, k, bent, 32 + i);
+                        let aside = Vec3::new(lots(30) - 0.5, lots(31) - 0.5, lots(32) - 0.5);
+                        let ends = (from, centre + aside * LINK_WIDE);
+                        mesh.bolt(
+                            ends,
+                            value(&l.half),
+                            eye,
+                            [ink(0, whole), ink(1, whole)],
+                            lots,
+                        );
+                    }
+                }
+                // (The body's, not the mesh's: `Book::tint`.)
+                Shape::Tint => {}
+                Shape::Emblem => {
+                    let centre = centre + fwd * value(&l.ahead);
+                    let toward = (eye - centre).normalize_or(Vec3::X) * value(&l.out);
+                    let at = centre + toward + Vec3::Z * value(&l.height);
+                    let inks = [ink(0, whole), ink(1, whole)];
+                    let how = (l.flashes(t), value(&l.apart));
+                    mesh.emblem(l.picture, at, value(&l.r), eye, inks, how);
+                }
+                // (`swaths`: through the frames before this one.)
+                Shape::Swath => {}
+                Shape::Crescent => {
+                    let moon = super::blade::Moon {
+                        at: centre,
+                        way: way_of(place, fwd),
+                        span: value(&l.r),
+                        thick: value(&l.half),
+                        behind: value(&l.length),
+                        roll: l.turn,
+                        lean: l.lean.to_radians(),
+                        swept: l.sweep.as_ref().map_or(1.0, &value),
+                    };
+                    mesh.crescent(&moon, eye, [ink(0, whole), ink(1, whole)]);
+                }
+                Shape::Knife => {
+                    let (long, half) = (value(&l.length), value(&l.half));
+                    let turn = (l.spin != 0.0).then_some(l.spin * tau * t);
+                    let inks = [ink(0, whole), ink(1, whole)];
+                    mesh.knife(centre, way_of(place, fwd), (long, half), turn, eye, inks);
+                }
+                Shape::Cut => {
+                    let cut = super::cut::Cut {
+                        at: centre + (eye - centre).normalize_or(Vec3::X) * value(&l.out),
+                        way: cut_of(place, fwd),
+                        long: value(&l.length),
+                        half: value(&l.half),
+                        turn: l.turn,
+                        swept: l.sweep.as_ref().map_or(1.0, &value),
+                    };
+                    mesh.cut(&cut, eye, [ink(0, whole), ink(1, whole)]);
+                }
+                Shape::Arrow => {
+                    let steel = match d.dark {
+                        Colour::Fixed(rgb) => rgb,
+                        Colour::Chosen(chosen, tone) => self.tones(chosen, ctx)[tone as usize],
+                    };
+                    let wood = ink(0, whole);
+                    let inks = [wood, ink(1, whole), [steel[0], steel[1], steel[2], wood[3]]];
+                    let measure = super::arrow::Measure {
+                        long: value(&l.length),
+                        half: value(&l.half),
+                        vane: value(&l.width),
+                    };
+                    let stuck = l.at != Anchor::Bolt;
+                    let way = way_of(place, fwd);
+                    let way = if stuck {
+                        super::arrow::quivers(way, l.sway, t)
+                    } else {
+                        way
+                    };
+                    mesh.shot_arrow((centre, way), measure, stuck, eye, inks);
+                }
+                Shape::Ghost => {
+                    if let Pass::Posed(Some(points)) = pass
+                        && let Some(joints) = points.get(self.points.len()..)
+                    {
+                        mesh.ghost(joints, eye, [ink(0, whole), ink(1, whole)]);
+                    }
+                }
             }
         }
+    }
+}
+
+impl Book {
+    /// What an ability does with its body: its moves, its guards.
+    pub fn does(&self, of: Of) -> Does {
+        self.known(of).map_or_else(Does::default, |k| k.does)
+    }
+
+    /// The ability of the pack that `fits` best by `off` (the least).
+    fn nearest(&self, off: impl Fn(&Does) -> Option<f32>) -> Of {
+        let all = self.pack.iter().enumerate();
+        let rated = all.filter_map(|(i, k)| Some((off(&k.does)?, i)));
+        let best = rated.min_by(|a, b| a.0.total_cmp(&b.0));
+        best.map_or(Of::Unknown, |(_, i)| Of::Pack(i as u16 + 1))
+    }
+
+    /// The dash or the charge of the pack that carries a body at `speed`.
+    pub fn goes_at(&self, speed: f32) -> Of {
+        self.nearest(|d| (d.speed > 0.0).then_some((d.speed - speed).abs()))
+    }
+
+    /// The block of the pack that takes `share` of a blow.
+    pub fn block_of(&self, share: f32) -> Of {
+        self.nearest(|d| (d.takes > 0.0).then_some((d.takes - share).abs()))
+    }
+
+    /// The parry of the pack.
+    pub fn parry(&self) -> Of {
+        self.nearest(|d| d.parries.then_some(0.0))
+    }
+
+    /// The own kit's block.
+    pub fn own_guard(&self) -> Option<Of> {
+        let kit = 0..self.kit.len() as u8;
+        kit.map(Of::Kit).find(|&of| self.does(of).takes > 0.0)
+    }
+
+    /// Whether what a blow of `of` leaves on whom it hits is drawn the way the blow went.
+    pub fn shows_the_way(&self, of: Of) -> bool {
+        let look = self.find(of, Beat::Hit, Maker::First(MELEE));
+        let layers = look.map(|l| &self.looks[l as usize].layers);
+        layers.is_some_and(|l| l.iter().any(|d| d.layer.toward.is_some()))
     }
 }
 
@@ -684,6 +1407,14 @@ pub fn shipped_manifest() -> Manifest {
     );
     let bytes = std::fs::read(path).expect("the committed bundle's manifest");
     Manifest::decode(&bytes).expect("a manifest this client reads")
+}
+
+/// The repository's content, for tests: the rows the committed bundle was built of.
+#[cfg(test)]
+pub fn shipped_pack() -> ContentPack {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+    let rate = gm_core::tick::TickRate::COMBAT;
+    gm_content::load_dir(std::path::Path::new(dir), rate).expect("the content")
 }
 
 #[cfg(test)]
@@ -713,7 +1444,7 @@ pub(crate) mod tests {
     }
 
     /// The ink a test recipe is drawn in for a kind of damage: its place in `DAMAGES`.
-    fn ink_of(damage: usize, tone: usize) -> [f32; 3] {
+    pub(crate) fn ink_of(damage: usize, tone: usize) -> [f32; 3] {
         [damage as f32 / 10.0, tone as f32 / 4.0, 0.5]
     }
 
@@ -725,6 +1456,11 @@ pub(crate) mod tests {
     /// and the Hammer's none.
     pub(crate) fn own_recipes() -> Manifest {
         let mut m = shipped_manifest();
+        // (A test names the points it needs.)
+        m.points.clear();
+        // (In place of those the finished rows' recipes name already.)
+        m.inks
+            .retain(|i| !gm_model::fx::DAMAGES.contains(&i.key.as_str()));
         for (i, key) in gm_model::fx::DAMAGES.into_iter().enumerate() {
             m.inks.push(InkEntry {
                 key: key.into(),
@@ -763,12 +1499,16 @@ pub(crate) mod tests {
                 beat("travel", None, &[&glint("bolt", "2 x radius", "element.C")]),
             ],
         });
-        for (key, recipe) in [("sword", "test/blade"), ("firebolt", "test/bolt")] {
+        for (key, recipe) in [
+            ("sword", Some("test/blade")),
+            ("firebolt", Some("test/bolt")),
+            ("hammer", None),
+        ] {
             m.abilities
                 .iter_mut()
                 .find(|a| a.key == key)
                 .expect("a row of the content")
-                .fx = Some(recipe.into());
+                .fx = recipe.map(Into::into);
         }
         m
     }
@@ -779,7 +1519,7 @@ pub(crate) mod tests {
         windup: 0.15,
         active: 0.06,
     };
-    const EYE: Vec3 = Vec3::new(0.0, -300.0, 60.0);
+    pub(crate) const EYE: Vec3 = Vec3::new(0.0, -300.0, 60.0);
 
     fn body(key: u32, stance: u8, swing: Option<Swing>) -> Fighter {
         Fighter {
@@ -816,6 +1556,59 @@ pub(crate) mod tests {
     fn reach_of(verts: &[FxVertex], at: Vec3) -> f32 {
         let far = verts.iter().map(|v| (Vec3::from(v.pos) - at).length());
         far.fold(0.0, f32::max)
+    }
+
+    /// LOOK.md 13.14, the blows (2027-01-01): a blow whose row names no recipe is drawn by its
+    /// first blow's kind, `blow/<kind>`, dully where that is an element or not known; the sword's
+    /// own are its own; and every one of them shrinks as it comes near the eye, no other hit.
+    /// (Since the second half was joined every row of the table names a recipe, so the rows
+    /// without one are made up here: a copy of a real blow of each kind under a key no recipe
+    /// is named for, as a row a later table adds would be.)
+    #[test]
+    fn a_blow_without_a_recipe_is_drawn_by_its_kind() {
+        let mut pack = shipped_pack();
+        for (made, of) in [
+            ("made_up_slash", "sword"),
+            ("made_up_pierce", "thrust"),
+            ("made_up_thud", "staff"),
+        ] {
+            let mut row = pack.abilities[pack.find(of).expect(of) as usize].clone();
+            row.key = made.into();
+            pack.abilities.push(row);
+        }
+        let (m, book) = (shipped_manifest(), Book::shipped(Some(&pack)));
+        assert!(m.ability("made_up_slash").is_none());
+        let of = |key: &str| Of::Pack(pack.find(key).expect(key) + 1);
+        let look = |of: Of, beat: Beat| book.find(of, beat, Maker::First(MELEE));
+        let named = |key: &str, beat: Beat| {
+            let i = m.fx.iter().position(|r| r.key == key).expect(key);
+            look(Of::Recipe(i as u16), beat)
+        };
+        for (key, recipe) in [
+            ("made_up_slash", "blow/slash"),
+            ("made_up_pierce", "blow/pierce"),
+            ("made_up_thud", "blow/blunt"),
+            ("staff", "staff"),
+            ("knife_hands", "dagger"),
+            ("sword", "blow/slash"),
+            ("thrust", "blow/pierce"),
+            ("sword_3", "sword_3"),
+        ] {
+            for beat in [Beat::Strike, Beat::Hit] {
+                let drawn = look(of(key), beat).expect(key);
+                assert_eq!(Some(drawn), named(recipe, beat), "{key} {beat:?}");
+                assert!(beat == Beat::Strike || book.near(drawn, 30.0) < 0.5);
+                assert_eq!(book.near(drawn, 400.0), 1.0);
+            }
+            assert_eq!(look(of(key), Beat::Windup), None, "{key}");
+        }
+        for beat in [Beat::Strike, Beat::Hit] {
+            assert_eq!(look(Of::Unknown, beat), named("blow/blunt", beat));
+        }
+        // Of a word nobody's blow is known for, a pulse of a harm: the plain spark.
+        let plain = book.find(Of::Unknown, Beat::Hit, Maker::First(STATUS));
+        assert_eq!(plain, named("base", Beat::Hit));
+        assert_eq!(book.near(plain.expect("a spark"), 30.0), 1.0);
     }
 
     /// FEEL.md 4, LOOK.md 13.14 (AP8's proof): a row that names a recipe of its own is drawn
@@ -867,15 +1660,16 @@ pub(crate) mod tests {
             frames, 30,
             "0.5 s at 64 frames a second, after the strike's own, which is a frame old"
         );
-        // The Hammer names none: its wind-up is the melee arc's wedge on the floor.
-        let wedge = frame(
+        // The Hammer names none: its kind's shows no wind-up (`blow/blunt`, LOOK.md 13.14).
+        let windup = frame(
             &mut fx,
             &body(3, anim::WINDUP, Some(SWORD)),
             id("hammer"),
             0.0,
         );
-        assert!(wedge.len() > 100 && wedge.iter().all(|v| v.pos[2] < 2.0));
-        // The word of the Sword's hit: the recipe's small glint; of the Hammer's, the spark.
+        assert!(windup.is_empty());
+        // The word of the Sword's hit: the recipe's small glint; of the Hammer's, its
+        // kind's thud, about where it landed.
         let hit = |fx: &mut Effects, by: u32| {
             let mut mesh = FxMesh::default();
             fx.begin(DT);
@@ -899,11 +1693,8 @@ pub(crate) mod tests {
         let mut plain = Effects::default();
         plain.know(Some(&own_recipes()), Some(&pack));
         frame(&mut plain, &body(3, anim::IDLE, None), id("hammer"), 0.0);
-        assert_eq!(
-            hit(&mut plain, 3).len(),
-            12 + 6 * 6,
-            "the spark and its six rays"
-        );
+        let thud = hit(&mut plain, 3);
+        assert!(thud.len() > 100 && reach_of(&thud, chest) < 20.0);
         // A caster's Firebolt: the cast's glint at the chest, growing over the cast.
         let cast = 0.2;
         let mut caster = Effects::default();
@@ -917,17 +1708,30 @@ pub(crate) mod tests {
         );
         assert_eq!((first.len(), colour(&first[..1])), (12, ink_of(fire, 1)));
         assert!((reach_of(&first, chest) - 2.0).abs() < 0.01);
-        for _ in 0..13 {
+        let mut grown = Vec::new();
+        for _ in 0..16 {
             last = frame(
                 &mut caster,
                 &body(4, anim::CAST, None),
                 id("firebolt"),
                 cast,
             );
+            grown.push(if last.is_empty() {
+                0.0
+            } else {
+                reach_of(&last, chest)
+            });
         }
+        // (To its release and no longer: a body its row holds in the cast after it, by
+        // `recovery_ms`, gathers nothing more.)
+        let at_most = grown.iter().copied().fold(0.0, f32::max);
         assert!(
-            (reach_of(&last, chest) - 6.0).abs() < 0.01,
-            "grown by its release"
+            (5.5..=6.0).contains(&at_most),
+            "grown by its release: {grown:?}"
+        );
+        assert!(
+            grown.windows(2).all(|w| w[1] > w[0] || w[1] == 0.0) && grown[15] == 0.0,
+            "and gone after it: {grown:?}"
         );
         // Its bolt, which the wire does not name: drawn by what its owner last acted, at
         // the row's own size, in fire's ink; the bolt of somebody who cast nothing known is
@@ -1017,7 +1821,11 @@ pub(crate) mod tests {
     }
     /// A book of one recipe whose `name` beat draws `layers`, with the test's inks and one
     /// point of the table (a staff's head, in the right hand); and that beat's look.
-    fn book_of(name: &str, lasts: Option<&str>, layers: &[&[(&str, &str)]]) -> (Book, u16) {
+    pub(crate) fn book_of(
+        name: &str,
+        lasts: Option<&str>,
+        layers: &[&[(&str, &str)]],
+    ) -> (Book, u16) {
         let mut m = own_recipes();
         m.points.push(gm_model::manifest::PointEntry {
             key: "staff_head".into(),
@@ -1036,7 +1844,7 @@ pub(crate) mod tests {
         (book, look.expect("the layers read"))
     }
 
-    const ROW: Row = Row {
+    pub(crate) const ROW: Row = Row {
         reach: 72.0,
         arc_deg: 90.0,
         radius: 96.0,
@@ -1044,9 +1852,10 @@ pub(crate) mod tests {
         windup: 0.2,
         active: 0.06,
         cast: 0.4,
+        delay: 0.5,
     };
 
-    fn place() -> Place {
+    pub(crate) fn place() -> Place {
         Place {
             body: true,
             feet: Vec3::new(100.0, 50.0, 0.0),
@@ -1057,7 +1866,7 @@ pub(crate) mod tests {
         }
     }
 
-    fn drawn(book: &Book, look: u16, t: f32, own: f32, pass: Pass) -> Vec<FxVertex> {
+    pub(crate) fn drawn(book: &Book, look: u16, t: f32, own: f32, pass: Pass) -> Vec<FxVertex> {
         let ctx = Ctx {
             side: Side::Foe,
             harmful: true,
@@ -1074,7 +1883,7 @@ pub(crate) mod tests {
         mesh.verts
     }
 
-    fn at(v: &FxVertex) -> Vec3 {
+    pub(crate) fn at(v: &FxVertex) -> Vec3 {
         Vec3::from(v.pos)
     }
 
@@ -1378,8 +2187,12 @@ pub(crate) mod tests {
         ];
         let (book, look) = book_of("cast", None, &[head, palm, floor]);
         assert!(book.posed(look));
-        assert_eq!(book.points().len(), 3, "the palms and the table's point");
-        assert_eq!(book.points()[2], (false, Vec3::new(22.9, -7.9, 0.0)));
+        assert_eq!(
+            book.points().len(),
+            4,
+            "the palms, the tip, the table's point"
+        );
+        assert_eq!(book.points()[3], (false, Vec3::new(22.9, -7.9, 0.0)));
         let middles = |v: &[FxVertex]| -> Vec<Vec3> { v.chunks(12).map(|g| at(&g[0])).collect() };
         // When the frame hands the body over: what stands on the body alone.
         let unposed = drawn(&book, look, 0.0, 0.4, Pass::Unposed);
@@ -1388,10 +2201,11 @@ pub(crate) mod tests {
         let points = [
             Vec3::new(1.0, 2.0, 3.0),
             Vec3::new(4.0, 5.0, 6.0),
+            Vec3::ZERO,
             Vec3::new(7.0, 8.0, 9.0),
         ];
         let posed = drawn(&book, look, 0.0, 0.4, Pass::Posed(Some(&points)));
-        assert_eq!(middles(&posed), [points[2], points[0]]);
+        assert_eq!(middles(&posed), [points[3], points[0]]);
         // No pose: at rest in the body's frame (it faces +Y: forward +Y, left -X).
         let rest = drawn(&book, look, 0.0, 0.4, Pass::Posed(None));
         let feet = place().feet;
@@ -1429,7 +2243,7 @@ pub(crate) mod tests {
         fx.end();
         assert!(mesh.verts.is_empty() && fx.posing() == [4]);
         fx.posed(4, Some(&points), EYE, &mut mesh);
-        assert_eq!(middles(&mesh.verts), [points[2]]);
+        assert_eq!(middles(&mesh.verts), [points[3]]);
         // A moment (its strike) is made on the pose of its frame, and stays there.
         fx.begin(DT);
         fx.acting(4, of, 0.0);
@@ -1441,12 +2255,12 @@ pub(crate) mod tests {
         fx.end();
         let mut made = FxMesh::default();
         fx.posed(4, Some(&points), EYE, &mut made);
-        assert_eq!(middles(&made.verts), [points[2]]);
+        assert_eq!(middles(&made.verts), [points[3]]);
         fx.begin(DT);
-        let elsewhere = [Vec3::ZERO; 3];
+        let elsewhere = [Vec3::ZERO; 4];
         let mut later = FxMesh::default();
         assert_eq!(fx.posing(), [4]);
         fx.posed(4, Some(&elsewhere), EYE, &mut later);
-        assert_eq!(middles(&later.verts), [points[2]], "where it was made");
+        assert_eq!(middles(&later.verts), [points[3]], "where it was made");
     }
 }

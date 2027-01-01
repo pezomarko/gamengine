@@ -546,6 +546,30 @@ const SPRAY_FROM: f32 = 32.0;
 /// it runs out from the edge, units a second (1.5 m).
 const RUNS_FROM: f32 = 0.97;
 const RAPID_SPEED: f32 = 48.0;
+/// How a high fall breaks (TB-88): each free side spreads out by this share of its height
+/// as it falls, no more than `SPREAD_MOST` units (2 m), from a lip `LIP` of the held width
+/// narrower; its sheet is drawn in `BANDS`
+/// bands down, each side wandering by up to `JAG` of the held width; a strand beside it in
+/// `STRAND_BANDS`.
+const SPREAD: f32 = 0.06;
+const SPREAD_MOST: f32 = 64.0;
+const BANDS: usize = 10;
+const JAG: f32 = 0.22;
+const STRAND_BANDS: usize = 4;
+const LIP: f32 = 0.08;
+
+/// A number from -1 to 1 by a fall's place round its outline and an index: the same on
+/// every machine (a fall's sides wander by it).
+fn hashed(along: f32, k: u32) -> f32 {
+    let mut h = along.to_bits() ^ k.wrapping_mul(0x9E37_79B9);
+    h ^= h >> 16;
+    h = h.wrapping_mul(0x7FEB_352D);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x846C_A68B);
+    h ^= h >> 16;
+    (h as f32 / u32::MAX as f32) * 2.0 - 1.0
+}
+
 /// The spray is drawn this near the eye, units (1 km).
 const SPRAY_REACH: f64 = 32000.0;
 
@@ -1362,7 +1386,44 @@ impl Land {
                 entities.push(moved);
             }
         }
+        entities.extend(self.running_water());
         bare_map(entities)
+    }
+
+    /// Each body of running water (LOOK.md 15.9: one that flows) as the sound hears it
+    /// (SOUND.md 3.3, since 2026-12-27): a `gm_sound` of `stream` along its outline at its
+    /// level, its gain by how fast it runs (`gm_model::sound::air::stream_gain`). Still water
+    /// has none and is silent.
+    fn running_water(&self) -> Vec<Entity> {
+        let making = self.stream.making();
+        let waters = &making.land.manifest.waters;
+        waters
+            .iter()
+            .zip(&making.wet.bodies)
+            .filter_map(|(w, body)| {
+                let flow = body.flow.as_ref()?;
+                let first = w.outline.first()?;
+                let line: Vec<String> = w
+                    .outline
+                    .iter()
+                    .map(|p| format!("{} {}", p[0], p[1]))
+                    .collect();
+                let gain = gm_model::sound::air::stream_gain(flow.speed / 32.0);
+                let props = [
+                    ("classname", "gm_sound".to_string()),
+                    ("sound", "stream".to_string()),
+                    (
+                        "origin",
+                        format!("{} {} {}", first[0], first[1], body.level),
+                    ),
+                    ("gain", format!("{gain:.3}")),
+                    ("line", line.join(" ")),
+                ];
+                Some(Entity {
+                    props: props.map(|(k, v)| (k.to_string(), v)).to_vec(),
+                })
+            })
+            .collect()
     }
 
     /// The land's pieces as they are drawn (WORLD.md 8): where each stands, and its map's
@@ -2439,6 +2500,17 @@ impl TileMesh {
             // gentle as running water is running water, seen through and flowing out from
             // the edge; a steeper one falls, its streaks running on down the strips.
             let rows = usize::from(fall.rows).clamp(1, water::ROWS_MOST);
+            // A fall higher than a step (the Spring's) breaks at each side no other fall of
+            // the tile shares: it spreads as it falls, its sides wander, and a strand falls
+            // beside it (TB-88: an upright strip with two ruler-straight sides read as a
+            // board). How far out its sides stand at its foot, units, left and right.
+            let high = rows == 1 && height > water::STEP_MOST;
+            let free = [
+                high && !falls.iter().any(|g| g.b == fall.a),
+                high && !falls.iter().any(|g| g.a == fall.b),
+            ];
+            let spread = (SPREAD * height).min(SPREAD_MOST);
+            let spread = free.map(|f| if f { spread } else { 0.0 });
             let strip = |i: usize| {
                 let (s0, s1) = (i as f32 / rows as f32, (i + 1) as f32 / rows as f32);
                 let (z0, z1) = (fall.heights[i], fall.heights[i + 1]);
@@ -2451,8 +2523,78 @@ impl TileMesh {
                 (0..rows).map(|i| strip(i).4.length()).sum()
             };
             let (u0, u1) = (fall.along, fall.along + length);
+            let layer = (slant / 16.0).round().clamp(1.0, 254.0) as u8;
+            if high {
+                let [l0, r0] = fall.sides[0].map(|s| s * length);
+                let held = (r0 - l0).max(1.0);
+                // The sheet's sides at band `k` of `BANDS`, along the edge from `a`, units.
+                let side_at = |k: usize| {
+                    let t = k as f32 / BANDS as f32;
+                    let grow = t.powf(0.7);
+                    let wander = |which: u32| {
+                        JAG * held * (3.0 * t).min(1.0) * hashed(fall.along, k as u32 * 2 + which)
+                    };
+                    let lip = LIP * held * (1.0 - grow);
+                    let l = l0 - spread[0] * grow + if free[0] { wander(0) + lip } else { 0.0 };
+                    let r = r0 + spread[1] * grow - if free[1] { wander(1) + lip } else { 0.0 };
+                    (l, r, t)
+                };
+                let point = |x: f32, t: f32| at(a + along * x + o * t, top - height * t);
+                for k in 0..BANDS {
+                    let ((la, ra, ta), (lb, rb, tb)) = (side_at(k), side_at(k + 1));
+                    let (va, vb) = (slant * ta, slant * tb);
+                    flat(
+                        &[point(lb, tb), point(rb, tb), point(ra, ta), point(la, ta)],
+                        &[[u0 + lb, vb], [u0 + rb, vb], [u0 + ra, va], [u0 + la, va]],
+                        normal,
+                        fall.paint,
+                        layer,
+                        false,
+                    );
+                }
+                // A strand beside each free side: a thread of water a little apart from the
+                // sheet, from under the lip to partway down, thickest in its middle.
+                for (which, sign) in [(0usize, -1.0f32), (1, 1.0)] {
+                    if !free[which] {
+                        continue;
+                    }
+                    let seed = 64 + which as u32 * 8;
+                    let from = 0.06 + 0.12 * (0.5 + 0.5 * hashed(fall.along, seed));
+                    let to = 0.6 + 0.3 * (0.5 + 0.5 * hashed(fall.along, seed + 1));
+                    let thick = (0.22 * held).clamp(10.0, 36.0);
+                    let edge_of = |t: f32| {
+                        let base = if which == 0 { l0 } else { r0 };
+                        base + sign * (spread[which] * t.powf(0.7) + 0.12 * held + 10.0)
+                    };
+                    let width = |f: f32| thick * (0.35 + 0.65 * (f * std::f32::consts::PI).sin());
+                    for k in 0..STRAND_BANDS {
+                        let (fa, fb) = (
+                            k as f32 / STRAND_BANDS as f32,
+                            (k + 1) as f32 / STRAND_BANDS as f32,
+                        );
+                        let (ta, tb) = (from + (to - from) * fa, from + (to - from) * fb);
+                        let (ia, ib) = (edge_of(ta), edge_of(tb));
+                        let (oa, ob) = (ia + sign * width(fa), ib + sign * width(fb));
+                        // (Left to right as seen from the lower water, as the sheet's.)
+                        let (xa, ya, xb, yb) = if which == 0 {
+                            (oa, ia, ob, ib)
+                        } else {
+                            (ia, oa, ib, ob)
+                        };
+                        let (va, vb) = (slant * ta, slant * tb);
+                        flat(
+                            &[point(xb, tb), point(yb, tb), point(ya, ta), point(xa, ta)],
+                            &[[u0 + xb, vb], [u0 + yb, vb], [u0 + ya, va], [u0 + xa, va]],
+                            normal,
+                            fall.paint,
+                            layer,
+                            false,
+                        );
+                    }
+                }
+            }
             let mut went = 0.0;
-            for i in 0..rows {
+            for i in (0..rows).filter(|_| !high) {
                 let (o0, o1, z0, z1, piece) = if rows == 1 {
                     (Vec3::ZERO, o, top, foot, down)
                 } else {
@@ -2502,7 +2644,7 @@ impl TileMesh {
                         ],
                         normal,
                         fall.paint,
-                        (slant / 16.0).round().clamp(1.0, 254.0) as u8,
+                        layer,
                         rows > 1,
                     );
                 }
@@ -2514,7 +2656,14 @@ impl TileMesh {
             // first coordinate is how much of the white is left across it, its second how
             // far out it is, 0 at the foot and 1 at the band's edge.
             let wide = (0.5 * height).clamp(FOAM_MIN, FOAM_MAX);
-            let (p, q) = (a + o, b + o);
+            // (Under as much of the edge as the water holds at the foot, and as far as a
+            // high fall spreads.)
+            let foot_side = fall.sides[rows];
+            let (p, q) = (
+                a + o + along * (length * foot_side[0] - spread[0]),
+                a + o + along * (length * foot_side[1] + spread[1]),
+            );
+            let length = (q - p).length();
             let w = out * wide;
             let wing = along * (0.5 * wide);
             let up = [0, 0, 127, FOAM];
@@ -5235,16 +5384,42 @@ mod tests {
             .map(|&k| t.solids[k as usize])
             .collect();
         // The face: upright (its normal level), 200 units from its lip at 300 to its foot
-        // at 100, its length in half metres in its paint (12.5, rounded).
+        // at 100, its length in half metres in its paint (12.5, rounded). Higher than a step,
+        // it is broken (TB-88): its sheet in bands and a strand beside each side, as wide as
+        // the channel it falls into (y 384 to 640 of the edge's 300 to 700), its sides no
+        // straight lines.
         let face: Vec<&SolidVertex> = drawn
             .iter()
             .filter(|v| v.normal[3] == WATER && v.normal[2] == 0)
             .collect();
-        assert_eq!(face.len(), 6, "two triangles");
+        assert_eq!(
+            face.len(),
+            (BANDS + 2 * STRAND_BANDS) * 6,
+            "two triangles a band"
+        );
         for v in &face {
-            assert_eq!(v.uv[1], 300.0 - v.pos[2]);
+            assert!((v.uv[1] - (300.0 - v.pos[2])).abs() < 1e-3, "{v:?}");
             assert_eq!(v.paint, [64, 104, 132, 13]);
         }
+        let side = |z: f32| {
+            face.iter()
+                .filter(|v| v.pos[2] == z)
+                .map(|v| v.pos[1])
+                .fold((f32::MAX, f32::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)))
+        };
+        // (Its lip within the channel; its foot as wide again by the spread, less what its
+        // sides wander: a 6 m fall spreads 0.4 m a side and wanders up to 1.7 m.)
+        let (lip, foot) = (side(300.0), side(100.0));
+        assert!(lip.0 >= 384.0 && lip.1 <= 640.0, "{lip:?}");
+        assert!(foot.0 > 300.0 && foot.1 < 700.0, "{foot:?}");
+        let mut left: Vec<i32> = face
+            .iter()
+            .filter(|v| v.pos[1] < 512.0)
+            .map(|v| v.pos[1].round() as i32)
+            .collect();
+        left.sort_unstable();
+        left.dedup();
+        assert!(left.len() > 6, "{left:?}");
         // The pool broken at its foot: a band and two wings of two triangles each, just over
         // the lower water, white all across the band and fading to nothing at the wings' far
         // ends; seen through, in the water's run after the solids (LOOK.md 15.9).
@@ -5262,8 +5437,9 @@ mod tests {
                 .all(|v| v.pos[2] > 100.0 && v.pos[2] <= 100.0 + FOAM_LIFT)
         );
         assert!(foam.iter().any(|v| v.uv[0] == 0.0) && foam.iter().any(|v| v.uv[1] == 1.0));
-        // The spray: its own run at the end, 3 points along the 400 units of the fall, two
-        // sheets each, not among what the solids' draws take.
+        // The spray: its own run at the end, 3 points along the 324 units of the fall's foot
+        // (the channel's 300 as its 4 m cells hold it, and the spread), two sheets each, not
+        // among what the solids' draws take.
         let (first, count) = t.spray;
         assert_eq!((first + count) as usize, t.solid_indices.len());
         assert_eq!(count, 3 * 2 * 6);
@@ -5273,6 +5449,54 @@ mod tests {
                 .iter()
                 .all(|&k| t.solids[k as usize].normal[3] == SPRAY)
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// SOUND.md 3.3 (since 2026-12-27): the map of nothing says each body of running water
+    /// as a `gm_sound` of `stream` along its outline at its level, its gain by how fast it
+    /// runs; still water says none.
+    #[test]
+    fn running_water_is_a_stream_the_sound_hears_and_a_pond_is_not() {
+        let tile = Tile::flat([0, 0], 1024, 128, 0).unwrap();
+        let body = |key: &str, level: i32, x0: i32, x1: i32, y0: i32| gm_land::regions::Water {
+            key: key.into(),
+            level,
+            outline: vec![[x0, y0], [x1, y0], [x1, y0 + 128], [x0, y0 + 128]],
+        };
+        let source = gm_land::Source {
+            side: 1024,
+            spacing: 128,
+            tiles: vec![(tile, TileData::default())],
+            zones: vec![zone(
+                "hills",
+                &[[0, 0], [1024, 0], [1024, 1024], [0, 1024]],
+                "0.00001",
+            )],
+            waters: vec![
+                body("stream.00", 1200, 100, 512, 300),
+                body("stream.01", 400, 512, 1000, 300),
+                body("pond", 400, 100, 400, 800),
+            ],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"512 100 500\"\n}\n"
+                .into(),
+            ..Default::default()
+        };
+        let dir =
+            std::env::temp_dir().join(format!("gm-client-land-stream-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        source.write(&dir).unwrap();
+        let land = Land::open(&dir, None, 4096.0).unwrap();
+        let sounds = gm_bsp::air::air_in(&land.bare_map().entities).sounds;
+        assert_eq!(sounds.len(), 2, "{sounds:?}");
+        for (s, (level, x0)) in sounds.iter().zip([(300.0, 100.0), (100.0, 512.0)]) {
+            assert_eq!(s.thing, "stream");
+            assert_eq!(s.at, Vec3::new(x0, 300.0, level));
+            assert_eq!(s.line.len(), 4);
+            let gain = s.gain.unwrap();
+            assert!((0.4..=1.0).contains(&gain), "{gain}");
+        }
+        // The upper reach falls 200 units into the lower: it runs faster and is louder.
+        assert!(sounds[0].gain > sounds[1].gain, "{sounds:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

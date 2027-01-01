@@ -298,13 +298,17 @@ pub(super) fn teacher_of(zone: &Zone, map: &str, encounter: &str) -> Option<Teac
     })
 }
 
-/// The boxes of `areas` that hang together with the one `at` stands in: they touch it, or one
-/// that does. None where it stands in none.
+/// The boxes of `areas` that hang together with the one `at` stands in: they touch it (or
+/// overlap it), or one that does. None where it stands in none. A box among them that wholly
+/// holds another of them is a region round it, not his ground, and nothing hangs together
+/// through it; nor when his post stands in both, unless it holds no box his post stands in
+/// (2026-12-31: the Yard inside the monastery's box, START.md 5).
 fn ground_of(areas: &[Aabb], at: Vec3) -> Vec<Aabb> {
     let touch = |a: &Aabb, b: &Aabb| a.mins.cmple(b.maxs).all() && b.mins.cmple(a.maxs).all();
+    let holds =
+        |a: &Aabb, b: &Aabb| a != b && a.mins.cmple(b.mins).all() && b.maxs.cmple(a.maxs).all();
     let inside = |b: &Aabb| at.cmpge(b.mins).all() && at.cmple(b.maxs).all();
-    let (mut ground, mut rest): (Vec<Aabb>, Vec<Aabb>) = areas.iter().partition(|b| inside(b));
-    loop {
+    let hang = |mut ground: Vec<Aabb>, mut rest: Vec<Aabb>| loop {
         let hangs = |b: &Aabb| ground.iter().any(|g| touch(g, b));
         let (more, left): (Vec<Aabb>, Vec<Aabb>) = rest.into_iter().partition(hangs);
         rest = left;
@@ -312,7 +316,20 @@ fn ground_of(areas: &[Aabb], at: Vec3) -> Vec<Aabb> {
             return ground;
         }
         ground.extend(more);
-    }
+    };
+    let (posts, rest): (Vec<Aabb>, Vec<Aabb>) = areas.iter().partition(|b| inside(b));
+    let start: Vec<Aabb> = posts
+        .iter()
+        .filter(|a| !posts.iter().any(|b| holds(a, b)))
+        .copied()
+        .collect();
+    let all = hang(posts.clone(), rest);
+    let between: Vec<Aabb> = all
+        .iter()
+        .filter(|a| !posts.contains(a) && !all.iter().any(|b| holds(a, b)))
+        .copied()
+        .collect();
+    hang(start, between)
 }
 
 fn guard_up(p: &Player) -> bool {
@@ -388,6 +405,19 @@ impl Director {
         after
             .zip(passed)
             .is_some_and(|(after, passed)| !passed.contains(after))
+    }
+
+    /// The teacher's body whose pupil `human` is now: in his lesson, in any round of it,
+    /// standing or on his knee (not once he has yielded). START.md 5, "Toma's questions": the
+    /// Body skill is judged at its start while a Sparring Master has its body as his pupil,
+    /// the moment he himself takes for "used".
+    pub fn master_of(&self, human: EntityId) -> Option<EntityId> {
+        (0..self.encounters.len()).find_map(|enc| {
+            let teacher = self.teacher(enc)?;
+            let on = matches!(teacher.stand, Stand::Fights(_) | Stand::Kneels(..));
+            let his = teacher.pupil.is_some_and(|p| p.id == human);
+            (on && his).then(|| self.master(enc))
+        })
     }
 
     /// The round a human's fight with a teacher is in, for its tracker.
@@ -797,5 +827,169 @@ impl Director {
         if let Some(who) = self.who(zone, human) {
             self.encounters[enc].ledger.acted(&who, now);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A `gm_area` as the land writes it: its middle and its whole size (units).
+    fn area(o: [f32; 3], s: [f32; 3]) -> Aabb {
+        let (o, h) = (Vec3::from(o), Vec3::from(s) * 0.5);
+        Aabb::new(o - h, o + h)
+    }
+
+    /// Which of `named` a ground is, by name, in their order.
+    fn names(ground: &[Aabb], named: &[(&'static str, Aabb)]) -> Vec<&'static str> {
+        named
+            .iter()
+            .filter(|(_, b)| ground.contains(b))
+            .map(|(n, _)| *n)
+            .collect()
+    }
+
+    /// The Spar Master's post and the three ring masters', at a site whose boxes are `named`.
+    fn grounds(named: &[(&'static str, Aabb)], posts: &[[f32; 3]]) -> Vec<Vec<&'static str>> {
+        let boxes: Vec<Aabb> = named.iter().map(|(_, b)| *b).collect();
+        posts
+            .iter()
+            .map(|p| names(&ground_of(&boxes, Vec3::from(*p)), named))
+            .collect()
+    }
+
+    /// The monastery's three boxes (`assets/land/valley/entities.map.txt`).
+    fn precinct() -> Vec<(&'static str, Aabb)> {
+        vec![
+            (
+                "church",
+                area([104256.0, 115008.0, 9792.0], [2944.0, 1408.0, 1280.0]),
+            ),
+            (
+                "cloister",
+                area([96000.0, 115712.0, 9824.0], [2048.0, 2048.0, 1280.0]),
+            ),
+            (
+                "monastery",
+                area([99120.0, 114000.0, 9773.0], [15840.0, 14880.0, 2876.0]),
+            ),
+        ]
+    }
+
+    #[test]
+    fn inside_the_monastery_his_ground_is_the_yard_and_not_the_precinct() {
+        // The training ground inside the wall (2026-12-31, TB-199): its four boxes, the Yard
+        // touching the range and the Gateway, inside the monastery's box, listed before it.
+        let mut named = vec![
+            (
+                "gateway",
+                area([94528.0, 109536.0, 9452.0], [896.0, 512.0, 1384.0]),
+            ),
+            (
+                "yard",
+                area([94095.0, 111137.0, 9504.0], [2530.0, 2690.0, 1280.0]),
+            ),
+            (
+                "range",
+                area([95792.0, 111137.0, 9504.0], [864.0, 2690.0, 1280.0]),
+            ),
+            (
+                "yard_ring",
+                area([94528.0, 113474.0, 9604.0], [2560.0, 960.0, 1295.0]),
+            ),
+        ];
+        named.extend(precinct());
+        let posts = [
+            [93183.0, 111777.0, 9160.0], // spar
+            [94528.0, 113442.0, 9256.0], // yard
+            [93632.0, 113442.0, 9256.0], // yard#2
+            [95424.0, 113442.0, 9256.0], // yard#3
+        ];
+        let g = grounds(&named, &posts);
+        assert_eq!(g[0], ["gateway", "yard", "range"]);
+        for ring in &g[1..] {
+            assert_eq!(ring, &["yard_ring"]);
+        }
+    }
+
+    #[test]
+    fn at_the_old_site_his_ground_is_what_it_was() {
+        // The heart's boxes as the land had them before the move: the Yard's box misses the
+        // range's and the Gateway's by half a unit (their edges rounded), so the Spar Master's
+        // ground is the Yard's box alone; the rings touch nothing. No box holds another here.
+        let mut named = vec![
+            (
+                "gateway",
+                area([77760.0, 68000.0, 6795.0], [896.0, 512.0, 1355.0]),
+            ),
+            (
+                "yard",
+                area([77328.0, 69601.0, 6832.0], [2529.0, 2689.0, 1280.0]),
+            ),
+            (
+                "range",
+                area([79025.0, 69601.0, 6832.0], [864.0, 2689.0, 1280.0]),
+            ),
+            (
+                "yard_ring",
+                area([77760.0, 71938.0, 6848.0], [2561.0, 960.0, 1280.0]),
+            ),
+            (
+                "smithy",
+                area([75583.0, 74691.0, 6873.0], [1281.0, 1217.0, 1304.0]),
+            ),
+            (
+                "market",
+                area([80033.0, 74563.0, 6866.0], [1345.0, 2753.0, 1284.0]),
+            ),
+            (
+                "green",
+                area([77760.0, 74595.0, 6869.0], [2689.0, 3074.0, 1301.0]),
+            ),
+        ];
+        named.extend(precinct());
+        let posts = [
+            [76415.0, 70241.0, 6488.0],
+            [77760.0, 71906.0, 6504.0],
+            [76864.0, 71906.0, 6504.0],
+            [78656.0, 71906.0, 6504.0],
+        ];
+        let g = grounds(&named, &posts);
+        assert_eq!(g[0], ["yard"]);
+        for ring in &g[1..] {
+            assert_eq!(ring, &["yard_ring"]);
+        }
+    }
+
+    #[test]
+    fn a_box_that_touches_or_overlaps_his_is_his_ground_as_before() {
+        // As before the rule: a box that shares a face with one of his, or overlaps one without
+        // holding it, hangs together with it; so does a second box the same as his.
+        let b = |x0: f32, x1: f32| Aabb::new(Vec3::new(x0, 0.0, 0.0), Vec3::new(x1, 100.0, 100.0));
+        let named = [
+            ("his", b(0.0, 100.0)),
+            ("touching", b(100.0, 200.0)),
+            ("overlapping", b(150.0, 300.0)),
+            ("apart", b(301.0, 400.0)),
+            ("the same", b(0.0, 100.0)),
+        ];
+        assert_eq!(
+            grounds(&named, &[[50.0, 50.0, 50.0]])[0],
+            ["his", "touching", "overlapping", "the same"]
+        );
+        // A box round a box of his ground is not taken in, whether his post stands in it or not.
+        let named = [
+            ("his", b(0.0, 100.0)),
+            ("round his", b(-50.0, 120.0)),
+            ("beside", b(100.0, 200.0)),
+            (
+                "round beside",
+                Aabb::new(
+                    Vec3::new(90.0, -10.0, -10.0),
+                    Vec3::new(250.0, 110.0, 110.0),
+                ),
+            ),
+        ];
+        assert_eq!(grounds(&named, &[[50.0, 50.0, 50.0]])[0], ["his", "beside"]);
     }
 }

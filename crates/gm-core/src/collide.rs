@@ -262,6 +262,10 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for Composite<'_, W> {
     fn fixture_boxes(&self) -> &[Aabb] {
         self.world.fixture_boxes()
     }
+
+    fn trace_walls(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        self.world.trace_walls(hull, start, end)
+    }
 }
 
 /// Side of a [`BodyGrid`] cell: a few bodies wide.
@@ -437,6 +441,10 @@ impl<W: CollisionWorld + ?Sized> CollisionWorld for EntityWorld<'_, W> {
 
     fn fixture_boxes(&self) -> &[Aabb] {
         self.world.fixture_boxes()
+    }
+
+    fn trace_walls(&self, hull: Hull, start: Vec3, end: Vec3) -> Trace {
+        self.world.trace_walls(hull, start, end)
     }
 }
 
