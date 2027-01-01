@@ -76,6 +76,7 @@ melee_arc = { reach = 56, arc = 70, half_height = 40, windup_ms = 100, active_ms
 key = "crossbow"
 name = "Crossbow"
 icon = "ab_crossbow"
+fx = "crossbow"
 slot = "primary"
 prop = "crossbow"
 cooldown_ms = 1800
@@ -632,6 +633,7 @@ key = "musket"
 sound = "musket"
 name = "Musket"
 icon = "ab_musket"
+fx = "musket"
 slot = "primary"
 move_scale = 0.5
 interrupt = "never"
@@ -785,6 +787,8 @@ melee_arc = { reach = 56, arc = 70, half_height = 40, windup_ms = 100, active_ms
 [[ability]]
 key = "pistol"
 name = "Pistol"
+icon = "ab_pistol"
+fx = "pistol"
 slot = "secondary"
 move_scale = 0.9
 interrupt = "never"
@@ -802,6 +806,7 @@ key = "carbine"
 sound = "carbine"
 name = "Carbine"
 icon = "ab_carbine"
+fx = "carbine"
 slot = "primary"
 move_scale = 0.7
 interrupt = "never"
@@ -1007,6 +1012,7 @@ melee_arc = { reach = 100, arc = 24, half_height = 40, windup_ms = 220, active_m
 key = "bow"
 name = "Bow"
 icon = "ab_bow"
+fx = "bow"
 slot = "primary"
 prop = "bow"
 cooldown_ms = 1100
@@ -1323,6 +1329,7 @@ melee_arc = { reach = 76, arc = 140, half_height = 40, windup_ms = 300, active_m
 key = "volley"
 name = "Volley"
 icon = "ab_volley"
+fx = "volley"
 slot = "primary"
 prop = "bow"
 cooldown_ms = 1300

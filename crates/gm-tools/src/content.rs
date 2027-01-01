@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (115, 860, 63));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (121, 920, 68));
         // A blow with no recipe of its own is drawn by its kind's, which shows no wind-up; one of
         // nobody knows what falls dully; a spark's rays run out in 0.22 s.
         for kind in ["slash", "pierce", "blunt"] {
@@ -3110,6 +3110,7 @@ mod tests {
             "hammer",
             "staff",
             "dagger",
+            "crossbow",
             "firebolt",
             "ice_shard",
             "stone_throw",
@@ -3136,6 +3137,7 @@ mod tests {
             "sanctuary",
             "war_standard",
             "maul",
+            "musket",
             "kick",
             "shield_bash",
             "throwing_knife",
@@ -3144,6 +3146,8 @@ mod tests {
             "dagger_2",
             "dagger_3",
             "knife",
+            "pistol",
+            "carbine",
             "greatsword",
             "bellow",
             "slam",
@@ -3151,6 +3155,7 @@ mod tests {
             "entangle",
             "axe",
             "spear",
+            "bow",
             "wand",
             "mace",
             "katana",
@@ -3166,6 +3171,7 @@ mod tests {
             "pommel",
             "thrust",
             "hammer_sweep",
+            "volley",
             "fists",
             "fists_2",
             "knife_hands",
@@ -3245,6 +3251,12 @@ mod tests {
                 "maul" | "drill" => &["windup", "strike", "hit"],
                 "break_armor" | "shadow_slash" => &["windup", "strike", "hit"],
                 "throwing_knife" | "illusion_slash" => &["cast", "travel", "hit"],
+                // (A shot leaves what the body holds, flies, and ends in a body or the world.)
+                "bow" | "volley" | "crossbow" | "musket" | "carbine" => {
+                    &["release", "travel", "impact", "hit"]
+                }
+                // (It hits as the carbine it is like.)
+                "pistol" => &["release", "travel"],
                 // (The body's own moves; a guard speaks when it is struck.)
                 "dash" => &["release", "mark", "pulse", "ends"],
                 "leap" => &["release", "ends"],

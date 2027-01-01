@@ -18,6 +18,7 @@ use gm_core::vocab::{DamageType, Status};
 use gm_model::fx::{Beat, Row, Subject};
 
 mod arc;
+mod arrow;
 mod banner;
 mod blade;
 mod blink;
@@ -43,6 +44,7 @@ mod reach;
 pub mod recipes;
 mod rock;
 mod seal;
+mod shot;
 mod solid;
 #[cfg(test)]
 mod stay;
@@ -572,6 +574,8 @@ struct Moment {
     stood: Option<(u16, f32)>,
     /// A knife stuck in a body: that body, and where in it from its feet.
     stuck: Option<(u32, Vec3)>,
+    /// A ball's spark: drawn smaller close before the eye (`shot::near_the_eye`).
+    ball: bool,
 }
 
 /// An area that lies in the zone, as it was first seen: what it is of and who laid it, where
@@ -792,6 +796,8 @@ struct Tracer {
     /// It goes to whom it follows and meets nothing on its way (`Tracer::comes`).
     gift: bool,
     beside: Option<Vec3>,
+    /// How far beside its line it is drawn, one of several let go at once (`fx/shot.rs`).
+    lane: Vec3,
     /// The way it was drawn to fly, for what it leaves behind (`wake.rs`).
     path: wake::Path,
 }
@@ -816,6 +822,7 @@ impl Tracer {
             follows: None,
             gift: false,
             beside: None,
+            lane: Vec3::ZERO,
             path: wake::Path::default(),
             shot,
         }
@@ -1225,6 +1232,8 @@ pub struct Effects {
     blinked: blink::Blinks,
     /// What comes to a body by a bolt that is no blow (`fx/gift.rs`).
     gifts: gift::Gifts,
+    /// What the bodies' weapons let go as they shoot (`fx/shot.rs`).
+    shots: shot::Shots,
     /// The bodies that carry themselves along or through the air (`moves`).
     going: HashMap<u32, moves::Going>,
     frame: u64,
@@ -1281,6 +1290,7 @@ impl Effects {
         });
         self.tracers.retain(|t| t.age < t.end + TRACER_KEPT_SECS);
         self.wakes_on(dt);
+        self.shots_begin(dt);
         for f in self.flashes.values_mut() {
             *f -= dt / FLASH_SECS;
         }
@@ -1581,6 +1591,7 @@ impl Effects {
             with: None,
             stood: None,
             stuck: None,
+            ball: false,
         });
     }
 
@@ -1735,6 +1746,7 @@ impl Effects {
         let moments = moments.chain(self.rooted().then_some(crate::avatars::OWN));
         let mut keys: Vec<u32> = self.pending.iter().map(|p| p.key).chain(moments).collect();
         keys.extend(&self.watched);
+        keys.extend(self.shots_posing());
         keys.sort_unstable();
         keys.dedup();
         keys
@@ -1842,6 +1854,7 @@ impl Effects {
                 }
             }
         }
+        self.shots_posed(key, points, eye, mesh);
     }
 
     /// A spark where a blow landed: one a blow (FEEL.md 3.5), by the `hit` of what its
@@ -1870,8 +1883,9 @@ impl Effects {
         });
         let shows = self.book.shows_the_way(of);
         let to = (self.eye.get() - at).normalize_or_zero();
+        self.a_ball_struck(by, of, at);
         let place = Place {
-            at,
+            at: self.on_the_skin(of, at, on, vel),
             whence: by.and_then(|by| self.chest(by)),
             blade: by
                 .and_then(|by| swath::way_of_the_blade(self.swung.get(&by)?.first()?, to))
@@ -1903,6 +1917,12 @@ impl Effects {
         let stuck = on.and_then(|key| Some((key, at - self.seen.get(&key)?.feet)));
         for m in &mut self.moments[1][made..] {
             m.stuck = stuck.filter(|_| self.book.sticks(m.look));
+            m.ball = self.book.a_gun(of);
+            if let Some((_, off)) = &mut m.stuck
+                && self.book.shows(m.look, gm_model::fx::Shape::Arrow)
+            {
+                *off = shot::to_the_body(*off, vel);
+            }
         }
         #[cfg(test)]
         {
@@ -1971,6 +1991,7 @@ impl Effects {
             normal,
             age: 0.0,
         });
+        self.bullet_ends(at, normal);
     }
 
     /// The zone's word that another's hand landed on another body, `key`, now due
@@ -2125,6 +2146,7 @@ impl Effects {
         } else {
             entered && f.anim == anim::CAST && f.side != Side::Own
         };
+        self.shoots_at_once(f, of, cast, entered);
         if put_on {
             self.blinks(f.key, of);
         }
@@ -2261,6 +2283,8 @@ impl Effects {
         seen.1 = frame;
         let (flown, age) = ((pos - seen.0).length(), seen.2);
         self.gift_flies(id, ink.of, pos);
+        self.aloft(id, (pos, vel), radius, ink);
+        let pos = pos + self.lane(ink.of, id, vel);
         self.wakes(id, (pos, vel), radius, ink);
         self.aloft(id, (pos, vel), radius, ink);
         self.bolt(pos, vel, radius, ink, (flown, age), eye, mesh);
@@ -2310,7 +2334,12 @@ impl Effects {
     }
 
     /// The same in the First Person style: tested from the eye, seen from the weapon.
-    pub fn launch_from_hand(&mut self, shot: Shot, hand: FromHand) {
+    pub fn launch_from_hand(&mut self, shot: Shot, mut hand: FromHand) {
+        // (A firearm's leaves the barrel's mouth, where the view has it: `fx/shot.rs`.)
+        if let Some(tip) = self.view_tip().filter(|_| hand.powder) {
+            let (aside, reach) = (tip - shot.from, hand.meets * shot.vel.length());
+            hand.aside = aside * (reach / (2.0 * aside.length().max(1.0))).min(1.0);
+        }
         self.tracers.push(Tracer {
             hand: Some(hand),
             ..Tracer::new(shot)
@@ -2348,16 +2377,17 @@ impl Effects {
         bodies: &[(u32, Capsule)],
     ) -> Vec<(Vec3, u32)> {
         let dt = self.dt;
+        self.shots_settle(world);
         let (mut landed, mut came, mut broke) = (Vec::new(), Vec::new(), Vec::new());
         for t in &mut self.tracers {
             if t.age == 0.0 {
                 let aside = t.hand.map_or(Vec3::ZERO, |hand| hand.at(0.0).0);
-                t.path.goes(0.0, t.shot.from + aside);
+                t.path.goes(0.0, t.shot.from + aside + t.lane);
             }
             let ended = t.fly(dt, world, bodies);
             if !t.over {
                 let aside = t.hand.map_or(Vec3::ZERO, |hand| hand.at(t.age).0);
-                t.path.goes(t.age, t.pos + aside);
+                t.path.goes(t.age, t.pos + aside + t.lane);
             }
             let Some(at) = ended else {
                 continue;
@@ -2384,11 +2414,11 @@ impl Effects {
             self.struck.push(Struck {
                 at,
                 way: vel.normalize_or(Vec3::X),
-                arrow: t.arrow,
+                arrow: t.arrow && !self.book.stands_there(t.shot.ink.of),
                 knife: t.arrow && {
                     let maker = Maker::Verb(PROJECTILE);
                     let look = self.book.find(t.shot.ink.of, Beat::Travel, maker);
-                    look.is_some_and(|look| self.book.sticks(look))
+                    look.is_some_and(|look| self.book.shows(look, gm_model::fx::Shape::Knife))
                 },
                 age: if breaks { DUST_SECS } else { 0.0 },
             });
@@ -2584,11 +2614,12 @@ impl Effects {
             let vel = shot.vel + t.bend * t.bent - Vec3::Z * (shot.fall * t.age);
             let Some(hand) = &t.hand else {
                 let flown = (t.pos - shot.from).length();
-                self.bolt(t.pos, vel, shot.radius, shot.ink, (flown, t.age), eye, mesh);
+                let at = t.pos + t.lane;
+                self.bolt(at, vel, shot.radius, shot.ink, (flown, t.age), eye, mesh);
                 continue;
             };
             let (aside, closing) = hand.at(t.age);
-            let at = t.pos + aside;
+            let at = t.pos + aside + t.lane;
             let flown = (at - shot.from - hand.aside).length();
             let before = mesh.verts.len();
             self.bolt(
@@ -2645,6 +2676,9 @@ impl Effects {
                 for v in &mut mesh.verts[before..] {
                     v.pos = (to + (Vec3::from(v.pos) - at) * near).into();
                 }
+            }
+            if m.ball {
+                shot::near_the_eye(m.place.at, eye, &mut mesh.verts[before..]);
             }
             // (An area let go by a body the frame was not told: no pose is asked for, and
             // what stands on one is drawn at rest over where the area lies.)

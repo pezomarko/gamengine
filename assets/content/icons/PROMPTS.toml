@@ -210,6 +210,12 @@ motif = "a short carbine rifle seen close and large, diagonal across the whole s
 seed = 2
 
 [[icon]]
+key = "ab_pistol"
+kind = "second"
+motif = "an old flintlock pistol with a curved pale wooden grip, a bright brass butt and a thick bright steel barrel, seen from the side, close and large, tilted so that the barrel points up and to the right, one small bright flash at its muzzle"
+seed = 1
+
+[[icon]]
 key = "ab_fists"
 kind = "attack"
 motif = "a clenched bare fist punching straight at the viewer, an impact star behind it"

@@ -100,11 +100,11 @@ fn a_cloud_begins_where_and_when_its_arrow_lands() {
 /// gone in its own time; a plain bolt leaves nothing.
 #[test]
 fn drops_fall_on_where_a_bolt_flew() {
-    for (key, leaves) in [("venom_bolt", true), ("crossbow", false)] {
+    for (key, leaves) in [("venom_bolt", true), ("the common bolt", false)] {
         let (mut fx, pack) = content();
         let by = By {
             side: Side::Foe,
-            of: row(&pack, key),
+            of: if leaves { row(&pack, key) } else { Of::Unknown },
             damage: None,
         };
         let vel = Vec3::X * 1800.0;

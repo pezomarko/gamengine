@@ -886,6 +886,7 @@ impl App {
         }
         // What a beat draws on a body's pose (LOOK.md 13.14: a glow at a staff's head, at a
         // palm), now that the bodies are posed; at rest for a body that was not.
+        self.scene.effects.weapon_in_view(a.avatars.view_tip.take());
         let posing = self.scene.effects.posing();
         let in_view = a.avatars.in_view.take();
         if !posing.is_empty() {

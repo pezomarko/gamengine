@@ -149,6 +149,23 @@ impl Effects {
         wake.path.goes(wake.age, pos);
     }
 
+    /// The bolt `id`, seen for the first time this frame, was let go at `from`: its way began
+    /// there.
+    pub(super) fn wakes_from(&mut self, id: u32, from: Vec3) {
+        if let Some(w) = self.wakes.get_mut(&id)
+            && w.path.0.len() == 1
+        {
+            w.path.0.insert(0, (w.age - 0.02, from));
+        }
+    }
+
+    /// The bolt `id` ended so long ago.
+    pub(super) fn wakes_age(&mut self, id: u32, over: f32) {
+        if let Some(w) = self.wakes.get_mut(&id) {
+            w.age += over;
+        }
+    }
+
     /// For how long what carries an area of `of` to its place flies: 0 for an area that
     /// nothing carries.
     pub(super) fn carried_secs(&self, of: Of) -> f32 {
@@ -349,7 +366,10 @@ impl Book {
                     let part = ((length - back) / long).min(1.0);
                     let tail = head.lerp(tail, part);
                     let (u1, u0) = (1.0 - back / length, 1.0 - (back + long * part) / length);
-                    mesh.streak(tail, head, half, eye, ink(u0), ink(u1));
+                    match row.speed >= super::BULLET {
+                        true => mesh.bullet_line((tail, head), half, eye, (ink(u0), ink(u1))),
+                        false => mesh.streak(tail, head, half, eye, ink(u0), ink(u1)),
+                    }
                     back += long;
                 }
             }

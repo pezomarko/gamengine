@@ -719,6 +719,12 @@ pub enum Shape {
     /// end about its middle along its way (`spin`), or, without, its point at the anchor, stuck
     /// there the way it came.
     Knife,
+    /// An arrow or a crossbow's bolt: a shaft in the first colour, three vanes in the second and
+    /// a head in the first ink's edge tone (its steel). Flying (`at = "bolt"`) its point is at
+    /// the anchor and it lies along its way; else it is stuck there the way it came, and one
+    /// stuck in a body goes with that body. `width` how far its vanes stand out; `sway` the
+    /// degrees it quivers by when stuck and how many times a second, dying away.
+    Arrow,
     /// The outline of the acting body as it stood when the beat was made, facing the eye, its
     /// inside in the first colour and its edge in the second: what a quick body leaves behind.
     Ghost,
@@ -911,7 +917,7 @@ impl Each {
 }
 
 impl Shape {
-    pub const ALL: [Shape; 18] = [
+    pub const ALL: [Shape; 19] = [
         Shape::Sector,
         Shape::Band,
         Shape::Edges,
@@ -928,6 +934,7 @@ impl Shape {
         Shape::Link,
         Shape::Crescent,
         Shape::Knife,
+        Shape::Arrow,
         Shape::Ghost,
         Shape::Cut,
     ];
@@ -950,6 +957,7 @@ impl Shape {
             Shape::Link => "link",
             Shape::Crescent => "crescent",
             Shape::Knife => "knife",
+            Shape::Arrow => "arrow",
             Shape::Ghost => "ghost",
             Shape::Cut => "cut",
         }
@@ -1094,6 +1102,12 @@ impl Shape {
                 ("sweep", false),
             ],
             Shape::Knife => &[("length", true), ("half", true), ("spin", false)],
+            Shape::Arrow => &[
+                ("length", true),
+                ("half", true),
+                ("width", false),
+                ("sway", false),
+            ],
         }
     }
 

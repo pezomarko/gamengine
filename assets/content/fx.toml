@@ -90,6 +90,9 @@
 #            or "wrath" (an angry flame: its body in the first, its heart and eyes in the second),
 #            r half its height, out how far from its anchor toward the eye, ahead how far the
 #            way the body faces, height how far it has risen, flash [seconds, ...]: the moments it flashes white, four at most)
+#          arrow (a shaft with a head and three vanes: length from nock to point, half, width how
+#            far the vanes stand out, sway [degrees, times a second] its quiver when stuck; the
+#            shaft in the first colour and its .E at the head, the vanes in the second): block HALF2-H
 #          link (n jagged bolts from the chest of whoever struck to what was struck: n, half,
 #            seed; in hit and caught; of a travel, at the bolt: a jagged line from where it was let
 #            go to where it is, bent anew every 0.045 s: n, half, seed, stays as a trail's)
@@ -3578,4 +3581,255 @@ lasts = 0.22
 layers = [
   { shape = "particles", at = "hit", n = 1, each = "puff", life = 0.18, out = 0, r = "3 -> 11 out", ink = ["dart_plain.C", "dart_plain"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1183 },
   { shape = "particles", at = "hit", n = 4, each = "mote", arc = "round", pitch = [-30, 75], life = 0.2, out = "3 -> 15 out", fall = "0 -> 5 in", r = "1.5 -> 0.7", ink = ["dart_plain.C", "dart_plain"], alpha = [1, 0.8], vary = [0.4, 0.3, 0.2], seed = 1184 },
+]
+
+# ================================================================================================
+# HALF2-H (2027-01-01): the shots: Bow, Volley, Crossbow; Musket, Carbine, Pistol. Seeds 1200 to
+# 1299. New here:
+#   release  of a bolt: the moment a body lets it go, at what it holds (`tip`, `palm_l`) in that
+#            frame's pose and staying there in the air; its forward is the way of the shot, up and
+#            down with it. In the first person it is at the weapon in the view, drawn smaller, and
+#            nothing of it where the player looks.
+#   arrow    length from nock to point, half its shaft's half width, width how far its three vanes
+#            stand out (3.4 half widths without), sway [degrees, times a second] its quiver when
+#            stuck; shaft and vanes, its head in the first ink's .E. At `bolt` it lies along its
+#            way; at `hit` and `impact` it is stuck the way it came, and goes with a body it is in.
+#   impact   of a bullet: where the zone says it met the world, facing out of the surface.
+# ================================================================================================
+
+[[ink]]
+key = "shot_arrow"
+main = [134, 92, 50]
+core = [248, 242, 226]
+edge = [208, 220, 234]
+
+[[ink]]
+key = "shot_bolt"
+main = [92, 66, 44]
+core = [206, 92, 58]
+edge = [188, 200, 214]
+
+[[ink]]
+key = "shot_air"
+main = [206, 222, 238]
+core = [250, 253, 255]
+edge = [136, 158, 184]
+
+[[ink]]
+key = "shot_powder"
+main = [255, 168, 56]
+core = [255, 246, 208]
+edge = [206, 74, 22]
+
+[[ink]]
+key = "shot_smoke"
+main = [182, 178, 172]
+core = [228, 225, 220]
+edge = [122, 118, 114]
+
+# --- Bow: the string's snap at the bow, an arrow that lies along its way as it rises and drops with
+# --- a short thin line of moved air behind it. In a body it sticks for most of a second, a small
+# --- hard spark where it went in; in a wall or the ground it stands quivering a second and a half.
+
+[[fx]]
+key = "bow"
+like = "base"
+
+[fx.release]
+lasts = 0.2
+layers = [
+  { shape = "particles", at = "palm_l", n = 9, each = "shard", arc = "round", toward = [-34, 34], pitch = [-40, 40], life = 0.18, out = "4 -> 30 out", length = "9 -> 3", r = 0.5, ink = ["shot_air", "shot_air.C"], alpha = [0.3, 0.95], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 1200 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "trail", at = "bolt", length = 110, half = 1.5, ink = ["shot_air", "shot_air.C"], alpha = [0, 0.5], stays = 0.1 },
+  { shape = "arrow", at = "bolt", length = 40, half = 1.15, ink = ["shot_arrow", "shot_arrow.C"], alpha = [1, 1] },
+]
+
+[fx.hit]
+lasts = 0.95
+layers = [
+  { shape = "arrow", at = "hit", length = 40, half = 1.15, sway = [5, 13], ink = ["shot_arrow", "shot_arrow.C"], alpha = [1, 1], fade = "1 -> 0 over 0.2 after 0.75" },
+  { shape = "glint", at = "hit", r = "2 + 4 -> 0", ink = "spark.C", fade = "1 -> 0 over 0.1" },
+  { shape = "particles", at = "hit", n = 9, each = "shard", arc = "round", toward = [120, 240], pitch = [-30, 55], life = 0.24, out = "2 -> 26 out", length = "11 -> 3", r = 0.65, fall = "0 -> 8 in", ink = ["spark", "spark.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.45, 0.3, 0.2], seed = 1201 },
+]
+
+[fx.impact]
+lasts = 1.75
+layers = [
+  { shape = "arrow", at = "impact", length = 40, half = 1.15, sway = [7, 13], ink = ["shot_arrow", "shot_arrow.C"], alpha = [1, 1], fade = "1 -> 0 over 0.3 after 1.45" },
+  { shape = "particles", at = "impact", n = 6, each = "puff", arc = "round", pitch = [15, 80], life = 0.42, out = "2 -> 15 out", r = "3 -> 9 out", spin = 0.3, ink = ["dust.C", "dust"], alpha = [0.7, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1202 },
+  { shape = "particles", at = "impact", n = 7, each = "mote", arc = "round", pitch = [20, 80], life = 0.36, out = "2 -> 22 out", r = 1.2, length = 2.6, fall = "0 -> 22 in", spin = 2, ink = ["dust.C", "dust.E"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.26", vary = [0.5, 0.4, 0.2], seed = 1203 },
+]
+
+# --- Volley: three such arrows, a little shorter, each with half the air behind it, each sticking
+# --- on its own; the string's snap is wider.
+
+[[fx]]
+key = "volley"
+like = "bow"
+
+[fx.release]
+lasts = 0.24
+layers = [
+  { shape = "particles", at = "palm_l", n = 15, each = "shard", arc = "round", toward = [-46, 46], pitch = [-26, 30], life = 0.22, out = "4 -> 42 out", length = "10 -> 3", r = 0.55, ink = ["shot_air", "shot_air.C"], alpha = [0.3, 0.95], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.2], seed = 1210 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "trail", at = "bolt", length = 80, half = 1, ink = ["shot_air", "shot_air.C"], alpha = [0, 0.34], stays = 0.07 },
+  { shape = "arrow", at = "bolt", length = 35, half = 1.05, ink = ["shot_arrow", "shot_arrow.C"], alpha = [1, 1] },
+]
+
+[fx.hit]
+lasts = 0.95
+layers = [
+  { shape = "arrow", at = "hit", length = 35, half = 1.05, sway = [5, 14], ink = ["shot_arrow", "shot_arrow.C"], alpha = [1, 1], fade = "1 -> 0 over 0.2 after 0.75" },
+  { shape = "glint", at = "hit", r = "2 + 3 -> 0", ink = "spark.C", fade = "1 -> 0 over 0.1" },
+  { shape = "particles", at = "hit", n = 5, each = "shard", arc = "round", toward = [120, 240], pitch = [-30, 55], life = 0.22, out = "2 -> 20 out", length = "9 -> 3", r = 0.6, fall = "0 -> 6 in", ink = ["spark", "spark.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.45, 0.3, 0.2], seed = 1211 },
+]
+
+[fx.impact]
+lasts = 1.75
+layers = [
+  { shape = "arrow", at = "impact", length = 35, half = 1.05, sway = [7, 14], ink = ["shot_arrow", "shot_arrow.C"], alpha = [1, 1], fade = "1 -> 0 over 0.3 after 1.45" },
+  { shape = "particles", at = "impact", n = 4, each = "puff", arc = "round", pitch = [15, 80], life = 0.38, out = "2 -> 12 out", r = "3 -> 7 out", spin = 0.3, ink = ["dust.C", "dust"], alpha = [0.65, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1212 },
+]
+
+# --- Crossbow: a short thick bolt with small rust-red vanes, flatter and faster, a hard thin line
+# --- behind it; the string slams and kicks a handful of splinters of air forward; where it hits a
+# --- hard short spark and a knock of dust.
+
+[[fx]]
+key = "crossbow"
+like = "base"
+
+[fx.release]
+lasts = 0.22
+layers = [
+  { shape = "glint", at = "tip", r = "3 + 3 -> 0", ink = "shot_air.C", alpha = 0.9, fade = "1 -> 0 over 0.07" },
+  { shape = "particles", at = "tip", n = 14, each = "shard", arc = "round", toward = [-15, 15], pitch = [-13, 15], life = 0.17, out = "2 -> 62 out", length = "18 -> 5", r = 0.6, ink = ["shot_air.E", "shot_air.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1220 },
+  { shape = "particles", at = "tip", n = 5, each = "puff", arc = "round", toward = [-60, 60], pitch = [-20, 60], life = 0.2, out = "1 -> 13 out", r = "3 -> 8 out", ink = ["dust.C", "dust"], alpha = [0.4, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1221 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "trail", at = "bolt", length = 190, half = 1.2, ink = ["steel", "steel.C"], alpha = [0, 0.75], stays = 0.08 },
+  { shape = "arrow", at = "bolt", length = 25, half = 1.75, width = 4.6, ink = ["shot_bolt", "shot_bolt.C"], alpha = [1, 1] },
+]
+
+[fx.hit]
+lasts = 0.95
+layers = [
+  { shape = "arrow", at = "hit", length = 25, half = 1.75, width = 4.6, ink = ["shot_bolt", "shot_bolt.C"], alpha = [1, 1], fade = "1 -> 0 over 0.2 after 0.75" },
+  { shape = "glint", at = "hit", r = "3 + 6 -> 0", ink = "spark.C", fade = "1 -> 0 over 0.12" },
+  { shape = "particles", at = "hit", n = 12, each = "shard", arc = "round", toward = [110, 250], pitch = [-40, 60], life = 0.2, out = "4 -> 40 out", length = "18 -> 5", r = 0.85, fall = "0 -> 6 in", ink = ["spark", "spark.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.45, 0.3, 0.2], seed = 1222 },
+  { shape = "particles", at = "hit", n = 5, each = "puff", arc = "round", toward = [110, 250], pitch = [-10, 70], life = 0.34, out = "3 -> 18 out", r = "4 -> 11 out", spin = 0.3, ink = ["dust.C", "dust"], alpha = [0.6, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1223 },
+]
+
+[fx.impact]
+lasts = 1.75
+layers = [
+  { shape = "arrow", at = "impact", length = 25, half = 1.75, width = 4.6, sway = [3, 20], ink = ["shot_bolt", "shot_bolt.C"], alpha = [1, 1], fade = "1 -> 0 over 0.3 after 1.45" },
+  { shape = "glint", at = "impact", r = "3 + 5 -> 0", ink = "spark.C", fade = "1 -> 0 over 0.11" },
+  { shape = "particles", at = "impact", n = 9, each = "puff", arc = "round", pitch = [15, 80], life = 0.48, out = "3 -> 24 out", r = "4 -> 13 out", spin = 0.3, ink = ["dust.C", "dust"], alpha = [0.75, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1224 },
+  { shape = "particles", at = "impact", n = 10, each = "shard", arc = "round", pitch = [5, 80], life = 0.26, out = "3 -> 36 out", length = "12 -> 4", r = 0.75, fall = "0 -> 14 in", ink = ["dust.E", "spark.C"], alpha = [0.7, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1225 },
+]
+
+# --- Musket: black powder. A flash, a tongue of flame and sparks out of the muzzle, all inside a
+# --- tenth of a second; a smoke that rolls forward and hangs, thinning over 1.2 s; a pale line along
+# --- the ball's way for an instant; a hard spark and a puff of dust where it ends.
+
+[[fx]]
+key = "musket"
+like = "base"
+
+[fx.release]
+lasts = 1.3
+layers = [
+  { shape = "particles", at = "tip", n = 11, each = "puff", arc = "round", toward = [-15, 15], pitch = [-7, 15], born = 0.06, life = 1.2, out = "6 -> 84 out over 0.6", r = "5 -> 22 out", fall = "0 -> -12 in", spin = 0.12, ink = ["shot_smoke.C", "shot_smoke"], alpha = [0.62, 0], fade = "1 -> 0", vary = [0.7, 0.35, 0.15], seed = 1230 },
+  { shape = "particles", at = "tip", n = 6, each = "puff", arc = "round", toward = [-70, 70], pitch = [0, 70], born = 0.05, life = 1.1, out = "2 -> 24 out", r = "4 -> 17 out", fall = "0 -> -14 in", spin = 0.15, ink = ["shot_smoke", "shot_smoke.E"], alpha = [0.5, 0], fade = "1 -> 0", vary = [0.5, 0.35, 0.2], seed = 1231 },
+  { shape = "particles", at = "tip", n = 9, each = "flame", arc = "round", toward = [-100, 100], pitch = [-65, 75], life = 0.09, out = "1 -> 7 out", length = "19 -> 8", r = "3.6 -> 1.4", ink = ["shot_powder.C", "shot_powder"], alpha = [0.95, 0.2], fade = "1 -> 0 in", vary = [0.5, 0.45, 0.2], seed = 1238 },
+  { shape = "particles", at = "tip", n = 8, each = "flame", arc = "round", toward = [-13, 13], pitch = [-11, 13], life = 0.1, out = "0 -> 22 out", length = "44 -> 16", r = "5.5 -> 2", ink = ["shot_powder.C", "shot_powder"], alpha = [1, 0.35], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 1232 },
+  { shape = "glint", at = "tip", r = "5 + 4 -> 0", ink = "shot_powder", fade = "1 -> 0 over 0.08" },
+  { shape = "particles", at = "tip", n = 12, each = "shard", arc = "round", toward = [-24, 24], pitch = [-16, 26], life = 0.15, out = "8 -> 104 out", length = "15 -> 4", r = 1, fall = "0 -> 8 in", ink = ["shot_powder.E", "shot_powder.C"], alpha = [0.5, 1], fade = "1 -> 0 in", vary = [0.6, 0.3, 0.3], seed = 1233 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "trail", at = "bolt", length = 1700, half = 0.9, ink = ["shot_smoke", "shot_air.C"], alpha = [0.12, 0.6], stays = 0.1 },
+]
+
+[fx.hit]
+lasts = 0.5
+layers = [
+  { shape = "glint", at = "hit", r = "4 + 7 -> 0", ink = "spark.C", fade = "1 -> 0 over 0.13" },
+  { shape = "particles", at = "hit", n = 15, each = "shard", arc = "round", toward = [100, 260], pitch = [-40, 65], life = 0.26, out = "4 -> 52 out", length = "19 -> 5", r = 0.85, fall = "0 -> 12 in", ink = ["spark", "spark.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1234 },
+  { shape = "particles", at = "hit", n = 7, each = "puff", arc = "round", toward = [100, 260], pitch = [-10, 70], life = 0.46, out = "3 -> 24 out", r = "5 -> 15 out", spin = 0.3, ink = ["dust.C", "dust"], alpha = [0.65, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1235 },
+]
+
+[fx.impact]
+lasts = 0.5
+layers = [
+  { shape = "glint", at = "impact", r = "4 + 6 -> 0", ink = "spark.C", fade = "1 -> 0 over 0.12" },
+  { shape = "particles", at = "impact", n = 9, each = "puff", arc = "round", toward = [-75, 75], pitch = [-5, 75], life = 0.48, out = "3 -> 34 out", r = "5 -> 17 out", spin = 0.3, ink = ["dust.C", "dust"], alpha = [0.75, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1236 },
+  { shape = "particles", at = "impact", n = 13, each = "shard", arc = "round", toward = [-75, 75], pitch = [-20, 70], life = 0.3, out = "3 -> 54 out", length = "15 -> 5", r = 0.85, fall = "0 -> 22 in", ink = ["dust.E", "spark.C"], alpha = [0.8, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1237 },
+]
+
+# --- Carbine: the musket's at six tenths, its smoke thinner and gone in 0.6 s: ten shots a second.
+
+[[fx]]
+key = "carbine"
+like = "base"
+
+[fx.release]
+lasts = 0.62
+layers = [
+  { shape = "particles", at = "tip", n = 3, each = "puff", arc = "round", toward = [-16, 16], pitch = [-4, 22], born = 0.03, life = 0.58, out = "5 -> 44 out", r = "3 -> 12 out", fall = "0 -> -10 in", spin = 0.15, ink = ["shot_smoke.C", "shot_smoke"], alpha = [0.34, 0], fade = "1 -> 0", vary = [0.6, 0.35, 0.2], seed = 1240 },
+  { shape = "particles", at = "tip", n = 7, each = "flame", arc = "round", toward = [-100, 100], pitch = [-65, 75], life = 0.065, out = "1 -> 4 out", length = "12 -> 5", r = "2.4 -> 1", ink = ["shot_powder.C", "shot_powder"], alpha = [0.95, 0.2], fade = "1 -> 0 in", vary = [0.5, 0.45, 0.2], seed = 1247 },
+  { shape = "particles", at = "tip", n = 5, each = "flame", arc = "round", toward = [-12, 12], pitch = [-10, 12], life = 0.07, out = "0 -> 13 out", length = "28 -> 10", r = "3.6 -> 1.4", ink = ["shot_powder.C", "shot_powder"], alpha = [1, 0.35], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 1241 },
+  { shape = "glint", at = "tip", r = "4 + 3 -> 0", ink = "shot_powder", fade = "1 -> 0 over 0.06" },
+  { shape = "particles", at = "tip", n = 5, each = "shard", arc = "round", toward = [-22, 22], pitch = [-14, 24], life = 0.11, out = "6 -> 62 out", length = "11 -> 4", r = 0.8, ink = ["shot_powder.E", "shot_powder.C"], alpha = [0.5, 1], fade = "1 -> 0 in", vary = [0.6, 0.3, 0.3], seed = 1242 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "trail", at = "bolt", length = 1100, half = 0.6, ink = ["shot_smoke", "shot_air.C"], alpha = [0.06, 0.45], stays = 0.06 },
+]
+
+[fx.hit]
+lasts = 0.34
+layers = [
+  { shape = "glint", at = "hit", r = "3 + 4 -> 0", ink = "spark.C", fade = "1 -> 0 over 0.1" },
+  { shape = "particles", at = "hit", n = 8, each = "shard", arc = "round", toward = [100, 260], pitch = [-35, 60], life = 0.2, out = "3 -> 32 out", length = "12 -> 4", r = 0.7, fall = "0 -> 7 in", ink = ["spark", "spark.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1243 },
+  { shape = "particles", at = "hit", n = 3, each = "puff", arc = "round", toward = [100, 260], pitch = [0, 60], life = 0.32, out = "2 -> 14 out", r = "3 -> 9 out", spin = 0.3, ink = ["dust.C", "dust"], alpha = [0.5, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1244 },
+]
+
+[fx.impact]
+lasts = 0.36
+layers = [
+  { shape = "glint", at = "impact", r = "3 + 4 -> 0", ink = "spark.C", fade = "1 -> 0 over 0.1" },
+  { shape = "particles", at = "impact", n = 5, each = "puff", arc = "round", toward = [-75, 75], pitch = [-5, 75], life = 0.34, out = "2 -> 20 out", r = "3 -> 11 out", spin = 0.3, ink = ["dust.C", "dust"], alpha = [0.65, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1245 },
+  { shape = "particles", at = "impact", n = 7, each = "shard", arc = "round", toward = [-75, 75], pitch = [-20, 70], life = 0.22, out = "2 -> 34 out", length = "10 -> 4", r = 0.7, fall = "0 -> 12 in", ink = ["dust.E", "spark.C"], alpha = [0.8, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1246 },
+]
+
+# --- Pistol: smaller again: a flash, a wisp of smoke, next to no line in the air.
+
+[[fx]]
+key = "pistol"
+like = "carbine"
+
+[fx.release]
+lasts = 0.5
+layers = [
+  { shape = "particles", at = "tip", n = 3, each = "puff", arc = "round", toward = [-22, 22], pitch = [10, 60], born = 0.03, life = 0.46, out = "3 -> 22 out", r = "2 -> 8 out", fall = "0 -> -8 in", spin = 0.15, ink = ["shot_smoke.C", "shot_smoke"], alpha = [0.36, 0], fade = "1 -> 0", vary = [0.5, 0.35, 0.2], seed = 1250 },
+  { shape = "particles", at = "tip", n = 6, each = "flame", arc = "round", toward = [-100, 100], pitch = [-65, 75], life = 0.065, out = "1 -> 3 out", length = "10 -> 4", r = "2 -> 0.8", ink = ["shot_powder.C", "shot_powder"], alpha = [0.95, 0.2], fade = "1 -> 0 in", vary = [0.5, 0.45, 0.2], seed = 1252 },
+  { shape = "particles", at = "tip", n = 4, each = "flame", arc = "round", toward = [-14, 14], pitch = [-12, 14], life = 0.07, out = "0 -> 8 out", length = "20 -> 7", r = "2.8 -> 1.2", ink = ["shot_powder.C", "shot_powder"], alpha = [1, 0.35], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.2], seed = 1251 },
+  { shape = "glint", at = "tip", r = "3 + 2 -> 0", ink = "shot_powder", fade = "1 -> 0 over 0.06" },
+]
+
+[fx.travel]
+layers = [
+  { shape = "trail", at = "bolt", length = 700, half = 0.45, ink = ["shot_smoke", "shot_air.C"], alpha = [0.03, 0.28], stays = 0.05 },
 ]

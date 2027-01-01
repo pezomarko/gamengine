@@ -154,6 +154,10 @@ cells.
 | Weapon skill | Venom Cloud (`poison_cloud`) | cast 200 | `draw` | the true circle ahead; a cloud for 6 s |
 | Signature | Arrow Rain (`arrow_rain`) | cast 400, held 500, the rain 1 s later for 4 s (2026-12-28) | `draw_high` | a keyed high draw; the true circle; falling needles |
 
+2027-01-01: Bow, Volley, Crossbow, Musket, Carbine and Pistol have effects of their own (arrows and
+bolts that fly and stand, muzzles that flash and smoke); the "needle" of these tables is gone. The
+Pistol has its icon (LOOK.md 13.14, "The shots").
+
 First Person: the bow (and Volley), the Kick, Leap, Arrow Rain, the knife; Venom Cloud does not
 shoot.
 

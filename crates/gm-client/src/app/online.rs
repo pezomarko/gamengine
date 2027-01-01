@@ -3924,6 +3924,13 @@ impl App {
                 health: e.health,
             };
             self.scene.effects.fighter(&fighter, &mut self.scene.fx);
+            if let Some(track) = o.client.as_ref().and_then(|c| c.tracks().get(&e.id)) {
+                let told = track
+                    .samples
+                    .iter()
+                    .map(|(tick, s)| (*tick, s.anim, s.acting));
+                self.scene.effects.shots_between(&fighter, seen.t, told);
+            }
             self.scene
                 .effects
                 .carries(&fighter, e.status, &mut self.scene.fx);
@@ -4080,6 +4087,10 @@ impl App {
         // The own one by its ability (the kit's slot the zone names); another's by what its
         // owner last acted, where that row names a recipe of its own (LOOK.md 13.14).
         let own = crate::fx::Side::Own;
+        let owner = match e.spawn {
+            SpawnInfo::Projectile { owner, .. } => owner,
+            _ => 0,
+        };
         let (radius, ink) = match (e.spawn, c) {
             (SpawnInfo::Projectile { owner, def, .. }, Some(c)) if owner == c.my_id => c
                 .sheet
@@ -4117,17 +4128,18 @@ impl App {
             _ => (3.0, crate::fx::BOLT),
         };
         // (A bolt whose recipe draws it whole, to where it breaks, has no core in it.)
-        if !self.scene.effects.whole(ink.of, e.vel) {
+        let effects = &self.scene.effects;
+        if !effects.whole(ink.of, e.vel) && !effects.is_ball(ink.of, e.vel) {
             self.scene.entities.push(EntityDraw {
                 mins: e.pos - Vec3::splat(1.2),
                 maxs: e.pos + Vec3::splat(1.2),
                 color: [1.0, 0.95, 0.6, 1.0],
             });
         }
-        self.scene.effects.projectile(
+        self.scene.effects.projectile_of(
+            owner,
             e.id,
-            e.pos,
-            e.vel,
+            (e.pos, e.vel),
             radius,
             ink,
             seen.camera,
@@ -4495,7 +4507,10 @@ impl App {
                     self.scene.effects.it_is_for(to);
                     continue;
                 }
-                if c.sheet.kit.mode == gm_core::vocab::Mode::Fps {
+                let fps = c.sheet.kit.mode == gm_core::vocab::Mode::Fps;
+                let (of, own) = (shot.ink.of, shot.ink.side);
+                self.scene.effects.lets_fly(OWN, of, shot.vel, own, fps);
+                if fps {
                     // The First Person style's flies from the eye (3.3), seen from the weapon.
                     let at = (*ability, *step);
                     let hand = from_hand(o.pack.as_ref(), c, at, p, (world, eye, dir));
@@ -4514,6 +4529,7 @@ impl App {
                     });
                     self.scene.effects.it_homes(follows.map(|b| b.id));
                 }
+                self.scene.effects.it_is_all();
             }
         }
     }
