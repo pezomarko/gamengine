@@ -394,6 +394,7 @@ fn word_of(c: &ClientState, by: u32, on: u32, at: Vec3) -> Word {
             absorbed: 0,
             matchup: None,
             killed: false,
+            ability: 0,
         },
     }
 }
@@ -2248,6 +2249,7 @@ fn a_word_holds_its_striker_and_the_body_struck() {
                 absorbed,
                 matchup: None,
                 killed: false,
+                ability: 0,
             },
         };
         let swinging = [drawn(7, anim::SWING)];
@@ -2342,6 +2344,7 @@ fn a_word_makes_the_body_struck_flinch_by_its_weight() {
             absorbed,
             matchup: None,
             killed,
+            ability: 0,
         },
     };
     // The striker at x 0, the body struck at x 50 facing it (yaw 180) or away (yaw 0).
@@ -2419,6 +2422,7 @@ fn a_word_makes_the_body_struck_flinch_by_its_weight() {
                 absorbed,
                 matchup: None,
                 killed: false,
+                ability: 0,
             },
             ..hit(0, false)
         };
@@ -2495,6 +2499,7 @@ fn the_camera_jolts_for_heavy_blows_given_and_taken() {
             absorbed,
             matchup: None,
             killed: false,
+            ability: 0,
         },
     };
     let striker = |key: &str, y: f32| EntityState {
@@ -2900,6 +2905,7 @@ fn ra2_pulse_scene(
                     absorbed,
                     at,
                     matchup,
+                    ability,
                 } = e
                 else {
                     continue;
@@ -2917,6 +2923,7 @@ fn ra2_pulse_scene(
                         absorbed: absorbed.max(0) as u32,
                         matchup,
                         killed: false,
+                        ability: 0,
                     },
                 };
                 // The striker's own client: a word of its hand within a second of its blow.

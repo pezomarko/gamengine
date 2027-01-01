@@ -1226,6 +1226,10 @@ pub enum FromZone {
         /// the target is weak to it, `false` where it shrugs it off, `None` for a blow of
         /// no element and one that is neither.
         matchup: Option<bool>,
+        /// v61: the ability that struck (`AbilityId`: the pack's index and one); of a bolt
+        /// or an area the one that let it go, whatever its owner does by now. 0: no
+        /// ability's (a pulse of a status, a parry's answer).
+        ability: u16,
     },
     /// v10 (LOOK.md 13.8): a Regen gave `target` `amount` health back this pulse. Since
     /// v32 (LOOK.md 13.13) to everyone in the zone, with whose Regen: the own hand's
@@ -1697,6 +1701,7 @@ mod tests {
                 absorbed: 5,
                 at: [1.0, 2.0, 3.0],
                 matchup: Some(true),
+                ability: 0,
             },
             FromZone::Healed {
                 source: 2,

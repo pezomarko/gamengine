@@ -1008,7 +1008,8 @@ pub struct Word {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Said {
     /// A blow took `amount` off `on`'s health where it landed (`at`), after its block took
-    /// `absorbed`; `matchup` as `Pop::matchup`; `killed`: it was the death blow.
+    /// `absorbed`; `matchup` as `Pop::matchup`; `killed`: it was the death blow; `ability`:
+    /// what struck, as a sample's `acting` (0: no ability's).
     Hit {
         on: u32,
         at: Vec3,
@@ -1016,6 +1017,7 @@ pub enum Said {
         absorbed: u32,
         matchup: Option<bool>,
         killed: bool,
+        ability: u16,
     },
     /// A Regen gave `on` back `amount`.
     Healed { on: u32, amount: u32 },
@@ -1179,6 +1181,8 @@ pub struct Effects {
     pending: Vec<Pending>,
     /// Whose blow the next word shown is (`hit_of`): what it last acted.
     striker: Option<(Option<u32>, Of)>,
+    /// Whether the zone said which ability that blow is of (`hit_by`).
+    told: bool,
     /// Where the eye was when the last frame's effects were drawn: what a body's beat
     /// faces, whose layers are drawn before the frame's eye is told.
     eye: std::cell::Cell<Vec3>,
@@ -1472,6 +1476,17 @@ impl Effects {
         self.striker = Some((Some(striker), self.acted(striker)));
     }
 
+    /// As `hit_of`, of a blow the zone says the `ability` of (`FromZone::Hit`, a sample's
+    /// `acting`): its spark is that one's, whatever its striker has begun since; where it says
+    /// none, as `hit_of`.
+    pub fn hit_by(&mut self, striker: u32, ability: u16) {
+        self.hit_of(striker);
+        self.told = ability != 0;
+        if self.told {
+            self.striker = Some((Some(striker), Of::acting(ability)));
+        }
+    }
+
     /// The next word shown is of a pulse of a lasting harm on the body `key` (its statuses in
     /// `carries`): its spark is that status's own `hit` where one harm alone can have made it
     /// and has one, else the plain spark; never the `hit` of the blow that put it there, once a
@@ -1740,13 +1755,13 @@ impl Effects {
     /// striker last acted.
     fn spark(&mut self, at: Vec3, on: Option<u32>) {
         let (by, of) = self.striker.take().unwrap_or_default();
-        // (A bolt's blow is of what let that bolt go, whatever its striker does by now.)
-        let of = by.and_then(|by| self.struck_with(by, at)).unwrap_or(of);
+        let told = std::mem::take(&mut self.told);
         // (What its striker laid down a while ago strikes at its pulses, whatever that body
-        // does since: the word of a blow does not say which of the two it was.)
+        // does since: where the word of a blow does not say which of the two it was.)
         let pulsed = |l: &&Lies| {
             let far = (at - l.place.at).truncate().length();
-            by.is_some()
+            !told
+                && by.is_some()
                 && l.by == by
                 && l.ctx.harmful
                 && l.every > 0.0
@@ -3552,6 +3567,7 @@ mod tests {
                 absorbed: 0,
                 matchup: None,
                 killed: false,
+                ability: 0,
             },
         };
         let due = |told: &mut Told, t: f32, winding: bool, inbound: bool| {
@@ -3883,6 +3899,7 @@ mod tests {
                 absorbed: 0,
                 matchup: None,
                 killed: false,
+                ability: 0,
             },
         };
         let mut shown = Vec::new();

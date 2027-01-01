@@ -942,6 +942,7 @@ fn show_hit(
         absorbed,
         matchup,
         killed,
+        ability,
     } = w.said
     else {
         return None;
@@ -972,9 +973,9 @@ fn show_hit(
         }
     }
     // (Its spark is its striker's ability's: the own body is `OWN` to the effects.)
-    effects.hit_of(of_hand(w.by));
+    effects.hit_by(of_hand(w.by), ability);
     let struck = of_hand(on);
-    if a_pulse(&w, effects.borne(struck), rate) {
+    if ability == 0 && a_pulse(&w, effects.borne(struck), rate) {
         effects.hit_by_pulse(struck);
     }
     if on == me {
@@ -2172,7 +2173,8 @@ impl App {
                 absorbed,
                 at,
                 matchup,
-            } => self.on_hit((attacker, target), (amount, absorbed), at, matchup),
+                ability,
+            } => self.on_hit((attacker, target), (amount, absorbed), at, matchup, ability),
             // (The own body's healing is its own health's to say.)
             FromZone::Healed {
                 source,
@@ -2884,6 +2886,7 @@ impl App {
         (amount, absorbed): (u16, u16),
         at: [f32; 3],
         matchup: Option<bool>,
+        ability: u16,
     ) {
         let me = self
             .online
@@ -2914,6 +2917,7 @@ impl App {
                     absorbed: absorbed as u32,
                     matchup,
                     killed: false,
+                    ability,
                 },
             };
             o.told.push(word);
@@ -4105,7 +4109,7 @@ impl App {
             (SpawnInfo::Projectile { owner, .. }, _) => {
                 let side = crate::fx::Side::Foe;
                 let effects = &mut self.scene.effects;
-                let Some(bolt) = effects.bolt_from((e.id, owner), side, (e.pos, e.vel)) else {
+                let Some(bolt) = effects.bolt_from((e.id, owner), side) else {
                     return;
                 };
                 bolt

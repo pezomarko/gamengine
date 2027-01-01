@@ -94,6 +94,7 @@ fn a_creature_keeps_to_its_room_and_the_fight_goes_on() {
         absorbed: 0,
         at: Vec3::ZERO,
         matchup: None,
+        ability: 0,
     }]);
     s.run(8.0, &[]);
     assert!(s.x(warden) < GATE.1, "he left: {}", s.x(warden));
@@ -369,6 +370,7 @@ fn at_the_altars_mouth(body: &str, seed: u64) -> Seen {
         absorbed: 0,
         at: Vec3::ZERO,
         matchup: None,
+        ability: 0,
     }];
     director.post_step(&mut zone, &world, &opens);
     let mut way = gm_ai::Navigator::default();
