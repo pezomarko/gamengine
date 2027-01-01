@@ -582,6 +582,9 @@ impl App {
             }
             return;
         }
+        if self.screens.menu.is_none() && self.screens.people.take_if(|p| p.hears(key)).is_some() {
+            return;
+        }
         if self.capturing() {
             self.screen_key_press(key);
             return;
