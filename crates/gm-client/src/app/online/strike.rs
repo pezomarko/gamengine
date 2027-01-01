@@ -2923,7 +2923,7 @@ fn ra2_pulse_scene(
                         absorbed: absorbed.max(0) as u32,
                         matchup,
                         killed: false,
-                        ability: 0,
+                        ability,
                     },
                 };
                 // The striker's own client: a word of its hand within a second of its blow.
