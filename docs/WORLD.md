@@ -5776,10 +5776,19 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   squads, the valley's 29 posts, 93 bodies, 30 s a run, release, the build before and the
   build after run by turns at a load of 23 to 28, Ryzen 9 9950X): the director's tick mean
   790 and 801 us before, 761 and 852 after (medians 623, 652; 633, 675), the same within
-  the machine's noise.
-  Rejected: a turn each client draws for itself (bytes in the browser build, and two players
-  would see a man face two ways); the mind's pace (720 a second reads as a needle). The
-  brethren's look (`monk`) has an idle of its own: empty-handed, arms folded into the
+  the machine's noise. Rejected: a turn each client draws for itself (bytes in the browser
+  build, and two players would see a man face two ways); the mind's pace (720 a second
+  reads as a needle).
+  A person whose row says `kneels = true` (the sacristan, TB-291) turns to nobody: from the
+  first tick the director holds him in the kneel as a scene holds its cast (`Zone::stage`
+  with `anim::KNEEL`, once; the stance every client is sent), on the floor under his post
+  and facing its way. Held so, he is still solid to every body, his name and `E` are as any
+  person's (the client's), minds do not see him, and a scene takes only its own cast and
+  lets go of its own alone; where one of its marks falls on him, that mark is taken for not
+  free, as with anybody standing there. Rejected: seating him as the Sparring Master sits
+  (SKILLS.md 2), which every client draws as the rest since 2026-12-26 (LOOK.md 13.15); the
+  kneel at an altar drawn by each client, gone since that day.
+  The brethren's look (`monk`) has an idle of its own: empty-handed, arms folded into the
   sleeves (`anims.toml`, a row of the look for `hold = "empty"`); one who holds a tool
   stands in the tool's stance as anybody does. A look's row cannot tell one brother from
   another who holds the same: the empty-handed stand alike.

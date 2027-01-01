@@ -1447,6 +1447,7 @@ impl Director {
         // tick, so that the same ones are not the last, held back, every tick (review RV6, 7).
         let n = creatures.len();
         let first = if on_land { now as usize % n.max(1) } else { 0 };
+        let mut kneel: Vec<EntityId> = Vec::new();
         for k in 0..n {
             let c = &mut creatures[(first + k) % n];
             let Some(at) = zone
@@ -1461,10 +1462,17 @@ impl Director {
             }
             // One that stands still (the dummy) has no mind: an empty frame
             // a tick, facing its post, so that it stands on the floor like everybody. A
-            // person (an `npc`) turns to the player before him (`people`).
+            // person (an `npc`) turns to the player before him (`people`); one whose row
+            // kneels is held on his knees, as a scene holds its cast, and turns to nobody.
             if let Some(d) = zone.content.creatures.get(c.def as usize)
                 && d.still
             {
+                if d.kneels {
+                    if zone.player(c.id).is_some_and(|p| p.staged.is_none()) {
+                        kneel.push(c.id);
+                    }
+                    continue;
+                }
                 let mut yaw = c.yaw;
                 if let Some(p) = zone.player(c.id).filter(|_| d.npc) {
                     let faced = people::faces(players, at, c.faces);
@@ -1538,6 +1546,11 @@ impl Director {
         }
         for (id, input) in frames {
             zone.drive(id, input);
+        }
+        // (On his knees from the first tick, on the floor under his post, turned as it is; the
+        // stance is the zone's word to every client, as a scene's is.)
+        for id in kneel {
+            zone.stage(world, id, gm_core::sim::anim::KNEEL);
         }
         let searches = tiled.as_ref().map_or((0, 0, 0), |t| t.searches());
         if let (Some(l), Some(before)) = (land.as_mut(), unheld_before) {

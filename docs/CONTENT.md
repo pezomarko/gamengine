@@ -423,6 +423,13 @@ of their own (`anims.toml`) they stand in the library's `idle`. Proposed: the sa
 (still), Toma `talk` (he asks), the prior `arms_folded`, the brethren `idle`; Toma might hold
 the book (`off = "focus"`, the elder's) as the scholar he is. Heights are the frames': the
 saint the elder's man's. The pack has one beard, so the saint's is white, not long.
+*(2027-01-01, TB-293: the brethren's look folds its arms when the hand is empty, a row of
+`anims.toml` for `model = "monk"`, `hold = "empty"`. And a creature's row may say `kneels =
+true`, for a still `npc` alone (the pack refuses it on any other): the zone holds him in the
+kneel, `anim::KNEEL`, as a scene holds its cast, and he turns to nobody, where every other
+person turns to the player before him (WORLD.md 16, "A person who stands at his post").
+Rejected: seating him as the Sparring Master sits, which every client has drawn as the rest
+pose since 2026-12-26, LOOK.md 13.15, not as a kneel.)*
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is

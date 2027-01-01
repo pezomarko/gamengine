@@ -4,7 +4,10 @@
 
 mod common;
 
-use common::rooms::{Scene, at};
+use common::rooms::{CAMP, Scene, at};
+use gm_ai::director::{CreatureSpawn, Director};
+use gm_core::collide::BoxWorld;
+use gm_core::sim::{Input, Spawn, Zone, anim};
 use gm_core::tick::TickRate;
 use gm_core::vocab::EntityId;
 
@@ -67,4 +70,75 @@ fn a_person_turns_to_the_player_before_him_and_back() {
         "back: {}",
         yaw(&scene, person)
     );
+}
+
+/// A person whose row kneels (the sacristan's, TB-291; here the porter's, a person `main`
+/// has) is on his knees from the first tick, held so by the zone: the stance every client
+/// is sent is the kneel (`staged`), he turns to nobody, stands on the floor at his post as a
+/// standing body does however long the zone runs, and a player cannot walk through him.
+#[test]
+fn a_person_who_kneels_is_held_on_his_knees() {
+    let mut pack = common::content();
+    let row = pack.creatures.iter_mut().find(|c| c.key == "porter");
+    row.expect("the porter").kneels = true;
+    pack.validate(RATE).expect("a still npc may kneel");
+    let mut wrong = pack.clone();
+    let row = wrong.creatures.iter_mut().find(|c| c.key == "dummy");
+    row.expect("the dummy").kneels = true;
+    let refused = wrong.validate(RATE).expect_err("a dummy is no person");
+    assert!(refused.to_string().contains("only a still npc kneels"));
+    let world = BoxWorld::floor();
+    let spawn = Spawn {
+        origin: CAMP,
+        yaw: 0.0,
+        team: 1,
+    };
+    let mut zone = Zone::new(RATE, 1, vec![spawn], pack);
+    let post = |creature: &str, x: f32| CreatureSpawn {
+        creature: creature.into(),
+        encounter: creature.into(),
+        origin: at(x),
+        yaw: 180.0,
+    };
+    let posts = [post("porter", 100.0), post("dummy", -300.0)];
+    let director = Director::new(&mut zone, &world, "dungeon", &[CAMP], &posts, 1);
+    let mut scene = Scene {
+        rate: RATE,
+        world,
+        zone,
+        director,
+        events: Vec::new(),
+        news: Vec::new(),
+    };
+    let person = scene.director.creatures_of(&scene.zone, "porter")[0].0;
+    let dummy = scene.director.creatures_of(&scene.zone, "dummy")[0].0;
+    scene.step(&[]);
+    let p = scene.zone.player(person).unwrap();
+    assert_eq!(
+        p.staged,
+        Some(anim::KNEEL),
+        "on his knees from the first tick"
+    );
+    let origin = p.mover.mv.origin;
+    let floor = scene.zone.player(dummy).unwrap().mover.mv.origin.z;
+    assert_eq!(origin.z, floor, "on the floor, as the dummy stands on it");
+    // A player walks at him from before him: he does not turn, and stops the player.
+    let player = scene.human(300.0, 0, 0);
+    let walk = Input {
+        forward: 1.0,
+        yaw: 180.0,
+        ..Input::default()
+    };
+    scene.run(2.0, &[(player, walk)]);
+    let x = scene.x(player);
+    assert!(
+        x > 120.0 && x < 160.0,
+        "walked up to him and not through: {x}"
+    );
+    assert_eq!(yaw(&scene, person), 180.0, "turned to nobody");
+    // A minute on: as he was.
+    scene.run(60.0, &[]);
+    let p = scene.zone.player(person).unwrap();
+    assert_eq!(p.staged, Some(anim::KNEEL));
+    assert_eq!((p.mover.mv.origin, p.mover.yaw), (origin, 180.0));
 }
