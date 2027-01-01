@@ -711,6 +711,7 @@ pub fn trees(
         c: f64,
         u: [f64; 4],
         cell: (i64, i64),
+        age: super::forest::Age,
     }
     let cell = tf("cell_m")?;
     let mut cands: Vec<Cand> = Vec::new();
@@ -732,6 +733,7 @@ pub fn trees(
             c: forest.clump(x, y),
             u: [c, d, e[0], e[1]],
             cell: (i, j),
+            age: forest.age(x, y),
         });
     });
     // A weighted draw without return: the candidates by ln(u) / w, highest first.
@@ -748,6 +750,20 @@ pub fn trees(
         keyed.into_iter().map(|(_, k)| k).collect()
     };
     let mut taken = vec![false; cands.len()];
+    // Three sizes side by side (TB-261, `[forest] ages`): a young stand has no old tree and its
+    // ordinary trees low, close and many; an old grove takes the old trees first, closer
+    // together, over fewer ordinary trees at the top of their range; grown wood what is left.
+    use super::forest::Age;
+    let ta = |k: &str| v.f64(&["forest", "ages", k]);
+    let (grove_first, grove_apart, young_first, young_apart, young_scale, grove_ord, grove_scale) = (
+        ta("grove_first")?,
+        ta("grove_old_apart_m")?,
+        ta("young_first")?,
+        ta("young_apart")?,
+        ta("young_scale")?,
+        ta("grove_ordinary")?,
+        ta("grove_scale")?,
+    );
     // The old trees.
     let (n_old, old_apart, old_face) = (
         (tf("old_ha")? * ha).round() as usize,
@@ -756,7 +772,12 @@ pub fn trees(
     );
     let mut old_crowns: Vec<P> = Vec::new();
     let mut old_at: std::collections::HashMap<(i64, i64), Vec<P>> = Default::default();
-    for k in order(&|cd| 0.25 + 0.75 * cd.c, 2) {
+    let old_w = |cd: &Cand| match cd.age {
+        Age::Young => 0.0,
+        Age::Grown => 0.25 + 0.75 * cd.c,
+        Age::Old => grove_first * (0.25 + 0.75 * cd.c),
+    };
+    for k in order(&old_w, 2) {
         if old_crowns.len() >= n_old {
             break;
         }
@@ -776,7 +797,12 @@ pub fn trees(
         let (m, sc) = pick(list, ws + 5, cd.cell.0, cd.cell.1);
         let yaw = 360.0 * cd.u[1];
         let crown = models[m].crown_at(cd.at, sc, yaw);
-        if old_crowns.iter().any(|c| dist(*c, crown) < old_apart)
+        let apart_here = if cd.age == Age::Old {
+            grove_apart
+        } else {
+            old_apart
+        };
+        if old_crowns.iter().any(|c| dist(*c, crown) < apart_here)
             || by_giant(crown)
             || too_tall(cd.at, models[m].height_m * sc)
         {
@@ -795,12 +821,22 @@ pub fn trees(
         tf("under_old_m")?,
     );
     let mut n = 0;
-    for k in order(&|cd| cd.c, 0) {
+    let ord_w = |cd: &Cand| match cd.age {
+        Age::Young => young_first * cd.c,
+        Age::Grown => cd.c,
+        Age::Old => grove_ord * cd.c,
+    };
+    for k in order(&ord_w, 0) {
         if n >= n_ord {
             break;
         }
         let cd = &cands[k];
-        if taken[k] || near(&stood, cd.at, apart) || near(&old_at, cd.at, under_old) {
+        let apart_here = if cd.age == Age::Young {
+            apart * young_apart
+        } else {
+            apart
+        };
+        if taken[k] || near(&stood, cd.at, apart_here) || near(&old_at, cd.at, under_old) {
             continue;
         }
         let list = match site(cd.at[0], cd.at[1], cd.u[3]) {
@@ -809,6 +845,11 @@ pub fn trees(
             _ => &floor_mix,
         };
         let (m, sc) = pick(list, ws, cd.cell.0, cd.cell.1);
+        let sc = match cd.age {
+            Age::Young => sc * young_scale,
+            Age::Grown => sc,
+            Age::Old => sc * grove_scale,
+        };
         if too_tall(cd.at, models[m].height_m * sc) {
             continue;
         }
