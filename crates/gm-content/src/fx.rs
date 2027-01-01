@@ -778,6 +778,8 @@ like = "base"
             .collect();
         let seconds = [
             "sword",
+            "hammer",
+            "staff",
             "dagger",
             "shield_wall",
             "parry",
@@ -799,6 +801,7 @@ like = "base"
             "mend",
             "sanctuary",
             "war_standard",
+            "maul",
             "kick",
             "shield_bash",
             "throwing_knife",
@@ -814,9 +817,11 @@ like = "base"
             "entangle",
             "axe",
             "spear",
+            "mace",
             "katana",
             "claymore",
             "greataxe",
+            "warhammer",
             "scythe",
             "flame_burst",
             "briar_burst",
@@ -824,6 +829,7 @@ like = "base"
             "staff_sweep",
             "pommel",
             "thrust",
+            "hammer_sweep",
             "fists",
             "fists_2",
             "knife_hands",
@@ -844,6 +850,7 @@ like = "base"
             "arrow_rain",
             "venom_bolt",
             "seal_of_silence",
+            "drill",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));
         // A blow's strike stays as long as its sweep and a tenth of a second at most, and its hit

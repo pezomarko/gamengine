@@ -90,6 +90,10 @@ effects of their own, and all but the greataxe, which had one, an icon.
 2027-01-01: the dagger's three, the knives, the spear and the fists have effects of their own (LOOK.md
 13.14), and the Rising Stab a clip of its own, `rise_stab` (MODELS.md 9.1).
 
+2027-01-01: the Staff, Mace, Hammer, Hammer Sweep and Warhammer, and the creatures' Maul and Drill,
+have effects of their own (LOOK.md 13.14, "The blunt weapons' blows"), and the Hammer, Hammer Sweep,
+Mace and Warhammer icons of their own. Only Maul and Drill draw at the wind-up, in the air.
+
 ### Elder: wand and focus, Grass, Classic first
 
 | Cell | Ability | Timing (ms) | Clip today | Needs |

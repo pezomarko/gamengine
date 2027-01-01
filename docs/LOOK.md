@@ -2715,6 +2715,21 @@ within 0.35 s, by the test `a_blow_lies_on_no_floor_and_is_soon_gone`.
   need no `hand = "bare"`: a gun build strikes them with the hand that holds the gun. In the first
   person, where no fist is drawn, those sparks are as much smaller as the hit is (`Effects::posed`).
 
+**The blunt weapons' blows** (2027-01-01; rows `staff`, `mace`, `hammer`, `hammer_sweep`,
+`warhammer`, and the creatures' `maul` and `drill`): each `like = "blow/blunt"`, each with its own
+beats, in the air.
+- *Staff*: the lightest: a thin pale trail, a small thud. *Mace*: a short trail, a hard round burst
+  and five four-pointed stars over whom it staggers. *Hammer*: a broad dull trail, a heavy burst,
+  four chunks, dust kicked out about the feet. *Hammer Sweep*: a long ribbon through the whole
+  sweep, a small thud on each body it meets, thrown the way the head went. *Warhammer*: the heaviest
+  of the basic blows, Ground Slam's burst made small and grey, with chunks and dust.
+- *Maul* and *Drill* tell at the wind-up: a glow in the ink of a foe's harm (`intent/harm`) grows at
+  the weapon's head and motes are drawn to it, for the whole wind-up; the drill's has a gleam too,
+  so that it teaches. Then the blow.
+- **A swath's `swells`**: the units of the head's way from where it begins over which it grows from a
+  point to its whole breadth. A broad trail else begins with a square end.
+- A four-pointed star is two layers of `mote` with one seed, `r` and `length` the other way about.
+
 **Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
 same way shield does for will of steel"; "some red color on caster, like caster is raging, fire
 comes out of him, stance is something like just raising weapon straight up above the head").

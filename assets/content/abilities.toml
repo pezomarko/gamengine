@@ -28,7 +28,9 @@ melee_arc = { reach = 72, arc = 90, half_height = 40, windup_ms = 150, active_ms
 
 [[ability]]
 key = "hammer"
+fx = "hammer"
 name = "Hammer"
+icon = "ab_hammer"
 slot = "primary"
 prop = "hammer"
 cooldown_ms = 1000
@@ -40,6 +42,7 @@ melee_arc = { reach = 76, arc = 80, half_height = 40, windup_ms = 300, active_ms
 
 [[ability]]
 key = "staff"
+fx = "staff"
 sound = "staff"
 name = "Staff"
 icon = "ab_staff"
@@ -579,6 +582,7 @@ exclude_actor = false
 
 [[ability]]
 key = "maul"
+fx = "maul"
 name = "Maul"
 slot = "primary"
 creature = true
@@ -1034,7 +1038,9 @@ projectile = { speed = 2000, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 # The mace: a one-hand blow, a little short, that staggers.
 [[ability]]
 key = "mace"
+fx = "mace"
 name = "Mace"
+icon = "ab_mace"
 slot = "primary"
 prop = "mace"
 cooldown_ms = 750
@@ -1094,7 +1100,9 @@ melee_arc = { reach = 80, arc = 90, half_height = 40, windup_ms = 300, active_ms
 # The warhammer: both hands, the heaviest blow, slow.
 [[ability]]
 key = "warhammer"
+fx = "warhammer"
 name = "Warhammer"
+icon = "ab_warhammer"
 slot = "primary"
 prop = "warhammer"
 heavy = true                 # GEAR.md 7: a blocker pays twice, a stagger does not stop the swing past its windup
@@ -1291,7 +1299,9 @@ melee_arc = { reach = 84, arc = 30, half_height = 40, windup_ms = 200, active_ms
 # The hammer's sweep: lighter and wider than the crush, for a crowd.
 [[ability]]
 key = "hammer_sweep"
+fx = "hammer_sweep"
 name = "Hammer Sweep"
+icon = "ab_hammer_sweep"
 slot = "primary"
 prop = "hammer"
 cooldown_ms = 1000
@@ -1898,6 +1908,7 @@ exclude_actor = true
 # (creatures.toml `spares`).
 [[ability]]
 key = "drill"
+fx = "drill"
 name = "Drill"
 slot = "primary"
 creature = true

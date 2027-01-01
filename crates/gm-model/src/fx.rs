@@ -1047,6 +1047,7 @@ impl Shape {
                 ("root", false),
                 ("slim", false),
                 ("keen", false),
+                ("swells", false),
             ],
             Shape::Cut => &[
                 ("length", true),
@@ -1480,6 +1481,9 @@ pub struct Layer {
     /// The share of a swath's depth beside its head that carries the head's light; what is
     /// further in is a faint sheet. 0: the light falls evenly all the way in.
     pub keen: f32,
+    /// How much of the head's way from where a swath begins it takes to grow from a point to
+    /// its whole breadth, in units: a broad one else begins with a square end. 0: none.
+    pub swells: f32,
     /// Drawn only where the body's right hand holds nothing (`hand = "bare"`): what a beast's
     /// or a fist's blow shows where a weapon's would show its `swath`.
     pub bare: bool,
@@ -1905,6 +1909,7 @@ impl Layer {
                 .transpose()?,
             slim: within("slim", (0.0, 2.0), "from 0 to 2")?,
             keen: within("keen", (0.0, 0.9), "from 0 to 0.9")?,
+            swells: within("swells", (0.0, 200.0), "from 0 to 200 units")?,
             bare: match get("hand") {
                 None => false,
                 Some("bare") if beat.of_a_blow() && beat.subject() == Subject::Body => true,
@@ -2968,8 +2973,8 @@ mod tests {
         }
     }
 
-    /// The blows' own words (LOOK.md 13.14, 2027-01-01): a swath that leads, narrows and
-    /// cools, a cut, what a bare hand's blow shows, and particles thrown on along the blade.
+    /// The blows' own words (LOOK.md 13.14, 2027-01-01): a swath that leads, narrows,
+    /// cools and swells, a cut, what a bare hand's blow shows, and particles thrown on along the blade.
     #[test]
     fn a_blow_s_words_read() {
         let swath = [
@@ -2985,6 +2990,7 @@ mod tests {
             ("root", "axe_heel"),
             ("slim", "0.5"),
             ("keen", "0.3"),
+            ("swells", "40"),
         ];
         let read = layer(&swath, Beat::Strike).expect("a swath");
         assert_eq!((read.lead, read.narrows), (0.06, 0.9));
@@ -2993,6 +2999,7 @@ mod tests {
         assert_eq!(read.root, Some(Anchor::Point("axe_heel".into())));
         let feet = swath.map(|(k, v)| (k, if k == "root" { "feet" } else { v }));
         assert!(layer(&feet, Beat::Strike).is_err(), "no pose has feet");
+        assert_eq!(read.swells, 40.0);
         let cut = [
             ("shape", "cut"),
             ("at", "hit"),

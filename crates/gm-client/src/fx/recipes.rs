@@ -882,6 +882,7 @@ impl Book {
                 pointed: l.pointed,
                 slim: l.slim,
                 keen: l.keen,
+                swells: l.swells,
                 cools: (l.cools > 0.0).then(|| (l.cools, d.cool.map(rgb))),
             };
             let swung = swung.get(d.swept as usize).copied().unwrap_or_default();
@@ -1416,12 +1417,16 @@ pub(crate) mod tests {
                 beat("travel", None, &[&glint("bolt", "2 x radius", "element.C")]),
             ],
         });
-        for (key, recipe) in [("sword", "test/blade"), ("firebolt", "test/bolt")] {
+        for (key, recipe) in [
+            ("sword", Some("test/blade")),
+            ("firebolt", Some("test/bolt")),
+            ("hammer", None),
+        ] {
             m.abilities
                 .iter_mut()
                 .find(|a| a.key == key)
                 .expect("a row of the content")
-                .fx = Some(recipe.into());
+                .fx = recipe.map(Into::into);
         }
         m
     }
@@ -1485,7 +1490,7 @@ pub(crate) mod tests {
             look(Of::Recipe(i as u16), beat)
         };
         for (key, recipe) in [
-            ("staff", "blow/blunt"),
+            ("staff", "staff"),
             ("knife_hands", "dagger"),
             ("sword", "blow/slash"),
             ("thrust", "blow/pierce"),

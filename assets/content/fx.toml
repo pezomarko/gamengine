@@ -104,7 +104,9 @@
 #            with at = its toe), slim the most its depth and its band are of how far its head has
 #            come from its tail (0.4: a sweep begun is a sliver that grows, never a sheet),
 #            keen the share of its depth beside the head that carries the head's light: a bright
-#            edge with a thin sheet behind it, where without it the light falls evenly inward)
+#            edge with a thin sheet behind it, where without it the light falls evenly inward),
+#            swells the units of the head's way from where it begins over which it grows from a
+#            point to its whole breadth: a broad one begins with a square end without it)
 #          cut (a thin line across its anchor, pointed at both ends, facing the eye, along the way
 #            the weapon that struck was moving: length, half, out how far toward the eye, turn
 #            degrees from that way, sweep the share of it drawn, from where the blade came in; its
@@ -2757,4 +2759,174 @@ like = "fists"
 lasts = "0.06 + sweep"
 layers = [
   { shape = "particles", at = "palm_r", n = 4, each = "shard", arc = "round", toward = [48, 74], pitch = [-8, 14], base = 4, spread = "disc", born = 0.03, life = 0.12, out = "4 -> 30 out", length = "20 -> 8", r = 1.9, ink = ["blow_air", "blow_air.C"], alpha = [0, 0.9], fade = "1 -> 0 in", vary = [0.3, 0.3, 0.1], seed = 1650 },
+]
+
+# ==== HALF2-M: the blunt weapons (2027-01-01) ====
+# --- The staff, the mace, the two hammers, the warhammer, and a creature's maul and drill: each
+# --- `blow/blunt` by its weight. What tells them apart is the thud: the staff's a tap; the mace's
+# --- hard and round, with stars; the hammer's heavy, with dust kicked up from the feet; the
+# --- sweep's thrown on along the sweep; the warhammer's Ground Slam's burst made small: a plume,
+# --- a low cloud, chunks. The maul and the drill are read before they fall: a gleam at the head
+# --- that grows with the wind-up, in harm's ink, and motes drawn to it.
+
+[[ink]]
+key = "blunt_stone"
+main = [132, 122, 112]
+core = [206, 198, 188]
+edge = [62, 55, 50]
+
+[[ink]]
+key = "blunt_star"
+main = [255, 226, 150]
+core = [255, 252, 236]
+edge = [206, 150, 66]
+
+[[fx]]
+key = "staff"
+like = "blow/blunt"
+
+[fx.strike]
+lasts = "0.08 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.13, half = "0.055 x reach", from = 0.74, lead = 0.06, narrows = 0.9, cools = 0.5, swells = 30, ink = ["blow_air", "blow_air.C"], alpha = [0, 0.5], fade = "1 -> 0 after sweep over 0.08" },
+]
+
+[fx.hit]
+lasts = 0.27
+layers = [
+  { shape = "glint", at = "hit", r = "11 -> 3 out over 0.12", ink = "blow_air.C", fade = "1 -> 0 in over 0.12" },
+  { shape = "particles", at = "hit", n = 8, each = "shard", arc = "round", pitch = [-65, 75], life = 0.18, out = "8 -> 21 out", length = "15 -> 5", r = 1.4, ink = ["blow_air", "blow_air.C"], alpha = [0.2, 0.9], fade = "1 -> 0 in", vary = [0.3, 0.4, 0.15], seed = 1700 },
+  { shape = "particles", at = "hit", n = 5, each = "puff", arc = "round", pitch = [-50, 60], life = 0.26, out = "4 -> 14 out", r = "4 -> 8 out", spin = 0.2, ink = ["blow_dust.C", "blow_dust"], alpha = [0.65, 0], fade = "1 -> 0 in", vary = [0.35, 0.3, 0.1], seed = 1701 },
+]
+
+[[fx]]
+key = "mace"
+like = "blow/blunt"
+
+[fx.strike]
+lasts = "0.07 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.1, half = "0.085 x reach", from = 0.6, lead = 0.05, narrows = 0.8, cools = 0.4, swells = 30, ink = ["blow_air", "blow_air.C"], alpha = [0, 0.52], fade = "1 -> 0 after sweep over 0.07" },
+]
+
+[fx.hit]
+lasts = 0.34
+layers = [
+  { shape = "particles", at = "hit", n = 1, each = "puff", arc = "round", life = 0.1, out = 0, r = "15 -> 21 out", ink = ["blunt_star.C", "blunt_star.C"], alpha = [1, 0], fade = "1 -> 0", seed = 1712 },
+  { shape = "particles", at = "hit", n = 12, each = "shard", arc = "round", pitch = [-80, 80], life = 0.16, out = "13 -> 27 out", length = "15 -> 5", r = 2.4, ink = ["blow_air", "blow_air.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.12, 0.25, 0.1], seed = 1713 },
+  { shape = "particles", at = "hit", n = 6, each = "puff", arc = "round", pitch = [-50, 60], life = 0.26, out = "6 -> 18 out", r = "7 -> 12 out", spin = 0.2, ink = ["blow_dust.C", "blow_dust"], alpha = [0.65, 0], fade = "1 -> 0 in", vary = [0.35, 0.3, 0.1], seed = 1710 },
+  { shape = "particles", at = "hit", n = 5, each = "mote", arc = "round", pitch = [15, 80], life = 0.33, out = "12 -> 38 out", fall = "0 -> 8 in", r = 1.1, length = 5.5, spin = 1, ink = ["blunt_star.C", "blunt_star"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.23", vary = [0.3, 0.2, 0.1], seed = 1711 },
+  { shape = "particles", at = "hit", n = 5, each = "mote", arc = "round", pitch = [15, 80], life = 0.33, out = "12 -> 38 out", fall = "0 -> 8 in", r = 5.5, length = 1.1, spin = 1, ink = ["blunt_star.C", "blunt_star"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.23", vary = [0.3, 0.2, 0.1], seed = 1711 },
+]
+
+[[fx]]
+key = "hammer"
+like = "blow/blunt"
+
+[fx.strike]
+lasts = "0.11 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.17, half = "0.15 x reach", from = 0.4, lead = 0.07, narrows = 0.6, cools = 0.35, swells = 55, ink = ["blow_air", "blow_air"], alpha = [0.05, 0.5], fade = "1 -> 0 after sweep over 0.11" },
+]
+
+[fx.hit]
+lasts = 0.35
+layers = [
+  { shape = "particles", at = "hit", n = 1, each = "puff", arc = "round", life = 0.11, out = 0, r = "15 -> 23 out", ink = ["blow_air.C", "blow_air.C"], alpha = [0.95, 0], fade = "1 -> 0", seed = 1724 },
+  { shape = "particles", at = "hit", n = 7, each = "shard", arc = "round", pitch = [-65, 75], life = 0.2, out = "14 -> 35 out", length = "26 -> 9", r = 2, ink = ["blow_dust", "blow_air.C"], alpha = [0.1, 0.9], fade = "1 -> 0 in", vary = [0.35, 0.4, 0.15], seed = 1725 },
+  { shape = "particles", at = "hit", n = 7, each = "puff", arc = "round", pitch = [-40, 60], life = 0.34, out = "6 -> 24 out", r = "9 -> 17 out", spin = 0.2, ink = ["blow_dust.C", "blow_dust"], alpha = [0.75, 0], fade = "1 -> 0 in", vary = [0.35, 0.3, 0.1], seed = 1721 },
+  { shape = "particles", at = "hit", lift = -24, n = 7, each = "puff", arc = "round", pitch = [6, 26], after = 0.06, life = 0.28, out = "5 -> 34 out", r = "6 -> 13 out", spin = 0.2, ink = ["blow_dust.C", "blow_dust"], alpha = [0.6, 0], fade = "1 -> 0 in", vary = [0.35, 0.4, 0.1], seed = 1722 },
+  { shape = "particles", at = "hit", n = 4, each = "mote", arc = "round", pitch = [-5, 70], life = 0.34, out = "10 -> 36 out", fall = "0 -> 20 in", r = 2.2, length = 3.6, spin = 2, ink = ["blunt_stone.E", "blunt_stone.E"], alpha = [1, 1], fade = "1 -> 0 over 0.08 after 0.26", vary = [0.4, 0.4, 0.1], seed = 1723 },
+]
+
+[[fx]]
+key = "hammer_sweep"
+like = "blow/blunt"
+
+[fx.strike]
+lasts = "0.16 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.26, half = "0.11 x reach", from = 0.5, lead = 0.12, narrows = 0.85, cools = 0.45, swells = 60, ink = ["blow_air", "blow_air.C"], alpha = [0.05, 0.55], fade = "1 -> 0 after sweep over 0.16" },
+]
+
+[fx.hit]
+lasts = 0.3
+layers = [
+  { shape = "particles", at = "hit", n = 1, each = "puff", arc = "round", life = 0.1, out = 0, r = "13 -> 20 out", ink = ["blow_air.C", "blow_air.C"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1732 },
+  { shape = "particles", at = "hit", way = "blade", n = 8, each = "shard", arc = "round", toward = [-38, 38], pitch = [-28, 32], life = 0.22, out = "10 -> 46 out", length = "28 -> 9", r = 1.8, ink = ["blow_air", "blow_air.C"], alpha = [0.15, 0.95], fade = "1 -> 0 in", vary = [0.4, 0.35, 0.15], seed = 1730 },
+  { shape = "particles", at = "hit", way = "blade", n = 7, each = "puff", arc = "round", toward = [-70, 70], pitch = [-35, 45], life = 0.29, out = "3 -> 32 out", r = "8 -> 15 out", spin = 0.2, ink = ["blow_dust.C", "blow_dust"], alpha = [0.75, 0], fade = "1 -> 0 in", vary = [0.6, 0.3, 0.1], seed = 1731 },
+]
+
+[[fx]]
+key = "warhammer"
+like = "blow/blunt"
+
+[fx.strike]
+lasts = "0.13 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.15, half = "0.17 x reach", from = 0.35, lead = 0.07, narrows = 0.55, cools = 0.35, swells = 75, ink = ["blow_air", "blow_air"], alpha = [0.08, 0.5], fade = "1 -> 0 after sweep over 0.13" },
+]
+
+[fx.hit]
+lasts = 0.35
+layers = [
+  { shape = "particles", at = "hit", n = 1, each = "puff", arc = "round", life = 0.12, out = 0, r = "19 -> 29 out", ink = ["blow_air.C", "blow_air.C"], alpha = [1, 0], fade = "1 -> 0", seed = 1744 },
+  { shape = "particles", at = "hit", lift = -16, n = 8, each = "shard", arc = "round", pitch = [48, 84], base = 9, life = 0.24, out = "12 -> 50 out", length = "34 -> 12", r = 2, ink = ["blow_dust", "blow_air.C"], alpha = [0.05, 0.9], fade = "1 -> 0 in", vary = [0.4, 0.4, 0.15], seed = 1740 },
+  { shape = "particles", at = "hit", n = 6, each = "puff", arc = "round", pitch = [-30, 65], life = 0.34, out = "7 -> 28 out", r = "11 -> 23 out", spin = 0.2, ink = ["blow_dust.C", "blow_dust"], alpha = [0.8, 0], fade = "1 -> 0 in", vary = [0.35, 0.3, 0.1], seed = 1741 },
+  { shape = "particles", at = "hit", lift = -23, n = 8, each = "puff", arc = "round", pitch = [7, 20], after = 0.05, life = 0.3, out = "6 -> 47 out", r = "8 -> 16 out", spin = 0.2, ink = ["blow_dust.C", "blow_dust"], alpha = [0.65, 0], fade = "1 -> 0 in", vary = [0.25, 0.4, 0.1], seed = 1742 },
+  { shape = "particles", at = "hit", lift = -14, n = 5, each = "mote", arc = "round", pitch = [25, 80], life = 0.34, out = "8 -> 48 out", fall = "0 -> 30 in", r = 2.8, length = 4.6, spin = 2, ink = ["blunt_stone.E", "blunt_stone.E"], alpha = [1, 1], fade = "1 -> 0 over 0.08 after 0.26", vary = [0.45, 0.4, 0.1], seed = 1743 },
+]
+
+[[fx]]
+key = "maul"
+like = "blow/blunt"
+
+[fx.windup]
+layers = [
+  { shape = "particles", at = "tip", n = 3, each = "puff", arc = "round", life = 30, out = 0, r = "10 -> 24 over windup", ink = ["intent/harm", "intent/harm"], alpha = [0.38, 0], fade = "0 -> 1 over 0.12", seed = 1756 },
+  { shape = "particles", at = "tip", n = 1, each = "puff", arc = "round", life = 30, out = 0, r = "4 -> 9 over windup", ink = ["blow_air.C", "intent/harm"], alpha = [0.9, 0], fade = "0 -> 1 over 0.12", seed = 1757 },
+  { shape = "particles", at = "tip", n = 11, each = "mote", arc = "round", pitch = [-10, 80], born = 0.34, life = 0.26, out = "42 -> 5 in", r = 1.5, length = 5, spin = 0.5, ink = ["blow_air.C", "intent/harm"], alpha = [1, 0.9], fade = "0 -> 1 over 0.1", vary = [0.25, 0.3, 0.1], seed = 1750 },
+]
+
+[fx.strike]
+lasts = "0.13 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.15, half = "0.12 x reach", from = 0.5, lead = 0.07, narrows = 0.6, cools = 0.35, swells = 100, ink = ["blow_air", "blow_air"], alpha = [0.04, 0.5], fade = "1 -> 0 after sweep over 0.13" },
+]
+
+[fx.hit]
+lasts = 0.35
+layers = [
+  { shape = "particles", at = "hit", n = 1, each = "puff", arc = "round", life = 0.12, out = 0, r = "17 -> 26 out", ink = ["blow_air.C", "blow_air.C"], alpha = [1, 0], fade = "1 -> 0", seed = 1755 },
+  { shape = "particles", at = "hit", n = 9, each = "shard", arc = "round", pitch = [-65, 75], life = 0.22, out = "15 -> 42 out", length = "30 -> 10", r = 2.2, ink = ["blow_dust", "blow_air.C"], alpha = [0.1, 0.9], fade = "1 -> 0 in", vary = [0.35, 0.4, 0.15], seed = 1751 },
+  { shape = "particles", at = "hit", n = 6, each = "puff", arc = "round", pitch = [-35, 60], life = 0.34, out = "7 -> 27 out", r = "11 -> 22 out", spin = 0.2, ink = ["blow_dust.C", "blow_dust"], alpha = [0.8, 0], fade = "1 -> 0 in", vary = [0.35, 0.3, 0.1], seed = 1752 },
+  { shape = "particles", at = "hit", lift = -23, n = 7, each = "puff", arc = "round", pitch = [7, 22], after = 0.06, life = 0.28, out = "6 -> 42 out", r = "7 -> 15 out", spin = 0.2, ink = ["blow_dust.C", "blow_dust"], alpha = [0.65, 0], fade = "1 -> 0 in", vary = [0.3, 0.4, 0.1], seed = 1753 },
+  { shape = "particles", at = "hit", n = 6, each = "mote", arc = "round", pitch = [0, 75], life = 0.34, out = "10 -> 44 out", fall = "0 -> 24 in", r = 2.6, length = 4.3, spin = 2, ink = ["blunt_stone.E", "blunt_stone.E"], alpha = [1, 1], fade = "1 -> 0 over 0.08 after 0.26", vary = [0.45, 0.4, 0.1], seed = 1754 },
+]
+
+[[fx]]
+key = "drill"
+like = "blow/blunt"
+
+[fx.windup]
+layers = [
+  { shape = "particles", at = "tip", n = 3, each = "puff", arc = "round", life = 30, out = 0, r = "7 -> 19 over windup", ink = ["intent/harm", "intent/harm"], alpha = [0.42, 0], fade = "0 -> 1 over 0.1", seed = 1765 },
+  { shape = "particles", at = "tip", n = 1, each = "mote", arc = "round", life = 30, out = 0, r = "1.4 -> 2.6 over windup", length = "8 -> 25 over windup", ink = ["blow_air.C", "intent/harm"], alpha = [1, 0], fade = "0 -> 1 over 0.1", seed = 1764 },
+  { shape = "particles", at = "tip", n = 1, each = "mote", arc = "round", life = 30, out = 0, r = "8 -> 25 over windup", length = "1.4 -> 2.6 over windup", ink = ["blow_air.C", "intent/harm"], alpha = [1, 0], fade = "0 -> 1 over 0.1", seed = 1764 },
+  { shape = "particles", at = "tip", n = 14, each = "mote", arc = "round", pitch = [-10, 80], born = 0.46, life = 0.28, out = "42 -> 5 in", r = 1.5, length = 5, spin = 0.5, ink = ["blow_air.C", "intent/harm"], alpha = [1, 0.9], fade = "0 -> 1 over 0.1", vary = [0.25, 0.3, 0.1], seed = 1760 },
+]
+
+[fx.strike]
+lasts = "0.1 + sweep"
+layers = [
+  { shape = "swath", at = "tip", life = 0.16, half = "0.085 x reach", from = 0.5, lead = 0.08, narrows = 0.8, cools = 0.45, swells = 45, ink = ["blow_air", "blow_air.C"], alpha = [0.04, 0.55], fade = "1 -> 0 after sweep over 0.1" },
+  { shape = "particles", at = "chest", off = [26, 0, 8], hand = "bare", n = 4, each = "shard", arc = "round", toward = [-16, 16], pitch = [-10, 10], base = 6, spread = "disc", life = 0.16, out = "2 -> 24 out", length = "20 -> 10", r = 2.2, ink = ["blow_air", "blow_air.C"], alpha = [0, 0.6], fade = "1 -> 0 in", vary = [0.3, 0.3, 0.1], seed = 1763 },
+]
+
+[fx.hit]
+lasts = 0.3
+layers = [
+  { shape = "glint", at = "hit", r = "15 -> 4 out over 0.13", ink = "blow_air.C", fade = "1 -> 0 in over 0.13" },
+  { shape = "particles", at = "hit", n = 9, each = "shard", arc = "round", pitch = [-65, 75], life = 0.2, out = "9 -> 26 out", length = "19 -> 6", r = 1.7, ink = ["blow_air", "blow_air.C"], alpha = [0.2, 0.95], fade = "1 -> 0 in", vary = [0.35, 0.4, 0.15], seed = 1761 },
+  { shape = "particles", at = "hit", n = 6, each = "puff", arc = "round", pitch = [-50, 60], life = 0.29, out = "4 -> 17 out", r = "5 -> 10 out", spin = 0.2, ink = ["blow_dust.C", "blow_dust"], alpha = [0.7, 0], fade = "1 -> 0 in", vary = [0.4, 0.3, 0.1], seed = 1762 },
 ]
