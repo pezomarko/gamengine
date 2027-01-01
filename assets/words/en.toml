@@ -1656,7 +1656,8 @@ hello = "The Templars burnt our roof this winter. The prior wants it back before
 
 # The house's guests and the host's recruits (TB-292, 2027-01-01; docs/STORY.md 2: the house
 # turns nobody away, and the king's host trains whoever comes). Working text, listed for the
-# story: three pilgrims where a newcomer walks, three recruits in the Yard, named by what they are.
+# story: three pilgrims where a newcomer walks, three of the host's new men in the Yard, named by
+# what they are (the recruits by their weapon: "recruit" is never a word for the squad, WORDS.md 2.10).
 [person.pilgrim]
 name = "Pilgrim"
 a = "a pilgrim"
@@ -1679,24 +1680,24 @@ prompt = "Talk to the pilgrim"
 hello = "I was at Gvozd with the king. I pray for the ones who stayed there."
 
 [person.recruit_spear]
-name = "Recruit"
-a = "a recruit"
-line = "A recruit of the king's host, learning the spear."
-prompt = "Talk to the recruit"
+name = "Spearman"
+a = "a spearman"
+line = "New to the king's host. He is learning the spear."
+prompt = "Talk to the spearman"
 hello = "The foreign king comes again in the spring. We will be ready, or we will be dead."
 
 [person.recruit_sword]
-name = "Recruit"
-a = "a recruit"
-line = "A recruit of the king's host, the youngest in the Yard."
-prompt = "Talk to the recruit"
+name = "Swordsman"
+a = "a swordsman"
+line = "New to the king's host, and the youngest in the Yard."
+prompt = "Talk to the swordsman"
 hello = "The Sparring Master says I am too young. He lets me hold the sword anyway."
 
 [person.recruit_bow]
-name = "Recruit"
-a = "a recruit"
-line = "A recruit of the king's host, learning the bow."
-prompt = "Talk to the recruit"
+name = "Archer"
+a = "an archer"
+line = "New to the king's host. She is learning the bow."
+prompt = "Talk to the archer"
 hello = "The Templars passed my village. I am here to learn what to do next time."
 
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
