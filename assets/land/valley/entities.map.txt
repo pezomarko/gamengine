@@ -288,24 +288,59 @@
 }
 {
 "classname" "gm_creature"
-"creature" "monk"
-"encounter" "monk"
-"origin" "94976 108608 9000"
-"angle" "235"
+"creature" "krsevan"
+"encounter" "krsevan"
+"origin" "95808 116312 9480"
+"angle" "270"
 }
 {
 "classname" "gm_creature"
-"creature" "monk"
-"encounter" "monk#2"
-"origin" "102832 115128 9448"
-"angle" "180"
+"creature" "stjepan"
+"encounter" "stjepan"
+"origin" "94912 116032 9480"
+"angle" "225"
 }
 {
 "classname" "gm_creature"
-"creature" "monk"
-"encounter" "monk#3"
-"origin" "96400 115904 9482"
-"angle" "180"
+"creature" "gardener"
+"encounter" "gardener"
+"origin" "98496 110208 9033"
+"angle" "250"
+}
+{
+"classname" "gm_creature"
+"creature" "cook"
+"encounter" "cook"
+"origin" "98240 107752 8792"
+"angle" "300"
+}
+{
+"classname" "gm_creature"
+"creature" "sacristan"
+"encounter" "sacristan"
+"origin" "105056 115120 9448"
+"angle" "344.4"
+}
+{
+"classname" "gm_creature"
+"creature" "infirmarian"
+"encounter" "infirmarian"
+"origin" "92224 108608 9009"
+"angle" "330"
+}
+{
+"classname" "gm_creature"
+"creature" "mason"
+"encounter" "mason"
+"origin" "103296 114496 9448"
+"angle" "90"
+}
+{
+"classname" "gm_creature"
+"creature" "carpenter"
+"encounter" "carpenter"
+"origin" "103680 114400 9448"
+"angle" "120"
 }
 {
 "classname" "gm_creature"

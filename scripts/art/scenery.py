@@ -168,15 +168,17 @@ def ring(r, z, n=8, at=(0.0, 0.0), turn=0.0, out=None):
              at[1] + r * k * math.sin(math.radians(turn + 360.0 * i / n)), z) for i, k in enumerate(out)]
 
 
-def hull(rings, sheet, apex=None, **kw):
+def hull(rings, sheet, apex=None, open_foot=False, **kw):
     """A closed faceted solid through rings of n corners each, from the lowest up, every ring
     turned half a step from the one below so that the faces between are triangles: a flat face
     under the first ring, and over the last a flat face or, with `apex` (x, y, z), a point. One
     ring and an apex is a cone (a pine's tier); more rings are a crown. Every face has its own
-    normal; the solid is closed, so that a renderer may cull its back faces."""
+    normal; the solid is closed, so that a renderer may cull its back faces. `open_foot`: no
+    face under the first ring, for a thing whose foot stands on the ground and is never seen
+    from below (a crop's head, a herb's clump: the triangles go where they are seen)."""
     n = len(rings[0])
     v = [p for r in rings for p in r] + ([tuple(apex)] if apex else [])
-    faces = [tuple(reversed(range(n)))]
+    faces = [] if open_foot else [tuple(reversed(range(n)))]
     for k in range(len(rings) - 1):
         lo, hi = k * n, (k + 1) * n
         for i in range(n):
@@ -931,6 +933,78 @@ def vine_row():
     return p
 
 
+# The kitchen garden's rows (2027-01-01, board card TB-285): made as vine_row is, opaque and
+# one-sided in flat colours on a 64 atlas, four metres of a row along the model's Y, so that
+# rows placed end to end every 4 m run on without a gap. The plants' feet stand on a bed's
+# top and are never seen from below: no face under them.
+CABBAGE_LEAF, CABBAGE_HEAD = flat(58, 98, 66), flat(138, 176, 126)
+# How each plant of a row differs from the next: its size, a hand off the row's line, the
+# corners of its rings pulled in and out (turned copies and neighbours differ).
+ROW_SIZES = (1.0, 0.9, 1.08, 0.95, 1.04, 0.88, 1.0)
+ROW_OFFS = (0.0, 0.04, -0.03, 0.02, -0.04, 0.03, -0.01)
+ROW_OUTS = ([1.0, 0.86, 1.1, 0.92, 1.04, 0.88, 1.12], [0.9, 1.08, 0.94, 1.12, 0.86, 1.02, 0.96],
+            [1.1, 0.92, 1.0, 0.86, 1.08, 0.96, 0.9])
+
+
+def cabbage_row():
+    """Four metres of a kitchen garden's row of cabbages: seven heads 4/7 m apart along the
+    model's Y, each a pale head 0.38 m across in a rosette of dark outer leaves 0.55 m across,
+    0.25 m high, no two alike."""
+    p = []
+    for i, (s, dy) in enumerate(zip(ROW_SIZES, ROW_OFFS)):
+        x, o = -12.0 / 7.0 + 4.0 * i / 7.0, ROW_OUTS[i % 3]
+        p.append(hull([ring(0.28 * s, 0.0, 7, at=(x, dy), turn=13 * i, out=o)], WHITE,
+                      apex=(x, dy, 0.13 * s), open_foot=True, tint=CABBAGE_LEAF))
+        # The head round, not pointed: its widest ring high and its top a low point over it.
+        p.append(hull([ring(0.15 * s, 0.03, 6, at=(x, dy), turn=9 * i),
+                       ring(0.19 * s, 0.15 * s, 6, at=(x, dy), turn=9 * i + 30)], WHITE,
+                      apex=(x, dy, 0.25 * s), open_foot=True, tint=CABBAGE_HEAD))
+    return p
+
+
+# The herbs of a monastery's garden, each a flat colour: lavender's grey-green under its
+# purple spikes, sage's pale grey-green, marigold's green dotted orange, parsley's bright green.
+LAVENDER, LAVENDER_FLOWER = flat(112, 130, 108), flat(122, 92, 170)
+SAGE = flat(138, 156, 126)
+MARIGOLD, MARIGOLD_FLOWER = flat(70, 112, 50), flat(236, 138, 34)
+PARSLEY = flat(64, 124, 42)
+
+
+def herb_row():
+    """Four metres of a herb bed's row: seven clumps 4/7 m apart along the model's Y, the herbs
+    by turns lavender, sage, marigold, parsley, lavender, sage, marigold (a row placed turned
+    about runs the other way, so that rows side by side differ): a faceted mound 0.45 to 0.6 m
+    across and 0.25 to 0.4 m high, the lavender's spikes to 0.55 m, the marigolds' flowers
+    orange over their green."""
+    kinds = ('lavender', 'sage', 'marigold', 'parsley', 'lavender', 'sage', 'marigold')
+    leaf = {'lavender': LAVENDER, 'sage': SAGE, 'marigold': MARIGOLD, 'parsley': PARSLEY}
+    size = {'lavender': (0.26, 0.34), 'sage': (0.3, 0.3), 'marigold': (0.23, 0.26), 'parsley': (0.22, 0.24)}
+    p = []
+    for i, (kind, s, dy) in enumerate(zip(kinds, ROW_SIZES, ROW_OFFS)):
+        x, o = -12.0 / 7.0 + 4.0 * i / 7.0, ROW_OUTS[i % 3]
+        r, h = size[kind][0] * s, size[kind][1] * s
+        p.append(hull([ring(r, 0.0, 7, at=(x, dy), turn=17 * i, out=o),
+                       ring(r * 1.08, h * 0.45, 7, at=(x, dy), turn=17 * i + 25, out=o[::-1])], WHITE,
+                      apex=(x + 0.02, dy - 0.02, h), open_foot=True, tint=leaf[kind]))
+        if kind == 'lavender':
+            # Four flower spikes, thin cones leaning out a little, from under the mound's face
+            # (0.62 of its height at 0.75 of its radius, 0.8 nearer its middle).
+            for a in (0, 90, 180, 270):
+                ca, sa = math.cos(math.radians(a + 17 * i)), math.sin(math.radians(a + 17 * i))
+                fx, fy = x + 0.32 * r * ca, dy + 0.32 * r * sa
+                p.append(hull([ring(0.06, h * 0.7, 3, at=(fx, fy), turn=a)], WHITE,
+                              apex=(fx + 0.06 * ca, fy + 0.06 * sa, h + 0.2 * s), open_foot=True,
+                              tint=LAVENDER_FLOWER))
+        elif kind == 'marigold':
+            # Three flowers through the mound's face (0.69 of its height at 0.6 of its radius).
+            for a in (20, 140, 260):
+                fx = x + 0.6 * r * math.cos(math.radians(a + 17 * i))
+                fy = dy + 0.6 * r * math.sin(math.radians(a + 17 * i))
+                p.append(hull([ring(0.08, h * 0.62, 3, at=(fx, fy), turn=a)], WHITE,
+                              apex=(fx, fy, h * 0.62 + 0.1), open_foot=True, tint=MARIGOLD_FLOWER))
+    return p
+
+
 def gate_leaf():
     """One leaf of a gate, 2 m wide and 4.5 m high: six planks on edge, three iron bands
     across its face (the model's +X), two ledges and a brace behind; it stands where the
@@ -1145,6 +1219,11 @@ def valley_things(model):
     model('trough', trough(), foot=(0.0, 0.0), texture=128, **near)
     model('beehives', beehives(), foot=(0.0, 0.0), texture=128, **near)
     model('vine_row', vine_row(), foot=(0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False,
+          island_margin=0.16)
+    # The kitchen garden's rows (TB-285), as vine_row.
+    model('cabbage_row', cabbage_row(), foot=(0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False,
+          island_margin=0.16)
+    model('herb_row', herb_row(), foot=(0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False,
           island_margin=0.16)
     # The monastery's outside.
     model('gate_leaf', gate_leaf(), foot=(0.0, 0.0), **near)

@@ -663,7 +663,15 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   are three person rows more, each in a look of the cast's: `ciril` (Sveti Ćiril, the saint, a
   caster's frame as his look has), `prior` (Dobrovit, the prior) and `monk` (the brethren's,
   worn by each of them). Their posts are the valley's (`docs/WORLD.md` 16), their words
-  `person.ciril`, `person.prior` and `person.monk`.
+  `person.ciril`, `person.prior` and `person.monk`. 2027-01-01 (TB-291): the house's eight
+  brethren are eight person rows, each his own role and so his own words (`krsevan`, `stjepan`,
+  `gardener`, `cook`, `sacristan`, `infirmarian`, `mason`, `carpenter`), all in the `monk` look
+  and told apart by their places and by what they hold: Krševan the book (`off = "focus"`),
+  the gardener a scythe, the mason a hammer, the carpenter an axe. The row `monk` and its words
+  `person.monk` are gone with the three posts that wore them (the look `monk` stays).
+  Rejected: one row for all eight (one role is one line), and looks of their own here (a look
+  is a cast row of `people.toml` built and held to the budgets: an art card of its own; this
+  one is data).
 - **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
   words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
 
@@ -3017,6 +3025,36 @@ main before the stones. It adds 17,560 bytes to the desktop's pack and 17,718 to
 so beside the stones' 8,208,223 and 7,021,934 the pack is 8,225,783 and 7,039,652 by sum;
 `gm-tools budget check` prints the line as built. (This part was numbered 14.6j on its branch;
 the stones' part has that number.)
+
+### 14.6l The kitchen garden's rows: cabbages and herbs (2027-01-01, board cards TB-285, TB-286)
+
+The owner, after playing the starting zone on 2027-01-01: it "feels empty, can we add some crops
+there". Nothing grew in the game: the monastery's herb garden was eight beds of bare soil. The
+first two crop models are made by `scenery.py` as `vine_row` is (14.6e): four metres of a row
+along the model's Y, opaque and one-sided in flat colours on a 64 atlas, so that the dressing
+lays rows end to end every 4 m and a bed of them costs what a vineyard's row does.
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `cabbage_row`: seven heads 4/7 m apart, each a pale round head in a rosette of dark outer leaves, 0.25 m high, no two alike | 175, 64 | 6,334 / 6,467 | no |
+| `herb_row`: seven clumps 4/7 m apart by turns lavender (thin purple spikes), sage, marigold (orange flowers), parsley, 0.25 to 0.55 m high; a row turned about runs the other way | 189, 64 | 7,634 / 7,644 | no |
+
+- **Not detail.** A crop shows at every tier, on a phone too (the reeds and the hives beside them
+  are `detail`; a phone shows neither). The land draws a model without a far crown as itself to
+  the adapter's crown band's end (2.4 km on a GPU, 96 m on a CPU adapter): a dressing row has no
+  reach of its own.
+- **The box is the footprint.** Each row has one `shadow_only` box 120 units along the row, so
+  that two rows end to end are 8 units apart to the dressing's check (it samples a footprint
+  3 units in and calls things within 6 units "inside another thing"), while the leaves of the
+  two end plants meet.
+- **No face under a plant.** `hull` takes `open_foot`: a plant stands on a bed and is never seen
+  from below, so its triangles go where they are seen (a closed foot was a quarter of them).
+  Every other model bakes to the same bytes.
+- Rejected: the client's cover models (their land instances are not drawn, CONTENT.md 17) and a
+  cover kind for crops (hashed spots, no rows, 60 m at most).
+
+**Bytes**: the pack is 160 models, desktop 8,278,086 and phone 140 models 7,080,420 (main:
+158, 8,264,118 and 138 models 7,066,309); nothing a first session's map wears changed (`budget check`).
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
