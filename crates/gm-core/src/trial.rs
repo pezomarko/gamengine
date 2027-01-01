@@ -214,6 +214,10 @@ pub enum Deed {
     /// (START.md 5, "Toma's questions, the contract"), done against a creature of the trial
     /// `against` (`yard`: a Sparring Master); `against` empty: whoever the cell tells on.
     Cell { cell: Cell, against: String },
+    /// Speaking to each of these persons (roles, `CreatureDef::role`), in any order: each is
+    /// a part, written under an act of its own ([`QuestDef::part_key`]); with every part in,
+    /// speaking to the giver answers the quest (TB-307).
+    Speak { to: Vec<String> },
 }
 
 impl QuestDef {
@@ -231,7 +235,45 @@ impl QuestDef {
     pub fn cell(&self) -> Option<Cell> {
         match self.deed {
             Deed::Cell { cell, .. } => Some(cell),
+            Deed::Speak { .. } => None,
         }
+    }
+
+    /// Its parts: what each is done by (a speak deed's roles), in the row's order; none for
+    /// a deed of one act.
+    pub fn part_roles(&self) -> &[String] {
+        match &self.deed {
+            Deed::Cell { .. } => &[],
+            Deed::Speak { to } => to,
+        }
+    }
+
+    /// The key a part's pass is written under: `<key>_<role>` (TB-307), an act of the pack's
+    /// trials as its answer's is, so that the hub keeps a quest's progress with no table of
+    /// its own.
+    pub fn part_key(&self, role: &str) -> String {
+        format!("{}_{role}", self.key)
+    }
+
+    /// Whether the part of `role` is among `passed` (a journey's), without making its key.
+    pub fn part_done(&self, role: &str, passed: &[String]) -> bool {
+        let of = |p: &String| {
+            p.strip_prefix(self.key.as_str())
+                .and_then(|r| r.strip_prefix('_'))
+                == Some(role)
+        };
+        passed.iter().any(of)
+    }
+
+    /// The trials it is carried by: its answer's act, then each part's.
+    pub fn acts(&self) -> Vec<TrialDef> {
+        let part = |role: &String| TrialDef {
+            key: self.part_key(role),
+            ..self.act()
+        };
+        std::iter::once(self.act())
+            .chain(self.part_roles().iter().map(part))
+            .collect()
     }
 }
 

@@ -656,7 +656,15 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   the table. The words: `ask` and `do` for every row, `letter` for a row that lights one (the
   words check: `Missing` where it lights one, `Orphan` where it lights none). Rejected: an
   "optional" flag (START.md 5: every quest is optional), and `cell` and `letter` kept required
-  with stand-in values for a quest that has neither.
+  with stand-in values for a quest that has neither. *(2027-01-01, TB-307: the kind `speak`.)*
+  `speak = ["krsevan", ...]` in place of `cell` (`Deed::Speak`): the persons to greet, each a
+  person of the pack (`npc` with that role), none twice and never the giver, at least one.
+  Each is a part carried as an act of its own, `<key>_<role>` (`QuestDef::acts`,
+  `ContentPack::carry_quests`; `is_quest_act` says a quest's act or a part's), held as a
+  quest's key is: carried once, as its act, a key nobody else's. `against` is a cell's
+  deed's, and a row that names both `cell` and `speak` is refused. The words of a quest that
+  lights no letter add `done` (the line at its answer), and a quest of parts `back` and
+  `thanks`; a giver of quests has `person.<role>.done`.
 - **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
   look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
   words yet: his post, his look and his lines are the card that posts the monastery's people

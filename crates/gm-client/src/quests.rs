@@ -30,7 +30,15 @@ pub(crate) fn stands<'a>(
     q: &'a QuestDef,
 ) -> Stands<'a> {
     let has = |k: &str| passed.iter().any(|p| p == k);
-    let Deed::Cell { cell, .. } = q.deed;
+    let cell = match q.deed {
+        Deed::Cell { cell, .. } => cell,
+        // (A quest of parts: answered, later or open, until its count is read here.)
+        Deed::Speak { .. } if has(&q.key) => return Stands::Answered,
+        Deed::Speak { .. } if !q.after.is_empty() && !has(&q.after) => {
+            return Stands::Later(&q.after);
+        }
+        Deed::Speak { .. } => return Stands::Open(0),
+    };
     if has(&q.key) {
         Stands::Answered
     } else if !q.after.is_empty() && !has(&q.after) {

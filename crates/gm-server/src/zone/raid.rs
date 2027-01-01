@@ -304,6 +304,7 @@ fn doer(ev: &ClientEvent) -> Option<EntityId> {
         | ClientEvent::Infuse { id, .. }
         | ClientEvent::Shrine { id }
         | ClientEvent::Use { id, .. }
+        | ClientEvent::Talk { id, .. }
         | ClientEvent::Practice { id, .. }
         | ClientEvent::Altar { id }
         | ClientEvent::Bind { id, .. }

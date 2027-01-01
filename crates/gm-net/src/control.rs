@@ -1016,6 +1016,13 @@ pub enum FromClient {
     /// and harmful statuses do nothing to who is no enemy of its. A player's own switch;
     /// said on arrival and whenever it changes. Not answered.
     Spare(bool),
+    // v64 (START.md 5, "Any giver's quests"; TB-307).
+    /// `E` at the person `to` (an entity): whom the player spoke to. The zone takes it as a
+    /// quest's deed when `to` is a living person of the pack within reach of the own body,
+    /// and drops anything else without a word. Not answered.
+    Talk {
+        to: u32,
+    },
 }
 
 /// What a game master may do to a running zone (GM.md 2): tune its timings, make a body
