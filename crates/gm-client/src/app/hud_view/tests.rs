@@ -164,7 +164,7 @@ fn fight() -> HudFacts {
         }),
         goal: None,
         speech: None,
-        asks: None,
+        asks: Vec::new(),
         gun: None,
         // (A bow's.)
         sight: Some(SightFacts {
@@ -260,11 +260,34 @@ fn lesson() -> HudFacts {
     facts
 }
 
+/// Brother Toma's entity in `court`.
+const TOMA: u32 = 7;
+
 /// Brother Toma ahead with a question not heard here (START.md 5, "What a player sees").
 fn toma() -> HudFacts {
     let mut facts = arrival();
-    facts.asks = Some(Vec3::new(0.0, 300.0, 60.0));
+    facts.asks = vec![(TOMA, court()[0].at)];
     facts
+}
+
+/// Brother Toma ahead and a Sparring Master 13 m behind him, a little aside, as the court
+/// sees them (TB-294): from here the master's head is just under Toma's, and his name is
+/// lifted over Toma's.
+fn court() -> Vec<Tag> {
+    let tag = |id: u32, name: &str, at: Vec3| Tag {
+        of: Some(id),
+        at,
+        name: name.to_string(),
+        side: TagSide::Body(BodySide::Neutral),
+        dist: at.length(),
+        element: None,
+        health: None,
+        points: None,
+    };
+    vec![
+        tag(TOMA, "Brother Toma", Vec3::new(0.0, 300.0, 60.0)),
+        tag(8, "Sparring Master", Vec3::new(20.0, 716.0, 60.0)),
+    ]
 }
 
 /// A bound character on its way to the smith (START.md 5): the longest the paper after the
@@ -379,10 +402,10 @@ fn draw_with(
     pops: &[crate::fx::Pop],
     combo: (u32, f32),
 ) -> (Recorder, ui::UiState, HudPlaces) {
-    draw_under(size, facts, fingers, pops, combo, &[])
+    draw_under(size, facts, fingers, pops, combo, &[], &tags())
 }
 
-/// The same with `windows` up in the frame before.
+/// The same with `windows` up in the frame before, and `tags` over the bodies.
 fn draw_under(
     size: (f32, f32),
     facts: &HudFacts,
@@ -390,11 +413,11 @@ fn draw_under(
     pops: &[crate::fx::Pop],
     combo: (u32, f32),
     windows: &[Rect],
+    tags: &[Tag],
 ) -> (Recorder, ui::UiState, HudPlaces) {
     let mut canvas = Recorder::with_bundle(size.0, size.1);
     let mut state = ui::UiState::default();
     let input = UiInput::default();
-    let tags = tags();
     let scale = ui::scale_for(size, PANEL_UNITS, 0);
     // A finger's buttons where the app would put them, by the frame before.
     let before = HudPlaces::at(size, scale, fingers, facts.cells.len(), 1, 80.0 * scale);
@@ -410,7 +433,7 @@ fn draw_under(
         facts,
         view(),
         HudView {
-            tags: &tags,
+            tags,
             picked: None,
             stand: Vec3::ZERO,
             pops,
@@ -467,7 +490,6 @@ fn the_hud_is_whole_and_legible_at_every_size() {
             ("to the smith", after_the_rite(0)),
             ("to the smith, poor", after_the_rite(1)),
             ("in the arena", after_the_rite(2)),
-            ("brother Toma", toma()),
         ] {
             let touch = size == (1560.0, 720.0);
             let (canvas, state, layout) = draw(size, &facts, touch);
@@ -996,7 +1018,14 @@ fn a_phone_names_the_one_picked_and_the_few_that_are_near() {
         names(few_tags(&yard, Some(7), stand))[..2],
         ["Dummy 7", "Tap again to attack"]
     );
-    hud_tags(&mut ui, view_of(size), (&yard, Some(7), stand), &[], &[]);
+    hud_tags(
+        &mut ui,
+        view_of(size),
+        (&yard, Some(7), stand),
+        &[],
+        &[],
+        &[],
+    );
     assert!(ui.touch, "a finger's frame as before");
     ui.end();
     let drawn = |t: &str| canvas.texts.iter().any(|d| d.2 == t);
@@ -1011,13 +1040,21 @@ fn a_phone_names_the_one_picked_and_the_few_that_are_near() {
     let mut state = ui::UiState::default();
     let ui = Ui::begin(&mut canvas, &mut state, &input, "hud", PANEL_UNITS);
     let few = few_tags(&row, Some(8), here);
-    let first = place_tags(&ui, view_of(size), few, true, &[], &[]);
+    let first = place_tags(&ui, view_of(size), few, true, &[], &[], &[]);
     assert_eq!(names(vec![first[0].tag]), ["The one picked"]);
     // A card over a head: the name is not put under it, on the body.
     let mut state = ui::UiState::default();
     let ui = Ui::begin(&mut canvas, &mut state, &input, "hud", PANEL_UNITS);
     let one = [tag(9, "Dummy 9", 0.0, 100.0)];
-    let free = place_tags(&ui, view_of(size), one.iter().collect(), true, &[], &[]);
+    let free = place_tags(
+        &ui,
+        view_of(size),
+        one.iter().collect(),
+        true,
+        &[],
+        &[],
+        &[],
+    );
     let head = free[0].plate;
     let card = [Rect::new(
         head.x - 200.0,
@@ -1027,7 +1064,7 @@ fn a_phone_names_the_one_picked_and_the_few_that_are_near() {
     )];
     let placed = |fingers| {
         let row = one.iter().collect();
-        place_tags(&ui, view_of(size), row, fingers, &[], &card).len()
+        place_tags(&ui, view_of(size), row, fingers, &[], &[], &card).len()
     };
     assert_eq!((placed(true), placed(false)), (0, 1));
 }
@@ -1783,7 +1820,7 @@ fn nothing_of_the_world_lies_under_a_plate() {
                 }
                 let all: Vec<Rect> = still.iter().copied().chain(edge).collect();
                 let row = row.iter().collect();
-                let placed = place_tags(&ui, vp, row, fingers, &marks, &all);
+                let placed = place_tags(&ui, vp, row, fingers, &[], &marks, &all);
                 drawn += placed.len();
                 for (i, p) in placed.iter().enumerate() {
                     free(p.plate, "a name");
@@ -1966,29 +2003,95 @@ fn a_stage_s_goal_counts_in_its_own_zone() {
     );
 }
 
-/// START.md 5, "A mark over brother Toma": over his head while he has a question not heard
-/// here, where his words would stand; while he speaks, his words stand there and no mark.
+/// START.md 5, "A mark over brother Toma" (TB-294): the mark is on his own name, at its left
+/// end, and goes where the name goes: the Sparring Master behind him, whose name is lifted
+/// over Toma's, has none under his; with words said over Toma's head his name keeps off
+/// them, and the mark with it. Every giver who waits has his; nobody has one with nothing
+/// to ask. Too far for a name (or, in a phone's frame, not among the few named), the mark
+/// stands alone over his head, never by another's name.
 #[test]
-fn a_giver_of_questions_is_marked_until_he_speaks() {
+fn a_giver_s_mark_is_on_his_own_name() {
+    let court = court();
+    let draw = |size, facts: &HudFacts| draw_under(size, facts, false, &[], (0, 9.0), &[], &court);
     for size in SIZES {
-        let (canvas, state, _) = draw(size, &toma(), false);
-        whole(&format!("marked at {size:?}"), &canvas, &state);
-        let mark = rect_of(&state, "hud.asks");
-        let (fw, fh) = size;
-        assert!(mark.x > 0.0 && mark.y > 0.0 && mark.x + mark.w < fw && mark.y < fh * 0.5);
+        let s = ui::scale_for(size, PANEL_UNITS, 0);
         let mut speaking = toma();
         speaking.speech = lesson().speech;
-        let (_, state, _) = draw(size, &speaking, false);
+        for (case, facts) in [("marked", toma()), ("words over him", speaking)] {
+            let at = format!("{case} at {size:?}");
+            let (canvas, state, _) = draw(size, &facts);
+            whole(&at, &canvas, &state);
+            assert_contrast(&canvas, "hud", 4.5, &[]);
+            let mark = rect_of(&state, "hud.asks.7");
+            let name = |n: &str| {
+                let text = canvas.texts.iter().find(|t| t.2 == n);
+                text.map(|t| (t.0, t.1))
+                    .unwrap_or_else(|| panic!("{n}, {at}"))
+            };
+            let (toma, master) = (name("Brother Toma"), name("Sparring Master"));
+            let before = toma.0 - (mark.x + mark.w);
+            assert!((0.0..=4.0 * s).contains(&before), "before his name, {at}");
+            assert!(
+                mark.y <= toma.1 && toma.1 < mark.y + mark.h,
+                "on its line, {at}"
+            );
+            assert!(
+                master.1 + mark.h <= mark.y,
+                "the master's name over it, {at}"
+            );
+            assert!(state.find_id("hud.asks.8").is_none(), "{at}");
+        }
+        let mut both = toma();
+        both.asks.push((8, court[1].at));
+        let (canvas, state, _) = draw(size, &both);
+        whole(&format!("both at {size:?}"), &canvas, &state);
+        assert!(apart(
+            rect_of(&state, "hud.asks.7"),
+            rect_of(&state, "hud.asks.8")
+        ));
+        let (_, state, _) = draw(size, &arrival());
+        let marks = state.seen.iter().filter_map(|s| s.id.as_ref());
+        let mut marks = marks.filter(|id| id.as_str().starts_with("hud.asks."));
         assert!(
-            state.find_id("hud.asks").is_none(),
-            "a mark under his words"
+            marks.next().is_none(),
+            "a mark with nothing to ask at {size:?}"
         );
-        let (_, state, _) = draw(size, &arrival(), false);
+        // Too far for a name (from the court, from the gate): the mark alone over his head,
+        // but not where it would stand by another's name.
+        let cam = Vec3::new(0.0, 0.0, 40.0);
+        let behind = cam + (court[1].at - cam) * 3.0;
+        let mut afar = arrival();
+        afar.asks = vec![(TOMA, behind)];
+        let alone = |tags: &[Tag]| draw_under(size, &afar, false, &[], (0, 9.0), &[], tags);
+        let (canvas, state, _) = alone(&[]);
+        whole(&format!("afar at {size:?}"), &canvas, &state);
+        rect_of(&state, "hud.asks.7");
+        let (_, state, _) = alone(&court[1..]);
         assert!(
-            state.find_id("hud.asks").is_none(),
-            "a mark with nothing to ask"
+            state.find_id("hud.asks.7").is_none(),
+            "alone by the master's name at {size:?}"
         );
     }
+    // A phone's frame names only the near: there the two, further than eight metres, have no
+    // names, and Toma's mark stands alone over his head.
+    let size = (2340.0, 1080.0);
+    let mut canvas = Recorder::with_bundle(size.0, size.1);
+    let mut state = ui::UiState::default();
+    let input = UiInput::default();
+    let mut ui = Ui::begin_at(&mut canvas, &mut state, &input, "hud", PANEL_UNITS, 3);
+    ui.touch = true;
+    hud_tags(
+        &mut ui,
+        view_of(size),
+        (&court, None, Vec3::ZERO),
+        &[(TOMA, court[0].at)],
+        &[],
+        &[],
+    );
+    ui.end();
+    assert!(state.find_id("hud.asks.7").is_some());
+    let drawn = |t: &str| canvas.texts.iter().any(|d| d.2 == t);
+    assert!(!drawn("Brother Toma") && !drawn("Sparring Master"));
 }
 
 /// START.md 5, "A second line under the objective line": what the question heard last asks,
@@ -2042,7 +2145,8 @@ fn the_question_heard_last_stands_under_the_objective() {
 }
 
 /// TB-221 review, F3: while a window is up, nothing is said over a head and no giver is
-/// marked: under the window, a person's words ran down across the bar.
+/// marked under it: under the window, a person's words ran down across the bar. (Since
+/// TB-294 the mark is on the giver's name, which keeps off a window as every name does.)
 #[test]
 fn nothing_stands_over_a_head_while_a_window_is_up() {
     let size = (1920.0, 1080.0);
@@ -2051,13 +2155,14 @@ fn nothing_stands_over_a_head_while_a_window_is_up() {
     speaking.speech = lesson().speech;
     let (_, state, _) = draw(size, &speaking, false);
     assert!(state.shows(&speaking.speech.as_ref().expect("words").words));
-    let (_, state, _) = draw_under(size, &speaking, false, &[], (0, 9.0), &window);
+    let under = |facts: &HudFacts| draw_under(size, facts, false, &[], (0, 9.0), &window, &court());
+    let (_, state, _) = under(&speaking);
     let words = &speaking.speech.as_ref().expect("words").words;
     assert!(
         !state.seen.iter().any(|s| &s.text == words),
         "{}",
         state.dump()
     );
-    let (_, state, _) = draw_under(size, &toma(), false, &[], (0, 9.0), &window);
-    assert!(state.find_id("hud.asks").is_none());
+    let (_, state, _) = under(&toma());
+    assert!(state.find_id("hud.asks.7").is_none());
 }
