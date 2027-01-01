@@ -3920,6 +3920,13 @@ impl App {
                 health: e.health,
             };
             self.scene.effects.fighter(&fighter, &mut self.scene.fx);
+            if let Some(track) = o.client.as_ref().and_then(|c| c.tracks().get(&e.id)) {
+                let told = track
+                    .samples
+                    .iter()
+                    .map(|(tick, s)| (*tick, s.anim, s.acting));
+                self.scene.effects.shots_between(&fighter, seen.t, told);
+            }
             self.scene
                 .effects
                 .carries(&fighter, e.status, &mut self.scene.fx);

@@ -566,6 +566,8 @@ struct Moment {
     stood: Option<(u16, f32)>,
     /// A knife stuck in a body: that body, and where in it from its feet.
     stuck: Option<(u32, Vec3)>,
+    /// A ball's spark: drawn smaller close before the eye (`shot::near_the_eye`).
+    ball: bool,
 }
 
 /// An area that lies in the zone, as it was first seen: what it is of and who laid it, where
@@ -1543,6 +1545,7 @@ impl Effects {
             with: None,
             stood: None,
             stuck: None,
+            ball: false,
         });
     }
 
@@ -1801,6 +1804,7 @@ impl Effects {
         let stuck = on.and_then(|key| Some((key, at - self.seen.get(&key)?.feet)));
         for m in &mut self.moments[1][made..] {
             m.stuck = stuck.filter(|_| self.book.sticks(m.look));
+            m.ball = self.book.a_gun(of);
             if let Some((_, off)) = &mut m.stuck
                 && self.book.shows(m.look, gm_model::fx::Shape::Arrow)
             {
@@ -2545,7 +2549,11 @@ impl Effects {
                 self.book
                     .draw(stood, &place, &m.row, t, 0.0, &m.ctx, eye, pass, mesh);
             }
+            let before = mesh.verts.len();
             draw(Pass::Unposed, mesh);
+            if m.ball {
+                shot::near_the_eye(m.place.at, eye, &mut mesh.verts[before..]);
+            }
             // (An area let go by a body the frame was not told: no pose is asked for, and
             // what stands on one is drawn at rest over where the area lies.)
             if m.owner.is_none() && m.place.afoot {

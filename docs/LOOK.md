@@ -2676,6 +2676,11 @@ the floor; no streak, no halo.
 - **A ball's `impact`** is drawn where the zone says it met the world (`FromZone::Impact`, which
   names no ability: the last gun seen to shoot draws it). Another's ball is over before a frame has
   it: its line is drawn from the hands to where it ended, as its blow or that word comes.
+- **Another's shot is read from what the zone told between two frames** (`shots_between`): it is an
+  act of one tick, and at 30 frames a second half of them fell between two. A blow that nothing
+  known made, of a body that shot in the last second, is that gun's.
+- **A ball's spark** is on the body's skin and not at its hull, and smaller within 220 units of the
+  eye (to 0.3): one shot at arm's length filled the view.
 At most 594 vertices (the musket's flash and smoke); a bolt with its end at most 312, by the test
 `no_shot_is_over_the_line`.
 

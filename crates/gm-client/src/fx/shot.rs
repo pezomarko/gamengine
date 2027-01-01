@@ -50,6 +50,11 @@ const BODY_HALF: f32 = 5.0;
 /// And how far before it a ball's spark is, which must not be inside it.
 const BEFORE_IT: f32 = 9.0;
 
+/// A ball's spark nearer to the eye than this is as much smaller, to this share at the least: one
+/// shot at arm's length in the first person filled the view.
+const NEAR: f32 = 220.0;
+const NEAR_LEAST: f32 = 0.3;
+
 /// How far from each other the bolts of one shot are drawn, side by side: a volley's leave the
 /// one string within a degree or two, and lay on each other for half their way.
 const LANE: f32 = 8.0;
@@ -95,6 +100,8 @@ pub(super) struct Shots {
     blows: Vec<Blow>,
     /// How many lines of others' balls were drawn: each is remembered under a name of its own.
     lines: u32,
+    /// Up to which tick what each body acted was read (`shots_between`).
+    read: HashMap<u32, u32>,
     /// What the last bullet was shot with.
     bullet: Option<Of>,
     /// The far end of the weapon in the view and the way the player looks, when there is one.
@@ -113,6 +120,8 @@ impl Effects {
             *age += dt;
         }
         self.shots.loosed.retain(|_, (age, _)| *age < 1.0);
+        let seen = &self.seen;
+        self.shots.read.retain(|key, _| seen.contains_key(key));
         let frame = self.frame;
         self.shots.blows.retain(|b| b.frame + 2 > frame);
     }
@@ -253,6 +262,36 @@ impl Effects {
                 self.it_was_this_shot(f.key, of);
                 self.balls_end(0.0);
             }
+        }
+    }
+
+    /// What the zone told of the body `f` by tick and order (its stance and what it acts), read
+    /// from the frame before to this one's tick `t`: a gun's shot is an act of one tick, and
+    /// falls between two frames as often as not. One the frame itself shows is the same shot.
+    pub fn shots_between(
+        &mut self,
+        f: &Fighter,
+        t: u32,
+        told: impl Iterator<Item = (u32, u8, u16)>,
+    ) {
+        let last = self.shots.read.insert(f.key, t).unwrap_or(t);
+        let (mut was, mut shot) = (None, None);
+        for (tick, stance, acting) in told.take_while(|(tick, ..)| *tick <= t) {
+            let acts = (stance == gm_core::sim::anim::CAST).then_some(acting);
+            if tick > last && acts.is_some() && acts != was {
+                shot = acts
+                    .map(Of::acting)
+                    .filter(|of| self.book.a_gun(*of))
+                    .or(shot);
+            }
+            was = acts;
+        }
+        if let Some(of) = shot {
+            let seen = Fighter {
+                anim: gm_core::sim::anim::CAST,
+                ..*f
+            };
+            self.shoots_at_once(&seen, of, 0.0, true);
         }
     }
 
@@ -498,6 +537,14 @@ fn sunk(off: Vec3, vel: Vec3, before: f32) -> Vec3 {
     off + way * (-off.dot(way) - before).max(0.0)
 }
 
+/// Draws a ball's spark at `at` smaller close before the eye.
+pub(super) fn near_the_eye(at: Vec3, eye: Vec3, verts: &mut [super::FxVertex]) {
+    let k = ((at - eye).length() / NEAR).clamp(NEAR_LEAST, 1.0);
+    for v in verts.iter_mut().filter(|_| k < 1.0) {
+        v.pos = (at + (Vec3::from(v.pos) - at) * k).into();
+    }
+}
+
 /// How much of what is at `off` from the eye is drawn, for an eye that looks along `look`:
 /// nothing close to that line.
 fn aside(off: Vec3, look: Vec3) -> f32 {
@@ -516,7 +563,7 @@ mod tests {
     use gm_core::tick::TickRate;
     use gm_core::vocab::DamageType;
 
-    use super::super::recipes::shipped_manifest;
+    use super::super::recipes::{AREA, shipped_manifest};
     use super::*;
 
     const EYE: Vec3 = Vec3::new(0.0, -600.0, 60.0);
@@ -685,6 +732,51 @@ mod tests {
             fx.shots_settle(&world);
             let at = fx.moments[2].first().map(|m| m.place.at.x.round());
             assert_eq!(at, stands);
+        }
+    }
+
+    /// A shot whose one tick fell between two frames is let go all the same, once; and one that
+    /// was read before is not let go again.
+    #[test]
+    fn a_shot_between_two_frames_is_seen() {
+        use gm_core::sim::anim::{CAST, IDLE};
+        let (mut fx, of) = content("pistol");
+        let Of::Pack(id) = of else { panic!("{of:?}") };
+        let told = [(5, IDLE, 0), (9, CAST, id), (10, IDLE, 0)];
+        let mut frame = |t: u32| {
+            fx.begin(0.1);
+            body(&mut fx, 9, Side::Foe, &mut FxMesh::default());
+            let f = Fighter {
+                key: 9,
+                feet: Vec3::ZERO,
+                chest: 40.0,
+                yaw: 0.0,
+                anim: IDLE,
+                swing: None,
+                health: None,
+                side: Side::Foe,
+            };
+            fx.shots_between(&f, t, told.into_iter());
+            let fresh = fx.shots.muzzles.iter().filter(|m| m.age == 0.0).count();
+            fx.end();
+            fresh
+        };
+        assert_eq!([6, 12, 18].map(&mut frame), [0, 1, 0]);
+    }
+
+    /// What a shield stops of a shot shows a bolt's sparks on the shield, as of any bolt.
+    #[test]
+    fn a_shield_sparks_under_an_arrow_and_a_ball() {
+        for key in ["bow", "volley", "crossbow", "musket", "carbine", "pistol"] {
+            let (mut fx, of) = content(key);
+            fx.begin(1.0 / 60.0);
+            fx.acting(9, of, 0.05);
+            body(&mut fx, 9, Side::Foe, &mut FxMesh::default());
+            fx.stopped(false, Vec3::new(200.0, 0.0, 30.0), Vec3::ZERO, 9, 1.0);
+            let shield = fx.book.block_of(1.0);
+            let sparks = fx.book.find(shield, Beat::Hit, Maker::Verb(AREA));
+            let last = fx.moments.iter().flatten().last().map(|m| m.look);
+            assert!(sparks.is_some() && last == sparks, "{key}: {last:?}");
         }
     }
 
