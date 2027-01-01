@@ -4750,7 +4750,9 @@ counted like this, each number a mean that the rule clumps round:
   lit letters a row each and the other 26 grouped by neighbouring piers; and the lintel,
   the slab, the altar's front and the year stone); 2 kept back: 160. (Until the Glagolitic
   sheet was written this line said 14 stones and 157.)
-  A land's instances name a model by one byte, so 256 is the format's end.
+  A land's instances name a model by one byte, so 256 is the format's end. 2027-01-01: 176, by
+  the architect for the New Year plan's crops, the builders' yard and the writing room
+  (CONTENT.md 14.6m); 160 in the pack that day.
 
 Rejected: today's recipe at a lower density over the whole forest (156 a hectare at the cap: a
 thin wood everywhere, and the understorey's triangles, 900 to 1,368 a bush, are the dearest

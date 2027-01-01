@@ -2270,8 +2270,8 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 
 `gm-tools art check` proves, and CI runs it with `--built`:
 
-- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 160
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 128 until 2026-12-30, 14.6h; 101 since 14.6e, 115 since 14.6f, 121 since 14.6g);
+- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 176
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 128 until 2026-12-30, 14.6h; 160 until 2027-01-01, 14.6m; 101 since 14.6e, 115 since 14.6f, 121 since 14.6g, 160 since 14.6l);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -3040,6 +3040,23 @@ lays rows end to end every 4 m and a bed of them costs what a vineyard's row doe
 
 **Bytes**: the pack is 160 models, desktop 8,278,086 and phone 140 models 7,080,420 (main:
 158, 8,264,118 and 138 models 7,066,309); nothing a first session's map wears changed (`budget check`).
+
+### 14.6m The pack's cap at 176 (2027-01-01, board card TB-285)
+
+14.6l filled the pack to its cap of 160. The New Year plan (session A, on the owner's order of
+2027-01-01 for crops, monks and buildings that can be entered) needs about thirteen more models:
+four more crops (beans on poles, a strip of grain, a sheaf, a scarecrow: TB-285), the builders'
+yard's timber stack, stone blocks, scaffold and woodpile (TB-290), and a book, a bookcase and a
+lectern for the writing room (TB-297). The architect raised `[art] max_scenery_models` to 176
+(in `budgets.toml` and `gm-tools`' `MAX_MODELS` together): the thirteen and three kept back.
+
+- **What a model costs a client that does not meet it: nothing.** A model is fetched where a
+  map or a land places it; a land client fetches every model of the land's list when it opens
+  the land (the crops 6 to 8 KB each on a desktop and a phone alike; `detail` ones not on a
+  phone). The first session's shares move only by what its maps wear (`budget check`).
+- A land's instances name a model by one byte: 256 stays the format's end.
+- Rejected: folding the sheaf into the grain (a field reads as one from far by its stooks and
+  its scarecrow); 192 or more (no card asks for them; the cap moves again by a dated line).
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
