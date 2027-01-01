@@ -354,6 +354,71 @@ const GRANTED: [Granted; 8] = [
     ("thief", &["dagger"], &["musket"], &["dagger"]),
 ];
 
+#[test]
+fn the_stage_draws_nothing_beside_a_weapon_that_needs_both_hands() {
+    let hands = |run: &Run| MANIFEST.with(|m| run.front.hands(Looks(Some(m))).map(str::to_string));
+    let mut run = newcomer(vec![]);
+    run.click("#create.body.soldier");
+    run.click("#create.next");
+    run.click("#create.style.action");
+    assert_eq!(hands(&run), ["sword", "shield"]);
+    run.click("#create.style.fps");
+    assert_eq!(hands(&run), ["musket", ""]);
+    assert!(run.reads("In hand: Musket and Shield."), "{:?}", run.said());
+    run.click("#create.next");
+    assert_eq!(hands(&run), ["musket", ""]);
+
+    let mut gunner = character(1, "Aldric", None);
+    gunner.build.mode = Mode::Fps;
+    gunner.worn[0] = "musket".into();
+    let run = Run::logged_in(vec![gunner, character(2, "Berta", None)], vec![]);
+    assert_eq!(hands(&run), ["musket", ""]);
+    let run = Run::logged_in(vec![character(2, "Berta", None)], vec![]);
+    assert_eq!(hands(&run), ["sword", "shield"]);
+}
+
+#[test]
+fn the_stage_dresses_the_left_hand_as_the_zone_does() {
+    let dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content"));
+    let pack = gm_content::load_dir(dir, TickRate::COMBAT).expect("the content");
+    let looks = gm_content::looks::Looks::load_dir(dir).expect("the looks");
+    let elder = pack.body("elder").expect("an elder");
+    let body = &pack.bodies[elder as usize];
+    let build = Build::of_body(
+        &pack,
+        elder,
+        Mode::Fps,
+        body.suggested,
+        gm_core::matrix::Aspects::one(body.element.expect("an element")),
+        Vec::new(),
+    )
+    .expect("a build");
+    let arms = || looks.templates.iter().filter(|t| t.kind == "weapon");
+    let mut empty = 0;
+    MANIFEST.with(|m| {
+        let stage = Looks(Some(m));
+        for hand in arms().filter(|t| stage.shoots(&pack, &t.key)) {
+            for off in arms().filter(|t| t.held != "two") {
+                let mut worn = vec![String::new(); PLACES];
+                (worn[0], worn[1]) = (hand.key.clone(), off.key.clone());
+                let in_hand = gm_content::worn::worn_of(&looks, &pack, &build, &worn).primary;
+                let zone = gm_content::worn::left_beside(&looks, &pack, in_hand, &off.key);
+                let here = stage.left_beside(Some(&pack), Mode::Fps, &hand.key, &off.key);
+                let bare = here.is_empty();
+                assert_eq!(
+                    bare,
+                    zone == gm_content::looks::NONE,
+                    "{} beside {}",
+                    off.key,
+                    hand.key
+                );
+                empty += usize::from(bare);
+            }
+        }
+    });
+    assert!(empty > 0);
+}
+
 /// A body's key, what it holds in the plain styles, what it holds in First Person, and
 /// what it then carries and does not hold.
 type Granted = (

@@ -1475,7 +1475,6 @@ impl App {
         let here = on_land.as_deref().unwrap_or(here);
         // The air's sound is the zone's too, as a map's is its worldspawn's (SOUND.md 3):
         // heard from the frame the body is in the zone.
-        #[cfg(not(target_arch = "wasm32"))]
         if playing
             && here != self.screens.notices.here()
             && let Some(land) = self.land.as_ref()
