@@ -180,6 +180,44 @@ fn sword_hits_in_front_and_not_behind() {
     }
 }
 
+/// A hit says which ability it is of: a bolt's the one that let it go, though its shooter has
+/// begun a blow since; the blow's its own.
+#[test]
+fn a_hit_says_which_ability_struck() {
+    let (world, mut zone, ids) = arena(&[
+        (Vec3::new(0.0, 0.0, REST_Z), 0.0),
+        (Vec3::new(600.0, 0.0, REST_Z), 180.0),
+        (Vec3::new(40.0, 30.0, REST_Z), 180.0),
+    ]);
+    let kit = zone.player(ids[0]).unwrap().sheet.kit.clone();
+    let id = |slot: Option<u8>| kit.abilities[slot.unwrap() as usize].id.0;
+    let (sword, crossbow) = (id(kit.primary), id(kit.secondary));
+    let (mut said, mut doing) = (Vec::new(), 0);
+    for n in 0..60 {
+        let pressed = match n {
+            0 => buttons::SECONDARY,
+            12 => buttons::PRIMARY,
+            _ => 0,
+        };
+        run(&mut zone, &world, &[(ids[0], input(0.0, 0.0, pressed))], 1);
+        for e in &zone.events {
+            if let ZoneEvent::Hit { kind, ability, .. } = *e {
+                said.push((kind, ability));
+                if kind == HitKind::Projectile {
+                    doing = zone.player(ids[0]).unwrap().acting;
+                }
+            }
+        }
+        zone.events.clear();
+    }
+    assert_eq!(doing, sword, "the shooter strikes as its bolt lands");
+    said.sort_by_key(|s| s.0 as u8);
+    assert_eq!(
+        said,
+        [(HitKind::Melee, sword), (HitKind::Projectile, crossbow)]
+    );
+}
+
 #[test]
 fn crossbow_bolt_hits_the_first_body_in_line_even_an_ally() {
     let pack = test_content::pack(RATE);
