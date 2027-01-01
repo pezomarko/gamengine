@@ -596,7 +596,9 @@ and a bell rings by the world's clock.
   with commas, each whole (`murmur,wind`: -26.3 LUFS, as v1's two loops measured). **On
   land** (since 2026-12-26; WORLD.md 2.4) the zone the body stands in names it the same way,
   its `gm_ambience` read as a map's word from the frame the body is in the zone
-  (`Sound::air_named`): the valley's `vale` is that kind, `wind` and `murmur,wind` the kinds
+  (`Sound::air_named`, in a browser too since 2026-12-27, which until then heard the map
+  name's air on all of a land: the Town's `murmur,wind` in the open valley; the log says each
+  one named): the valley's `vale` is that kind, `wind` and `murmur,wind` the kinds
   of those names, as on a map. Only the kinds change at a zone's edge (over the voices' 0.1 s
   line); the land's places are read as a map's (its map of nothing: their boxes, the pieces'
   flames and, since 2026-12-27, the `gm_sound`s and the running water).

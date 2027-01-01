@@ -728,7 +728,8 @@ A link may set what a visitor *sees* and nothing that acts for them: `third-pers
 site whose `config.json` says `"dev": true`** a link may also carry the rest of the native
 flags: `connect=https://host:port&cert=<hex>` (a zone directly, without a hub), a login
 (`user`, `password`, `character`, `register`, `zone`), `name`, `build`, `team`, `seconds`, `report`
-(a line of statistics a second), `script=fight` (a scripted player: it walks at the nearest
+(a line of statistics a second), `walk-seconds` (offline: the run ends after so many seconds
+of the body's walk, a frame counting for an eighth of one at most; 8, step 4d), `script=fight` (a scripted player: it walks at the nearest
 enemy and attacks, side-stepping a wall it stands against, twice as long each time a step led
 back to it: until 2026-12-26 it went to and fro behind its own base's wall, 1 night in 60), `travel-to` / `travel-after`, `cache-mb`, `vram-mb`, and `ui-script` (the
 text of a script that clicks through the screens, CLIENT.md 9). On a real site a
@@ -821,6 +822,20 @@ scene changes with the art, and a `.lit` of another build stopped the page).
    758 and 806 on SwiftShader, 2026-12-27), no tile was left out of the world, no land's file
    failed to come and the run ended where it was sent. About 35 s for both builds;
    `LAND_ONLY=1` runs these pages alone. The site must carry `country` (`build-web.sh` does).
+   *2027-01-01:* the run is 16 s of the body's time (`walk-seconds=16`), not of the wall's. The
+   client makes at most eight ticks a frame, an eighth of a second (PROTOCOL.md 7.1), so under 8
+   frames a second a body covers 40 units a frame and no more: at the 4.1 fps of GitHub's
+   software GPU 16 s of the wall are 8 s of walk, and the run, which takes 10, ended 633 units
+   short with nothing in its way (main c6c8e70d; the night before, at 5.0 fps, it just arrived).
+   The walk's seconds count each frame for its own time and for an eighth of a second at most:
+   from 8 fps up they are the wall's, and a body that is held, falls, or walks slower than its
+   ticks is as short of the line as before. Shown on SwiftShader: at 2 to 5 fps the body
+   arrives and the step is green; with a wall before the body (started 628 units to the west) it
+   is red on both builds. A page too slow to walk its 16 s in the 100 s it has is red with a line
+   that says so (0.8 fps: 9 s), and one that stops drawing is ended by `web-run.mjs`. Rejected: a
+   lower line (it would let a held body pass on a fast machine), and more seconds of the wall
+   (the next slower scene outgrows them, 3.5, and a fast machine would forgive a body held for
+   as long).
 5. `--browser --hub` (needs `GM_TEST_DATABASE_URL`): a hub with a web listener, a town of 48
    bots wearing uploaded avatars and an arena, the browser logging in through the page's
    `config.json` with a 16 MiB cache against 20.0 MB of models (18.3 before the ceiling of

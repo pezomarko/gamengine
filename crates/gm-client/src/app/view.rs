@@ -9,6 +9,7 @@ pub struct Sim {
     pub yaw: f32,
     pub pitch: f32,
     pub vars: MoveVars,
+    pub walked: f32,
 }
 
 impl Sim {
@@ -33,6 +34,7 @@ impl Sim {
             yaw,
             pitch: 0.0,
             vars: MoveVars::QUAKE,
+            walked: 0.0,
         }
     }
 
@@ -41,6 +43,7 @@ impl Sim {
     pub fn advance<W: CollisionWorld>(&mut self, bsp: &W, input: &MoveInput, frame_dt: f32) -> u32 {
         let dt = self.rate.dt();
         self.accumulator += frame_dt.min(0.25);
+        self.walked += frame_dt.min(MAX_STEPS_PER_FRAME as f32 * dt);
         let mut steps = 0;
         while self.accumulator >= dt && steps < MAX_STEPS_PER_FRAME {
             self.prev = self.curr;
@@ -444,6 +447,47 @@ mod tests {
         let start = crate::rpg::PITCH_START;
         assert_eq!(first_look(Mode::Rpg, 90.0, 0.0), (90.0, start));
         assert_eq!(first_look(Mode::Rpg, 90.0, 25.0), (90.0, 25.0));
+    }
+
+    #[test]
+    fn so_many_seconds_of_a_walk_are_the_same_way_at_any_frame_rate() {
+        let world = BoxWorld::floor();
+        let forward = MoveInput {
+            yaw: 90.0,
+            forward: 1.0,
+            ..Default::default()
+        };
+        let way = |fps: f32| {
+            let mut sim = Sim {
+                rate: TickRate::COMBAT,
+                accumulator: 0.0,
+                prev: PlayerState::new(Vec3::new(0.0, -2000.0, 24.0)),
+                curr: PlayerState::new(Vec3::new(0.0, -2000.0, 24.0)),
+                yaw: 90.0,
+                pitch: 0.0,
+                vars: MoveVars::QUAKE,
+                walked: 0.0,
+            };
+            let mut wall = 0.0;
+            while sim.walked < 10.0 {
+                sim.advance(&world, &forward, 1.0 / fps);
+                wall += 1.0 / fps;
+            }
+            (sim.curr.origin.y + 2000.0, wall)
+        };
+        let (even, _) = way(60.0);
+        for fps in [144.0, 30.0, 15.0, 9.0, 8.0, 5.0, 4.0, 2.0] {
+            let (went, wall) = way(fps);
+            assert!(
+                (went - even).abs() <= 45.0,
+                "{went} for {even} at {fps} fps"
+            );
+            let slow = (8.0 / fps).max(1.0);
+            assert!(
+                (wall - 10.0 * slow).abs() <= 2.0 / fps,
+                "{wall} s at {fps} fps"
+            );
+        }
     }
 
     #[test]

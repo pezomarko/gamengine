@@ -1555,6 +1555,58 @@ fn the_banner_hangs_under_the_plate_of_the_one_fought() {
     }
 }
 
+#[test]
+fn a_cell_s_tip_lies_over_the_notices_and_the_rest_of_the_hud_under_the_screens() {
+    let size = (1920.0, 1080.0);
+    let mut facts = fight();
+    let (_, _, layout) = draw(size, &facts, false);
+    let line = "Attack, at a target up to 30 m away";
+    facts.tip = Some((1, vec![(line.to_string(), [1.0; 4])]));
+    let (x, y) = layout.cells[1].centre();
+    let tags = tags();
+    let mut canvas = Recorder::with_bundle(size.0, size.1);
+    let mut state = ui::UiState::default();
+    for time in [1.0, 1.5] {
+        canvas.texts.clear();
+        canvas.text_layers.clear();
+        let input = UiInput {
+            cursor: (x, y),
+            last_cursor: (x, y),
+            time,
+            ..UiInput::default()
+        };
+        let view = HudView {
+            tags: &tags,
+            picked: None,
+            stand: Vec3::ZERO,
+            pops: &[],
+            first_person: false,
+            hurt: 0.0,
+            chosen: 0,
+            combo: (0, f32::MAX),
+            zoom: 1.0,
+            touch: TouchHud {
+                buttons: &[],
+                held: Vec::new(),
+                stick: None,
+            },
+            fingers: false,
+            over: &[],
+            windows: &[],
+        };
+        build_hud(&mut canvas, &mut state, &input, &facts, self::view(), view);
+    }
+    let drawn = canvas.texts.iter().zip(&canvas.text_layers);
+    let (tip, hud): (Vec<_>, Vec<_>) = drawn.partition(|((_, _, text), _)| text == line);
+    assert_eq!(tip.len(), 1, "{}", state.dump());
+    assert_eq!(*tip[0].1, ui::LAYER_OVER);
+    assert!(hud.iter().any(|((_, _, text), _)| text == "3"), "a key cap");
+    for ((_, _, text), layer) in hud {
+        assert_eq!(*layer, ui::LAYER_PLATES, "{text}");
+    }
+    assert_eq!(canvas.layer, ui::LAYER_PLATES, "what is drawn next");
+}
+
 /// A pointer that rests on an indicator is told what it is: the name, whether it harms and
 /// for how long yet, and what it does; it stands beside it, not over it.
 #[test]

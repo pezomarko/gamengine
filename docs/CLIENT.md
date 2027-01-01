@@ -306,6 +306,9 @@ redesigned screens are made of, on top of the widgets above:
   and while the widget has the keyboard; `ui.tip_for(subject, side, lines)` shows one now.
   The older tooltips at the pointer (a grid's, an off button's) stay until their screens
   are redone.
+  A tip of the HUD lies over what the game says (a lesson, a toast, the count), as the one
+  thing of the HUD that is not under the screens; behind a card, whose shade is over the
+  HUD, there is none.
 - **Under fingers** (`Ui::touch`, 2026-12-24, WEB.md 3.5). A finger is 40 to 50 dots wide
   and the kit's buttons are 19 high, so three things differ, and no screen has to know:
   `ui.button_height()` is 7 dots more and a list's row 10; a finger that lands **beside** a
