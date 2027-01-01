@@ -1339,6 +1339,23 @@ mod tests {
         (Newcomer::new(&world, map, &pack, cells, 1, 20), pack)
     }
 
+    /// A newcomer on the court (`crate::court`, a land of the tests' own with the valley's
+    /// keys), served as the zone `town`, as the first build is at the switch-over.
+    fn newcomer_on_court(name: &str) -> (Newcomer, ContentPack, World) {
+        let dir = crate::court::scratch(&format!("newcomer-{name}"));
+        let land = crate::world::Land::new(crate::court::write(&dir).expect("the court"));
+        let _ = std::fs::remove_dir_all(&dir);
+        let world = World::Land(std::sync::Arc::new(land));
+        let rate = gm_core::tick::TickRate::COMBAT;
+        let pack = gm_content::load_dir(&Path::new(ASSETS).join("content"), rate).expect("content");
+        let cells = locked::SECOND | locked::SPELL;
+        (
+            Newcomer::new(&world, "town", &pack, cells, 1, 20),
+            pack,
+            world,
+        )
+    }
+
     fn stands(n: &mut Newcomer, pack: &ContentPack, passed: &[&str]) {
         let journey = Journey {
             passed: passed.iter().map(|t| t.to_string()).collect(),
@@ -1365,6 +1382,52 @@ mod tests {
         let (mut n, pack) = newcomer("dungeon");
         stands(&mut n, &pack, &six[..2]);
         assert_eq!(n.step, Step::Raid);
+    }
+
+    /// On a land (the switch-over's form of the test above): the same steps from the same
+    /// readings, on the land's places; the rack it walks to is the rack itself, the altar the
+    /// Rite's goal; told to go on to the Dungeon, it walks to its door when the land has
+    /// nothing left for it.
+    #[test]
+    fn it_goes_on_where_it_stands_on_a_land() {
+        let six = ["arrival", YARD, "gate", "hall", "antechamber", WARDEN];
+        let seven = [&six[..], &[RITE]].concat();
+        for (passed, step, onward) in [
+            (&[][..], Step::Blow, Step::Blow),
+            (&six[..2], Step::Done, Step::Door),
+            (&six[..], Step::Altar, Step::Altar),
+            (&seven[..], Step::Done, Step::Door),
+        ] {
+            let (mut n, pack, _) = newcomer_on_court("stands");
+            stands(&mut n, &pack, passed);
+            assert_eq!(n.step, step, "{passed:?}");
+            assert!(n.report.stages.is_empty(), "nothing of it happened here");
+            let (mut n, pack, world) = newcomer_on_court("onward");
+            n.walk_to_door(&world, "dungeon");
+            stands(&mut n, &pack, passed);
+            assert_eq!(n.step, onward, "{passed:?}, told to go on to the Dungeon");
+        }
+        let (mut n, _, world) = newcomer_on_court("places");
+        let on = |p: glam::Vec2| p.extend(0.0);
+        let near = |a: Option<Vec3>, b: glam::Vec2| {
+            a.is_some_and(|a| (a - on(b)).truncate().length() < 1.0)
+        };
+        assert!(near(n.rack, crate::court::RACK), "the rack: {:?}", n.rack);
+        assert!(
+            near(n.altar, crate::court::ALTAR - glam::Vec2::X * 48.0),
+            "{:?}",
+            n.altar
+        );
+        assert_eq!(
+            (n.dummies.len(), n.masters.len(), n.first_spawns.len()),
+            (3, 4, 2)
+        );
+        n.walk_to_door(&world, "dungeon");
+        assert!(near(n.door, crate::court::DOOR), "the door: {:?}", n.door);
+        assert!(
+            matches!(n.nav, Some(Ways::Land(_))),
+            "it walks the land's tiles"
+        );
     }
 
     #[test]

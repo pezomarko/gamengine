@@ -296,3 +296,84 @@ top = ["core/iron", "frame/yew", "gem/quartz"]
 # The whole kill's, split (ECONOMY.md 12.1): every kill pays, as the Warden's; his 600 s
 # bound it.
 coin = 2
+
+# Brother Toma (START.md 5, "Toma's questions"; 2026-12-30, TB-219): the one who asks the six
+# questions of quests.toml, a person who speaks as the porter is (a question's `giver` is his
+# role). Posted 2026-12-31 (TB-216) in the Yard, beside the way from the dummies and the rack to
+# the Sparring Master and off his front, in his own look: the scholar of the cast, a black habit
+# and the hood up.
+[[creature]]
+key = "toma"
+name = "Brother Toma"
+model = "scholar"
+holds = ""
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "toma"
+
+# The monastery's people (STORY.md 2, docs/story/content/PEOPLE.md 6; TB-216, 2026-12-31),
+# posted on the valley's land (WORLD.md 16): people who speak, as the porter is, each in a look
+# of the cast that no player wears (avatars.toml's `[[look]]` rows). Sveti Ćiril, the head of
+# the house, stands on the dais behind the church's altar, clear of the Rite's marks and eyes
+# (START.md 3.2); a frame of the caster's, as his look is, and its staff and kick never used.
+[[creature]]
+key = "ciril"
+name = "Sveti Ćiril"
+model = "saint"
+holds = ""
+frame = "caster"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "staff"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "ciril"
+
+# Dobrovit, the prior: he greets a newcomer at the Yard's Gateway, where the first spawns stand.
+[[creature]]
+key = "prior"
+name = "Prior Dobrovit"
+model = "prior"
+holds = ""
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "prior"
+
+# One of the brethren, posted where a newcomer passes (the outer court, the church's west door,
+# the cloister's garth by the letters): one row, one look worn by each of the three.
+[[creature]]
+key = "monk"
+name = "Monk"
+model = "monk"
+holds = ""
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "monk"

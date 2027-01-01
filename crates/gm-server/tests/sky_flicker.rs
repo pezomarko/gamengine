@@ -92,6 +92,7 @@ fn churn(n: u32, radius: f32, speed: f32, sky: OpenSky, secs: u32, viewers: u32)
                 party: v as u32 + 1,
                 target: 0,
                 fought: &[],
+                last: None,
             };
             chosen(&viewer, &entries_now, &sky, &mut pick, &mut out);
             for k in 0..n as usize {

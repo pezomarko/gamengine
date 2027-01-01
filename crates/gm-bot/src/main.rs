@@ -33,6 +33,12 @@ struct Args {
     leash: f32,
     pace: f32,
     walk_gap: f32,
+    /// A walker walks its way from its first point and leaves at its end (a leg of
+    /// scripts/check-world-walk.sh).
+    leg: bool,
+    /// The point of the land whose nearest stall grid a keeper keeps its stall in, from the
+    /// tile nearest it on (`--market X,Y`; none: the grid nearest where newcomers arrive).
+    market: Option<glam::Vec2>,
     bots: usize,
     secs: u64,
     /// How each bot plays, cycled like the builds (empty: wander).
@@ -137,7 +143,7 @@ fn character_of(names: &[String], template: &str, i: usize) -> String {
     }
 }
 
-const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH | --land DIR [--ways FILE,FILE,...] [--patrol] [--walk-gap SECS] [--leash UNITS] [--pace 0..1]] [--bots N] [--secs N] \
+const USAGE: &str = "gm-bot (--connect ADDR --cert PATH | --web https://HOST:PORT [--web-cert SHA256HEX]) [--map PATH | --land DIR [--ways FILE,FILE,...] [--patrol | --leg: from the way's first point, leaving at its end] [--walk-gap SECS] [--leash UNITS] [--pace 0..1] [--market X,Y: a keeper's stall in the grid nearest this point, from its tile nearest it]] [--bots N] [--secs N] \
 [--behaviour wander|hunter|hold|duelist|skirmisher|stroll|raid|yard|spar|journey|home|test|dash|first|stands|sips|lure|walk,...] [--seed N] [--builds a,b,...] [--teams 1,2,...] [--counter-pick] [--aim brain|hand|lock|flick,...] [--report-after SECS] [--say TEXT [--say-every SECS]]\n\
        gm-bot --hub ADDR --hub-cert PATH --user EMAIL --password PW (or GM_BOT_PASSWORD in the environment) [--register] --character NAME --zone ID \
 [--travel-to ZONE --travel-after SECS] [--maps-dir DIR] [--secs N] [--behaviour ...] \
@@ -163,6 +169,8 @@ fn parse_args() -> Result<Args, String> {
         leash: 1500.0,
         pace: 1.0,
         walk_gap: 0.0,
+        leg: false,
+        market: None,
         bots: 16,
         secs: 30,
         behaviours: Vec::new(),
@@ -219,6 +227,7 @@ fn parse_args() -> Result<Args, String> {
                     .collect()
             }
             "--patrol" => a.patrol = true,
+            "--leg" => a.leg = true,
             "--pace" => {
                 a.pace = value("--pace")?
                     .parse()
@@ -228,6 +237,18 @@ fn parse_args() -> Result<Args, String> {
                 a.walk_gap = value("--walk-gap")?
                     .parse()
                     .map_err(|e| format!("--walk-gap: {e}"))?
+            }
+            "--market" => {
+                let v = value("--market")?;
+                let xy: Vec<f32> = v
+                    .split(',')
+                    .map(|n| n.trim().parse::<f32>())
+                    .collect::<Result<_, _>>()
+                    .map_err(|e| format!("--market X,Y: {e}"))?;
+                let [x, y] = xy[..] else {
+                    return Err(format!("--market X,Y: {v}"));
+                };
+                a.market = Some(glam::Vec2::new(x, y));
             }
             "--leash" => {
                 a.leash = value("--leash")?
@@ -358,6 +379,9 @@ fn parse_args() -> Result<Args, String> {
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
     }
+    if a.market.is_some() && a.land.is_none() {
+        return Err("--market names a point of a land: it needs --land".into());
+    }
     Ok(a)
 }
 
@@ -444,6 +468,8 @@ async fn main() -> anyhow::Result<()> {
             land.leash = args.leash;
             land.pace = args.pace;
             land.walk_gap = args.walk_gap;
+            land.leg = args.leg;
+            land.market = args.market;
             Some(Arc::new(land))
         }
     };
@@ -582,6 +608,41 @@ async fn main() -> anyhow::Result<()> {
                 xyz(&rep.arrived),
                 xyz(&rep.left),
                 rep.travelled
+            );
+        }
+        // A walk's leg through the hub, as scripts/check-world-walk.sh reads it.
+        for (f, rep) in flows
+            .iter()
+            .flat_map(|f| f.reports.iter().map(move |r| (f, r)))
+        {
+            let Some(w) = &rep.walk else { continue };
+            let zones: Vec<String> = w
+                .zones
+                .iter()
+                .map(|(secs, key)| format!("{key}@{secs:.1}"))
+                .collect();
+            println!(
+                "walked {}: done={} secs={:.1} run={:.1} along={:.0} of={:.0} travelled={:.0} ground_5s={:.0} ground_5s_along={:.0} ground_1s={:.0} ground_1s_along={:.0} snapshot_wait_ms={:.0} corrections={} unexplained={} max_correction={:.1} max_gap_ticks={} snapshots={} zones={} sessions={} asked=[{}]",
+                rep.name,
+                w.done as u8,
+                w.secs,
+                w.run_speed,
+                w.progress,
+                w.length,
+                rep.travelled,
+                w.ground_5s,
+                w.ground_5s_along,
+                w.ground_1s,
+                w.ground_1s_along,
+                w.snapshot_wait_ms,
+                rep.client.corrections,
+                rep.client.corrections_unexplained,
+                rep.client.max_correction,
+                rep.client.max_gap,
+                rep.client.snapshots,
+                zones.join(","),
+                f.zones.join(","),
+                rep.asked.join("; ")
             );
         }
         for rep in &reports {

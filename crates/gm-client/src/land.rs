@@ -501,10 +501,15 @@ struct GroundVertex {
     /// The x and y of its unit normal, which points up.
     slope: [i16; 2],
     /// The mean flat colour of the cells about it at this step, sRGB; the last byte's low
-    /// bit is 1 on a skirt's lower corner, its others what the steep rule lays over the
-    /// cells about it (`wear::Wears::steep_of`, 127 for their own tile).
+    /// bit is 1 on a skirt's lower corner, its next four what the steep rule lays over the
+    /// cells about it (`wear::Wears::steep_of`, `STEEP_OWN` for their own tile), its top
+    /// three how wet it is beside water (`water::Shores::wet`, LOOK.md 15.9).
     paint: [u8; 4],
 }
+
+/// What a ground vertex says for cells that keep their own tile on a steep face: the steep
+/// table has `wear::STEEPS` entries, four bits hold them and this.
+const STEEP_OWN: u8 = 15;
 
 /// A corner of a solid's face (land.wgsl `SolidIn`): 28 bytes.
 #[repr(C)]
@@ -526,6 +531,9 @@ struct SolidVertex {
 const WATER: i8 = 1;
 const FOAM: i8 = 2;
 const SPRAY: i8 = 3;
+/// A strip of a low step's face (LOOK.md 15.9): water, falling where it is steep, seen
+/// through, and nothing of it where it stands well over the ground at its sides.
+const STRIP: i8 = 5;
 /// How far out from a fall's foot the pool is broken white, units: half the fall's height,
 /// from 1.5 m to 7 m; how far over the lower water's surface it lies (its wings half that).
 const FOAM_MIN: f32 = 48.0;
@@ -533,6 +541,35 @@ const FOAM_MAX: f32 = 224.0;
 const FOAM_LIFT: f32 = 1.0;
 /// A fall lower than this throws no spray, units (a metre).
 const SPRAY_FROM: f32 = 32.0;
+/// A strip of a low step's face whose normal is at least this upright is running water,
+/// not a fall (land.wgsl `vs_solid`: falling water is steeper than 14 degrees); how fast
+/// it runs out from the edge, units a second (1.5 m).
+const RUNS_FROM: f32 = 0.97;
+const RAPID_SPEED: f32 = 48.0;
+/// How a high fall breaks (TB-88): each free side spreads out by this share of its height
+/// as it falls, no more than `SPREAD_MOST` units (2 m), from a lip `LIP` of the held width
+/// narrower; its sheet is drawn in `BANDS`
+/// bands down, each side wandering by up to `JAG` of the held width; a strand beside it in
+/// `STRAND_BANDS`.
+const SPREAD: f32 = 0.06;
+const SPREAD_MOST: f32 = 64.0;
+const BANDS: usize = 10;
+const JAG: f32 = 0.22;
+const STRAND_BANDS: usize = 4;
+const LIP: f32 = 0.08;
+
+/// A number from -1 to 1 by a fall's place round its outline and an index: the same on
+/// every machine (a fall's sides wander by it).
+fn hashed(along: f32, k: u32) -> f32 {
+    let mut h = along.to_bits() ^ k.wrapping_mul(0x9E37_79B9);
+    h ^= h >> 16;
+    h = h.wrapping_mul(0x7FEB_352D);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x846C_A68B);
+    h ^= h >> 16;
+    (h as f32 / u32::MAX as f32) * 2.0 - 1.0
+}
+
 /// The spray is drawn this near the eye, units (1 km).
 const SPRAY_REACH: f64 = 32000.0;
 
@@ -643,8 +680,14 @@ pub struct TileMesh {
     solids: Vec<SolidVertex>,
     solid_indices: Vec<u32>,
     /// How many of those indices are drawn at every distance (the solids drawn at every
-    /// distance, the water), and the solids after them drawn only far.
+    /// distance and the falls' faces); the run of the water and the white at the falls'
+    /// feet after them, seen through (LOOK.md 15.9); and the solids after that drawn only
+    /// far.
     always: u32,
+    water: (u32, u32),
+    /// The heights of its nodes in its steps over its base, row by row from the south-west,
+    /// where it draws water (the bed the water's shader reads, `Drawn::beds`).
+    bed: Vec<u16>,
     far: Vec<FarSolid>,
     /// The run of indices of the spray over its falls' feet, after the solids drawn far.
     spray: (u32, u32),
@@ -1343,7 +1386,44 @@ impl Land {
                 entities.push(moved);
             }
         }
+        entities.extend(self.running_water());
         bare_map(entities)
+    }
+
+    /// Each body of running water (LOOK.md 15.9: one that flows) as the sound hears it
+    /// (SOUND.md 3.3, since 2026-12-27): a `gm_sound` of `stream` along its outline at its
+    /// level, its gain by how fast it runs (`gm_model::sound::air::stream_gain`). Still water
+    /// has none and is silent.
+    fn running_water(&self) -> Vec<Entity> {
+        let making = self.stream.making();
+        let waters = &making.land.manifest.waters;
+        waters
+            .iter()
+            .zip(&making.wet.bodies)
+            .filter_map(|(w, body)| {
+                let flow = body.flow.as_ref()?;
+                let first = w.outline.first()?;
+                let line: Vec<String> = w
+                    .outline
+                    .iter()
+                    .map(|p| format!("{} {}", p[0], p[1]))
+                    .collect();
+                let gain = gm_model::sound::air::stream_gain(flow.speed / 32.0);
+                let props = [
+                    ("classname", "gm_sound".to_string()),
+                    ("sound", "stream".to_string()),
+                    (
+                        "origin",
+                        format!("{} {} {}", first[0], first[1], body.level),
+                    ),
+                    ("gain", format!("{gain:.3}")),
+                    ("line", line.join(" ")),
+                ];
+                Some(Entity {
+                    props: props.map(|(k, v)| (k.to_string(), v)).to_vec(),
+                })
+            })
+            .collect()
     }
 
     /// The land's pieces as they are drawn (WORLD.md 8): where each stands, and its map's
@@ -1925,13 +2005,14 @@ impl Making {
                 (y - at[1] * side as f64) as f32,
             )
         });
+        let shores = water::Shores::of(self.wet.shores_about(at, side), side as f32);
         Some(TileMesh::build(
             tile,
             data,
             (&heights, &kinds, &self.listed, &feet),
             (&self.wears, coarse),
             self.unseen,
-            (&self.wet.bodies, &falls),
+            (&self.wet.bodies, &falls, &shores),
         ))
     }
 }
@@ -1960,7 +2041,7 @@ impl TileMesh {
         (heights, kinds, listed, feet): (&Heights<'_>, &Kinds<'_>, &[[i32; 2]], &Feet),
         (wears, coarse): (&wear::Wears, bool),
         unseen: Option<usize>,
-        (bodies, falls): (&[water::Body], &[water::Fall]),
+        (bodies, falls, shores): (&[water::Body], &[water::Fall], &water::Shores),
     ) -> TileMesh {
         let n = tile.cells();
         let [cx, cy] = tile.corner();
@@ -2027,7 +2108,8 @@ impl TileMesh {
             }
         };
         // What the steep rule lays over the cells about a node (what the far ground takes):
-        // the highest entry of the steep table they name, 127 where any keeps its own tile.
+        // the highest entry of the steep table they name, `STEEP_OWN` where any keeps its
+        // own tile.
         let node_steep = |i: i64, j: i64| -> u8 {
             let mut most = 0u8;
             for dj in -1..1 {
@@ -2038,9 +2120,9 @@ impl TileMesh {
                 }
             }
             if most == wear::KEEP {
-                127
+                STEEP_OWN
             } else {
-                most.min(126)
+                most.min(STEEP_OWN - 1)
             }
         };
         // The kinds a pixel reads: the tile's cells and a ring of its neighbours'.
@@ -2118,6 +2200,13 @@ impl TileMesh {
                 };
                 let normal =
                     Vec3::new(-fall(h(-1, 0), h(1, 0)), -fall(h(0, -1), h(0, 1)), 1.0).normalize();
+                // How wet it is beside water, at the two finest steps (LOOK.md 15.9).
+                let wet = if step <= 1 && !shores.is_empty() {
+                    let s = tile.spacing() as f32;
+                    shores.wet(i as f32 * s, j as f32 * s, here)
+                } else {
+                    0
+                };
                 GroundVertex {
                     rise: ((tile.quarters(i, j) - tile.base()) / step_quarters) as u16,
                     node: (i | (j << 8)) as u16,
@@ -2129,7 +2218,7 @@ impl TileMesh {
                         paint[0],
                         paint[1],
                         paint[2],
-                        skirt as u8 | node_steep(i as i64, j as i64) << 1,
+                        skirt as u8 | node_steep(i as i64, j as i64) << 1 | wet << 5,
                     ],
                 }
             };
@@ -2286,28 +2375,41 @@ impl TileMesh {
         // as its outline lies within the tile's square; and the falls that stand on it, each
         // with the pool broken white at its foot and the spray over it (LOOK.md 15.8).
         let mut water_triangles = 0;
+        // Still and running water and the white at a fall's foot are seen through (LOOK.md
+        // 15.9): a run of their own after the solids, drawn after everything solid
+        // (`Drawn::draw_sky`); a fall's face is drawn with the solids.
+        let mut water_indices: Vec<u32> = Vec::new();
         // (Water wears no tile: the last byte of its paint is `NO_LAYER`, but a fall's is how
         // far its face runs from its lip to its foot, in half metres; land.wgsl `vs_solid`.)
-        let mut flat =
-            |corners: &[[f32; 3]], uvs: &[[f32; 2]], normal: [i8; 4], paint: [u8; 3], last: u8| {
-                let base = solids.len() as u32;
-                for (pos, uv) in corners.iter().zip(uvs) {
-                    for (a, at) in pos.iter().enumerate() {
-                        bounds.0[a] = bounds.0[a].min(*at);
-                        bounds.1[a] = bounds.1[a].max(*at);
-                    }
-                    solids.push(SolidVertex {
-                        pos: *pos,
-                        normal,
-                        paint: [paint[0], paint[1], paint[2], last],
-                        uv: *uv,
-                    });
+        let mut flat = |corners: &[[f32; 3]],
+                        uvs: &[[f32; 2]],
+                        normal: [i8; 4],
+                        paint: [u8; 3],
+                        last: u8,
+                        seen_through: bool| {
+            let base = solids.len() as u32;
+            for (pos, uv) in corners.iter().zip(uvs) {
+                for (a, at) in pos.iter().enumerate() {
+                    bounds.0[a] = bounds.0[a].min(*at);
+                    bounds.1[a] = bounds.1[a].max(*at);
                 }
-                for k in 1..corners.len() as u32 - 1 {
-                    solid_indices.extend([base, base + k, base + k + 1]);
-                }
-                water_triangles += corners.len() - 2;
+                solids.push(SolidVertex {
+                    pos: *pos,
+                    normal,
+                    paint: [paint[0], paint[1], paint[2], last],
+                    uv: *uv,
+                });
+            }
+            let indices = if seen_through {
+                &mut water_indices
+            } else {
+                &mut solid_indices
             };
+            for k in 1..corners.len() as u32 - 1 {
+                indices.extend([base, base + k, base + k + 1]);
+            }
+            water_triangles += corners.len() - 2;
+        };
         let square = (
             [cx as f64, cy as f64],
             [(cx + side as i64) as f64, (cy + side as i64) as f64],
@@ -2338,23 +2440,30 @@ impl TileMesh {
                         ]
                     })
                     .collect();
-                let still = vec![[0.0; 2]; corners.len()];
+                // Its flow at each corner, units a second (LOOK.md 15.9): still water none.
+                let still: Vec<[f32; 2]> = part
+                    .iter()
+                    .map(|p| body.flow_at(p[0] as f32, p[1] as f32))
+                    .collect();
                 flat(
                     &corners,
                     &still,
                     [0, 0, 127, WATER],
                     body.paint,
                     wear::NO_LAYER,
+                    true,
                 );
                 // And its underside: an eye that wades under the level (WORLD.md 2.3: a
                 // body walks on the bed) sees the surface over it, not the sky.
                 let under: Vec<[f32; 3]> = corners.iter().rev().copied().collect();
+                let under_flow: Vec<[f32; 2]> = still.iter().rev().copied().collect();
                 flat(
                     &under,
-                    &still,
+                    &under_flow,
                     [0, 0, -127, WATER],
                     body.paint,
                     wear::NO_LAYER,
+                    true,
                 );
             }
         }
@@ -2387,21 +2496,174 @@ impl TileMesh {
             let at = |p: Vec3, z: f32| [p.x, p.y, z];
             // Down its face: how far round the outline (the streaks run on from one fall to
             // the next) and how far down from the lip, units.
-            let (u0, u1, slant) = (fall.along, fall.along + length, down.length());
-            flat(
-                &[at(a + o, foot), at(b + o, foot), at(b, top), at(a, top)],
-                &[[u0, slant], [u1, slant], [u1, 0.0], [u0, 0.0]],
-                normal,
-                fall.paint,
-                (slant / 16.0).round().clamp(1.0, 254.0) as u8,
-            );
+            // A low step's face follows the bed down in strips (LOOK.md 15.9): a strip as
+            // gentle as running water is running water, seen through and flowing out from
+            // the edge; a steeper one falls, its streaks running on down the strips.
+            let rows = usize::from(fall.rows).clamp(1, water::ROWS_MOST);
+            // A fall higher than a step (the Spring's) breaks at each side no other fall of
+            // the tile shares: it spreads as it falls, its sides wander, and a strand falls
+            // beside it (TB-88: an upright strip with two ruler-straight sides read as a
+            // board). How far out its sides stand at its foot, units, left and right.
+            let high = rows == 1 && height > water::STEP_MOST;
+            let free = [
+                high && !falls.iter().any(|g| g.b == fall.a),
+                high && !falls.iter().any(|g| g.a == fall.b),
+            ];
+            let spread = (SPREAD * height).min(SPREAD_MOST);
+            let spread = free.map(|f| if f { spread } else { 0.0 });
+            let strip = |i: usize| {
+                let (s0, s1) = (i as f32 / rows as f32, (i + 1) as f32 / rows as f32);
+                let (z0, z1) = (fall.heights[i], fall.heights[i + 1]);
+                let piece = o * (s1 - s0) - Vec3::Z * (z0 - z1);
+                (o * s0, o * s1, z0, z1, piece)
+            };
+            let slant: f32 = if rows == 1 {
+                down.length()
+            } else {
+                (0..rows).map(|i| strip(i).4.length()).sum()
+            };
+            let (u0, u1) = (fall.along, fall.along + length);
+            let layer = (slant / 16.0).round().clamp(1.0, 254.0) as u8;
+            if high {
+                let [l0, r0] = fall.sides[0].map(|s| s * length);
+                let held = (r0 - l0).max(1.0);
+                // The sheet's sides at band `k` of `BANDS`, along the edge from `a`, units.
+                let side_at = |k: usize| {
+                    let t = k as f32 / BANDS as f32;
+                    let grow = t.powf(0.7);
+                    let wander = |which: u32| {
+                        JAG * held * (3.0 * t).min(1.0) * hashed(fall.along, k as u32 * 2 + which)
+                    };
+                    let lip = LIP * held * (1.0 - grow);
+                    let l = l0 - spread[0] * grow + if free[0] { wander(0) + lip } else { 0.0 };
+                    let r = r0 + spread[1] * grow - if free[1] { wander(1) + lip } else { 0.0 };
+                    (l, r, t)
+                };
+                let point = |x: f32, t: f32| at(a + along * x + o * t, top - height * t);
+                for k in 0..BANDS {
+                    let ((la, ra, ta), (lb, rb, tb)) = (side_at(k), side_at(k + 1));
+                    let (va, vb) = (slant * ta, slant * tb);
+                    flat(
+                        &[point(lb, tb), point(rb, tb), point(ra, ta), point(la, ta)],
+                        &[[u0 + lb, vb], [u0 + rb, vb], [u0 + ra, va], [u0 + la, va]],
+                        normal,
+                        fall.paint,
+                        layer,
+                        false,
+                    );
+                }
+                // A strand beside each free side: a thread of water a little apart from the
+                // sheet, from under the lip to partway down, thickest in its middle.
+                for (which, sign) in [(0usize, -1.0f32), (1, 1.0)] {
+                    if !free[which] {
+                        continue;
+                    }
+                    let seed = 64 + which as u32 * 8;
+                    let from = 0.06 + 0.12 * (0.5 + 0.5 * hashed(fall.along, seed));
+                    let to = 0.6 + 0.3 * (0.5 + 0.5 * hashed(fall.along, seed + 1));
+                    let thick = (0.22 * held).clamp(10.0, 36.0);
+                    let edge_of = |t: f32| {
+                        let base = if which == 0 { l0 } else { r0 };
+                        base + sign * (spread[which] * t.powf(0.7) + 0.12 * held + 10.0)
+                    };
+                    let width = |f: f32| thick * (0.35 + 0.65 * (f * std::f32::consts::PI).sin());
+                    for k in 0..STRAND_BANDS {
+                        let (fa, fb) = (
+                            k as f32 / STRAND_BANDS as f32,
+                            (k + 1) as f32 / STRAND_BANDS as f32,
+                        );
+                        let (ta, tb) = (from + (to - from) * fa, from + (to - from) * fb);
+                        let (ia, ib) = (edge_of(ta), edge_of(tb));
+                        let (oa, ob) = (ia + sign * width(fa), ib + sign * width(fb));
+                        // (Left to right as seen from the lower water, as the sheet's.)
+                        let (xa, ya, xb, yb) = if which == 0 {
+                            (oa, ia, ob, ib)
+                        } else {
+                            (ia, oa, ib, ob)
+                        };
+                        let (va, vb) = (slant * ta, slant * tb);
+                        flat(
+                            &[point(xb, tb), point(yb, tb), point(ya, ta), point(xa, ta)],
+                            &[[u0 + xb, vb], [u0 + yb, vb], [u0 + ya, va], [u0 + xa, va]],
+                            normal,
+                            fall.paint,
+                            layer,
+                            false,
+                        );
+                    }
+                }
+            }
+            let mut went = 0.0;
+            for i in (0..rows).filter(|_| !high) {
+                let (o0, o1, z0, z1, piece) = if rows == 1 {
+                    (Vec3::ZERO, o, top, foot, down)
+                } else {
+                    strip(i)
+                };
+                // As much of the width as the water holds at each end (its sides over a low
+                // bank are not drawn).
+                let (s0, s1) = (fall.sides[i], fall.sides[i + 1]);
+                let across = |s: [f32; 2], k: usize| a + (b - a) * s[k];
+                let corners = [
+                    at(across(s1, 0) + o1, z1),
+                    at(across(s1, 1) + o1, z1),
+                    at(across(s0, 1) + o0, z0),
+                    at(across(s0, 0) + o0, z0),
+                ];
+                let u = |s: [f32; 2], k: usize| u0 + (u1 - u0) * s[k];
+                let n_here = piece.cross(along).normalize_or(out);
+                if rows > 1 && n_here.z >= RUNS_FROM {
+                    let flow = [out.x * RAPID_SPEED, out.y * RAPID_SPEED];
+                    flat(
+                        &corners,
+                        &[flow; 4],
+                        [0, 0, 127, STRIP],
+                        fall.paint,
+                        wear::NO_LAYER,
+                        true,
+                    );
+                } else {
+                    let normal = if rows == 1 {
+                        normal
+                    } else {
+                        [
+                            (n_here.x * 127.0).round() as i8,
+                            (n_here.y * 127.0).round() as i8,
+                            (n_here.z * 127.0).round() as i8,
+                            STRIP,
+                        ]
+                    };
+                    let next = went + piece.length();
+                    flat(
+                        &corners,
+                        &[
+                            [u(s1, 0), next],
+                            [u(s1, 1), next],
+                            [u(s0, 1), went],
+                            [u(s0, 0), went],
+                        ],
+                        normal,
+                        fall.paint,
+                        layer,
+                        rows > 1,
+                    );
+                }
+                went += piece.length();
+            }
             // The pool broken white at its foot: a band of the lower water's surface out
             // from the foot, a little over it, and a wing either end a little lower that
             // fades to nothing (a neighbour fall's band covers it where the two meet). Its
             // first coordinate is how much of the white is left across it, its second how
             // far out it is, 0 at the foot and 1 at the band's edge.
             let wide = (0.5 * height).clamp(FOAM_MIN, FOAM_MAX);
-            let (p, q) = (a + o, b + o);
+            // (Under as much of the edge as the water holds at the foot, and as far as a
+            // high fall spreads.)
+            let foot_side = fall.sides[rows];
+            let (p, q) = (
+                a + o + along * (length * foot_side[0] - spread[0]),
+                a + o + along * (length * foot_side[1] + spread[1]),
+            );
+            let length = (q - p).length();
             let w = out * wide;
             let wing = along * (0.5 * wide);
             let up = [0, 0, 127, FOAM];
@@ -2428,7 +2690,7 @@ impl TileMesh {
                 band(p - wing, p, 0.5 * FOAM_LIFT, [0.0, k]),
                 band(q, q + wing, 0.5 * FOAM_LIFT, [k, 0.0]),
             ] {
-                flat(&corners, &uvs, up, fall.foot_paint, wear::NO_LAYER);
+                flat(&corners, &uvs, up, fall.foot_paint, wear::NO_LAYER, true);
             }
             // The spray: crossed sheets standing at points along its foot, one along the
             // fall and one across it, soft at every edge, a little under the surface at
@@ -2436,9 +2698,13 @@ impl TileMesh {
             if height < SPRAY_FROM || n.z > 0.7 {
                 continue;
             }
-            let half = (0.6 * wide).clamp(48.0, 192.0);
             let high = (0.6 * height).clamp(64.0, 384.0);
             let count = (length / 128.0).round().clamp(1.0, 6.0) as usize;
+            // Each sheet reaches 1.5 m past its share of the foot, so that the spray is wider
+            // than the fall and breaks its straight sides (G23's review of V35).
+            let half = (0.6 * wide)
+                .clamp(48.0, 192.0)
+                .max(0.5 * length / count as f32 + 48.0);
             for i in 0..count {
                 let c = p + along * (length * (i as f32 + 0.5) / count as f32) + out * (0.3 * wide);
                 for axis in [along, out] {
@@ -2462,12 +2728,27 @@ impl TileMesh {
             }
         }
         let always = solid_indices.len() as u32;
+        let water = (always, water_indices.len() as u32);
+        solid_indices.extend(water_indices);
         let offset = solids.len() as u32;
         solids.extend(far_vertices);
         solid_indices.extend(far_indices.iter().map(|k| k + offset));
         for f in &mut far {
-            f.first += always;
+            f.first += always + water.1;
         }
+        // The bed under the water (LOOK.md 15.9): the heights of the tile's nodes, as its
+        // ground's vertices have them, where it draws any water.
+        let bed = if water.1 > 0 && !coarse {
+            let mut out = Vec::with_capacity(((n + 1) * (n + 1)) as usize);
+            for j in 0..=n {
+                for i in 0..=n {
+                    out.push(((tile.quarters(i, j) - tile.base()) / step_quarters) as u16);
+                }
+            }
+            out
+        } else {
+            Vec::new()
+        };
         let spray_first = solid_indices.len() as u32;
         let offset = solids.len() as u32;
         for v in &spray {
@@ -2499,6 +2780,8 @@ impl TileMesh {
             solids,
             solid_indices,
             always,
+            water,
+            bed,
             far,
             spray,
             solid_bounds: bounds,
@@ -2575,8 +2858,10 @@ struct Block {
 struct SolidsGpu {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
-    /// The indices drawn at every distance, and the solids drawn only far after them.
+    /// The indices drawn at every distance, the water's run, and the solids drawn only far
+    /// after them.
     always: u32,
+    water: (u32, u32),
     far: Vec<FarSolid>,
     /// The run of the spray's indices (`TileMesh::spray`).
     spray: (u32, u32),
@@ -2607,6 +2892,10 @@ struct TileGpu {
     /// in while it is near enough for its tiles to be read.
     kinds: Vec<u8>,
     kinds_slot: Option<u32>,
+    /// The heights under its water (`TileMesh::bed`), kept while it is held at every step,
+    /// and the beds' slot it is in while it is near enough for its water to read them.
+    bed: Vec<u16>,
+    bed_slot: Option<u32>,
 }
 
 /// What a frame drew of the land.
@@ -2639,6 +2928,9 @@ pub struct Drawn {
     tiles_reach: f64,
     solid_pipeline: wgpu::RenderPipeline,
     sky_pipeline: wgpu::RenderPipeline,
+    /// The water and the white at the falls' feet: seen through, after the sky, into the
+    /// depth (LOOK.md 15.9).
+    water_pipeline: wgpu::RenderPipeline,
     /// The spray over the falls' feet: seen through, after the sky.
     spray_pipeline: wgpu::RenderPipeline,
     /// When it was opened: the falls run by the seconds since.
@@ -2665,6 +2957,11 @@ pub struct Drawn {
     /// tiles where they fit.
     relief: KindAtlas,
     relief_texture: wgpu::Texture,
+    /// The heights under the water of the tiles near the eye (`TileMesh::bed`): a block a
+    /// slot, the slots free (LOOK.md 15.9).
+    beds: KindAtlas,
+    beds_texture: wgpu::Texture,
+    beds_free: Vec<u32>,
     /// Where the last frame drew its coarsest step from, units.
     fine_to: Option<f64>,
     side: f64,
@@ -2676,8 +2973,10 @@ pub struct Drawn {
     /// This frame's: the tiles whose ground is drawn, whether past the tiles' reach, and
     /// their step; the tiles whose solids are.
     ground_draws: Vec<(u32, bool, u8)>,
-    /// A tile and a run of its solid indices; a tile and the run of its spray.
+    /// A tile and a run of its solid indices; a tile and the run of its water; a tile and
+    /// the run of its spray.
     solid_draws: Vec<(u32, u32, u32)>,
+    water_draws: Vec<(u32, u32, u32)>,
     spray_draws: Vec<(u32, u32, u32)>,
     /// The trees, where the land has any and the pack their models.
     trees: Option<trees::Trees>,
@@ -2954,6 +3253,16 @@ struct KindAtlas {
 /// (`wear::TILES_TO`), 81 at the most where a tile is 256 m.
 const KINDS_SLOTS: u32 = 128;
 
+/// The slots of the beds' picture (LOOK.md 15.9): the tiles that draw water within
+/// `BEDS_TO` and two tiles' sides, 64 at the most where a tile is 256 m: 0.5 MB.
+const BED_SLOTS: u32 = 64;
+/// How near the eye a tile's water reads the bed under it, units (1 km): farther, a bank's
+/// last metre is under a few pixels, and the water is drawn as deep.
+const BEDS_TO: f64 = 32000.0;
+/// The instance's word for where a tile's block of beds begins: x plus y times this, plus
+/// one (0: none), whole in an f32 (land.wgsl `vs_solid`).
+const BED_ROW: f32 = 8192.0;
+
 impl KindAtlas {
     /// `count` blocks for tiles of `cells` a side laid out within a side of `max_side`;
     /// where they do not fit, none (the ground is then its flat colours: the shader reads
@@ -2989,6 +3298,22 @@ impl KindAtlas {
             texel: 1,
             fill: NO_KIND,
         }
+    }
+
+    /// `count` blocks of the heights under the water of tiles of `cells` a side
+    /// (`TileMesh::bed`), a node a texel, within a side of `max_side`; none where they do
+    /// not fit (the water is then drawn as deep).
+    fn beds(count: u32, cells: u32, max_side: u32) -> KindAtlas {
+        let mut atlas = KindAtlas {
+            format: wgpu::TextureFormat::R16Uint,
+            texel: 2,
+            fill: 0,
+            ..KindAtlas::slots(count, cells.saturating_sub(1), max_side)
+        };
+        if atlas.block == 0 {
+            atlas.count = 0;
+        }
+        atlas
     }
 
     /// `count` blocks of the relief of tiles of `cells` a side (`relief_block`), within a
@@ -3168,6 +3493,17 @@ impl Drawn {
                     },
                     count: None,
                 },
+                // The heights under the near water, which its shader reads its depth by.
+                wgpu::BindGroupLayoutEntry {
+                    binding: 8,
+                    visibility: fragment,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Uint,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let block = device.create_buffer(&wgpu::BufferDescriptor {
@@ -3241,6 +3577,9 @@ impl Drawn {
         );
         let relief_texture = relief.texture(gpu);
         let relief_view = relief_texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let beds = KindAtlas::beds(BED_SLOTS, cells, device.limits().max_texture_dimension_2d);
+        let beds_texture = beds.texture(gpu);
+        let beds_view = beds_texture.create_view(&wgpu::TextureViewDescriptor::default());
         let noise_view = noise_texture(gpu).create_view(&wgpu::TextureViewDescriptor::default());
         let kind_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("land kinds"),
@@ -3281,6 +3620,10 @@ impl Drawn {
                 wgpu::BindGroupEntry {
                     binding: 7,
                     resource: wgpu::BindingResource::TextureView(&relief_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: wgpu::BindingResource::TextureView(&beds_view),
                 },
             ],
         });
@@ -3390,6 +3733,16 @@ impl Drawn {
             &solid_buffers,
             Some(wgpu::Face::Back),
             (true, false),
+        );
+        // The water and the white at the falls' feet: over what is there, into the depth,
+        // its underside seen from under it (LOOK.md 15.9).
+        let water_pipeline = pipeline(
+            "land water",
+            "vs_solid",
+            "fs_water",
+            &solid_buffers,
+            Some(wgpu::Face::Back),
+            (true, true),
         );
         // The spray: both sides of its sheets, over what is there, writing no depth.
         let spray_pipeline = pipeline(
@@ -3506,6 +3859,7 @@ impl Drawn {
             },
             solid_pipeline,
             sky_pipeline,
+            water_pipeline,
             spray_pipeline,
             began: web_time::Instant::now(),
             block,
@@ -3522,6 +3876,9 @@ impl Drawn {
             kinds_free,
             relief,
             relief_texture,
+            beds_free: (0..beds.slots_count()).rev().collect(),
+            beds,
+            beds_texture,
             fine_to: None,
             side: mesh.side as f64,
             spacing: mesh.spacing as f32,
@@ -3530,6 +3887,7 @@ impl Drawn {
             cell_pixels: CELL_PIXELS,
             ground_draws: Vec::new(),
             solid_draws: Vec::new(),
+            water_draws: Vec::new(),
             spray_draws: Vec::new(),
             trees,
             cover,
@@ -3632,6 +3990,7 @@ impl Drawn {
                     bytemuck::cast_slice(&t.solid_indices),
                 ),
                 always: t.always,
+                water: t.water,
                 far: t.far,
                 spray: t.spray,
                 low: t.solid_bounds.0,
@@ -3643,6 +4002,8 @@ impl Drawn {
             // read (`stream::Reach::fine` is past the tiles' reach).
             kinds: if t.coarse { Vec::new() } else { t.kinds },
             kinds_slot: None,
+            bed: t.bed,
+            bed_slot: None,
         });
         self.slot_of.insert(t.at, k as u32);
     }
@@ -3652,6 +4013,9 @@ impl Drawn {
         if let Some(tile) = self.tiles.get_mut(k as usize).and_then(Option::take) {
             if let Some(slot) = tile.kinds_slot {
                 self.kinds_free.push(slot);
+            }
+            if let Some(slot) = tile.bed_slot {
+                self.beds_free.push(slot);
             }
             self.slot_of.remove(&tile.at);
             self.free.push(k);
@@ -3711,7 +4075,12 @@ impl Drawn {
         if let Some(slot) = tile.kinds_slot.take() {
             self.kinds_free.push(slot);
         }
+        tile.bed = Vec::new();
+        if let Some(slot) = tile.bed_slot.take() {
+            self.beds_free.push(slot);
+        }
         self.instance_data[k as usize].more[2..4].copy_from_slice(&[0.0, 0.0]);
+        self.instance_data[k as usize].relief[3] = 0.0;
         self.write_instance(gpu, k as usize);
     }
 
@@ -3823,6 +4192,7 @@ impl Drawn {
 
         self.ground_draws.clear();
         self.solid_draws.clear();
+        self.water_draws.clear();
         self.spray_draws.clear();
         let mut seen = Seen::default();
         let far = self.far as f64;
@@ -3869,6 +4239,38 @@ impl Drawn {
             {
                 self.kinds_free.push(slot);
             }
+            // And a slot of the beds' picture within `BEDS_TO` and a tile's side, given up
+            // past two (LOOK.md 15.9): the instance says where its block begins, plus one.
+            let bed_was = tile.bed_slot;
+            if tile.bed_slot.is_none()
+                && !tile.bed.is_empty()
+                && distance <= BEDS_TO + self.side
+                && let Some(slot) = self.beds_free.pop()
+            {
+                self.beds.write(
+                    gpu,
+                    &self.beds_texture,
+                    slot as usize,
+                    bytemuck::cast_slice(&tile.bed),
+                );
+                tile.bed_slot = Some(slot);
+            } else if distance > BEDS_TO + 2.0 * self.side
+                && let Some(slot) = tile.bed_slot.take()
+            {
+                self.beds_free.push(slot);
+            }
+            if tile.bed_slot != bed_was {
+                self.instance_data[k].relief[3] = tile.bed_slot.map_or(0.0, |slot| {
+                    let at = self.beds.origin(slot as usize);
+                    1.0 + at[0] as f32 + at[1] as f32 * BED_ROW
+                });
+                let size = std::mem::size_of::<TileInstance>();
+                gpu.queue.write_buffer(
+                    &self.instances,
+                    (k * size) as u64,
+                    bytemuck::bytes_of(&self.instance_data[k]),
+                );
+            }
             if distance <= far && in_view(&planes, low, high) {
                 let step = if tile.coarse {
                     STEPS - 1
@@ -3901,6 +4303,11 @@ impl Drawn {
                         draws.push((k as u32, first, count));
                         seen.triangles += count / 3;
                     });
+                    let (first, count) = solids.water;
+                    if count > 0 {
+                        self.water_draws.push((k as u32, first, count));
+                        seen.triangles += count / 3;
+                    }
                     let (first, count) = solids.spray;
                     if count > 0 && gap(eye, low, high) <= SPRAY_REACH {
                         self.spray_draws.push((k as u32, first, count));
@@ -3921,7 +4328,9 @@ impl Drawn {
         // indices are bound once.
         self.ground_draws
             .sort_by_key(|&(k, past, step)| (past, step, k));
-        seen.draws = seen.tiles + self.solid_draws.len() as u32 + self.spray_draws.len() as u32 + 1;
+        seen.draws = seen.tiles
+            + (self.solid_draws.len() + self.water_draws.len() + self.spray_draws.len()) as u32
+            + 1;
         if let Some(cover) = &mut self.cover {
             cover.begin();
             for run in &self.grown {
@@ -4051,11 +4460,26 @@ impl Drawn {
     }
 
     /// The sky, where the frame's depth is still the far plane's; then what is seen
-    /// through, over everything solid: the spray over the falls' feet.
+    /// through, over everything solid: the water and the white at the falls' feet (LOOK.md
+    /// 15.9), and the spray over them.
     pub fn draw_sky(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_pipeline(&self.sky_pipeline);
         pass.set_bind_group(0, &self.bind, &[]);
         pass.draw(0..3, 0..1);
+        if !self.water_draws.is_empty() {
+            pass.set_pipeline(&self.water_pipeline);
+            pass.set_vertex_buffer(1, self.instances.slice(..));
+            for &(k, first, count) in &self.water_draws {
+                if let Some(solids) = self.tiles[k as usize]
+                    .as_ref()
+                    .and_then(|t| t.solids.as_ref())
+                {
+                    pass.set_vertex_buffer(0, solids.vertices.slice(..));
+                    pass.set_index_buffer(solids.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(first..first + count, 0, k..k + 1);
+                }
+            }
+        }
         if self.spray_draws.is_empty() {
             return;
         }
@@ -4960,28 +5384,62 @@ mod tests {
             .map(|&k| t.solids[k as usize])
             .collect();
         // The face: upright (its normal level), 200 units from its lip at 300 to its foot
-        // at 100, its length in half metres in its paint (12.5, rounded).
+        // at 100, its length in half metres in its paint (12.5, rounded). Higher than a step,
+        // it is broken (TB-88): its sheet in bands and a strand beside each side, as wide as
+        // the channel it falls into (y 384 to 640 of the edge's 300 to 700), its sides no
+        // straight lines.
         let face: Vec<&SolidVertex> = drawn
             .iter()
             .filter(|v| v.normal[3] == WATER && v.normal[2] == 0)
             .collect();
-        assert_eq!(face.len(), 6, "two triangles");
+        assert_eq!(
+            face.len(),
+            (BANDS + 2 * STRAND_BANDS) * 6,
+            "two triangles a band"
+        );
         for v in &face {
-            assert_eq!(v.uv[1], 300.0 - v.pos[2]);
+            assert!((v.uv[1] - (300.0 - v.pos[2])).abs() < 1e-3, "{v:?}");
             assert_eq!(v.paint, [64, 104, 132, 13]);
         }
+        let side = |z: f32| {
+            face.iter()
+                .filter(|v| v.pos[2] == z)
+                .map(|v| v.pos[1])
+                .fold((f32::MAX, f32::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)))
+        };
+        // (Its lip within the channel; its foot as wide again by the spread, less what its
+        // sides wander: a 6 m fall spreads 0.4 m a side and wanders up to 1.7 m.)
+        let (lip, foot) = (side(300.0), side(100.0));
+        assert!(lip.0 >= 384.0 && lip.1 <= 640.0, "{lip:?}");
+        assert!(foot.0 > 300.0 && foot.1 < 700.0, "{foot:?}");
+        let mut left: Vec<i32> = face
+            .iter()
+            .filter(|v| v.pos[1] < 512.0)
+            .map(|v| v.pos[1].round() as i32)
+            .collect();
+        left.sort_unstable();
+        left.dedup();
+        assert!(left.len() > 6, "{left:?}");
         // The pool broken at its foot: a band and two wings of two triangles each, just over
         // the lower water, white all across the band and fading to nothing at the wings' far
-        // ends.
-        let foam: Vec<&SolidVertex> = drawn.iter().filter(|v| v.normal[3] == FOAM).collect();
+        // ends; seen through, in the water's run after the solids (LOOK.md 15.9).
+        assert!(drawn.iter().all(|v| v.normal[3] != FOAM));
+        assert_eq!(t.water.0, t.always);
+        let seen: Vec<SolidVertex> = t.solid_indices
+            [t.water.0 as usize..(t.water.0 + t.water.1) as usize]
+            .iter()
+            .map(|&k| t.solids[k as usize])
+            .collect();
+        let foam: Vec<&SolidVertex> = seen.iter().filter(|v| v.normal[3] == FOAM).collect();
         assert_eq!(foam.len(), 3 * 6);
         assert!(
             foam.iter()
                 .all(|v| v.pos[2] > 100.0 && v.pos[2] <= 100.0 + FOAM_LIFT)
         );
         assert!(foam.iter().any(|v| v.uv[0] == 0.0) && foam.iter().any(|v| v.uv[1] == 1.0));
-        // The spray: its own run at the end, 3 points along the 400 units of the fall, two
-        // sheets each, not among what the solids' draws take.
+        // The spray: its own run at the end, 3 points along the 324 units of the fall's foot
+        // (the channel's 300 as its 4 m cells hold it, and the spread), two sheets each, not
+        // among what the solids' draws take.
         let (first, count) = t.spray;
         assert_eq!((first + count) as usize, t.solid_indices.len());
         assert_eq!(count, 3 * 2 * 6);
@@ -4991,6 +5449,54 @@ mod tests {
                 .iter()
                 .all(|&k| t.solids[k as usize].normal[3] == SPRAY)
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// SOUND.md 3.3 (since 2026-12-27): the map of nothing says each body of running water
+    /// as a `gm_sound` of `stream` along its outline at its level, its gain by how fast it
+    /// runs; still water says none.
+    #[test]
+    fn running_water_is_a_stream_the_sound_hears_and_a_pond_is_not() {
+        let tile = Tile::flat([0, 0], 1024, 128, 0).unwrap();
+        let body = |key: &str, level: i32, x0: i32, x1: i32, y0: i32| gm_land::regions::Water {
+            key: key.into(),
+            level,
+            outline: vec![[x0, y0], [x1, y0], [x1, y0 + 128], [x0, y0 + 128]],
+        };
+        let source = gm_land::Source {
+            side: 1024,
+            spacing: 128,
+            tiles: vec![(tile, TileData::default())],
+            zones: vec![zone(
+                "hills",
+                &[[0, 0], [1024, 0], [1024, 1024], [0, 1024]],
+                "0.00001",
+            )],
+            waters: vec![
+                body("stream.00", 1200, 100, 512, 300),
+                body("stream.01", 400, 512, 1000, 300),
+                body("pond", 400, 100, 400, 800),
+            ],
+            places: "{\n\"classname\" \"info_player_start\"\n\"origin\" \"512 100 500\"\n}\n"
+                .into(),
+            ..Default::default()
+        };
+        let dir =
+            std::env::temp_dir().join(format!("gm-client-land-stream-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        source.write(&dir).unwrap();
+        let land = Land::open(&dir, None, 4096.0).unwrap();
+        let sounds = gm_bsp::air::air_in(&land.bare_map().entities).sounds;
+        assert_eq!(sounds.len(), 2, "{sounds:?}");
+        for (s, (level, x0)) in sounds.iter().zip([(300.0, 100.0), (100.0, 512.0)]) {
+            assert_eq!(s.thing, "stream");
+            assert_eq!(s.at, Vec3::new(x0, 300.0, level));
+            assert_eq!(s.line.len(), 4);
+            let gain = s.gain.unwrap();
+            assert!((0.4..=1.0).contains(&gain), "{gain}");
+        }
+        // The upper reach falls 200 units into the lower: it runs faster and is louder.
+        assert!(sounds[0].gain > sounds[1].gain, "{sounds:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

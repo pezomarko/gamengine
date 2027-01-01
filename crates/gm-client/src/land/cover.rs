@@ -24,7 +24,10 @@
 use std::collections::HashMap;
 
 use glam::Vec3;
-use gm_content::cover::Table;
+use gm_content::cover::{
+    GROW_M, SALT_PICK, SALT_SCALE, SALT_SHARE, SALT_X, SALT_Y, SALT_YAW, Table, cell_hash as hash,
+    cell_unit as unit,
+};
 use gm_core::trace::{CollisionWorld, Contents, Hull};
 use gm_land::LandWorld;
 
@@ -42,8 +45,8 @@ const UNITS_PER_METRE: f32 = gm_content::wear::UNITS_PER_METRE;
 /// A block's side, in cells.
 const BLOCK_CELLS: i32 = 16;
 /// How far a thing keeps off a kind of ground that grows nothing (a way, a bank, a
-/// bed), metres.
-const KEEP_OFF: f32 = 1.5;
+/// bed), metres (the content's, which the land's tests reckon with too).
+const KEEP_OFF: f32 = gm_content::cover::KEEP_OFF_M;
 /// How far from the eye anything grows on an adapter that is a CPU, units: as far as a tree
 /// is drawn as its model there (`trees::Bands::CPU`; the stream's meadow on llvmpipe at
 /// 720p was 12.1 ms a frame without the cover and 27.9 with it to 60 m, 2026-12-27).
@@ -55,9 +58,6 @@ const CPU_REACH: f32 = super::trees::Bands::CPU.model;
 const LOOK_MS: f32 = 1.0;
 /// An eye that moved less than this since the last frame's things were made stands, units.
 const STANDS: f32 = 3.2;
-/// Over how many metres nearer than the distance it grows to a thing rises from the ground
-/// to its whole size (a run covers them in about four tenths of a second).
-const GROW_M: f32 = 4.0;
 
 /// A cell's thing, as it may grow.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -113,22 +113,6 @@ pub struct Cover {
     /// How many things were grown last frame, and how many cells are held.
     pub grown: usize,
     pub held: usize,
-}
-
-/// A hash of a cell's indices and a salt: the same on every machine.
-fn hash(i: i32, j: i32, salt: u32) -> u32 {
-    let mut h = (i as u32).wrapping_mul(0x8DA6_B343)
-        ^ (j as u32).wrapping_mul(0xD816_3841)
-        ^ salt.wrapping_mul(0xCB1A_B31F);
-    h ^= h >> 15;
-    h = h.wrapping_mul(0x2C1B_3C6D);
-    h ^= h >> 12;
-    h = h.wrapping_mul(0x297A_2D39);
-    h ^ (h >> 15)
-}
-
-fn unit(h: u32) -> f32 {
-    (h >> 8) as f32 / (1u32 << 24) as f32
 }
 
 impl Cover {
@@ -193,9 +177,9 @@ impl Cover {
         let probe = self.cell * 0.25;
         {
             for i in b[0] * BLOCK_CELLS..(b[0] + 1) * BLOCK_CELLS {
-                let share = unit(hash(i, j, 0x434F_5645));
-                let x = (i as f32 + unit(hash(i, j, 1))) * self.cell;
-                let y = (j as f32 + unit(hash(i, j, 2))) * self.cell;
+                let share = unit(hash(i, j, SALT_SHARE));
+                let x = (i as f32 + unit(hash(i, j, SALT_X))) * self.cell;
+                let y = (j as f32 + unit(hash(i, j, SALT_Y))) * self.cell;
                 let Some(ground) = world.ground_at(x, y) else {
                     continue;
                 };
@@ -250,7 +234,7 @@ impl Cover {
                 if world.point_contents(Hull::Player, at) == Contents::Solid {
                     continue;
                 }
-                let pick = unit(hash(i, j, 3));
+                let pick = unit(hash(i, j, SALT_PICK));
                 let picks = &self.picks[row as usize];
                 let Some(&(model, _)) = picks.iter().find(|(_, sum)| pick < *sum).or(picks.last())
                 else {
@@ -260,12 +244,14 @@ impl Cover {
                 block.things.push(Candidate {
                     foot: [x, y, ground.height],
                     share,
-                    appears: appears_m(&self.table, g, share / area)
+                    appears: self
+                        .table
+                        .appears_m(g, share / area)
                         .min(self.reach / UNITS_PER_METRE),
                     row,
                     model,
-                    scale: range[0] + (range[1] - range[0]) * unit(hash(i, j, 4)),
-                    yaw: unit(hash(i, j, 5)) * std::f32::consts::TAU,
+                    scale: range[0] + (range[1] - range[0]) * unit(hash(i, j, SALT_SCALE)),
+                    yaw: unit(hash(i, j, SALT_YAW)) * std::f32::consts::TAU,
                 });
             }
         }
@@ -396,29 +382,6 @@ impl Cover {
     }
 }
 
-/// How far from the eye a thing of `row` whose share is `of_density` (its share over a
-/// cell's area) grows, metres: the distance at which the row's density falls to it (the
-/// density falls with the distance, `Table::density`); 0 where it grows nowhere.
-fn appears_m(table: &Table, row: &gm_content::cover::Ground, of_density: f32) -> f32 {
-    let grows = |d: f32| of_density < table.density(row, d);
-    if !grows(0.0) {
-        return 0.0;
-    }
-    let (mut near, mut far) = (0.0f32, row.gone_m.max(0.0));
-    if grows(far) {
-        return far;
-    }
-    for _ in 0..24 {
-        let mid = 0.5 * (near + far);
-        if grows(mid) {
-            near = mid;
-        } else {
-            far = mid;
-        }
-    }
-    near
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -510,7 +473,7 @@ mod tests {
         for row in &t.ground {
             for k in 1..40 {
                 let share = row.feet * area * k as f32 / 40.0;
-                let at = appears_m(&t, row, share / area);
+                let at = t.appears_m(row, share / area);
                 if at <= 0.0 {
                     continue;
                 }

@@ -4,7 +4,7 @@
 //! the verb that makes the beat (`verb/<verb>`, today's sound). A client without a manifest
 //! knows no set and hears no ability's beat (CONTENT.md 1.4).
 
-use gm_core::build::{ContentPack, Kit, script_duration};
+use gm_core::build::{ContentPack, Kit, script_release};
 use gm_core::vocab::{DamageType, Guard, Riposte, Trigger, Verb};
 use gm_model::manifest::Manifest;
 use gm_model::sound::{Beat, Cue, HEAVY_WINDUP_SECS, KINDS, RATE, VERBS, samples, verb_index};
@@ -213,7 +213,7 @@ impl Book {
                         verb: first.map_or(PROJECTILE, |v| verb_index(v) as u8),
                         cast: match first {
                             Some(Verb::MeleeArc(_)) => 0,
-                            _ => script_duration(&d.ability),
+                            _ => script_release(&d.ability),
                         },
                         bursts: matches!(first, Some(Verb::Projectile(p))
                             if p.on_hit.iter().any(|t| matches!(t, Trigger::Area(_)))),
@@ -589,7 +589,7 @@ mod tests {
         assert_eq!(played(&s.take(o)), [(Cue::Swing, 1.0, 0.08, 1.0, false)]);
         // A caster's Firebolt: the cast's charge ends on its release (the cast patch's 0.3 s
         // over the script's ticks), then its bolt's release, the chime and the dash under it.
-        let ticks = script_duration(&pack.abilities[id("firebolt") as usize - 1].ability);
+        let ticks = script_release(&pack.abilities[id("firebolt") as usize - 1].ability);
         let charge = samples(&Cue::Cast.patch()) as f32 / RATE as f32 / (ticks as f32 * DT);
         s.sample(body(4, 1, 0.0, anim::IDLE, 0));
         s.sample(body(4, 2, 0.0, anim::CAST, id("firebolt")));

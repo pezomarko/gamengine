@@ -59,6 +59,7 @@ impl ZoneView {
                 owner: a.owner,
                 harmful: a.def.harmful(),
                 spares_owner: a.def.exclude_actor,
+                spares_side: a.def.spares_its_side(),
             });
         }
     }

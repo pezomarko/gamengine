@@ -2,8 +2,8 @@
 //! journey on land"): the bot's own grid of the land's tiles (`world::land_grid`, the minds'
 //! rule, roads at half, the land's cost of an edge), on the first build that `GM_LAND` names
 //! (`gm-tools land build first --out DIR`). From the court before the church's west door to
-//! the Rite's goal at the altar, from the Gateway where a newcomer arrives to the same goal,
-//! and through every other piece's way in: each a way, within a count of nodes looked at.
+//! the Rite's goal at the altar, from the Gateway where a newcomer arrives to the same goal and
+//! to the Dungeon's door, and through every other piece's way in: each a way, within a count of nodes looked at.
 
 use std::sync::Arc;
 
@@ -30,8 +30,17 @@ fn land() -> Arc<Land> {
 /// church's west door, 3 m out of the church's piece on the land's own ground.
 const ALTAR: Vec3 = Vec3::new(105376.0, 115008.0, 9432.0);
 const COURT: [f32; 2] = [102700.0, 115008.0];
-/// The Gateway's first `first` spawn, where a new character arrives.
-const GATEWAY: Vec3 = Vec3::new(77760.0, 68448.0, 6488.0);
+
+/// The Gateway's first `first` spawn, where a new character arrives, as the land's places put
+/// it (inside the monastery's wall since 2026-12-31: docs/WORLD.md 16).
+fn gateway(land: &Land) -> Vec3 {
+    land.world
+        .places()
+        .iter()
+        .find(|e| e.classname() == "gm_spawn" && e.get("first") == Some("1"))
+        .and_then(|e| e.origin())
+        .expect("the land's first spawn")
+}
 
 /// The count of nodes a short way here is found within, measured under it (a bound for this
 /// test, not a mind's: all the minds of a zone on land share 4,096 a tick, `MIND_EXPANSIONS`;
@@ -58,6 +67,7 @@ fn way(nav: &TiledNav, what: &str, from: Vec3, to: Vec3, budget: usize) -> (usiz
 #[ignore = "needs the first build: GM_LAND=DIR (gm-tools land build first --out DIR)"]
 fn a_newcomer_finds_its_way_into_the_church_and_through_every_piece() {
     let land = land();
+    let gateway = gateway(&land);
     let grid = land_grid(&land);
     let nav = TiledNav {
         tiles: grid.tiles(),
@@ -86,8 +96,22 @@ fn a_newcomer_finds_its_way_into_the_church_and_through_every_piece() {
     way(
         &nav,
         "the Gateway to the altar",
-        GATEWAY,
+        gateway,
         ALTAR,
+        LONG_EXPANSIONS,
+    );
+    // The newcomer's other long walk (`--travel-to dungeon`, docs/WORLD.md 16): from the
+    // Gateway to the Dungeon's door, the land's `gm_travel to=dungeon`: 873 m from the Gateway
+    // in the monastery's wall (2026-12-31), 1.3 km from the heart before.
+    let door = gm_bsp::marks::travels_in(land.world.places())
+        .into_iter()
+        .find(|t| t.to == "dungeon")
+        .expect("the Dungeon's door");
+    way(
+        &nav,
+        "the Gateway to the Dungeon's door",
+        gateway,
+        on(door.origin.x, door.origin.y),
         LONG_EXPANSIONS,
     );
     // The other pieces' ways in, from outside each piece's bounds on the land's ground: the

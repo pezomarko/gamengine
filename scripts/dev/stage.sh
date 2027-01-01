@@ -38,6 +38,9 @@
 #       S23's on its side (780x360 at 3, the browser's bars until it is fullscreen) and
 #       everything after the form is a finger's (journey/phone.ui, docs/WEB.md 3.5).
 #   scripts/dev/stage.sh place --slot S NAME ZONE X,Y,Z YAW     an offline character, put there
+#   scripts/dev/stage.sh before --slot S NAME ZONE CLASS KEY=VALUE DIST [UP]
+#                                                               the same, before a thing of the zone's
+#                                                               map, or of its land (land-stack.sh --journey)
 #   scripts/dev/stage.sh play --slot S ARGS...                  play.sh on the slot (give NAME,
 #                                                               pass NAME STAGE, rite NAME FORM, gm EMAIL, hub ...,
 #                                                               psql ...)
@@ -57,7 +60,7 @@ if [[ -z "${GM_STAGE_ROOT:-}" ]]; then
 fi
 
 die() { echo "stage: $*" >&2; exit 2; }
-usage() { sed -n '2,50p' "$0"; exit 2; }
+usage() { sed -n '2,53p' "$0"; exit 2; }
 
 cmd="${1:-}"; [[ -n "$cmd" ]] || usage; shift
 SLOT=""; BIN=""; FRESH=0; SCRIPT=""; OUT=""; SIZE=1920x1080; SETTINGS=""; NAME=""; TIMEOUT=300
@@ -260,10 +263,13 @@ counter() { # NAME KEEPER
 }
 
 # A character put in front of something of a map, facing it, by what that is and not by where
-# (a new map moves it): `before NAME ZONE CLASS KEY=VALUE DIST [UP]` (scripts/dev/spot.py).
+# (a new map moves it): `before NAME ZONE CLASS KEY=VALUE DIST [UP]` (scripts/dev/spot.py). On a
+# slot whose stack plays a land as that zone (land-stack.sh --journey: its land's directory is
+# named for the zone), the land's places are read.
 before() { # NAME ZONE CLASS KEY=VALUE DIST [UP]
-  local spot
-  spot="$(python3 "$R/scripts/dev/spot.py" "$ASSETS/assets/maps/built/$2.bsp" "${@:3}")" || return 1
+  local spot from="$ASSETS/assets/maps/built/$2.bsp"
+  [[ -f "$D/journey" && -s "$D/land" && "$(basename "$(cat "$D/land")")" == "$2" ]] && from="$(cat "$D/land")/land.gmlm"
+  spot="$(python3 "$R/scripts/dev/spot.py" "$from" "${@:3}")" || return 1
   # shellcheck disable=SC2086
   place_ "$1" "$2" $spot
 }
@@ -281,9 +287,9 @@ woman_of() {
 }
 
 # The journey: every part of scripts/dev/journey in order. A part is NN-name.ui, with
-# {EMAIL} {PASSWORD} {NAME} {MODE} {BODY} {BODY_NAME} {FACE} filled in ({FACE}: the face
+# {EMAIL} {PASSWORD} {NAME} {MODE} {BODY} {BODY_NAME} {FACE} {TOWN} {CITY} filled in ({FACE}: the face
 # pressed in creation's row, the body's own or a man's woman's; a line that begins @man is
-# a man's alone); before it runs, the lines
+# a man's alone, one that begins @land the land's journey stack's alone); before it runs, the lines
 # of journey.conf that begin with its number are done (what an operator does between two
 # sittings of a player: `place`, `before`, `counter`, `play give`, `play rite`, `sleep`).
 journey() {
@@ -305,6 +311,15 @@ journey() {
   TAUGHT="$OUT/scripts/taught"; [[ -n "$CHARACTER" ]] || : >"$TAUGHT"
   echo "journey: $MODE, $BODY ($body_name), character $name, account $email, into $OUT"
   local t0 part n failed=0; t0="$(now)"
+  # (A slot whose stack plays the first build's land as `town`, land-stack.sh --journey, takes
+  # the land's spots: journey-land.conf.)
+  local conf=journey.conf town="Town" city="Town"
+  # ({TOWN} and {CITY} in a part: what the zone corner says where the journey's Town is, and
+  # where the Arena's gate is. On the land the corner names the land's region the body stands
+  # in, docs/WORLD.md 16, "A place says its name": the parts' places are in Monastery Valley,
+  # but for part 48's, before the Arena's gate in the City.)
+  [[ -f "$D/journey" && -s "$D/land" && "$(basename "$(cat "$D/land")")" == town ]] && { conf=journey-land.conf; town="Monastery Valley"; city="City"; }
+  echo "journey: the operator's lines of $conf"
   for part in "$JOURNEY"/[0-9][0-9]-*.ui; do
     n="$(basename "$part")"; n="${n%%-*}"
     [[ -z "$ONLY" || " $ONLY " == *" $n "* ]] || continue
@@ -324,12 +339,15 @@ journey() {
         sleep\ *) sleep "${line#sleep }" ;;
         *) die "journey.conf: $n $line: not place, before, counter, play or sleep" ;;
       esac
-    done < <(/usr/bin/grep -v '^#' "$JOURNEY/journey.conf")
+    done < <(/usr/bin/grep -v '^#' "$JOURNEY/$conf")
     sed -e "s/{EMAIL}/$email/g; s/{PASSWORD}/a stage password/g; s/{NAME}/$name/g; s/{MODE}/$MODE/g" \
-        -e "s/{BODY}/$BODY/g; s/{BODY_NAME}/$body_name/g; s/{FACE}/${woman:-$BODY}/g" "$part" >"$OUT/scripts/$(basename "$part")"
+        -e "s/{BODY}/$BODY/g; s/{BODY_NAME}/$body_name/g; s/{FACE}/${woman:-$BODY}/g; s/{TOWN}/$town/g; s/{CITY}/$city/g" "$part" >"$OUT/scripts/$(basename "$part")"
     # The lines of another mode are not this run's: `@rpg click ...` is kept for rpg alone;
     # so is `@man click ...` for a man.
     [[ -z "$woman" ]] || sed -i -e 's/^@man  *//' "$OUT/scripts/$(basename "$part")"
+    # (`@land ...`: a line of the land's journey stack alone, where the valley's places lie
+    # further apart than the Town's.)
+    [[ "$conf" != journey-land.conf ]] || sed -i -e 's/^@land  *//' "$OUT/scripts/$(basename "$part")"
     sed -i -e "s/^@$MODE  *//" -e '/^@[a-z]/d' "$OUT/scripts/$(basename "$part")"
     run_one "$OUT/scripts/$(basename "$part")" "$OUT" "$(basename "${part%.ui}")" || { failed=1; break; }
   done
@@ -481,6 +499,7 @@ case "$cmd" in
   diff) diff ;;
   web) web ;;
   place) slot; place_ "${REST[@]}" ;;
+  before) slot; before "${REST[@]}" ;;
   play) slot; "$PLAY" "${REST[@]}" ;;
   *) usage ;;
 esac

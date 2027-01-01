@@ -62,12 +62,14 @@ fn thing(id: u32, owner: u32, pos: Vec3, dir: Vec3, area: bool) -> EntityState {
                 def: 0,
                 radius: 128,
                 harmful: true,
+                ability: 0,
             }
         } else {
             SpawnInfo::Projectile {
                 owner,
                 def: 0,
                 input_tick: 0,
+                ability: 0,
             }
         },
         pos: quant::quantize_pos3(pos.to_array()),

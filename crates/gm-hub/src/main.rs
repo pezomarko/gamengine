@@ -30,6 +30,8 @@ struct Args {
     /// Where an offline character stands when it next enters: its name, the zone, the
     /// place and the way it faces.
     place: Option<(String, String, [f32; 3], f32)>,
+    /// The zone whose saved places are cleared once, its map retired (HUB.md 3.11).
+    retire_places: Option<String>,
     /// Say whether the books are sound, and what moved, and exit.
     audit: bool,
     auth_per_minute: f64,
@@ -58,6 +60,7 @@ const USAGE: &str = "gm-hub --database-url URL [--listen ADDR] [--cert-out PATH]
        gm-hub --database-url URL --grant-coin CHARACTER SILVER   give a character coin (through the ledger), then exit\n\
        gm-hub --database-url URL --grant-item CHARACTER TEMPLATE MATERIAL,MATERIAL,...   give it a crafted item, then exit\n\
        gm-hub --database-url URL --place CHARACTER ZONE X,Y,Z YAW   where an offline character stands when it next enters, then exit\n\
+       gm-hub --database-url URL --retire-places ZONE   clear once the saved places in ZONE, whose map is retired (the switch-over), then exit\n\
        gm-hub --database-url URL --audit                     say whether the books are sound and what moved, then exit (1: they are not)\n\
        --ingest-worker PATH   the ingestion worker binary (default: gm-ingest-worker beside gm-hub, MODELS.md 6.2)";
 
@@ -78,6 +81,7 @@ fn parse_args() -> Result<Args, String> {
         grant_coin: None,
         grant_item: None,
         place: None,
+        retire_places: None,
         audit: false,
         auth_per_minute: 10.0,
         accounts_per_day: 5,
@@ -137,6 +141,7 @@ fn parse_args() -> Result<Args, String> {
                 a.grant_item = Some((name, template, materials));
             }
             "--audit" => a.audit = true,
+            "--retire-places" => a.retire_places = Some(value("--retire-places")?),
             "--place" => {
                 let name = value("--place")?;
                 let zone = value("--place")?;
@@ -208,6 +213,7 @@ fn parse_args() -> Result<Args, String> {
         || a.grant_coin.is_some()
         || a.grant_item.is_some()
         || a.place.is_some()
+        || a.retire_places.is_some()
         || a.audit;
     if a.zone_secret.is_empty() && !a.migrate_only && !operator {
         return Err("--zone-secret (or GM_ZONE_SECRET) is required".into());
@@ -292,6 +298,20 @@ async fn operator(db: Db, args: &Args) -> anyhow::Result<()> {
             anyhow::bail!("{name:?} is playing: a character is placed while it is offline");
         }
         info!(%name, %zone, ?at, yaw, "placed");
+    }
+    if let Some(zone) = &args.retire_places {
+        use gm_hub::db::Retired;
+        match db
+            .retire_places(zone)
+            .await
+            .map_err(|e| anyhow::anyhow!("{e:?}"))?
+        {
+            Retired::Cleared(n) => info!(%zone, characters = n, "saved places retired"),
+            Retired::Before => info!(%zone, "saved places retired before: nothing done"),
+            Retired::Playing(n) => {
+                anyhow::bail!("{n} characters play in {zone} or are on their way: stop it first")
+            }
+        }
     }
     Ok(())
 }

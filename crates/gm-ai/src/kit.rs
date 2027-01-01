@@ -18,6 +18,13 @@ pub enum Use {
         radius: f32,
         harmful: bool,
     },
+    /// An area that opens before the body, `arc` degrees wide, `release` ticks after it
+    /// began. It harms (one that helps is a burst).
+    Cone {
+        length: f32,
+        arc: f32,
+        release: Tick,
+    },
     /// An area a fixed way ahead.
     Placed {
         ahead: f32,
@@ -147,27 +154,45 @@ fn classify(ab: &Ability) -> Option<Use> {
         Verb::ApplyStatus(_) => return None,
         Verb::AreaEffect(a) => {
             let (radius, harmful) = (radius_of(&a.shape), a.harmful());
-            match a.origin {
-                Origin::Weapon { offset } => Use::Placed {
+            match (a.origin, a.shape) {
+                (Origin::Weapon { offset }, _) => Use::Placed {
                     ahead: offset[0],
                     radius,
                     harmful,
                 },
-                Origin::Aim { range } => Use::Aimed {
+                (Origin::Ahead { distance }, _) => Use::Placed {
+                    ahead: distance,
+                    radius,
+                    harmful,
+                },
+                (Origin::Aim { range }, _) => Use::Aimed {
                     range,
                     radius,
                     harmful,
+                },
+                (
+                    Origin::SelfFeet | Origin::SelfEyes,
+                    Shape::Cone {
+                        length,
+                        half_angle_deg,
+                    },
+                ) if harmful => Use::Cone {
+                    length,
+                    arc: half_angle_deg * 2.0,
+                    release: step.at + a.delay,
                 },
                 _ => Use::Burst { radius, harmful },
             }
         }
         Verb::Projectile(p) => Use::Shot {
-            speed: p.speed,
+            // (A gift follows whom the look is on: it is aimed at him, not before him.)
+            speed: if p.a_gift() { f32::MAX } else { p.speed },
             gravity: p.gravity_scale,
             mends: p.damage.amount == 0
-                && p.on_hit.iter().any(
-                    |t| matches!(t, Trigger::Status(s) if s.status == Status::Regen && s.target == StatusTarget::Hit),
-                ),
+                && p.on_hit.iter().any(|t| {
+                    matches!(t, Trigger::Status(s) if s.status == Status::Regen
+                        && matches!(s.target, StatusTarget::Hit | StatusTarget::Allies))
+                }),
             release: step.at,
         },
         Verb::MeleeArc(m) => Use::Swing {
@@ -338,9 +363,10 @@ mod tests {
         assert!(shade.stealth);
         // The Thief's slip first (BODIES.md 7.5), then the blink, the vanish, the cloud.
         assert!(matches!(shade.actives[1], Some((_, Use::Blink { .. }))));
+        // (The cloud is shot where the caster aims, a bowshot off, since 2026-12-31.)
         assert!(matches!(
             shade.actives[3],
-            Some((_, Use::Placed { harmful: true, .. }))
+            Some((_, Use::Aimed { range, harmful: true, .. })) if range == 700.0
         ));
         // The Warden: a frontal swing, a thrown stone, a telegraphed circle, a stomp.
         let (_, def) = pack.creature("warden").unwrap();

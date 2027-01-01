@@ -111,6 +111,47 @@ pub fn water_at(waters: &[Water], x: f32, y: f32) -> Option<WaterAt> {
     best
 }
 
+/// The waist (docs/WORLD.md 2.3): a body wades in water that stands up to this many units
+/// over its feet, and deeper water carries it back. The six zones' `[water] waist_u`, by
+/// which the generator shapes every shelf and `land check` closes the deep (a test of the
+/// generator holds the two to one number).
+pub const WAIST: f32 = 30.0;
+
+/// Each water's bounds, in the waters' order: the least x and y of its outline and the most,
+/// in whole units. Made once, for [`deep_at`].
+pub fn bounds(waters: &[Water]) -> Vec<[i32; 4]> {
+    let of = |w: &Water| {
+        w.outline
+            .iter()
+            .fold([i32::MAX, i32::MAX, i32::MIN, i32::MIN], |b, p| {
+                [
+                    b[0].min(p[0]),
+                    b[1].min(p[1]),
+                    b[2].max(p[0]),
+                    b[3].max(p[1]),
+                ]
+            })
+    };
+    waters.iter().map(of).collect()
+}
+
+/// Whether a body whose feet stand at the height `feet` over `(x, y)` is in deep water
+/// (docs/WORLD.md 2.3): more than [`WAIST`] under the level of the highest water whose
+/// outline holds the point, which is to say under the level of any that holds it. `bounds`
+/// are the waters' ([`bounds`]): a water is asked for its outline only when it stands high
+/// enough over the feet and its bounds hold the point, so a body on dry land costs a
+/// comparison a water.
+pub fn deep_at(waters: &[Water], bounds: &[[i32; 4]], x: f32, y: f32, feet: f32) -> bool {
+    waters.iter().zip(bounds).any(|(w, b)| {
+        w.level_units() - feet > WAIST
+            && x >= b[0] as f32
+            && y >= b[1] as f32
+            && x <= b[2] as f32
+            && y <= b[3] as f32
+            && w.holds(x, y)
+    })
+}
+
 /// Whether `(x, y)` is inside a closed outline, by the crossings of a ray to the east: an
 /// edge counts when it spans the point's y, its lower end included and its upper end not,
 /// and the point is west of it, not on it. So a point on a line belongs to what lies east of
@@ -271,6 +312,47 @@ mod tests {
             })
         );
         assert_eq!(water_at(&waters, 5000.0, 10.0), None);
+    }
+
+    /// docs/WORLD.md 2.3: deep is more than the waist under the level of the water that
+    /// holds the place, asked of the feet.
+    #[test]
+    fn deep_is_more_than_the_waist_under_the_water_that_holds_the_place() {
+        let sea = Water {
+            key: "sea".into(),
+            level: 0,
+            outline: vec![[-1000, -1000], [1000, -1000], [1000, 1000], [-1000, 1000]],
+        };
+        let lake = Water {
+            key: "lake".into(),
+            level: 960 * 4,
+            outline: vec![[0, 0], [100, 0], [50, 80]],
+        };
+        let waters = [sea, lake];
+        let b = bounds(&waters);
+        assert_eq!(b, [[-1000, -1000, 1000, 1000], [0, 0, 100, 80]]);
+        let deep = |x, y, feet| deep_at(&waters, &b, x, y, feet);
+        // In the sea: waded to the waist, deep beyond it; over the surface, not at all.
+        assert!(!deep(-500.0, 10.0, -WAIST));
+        assert!(deep(-500.0, 10.0, -WAIST - 0.25));
+        assert!(!deep(-500.0, 10.0, 40.0));
+        // Under the lake's outline the lake's level is asked, the sea's bed far under it.
+        assert!(deep(50.0, 10.0, 900.0));
+        assert!(!deep(50.0, 10.0, 931.0));
+        // Inside the lake's bounds and outside its outline, the sea alone.
+        assert!(!deep(5.0, 70.0, 900.0));
+        assert!(deep(5.0, 70.0, -31.0));
+        // Beyond every outline no depth is deep.
+        assert!(!deep(5000.0, 10.0, -500.0));
+        // The same answer as the highest water's level gives.
+        for (x, y, feet) in [
+            (50.0, 10.0, 931.0),
+            (-500.0, 10.0, -31.0),
+            (50.0, 10.0, -31.0),
+        ] {
+            let by_level = water_at(&waters, x, y).is_some_and(|w| w.level - feet > WAIST);
+            assert_eq!(deep(x, y, feet), by_level, "{x} {y} {feet}");
+        }
     }
 
     #[test]

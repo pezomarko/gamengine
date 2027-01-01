@@ -13,7 +13,7 @@
 
 [dressing]
 rocks_slopes = { seed = 0x52534c4f, cell_m = 18, chance = 0.35, kinds = ["bo_grass", "bo_rough"], steep_deg = [20, 40], models = [ ["crag", 0.15, 0.8, 1.2], ["boulder", 0.35, 0.7, 1.2], ["rock_b", 0.5, 0.8, 1.4] ] }
-rocks_woods = { seed = 0x52574f4f, cell_m = 16, chance = 0.25, kinds = ["bo_forest"], steep_deg = [0, 35], models = [ ["rock_b", 0.4, 0.7, 1.2], ["rock_small", 0.6, 0.8, 1.5] ] }
+rocks_woods = { seed = 0x52574f4f, cell_m = 16, chance = 0.22, kinds = ["bo_forest"], steep_deg = [0, 35], models = [ ["rock_b", 0.4, 0.7, 1.2], ["rock_small", 0.6, 0.8, 1.5] ] }
 rocks_meadows = { seed = 0x524d4541, cell_m = 30, chance = 0.15, kinds = ["bo_grass", "bo_rough"], steep_deg = [0, 20], models = [ ["rock_small", 0.7, 0.8, 1.6], ["rock_b", 0.3, 0.6, 1] ] }
 cover_banks = { seed = 0x4342414e, cell_m = 3, chance = 0.5, kinds = ["bo_earthbank"], steep_deg = [0, 40], detail = true, water_ok = true, models = [ ["reeds", 1, 0.8, 1.3] ] }
 haystacks_fields = { seed = 0x48464c44, cell_m = 40, chance = 0.3, kinds = ["bo_field"], steep_deg = [0, 20], terrace_k_mod_3 = 2, models = [ ["haystack", 1, 0.85, 1.1] ] }

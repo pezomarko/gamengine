@@ -53,6 +53,8 @@ struct Seen {
     /// He goes for the nearest enemy and strikes; and how far off that one is.
     hunts: bool,
     foe: Option<Vec2>,
+    /// The active it strikes with as it hunts (1-based; 0: its Attack).
+    skill: u8,
 }
 
 /// A client the test drives: it stands where it was put and does what it is told to.
@@ -138,7 +140,10 @@ impl Hand {
                                     // (A blow a press: a button held down is one.)
                                     pressed = !pressed;
                                     if pressed && to.length() < 64.0 {
-                                        input.buttons = buttons::PRIMARY;
+                                        match s.skill {
+                                            0 => input.buttons = buttons::PRIMARY,
+                                            skill => input.ability = skill,
+                                        }
                                     }
                                 }
                             }
@@ -260,6 +265,11 @@ impl Hand {
 
     fn hunts(&self, on: bool) {
         self.seen.lock().unwrap().hunts = on;
+    }
+
+    /// Strike with the active `skill` (1-based) as it hunts, in place of its Attack.
+    fn strikes_with(&self, skill: u8) {
+        self.seen.lock().unwrap().skill = skill;
     }
 
     fn say(&self, msg: FromClient) {
@@ -1220,6 +1230,48 @@ mod with_a_hub {
         assert!(hers.hears(5, "the verdict", verdict).await.1);
         let passed = stand.db.trials_of(ana.character).await.unwrap();
         assert!(passed.iter().any(|(t, _)| t == "antechamber"), "{passed:?}");
+    }
+
+    /// Brother Toma's Weapon skill (START.md 5, "Toma's questions"; TB-220) is asked once the
+    /// Gate has passed and answered in the Dungeon: a Soldier with the stages before the Warden
+    /// behind him strikes the dungeon's creature with his sword's skill (the second of the
+    /// skills), and the answer is on the hub's books; his Attack, used on nobody, answers
+    /// nothing here (the Yard's questions are the town's).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn the_weapon_skill_answers_in_the_dungeon_after_the_gate() {
+        // (The weapon's look is what names its skill: the dungeon's zone reads the shipped
+        // looks, as a real one does; the stand's others have none.)
+        let Some(stand) = stand_up(|_, cfg| {
+            let dir = Path::new(common::CONTENT);
+            cfg.looks = gm_content::looks::Looks::load_dir(dir).expect("looks");
+        })
+        .await
+        else {
+            return;
+        };
+        let ana = stand.made("Ana", &[]).await;
+        let hand = stand.enter(&ana, "dungeon").await;
+        hand.strikes_with(2);
+        hand.hunts(true);
+        let started = Instant::now();
+        let passed = loop {
+            let passed = stand.db.trials_of(ana.character).await.unwrap();
+            if passed.iter().any(|(t, _)| t == "toma_weapon") {
+                break passed;
+            }
+            assert!(
+                started.elapsed() < Duration::from_secs(30),
+                "no answer in half a minute: {passed:?}"
+            );
+            ms(100).await;
+        };
+        hand.hunts(false);
+        let questions: Vec<&str> = passed
+            .iter()
+            .map(|(t, _)| t.as_str())
+            .filter(|t| t.starts_with("toma_"))
+            .collect();
+        assert_eq!(questions, ["toma_weapon"]);
     }
 
     /// His line drops, his mate wins the room he still needs, and he comes back: he is told
