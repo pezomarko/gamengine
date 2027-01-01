@@ -1633,6 +1633,11 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
 - **A body found dead lies** (2027-01-01, the director: the dungeon's dead fell again each time
   one came back to them). Only a death that comes over a body in sight is a fall; one first drawn
   dead, or back in sight after a frame or more without it, is in the last pose of its death at once.
+- **A body is drawn as itself or not at all** (2027-01-01, the director: the training dummy was
+  the Sorceress for the first second in the town). What stands in for a frame (CONTENT.md 3.2)
+  is for who has no look, or one that cannot be had; a body whose look the zone has not said, or
+  whose look a browser is still fetching, is not in the scene until it is here
+  (`looks::not_itself_yet`).
 - **The numbers** (13.8): what the own hand dealt in `Style::Big`, with "Weak!" or
   "Resisted" after it in small print where the blow's element met its match in the body it
   landed on: the zone's word (`FromZone::Hit::matchup`, PROTOCOL.md 48; until 2026-12-24

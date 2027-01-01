@@ -525,6 +525,32 @@ impl Content {
         })
     }
 
+    /// Whether an official look by its key (`avatar_by_key`) is still to come, the same way.
+    /// One the bundle has not never comes.
+    pub fn avatar_to_come(&self, key: &str) -> bool {
+        let named = self
+            .manifest
+            .as_ref()
+            .is_some_and(|m| m.avatar_by_key(key).is_some());
+        named && matches!(self.avatars.get(key), None | Some(PropState::Loading))
+    }
+
+    /// Whether an official look is on the GPU.
+    pub fn avatar_here(&self, key: &str) -> bool {
+        matches!(self.avatars.get(key), Some(PropState::Loaded(_)))
+    }
+
+    /// For a test without a GPU: what became of a look's load (`None`: it is on its way).
+    #[cfg(test)]
+    pub(crate) fn avatar_came(&mut self, key: &str, slot: Option<Option<usize>>) {
+        let state = match slot {
+            None => PropState::Loading,
+            Some(None) => PropState::Missing,
+            Some(Some(slot)) => PropState::Loaded(slot),
+        };
+        self.avatars.insert(key.to_string(), state);
+    }
+
     fn is_thing(&self, key: &str) -> bool {
         self.manifest.as_ref().is_some_and(|m| {
             m.creatures
