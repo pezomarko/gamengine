@@ -4957,7 +4957,15 @@ wood (W13: 6 to 11%): the woods close. Since 2026-12-31 (board card TB-207) the 
 the forest (above) and the understorey is the forest's bushes that stop a body; the test,
 restated, holds the land's share of the closing: from the forest inside its edge band, in
 each of the five woods of before, 25 to 31% of the lines stay clear at 60 m (the median line
-27 to 36 m), the rest of the closing being the client's understorey.
+27 to 36 m), the rest of the closing being the client's understorey. Since 2027-01-01 (board
+card TB-209) the test also reckons with what the client grows round the eye: the cell's draws
+(whether it grows, where, its model, its scale) by the client's own hash and salts, which moved
+from the client into `gm_content::cover` for it, the row's density at the distance and the rise
+over the last 4 m; a grown fern stops a level line where its dome (its height at the middle,
+falling as a paraboloid to its spread's edge) stands over the eye, a grown bush within 0.8 of its
+crown as the land's bushes. It does not ask what the client also keeps the cover off (steep
+ground, water, a solid's box), nor that the client's eye is the camera's. Rejected: a copy of the
+hash in the test (two truths that can part without a word).
 
 **The far canopy shells** (W13 5, the architect's answer 7 of 2026-12-25: a height grid on
 the land's 8 m lattice; 14 has the section): every wood of the valley's from its placed trees
