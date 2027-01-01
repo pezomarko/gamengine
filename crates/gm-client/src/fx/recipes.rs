@@ -588,10 +588,15 @@ impl Book {
         layers.is_some_and(|l| l.iter().any(|d| d.layer.at == Anchor::Impact))
     }
 
-    /// Whether the look shows a knife: where one struck a body it sticks in it, and goes with it.
+    /// Whether the look shows a knife or an arrow: where one struck a body it sticks in it, and
+    /// goes with it.
     pub fn sticks(&self, look: u16) -> bool {
-        let layers = self.looks.get(look as usize).map(|l| &l.layers);
-        layers.is_some_and(|l| l.iter().any(|d| d.layer.shape == Shape::Knife))
+        self.shows(look, Shape::Knife) || self.shows(look, Shape::Arrow)
+    }
+
+    /// Whether the look has a layer of that shape.
+    pub fn shows(&self, look: u16, shape: Shape) -> bool {
+        self.layers(look).any(|d| d.layer.shape == shape)
     }
 
     /// What the `tint` layers of a look multiply the colours of its body by, at the beat's
@@ -794,7 +799,10 @@ impl Book {
             let (sin, cos) = place.yaw.to_radians().sin_cos();
             let (fwd, left) = match (&l.at, place.vel.try_normalize()) {
                 // (A bolt's frame is its own way: a tail of flames lies behind it.)
-                (Anchor::Bolt, Some(way)) => (way, Vec3::Z.cross(way).normalize_or(Vec3::Y)),
+                // (And a body's that lets one go, the way of its shot: `fx/shot.rs`.)
+                (at, Some(way)) if *at == Anchor::Bolt || place.body => {
+                    (way, Vec3::Z.cross(way).normalize_or(Vec3::Y))
+                }
                 _ => (Vec3::new(cos, sin, 0.0), Vec3::new(-sin, cos, 0.0)),
             };
             let framed = |v: Vec3| place.feet + fwd * v.x + left * v.y + Vec3::Z * v.z;
@@ -962,7 +970,15 @@ impl Book {
                     if speed > 1.0 && length > 1.0 {
                         let tail = centre - place.vel / speed * length;
                         let (tail_ink, head_ink) = (ink(0, whole), ink(1, whole));
-                        mesh.streak(tail, centre, value(&l.half), eye, tail_ink, head_ink);
+                        match speed >= super::BULLET {
+                            true => {
+                                let inks = (tail_ink, head_ink);
+                                mesh.bullet_line((tail, centre), value(&l.half), eye, inks);
+                            }
+                            false => {
+                                mesh.streak(tail, centre, value(&l.half), eye, tail_ink, head_ink)
+                            }
+                        }
                     }
                 }
                 Shape::Rays => {
@@ -1084,6 +1100,27 @@ impl Book {
                     let turn = (l.spin != 0.0).then_some(l.spin * tau * t);
                     let inks = [ink(0, whole), ink(1, whole)];
                     mesh.knife(centre, way_of(place, fwd), (long, half), turn, eye, inks);
+                }
+                Shape::Arrow => {
+                    let steel = match d.dark {
+                        Colour::Fixed(rgb) => rgb,
+                        Colour::Chosen(chosen, tone) => self.tones(chosen, ctx)[tone as usize],
+                    };
+                    let wood = ink(0, whole);
+                    let inks = [wood, ink(1, whole), [steel[0], steel[1], steel[2], wood[3]]];
+                    let measure = super::arrow::Measure {
+                        long: value(&l.length),
+                        half: value(&l.half),
+                        vane: value(&l.width),
+                    };
+                    let stuck = l.at != Anchor::Bolt;
+                    let way = way_of(place, fwd);
+                    let way = if stuck {
+                        super::arrow::quivers(way, l.sway, t)
+                    } else {
+                        way
+                    };
+                    mesh.shot_arrow((centre, way), measure, stuck, eye, inks);
                 }
                 Shape::Ghost => {
                     if let Pass::Posed(Some(points)) = pass

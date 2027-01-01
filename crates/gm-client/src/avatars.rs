@@ -378,6 +378,9 @@ pub struct Avatars {
     /// The other bodies that stand before the own one, by key: the share of each that is
     /// drawn (MODES.md 14.3).
     pub thinned: HashMap<u32, f32>,
+    /// The far end of the weapon in the first person's view as it was drawn this frame, and the
+    /// way the view looks: where its shot leaves it (`fx/shot.rs`).
+    pub view_tip: Option<(Vec3, Vec3)>,
     /// The feet of every body pushed this frame: where the frame lays their shadows
     /// (LOOK.md 14).
     pub shadows: Vec<(Vec3, f32)>,
@@ -609,6 +612,7 @@ impl Avatars {
             draws: Vec::new(),
             veils: (Veil::NONE, Veil::NONE),
             thinned: HashMap::new(),
+            view_tip: None,
             shadows: Vec::new(),
             scales: HashMap::new(),
             with_model: 0,

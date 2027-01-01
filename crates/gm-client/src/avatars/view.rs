@@ -141,6 +141,8 @@ impl Avatars {
         let on_palm = Mat4::from_translation(-held.palm);
         let arm = arm(&info.pivots);
         let weapon = place(eye, row.left, arm, motion) * on_palm * held.prop;
+        let look = gm_core::sim::view_dir(eye.1, eye.2);
+        self.view_tip = Some((weapon.transform_point3(Vec3::X * row.outline.hi), look));
         let stands = place(eye, row.left, arm, still) * on_palm;
         let (mut pose, attach) = in_view_at(&rig_of(info), &row, &held, stands.inverse() * weapon);
         let world = weapon * attach.inverse();

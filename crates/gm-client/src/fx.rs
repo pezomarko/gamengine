@@ -17,6 +17,7 @@ use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::{DamageType, Status};
 use gm_model::fx::{Beat, Row, Subject};
 
+mod arrow;
 mod banner;
 mod blade;
 mod blink;
@@ -35,6 +36,7 @@ mod quake;
 mod reach;
 pub mod recipes;
 mod seal;
+mod shot;
 mod solid;
 #[cfg(test)]
 mod stay;
@@ -1194,6 +1196,8 @@ pub struct Effects {
     blinked: blink::Blinks,
     /// What comes to a body by a bolt that is no blow (`fx/gift.rs`).
     gifts: gift::Gifts,
+    /// What the bodies' weapons let go as they shoot (`fx/shot.rs`).
+    shots: shot::Shots,
     /// The bodies that carry themselves along or through the air (`moves`).
     going: HashMap<u32, moves::Going>,
     frame: u64,
@@ -1247,6 +1251,7 @@ impl Effects {
         });
         self.tracers.retain(|t| t.age < t.end + TRACER_KEPT_SECS);
         self.wakes_on(dt);
+        self.shots_begin(dt);
         for f in self.flashes.values_mut() {
             *f -= dt / FLASH_SECS;
         }
@@ -1684,6 +1689,7 @@ impl Effects {
     pub fn posing(&self) -> Vec<u32> {
         let moments = self.moments.iter().flatten().filter_map(|m| m.owner);
         let mut keys: Vec<u32> = self.pending.iter().map(|p| p.key).chain(moments).collect();
+        keys.extend(self.shots_posing());
         keys.sort_unstable();
         keys.dedup();
         keys
@@ -1730,6 +1736,7 @@ impl Effects {
                 m.look, &m.place, &m.row, m.age, m.lasts, &m.ctx, eye, pass, mesh,
             );
         }
+        self.shots_posed(key, points, eye, mesh);
     }
 
     /// A spark where a blow landed: one a blow (FEEL.md 3.5), by the `hit` of what its
@@ -1852,6 +1859,7 @@ impl Effects {
             normal,
             age: 0.0,
         });
+        self.bullet_ends(at, normal);
     }
 
     /// The zone's word that another's hand landed on another body, `key`, now due
@@ -2006,6 +2014,7 @@ impl Effects {
         } else {
             entered && f.anim == anim::CAST && f.side != Side::Own
         };
+        self.shoots_at_once(f, of, cast, entered);
         if put_on {
             self.blinks(f.key, of);
         }
@@ -2188,7 +2197,12 @@ impl Effects {
     }
 
     /// The same in the First Person style: tested from the eye, seen from the weapon.
-    pub fn launch_from_hand(&mut self, shot: Shot, hand: FromHand) {
+    pub fn launch_from_hand(&mut self, shot: Shot, mut hand: FromHand) {
+        // (A firearm's leaves the barrel's mouth, where the view has it: `fx/shot.rs`.)
+        if let Some(tip) = self.view_tip().filter(|_| hand.powder) {
+            let (aside, reach) = (tip - shot.from, hand.meets * shot.vel.length());
+            hand.aside = aside * (reach / (2.0 * aside.length().max(1.0))).min(1.0);
+        }
         self.tracers.push(Tracer {
             hand: Some(hand),
             ..Tracer::new(shot)
@@ -2226,6 +2240,7 @@ impl Effects {
         bodies: &[(u32, Capsule)],
     ) -> Vec<(Vec3, u32)> {
         let dt = self.dt;
+        self.shots_settle(world);
         let (mut landed, mut came, mut broke) = (Vec::new(), Vec::new(), Vec::new());
         for t in &mut self.tracers {
             if t.age == 0.0 {
@@ -2262,11 +2277,11 @@ impl Effects {
             self.struck.push(Struck {
                 at,
                 way: vel.normalize_or(Vec3::X),
-                arrow: t.arrow,
+                arrow: t.arrow && !self.book.stands_there(t.shot.ink.of),
                 knife: t.arrow && {
                     let maker = Maker::Verb(PROJECTILE);
                     let look = self.book.find(t.shot.ink.of, Beat::Travel, maker);
-                    look.is_some_and(|look| self.book.sticks(look))
+                    look.is_some_and(|look| self.book.shows(look, gm_model::fx::Shape::Knife))
                 },
                 age: if breaks { DUST_SECS } else { 0.0 },
             });
