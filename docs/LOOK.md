@@ -1630,6 +1630,9 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
 - **The element beside a name over a head** (2027-01-01, the director: it overflowed its plate)
   is a dot more than the name's capitals, on the name's line, inside the plate's rim at every
   size of the HUD; until then it was 12 dots whatever the letters were.
+- **A body found dead lies** (2027-01-01, the director: the dungeon's dead fell again each time
+  one came back to them). Only a death that comes over a body in sight is a fall; one first drawn
+  dead, or back in sight after a frame or more without it, is in the last pose of its death at once.
 - **The numbers** (13.8): what the own hand dealt in `Style::Big`, with "Weak!" or
   "Resisted" after it in small print where the blow's element met its match in the body it
   landed on: the zone's word (`FromZone::Hit::matchup`, PROTOCOL.md 48; until 2026-12-24

@@ -151,6 +151,12 @@ struct Track {
     hands: Shapes,
 }
 
+/// Whether a body drawn dead in frame `now` was not drawn in the one before (`seen`: the last
+/// it was in, if it is known at all): its death was not in sight, and is not played.
+fn died_unseen(state: u8, seen: Option<u64>, now: u64) -> bool {
+    state == anim::DEAD && seen.is_none_or(|last| last + 1 < now)
+}
+
 /// A body as it was drawn: in which frame, with what model, posed how and where in the world,
 /// and where what its right hand and its off hand hold is drawn, in the body's own space.
 #[derive(Clone, Copy)]
@@ -1012,6 +1018,14 @@ impl Avatars {
                 off: grips[1].as_ref(),
             }),
         };
+        // One that died out of sight is found lying, whatever it did when it was last seen.
+        if died_unseen(
+            body.anim,
+            self.tracks.get(&body.key).map(|t| t.seen),
+            self.frame,
+        ) {
+            self.tracks.remove(&body.key);
+        }
         let track = self.tracks.entry(body.key).or_insert_with(|| Track {
             animator: Animator::new(body.anim),
             last: body.origin,
@@ -1544,6 +1558,20 @@ fn crowd_stance(
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+
+    /// TB-281: a body that left sight alive and is dead when it comes back (within the two
+    /// seconds its animation is remembered) lies; one drawn the frame before falls.
+    #[test]
+    fn a_death_out_of_sight_is_not_played() {
+        assert!(died_unseen(anim::DEAD, None, 9), "never seen before");
+        assert!(died_unseen(anim::DEAD, Some(7), 9), "a frame without it");
+        assert!(!died_unseen(anim::DEAD, Some(8), 9), "it dies in sight");
+        assert!(
+            !died_unseen(anim::DEAD, Some(9), 9),
+            "drawn twice in a frame"
+        );
+        assert!(!died_unseen(anim::IDLE, None, 9));
+    }
 
     #[test]
     fn a_body_s_atlas_is_read_for_an_outfit_and_let_go_after_the_last() {
