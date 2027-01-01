@@ -4317,7 +4317,7 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   people's table. Each z is where a body let down on the built land comes to rest, 16 u over it.
   - Brother Krševan at the writing room's door: the cloister's north walk, 1.25 m before the
     north range, between two piers (seen from the slype through the arcade); the garth's monk
-    moved there.
+    moved there. Moved 8.5 m east along the walk by TB-292 (below).
   - Brother Stjepan the cellarer at the stores: 4 m outside the west range, 10 m north of the
     slype, facing the way up from the rings.
   - The gardener on the herb garden's walk between beds 5 and 6, 9 m north of its gate, seen over
@@ -4329,13 +4329,40 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - The infirmarian by the infirmary's porch, 4 m north of its door, facing the court and the
     gate (the court's monk moved there); the mason and the carpenter at the church's works, 5 and
     8 m south of the south aisle (the west door's monk moved there), where TB-290's builders' yard
-    is to stand round them.
+    is to stand round them. Moved before the west front by TB-292 (below).
   - Kept clear: the journey's way (the Gateway to the gate, the church road, the nave's axis),
     every way's formation, the doors' gaps, the dummies. Only `land.gmlm` moves (the places, +163
     bytes); no tile, tree or count.
   - Rejected: a brother left in the court and at the west door beside the eight (the story has
     eight; the court keeps the porter and the infirmarian, and the guest hall's pilgrims are
     TB-292's); the sacristan south of the axis or on the dais.
+- **Built 2027-01-01 (board card TB-292): people where a newcomer walks.** The tester of TB-291
+  stood a newcomer at the walk's six eyes (the first spawn, the court, inside the gate, the
+  church's door, the nave, the garth): the people named in those frames went from 3 to 1, since
+  a name shows only within 28 m with the head in sight and the three monks had left the court,
+  the church's door and the garth for offices outside those frames. Six persons of their own
+  (`docs/CONTENT.md` 3.5) and three moves:
+  - Three pilgrims: one in the outer court, 14 m west of its well and 15 m south-west of the
+    signpost (out of the rest place's spawns), 21 m before the court's eye and 11 m off the way
+    from the Gateway to the gate; one before the church's west door where TB-216's monk stood;
+    one in the nave's first pew north of the axis (the church's local 448, 104), 6 m from a body
+    just come in.
+  - Three recruits of the king's host by the Yard's west wall beside its benches (training local
+    -48, 52; -47, 44; -48, 36), watching the Sparring Master's bouts from behind him and off his
+    front: 50 m from the Yard's street, the dummies and the way to them, the range's line and the
+    rack, and out of the first frame. They stand 8 m apart: the client speaks to the first person
+    within 5 m of the body, not the nearest (a client fault, told to its session), so no two
+    people who speak stand within 6.5 m of each other.
+  - The mason and the carpenter before the west front's south part (3203, 3580 and 3199, 3572),
+    in sight from the church road's last 80 m and from the church's door, 12 and 18 m off the
+    road's end and 14 m or more south of the apron's axis; south of the aisle the pad's bank hid
+    them from the road.
+  - Brother Krševan 8.5 m east along the north walk (3002.5, 3633.25), between the piers at x
+    3000 and 3004: seen whole through the arcade, 24.4 m from a body entering the garth, inside
+    that frame.
+  - Only `land.gmlm` moves (the places); no tile, tree or count.
+  - Rejected: the pilgrims at the guest hall's doors (outside every eye of the walk); the
+    recruits on the rings' terrace (the masters' bouts) or by the rack (the journey's way).
 - **Built 2027-01-01 (board cards TB-285, TB-286): the herb garden planted.** The owner, having
   played the start: the zone "feels empty, can we add some crops there". `dressing.csv` (483 rows
   more, at its end) plants six of the garden's eight beds with the first two crop models
