@@ -5763,6 +5763,22 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the switch-over's case 56 asked for that, and it keeps the last region outside every one.
   Rejected: the area in the arrival's banner beside the zone (two names at once for one who
   has just come).
+- **A person who stands at his post** (2027-01-01, TB-293). A still `npc` has no mind; the
+  director gives him a yaw a tick (`director/people.rs`). He turns to the nearest living
+  player within the reach `E` speaks at (160 units, `NPC_REACH`), at half a turn a second
+  (the simulation takes a body's yaw from its frame as it is, so the pace is the director's;
+  a mind turns at 720), and keeps the one he faces while that one stays within reach, so
+  that a second player as near does not turn him to and fro; with nobody near he turns back
+  to his post's way. Companions and creatures are nobody to turn to; a dummy, still and no
+  person, faces its post. The turn is the zone's: every player sees the same, no message
+  says it and the client pays nothing. Its cost: the players are collected once a tick and
+  each person looks at those alone. Measured with `land_minds_cost`'s valley (sixteen lent
+  squads, the valley's 29 posts, 93 bodies, 30 s a run, release, the build before and the
+  build after run by turns at a load of 23 to 28, Ryzen 9 9950X): the director's tick mean
+  790 and 801 us before, 761 and 852 after (medians 623, 652; 633, 675), the same within
+  the machine's noise.
+  Rejected: a turn each client draws for itself (bytes in the browser build, and two players
+  would see a man face two ways); the mind's pace (720 a second reads as a needle).
 - **A person who speaks** (2026-12-27, K12; W6 3, its E7). `E` at a creature of `npc` whose
   role has a line (`person.<role>.hello`, or a watchman's two) and keeps no shop (the smith
   stays his shop), within the smith's reach, shows its line over its head for as long as the
