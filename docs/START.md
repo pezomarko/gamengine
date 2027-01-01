@@ -637,7 +637,19 @@ six answered he says the letters' names and what they mean together.
 *What a player sees.*
 
 - **A mark over brother Toma** while he has a question that is open, not answered, not empty and
-  not yet heard on this client.
+  not yet heard on this client. *(2027-01-01, TB-294.)* Drawn over his head and kept clear of by
+  the names, it had a Sparring Master's name, 13 m behind him, lifted over it: seen from the
+  court the star hung directly under "Sparring Master" and read as his. Now:
+  - where the giver's name is drawn (within 28 m and in sight), the mark is on his name's plate,
+    at its left end, and goes wherever the name is set;
+  - where it is not (too far for a name: the court sees Toma from 96 m, the gate from 160 m; in
+    a phone's frame, beyond the few that are named), the mark stands alone over his head as
+    before, the star one walks to, but only where no name or plate stands within a plate's
+    height of it, so that it is never read as another's;
+  - every giver who waits has his mark, not only the first found (`HudFacts::asks`).
+  Rejected: the mark on the plate only (the star from the court and the gate was lost); the
+  mark directly over the plate (a name lifted over his stands on it); Toma moved away from the
+  master (the land, and a second giver can stand anywhere).
 - **A second line under the objective line**, smaller: what to do for the question last heard.
   It never stands before he was heard, and it goes when the question is answered. It names no
   key: the client's own lesson for a cell (section 6, `teach.*`) names the key at the moment the
@@ -751,11 +763,14 @@ an empty cell once a run of the client, then on). Heard: a mark `heard.<key>` am
 settings' lessons of the character (`settings.toml` natively, the browser's storage on the
 web): on another device, or after a fresh settings file, he is marked again and nothing is
 lost. The mark is the skin's `mark_new` where his words would stand, and none while he speaks
-(`#hud.asks`); the block is the objective's paper's last, after the stage's own lines, under
+(`#hud.asks`; since 2027-01-01, TB-294, `#hud.asks.<entity>`, on his name's plate by
+`draw_tag`, or alone by `hud_tags` where his name is not drawn); the block is the objective's
+paper's last, after the stage's own lines, under
 its rule and label (`#hud.question`), and waits while the lesson of its cell is up
 (`quests::lesson_of`, the teaching lane's id): the question asked last on this run, else the
 last `heard.` mark. Nothing is drawn over a head, words or mark, while a window is up (under
-the window the words ran down across the bar). The toast is the toasts'
+the window the words ran down across the bar; since TB-294 the mark, on a name or alone, keeps
+off a window as the names do). The toast is the toasts'
 lane's (`quest.<key>`), raised by a journey that brings a question's key and not at a login.
 The foot of the tab's stages' page has the picked stage's line across the tab and the rule
 line beside the buttons: beside three buttons the longest line had no room. Decided on the
