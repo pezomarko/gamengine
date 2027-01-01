@@ -86,6 +86,7 @@ fn area(id: u32, owner: u32, def: u32, pos: Vec3, harmful: bool) -> EntityState 
             def,
             radius: 96,
             harmful,
+            ability: 0,
         },
         pos: quant::quantize_pos3(pos.to_array()),
         yaw: 0,

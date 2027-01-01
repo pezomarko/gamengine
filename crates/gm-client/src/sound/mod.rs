@@ -133,6 +133,7 @@ pub(crate) fn read_tracks(
                     harmful,
                     def,
                     radius,
+                    ..
                 } => (cues::Kind::Area, owner, harmful, 0, def, radius),
             };
             // What its maker acted by its first tick, from the maker's own track.

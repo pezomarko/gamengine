@@ -28,6 +28,15 @@ pub(super) struct Owned {
 }
 
 impl Effects {
+    /// The ability of an area of the body `owner`: the one `said` to have made it
+    /// (`SpawnInfo::Area`), or, where that is 0, what its owner last acted.
+    pub fn area_from(&self, owner: u32, said: u16) -> Of {
+        match said {
+            0 => self.acted(owner),
+            _ => Of::acting(said),
+        }
+    }
+
     /// What the bolt `id` of the body `owner` is drawn at and by: the ability `said` to have let
     /// it go (`SpawnInfo::Projectile`, a sample's `acting`). Where that is 0, what its owner acted
     /// when it was first seen (`bolt_of`), or, where that was nothing known, what it acts now;
@@ -162,6 +171,36 @@ mod tests {
             frame(&mut fx, acts, |fx| {
                 let bolt = fx.bolt_from((5, THROWER), ball, Side::Foe);
                 assert_eq!(bolt.expect("at once").1.of, Of::acting(ball));
+            });
+        }
+    }
+
+    /// And so is an area: first seen when its owner has begun another act, it has its own look
+    /// from its first frame, and while it lies. One the zone names no ability of is its owner's
+    /// last.
+    #[test]
+    fn an_area_is_what_the_zone_says_it_is() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+        let pack = gm_content::load_dir(std::path::Path::new(dir), TickRate::TOWN).expect("it");
+        let id = |key: &str| pack.find(key).expect(key) + 1;
+        let (ground, next) = (id("sanctuary"), id("fireball"));
+        let mut fx = Effects::default();
+        fx.know(Some(&shipped_manifest()), Some(&pack));
+        for _ in 0..3 {
+            frame(&mut fx, Of::acting(next), |fx| {
+                let of = fx.area_from(THROWER, ground);
+                let lies = (Vec3::ZERO, 0.0);
+                fx.area(
+                    8,
+                    lies,
+                    96.0,
+                    None,
+                    false,
+                    (of, Some(THROWER)),
+                    &mut FxMesh::default(),
+                );
+                assert_eq!(fx.areas[&8].of, Of::acting(ground));
+                assert_eq!(fx.area_from(THROWER, 0), Of::acting(next));
             });
         }
     }

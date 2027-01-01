@@ -62,6 +62,7 @@ fn thing(id: u32, owner: u32, pos: Vec3, dir: Vec3, area: bool) -> EntityState {
                 def: 0,
                 radius: 128,
                 harmful: true,
+                ability: 0,
             }
         } else {
             SpawnInfo::Projectile {

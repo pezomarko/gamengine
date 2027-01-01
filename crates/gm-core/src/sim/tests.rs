@@ -1770,7 +1770,12 @@ fn an_aimed_area_lands_under_the_first_body_or_surface_on_the_view_ray() {
         24,
     );
     assert_eq!(zone.areas().len(), 1);
-    let o = zone.areas()[0].origin;
+    let (area, kit) = (&zone.areas()[0], &zone.player(healer).unwrap().sheet.kit);
+    assert_eq!(
+        (area.of, area.of != 0),
+        (kit.abilities[area.ability as usize].id.0, true)
+    );
+    let o = area.origin;
     assert!(
         (o - Vec3::new(300.0, 0.0, 0.0)).length() < 1.0,
         "under the ally: {o:?}"

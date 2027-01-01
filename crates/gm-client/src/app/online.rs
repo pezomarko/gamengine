@@ -4139,7 +4139,7 @@ impl App {
     /// hurts is orange, what helps is green (PROTOCOL.md 5).
     fn other_area(&mut self, e: gm_net::client::RenderEntity) {
         let me = self.online.as_ref().and_then(|o| o.client.as_ref());
-        // Its ability: the own kit's slot the zone names, or what its owner last acted.
+        // Its ability: the own kit's slot, or the ability, the zone names.
         // And the body that let it go, as the effects know the bodies: one that goes out
         // from that body is released on its pose (LOOK.md 13.14), and the own body's, drawn
         // on the tick its prediction let it go (`own_areas`), is not released again.
@@ -4149,10 +4149,11 @@ impl App {
                 def,
                 radius,
                 harmful,
+                ability,
             } => {
                 let of = match me {
                     Some(c) if owner == c.my_id => (crate::fx::Of::Kit(def as u8), Some(OWN)),
-                    _ => (self.scene.effects.acted(owner), Some(owner)),
+                    _ => (self.scene.effects.area_from(owner, ability), Some(owner)),
                 };
                 (radius as f32, harmful, of)
             }

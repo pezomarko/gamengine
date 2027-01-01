@@ -41,6 +41,8 @@ pub enum SpawnInfo {
         radius: u32,
         /// It hurts who stands in it (`AreaEffect::harmful`): what its look says.
         harmful: bool,
+        /// v61: the ability that made it, as a projectile's.
+        ability: u16,
     },
 }
 
@@ -534,11 +536,13 @@ fn write_entity(w: &mut BitWriter, e: &EntityState, base: Option<&EntityState>) 
                 def,
                 radius,
                 harmful,
+                ability,
             } => {
                 w.write_uvar(owner as u64);
                 w.write_uvar(def as u64);
                 w.write_uvar(radius as u64);
                 w.write_bits(harmful as u64, 1);
+                w.write_uvar(ability as u64);
             }
         }
     }
@@ -595,6 +599,7 @@ fn read_entity(
                 def: r.read_uvar32()?,
                 radius: r.read_uvar32()?,
                 harmful: r.read_bits(1)? != 0,
+                ability: r.read_uvar32()?.min(u16::MAX as u32) as u16,
             },
             _ => return Err(NetError::Malformed("unknown entity kind")),
         }
@@ -885,6 +890,7 @@ mod tests {
                 def: 3,
                 radius: 128,
                 harmful: true,
+                ability: 301,
             },
             pos: [10, 20, 30],
             yaw: 0,

@@ -886,6 +886,7 @@ pub fn area_state(a: &Area) -> EntityState {
             def: a.ability as u32,
             radius: a.radius().round() as u32,
             harmful: a.def.harmful(),
+            ability: a.of,
         },
         pos: quant::quantize_pos3(a.origin.into()),
         yaw: quant::yaw_to_wire(a.dir.y.atan2(a.dir.x).to_degrees()),

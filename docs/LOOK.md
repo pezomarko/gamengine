@@ -2671,8 +2671,8 @@ ground (`impact`).
 - **`clear = 50`** (units; of particles): none of the layer is drawn so near the eye, and at half
   as far again it is whole: in First Person a spark the own bolt left a hand before the eye was as
   large as the staff's head.
-- **Whose look another's bolt has, and a blow**: the zone says which ability let the bolt go and
-  which struck (PROTOCOL.md 68), whatever its owner does by then (`fx/owned.rs`, `Effects::hit_by`).
+- **Whose look another's bolt, an area and a blow have**: the zone says which ability made
+  each (PROTOCOL.md 68), whatever its owner does by then (`fx/owned.rs`, `Effects::hit_by`).
 At most 1,284 vertices at once (Hurled Stone on a wall), by the test
 `the_bolts_of_fire_water_and_ground_are_light_and_soon_gone`.
 
