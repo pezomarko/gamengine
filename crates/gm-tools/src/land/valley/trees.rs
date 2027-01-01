@@ -1487,8 +1487,9 @@ pub const SHELL_PAINT: &str = "bo_shell";
 pub const SHELL_RGB: [u8; 3] = [44, 53, 30];
 
 /// The models whose crowns make a wood's far canopy shell (W13 5: the trees, not the bushes
-/// or the ferns).
-const CROWNS: [&str; 7] = [
+/// or the ferns; since 2027-01-01, TB-209, the forest's old trees, birches, firs and edge trees
+/// too, not the giants, whose crowns stand 40 to 50 m over a wood of 15).
+const CROWNS: [&str; 12] = [
     "oak",
     "oak_b",
     "broadleaf",
@@ -1496,7 +1497,15 @@ const CROWNS: [&str; 7] = [
     "pine_c",
     "alder",
     "orchard_tree",
+    "oak_old",
+    "ash_old",
+    "birch",
+    "fir",
+    "edge_tree",
 ];
+
+/// The forest's rules whose trees make its own shell outside the five woods of before (TB-209).
+const FOREST_RULES: [&str; 3] = ["forest", "forest old", "forest edge"];
 
 /// What a wood's shell is, for the counts: its cells of 8 m, the edges of their outline, its
 /// trees' mean height (m).
@@ -1538,15 +1547,28 @@ pub fn shells(
     };
     let mut by_tile: BTreeMap<[i32; 2], Vec<Shell>> = BTreeMap::new();
     let mut counts = Vec::new();
-    for w in ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"] {
-        let poly = inp.pts(w)?;
+    // The five woods of before, each its shell; then the forest outside them (TB-209), its
+    // cells those no wood's shell has.
+    let woods = ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"];
+    let polys = woods
+        .iter()
+        .map(|w| inp.pts(w))
+        .collect::<Result<Vec<_>>>()?;
+    let mut taken: BTreeSet<(i64, i64)> = BTreeSet::new();
+    for (k, w) in woods.iter().chain(["forest"].iter()).enumerate() {
         let list: Vec<&Tree> = t
             .trees
             .iter()
             .filter(|tr| {
                 tr.rule != "understorey"
                     && CROWNS.contains(&t.models[tr.model].key.as_str())
-                    && in_poly(&poly, tr.at[0], tr.at[1])
+                    && match polys.get(k) {
+                        Some(poly) => in_poly(poly, tr.at[0], tr.at[1]),
+                        None => {
+                            FOREST_RULES.contains(&tr.rule.as_str())
+                                && !polys.iter().any(|p| in_poly(p, tr.at[0], tr.at[1]))
+                        }
+                    }
             })
             .collect();
         let mut cells: BTreeSet<(i64, i64)> = BTreeSet::new();
@@ -1579,6 +1601,10 @@ pub fn shells(
                 }
             }
         }
+        if polys.get(k).is_none() {
+            cells.retain(|c| !taken.contains(c));
+        }
+        taken.extend(cells.iter().copied());
         // Every corner of a covered cell its top: a corner no crown reaches takes the mean
         // of its neighbours' that have one, pass by pass.
         let corners: BTreeSet<(i64, i64)> = cells

@@ -5009,7 +5009,16 @@ written yet: in the first build they would be new sections of the pair's tiles, 
 wait for the package of the pair's corrected tables. The
 client does not draw the shells yet: its drawing's package. Since 2026-12-31 (board card
 TB-207) the five outlines' shells are written from the forest's trees inside them (973 to
-1,339 trees a wood), until the forest's own shells (board card TB-209).
+1,339 trees a wood), until the forest's own shells (board card TB-209). Since 2027-01-01 (board
+card TB-209) the forest's old trees, birches, firs and edge trees make the shells too (not the
+giants, whose crowns stand 40 to 50 m over a wood of 15, nor the dead trunks, the bushes or the
+ferns), and the forest outside the five woods has a sixth shell of its own (the rules `forest`,
+`forest old` and `forest edge`), of the cells no wood's shell has: 1,428 blocks in 121 tiles;
+the five woods 1,533 to 2,010 trees, 2,968 to 4,050 cells, 16.1 to 16.8 m; the forest 21,426
+trees, 36,791 cells, 16,478 edges, 15.8 m. The land's files are about 149 KB larger (the first
+build 8,118,244 to 8,267,551 bytes, the country 10,686,495 to 10,835,767). The client still does
+not draw them. Rejected: one shell for the whole forest (the five woods' counts against W13's
+table would go) and the giants in it (a spike of 30 m in a lid of 16).
 
 **The dressing (2026-12-26, package K4; study W14's table).** `dressing.csv` row for row: an
 instance of its scenery model at its place, yaw and scale, its foot at the row's height (71
