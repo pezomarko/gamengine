@@ -64,6 +64,7 @@ fn bolt(id: u32, owner: u32, shot: u32, pos: Vec3, dir: Vec3) -> EntityState {
             owner,
             def: 1,
             input_tick: shot,
+            ability: 0,
         },
         pos: quant::quantize_pos3(pos.to_array()),
         yaw: quant::yaw_to_wire(dir.y.atan2(dir.x).to_degrees()),

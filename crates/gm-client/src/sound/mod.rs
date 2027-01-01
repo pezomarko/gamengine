@@ -126,6 +126,7 @@ pub(crate) fn read_tracks(
                     owner,
                     input_tick,
                     def,
+                    ..
                 } => (cues::Kind::Projectile, owner, true, input_tick, def, 0),
                 SpawnInfo::Area {
                     owner,

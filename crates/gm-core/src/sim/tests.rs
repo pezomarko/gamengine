@@ -200,6 +200,8 @@ fn a_hit_says_which_ability_struck() {
             _ => 0,
         };
         run(&mut zone, &world, &[(ids[0], input(0.0, 0.0, pressed))], 1);
+        let flying = zone.projectiles().iter().all(|p| p.of == crossbow);
+        assert!(flying, "the bolt itself says so all its way");
         for e in &zone.events {
             if let ZoneEvent::Hit { kind, ability, .. } = *e {
                 said.push((kind, ability));

@@ -1461,7 +1461,11 @@ impl Effects {
     /// that row names a recipe of its own (its size and its damage's ink then); else a bolt
     /// of which nothing more is known, at 3 units.
     pub fn bolt_of(&self, owner: u32, side: Side) -> (f32, By) {
-        let of = self.acted(owner);
+        self.bolt_as(self.acted(owner), side)
+    }
+
+    /// As `bolt_of`, of a bolt of the ability `of`.
+    fn bolt_as(&self, of: Of, side: Side) -> (f32, By) {
         match self.book.bolt(of) {
             (damage, radius) if self.book.named(of) && radius > 0.0 => {
                 (radius, By { of, damage, side })

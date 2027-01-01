@@ -1,8 +1,8 @@
-//! Whose look a bolt has for as long as it flies. The wire names no ability with another's bolt
-//! (PROTOCOL.md 5): it is drawn by what its owner last acted. So it is asked once, when the bolt
-//! is first seen: an owner that has begun its next ability while a slow stone is in the air does
-//! not turn the stone into the next thing it throws (LOOK.md 13.14). Whose its blow is the zone
-//! says (`FromZone::Hit`, `Effects::hit_by`).
+//! Whose look another's bolt has for as long as it flies: that of the ability the zone says let it
+//! go (`SpawnInfo::Projectile`, PROTOCOL.md 68). Where it says none the bolt is drawn by what its
+//! owner last acted, asked once, when the bolt is first seen: an owner that has begun its next
+//! ability while a slow stone is in the air does not turn the stone into the next thing it throws
+//! (LOOK.md 13.14). Whose its blow is the zone says too (`FromZone::Hit`, `Effects::hit_by`).
 
 use super::{By, Effects, Of, Side};
 
@@ -28,11 +28,20 @@ pub(super) struct Owned {
 }
 
 impl Effects {
-    /// What the bolt `id` of the body `owner` is drawn at and by: what
-    /// its owner acted when it was first seen (`bolt_of`), or, where that was nothing known,
-    /// what it acts now. None for the moment in which its owner's act is not known at all: it
-    /// is not drawn as a bolt of nothing first and as itself after.
-    pub fn bolt_from(&mut self, (id, owner): (u32, u32), side: Side) -> Option<(f32, By)> {
+    /// What the bolt `id` of the body `owner` is drawn at and by: the ability `said` to have let
+    /// it go (`SpawnInfo::Projectile`, a sample's `acting`). Where that is 0, what its owner acted
+    /// when it was first seen (`bolt_of`), or, where that was nothing known, what it acts now;
+    /// and None for the moment in which its owner's act is not known at all: it is not drawn as
+    /// a bolt of nothing first and as itself after.
+    pub fn bolt_from(
+        &mut self,
+        (id, owner): (u32, u32),
+        said: u16,
+        side: Side,
+    ) -> Option<(f32, By)> {
+        if said != 0 {
+            return Some(self.bolt_as(Of::acting(said), side));
+        }
         let old = self.owned.get(&id).filter(|o| o.owner == owner);
         // (An act that throws nothing did not let it go: asked again for a moment.)
         let throws = |of: Of| self.book.bolt(of).1 > 0.0;
@@ -128,15 +137,33 @@ mod tests {
         let drawn_by = if named { ball } else { Of::Unknown };
         for n in 0..12 {
             frame(&mut fx, if n < 3 { ball } else { next }, |fx| {
-                let bolt = fx.bolt_from((5, THROWER), Side::Foe);
+                let bolt = fx.bolt_from((5, THROWER), 0, Side::Foe);
                 assert_eq!(bolt.expect("drawn").1.of, drawn_by, "frame {n}");
             });
         }
         // Another bolt of the same body is of what it acts now.
         frame(&mut fx, next, |fx| {
-            let bolt = fx.bolt_from((6, THROWER), Side::Foe);
+            let bolt = fx.bolt_from((6, THROWER), 0, Side::Foe);
             assert_eq!(bolt.expect("drawn").1.of, next);
         });
+    }
+
+    /// A bolt is drawn as the ability the zone says let it go, though its owner is first seen in
+    /// its next one, or in none.
+    #[test]
+    fn a_bolt_is_what_the_zone_says_it_is() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+        let pack = gm_content::load_dir(std::path::Path::new(dir), TickRate::TOWN).expect("it");
+        let id = |key: &str| pack.find(key).expect(key) + 1;
+        let (ball, next) = (id("fireball"), id("venom_bolt"));
+        for acts in [Of::acting(next), Of::Unknown] {
+            let mut fx = Effects::default();
+            fx.know(Some(&shipped_manifest()), Some(&pack));
+            frame(&mut fx, acts, |fx| {
+                let bolt = fx.bolt_from((5, THROWER), ball, Side::Foe);
+                assert_eq!(bolt.expect("at once").1.of, Of::acting(ball));
+            });
+        }
     }
 
     /// A blow is drawn as the ability the zone says it is of, whatever its striker acts by now
@@ -183,7 +210,7 @@ mod tests {
             for n in 0..8 {
                 let told = told_at.is_some_and(|at| n >= at);
                 frame(&mut fx, if told { ball } else { Of::Unknown }, |fx| {
-                    let bolt = fx.bolt_from((5, THROWER), Side::Foe);
+                    let bolt = fx.bolt_from((5, THROWER), 0, Side::Foe);
                     first = first.or(bolt.map(|(_, by)| (n, by.of)));
                 });
             }

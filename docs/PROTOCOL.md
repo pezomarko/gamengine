@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v61 (a hit says which ability struck, section 68; v60 whom an area hurts in the pack, section 66; v59 is another branch's, section 65; v58 an area ahead of the body in the pack, section 64; v57 an ability's recovery in the pack, section 63; v56 a stage's part, section 62; v55 no friendly fire, section 61; v54 the homing upgrade's switch, section 60; v53 the dungeon's doors and chests, section 59; v52 where a scene's words stand; the rite is a scene, section 58; v51 scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v61 (a bolt and a hit say their ability, section 68; v60 whom an area hurts in the pack, section 66; v59 is another branch's, section 65; v58 an area ahead of the body in the pack, section 64; v57 an ability's recovery in the pack, section 63; v56 a stage's part, section 62; v55 no friendly fire, section 61; v54 the homing upgrade's switch, section 60; v53 the dungeon's doors and chests, section 59; v52 where a scene's words stand; the rite is a scene, section 58; v51 scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -242,7 +242,8 @@ Spawn info: player → `frame` 2 bits (0 colossus, 1 striker, 2 caster, 3 infilt
 2 bits (0 none), `aspects` 6 bits (a bit per element, MATRIX.md 5; v16, none is neutral), `armour` 2 bits (cloth,
 leather, mail, plate): everything that makes a build readable at a glance. Projectile → `owner`
 uvar, `def` uvar (ability index in the owner's kit), `input_tick` uvar (the owner's client tick
-that fired it, for matching the owner's predicted copy). Area → `owner` uvar, `def` uvar (0 when
+that fired it, for matching the owner's predicted copy), `ability` uvar (v61: the ability that let
+it go, the pack's index and one). Area → `owner` uvar, `def` uvar (0 when
 triggered by a projectile or a parry), `radius` uvar (largest extent in whole units), `harmful`
 1 bit (it deals damage, or puts a status on whoever stands in it that is not Regen, Haste,
 Fortify or Stealth: what its look says, so a client can draw a telegraph and a sanctuary
@@ -1913,10 +1914,13 @@ beside this one.
   that carry the pack with it (`PLAYER_VERSION` 25, `HUB_VERSION` 42: HUB.md 3.8).
 - Nothing in a snapshot or an input changed.
 
-## 68. Changes in v61 (a hit says which ability struck, 2027-01-01)
+## 68. Changes in v61 (a bolt and a hit say their ability, 2027-01-01)
 
 `PROTOCOL_VERSION` 61 (LOOK.md 13.14). No section 67 on this branch.
 
+- **A projectile's spawn info gains `ability`** (uvar) after its `input_tick`: the ability that let
+  it go (`AbilityId`: the pack's index and one; 0 none). Another's bolt was drawn by what its owner
+  acts when it is first seen, which can be its next ability already. One or two bytes a bolt, once.
 - **`Hit` gains `ability: u16`** at its end: the ability that struck, as a body's `acting` is told
   (the pack's index and one). Of a bolt or an area it is the one that let it go, kept with it from
   that moment (`Projectile::of`, `Area::of`), whatever its owner does by the time it lands; 0 for a

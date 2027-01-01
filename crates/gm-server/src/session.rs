@@ -909,6 +909,7 @@ pub fn projectile_state(pr: &Projectile) -> EntityState {
             owner: pr.owner,
             def: pr.ability as u32,
             input_tick: pr.input_tick,
+            ability: pr.of,
         },
         pos: quant::quantize_pos3(pr.pos.into()),
         yaw: quant::yaw_to_wire(yaw),
