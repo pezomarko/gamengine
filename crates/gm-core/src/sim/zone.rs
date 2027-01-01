@@ -393,7 +393,7 @@ impl Player {
     /// holds and the body neither dealt nor took damage for `REST_MS`, the rest gives
     /// `deep_rest` times its own, HP, ST and MP alike. The mover gave ST and MP their own
     /// rate (`step_mover`, which a client predicts); what the depth adds is the zone's, as
-    /// HP is, and a client takes it as it takes a blocked blow's stamina.
+    /// HP is, and a client forecasts it (`ClientState::deepen`).
     ///
     /// On friendly ground (SKILLS.md 2.2, [`Player::friendly`]) a body that does not rest
     /// has the rest's own rate all the same, sitting or on its feet, while it neither dealt
@@ -412,12 +412,7 @@ impl Player {
             let whole = self.rest_hp.floor();
             self.rest_hp -= whole;
             self.health = (self.health + whole as i32).min(self.max_health());
-            // (The mover gave ST its standing rate: the zone adds what the rest's is more.)
-            let more = (d.rest_stamina - d.stamina_regen).max(0.0) * dt;
-            if tick_delta(frame, self.mover.regen_pause_until) >= 0 {
-                self.mover.stamina = (self.mover.stamina + more).min(d.stamina);
-            }
-            self.mover.focus = (self.mover.focus + d.rest_focus * dt).min(d.focus);
+            self.mover.soothe(&d, frame, dt);
             return;
         }
         // (A fight between people keeps the rest at its own rate for five minutes.)
@@ -429,13 +424,7 @@ impl Player {
         let whole = self.rest_hp.floor();
         self.rest_hp -= whole;
         self.health = (self.health + whole as i32).min(self.max_health());
-        let more = (deep - 1.0) * dt;
-        if more > 0.0 {
-            if tick_delta(frame, self.mover.regen_pause_until) >= 0 {
-                self.mover.stamina = (self.mover.stamina + d.rest_stamina * more).min(d.stamina);
-            }
-            self.mover.focus = (self.mover.focus + d.rest_focus * more).min(d.focus);
-        }
+        self.mover.deepen(&d, deep, frame, dt);
     }
 
     fn attacker_stats(&self) -> AttackerStats {

@@ -370,6 +370,14 @@ column, never on the fill. Mana shows from the first second. A name too long for
 in small print ends in dots, here, in the squad's rows and on the one fought (2026-12-25;
 one of 24 letters ran in under "Unbound").
 
+**A bar rises evenly** (2027-01-01, `hud_view/glide.rs`). What is drawn of HP, ST and MP, and
+of the health in the squad's rows, over the bodies and on the one fought, follows the value:
+upward over about 0.3 s, never above it and never back, since the zone's word is in whole
+points (a point of MP is a ninth of a young character's bar); downward at once. The numbers
+are the drawn ones. A seated body pays for nothing, so its ST and MP wait out a forecast put
+right by up to two points instead of falling back. What the hand can pay for is asked of the
+value, not of the picture.
+
 Under it, touching it, the squad's plate: a row a companion with its portrait (28 dots;
 the look it is drawn in: a lent Ironclad's helm, a hired Brute's own face), its name from the table (`companion.<preset>.name`) and its role in a word
 (`role.*`: Vanguard, Healer, Striker, Scout), under them what it does now, and its health as a

@@ -1023,6 +1023,7 @@ impl App {
                     &FrameSeen {
                         manifest: self.content.manifest.as_ref(),
                         marks: &self.hud_kept.marks,
+                        pools: self.scene.glides.own(),
                         squad: &self.scene.squad_view,
                         party: &self.scene.party_view,
                         target: self.scene.target_view,

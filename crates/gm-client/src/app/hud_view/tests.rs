@@ -133,7 +133,7 @@ fn fight() -> HudFacts {
         tip: None,
         target: Some(TargetFacts {
             name: "Shield-bearer".to_string(),
-            health: Some((116, 160)),
+            health: Some((116.0, 160)),
             portrait: None,
             side: BodySide::Foe,
             line: None,

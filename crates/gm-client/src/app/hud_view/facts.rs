@@ -115,7 +115,7 @@ pub(crate) struct StatusFacts {
 pub(crate) struct TargetFacts {
     pub name: String,
     /// Its health and the whole, when the frame knows both.
-    pub health: Option<(u16, u16)>,
+    pub health: Option<(f32, u16)>,
     pub portrait: Option<String>,
     /// Whose side it is on: the frame's colour and the bar's.
     pub side: BodySide,
@@ -456,6 +456,8 @@ impl HudKept {
 pub(crate) struct FrameSeen<'a> {
     pub manifest: Option<&'a gm_model::manifest::Manifest>,
     pub marks: &'a HudMarks,
+    /// The own HP, ST and MP as drawn (`Glides`), while the body lives.
+    pub pools: Option<[f32; 3]>,
     pub squad: &'a [MateSeen],
     pub party: &'a [(String, Option<Option<u16>>)],
     pub target: Option<TargetSeen>,
@@ -480,7 +482,8 @@ pub(crate) struct FrameSeen<'a> {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct MateSeen {
     pub id: u32,
-    pub health: Option<u16>,
+    /// As drawn (`Glides`), points.
+    pub health: Option<f32>,
     /// Whether it is up; `None` before the first snapshot that has it.
     pub alive: Option<bool>,
     /// How far from the own body it is, in the engine's units, and whether that is at its
@@ -501,7 +504,8 @@ pub(crate) fn beside(dist: f32, was: bool) -> bool {
 pub(crate) struct TargetSeen {
     pub id: u32,
     pub side: BodySide,
-    pub health: Option<u16>,
+    /// As drawn (`Glides`), points.
+    pub health: Option<f32>,
     /// Its elements, bits by `Element`'s order.
     pub aspects: u8,
     /// Its statuses, a bit each by `Status`'s index, as the zone sends them.
@@ -719,6 +723,8 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
         .unwrap_or(seen.own_name);
     let body = build.body_def(pack);
     let d = &c.sheet.derived;
+    let [hp, st, mp] =
+        (seen.pools).unwrap_or([c.own_health.max(0) as f32, c.mover.stamina, c.mover.focus]);
     OwnFacts {
         name: name.to_string(),
         body: body.map_or_else(String::new, |b| {
@@ -728,9 +734,9 @@ fn own_facts(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'
         practice: o.practice.lent(),
         portrait: face_of(o, seen.manifest, c.my_id),
         pools: [
-            (c.own_health.max(0) as f32, d.health.max(1) as f32),
-            (c.mover.stamina, d.stamina.max(1.0)),
-            (c.mover.focus, d.focus.max(1.0)),
+            (hp, d.health.max(1) as f32),
+            (st, d.stamina.max(1.0)),
+            (mp, d.focus.max(1.0)),
         ],
     }
 }
@@ -762,7 +768,7 @@ fn mates(o: &Online, seen: &FrameSeen<'_>) -> Vec<MateFacts> {
                 Some(false) => MateState::Down,
                 None => MateState::Here(String::new()),
             },
-            health: stands.health.map(|h| h as f32 / m.max_health.max(1) as f32),
+            health: stands.health.map(|h| h / m.max_health.max(1) as f32),
             portrait: face_of(o, seen.manifest, m.id),
         });
     }

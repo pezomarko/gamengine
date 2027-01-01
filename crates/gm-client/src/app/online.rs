@@ -1236,6 +1236,7 @@ impl App {
         self.screens.notices.clear();
         self.scene.entities.clear();
         self.scene.bodies.clear();
+        self.scene.glides = Glides::default();
         self.scene.squad_view.clear();
         self.scene.party_view.clear();
         self.scene.target_view = None;
@@ -1462,6 +1463,7 @@ impl App {
         self.own_held(&predicted);
         self.script_target(&predicted, &seen);
         self.scene.falls_short = self.sight_falls_short(&seen);
+        self.glide_bars(frame_dt, &seen);
         self.hud_views(&seen);
         self.others_in_sight(frame_dt, &predicted, &seen);
         self.hear(frame_dt, &predicted, &seen);
@@ -3647,6 +3649,17 @@ impl App {
         });
     }
 
+    /// The bars a frame on (`Glides`), before anything is drawn of them.
+    fn glide_bars(&mut self, frame_dt: f32, seen: &Seen) {
+        let own = self.online.as_ref().and_then(|o| o.client.as_ref());
+        let own = own.filter(|c| c.synced() && c.own_alive).map(|c| {
+            let pools = [c.own_health as f32, c.mover.stamina, c.mover.focus];
+            (pools, c.mover.seated())
+        });
+        let others = seen.others.iter().filter_map(|e| Some((e.id, e.health?)));
+        self.scene.glides.step(frame_dt, own, others);
+    }
+
     /// What the HUD shows of the squad, of the party and of the creature being fought:
     /// the one the squad is ordered onto, or else the nearest one that is hurt; in the
     /// RPG mode the target's frame (MODES.md 5.2).
@@ -3666,7 +3679,7 @@ impl App {
                 let was = before.iter().any(|b| b.id == m.id && b.beside);
                 MateSeen {
                     id: m.id,
-                    health: e.and_then(|e| e.health),
+                    health: self.scene.glides.health(m.id),
                     alive: e.map(|e| e.alive()),
                     dist,
                     beside: beside(dist, was),
@@ -3713,7 +3726,7 @@ impl App {
             Some(TargetSeen {
                 id,
                 side,
-                health: e.health,
+                health: self.scene.glides.health(id),
                 aspects,
                 status: e.status,
             })
@@ -4011,7 +4024,10 @@ impl App {
                 &e,
                 &shown,
                 side,
-                (max_health, if weighed { aspects } else { 0 }),
+                (
+                    self.scene.glides.health(e.id).zip(max_health),
+                    if weighed { aspects } else { 0 },
+                ),
                 (camera, taller),
             );
         }
@@ -4078,11 +4094,11 @@ impl App {
         e: &gm_net::client::RenderEntity,
         name: &str,
         side: BodySide,
-        known: (Option<u16>, u8),
+        known: (Option<(f32, u16)>, u8),
         seen: (Vec3, f32),
     ) {
         let (camera, taller) = seen;
-        let (max_health, aspects) = known;
+        let (health, aspects) = known;
         let head = e.pos + Vec3::Z * (40.0 + taller - crouch_drop_of(e));
         let dist = (head - camera).length();
         if name.is_empty() || dist >= 900.0 || world.trace(Hull::Point, camera, head).fraction < 1.0
@@ -4098,10 +4114,7 @@ impl App {
             element: gm_core::matrix::Aspects(aspects & gm_core::matrix::Element::MASK)
                 .iter()
                 .next(),
-            health: e
-                .health
-                .zip(max_health)
-                .map(|(h, max)| h as f32 / max.max(1) as f32),
+            health: health.map(|(h, max)| h / max.max(1) as f32),
             points: None,
         });
     }
