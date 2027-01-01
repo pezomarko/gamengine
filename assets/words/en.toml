@@ -1020,7 +1020,7 @@ line = "One heavy shot at long range, then a long reload. Fires musket balls."
 
 [item.pistol]
 name = "Pistol"
-line = "A quick sidearm. Fires pistol rounds."
+line = "A sidearm for the off hand: your second move, earned at the Yard. Fires pistol rounds."
 
 # ---------- armour ----------
 [item.cuirass]
