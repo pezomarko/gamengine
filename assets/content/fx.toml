@@ -121,8 +121,9 @@
 #            head's colour is its ink's main tone, going on to the edge tone at the tail, pointed
 #            the share of its life over which its band grows from a point at the head: a thrust's,
 #            root the [[point]] its inner side is swept from in place of the palm (an axe's heel,
-#            with at = its toe), slim the most its depth and its band are of how far its head has
-#            come from its tail (0.4: a sweep begun is a sliver that grows, never a sheet),
+#            with at = its toe), slim the most it is broad across its way, as the eye sees it,
+#            of how far its head has come from its tail across the line of sight (0.4: a sweep
+#            begun is a sliver that grows, never a sheet, and no fan where it goes from the eye),
 #            keen the share of its depth beside the head that carries the head's light: a bright
 #            edge with a thin sheet behind it, where without it the light falls evenly inward),
 #            swells the units of the head's way from where it begins over which it grows from a
@@ -2385,7 +2386,7 @@ like = "base"
 [fx.strike]
 lasts = "0.1 + sweep"
 layers = [
-  { shape = "swath", at = "tip", life = 0.15, half = "0.05 x reach", from = 0.4, lead = 0.07, narrows = 0.85, cools = 0.35, ink = ["blow_steel", "blow_steel.C"], alpha = [0.12, 0.95], fade = "1 -> 0 after sweep over 0.1" },
+  { shape = "swath", at = "tip", life = 0.15, half = "0.05 x reach", from = 0.4, lead = 0.07, narrows = 0.85, slim = 0.4, cools = 0.35, ink = ["blow_steel", "blow_steel.C"], alpha = [0.12, 0.95], fade = "1 -> 0 after sweep over 0.1" },
   { shape = "particles", at = "chest", off = [34, -16, 14], hand = "bare", n = 3, each = "shard", arc = "round", toward = [84, 96], pitch = [-34, -28], base = 7, spread = "disc", born = 0.03, life = 0.16, out = "4 -> 40 out", length = "30 -> 14", r = 2, ink = ["blow_steel", "blow_steel.C"], alpha = [0, 0.95], fade = "1 -> 0 in", vary = [0.2, 0.2, 0.1], seed = 1400 },
 ]
 
@@ -2459,7 +2460,7 @@ like = "blow/slash"
 [fx.strike]
 lasts = "0.11 + sweep"
 layers = [
-  { shape = "swath", at = "tip", life = 0.16, half = "0.065 x reach", from = 0.3, lead = 0.03, narrows = 0.85, cools = 0.35, ink = ["blow_steel", "blow_steel.C"], alpha = [0.08, 0.85], fade = "1 -> 0 after sweep over 0.11" },
+  { shape = "swath", at = "tip", life = 0.16, half = "0.065 x reach", from = 0.3, lead = 0.03, narrows = 0.85, slim = 0.4, cools = 0.35, ink = ["blow_steel", "blow_steel.C"], alpha = [0.08, 0.85], fade = "1 -> 0 after sweep over 0.11" },
 ]
 
 [fx.hit]

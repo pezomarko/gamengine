@@ -50,6 +50,16 @@ const BODY_HALF: f32 = 5.0;
 /// And how far before it a ball's spark is, which must not be inside it.
 const BEFORE_IT: f32 = 9.0;
 
+/// A bolt's trail nearer to the eye than this is narrower by the square of the share: half its
+/// width at seven tenths of it, a hair at the eye. And a bolt the zone tells of is drawn as much
+/// smaller as it is nearer than this, to `BOLT_LEAST` of itself at the least: as large to the
+/// eye as it is this far off. (One thrown from beside the eye at whom it looks at lay across a
+/// third of the view as a pale fan for four frames, its wake too, and its halo was a fifth of
+/// the view across: the join's films of two venomers, 2027-01-01. What flies at the Action
+/// camera's distance and farther, 150 units, is as it was.)
+pub(super) const TRAIL_NEAR: f32 = 120.0;
+const BOLT_LEAST: f32 = 0.12;
+
 /// A ball's spark nearer to the eye than this is as much smaller, to this share at the least: one
 /// shot at arm's length in the first person filled the view.
 const NEAR: f32 = 220.0;
@@ -438,21 +448,55 @@ impl FxMesh {
     /// the eye (the own player's begins at the muzzle before their face).
     pub(super) fn bullet_line(
         &mut self,
+        ends: (Vec3, Vec3),
+        half: f32,
+        eye: Vec3,
+        inks: (Rgba, Rgba),
+    ) {
+        // (Closer together where it is close: the width grows with the distance.)
+        let at = [0.0, 0.02, 0.06, 0.16, 0.4, 1.0];
+        self.thinned(ends, &at, eye, inks, |far| half.min(far * HAIR));
+    }
+
+    /// A slower bolt's trail from `tail` to `head`: as `streak`, and narrower where it is nearer
+    /// the eye than `TRAIL_NEAR`.
+    pub(super) fn trail_line(
+        &mut self,
         (tail, head): (Vec3, Vec3),
         half: f32,
         eye: Vec3,
+        inks: (Rgba, Rgba),
+    ) {
+        let near = |p: Vec3| (p - eye).length() / TRAIL_NEAR;
+        if near(tail) >= 1.0 && near(head) >= 1.0 {
+            return self.streak(tail, head, half, eye, inks.0, inks.1);
+        }
+        let at = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
+        let wide = |far: f32| half * (far / TRAIL_NEAR).min(1.0).powi(2);
+        self.thinned((tail, head), &at, eye, inks, wide);
+    }
+
+    /// A ribbon from `tail` to `head` that faces `eye`, through the shares `at` of the way, as
+    /// broad at each as `half` says of how far from the eye it is there.
+    fn thinned(
+        &mut self,
+        (tail, head): (Vec3, Vec3),
+        at: &[f32],
+        eye: Vec3,
         (tail_ink, head_ink): (Rgba, Rgba),
+        half: impl Fn(f32) -> f32,
     ) {
         let way = (head - tail).normalize_or_zero();
-        // (Closer together where it is close: the width grows with the distance.)
-        let at = [0.0, 0.02, 0.06, 0.16, 0.4, 1.0].map(|u: f32| {
-            let p = tail.lerp(head, u);
-            let off = p - eye;
-            let side = way.cross(off).normalize_or_zero() * half.min(off.length() * HAIR);
-            let c: [f32; 4] =
-                std::array::from_fn(|k| tail_ink[k] + (head_ink[k] - tail_ink[k]) * u);
-            (p - side, p + side, c)
-        });
+        let at: Vec<(Vec3, Vec3, Rgba)> = at
+            .iter()
+            .map(|u| {
+                let p = tail.lerp(head, *u);
+                let off = p - eye;
+                let side = way.cross(off).normalize_or_zero() * half(off.length());
+                let c = std::array::from_fn(|k| tail_ink[k] + (head_ink[k] - tail_ink[k]) * u);
+                (p - side, p + side, c)
+            })
+            .collect();
         for w in at.windows(2) {
             let ((a, b, ca), (c, d, cb)) = (w[0], w[1]);
             self.tri((a, ca), (b, ca), (d, cb));
@@ -484,7 +528,25 @@ fn sunk(off: Vec3, vel: Vec3, before: f32) -> Vec3 {
 
 /// Draws a ball's spark at `at` smaller close before the eye.
 pub(super) fn near_the_eye(at: Vec3, eye: Vec3, verts: &mut [super::FxVertex]) {
-    let k = ((at - eye).length() / NEAR).clamp(NEAR_LEAST, 1.0);
+    smaller(
+        at,
+        ((at - eye).length() / NEAR).clamp(NEAR_LEAST, 1.0),
+        verts,
+    );
+}
+
+/// Draws the bolt at `at` that the zone tells of smaller where it is nearer the eye than
+/// `TRAIL_NEAR`.
+pub(super) fn a_bolt_near_the_eye(at: Vec3, eye: Vec3, verts: &mut [super::FxVertex]) {
+    smaller(
+        at,
+        ((at - eye).length() / TRAIL_NEAR).clamp(BOLT_LEAST, 1.0),
+        verts,
+    );
+}
+
+/// What was drawn about `at`, the share `k` of its size.
+fn smaller(at: Vec3, k: f32, verts: &mut [super::FxVertex]) {
     for v in verts.iter_mut().filter(|_| k < 1.0) {
         v.pos = (at + (Vec3::from(v.pos) - at) * k).into();
     }
@@ -742,6 +804,58 @@ mod tests {
             close.fold(f32::MAX, f32::min)
         };
         assert!(wide(tail) < 0.05 && (wide(head) - 0.9).abs() < 0.01);
+    }
+
+    /// A thorn's trail that passes the eye is no fan across the view: nowhere broader, as the
+    /// eye sees it, than it is `TRAIL_NEAR` off, and a hair beside the eye; far off it is the
+    /// streak it was.
+    #[test]
+    fn a_trail_is_narrow_near_the_eye() {
+        let (ink, eye, half) = ([1.0; 4], Vec3::ZERO, 3.6);
+        let (tail, head) = (Vec3::new(8.0, -5.0, 0.0), Vec3::new(98.0, 40.0, -20.0));
+        let mut mesh = FxMesh::default();
+        mesh.trail_line((tail, head), half, eye, (ink, ink));
+        let way = (head - tail).normalize();
+        let seen = |v: &super::super::FxVertex| {
+            let off = Vec3::from(v.pos) - tail;
+            (off - way * off.dot(way)).length() / (Vec3::from(v.pos) - eye).length()
+        };
+        let most = mesh.verts.iter().map(seen).fold(0.0, f32::max);
+        assert!(most <= half / TRAIL_NEAR * 1.01, "{most} of the view's way");
+        let beside = mesh.verts.iter().map(|v| Vec3::from(v.pos) - tail);
+        assert!(beside.map(Vec3::length).fold(f32::MAX, f32::min) < 0.05);
+        // (As the old one did it: 0.36 of a radian at its tail, a fifth of the view.)
+        let mut old = FxMesh::default();
+        old.streak(tail, head, half, eye, ink, ink);
+        assert!(old.verts.iter().map(seen).fold(0.0, f32::max) > 0.3);
+        // Far from the eye, nothing has changed.
+        let off = Vec3::new(0.0, 300.0, 0.0);
+        let (mut far, mut was) = (FxMesh::default(), FxMesh::default());
+        far.trail_line((tail + off, head + off), half, eye, (ink, ink));
+        was.streak(tail + off, head + off, half, eye, ink, ink);
+        assert_eq!(far.verts.len(), was.verts.len());
+        let same = far
+            .verts
+            .iter()
+            .zip(&was.verts)
+            .all(|(a, b)| a.pos == b.pos);
+        assert!(same);
+        // And the bolt itself, a halo of 13 units here: 30 units from the eye it is as large
+        // to it as 120 off, where and beyond which it is untouched.
+        let halo = |far: f32| {
+            let at = Vec3::new(0.0, far, 0.0);
+            let mut mesh = FxMesh::default();
+            mesh.glint(at, 13.0, eye, ink);
+            a_bolt_near_the_eye(at, eye, &mut mesh.verts);
+            let out = mesh.verts.iter().map(|v| (Vec3::from(v.pos) - at).length());
+            out.fold(0.0, f32::max)
+        };
+        assert!((halo(30.0) / 30.0 - 13.0 / TRAIL_NEAR).abs() < 1e-4);
+        assert!((halo(120.0) - 13.0).abs() < 1e-4 && (halo(400.0) - 13.0).abs() < 1e-4);
+        assert!(
+            (halo(2.0) - 13.0 * BOLT_LEAST).abs() < 1e-4,
+            "never nothing"
+        );
     }
 
     /// LOOK.md 13.14: what a bolt with its end costs. A shot has one moment of each at most.

@@ -2673,6 +2673,11 @@ them lies on the floor.
 - **What a bolt leaves in the air** (`fx/wake.rs`; `travel` only): a particle layer with
   `behind = true` is born where the bolt was at that moment and lives on there when the bolt has
   ended; a `trail` with `stays = SECONDS` fades where it was drawn last.
+  A trail nearer the eye than 120 units is narrower by the square of the share, a hair beside the
+  eye (`FxMesh::trail_line`, in flight and as it stays; a bullet's line was so before). A thorn
+  thrown from beside the eye at whom it looks at lay across a third of the view as a pale green
+  fan for four frames: the join's film of two venomers. By the test
+  `a_trail_is_narrow_near_the_eye`.
 - **What carries an area**: a row with an area where its caster aims and a `delay_ms`, whose recipe
   has a `travel`, is shot there: it flies from the hands to the place in those `delay_ms`, the own one
   from the frame of its own prediction, and `release` and `stands` begin as it lands. An `arrow` of
@@ -2702,7 +2707,13 @@ are gone.
 - **`shape = "cut"`** (`fx/cut.rs`; `hit` only): a line lying across whom a blow met, along the way
   the blade went as the eye saw it (`swath::way_of_the_blade`: the fastest of it in the last 0.22 s),
   two tones, 12 vertices; `turn` its own angle about the eye instead. Particles with `way = "blade"`
-  fly that way.
+  fly that way. (A hit the zone names the blow of, `Effects::hit_by`, looks two frames farther
+  back: the word comes a round trip after the strike, and at 8 frames a second the blade's way
+  was no longer within 0.22 s and the cut lay level; the join of 2027-01-01, by the test
+  `a_hit_is_of_the_blow_the_zone_names_and_keeps_its_blade_s_way`. Each pace is taken over a
+  thirtieth of a second at least: at eighty frames a second the pose jumps in one frame where a
+  strike's clip begins, faster than the sweep after it, and `sword_2`'s cut stood upright on the
+  struck in the join's first films; by the test `a_swath_lies_behind_the_head`.)
 - **A `swath`'s**: `lead` (seconds before the strike its tail begins, as far back as the weapon went
   the same way), `narrows` (its inner side draws up to the head as it ages), `cools` (the share of
   its life in which its head colour goes from white to the main tone, then to the edge), `pointed` (it
@@ -2720,12 +2731,22 @@ are gone.
   right hand holds, and `root` names the point its inner side is swept from in place of the palm
   (an axe's toe and heel). The frame keeps the way of each such pair (`Effects::swung`,
   `Book::sweepers`), in the first person too.
-- **`slim`** (a `swath`'s): the most its depth and its band come to of how far its head has come from
-  its tail. Without it a blade just begun to move shows its whole length lit, a white sheet. **`keen`**:
+- **`slim`** (a `swath`'s): the most it is broad across its way, as the eye sees it (its band's two
+  halves and what of its depth lies across), of how far its head has come from its tail across the
+  line of sight; its depth is never more than that share either. Without it a blade just begun to
+  move shows its whole length lit, a white sheet. (Since the join of 2027-01-01 the way is measured
+  as the eye sees it and the band counts: `sword_3` from behind goes away from the eye before it
+  comes across, and by the way gone in the world it was a white fan beside the dummy's head for two
+  frames, then a flat pale sheet. A blade that goes straight from the eye is a slim streak.) **`keen`**:
   the share of its depth beside the head that carries the head's light; further in is a thin sheet.
-  `sword_3` has both since.
+  `sword_3` has both since, and `blow/slash` and `sword_2` have `slim = 0.4` since the join (on
+  film the slash lost a broad bright start at the hilt and the backhand its white flag).
 At most 800 vertices a blow, its hit too, at 60, 120 and 144 frames a second, and each half gone
-within 0.35 s, by the test `a_blow_lies_on_no_floor_and_is_soon_gone`.
+within 0.35 s, by the test `a_blow_lies_on_no_floor_and_is_soon_gone`. And of the whole table
+(the join of 2027-01-01): no recipe of any row draws a flat shape at the feet or at a place under
+the height of a hand (`sector`, `edges`, `wall` or `band` with `at = "feet"` or `"impact"` and a
+`lift` under 4), by the test `no_recipe_draws_on_the_floor` of gm-tools on the built bundle.
+Whirlwind's ring turns at the height of the blade and Parry's at the chest; nothing else is left.
 
 **The short blades, the spear and the fists** (2027-01-01; rows `dagger`, `dagger_2`, `dagger_3`,
 `knife`, `knife_hands`, `spear`, `fists`, `fists_2`): like their kind's (above), small and quick.

@@ -652,10 +652,11 @@ fn cases() -> Vec<(&'static str, Vec<FxVertex>)> {
 /// went and the two slashes were taken again on the blows' new recipes (a count like theirs
 /// before, 27,072 and 105,720, was the wedge's strike and the arc at the chest).
 /// The area was taken again on 2027-01-01, when its disc on the floor became dust and sparks along
-/// its edge (LOOK.md 13.14; 638,064 vertices before).
+/// its edge (LOOK.md 13.14; 638,064 vertices before). The join of that day gave the slash
+/// `slim = 0.4`: as many vertices in "slash, every shape", at other places.
 const PINNED: [(&str, usize, u64); 13] = [
     ("slash", 6_102, 17_030_777_686_508_809_055),
-    ("slash, every shape", 17_586, 4_758_700_301_168_330_159),
+    ("slash, every shape", 17_586, 3_631_596_582_194_876_521),
     ("bolt of another", 1_344, 5_831_222_274_634_741_776),
     ("bolt of one's own", 2_106, 3_314_930_502_960_954_304),
     ("bolt from the hand", 2_874, 1_506_101_223_394_767_192),

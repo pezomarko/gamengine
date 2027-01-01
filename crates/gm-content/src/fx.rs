@@ -763,8 +763,9 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and sixty-one rows name a recipe of their
-        // own: the dagger's three, the knives, the spear and the fists, the sword's three and its
+        // No verb's recipe draws a cast, and ninety-eight rows name a recipe of their own (every
+        // row but the retired `backstab`, since the eight packages of the second half were
+        // joined, 2027-01-01): the dagger's three, the knives, the spear and the fists, the sword's three and its
         // thrust (2027-01-01); the staff's second moves, the axes' two, Will of Steel, the three blows, the
         // hammers' leap and vines, Quickening, Briar Patch and Healing Spring, and the first
         // half of the skills that were left (2026-12-31): the staff's five spells; Mend, Purify,

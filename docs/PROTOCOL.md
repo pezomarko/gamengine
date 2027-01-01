@@ -286,6 +286,9 @@ Rules:
   PVS says: a body that close can block the client's movement, and prediction cannot handle a
   wall it was never told about (a pillar corner is exactly where this happens). At 4 m the
   anti-ESP value of hiding it is nil. Entities leaving the PVS appear in `removed`.
+  A body under Stealth is sent only within its radius (MATRIX.md 8), and once more in the tick
+  of a cast to a client that had it in its last snapshot, as it is in that tick whatever its
+  band: the cast in which it hid, so that the smoke is drawn where it stood (`session::shown`).
 - **The squad** (COMPANIONS.md 5.2): a client's own companions are always sent, wherever they
   are. While its body is in the command stance **with the button held**, it is also sent
   every entity in the PVS of each living companion's eyes, with the distance band taken from

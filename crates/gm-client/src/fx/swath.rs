@@ -32,8 +32,10 @@ pub struct Swath {
     pub narrows: f32,
     /// Over which share of its life its band grows from a point at the head to its whole breadth.
     pub pointed: f32,
-    /// The most of how far its head has come from its tail that its depth and its band come to,
-    /// as a share (0: unbounded), so that a sweep just begun is a sliver and not a sheet.
+    /// The most of how far its head has come from its tail, across the line of sight, that it is
+    /// broad across its way as the eye sees it (its band's two halves, and of its depth what lies
+    /// across), as a share (0: unbounded): a sweep just begun is a sliver and not a sheet, its
+    /// tail is a point, and where the weapon goes straight away from the eye it is no fan.
     pub slim: f32,
     /// The share of its depth beside the head that carries the head's light (0: all of it,
     /// falling evenly to the inner side): a bright edge with a thin sheet behind it.
@@ -47,11 +49,21 @@ pub struct Swath {
 }
 
 impl Swath {
-    /// The most of its depth and of its band where its head has gone so far since its tail.
+    /// The most of its depth where its head has gone so far since its tail.
     fn most(&self, gone: f32) -> f32 {
         match self.slim > 0.0 {
             true => self.slim * gone,
             false => f32::INFINITY,
+        }
+    }
+
+    /// How much of its depth and of its band is drawn where its head has gone so far since its
+    /// tail, `across` being what it would show across its way as the weapon and its recipe make
+    /// it: all of it, or as much as is no broader than its share of that way.
+    fn slimmed(&self, gone: f32, across: f32) -> f32 {
+        match self.slim > 0.0 && across > 0.0 {
+            true => (self.slim * gone / across).min(1.0),
+            false => 1.0,
         }
     }
 
@@ -151,19 +163,30 @@ const SAME_WAY: f32 = 0.35;
 
 /// How long before now the fastest of a weapon's way is looked for, and under how fast, in
 /// units a second, it was not swung at all.
-const STRUCK_SECS: f32 = 0.22;
+pub const STRUCK_SECS: f32 = 0.22;
 const STRUCK_LEAST: f32 = 120.0;
 
+/// The least time a weapon's way is measured over: a thirtieth of a second. (At eighty frames
+/// a second the pose jumps in one frame where a strike's clip begins, faster than its sweep
+/// goes, and a backhand's cut stood upright on the struck: the join's films of `sword_2`.)
+const STRUCK_OVER: f32 = 1.0 / 30.0;
+
 /// The way the weapon's head was moving as it struck: where it went fastest in the last
-/// `STRUCK_SECS` across the way `to` the eye, for that is the way a player saw it go (most of a
-/// cut seen from behind its striker goes straight away from the eye). None for one that hardly
-/// moved.
-pub fn way_of_the_blade(swung: &[Swung], to: Vec3) -> Option<Vec3> {
-    let pace = |w: &[Swung]| (w[1].tip - w[0].tip) / (w[0].age - w[1].age).max(1e-3);
+/// `within` seconds (`STRUCK_SECS`, and for a blow the zone names the length of two frames more:
+/// at a few frames a second its word comes a frame or two after the swing, and the cut of a
+/// chop was a level line) across the way `to` the eye, for that is the way a player saw it go
+/// (most of a cut seen from behind its striker goes straight away from the eye). Each pace is
+/// taken from one place it was drawn to the one drawn at least `STRUCK_OVER` before it (the one
+/// before it where frames are further apart than that). None for one that hardly moved.
+pub fn way_of_the_blade(swung: &[Swung], to: Vec3, within: f32) -> Option<Vec3> {
+    let pace = |to: usize| {
+        let (now, far) = (&swung[to], |s: &Swung| s.age - swung[to].age >= STRUCK_OVER);
+        let from = &swung[swung[..to].iter().rposition(far).unwrap_or(0)];
+        (now.tip - from.tip) / (from.age - now.age).max(1e-3)
+    };
     let seen = |v: &Vec3| (*v - to * v.dot(to)).length_squared();
-    swung
-        .windows(2)
-        .filter(|w| w[1].age < STRUCK_SECS)
+    (1..swung.len())
+        .filter(|i| swung[*i].age < within)
         .map(pace)
         .max_by(|a, b| seen(a).total_cmp(&seen(b)))
         .filter(|v| v.length() > STRUCK_LEAST)
@@ -181,8 +204,8 @@ impl FxMesh {
             (s.age, s.palm + (s.tip - s.palm) * how.from, s.tip)
         };
         let mut before: Option<Rib> = None;
-        // (Where the tail is, and how far from it the head has come: not by what it wandered
-        // about there as the wind-up ran out.)
+        // (Where the tail is, and how far from it the head has come across the line of sight:
+        // not by what it wandered about there as the wind-up ran out.)
         let (mut tail, mut gone) = (None, 0.0_f32);
         // How far the head has come from where the ribbon begins.
         let mut along = 0.0;
@@ -201,23 +224,26 @@ impl FxMesh {
                 }
                 let head = round([a.2, b.2, c.2, d.2], u);
                 let inner = round([a.1, b.1, c.1, d.1], u);
-                gone = gone.max(head.distance(*tail.get_or_insert(head)));
-                let most = how.most(gone);
+                // (As the eye sees it: a head that came straight at the eye has come no way on the
+                // screen, and a ribbon that tapered along that way began there with a square end.)
+                let from_tail = head - *tail.get_or_insert(head);
+                let to = (eye - head).normalize_or_zero();
+                gone = gone.max((from_tail - to * from_tail.dot(to)).length());
                 let whole = how.swelled(along + far * u);
                 let narrowed = how.narrows * (1.0 - left);
                 let drawn_up = narrowed + (1.0 - narrowed) * (1.0 - whole);
                 let inner = inner + (head - inner) * drawn_up;
+                let side = way([a.2, b.2, c.2, d.2], u)
+                    .cross(eye - head)
+                    .normalize_or_zero();
+                let half = how.half * how.broad(left) * whole;
+                let share = how.slimmed(gone, 2.0 * half + (inner - head).dot(side).abs());
                 let rib = Rib {
-                    inner: match most < inner.distance(head) {
-                        true => head + (inner - head).clamp_length_max(most),
-                        false => inner,
-                    },
+                    // (Nor deeper than that share of the way, whichever way its depth lies.)
+                    inner: head + ((inner - head) * share).clamp_length_max(how.most(gone)),
                     head,
                     ink: how.head_ink(inks[1], left),
-                    side: way([a.2, b.2, c.2, d.2], u)
-                        .cross(eye - head)
-                        .normalize_or_zero()
-                        * (how.half * how.broad(left) * whole).min(most),
+                    side: side * (half * share),
                     left,
                 };
                 if let Some(was) = before {
@@ -353,9 +379,19 @@ mod tests {
         back[6].tip.x = 50.0;
         assert_eq!(drawn(&back, 0.05, 0.061).len(), 4);
         assert!(drawn(&[], 0.05, 0.1).is_empty());
-        // The head's way as it struck: where it was fastest lately, here level to the right as
-        // it goes over the top or down at the end.
-        let way = way_of_the_blade(&swung, Vec3::NEG_Y).expect("it was swung");
+        // The head's way as it struck: where it was fastest lately. (This arc goes as fast
+        // everywhere, and any of its ways goes to the right; a blow quickens to its end, and
+        // the way of one that does is down to the right, where it ends.)
+        let way = way_of_the_blade(&swung, Vec3::NEG_Y, STRUCK_SECS).expect("it was swung");
+        assert!(way.x > 0.0 && (way.length() - 1.0).abs() < 1e-3);
+        let quick: Vec<Swung> = swung
+            .iter()
+            .map(|s| Swung {
+                age: s.age * s.age / 0.2,
+                ..*s
+            })
+            .collect();
+        let way = way_of_the_blade(&quick, Vec3::NEG_Y, STRUCK_SECS).expect("it was swung");
         assert!(way.x > 0.0 && way.z < 0.0 && (way.length() - 1.0).abs() < 1e-3);
         let still = [
             swung[9],
@@ -364,7 +400,36 @@ mod tests {
                 ..swung[9]
             },
         ];
-        assert_eq!(way_of_the_blade(&still, Vec3::NEG_Y), None);
+        assert_eq!(way_of_the_blade(&still, Vec3::NEG_Y, STRUCK_SECS), None);
+        // At eight frames a second a chop is two places, and the word of its hit comes two
+        // frames after the second: nothing of it is within `STRUCK_SECS`; it is within that and
+        // the two frames.
+        let chop = [(0.375, 80.0), (0.25, 20.0), (0.0, 20.0)].map(|(age, up)| Swung {
+            age,
+            tip: Vec3::new(30.0, 0.0, up),
+            ..swung[9]
+        });
+        assert_eq!(way_of_the_blade(&chop, Vec3::NEG_Y, STRUCK_SECS), None);
+        let way = way_of_the_blade(&chop, Vec3::NEG_Y, STRUCK_SECS + 0.25);
+        assert!(way.expect("the chop").z < -0.99);
+        // At eighty frames a second the pose jumps in one frame as a backhand's clip begins
+        // (forty units up, faster than the sweep that follows): the way is the sweep's, level.
+        let at = |i: usize| match i {
+            0..=3 => Vec3::new(0.0, 0.0, 10.0),
+            _ => Vec3::new(30.0 * (i - 4) as f32, 0.0, 50.0),
+        };
+        let back: Vec<Swung> = (0..12)
+            .map(|i| Swung {
+                age: 0.0125 * (11 - i) as f32,
+                tip: at(i),
+                ..swung[9]
+            })
+            .collect();
+        let way = way_of_the_blade(&back, Vec3::NEG_Y, STRUCK_SECS).expect("the backhand");
+        assert!(
+            way.x > 0.99,
+            "a jump of one frame was taken for its way: {way:?}"
+        );
 
         // It cools from its own tone by the ink's main one to the edge, and draws to a point.
         let how = Swath {
@@ -389,8 +454,8 @@ mod tests {
         );
         assert!(mesh.verts.len() <= 5 * 4 * 18);
 
-        // Slim, a sweep just begun is a sliver no deeper than its share of the way so far; grown,
-        // it is as deep as the weapon made it.
+        // Slim, a sweep just begun is a sliver no broader, its depth with its band, than its
+        // share of the way so far; grown, it is as deep as the weapon made it.
         let how = Swath {
             slim: 0.5,
             life: 0.3,
@@ -398,21 +463,40 @@ mod tests {
             cools: None,
             ..how
         };
-        let deepest = |swung: &[Swung], how: &Swath| {
+        let spans = |swung: &[Swung], how: &Swath| {
             let mut mesh = FxMesh::default();
             mesh.swath(swung, how, eye, [[1.0; 4]; 2]);
             let head = swung[swung.len() - 1].tip;
             let centre = Vec3::Z * 40.0;
             let out = |v: &super::super::FxVertex| (Vec3::from(v.pos) - centre).length();
             let inmost = mesh.verts.iter().map(out).fold(f32::MAX, f32::min);
-            (head - centre).length() - inmost
+            let outmost = mesh.verts.iter().map(out).fold(0.0, f32::max);
+            ((head - centre).length() - inmost, outmost - inmost)
         };
+        let deepest = |swung: &[Swung], how: &Swath| spans(swung, how).0;
         let sheet = Swath { slim: 0.0, ..how };
         let begun = &swung[..2];
         assert!((deepest(begun, &sheet) - 20.0).abs() < 1.0, "a sheet");
         let way = begun[0].tip.distance(begun[1].tip);
-        let sliver = deepest(begun, &how);
-        assert!(sliver > 1.0 && sliver <= way * 0.5 + 0.1, "{sliver}");
+        let (sliver, broad) = spans(begun, &how);
+        assert!(sliver > 1.0 && broad <= way * 0.5 + 0.1, "{sliver} {broad}");
+        assert!(
+            spans(begun, &sheet).1 > 20.0 + 1.0,
+            "a sheet, and its band beyond it"
+        );
+        // (Seen from where the head goes straight away, it has come no way at all: a hair.)
+        let along = begun[1].tip + (begun[1].tip - begun[0].tip) * 40.0;
+        let mut seen = FxMesh::default();
+        seen.swath(begun, &how, along, [[1.0; 4]; 2]);
+        let head = begun[1].tip;
+        let off = |v: &super::super::FxVertex| (Vec3::from(v.pos) - head).length();
+        let newest = seen.verts.iter().map(off).fold(f32::MAX, f32::min);
+        assert!(newest < 0.5, "{newest}");
+        let hair = |v: &&super::super::FxVertex| off(v) < way * 0.05;
+        assert!(
+            seen.verts.iter().filter(hair).count() >= 2,
+            "a hair at the head"
+        );
         assert!((deepest(&swung, &how) - 20.0).abs() < 1.0, "grown");
         // (A weapon that wandered about where it began has come no farther for it; between two
         // places its head is half a unit inside the arc.)

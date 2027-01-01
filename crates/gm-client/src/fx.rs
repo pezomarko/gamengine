@@ -1891,12 +1891,18 @@ impl Effects {
         });
         let shows = self.book.shows_the_way(of);
         let to = (self.eye.get() - at).normalize_or_zero();
+        // (A blow the zone names is this striker's for sure: its swing is looked for two frames
+        // further back, for at a few frames a second its word comes that much after it.)
+        let within = swath::STRUCK_SECS + if told { 2.0 * self.dt } else { 0.0 };
         self.a_ball_struck(by, of, at);
         let place = Place {
             at: self.on_the_skin(of, at, on, vel),
             whence: by.and_then(|by| self.chest(by)),
             blade: by
-                .and_then(|by| swath::way_of_the_blade(self.swung.get(&by)?.first()?, to))
+                .and_then(|by| {
+                    let swung = self.swung.get(&by)?.first()?;
+                    swath::way_of_the_blade(swung, to, within)
+                })
                 .unwrap_or_default(),
             vel,
             yaw: if shows {
@@ -2295,7 +2301,10 @@ impl Effects {
         let pos = pos + self.lane(ink.of, id, vel);
         self.wakes(id, (pos, vel), radius, ink);
         self.aloft(id, (pos, vel), radius, ink);
+        // (One that passes the eye is no larger to it than it is `shot::TRAIL_NEAR` off.)
+        let before = mesh.verts.len();
         self.bolt(pos, vel, radius, ink, (flown, age), eye, mesh);
+        shot::a_bolt_near_the_eye(pos, eye, &mut mesh.verts[before..]);
     }
 
     /// A bolt as its ability's `travel` draws it (the projectile's own: a streak along its
@@ -3723,7 +3732,14 @@ mod tests {
         let mut heavy = Vec::new();
         let mut blows = vec!["sword", "sword_2", "sword_3", "thrust"];
         // (The long and heavy blades, 2027-01-01.)
-        blows.extend(["katana", "claymore", "greatsword", "scythe", "axe", "greataxe"]);
+        blows.extend([
+            "katana",
+            "claymore",
+            "greatsword",
+            "scythe",
+            "axe",
+            "greataxe",
+        ]);
         // (The short blades, the spear and the fists, 2027-01-01.)
         blows.extend(["dagger", "dagger_2", "dagger_3", "knife", "knife_hands"]);
         blows.extend(["spear", "fists", "fists_2"]);
@@ -3792,6 +3808,64 @@ mod tests {
             }
         }
         assert!(heavy.is_empty(), "{heavy:?}");
+    }
+
+    /// LOOK.md 13.14, PROTOCOL.md 68 (the second half joined, 2027-01-01): a blow's hit is drawn
+    /// by the row the ZONE names, not by what its striker acts by then. A body chops with the
+    /// sword and begins a kick before the word of the hit comes: the hit is the sword's cut,
+    /// down the way the blade went, and not the kick's burst. So too at eight frames a second,
+    /// where the word comes two frames after the swing (its cut fell back to a level line).
+    #[test]
+    fn a_hit_is_of_the_blow_the_zone_names_and_keeps_its_blade_s_way() {
+        let pack = recipes::shipped_pack();
+        let id = |key: &str| pack.find(key).expect(key) + 1;
+        let (sword, kick) = (id("sword"), id("kick"));
+        for hz in [60.0_f32, 8.0] {
+            let mut fx = Effects::with(Book::shipped(Some(&pack)));
+            let own =
+                |of: u16| Book::shipped(Some(&pack)).find(Of::acting(of), Beat::Hit, MELEE_OF);
+            assert_ne!(own(sword), own(kick));
+            const MELEE_OF: Maker = Maker::First(MELEE);
+            const EYE: Vec3 = Vec3::new(100.0, -220.0, 190.0);
+            let (dt, windup, active) = (1.0 / hz, 0.15_f32, 0.06_f32);
+            let (mut t, mut made) = (0.05_f32, None);
+            while made.is_none() {
+                // (The kick begins 0.04 s after the sword's strike is over, the word of the
+                // sword's hit comes 0.19 s after it.)
+                let kicks = t >= windup + active + 0.04;
+                let stance = match t {
+                    t if t < windup => anim::WINDUP,
+                    t if t < windup + active => anim::SWING,
+                    _ if kicks => anim::WINDUP,
+                    _ => anim::RECOVER,
+                };
+                let f = body(stance, None);
+                let mut mesh = FxMesh::default();
+                fx.begin(dt);
+                fx.acting(f.key, Of::acting(if kicks { kick } else { sword }), 0.0);
+                fx.fighter(&f, &mut mesh);
+                // (A chop: the head comes down before the body, from over it to its knee.)
+                let done = ((t - windup) / active).clamp(0.0, 1.0);
+                let mut pose = crowd::swing_pose(&fx.points(), f.feet, f.yaw, 0.5);
+                let (sin, cos) = (80.0 - 110.0 * done).to_radians().sin_cos();
+                let fwd = Quat::from_rotation_z(f.yaw.to_radians()) * Vec3::X;
+                pose[recipes::TIP] = pose[1] + (fwd * cos + Vec3::Z * sin) * 40.0;
+                for body in fx.posing() {
+                    fx.posed(body, Some(&pose), EYE, &mut mesh);
+                }
+                fx.draw(EYE, &mut mesh);
+                if t >= windup + active + 0.19 {
+                    fx.hit_by(f.key, sword);
+                    fx.seen_hit(f.feet + Vec3::new(0.0, 60.0, 40.0), 9, 5);
+                    made = fx.moments[1].last().map(|m| (m.look, m.place.blade));
+                }
+                fx.end();
+                t += dt;
+            }
+            let (look, blade) = made.expect("a hit");
+            assert_eq!(Some(look), own(sword), "at {hz}: the sword's own hit");
+            assert!(blade.z < -0.4, "at {hz}: the cut goes {blade}, not down");
+        }
     }
 
     /// LOOK.md 13.14, the short blades and the fists: a fist's sparks stand at the fist, and in
@@ -4566,10 +4640,13 @@ mod tests {
     /// the online frame draws changes these numbers and says so in LOOK.md 13. (AP6a: a
     /// slash is a frame old as it is made, FEEL.md 3.2; it was 229,620 vertices. 2027-01-01: no
     /// wedge, a blow nobody poses leaves no slash, and an area draws nothing on the floor,
-    /// LOOK.md 13.14; it was 229,182.)
+    /// LOOK.md 13.14; it was 229,182, of which the blows took 21,954 and the area 5,604. The
+    /// join of that day: nine of its trails are nearer its eye than `shot::TRAIL_NEAR` and are
+    /// drawn in five pieces for one, 216 vertices more than 201,624; with every trail a streak
+    /// the frame was that one to the bit.)
     #[test]
     fn the_online_frame_draws_what_it_drew() {
-        assert_eq!(online_fight(), (207_228, 3_511_207_440_151_317_042));
+        assert_eq!(online_fight(), (201_840, 13_512_626_103_368_890_866));
     }
 
     /// LOOK.md 13.6: a frame's effects are counted once by its number, as the mean and the

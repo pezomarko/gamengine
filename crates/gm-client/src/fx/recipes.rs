@@ -1178,7 +1178,8 @@ impl Book {
                                 mesh.bullet_line((tail, centre), value(&l.half), eye, inks);
                             }
                             false => {
-                                mesh.streak(tail, centre, value(&l.half), eye, tail_ink, head_ink)
+                                let inks = (tail_ink, head_ink);
+                                mesh.trail_line((tail, centre), value(&l.half), eye, inks);
                             }
                         }
                     }
@@ -1560,10 +1561,23 @@ pub(crate) mod tests {
     /// LOOK.md 13.14, the blows (2027-01-01): a blow whose row names no recipe is drawn by its
     /// first blow's kind, `blow/<kind>`, dully where that is an element or not known; the sword's
     /// own are its own; and every one of them shrinks as it comes near the eye, no other hit.
+    /// (Since the second half was joined every row of the table names a recipe, so the rows
+    /// without one are made up here: a copy of a real blow of each kind under a key no recipe
+    /// is named for, as a row a later table adds would be.)
     #[test]
     fn a_blow_without_a_recipe_is_drawn_by_its_kind() {
-        let pack = shipped_pack();
+        let mut pack = shipped_pack();
+        for (made, of) in [
+            ("made_up_slash", "sword"),
+            ("made_up_pierce", "thrust"),
+            ("made_up_thud", "staff"),
+        ] {
+            let mut row = pack.abilities[pack.find(of).expect(of) as usize].clone();
+            row.key = made.into();
+            pack.abilities.push(row);
+        }
         let (m, book) = (shipped_manifest(), Book::shipped(Some(&pack)));
+        assert!(m.ability("made_up_slash").is_none());
         let of = |key: &str| Of::Pack(pack.find(key).expect(key) + 1);
         let look = |of: Of, beat: Beat| book.find(of, beat, Maker::First(MELEE));
         let named = |key: &str, beat: Beat| {
@@ -1571,6 +1585,9 @@ pub(crate) mod tests {
             look(Of::Recipe(i as u16), beat)
         };
         for (key, recipe) in [
+            ("made_up_slash", "blow/slash"),
+            ("made_up_pierce", "blow/pierce"),
+            ("made_up_thud", "blow/blunt"),
             ("staff", "staff"),
             ("knife_hands", "dagger"),
             ("sword", "blow/slash"),

@@ -252,7 +252,7 @@ The initial set of VOCABULARY.md 5.4 with resolved semantics. `m` is the magnitu
 | Weaken | damage dealt × (1 − m) | Refresh |
 | Expose | attackers gain bypass ARMOR | Refresh |
 | Regen | heals m health per second, 1 pulse/s; heals enemies too | Refresh |
-| Stealth | included in snapshots only within `m` units (never past PVS) | Refresh |
+| Stealth | included in snapshots only within `m` units (never past PVS); in the one tick of the cast that hides it, once more to a client that had it in its last snapshot, so that the smoke is drawn where it stood (`session::shown`, 2027-01-01) | Refresh |
 | Knockdown | on the ground (MODES.md 4.5): interrupts; no activation, guard or movement; hits land in full | Refresh |
 | Launched | as Knockdown, with a lift of `m` u/s straight up when it lands | Refresh |
 | Taunt | the body is turned to the slot's source (who applied it) and held there, tick by tick, while the source is on its wire; the view turns with the body on the client; a mind under it fights the source (gm-ai, gm-bot). Lands on enemies only (an ally in the roar is untouched). v5, section 16 | Refresh |

@@ -3040,6 +3040,42 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// LOOK.md 13.14 (2027-01-01, the second half of the skills joined): nothing of the game
+    /// draws on the floor. No recipe of the built content has, at any beat, a shape that lies on
+    /// the ground (a `sector`, the `edges` of an arc) or stands on it as a rim (a `wall`, a
+    /// `band`) at a body's feet or where a bolt ended and an area lies, unless it is lifted a
+    /// hand's breadth and more over it (Whirlwind's sweep is at the waist). The marker shown
+    /// while a player chooses a place is no recipe's beat and is not meant.
+    #[test]
+    fn no_recipe_draws_on_the_floor() {
+        use gm_model::fx::{Anchor, Beat, Layer, Shape};
+        const HAND: f32 = 4.0;
+        let bundle = build(&sources()).expect("the content builds");
+        let mut on_the_floor = Vec::new();
+        for r in &bundle.manifest.fx {
+            for b in &r.beats {
+                let beat = Beat::named(&b.beat).unwrap_or_else(|| panic!("{}: {}", r.key, b.beat));
+                for l in &b.layers {
+                    let fields: Vec<(&str, &str)> = l
+                        .iter()
+                        .map(|f| (f.name.as_str(), f.value.as_str()))
+                        .collect();
+                    let read = Layer::parse(&fields, beat, b.lasts.is_some());
+                    let layer = read.unwrap_or_else(|p| panic!("{}: {}: {p}", r.key, b.beat));
+                    let low = matches!(layer.at, Anchor::Feet | Anchor::Impact);
+                    let of_the_floor = matches!(
+                        layer.shape,
+                        Shape::Sector | Shape::Edges | Shape::Wall | Shape::Band
+                    );
+                    if low && of_the_floor && layer.lift[0] < HAND {
+                        on_the_floor.push(format!("{} {}: {:?}", r.key, b.beat, layer.shape));
+                    }
+                }
+            }
+        }
+        assert!(on_the_floor.is_empty(), "{on_the_floor:#?}");
+    }
+
     /// CONTENT.md 3 and 5.2, LOOK.md 13.14: the effect recipes and their inks are in the
     /// manifest as the table has them, a recipe for every verb, every layer one the
     /// client's reader reads; one row names a recipe of its own, Frost Breath (2026-12-27:
@@ -3216,9 +3252,7 @@ mod tests {
                 "fireball" | "firebolt" | "ice_shard" | "stone_throw" | "fire_blow"
                 | "water_blow" | "ground_blow" | "hurled_stone" | "shadow_dart" | "spark"
                 | "thorn" | "wand" | "force_blow" | "air_blow" | "electric_blow" | "grass_blow"
-                | "venom_thorn" => {
-                    &["cast", "travel", "impact", "hit"]
-                }
+                | "venom_thorn" => &["cast", "travel", "impact", "hit"],
                 // (Areas that lie a while; the spring strikes nobody.)
                 "briar" => &["cast", "release", "hit", "pulse", "ends", "stands"],
                 "sanctuary" => &["cast", "release", "pulse", "ends", "stands"],

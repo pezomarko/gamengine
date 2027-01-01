@@ -368,7 +368,7 @@ impl Book {
                     let (u1, u0) = (1.0 - back / length, 1.0 - (back + long * part) / length);
                     match row.speed >= super::BULLET {
                         true => mesh.bullet_line((tail, head), half, eye, (ink(u0), ink(u1))),
-                        false => mesh.streak(tail, head, half, eye, ink(u0), ink(u1)),
+                        false => mesh.trail_line((tail, head), half, eye, (ink(u0), ink(u1))),
                     }
                     back += long;
                 }
