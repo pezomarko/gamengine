@@ -1579,7 +1579,7 @@ line = "A guest of the monastery. He asks questions."
 prompt = "Talk to brother Toma"
 
 # The monastery's people (TB-216, 2026-12-31; docs/story/content/PEOPLE.md 6): the head of the
-# house at the church's altar, the prior where a newcomer arrives, the brethren on its way.
+# house at the church's altar, the prior where a newcomer arrives.
 [person.ciril]
 name = "Sveti Ćiril"
 a = "Sveti Ćiril"
@@ -1594,16 +1594,10 @@ line = "The prior of the house. He built its church."
 prompt = "Talk to prior Dobrovit"
 hello = "Welcome to the monastery. Newcomers begin at those dummies."
 
-[person.monk]
-name = "Monk"
-a = "a monk"
-line = "One of the brethren of the house."
-prompt = "Talk to the monk"
-hello = "The Templars burnt our roof this winter. The prior has us building again."
-
 # The house's eight brethren (TB-291, 2027-01-01; docs/story/content/PEOPLE.md 6), each at his
 # office's place: Krševan and Stjepan are the story's, with lines of their own from it; the others
-# are named by their office until the story names them (working text, listed for the story).
+# are named by their office until the story names them (working text, listed for the story). They
+# take the place of `person.monk`, the one line the three monks of TB-216 shared.
 [person.krsevan]
 name = "Brother Krševan"
 a = "brother Krševan"
