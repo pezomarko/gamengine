@@ -4367,6 +4367,47 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     and keep 3 m off every solid, a bed among them); rows across the beds (four times the
     lengths for the same ground); planting the buried west ends over the ground (the plants would
     float where the ground falls away).
+- **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
+  the court to the church was 189 m of open grass; the early design gave the house an orchard of
+  about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`
+  `precinct_orchard`) plants rows parallel to `roads.precinct_church` from where it leaves the
+  court (3030, 3445) to the church's pad (3190, 3588), 11.5, 20.5 and 29.5 m either side of its
+  centre line, a place every 8 m along: `orchard_tree` at 1.0 + 0.2 d0 (placed at 2.0 to 2.4:
+  4.6 to 5.5 m tall), each where the trees' keep lets it stand (as the monastery garden's, on the
+  monastery's level ground too; 4 m off every solid and piece; 6 m off the way's formation: a
+  first row at 9.5 m was refused whole by that keep, 11.5 m stands), outside the
+  training ground's two terraces and 6 m, and outside the sights it keeps open, each an eye and
+  its target's two ends and 2 m beside: from the court's eye (TB-284's E02) and from the way
+  where it leaves the court to the church's west front, and from V12 to the front and to the bell
+  tower. 81 trees: three rows on the way's north-west side along its whole length, and on its
+  south-east side only its first 60 m, by the garden's north-west corner. Beyond, the court's
+  sight of the west front runs 13 to 29 m south-east of the way, and trees of 5 m there would
+  hide the front's lower half and its door from the court; the planted garden is the walk's
+  other side (the orchestrator's word: the one-sided orchard).
+  - **The forest's count** (above): the valley places 39,927 things (39,846 before), the
+    growth 33,708 (33,627), `orchard_tree` 1,002 (921), 81 more trunks among the colliders; of
+    the line of 44,000 and the zone's 65,536. It is growth of the clearings, outside the forest;
+    no forest rule changes.
+  - The round inside the wall (TB-284's `empty.py`): 3.7% of its 928 m with nothing placed and
+    nobody within 30 m (25.0% before; 33.5% on `main` before the garden), its longest empty
+    stretch 34 m, between the church and the cloister from (3094, 3605) to (3062, 3612): the
+    orchard's outer row reaches the church-to-cloister stretch (121 m before) from the south.
+    The court-to-church stretch is closed.
+  - Seen: from the court's eye E02 the frame changes by a speck of 7 by 3 pixels (the west front
+    and its door as before); V12 by a strip of 115 by 27 pixels at its left edge (the beds, the
+    pond, the church and its tower as before); from the middle of the way (M03) the rows stand
+    on the left, the church ahead, the garden on the right.
+  - The frame (the integrated GPU, 1920x1080, 600 frames turning, the lower 99th of two passes,
+    the land without the orchard and with it in turn, load 6 to 12): the middle of the way (M03)
+    9.88 and 9.26 ms, the church's door (M04) 11.01 and 10.82, V12 (M05) 7.29 and 7.32, the first
+    spawn facing east (M01) 7.28 and 7.30: inside the noise; the median at M03 0.2 to 0.5 ms more
+    (5.53 and 5.59 against 6.08 and 5.75). A tree is its full model only within seven of its
+    heights (about 32 m), its far crown beyond.
+  - A test holds it (`the_precinct_orchard_keeps_its_way_and_its_sights`): every tree an orchard
+    tree more than 9 m from the way, none in a sight, three in four on the way's north-west side.
+  - Rejected: both sides in full (the west front's lower half hidden from the court); a fourth
+    row north-west for the church-to-cloister stretch (the court's dressing's, TB-290); rows by
+    hand in `dressing.csv` (no keep, and they would not follow the way if it moved).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
