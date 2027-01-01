@@ -4394,6 +4394,58 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     and keep 3 m off every solid, a bed among them); rows across the beds (four times the
     lengths for the same ground); planting the buried west ends over the ground (the plants would
     float where the ground falls away).
+- **Built 2027-01-02 (board card TB-297, its first room): the cloister's south range a kitchen
+  and a refectory, and a door from the court's side.** Josip, having played the start: "all
+  buildings inside it should be able to be entered". Only the church could be, and the tester of
+  TB-278 found no way into the cloister from outside (its east and south walls blank; the slype
+  opens west, off the way up from the rings). The four ranges stood in the cloister's piece as
+  closed boxes; the south one is now three rooms inside the same piece, on its level pad, its
+  bounds, origin and roof as they were (`cloister.csv`, local units; walls 1 m thick, the roof's
+  flat underside the ceiling at 8 m, oak tie beams under it every 8 m):
+  - **The way in from the court's side**: the screens passage (x -640..-512, 4 m wide) through
+    the range from a door in its south wall (3 by 4 m, land 2980.5 to 2983.5 m, y 3584) to a
+    door onto the south walk's west end, the garth beyond. The door has a dressed frame 0.75 m
+    proud of the wall, a gabled hood and a lantern each side: it is seen from the Yard's street
+    where it leaves the rings for the cloister and from the court's side of the pad. The slype
+    is as it was. S7 in the court has a fifth arm, the last its post holds: "Cloister", along
+    the Yard's street as the Yard's arm (the street ends at the slype, the door 30 m east of it).
+    G18's "its path leaves 8 m from the post" rejected this arm; the Yard's arm along the same
+    street has stood since TB-199, so the reason no longer holds.
+  - **The kitchen** (x -928..-656): a hearth 4 m wide on the west wall with coals, logs and a
+    fire (a flame of 1.4 and a light of 240, as the smithy's forge), its sooted back, cheeks and
+    breast, and a chimney up through the roof 2.5 m over its ridge, so the kitchen shows from
+    outside; a work table with pots, bread and cheese, barrels, a bucket, sacks, a lamp; a window
+    south; a door into the passage.
+  - **The refectory** (x -496..928, 44.5 by 8 m): two rows of tables along the long walls with
+    their benches on the walls' side (21 tables and benches, the north row open before the door
+    from the walk, the aisle 4.1 m), the high table across the east end on a dais of 0.4 m under
+    an east window, bread, cheese and pots on every group of tables, five windows south, ten wall
+    lamps; an arch 4 m wide from the passage and a door from the walk in the bay between the piers
+    at x -256 and -128. Light: the fourteen lamps and the fire (light 200 to 240) and the sky
+    through the six windows and the doors.
+  - The windows' sills are 3 m up, in a Leap's reach: clip rows fill them through the wall, as
+    the church's are, and one caps the door's hood to the piece's top (no body stands on the
+    monastery's roofs, TB-242). A body walks in at the south door, through the passage onto the
+    walk and the garth, into the refectory from the walk, down its aisle and back, into the
+    kitchen and out at the south door (gm-core's mover at 64 and 20 ticks a second, never held,
+    never in anything), and of 1,914 drops over the piece 1,904 stand on its floor and go off it
+    (the rest come to rest on a table, a bench, the hearth or the dais).
+  - Two named places, `kitchen` and `refectory` (`place.*` words), each a `gm_area` before the
+    cloister's with the church's air (`hall`, the band 96 units, under half the rooms' 256), its
+    fog and the holy music: the corner names the room a body walks into.
+  - Nobody moved: the cook stays at the fishpond (TB-291), the cellarer outside the west range
+    until his cellar is built.
+  - Bytes: the cloister's `.bsp` and `.lit` from 206,332 and 228,296 to 325,892 and 280,280
+    (434,628 to 606,172); `land.gmlm` 88,188 to 88,257. Four models the valley did not place
+    before are fetched with it: `table`, and the detail `pots`, `bread_basket` and `cheese`
+    (212,549 bytes on a desktop; a phone, which leaves detail out, 42,829). The pins of the first
+    build, the lake and the country move (the places and the cloister's map); the pair's not;
+    no tile, tree or solid moved. `areas` +2, `signs` and `props` +1 each.
+  - Rejected: an arch through the range into the garth (it would cut the refectory in two; the
+    screens passage between the kitchen and the hall is where a refectory's outer door is); a
+    door from outside straight into the refectory (the passage keeps the way to the garth clear
+    of its tables); benches on both sides of the tables (the aisle to 2.7 m, for a house of eight);
+    a lower ceiling (the roof's underside is the room's at no cost; the beams give it scale).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.

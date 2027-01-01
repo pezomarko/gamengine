@@ -167,11 +167,13 @@ pub const FIRST: Counts = Counts {
     // The pair's 15 and the valley's 122 (W10 10's 102 bodies, some in pieces on the land's
     // 4 m cells; 34 fewer since the stream's beds were widened to a cell, TB-88).
     waters: 137,
-    areas: 41,
+    // 43 since the cloister's kitchen and refectory are rooms (2027-01-02, TB-297).
+    areas: 43,
     // 91 since S7's arm to the Training Yard (2026-12-31, TB-199).
     // 95 since TB-262 (2026-12-31): the Dungeon on S6, S7 and S14, the Monastery on S14. 96
-    // since its follow-up (2027-01-01): the Dungeon on S4.
-    signs: 96,
+    // since its follow-up (2027-01-01): the Dungeon on S4. 97 since S7's arm to the
+    // cloister (2027-01-02, TB-297).
+    signs: 97,
     // The pair's 5 (W5's 3, G8's `hire` and `to:arena`) and the valley's 18 but to:lake_country.
     goals: 22,
     spawns: 256,
@@ -185,8 +187,9 @@ pub const FIRST: Counts = Counts {
     // Gateway's two banners. One more since the Dungeon's door's portcullis is two bays drawn up
     // into the arch (TB-57, 2026-12-31), where one stood edge on.
     // Five more since TB-262 (2026-12-31): S14's post and two arms, S6's and S7's Dungeon arms.
-    // One more since its follow-up (2027-01-01): S4's Dungeon arm.
-    props: 219,
+    // One more since its follow-up (2027-01-01): S4's Dungeon arm. One more since TB-297
+    // (2027-01-02): S7's Cloister arm.
+    props: 220,
 };
 
 /// The reach of the valley's south-west tip about the City's north-east corner tower (W8
@@ -223,14 +226,14 @@ pub const LAKE: Counts = Counts {
     // the six pans (W8 1.5: the whole country's water, whichever zones a build opens).
     waters: 283,
     // Lake Country's four and the three gates'.
-    areas: 48,
-    signs: 108,
+    areas: 50,
+    signs: 109,
     // The first build's 20, the valley's goal beyond the Narrows (now in a zone of the land)
     // Lake Country's two and the three gates'.
     goals: 28,
     spawns: 260,
     // The first build's and the six zones' (the Dungeon's two bays since TB-57).
-    props: 235,
+    props: 236,
     ..FIRST
 };
 
@@ -260,12 +263,12 @@ pub const COUNTRY: Counts = Counts {
     waters: 283,
     // The Broken Bridge's, the Sea Bridge's and the Old Causeway's areas and the last two's
     // goals stand at their decks' feet inside their zones (docs/WORLD.md 17, 2026-12-27).
-    areas: 62,
-    signs: 138,
+    areas: 64,
+    signs: 139,
     goals: 36,
     spawns: 280,
     // The Dungeon's two bays since TB-57.
-    props: 275,
+    props: 276,
     ..FIRST
 };
 

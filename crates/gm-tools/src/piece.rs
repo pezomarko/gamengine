@@ -1218,8 +1218,12 @@ mod tests {
         );
         // The well's roof, its bucket, the spawn and the ten Glagolitic stones (2026-12-30), and
         // the six letters' gilded twins (2026-12-31, TB-222); a clip over the well's roof and
-        // eight over the walks' and the ranges' roofs (2026-12-31, TB-242).
-        assert_eq!((t.brushes.len(), t.things.len()), (62, 19));
+        // eight over the walks' and the ranges' roofs (2026-12-31, TB-242). The south range
+        // opened (2027-01-02, TB-297): its walls with five windows and a door each way, the
+        // kitchen's and the refectory's inner walls, the doors' frames, the hearth and its
+        // chimney, the dais, six beams and four clips (the windows, the hood); the kitchen's
+        // and the refectory's things, their lamps and the two at the south door.
+        assert_eq!((t.brushes.len(), t.things.len()), (116, 142));
         let lit = t.things.iter().filter(|e| e.when.is_some()).count();
         assert_eq!(lit, 12, "six letters, plain and lit, each by its question");
         let t = table("church");
@@ -1360,6 +1364,32 @@ mod tests {
             assert!(text.contains(want), "{want}");
         }
         // Nothing of the journey moves with the pieces: the places are the land's.
+        for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge"] {
+            assert!(!text.contains(&format!("\"{class}\"")), "{class}");
+        }
+    }
+
+    #[test]
+    fn the_cloister_s_refectory_holds_its_tables_its_kitchen_fire_and_its_lamps() {
+        // 2027-01-02, TB-297: the south range's kitchen, screens passage and refectory.
+        let text = generate(&table("cloister")).unwrap();
+        // The kitchen's fire and fourteen wall lamps (the kitchen's, the passage's, two at
+        // the south door, ten in the refectory), each a flame and its light.
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 15);
+        assert_eq!(text.matches("\"classname\" \"light\"").count(), 15);
+        assert_eq!(text.matches("\"model\" \"lantern\"").count(), 14);
+        // Two rows along the walls, the high table and the kitchen's: 24 tables, 23 benches.
+        assert_eq!(text.matches("\"model\" \"table\"").count(), 24);
+        assert_eq!(text.matches("\"model\" \"bench\"").count(), 23);
+        for want in [
+            "\"classname\" \"gm_flame\"\n\"origin\" \"-904 -800 40\"\n\"size\" \"1.4\"",
+            "\"model\" \"campfire_logs\"",
+            " coals 0 0 0 1 1",
+            " wood_plank 0 0 0 1 1",
+        ] {
+            assert!(text.contains(want), "{want}");
+        }
+        // Nothing of the journey moves with the rooms: the places are the land's.
         for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge"] {
             assert!(!text.contains(&format!("\"{class}\"")), "{class}");
         }
@@ -1531,6 +1561,31 @@ mod tests {
             [-1150.0, 0.0],
         ];
         println!("{}", walk("cloister", &cloister, 2.0));
+        // The cloister from the court's side (2027-01-02, TB-297): in at the south door,
+        // through the screens passage onto the walk and the garth; in at the refectory's door
+        // from the walk, down its aisle to the high table's dais and back to the screens'
+        // arch, into the kitchen past its table, and out at the south door.
+        let refectory = [
+            [-576.0, -1150.0],
+            [-576.0, -960.0],
+            [-576.0, -800.0],
+            [-576.0, -600.0],
+            [-448.0, -576.0],
+            [-448.0, -400.0],
+            [-448.0, -576.0],
+            [-192.0, -576.0],
+            [-192.0, -800.0],
+            [760.0, -800.0],
+            [-440.0, -800.0],
+            [-576.0, -800.0],
+            [-700.0, -800.0],
+            [-830.0, -700.0],
+            [-700.0, -800.0],
+            [-576.0, -800.0],
+            [-576.0, -960.0],
+            [-576.0, -1150.0],
+        ];
+        println!("{}", walk("cloister", &refectory, 2.0));
         // The church: in at the west door, up the nave and through the crossing and the
         // choir, up the dais's three steps to the altar's foot (the Rite's goal is at x
         // 2,464), back to the crossing, out at the north door; in at it again and out at the

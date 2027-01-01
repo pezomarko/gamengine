@@ -12,6 +12,28 @@
 }
 {
 "classname" "gm_area"
+"key" "kitchen"
+"origin" "95208 114912 9824"
+"size" "272 256 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
+"key" "refectory"
+"origin" "96216 114912 9824"
+"size" "1424 256 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
 "key" "cloister"
 "origin" "96000 115712 9824"
 "size" "2048 2048 1280"
@@ -1960,6 +1982,18 @@
 "text" "place.dungeon.name"
 "origin" "94364 108877 9057"
 "angle" "238.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "94364 108877 9069"
+"angle" "80.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.cloister.name"
+"origin" "94364 108877 9069"
+"angle" "80.3"
 }
 {
 "classname" "gm_prop"

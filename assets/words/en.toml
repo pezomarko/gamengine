@@ -2150,6 +2150,16 @@ name = "Cloister"
 the = "the cloister"
 line = "Covered walks round a garden court."
 
+[place.refectory]
+name = "Refectory"
+the = "the refectory"
+line = "The brethren's hall, where they eat together."
+
+[place.kitchen]
+name = "Kitchen"
+the = "the kitchen"
+line = "The brethren's bread and pots are made ready at its hearth."
+
 [place.mill]
 name = "Mill"
 the = "the mill"
