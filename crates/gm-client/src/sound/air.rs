@@ -1,13 +1,17 @@
 //! The air of a place (SOUND.md 3.3 and 4, since 2026-12-25; the composer's AIR.md 9): on the
 //! frame, the kinds of air where the listener stands made into one bed and moved by the gust,
-//! and the things that sound from where they stand (a fire, a forge); in the mixer, sixteen
+//! and the things that sound from where they stand (a fire, a forge, and since 2026-12-27 a
+//! place's `gm_sound`: a fall, a mill's wheel, a bell, running water along its banks); in the
+//! mixer, sixteen
 //! air voices of its own that play the loops, beside its 32 voices and never taken by a cue.
 //! The things' one-shots are cues of the 32 that yield. In a browser the voices are
 //! `air_web.rs`'s; what the frame tells them is the same.
 //!
 //! Nothing here is on the wire: the place is the map's (its word, `gm_ambience`, or its
-//! name), the gust is the client's clock, the things are the map's flames and forges.
+//! name), the gust is the client's clock, the things are the map's flames, forges and
+//! `gm_sound`s (a land's include its running water), and a bell rings by the world's clock.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use glam::Vec3;
@@ -215,10 +219,149 @@ enum Key {
 #[derive(Clone, Copy, Debug)]
 struct Placed {
     thing: &'static Thing,
+    /// Where it sounds from: its place, or for a line the loudest point of it this frame.
     at: Vec3,
-    /// When its next blow is due, and how many are left of the bout; `None` out of hearing.
+    /// Its reach (metres), gain and pitch: the thing's, or what its place says. A line's gain
+    /// is its loudest point's this frame, nothing when none is within hearing.
+    reach: f32,
+    gain: f32,
+    pitch: f32,
+    /// The line it sounds along (its place in `Air::lines`), if any.
+    line: Option<usize>,
+    /// When its next blow (a paddle, a stroke) is due, and how many are left of the bout (a
+    /// wheel: its paddles' count round a turn); `None` out of hearing.
     next: Option<f64>,
     blows: u8,
+    /// A wheel's axle due after its paddle.
+    due: Option<f64>,
+    /// A bell: when the listener was last within its reach and when its last peal began
+    /// (the air's clock), and the world clock's period it last heard.
+    seen: f64,
+    rang: f64,
+    mark: Option<i64>,
+}
+
+impl Placed {
+    fn of(thing: &'static Thing, at: Vec3) -> Placed {
+        Placed {
+            thing,
+            at,
+            reach: thing.reach_m,
+            gain: 1.0,
+            pitch: 1.0,
+            line: None,
+            next: None,
+            blows: 0,
+            due: None,
+            seen: f64::NEG_INFINITY,
+            rang: f64::NEG_INFINITY,
+            mark: None,
+        }
+    }
+
+    /// Its gain at `from` (SOUND.md 3.3): half its own at its reach, nothing beyond eight
+    /// times it.
+    fn heard(&self, from: Vec3) -> f32 {
+        table::falloff(self.at.distance(from) / UNITS_PER_M, self.reach) * self.gain
+    }
+}
+
+/// A stretch of a line a thing sounds along: from `p` to `q` at height `z`, at `gain`.
+#[derive(Clone, Copy, Debug)]
+struct Seg {
+    p: [f32; 2],
+    q: [f32; 2],
+    z: f32,
+    gain: f32,
+}
+
+/// The lines one thing sounds along (all the land's running water is one stream: AIR.md
+/// 6.1), in square bins as wide as its hearing, so that a frame looks at the stretches of the
+/// nine bins about the listener and no others (SOUND.md 3.3). The loudest point is looked
+/// for again only when the listener has moved by `MOVED` units.
+#[derive(Debug, Default)]
+struct Lines {
+    side: f32,
+    segs: Vec<Seg>,
+    bins: HashMap<[i32; 2], Vec<u32>>,
+    /// Where the listener was when last looked for, and what was found there.
+    found: Option<(Vec3, Option<(Vec3, f32)>)>,
+}
+
+/// A line's loudest point is looked for again once the listener has moved this far (units:
+/// a quarter of a metre).
+const MOVED: f32 = 8.0;
+
+impl Lines {
+    fn bin(&self, x: f32, y: f32) -> [i32; 2] {
+        [
+            (x / self.side).floor() as i32,
+            (y / self.side).floor() as i32,
+        ]
+    }
+
+    /// A closed outline, at height `z` and `gain`.
+    fn add(&mut self, line: &[[f32; 2]], z: f32, gain: f32) {
+        let n = line.len();
+        if n < 2 {
+            return;
+        }
+        for k in 0..n {
+            let (p, q) = (line[k], line[(k + 1) % n]);
+            if p == q {
+                continue;
+            }
+            let i = self.segs.len() as u32;
+            self.segs.push(Seg { p, q, z, gain });
+            let lo = self.bin(p[0].min(q[0]), p[1].min(q[1]));
+            let hi = self.bin(p[0].max(q[0]), p[1].max(q[1]));
+            for y in lo[1]..=hi[1] {
+                for x in lo[0]..=hi[0] {
+                    self.bins.entry([x, y]).or_default().push(i);
+                }
+            }
+        }
+        self.found = None;
+    }
+
+    /// The loudest point of the lines heard from `from` for a thing of `reach` metres, and
+    /// its stretch's own gain (before the distance's); `None` when none is within hearing.
+    fn loudest(&mut self, from: Vec3, reach: f32) -> Option<(Vec3, f32)> {
+        if let Some((was, found)) = self.found
+            && was.distance(from) < MOVED
+        {
+            return found;
+        }
+        let at = self.bin(from.x, from.y);
+        let mut best: Option<(Vec3, f32, f32)> = None;
+        for y in at[1] - 1..=at[1] + 1 {
+            for x in at[0] - 1..=at[0] + 1 {
+                for &i in self.bins.get(&[x, y]).into_iter().flatten() {
+                    let s = self.segs[i as usize];
+                    let point = nearest(s, from);
+                    let g = table::falloff(point.distance(from) / UNITS_PER_M, reach) * s.gain;
+                    if g > 0.0 && best.is_none_or(|b| g > b.1) {
+                        best = Some((point, g, s.gain));
+                    }
+                }
+            }
+        }
+        let best = best.map(|(point, _, gain)| (point, gain));
+        self.found = Some((from, best));
+        best
+    }
+}
+
+/// The point of a stretch nearest `from`, at the stretch's height.
+fn nearest(s: Seg, from: Vec3) -> Vec3 {
+    let (dx, dy) = (s.q[0] - s.p[0], s.q[1] - s.p[1]);
+    let length2 = dx * dx + dy * dy;
+    let t = if length2 > 0.0 {
+        (((from.x - s.p[0]) * dx + (from.y - s.p[1]) * dy) / length2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    Vec3::new(s.p[0] + t * dx, s.p[1] + t * dy, s.z)
 }
 
 /// A place's box with an air of its own (SOUND.md 3.3): its kind, its band (units of depth
@@ -258,12 +401,19 @@ fn differs(was: &Told, is: &Told) -> bool {
 pub struct Air {
     /// A dump without the air (what the gate measures: SOUND.md 7) tells nothing.
     off: bool,
-    /// The kinds the map names, each whole (`murmur,wind`: both at 1).
+    /// The kinds the map names, each whole (`murmur,wind`: both at 1), and the word that
+    /// named them (the same word again changes nothing: an offline land says its zone's
+    /// every frame).
     kinds: Vec<(usize, f32)>,
+    said: String,
     rooms: Vec<Room>,
     things: Vec<Placed>,
+    lines: Vec<Lines>,
     /// The client's clock, seconds: the gust's.
     clock: f64,
+    /// The world's clock, seconds since 1970 (UTC), told each frame (`run`): a bell's peal
+    /// is due at its whole multiples of the bell's period, on every client at once.
+    pub(super) wall: f64,
     holds: [Option<Key>; SLOTS],
     told: [Option<Told>; SLOTS],
     /// When each voice was last told (the clock's seconds).
@@ -286,9 +436,12 @@ impl Air {
         Air {
             off,
             kinds: Vec::new(),
+            said: String::new(),
             rooms: Vec::new(),
             things: Vec::new(),
+            lines: Vec::new(),
             clock: 0.0,
+            wall: 0.0,
             holds: [None; SLOTS],
             told: [None; SLOTS],
             told_at: [0.0; SLOTS],
@@ -318,6 +471,10 @@ impl Air {
     /// The map's word: a kind, `none`, or kinds with commas, each whole. A name no kind has is
     /// silent (the map check refuses it).
     pub fn named(&mut self, names: &str) {
+        if self.said == names && !self.said.is_empty() {
+            return;
+        }
+        self.said = names.to_string();
         self.kinds = names
             .split(',')
             .map(str::trim)
@@ -334,17 +491,12 @@ impl Air {
     /// The map's things (SOUND.md 3.3): every flame of size 1.5 or more is a fire, every forge
     /// a forge; and its places' boxes with an air of their own.
     pub fn place(&mut self, fires: &[Vec3], forges: &[Vec3], rooms: Vec<Room>) {
-        let at = |thing, at| Placed {
-            thing,
-            at,
-            next: None,
-            blows: 0,
-        };
         self.things = fires
             .iter()
-            .map(|&p| at(&table::FIRE, p))
-            .chain(forges.iter().map(|&p| at(&table::FORGE, p)))
+            .map(|&p| Placed::of(&table::FIRE, p))
+            .chain(forges.iter().map(|&p| Placed::of(&table::FORGE, p)))
             .collect();
+        self.lines.clear();
         // The larger box first, so that a smaller one inside it is laid over it.
         let mut rooms = rooms;
         rooms.sort_by(|a, b| {
@@ -352,6 +504,53 @@ impl Air {
             v(b).total_cmp(&v(a))
         });
         self.rooms = rooms;
+    }
+
+    /// The map's `gm_sound`s (SOUND.md 3.3, since 2026-12-27), after its flames and forges:
+    /// each a thing of the table by its name at its place, with the reach, gain and pitch it
+    /// says; those with a line sound along it, all the lines of one thing as one (heard from
+    /// the loudest point of them). A name no thing has is silent and logged.
+    pub fn place_sounds(&mut self, sounds: &[gm_bsp::air::AirSound]) {
+        for s in sounds {
+            let Some(thing) = table::thing_named(&s.thing) else {
+                log::warn!("sound: the air knows no thing {:?} (a gm_sound's)", s.thing);
+                continue;
+            };
+            let mut placed = Placed::of(thing, s.at);
+            placed.reach = s.reach.unwrap_or(thing.reach_m);
+            placed.pitch = s.pitch.unwrap_or(1.0);
+            let gain = s.gain.unwrap_or(1.0);
+            if s.line.len() < 2 {
+                placed.gain = gain;
+                self.things.push(placed);
+                continue;
+            }
+            let held = self.things.iter().position(|t| {
+                t.line.is_some() && std::ptr::eq(t.thing, thing) && t.reach == placed.reach
+            });
+            let k = match held {
+                Some(i) => self.things[i].line.unwrap_or(0),
+                None => {
+                    self.lines.push(Lines {
+                        side: 8.0 * placed.reach * UNITS_PER_M,
+                        ..Lines::default()
+                    });
+                    placed.line = Some(self.lines.len() - 1);
+                    placed.gain = 0.0;
+                    self.things.push(placed);
+                    self.lines.len() - 1
+                }
+            };
+            self.lines[k].add(&s.line, s.at.z, gain);
+        }
+        if !sounds.is_empty() {
+            let stretches: usize = self.lines.iter().map(|l| l.segs.len()).sum();
+            log::info!(
+                "sound: {} gm_sound placed ({} lines of {stretches} stretches)",
+                sounds.len(),
+                sounds.iter().filter(|s| s.line.len() >= 2).count()
+            );
+        }
     }
 
     /// The air of a map as it says it (SOUND.md 3.3): its worldspawn's kinds, believed over its
@@ -381,26 +580,25 @@ impl Air {
             .collect();
         let forges: Vec<Vec3> = bsp.forge_posts().iter().map(|f| f.origin).collect();
         self.place(&fires, &forges, rooms);
+        self.place_sounds(&said.sounds);
     }
 
     pub fn join(&mut self, came: &[gm_bsp::Entity]) {
         let fires = gm_bsp::marks::flames_in(came)
             .into_iter()
             .filter(|f| f.size >= FIRE_SIZE);
-        self.things.extend(fires.map(|f| Placed {
-            thing: &table::FIRE,
-            at: f.origin,
-            next: None,
-            blows: 0,
-        }));
+        self.things
+            .extend(fires.map(|f| Placed::of(&table::FIRE, f.origin)));
     }
 
     /// A zone left: the place is forgotten; the mixer's `Quiet` takes the voices out over
     /// its `STOP_SECS`, and a voice is taken again only once it is quiet.
     pub fn quiet(&mut self) {
         self.kinds.clear();
+        self.said.clear();
         self.rooms.clear();
         self.things.clear();
+        self.lines.clear();
         self.holds = [None; SLOTS];
         self.told = [None; SLOTS];
         self.free_at = [self.clock + f64::from(super::mixer::STOP_SECS) + 0.05; SLOTS];
@@ -455,6 +653,7 @@ impl Air {
             return;
         }
         let here = self.here(l.pos);
+        self.hear_lines(l.pos);
         self.wants.clear();
         self.bed(&here);
         let bed = self.wants.len();
@@ -478,6 +677,20 @@ impl Air {
                 "air-at\t{kinds}\t{}\t-\t-\tair\t{used}\t{:.1}\t{:.1}\t{:.1}",
                 l.yaw, l.pos.x, l.pos.y, l.pos.z
             ));
+        }
+    }
+
+    /// Each line's thing sounds this frame from the loudest point of its lines.
+    fn hear_lines(&mut self, from: Vec3) {
+        for t in self.things.iter_mut() {
+            let Some(k) = t.line else { continue };
+            match self.lines[k].loudest(from, t.reach) {
+                Some((at, gain)) => {
+                    t.at = at;
+                    t.gain = gain;
+                }
+                None => t.gain = 0.0,
+            }
         }
     }
 
@@ -540,7 +753,7 @@ impl Air {
             if t.thing.layers.is_empty() {
                 continue;
             }
-            let g = table::falloff(t.at.distance(l.pos) / UNITS_PER_M, t.thing.reach_m);
+            let g = t.heard(l.pos);
             if g <= 0.0 {
                 continue;
             }
@@ -562,7 +775,7 @@ impl Air {
                     Told {
                         slot: 0,
                         patch: Some(*patch),
-                        pitch: *pitch,
+                        pitch: *pitch * t.pitch,
                         left: g * gain * left,
                         right: g * gain * right,
                         phase: 0.0,
@@ -635,13 +848,20 @@ impl Air {
         for i in 0..self.things.len() {
             let t = self.things[i];
             let Some(shots) = t.thing.shots else { continue };
-            let g = table::falloff(t.at.distance(l.pos) / UNITS_PER_M, t.thing.reach_m);
+            let g = t.heard(l.pos);
+            let room = free >= CUE_RESERVE && started < CUES_A_FRAME;
+            // A cue due now waits for the next frame only for the two a frame.
+            let wait = started >= CUES_A_FRAME && free >= CUE_RESERVE;
+            if let Shots::Peal { .. } = shots {
+                started += self.peal(i, l, g, room, wait);
+                continue;
+            }
             if g <= 0.0 {
                 self.things[i].next = None;
+                self.things[i].due = None;
                 continue;
             }
             let (left, right) = pan(l, t.at);
-            let room = free >= CUE_RESERVE && started < CUES_A_FRAME;
             match shots {
                 Shots::Bouts {
                     patch,
@@ -657,11 +877,11 @@ impl Air {
                         self.things[i].blows = n;
                         continue;
                     };
-                    if self.clock < next || (started >= CUES_A_FRAME && free >= CUE_RESERVE) {
+                    if self.clock < next || wait {
                         continue;
                     }
                     if room {
-                        let pitch = self.between((0.97, 1.03));
+                        let pitch = self.between((0.97, 1.03)) * t.pitch;
                         let g = g * gain * self.between((0.7, 1.0));
                         self.cue(patch, pitch, g * left, g * right, &t);
                         started += 1;
@@ -688,7 +908,7 @@ impl Air {
                         continue;
                     }
                     if room {
-                        let pitch = self.between(pitch);
+                        let pitch = self.between(pitch) * t.pitch;
                         let d = self.between((0.3, 1.0));
                         let g = g * gain * d * d;
                         self.cue(patch, pitch, g * left, g * right, &t);
@@ -697,8 +917,121 @@ impl Air {
                         HEARD.held_back.fetch_add(1, Ordering::Relaxed);
                     }
                 }
+                Shots::Turn {
+                    patch,
+                    gain,
+                    apart_s,
+                    paddles,
+                    turn_patch,
+                    turn_gain,
+                } => {
+                    // The axle, 0.12 s after the turn's first paddle.
+                    if let Some(due) = t.due
+                        && self.clock >= due
+                        && !wait
+                    {
+                        if room {
+                            let pitch = self.between((0.92, 1.08)) * t.pitch;
+                            let g = g * turn_gain * self.between((0.8, 1.0));
+                            self.cue(turn_patch, pitch, g * left, g * right, &t);
+                            started += 1;
+                        } else {
+                            HEARD.held_back.fetch_add(1, Ordering::Relaxed);
+                        }
+                        self.things[i].due = None;
+                    }
+                    // The first paddle at once on coming into hearing; a wheel heard again
+                    // after a frame of more than a second does not catch up.
+                    let next = t.next.unwrap_or(self.clock).max(self.clock - 1.0);
+                    self.things[i].next = Some(next);
+                    if self.clock < next || wait {
+                        continue;
+                    }
+                    let room = free >= CUE_RESERVE && started < CUES_A_FRAME;
+                    if room {
+                        let pitch = self.between((0.94, 1.06)) * t.pitch;
+                        let g = g * gain * self.between((0.8, 1.0));
+                        self.cue(patch, pitch, g * left, g * right, &t);
+                        started += 1;
+                    } else {
+                        HEARD.held_back.fetch_add(1, Ordering::Relaxed);
+                    }
+                    if self.things[i].blows == 0 {
+                        self.things[i].due = Some(next + 0.12);
+                    }
+                    self.things[i].blows = (self.things[i].blows + 1) % paddles.max(1);
+                    let apart = apart_s * self.between((0.96, 1.04));
+                    self.things[i].next = Some(next + f64::from(apart));
+                }
+                Shots::Peal { .. } => {}
             }
         }
+    }
+
+    /// A bell (SOUND.md 3.3, "When a bell rings"): a peal begins at every whole period of the
+    /// world's clock while the bell is heard, and on coming within its reach when the
+    /// listener was outside it, and the bell silent, for its `away_s` or more (the first time
+    /// since the place was placed too); its strokes come `apart_s` apart, the first at once
+    /// by the clock and a second after coming in. A stroke while the bell is not heard, or
+    /// with too few voices free, is not heard. The cues it started.
+    fn peal(&mut self, i: usize, l: Listener, g: f32, room: bool, wait: bool) -> usize {
+        let t = self.things[i];
+        let Some(Shots::Peal {
+            patch,
+            gain,
+            pitch,
+            apart_s,
+            strokes,
+            every_s,
+            away_s,
+        }) = t.thing.shots
+        else {
+            return 0;
+        };
+        let away = f64::from(away_s);
+        let mark = (self.wall / f64::from(every_s.max(1))).floor() as i64;
+        let by_clock = t.mark.is_some_and(|m| m != mark) && g > 0.0;
+        let within = t.at.distance(l.pos) / UNITS_PER_M <= t.reach;
+        let coming = within && self.clock - t.seen >= away && self.clock - t.rang >= away;
+        let p = &mut self.things[i];
+        p.mark = Some(mark);
+        if within {
+            p.seen = self.clock;
+        }
+        if p.blows == 0 && (by_clock || coming) {
+            p.blows = strokes;
+            p.next = Some(self.clock + if by_clock { 0.0 } else { 1.0 });
+            p.rang = self.clock;
+            self.log.push(format!(
+                "air-peal\t{}\t{strokes}\t{apart_s}\t{}\t{}\t-\t{:.1}\t{:.1}\t{:.1}",
+                patch.name(),
+                if by_clock { "clock" } else { "coming" },
+                t.thing.name,
+                t.at.x,
+                t.at.y,
+                t.at.z
+            ));
+        }
+        let p = self.things[i];
+        let Some(next) = p.next.filter(|_| p.blows > 0) else {
+            return 0;
+        };
+        if self.clock < next || wait {
+            return 0;
+        }
+        let mut started = 0;
+        if g > 0.0 && room {
+            let (left, right) = pan(l, t.at);
+            let g = g * gain;
+            self.cue(patch, pitch * t.pitch, g * left, g * right, &t);
+            started = 1;
+        } else if g > 0.0 {
+            HEARD.held_back.fetch_add(1, Ordering::Relaxed);
+        }
+        let p = &mut self.things[i];
+        p.blows -= 1;
+        p.next = (p.blows > 0).then_some(next + f64::from(apart_s));
+        started
     }
 
     fn blows(&mut self, (lo, hi): (u8, u8)) -> u8 {
@@ -758,6 +1091,9 @@ pub(super) fn run(sound: &mut super::Sound, frame_dt: f32, ear: Option<Listener>
     let free = FREE.load(Ordering::Relaxed) as usize;
     #[cfg(target_arch = "wasm32")]
     let free = sound.web.free_chains();
+    sound.air.wall = web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64());
     match ear {
         Some(listener) => sound.air.frame(frame_dt, listener, free),
         None => sound.air.frame_out(frame_dt),

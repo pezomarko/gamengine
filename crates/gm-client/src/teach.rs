@@ -98,9 +98,15 @@ pub(crate) enum Attack {
 pub(crate) enum How {
     /// On what stands in front of the body.
     Close,
+    /// Out before the body, a cone's length, at whom it faces.
+    Before,
+    /// Brought down on the floor before the body: at whom it faces, and with nobody picked it
+    /// goes off at once (`Origin::Ahead`).
+    Down,
     /// On an enemy it is aimed at, some way off.
     Aimed,
-    /// On one of the own side it is aimed at. (It does an enemy good as well.)
+    /// On one of the own side who is picked or aimed at, else on the caster (a gift,
+    /// `Projectile::a_gift`).
     Friend,
     Place,
     /// On the ground where the own side stands.
@@ -109,7 +115,7 @@ pub(crate) enum How {
     Round,
     /// On the body itself.
     Own,
-    /// Nothing to aim: it moves the body.
+    /// Nothing to aim: it moves the body, at the press, whoever is picked (`rpg/alone.rs`).
     Alone,
 }
 
@@ -127,6 +133,8 @@ impl How {
                     Origin::Aim { .. } if area.harmful() => return How::Place,
                     Origin::Aim { .. } => return How::Side,
                     Origin::Weapon { .. } => How::Close,
+                    Origin::Ahead { .. } => How::Down,
+                    _ if area.reach().is_some() => How::Before,
                     _ => How::Round,
                 },
                 Verb::MoveSelf(go) if matches!(go.kind, MoveKind::Charge { .. }) => {
@@ -138,7 +146,7 @@ impl How {
                 _ => continue,
             };
             let first = |how| match how {
-                How::Close => 0,
+                How::Close | How::Before | How::Down => 0,
                 How::Round => 1,
                 How::Own => 2,
                 _ => 3,
@@ -150,9 +158,31 @@ impl How {
         how
     }
 
+    /// The words for it in a tip: one of the six targeting types (VOCABULARY.md 6.1).
+    pub(crate) fn goes(ability: &gm_core::vocab::Ability) -> W {
+        use gm_core::vocab::{MoveKind, Verb};
+        let steps = || ability.steps.iter().map(|s| &s.verb);
+        // (A charge runs at somebody: that is a target.)
+        let moves = |v: &Verb| matches!(v, Verb::MoveSelf(go) if !matches!(go.kind, MoveKind::Charge { .. }));
+        let sweeps = |v: &Verb| matches!(v, Verb::MeleeArc(arc) if arc.max_targets > 1);
+        if steps().any(moves) {
+            return W::GoesMoves;
+        }
+        match How::of(ability) {
+            How::Close if steps().any(sweeps) => W::GoesAhead,
+            How::Close | How::Aimed => W::GoesTarget,
+            How::Before | How::Down => W::GoesAhead,
+            How::Friend => W::GoesSide,
+            How::Place | How::Side => W::GoesPlace,
+            How::Round => W::GoesAround,
+            // (What is left moves nobody: a guard.)
+            How::Own | How::Alone => W::GoesOwn,
+        }
+    }
+
     pub(crate) fn click(self) -> Click {
         match self {
-            How::Close | How::Aimed => Click::Enemy,
+            How::Close | How::Before | How::Down | How::Aimed => Click::Enemy,
             How::Friend => Click::Friend,
             How::Place | How::Side | How::Round | How::Own | How::Alone => Click::Ground,
         }
@@ -166,7 +196,7 @@ pub(crate) enum Click {
     Ground,
 }
 
-/// A bolt that hurts nobody and does whom it hits good.
+/// A bolt that hurts nobody and does whom it goes to good.
 fn mends(bolt: &gm_core::vocab::Projectile) -> bool {
     use gm_core::vocab::Trigger;
     let good = |t: &Trigger| matches!(t, Trigger::Status(s) if s.status.is_boon());
@@ -629,20 +659,28 @@ fn reach(f: &Facts, how: How) -> W {
     let finger = f.platform == Platform::Touch;
     let classic = f.style == Style::Rpg;
     match (how, f.target) {
+        // (All round him, or on himself: it waits for nobody and no click.)
+        (How::Round, _) => W::TeachHintRound,
+        (How::Own, _) => W::TeachHintOwn,
+        (How::Alone, _) => W::TeachHintAlone,
+        // (Before him, and with nobody picked at once.)
+        (How::Down, None) => W::TeachHintBefore,
+        // (A gift waits for no click: with no friend picked it is his own.)
+        (How::Friend, _) if classic && !f.friend => W::TeachHintFriendElse,
         // Nobody is picked: the key waits for a click that says where.
         (how, None) if classic => to_click(how, finger),
         // Somebody is: it goes to him.
         (How::Friend | How::Side, Some(_)) if classic && f.friend => W::TeachHintPicked,
-        (How::Friend | How::Side, Some(_)) if classic && finger => W::TeachHintPickTap,
-        (How::Friend | How::Side, Some(_)) if classic => W::TeachHintPickClick,
+        // (The body turns to whom he picked, and breathes at him.)
+        (How::Before | How::Down, Some(_)) if classic => W::TeachHintPicked,
+        (How::Side, Some(_)) if classic && finger => W::TeachHintPickTap,
+        (How::Side, Some(_)) if classic => W::TeachHintPickClick,
         (How::Close | How::Aimed | How::Place, Some(_)) if classic => W::TeachHintChosen,
         (How::Close, _) => W::TeachHintClose,
+        (How::Before | How::Down, _) => W::TeachHintBefore,
         (How::Aimed | How::Place, _) => W::TeachHintAimed,
         (How::Friend, _) => W::TeachHintFriend,
         (How::Side, _) => W::TeachHintSide,
-        (How::Round, _) => W::TeachHintRound,
-        (How::Own, _) => W::TeachHintOwn,
-        (How::Alone, _) => W::TeachHintAlone,
     }
 }
 
@@ -650,10 +688,20 @@ fn within(far: Option<f32>, metres: f32) -> bool {
     far.is_some_and(|far| far <= metres * METRE)
 }
 
-/// What the first blow is for: what only stands there, else the nearest enemy.
+/// What the first blow is for: what only stands there, else the nearest enemy. A character
+/// on the journey that has not struck yet is at the Arrival, which asks for a blow on a
+/// training dummy: for him only a dummy is it, and with none near the lesson waits while the
+/// tracker shows the way. (Until 2026-12-31 the nearest enemy was it then too, and a newcomer
+/// back at the yard 80 m from the dummies was sent to the Sparring Master, who refuses him
+/// until he has struck one, TB-240. A person who only speaks is nobody's prey: `lessons.rs`
+/// leaves an `npc` out of both.)
 fn prey(f: &Facts) -> Option<&(String, f32)> {
     let near = |(_, far): &&(String, f32)| *far <= 40.0 * METRE;
-    f.dummy.as_ref().filter(near).or(f.enemy.as_ref())
+    let dummy = f.dummy.as_ref().filter(near);
+    match f.known && !f.struck {
+        true => dummy,
+        false => dummy.or(f.enemy.as_ref()),
+    }
 }
 
 /// A skill can be tried: an enemy stands within what it reaches, or in a few steps of it;
@@ -666,7 +714,9 @@ fn at_hand(f: &Facts, cell: &Option<Cell>, up: bool) -> bool {
             How::Friend => (f.wounded, 25.0),
             How::Side if f.health < 0.9 => (Some(0.0), 25.0),
             How::Side => (f.wounded, 25.0),
-            How::Close | How::Round | How::Own | How::Alone => (enemy, 12.0),
+            How::Close | How::Before | How::Down | How::Round | How::Own | How::Alone => {
+                (enemy, 12.0)
+            }
         };
         within(far, if up { reach + 10.0 } else { reach })
     })

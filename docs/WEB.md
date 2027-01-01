@@ -226,9 +226,9 @@ and are decoded on the CPU elsewhere, as on native.
 
 The simulation runs in fixed ticks from an accumulator as on native, so a 60 Hz display runs
 64 Hz ticks correctly. **A hidden tab stops** (`requestAnimationFrame` is not called): the
-client sends no input, the zone holds the body still and after two minutes kicks the session (2.1).
-On becoming visible again within that time the client drops its accumulator and
-resynchronises from the next snapshot; after it, it shows the kick.
+client sends no input, the zone lives the body's ticks itself (below) and after two minutes kicks the session (2.1).
+On becoming visible again within that time the client drops its accumulator, takes the body
+where the newest snapshot has it and numbers its next frame from the zone's clock (PROTOCOL.md 7.1); after it, it shows the kick.
 
 **Two minutes, and what the body does meanwhile** (2026-12-25). It was ten seconds, and the
 playtester who looked something up in another tab for a quarter of a minute (12.5 s: still in;
@@ -236,11 +236,20 @@ playtester who looked something up in another tab for a quarter of a minute (12.
 a browser's game looks things up and answers a message. So the zone gives a silent client whose line
 is alive two minutes; whose line is gone is still dropped after ten seconds (the transport's idle
 timeout), and the reason stays the zone's own sentence. The body is in the world all the while and
-**can be hurt, and killed, like any other**. It could not always: a body lives by its client's
+**can be hurt, and killed, like any other**. It could not always: a body lived by its client's
 frames, so without them a dash's untouchable moment, a raised guard or a leap lasted as long as
-the silence did. After two seconds of silence the zone ends them (`Zone::quiet`, `QUIET_SECS`): the
-body lets go of what it was doing, comes down to its ground and stands. What was done to it, a
-venom, a chill, stays and waits for its frames. Rejected: a line kept alive by the page from a
+the silence did. From 2026-12-25 the zone ended them by hand after two seconds of silence
+(`Zone::quiet`, `QUIET_SECS`), and what was done to the body, a venom, a chill, stayed and
+waited for its frames; so did its cooldowns, which is what the director saw on 2026-12-28
+("cooldown on browser only counts down while focus is on that tab"). **Since that day a
+silent body lives on in the zone's time** (PROTOCOL.md 4): after eight ticks (an eighth of
+a second in a fight's zone, 0.4 s in the town) the zone lives its ticks with idle frames, so a dash ends when it ends, a raised guard is let
+go, a leap lands, a cast runs out, a venom and a chill run out and a cooldown passes, and
+the tab shown again has the cell ready and the body where everybody saw it. `Zone::quiet`
+is gone. Seen in headless Chromium (`web-run.mjs`: `say page hidden SECS` puts another tab
+in front, `say key CODE` holds a real key): Tiger Roar's 15 s over when the tab is shown
+after 17, the key taken at once; shown after 9 the cell says 3; a leap whose tab is hidden
+in the air lands before a second client's eyes a second later. Rejected: a line kept alive by the page from a
 worker (it would send frames of a player who is not there, and the body of one who closed his
 laptop would stand for good), and a body nobody can hurt while its page is hidden (a way out of
 every fight).
@@ -829,8 +838,8 @@ page the real GPU; WebGL2 through ANGLE on the same GPU):
 | What | Budget | Measured |
 |---|---|---|
 | `gm-client-webgpu_bg.wasm` | 1 MiB; 2 MiB from Phase 14 (below); **3 MiB from 2026-12-24** (below); **3.25 MiB from 2026-12-27** (below) | 905,937 bytes then; 1,703,993 on 2026-12-24 (CI, with the tiles' stream: 4.1); 3,146,913 on 2026-12-27 |
-| the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24** | 298,756 bytes |
-| `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below); **5 MiB from 2026-12-25** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI) |
+| the same, brotli -q 11 | 384 KiB; 768 KiB from Phase 14; **1 MiB from 2026-12-24**; **1.0625 MiB from 2026-12-27** (below) | 298,756 bytes then; 1,053,413 on 2026-12-27 |
+| `gm-client-webgl_bg.wasm` | 3.25 MiB; **4 MiB from 2026-12-23** (below); **5 MiB from 2026-12-25** (below); **5.25 MiB from 2026-12-27** (below) | 2,899,339 bytes then; 3,687,651 on 2026-12-24 (CI); 5,245,418 on 2026-12-27 |
 | the same, brotli -q 11 | 1 MiB; **1.25 MiB from 2026-12-23**; **1.5 MiB from 2026-12-25**; **1.625 MiB from 2026-12-27** (below) | 871,977 bytes then; 1,585,677 on 2026-12-27 |
 | JavaScript: glue + loader + page | 176 KiB; **256 KiB from 2026-12-23** | 111 KB (WebGPU), 166 KB (WebGL2), uncompressed |
 | navigation to the first frame, loopback | 3 s | 142–192 ms (WebGPU), 258–292 ms (WebGL2) |
@@ -883,6 +892,20 @@ the WebGPU caps stay (1,471,360 of 2,097,152, 492,324 packed of 786,432). Every 
 request reports what it adds to both builds. The art a browser streams is not in these
 numbers: `budgets.toml [art]`, CONTENT.md 4.
 
+**The WebGL2 build's raw line, moved by 256 KiB (2026-12-27, the evening).** Main 365225f7
+stood at about 5,234,970 of 5,242,880 raw bytes in the WebGL2 build (the merged tree's
+measure less the sound's own), 7,900 under the line, after the day's work on the hands and
+the blows. The valley's sound (SOUND.md 3.3: the
+mill's wheel, the falls, the bell and the stream heard where they are, the one condition of
+the starting valley that was wholly missing: +10,446 raw, +4,361 packed) put the run's
+merged tree at 5,245,418, 2,538 over. Nothing cheap is left to cut, and the valley's water
+and walls are still to come. Josip's architect, under his delegation and by the day's rule
+(a raw line crossed by a run's merged tree, with nothing cheap to cut, moves once in that
+run by 262,144 bytes), moved the line to **5,505,024** (5.25 MiB). The other three lines
+stay: WebGL2 packed 1,640,264 of 1,703,936; WebGPU 3,282,382 of 3,407,872 raw and 1,082,181
+of 1,114,112 packed. Rejected: holding the sound back; trimming other code inside a sound
+package; a larger raise once.
+
 **The WebGPU build's raw line, moved by 256 KiB (2026-12-27).** The same day the WebGPU
 build stood at 3,138,879 of 3,145,728 with the journey on land in the client (stages in
 parts, a gate that opens by the journey, a place that says its name, a person who speaks:
@@ -896,6 +919,12 @@ bytes, a raw line by 262,144), moved the raw line to **3,407,872** (3.25 MiB). T
 packed line stays (1,035,041 of 1,048,576), and both WebGL2 lines (5,110,433 of 5,242,880;
 1,593,497 packed of 1,703,936). Rejected: holding the far faces back (the valley is the
 zone ordered finished, and its walls were its worst look); a larger raise once.
+
+**The WebGPU build's packed line, moved by 64 KiB (2026-12-27).** Main 0705b5ca measured
+1,045,379 packed bytes, 3,197 under the megabyte; the hands that close round what they hold
+(MODELS.md 9.2: the fingers' bones, their solver, the measuring of a body's hands) add 8,034
+packed and 23,103 raw. The line is **1,114,112** (1.0625 MiB). First tried: a plain list for
+the solved hands in place of a hash map, 8,500 raw bytes and 675 packed.
 
 **The WebGL2 build's packed line, moved by 128 KiB (2026-12-27).** Since the raise below the
 land came to both browser builds for good (drawn, walked, played online, its waiting said to

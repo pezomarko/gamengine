@@ -397,7 +397,7 @@ impl Rpg {
 
     /// What the pointer would do where it is (MODES.md 5.5): the cursor says so.
     pub fn hover(&self, under: Option<&Body>) -> Hover {
-        if self.cast.is_some() {
+        if self.waits().is_some() {
             return Hover::Cast;
         }
         match under {
@@ -515,6 +515,13 @@ impl Rpg {
     /// A key with no target (MODES.md 5.3): the cast waits for a click to say where.
     pub fn wait_for_click(&mut self, act: Act) {
         self.cast = Some(act);
+    }
+
+    /// The cast that waits for its click, for whoever shows it. (Not one pressed since the last
+    /// tick: whether it waits at all is told by its row, and that is read in the tick. For one
+    /// frame the bar asked for a click that nothing waited for.)
+    pub fn waits(&self) -> Option<Act> {
+        self.cast.filter(|_| self.pressed.is_none())
     }
 
     /// The kit's slot an action names.
@@ -668,14 +675,15 @@ impl Rpg {
             return None;
         };
         let ab = &f.sheet.kit.abilities[slot as usize];
-        let range = if ab.range > 0.0 { ab.range } else { 64.0 };
+        let range = f.range_of(ab);
         let eye = f.mover.eye();
         let (at, far) = if matches!(How::of(ab), How::Place | How::Side) {
             (spot.floor, (spot.floor - eye).length())
         } else {
             (spot.stand(), (spot.floor - eye).truncate().length())
         };
-        if far > range * 0.95 {
+        // (What carries the body is the way there: it goes at once, however far the click.)
+        if far > range * 0.95 && !alone::carries(ab) {
             return Some((Some(spot.stand()), false));
         }
         if !f.ready(slot) {
@@ -1004,10 +1012,12 @@ mod tests {
             };
             rpg.press_on(&world, from, (to - from).normalize(), on);
             let spot = rpg.placed.map_or(foe.origin, |(_, spot)| spot.stand());
-            let reach = if def.ability.range > 0.0 {
-                def.ability.range
-            } else {
-                64.0
+            // (A charge from as far as it carries; a dash or a leap from anywhere.)
+            let carried = alone::carries(&def.ability);
+            let reach = match key.as_str() {
+                "charge" => 280.0,
+                _ if def.ability.range > 0.0 => def.ability.range,
+                _ => 64.0,
             };
             let start = Vec3::new(spot.x - reach - 20.0, 0.0, 28.0);
             let mut mover = Mover::new(start, 0.0);
@@ -1024,7 +1034,7 @@ mod tests {
             };
             let away = (spot - mover.mv.origin).truncate().length();
             assert!(
-                tick > 0 && away <= reach * 0.95,
+                carried || tick > 0 && away <= reach * if key == "charge" { 1.0 } else { 0.95 },
                 "{key}: pressed {away} away"
             );
             assert_eq!(pressed.target, on.map_or(0, |b| b.id), "{key}");

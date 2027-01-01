@@ -137,7 +137,19 @@ for _ in $(seq 1 150); do [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] && b
 [[ -s "$tmp/hub.der" && -s "$tmp/hub-web.json" ]] || { show "$tmp/hub.log"; echo "FAIL: the hub did not come up"; exit 1; }
 sleep 0.5
 link=(--hub 127.0.0.1:$hp --hub-cert "$tmp/hub.der")
-target/release/gm-server --map assets/maps/built/town.bsp --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
+# LAND=1: the switch-over's form (K19, 2026-12-27): the zone `town` on the first build's land
+# (target/land/town, a link to target/land/first, built when missing), its bots on the land and
+# the valley's spots (the switch-over's PEOPLE-AND-COORDINATES); the default is the Town.
+town_world=(--map assets/maps/built/town.bsp); bot_world=(--maps-dir assets/maps/built)
+if [[ "${LAND:-0}" == 1 ]]; then
+  if [[ ! -s target/land/town/land.gmlm ]]; then
+    [[ -s target/land/first/land.gmlm ]] || target/release/gm-tools land build first --out target/land/first > "$tmp/land-build.log" 2>&1 \
+      || { tail -5 "$tmp/land-build.log"; echo "FAIL: the first build's land was not built"; exit 1; }
+    ln -sfn first target/land/town
+  fi
+  town_world=(--land target/land/town); bot_world=(--land target/land/town)
+fi
+target/release/gm-server "${town_world[@]}" --listen 127.0.0.1:$((hp + 2)) --cert-out "$tmp/town.der" \
   "${link[@]}" --zone-id town --zone-secret "$tmp" --hz 20 --report-secs 5 \
   --web-listen 127.0.0.1:$((hp + 3)) > "$tmp/town.log" 2>&1 &
 town_pid=$!; pids+=("$town_pid")
@@ -157,7 +169,7 @@ started $hub_pid "the hub" "$tmp/hub.log"
 started $town_pid "the town" "$tmp/town.log"
 started $dungeon_pid "the dungeon" "$tmp/dungeon.log"
 
-bot=(target/release/gm-bot "${link[@]}" --maps-dir assets/maps/built --bots 1)
+bot=(target/release/gm-bot "${link[@]}" "${bot_world[@]}" --bots 1)
 ana=("${bot[@]}" --user ana@bots.test --password ana-password --character Ana --builds blade)
 bojan=("${bot[@]}" --user bojan@bots.test --password bojan-password --character Bojan --builds blade)
 # (A preset is made for an account an operator marked as a bot's: HUB.md 2.1.)
@@ -305,6 +317,8 @@ fi
 #    whoever asks (one thing it carries, for three silver), and answers what is said to it.
 PRICE=3; PURSE=300
 SPOT_BOT="272,-320,25 180"; SPOT="200,-320,25 0"
+# (On the land: the Green south of the well, 72 apart, facing each other.)
+[[ "${LAND:-0}" == 1 ]] && { SPOT_BOT="78032,74019,6505 180"; SPOT="77960,74019,6505 0"; }
 place() { # character, "x,y,z yaw": the zone puts a character away a moment after it left
   local out=""
   for _ in $(seq 1 50); do

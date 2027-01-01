@@ -51,7 +51,8 @@ fn the_template_of_every_frame_is_accepted() {
             report.facts
         );
         assert_eq!(report.facts.texture, [256, 256]);
-        assert_eq!(report.facts.bones, BONES as u32);
+        // (The figure's hands are blocks: no finger of its rig moves anything.)
+        assert_eq!(report.facts.bones, rig::BODY_BONES as u32);
         // The detailed figure is the mannequin with more sides: the same silhouette.
         assert!(
             (0.9..1.15).contains(&report.facts.coverage_front),
@@ -168,7 +169,7 @@ fn geometry_weights_and_pivots_survive() {
             );
         }
     }
-    for bone in 0..BONES {
+    for bone in 0..rig::BODY_BONES {
         assert!(
             (model.pivot(bone) - src.pivots[bone]).length() < 1e-3,
             "{}",
@@ -374,10 +375,28 @@ fn the_rig_is_matched_by_name_and_extra_joints_fold_into_it() {
     let (r, i) = ingest(&b.build(), STRIKER);
     assert!(r.ok, "{:?}", r.violations);
     let model = i.unwrap().model;
-    assert_eq!(model.bone_mask, b.include);
+    assert_eq!(model.bone_mask, b.include & !rig::FINGER_BONES);
     assert_eq!(model.pivot(bone::TOE_L), model.pivot(bone::FOOT_L));
 
-    // A finger joint under the hand: its vertices end up on the hand.
+    // A finger of the rig is kept with all its hand's as soon as one moves something, and the
+    // other hand's, which move nothing, are not.
+    let mut b = small(5, STRIKER);
+    let index = bone::FINGERS_L + rig::JOINTS;
+    for j in &mut b.mesh.joints {
+        if j[0] == bone::HAND_L as u8 {
+            j[0] = index as u8;
+        }
+    }
+    let (r, i) = ingest(&b.build(), STRIKER);
+    assert!(r.ok, "{:?}", r.violations);
+    let model = i.unwrap().model;
+    let left = ((1u64 << rig::HAND_BONES) - 1) << bone::FINGERS_L;
+    assert_eq!(model.bone_mask & rig::FINGER_BONES, left);
+    let of_index = |v: &gm_model::format::Vertex| v.joints[0] == index as u8;
+    assert!(model.vertices.iter().any(of_index));
+    assert_eq!(model.pivot(bone::FINGERS_R), model.pivot(bone::HAND_R));
+
+    // A joint the rig has not, under the hand: its vertices end up on the hand.
     let mut b = small(5, STRIKER);
     let wrist = b.mesh.pivots[bone::HAND_L];
     b.extra_joints
@@ -821,7 +840,7 @@ fn verify_judges_every_container_the_strict_reader_accepts() {
     };
     let mut refused = 0;
     for case in 0..200 {
-        let optional = (next() as u32) & rig::ALL_BONES;
+        let optional = next() & rig::ALL_BONES;
         let bone_mask = rig::REQUIRED | optional;
         let bones: Vec<u8> = (0..BONES as u8)
             .filter(|b| bone_mask & (1 << b) != 0)

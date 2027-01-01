@@ -175,6 +175,7 @@ fn hit(attacker: EntityId, target: EntityId, amount: i32) -> ZoneEvent {
         absorbed: 0,
         at: Vec3::ZERO,
         matchup: None,
+        ability: 0,
     }
 }
 
@@ -188,6 +189,7 @@ fn guarded(attacker: EntityId, target: EntityId, absorbed: i32) -> ZoneEvent {
         absorbed,
         at: Vec3::ZERO,
         matchup: None,
+        ability: 0,
     }
 }
 

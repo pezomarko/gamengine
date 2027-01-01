@@ -261,6 +261,8 @@ Each ability once, in the group where it is first needed (`KITS.md` says why thi
 
 #### 26 `fireball`: Fireball
 
+(2026-12-31: 9 at the middle of the burst (was 3), for foes alone; the look is LOOK.md 13.14's. The table below is of before.)
+
 - **State**: in a starter kit; slot active; needs Fire; stance: cast
 - **Who**: Bodies (starter hands, Action and Classic): Sorceress: Weapon skill (staff)
 - **Who**: First Person: Sorceress: Weapon skill (staff)
@@ -1285,6 +1287,8 @@ Each ability once, in the group where it is first needed (`KITS.md` says why thi
 
 #### 20 `frost_nova`: Frost Nova
 
+(2026-12-31: 6 water (was 3), for foes alone, a recovery of 400 ms; the look is LOOK.md 13.14's. The table below is of before.)
+
 - **State**: by weapon (in no starter kit); slot active; needs Water; stance: cast
 - **Who**: Weapons: the Weapon skill of staff, wand (a body of Water)
 - **Who**: Presets (bots, the arena, the lent squad): frostweaver (active)
@@ -1500,6 +1504,8 @@ Each ability once, in the group where it is first needed (`KITS.md` says why thi
 
 #### 22 `thunderclap`: Thunderclap
 
+(2026-12-31: 7 at the middle (was 4), for foes alone, a recovery of 350 ms; the look is LOOK.md 13.14's. The table below is of before.)
+
 - **State**: by weapon (in no starter kit); slot active; needs Electric; stance: cast
 - **Who**: Weapons: the Weapon skill of staff, wand (a body of Electric)
 - **Verbs**: at 250: area sphere r 140 at the feet, 4 electric, shock, one pulse
@@ -1644,6 +1650,8 @@ Each ability once, in the group where it is first needed (`KITS.md` says why thi
 | First Person | not in First Person: a creature's ability: no player holds it | by design, none: a creature's ability: no player holds it |
 
 #### 31 `quake`: Quake
+
+(2027-01-01: its numbers as they were; the disc on the floor is gone, the edge rises in dust and stones through the delay and the ground bursts as it ends, LOOK.md 13.14; Tremor the same. What is below is of before.)
 
 - **State**: creature only; slot active; needs Ground; stance: cast
 - **Who**: Creatures: The Warden (active; posted in the dungeon)

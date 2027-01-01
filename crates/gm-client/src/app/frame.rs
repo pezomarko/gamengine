@@ -5,9 +5,9 @@ use super::*;
 /// pushed once the avatars' frame has begun.
 #[derive(Clone, Copy)]
 pub(super) struct ViewModel {
-    pub(super) slot: usize,
-    /// The template's `fit_view` for the prop (LOOK.md 6.4), identity without one.
-    pub(super) fit: Mat4,
+    /// The own body with what it holds in `prop`, as the third person would draw it: its
+    /// arms are what holds the weapon in the view.
+    pub(super) body: Body,
     pub(super) eye: Vec3,
     pub(super) yaw: f32,
     pub(super) pitch: f32,
@@ -518,13 +518,9 @@ impl App {
         } else {
             0.0
         };
-        self.view.model = self.offline.prop.map(|slot| ViewModel {
-            slot,
-            fit: self
-                .opts
-                .prop
-                .as_deref()
-                .map_or(Mat4::IDENTITY, |k| view_fit_of(&self.content, k)),
+        let body = self.offline_wear(self.offline_stance(gm_core::sim::anim::IDLE, self.sim.yaw));
+        self.view.model = body.prop.map(|_| ViewModel {
+            body,
             eye,
             yaw: self.sim.yaw,
             pitch: self.sim.pitch,
@@ -565,10 +561,22 @@ impl App {
             .entry(OWN)
             .or_insert_with(|| Facing::first(look, v, anim, false));
         let anim = facing.stance(anim, v, frame_dt);
-        let body = Body {
+        let yaw = facing.turn(look, v, anim, false, frame_dt);
+        let body = self.offline_stance(anim, yaw);
+        #[cfg(not(target_arch = "wasm32"))]
+        let body = self.offline_wear(body);
+        self.scene.bodies.push(body);
+        let (yaw, pitch) = (self.sim.yaw, self.sim.pitch);
+        let seat = seat_of_eye(self.sim.eye(), yaw, pitch, self.lens());
+        (self.outside(&seat, frame_dt), yaw, pitch)
+    }
+
+    /// The own body offline in a stance, with nothing in its hands or on it.
+    fn offline_stance(&self, anim: u8, yaw: f32) -> Body {
+        Body {
             key: OWN,
             origin: self.sim.origin(),
-            yaw: facing.turn(look, v, anim, false, frame_dt),
+            yaw,
             pitch: self.sim.pitch,
             anim,
             // Offline there is no mover: the keys draw the squat, on the ground or off it.
@@ -581,19 +589,14 @@ impl App {
             model: None,
             distance: 0.0,
             lit: 0.0,
+            tint: [1.0; 3],
             prop: None,
             off: None,
             worn: [None; BODY_PLACES],
             hide: 0,
             patches: [None; BODY_PLACES],
             sheathed: false,
-        };
-        #[cfg(not(target_arch = "wasm32"))]
-        let body = self.offline_wear(body);
-        self.scene.bodies.push(body);
-        let (yaw, pitch) = (self.sim.yaw, self.sim.pitch);
-        let seat = seat_of_eye(self.sim.eye(), yaw, pitch, self.lens());
-        (self.outside(&seat, frame_dt), yaw, pitch)
+        }
     }
 
     /// The fitting room of a body (CONTENT.md 9): what the command line gave the own body to
@@ -807,12 +810,26 @@ impl App {
             // What a near eye sees through (MODES.md 14.3).
             let near = crate::camera::DISSOLVE;
             let veil = |drawn: f32| crate::characters::Veil { drawn, near };
-            a.avatars.veils = (veil(self.view.own_drawn), veil(1.0));
+            a.avatars.veils = (
+                veil(self.view.own_drawn * self.scene.effects.own_drawn()),
+                veil(1.0),
+            );
             a.avatars.thinned.clone_from(&self.view.thinned);
         }
         if let Some(v) = self.view.model.take() {
+            let characters = &a.renderer.characters;
+            let motion = crate::avatars::ViewMotion {
+                stride: v.stride,
+                kick: v.kick,
+                swing: v.swing,
+                reload: v.reload,
+            };
             a.avatars.view_model(
-                v.slot, v.fit, v.eye, v.yaw, v.pitch, v.stride, v.kick, v.swing, v.reload, v.light,
+                &v.body,
+                characters,
+                (v.eye, v.yaw, v.pitch),
+                motion,
+                v.light,
             );
         }
         let acting = self.screens.moments.watching();
@@ -865,12 +882,17 @@ impl App {
         }
         // What a beat draws on a body's pose (LOOK.md 13.14: a glow at a staff's head, at a
         // palm), now that the bodies are posed; at rest for a body that was not.
+        self.scene.effects.weapon_in_view(a.avatars.view_tip.take());
         let posing = self.scene.effects.posing();
+        let in_view = a.avatars.in_view.take();
         if !posing.is_empty() {
             let defs = self.scene.effects.points();
             for key in posing {
                 let points = a.avatars.points(key, &a.renderer.characters, &defs);
                 let fx = &mut self.scene.fx;
+                if let Some(held) = in_view.filter(|_| key == OWN) {
+                    self.scene.effects.in_view(key, held, camera, fx);
+                }
                 self.scene.effects.posed(key, points.as_deref(), camera, fx);
             }
         }
@@ -1005,8 +1027,11 @@ impl App {
                         falls_short: self.scene.falls_short,
                         fingers,
                         hovered,
-                        waits: self.rpg.cast,
+                        waits: self.rpg.waits(),
                         pointer: cursor,
+                        taught: &self.settings.taught,
+                        who: &self.opts.name,
+                        teaching: self.screens.notices.teaching(),
                     },
                 )
             }

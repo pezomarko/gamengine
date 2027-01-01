@@ -1,0 +1,130 @@
+# G17, 2026-12-27: the valley's part (W6 4.1), ready to paste at the switch-over.
+# Three pastes for three files (journey.toml, trials.toml, en.toml), not one table: nothing
+# reads this file as a whole.
+#
+# State at the wrap-up of 2026-12-27 (docs/world/switch-over/READY.md, rows 4, 6, 12): E8
+# (stages in parts, START.md 5) is on main since pull request 424, so the pack reads `part`.
+# Nothing of this file is on main but the heading `journey.part_valley`: sections 1 and 2
+# were never on a branch, and section 3 was committed on a branch that never reached main.
+# NOT tried on today's main: this file pasted, with words check and content check after it.
+#
+# As written in the morning, before E8 was on main:
+# NOT on any branch: the `part` key needs E8 (stages in parts: "1 of 3" within a part, and
+# the Rite not asking for the valley's stages before it). Today's pack refuses the rows
+# ("unknown field `part`"); without the key they pass words check and content check (tried
+# 2026-12-27) but would be journey stages 8 to 10 (the tracker's "n of 10", and the hub's
+# "in order" rule refusing a camp before the Rite): paste them only with E8.
+# The fixture mirror (crates/gm-core/src/sim/test_content.rs, its trials' list after
+# `step("rite", ...)`, HANDOVER.md 2.1) takes the three trials in the same order:
+#   TrialDef { own: 10, ..step("orchard", "Orchard Wood", "town", "orchard") },
+#   TrialDef { own: 10, ..step("spring", "The Captain", "town", "spring") },
+#   TrialDef { own: 10, ..step("ridge", "Ridge Wood", "town", "ridge") },
+# (check at the paste that `step`'s acts for these encounters are the default, as the
+# rows have no `acts`).
+# Words: journey.part_valley is on main. stage.orchard, stage.spring and stage.ridge are
+# section 3 below (nothing reads them before this file is pasted). The goals `orchard`,
+# `spring`, `ridge` and the encounters of the same keys are in the valley's places
+# (assets/land/valley/entities.map.txt) as built.
+# Changed from W6 4.1 (decided since): the fights are a commander's with a lent squad
+# (ironclad, mender, frostweaver), so the tasks and lessons speak of the squad.
+
+# ---- 1. journey.toml: after the [[stage]] of `rite`, before [essence] ----
+
+# The valley's part (2026-12-27, the switch-over): after the Rite, three stages of Monastery
+# Valley, each a place and a fight led with a lent squad. `part` keeps them apart from the
+# journey's seven: the tracker counts "1 of 3" within a part, and the Rite asks only for the
+# stages of its own part before it. Passes are free of order (START.md 5); the West Pass
+# opens to a bound character that has passed `spring`. Rejected: the camps and the Captain
+# as one character's fights without a squad (W6 D5), decided against on 2026-12-27.
+
+[[stage]]
+key = "orchard"
+part = "valley"
+name = "Orchard Wood"
+place = "Monastery Valley, the wood past the orchard"
+zone = "town"
+task = "Clear the camp in the wood past the orchard with your squad."
+lesson = "Touch one of a camp and the whole camp comes: choose where your squad meets it."
+trial = "orchard"
+reward = { coin = 1 }
+
+[[stage]]
+key = "spring"
+part = "valley"
+name = "The Spring"
+place = "Monastery Valley, the head of the stream"
+zone = "town"
+task = "Kill the Captain at the Spring with your squad."
+lesson = "His shield faces one of you: let your squad hold his front, and strike him from behind."
+trial = "spring"
+
+[[stage]]
+key = "ridge"
+part = "valley"
+name = "Ridge Wood"
+place = "Monastery Valley, under the western ridge"
+zone = "town"
+task = "Clear the camp in Ridge Wood with your squad."
+lesson = "Foes on high ground shoot first: close in under the trees with your squad, or outshoot them."
+trial = "ridge"
+reward = { coin = 1 }
+
+# ---- 2. trials.toml: after the journey's trials ----
+# The valley's fights ask what the journey's fought steps ask (START.md 5). `map = "town"`:
+# the land is served as `town` and its map's name is the land's directory's (target/land/town,
+# scripts/dev/land-stack.sh --journey), which a trial's map is read against.
+
+[[trial]]
+key = "orchard"
+name = "Orchard Wood"
+map = "town"
+encounter = "orchard"
+own = 10
+
+[[trial]]
+key = "spring"
+name = "The Captain"
+map = "town"
+encounter = "spring"
+own = 10
+
+[[trial]]
+key = "ridge"
+name = "Ridge Wood"
+map = "town"
+encounter = "ridge"
+own = 10
+
+# ---- 3. assets/words/en.toml: after [stage.rite], before [stage.after] ----
+# The three stages' words, as G17 committed them on 2026-12-27 on a branch that was never
+# merged (commit 9dc9ec8b, "the valley's three stages and its part's heading"); its fourth
+# line, `journey.part_valley`, reached main by another commit.
+
+# The valley's part (2026-12-27): three stages of Monastery Valley after the Rite, each a
+# place and a fight led with a lent squad (the ironclad, the mender, the frostweaver). Their
+# rows in journey.toml and trials.toml land with the switch-over to the land; until then
+# nothing reads these (the goals `orchard`, `spring` and `ridge` of the valley's places do).
+[stage.orchard]
+name = "Orchard Wood"
+do = "Clear the camp in the wood past the orchard with your squad."
+teaches = "Touch one and the whole camp comes"
+gives = "Coin"
+win = "Touch one and all three come. Choose the ground, then lead your squad in."
+done = "Orchard Wood is clear"
+
+[stage.spring]
+name = "The Spring"
+do = "Kill the Captain at the Spring with your squad."
+teaches = "A boss in the open, and his shield"
+gives = "The West Pass opens"
+win = "His shield faces one of you. Let your squad hold his front, and strike from behind."
+done = "The Captain is dead"
+said = "The West Pass is open to you. Quarry Hills lie beyond it."
+
+[stage.ridge]
+name = "Ridge Wood"
+do = "Clear the camp in Ridge Wood with your squad."
+teaches = "Foes on high ground shoot first"
+gives = "Coin"
+win = "They shoot first from their shelf. Close in under the trees, or outshoot them."
+done = "Ridge Wood is clear"

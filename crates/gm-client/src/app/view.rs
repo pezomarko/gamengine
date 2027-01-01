@@ -60,6 +60,12 @@ impl Sim {
             + Vec3::new(0.0, 0.0, self.curr.hull.eye_height())
     }
 
+    /// Where the body's feet stand.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn feet(&self) -> Vec3 {
+        self.origin() + Vec3::Z * self.curr.hull.mins().z
+    }
+
     pub fn origin(&self) -> Vec3 {
         self.prev.origin.lerp(self.curr.origin, self.alpha())
     }
@@ -307,11 +313,13 @@ pub(crate) fn swing_of(ability: &gm_core::vocab::Ability, dt: f32) -> Option<cra
 }
 
 /// How long an ability's cast lasts, in seconds, for what its `cast` draws (LOOK.md 13.14):
-/// its script's ticks; 0 for a blow, which winds up instead.
+/// its script's ticks to the moment everything has left the body (`script_release`: a row's
+/// `recovery_ms` holds the body after it and gathers nothing); 0 for a blow, which winds up
+/// instead.
 pub(crate) fn cast_of(ability: &gm_core::vocab::Ability, dt: f32) -> f32 {
     match ability.steps.first().map(|s| &s.verb) {
         None | Some(gm_core::vocab::Verb::MeleeArc(_)) => 0.0,
-        Some(_) => gm_core::build::script_duration(ability) as f32 * dt,
+        Some(_) => gm_core::build::script_release(ability) as f32 * dt,
     }
 }
 

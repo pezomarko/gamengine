@@ -74,7 +74,7 @@ fn angle_deg(a: Vec3, b: Vec3) -> f32 {
 /// and for a stored model alike.
 pub fn check_pose(
     p: &[Vec3; rig::BONES],
-    bone_mask: u32,
+    bone_mask: u64,
     frame: ArchetypeFrame,
     out: &mut Vec<String>,
 ) {

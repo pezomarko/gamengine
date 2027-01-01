@@ -4,7 +4,8 @@
 use glam::Mat4;
 use gm_core::sim::anim;
 use gm_model::anim::{Animator, Motion};
-use gm_model::{Model, Pose};
+use gm_model::rest::Ground;
+use gm_model::{Model, Pose, stow};
 
 use super::*;
 
@@ -75,7 +76,20 @@ fn body(avatar: &str, prop: &str, crouched: bool) -> Drawn {
     });
     out.bare = out.points.len();
     let held = model(&format!("props/{prop}"));
-    let back = gm_model::pose::prop_attach_back(&pivots, &bones);
+    // (As a sword lies, whatever its row says: LOOK.md 6.7.)
+    let on = stow::Bearer {
+        pivots: &pivots,
+        skin: &bones,
+        backs: &[&stow::Back::of_model(&m)],
+        ground: &Ground::LEVEL,
+        down: 0.0,
+    };
+    let thing = stow::Thing {
+        lay: stow::Lay::SLUNG,
+        outline: &stow::Outline::of_model(&held),
+        left: false,
+    };
+    let [back, _] = stow::stations(&on, [Some(thing), None]);
     out.add(&held, |i| back.transform_point3(held.position(i)));
     out
 }

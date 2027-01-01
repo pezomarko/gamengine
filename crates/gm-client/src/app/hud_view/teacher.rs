@@ -133,9 +133,10 @@ impl Online {
         let said = self
             .hud
             .said
+            .as_ref()
             .filter(|s| s.2.elapsed().as_secs_f32() < READ_SECS);
         let (by, words) = match (said, self.hud.taught) {
-            (Some((by, line, _)), _) => (by, line.to_string()),
+            (Some((by, line, _)), _) => (*by, line.clone()),
             (None, Some(taught)) => {
                 let round = self.hud.part.as_ref().and_then(|p| p.round);
                 let stands = asked(taught.said).is_some_and(|a| round.is_some_and(|r| r.asks == a));
@@ -308,13 +309,14 @@ mod tests {
     use super::*;
 
     /// START.md 5: what he asks for is said by what the hands have: a shield is held, a parry
-    /// tapped, and who has neither is told to leave the shape; the tracker says the same.
+    /// tapped, and who has neither is told to leave his reach when his weapon glows (the drill's
+    /// tell: no shape is drawn on the ground since 2027-01-01); the tracker says the same.
     #[test]
     fn he_asks_for_what_the_hands_can_do() {
         let turn = |hands| words(Lesson::Turn, hands);
         assert!(turn(Hands::Holds).contains("hold {guard}"));
         assert!(turn(Hands::Taps).contains("tap {guard}"));
-        assert!(turn(Hands::Bare).contains("step out of the red shape"));
+        assert!(turn(Hands::Bare).contains("step out of my reach"));
         assert!(!turn(Hands::Bare).contains("guard"));
         // Asked for until it is done; anything else is read and gone.
         assert_eq!(asked(Lesson::Turn), Some(Round::Turn));

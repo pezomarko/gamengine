@@ -7,7 +7,7 @@
 use bitcode::{Decode, Encode};
 
 /// The format's own version: a client refuses a manifest of another.
-pub const MANIFEST_VERSION: u32 = 12;
+pub const MANIFEST_VERSION: u32 = 13;
 /// The most entries any list may have: a bound before anything is allocated.
 pub const MAX_ENTRIES: usize = 4096;
 
@@ -201,8 +201,6 @@ pub struct TemplateEntry {
     /// The icon's key in the atlas, when it has one (given or baked).
     pub icon: Option<String>,
     pub held: u8,
-    /// Where the view model sits (LOOK.md 6.4): move (metres), turn (degrees), scale.
-    pub fit_view: Option<[f32; 7]>,
     /// An armour: the standard bones whose part of the body its overlay covers
     /// (CONTENT.md 3.3), a bit per bone; the body hides those under it.
     pub covers: u32,
@@ -566,7 +564,6 @@ mod tests {
                 model: Some("sword_iron".into()),
                 icon: Some("sword".into()),
                 held: HELD_RIGHT,
-                fit_view: None,
                 covers: 0,
                 patch: false,
                 retired: false,

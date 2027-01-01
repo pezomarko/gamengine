@@ -218,6 +218,8 @@ pub fn zone_of(
                 recruits,
                 lend_in: Vec::new(),
                 lend_after: Vec::new(),
+                lend_most: None,
+                lend_idle: std::time::Duration::from_secs(180),
                 arrive_at_entry: false,
                 arrive_at: Vec::new(),
                 sky: Default::default(),

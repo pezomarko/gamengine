@@ -151,6 +151,11 @@ fn area_deals(chips: &mut Vec<String>, rate: TickRate, ar: &AreaEffect) {
     }
 }
 
+/// It is laid where the player aims, and not before the body or round it.
+fn aimed(area: &AreaEffect) -> bool {
+    matches!(area.origin, Origin::Aim { .. })
+}
+
 /// Where an area is: its size, and around what.
 fn area_place(ar: &AreaEffect, landed: bool) -> String {
     let (size, shaped) = match ar.shape {
@@ -162,7 +167,7 @@ fn area_place(ar: &AreaEffect, landed: bool) -> String {
         _ if landed => W::RulesThenArea,
         Origin::Aim { .. } => W::RulesAroundAim,
         Origin::Impact => W::RulesAroundImpact,
-        Origin::Weapon { .. } | Origin::SelfEyes => W::RulesAroundAhead,
+        Origin::Weapon { .. } | Origin::SelfEyes | Origin::Ahead { .. } => W::RulesAroundAhead,
         _ => W::RulesAroundYou,
     });
     say(key, &[("dist", num::metres(size).as_str().into())])
@@ -288,9 +293,14 @@ pub fn rules_line(def: &AbilityDef, rate: TickRate) -> String {
     for step in &a.steps {
         verb(&mut chips, rate, &step.verb);
     }
-    // A blow's reach is its range; only what flies or is placed has one of its own.
-    let melee = a.steps.iter().any(|s| matches!(s.verb, Verb::MeleeArc(_)));
-    if a.range > 0.0 && !melee {
+    // A blow's reach is its range, and a cone's length is; only what flies or is placed has
+    // one of its own.
+    let said = a.steps.iter().any(|s| match &s.verb {
+        Verb::MeleeArc(_) => true,
+        Verb::AreaEffect(area) => area.reach() == Some(a.range) && !aimed(area),
+        _ => false,
+    });
+    if a.range > 0.0 && !said {
         chips.push(say(
             W::RulesRange,
             &[("dist", num::metres(a.range).as_str().into())],
@@ -596,10 +606,10 @@ mod tests {
         }
     }
 
-    /// The line under six abilities, to the letter: a blow, a body skill, a guard, a bolt
-    /// that bursts, an area that stays, a gun.
+    /// The line under seven abilities, to the letter: a blow, a body skill, a guard, a bolt
+    /// that bursts, a cone (its length is its range, said once), an area that stays, a gun.
     #[test]
-    fn six_rules_lines_to_the_letter() {
+    fn seven_rules_lines_to_the_letter() {
         for (key, line) in [
             (
                 "fists",
@@ -607,7 +617,7 @@ mod tests {
             ),
             (
                 "charge",
-                "Charge 9 m \u{b7} 1 Blunt damage \u{b7} arm's length \u{b7} Knocked Down 1 s \u{b7} 3 ST \u{b7} Cooldown 6 s",
+                "Charge 9 m \u{b7} 6 Blunt damage \u{b7} arm's length \u{b7} Knocked Down 1 s \u{b7} 3 ST \u{b7} Cooldown 6 s",
             ),
             (
                 "shield_wall",
@@ -615,7 +625,11 @@ mod tests {
             ),
             (
                 "fireball",
-                "2 Fire damage \u{b7} 10 toward a stagger \u{b7} then 3 m around where it lands \u{b7} 3 Fire damage \u{b7} 15 toward a stagger \u{b7} Burning: 1 a second for 8 s \u{b7} range 19 m \u{b7} 4 MP \u{b7} Cooldown 8 s \u{b7} Needs Fire",
+                "2 Fire damage \u{b7} 10 toward a stagger \u{b7} then 3 m around where it lands \u{b7} 9 Fire damage \u{b7} 15 toward a stagger \u{b7} Burning: 1 a second for 8 s \u{b7} range 19 m \u{b7} 4 MP \u{b7} Cooldown 8 s \u{b7} Needs Fire",
+            ),
+            (
+                "chill_wave",
+                "8 Water damage \u{b7} 10 toward a stagger \u{b7} Chilled 6 s \u{b7} 6 m in front of you \u{b7} 2 MP \u{b7} Cooldown 4 s \u{b7} Needs Water",
             ),
             (
                 "sanctuary",

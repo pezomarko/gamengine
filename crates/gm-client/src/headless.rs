@@ -70,10 +70,15 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         // A piece's props stand in its own baked light (WORLD.md 8).
         for piece in land.iter().flat_map(|land| land.world.pieces()) {
             let came = crate::land::stand(&mut bsp, piece);
-            renderer.scenery.stand(&gpu, &bsp, &came, piece);
+            renderer.scenery.stand_piece(&gpu, &bsp, &came, piece);
         }
     }
-    let mut avatars = Avatars::new(&gpu, &mut renderer.characters, opts, &bsp, None)?;
+    let ground = land
+        .as_ref()
+        .map(|l| &l.world as &dyn gm_core::trace::CollisionWorld);
+    let mut avatars = Avatars::new(&gpu, &mut renderer.characters, opts, &bsp, ground, None)?;
+    // A body on land is lit by the sun and the dome, as the windowed client lights it.
+    avatars.land_light = land.as_ref().map(|land| land.body_light());
     let mut content = crate::content::Content::load(&crate::install_root().join(&opts.assets));
     content.prefer(gpu.wanted);
     // The official avatars of the bundle (CONTENT.md 3.2), worn as the windowed client
@@ -187,6 +192,8 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         return crate::scene::bench::film(opts, set);
     }
 
+    // The map's fires, drawn every frame as the windowed client draws them (LOOK.md 13.16).
+    let fire_beds = crate::fx::fire::beds_of(&bsp);
     // Let the player settle on the floor, then sweep the camera like the windowed bench does.
     let mut sim = Sim::at(&bsp, opts.start);
     if let Some(land) = &land {
@@ -212,6 +219,19 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         }
         None => sim.advance(&bsp, &idle, 2.0),
     };
+    // `--pieces FILE`: loose models stood and pictured one after another, and nothing else.
+    if let Some(book) = &opts.pieces {
+        let mut studio = crate::pieces::Studio {
+            gpu: &gpu,
+            renderer: &mut renderer,
+            avatars: &mut avatars,
+            bsp: &bsp,
+            content: &mut content,
+            target: &target,
+            at: (sim.feet(), sim.yaw),
+        };
+        return crate::pieces::run(opts, book, &mut studio);
+    }
     // `--walk FILE`: the body walks the file's places at a run (WORLD.md 8).
     if let (Some(file), Some(land)) = (&opts.walk, &mut land) {
         let walk = Walk::read(file)?;
@@ -326,6 +346,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         crate::fx::blobs(ground, &avatars.shadows, camera, &mut renderer.fx);
         // The crowd's fight over them (`--crowd-fx`), and what the effects come to (LOOK.md 13.6).
         avatars.effects_made(n, &mut renderer.fx);
+        crate::fx::fire::fires(&mut renderer.fx, &fire_beds, time, camera);
         // A still picture is in its room's air at once (LOOK.md 14.7).
         renderer.air_at(camera, f32::INFINITY);
         let vp = view_proj(camera, cam_yaw, cam_pitch, w as f32 / h as f32);
@@ -493,17 +514,22 @@ struct WalkSet<'a> {
 
 /// A line of a walk's file: a place to walk to (`X Y`, units), or a picture taken where
 /// the body stands, looking at a yaw and a pitch in degrees (`shot FILE YAW [PITCH]`, the
-/// file beside the walk's own).
+/// file beside the walk's own). A line `frames FILE` asks for every frame's time to be
+/// written there at the walk's end (`Walk::frames`).
 #[derive(Clone, Debug, PartialEq)]
 enum Leg {
     To([f32; 2]),
     Shot(std::path::PathBuf, f32, f32),
 }
 
-/// A walk over a land, headless: its places in order (`--walk FILE`).
+/// A walk over a land, headless: its places in order (`--walk FILE`), and where its frames'
+/// times go: a line a frame, `SECONDS MS X Y` (the walk's clock at the frame's start, the
+/// frame's own work, where the eye stood), for a measure of the frames by a line the walk
+/// crosses (docs/WORLD.md 11, "The world walk": the longest frame within 2 s of a border).
 #[derive(Debug, PartialEq)]
 struct Walk {
     legs: Vec<Leg>,
+    frames: Option<std::path::PathBuf>,
 }
 
 /// How near a place the body comes before the walk goes on to the next, units.
@@ -521,7 +547,7 @@ impl Walk {
     }
 
     fn parse(text: &str, dir: &std::path::Path) -> Result<Walk, String> {
-        let mut legs = Vec::new();
+        let (mut legs, mut frames) = (Vec::new(), None);
         for (n, line) in text.lines().enumerate() {
             let line = line.split('#').next().unwrap_or("").trim();
             if line.is_empty() {
@@ -534,6 +560,10 @@ impl Walk {
                     .filter(|v| v.is_finite())
                     .ok_or(format!("line {}: {w} is not a number", n + 1))
             };
+            if let ["frames", file] = words.as_slice() {
+                frames = Some(dir.join(file));
+                continue;
+            }
             legs.push(match words.as_slice() {
                 ["shot", file, yaw] => Leg::Shot(dir.join(file), number(yaw)?, 0.0),
                 ["shot", file, yaw, pitch] => {
@@ -542,7 +572,7 @@ impl Walk {
                 [x, y] => Leg::To([number(x)?, number(y)?]),
                 _ => {
                     return Err(format!(
-                        "line {}: a place is X Y, a picture shot FILE YAW [PITCH]",
+                        "line {}: a place is X Y, a picture shot FILE YAW [PITCH], the frames' times frames FILE",
                         n + 1
                     ));
                 }
@@ -551,7 +581,7 @@ impl Walk {
         if legs.is_empty() {
             return Err("it names no place".into());
         }
-        Ok(Walk { legs })
+        Ok(Walk { legs, frames })
     }
 
     /// The walk, a frame a sixtieth of a second, the body running at each place in turn;
@@ -574,6 +604,7 @@ impl Walk {
         } = set;
         let dt = 1.0 / 60.0;
         let mut times: Vec<(f32, [f32; 2])> = Vec::new();
+        let mut clock: Vec<f32> = Vec::new();
         let (mut stuck, mut distance, mut shots) = (0usize, 0f64, 0usize);
         let began = Instant::now();
         for leg in &self.legs {
@@ -611,6 +642,7 @@ impl Walk {
                     break;
                 }
                 let frame_start = Instant::now();
+                clock.push(frame_start.duration_since(began).as_secs_f32());
                 if let Some(drawn) = &mut renderer.land {
                     let mut shown = crate::land::OnGpu { drawn, gpu };
                     land.tend(&mut shown, at, dt);
@@ -671,6 +703,14 @@ impl Walk {
         if let Some(drawn) = &renderer.land {
             println!("{}", land.bench_line(drawn));
         }
+        if let Some(file) = &self.frames {
+            let lines: String = clock
+                .iter()
+                .zip(&times)
+                .map(|(t, (ms, at))| format!("{t:.4} {ms:.3} {:.0} {:.0}\n", at[0], at[1]))
+                .collect();
+            std::fs::write(file, lines).map_err(|e| format!("{}: {e}", file.display()))?;
+        }
         let mut longest: Vec<&(f32, [f32; 2])> = times.iter().collect();
         longest.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (k, (ms, at)) in longest.iter().take(8).enumerate() {
@@ -691,10 +731,11 @@ mod walk_tests {
     fn a_walks_file_names_places_and_pictures_and_refuses_anything_else() {
         let dir = std::path::Path::new("/w");
         let walk = Walk::parse(
-            "# the pass\n50080 92960\nshot a.ppm 180 -5 # back\n\n0 288\n",
+            "# the pass\n50080 92960\nshot a.ppm 180 -5 # back\n\nframes t.txt\n0 288\n",
             dir,
         )
         .unwrap();
+        assert_eq!(walk.frames, Some(dir.join("t.txt")));
         assert_eq!(
             walk.legs,
             vec![
@@ -703,7 +744,16 @@ mod walk_tests {
                 Leg::To([0.0, 288.0]),
             ]
         );
-        for bad in ["", "# nothing", "1", "1 2 3", "shot a.ppm", "x 2", "1 inf"] {
+        for bad in [
+            "",
+            "# nothing",
+            "1",
+            "1 2 3",
+            "shot a.ppm",
+            "x 2",
+            "1 inf",
+            "frames t.txt",
+        ] {
             assert!(Walk::parse(bad, dir).is_err(), "{bad:?}");
         }
     }

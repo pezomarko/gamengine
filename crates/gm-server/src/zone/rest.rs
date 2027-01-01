@@ -80,11 +80,17 @@ pub fn stands_free(zone: &Zone, world: &dyn CollisionWorld, origin: Vec3) -> boo
 }
 
 /// Where a character is saved, and facing which way: where it stands; on land, while it is
-/// down, the rest spot it gets up at (`fell_rest`, written when it fell; review RV2, F5).
-pub fn saved_place(p: &Player, fell_rest: &HashMap<EntityId, (Vec3, f32)>) -> (Vec3, f32) {
+/// down, the rest spot it gets up at (`fell_rest`, written when it fell; review RV2, F5);
+/// while it is in deep water, its dry place (WORLD.md 2.3).
+pub fn saved_place(
+    p: &Player,
+    fell_rest: &HashMap<EntityId, (Vec3, f32)>,
+    wading: &super::water::Wading,
+) -> (Vec3, f32) {
     match fell_rest.get(&p.id) {
         Some(&spot) if !p.alive => spot,
-        _ => (p.mover.mv.origin, p.mover.yaw),
+        _ if !p.alive => (p.mover.mv.origin, p.mover.yaw),
+        _ => (wading.saved(p.id).unwrap_or(p.mover.mv.origin), p.mover.yaw),
     }
 }
 
@@ -249,7 +255,7 @@ pub(super) mod tests {
     use std::sync::Arc;
 
     /// A zone's run on `world`, wild, nobody in it.
-    fn a_run(world: ZoneWorld) -> Run {
+    pub(in crate::zone) fn a_run(world: ZoneWorld) -> Run {
         let identity = Identity::generate(&["localhost"]).unwrap();
         let endpoint = quinn::Endpoint::server(
             server_config(&identity).unwrap(),
@@ -547,13 +553,13 @@ pub(super) mod tests {
         let id = a_body(&mut run, Vec3::new(5000.0, 5000.0, 40.0));
         kill(&mut run, id);
         let p = run.zone.player(id).unwrap();
-        let saved = saved_place(p, &run.fell_rest);
+        let saved = saved_place(p, &run.fell_rest, &run.wading);
         println!("fell at 5000,5000: saved at {saved:?}");
         assert_eq!(saved, (Vec3::new(6000.0, 6000.0, 40.0), 180.0));
         let (_, at, yaw) = rise(&mut run, id);
         let p = run.zone.player(id).unwrap();
         assert!(run.fell_rest.is_empty());
-        assert_eq!(saved_place(p, &run.fell_rest), (at, yaw));
+        assert_eq!(saved_place(p, &run.fell_rest, &run.wading), (at, yaw));
     }
 
     /// A return to land whose spot a body stands on stands beside it, spread as arrivals are
