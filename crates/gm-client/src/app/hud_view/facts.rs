@@ -344,6 +344,7 @@ pub(crate) struct HudMarks {
     pub travels: Vec<gm_bsp::Travel>,
     /// The map's places by their keys (`yard`, `square`), as boxes.
     pub areas: Vec<gm_bsp::Area>,
+    pub foot: Vec<(String, &'static str)>,
 }
 
 impl HudMarks {
@@ -358,7 +359,17 @@ impl HudMarks {
             doors: bsp.doors(),
             travels: bsp.travels(),
             areas: bsp.areas(),
+            foot: Vec::new(),
         }
+    }
+
+    pub(crate) fn on_land(&mut self, zones: &[gm_land::regions::Zone]) {
+        let stands = |t: &gm_bsp::Travel| {
+            let at = gm_land::regions::zone_at(zones, t.origin.x, t.origin.y)?;
+            let the = gm_words::find("place", &zones[at.zone].key, "the")?;
+            Some((t.to.clone(), the))
+        };
+        self.foot = self.travels.iter().filter_map(stands).collect();
     }
 
     pub(super) fn is_here(&self, key: &str, goal: Vec3, me: Vec3) -> bool {
@@ -664,7 +675,7 @@ impl HudFacts {
             tip,
             target: seen.target.map(|t| target_facts(o, pack, seen.manifest, t)),
             tracker: match on {
-                Some(on) => after::tracker(o, pack, on, goal.as_ref()),
+                Some(on) => after::tracker(o, pack, on, goal.as_ref(), &seen.marks.foot),
                 None => tracker_facts(o, pack, stage, goal.as_ref(), platform),
             }
             .map(|mut t| {
