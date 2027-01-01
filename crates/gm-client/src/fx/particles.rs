@@ -2,7 +2,8 @@
 //! `gm_model::fx::Layer::particle` has it at the beat's time (its lot's way out of the
 //! anchor, inside the row's arc or all round; nothing kept between frames), as a shard
 //! lying along its way, a mote or a puff facing the eye, a spike standing in the ground, a
-//! bolt broken at its joints, an arrow in flight or stuck, a vine (`vine.rs`). Unlit
+//! bolt broken at its joints, an arrow in flight or stuck, a vine (`vine.rs`), a stone or a
+//! ball of smoke (`rubble.rs`). Unlit
 //! triangles of the effects' one draw, like every other shape.
 
 use glam::Vec3;
@@ -221,6 +222,14 @@ fn swayed(l: &Layer, k: u8, t: f32, way: Vec3) -> Vec3 {
     (way + (across * cos + over * sin) * bent).normalize_or(way)
 }
 
+/// How much is drawn of what is `far` from the eye, of a layer that is `clear` so near it.
+fn cleared(clear: f32, far: f32) -> f32 {
+    if clear <= 0.0 {
+        return 1.0;
+    }
+    ((far - clear) / (clear * 0.5)).clamp(0.0, 1.0)
+}
+
 /// The particles of the layer `l` at the beat's time `t`, out of `from`, in the layer's two
 /// colours `rgb` (each times its alpha and the particle's own fade).
 pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [[f32; 3]; 2]) {
@@ -236,6 +245,9 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
         path,
         flies,
     } = *from;
+    if l.sudden && gone > 0.0 {
+        return;
+    }
     let stays = 1.0 - gone;
     let rooted = matches!(
         l.each,
@@ -264,13 +276,17 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
         let base = at + (fwd * cos_yaw + left * sin_yaw) * p.base;
         let place = |(out, fall): (f32, f32)| base + way * out - Vec3::Z * fall;
         let pos = place((p.out, p.fall));
+        let seen = cleared(l.clear, pos.distance(eye));
+        if seen <= 0.0 {
+            continue;
+        }
         let ink = |i: usize| -> Rgba {
             let c = rgb[i];
             [
                 c[0],
                 c[1],
                 c[2],
-                (p.fade * thins * l.alpha[i]).clamp(0.0, 1.0),
+                (p.fade * thins * seen * l.alpha[i]).clamp(0.0, 1.0),
             ]
         };
         let inks = [ink(0), ink(1)];
@@ -294,7 +310,22 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
                 mesh.arrow(pos - along * p.length, pos, p.r, eye, inks);
             }
             Each::Puff => mesh.puff(pos, p.r, p.turn, eye, inks),
+            Each::Billow => mesh.billow(pos, p.r, p.turn, eye, inks),
+            Each::Stone => {
+                let lots = |i: u8| lot(l.seed, k, 0, 48 + i);
+                mesh.stone(pos, p.r, p.turn, eye, inks, lots);
+            }
             Each::Wisp => super::wisp::draw(mesh, (l, k), row, t, from, p.r, inks),
+            Each::Thorn => {
+                let thorn = super::thorn::Thorn {
+                    foot: base,
+                    way: way * (p.out - p.fall),
+                    half: p.r,
+                    bend: p.length,
+                    turn: p.turn,
+                };
+                mesh.thorn(&thorn, eye, inks);
+            }
             // (It sinks back the way it came.)
             Each::Spike if p.out > p.fall => {
                 let tall = (p.out - p.fall) * stays;
@@ -315,6 +346,19 @@ pub fn draw(mesh: &mut FxMesh, l: &Layer, row: &Row, t: f32, from: &From, rgb: [
                     half: p.r,
                 };
                 mesh.slab(&slab, eye, inks, lots);
+            }
+            Each::Rock | Each::Chip => {
+                let lots = |i: u8| lot(l.seed, k, 0, 40 + i);
+                let rock = super::rock::Rock {
+                    at: pos,
+                    half: p.r,
+                    long: p.length,
+                    turned: super::rock::tumbled((fwd, left), p.turn, lots),
+                };
+                match l.each {
+                    Each::Rock => mesh.rock(&rock, eye, inks, lots),
+                    _ => mesh.chip(&rock, eye, inks, lots),
+                }
             }
             Each::Vine | Each::Briar => {
                 let vine = super::vine::Vine {
@@ -926,26 +970,6 @@ mod tests {
     /// The most vertices a frame of the release may have: every particle of its layers
     /// (3,432 in ice and 3,408 in fire as the recipes stand: LOOK.md 13.14).
     const MOST_VERTICES: usize = 3600;
-
-    /// Every other area, another row's cone too, is drawn as it was: by its verb's recipe,
-    /// flat on the floor where it lies (a row is taken one at a time: FEEL.md 4).
-    #[test]
-    fn another_row_s_area_lies_on_the_floor_as_before() {
-        let pack = test_content::pack(TickRate::COMBAT);
-        let stomp = pack.find("stomp").expect("an area of the test pack");
-        let mut fx = Effects::default();
-        fx.know(Some(&shipped_manifest()), Some(&pack));
-        for of in [Of::Unknown, Of::acting(stomp + 1)] {
-            let mut mesh = FxMesh::default();
-            fx.begin(1.0 / 64.0);
-            fx.area(9, (FEET, YAW), 128.0, None, true, (of, None), &mut mesh);
-            fx.draw(EYE, &mut mesh);
-            fx.end();
-            let on_the_floor = |v: &&FxVertex| (v.pos[2] - FEET.z).abs() < 2.0;
-            let flat = mesh.verts.iter().filter(on_the_floor).count();
-            assert!(flat >= 96 && flat * 2 > mesh.verts.len(), "{flat}");
-        }
-    }
 
     /// LOOK.md 13.14, Arrow Rain: the arrows that go up are the body's own, made as its
     /// wind-up ends and from its bow hand; the area's release is the rain, a second later, and

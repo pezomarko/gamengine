@@ -774,6 +774,21 @@ fn pressed_slot(
     kit.actives[i]
 }
 
+/// A body in a leap, or just down from one, plays the leap's own clip (`Effects::leaping`): the
+/// clip is told, and the stance it is drawn in returned.
+fn leapt(
+    leap: Option<(u16, u8)>,
+    pack: Option<&ContentPack>,
+    active: Option<&mut Active>,
+    key: u32,
+) -> Option<u8> {
+    let (id, stance) = leap?;
+    let def = pack?.abilities.get((id as usize).checked_sub(1)?)?;
+    let act = gm_model::anim::Act::default();
+    active?.avatars.acting(key, act, Some(&def.key));
+    Some(stance)
+}
+
 /// The own body's stance as the frame draws it (LOOK.md 13): what the zone says of it,
 /// except that its own script is shown from the prediction, a round trip sooner, at the
 /// predicted tick (`own_script_of`): its swing on the tick the blow becomes active.
@@ -946,6 +961,7 @@ fn show_hit(
         absorbed,
         matchup,
         killed,
+        ability,
     } = w.said
     else {
         return None;
@@ -976,9 +992,9 @@ fn show_hit(
         }
     }
     // (Its spark is its striker's ability's: the own body is `OWN` to the effects.)
-    effects.hit_of(of_hand(w.by));
+    effects.hit_by(of_hand(w.by), ability);
     let struck = of_hand(on);
-    if a_pulse(&w, effects.borne(struck), rate) {
+    if ability == 0 && a_pulse(&w, effects.borne(struck), rate) {
         effects.hit_by_pulse(struck);
     }
     if on == me {
@@ -2177,7 +2193,8 @@ impl App {
                 absorbed,
                 at,
                 matchup,
-            } => self.on_hit((attacker, target), (amount, absorbed), at, matchup),
+                ability,
+            } => self.on_hit((attacker, target), (amount, absorbed), at, matchup, ability),
             // (The own body's healing is its own health's to say.)
             FromZone::Healed {
                 source,
@@ -2889,6 +2906,7 @@ impl App {
         (amount, absorbed): (u16, u16),
         at: [f32; 3],
         matchup: Option<bool>,
+        ability: u16,
     ) {
         let me = self
             .online
@@ -2919,6 +2937,7 @@ impl App {
                     absorbed: absorbed as u32,
                     matchup,
                     killed: false,
+                    ability,
                 },
             };
             o.told.push(word);
@@ -3934,6 +3953,13 @@ impl App {
                 health: e.health,
             };
             self.scene.effects.fighter(&fighter, &mut self.scene.fx);
+            if let Some(track) = o.client.as_ref().and_then(|c| c.tracks().get(&e.id)) {
+                let told = track
+                    .samples
+                    .iter()
+                    .map(|(tick, s)| (*tick, s.anim, s.acting));
+                self.scene.effects.shots_between(&fighter, seen.t, told);
+            }
             self.scene
                 .effects
                 .carries(&fighter, e.status, &mut self.scene.fx);
@@ -4007,6 +4033,8 @@ impl App {
         {
             a.avatars.acting(e.id, SMITHING, Some("smithing"));
         }
+        let leap = self.scene.effects.leaping(e.id, anim);
+        let anim = leapt(leap, o.pack.as_ref(), self.active.as_mut(), e.id).unwrap_or(anim);
         self.scene.bodies.push(Body {
             key: e.id,
             origin: e.pos,
@@ -4086,15 +4114,14 @@ impl App {
             self.scene.effects.ride(input_tick, e.id, e.pos, e.vel);
             return;
         }
-        self.scene.entities.push(EntityDraw {
-            mins: e.pos - Vec3::splat(1.2),
-            maxs: e.pos + Vec3::splat(1.2),
-            color: [1.0, 0.95, 0.6, 1.0],
-        });
         let c = self.online.as_ref().and_then(|o| o.client.as_ref());
         // The own one by its ability (the kit's slot the zone names); another's by what its
         // owner last acted, where that row names a recipe of its own (LOOK.md 13.14).
         let own = crate::fx::Side::Own;
+        let owner = match e.spawn {
+            SpawnInfo::Projectile { owner, .. } => owner,
+            _ => 0,
+        };
         let (radius, ink) = match (e.spawn, c) {
             (SpawnInfo::Projectile { owner, def, .. }, Some(c)) if owner == c.my_id => c
                 .sheet
@@ -4121,15 +4148,29 @@ impl App {
                         ..crate::fx::BOLT
                     },
                 )),
-            (SpawnInfo::Projectile { owner, .. }, _) => {
-                self.scene.effects.bolt_of(owner, crate::fx::Side::Foe)
+            (SpawnInfo::Projectile { owner, ability, .. }, _) => {
+                let side = crate::fx::Side::Foe;
+                let effects = &mut self.scene.effects;
+                let Some(bolt) = effects.bolt_from((e.id, owner), ability, side) else {
+                    return;
+                };
+                bolt
             }
             _ => (3.0, crate::fx::BOLT),
         };
-        self.scene.effects.projectile(
+        // (A bolt whose recipe draws it whole, to where it breaks, has no core in it.)
+        let effects = &self.scene.effects;
+        if !effects.whole(ink.of, e.vel) && !effects.is_ball(ink.of, e.vel) {
+            self.scene.entities.push(EntityDraw {
+                mins: e.pos - Vec3::splat(1.2),
+                maxs: e.pos + Vec3::splat(1.2),
+                color: [1.0, 0.95, 0.6, 1.0],
+            });
+        }
+        self.scene.effects.projectile_of(
+            owner,
             e.id,
-            e.pos,
-            e.vel,
+            (e.pos, e.vel),
             radius,
             ink,
             seen.camera,
@@ -4141,7 +4182,7 @@ impl App {
     /// hurts is orange, what helps is green (PROTOCOL.md 5).
     fn other_area(&mut self, e: gm_net::client::RenderEntity) {
         let me = self.online.as_ref().and_then(|o| o.client.as_ref());
-        // Its ability: the own kit's slot the zone names, or what its owner last acted.
+        // Its ability: the own kit's slot, or the ability, the zone names.
         // And the body that let it go, as the effects know the bodies: one that goes out
         // from that body is released on its pose (LOOK.md 13.14), and the own body's, drawn
         // on the tick its prediction let it go (`own_areas`), is not released again.
@@ -4151,10 +4192,11 @@ impl App {
                 def,
                 radius,
                 harmful,
+                ability,
             } => {
                 let of = match me {
                     Some(c) if owner == c.my_id => (crate::fx::Of::Kit(def as u8), Some(OWN)),
-                    _ => (self.scene.effects.acted(owner), Some(owner)),
+                    _ => (self.scene.effects.area_from(owner, ability), Some(owner)),
                 };
                 (radius as f32, harmful, of)
             }
@@ -4496,7 +4538,10 @@ impl App {
                     self.scene.effects.it_is_for(to);
                     continue;
                 }
-                if c.sheet.kit.mode == gm_core::vocab::Mode::Fps {
+                let fps = c.sheet.kit.mode == gm_core::vocab::Mode::Fps;
+                let (of, own) = (shot.ink.of, shot.ink.side);
+                self.scene.effects.lets_fly(OWN, of, shot.vel, own, fps);
+                if fps {
                     // The First Person style's flies from the eye (3.3), seen from the weapon.
                     let at = (*ability, *step);
                     let hand = from_hand(o.pack.as_ref(), c, at, p, (world, eye, dir));
@@ -4515,6 +4560,7 @@ impl App {
                     });
                     self.scene.effects.it_homes(follows.map(|b| b.id));
                 }
+                self.scene.effects.it_is_all();
             }
         }
     }
@@ -5025,6 +5071,8 @@ impl App {
         let stance = facing.stance(own_anim, travel, frame_dt);
         let yaw = facing.turn(look, travel, stance, free, frame_dt);
         crate::trace::told(OWN, || "own".into(), look, c.mover.mv.velocity);
+        let leap = self.scene.effects.leaping(OWN, stance);
+        let stance = leapt(leap, o.pack.as_ref(), self.active.as_mut(), OWN).unwrap_or(stance);
         if let Some(body) = self.own_drawn(stance, yaw, seen.centre) {
             self.scene.bodies.push(body);
         }

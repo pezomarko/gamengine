@@ -46,6 +46,11 @@ impl Path {
         Some(a.lerp(b, (age - t0) / (t1 - t0).max(1e-6)))
     }
 
+    /// Where it was let go (or was first seen) and where it was last.
+    fn ends(&self) -> Option<(Vec3, Vec3)> {
+        Some((self.0.first()?.1, self.0.last()?.1))
+    }
+
     /// How long after its end the bolt is at that age (0 while it flies).
     fn over(&self, age: f32) -> f32 {
         self.0.last().map_or(0.0, |(t, _)| (age - t).max(0.0))
@@ -144,6 +149,23 @@ impl Effects {
         wake.path.goes(wake.age, pos);
     }
 
+    /// The bolt `id`, seen for the first time this frame, was let go at `from`: its way began
+    /// there.
+    pub(super) fn wakes_from(&mut self, id: u32, from: Vec3) {
+        if let Some(w) = self.wakes.get_mut(&id)
+            && w.path.0.len() == 1
+        {
+            w.path.0.insert(0, (w.age - 0.02, from));
+        }
+    }
+
+    /// The bolt `id` ended so long ago.
+    pub(super) fn wakes_age(&mut self, id: u32, over: f32) {
+        if let Some(w) = self.wakes.get_mut(&id) {
+            w.age += over;
+        }
+    }
+
     /// For how long what carries an area of `of` to its place flies: 0 for an area that
     /// nothing carries.
     pub(super) fn carried_secs(&self, of: Of) -> f32 {
@@ -204,8 +226,9 @@ impl Effects {
         for w in self.wakes.values() {
             if let Some(look) = travels(w.by.of) {
                 let ctx = ctx(&w.by);
+                let (way, age) = ((&w.path, None), w.age);
                 self.book
-                    .left_behind(look, &w.path, w.age, &w.row, &ctx, eye, mesh);
+                    .left_behind(look, way, age, &w.row, &ctx, eye, mesh);
             }
         }
         for t in &self.tracers {
@@ -218,8 +241,10 @@ impl Effects {
                 ..Row::default()
             };
             let ctx = ctx(&t.shot.ink);
+            let root = self.root().filter(|_| t.hand.is_none());
+            let way = (&t.path, root);
             self.book
-                .left_behind(look, &t.path, t.age, &row, &ctx, eye, mesh);
+                .left_behind(look, way, t.age, &row, &ctx, eye, mesh);
         }
         for f in &self.flights {
             let Some(look) = travels(f.of) else { continue };
@@ -255,8 +280,9 @@ impl Effects {
                     mesh,
                 );
             }
+            let way = (&f.path, None);
             self.book
-                .left_behind(look, &f.path, f.age, &row, &ctx, eye, mesh);
+                .left_behind(look, way, f.age, &row, &ctx, eye, mesh);
         }
     }
 }
@@ -265,17 +291,18 @@ impl Book {
     /// Whether the look leaves anything in the air behind its bolt.
     pub fn leaves(&self, look: u16) -> bool {
         self.layers(look)
-            .any(|d| d.layer.behind || d.layer.stays > 0.0)
+            .any(|d| d.layer.behind || d.layer.stays > 0.0 || d.layer.shape == Shape::Link)
     }
 
     /// What a `travel` leaves behind the bolt that flew `path` and is `age` old: its `behind`
     /// particles, and, once it has ended, its trails that stay. Drawn apart from the rest of
-    /// the beat (`draw`), as a swath is: it needs more than where the bolt is now.
+    /// the beat (`draw`), as a swath is: it needs more than where the bolt is now. And its
+    /// links: from `root`, or from where the bolt was let go, to where it is.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn left_behind(
         &self,
         look: u16,
-        path: &Path,
+        (path, root): (&Path, Option<Vec3>),
         age: f32,
         row: &Row,
         ctx: &Ctx,
@@ -302,6 +329,24 @@ impl Book {
                 };
                 super::particles::draw(mesh, l, row, age, &from, rgb);
             }
+            if l.shape == Shape::Link && over < l.stays.max(1e-3) {
+                let Some((from, to)) = path.ends() else {
+                    continue;
+                };
+                let from = root.unwrap_or(from);
+                let whole = l.fade.map_or(1.0, |f| f.at(row, age, 0.0));
+                let faded = whole * (1.0 - over / l.stays.max(1e-3));
+                let ink = |i: usize| -> Rgba {
+                    let [r, g, b] = rgb[i];
+                    [r, g, b, l.alpha[i] * faded]
+                };
+                let bent = (age / super::arc::ARC_LAG) as u32;
+                for k in 0..l.n {
+                    let lots = |i: u8| gm_model::fx::lot(l.seed, k, bent, i);
+                    let half = l.half.at(row, age, 0.0);
+                    mesh.arc_line((from, to), half, eye, [ink(0), ink(1)], lots);
+                }
+            }
             if l.shape == Shape::Trail && over > 0.0 && over < l.stays {
                 let faded = 1.0 - over / l.stays;
                 let ink = |u: f32| -> Rgba {
@@ -321,7 +366,10 @@ impl Book {
                     let part = ((length - back) / long).min(1.0);
                     let tail = head.lerp(tail, part);
                     let (u1, u0) = (1.0 - back / length, 1.0 - (back + long * part) / length);
-                    mesh.streak(tail, head, half, eye, ink(u0), ink(u1));
+                    match row.speed >= super::BULLET {
+                        true => mesh.bullet_line((tail, head), half, eye, (ink(u0), ink(u1))),
+                        false => mesh.trail_line((tail, head), half, eye, (ink(u0), ink(u1))),
+                    }
                     back += long;
                 }
             }

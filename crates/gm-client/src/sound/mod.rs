@@ -126,12 +126,14 @@ pub(crate) fn read_tracks(
                     owner,
                     input_tick,
                     def,
+                    ..
                 } => (cues::Kind::Projectile, owner, true, input_tick, def, 0),
                 SpawnInfo::Area {
                     owner,
                     harmful,
                     def,
                     radius,
+                    ..
                 } => (cues::Kind::Area, owner, harmful, 0, def, radius),
             };
             // What its maker acted by its first tick, from the maker's own track.

@@ -168,6 +168,9 @@ Content (keys and row order stay; new rows are appended):
   quarters of its speed (a half before: met along the map's diagonal it slid past its foe).
   Shield Wall stops a bolt, Block
   does not (`stops_projectiles`): a bolt draws sparks at the first alone.
+- (2027-01-01) The plain bolts of fire, water and ground (Firebolt, Ice Shard, Stone Throw, the three
+  blows of the empty hand, a creature's Hurled Stone) have looks of their own (LOOK.md 13.14); none of
+  their numbers changed;
 - Bull Rush knocks down the body it stops on (a short arc after the charge); Leap is
   untouchable for 100 ms;
 - Backstab retired; content rebuilt. Content v29, PROTOCOL 34 (the costs and the statuses

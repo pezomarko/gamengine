@@ -78,6 +78,8 @@ pub struct Viewer<'a> {
     pub target: EntityId,
     /// Whoever it struck or was struck by within the fight lock (ten seconds).
     pub fought: &'a [EntityId],
+    /// The snapshot it was sent last (none: its first).
+    pub last: Option<&'a gm_net::snapshot::Snapshot>,
 }
 
 /// Which of `entries` the viewer is sent, one flag an entry, in their order; and how many
@@ -109,7 +111,7 @@ pub fn chosen(
             out[i] = true;
             continue;
         }
-        if dist > sky.far || dist > e.stealth {
+        if dist > sky.far || !crate::session::shown(e, dist, viewer.last) {
             continue;
         }
         let first = (viewer.party != 0 && e.party == viewer.party)
@@ -194,6 +196,7 @@ mod tests {
             party: 1,
             target,
             fought,
+            last: None,
         }
     }
 
@@ -280,6 +283,19 @@ mod tests {
         entries.extend([bolt, far_bolt]);
         let got = sent(&me(&[], 0), &entries, &sky);
         assert_eq!(got, [1, 3, 4, 700]);
+
+        // In the cast in which it hides it is sent once more to a client that had it, so that
+        // the smoke is drawn where it stood; not to one that never had it, and not after.
+        let mut had = gm_net::snapshot::Snapshot::new(1);
+        had.entities.push(entries[1].state);
+        let knew = Viewer {
+            last: Some(&had),
+            ..me(&[], 0)
+        };
+        assert_eq!(sent(&knew, &entries, &sky), [1, 3, 4, 700], "no cast");
+        entries[1].state.anim = gm_core::sim::anim::CAST;
+        assert_eq!(sent(&knew, &entries, &sky), [1, 2, 3, 4, 700], "its cast");
+        assert_eq!(sent(&me(&[], 0), &entries, &sky), [1, 3, 4, 700]);
     }
 
     #[test]

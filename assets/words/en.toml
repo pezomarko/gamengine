@@ -918,7 +918,7 @@ line = "A wide, crushing swing."
 
 [ability.quake]
 name = "Quake"
-line = "The ground bursts under a marked spot a moment later. Move off it."
+line = "Dust and sparks rise in a ring; the ground inside it bursts a moment later. Step out."
 
 [ability.drill]
 name = "Drill Swing"
@@ -930,7 +930,7 @@ line = "A thorn that leaves venom in you. It stays until a shrine or Purify wash
 
 [ability.tremor]
 name = "Tremor"
-line = "The ground bursts under a marked ring a moment later. Step out of it."
+line = "Dust and sparks rise in a ring; the ground inside it bursts a moment later. Step out."
 
 [ability.hurled_stone]
 name = "Hurled Stone"
@@ -1470,7 +1470,7 @@ tip_venom = "The venom killed you, not the thorn. Wash it off at the shrine, and
 name = "The Warden"
 a = "the Warden"
 line = "The dungeon's keeper. Enormous, slow, and the ground shakes where it points."
-tip = "When a ring appears on the ground, leave it. The Quake lands a moment later."
+tip = "When dust and sparks rise in a ring around you, leave it. The Quake lands a moment later."
 
 [creature.sentinel]
 name = "Sentinel"
@@ -2226,10 +2226,10 @@ done = "The Yard is behind you"
 [stage.gate]
 name = "The Gate"
 do = "Kill the Shield-bearer at the Gate."
-teaches = "Leaving a blow that shows on the ground"
+teaches = "Leaving a blow that warns before it lands"
 gives = "{cell}: {unlock}"
 gives_none = "The Hall's key (your weapon has no skill)"
-win = "When a ring shows under you, step out of it. His shield covers only his front."
+win = "When dust rises in a ring around you, step out of it. His shield covers only his front."
 done = "The Gate is open"
 again = "The Shield-bearer is back at the Gate and whole again."
 
@@ -2258,7 +2258,7 @@ name = "The Warden"
 do = "Kill the Warden."
 teaches = "A boss that shows every blow before it lands"
 gives = "The Rite may be performed"
-win = "Every heavy blow shows on the ground before it lands. Step out of it."
+win = "Every heavy blow shows before it lands: his maul glows, dust rises in a ring. Step out."
 done = "The Warden is dead"
 again = "The Warden is back in the chamber and whole again."
 
@@ -2459,12 +2459,12 @@ text = "That was {who}. Your blows wound your own side."
 
 # ---------- a fight ----------
 [teach.guard]
-text = "Hold {k.guard} to guard, or step out of the red shape before the blow lands."
-text_touch = "Hold {guard} on the bar, your guard, or step out of the red shape."
+text = "Hold {k.guard} to guard, or step out of reach before the blow lands."
+text_touch = "Hold {guard} on the bar, your guard, or step out of reach."
 
 [teach.parry]
-text = "Tap {k.guard} to guard just before the blow lands, or leave the red shape."
-text_touch = "Tap {guard}, your guard, just before the blow lands, or leave the red shape."
+text = "Tap {k.guard} to guard just before the blow lands, or step out of reach."
+text_touch = "Tap {guard}, your guard, just before the blow lands, or step out of reach."
 
 [teach.dodge]
 text = "You have no guard. Step back when an enemy raises a weapon."
@@ -2748,8 +2748,8 @@ own_cleanse = "Your {ability} washes that off you. Use it as soon as you see it.
 alone = "You were ahead of your squad. Let your vanguard go in first."
 effect = "{effect} did most of it. A shrine or Purify washes it off."
 weak_element = "{element} hits you hard. A second element or a cape changes that."
-stood_in_ring = "You stood in the ring. When the ground is marked, leave it."
-hit_all_round = "That hits all round it with no ring first. Stay back between your own blows."
+stood_in_ring = "You stood in the ring. When dust and sparks rise around you, leave it."
+hit_all_round = "That hits all round it with no warning first. Stay back between your own blows."
 low_health_start = "You went in hurt. Sit and rest before a fight."
 unbound = "Your build is still free. Try another weapon or spread in the Yard."
 dodge_heavy = "That was a heavy blow. When you see the long windup, step out of it."
@@ -2876,7 +2876,7 @@ strike = "Good. Again! Show me a few more like that."
 practice = "With a weapon off the rack? Good practice, but it does not count."
 turn_hold = "You hit hard enough. Now your guard: hold {guard} when I swing."
 turn_tap = "You hit hard enough. Now your guard: tap {guard} just before I hit."
-turn_leave = "You hit hard enough. Now step out of the red shape when I swing."
+turn_leave = "You hit hard enough. Now step out of my reach when my weapon glows."
 skill = "Now your body skill: {body_skill}."
 skill_blocked = "Good. That is a guard. Now your body skill: {body_skill}."
 skill_parried = "Good. That is a parry. Now your body skill: {body_skill}."
@@ -2890,7 +2890,7 @@ round = "Round {n} of {max}"
 task_strike = "Strike the Sparring Master: {done} of {need} blows."
 task_turn_hold = "Turn one of his blows: hold {guard} when he swings."
 task_turn_tap = "Turn one of his blows: tap {guard} just before it lands."
-task_turn_leave = "Turn one of his blows: step out of the red shape when he swings."
+task_turn_leave = "Turn one of his blows: step out of his reach when his weapon glows."
 task_skill = "Use your body skill: {body_skill}."
 # Over the own head, when a guard did not turn his blow.
 early = "Early"

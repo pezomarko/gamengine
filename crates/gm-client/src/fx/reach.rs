@@ -7,7 +7,7 @@ use gm_core::tick::TickRate;
 use gm_core::vocab::Status;
 
 use super::recipes::shipped_manifest;
-use super::{Beat, By, Effects, Fighter, FxMesh, FxVertex, MELEE, Maker, Of, Side};
+use super::{Beat, By, Effects, Fighter, FxMesh, FxVertex, Maker, Of, STATUS, Side};
 
 const AT: Vec3 = Vec3::new(400.0, -20.0, 0.0);
 const EYE: Vec3 = Vec3::new(-300.0, 0.0, 200.0);
@@ -59,7 +59,7 @@ fn far(v: &FxVertex) -> f32 {
 
 /// The arrow flies from the caster to the place in the row's delay, and nothing is there until
 /// it lands; then the cloud stands over the row's round as long as the area lies, swells at its
-/// pulses, and is gone half a second after it.
+/// pulses, and is gone three quarters of a second after it.
 #[test]
 fn a_cloud_begins_where_and_when_its_arrow_lands() {
     let (mut fx, pack) = content();
@@ -91,7 +91,7 @@ fn a_cloud_begins_where_and_when_its_arrow_lands() {
     println!("poison_cloud {most}");
     let after: Vec<usize> = (0..60).map(|_| frame(&mut fx, |_, _| {}).len()).collect();
     assert!(
-        after[5] > 0 && after[35..].iter().all(|n| *n == 0),
+        after[5] > 0 && after[48..].iter().all(|n| *n == 0),
         "{after:?}"
     );
 }
@@ -100,11 +100,11 @@ fn a_cloud_begins_where_and_when_its_arrow_lands() {
 /// gone in its own time; a plain bolt leaves nothing.
 #[test]
 fn drops_fall_on_where_a_bolt_flew() {
-    for (key, leaves) in [("venom_bolt", true), ("crossbow", false)] {
+    for (key, leaves) in [("venom_bolt", true), ("the common bolt", false)] {
         let (mut fx, pack) = content();
         let by = By {
             side: Side::Foe,
-            of: row(&pack, key),
+            of: if leaves { row(&pack, key) } else { Of::Unknown },
             damage: None,
         };
         let vel = Vec3::X * 1800.0;
@@ -173,7 +173,7 @@ fn a_bleeding_wound_spurts_and_does_not_splash_again() {
         } else {
             Of::Unknown
         };
-        let look = |of| fx.book.find(of, Beat::Hit, Maker::First(MELEE));
+        let look = |of| fx.book.find(of, Beat::Hit, Maker::First(STATUS));
         assert!(
             look(of).is_some() && look(of) != look(bolt),
             "{key} {mask:b}"

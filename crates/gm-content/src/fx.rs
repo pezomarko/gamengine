@@ -525,9 +525,13 @@ impl FxTable {
             }
             for b in &r.beats {
                 for (i, l) in b.layers.iter().enumerate() {
-                    if let Anchor::Point(key) = &l.layer.at
-                        && !self.points.iter().any(|p| &p.key == key)
-                    {
+                    for at in [Some(&l.layer.at), l.layer.root.as_ref()] {
+                        let Some(Anchor::Point(key)) = at else {
+                            continue;
+                        };
+                        if self.points.iter().any(|p| &p.key == key) {
+                            continue;
+                        }
                         problems.push(format!(
                             "{FILE}: recipe {}, beat {}, layer {} ({}): at `{key}` is no anchor \
                              and no point of the table (`[[point]]`)",
@@ -745,7 +749,7 @@ like = "base"
             assert!(table.beat(&key, Beat::Hit).is_some(), "{verb}'s hit");
         }
         for (verb, beats) in [
-            ("melee_arc", vec![Beat::Windup, Beat::Strike]),
+            ("melee_arc", vec![Beat::Strike]),
             ("projectile", vec![Beat::Travel]),
             (
                 "area_effect",
@@ -759,12 +763,15 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and forty-nine rows name a recipe of their
-        // own: the staff's second moves, the axes' two, Will of Steel, the three blows, the
+        // No verb's recipe draws a cast, and ninety-eight rows name a recipe of their own (every
+        // row but the retired `backstab`, since the eight packages of the second half were
+        // joined, 2027-01-01): the dagger's three, the knives, the spear and the fists, the sword's three and its
+        // thrust (2027-01-01); the staff's second moves, the axes' two, Will of Steel, the three blows, the
         // hammers' leap and vines, Quickening, Briar Patch and Healing Spring, and the first
         // half of the skills that were left (2026-12-31): the staff's five spells; Mend, Purify,
         // Dispel and Seal of Silence (below); the blades' seven; the bows', the spear's and the
         // plain staff's six; the body's own moves and the guards, ten.
+        // And the bolts of fire, water and ground, seven (2027-01-01).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
@@ -772,6 +779,16 @@ like = "base"
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let seconds = [
+            "sword",
+            "hammer",
+            "staff",
+            "dagger",
+            "crossbow",
+            "firebolt",
+            "ice_shard",
+            "stone_throw",
+            "shadow_dart",
+            "spark",
             "shield_wall",
             "parry",
             "brace",
@@ -792,18 +809,53 @@ like = "base"
             "mend",
             "sanctuary",
             "war_standard",
+            "maul",
+            "quake",
+            "musket",
             "kick",
             "shield_bash",
             "throwing_knife",
+            "sword_2",
+            "sword_3",
+            "dagger_2",
+            "dagger_3",
+            "knife",
+            "pistol",
+            "carbine",
+            "greatsword",
             "bellow",
             "slam",
             "briar",
             "entangle",
+            "axe",
+            "spear",
+            "bow",
+            "wand",
+            "mace",
+            "katana",
+            "claymore",
+            "greataxe",
+            "warhammer",
+            "scythe",
+            "thorn",
             "flame_burst",
             "briar_burst",
             "gust",
             "staff_sweep",
             "pommel",
+            "thrust",
+            "hammer_sweep",
+            "volley",
+            "fists",
+            "fists_2",
+            "knife_hands",
+            "force_blow",
+            "fire_blow",
+            "water_blow",
+            "grass_blow",
+            "electric_blow",
+            "ground_blow",
+            "air_blow",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -821,16 +873,26 @@ like = "base"
             "arrow_rain",
             "venom_bolt",
             "seal_of_silence",
+            "drill",
+            "venom_thorn",
+            "tremor",
+            "hurled_stone",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));
-        // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).
-        let strike = table.beat("verb/melee_arc", Beat::Strike).unwrap();
+        // A blow's strike stays as long as its sweep and a tenth of a second at most, and its hit
+        // no more than the 0.35 s a blow may be seen (LOOK.md 13.14, the blows).
         let sword = Row {
             active: 0.06,
             ..Row::default()
         };
-        let lasts = strike.lasts.as_ref().unwrap().1.at(&sword, 0.0, 0.0);
-        assert_eq!(lasts, 0.10 + 0.24);
+        for key in ["verb/melee_arc", "blow/slash", "blow/pierce", "blow/blunt"] {
+            let lasts = |beat: Beat| {
+                let beat = table.beat(key, beat).expect(key);
+                beat.lasts.as_ref().expect(key).1.at(&sword, 0.0, 0.0)
+            };
+            assert!(lasts(Beat::Strike) <= 0.1 + 0.1, "{key}");
+            assert!(lasts(Beat::Hit) <= 0.35, "{key}");
+        }
     }
 
     /// LOOK.md 13.14, Frost Breath (the director, 2026-12-27: "real particles and

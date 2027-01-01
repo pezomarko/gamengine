@@ -803,7 +803,7 @@ fn what_the_stages_prove_is_not_taught_on_another_machine() {
     assert!(p.had("look") && p.had("move") && !p.had("guard"));
 }
 
-/// C-37: back in the Yard, alone at a wall, the first word was of a blow and a red shape.
+/// C-37: back in the Yard, alone at a wall, the first word was of a blow to step out of.
 #[test]
 fn a_blow_is_spoken_of_while_somebody_strikes() {
     let mut p = Play::grown(quiet(), "guard");

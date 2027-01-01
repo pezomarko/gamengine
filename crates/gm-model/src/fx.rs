@@ -169,7 +169,7 @@ impl Beat {
 /// goes from where it lies, a cone's length, a disc's radius), a bolt's or an area's
 /// radius, a bolt's speed, and the row's times in seconds (its wind-up, its active window,
 /// `sweep`, the least a blade is seen to pass in: the active window and no less than
-/// [`SWEEP_SECS`], and its cast).
+/// [`SWEEP_SECS`], its cast, and how long an area waits before it strikes).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Unit {
@@ -181,6 +181,8 @@ pub enum Unit {
     Active,
     Sweep,
     Cast,
+    /// How long after an area is laid it strikes (the row's `delay_ms`).
+    Delay,
 }
 
 /// A blade passes in at least this long, however short the active window (three frames
@@ -190,7 +192,7 @@ pub const SWEEP_SECS: f32 = 0.10;
 pub const LEAST_SPAN: f32 = 0.02;
 
 impl Unit {
-    pub const NAMED: [Unit; 7] = [
+    pub const NAMED: [Unit; 8] = [
         Unit::Reach,
         Unit::Radius,
         Unit::Speed,
@@ -198,6 +200,7 @@ impl Unit {
         Unit::Active,
         Unit::Sweep,
         Unit::Cast,
+        Unit::Delay,
     ];
 
     pub fn name(self) -> &'static str {
@@ -210,6 +213,7 @@ impl Unit {
             Unit::Active => "active",
             Unit::Sweep => "sweep",
             Unit::Cast => "cast",
+            Unit::Delay => "delay",
         }
     }
 
@@ -219,7 +223,10 @@ impl Unit {
 
     /// Whether it is one of the row's times.
     pub fn is_time(self) -> bool {
-        matches!(self, Unit::Windup | Unit::Active | Unit::Sweep | Unit::Cast)
+        matches!(
+            self,
+            Unit::Windup | Unit::Active | Unit::Sweep | Unit::Cast | Unit::Delay
+        )
     }
 
     /// Whether a beat's subject has this number.
@@ -229,6 +236,7 @@ impl Unit {
             Unit::Reach => beat.has_an_arc(),
             Unit::Windup | Unit::Active | Unit::Sweep => beat.of_a_blow(),
             Unit::Cast => matches!(beat, Beat::Cast | Beat::Cut),
+            Unit::Delay => matches!(beat, Beat::Release | Beat::Stands) || beat.of_a_stay(),
             Unit::Radius => {
                 matches!(beat.subject(), Subject::Bolt | Subject::Place) || beat.of_a_stay()
             }
@@ -249,6 +257,7 @@ pub struct Row {
     pub windup: f32,
     pub active: f32,
     pub cast: f32,
+    pub delay: f32,
 }
 
 impl Row {
@@ -262,6 +271,7 @@ impl Row {
             Unit::Active => self.active,
             Unit::Sweep => self.active.max(SWEEP_SECS),
             Unit::Cast => self.cast,
+            Unit::Delay => self.delay,
         }
     }
 }
@@ -366,8 +376,8 @@ impl Span {
 ///
 /// ```text
 /// [C +] A [-> B] [lin|in|out] [over SPAN] [after SPAN] [loop RATE] [limit LO HI]
-/// A, B:  NUMBER | [NUMBER x] UNIT [least NUMBER]      UNIT: reach radius speed windup active sweep cast
-/// SPAN:  SECONDS | windup | active | sweep | cast
+/// A, B:  NUMBER | [NUMBER x] UNIT [least NUMBER]      UNIT: reach radius speed windup active sweep cast delay
+/// SPAN:  SECONDS | windup | active | sweep | cast | delay
 /// ```
 ///
 /// Its value: with no `->`, `A`; else `A * (1 - p) + B * p`, where `p` is the curve of
@@ -719,9 +729,19 @@ pub enum Shape {
     /// end about its middle along its way (`spin`), or, without, its point at the anchor, stuck
     /// there the way it came.
     Knife,
+    /// An arrow or a crossbow's bolt: a shaft in the first colour, three vanes in the second and
+    /// a head in the first ink's edge tone (its steel). Flying (`at = "bolt"`) its point is at
+    /// the anchor and it lies along its way; else it is stuck there the way it came, and one
+    /// stuck in a body goes with that body. `width` how far its vanes stand out; `sway` the
+    /// degrees it quivers by when stuck and how many times a second, dying away.
+    Arrow,
     /// The outline of the acting body as it stood when the beat was made, facing the eye, its
     /// inside in the first colour and its edge in the second: what a quick body leaves behind.
     Ghost,
+    /// A cut: a thin line across the anchor, pointed at both ends and facing the eye, along the
+    /// way the weapon that struck there was moving (across the blow's own way where nobody
+    /// knows), its glow in the first colour and its heart in the second.
+    Cut,
 }
 
 /// What an emblem shows: each a flat mesh of the client's (`fx/emblem.rs`).
@@ -825,10 +845,29 @@ pub enum Each {
     /// either side at its broadest and thin at both ends, so that one whose way turns
     /// (`swirl`) is bent as it flew. Its tail in the first colour, its head in the second.
     Wisp,
+    /// A lump of rock in the air, `r` from its middle to its corners, tumbling end over end
+    /// (`spin`): no two alike, its faces between the two colours and lit by the way they face.
+    Rock,
+    /// A splinter of something hard, as far as `length` either way along its own axis (`r`
+    /// without) and `r` across, tumbling: eight faces, coloured and lit as a rock's. Gravel,
+    /// broken ice.
+    Chip,
+    /// A rose's thorn from where its way begins, `r` either side at its round foot, to a point at
+    /// `out` less `fall` along it, bent up by `length` (`spin` rolls it about its way); one side
+    /// of it in the shade. The foot in the first colour, the point in the second.
+    Thorn,
+    /// A chip of stone in the air, `r` from its middle to its farthest side, turning over as it
+    /// goes (`spin`): a broken block, no two alike, each side lit by the way it faces from the
+    /// second colour in the shade to the first in the light.
+    Stone,
+    /// A ball of smoke facing the eye, `r` across to its soft rim, lit from above: its crown in
+    /// the first colour, its foot in the second. What is thick and has a body (a cloud, the
+    /// smoke of a fire), where a `puff` is a thin haze of one tone.
+    Billow,
 }
 
 impl Each {
-    pub const ALL: [Each; 12] = [
+    pub const ALL: [Each; 17] = [
         Each::Mote,
         Each::Shard,
         Each::Puff,
@@ -841,6 +880,11 @@ impl Each {
         Each::Crystal,
         Each::Slab,
         Each::Wisp,
+        Each::Rock,
+        Each::Chip,
+        Each::Thorn,
+        Each::Stone,
+        Each::Billow,
     ];
 
     pub fn name(self) -> &'static str {
@@ -857,6 +901,11 @@ impl Each {
             Each::Crystal => "crystal",
             Each::Slab => "slab",
             Each::Wisp => "wisp",
+            Each::Rock => "rock",
+            Each::Chip => "chip",
+            Each::Thorn => "thorn",
+            Each::Stone => "stone",
+            Each::Billow => "billow",
         }
     }
 
@@ -864,7 +913,7 @@ impl Each {
         Each::ALL.into_iter().find(|e| e.name() == name)
     }
 
-    /// The vertices one of them is drawn with (a crystal and a slab: the most, for the faces
+    /// The vertices one of them is drawn with (a crystal, a slab and a rock: the most, for the faces
     /// turned from the eye are left out).
     pub fn vertices(self) -> usize {
         match self {
@@ -882,12 +931,17 @@ impl Each {
             Each::Crystal => 33,
             Each::Slab => 18,
             Each::Wisp => WISP_PARTS as usize * 6,
+            Each::Rock => 42,
+            Each::Chip => 12,
+            Each::Thorn => THORN_PARTS as usize * 12 + 6,
+            Each::Stone => 18,
+            Each::Billow => 54,
         }
     }
 }
 
 impl Shape {
-    pub const ALL: [Shape; 17] = [
+    pub const ALL: [Shape; 19] = [
         Shape::Sector,
         Shape::Band,
         Shape::Edges,
@@ -904,7 +958,9 @@ impl Shape {
         Shape::Link,
         Shape::Crescent,
         Shape::Knife,
+        Shape::Arrow,
         Shape::Ghost,
+        Shape::Cut,
     ];
 
     pub fn name(self) -> &'static str {
@@ -925,7 +981,9 @@ impl Shape {
             Shape::Link => "link",
             Shape::Crescent => "crescent",
             Shape::Knife => "knife",
+            Shape::Arrow => "arrow",
             Shape::Ghost => "ghost",
+            Shape::Cut => "cut",
         }
     }
 
@@ -1019,6 +1077,9 @@ impl Shape {
                 ("sway", false),
                 ("swirl", false),
                 ("behind", false),
+                ("way", false),
+                ("clear", false),
+                ("sudden", false),
             ],
             Shape::Emblem => &[
                 ("picture", true),
@@ -1029,10 +1090,34 @@ impl Shape {
                 ("flash", false),
                 ("apart", false),
             ],
-            Shape::Swath => &[("life", true), ("half", true), ("from", false)],
+            Shape::Swath => &[
+                ("life", true),
+                ("half", true),
+                ("from", false),
+                ("lead", false),
+                ("narrows", false),
+                ("cools", false),
+                ("pointed", false),
+                ("root", false),
+                ("slim", false),
+                ("keen", false),
+                ("swells", false),
+            ],
+            Shape::Cut => &[
+                ("length", true),
+                ("half", true),
+                ("out", false),
+                ("turn", false),
+                ("sweep", false),
+            ],
             Shape::Tint => &[("thin", false)],
             Shape::Ghost => &[],
-            Shape::Link => &[("n", true), ("half", true), ("seed", false)],
+            Shape::Link => &[
+                ("n", true),
+                ("half", true),
+                ("seed", false),
+                ("stays", false),
+            ],
             Shape::Crescent => &[
                 ("r", true),
                 ("half", true),
@@ -1042,6 +1127,12 @@ impl Shape {
                 ("sweep", false),
             ],
             Shape::Knife => &[("length", true), ("half", true), ("spin", false)],
+            Shape::Arrow => &[
+                ("length", true),
+                ("half", true),
+                ("width", false),
+                ("sway", false),
+            ],
         }
     }
 
@@ -1316,6 +1407,8 @@ pub const VINE_LEAVES: u8 = 4;
 pub const BRIAR_PARTS: u8 = 8;
 pub const BRIAR_LEAVES: u8 = 3;
 pub const BRIAR_THORNS: u8 = 7;
+/// How many pieces a thorn is drawn in from its foot to its point.
+pub const THORN_PARTS: u8 = 4;
 /// How many pieces a wisp is drawn in, and how far back along its own way it reaches, in
 /// seconds.
 pub const WISP_PARTS: u8 = 6;
@@ -1392,6 +1485,9 @@ pub struct Layer {
     /// With `again`, how long from one round of births to the next where it is not `born`
     /// itself: a burst of them, and then a wait. 0: `born`.
     pub every: f32,
+    /// Gone at once where what its beat stands for ends, when all else of it thins away or
+    /// sinks over the `ends`: what warns of a blast is not there in it.
+    pub sudden: bool,
     /// Between which angles all their ways go, degrees left of the facing, wherever each
     /// begins (rain on a slant, a volley); without, each its own way out of the middle.
     pub toward: Option<[f32; 2]>,
@@ -1431,8 +1527,43 @@ pub struct Layer {
     /// Of a bolt's flight (`travel`): each particle stays in the air where the bolt was as it
     /// was born, and lives on there when the bolt has ended (drops, smoke).
     pub behind: bool,
-    /// How long a trail stays in the air after its bolt has ended, in seconds, fading.
+    /// Within so many units of the eye no particle of the layer is drawn, and half as far again
+    /// it has come back to its own strength: what flies past the eye of a First Person caster is
+    /// not seen as large as a door.
+    pub clear: f32,
+    /// How long a trail, or a `link` of a flight, stays in the air after its bolt has ended, in
+    /// seconds, fading.
     pub stays: f32,
+    /// How much of the weapon's way before the beat began a swath shows too, in seconds: a
+    /// blow is fastest as its wind-up runs out. 0: none of it.
+    pub lead: f32,
+    /// How far a swath's inner side has drawn up to the head by the end of its life, as a
+    /// share: 0 a ribbon as broad at its tail, 1 a crescent that ends in a point.
+    pub narrows: f32,
+    /// By which share of a swath's life the second colour has gone from its own tone to the
+    /// ink's main one; from there it goes to the edge tone at the end. 0: it keeps its tone.
+    pub cools: f32,
+    /// Over which share of a swath's life its band grows from a point at the head to its whole
+    /// breadth: what a thrust's point leaves. 0: whole from the head on.
+    pub pointed: f32,
+    /// Where on the pose a swath's inner side begins, when it is not the right palm: the heel of
+    /// a blade that does not lie along its haft (`from` is then a share of the way from there).
+    pub root: Option<Anchor>,
+    /// The most of how far a swath's head has come from its tail that its depth and its band
+    /// come to, as a share: a sweep just begun is a sliver that grows into a crescent and never
+    /// a sheet. 0: no such bound.
+    pub slim: f32,
+    /// The share of a swath's depth beside its head that carries the head's light; what is
+    /// further in is a faint sheet. 0: the light falls evenly all the way in.
+    pub keen: f32,
+    /// How much of the head's way from where a swath begins it takes to grow from a point to
+    /// its whole breadth, in units: a broad one else begins with a square end. 0: none.
+    pub swells: f32,
+    /// Drawn only where the body's right hand holds nothing (`hand = "bare"`): what a beast's
+    /// or a fist's blow shows where a weapon's would show its `swath`.
+    pub bare: bool,
+    /// The particles' forward is the way the weapon that struck was moving (`way = "blade"`).
+    pub blade: bool,
 }
 
 impl Layer {
@@ -1451,7 +1582,9 @@ impl Layer {
         let shape = get("shape").ok_or(Problem::Missing("shape"))?;
         let shape = Shape::named(shape)
             .ok_or_else(|| Problem::Value("shape", shape.to_string(), "a shape of the effects"))?;
-        const EVERY: [&str; 8] = ["shape", "at", "ink", "alpha", "fade", "for", "lift", "off"];
+        const EVERY: [&str; 9] = [
+            "shape", "at", "ink", "alpha", "fade", "for", "lift", "off", "hand",
+        ];
         for (name, _) in fields {
             if !EVERY.contains(name) && !shape.fields().iter().any(|(f, _)| f == name) {
                 return Err(Problem::Field(name.to_string()));
@@ -1583,7 +1716,7 @@ impl Layer {
             ));
         }
         let sweep = share("sweep")?;
-        if sweep.is_some() && arc != Arc::Row && shape != Shape::Crescent {
+        if sweep.is_some() && arc != Arc::Row && !matches!(shape, Shape::Crescent | Shape::Cut) {
             return Err(Problem::Value(
                 "sweep",
                 get("sweep").unwrap_or_default().to_string(),
@@ -1803,6 +1936,7 @@ impl Layer {
             again: flight.again,
             after: flight.after,
             every: flight.every,
+            sudden: flight.sudden,
             toward: flight.toward,
             fall: flight.fall,
             vary: flight.vary,
@@ -1838,7 +1972,43 @@ impl Layer {
                     ));
                 }
             },
+            clear: within("clear", (0.0, 200.0), "from 0 to 200 units of the eye")?,
             stays: within("stays", (0.0, 2.0), "from 0 to 2 seconds")?,
+            lead: within("lead", (0.0, 0.3), "from 0 to 0.3 seconds")?,
+            narrows: within("narrows", (0.0, 1.0), "from 0 to 1")?,
+            cools: within("cools", (0.0, 0.9), "from 0 to 0.9")?,
+            pointed: within("pointed", (0.0, 0.9), "from 0 to 0.9")?,
+            root: get("root")
+                .map(|v| {
+                    (Anchor::named(v).filter(Anchor::posed))
+                        .ok_or_else(|| Problem::Value("root", v.into(), "a place of the pose"))
+                })
+                .transpose()?,
+            slim: within("slim", (0.0, 2.0), "from 0 to 2")?,
+            keen: within("keen", (0.0, 0.9), "from 0 to 0.9")?,
+            swells: within("swells", (0.0, 200.0), "from 0 to 200 units")?,
+            bare: match get("hand") {
+                None => false,
+                Some("bare") if beat.of_a_blow() && beat.subject() == Subject::Body => true,
+                Some(other) => {
+                    return Err(Problem::Value(
+                        "hand",
+                        other.to_string(),
+                        "`bare`, of a blow's `windup` or `strike`",
+                    ));
+                }
+            },
+            blade: match get("way") {
+                None => false,
+                Some("blade") if beat.subject() == Subject::Hit => true,
+                Some(other) => {
+                    return Err(Problem::Value(
+                        "way",
+                        other.to_string(),
+                        "`blade` (the way the weapon that struck was moving), of a hit",
+                    ));
+                }
+            },
         })
     }
 
@@ -1960,7 +2130,12 @@ impl Layer {
             | Each::Flame
             | Each::Crystal
             | Each::Slab
-            | Each::Wisp => length,
+            | Each::Wisp
+            | Each::Rock
+            | Each::Chip
+            | Each::Thorn
+            | Each::Stone
+            | Each::Billow => length,
         };
         let base = self.base.at(row, birth, born);
         let base = match self.disc {
@@ -1986,7 +2161,11 @@ impl Layer {
             r: self.r.at(row, age, life) * size,
             length,
             fade: self.fade.map_or(1.0, |f| f.at(row, age, life)),
-            turn: lot(6) + self.spin * age * if lot(7) < 0.5 { -1.0 } else { 1.0 },
+            turn: match self.each {
+                // (Its point is bent up: from behind, as its own thrower sees it, too.)
+                Each::Thorn => self.spin * age,
+                _ => lot(6) + self.spin * age * if lot(7) < 0.5 { -1.0 } else { 1.0 },
+            },
         })
     }
 
@@ -2076,6 +2255,7 @@ struct Flight {
     again: bool,
     after: f32,
     every: f32,
+    sudden: bool,
     toward: Option<[f32; 2]>,
     fall: Term,
     vary: [f32; 3],
@@ -2148,7 +2328,7 @@ impl Flight {
                     "each",
                     text.to_string(),
                     "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame`, \
-                     `crystal`, `slab` or `wisp`",
+                     `crystal`, `slab`, `wisp`, `rock`, `chip`, `thorn`, `stone` or `billow`",
                 )
             })?,
         };
@@ -2228,6 +2408,17 @@ impl Flight {
             again,
             after,
             every,
+            sudden: match get("sudden") {
+                None | Some("false") => false,
+                Some("true") if beat == Beat::Stands => true,
+                Some(other) => {
+                    return Err(Problem::Value(
+                        "sudden",
+                        other.to_string(),
+                        "`true` or `false`, of a `stands`",
+                    ));
+                }
+            },
             toward,
             fall,
             vary: [vary[0], vary[1], vary[2]],
@@ -2314,6 +2505,7 @@ mod tests {
         windup: 0.15,
         active: 0.06,
         cast: 0.4,
+        delay: 1.3,
     };
 
     fn term(text: &str) -> Term {
@@ -2880,6 +3072,65 @@ mod tests {
         }
     }
 
+    /// The blows' own words (LOOK.md 13.14, 2027-01-01): a swath that leads, narrows,
+    /// cools and swells, a cut, what a bare hand's blow shows, and particles thrown on along the blade.
+    #[test]
+    fn a_blow_s_words_read() {
+        let swath = [
+            ("shape", "swath"),
+            ("at", "tip"),
+            ("ink", "a"),
+            ("life", "0.15"),
+            ("half", "3"),
+            ("lead", "0.06"),
+            ("narrows", "0.9"),
+            ("cools", "0.3"),
+            ("pointed", "0.4"),
+            ("root", "axe_heel"),
+            ("slim", "0.5"),
+            ("keen", "0.3"),
+            ("swells", "40"),
+        ];
+        let read = layer(&swath, Beat::Strike).expect("a swath");
+        assert_eq!((read.lead, read.narrows), (0.06, 0.9));
+        assert_eq!((read.cools, read.pointed), (0.3, 0.4));
+        assert_eq!((read.slim, read.keen), (0.5, 0.3));
+        assert_eq!(read.root, Some(Anchor::Point("axe_heel".into())));
+        let feet = swath.map(|(k, v)| (k, if k == "root" { "feet" } else { v }));
+        assert!(layer(&feet, Beat::Strike).is_err(), "no pose has feet");
+        assert_eq!(read.swells, 40.0);
+        let cut = [
+            ("shape", "cut"),
+            ("at", "hit"),
+            ("ink", "a | b"),
+            ("length", "40"),
+            ("half", "2"),
+            ("sweep", "0 -> 1 over 0.05"),
+        ];
+        assert_eq!(layer(&cut, Beat::Hit).expect("a cut").shape, Shape::Cut);
+        let shards = |more: &[(&'static str, &'static str)], beat| {
+            let own = [
+                ("shape", "particles"),
+                ("ink", "a"),
+                ("n", "4"),
+                ("out", "9"),
+                ("r", "1"),
+                ("life", "0.2"),
+            ];
+            layer(&[&own[..], more].concat(), beat)
+        };
+        assert!(shards(&[("at", "hit"), ("way", "blade")], Beat::Hit).is_ok_and(|l| l.blade));
+        assert!(shards(&[("at", "chest"), ("hand", "bare")], Beat::Strike).is_ok_and(|l| l.bare));
+        for (more, beat) in [
+            (("way", "blade"), Beat::Strike),
+            (("hand", "bare"), Beat::Hit),
+            (("hand", "full"), Beat::Strike),
+        ] {
+            let at = ("at", if beat == Beat::Hit { "hit" } else { "chest" });
+            assert!(shards(&[at, more], beat).is_err(), "{more:?}");
+        }
+    }
+
     /// A layer of particles reads its own fields, and says what is wrong with one.
     #[test]
     fn a_layer_of_particles_reads_and_says_what_is_wrong() {
@@ -2962,7 +3213,7 @@ mod tests {
         says(
             &[("each", "star")],
             "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame`, \
-                 `crystal`, `slab` or `wisp`",
+                 `crystal`, `slab`, `wisp`, `rock`, `chip`, `thorn`, `stone` or `billow`",
         );
         says(
             &[("pitch", "9 | -6")],
@@ -3094,6 +3345,20 @@ mod tests {
         let motes = [long[0], long[1], long[2], ("each", "mote")];
         let l = layer(&shards(&motes), Beat::Release).unwrap();
         assert_eq!(l.particle(3, &row, 0.0).unwrap().length, 60.0);
+    }
+
+    /// `sudden` is a warning's word: of what stands, and of nothing else; and an area's own wait
+    /// is a length its terms may be of.
+    #[test]
+    fn what_warns_may_go_at_once() {
+        assert!(!layer(&shards(&[]), Beat::Stands).unwrap().sudden);
+        let warns = shards(&[("sudden", "true"), ("out", "2 -> 46 over delay")]);
+        let l = layer(&warns, Beat::Stands).unwrap();
+        assert!(l.sudden);
+        let out = l.out.at(&ROW, 1.3, 0.0);
+        assert!((out - 46.0).abs() < 1e-3, "{out}");
+        assert!(layer(&shards(&[("sudden", "true")]), Beat::Release).is_err());
+        assert!(layer(&shards(&[("sudden", "soon")]), Beat::Stands).is_err());
     }
 
     /// A particle's numbers are its lot's: the same seed draws the same frame on every

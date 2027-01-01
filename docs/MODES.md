@@ -1748,9 +1748,12 @@ playtest's B-47). Now:
 
 - **Where an own bolt meets the world it is seen to**: a breath of dust, thirty pixels across at
   1080 at the least however far off, and of an arrow or a crossbow's bolt (what pierces) the shaft
-  itself with its feathers, standing the way it flew for twenty seconds. In every style; the client's alone, from
-  the bolt it draws. A bullet has its black mark (10.2). Of another's arrow nothing stays: the
-  wire says that it is gone and not what it met. (On a wall it is weaker than in the ground: the
+  itself with its feathers, standing the way it flew for twenty seconds (since 2027-01-01 an arrow or
+  a bolt whose recipe has an `impact` stands 1.5 s, quivering, and fades: LOOK.md 13.14, "The
+  shots"). In every style; the client's alone, from the bolt it draws. A bullet has its black mark
+  (10.2), and a spark with dust. Of another's arrow nothing stayed: the wire says that it is gone
+  and not what it met (since 2027-01-01 the client looks for the wall behind where it was last seen,
+  and it stands there). (On a wall it is weaker than in the ground: the
   wall cuts the dust in half, and the arrow lies under the sight's own marks until one looks away.)
 - **The sight says what is out of reach.** With a body under it that the shot would not get to
   (its flight is over before, or it has dropped under the body's feet: `falls_short`), the sight

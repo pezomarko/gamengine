@@ -3040,6 +3040,42 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// LOOK.md 13.14 (2027-01-01, the second half of the skills joined): nothing of the game
+    /// draws on the floor. No recipe of the built content has, at any beat, a shape that lies on
+    /// the ground (a `sector`, the `edges` of an arc) or stands on it as a rim (a `wall`, a
+    /// `band`) at a body's feet or where a bolt ended and an area lies, unless it is lifted a
+    /// hand's breadth and more over it (Whirlwind's sweep is at the waist). The marker shown
+    /// while a player chooses a place is no recipe's beat and is not meant.
+    #[test]
+    fn no_recipe_draws_on_the_floor() {
+        use gm_model::fx::{Anchor, Beat, Layer, Shape};
+        const HAND: f32 = 4.0;
+        let bundle = build(&sources()).expect("the content builds");
+        let mut on_the_floor = Vec::new();
+        for r in &bundle.manifest.fx {
+            for b in &r.beats {
+                let beat = Beat::named(&b.beat).unwrap_or_else(|| panic!("{}: {}", r.key, b.beat));
+                for l in &b.layers {
+                    let fields: Vec<(&str, &str)> = l
+                        .iter()
+                        .map(|f| (f.name.as_str(), f.value.as_str()))
+                        .collect();
+                    let read = Layer::parse(&fields, beat, b.lasts.is_some());
+                    let layer = read.unwrap_or_else(|p| panic!("{}: {}: {p}", r.key, b.beat));
+                    let low = matches!(layer.at, Anchor::Feet | Anchor::Impact);
+                    let of_the_floor = matches!(
+                        layer.shape,
+                        Shape::Sector | Shape::Edges | Shape::Wall | Shape::Band
+                    );
+                    if low && of_the_floor && layer.lift[0] < HAND {
+                        on_the_floor.push(format!("{} {}: {:?}", r.key, b.beat, layer.shape));
+                    }
+                }
+            }
+        }
+        assert!(on_the_floor.is_empty(), "{on_the_floor:#?}");
+    }
+
     /// CONTENT.md 3 and 5.2, LOOK.md 13.14: the effect recipes and their inks are in the
     /// manifest as the table has them, a recipe for every verb, every layer one the
     /// client's reader reads; one row names a recipe of its own, Frost Breath (2026-12-27:
@@ -3084,15 +3120,17 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (71, 538, 53));
-        // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
-        let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
-        assert_eq!(windup.beat, "windup");
-        assert!(
-            windup.layers[1]
-                .iter()
-                .any(|f| f.name == "r" && f.value == "0 -> reach")
-        );
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (123, 939, 68));
+        // A blow with no recipe of its own is drawn by its kind's, which shows no wind-up; one of
+        // nobody knows what falls dully; a spark's rays run out in 0.22 s.
+        for kind in ["slash", "pierce", "blunt"] {
+            let recipe = m.recipe(&format!("blow/{kind}")).expect(kind);
+            let beats: Vec<&str> = recipe.beats.iter().map(|b| b.beat.as_str()).collect();
+            assert_eq!(beats, ["strike", "hit"], "{kind}");
+        }
+        let melee = m.recipe("verb/melee_arc").unwrap();
+        assert_eq!(melee.like.as_deref(), Some("blow/blunt"));
+        assert!(melee.beats.is_empty());
         let hit = &m.recipe("base").unwrap().beats[0];
         assert_eq!(
             (hit.beat.as_str(), hit.lasts.as_deref()),
@@ -3104,6 +3142,16 @@ mod tests {
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let finished = [
+            "sword",
+            "hammer",
+            "staff",
+            "dagger",
+            "crossbow",
+            "firebolt",
+            "ice_shard",
+            "stone_throw",
+            "shadow_dart",
+            "spark",
             "shield_wall",
             "parry",
             "brace",
@@ -3124,18 +3172,53 @@ mod tests {
             "mend",
             "sanctuary",
             "war_standard",
+            "maul",
+            "quake",
+            "musket",
             "kick",
             "shield_bash",
             "throwing_knife",
+            "sword_2",
+            "sword_3",
+            "dagger_2",
+            "dagger_3",
+            "knife",
+            "pistol",
+            "carbine",
+            "greatsword",
             "bellow",
             "slam",
             "briar",
             "entangle",
+            "axe",
+            "spear",
+            "bow",
+            "wand",
+            "mace",
+            "katana",
+            "claymore",
+            "greataxe",
+            "warhammer",
+            "scythe",
+            "thorn",
             "flame_burst",
             "briar_burst",
             "gust",
             "staff_sweep",
             "pommel",
+            "thrust",
+            "hammer_sweep",
+            "volley",
+            "fists",
+            "fists_2",
+            "knife_hands",
+            "force_blow",
+            "fire_blow",
+            "water_blow",
+            "grass_blow",
+            "electric_blow",
+            "ground_blow",
+            "air_blow",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -3153,6 +3236,10 @@ mod tests {
             "arrow_rain",
             "venom_bolt",
             "seal_of_silence",
+            "drill",
+            "venom_thorn",
+            "tremor",
+            "hurled_stone",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
@@ -3162,7 +3249,10 @@ mod tests {
             let has: &[&str] = match key {
                 "will_of_steel" | "haste" | "fortify" | "blink" | "vanish" | "slip" => &["release"],
                 // (A bolt flies, and bursts where it lands.)
-                "fireball" => &["cast", "travel", "impact", "hit"],
+                "fireball" | "firebolt" | "ice_shard" | "stone_throw" | "fire_blow"
+                | "water_blow" | "ground_blow" | "hurled_stone" | "shadow_dart" | "spark"
+                | "thorn" | "wand" | "force_blow" | "air_blow" | "electric_blow" | "grass_blow"
+                | "venom_thorn" => &["cast", "travel", "impact", "hit"],
                 // (Areas that lie a while; the spring strikes nobody.)
                 "briar" => &["cast", "release", "hit", "pulse", "ends", "stands"],
                 "sanctuary" => &["cast", "release", "pulse", "ends", "stands"],
@@ -3177,13 +3267,35 @@ mod tests {
                     "cast", "release", "travel", "hit", "pulse", "ends", "stands",
                 ],
                 "slam" | "arrow_rain" => &["release", "hit"],
+                // (A warning, and the blast when it is over; the second is the first's look.)
+                "quake" => &["release", "ends", "stands"],
+                "tremor" => &[],
                 // (A gift is no blow: it is seen on whom it came to. Dispel is a bolt.)
                 "mend" => &["cast", "release", "travel", "impact_body"],
                 "purify" => &["cast", "release"],
                 "dispel" => &["cast", "travel", "impact_body", "hit", "caught"],
                 "pommel" => &["hit"],
+                // (As its kind's: `blow/slash`, `blow/pierce`.)
+                "sword" | "thrust" => &[],
+                "sword_2" | "sword_3" => &["strike", "hit"],
+                "katana" | "claymore" | "greatsword" | "scythe" | "axe" | "greataxe" => {
+                    &["strike", "hit"]
+                }
+                // (The short blades, the spear and the fists, 2027-01-01.)
+                "dagger" | "dagger_2" | "dagger_3" | "spear" | "fists" => &["strike", "hit"],
+                "knife" | "knife_hands" => &[],
+                "fists_2" => &["strike"],
+                "staff" | "mace" | "hammer" | "hammer_sweep" | "warhammer" => &["strike", "hit"],
+                // (A creature's are read before they fall.)
+                "maul" | "drill" => &["windup", "strike", "hit"],
                 "break_armor" | "shadow_slash" => &["windup", "strike", "hit"],
                 "throwing_knife" | "illusion_slash" => &["cast", "travel", "hit"],
+                // (A shot leaves what the body holds, flies, and ends in a body or the world.)
+                "bow" | "volley" | "crossbow" | "musket" | "carbine" => {
+                    &["release", "travel", "impact", "hit"]
+                }
+                // (It hits as the carbine it is like.)
+                "pistol" => &["release", "travel"],
                 // (The body's own moves; a guard speaks when it is struck.)
                 "dash" => &["release", "mark", "pulse", "ends"],
                 "leap" => &["release", "ends"],

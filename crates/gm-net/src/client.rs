@@ -2002,6 +2002,7 @@ mod tests {
                     owner: 1,
                     def: 0,
                     input_tick: 7,
+                    ability: 0,
                 };
                 entities.push(e);
             }

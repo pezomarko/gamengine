@@ -32,6 +32,18 @@ pub use gm_net::bands::{FULL_RATE_DIST, HALF_RATE_DIST, band_scheduled};
 /// its prediction must know about them (PROTOCOL.md 5).
 pub const TOUCH_DIST: f32 = 128.0;
 
+/// Whether a body that may be hiding is shown to a client `dist` away that it stands in sight
+/// of (MATRIX.md 8): within its stealth radius as ever; beyond it only while it casts, and only
+/// to a client that had it a snapshot ago (`last`). That is the cast in which it hid: the client
+/// sees the cast begin, draws the smoke where the body stood, and loses the body with the next
+/// snapshot. Without it the body left in the tick of its cast and a watcher farther off than
+/// the radius saw no smoke, only a body gone.
+pub fn shown(e: &TableEntry, dist: f32, last: Option<&Snapshot>) -> bool {
+    dist <= e.stealth
+        || (e.state.anim == gm_core::sim::anim::CAST
+            && last.is_some_and(|l| l.find(e.id).is_some()))
+}
+
 /// Decompressed PVS rows by leaf, shared by all sessions within a tick loop. Rows are filled
 /// before the parallel snapshot pass (`prepare`) so the pass only reads.
 #[derive(Default)]
@@ -491,6 +503,7 @@ impl Session {
                 party: me.party,
                 target: me.target,
                 fought: sky.1,
+                last: self.history.back(),
             };
             self.interest.cut += crate::sky::chosen(
                 &viewer,
@@ -602,7 +615,7 @@ impl Session {
                     if e.is_player {
                         // The client's own companions are always sent, wherever they are.
                         let mine = e.owner == self.id;
-                        mine || dist <= TOUCH_DIST || (visible && dist <= e.stealth)
+                        mine || dist <= TOUCH_DIST || (visible && shown(e, dist, last))
                     } else {
                         visible
                     }
@@ -614,8 +627,11 @@ impl Session {
                     let band = crate::sky::band_distance(dist, full_within);
                     self.interest.full += u64::from(dist <= FULL_RATE_DIST);
                     self.interest.halved += u64::from(band != dist);
-                    let scheduled =
-                        base_rec.is_none() || band_scheduled(zone.rate, tick, e.id, band);
+                    // (One that hides and is sent beyond its radius is sent as it is now: its
+                    // cast is this tick's, and the next has it no more.)
+                    let scheduled = base_rec.is_none()
+                        || dist > e.stealth
+                        || band_scheduled(zone.rate, tick, e.id, band);
                     let mut rec = match base_rec {
                         Some(b) if !scheduled => *b,
                         // Health rides along for the client's own party, for creatures,
@@ -890,6 +906,7 @@ pub fn area_state(a: &Area) -> EntityState {
             def: a.ability as u32,
             radius: a.radius().round() as u32,
             harmful: a.def.harmful(),
+            ability: a.of,
         },
         pos: quant::quantize_pos3(a.origin.into()),
         yaw: quant::yaw_to_wire(a.dir.y.atan2(a.dir.x).to_degrees()),
@@ -913,6 +930,7 @@ pub fn projectile_state(pr: &Projectile) -> EntityState {
             owner: pr.owner,
             def: pr.ability as u32,
             input_tick: pr.input_tick,
+            ability: pr.of,
         },
         pos: quant::quantize_pos3(pr.pos.into()),
         yaw: quant::yaw_to_wire(yaw),

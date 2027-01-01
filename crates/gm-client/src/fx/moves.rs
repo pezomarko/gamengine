@@ -78,6 +78,8 @@ const NOT_BEGUN: f32 = 0.35;
 const LONGEST: f32 = 4.0;
 /// A leap is not over before this, whatever the ground says: its first frames still stand.
 const LEAP_LEAST: f32 = 0.12;
+/// How long a body that came down from a leap is drawn landing.
+const LANDS: f32 = 0.34;
 /// How long after a parry's stance a blow of that body's is its answer.
 const ANSWERS: f32 = 0.35;
 /// How far before the chest a guard meets a blow, and how far over it.
@@ -120,6 +122,12 @@ impl Effects {
     /// one of the zone's that goes as fast.
     pub fn moves(&mut self, f: &Fighter, way: Way, mesh: &mut FxMesh) {
         let dt = self.dt;
+        if let Some((_, age)) = self.landed.get_mut(&f.key) {
+            *age += dt;
+            if *age >= LANDS {
+                self.landed.remove(&f.key);
+            }
+        }
         if !self.going.contains_key(&f.key) {
             let speed = way.vel.truncate().length();
             // (The own prediction says which it is, `sets_off`.)
@@ -171,6 +179,9 @@ impl Effects {
         };
         if over {
             self.moved(Beat::Ends, g.of, place(g.yaw, f.feet), f);
+            if g.leaps {
+                self.landed.insert(f.key, (g.of, 0.0));
+            }
         }
         if over || g.age > LONGEST || (!g.under_way && g.age > NOT_BEGUN) {
             self.going.remove(&f.key);
@@ -186,6 +197,21 @@ impl Effects {
             Of::Pack(id) => Some(id),
             _ => None,
         }
+    }
+
+    /// The stance a body that leaps is drawn in where the zone says `anim`, and the leap by the
+    /// pack's id, whose clip it is: in the air from its first tick (the zone's word of that one
+    /// is a cast), and for a moment after it came down a stance to recover in, for the picture
+    /// alone. Nothing for a body that does anything else by then.
+    pub fn leaping(&self, key: u32, anim: u8) -> Option<(u16, u8)> {
+        use gm_core::sim::anim::{AIR, CAST, IDLE, RECOVER, RUN};
+        let leaps = self.going.get(&key).filter(|g| g.leaps);
+        let (of, drawn) = match (leaps, self.landed.get(&key)) {
+            (Some(g), _) if matches!(anim, AIR | CAST | IDLE | RUN) => (g.of, AIR),
+            (None, Some((of, _))) if matches!(anim, IDLE | RUN) => (*of, RECOVER),
+            _ => return None,
+        };
+        Some((self.book.id_of(of)?, drawn))
     }
 
     fn moved(&mut self, beat: Beat, of: Of, place: Place, f: &Fighter) {

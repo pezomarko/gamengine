@@ -10,16 +10,22 @@
 
 use std::collections::HashMap;
 
-use glam::Vec3;
+use glam::{Mat4, Quat, Vec3};
 use gm_core::geom::{Capsule, sweep_sphere_capsule};
 use gm_core::sim::anim;
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::{DamageType, Status};
 use gm_model::fx::{Beat, Row, Subject};
 
+mod arc;
+mod arrow;
 mod banner;
 mod blade;
 mod blink;
+#[cfg(test)]
+mod bolts_one;
+mod broken;
+mod cut;
 mod emblem;
 pub mod fire;
 mod ghost;
@@ -27,24 +33,33 @@ mod gift;
 #[cfg(test)]
 mod gifted;
 mod moves;
+mod owned;
 mod particles;
+#[cfg(test)]
+mod plain;
 #[cfg(test)]
 mod quake;
 #[cfg(test)]
 mod reach;
 pub mod recipes;
+mod rock;
+mod rubble;
 mod seal;
+mod shot;
 mod solid;
 #[cfg(test)]
 mod stay;
 mod swath;
+mod thorn;
 mod vine;
 mod wake;
+#[cfg(test)]
+mod warned;
 mod wisp;
 pub use ghost::JOINTS;
 pub use moves::Way;
 pub use recipes::Of;
-use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place};
+use recipes::{AREA, Book, Ctx, MELEE, Maker, PROJECTILE, Pass, Place, STATUS};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -562,6 +577,8 @@ struct Moment {
     stood: Option<(u16, f32)>,
     /// A knife stuck in a body: that body, and where in it from its feet.
     stuck: Option<(u32, Vec3)>,
+    /// A ball's spark: drawn smaller close before the eye (`shot::near_the_eye`).
+    ball: bool,
 }
 
 /// An area that lies in the zone, as it was first seen: what it is of and who laid it, where
@@ -576,6 +593,8 @@ struct Lies {
     every: f32,
     age: f32,
     frame: u64,
+    /// It warned, and its blow has been drawn: what is left of it in the zone shows nothing.
+    struck: bool,
 }
 
 impl Lies {
@@ -649,6 +668,14 @@ pub const AT_ONCE: f32 = 0.05;
 /// An eye this near a body's own is inside it (the first person): what burns round a body that
 /// carries a status is not drawn before it.
 const EYE_INSIDE: f32 = 28.0;
+
+/// How far before where a blow landed its mark is drawn for an eye that is near, in units: the
+/// half of a broad body.
+const HIT_BEFORE: f32 = 26.0;
+
+/// How much of a swath's band and of its strength is left along the weapon in the first
+/// person's view.
+const IN_VIEW: (f32, f32) = (0.55, 0.6);
 
 /// A lasting beat of a body whose layers on its pose wait for the frame to pose it.
 struct Pending {
@@ -774,6 +801,8 @@ struct Tracer {
     /// It goes to whom it follows and meets nothing on its way (`Tracer::comes`).
     gift: bool,
     beside: Option<Vec3>,
+    /// How far beside its line it is drawn, one of several let go at once (`fx/shot.rs`).
+    lane: Vec3,
     /// The way it was drawn to fly, for what it leaves behind (`wake.rs`).
     path: wake::Path,
 }
@@ -798,6 +827,7 @@ impl Tracer {
             follows: None,
             gift: false,
             beside: None,
+            lane: Vec3::ZERO,
             path: wake::Path::default(),
             shot,
         }
@@ -1005,7 +1035,8 @@ pub struct Word {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Said {
     /// A blow took `amount` off `on`'s health where it landed (`at`), after its block took
-    /// `absorbed`; `matchup` as `Pop::matchup`; `killed`: it was the death blow.
+    /// `absorbed`; `matchup` as `Pop::matchup`; `killed`: it was the death blow; `ability`:
+    /// what struck, as a sample's `acting` (0: no ability's).
     Hit {
         on: u32,
         at: Vec3,
@@ -1013,6 +1044,7 @@ pub enum Said {
         absorbed: u32,
         matchup: Option<bool>,
         killed: bool,
+        ability: u16,
     },
     /// A Regen gave `on` back `amount`.
     Healed { on: u32, amount: u32 },
@@ -1155,14 +1187,27 @@ pub struct Effects {
     hz: f32,
     /// The areas let go early whose zone's area has not come yet.
     let_go: Vec<LetGo>,
-    /// Where the weapons that leave a swath were drawn, oldest first (`posed`).
-    swung: HashMap<u32, Vec<swath::Swung>>,
+    /// Where the weapons that leave a swath were drawn, oldest first (`posed`): of each body, for
+    /// each of what the book's swaths are swept by (`Book::sweepers`).
+    swung: HashMap<u32, Vec<Vec<swath::Swung>>>,
+    /// The bodies winding up a blow whose strike shows some of the way before it (`lead`): posed
+    /// this frame so that it is remembered.
+    watched: Vec<u32>,
+    /// The own body when its weapon was last in the first person's view, and the frame.
+    armed: Option<(u32, u64)>,
     /// Where each of the zone's bolts was first seen, when last, and for how long now: its
     /// streak reaches no further back than that.
     bolts: HashMap<u32, (Vec3, u64, f32)>,
     /// What the others' bolts leave in the air behind them, and what is on its way to the place
     /// of an area (`wake.rs`).
     wakes: HashMap<u32, wake::Wake>,
+    /// The others' bolts that break by a look of their own where they meet the world
+    /// (`broken.rs`).
+    aloft: HashMap<u32, broken::Aloft>,
+    /// The far end of what the own right hand holds, and the frame it was there (`fx/arc.rs`).
+    root: Option<(u64, Vec3)>,
+    /// What each of the others' bolts was first drawn by (`owned.rs`).
+    owned: HashMap<u32, owned::Owned>,
     flights: Vec<wake::Flight>,
     /// The moments in the air, by what they stand on: a body's (a slash), a hit's (a
     /// spark), a place's (a burst). Drawn in that order.
@@ -1171,6 +1216,8 @@ pub struct Effects {
     pending: Vec<Pending>,
     /// Whose blow the next word shown is (`hit_of`): what it last acted.
     striker: Option<(Option<u32>, Of)>,
+    /// Whether the zone said which ability that blow is of (`hit_by`).
+    told: bool,
     /// Where the eye was when the last frame's effects were drawn: what a body's beat
     /// faces, whose layers are drawn before the frame's eye is told.
     eye: std::cell::Cell<Vec3>,
@@ -1190,8 +1237,12 @@ pub struct Effects {
     blinked: blink::Blinks,
     /// What comes to a body by a bolt that is no blow (`fx/gift.rs`).
     gifts: gift::Gifts,
+    /// What the bodies' weapons let go as they shoot (`fx/shot.rs`).
+    shots: shot::Shots,
     /// The bodies that carry themselves along or through the air (`moves`).
     going: HashMap<u32, moves::Going>,
+    /// The bodies that have just come down from a leap: of which, and how long ago.
+    landed: HashMap<u32, (Of, f32)>,
     frame: u64,
     dt: f32,
     /// 1 when the own body was just hurt, running down to 0: the frame's red edge.
@@ -1224,6 +1275,7 @@ impl Effects {
         self.dt = dt;
         self.frame += 1;
         self.pending.clear();
+        self.watched.clear();
         for list in &mut self.moments {
             for m in list.iter_mut() {
                 m.age += dt;
@@ -1234,15 +1286,18 @@ impl Effects {
             l.age += dt;
         }
         self.let_go.retain(|l| l.age < LET_GO_SECS);
-        self.swung.retain(|_, places| {
-            for s in places.iter_mut() {
-                s.age += dt;
+        self.swung.retain(|_, swept| {
+            for places in swept.iter_mut() {
+                for s in places.iter_mut() {
+                    s.age += dt;
+                }
+                places.retain(|s| s.age < swath::KEPT_SECS);
             }
-            places.retain(|s| s.age < swath::KEPT_SECS);
-            !places.is_empty()
+            swept.iter().any(|places| !places.is_empty())
         });
         self.tracers.retain(|t| t.age < t.end + TRACER_KEPT_SECS);
         self.wakes_on(dt);
+        self.shots_begin(dt);
         for f in self.flashes.values_mut() {
             *f -= dt / FLASH_SECS;
         }
@@ -1449,7 +1504,11 @@ impl Effects {
     /// that row names a recipe of its own (its size and its damage's ink then); else a bolt
     /// of which nothing more is known, at 3 units.
     pub fn bolt_of(&self, owner: u32, side: Side) -> (f32, By) {
-        let of = self.acted(owner);
+        self.bolt_as(self.acted(owner), side)
+    }
+
+    /// As `bolt_of`, of a bolt of the ability `of`.
+    fn bolt_as(&self, of: Of, side: Side) -> (f32, By) {
         match self.book.bolt(of) {
             (damage, radius) if self.book.named(of) && radius > 0.0 => {
                 (radius, By { of, damage, side })
@@ -1462,6 +1521,17 @@ impl Effects {
     /// recipe of what that body last acted.
     pub fn hit_of(&mut self, striker: u32) {
         self.striker = Some((Some(striker), self.acted(striker)));
+    }
+
+    /// As `hit_of`, of a blow the zone says the `ability` of (`FromZone::Hit`, a sample's
+    /// `acting`): its spark is that one's, whatever its striker has begun since; where it says
+    /// none, as `hit_of`.
+    pub fn hit_by(&mut self, striker: u32, ability: u16) {
+        self.hit_of(striker);
+        self.told = ability != 0;
+        if self.told {
+            self.striker = Some((Some(striker), Of::acting(ability)));
+        }
     }
 
     /// The next word shown is of a pulse of a lasting harm on the body `key` (its statuses in
@@ -1528,6 +1598,7 @@ impl Effects {
             with: None,
             stood: None,
             stuck: None,
+            ball: false,
         });
     }
 
@@ -1665,6 +1736,7 @@ impl Effects {
             radius,
             reach: radius,
             arc_deg: arc.unwrap_or_else(|| self.book.arc(of)),
+            delay: self.book.warns(of) as f32 / self.hz.max(1.0),
             ..Row::default()
         };
         let ctx = Ctx {
@@ -1679,7 +1751,10 @@ impl Effects {
     /// 13.14): the frame poses each and says so (`posed`).
     pub fn posing(&self) -> Vec<u32> {
         let moments = self.moments.iter().flatten().filter_map(|m| m.owner);
+        let moments = moments.chain(self.rooted().then_some(crate::avatars::OWN));
         let mut keys: Vec<u32> = self.pending.iter().map(|p| p.key).chain(moments).collect();
+        keys.extend(&self.watched);
+        keys.extend(self.shots_posing());
         keys.sort_unstable();
         keys.dedup();
         keys
@@ -1691,52 +1766,116 @@ impl Effects {
         self.book.points()
     }
 
+    /// Where the weapon of `key` is this frame, kept for each of what the swaths are swept by.
+    fn swing_on(&mut self, key: u32, points: &[Vec3], quiet: bool) {
+        let swept = self.swung.entry(key).or_default();
+        for (i, [palm, tip]) in self.book.sweepers(points).enumerate() {
+            if swept.len() <= i {
+                swept.push(Vec::new());
+            }
+            swept[i].push(swath::Swung {
+                age: 0.0,
+                palm,
+                tip,
+                quiet,
+            });
+        }
+    }
+
+    /// The own body's weapon in the first person's view: its frame and how far it reaches. A
+    /// blow whose swath has a `lead` is drawn along it there, thinner than in the world for it
+    /// is a hand's width from the eye; no other swath is.
+    pub fn in_view(&mut self, key: u32, held: (Mat4, f32), eye: Vec3, mesh: &mut FxMesh) {
+        self.armed = Some((key, self.frame));
+        let made = self.moments[0].iter().filter(|m| m.owner == Some(key));
+        let strikes = made.filter(|m| self.book.led(m.look)).count();
+        if strikes == 0 && !self.watched.contains(&key) {
+            return;
+        }
+        let (weapon, reach) = held;
+        let mut points: Vec<Vec3> = self.book.points().iter().map(|(_, at)| *at).collect();
+        points[recipes::TIP] = Vec3::X * reach;
+        for p in &mut points {
+            *p = weapon.transform_point3(*p);
+        }
+        self.swing_on(key, &points, true);
+        let swung: Vec<&[swath::Swung]> = self.swung[&key].iter().map(Vec::as_slice).collect();
+        let before = mesh.verts.len();
+        let made = self.moments[0].iter().filter(|m| m.owner == Some(key));
+        for m in made.filter(|m| self.book.led(m.look)) {
+            let (row, ctx) = ((&m.row, m.age, m.lasts), &m.ctx);
+            let swung = (&swung[..], IN_VIEW.0);
+            self.book.swaths(m.look, row, ctx, eye, swung, mesh);
+        }
+        for v in &mut mesh.verts[before..] {
+            v.color[3] *= IN_VIEW.1;
+        }
+    }
+
     /// The body `key` is posed: the layers of its beats that stand on its pose are drawn,
     /// on `points` (as `points` lists them) or at rest where no pose was drawn (the own
     /// body in the first person, a body out of the models' reach). A moment keeps the
     /// points it was made on.
     pub fn posed(&mut self, key: u32, points: Option<&[Vec3]>, eye: Vec3, mesh: &mut FxMesh) {
-        let book = &self.book;
+        self.root_is(key, points);
         let looks = self.pending.iter().filter(|p| p.key == key).map(|p| p.look);
         let made = self.moments.iter().flatten();
         let made = made.filter(|m| m.owner == Some(key)).map(|m| m.look);
+        let sweeps = looks.chain(made).any(|look| self.book.sweeps(look));
         if let Some(points) = points.filter(|p| p.len() > recipes::TIP)
-            && looks.chain(made).any(|look| book.sweeps(look))
+            && (sweeps || self.watched.contains(&key))
         {
-            self.swung.entry(key).or_default().push(swath::Swung {
-                age: 0.0,
-                palm: points[1],
-                tip: points[recipes::TIP],
-            });
+            self.swing_on(key, points, !sweeps);
         }
-        let swung = self.swung.get(&key).map_or(&[][..], Vec::as_slice);
+        let book = &self.book;
+        let armed = self.armed == Some((key, self.frame));
+        // (In the first person its swaths were drawn along the weapon in view: `in_view`.)
+        let swept = self.swung.get(&key);
+        let swept = swept.filter(|_| !(armed && points.is_none()));
+        let swung: Vec<&[swath::Swung]> = swept.into_iter().flatten().map(Vec::as_slice).collect();
+        let swung = &swung[..];
         for p in self.pending.iter().filter(|p| p.key == key) {
             let pass = Pass::Posed(points);
-            book.swaths(p.look, (&p.row, p.t, p.own), &p.ctx, eye, swung, mesh);
-            book.draw(
-                p.look, &p.place, &p.row, p.t, p.own, &p.ctx, eye, pass, mesh,
-            );
+            let row = (&p.row, p.t, p.own);
+            book.swaths(p.look, row, &p.ctx, eye, (swung, 1.0), mesh);
+            let place = Place { armed, ..p.place };
+            book.draw(p.look, &place, &p.row, p.t, p.own, &p.ctx, eye, pass, mesh);
         }
         let moments = self.moments.iter_mut().flatten();
         for m in moments.filter(|m| m.owner == Some(key)) {
             let made = m.points.get_or_insert_with(|| points.map(<[Vec3]>::to_vec));
             let pass = Pass::Posed(made.as_deref());
-            book.swaths(m.look, (&m.row, m.age, m.lasts), &m.ctx, eye, swung, mesh);
+            let row = (&m.row, m.age, m.lasts);
+            book.swaths(m.look, row, &m.ctx, eye, (swung, 1.0), mesh);
+            let place = Place { armed, ..m.place };
+            let before = mesh.verts.len();
             book.draw(
-                m.look, &m.place, &m.row, m.age, m.lasts, &m.ctx, eye, pass, mesh,
+                m.look, &place, &m.row, m.age, m.lasts, &m.ctx, eye, pass, mesh,
             );
+            // (At rest, the own fist in the first person: a hand's width from the eye, a blow's
+            // sparks there are drawn smaller about it, as its hit is.)
+            let fist = place.feet + Quat::from_rotation_z(place.yaw.to_radians()) * book.palm();
+            let near = book.near(m.look, (fist - eye).length());
+            if m.points.as_ref().is_some_and(Option::is_none) && near < 1.0 {
+                for v in &mut mesh.verts[before..] {
+                    v.pos = (fist + (Vec3::from(v.pos) - fist) * near).into();
+                }
+            }
         }
+        self.shots_posed(key, points, eye, mesh);
     }
 
     /// A spark where a blow landed: one a blow (FEEL.md 3.5), by the `hit` of what its
     /// striker last acted.
     fn spark(&mut self, at: Vec3, on: Option<u32>) {
         let (by, of) = self.striker.take().unwrap_or_default();
+        let told = std::mem::take(&mut self.told);
         // (What its striker laid down a while ago strikes at its pulses, whatever that body
-        // does since: the word of a blow does not say which of the two it was.)
+        // does since: where the word of a blow does not say which of the two it was.)
         let pulsed = |l: &&Lies| {
             let far = (at - l.place.at).truncate().length();
-            by.is_some()
+            !told
+                && by.is_some()
                 && l.by == by
                 && l.ctx.harmful
                 && l.every > 0.0
@@ -1751,9 +1890,20 @@ impl Effects {
             (at - s.feet).with_z(0.0).normalize_or_zero()
         });
         let shows = self.book.shows_the_way(of);
+        let to = (self.eye.get() - at).normalize_or_zero();
+        // (A blow the zone names is this striker's for sure: its swing is looked for two frames
+        // further back, for at a few frames a second its word comes that much after it.)
+        let within = swath::STRUCK_SECS + if told { 2.0 * self.dt } else { 0.0 };
+        self.a_ball_struck(by, of, at);
         let place = Place {
-            at,
+            at: self.on_the_skin(of, at, on, vel),
             whence: by.and_then(|by| self.chest(by)),
+            blade: by
+                .and_then(|by| {
+                    let swung = self.swung.get(&by)?.first()?;
+                    swath::way_of_the_blade(swung, to, within)
+                })
+                .unwrap_or_default(),
             vel,
             yaw: if shows {
                 vel.y.atan2(vel.x).to_degrees()
@@ -1768,10 +1918,11 @@ impl Effects {
             damage: self.book.bolt(of).0,
         };
         let made = self.moments[1].len();
+        // (Of nothing known, or a harm's pulse: the plain spark, no weapon's mark.)
         self.moment(
             Beat::Hit,
             of,
-            Maker::First(MELEE),
+            Maker::First(STATUS),
             place,
             Row::default(),
             ctx,
@@ -1780,6 +1931,12 @@ impl Effects {
         let stuck = on.and_then(|key| Some((key, at - self.seen.get(&key)?.feet)));
         for m in &mut self.moments[1][made..] {
             m.stuck = stuck.filter(|_| self.book.sticks(m.look));
+            m.ball = self.book.a_gun(of);
+            if let Some((_, off)) = &mut m.stuck
+                && self.book.shows(m.look, gm_model::fx::Shape::Arrow)
+            {
+                *off = shot::to_the_body(*off, vel);
+            }
         }
         #[cfg(test)]
         {
@@ -1848,6 +2005,7 @@ impl Effects {
             normal,
             age: 0.0,
         });
+        self.bullet_ends(at, normal);
     }
 
     /// The zone's word that another's hand landed on another body, `key`, now due
@@ -2002,6 +2160,7 @@ impl Effects {
         } else {
             entered && f.anim == anim::CAST && f.side != Side::Own
         };
+        self.shoots_at_once(f, of, cast, entered);
         if put_on {
             self.blinks(f.key, of);
         }
@@ -2062,6 +2221,9 @@ impl Effects {
         };
         match f.anim {
             anim::WINDUP => {
+                if self.book.leads(of) {
+                    self.watched.push(f.key);
+                }
                 if let Some(look) = self.book.find(of, Beat::Windup, Maker::Verb(MELEE)) {
                     self.book.draw(
                         look,
@@ -2135,8 +2297,14 @@ impl Effects {
         seen.1 = frame;
         let (flown, age) = ((pos - seen.0).length(), seen.2);
         self.gift_flies(id, ink.of, pos);
+        self.aloft(id, (pos, vel), radius, ink);
+        let pos = pos + self.lane(ink.of, id, vel);
         self.wakes(id, (pos, vel), radius, ink);
+        self.aloft(id, (pos, vel), radius, ink);
+        // (One that passes the eye is no larger to it than it is `shot::TRAIL_NEAR` off.)
+        let before = mesh.verts.len();
         self.bolt(pos, vel, radius, ink, (flown, age), eye, mesh);
+        shot::a_bolt_near_the_eye(pos, eye, &mut mesh.verts[before..]);
     }
 
     /// A bolt as its ability's `travel` draws it (the projectile's own: a streak along its
@@ -2183,7 +2351,12 @@ impl Effects {
     }
 
     /// The same in the First Person style: tested from the eye, seen from the weapon.
-    pub fn launch_from_hand(&mut self, shot: Shot, hand: FromHand) {
+    pub fn launch_from_hand(&mut self, shot: Shot, mut hand: FromHand) {
+        // (A firearm's leaves the barrel's mouth, where the view has it: `fx/shot.rs`.)
+        if let Some(tip) = self.view_tip().filter(|_| hand.powder) {
+            let (aside, reach) = (tip - shot.from, hand.meets * shot.vel.length());
+            hand.aside = aside * (reach / (2.0 * aside.length().max(1.0))).min(1.0);
+        }
         self.tracers.push(Tracer {
             hand: Some(hand),
             ..Tracer::new(shot)
@@ -2221,16 +2394,17 @@ impl Effects {
         bodies: &[(u32, Capsule)],
     ) -> Vec<(Vec3, u32)> {
         let dt = self.dt;
-        let (mut landed, mut came) = (Vec::new(), Vec::new());
+        self.shots_settle(world);
+        let (mut landed, mut came, mut broke) = (Vec::new(), Vec::new(), Vec::new());
         for t in &mut self.tracers {
             if t.age == 0.0 {
                 let aside = t.hand.map_or(Vec3::ZERO, |hand| hand.at(0.0).0);
-                t.path.goes(0.0, t.shot.from + aside);
+                t.path.goes(0.0, t.shot.from + aside + t.lane);
             }
             let ended = t.fly(dt, world, bodies);
             if !t.over {
                 let aside = t.hand.map_or(Vec3::ZERO, |hand| hand.at(t.age).0);
-                t.path.goes(t.age, t.pos + aside);
+                t.path.goes(t.age, t.pos + aside + t.lane);
             }
             let Some(at) = ended else {
                 continue;
@@ -2242,21 +2416,32 @@ impl Effects {
             if !t.struck || t.shot.vel.length() >= BULLET {
                 continue;
             }
+            let vel = t.shot.vel - Vec3::Z * (t.shot.fall * t.age);
+            // (A look of its own where it broke, and no dust; an arrow stands there all the same.)
+            let breaks = self.book.breaks(t.shot.ink.of, t.shot.vel);
+            if breaks {
+                broke.push((t.shot.ink, at, vel, t.shot.radius));
+                if !t.arrow {
+                    continue;
+                }
+            }
             if self.struck.len() >= STRUCK_MAX {
                 self.struck.remove(0);
             }
-            let vel = t.shot.vel - Vec3::Z * (t.shot.fall * t.age);
             self.struck.push(Struck {
                 at,
                 way: vel.normalize_or(Vec3::X),
-                arrow: t.arrow,
+                arrow: t.arrow && !self.book.stands_there(t.shot.ink.of),
                 knife: t.arrow && {
                     let maker = Maker::Verb(PROJECTILE);
                     let look = self.book.find(t.shot.ink.of, Beat::Travel, maker);
-                    look.is_some_and(|look| self.book.sticks(look))
+                    look.is_some_and(|look| self.book.shows(look, gm_model::fx::Shape::Knife))
                 },
-                age: 0.0,
+                age: if breaks { DUST_SECS } else { 0.0 },
             });
+        }
+        for (ink, at, vel, radius) in broke {
+            self.breaks(ink, at, vel, radius);
         }
         for (of, at) in came {
             self.arrives(of, at);
@@ -2396,6 +2581,10 @@ impl Effects {
             }
             age
         };
+        // (What warns of a blow is over as its row's delay is, which is when the harm is told:
+        // the zone's word that it is gone comes a few frames behind that.)
+        let struck = !fresh && self.areas[&id].struck;
+        let strikes = !struck && row.delay > 0.0 && age >= row.delay && self.book.warned(of);
         let lies = Lies {
             of,
             by,
@@ -2405,10 +2594,15 @@ impl Effects {
             every,
             age,
             frame,
+            struck: struck || strikes,
         };
+        if strikes {
+            self.over(&lies);
+        }
+        let shown = age >= 0.0 && !lies.struck;
         self.areas.insert(id, lies);
         if let Some(look) = self.book.find(of, Beat::Stands, Maker::Verb(AREA))
-            && age >= 0.0
+            && shown
         {
             self.book.draw(
                 look,
@@ -2446,11 +2640,12 @@ impl Effects {
             let vel = shot.vel + t.bend * t.bent - Vec3::Z * (shot.fall * t.age);
             let Some(hand) = &t.hand else {
                 let flown = (t.pos - shot.from).length();
-                self.bolt(t.pos, vel, shot.radius, shot.ink, (flown, t.age), eye, mesh);
+                let at = t.pos + t.lane;
+                self.bolt(at, vel, shot.radius, shot.ink, (flown, t.age), eye, mesh);
                 continue;
             };
             let (aside, closing) = hand.at(t.age);
-            let at = t.pos + aside;
+            let at = t.pos + aside + t.lane;
             let flown = (at - shot.from - hand.aside).length();
             let before = mesh.verts.len();
             self.bolt(
@@ -2471,7 +2666,8 @@ impl Effects {
         }
         // (What lay there until the last frame and does not in this one: its end is made as the
         // frame ends, and begins here.)
-        for l in self.areas.values().filter(|l| l.frame != self.frame) {
+        let gone = |l: &&Lies| l.frame != self.frame && !l.struck;
+        for l in self.areas.values().filter(gone) {
             for (beat, t) in [(Beat::Stands, l.age), (Beat::Ends, 0.0)] {
                 let ends = self.book.find(l.of, Beat::Ends, Maker::Verb(AREA));
                 let look = self.book.find(l.of, beat, Maker::Verb(AREA));
@@ -2497,12 +2693,35 @@ impl Effects {
                 self.book
                     .draw(stood, &place, &m.row, t, 0.0, &m.ctx, eye, pass, mesh);
             }
+            let before = mesh.verts.len();
             draw(Pass::Unposed, mesh);
+            let near = self.book.near(m.look, (m.place.at - eye).length());
+            if near < 1.0 && !m.place.body {
+                // (And before the body it is on, which fills as much of such a frame.)
+                let at = m.place.at;
+                let to = at + (eye - at).normalize_or_zero() * (HIT_BEFORE * (1.0 - near));
+                for v in &mut mesh.verts[before..] {
+                    v.pos = (to + (Vec3::from(v.pos) - at) * near).into();
+                }
+            }
+            if m.ball {
+                shot::near_the_eye(m.place.at, eye, &mut mesh.verts[before..]);
+            }
             // (An area let go by a body the frame was not told: no pose is asked for, and
             // what stands on one is drawn at rest over where the area lies.)
             if m.owner.is_none() && m.place.afoot {
                 draw(Pass::Posed(None), mesh);
             }
+        }
+    }
+
+    /// An area is over: its `ends` is made, over what it stood for.
+    fn over(&mut self, l: &Lies) {
+        let (maker, made) = (Maker::Verb(AREA), self.moments[0].len());
+        self.moment(Beat::Ends, l.of, maker, l.place, l.row, l.ctx, None);
+        let stood = self.book.find(l.of, Beat::Stands, maker);
+        for m in &mut self.moments[0][made..] {
+            m.stood = stood.map(|look| (look, l.age));
         }
     }
 
@@ -2517,17 +2736,16 @@ impl Effects {
         self.tints.retain(|_, (_, last)| *last == frame);
         let seen = &self.seen;
         self.going.retain(|key, _| seen.contains_key(key));
+        self.landed.retain(|key, _| seen.contains_key(key));
         let over = self.areas.extract_if(|_, l| l.frame != frame);
-        for l in over.map(|(_, l)| l).collect::<Vec<_>>() {
-            let (maker, made) = (Maker::Verb(AREA), self.moments[0].len());
-            self.moment(Beat::Ends, l.of, maker, l.place, l.row, l.ctx, None);
-            let stood = self.book.find(l.of, Beat::Stands, maker);
-            for m in &mut self.moments[0][made..] {
-                m.stood = stood.map(|look| (look, l.age));
-            }
+        let over = over.map(|(_, l)| l).filter(|l| !l.struck);
+        for l in over.collect::<Vec<_>>() {
+            self.over(&l);
         }
         self.bolts.retain(|_, (_, last, _)| *last == frame);
         self.blinks_end();
+        self.aloft_end();
+        self.owned_end();
     }
 
     /// How brightly a body that was just hit is lit: 1 down to 0.
@@ -2748,7 +2966,8 @@ pub mod crowd {
     use super::*;
 
     /// One kind of what a body in a fight draws, as the offline crowd draws it: what every
-    /// body has (the rings at its feet, its shadow), a wind-up's wedge, a blow's slash, a bolt
+    /// body has (the rings at its feet, its shadow), what a wind-up's recipe draws (nothing, for
+    /// one that names none), a blow's slash, a bolt
     /// in flight, an area and its burst, a hit's spark and light (its number is the HUD's,
     /// which no bench draws).
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2949,6 +3168,21 @@ pub mod crowd {
         pub aspects: u8,
     }
 
+    /// The points of a pose (as `Effects::points` lists them) of a body that swings a
+    /// sword level round its chest, so much of the swing done: from behind its right side to
+    /// before its left.
+    pub fn swing_pose(points: &[(bool, Vec3)], feet: Vec3, yaw: f32, done: f32) -> Vec<Vec3> {
+        let (sin, cos) = (yaw - 100.0 + 170.0 * done).to_radians().sin_cos();
+        let way = Vec3::new(cos, sin, 0.0);
+        let palm = feet + Vec3::Z * 34.0 + way * 18.0;
+        // (The weapon's own frame: its haft along the way it points, its edge the way it goes.)
+        let edge = Vec3::new(-sin, cos, 0.0);
+        let at = |p: Vec3| palm + way * p.x + edge * p.y + Vec3::Z * p.z;
+        let mut pose: Vec<Vec3> = points.iter().map(|(_, p)| at(*p)).collect();
+        pose[recipes::TIP] = palm + way * 40.0;
+        pose
+    }
+
     /// The offline crowd in a fight (`--crowd-fx`, LOOK.md 13.6): every member, on a round
     /// that is a function of the frame's number and its index alone (no clock, nothing
     /// random), drawn through what the online frame draws a fight with: the zone's word of a
@@ -3114,9 +3348,19 @@ pub mod crowd {
                     fx.area(id, lies, AREA_RADIUS, arc, !friend, of, mesh);
                 }
             }
-            // (No pose is drawn here: what a beat draws on one stands at rest.)
+            // (No pose is drawn here: what a beat draws on one stands at rest, but for the
+            // swing, whose swath is where the weapon went.)
+            let points = fx.points();
             for key in fx.posing() {
-                fx.posed(key, None, eye, mesh);
+                let member = members.iter().enumerate().find(|(_, m)| m.key == key);
+                let pose = member.and_then(|(i, m)| {
+                    let (q, _) = CrowdFight::round(n, i);
+                    let struck = q.checked_sub(STRIKING.start)?;
+                    let done = struck as f32 / (STRIKING.end - STRIKING.start) as f32;
+                    (has(Kind::Slash) && q < RECOVERING.end)
+                        .then(|| swing_pose(&points, m.feet, m.yaw, done.min(1.0)))
+                });
+                fx.posed(key, pose.as_deref(), eye, mesh);
             }
             fx.draw(eye, mesh);
             fx.end();
@@ -3240,10 +3484,8 @@ pub mod crowd {
             let mut sum = vec![0; 240];
             for kind in Kind::EVERY {
                 let alone = tris(one(kind));
-                assert!(
-                    kind == Kind::Shadow || alone.iter().any(|t| *t > 0),
-                    "{kind:?}"
-                );
+                let none = matches!(kind, Kind::Shadow | Kind::Wedge);
+                assert!(none || alone.iter().any(|t| *t > 0), "{kind:?}");
                 for (s, t) in sum.iter_mut().zip(alone) {
                     *s += t;
                 }
@@ -3432,45 +3674,235 @@ mod tests {
         assert_eq!(mesh.verts.len(), n);
     }
 
+    /// A frame of a body that swings its sword, `done` of the swing behind it, seen by `EYE`.
+    fn swung(fx: &mut Effects, f: &Fighter, done: f32, dt: f32) -> Vec<FxVertex> {
+        const EYE: Vec3 = Vec3::new(100.0, -220.0, 190.0);
+        let mut mesh = FxMesh::default();
+        fx.begin(dt);
+        fx.fighter(f, &mut mesh);
+        let points = fx.points();
+        for key in fx.posing() {
+            let pose = crowd::swing_pose(&points, f.feet, f.yaw, done);
+            fx.posed(key, Some(&pose), EYE, &mut mesh);
+        }
+        fx.draw(EYE, &mut mesh);
+        fx.end();
+        mesh.verts
+    }
+
+    /// LOOK.md 13.14, the blows (2027-01-01): a wind-up draws nothing, on the floor or off it;
+    /// the body's clip is the wind-up.
     #[test]
-    fn a_windup_is_drawn_where_the_swing_will_land_and_nowhere_else() {
+    fn a_windup_draws_nothing() {
         let mut fx = Effects::shipped();
-        assert!(frame(&mut fx, &body(anim::IDLE, None), 0.016).is_empty());
-        let drawn = frame(&mut fx, &body(anim::WINDUP, None), 0.016);
-        assert!(!drawn.is_empty());
-        let feet = body(anim::WINDUP, None).feet;
-        for v in &drawn {
-            let p = Vec3::from(v.pos) - feet;
-            // The body faces +Y: the wedge is 45 degrees either side of it, out to the
-            // reach, on the floor.
-            assert!(p.truncate().length() <= SWORD.reach + 0.01);
-            assert!(p.y >= -0.9 && p.x.abs() <= p.y + 2.0, "{p:?}");
-            assert!(p.z < 2.0);
+        for anim in [anim::IDLE, anim::WINDUP, anim::WINDUP] {
+            assert!(swung(&mut fx, &body(anim, None), 0.0, 0.016).is_empty());
         }
     }
 
     #[test]
     fn a_swing_leaves_one_slash_that_sweeps_and_fades() {
         let mut fx = Effects::shipped();
-        frame(&mut fx, &body(anim::WINDUP, None), 0.016);
-        let first = frame(&mut fx, &body(anim::SWING, None), 0.016);
+        swung(&mut fx, &body(anim::WINDUP, None), 0.0, 0.016);
+        let first = swung(&mut fx, &body(anim::SWING, None), 0.2, 0.016);
         assert_eq!(fx.moments[0].len(), 1);
-        // Still swinging the frame after: no second slash.
-        frame(&mut fx, &body(anim::SWING, None), 0.016);
+        // Still swinging the frame after: no second slash, and more of it behind the blade.
+        let later = swung(&mut fx, &body(anim::SWING, None), 0.5, 0.016);
         assert_eq!(fx.moments[0].len(), 1);
-        // At chest height something is drawn, and more of it once the blade has passed.
-        let at_chest = |verts: &[FxVertex]| verts.iter().filter(|v| v.pos[2] > 20.0).count();
-        let later = frame(&mut fx, &body(anim::RECOVER, None), 0.08);
-        assert!(at_chest(&later) > at_chest(&first));
+        assert!(later.len() > first.len(), "{} {}", later.len(), first.len());
         // It is gone within half a second, though the body stands there still.
         for _ in 0..30 {
-            frame(&mut fx, &body(anim::IDLE, None), 0.016);
+            swung(&mut fx, &body(anim::IDLE, None), 1.0, 0.016);
         }
         assert!(fx.moments[0].is_empty());
-        assert!(frame(&mut fx, &body(anim::IDLE, None), 0.016).is_empty());
+        assert!(swung(&mut fx, &body(anim::IDLE, None), 1.0, 0.016).is_empty());
         // A second swing is a second slash.
-        frame(&mut fx, &body(anim::SWING, None), 0.016);
+        swung(&mut fx, &body(anim::SWING, None), 0.0, 0.016);
         assert_eq!(fx.moments[0].len(), 1);
+    }
+
+    /// LOOK.md 13.14, the blows (2027-01-01): the sword's three, its thrust and every blow that
+    /// names no recipe: nothing of them lies on the floor at any moment, a weapon in the hand or
+    /// none; nothing is drawn at the wind-up but the maul's and the drill's tell; the strike is
+    /// gone 0.35 s after it began and the hit as long after it landed; and a frame holds no more
+    /// than 800 of their vertices, at 60 frames a second, at 120 and at 144.
+    #[test]
+    fn a_blow_lies_on_no_floor_and_is_soon_gone() {
+        let pack = recipes::shipped_pack();
+        let mut heavy = Vec::new();
+        let mut blows = vec!["sword", "sword_2", "sword_3", "thrust"];
+        // (The long and heavy blades, 2027-01-01.)
+        blows.extend([
+            "katana",
+            "claymore",
+            "greatsword",
+            "scythe",
+            "axe",
+            "greataxe",
+        ]);
+        // (The short blades, the spear and the fists, 2027-01-01.)
+        blows.extend(["dagger", "dagger_2", "dagger_3", "knife", "knife_hands"]);
+        blows.extend(["spear", "fists", "fists_2"]);
+        // (The blunt weapons'; and two a creature's, whose long wind-up is told at the head.)
+        blows.extend(["staff", "mace", "hammer", "hammer_sweep", "warhammer"]);
+        let told = ["maul", "drill"];
+        blows.extend(told);
+        for (key, hz) in blows
+            .into_iter()
+            .flat_map(|k| [60.0, 120.0, 144.0].map(|hz| (k, hz)))
+        {
+            let at = pack.abilities.iter().position(|a| a.key == key);
+            let of = Of::Pack(at.expect(key) as u16 + 1);
+            for bare in [false, true] {
+                let mut fx = Effects::with(Book::shipped(Some(&pack)));
+                let (dt, mut most) = (1.0 / hz, 0);
+                let (windup, active) = (0.15_f32, 0.06_f32);
+                let (mut t, mut struck, mut drew) = (0.0_f32, false, false);
+                while t < 1.2 {
+                    let stance = match t {
+                        t if t < windup => anim::WINDUP,
+                        t if t < windup + active => anim::SWING,
+                        t if t < 0.6 => anim::RECOVER,
+                        _ => anim::IDLE,
+                    };
+                    let f = body(stance, None);
+                    const EYE: Vec3 = Vec3::new(100.0, -220.0, 190.0);
+                    let mut mesh = FxMesh::default();
+                    fx.begin(dt);
+                    fx.acting(f.key, of, 0.0);
+                    if !struck && t > windup + 0.1 {
+                        struck = true;
+                        fx.hit_of(f.key);
+                        fx.seen_hit(f.feet + Vec3::new(0.0, 60.0, 40.0), 9, 5);
+                    }
+                    fx.fighter(&f, &mut mesh);
+                    let points = fx.points();
+                    // (Swung, it does not stand: it is taken on and back a little.)
+                    let done = ((t - windup) / active).max(0.0);
+                    let done = done.min(1.0 + 0.05 * (done - 1.0));
+                    let mut pose = crowd::swing_pose(&points, f.feet, f.yaw, done);
+                    if bare {
+                        pose[recipes::TIP] = pose[1];
+                    }
+                    for body in fx.posing() {
+                        fx.posed(body, Some(&pose), EYE, &mut mesh);
+                    }
+                    fx.draw(EYE, &mut mesh);
+                    fx.end();
+                    for v in &mesh.verts {
+                        let over = v.pos[2] - f.feet.z;
+                        assert!(over > 4.0, "{key} at {t:.3}: {over} over the floor");
+                    }
+                    let n = mesh.verts.len();
+                    let tells = told.contains(&key);
+                    assert!(t >= windup || n == 0 || tells, "{key} at its wind-up");
+                    assert!(t < windup + 0.1 + dt + 0.35 || n == 0, "{key} at {t:.3}");
+                    (most, drew) = (most.max(n), drew || n > 0);
+                    t += dt;
+                }
+                println!("{key} bare {bare} at {hz}: {most} vertices");
+                assert!(drew, "{key} at {hz}: nothing");
+                if most > 800 {
+                    heavy.push((key, hz, most));
+                }
+            }
+        }
+        assert!(heavy.is_empty(), "{heavy:?}");
+    }
+
+    /// LOOK.md 13.14, PROTOCOL.md 68 (the second half joined, 2027-01-01): a blow's hit is drawn
+    /// by the row the ZONE names, not by what its striker acts by then. A body chops with the
+    /// sword and begins a kick before the word of the hit comes: the hit is the sword's cut,
+    /// down the way the blade went, and not the kick's burst. So too at eight frames a second,
+    /// where the word comes two frames after the swing (its cut fell back to a level line).
+    #[test]
+    fn a_hit_is_of_the_blow_the_zone_names_and_keeps_its_blade_s_way() {
+        let pack = recipes::shipped_pack();
+        let id = |key: &str| pack.find(key).expect(key) + 1;
+        let (sword, kick) = (id("sword"), id("kick"));
+        for hz in [60.0_f32, 8.0] {
+            let mut fx = Effects::with(Book::shipped(Some(&pack)));
+            let own =
+                |of: u16| Book::shipped(Some(&pack)).find(Of::acting(of), Beat::Hit, MELEE_OF);
+            assert_ne!(own(sword), own(kick));
+            const MELEE_OF: Maker = Maker::First(MELEE);
+            const EYE: Vec3 = Vec3::new(100.0, -220.0, 190.0);
+            let (dt, windup, active) = (1.0 / hz, 0.15_f32, 0.06_f32);
+            let (mut t, mut made) = (0.05_f32, None);
+            while made.is_none() {
+                // (The kick begins 0.04 s after the sword's strike is over, the word of the
+                // sword's hit comes 0.19 s after it.)
+                let kicks = t >= windup + active + 0.04;
+                let stance = match t {
+                    t if t < windup => anim::WINDUP,
+                    t if t < windup + active => anim::SWING,
+                    _ if kicks => anim::WINDUP,
+                    _ => anim::RECOVER,
+                };
+                let f = body(stance, None);
+                let mut mesh = FxMesh::default();
+                fx.begin(dt);
+                fx.acting(f.key, Of::acting(if kicks { kick } else { sword }), 0.0);
+                fx.fighter(&f, &mut mesh);
+                // (A chop: the head comes down before the body, from over it to its knee.)
+                let done = ((t - windup) / active).clamp(0.0, 1.0);
+                let mut pose = crowd::swing_pose(&fx.points(), f.feet, f.yaw, 0.5);
+                let (sin, cos) = (80.0 - 110.0 * done).to_radians().sin_cos();
+                let fwd = Quat::from_rotation_z(f.yaw.to_radians()) * Vec3::X;
+                pose[recipes::TIP] = pose[1] + (fwd * cos + Vec3::Z * sin) * 40.0;
+                for body in fx.posing() {
+                    fx.posed(body, Some(&pose), EYE, &mut mesh);
+                }
+                fx.draw(EYE, &mut mesh);
+                if t >= windup + active + 0.19 {
+                    fx.hit_by(f.key, sword);
+                    fx.seen_hit(f.feet + Vec3::new(0.0, 60.0, 40.0), 9, 5);
+                    made = fx.moments[1].last().map(|m| (m.look, m.place.blade));
+                }
+                fx.end();
+                t += dt;
+            }
+            let (look, blade) = made.expect("a hit");
+            assert_eq!(Some(look), own(sword), "at {hz}: the sword's own hit");
+            assert!(blade.z < -0.4, "at {hz}: the cut goes {blade}, not down");
+        }
+    }
+
+    /// LOOK.md 13.14, the short blades and the fists: a fist's sparks stand at the fist, and in
+    /// the first person, where it is a hand's width from the eye and no pose is drawn, they are
+    /// as much smaller as its hit is; from afar they are as large as the recipe says.
+    #[test]
+    fn a_fist_near_the_eye_does_not_fill_the_view() {
+        let pack = recipes::shipped_pack();
+        let at = |key| pack.abilities.iter().position(|a| a.key == key).unwrap() as u16 + 1;
+        for key in ["fists", "fists_2"] {
+            let wide = |eye: Vec3| {
+                let mut fx = Effects::with(Book::shipped(Some(&pack)));
+                let (mut wide, f) = (0.0_f32, body(anim::WINDUP, None));
+                let fist = f.feet + Quat::from_rotation_z(f.yaw.to_radians()) * fx.book.palm();
+                for n in 0..14 {
+                    // (The strike begins as the wind-up ends.)
+                    let f = body(if n < 2 { anim::WINDUP } else { anim::SWING }, None);
+                    let mut mesh = FxMesh::default();
+                    fx.begin(1.0 / 60.0);
+                    fx.acting(f.key, Of::Pack(at(key)), 0.0);
+                    fx.fighter(&f, &mut mesh);
+                    for body in fx.posing() {
+                        fx.posed(body, None, eye, &mut mesh);
+                    }
+                    fx.end();
+                    let far = |v: &FxVertex| (Vec3::from(v.pos) - fist).length();
+                    wide = mesh.verts.iter().map(far).fold(wide, f32::max);
+                }
+                wide
+            };
+            let feet = body(anim::SWING, None).feet;
+            let (near, whole) = (wide(feet + Vec3::Z * 58.0), wide(feet + Vec3::Z * 400.0));
+            assert!(
+                whole > 15.0 && near < whole * 0.25,
+                "{key}: {near}, {whole}"
+            );
+        }
     }
 
     /// FEEL.md 3.5: a blow's word lights the body it took health from, whether or not its
@@ -3528,6 +3960,7 @@ mod tests {
                 absorbed: 0,
                 matchup: None,
                 killed: false,
+                ability: 0,
             },
         };
         let due = |told: &mut Told, t: f32, winding: bool, inbound: bool| {
@@ -3616,7 +4049,7 @@ mod tests {
     }
 
     #[test]
-    fn an_area_bursts_once_and_lies_on_the_floor() {
+    fn an_area_bursts_once_inside_its_round() {
         let mut fx = Effects::shipped();
         let mut mesh = FxMesh::default();
         for _ in 0..3 {
@@ -3635,7 +4068,7 @@ mod tests {
         assert_eq!(fx.moments[2].len(), 1);
         for v in &mesh.verts {
             let p = Vec3::from(v.pos);
-            assert!(p.truncate().length() <= 64.01 && (10.0..12.0).contains(&p.z));
+            assert!(p.truncate().length() <= 80.0 && p.z < 60.0, "{p}");
         }
         // Not seen for a frame, then again: another area as far as anyone can tell.
         fx.begin(0.016);
@@ -3859,6 +4292,7 @@ mod tests {
                 absorbed: 0,
                 matchup: None,
                 killed: false,
+                ability: 0,
             },
         };
         let mut shown = Vec::new();
@@ -4204,10 +4638,15 @@ mod tests {
     /// crowd's fight came (LOOK.md 13.6, 2026-12-24): pinned on the branch's tip before
     /// that package (f6ceeed1), by the vertices' bits. A package that means to change what
     /// the online frame draws changes these numbers and says so in LOOK.md 13. (AP6a: a
-    /// slash is a frame old as it is made, FEEL.md 3.2; it was 229,620 vertices.)
+    /// slash is a frame old as it is made, FEEL.md 3.2; it was 229,620 vertices. 2027-01-01: no
+    /// wedge, a blow nobody poses leaves no slash, and an area draws nothing on the floor,
+    /// LOOK.md 13.14; it was 229,182, of which the blows took 21,954 and the area 5,604. The
+    /// join of that day: nine of its trails are nearer its eye than `shot::TRAIL_NEAR` and are
+    /// drawn in five pieces for one, 216 vertices more than 201,624; with every trail a streak
+    /// the frame was that one to the bit.)
     #[test]
     fn the_online_frame_draws_what_it_drew() {
-        assert_eq!(online_fight(), (229_182, 12_316_256_625_481_565_802));
+        assert_eq!(online_fight(), (201_840, 13_512_626_103_368_890_866));
     }
 
     /// LOOK.md 13.6: a frame's effects are counted once by its number, as the mean and the
