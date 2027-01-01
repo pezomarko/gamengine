@@ -6,7 +6,7 @@ use glam::Vec3;
 use crate::build::Sheet;
 use crate::collide::{Aabb, sweep_box};
 use crate::geom::Capsule;
-use crate::matrix::EVADING_GRACE_TICKS;
+use crate::matrix::{Derived, EVADING_GRACE_TICKS};
 use crate::movement::{
     MoveInput, MoveVars, PlayerState, categorize_position, player_move, yaw_vectors,
 };
@@ -453,6 +453,37 @@ impl Mover {
     pub fn resting(&self, now: Tick, dt: f32) -> bool {
         matches!(self.seat, Seat::Down(since)
             if tick_delta(now, since) >= ms_ticks(REST_MS, dt) as i32)
+    }
+
+    /// The first frame tick of the rest the body sits for; `None` on its feet.
+    pub fn rests_from(&self, dt: f32) -> Option<Tick> {
+        match self.seat {
+            Seat::Down(since) => Some(since.wrapping_add(ms_ticks(REST_MS, dt))),
+            _ => None,
+        }
+    }
+
+    /// What a rest `deep` times its own gives in frame `now` beyond the rest's own rate,
+    /// which [`step_mover`] gave (SKILLS.md 2.1): the zone's word, and a client's forecast.
+    pub fn deepen(&mut self, d: &Derived, deep: f32, now: Tick, dt: f32) {
+        let more = (deep - 1.0) * dt;
+        if more <= 0.0 {
+            return;
+        }
+        if tick_delta(now, self.regen_pause_until) >= 0 {
+            self.stamina = (self.stamina + d.rest_stamina * more).min(d.stamina);
+        }
+        self.focus = (self.focus + d.rest_focus * more).min(d.focus);
+    }
+
+    /// What friendly ground gives a body that does not rest in frame `now` beyond its
+    /// standing rate (SKILLS.md 2.2): the zone's word, and a client's forecast.
+    pub fn soothe(&mut self, d: &Derived, now: Tick, dt: f32) {
+        let more = (d.rest_stamina - d.stamina_regen).max(0.0) * dt;
+        if tick_delta(now, self.regen_pause_until) >= 0 {
+            self.stamina = (self.stamina + more).min(d.stamina);
+        }
+        self.focus = (self.focus + d.rest_focus * dt).min(d.focus);
     }
 
     fn can_sit(&self, now: Tick) -> bool {

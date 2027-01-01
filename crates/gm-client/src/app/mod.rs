@@ -273,7 +273,9 @@ struct Scene {
     /// The combo counter (MODES.md 4.6): blows the own hand landed within two seconds of
     /// each other, and when the last landed.
     combo: (u32, Option<Instant>),
-    /// Per squad slot: the companion's health as last sent, and whether it lives.
+    /// The bars as they are drawn, between frames.
+    glides: Glides,
+    /// Per squad slot: the companion's health as drawn, and whether it lives.
     squad_view: Vec<MateSeen>,
     /// The one whose plate the HUD shows (LOOK.md 3.4): a target chosen, or the body
     /// last fought.
