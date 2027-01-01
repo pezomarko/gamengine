@@ -1787,9 +1787,8 @@ impl Effects {
         let vel = striker.map_or(Vec3::ZERO, |s| {
             (at - s.feet).with_z(0.0).normalize_or_zero()
         });
-        let of = self.of_his_gun(by, of);
         let shows = self.book.shows_the_way(of);
-        self.a_ball_struck(by, of, at, on);
+        self.a_ball_struck(by, of, at);
         let place = Place {
             at: self.on_the_skin(of, at, on, vel),
             whence: by.and_then(|by| self.chest(by)),

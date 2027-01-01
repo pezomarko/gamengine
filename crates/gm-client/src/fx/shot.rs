@@ -78,15 +78,6 @@ struct Muzzle {
     in_view: bool,
 }
 
-/// A blow of `by`, drawn as of `of`.
-struct Blow {
-    by: u32,
-    of: Of,
-    at: Vec3,
-    on: Option<u32>,
-    frame: u64,
-}
-
 #[derive(Default)]
 pub(super) struct Shots {
     muzzles: Vec<Muzzle>,
@@ -95,9 +86,6 @@ pub(super) struct Shots {
     /// Where balls met the world, the surfaces' ways out, and how long ago that was told: the
     /// zone tells it at once, and other bodies are seen to shoot a little later.
     ends: Vec<(Vec3, Vec3, f32)>,
-    /// The blows of bodies not known to have shot: the word of a ball's blow may come in the
-    /// frame before its shooter is seen to shoot.
-    blows: Vec<Blow>,
     /// How many lines of others' balls were drawn: each is remembered under a name of its own.
     lines: u32,
     /// Up to which tick what each body acted was read (`shots_between`).
@@ -122,8 +110,6 @@ impl Effects {
         self.shots.loosed.retain(|_, (age, _)| *age < 1.0);
         let seen = &self.seen;
         self.shots.read.retain(|key, _| seen.contains_key(key));
-        let frame = self.frame;
-        self.shots.blows.retain(|b| b.frame + 2 > frame);
     }
 
     /// The weapon in the first person's view this frame: its far end, and the way the player
@@ -259,7 +245,6 @@ impl Effects {
             let (sin, cos) = f.yaw.to_radians().sin_cos();
             self.lets_fly(f.key, of, Vec3::new(cos, sin, 0.0), f.side, false);
             if self.book.a_gun(of) {
-                self.it_was_this_shot(f.key, of);
                 self.balls_end(0.0);
             }
         }
@@ -364,32 +349,6 @@ impl Effects {
         });
     }
 
-    /// The blows told before their shooter `by` was seen to shoot `of` are of that shot.
-    fn it_was_this_shot(&mut self, by: u32, of: Of) {
-        let blows = std::mem::take(&mut self.shots.blows);
-        let (his, others) = blows.into_iter().partition(|b| b.by == by);
-        self.shots.blows = others;
-        for b in his {
-            if b.of == of {
-                self.line(by, of, b.at);
-                continue;
-            }
-            self.moments[1].retain(|m| m.place.at != b.at);
-            self.striker = Some((Some(by), of));
-            self.spark(b.at, b.on);
-        }
-    }
-
-    /// What a blow of `by` is of that is known as `of`: one that nothing known made, of a body
-    /// that shot a moment ago, is that gun's. (Its shots are an act of one tick each, and where
-    /// frames are few some of them are never seen.)
-    pub(super) fn of_his_gun(&self, by: Option<u32>, of: Of) -> Of {
-        let shot = by.and_then(|by| self.shots.loosed.get(&by));
-        let gun = shot.map(|(_, gun)| *gun);
-        let gun = gun.filter(|gun| of == Of::Unknown && self.book.a_gun(*gun));
-        gun.unwrap_or(of)
-    }
-
     /// Where the spark of a blow of `of` at `at` is drawn: a ball's on the body it is on.
     pub(super) fn on_the_skin(&self, of: Of, at: Vec3, on: Option<u32>, vel: Vec3) -> Vec3 {
         let on = on.filter(|_| self.book.a_gun(of));
@@ -397,25 +356,11 @@ impl Effects {
         feet.map_or(at, |feet| feet + sunk(at - feet, vel, BEFORE_IT))
     }
 
-    /// A blow of `by` landed at `at` and is drawn as of `of`: of a ball it has just shot, or
-    /// perhaps of one it is not yet seen to shoot.
-    pub(super) fn a_ball_struck(&mut self, by: Option<u32>, of: Of, at: Vec3, on: Option<u32>) {
-        let Some(by) = by.filter(|by| *by != OWN) else {
-            return;
-        };
-        let shot = self.shots.loosed.get(&by);
-        if shot.is_some_and(|(_, was)| *was == of) && self.book.a_gun(of) {
+    /// A blow of `by` landed at `at`, of the ability `of`: another's ball leaves its line.
+    pub(super) fn a_ball_struck(&mut self, by: Option<u32>, of: Of, at: Vec3) {
+        if let Some(by) = by.filter(|by| *by != OWN && self.book.a_gun(of)) {
             self.line(by, of, at);
-            return;
         }
-        let frame = self.frame;
-        self.shots.blows.push(Blow {
-            by,
-            of,
-            at,
-            on,
-            frame,
-        });
     }
 
     /// Another's ball is over before a frame has it: the line it leaves in the air, from the
@@ -677,33 +622,27 @@ mod tests {
         assert!(m.place.at == at && (m.place.yaw.abs() - 180.0).abs() < 1e-3);
     }
 
-    /// The word of a ball's blow that comes a frame before its shooter is seen to shoot is drawn
-    /// as that gun's, once; a blow of a body that does not shoot stays what it was.
+    /// Another's ball that strikes is its gun's by the zone's word, whether or not its shooter was
+    /// seen to shoot, and leaves one line; a blow by hand of the same body leaves none.
     #[test]
-    fn a_ball_s_blow_told_early_is_its_gun_s() {
-        let (mut fx, of) = content("musket");
-        let looks = |fx: &Effects| fx.moments[1].iter().map(|m| m.look).collect::<Vec<_>>();
-        let mut mesh = FxMesh::default();
+    fn a_ball_s_blow_is_its_gun_s_and_leaves_a_line() {
+        let (mut fx, of) = content("pistol");
+        let Of::Pack(id) = of else { panic!("{of:?}") };
         fx.begin(1.0 / 60.0);
-        body(&mut fx, 9, Side::Foe, &mut mesh);
-        fx.striker = Some((Some(9), Of::Unknown));
-        fx.spark(Vec3::new(200.0, 0.0, 40.0), None);
-        let common = looks(&fx);
-        fx.it_was_this_shot(7, of);
-        assert_eq!(looks(&fx), common, "another's shot");
-        fx.lets_fly(9, of, Vec3::X, Side::Foe, false);
-        fx.it_was_this_shot(9, of);
+        body(&mut fx, 9, Side::Foe, &mut FxMesh::default());
+        fx.hit_by(9, id);
+        fx.seen_hit(Vec3::new(200.0, 0.0, 40.0), 8, 11);
         let hit = fx.book.find(of, Beat::Hit, Maker::Verb(PROJECTILE));
-        assert_eq!(looks(&fx), vec![hit.expect("its own")]);
-        assert_eq!(fx.wakes.len(), 1, "one line");
-        // The next shot fell between two frames: nothing known struck, and it is his gun's.
-        for _ in 0..24 {
-            fx.shots_begin(1.0 / 60.0);
-        }
-        fx.striker = Some((Some(9), Of::Unknown));
-        fx.spark(Vec3::new(200.0, 9.0, 40.0), None);
-        assert_eq!(looks(&fx), vec![hit.expect("its own"); 2]);
-        assert_eq!(fx.wakes.len(), 2, "its line too");
+        assert_eq!(fx.moments[1].last().map(|m| m.look), hit);
+        assert_eq!(fx.wakes.len(), 1, "its line");
+        let (_, kick) = content("kick");
+        let Of::Pack(kick) = kick else {
+            panic!("{kick:?}")
+        };
+        fx.hit_by(9, kick);
+        fx.seen_hit(Vec3::new(40.0, 0.0, 40.0), 8, 3);
+        assert_ne!(fx.moments[1].last().map(|m| m.look), hit);
+        assert_eq!(fx.wakes.len(), 1, "no line of a kick");
     }
 
     /// Another's arrow stands in the wall behind the place it was last seen at, and where there
