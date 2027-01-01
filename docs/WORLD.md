@@ -5778,7 +5778,11 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   790 and 801 us before, 761 and 852 after (medians 623, 652; 633, 675), the same within
   the machine's noise.
   Rejected: a turn each client draws for itself (bytes in the browser build, and two players
-  would see a man face two ways); the mind's pace (720 a second reads as a needle).
+  would see a man face two ways); the mind's pace (720 a second reads as a needle). The
+  brethren's look (`monk`) has an idle of its own: empty-handed, arms folded into the
+  sleeves (`anims.toml`, a row of the look for `hold = "empty"`); one who holds a tool
+  stands in the tool's stance as anybody does. A look's row cannot tell one brother from
+  another who holds the same: the empty-handed stand alike.
 - **A person who speaks** (2026-12-27, K12; W6 3, its E7). `E` at a creature of `npc` whose
   role has a line (`person.<role>.hello`, or a watchman's two) and keeps no shop (the smith
   stays his shop), within the smith's reach, shows its line over its head for as long as the
