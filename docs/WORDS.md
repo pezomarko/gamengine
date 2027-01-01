@@ -311,7 +311,7 @@ what it is, in a clause at that place; there is no glossary window.
 | Space | **jump**; **dash** too, for a body that has Dash, while it is ready | "dodge" | the card of the Action style, one line; Controls, one line |
 | the move on `X` (Shift in Classic) | **your guard**, "guard it". What fills the cell keeps its own name on the cell: Parry, Shield Wall, Block | "block it, parry it" as the move | its cell in the Skills tab: "From your off hand. Nothing in it: Parry. A shield: Shield Wall. A spellbook: Block." |
 | the enemy one is about to strike | **pick** it (Classic: the first click picks, each click after it is one blow; nothing fires by itself, the owner's call of 2026-10-08) | "choose", "target" as a verb; "walks up and fights it", which promises a fight that goes on by itself | the Classic card |
-| leaving a blow's place | **step out of it** | "step back", "dodge" as an order | the guard's lesson: "or step out of the red shape" |
+| leaving a blow's place | **step out of it** | "step back", "dodge" as an order | the guard's lesson: "or step out of reach" (2027-01-01: no shape is drawn on the ground for a blow; the Sparring Master says "when my weapon glows") |
 | **Dodge** | the number of that name and nothing else: what a dash, a leap or a charge lets you off | a move, a key | its tip in the Build tab |
 | the first skill | **body skill** ("Body skill: Bull Rush") | "first skill", "your body's own skill" | creation, "You start with" |
 | the weapon's | **weapon skill** | "your weapon's skill" | the map, the Gate |

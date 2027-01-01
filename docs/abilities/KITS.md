@@ -78,6 +78,22 @@ Spark, Thorn) and the staff's plain blow are its techniques.
 First Person: the musket (its Carbine technique), the Kick, Mighty Strike, the knife; his sword,
 shield and skills are not held there.
 
+2026-12-31: Illusion Slash, Break Armor and Pommel Strike have effects of their own, and Exposed a
+mark on its bearer (LOOK.md 13.14, "The blades' skills"); Illusion Slash does 9 (it did 6), Break
+Armor 12 (8).
+
+2027-01-01: the sword's three and the Thrust have effects of their own, and every blow without one
+is drawn by its kind, in the air (LOOK.md 13.14, "The blows"); no wind-up draws on the floor.
+The same day the katana, the claymore, the greatsword, the scythe, the axe and the greataxe got
+effects of their own, and all but the greataxe, which had one, an icon.
+
+2027-01-01: the dagger's three, the knives, the spear and the fists have effects of their own (LOOK.md
+13.14), and the Rising Stab a clip of its own, `rise_stab` (MODELS.md 9.1).
+
+2027-01-01: the Staff, Mace, Hammer, Hammer Sweep and Warhammer, and the creatures' Maul and Drill,
+have effects of their own (LOOK.md 13.14, "The blunt weapons' blows"), and the Hammer, Hammer Sweep,
+Mace and Warhammer icons of their own. Only Maul and Drill draw at the wind-up, in the air.
+
 ### Elder: wand and focus, Grass, Classic first
 
 | Cell | Ability | Timing (ms) | Clip today | Needs |
@@ -99,7 +115,7 @@ Dispel, comes only without the focus.
 |---|---|---|---|---|
 | Attack | Dagger (`dagger`) | 100/40/200 | `jab` | slash identity, light |
 | chain | Second Stab (`dagger_2`) | 80/40/180 | `stab` (own) | pierce identity |
-| chain | Rising Stab (`dagger_3`) | 180/50/360 | `jab` (the first stab again) | a keyed rising stab; the Launched clip |
+| chain | Rising Stab (`dagger_3`) | 180/50/360 | `rise_stab` (own, 2027-01-01) | the Launched clip |
 | technique | Belt Knife (`knife_hands`) | 100/40/200 | `jab` | |
 | Second move | Throwing Knife (`throwing_knife`) | cast 100 | `throw` (own) | a spinning blade in flight |
 | Guard | Parry (`parry`) | window 150 | `block` | |
@@ -108,6 +124,9 @@ Dispel, comes only without the focus.
 | Signature | Shadow Slash (`shadow_slash`) | 150/50/300 | `jab` | a keyed lunge-stab; knockdown and bleed marks |
 
 First Person: the musket, the Kick, Fade, the knife.
+
+2026-12-31: Throwing Knife, Fade, Stealth and Shadow Slash have effects of their own, Shadow Slash a
+clip of its own (`rise_cut`), and Hidden a look on oneself (LOOK.md 13.14, "The blades' skills").
 
 ### Brute: greataxe, Ground, Action first
 
@@ -134,6 +153,10 @@ cells.
 | Body skill | Leap (`leap`) | at once | `draw` for one tick, then `air` | the library's unused `Jump_Start` and `Jump_Land` |
 | Weapon skill | Venom Cloud (`poison_cloud`) | cast 200 | `draw` | the true circle ahead; a cloud for 6 s |
 | Signature | Arrow Rain (`arrow_rain`) | cast 400, held 500, the rain 1 s later for 4 s (2026-12-28) | `draw_high` | a keyed high draw; the true circle; falling needles |
+
+2027-01-01: Bow, Volley, Crossbow, Musket, Carbine and Pistol have effects of their own (arrows and
+bolts that fly and stand, muzzles that flash and smoke); the "needle" of these tables is gone. The
+Pistol has its icon (LOOK.md 13.14, "The shots").
 
 First Person: the bow (and Volley), the Kick, Leap, Arrow Rain, the knife; Venom Cloud does not
 shoot.
@@ -181,6 +204,9 @@ built, BODIES.md 6.3), and the blasts are the staff's alone in the data (`second
 | Ground | Stone Throw | Stomp | Harden (`fortify`) | Stone Flick | none (the Brute's element; he holds no staff) |
 | Air | Shadow Dart | Gust (cone) | Blink | Gale Flick | none |
 | none | the staff's blow | Sweep (`staff_sweep`) | none | Force Bolt | none |
+
+The bolts of Air, Electric and Grass, the wand's, their empty hands' and the Venom Thorn have
+recipes of their own since 2027-01-01 (`docs/LOOK.md` 13.14).
 
 Closed after the eight bodies, one element at a time: each is the Fire row's recipes in another
 identity row (IDENTITY 2), the same clips, the same telegraphs. Thunderclap and Static Shock are

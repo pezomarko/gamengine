@@ -814,7 +814,10 @@ impl App {
             // What a near eye sees through (MODES.md 14.3).
             let near = crate::camera::DISSOLVE;
             let veil = |drawn: f32| crate::characters::Veil { drawn, near };
-            a.avatars.veils = (veil(self.view.own_drawn), veil(1.0));
+            a.avatars.veils = (
+                veil(self.view.own_drawn * self.scene.effects.own_drawn()),
+                veil(1.0),
+            );
             a.avatars.thinned.clone_from(&self.view.thinned);
         }
         if let Some(v) = self.view.model.take() {
@@ -883,12 +886,17 @@ impl App {
         }
         // What a beat draws on a body's pose (LOOK.md 13.14: a glow at a staff's head, at a
         // palm), now that the bodies are posed; at rest for a body that was not.
+        self.scene.effects.weapon_in_view(a.avatars.view_tip.take());
         let posing = self.scene.effects.posing();
+        let in_view = a.avatars.in_view.take();
         if !posing.is_empty() {
             let defs = self.scene.effects.points();
             for key in posing {
                 let points = a.avatars.points(key, &a.renderer.characters, &defs);
                 let fx = &mut self.scene.fx;
+                if let Some(held) = in_view.filter(|_| key == OWN) {
+                    self.scene.effects.in_view(key, held, camera, fx);
+                }
                 self.scene.effects.posed(key, points.as_deref(), camera, fx);
             }
         }

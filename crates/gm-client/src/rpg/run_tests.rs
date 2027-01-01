@@ -323,6 +323,53 @@ fn what_goes_off_round_the_body_goes_off_where_it_stands_whoever_is_picked() {
 /// The director, 2026-12-28: "Let's also make quickening as self target", and Will of Steel. What
 /// lands on the caster alone goes off at the press: no click is waited for or asked for (not for
 /// one frame), no step, no turn, whoever is picked, with and without the mouse.
+/// VOCABULARY.md 6.1, "at a place on the ground": Briar Patch and Healing Spring go under the
+/// one who is picked, walked up to where he is out of range, and wait for a click with nobody
+/// picked. The spring is for the own side: with a foe picked it waits for the click too, and
+/// the foe stays picked.
+#[test]
+fn a_patch_goes_under_the_one_picked_and_a_spring_not_under_a_foe() {
+    let floor = BoxWorld::floor();
+    let lands = |a: &mut Alone| {
+        (0..200).find_map(|_| {
+            a.step();
+            a.zone.areas().first().map(|area| area.origin)
+        })
+    };
+    for (skill, friend, far, goes) in [
+        ("briar", false, 300.0, true),
+        ("briar", false, 700.0, true),
+        ("sanctuary", true, 300.0, true),
+        ("sanctuary", true, 700.0, true),
+        ("sanctuary", false, 300.0, false),
+    ] {
+        let what = format!("{skill}, a friend {friend}, {far} away");
+        let mut a = Alone::new(&floor, skill);
+        a.rpg.only_keys(false);
+        let id = match friend {
+            true => a.friend(far, 0.0, 0.5),
+            false => a.foe(far, 0.0),
+        };
+        a.rpg.target = Some(id);
+        a.rpg.key(KEY);
+        let there = lands(&mut a);
+        assert_eq!(there.is_some(), goes, "{what}: {there:?}");
+        assert_eq!(a.rpg.waits(), (!goes).then_some(KEY), "{what}");
+        assert_eq!(a.rpg.target, Some(id), "{what}");
+        if let Some(at) = there {
+            assert!((at.x - far).abs() < 3.0, "{what}: {at}");
+            assert_eq!(a.at().x > 30.0, far > 500.0, "{what}: {}", a.at());
+        }
+    }
+    for skill in ["briar", "sanctuary"] {
+        let mut a = Alone::new(&floor, skill);
+        a.rpg.only_keys(false);
+        a.rpg.key(KEY);
+        assert_eq!(lands(&mut a), None, "{skill}");
+        assert_eq!(a.rpg.waits(), Some(KEY), "{skill}");
+    }
+}
+
 #[test]
 fn what_lands_on_himself_alone_goes_off_at_the_press_whoever_is_picked() {
     let floor = BoxWorld::floor();
@@ -361,5 +408,94 @@ fn what_lands_on_himself_alone_goes_off_at_the_press_whoever_is_picked() {
             assert_eq!(a.rpg.target, picked.then_some(far), "{what}");
             assert!(a.astray < 0.01, "{what}: {} astray", a.astray);
         }
+    }
+}
+
+/// Dash, Leap and Blink (2026-12-31) go at the press, with and without the mouse, whoever is
+/// picked: no wait for a click, no turn, no step before it. With no click on the ground they go
+/// the way the body faces (toward one: place_tests.rs).
+#[test]
+fn what_takes_the_body_somewhere_goes_at_the_press_the_way_it_faces() {
+    let floor = BoxWorld::floor();
+    let picks = [(false, false), (false, true), (true, false), (true, true)];
+    let skills = [("dash", 90.0), ("leap", 90.0), ("blink", 200.0)];
+    for ((skill, least), (alone, picked)) in
+        (skills.into_iter()).flat_map(|s| picks.map(|p| (s, p)))
+    {
+        let what = format!("{skill}, alone {alone}, picked {picked}");
+        let mut a = Alone::new(&floor, skill);
+        a.rpg.only_keys(alone);
+        a.runs(0.2);
+        let far = a.foe(-500.0, 300.0);
+        a.rpg.target = picked.then_some(far);
+        let (from, faces) = (a.at(), a.hands.faces);
+        a.rpg.key(KEY);
+        assert_eq!(a.rpg.waits(), None, "{what}: asks for a click");
+        assert_eq!(a.step().ability, 1, "{what}: at once");
+        a.runs(0.3);
+        let gone = (a.at() - from).truncate();
+        let ahead = gone.dot(way(faces).truncate());
+        assert!(
+            ahead > least && (gone.length() - ahead) < 2.0,
+            "{what}: {gone}"
+        );
+        assert_eq!(a.rpg.target, picked.then_some(far), "{what}");
+    }
+}
+
+#[test]
+fn a_mend_goes_to_the_friend_picked_and_is_else_his_own() {
+    let floor = BoxWorld::floor();
+    let regen = |a: &Alone, id: u32| {
+        let p = a.zone.player(id).unwrap();
+        p.mover.statuses.has(Status::Regen)
+    };
+    // How far the friend stands who is picked, and whether he walks up to them.
+    for (far, walks) in [(400.0, false), (1500.0, true)] {
+        let mut a = Alone::new(&floor, "mend");
+        a.rpg.only_keys(false);
+        let friend = a.friend(far, 0.0, 0.5);
+        // (A foe in between takes nothing of it, and does not stop it.)
+        let foe = a.foe(far - 150.0, 0.0);
+        a.rpg.target = Some(friend);
+        a.rpg.key(KEY);
+        for _ in 0..600 {
+            a.step();
+            if regen(&a, friend) {
+                break;
+            }
+        }
+        assert!(regen(&a, friend), "a friend at {far}");
+        assert!(!regen(&a, a.me) && !regen(&a, foe), "a friend at {far}");
+        assert_eq!(a.at().x > 30.0, walks, "a friend at {far}: {}", a.at());
+        assert_eq!(a.rpg.target, Some(friend));
+    }
+    for picked in [false, true] {
+        let mut a = Alone::new(&floor, "mend");
+        a.rpg.only_keys(false);
+        a.friend(200.0, 0.0, 0.5);
+        let foe = a.foe(-200.0, 0.0);
+        a.rpg.target = picked.then_some(foe);
+        let yaw = a.zone.player(a.me).unwrap().mover.yaw;
+        a.rpg.key(KEY);
+        assert_eq!(
+            a.rpg.waits(),
+            None,
+            "a foe picked {picked}: asks for a click"
+        );
+        a.runs(0.5);
+        assert!(regen(&a, a.me), "a foe picked {picked}: his own");
+        assert!(
+            a.zone
+                .players()
+                .filter(|p| p.id != a.me)
+                .all(|p| !regen(&a, p.id))
+        );
+        let p = a.zone.player(a.me).unwrap();
+        assert!(off(p.mover.yaw, yaw) < 0.5, "a foe picked {picked}: turned");
+        assert!(
+            a.at().truncate().length() < 1.0,
+            "a foe picked {picked}: walked"
+        );
     }
 }

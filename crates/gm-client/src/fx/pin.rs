@@ -1,10 +1,12 @@
 //! What the fight's effects draw, pinned (FEEL.md 4): for each effect of
-//! before the recipes (a wind-up's wedge, a slash, a bolt of another and of one's own, an
+//! before the recipes (a slash, a bolt of another and of one's own, an
 //! area, its burst, a spark, the light on a struck body, the rings, a bullet's mark, the
 //! shadows, a shut room's edge, the numbers) the vertices `fx.rs` makes over the effect's
 //! life at fixed times, by their bits. "Drawn as today" means these numbers: they were
 //! taken on `main` 673404b5, before the effects became content, and a row that names no
-//! recipe is drawn to them.
+//! recipe is drawn to them. (The blows are not as they were: since 2027-01-01 a wind-up draws
+//! nothing and a slash is its kind's recipe along the weapon, LOOK.md 13.14, so the wedge's two
+//! cases went and the slash's two were taken anew, on bodies posed as they swing.)
 //!
 //! Two parts. The stage is how a case asks the effects for a frame; it follows the effects'
 //! own interface (since the recipes: the committed bundle's, a bolt's ink by its damage's
@@ -23,6 +25,10 @@ struct Stage {
     mesh: FxMesh,
     eye: Vec3,
     out: Vec<FxVertex>,
+    /// The bodies of the frame and how much of its swing each has done, and how many frames
+    /// each has swung.
+    bodies: Vec<(u32, Vec3, f32, f32)>,
+    swings: std::collections::HashMap<u32, u8>,
     world: gm_core::collide::BoxWorld,
 }
 
@@ -51,6 +57,8 @@ impl Stage {
             mesh: FxMesh::default(),
             eye,
             out: Vec::new(),
+            bodies: Vec::new(),
+            swings: Default::default(),
             world: gm_core::collide::BoxWorld::floor(),
         }
     }
@@ -83,6 +91,12 @@ impl Stage {
             health: None,
         };
         self.fx.fighter(&f, &mut self.mesh);
+        let n = self.swings.entry(key).or_default();
+        *n = match stance {
+            anim::SWING | anim::RECOVER => (*n + 1).min(4),
+            _ => 0,
+        };
+        self.bodies.push((key, feet, yaw, *n as f32 / 4.0));
     }
 
     /// A bolt of the zone's snapshot.
@@ -137,8 +151,16 @@ impl Stage {
         );
     }
 
-    /// The frame ends: what is in the air is drawn, and the frame's vertices are kept.
+    /// The bodies of the frame are posed, each where its swing has its weapon; then the frame
+    /// ends: what is in the air is drawn, and the frame's vertices are kept.
     fn end(&mut self) {
+        let (points, posing) = (self.fx.points(), self.fx.posing());
+        for (key, feet, yaw, done) in std::mem::take(&mut self.bodies) {
+            if posing.contains(&key) {
+                let pose = crowd::swing_pose(&points, feet, yaw, done);
+                self.fx.posed(key, Some(&pose), self.eye, &mut self.mesh);
+            }
+        }
         self.fx.draw(self.eye, &mut self.mesh);
         self.fx.end();
         self.out.append(&mut self.mesh.verts);
@@ -221,49 +243,6 @@ const ROUND: Swing = Swing {
 };
 
 const SIDES: [Side; 3] = [Side::Own, Side::Friend, Side::Foe];
-
-/// A wind-up's wedge: each side's sword, from the frame before it to past its end.
-fn wedge() -> Vec<FxVertex> {
-    let mut s = Stage::new(EYE);
-    let feet = Vec3::new(37.25, -412.5, 16.125);
-    for (i, side) in SIDES.into_iter().enumerate() {
-        let key = 10 + i as u32;
-        for n in 0..14 {
-            let stance = if n == 0 { anim::IDLE } else { anim::WINDUP };
-            s.begin(SIXTIETH);
-            s.body(key, feet, chest_of(false), 137.3, stance, Some(SWORD), side);
-            s.end();
-        }
-    }
-    s.out
-}
-
-/// The same for every shape of blow, at uneven frame times, crouched and a boss's size,
-/// on a floor below nothing and above.
-fn wedge_shapes() -> Vec<FxVertex> {
-    let mut s = Stage::new(EYE);
-    let blows = [HAMMER, FISTS, THRUST, LONG, SHORT, ROUND];
-    for (i, swing) in blows.into_iter().enumerate() {
-        let key = 20 + i as u32;
-        let feet = Vec3::new(-64.5 + 31.0 * i as f32, 12.75, -24.0 + 9.5 * i as f32);
-        let chest = chest_of(i % 2 == 1) * (1.0 + 0.3 * (i % 3) as f32);
-        let yaw = 271.9 - 67.3 * i as f32;
-        for n in 0..24 {
-            s.begin(UNEVEN[n % UNEVEN.len()]);
-            s.body(
-                key,
-                feet,
-                chest,
-                yaw,
-                anim::WINDUP,
-                Some(swing),
-                SIDES[i % 3],
-            );
-            s.end();
-        }
-    }
-    s.out
-}
 
 /// A slash: each side's sword wound up, swung, recovered, and the body standing until
 /// nothing of it is left.
@@ -648,8 +627,6 @@ fn numbers() -> Vec<FxVertex> {
 /// Every case with the vertices it draws.
 fn cases() -> Vec<(&'static str, Vec<FxVertex>)> {
     vec![
-        ("wedge", wedge()),
-        ("wedge, every shape", wedge_shapes()),
         ("slash", slash()),
         ("slash, every shape", slash_shapes()),
         ("bolt of another", bolt_of_another()),
@@ -671,16 +648,19 @@ fn cases() -> Vec<(&'static str, Vec<FxVertex>)> {
 /// (30c6c7c5): this test alone on that `main`, over its hand-written effects, gave these
 /// numbers for the two slashes (a slash is a frame old as it is made, FEEL.md 3.2: 27,756
 /// and 109,836 vertices before) and for the bolt from the hand (2,550 before), and the
-/// other twelve as they stood; the recipes give the same fifteen.
-const PINNED: [(&str, usize, u64); 15] = [
-    ("wedge", 8_676, 12_969_046_026_002_117_147),
-    ("wedge, every shape", 43_200, 17_450_904_270_472_653_133),
-    ("slash", 27_072, 12_714_091_893_818_602_954),
-    ("slash, every shape", 105_720, 9_880_946_402_556_271_828),
+/// other twelve as they stood; the recipes give the same fifteen. On 2027-01-01 the two wedges
+/// went and the two slashes were taken again on the blows' new recipes (a count like theirs
+/// before, 27,072 and 105,720, was the wedge's strike and the arc at the chest).
+/// The area was taken again on 2027-01-01, when its disc on the floor became dust and sparks along
+/// its edge (LOOK.md 13.14; 638,064 vertices before). The join of that day gave the slash
+/// `slim = 0.4`: as many vertices in "slash, every shape", at other places.
+const PINNED: [(&str, usize, u64); 13] = [
+    ("slash", 6_102, 17_030_777_686_508_809_055),
+    ("slash, every shape", 17_586, 3_631_596_582_194_876_521),
     ("bolt of another", 1_344, 5_831_222_274_634_741_776),
     ("bolt of one's own", 2_106, 3_314_930_502_960_954_304),
     ("bolt from the hand", 2_874, 1_506_101_223_394_767_192),
-    ("area and burst", 638_064, 2_918_864_401_619_888_773),
+    ("area and burst", 615_552, 13_557_458_857_949_312_673),
     ("spark", 9_600, 12_881_431_615_291_740_131),
     ("flash", 27, 9_778_474_845_447_562_063),
     ("rings", 6_552, 6_745_304_022_537_880_261),

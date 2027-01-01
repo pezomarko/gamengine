@@ -23,7 +23,8 @@ pub const REPLAY_VERSION: u16 = 2;
 /// replay's own number and not the protocol's: a new control message bumps the protocol and
 /// leaves every recorded fight readable.
 /// 3 since 2026-12-28: a snapshot's header carries `input_spare` (PROTOCOL.md 66).
-pub const SNAPSHOT_CODEC: u8 = 3;
+/// 4 since 2027-01-01: a projectile and an area say their ability (PROTOCOL.md 68).
+pub const SNAPSHOT_CODEC: u8 = 4;
 /// Every this many frames a frame is a full snapshot: a file can begin there.
 pub const KEYFRAME_EVERY: u32 = 128;
 /// The largest file a reader takes, and the largest it inflates to.

@@ -3,7 +3,7 @@
 //! like at a length is the same however old it is, so it may grow, hold and go back.
 
 use glam::Vec3;
-use gm_model::fx::{VINE_LEAVES, VINE_PARTS};
+use gm_model::fx::{BRIAR_LEAVES, BRIAR_PARTS, BRIAR_THORNS, VINE_LEAVES, VINE_PARTS};
 
 use super::{FxMesh, Rgba};
 
@@ -45,6 +45,14 @@ impl Vine {
 const SHADE: f32 = 0.5;
 const TIP: f32 = 0.22;
 const LEAF: (f32, f32) = (4.4, 1.5);
+/// A thorn's length and half its width at the foot, in half-widths of the stalk, and how much
+/// paler than the wood it is.
+const THORN: (f32, f32) = (3.4, 0.7);
+const PALER: f32 = 2.6;
+
+fn shade(c: Rgba) -> Rgba {
+    [c[0] * SHADE, c[1] * SHADE, c[2] * SHADE, c[3]]
+}
 
 impl FxMesh {
     /// The vine `v` facing `eye`: the stalk from the first colour to the second at its tip,
@@ -53,14 +61,44 @@ impl FxMesh {
         if v.grown < 0.5 {
             return;
         }
-        let shade = |c: Rgba| [c[0] * SHADE, c[1] * SHADE, c[2] * SHADE, c[3]];
+        self.stalk(v, eye, inks, VINE_PARTS);
+        self.leaves(v, eye, inks[1], VINE_LEAVES);
+    }
+
+    /// The cane of a briar `v` facing `eye`: the stalk, thorns off it all along, each to
+    /// another side, and few leaves.
+    pub fn briar(&mut self, v: &Vine, eye: Vec3, inks: [Rgba; 2]) {
+        if v.grown < 0.5 {
+            return;
+        }
+        self.stalk(v, eye, inks, BRIAR_PARTS);
+        let young = (v.grown / (v.half * 10.0)).min(1.0);
+        let [r, g, b, a] = inks[0];
+        let pale = [r * PALER, g * PALER, b * PALER, a];
+        for k in 0..BRIAR_THORNS {
+            let u = (k as f32 + 0.6) / (BRIAR_THORNS as f32 + 0.2);
+            let (p, out) = v.at(v.grown * u);
+            let across = v.way.cross(eye - p).normalize_or_zero();
+            let to = if k % 2 == 0 { across } else { -across };
+            let to = (to + out * 0.5 - v.way * 0.35).normalize_or(to);
+            let long = v.half * THORN.0 * young * (1.1 - 0.5 * u);
+            let foot = v.way * (v.half * THORN.1 * young);
+            self.tri(
+                (p - foot, inks[0]),
+                (p + foot, inks[0]),
+                (p + to * long, pale),
+            );
+        }
+        self.leaves(v, eye, inks[1], BRIAR_LEAVES);
+    }
+
+    fn stalk(&mut self, v: &Vine, eye: Vec3, inks: [Rgba; 2], parts: u8) {
         let mix = |u: f32| -> Rgba {
             std::array::from_fn(|c| inks[0][c] + (inks[1][c] - inks[0][c]) * u * u)
         };
-        let parts = VINE_PARTS as f32;
         let mut before: Option<(Vec3, Vec3, Rgba)> = None;
-        for j in 0..=VINE_PARTS {
-            let u = j as f32 / parts;
+        for j in 0..=parts {
+            let u = j as f32 / parts as f32;
             let (p, _) = v.at(v.grown * u);
             let (q, _) = v.at(v.grown * u + 0.5);
             let half = v.half * (1.0 - (1.0 - TIP) * u);
@@ -76,17 +114,20 @@ impl FxMesh {
             }
             before = Some((p, side, ink));
         }
+    }
+
+    fn leaves(&mut self, v: &Vine, eye: Vec3, ink: Rgba, count: u8) {
         // (A leaf comes out as the stalk does: small while it is short.)
         let young = (v.grown / (v.half * 10.0)).min(1.0);
-        for k in 0..VINE_LEAVES {
-            let u = (k as f32 + 1.0) / (VINE_LEAVES as f32 + 0.35);
+        let dim = shade(ink);
+        for k in 0..count {
+            let u = (k as f32 + 1.0) / (count as f32 + 0.35);
             let (p, out) = v.at(v.grown * u);
             let out = (out + v.way * 0.35).normalize_or(v.way);
             let long = v.half * LEAF.0 * young * (1.15 - 0.4 * u);
             let side = out.cross(eye - p).normalize_or_zero() * (long * LEAF.1 / LEAF.0);
             let (waist, tip) = (p + out * (long * 0.45), p + out * long);
-            self.tri((p, inks[1]), (waist - side, inks[1]), (tip, inks[1]));
-            let dim = shade(inks[1]);
+            self.tri((p, ink), (waist - side, ink), (tip, ink));
             self.tri((p, dim), (tip, dim), (waist + side, dim));
         }
     }
@@ -127,6 +168,10 @@ mod tests {
         let stalk = &mesh.verts[..VINE_PARTS as usize * 6];
         let top = stalk.iter().map(|v| v.pos[2]).fold(0.0, f32::max);
         assert!((29.0..=31.5).contains(&top), "{top}");
+        let mut cane = FxMesh::default();
+        cane.briar(&vine, EYE, ink);
+        let each = gm_model::fx::Each::Briar.vertices();
+        assert_eq!(cane.verts.len(), each);
         let mut none = FxMesh::default();
         mesh.verts.clear();
         none.vine(&Vine { grown: 0.0, ..vine }, EYE, ink);

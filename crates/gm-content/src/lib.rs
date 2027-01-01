@@ -30,9 +30,9 @@ use gm_core::tick::{Tick, TickRate};
 use gm_core::trial::{Lens, TrialDef};
 use gm_core::vocab::{
     Ability, AbilityId, ApplyStatus, ArchetypeFrame, AreaEffect, Block, Bounce, Bypass, Chain,
-    Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Guard, Interrupt,
-    MeleeArc, Mode, MoveKind, MoveSelf, Origin, Parry, Projectile, Riposte, Shape, StackRule,
-    Status, StatusTarget, Step, Timing, Trigger, Verb,
+    Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Guard, Hurts,
+    Interrupt, MeleeArc, Mode, MoveKind, MoveSelf, Origin, Parry, Projectile, Riposte, Shape,
+    StackRule, Status, StatusTarget, Step, Timing, Trigger, Verb,
 };
 use serde::Deserialize;
 
@@ -589,6 +589,8 @@ struct AreaToml {
     #[serde(default)]
     interval_ms: u32,
     damage: Option<DamageToml>,
+    #[serde(default = "everyone_s")]
+    hurts: String,
     #[serde(default)]
     effects: Vec<StatusToml>,
     #[serde(default = "none_s")]
@@ -599,6 +601,10 @@ struct AreaToml {
     requires_los: bool,
     #[serde(default)]
     exclude_actor: bool,
+}
+
+fn everyone_s() -> String {
+    "everyone".into()
 }
 
 fn none_s() -> String {
@@ -1069,6 +1075,11 @@ impl Ctx {
             duration: self.ticks(a.duration_ms),
             interval: self.ticks(a.interval_ms),
             damage: a.damage.as_ref().map(|d| self.damage(d)).transpose()?,
+            hurts: match a.hurts.as_str() {
+                "everyone" => Hurts::Everyone,
+                "foes" => Hurts::Foes,
+                other => return self.err(format!("unknown side {other:?} for `hurts`")),
+            },
             effects: a
                 .effects
                 .iter()
@@ -1095,7 +1106,7 @@ impl Ctx {
     }
 
     fn projectile(&self, p: &ProjectileToml) -> Result<Projectile, ContentError> {
-        Ok(Projectile {
+        let bolt = Projectile {
             speed: p.speed,
             gravity_scale: p.gravity,
             radius: p.radius,
@@ -1121,7 +1132,16 @@ impl Ctx {
                 .iter()
                 .map(|t| self.trigger(t))
                 .collect::<Result<_, _>>()?,
-        })
+        };
+        // (VOCABULARY.md 5.2: a bolt for the caster's side is that and nothing else.)
+        let for_allies =
+            |t: &Trigger| matches!(t, Trigger::Status(s) if s.target == StatusTarget::Allies);
+        if bolt.on_hit.iter().any(for_allies) && !bolt.a_gift() {
+            return self.err(
+                "a bolt whose on_hit is for \"allies\" hurts nobody and carries nothing else",
+            );
+        }
+        Ok(bolt)
     }
 
     fn move_self(&self, m: &MoveToml) -> Result<MoveSelf, ContentError> {
@@ -2052,6 +2072,11 @@ mod tests {
             .collect();
         let seconds = [
             "stomp",
+            "frost_nova",
+            "thunderclap",
+            "poison_cloud",
+            "war_standard",
+            "bellow",
             "slam",
             "flame_burst",
             "briar_burst",
@@ -2059,6 +2084,7 @@ mod tests {
             "chill_wave",
             "static",
             "primal_rage",
+            "tail_wind",
             "arrow_rain",
         ];
         // (The hammers' signature is held longer than the rest: 600 ms.)
@@ -2068,8 +2094,10 @@ mod tests {
 
         let text = std::fs::read_to_string(Path::new(DIR).join("abilities.toml")).unwrap();
         let row = "\nrecovery_ms = 500\n";
-        // (All but Primal Rage, which comes down in 300.)
-        assert_eq!(text.matches(row).count(), seconds.len() - 1);
+        // (All but Primal Rage, which comes down in 300; the staff's two spells round the body,
+        // Frost Nova 400 and Thunderclap 350; Venom Cloud, War Standard and Tail Wind, which
+        // hold what they do for 400, 400 and 350; and Bellow, in 350.)
+        assert_eq!(text.matches(row).count(), seconds.len() - 7);
         let compiled = |ms: u32| {
             let text = text.replace(row, &format!("\nrecovery_ms = {ms}\n"));
             let file: AbilitiesFile = toml::from_str(&text).unwrap();
@@ -2371,6 +2399,28 @@ melee_arc = { reach = 9999, arc = 90, windup_ms = 1, active_ms = 1, recovery_ms 
 "#;
         let e = load_str(bad, "", TickRate::COMBAT).unwrap_err();
         assert!(e.to_string().contains("x"), "{e}");
+        // Whom an area's damage is for is one of two words (VOCABULARY.md 5.3).
+        let area = |hurts: &str| {
+            let row = format!(
+                r#"
+[[ability]]
+key = "z"
+name = "Z"
+slot = "active"
+[[ability.step]]
+[ability.step.area_effect]
+shape = {{ sphere = {{ radius = 50 }} }}
+origin = "self_feet"
+damage = {{ amount = 1, type = "blunt" }}
+{hurts}
+"#
+            );
+            load_str(&row, "", TickRate::COMBAT).map_err(|e| e.to_string())
+        };
+        assert_eq!(area("").err(), None);
+        assert_eq!(area("hurts = \"foes\"").err(), None);
+        let e = area("hurts = \"allies\"").unwrap_err();
+        assert!(e.contains("allies") && e.contains("hurts"), "{e}");
         let unknown = r#"
 [[ability]]
 key = "y"

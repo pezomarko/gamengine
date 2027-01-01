@@ -173,3 +173,75 @@ async fn on_a_map_a_client_is_sent_whom_the_rule_before_the_refactor_sent() {
         assert!(n > 0, "{clause} decided no pair: the test's crowd is wrong");
     }
 }
+
+/// One who hides (MATRIX.md 8) leaves the snapshots of whoever stands farther off than his
+/// radius. In the tick of his cast he is sent once more to a client that had him, as he is in
+/// that tick, so that the client sees the cast begin and draws the smoke where he stood; a
+/// client that never had him is sent nothing of him, and the next tick nobody out there is.
+#[tokio::test]
+async fn one_who_hides_is_sent_in_his_cast_to_whoever_had_him_and_then_no_more() {
+    let world = ZoneWorld::load(Path::new(DUNGEON)).expect("dungeon.bsp is built");
+    let bsp = world.bsp();
+    let rate = TickRate::COMBAT;
+    let pack = gm_content::load_dir(Path::new(CONTENT), rate).expect("content");
+    let build = pack.build("blade").expect("the blade").clone();
+    let (link, _endpoints, _ours) = a_link().await;
+    let (control, _rx) = tokio::sync::mpsc::channel(8);
+    // Two open places 300 units apart, each in the other's sight.
+    let open = |at: Vec3| bsp.point_contents(Hull::Player, at) == Contents::Empty;
+    let sees = |from: Vec3, to: Vec3| {
+        let leaf = bsp.leaf_for_point(from + Vec3::Z * 46.0);
+        leaf != 0 && Bsp::leaf_in_pvs(&bsp.decompress_pvs(leaf), bsp.leaf_for_point(to))
+    };
+    let (a, b) = world
+        .spawns
+        .iter()
+        .flat_map(|s| (0..16).map(move |k| (s.origin, k as f32 * std::f32::consts::TAU / 16.0)))
+        .map(|(a, turn)| (a, a + Vec3::new(turn.cos(), turn.sin(), 0.0) * 300.0))
+        .find(|&(a, b)| open(a) && open(b) && sees(a, b) && sees(b, a))
+        .expect("two places in sight of each other");
+    let mut zone = Zone::new(rate, 7, world.spawns.clone(), pack.clone());
+    let watcher = zone.add_player_at(build.clone(), 0, a, 0.0);
+    let hider = zone.add_player_at(build.clone(), 0, b, 0.0);
+    let kind = |_: EntityId| BodyKind::Human;
+    let mut pvs = PvsCache::default();
+    pvs.prepare(
+        bsp,
+        bsp.leaf_for_point(zone.player(watcher).unwrap().mover.eye()),
+    );
+    let sky = OpenSky::default();
+    // What a session of the watcher is sent of the hider in a tick: his stance, if anything.
+    let sent = |session: &mut Session, zone: &Zone, tick: u32| {
+        let mut table = TickTable::default();
+        table.rebuild(zone, &world, &kind);
+        let bytes = session
+            .build_snapshot(zone, &world, &table, &pvs, tick, (&sky, &[]))
+            .expect("a snapshot");
+        let snap = Snapshot::decode(&bytes, |_| None).expect("a full snapshot");
+        snap.find(hider).map(|e| e.anim)
+    };
+    let mut knew = Session::new(watcher, "one".into(), link.clone(), control.clone());
+    assert!(sent(&mut knew, &zone, 1).is_some(), "in plain sight");
+
+    // He hides: the status with its radius of 256, and his cast's one tick.
+    let him = zone.player_mut(hider).unwrap();
+    him.mover.statuses.slots[0] = StatusSlot {
+        status: Some(Status::Stealth),
+        until: u32::MAX / 2,
+        magnitude: 256.0,
+        stacks: 1,
+        source: 0,
+        dispellable: true,
+    };
+    him.anim = gm_core::sim::anim::CAST;
+    assert_eq!(sent(&mut knew, &zone, 2), Some(gm_core::sim::anim::CAST));
+    let mut new = Session::new(watcher, "one".into(), link.clone(), control.clone());
+    assert_eq!(sent(&mut new, &zone, 2), None, "one that never had him");
+
+    // The cast is over: gone for both, and a later cast of his brings him back to neither.
+    zone.player_mut(hider).unwrap().anim = gm_core::sim::anim::IDLE;
+    assert_eq!(sent(&mut knew, &zone, 3), None);
+    assert_eq!(sent(&mut new, &zone, 3), None);
+    zone.player_mut(hider).unwrap().anim = gm_core::sim::anim::CAST;
+    assert_eq!(sent(&mut knew, &zone, 4), None, "he was not in the last");
+}

@@ -592,6 +592,8 @@ fn clip_seconds(clip: &Clip, state: u8, t: f32, act: Option<Act>) -> f32 {
             }
         }
         _ if clip.looped => t,
+        // (A leap's clip goes as far as its legs' reach for the ground, and waits there.)
+        anim::AIR => t.min(strike.unwrap_or(end)),
         _ => t.min(end),
     }
 }
@@ -1807,6 +1809,9 @@ mod tests {
         let clip = &set.clips[0];
         assert!((clip_seconds(clip, anim::WINDUP, 5.0, None) * 30.0 - 10.0).abs() < 1e-3);
         assert!((clip_seconds(clip, anim::SWING, 5.0, None) * 30.0 - 20.0).abs() < 1e-3);
+        // In the air it goes as far as its strike, the legs' reach for the ground, and waits.
+        let air = |t| clip_seconds(clip, anim::AIR, t, None) * 30.0;
+        assert!((air(0.2) - 6.0).abs() < 1e-3 && (air(5.0) - 10.0).abs() < 1e-3);
     }
 
     /// FEEL.md 3.6: a hold shows the pose of the frame it is told in for its seconds of the
