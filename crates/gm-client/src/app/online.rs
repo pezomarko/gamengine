@@ -20,6 +20,10 @@ pub(crate) struct Online {
     pub(super) worn: gm_core::build::Worn,
     pub(super) build_name: String,
     pub(super) accumulator: f32,
+    /// Time the own clock still has to wait (PROTOCOL.md 7.1, `ClientState::take_slip`):
+    /// a clock that runs faster than the zone's has frames to spare there. Paid a quarter
+    /// of each frame's time, so that the body drawn never steps back.
+    pub(super) slip: f32,
     /// The own script the prediction ran at its last tick (its slot, its first tick, its
     /// end): what tells the sound a cast began or was stopped (`App::predict`).
     pub(super) own_script: Option<(u8, u32, u32)>,
@@ -1069,6 +1073,7 @@ pub(super) fn online(
         team: 0,
         build_name: String::new(),
         accumulator: 0.0,
+        slip: 0.0,
         own_script: None,
         own_ability_key: 0,
         prev_origin: sim.curr.origin,
@@ -3116,7 +3121,16 @@ impl App {
         }
         let c = o.client.as_mut()?;
         let dt = o.rate.dt();
-        o.accumulator += frame_dt.min(0.25);
+        o.slip += c.take_slip() as f32 * dt;
+        let paid = o.slip.min(frame_dt.min(0.25) * 0.25);
+        o.slip -= paid;
+        o.accumulator += frame_dt.min(0.25) - paid;
+        // The time no tick will be made for (a hitch, a tab that was hidden): what is
+        // over the frame's cap and what the frame's steps leave. The zone lived it
+        // without this client, and the frames made now are numbered after it.
+        let most = MAX_STEPS_PER_FRAME as f32 * dt;
+        let lost = (frame_dt - 0.25).max(0.0) + (o.accumulator - most).max(0.0);
+        c.lost((lost / dt) as u32);
         let mut steps = 0;
         let bodies = c.aimed_boxes();
         // What the own body did this frame, for the sound: its predicted actions and

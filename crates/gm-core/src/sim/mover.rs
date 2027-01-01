@@ -372,6 +372,18 @@ impl Mover {
         Some((f, &self.guns[self.held.min(1) as usize]))
     }
 
+    /// The frame of a tick nobody played (PROTOCOL.md 4): no key, no press, and the body
+    /// looking and holding what it did. The zone lives a client body's tick with it when
+    /// the client brought none, and the client predicts the same of a number it skips.
+    pub fn idle_input(&self) -> Input {
+        Input {
+            yaw: self.yaw,
+            pitch: self.pitch,
+            held: self.held,
+            ..Input::default()
+        }
+    }
+
     pub fn reloading(&self, now: Tick) -> bool {
         self.guns[self.held.min(1) as usize]
             .reload_until

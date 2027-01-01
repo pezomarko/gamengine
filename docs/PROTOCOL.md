@@ -1,6 +1,6 @@
 # Wire Protocol
 
-Status: v58 (an area ahead of the body in the pack, section 64; v57 an ability's recovery in the pack, section 63; v56 a stage's part, section 62; v55 no friendly fire, section 61; v54 the homing upgrade's switch, section 60; v53 the dungeon's doors and chests, section 59; v52 where a scene's words stand; the rite is a scene, section 58; v51 scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
+Status: v60 (a body's time is the zone's: the frame ledger lives every number, and a snapshot tells the client's frames to spare, sections 4, 7.1 and 66; v59 the questions in the content, section 65; v58 an area ahead of the body in the pack, section 64; v57 an ability's recovery in the pack, section 63; v56 a stage's part, section 62; v55 no friendly fire, section 61; v54 the homing upgrade's switch, section 60; v53 the dungeon's doors and chests, section 59; v52 where a scene's words stand; the rite is a scene, section 58; v51 scenes, and the dungeon's doors, section 57; v50 getting up is seen, section 56; v49 the Yard's teacher, section 55; v48 the stairs teach, section 54; v47 what hangs on a practice rack, section 53; v46 who did what, section 52; v45 what other weapons wake, section 51; v44 the rite's late answer, section 50; v43 the dungeon in order, section 49; v42 the HUD tells the truth, section 48; v41 to v39 as sections 47 to 45 say; v38 the journey, START.md 5, section 44; v29 to v37 as sections 39 to 43 say; v28 bodies, BODIES.md 3, section 38; v27 the smith and the forge, ITEMS.md 6.6: `SmithBuy`, `Forge`, `SmithResult`, `ForgeResult`; v23–v26 as GEAR.md 12 says; v22 three body places, section 34; v21 the sheathed weapon, section 33; v20 an overlay a body place, section 32; v19 a thing worn into a named hand, section 31; v18 the item bar, section 30; v17 the off hand and the Taunt's source, section 29; v16 the six elements, section 28; v15 the RPG body's facing, section 27; v14 the crouch seen, section 26; v13 and before as the sections say; v9 after Phase 14: the ability a stance belongs to, section 21; v8 of Phase 14: what a body holds, `Look`, and the pack's prop keys, section 20; v7 of Phase 12: two types for the control stream's two directions, parties, lines through the hub and a trade asked for, section 19; v6 of Phase 11: buying at a stall and wearing, section 18; v5 of Phase 9: reports, section 16; v4 of Phase 8: WebTransport as a second carrier, section 15; v3 of Phase 7: companions
 and command, section 14; v2 of Phase 3 with the reliable messages of Phases 4 and 6, sections
 12 and 13). `gm-net` implements exactly this document; the test vectors in section 2
 are unit tests. Decisions from PLAN.md 2.1, 2.3 and 11.3 are binding here. When the code and this
@@ -157,15 +157,61 @@ Frame:
 Movement direction lives in `forward`/`side` only; there are no forward/back/left/right buttons
 (the Phase 0 skeleton listed both, which was redundant).
 
-Server rules (the frame ledger):
-- **Every frame is executed exactly once**, in tick order. Frames with
-  `tick <= last executed tick` and frames already queued are ignored; a frame from a datagram
-  that arrives after a newer one still slots into the queue in tick order (UDP reorders), so the
-  redundancy is never wasted. Each queued frame keeps the `view_tick` of the datagram that carried
-  it. A frame is never reused: when no frame is available the player is simply not simulated
-  that tick (no movement, no gravity), and the tick is counted as *starved* for diagnostics.
-  Reusing or inventing frames would make `last_input_tick` lie to the client's reconciliation
-  (section 7.2).
+Server rules (the frame ledger; the first rule rewritten 2026-12-28, v60):
+- **A body's clock is the number of its frame, and the zone lives every number exactly
+  once, in order, none skipped.** (The director, 2026-12-28, playing in a browser: "I see
+  cooldown on browser only counts down while focus is on that tab, that means cooldown is
+  client only? could be exploited?" It was the zone's, and it could: every cooldown, cast
+  step and status of a body is timed by the number of the frame that runs, and the zone ran
+  any number above the last. One frame numbered 385 past the last, then the press, used a
+  six-second ability again 13 ticks after its first use; ten numbers a tick ran the clock
+  ten times too fast through the queue's drops; and a client that sent nothing, a hidden
+  tab's, stood still in time, a leap hanging in the air.) A number is lived with **the
+  client's own frame** if it came before the number's turn, and else with **an idle frame
+  of the zone's**: no key, no press, the body looking and holding what it did
+  (`Mover::idle_input`). A frame for a number that is over (`tick <= last lived`) or
+  already queued is ignored; a frame from a datagram that arrives after a newer one still
+  slots into the queue in tick order (UDP reorders), so the redundancy is never wasted.
+  Each queued frame keeps the `view_tick` of the datagram that carried it. Which numbers
+  the zone lives itself:
+  - **one the client is past**: the queue's oldest frame is not the next number (the
+    datagrams that carried it were all lost, the queue overflowed, or the client put its
+    clock forward: 7.1). Lived at once, before the frame behind it, a credit each like any
+    frame;
+  - **a silent body's**: the zone waits for a client's frames up to **8 ticks owed**
+    (`SILENCE_TICKS`, the bucket's burst: 125 ms in a zone of 64 ticks a second, 0.4 s in
+    the town's 20), as it always did: a tick in which nothing ran is
+    one tick owed, and each number past the first that runs in one tick takes one off.
+    With 8 owed and nothing to run, the tick is lived: with the frame in reserve if it is
+    the next number, else idle. From then on the body lives one number a tick: it falls,
+    its statuses and burns run out, its cast ends, its cooldowns pass, and it stands
+    where others see it stand. Why 8: up to the burst the client's frames, when they
+    come, are all still run (two a tick, below), so a silence that short costs nothing,
+    as before; a tick past the burst could not have been made up whatever came, so the
+    zone lives it. The acceptance test's line (9: 75 ± 10 ms, 3% loss) never came near:
+    in 240,000 ticks of it one number was lived idle, a frame lost four datagrams in a
+    row. Each tick in which a frame of the client's ran forgives 1/64 of a tick owed
+    (`OWED_FORGIVEN`): a clock up to 1/64 slow, a line that grew longer and a client
+    that held back a tick (7.1) owe nothing after a while, and a client that sends
+    slowly to slow its body's time gains at most that sixty-fourth.
+  The body of a client that has not sent its first frame is not begun: it stands as it
+  was put (a browser loads the map first), and its first frame's number is where its
+  clock begins. A tick in which none of the client's own frames ran is counted as
+  *starved* for diagnostics, the zone's idle frames or not.
+  **What no client can do:** every number costs a credit, so in any `N` ticks of the
+  zone a body lives at most `N + 8` numbers, whatever is sent: a jump in numbers, a flood,
+  datagrams reordered or repeated (`gm-core`'s `clock_tests`: the second use of an ability
+  comes no sooner than its cooldown less 8 ticks, a cast's step and a status's end
+  likewise). The slack is the bucket's burst, the 8 ticks (125 ms at 64 Hz) an honest
+  client needs to catch up after a hiccup. Nor can it run the body's time behind: 8 ticks, and a sixty-fourth.
+  Rejected: refusing a number too far past the zone's count (a clock a thousandth fast is
+  past any fixed bound in minutes, and a refused client stays refused: the body stands for
+  good); a clock of the body's own beside the frame numbers, that only the zone advances
+  (every timed field of the predicted state is a number of this clock on both sides, a
+  cooldown's end is not on the wire, and `last_input_tick` is read in 71 places of five
+  crates' sources, most of them as the time: those would have had to be moved, and the
+  wire to carry the second clock); `Zone::quiet` (WEB.md 3.3 until this day: after two seconds of silence
+  the body let go of what it did and was put on its ground by hand; removed).
 - Dejitter: the server keeps **one frame in reserve** (a frame runs only when a newer one is
   already queued), so one tick of arrival jitter never starves the simulation, at the cost of one
   tick (15.6 ms) of added input latency. With four or more frames queued it runs two per tick
@@ -174,8 +220,12 @@ Server rules (the frame ledger):
 - Rate limit: a token bucket per client with **1 credit per server tick, burst 8**, one credit
   per executed frame, and at most **3 frames per server tick**. A client cannot execute more than
   64 frames per second on average, so sending inputs faster than the tick rate buys nothing.
-  Frames arriving over budget wait in the queue; beyond 32 queued frames the oldest are dropped
-  (the client will be reconciled to the server's state; that is the price of flooding).
+  The zone's idle frames cost a credit like the client's own (v60). Frames arriving over
+  budget wait in the queue; beyond 32 queued frames the oldest are dropped, and their
+  numbers are then lived idle (the client will be reconciled to the server's state; that is
+  the price of flooding). A client whose clock runs fast filled the queue this way until
+  v60, and its frames waited half a second each from then on; now it is told (section 5,
+  `input_spare`) and waits (7.1).
 - `ack_tick` must name a tick actually sent to this client within the last 64 ticks; anything else
   is treated as 0 (full snapshot follows).
 - `view_tick` is clamped to `[server_tick - max_rewind, server_tick]` where
@@ -199,7 +249,8 @@ always computed against that table, never against what happened to be on the wir
 |---|---|---|
 | server_tick | 32 | ≥ 1 |
 | baseline_tick | 32 | 0 = full snapshot |
-| last_input_tick | 32 | client tick of the last frame executed; drives reconciliation. 0 = none |
+| last_input_tick | 32 | the body's clock: the number of the last frame lived, the client's own or the zone's idle one (section 4); drives reconciliation. 0 = none |
+| input_spare | 8 | v60, signed: the client's frames to spare. How far the newest frame number the zone has had from this client is past `last_input_tick`, less the one frame that waits in reserve; kept to −128..=127, either end read as "not told". 0 while the frames come just in time; more when more wait than the zone needs (a fast clock); less when the zone has lived a number before the client's frame for it came (−1: the newest came for the number just lived). The client keeps its clock by it (7.1) |
 | own block | | the client's own resources and statuses, always in full (below) |
 | entity_count | uvar | |
 | entities | | records, ascending id |
@@ -314,11 +365,65 @@ statistics; Phase 2 uses the QUIC RTT estimate on both ends.
 
 ### 7.1 Ticks
 Server ticks start at 1 and advance at the zone rate (64 Hz combat). Client input ticks start
-at 1 and advance with the client's own fixed step; they are **not** synchronised with server
-ticks. Reconciliation works in client-tick space (`last_input_tick`), interpolation in server-tick
-space (`server_tick`). No clock synchronisation is needed for either. The server may execute 0,
-1, 2 or 3 of a client's frames in one server tick (section 4); because every frame runs exactly
-once, the state after frame `t` is the same on both sides regardless of when it ran.
+at 1 and advance with the client's own fixed step. Reconciliation works in client-tick space
+(`last_input_tick`), interpolation in server-tick space (`server_tick`). The server may live
+0, 1, 2 or 3 of a body's numbers in one server tick (section 4); because every number is
+lived exactly once, the state after number `t` is the same on both sides regardless of when
+it ran, when the frame that ran was the client's.
+
+**A body's clock is the zone's (2026-12-28, v60; the director's question is in section 4).**
+The number of a frame is the body's clock, for every cooldown, cast step, status, reload and
+item's use on both sides, and it was the client's to count: the two were "**not**
+synchronised", and "no clock synchronisation is needed for either" stood here. Now the zone
+lives a body's numbers in order, one a tick of its own on average, with or without the
+client (section 4), and **the client keeps its clock to the zone's** (`gm-net`'s
+`ClientState::keep_time`), by what it knows of its own time and by the two numbers every
+snapshot carries, `last_input_tick` and `input_spare`:
+- **The client lost time** (`ClientState::lost`: a frame that took longer than the ticks
+  the client makes for one, gm-client's eight: a hitch, a tab that was hidden). It knows
+  before the zone's word could come, a round trip later, so it says it itself: the numbers
+  of the time lost are skipped before the next frame is made, lived idle in the prediction
+  as the zone lives them (a number the client is past, section 4), and the frames made
+  now run. Without it (a caller that does not say: the two rules below) a hitch of 20
+  ticks on the acceptance test's line cost 26 idle numbers and 15 corrections of up to
+  2 u, the client's frames being for numbers that were over until the zone's word of it
+  came; with it 12 and none.
+- **The zone has lived past the own clock** (`last_input_tick` above the own tick: a tab
+  that was hidden, a hitch longer than the zone waits). The body is where the snapshot has
+  it, at once, and the next frame made is numbered from the zone's clock: past it by the
+  frames that were in flight when the frames last came in time, and one. The numbers in
+  between are not sent; the zone lives them idle and the prediction does the same (up to
+  64 of them), so the zone's word for them is what was predicted. Every timed field of the
+  predicted state is a number of this clock, so a cooldown that ended in the zone's time
+  has ended on the client's bar with the jump, and one that has not shows what the zone
+  has left of it. No further ahead than that: the zone waited 8 ticks, and a client back
+  from a hitch makes its 8 frames a frame for the time it lost (`MAX_STEPS_PER_FRAME`),
+  which are those 8.
+- **Frames made after the clock was last changed come too late** (`input_spare` below 0
+  about a newer number than the last snapshot's: a hitch too short for the first rule, a
+  line that grew longer than the zone waits). The clock goes forward by how late they
+  were and 6 (`MADE_UP`: what the zone can make up at once, two short of its credits),
+  the same way. One snapshot about an old number moves nothing: frames that are only
+  delayed still run when they come.
+- **Frames to spare** (`input_spare` 2 or more through a second of snapshots: a clock that
+  runs faster than the zone's, or what a jump overshot). The caller of `local_tick` is
+  asked to wait that many ticks less one (`take_slip`): the game client pays them a
+  quarter of each frame's time, so the body drawn never steps back; a bot puts its next
+  tick off. One frame to spare is a cushion and is left.
+A clock a thousandth slow starves the body a tick in a thousand, as before, and is
+forgiven (section 4). **Measured** (`gm-server`'s `tests/body_clock.rs`: one client and one
+zone over a simulated line, 150,000 ticks, 39 minutes): a clock a thousandth fast waits
+2.5 ticks at the zone on a near line and 7.5 on the acceptance test's (an exact clock: 1.5
+and 6.5), no frame dropped, no correction, 142 ticks waited; on `main` at 51f64814 the same
+client's frames waited 31.5 and 35.5 ticks, half a second, from the tenth minute on, with a
+frame dropped and a correction every thousand ticks. A tab hidden for 6.5 s after a
+six-second ability: the cell is ready in the frame the tab is shown in and the press is
+taken within the line's round trip and 6 ticks; hidden in a leap, the body has landed for
+everybody and the client has it there in its first frame. A hitch of 20 ticks in a run, on
+a near line, the acceptance test's and one of 220 ms each way: 11 or 12 numbers lived idle
+(the hitch less the 8 the zone waits), one jump, no correction, and the frames wait one
+tick longer at the zone from then on (2.5 for 1.5, 7.5 for 6.5, 16.5 for 15.5: the one
+frame to spare that is left).
 
 **2026-10-15, the zone's run as code.** `crates/gm-server/src/zone.rs` became the directory
 `zone/`: `Run` (zone/run.rs) holds what the loop carried from tick to tick (the sessions,
@@ -379,7 +484,9 @@ wire changed.
    replay (a status's `remaining` is re-anchored to the client's frame clock), a cleared `script
    running` flag drops a predicted script the server interrupted, a cleared `guarding` flag
    releases a broken block, and a cleared `parry` flag closes a parry window the server resolved
-   (a landed parry ends at once, with no whiff recovery). Projectiles are not predicted beyond spawning a local copy that is
+   (a landed parry ends at once, with no whiff recovery). A cooldown's end is not in the own
+  block: it is a number of the body's clock, the same on both sides, and the clock is the
+  zone's (7.1). Projectiles are not predicted beyond spawning a local copy that is
    replaced by the server's when a record with matching `(owner, input_tick)` arrives.
 5. A correction counts as *explained* in the diagnostics when, within 8 server ticks, the own
    health, status mask or guard state changed, the entity died or respawned, another body was
@@ -1915,3 +2022,25 @@ the `Content`; and a game master has `GmOp::Fixture`.
   content, 17,853 without the six, their acts and Toma (+423; Toma's row 50 of it), measured once
   on the branch.
 - Nothing in a snapshot or an input changed, and nothing reads the questions yet (TB-220, TB-221).
+
+## 66. Changes in v60 (a body's time is the zone's, 2026-12-28)
+
+`PROTOCOL_VERSION` 60 (sections 4, 5 and 7.1; the director's question and the hole are in
+section 4).
+
+- **Snapshot header**: `input_spare`, 8 bits signed, after `last_input_tick` (section 5).
+  One byte a snapshot: 64 B/s a client at 64 Hz. The test vector of an unchanged scene is
+  29 bytes (28).
+- **`last_input_tick`** is the number of the last frame *lived*: it advances for a body
+  whose client sends nothing (one a tick after 8 ticks owed), and through the numbers a
+  client skipped. A v59 client would have read such a number as "older than the ring" and
+  never sent a frame the zone took again; hence the version.
+- **The input datagram** is unchanged. What changed is what the zone does with its numbers
+  (section 4): none is skipped, and a number no frame came for is lived idle. A run of
+  frames in a datagram still begins anew after the client put its clock forward.
+- Nothing of the pack, the control stream or the hub's wires moved: `PLAYER_VERSION`,
+  `HUB_VERSION` and the content's `VERSION` stay.
+- **Replays**: a frame of a replay is a snapshot, so `gm-replay`'s `SNAPSHOT_CODEC` is 3:
+  a replay of an older build is not read. A recorded body's `last_input_tick` now runs on
+  through its client's silence.
+- Gone: `Zone::quiet` and `QUIET_SECS` (WEB.md 3.3).

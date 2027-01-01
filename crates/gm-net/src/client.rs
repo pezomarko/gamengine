@@ -27,6 +27,21 @@ pub const SNAPSHOT_RING: usize = 64;
 pub const POS_TOLERANCE: f32 = 2.0;
 pub const VEL_TOLERANCE: f32 = 16.0;
 /// Interpolation delay (PROTOCOL.md 7.3).
+/// The own clock and the zone's (PROTOCOL.md 7.1). The margin a snapshot tells is 1 while
+/// the own frames come in time, one in reserve; this many, still there after a second of
+/// snapshots, is a frame more than the zone needs (and where its own drain begins, which
+/// costs a credit): the clock waits for what is over `MARGIN_KEPT`.
+pub const MARGIN_HELD: i32 = 3;
+pub const MARGIN_KEPT: i32 = 2;
+/// How far past where its frames come in time the own clock is put when they came for
+/// numbers the zone had lived (PROTOCOL.md 7.1): the zone waited `SILENCE_TICKS` before it
+/// lived the body's ticks itself and has as many credits to make them up with; two fewer,
+/// so that the first frames after the jump find a credit each.
+pub const MADE_UP: u32 = gm_core::sim::SILENCE_TICKS as u32 - 2;
+/// The most numbers one jump of the own clock is predicted through with idle frames; what
+/// is past them the next snapshot puts right.
+pub const JUMP_PREDICTED: u32 = 64;
+
 pub const BASE_DELAY_TICKS: u32 = 6;
 pub const MAX_DELAY_TICKS: u32 = 13;
 
@@ -72,6 +87,11 @@ pub struct ClientStats {
     pub max_gap: u32,
     pub predicted_ticks: u64,
     pub replayed_ticks: u64,
+    /// The own clock put forward to the zone's (PROTOCOL.md 7.1): after a hidden tab or a
+    /// long hitch, when the zone had lived the body's ticks itself.
+    pub clock_jumps: u64,
+    /// Ticks the own clock was asked to wait, a fast clock's (`ClientState::take_slip`).
+    pub clock_slips: u64,
 }
 
 /// An entity's record at a server tick.
@@ -257,6 +277,35 @@ pub struct ClientState {
     explained_until: u32,
     /// Actions the local prediction produced this tick (for cosmetic previews).
     pub actions: Vec<Action>,
+    /// The own clock's keeping (PROTOCOL.md 7.1).
+    clock: Clock,
+}
+
+/// What the own clock is kept to the zone's by (PROTOCOL.md 7.1): the zone lives a body's
+/// numbers in order, one a tick of its own, and tells with every snapshot how far the
+/// newest number it has from this client is past the body's clock.
+#[derive(Clone, Copy, Debug, Default)]
+struct Clock {
+    /// The newest own number the zone had, as the last snapshot told it.
+    newest: Option<u32>,
+    /// The own tick at the last change of the clock: what a snapshot says of numbers up
+    /// to it is of the clock before.
+    changed_at: u32,
+    /// The own numbers on the way, there and back, when the frames came in time: the own
+    /// tick less the newest number the zone had.
+    flight: u32,
+    /// A frame was made since the last snapshot.
+    ticked: bool,
+    /// The least margin of the snapshots counted, and how many.
+    least: i32,
+    counted: u32,
+    /// Ticks the caller is to wait before its next frame.
+    slip: u32,
+    /// The zone's clock for the body, where the newest snapshot had it at or past the
+    /// own: the next frame is made from there.
+    passed: Option<u32>,
+    /// Ticks of the caller's time that no frame was made for, not yet skipped.
+    lost: u32,
 }
 
 /// The world hull a body's record says it is in: crouched or standing (MODES.md 3.5).
@@ -300,6 +349,7 @@ impl ClientState {
             held: false,
             explained_until: 0,
             actions: Vec::new(),
+            clock: Clock::default(),
         }
     }
 
@@ -453,6 +503,28 @@ impl ClientState {
         };
         let frame = InputFrame::from_sim(&input);
         let input = frame.to_sim();
+        self.actions.clear();
+        self.catch_up(world);
+        self.step_own(world, input);
+        self.clock.ticked = true;
+        self.stats.predicted_ticks += 1;
+        self.frames.push_back(frame);
+        while self.frames.len() > MAX_FRAMES {
+            self.frames.pop_front();
+        }
+        let first = self.tick.wrapping_sub(self.frames.len() as u32 - 1);
+        let mut d = InputDatagram::new(self.newest_tick, self.view_tick(), first);
+        for f in &self.frames {
+            d.push(*f);
+        }
+        self.stats.inputs_sent += 1;
+        d
+    }
+
+    /// The own entity's next number, lived with `input`: the prediction's step and its
+    /// place in the ring. What `local_tick` makes a frame of, and what a jump of the clock
+    /// lives with idle frames (`skip`).
+    fn step_own(&mut self, world: &dyn CollisionWorld, input: Input) {
         self.tick = self.tick.wrapping_add(1);
         if self.tick == 0 {
             // Tick 0 means "none" on the wire; skip it and start a fresh consecutive run of
@@ -472,7 +544,6 @@ impl ClientState {
             own: Some(self.mover.aabb()),
             wards: &self.wards,
         };
-        self.actions.clear();
         if self.held {
             self.mover.buttons_prev = input.buttons;
         } else if self.own_alive || !self.synced {
@@ -497,22 +568,124 @@ impl ClientState {
             self.mover.pitch = input.pitch;
             self.mover.buttons_prev = input.buttons;
         }
-        self.stats.predicted_ticks += 1;
         self.ring.push_back((self.tick, input, self.mover));
         while self.ring.len() > PREDICTION_RING {
             self.ring.pop_front();
         }
-        self.frames.push_back(frame);
-        while self.frames.len() > MAX_FRAMES {
-            self.frames.pop_front();
+    }
+
+    /// The own clock goes `numbers` forward without a frame for them (PROTOCOL.md 7.1):
+    /// the zone lives a number no frame came for with an idle one, and so does the
+    /// prediction, for as many as `JUMP_PREDICTED`. The frames sent begin anew after it.
+    fn skip(&mut self, world: &dyn CollisionWorld, numbers: u32) {
+        let lived = numbers.min(JUMP_PREDICTED);
+        self.tick = self.tick.wrapping_add(numbers - lived);
+        let actions = std::mem::take(&mut self.actions);
+        for _ in 0..lived {
+            self.step_own(world, self.mover.idle_input());
         }
-        let first = self.tick.wrapping_sub(self.frames.len() as u32 - 1);
-        let mut d = InputDatagram::new(self.newest_tick, self.view_tick(), first);
-        for f in &self.frames {
-            d.push(*f);
+        self.actions = actions;
+        self.frames.clear();
+        self.clock.changed_at = self.tick;
+        self.clock.least = i32::MAX;
+        self.clock.counted = 0;
+        self.stats.clock_jumps += 1;
+        // What the zone lived in the client's place comes back as corrections that are
+        // explained, until the first frames made after the jump are answered.
+        let answered = 2 * self.clock.flight + 16;
+        self.explained_until = self.newest_tick.wrapping_add(answered);
+    }
+
+    /// Time went by that no frame was made for (PROTOCOL.md 7.1): a hitch or a hidden
+    /// tab, `ticks` over what the caller still makes frames for. The zone waits no longer
+    /// than `SILENCE_TICKS` for a body's frames and lives its numbers idle from then on,
+    /// so the frames made now are numbered after the time lost, and the client says so
+    /// before the zone's word of it could come: the numbers in between are skipped before
+    /// the next frame, lived idle here as they are there.
+    pub fn lost(&mut self, ticks: u32) {
+        if self.tick != 0 {
+            self.clock.lost = self.clock.lost.saturating_add(ticks);
         }
-        self.stats.inputs_sent += 1;
-        d
+    }
+
+    /// The own clock put forward before a frame is made (PROTOCOL.md 7.1). Where a
+    /// snapshot had the zone's clock past the own, to the zone's: as far ahead of it as
+    /// the own frames in flight were, and one (the zone's word is of all the time lost
+    /// but the way there and back). Else by the time the caller lost. No further: the
+    /// zone waited `SILENCE_TICKS` before it lived the body's ticks itself, and a client
+    /// back from a hitch makes as many frames at once for the time it lost (gm-client's
+    /// eight a frame), which are those.
+    fn catch_up(&mut self, world: &dyn CollisionWorld) {
+        let lost = std::mem::take(&mut self.clock.lost);
+        match self.clock.passed.take() {
+            Some(passed) if tick_delta(passed, self.tick) > 0 => {
+                self.tick = passed;
+                self.skip(world, self.clock.flight + 1);
+            }
+            _ if lost > 0 => self.skip(world, lost),
+            _ => {}
+        }
+    }
+
+    /// Ticks to wait before the next frame is made, once: a clock that runs faster than
+    /// the zone's has more frames waiting there than the zone needs (PROTOCOL.md 7.1),
+    /// and whoever calls `local_tick` by a clock puts that clock back by as many ticks.
+    /// Not taken, the frames wait at the zone as they did before v60.
+    pub fn take_slip(&mut self) -> u32 {
+        std::mem::take(&mut self.clock.slip)
+    }
+
+    /// The own clock kept to the zone's (PROTOCOL.md 7.1), with a snapshot's
+    /// `last_input_tick` and its frames to spare.
+    fn keep_time(&mut self, world: &dyn CollisionWorld, last_input_tick: u32, spare: i8) {
+        let ticked = std::mem::take(&mut self.clock.ticked);
+        if last_input_tick == 0 {
+            return;
+        }
+        // The zone has lived past the own clock (a hidden tab, a long hitch): every frame
+        // made now would be for a number that is over. The next frame is made from the
+        // zone's clock (`catch_up`): the newest snapshot's, when several came at once.
+        if tick_delta(last_input_tick, self.tick) > 0 {
+            self.clock.passed = Some(last_input_tick);
+            self.clock.newest = None;
+            return;
+        }
+        if spare == i8::MIN || spare == i8::MAX {
+            self.clock.newest = None;
+            return;
+        }
+        let margin = spare as i32 + 1;
+        let newest = last_input_tick.wrapping_add_signed(margin);
+        let fresh = self
+            .clock
+            .newest
+            .is_some_and(|was| tick_delta(newest, was) > 0)
+            && tick_delta(newest, self.clock.changed_at) > 0;
+        self.clock.newest = Some(newest);
+        if !fresh {
+            return;
+        }
+        if margin <= 0 {
+            // Frames made after the clock was last changed come for numbers the zone has
+            // lived: the clock is behind by that much, and by what the zone can make up.
+            self.skip(world, (1 - margin) as u32 + MADE_UP);
+            return;
+        }
+        if ticked {
+            self.clock.flight = tick_delta(self.tick, newest).max(0) as u32;
+        }
+        self.clock.least = self.clock.least.min(margin);
+        self.clock.counted += 1;
+        if self.clock.counted >= self.rate.hz() {
+            if self.clock.least >= MARGIN_HELD {
+                let slip = (self.clock.least - MARGIN_KEPT) as u32;
+                self.clock.slip += slip;
+                self.stats.clock_slips += slip as u64;
+                self.clock.changed_at = self.tick;
+            }
+            self.clock.least = i32::MAX;
+            self.clock.counted = 0;
+        }
     }
 
     /// Decode a snapshot datagram, store it, reconcile the own entity, update tracks.
@@ -617,6 +790,7 @@ impl ClientState {
                 &own,
                 &own_state,
             );
+            self.keep_time(world, snap.last_input_tick, snap.input_spare);
         }
         self.snapshots.push_back(snap);
         while self.snapshots.len() > SNAPSHOT_RING {
@@ -955,6 +1129,13 @@ impl ClientState {
                 }
                 apply(&mut m);
                 (m, 0)
+            }
+            None if tick_delta(last_input_tick, self.tick) > 0 => {
+                // The zone has lived past the own clock (PROTOCOL.md 7.1): the body is
+                // where the zone has it, and nothing made here is still to come.
+                apply(&mut self.mover);
+                self.ring.clear();
+                return;
             }
             None => {
                 // Acked tick older than the ring: drop what we cannot compare.
@@ -2351,6 +2532,169 @@ mod tests {
         c.on_snapshot(&world, &snap(150, 0, 0, vec![own]).encode(None))
             .unwrap();
         assert_eq!(c.stats.stale_snapshots, 1);
+    }
+
+    /// A client that makes `made` frames, each answered at once by a snapshot that says
+    /// the zone has run the frame before it and has `spare` to spare.
+    fn played(c: &mut ClientState, floor: &BoxWorld, server: &mut u32, made: u32, spare: i8) {
+        let at = Vec3::new(0.0, 0.0, 24.0);
+        for _ in 0..made {
+            c.local_tick(floor, Input::default());
+            *server += 1;
+            let mut s = snap(
+                *server,
+                0,
+                c.tick - 1,
+                vec![own_state(at, Vec3::ZERO, true, true)],
+            );
+            s.input_spare = spare;
+            c.on_snapshot(floor, &s.encode(None)).unwrap();
+        }
+    }
+
+    /// PROTOCOL.md 7.1: the zone lived the body's ticks itself while the client made no
+    /// frame (a hidden tab). The first frame made after a snapshot that says so has a
+    /// number past the zone's clock, the body is where the zone has it, and the datagram
+    /// begins a new run of frames.
+    #[test]
+    fn the_clock_is_the_zones_after_the_zone_has_lived_past_it() {
+        let floor = BoxWorld::floor();
+        let mut c = client(1);
+        let mut server = 100;
+        played(&mut c, &floor, &mut server, 40, 0);
+        assert_eq!((c.tick, c.stats.clock_jumps), (40, 0));
+        // Two snapshots at once, as a page shown again hears them: the newer one counts.
+        let fell = Vec3::new(0.0, 0.0, 24.0) + Vec3::X * 64.0;
+        for (tick, lived) in [(700, 600), (740, 640)] {
+            let mut s = snap(
+                tick,
+                0,
+                lived,
+                vec![own_state(fell, Vec3::ZERO, true, true)],
+            );
+            s.input_spare = -100;
+            c.on_snapshot(&floor, &s.encode(None)).unwrap();
+        }
+        assert_eq!(c.tick, 40, "not before a frame is made");
+        assert!(
+            (c.mover.mv.origin - fell).length() < 0.5,
+            "the body is the zone's"
+        );
+        let d = c.local_tick(&floor, Input::default());
+        // No number was in flight (every frame above was answered as it was made): the
+        // zone's clock and one, and the frame after it.
+        assert_eq!(c.tick, 640 + 1 + 1);
+        assert_eq!(c.stats.clock_jumps, 1);
+        assert_eq!(d.frames().map(|(t, _)| t).collect::<Vec<_>>(), [642]);
+        // The numbers jumped were lived idle here as in the zone: its word for them is
+        // what was predicted.
+        let before = c.stats.corrections;
+        let mut s = snap(741, 0, 641, vec![own_state(fell, Vec3::ZERO, true, true)]);
+        s.input_spare = 0;
+        c.on_snapshot(&floor, &s.encode(None)).unwrap();
+        assert_eq!(c.stats.corrections, before);
+    }
+
+    /// PROTOCOL.md 7.1: a client that lost time (a hitch of a fifth of a second) numbers
+    /// the frames it makes now after the time lost, before any word of the zone's: the
+    /// numbers in between are lived idle here as the zone lives them, the run of frames
+    /// begins anew, and the zone's word, where it has one, counts before the client's.
+    #[test]
+    fn time_lost_is_skipped_before_the_next_frame() {
+        let floor = BoxWorld::floor();
+        let mut c = client(1);
+        c.lost(500);
+        assert_eq!(c.local_tick(&floor, Input::default()).frames().count(), 1);
+        assert_eq!(
+            (c.tick, c.stats.clock_jumps),
+            (1, 0),
+            "no clock yet to lose"
+        );
+        let mut server = 100;
+        played(&mut c, &floor, &mut server, 39, 0);
+        assert_eq!(c.tick, 40);
+        c.lost(12);
+        c.lost(0);
+        assert_eq!(c.tick, 40, "not before a frame is made");
+        let d = c.local_tick(&floor, Input::default());
+        assert_eq!((c.tick, c.stats.clock_jumps), (53, 1));
+        assert_eq!(d.frames().map(|(t, _)| t).collect::<Vec<_>>(), [53]);
+        assert_eq!(c.local_tick(&floor, Input::default()).frames().count(), 2);
+        assert_eq!((c.tick, c.stats.clock_jumps), (54, 1), "once");
+        // The zone lived the numbers idle too: its word for one of them corrects nothing.
+        let before = c.stats.corrections;
+        let at = Vec3::new(0.0, 0.0, 24.0);
+        let s = snap(141, 0, 47, vec![own_state(at, Vec3::ZERO, true, true)]);
+        c.on_snapshot(&floor, &s.encode(None)).unwrap();
+        assert_eq!(c.stats.corrections, before);
+        // The zone's word of a longer silence than the client knew of is taken first.
+        let mut s = snap(300, 0, 200, vec![own_state(at, Vec3::ZERO, true, true)]);
+        s.input_spare = -100;
+        c.on_snapshot(&floor, &s.encode(None)).unwrap();
+        c.lost(20);
+        c.local_tick(&floor, Input::default());
+        assert_eq!((c.tick, c.stats.clock_jumps), (200 + 1 + 1, 2));
+    }
+
+    /// PROTOCOL.md 7.1: frames that come for numbers the zone has lived (a hitch not long
+    /// enough for the zone's clock to pass the own, a way grown longer) put the clock
+    /// forward, once; one snapshot about an old number does not.
+    #[test]
+    fn frames_that_come_too_late_put_the_clock_forward_once() {
+        let floor = BoxWorld::floor();
+        let mut c = client(1);
+        let mut server = 100;
+        played(&mut c, &floor, &mut server, 40, 0);
+        // Ten frames on their way, slowly. The zone's clock went on meanwhile (it waited,
+        // then lived the ticks): the newest number it has is the same.
+        for _ in 0..10 {
+            c.local_tick(&floor, Input::default());
+        }
+        let at = Vec3::new(0.0, 0.0, 24.0);
+        let mut told = |c: &mut ClientState, lived: u32, newest: u32| {
+            server += 1;
+            let mut s = snap(
+                server,
+                0,
+                lived,
+                vec![own_state(at, Vec3::ZERO, true, true)],
+            );
+            s.input_spare = (newest as i32 - lived as i32 - 1) as i8;
+            c.on_snapshot(&floor, &s.encode(None)).unwrap();
+        };
+        told(&mut c, 44, 40);
+        assert_eq!(
+            (c.tick, c.stats.clock_jumps),
+            (50, 0),
+            "nothing new came late"
+        );
+        // The first of the ten came, four numbers late: by them and one, and what the
+        // zone makes up.
+        told(&mut c, 45, 41);
+        assert_eq!(c.stats.clock_jumps, 1);
+        assert_eq!(c.tick, 50 + 5 + MADE_UP);
+        // What the zone says of numbers made before the jump is of the old clock.
+        told(&mut c, 46, 42);
+        told(&mut c, 47, 43);
+        assert_eq!(c.stats.clock_jumps, 1);
+    }
+
+    /// PROTOCOL.md 7.1: a clock that runs fast has more frames waiting at the zone than
+    /// it needs; after a second of snapshots that say so it is asked to wait, and not
+    /// for less.
+    #[test]
+    fn a_clock_with_frames_to_spare_is_asked_to_wait() {
+        let floor = BoxWorld::floor();
+        let mut c = client(1);
+        let mut server = 100;
+        played(&mut c, &floor, &mut server, 200, 1);
+        assert_eq!(c.take_slip(), 0, "one to spare is a cushion");
+        played(&mut c, &floor, &mut server, 64, 3);
+        assert_eq!(c.take_slip(), 0, "not for a second that began with less");
+        played(&mut c, &floor, &mut server, 64, 3);
+        assert_eq!(c.take_slip(), 2, "down to one to spare");
+        assert_eq!(c.take_slip(), 0, "asked once");
+        assert_eq!(c.stats.clock_jumps, 0);
     }
 
     #[test]

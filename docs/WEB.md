@@ -226,9 +226,9 @@ and are decoded on the CPU elsewhere, as on native.
 
 The simulation runs in fixed ticks from an accumulator as on native, so a 60 Hz display runs
 64 Hz ticks correctly. **A hidden tab stops** (`requestAnimationFrame` is not called): the
-client sends no input, the zone holds the body still and after two minutes kicks the session (2.1).
-On becoming visible again within that time the client drops its accumulator and
-resynchronises from the next snapshot; after it, it shows the kick.
+client sends no input, the zone lives the body's ticks itself (below) and after two minutes kicks the session (2.1).
+On becoming visible again within that time the client drops its accumulator, takes the body
+where the newest snapshot has it and numbers its next frame from the zone's clock (PROTOCOL.md 7.1); after it, it shows the kick.
 
 **Two minutes, and what the body does meanwhile** (2026-12-25). It was ten seconds, and the
 playtester who looked something up in another tab for a quarter of a minute (12.5 s: still in;
@@ -236,11 +236,20 @@ playtester who looked something up in another tab for a quarter of a minute (12.
 a browser's game looks things up and answers a message. So the zone gives a silent client whose line
 is alive two minutes; whose line is gone is still dropped after ten seconds (the transport's idle
 timeout), and the reason stays the zone's own sentence. The body is in the world all the while and
-**can be hurt, and killed, like any other**. It could not always: a body lives by its client's
+**can be hurt, and killed, like any other**. It could not always: a body lived by its client's
 frames, so without them a dash's untouchable moment, a raised guard or a leap lasted as long as
-the silence did. After two seconds of silence the zone ends them (`Zone::quiet`, `QUIET_SECS`): the
-body lets go of what it was doing, comes down to its ground and stands. What was done to it, a
-venom, a chill, stays and waits for its frames. Rejected: a line kept alive by the page from a
+the silence did. From 2026-12-25 the zone ended them by hand after two seconds of silence
+(`Zone::quiet`, `QUIET_SECS`), and what was done to the body, a venom, a chill, stayed and
+waited for its frames; so did its cooldowns, which is what the director saw on 2026-12-28
+("cooldown on browser only counts down while focus is on that tab"). **Since that day a
+silent body lives on in the zone's time** (PROTOCOL.md 4): after eight ticks (an eighth of
+a second in a fight's zone, 0.4 s in the town) the zone lives its ticks with idle frames, so a dash ends when it ends, a raised guard is let
+go, a leap lands, a cast runs out, a venom and a chill run out and a cooldown passes, and
+the tab shown again has the cell ready and the body where everybody saw it. `Zone::quiet`
+is gone. Seen in headless Chromium (`web-run.mjs`: `say page hidden SECS` puts another tab
+in front, `say key CODE` holds a real key): Tiger Roar's 15 s over when the tab is shown
+after 17, the key taken at once; shown after 9 the cell says 3; a leap whose tab is hidden
+in the air lands before a second client's eyes a second later. Rejected: a line kept alive by the page from a
 worker (it would send frames of a player who is not there, and the body of one who closed his
 laptop would stand for good), and a body nobody can hurt while its page is hidden (a way out of
 every fight).

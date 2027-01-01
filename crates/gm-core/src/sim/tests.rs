@@ -10,10 +10,10 @@ use crate::tick::TickRate;
 use crate::trace::Hull;
 use crate::vocab::{ArchetypeFrame, DamageType, EntityId, Mode, Status};
 
-const REST_Z: f32 = 24.0;
+pub(super) const REST_Z: f32 = 24.0;
 const RATE: TickRate = TickRate::COMBAT;
 
-fn zone_with(spawns: Vec<(Vec3, f32)>) -> Zone {
+pub(super) fn zone_with(spawns: Vec<(Vec3, f32)>) -> Zone {
     let spawns = spawns
         .into_iter()
         .map(|(origin, yaw)| Spawn {
@@ -38,7 +38,7 @@ fn arena(placements: &[(Vec3, f32)]) -> (BoxWorld, Zone, Vec<EntityId>) {
 }
 
 /// Builds placed at the listed `(build, origin, yaw)` triples.
-fn arena_with(placements: Vec<(Build, Vec3, f32)>) -> (BoxWorld, Zone, Vec<EntityId>) {
+pub(super) fn arena_with(placements: Vec<(Build, Vec3, f32)>) -> (BoxWorld, Zone, Vec<EntityId>) {
     let world = BoxWorld::floor();
     let mut zone = zone_with(placements.iter().map(|p| (p.1, p.2)).collect());
     let ids = placements
@@ -81,7 +81,7 @@ fn arena_builds(placements: &[(&str, Vec3, f32)]) -> (BoxWorld, Zone, Vec<Entity
     (world, zone, ids)
 }
 
-fn input(yaw: f32, forward: f32, buttons: u16) -> Input {
+pub(super) fn input(yaw: f32, forward: f32, buttons: u16) -> Input {
     Input {
         buttons,
         yaw,
@@ -95,7 +95,7 @@ fn input(yaw: f32, forward: f32, buttons: u16) -> Input {
     }
 }
 
-fn active(yaw: f32, forward: f32, slot: u8) -> Input {
+pub(super) fn active(yaw: f32, forward: f32, slot: u8) -> Input {
     Input {
         ability: slot,
         ..input(yaw, forward, 0)
@@ -104,7 +104,7 @@ fn active(yaw: f32, forward: f32, slot: u8) -> Input {
 
 /// Feed every player one new frame per tick and step. The frame tick continues after the
 /// frames still queued (the server keeps one in reserve, so execution runs a tick behind).
-fn tick(zone: &mut Zone, world: &BoxWorld, inputs: &[(EntityId, Input)], view: Tick) {
+pub(super) fn tick(zone: &mut Zone, world: &BoxWorld, inputs: &[(EntityId, Input)], view: Tick) {
     for (id, inp) in inputs {
         let t = zone
             .player(*id)
@@ -115,13 +115,13 @@ fn tick(zone: &mut Zone, world: &BoxWorld, inputs: &[(EntityId, Input)], view: T
     zone.step(world);
 }
 
-fn run(zone: &mut Zone, world: &BoxWorld, inputs: &[(EntityId, Input)], ticks: usize) {
+pub(super) fn run(zone: &mut Zone, world: &BoxWorld, inputs: &[(EntityId, Input)], ticks: usize) {
     for _ in 0..ticks {
         tick(zone, world, inputs, 0);
     }
 }
 
-fn hits(zone: &Zone, kind: HitKind) -> usize {
+pub(super) fn hits(zone: &Zone, kind: HitKind) -> usize {
     zone.events
         .iter()
         .filter(|e| matches!(e, ZoneEvent::Hit { kind: k, .. } if *k == kind))
@@ -995,7 +995,7 @@ fn a_body_is_not_in_its_own_way_but_walls_and_other_bodies_are() {
 
 /// The ironclad with the stomp as its second move (BODIES.md 3.6: the staff's, and a
 /// build may store it as what plays in nothing).
-fn stomping_ironclad(pack: &ContentPack) -> Build {
+pub(super) fn stomping_ironclad(pack: &ContentPack) -> Build {
     let mut b = pack.build("ironclad").unwrap().clone();
     b.secondary = pack.find("stomp").unwrap();
     b.validate(pack).unwrap();
@@ -2615,7 +2615,7 @@ fn a_status_pulses_once_a_second_at_any_rate() {
 
 /// Two bodies on different teams, `apart` units apart on the x axis, the first facing
 /// `yaw`, the second facing it.
-fn duel(yaw: f32, apart: f32) -> (BoxWorld, Zone, EntityId, EntityId) {
+pub(super) fn duel(yaw: f32, apart: f32) -> (BoxWorld, Zone, EntityId, EntityId) {
     let world = BoxWorld::floor();
     let mut zone = zone_with(vec![
         (Vec3::new(0.0, 0.0, REST_Z), yaw),
@@ -2627,7 +2627,7 @@ fn duel(yaw: f32, apart: f32) -> (BoxWorld, Zone, EntityId, EntityId) {
     (world, zone, a, b)
 }
 
-fn kit_index(zone: &Zone, id: EntityId, key: &str) -> u8 {
+pub(super) fn kit_index(zone: &Zone, id: EntityId, key: &str) -> u8 {
     let p = zone.player(id).unwrap();
     let pack_index = zone.content.find(key).expect(key);
     let ability_id = zone.content.abilities[pack_index as usize].ability.id;
@@ -2753,58 +2753,6 @@ fn the_chains_window_closes_and_a_press_too_late_is_the_first_stage() {
     press(&mut zone, &world);
     run(&mut zone, &world, &[(a, input(0.0, 0.0, 0))], 1);
     assert_eq!(running(&zone, a), Some(s1));
-}
-
-/// WEB.md 3.3: a body lives by its client's frames, and a client that stops in the middle of a
-/// dash (its page went into a hidden tab) would leave it untouchable for as long as it is
-/// quiet. `Zone::quiet` ends what it was doing, brings it down to its ground, and leaves what
-/// was done to it; with the client's next frame it is the client's again.
-#[test]
-fn a_quiet_clients_body_can_be_hit_and_is_the_clients_again() {
-    let (world, mut zone, a, b) = duel(0.0, 48.0);
-    let still = input(180.0, 0.0, 0);
-    let frames = [(a, input(0.0, 0.0, 0)), (b, still)];
-    run(&mut zone, &world, &frames, 2);
-    tick(
-        &mut zone,
-        &world,
-        &[(a, active(0.0, 0.0, 1)), (b, still)],
-        0,
-    );
-    run(&mut zone, &world, &frames, 1);
-    let p = zone.player(a).unwrap();
-    assert!(p.mover.invulnerable(p.last_input_tick), "in its dash");
-    // (As if it had leapt as well.)
-    zone.player_mut(a).unwrap().mover.mv.origin.z += 40.0;
-    // From here the other alone plays: a blow every second, for five seconds.
-    let blows = |zone: &mut Zone| {
-        for i in 0..5 * 64 {
-            let swing = if i % 64 == 0 { buttons::PRIMARY } else { 0 };
-            tick(zone, &world, &[(b, input(180.0, 0.0, swing))], 0);
-        }
-        hits(zone, HitKind::Melee)
-    };
-    assert_eq!(blows(&mut zone), 0, "its dash lasts as long as it is quiet");
-    zone.quiet(a, &world);
-    let p = zone.player(a).unwrap();
-    assert!(p.mover.script.is_none() && p.mover.mv.velocity == Vec3::ZERO);
-    assert!(
-        (p.mover.mv.origin.z - REST_Z).abs() < 1.0,
-        "it is on its ground"
-    );
-    assert!(blows(&mut zone) > 0, "and can be hit");
-    let was = zone.player(a).unwrap().mover.mv.origin;
-    run(
-        &mut zone,
-        &world,
-        &[(a, input(0.0, -1.0, 0)), (b, still)],
-        40,
-    );
-    let is = zone.player(a).unwrap().mover.mv.origin;
-    assert!(
-        (is - was).length() > 20.0,
-        "and walks when its client is back"
-    );
 }
 
 #[test]

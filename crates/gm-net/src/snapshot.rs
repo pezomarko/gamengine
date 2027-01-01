@@ -181,6 +181,13 @@ pub struct Snapshot {
     /// 0 = full snapshot.
     pub baseline_tick: u32,
     pub last_input_tick: u32,
+    /// The client's frames to spare (v60): how far the newest frame number the zone has
+    /// had from this client is past `last_input_tick`, less the one frame that waits in
+    /// reserve (`gm_core::sim::Player::input_margin` less 1, kept to a byte). 0 while its
+    /// frames come just in time, more when more wait than the zone needs, less when the
+    /// zone has lived a number before the client's frame for it came. What the client
+    /// keeps its clock by.
+    pub input_spare: i8,
     pub own: OwnState,
     /// Every entity the client knows after this snapshot, ascending by id.
     pub entities: Vec<EntityState>,
@@ -238,6 +245,7 @@ impl Snapshot {
         w.write_bits(self.server_tick as u64, 32);
         w.write_bits(self.baseline_tick as u64, 32);
         w.write_bits(self.last_input_tick as u64, 32);
+        w.write_bits(self.input_spare as u8 as u64, 8);
         write_own(&mut w, &self.own);
         // Both tables ascend by id: one merged walk pairs each record with its baseline.
         let base_entities: &[EntityState] = baseline.map_or(&[], |b| &b.entities);
@@ -287,6 +295,7 @@ impl Snapshot {
             Some(baseline(baseline_tick).ok_or(NetError::UnknownBaseline(baseline_tick))?)
         };
         let last_input_tick = r.read_bits(32)? as u32;
+        let input_spare = r.read_bits(8)? as u8 as i8;
         let own = read_own(&mut r)?;
         let count = r.read_uvar32()? as usize;
         if count > 4096 {
@@ -332,6 +341,7 @@ impl Snapshot {
             server_tick,
             baseline_tick,
             last_input_tick,
+            input_spare,
             own,
             entities,
             removed,
@@ -800,10 +810,10 @@ mod tests {
         next.last_input_tick = 5;
         next.own.statuses.clear();
         let bytes = next.encode(Some(&base));
-        // header 2 + 3 x 4 + own (stamina 1, focus 2, count 4 bits, the guns' bit and
-        // their 4 bytes, the bar's four counts and the cell in use's 3 bits since v18)
-        // + count 1 + removed 1, bit-packed: 28 bytes.
-        assert_eq!(bytes.len(), 28);
+        // header 2 + 3 x 4 + the frames to spare 1 (v60) + own (stamina 1, focus 2, count 4
+        // bits, the guns' bit and their 4 bytes, the bar's four counts and the cell in
+        // use's 3 bits since v18) + count 1 + removed 1, bit-packed: 29 bytes.
+        assert_eq!(bytes.len(), 29);
         let back = Snapshot::decode(&bytes, |t| (t == 10).then_some(&base)).unwrap();
         assert_eq!(back, next);
         // One entity moves: only it is on the wire, the rest still come back.
