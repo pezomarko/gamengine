@@ -760,7 +760,8 @@ Those that shape the open work, all of 2026-12-27 unless said:
   the WebGL2 packed line to 1,703,936 in run 13 (the tree measured 1,579,854, 6,990
   over); the WebGPU raw line to 3,407,872 in run 15 (3,146,913, 1,185 over). Rejected:
   `opt-level = "z"` for gm-land in the web profile (the tracer runs every tick; not
-  measured); cutting what the land draws. No cap moved in run 16.
+  measured; *2027-01-01: measured, and `z` taken for the whole web profile, WEB.md 9*);
+  cutting what the land draws. No cap moved in run 16.
 - **The client's memory line stays** at 320 MiB and is a desktop with a GPU's (the
   country measures 245 MiB there); the software adapter's numbers (176 MiB for the client
   alone on a map, 445 MiB for the country to 3 km) are written beside it with no line.
