@@ -343,8 +343,9 @@ land_page() { # BUILD EXTRA [NAME START ROUTE]: the Gateway's run without NAME
   if [[ ! -f target/web/assets/lands/country/land.gmlm ]]; then
     echo "FAIL: the site carries no land country (scripts/build-web.sh builds and copies it)"; status=1; return
   fi
-  local page="http://127.0.0.1:$http/?land=country&start=$start&route=$route&seconds=16&report=1$cpu$extra"
-  timeout 150 node scripts/web-run.mjs --url "$page" --seconds 16 --screenshot "$log.png" --at 14 \
+  local most=16 walk=""; [[ -n "${3:-}" ]] || { most=100; walk="&walk-seconds=16"; }
+  local page="http://127.0.0.1:$http/?land=country&start=$start&route=$route&seconds=$most$walk&report=1$cpu$extra"
+  timeout 170 node scripts/web-run.mjs --url "$page" --seconds "$most" --screenshot "$log.png" --at 14 \
     ${CHROME:+--chrome "$CHROME"} "${soft[@]}" > "$log.log" 2>&1 || true
   line="$(/usr/bin/grep -a '^GM-DONE' "$log.log" | tail -1 || true)"
   if [[ -z "$line" ]]; then
@@ -368,6 +369,7 @@ land_page() { # BUILD EXTRA [NAME START ROUTE]: the Gateway's run without NAME
   [[ -n "${3:-}" ]] && return
   check_max "$(lf first_frame_ms)" "$(budget web max_first_frame_ms)" "land, $build: ms to the first frame with the land under the body"
   local at y; at="$(lf at)"; y="$(echo "$at" | cut -d, -f2)"
+  check_min "$(lf walked)" 16 "land, $build: seconds of its run the body walked in the $most s the page has at most"
   check_min "${y:-0}" $((GATEWAY_Y + 3200 - 64)) "land, $build: where the body's run of 100 m north ends (y, units)"
 }
 if [[ "${PHONE_ONLY:-}" != 1 ]]; then

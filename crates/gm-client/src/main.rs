@@ -144,6 +144,7 @@ pub struct Options {
     pub pieces: Option<PathBuf>,
     /// Exit after this many seconds (scripted runs); 0 = never.
     pub seconds: f32,
+    pub walk_seconds: f32,
     /// An ingested model (`.gmm`) to wear offline (MODELS.md 12).
     pub avatar: Option<PathBuf>,
     /// `--prop KEY`: offline, the own body holds this prop of the bundle, and the crowd
@@ -313,6 +314,7 @@ impl Default for Options {
             screenshot: None,
             pieces: None,
             seconds: 0.0,
+            walk_seconds: 0.0,
             avatar: None,
             prop: None,
             off: None,

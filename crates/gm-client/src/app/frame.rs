@@ -1348,9 +1348,9 @@ impl App {
             #[cfg(target_arch = "wasm32")]
             crate::web::tell_page("stats", &line);
         }
-        if self.opts.seconds > 0.0
-            && self.clock.started.elapsed().as_secs_f32() >= self.opts.seconds
-        {
+        let (most, walk) = (self.opts.seconds, self.opts.walk_seconds);
+        let over = most > 0.0 && self.clock.started.elapsed().as_secs_f32() >= most;
+        if over || (walk > 0.0 && self.sim.walked >= walk) {
             #[cfg(target_arch = "wasm32")]
             {
                 // The whole run in one line, for whoever scripted it.

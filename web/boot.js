@@ -49,7 +49,8 @@ function say(text, error = false, pass = false) {
 const LINK_OPTIONS = ["third-person", "map", "land"];
 const DEV_OPTIONS = ["connect", "cert", "user", "password", "character", "register", "name", "zone",
   "build", "team", "seconds", "script", "report", "cache-mb", "vram-mb", "travel-to", "travel-after",
-  "ui-script", "air", "texture-tier", "no-scenery", "start", "land-far", "land-cpu", "grown-cover", "route"];
+  "ui-script", "air", "texture-tier", "no-scenery", "start", "land-far", "land-cpu", "grown-cover", "route",
+  "walk-seconds"];
 
 async function config() {
   try {
