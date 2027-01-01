@@ -2082,3 +2082,16 @@ section 4).
 - A recording (`gm-replay`) keeps a bolt's and an area's with its snapshots, and not a hit's: its
   `SNAPSHOT_CODEC` is 4 (3 is the body's clock's, section 66), and a recording of an older build
   is not read. The pack and the hub's wires are unchanged.
+
+## 69. The quests' shape in the pack (2027-01-01, card TB-306; the number is the merge's to take)
+
+START.md 5, "Any giver's quests"; CONTENT.md 3.5.
+
+- **`Content.pack`**: a row of `quests` (`QuestDef`) is key, giver, **deed**, after, map,
+  **letter**. The deed is `Deed` (one kind today, `Cell { cell, against }`: the cell and whom it
+  is done against, as the row had them), and the letter is optional (`Option<u8>`: a quest may
+  light none). A build of the older shape cannot read the pack, so `PROTOCOL_VERSION`, and the
+  hub's two wires that carry the pack with it (`PLAYER_VERSION`, `HUB_VERSION`: HUB.md 3.8), move
+  at the merge, which takes the numbers.
+- Nothing in a snapshot, an input or a control message changed; the hub writes an answer as
+  before, a pass of the quest's act.

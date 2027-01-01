@@ -7,7 +7,7 @@
 //! (`heard`), on this device.
 
 use gm_core::build::{ContentPack, Sheet};
-use gm_core::trial::{Cell, QuestDef};
+use gm_core::trial::{Cell, Deed, QuestDef};
 use gm_words::{W, fill, find, say, w};
 
 /// Where a question stands for a character.
@@ -29,20 +29,21 @@ pub(crate) fn stands<'a>(
     q: &'a QuestDef,
 ) -> Stands<'a> {
     let has = |k: &str| passed.iter().any(|p| p == k);
+    let Deed::Cell { cell, .. } = q.deed;
     if has(&q.key) {
         Stands::Answered
     } else if !q.after.is_empty() && !has(&q.after) {
         // Later where the cell will hold something once its stage opens it; empty where these
         // hands will find it empty then too (a gun's weapon skill). The Signature is the
         // Rite's: whether these hands will take a form the sheet cannot tell, so it waits.
-        let opens = q.cell == Cell::Signature || sheet.cell_opens(pack, q.cell);
+        let opens = cell == Cell::Signature || sheet.cell_opens(pack, cell);
         if opens {
             Stands::Later(&q.after)
         } else {
             Stands::Empty
         }
     } else {
-        match sheet.cell_abilities(pack, q.cell).first() {
+        match sheet.cell_abilities(pack, cell).first() {
             Some(&a) => Stands::Open(a),
             None => Stands::Empty,
         }
@@ -126,7 +127,7 @@ impl Toma {
                     Stands::Open(a) => (line(pack, q, a, "ask"), Some(q.key.clone())),
                     Stands::Empty if !self.empty.contains(&q.key) => {
                         self.empty.push(q.key.clone());
-                        let cell = cell_name(q.cell);
+                        let cell = q.cell().map_or("", cell_name);
                         (say(W::QuestionsEmpty, &[("cell", cell.into())]), None)
                     }
                     _ => continue,
@@ -177,7 +178,7 @@ pub(crate) fn todo(
     teaching: Option<&str>,
 ) -> Option<String> {
     let q = pack.quests.iter().find(|q| q.key == key)?;
-    if teaching == Some(lesson_of(q.cell)) {
+    if q.cell().is_some_and(|c| teaching == Some(lesson_of(c))) {
         return None;
     }
     match stands(pack, sheet, passed, q) {

@@ -221,7 +221,13 @@ fn questions<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>) {
         }
         let x = r.x + 32.0 * s;
         let name_ink = if ink == Ink::Off { Ink::Off } else { Ink::Bone };
-        ui.text(Style::Head, name_ink, x, r.y, cell_name(q.cell));
+        ui.text(
+            Style::Head,
+            name_ink,
+            x,
+            r.y,
+            q.cell().map_or("", cell_name),
+        );
         ui.text(Style::Small, ink, x, r.y + ui.line_of(Style::Head), &said);
         ui.saw(ui::Seen {
             id: Some(ui::Id::n("sheet.question", i + 1)),

@@ -622,9 +622,10 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   `after` (the trial whose pass opens it, a stage's; none: open from the first second);
   `against` (whom the deed is done against: a trial whose creature it must be, `yard` for a
   Sparring Master; none: whoever the cell tells on); `map` (the map its deed is done on);
-  `letter` (1 to 6, the cloister's letter an answer lights). A row has no kind of deed: every
-  answer is the asked cell's own ability, used by the character's own body so that it tells
-  (START.md 5), and what tells is the zone's to judge (TB-220).
+  `letter` (1 to 6, the cloister's letter an answer lights). Every answer is the asked cell's
+  own ability, used by the character's own body so that it tells (START.md 5), and what tells
+  is the zone's to judge (TB-220). *(2027-01-01, TB-306: `cell` and `against` are the fields of
+  one kind of deed, `letter` is optional; below, under "Brother Toma's six, today".)*
 - **An answer is written as a trial's pass.** The loader carries each row among the trials as
   an act of its map (`ContentPack::carry_quests`: key and map, no encounter, nothing asked, as
   `arrival` is), so the hub takes a zone's report of it as it takes any trial of the zone's map
@@ -643,12 +644,19 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   no person of the pack (`npc` with that role); an opening trial the pack does not have, or, in a
   pack with a journey, one no stage completes; an `against` that is no trial, is a trial of no
   creature, or is of another map than the question's; a map no trial of the pack names; a second
-  question of one cell; a letter outside 1 to 6 or lit by two. The reader (`gm-content`
-  `quests.rs`) refuses an unknown cell and a field it does not know.
+  question of one cell of one giver; a letter outside 1 to 6 or lit by two. The reader
+  (`gm-content` `quests.rs`) refuses an unknown cell, a row that names no deed and a field it
+  does not know.
 - **Brother Toma's six, today** (2026-12-30, the tester's read): one question a cell and a
-  letter each, both required. The table is named and keyed so that the story's quests can be
-  rows of it, and a quest of the story will need `cell` and `letter` to become optional: that
-  is that card's change, not a promise of this one.
+  letter each. *(2027-01-01, TB-306: the table is any giver's.)* A row names its **kind of
+  deed** by that kind's field (`QuestDef::deed`, `gm_core::trial::Deed`): one kind today,
+  `cell` with `against` (`Deed::Cell`), so Toma's rows are as they were; a later kind is a field
+  of its own in place of `cell` (the table's header says how). `letter` is optional (`None`:
+  it lights none). One question a cell is a giver's rule, not the table's; a letter is once in
+  the table. The words: `ask` and `do` for every row, `letter` for a row that lights one (the
+  words check: `Missing` where it lights one, `Orphan` where it lights none). Rejected: an
+  "optional" flag (START.md 5: every quest is optional), and `cell` and `letter` kept required
+  with stand-in values for a quest that has neither.
 - **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
   look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
   words yet: his post, his look and his lines are the card that posts the monastery's people

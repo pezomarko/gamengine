@@ -1,8 +1,11 @@
-//! Brother Toma's questions in the zone (START.md 5, "Toma's questions, the contract", "What an
-//! answer is"; CONTENT.md 3.5; TB-220): the deed that answers one is seen here and reported to
-//! the hub as a pass of the question's act (`report_pass`, no card), which the hub writes as it
-//! writes any trial's. An answer is always the asked cell's own ability, used by the character's
-//! own body; what "used" asks is said cell by cell:
+//! The quests in the zone (START.md 5, "Toma's questions, the contract", "What an answer is",
+//! "Any giver's quests"; CONTENT.md 3.5; TB-220, TB-306): the deed that answers one is seen here
+//! and reported to the hub as a pass of the quest's act (`report_pass`, no card), which the hub
+//! writes as it writes any trial's. Whoever gives it, a quest is judged by its kind of deed
+//! ([`Run::tells`], an arm a kind); the rest (its map, its opening, once) is every quest's.
+//!
+//! One kind today, the cell's (`Deed::Cell`, brother Toma's six): an answer is the asked cell's
+//! own ability, used by the character's own body; what "used" asks is said cell by cell:
 //!
 //! - **The Second move, the Weapon skill, the Signature** (and any cell no line below names):
 //!   an ability that deals damage of its own ([`deals_damage`], read from its row) answers when
@@ -25,7 +28,7 @@
 //! of it reaches here as its commander's.
 
 use gm_core::build::Sheet;
-use gm_core::trial::{Cell, QuestDef};
+use gm_core::trial::{Cell, Deed, QuestDef};
 use gm_core::vocab::{Ability, AreaEffect, Trigger, Verb};
 
 use super::*;
@@ -77,7 +80,12 @@ impl Run {
     /// yields in the director's step); after, for one whose own blow began the lesson in it.
     /// Judged in every such step until it answers; `answering` and the journey make it once.
     pub(super) fn skills_used(&mut self) {
-        if !self.pack.quests.iter().any(|q| q.cell == Cell::Skill) {
+        if !self
+            .pack
+            .quests
+            .iter()
+            .any(|q| q.cell() == Some(Cell::Skill))
+        {
             return;
         }
         let used: Vec<(EntityId, u16)> = self
@@ -158,47 +166,67 @@ impl Run {
         }
     }
 
-    /// The creature of the trial a question is done against (`yard`: `yard_master`).
-    fn against_creature(&self, q: &QuestDef) -> Option<&str> {
-        (!q.against.is_empty())
-            .then(|| self.pack.trials.iter().find(|t| t.key == q.against))
+    /// The creature of the trial a deed is done against (`yard`: `yard_master`; empty: none).
+    fn against_creature(&self, against: &str) -> Option<&str> {
+        (!against.is_empty())
+            .then(|| self.pack.trials.iter().find(|t| t.key == against))
             .flatten()
             .map(|t| t.creature.as_str())
     }
 
-    /// Whether `told` answers the question `q` of a body whose cell holds `cell` (with `sheet`).
-    fn tells(&self, q: &QuestDef, told: Told, cell: &[u16], sheet: &Sheet) -> bool {
-        let against = self.against_creature(q);
+    /// Whether `told` answers the quest `q` of a body with `sheet`: by its kind of deed, an arm
+    /// a kind (a later kind is one arm here, and its fact a `Told` of its own).
+    fn tells(&self, q: &QuestDef, told: Told, sheet: &Sheet) -> bool {
+        match &q.deed {
+            Deed::Cell { cell, against } => {
+                let held = cell_abilities(&self.pack, sheet, *cell);
+                self.cell_tells(*cell, against, told, &held, sheet)
+            }
+        }
+    }
+
+    /// Whether `told` answers a cell's deed of a body whose cell holds `held` (with `sheet`),
+    /// done against a creature of the trial `against` (empty: whoever it tells on).
+    fn cell_tells(
+        &self,
+        cell: Cell,
+        against: &str,
+        told: Told,
+        held: &[u16],
+        sheet: &Sheet,
+    ) -> bool {
+        let against = self.against_creature(against);
         let kind_ok = |creature: EntityId| {
             let key = self.creature_key(creature);
             key.is_some() && against.is_none_or(|a| key == Some(a))
         };
         let own = |a: u16| sheet.kit.abilities.iter().find(|k| k.id.0 == a);
-        match (q.cell, told) {
-            (Cell::Guard, Told::Turned { creature }) => !cell.is_empty() && kind_ok(creature),
+        match (cell, told) {
+            (Cell::Guard, Told::Turned { creature }) => !held.is_empty() && kind_ok(creature),
             (Cell::Attack, Told::Struck { ability, creature }) => {
-                cell.contains(&ability) && kind_ok(creature)
+                held.contains(&ability) && kind_ok(creature)
             }
             (Cell::Skill, Told::Begun { ability, master }) => {
                 let pupil = match against {
                     Some(_) => master.is_some_and(kind_ok),
                     None => true,
                 };
-                cell.contains(&ability) && pupil
+                held.contains(&ability) && pupil
             }
             (Cell::Second | Cell::Spell | Cell::Signature, Told::Struck { ability, creature }) => {
-                cell.contains(&ability)
+                held.contains(&ability)
                     && own(ability).is_some_and(deals_damage)
                     && kind_ok(creature)
             }
             (Cell::Second | Cell::Spell | Cell::Signature, Told::Carried { ability }) => {
-                cell.contains(&ability) && own(ability).is_some_and(|a| !deals_damage(a))
+                held.contains(&ability) && own(ability).is_some_and(|a| !deals_damage(a))
             }
             _ => false,
         }
     }
 
-    /// One deed of `body`'s: each question it answers is reported.
+    /// One deed of `body`'s: each quest it answers is reported, whoever gives it (two givers'
+    /// quests of one cell are answered by one deed).
     fn deed(&mut self, body: EntityId, told: Told, thrown: bool) {
         let Some(slot) = self.hub_slots.get(&body) else {
             return;
@@ -222,10 +250,7 @@ impl Run {
             .quests
             .iter()
             .filter(open)
-            .filter(|q| {
-                let cell = cell_abilities(&self.pack, &sheet, q.cell);
-                self.tells(q, told, &cell, &sheet)
-            })
+            .filter(|q| self.tells(q, told, &sheet))
             .map(|q| q.key.clone())
             .collect();
         for key in answered {
@@ -296,6 +321,18 @@ mod tests {
     /// dummy, and (`ground`) all of it a practice ground. In it a character of `body` in
     /// `mode` holding `hands` (right, left), with a hub's slot, the ladder's cells unearned.
     fn a_yard(ground: bool, body: &str, mode: Mode, hands: [&str; 2]) -> (Run, EntityId) {
+        let content = gm_content::load_dir(std::path::Path::new(CONTENT), TickRate::COMBAT);
+        a_yard_of(content.expect("content"), ground, body, mode, hands)
+    }
+
+    /// [`a_yard`] with `content` for the shipped content.
+    fn a_yard_of(
+        content: ContentPack,
+        ground: bool,
+        body: &str,
+        mode: Mode,
+        hands: [&str; 2],
+    ) -> (Run, EntityId) {
         let rate = TickRate::COMBAT;
         let mut world = ZoneWorld::load(std::path::Path::new(ROOM)).expect("the test room");
         let spawn = world.spawns[0];
@@ -327,12 +364,12 @@ mod tests {
             "127.0.0.1:0".parse().unwrap(),
         )
         .unwrap();
-        let content = std::path::Path::new(CONTENT);
         let cfg = ZoneConfig {
             rate,
             wild: true,
-            content: gm_content::load_dir(content, rate).expect("content"),
-            looks: gm_content::looks::Looks::load_dir(content).expect("looks"),
+            content,
+            looks: gm_content::looks::Looks::load_dir(std::path::Path::new(CONTENT))
+                .expect("looks"),
             ..ZoneConfig::default()
         };
         let mut run = Run::start(cfg, Arc::new(world), endpoint, None);
@@ -682,6 +719,65 @@ mod tests {
         assert!(!run.hub_slots[&friend].journey.has("toma_attack"));
         run.deeds(&[hit(friend, master, attack, 0)]);
         assert_eq!(run.report.questions_answered, 3);
+    }
+
+    /// TB-306: a second giver's quest (the prior's, with no letter) of a cell brother Toma asks
+    /// of too is answered by the same deed as Toma's, each reported; and the opening, the map
+    /// and once are the prior's quest's own as they are Toma's.
+    #[tokio::test]
+    async fn one_deed_answers_two_givers_of_one_cell() {
+        let mut content =
+            gm_content::load_dir(std::path::Path::new(CONTENT), TickRate::COMBAT).expect("content");
+        let prior = |key: &str, cell: Cell, after: &str| QuestDef {
+            key: key.into(),
+            giver: "prior".into(),
+            deed: Deed::Cell {
+                cell,
+                against: if cell == Cell::Attack {
+                    "yard".into()
+                } else {
+                    String::new()
+                },
+            },
+            after: after.into(),
+            map: "town".into(),
+            letter: None,
+        };
+        let extra = [
+            prior("prior_attack", Cell::Attack, ""),
+            prior("prior_second", Cell::Second, "yard"),
+        ];
+        content.quests.extend_from_slice(&extra);
+        content.trials.extend(extra.iter().map(QuestDef::act));
+        content
+            .validate(TickRate::COMBAT)
+            .expect("the prior's quests are the pack's");
+        let (mut run, id) = a_yard_of(content, false, "soldier", Mode::Action, ["sword", "shield"]);
+        let attack = cell(&run, id, Cell::Attack)[0];
+        let (master, dummy) = (master(&run), dummy(&run));
+        run.deeds(&[hit(id, dummy, attack, 0)]);
+        assert_eq!(
+            answering(&run, id),
+            NONE,
+            "the prior's is against the master too"
+        );
+        run.deeds(&[hit(id, master, attack, 0)]);
+        assert_eq!(answering(&run, id), ["toma_attack", "prior_attack"]);
+        assert_eq!(run.report.questions_answered, 2);
+        run.question_answered(Some(id), "prior_attack", true);
+        assert!(run.hub_slots[&id].journey.has("prior_attack"));
+        // The prior's Second move waits for the Yard, as Toma's does, and answers with it.
+        has_passed(&mut run, id, &["prior_attack"]);
+        let second = cell(&run, id, Cell::Second)[0];
+        run.deeds(&[hit(id, dummy, second, 0)]);
+        assert_eq!(answering(&run, id), ["toma_attack"], "before the Yard");
+        has_passed(&mut run, id, &["arrival", "yard", "prior_attack"]);
+        let second = cell(&run, id, Cell::Second)[0];
+        run.deeds(&[hit(id, dummy, second, 0)]);
+        assert_eq!(
+            answering(&run, id),
+            ["toma_attack", "toma_second", "prior_second"]
+        );
     }
 
     /// A question of another map is not answered here (the Weapon skill's is the Dungeon's),
