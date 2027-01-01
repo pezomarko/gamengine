@@ -105,7 +105,8 @@ pub(crate) enum How {
     Down,
     /// On an enemy it is aimed at, some way off.
     Aimed,
-    /// On one of the own side it is aimed at. (It does an enemy good as well.)
+    /// On one of the own side who is picked or aimed at, else on the caster (a gift,
+    /// `Projectile::a_gift`).
     Friend,
     Place,
     /// On the ground where the own side stands.
@@ -114,7 +115,7 @@ pub(crate) enum How {
     Round,
     /// On the body itself.
     Own,
-    /// Nothing to aim: it moves the body.
+    /// Nothing to aim: it moves the body, at the press, whoever is picked (`rpg/alone.rs`).
     Alone,
 }
 
@@ -195,7 +196,7 @@ pub(crate) enum Click {
     Ground,
 }
 
-/// A bolt that hurts nobody and does whom it hits good.
+/// A bolt that hurts nobody and does whom it goes to good.
 fn mends(bolt: &gm_core::vocab::Projectile) -> bool {
     use gm_core::vocab::Trigger;
     let good = |t: &Trigger| matches!(t, Trigger::Status(s) if s.status.is_boon());
@@ -661,23 +662,25 @@ fn reach(f: &Facts, how: How) -> W {
         // (All round him, or on himself: it waits for nobody and no click.)
         (How::Round, _) => W::TeachHintRound,
         (How::Own, _) => W::TeachHintOwn,
+        (How::Alone, _) => W::TeachHintAlone,
         // (Before him, and with nobody picked at once.)
         (How::Down, None) => W::TeachHintBefore,
+        // (A gift waits for no click: with no friend picked it is his own.)
+        (How::Friend, _) if classic && !f.friend => W::TeachHintFriendElse,
         // Nobody is picked: the key waits for a click that says where.
         (how, None) if classic => to_click(how, finger),
         // Somebody is: it goes to him.
         (How::Friend | How::Side, Some(_)) if classic && f.friend => W::TeachHintPicked,
         // (The body turns to whom he picked, and breathes at him.)
         (How::Before | How::Down, Some(_)) if classic => W::TeachHintPicked,
-        (How::Friend | How::Side, Some(_)) if classic && finger => W::TeachHintPickTap,
-        (How::Friend | How::Side, Some(_)) if classic => W::TeachHintPickClick,
+        (How::Side, Some(_)) if classic && finger => W::TeachHintPickTap,
+        (How::Side, Some(_)) if classic => W::TeachHintPickClick,
         (How::Close | How::Aimed | How::Place, Some(_)) if classic => W::TeachHintChosen,
         (How::Close, _) => W::TeachHintClose,
         (How::Before | How::Down, _) => W::TeachHintBefore,
         (How::Aimed | How::Place, _) => W::TeachHintAimed,
         (How::Friend, _) => W::TeachHintFriend,
         (How::Side, _) => W::TeachHintSide,
-        (How::Alone, _) => W::TeachHintAlone,
     }
 }
 

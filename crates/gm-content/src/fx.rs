@@ -525,9 +525,13 @@ impl FxTable {
             }
             for b in &r.beats {
                 for (i, l) in b.layers.iter().enumerate() {
-                    if let Anchor::Point(key) = &l.layer.at
-                        && !self.points.iter().any(|p| &p.key == key)
-                    {
+                    for at in [Some(&l.layer.at), l.layer.root.as_ref()] {
+                        let Some(Anchor::Point(key)) = at else {
+                            continue;
+                        };
+                        if self.points.iter().any(|p| &p.key == key) {
+                            continue;
+                        }
                         problems.push(format!(
                             "{FILE}: recipe {}, beat {}, layer {} ({}): at `{key}` is no anchor \
                              and no point of the table (`[[point]]`)",
@@ -745,7 +749,7 @@ like = "base"
             assert!(table.beat(&key, Beat::Hit).is_some(), "{verb}'s hit");
         }
         for (verb, beats) in [
-            ("melee_arc", vec![Beat::Windup, Beat::Strike]),
+            ("melee_arc", vec![Beat::Strike]),
             ("projectile", vec![Beat::Travel]),
             (
                 "area_effect",
@@ -759,9 +763,15 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and fourteen rows name a recipe of their
-        // own: the staff's second moves, the axes' two, Will of Steel, the three blows, and the
-        // hammers' leap and vines (below).
+        // No verb's recipe draws a cast, and ninety-eight rows name a recipe of their own (every
+        // row but the retired `backstab`, since the eight packages of the second half were
+        // joined, 2027-01-01): the dagger's three, the knives, the spear and the fists, the sword's three and its
+        // thrust (2027-01-01); the staff's second moves, the axes' two, Will of Steel, the three blows, the
+        // hammers' leap and vines, Quickening, Briar Patch and Healing Spring, and the first
+        // half of the skills that were left (2026-12-31): the staff's five spells; Mend, Purify,
+        // Dispel and Seal of Silence (below); the blades' seven; the bows', the spear's and the
+        // plain staff's six; the body's own moves and the guards, ten.
+        // And the bolts of fire, water and ground, seven (2027-01-01).
         assert!(table.beat("verb/projectile", Beat::Cast).is_none());
         let own: Vec<(&str, &str)> = looks
             .abilities
@@ -769,30 +779,120 @@ like = "base"
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let seconds = [
+            "sword",
+            "hammer",
+            "staff",
+            "dagger",
+            "crossbow",
+            "firebolt",
+            "ice_shard",
+            "stone_throw",
+            "shadow_dart",
+            "spark",
+            "shield_wall",
+            "parry",
+            "brace",
+            "dash",
+            "leap",
+            "charge",
+            "blink",
+            "overhead",
             "stomp",
+            "fortify",
+            "frost_nova",
+            "haste",
+            "thunderclap",
+            "vanish",
+            "slip",
+            "poison_cloud",
+            "fireball",
+            "mend",
+            "sanctuary",
+            "war_standard",
+            "maul",
+            "quake",
+            "musket",
+            "kick",
+            "shield_bash",
+            "throwing_knife",
+            "sword_2",
+            "sword_3",
+            "dagger_2",
+            "dagger_3",
+            "knife",
+            "pistol",
+            "carbine",
+            "greatsword",
+            "bellow",
             "slam",
+            "briar",
             "entangle",
+            "axe",
+            "spear",
+            "bow",
+            "wand",
+            "mace",
+            "katana",
+            "claymore",
+            "greataxe",
+            "warhammer",
+            "scythe",
+            "thorn",
             "flame_burst",
             "briar_burst",
             "gust",
+            "staff_sweep",
+            "pommel",
+            "thrust",
+            "hammer_sweep",
+            "volley",
+            "fists",
+            "fists_2",
+            "knife_hands",
+            "force_blow",
+            "fire_blow",
+            "water_blow",
+            "grass_blow",
+            "electric_blow",
+            "ground_blow",
+            "air_blow",
             "chill_wave",
             "static",
+            "illusion_slash",
             "tiger_roar",
             "whirlwind",
+            "deadeye",
+            "dispel",
+            "purify",
+            "break_armor",
             "primal_rage",
             "will_of_steel",
             "earthshaker",
+            "tail_wind",
+            "shadow_slash",
             "arrow_rain",
+            "venom_bolt",
+            "seal_of_silence",
+            "drill",
+            "venom_thorn",
+            "tremor",
+            "hurled_stone",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));
-        // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).
-        let strike = table.beat("verb/melee_arc", Beat::Strike).unwrap();
+        // A blow's strike stays as long as its sweep and a tenth of a second at most, and its hit
+        // no more than the 0.35 s a blow may be seen (LOOK.md 13.14, the blows).
         let sword = Row {
             active: 0.06,
             ..Row::default()
         };
-        let lasts = strike.lasts.as_ref().unwrap().1.at(&sword, 0.0, 0.0);
-        assert_eq!(lasts, 0.10 + 0.24);
+        for key in ["verb/melee_arc", "blow/slash", "blow/pierce", "blow/blunt"] {
+            let lasts = |beat: Beat| {
+                let beat = table.beat(key, beat).expect(key);
+                beat.lasts.as_ref().expect(key).1.at(&sword, 0.0, 0.0)
+            };
+            assert!(lasts(Beat::Strike) <= 0.1 + 0.1, "{key}");
+            assert!(lasts(Beat::Hit) <= 0.35, "{key}");
+        }
     }
 
     /// LOOK.md 13.14, Frost Breath (the director, 2026-12-27: "real particles and
@@ -845,6 +945,90 @@ like = "base"
         assert!(fade.at(&row, 0.6, 1.0) == 1.0 && fade.at(&row, 0.99, 1.0) < 0.05);
     }
 
+    /// LOOK.md 13.14, Quickening (the director, 2026-12-29: "those shoes with wings icon,
+    /// similar will of steel"): the boot comes out as the shield does, to its size, flashes
+    /// twice as it does and is gone by a second.
+    #[test]
+    fn quickening_shows_its_boot() {
+        let emblem = |key: &str| {
+            let (beats, _) = shipped(key);
+            assert_eq!(beats.len(), 1, "{key}");
+            assert_eq!(beats[0].beat, Beat::Release, "{key}");
+            let layers = beats[0].layers.iter().map(|l| l.layer.clone());
+            let (emblems, rest): (Vec<Layer>, Vec<Layer>) =
+                layers.partition(|l| l.shape == Shape::Emblem);
+            assert_eq!(emblems.len(), 1, "{key}");
+            assert!(rest.iter().all(|l| l.shape == Shape::Particles), "{key}");
+            emblems.into_iter().next().unwrap()
+        };
+        let (boot, shield) = (emblem("haste"), emblem("will_of_steel"));
+        assert_eq!(boot.picture, gm_model::fx::Picture::Boot);
+        assert_eq!(boot.flash, shield.flash);
+        let row = Row::default();
+        for t in [0.0, 0.3, 0.6, 0.9] {
+            let (b, s) = (boot.r.at(&row, t, 1.0), shield.r.at(&row, t, 1.0));
+            assert!((0.8..=1.0).contains(&(b / s)), "{t}: {b} of {s}");
+            let fades = [&boot, &shield].map(|l| l.fade.expect("it fades").at(&row, t, 1.0));
+            assert_eq!(fades[0], fades[1], "{t}");
+        }
+    }
+
+    /// LOOK.md 13.14, Briar Patch and Healing Spring (the director, 2026-12-29: "similar to the
+    /// entangle"): particles and glints alone, in their own inks; what stands does so without a
+    /// time of its own (the row's is the area's); all of it over the row's radius; a sign of
+    /// life at each pulse, and 0.4 s of going when it is over.
+    #[test]
+    fn a_patch_and_a_spring_stand_on_their_rows_time() {
+        for (key, inks) in [
+            (
+                "briar",
+                &["briar", "bramble", "thicket", "grass", "earth", "leaf"][..],
+            ),
+            ("sanctuary", &["spring", "grass", "water"][..]),
+        ] {
+            let (beats, pack) = shipped(key);
+            let names: Vec<Beat> = beats.iter().map(|b| b.beat).collect();
+            for beat in [
+                Beat::Cast,
+                Beat::Release,
+                Beat::Stands,
+                Beat::Pulse,
+                Beat::Ends,
+            ] {
+                assert!(names.contains(&beat), "{key}: {beat:?}");
+            }
+            assert_eq!(names.contains(&Beat::Hit), key == "briar");
+            for beat in &beats {
+                let mut vertices = 0;
+                for row in &beat.layers {
+                    let l = &row.layer;
+                    assert!(matches!(l.shape, Shape::Particles | Shape::Glint), "{key}");
+                    let own = |i: &str| inks.contains(&i);
+                    assert!(l.ink.iter().all(|i| own(&i.key)), "{key}: {:?}", l.ink);
+                    vertices += l.particles_vertices().max(12);
+                }
+                assert!(vertices <= 4800, "{key} {:?}: {vertices}", beat.beat);
+                let lasts = beat
+                    .lasts
+                    .as_ref()
+                    .map(|l| l.1.at(&Row::default(), 0.0, 0.0));
+                match beat.beat {
+                    Beat::Stands => assert_eq!(lasts, None, "{key}"),
+                    Beat::Ends => assert_eq!(lasts, Some(0.4), "{key}"),
+                    // (Over before the next.)
+                    Beat::Pulse => assert!(lasts.is_some_and(|s| s < 1.0), "{key}"),
+                    _ => {}
+                }
+            }
+            let row = &pack.abilities[pack.find(key).expect(key) as usize].ability;
+            let lies = row.steps.iter().any(|s| match &s.verb {
+                gm_core::vocab::Verb::AreaEffect(a) => a.duration > a.interval && a.interval > 0,
+                _ => false,
+            });
+            assert!(lies, "{key} lies a while");
+        }
+    }
+
     /// LOOK.md 13.14, Tiger Roar and Primal Rage (the director, 2026-12-28): the tiger's head
     /// comes out as the shield does and is gone by a second, its ring reaches the row's edge
     /// in 0.3 s, and nothing of the two lies on the floor; what Fury looks like is the
@@ -881,6 +1065,105 @@ like = "base"
         assert!(fury[0].lasts.is_none());
         for beat in &fury {
             assert_eq!(beat.layers[0].layer.shape, Shape::Tint);
+        }
+    }
+
+    /// LOOK.md 13.14, the staff's spells and what they leave (2026-12-31): nothing of them is
+    /// a shape of the floor, their beats are the row's, and no beat has more vertices, all of
+    /// its particles alive at once, than Briar Patch's fullest frame. The nova's crystals stand
+    /// up to the row's edge and no further.
+    #[test]
+    fn the_staff_s_spells_draw_no_ground() {
+        use Beat::{Cast, Ends, Hit, Impact, Mark, Release, Travel};
+        let mut heaviest = Vec::new();
+        for (key, beats) in [
+            ("fireball", &[Cast, Travel, Impact, Hit][..]),
+            ("frost_nova", &[Cast, Release, Hit]),
+            ("thunderclap", &[Cast, Release, Hit]),
+            ("fortify", &[Release]),
+            ("blink", &[Release]),
+            ("status/burn", &[Mark]),
+            ("status/chill", &[Mark, Ends]),
+            ("status/shock", &[Ends]),
+            ("status/fortify", &[Mark]),
+        ] {
+            let (recipe, _) = shipped(key);
+            let has: Vec<Beat> = recipe.iter().map(|b| b.beat).collect();
+            assert_eq!(has, beats, "{key}");
+            for beat in &recipe {
+                let mut vertices = 0;
+                for l in beat.layers.iter().map(|l| &l.layer) {
+                    let shown = [Shape::Particles, Shape::Glint, Shape::Link, Shape::Tint];
+                    assert!(shown.contains(&l.shape), "{key}: {:?}", l.shape);
+                    vertices += l.particles_vertices().max(12);
+                }
+                assert!(vertices <= 5514, "{key} {:?}: {vertices}", beat.beat);
+                heaviest.push((vertices, key, beat.beat));
+            }
+        }
+        heaviest.sort_by_key(|h| std::cmp::Reverse(h.0));
+        println!("{heaviest:?}");
+        let row = Row {
+            radius: 160.0,
+            ..Row::default()
+        };
+        let (nova, _) = shipped("frost_nova");
+        let release = nova.iter().find(|b| b.beat == Release).unwrap();
+        let far = release.layers.iter().map(|l| &l.layer);
+        let far = far.filter(|l| l.each == gm_model::fx::Each::Crystal);
+        let far = far.map(|l| l.base.at(&row, 1.0, 1.0));
+        let far = far.fold(0.0, f32::max);
+        assert!((130.0..=160.0).contains(&far), "{far}");
+    }
+
+    /// LOOK.md 13.14, the body's skills and the guards (2026-12-31): no shape of the ground at
+    /// any beat (a shape that is one stands over the knee), a guard and a taunt draw nothing
+    /// but what their moment is, every row names its own recipe, and none is heavier than
+    /// Briar Patch.
+    #[test]
+    fn the_bodys_skills_and_the_guards_draw_no_ground() {
+        for (key, beats) in [
+            (
+                "dash",
+                &[Beat::Release, Beat::Mark, Beat::Pulse, Beat::Ends][..],
+            ),
+            ("leap", &[Beat::Release, Beat::Ends]),
+            (
+                "charge",
+                &[
+                    Beat::Release,
+                    Beat::Mark,
+                    Beat::Pulse,
+                    Beat::Ends,
+                    Beat::Hit,
+                ],
+            ),
+            ("overhead", &[Beat::Windup, Beat::Strike, Beat::Hit]),
+            ("kick", &[Beat::Strike, Beat::Hit]),
+            ("shield_bash", &[Beat::Strike, Beat::Hit]),
+            ("bellow", &[Beat::Cast, Beat::Release, Beat::Caught]),
+            ("shield_wall", &[Beat::Caught, Beat::Hit]),
+            ("brace", &[Beat::Caught]),
+            ("parry", &[Beat::Parried]),
+            ("status/taunt", &[Beat::Mark, Beat::Ends]),
+        ] {
+            let (recipe, pack) = shipped(key);
+            let has: Vec<Beat> = recipe.iter().map(|b| b.beat).collect();
+            assert_eq!(has.len(), beats.len(), "{key}: {has:?}");
+            assert!(beats.iter().all(|b| has.contains(b)), "{key}: {has:?}");
+            let mut weight = 0;
+            for layer in recipe.iter().flat_map(|b| &b.layers).map(|l| &l.layer) {
+                let flat = matches!(layer.shape, Shape::Sector | Shape::Band | Shape::Wall);
+                let over = layer.at == Anchor::Chest || layer.lift[0] > 30.0;
+                assert!(!flat || over, "{key}: {:?} on the floor", layer.shape);
+                weight += layer.particles_vertices();
+            }
+            assert!(weight <= 5514, "{key}: {weight}");
+            if !key.starts_with("status/") {
+                assert!(pack.find(key).is_some(), "{key}");
+            } else {
+                assert!(weight < 200, "eight may wear it: {weight}");
+            }
         }
     }
 

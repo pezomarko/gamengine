@@ -408,6 +408,11 @@ picture hangs at the pointer, on a plate: the system's cell cursor is a thin cro
 player pressed Mend seven times in a dark room without finding it. `hud_view/waits.rs`; under a
 finger the line alone. No rule changed: a second press waits on; Mend is a dart and never mends
 its caster; with somebody picked the key asks at him at once.)
+(2026-12-31, on the director's word: **Mend waits for nobody and mends its caster**. It goes to the
+friend who is picked, and the body walks into reach of him first; with nobody picked, or a foe, it
+is the caster's own at the press, with no click and no turn. The keyboard alone still finds the
+most hurt first. In the other two styles it goes to the friend aimed at, else it is the caster's
+own: VOCABULARY.md 5.2, a gift.)
 (2026-12-28: **what goes off all round the body waits for nobody**: Thorn Ring, Earth Pulse,
 Frost Nova, a bellow. The director: "as this is self targeted, we don't actually need target
 selected nor someone to be in range, just bam, around self". Until then such a key waited for a
@@ -434,6 +439,12 @@ Vanish, Primal Rage. The rule is the row's shape, `Ability::on_the_caster_alone`
 status with `target = "actor"`. No click, no walk, no turn, the target stays picked. The line that
 asks for a click also no longer shows for the one frame between a press and the tick that reads
 its row (`Rpg::waits`), which Thorn Ring's sheet had caught.)
+(2026-12-31: **and what only takes the body somewhere**: Dash, Leap and Blink, one rule for the three
+(`rpg/alone.rs`, `goes`). At the press, whoever is picked, who stays picked. With a click on the
+ground they go toward the click: the one that came with the key, or the one the body is walking to.
+With none they go the way the movement keys hold, else the way the body faces. None of the three
+waits for a click or walks first. Until then they waited for a click with nobody picked, went at
+the one who was, and, having no range, walked to a click farther than 61 units before they went.)
 (2026-12-26: that line and the lesson that teaches the skill had a rule each and said opposite
 things: Frost Nova "click an enemy" over the bar and "Then click the ground" in the lesson, Seal
 of Silence the other way round. Both ask `teach.rs` `How::click` now. **An enemy** for what is
@@ -750,6 +761,10 @@ Built as section 3 says, with these readings:
     its last step resolved (a recovery cut short afterwards takes nothing back; a script cut
     before its last step is not told). The zone reads both to judge a cell's own use; nothing
     a body does, takes or is sent changed, and neither is on the wire.
+    2027-01-01 (the skills pass joined onto main): a hit's `ability` is on the wire now
+    (`FromZone::Hit`, and a bolt's and an area's spawn, PROTOCOL.md 68), for a client to draw
+    the blow by. It is the same fact kept once: `source` on a swing, a bolt and an area.
+    `Carried` is still the zone's alone.
   - **The rounds**: the director: "no way to use rounds from inventory, they should be
     auto equipped or something". They are: a stack carried is the reserve, nothing is
     equipped; the hub's logs show his balls and carbine rounds bought at 14:39–14:43 and
@@ -1431,8 +1446,8 @@ mouse what to click (`rpg/alone.rs`, the one place):
 - **an enemy**: the one `Tab` would pick is picked and the action asked at them. With nobody in
   sight it goes the way the body faces, level;
 - **what carries the body** (Dash, Leap, Blink; not a charge, which is for an enemy): the way
-  the movement keys hold, else the way the body faces. With a movement key held at the press it
-  goes that way with an enemy picked too: it is the way out of a blow;
+  the movement keys hold, else the way the body faces, with an enemy picked too: it is the way
+  out of a blow (since 2026-12-31 with no key held as well; with the mouse too, 5.3);
 - **the ground**: what goes off round the body or is the body's own goes off where it stands. What is
   aimed at a place lands before the body, at no more than its range and 320 units, on the
   ground, and before a wall if there is one;
@@ -1744,9 +1759,12 @@ playtest's B-47). Now:
 
 - **Where an own bolt meets the world it is seen to**: a breath of dust, thirty pixels across at
   1080 at the least however far off, and of an arrow or a crossbow's bolt (what pierces) the shaft
-  itself with its feathers, standing the way it flew for twenty seconds. In every style; the client's alone, from
-  the bolt it draws. A bullet has its black mark (10.2). Of another's arrow nothing stays: the
-  wire says that it is gone and not what it met. (On a wall it is weaker than in the ground: the
+  itself with its feathers, standing the way it flew for twenty seconds (since 2027-01-01 an arrow or
+  a bolt whose recipe has an `impact` stands 1.5 s, quivering, and fades: LOOK.md 13.14, "The
+  shots"). In every style; the client's alone, from the bolt it draws. A bullet has its black mark
+  (10.2), and a spark with dust. Of another's arrow nothing stayed: the wire says that it is gone
+  and not what it met (since 2027-01-01 the client looks for the wall behind where it was last seen,
+  and it stands there). (On a wall it is weaker than in the ground: the
   wall cuts the dust in half, and the arrow lies under the sight's own marks until one looks away.)
 - **The sight says what is out of reach.** With a body under it that the shot would not get to
   (its flight is over before, or it has dropped under the body's feet: `falls_short`), the sight

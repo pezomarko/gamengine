@@ -21,14 +21,14 @@ use crate::sim::mover::{
 };
 use crate::sim::{
     CONTROL_WINDOW_MS, CREDIT_BURST, DRAIN_DEPTH, HISTORY_TICKS, MAX_FRAMES_PER_TICK,
-    MAX_QUEUED_FRAMES, MAX_REWIND_TICKS, PROJECTILE_OWNER_GRACE, RESERVE_FRAMES, RESPAWN_MS,
-    REST_MS, REWIND_ALLOWANCE_TICKS, deep_rest, tick_delta,
+    MAX_QUEUED_FRAMES, MAX_REWIND_TICKS, OWED_FORGIVEN, PROJECTILE_OWNER_GRACE, RESERVE_FRAMES,
+    RESPAWN_MS, REST_MS, REWIND_ALLOWANCE_TICKS, SILENCE_TICKS, deep_rest, tick_delta,
 };
 use crate::tick::{Tick, TickRate, ms_ticks};
 use crate::trace::{CollisionWorld, Contents, Hull};
 use crate::vocab::{
     ApplyStatus, ArchetypeFrame, AreaEffect, Bypass, DamagePacket, DamageType, EntityId, Falloff,
-    Guard, Interrupt, MeleeArc, Mode, Origin, Projectile as ProjectileDef, Riposte, Shape,
+    Guard, Hurts, Interrupt, MeleeArc, Mode, Origin, Projectile as ProjectileDef, Riposte, Shape,
     StackRule, Status, StatusTarget, Trigger, Verb,
 };
 
@@ -129,8 +129,19 @@ pub struct Player {
     /// this one (ANTICHEAT.md 4.1).
     pub view_claimed: Tick,
     pub starved_ticks: u64,
+    /// The client's own frames that ran.
     pub executed_frames: u64,
     pub dropped_frames: u64,
+    /// The numbers of its clock the zone lived for it with an idle frame (PROTOCOL.md 4):
+    /// those its client was silent through, and those the client was past.
+    pub idle_frames: u64,
+    /// The ticks of the zone's the body has not lived and its client may still bring
+    /// (PROTOCOL.md 4): one more for a tick in which nothing ran, one fewer for each
+    /// number past the first that ran in one tick, `OWED_FORGIVEN` fewer for a tick in
+    /// which a frame of the client's ran. At `SILENCE_TICKS` the zone lives the ticks.
+    owed: f32,
+    /// The newest number the client has sent, in time or not; `None` before the first.
+    newest_input: Option<u32>,
     pub kills: u32,
     pub deaths: u32,
     /// Stagger build-up (MATRIX.md 7), server only.
@@ -269,6 +280,34 @@ impl Player {
 
     pub fn queued_frames(&self) -> usize {
         self.queue.len()
+    }
+
+    /// How far the newest number its client has sent is past the body's clock
+    /// (PROTOCOL.md 5, v60): 1 or more while the client's frames come in time (one waits
+    /// in reserve), 0 or less once the zone has lived a number the client had not brought.
+    /// 0 before the first frame.
+    pub fn input_margin(&self) -> i32 {
+        self.newest_input
+            .map_or(0, |n| tick_delta(n, self.last_input_tick))
+    }
+
+    /// The ticks of the zone's the body has not lived and may still be brought.
+    pub fn owed(&self) -> f32 {
+        self.owed
+    }
+
+    /// The account of one tick (PROTOCOL.md 4): `lived` numbers ran in it, one of them
+    /// the client's own or none.
+    fn settle(&mut self, lived: u32, own_ran: bool) {
+        if lived == 0 {
+            self.owed += 1.0;
+        } else {
+            self.owed -= (lived - 1) as f32;
+        }
+        if own_ran {
+            self.owed -= OWED_FORGIVEN;
+        }
+        self.owed = self.owed.max(0.0);
     }
 
     /// Whether it hurt another person or was hurt by one within `PVP_REST_MS` of `now`
@@ -454,7 +493,9 @@ pub struct Projectile {
     pub id: EntityId,
     pub owner: EntityId,
     pub ability: u8,
-    /// What `ZoneEvent::Hit::ability` says of its hits and of the areas it triggers.
+    /// The pack's name of the ability that let it go (`AbilityId`; 0 none), fixed when it is
+    /// made: what `ZoneEvent::Hit::ability` says of its hits and of the areas it triggers, and
+    /// what a client is told it is of (PROTOCOL.md 68).
     pub source: u16,
     pub input_tick: u32,
     pub def: ProjectileDef,
@@ -485,7 +526,8 @@ pub struct Area {
     pub id: EntityId,
     pub owner: EntityId,
     pub ability: u8,
-    /// What `ZoneEvent::Hit::ability` says of its pulses' blows.
+    /// The pack's name of the ability that made it, as a bolt's ([`Projectile::source`]): what
+    /// `ZoneEvent::Hit::ability` says of its pulses' blows.
     pub source: u16,
     pub def: AreaEffect,
     pub stats: AttackerStats,
@@ -567,7 +609,8 @@ pub enum ZoneEvent {
         /// How its element met the body ([`crate::matrix::Aspects::matchup`]).
         matchup: Option<bool>,
         /// The ability that landed it (`AbilityId`, fixed when its swing, bolt or area was
-        /// made): 0 for a status's pulse, a riposte, and anything else no ability names.
+        /// made, whatever its owner does by now): 0 for a status's pulse, a riposte (a parry's
+        /// answer), and anything else no ability names.
         ability: u16,
     },
     /// A bullet met the world (MODES.md 10.2, the director 2026-10-07): where, and the
@@ -854,6 +897,9 @@ impl Zone {
             homing: false,
             executed_frames: 0,
             dropped_frames: 0,
+            idle_frames: 0,
+            owed: 0.0,
+            newest_input: None,
             kills: 0,
             deaths: 0,
             stagger: 0.0,
@@ -1349,27 +1395,6 @@ impl Zone {
         }
     }
 
-    /// A client that has gone quiet (a page in a hidden tab, WEB.md 3.3). A client's body
-    /// lives by the client's frames, so without them its time stands still, and what it was
-    /// in the middle of would last: a dash's untouchable moment, a raised guard, a leap.
-    /// They end here and it comes down where it is. It stands, sees nothing of its own and
-    /// can be hurt as before; with the client's next frame it is the client's again.
-    pub fn quiet(&mut self, id: EntityId, world: &dyn CollisionWorld) {
-        let Some(p) = self.players.get_mut(&id) else {
-            return;
-        };
-        if !p.alive || p.ghost || p.driver != Driver::Client {
-            return;
-        }
-        p.mover.let_go();
-        let mv = &mut p.mover.mv;
-        let down = world.trace(mv.hull, mv.origin, mv.origin - Vec3::Z * QUIET_FALL);
-        if !down.start_solid && down.fraction < 1.0 {
-            mv.origin = down.end;
-        }
-        mv.velocity = Vec3::ZERO;
-    }
-
     pub fn remove_player(&mut self, id: EntityId) -> Option<Player> {
         // What it threw goes with it, as its swings do: a bolt or an area whose owner is gone
         // is asked of nobody's peace (a leaver's rain fell on a body at peace) and kept on
@@ -1493,6 +1518,9 @@ impl Zone {
         let Some(p) = self.players.get_mut(&id) else {
             return;
         };
+        if p.newest_input.is_none_or(|n| tick_delta(input_tick, n) > 0) {
+            p.newest_input = Some(input_tick);
+        }
         if (p.executed_frames > 0 || !p.queue.is_empty())
             && tick_delta(input_tick, p.last_input_tick) <= 0
         {
@@ -1699,16 +1727,48 @@ impl Zone {
                     }
                 }
             }
-            while allowed > 0 && executed < MAX_FRAMES_PER_TICK && p.credits >= 1.0 {
-                let Some((t, input, view, claimed)) = p.queue.pop_front() else {
-                    break;
+            // A client's body lives the numbers of its clock in order and skips none
+            // (PROTOCOL.md 4, 2026-12-28): the client's own frame for a number that came
+            // in time, the zone's idle one for a number the client is past or was silent
+            // through. Every number costs a credit, so the body's time is the zone's.
+            let ledger = p.driver == Driver::Client;
+            let silent = ledger && p.executed_frames > 0 && p.owed >= SILENCE_TICKS;
+            if silent {
+                allowed = allowed.max(1);
+            }
+            let mut own_ran = false;
+            while ledger && executed < MAX_FRAMES_PER_TICK && p.credits >= 1.0 {
+                let next = p.last_input_tick.wrapping_add(1);
+                let begun = p.executed_frames > 0;
+                let own = match p.queue.front().map(|f| f.0) {
+                    Some(t) if !begun || t == next => {
+                        if allowed == 0 {
+                            break;
+                        }
+                        allowed -= 1;
+                        p.queue.pop_front()
+                    }
+                    // The client is past this number: lost on the way, or never made.
+                    Some(_) => None,
+                    // Nothing of the client's at all: a silent body's tick, one a tick.
+                    None if silent && executed == 0 => None,
+                    None => break,
                 };
-                p.view_claimed = claimed;
-                allowed -= 1;
                 p.credits -= 1.0;
                 executed += 1;
+                let (t, input, view) = match own {
+                    Some((t, input, view, claimed)) => {
+                        p.view_claimed = claimed;
+                        p.executed_frames += 1;
+                        own_ran = true;
+                        (t, input, view)
+                    }
+                    None => {
+                        p.idle_frames += 1;
+                        (next, p.mover.idle_input(), now)
+                    }
+                };
                 p.last_input_tick = t;
-                p.executed_frames += 1;
                 if p.staged.is_some() {
                     // Held by a scene: the frame is consumed, and its yaw is not taken
                     // (a ghost's is: the zone turned this body).
@@ -1731,7 +1791,9 @@ impl Zone {
                         party: p.party,
                         camera_frames: true,
                     };
-                    p.target = input.target;
+                    if own.is_some() {
+                        p.target = input.target;
+                    }
                     step_mover(
                         &composite,
                         sheet,
@@ -1750,6 +1812,9 @@ impl Zone {
                     p.mover.pitch = input.pitch;
                     p.mover.buttons_prev = input.buttons;
                 }
+            }
+            if ledger && p.executed_frames > 0 {
+                p.settle(executed, own_ran);
             }
             // The stacks after (MODES.md 11.2, 11.3): a reload's rounds, a kit used, and
             // a kit use begun at full health refused before it heals nothing.
@@ -1805,7 +1870,9 @@ impl Zone {
             {
                 p.mover.use_until = None;
             }
-            if executed == 0 && p.driver == Driver::Client {
+            // (Starved: a tick in which none of the client's own frames ran, the zone's
+            // idle ones or not.)
+            if !own_ran && p.driver == Driver::Client {
                 p.starved_ticks += 1;
             }
             if p.alive
@@ -2093,6 +2160,17 @@ impl Zone {
             origin
         };
         let lag = tick_delta(self.tick, view_tick).clamp(0, p.max_rewind as i32) as Tick;
+        // (A gift goes to one of the caster's side; with none to go to it is the caster's.)
+        let gift = def.a_gift();
+        let to = match gift {
+            true => self.gift_for(world, p, shot.target, ab.range),
+            false => None,
+        };
+        if gift && to.is_none() {
+            let by = (owner, ability, source);
+            self.run_triggered(&def.on_hit, by, stats, origin, Some(owner));
+            return;
+        }
         // Where the bolt goes: at a target, led as a mind leads (MODES.md 5.3), when the
         // target is in sight (the range was the client's to judge); else along the look, turned
         // by the spray so far (3.3): from the eye in the First Person style (`Kit::from_build`),
@@ -2141,7 +2219,8 @@ impl Zone {
                     .map(|t| t.id)
                     .or_else(|| self.under_the_sight(world, p, eye))
             })
-            .flatten();
+            .flatten()
+            .or(to);
         let owner_vel = p.mover.mv.velocity;
         let view_lag =
             tick_delta(self.tick, p.view_claimed).clamp(0, MAX_CLAIMED_VIEW_LAG as i32) as Tick;
@@ -2240,14 +2319,12 @@ impl Zone {
         if tick_delta(now, proj.dies) >= 0 {
             let at = proj.pos;
             let def = proj.def.clone();
-            self.run_triggered(
-                &def.on_expire,
-                (proj.owner, proj.source),
-                proj.stats,
-                at,
-                None,
-            );
+            let by = (proj.owner, proj.ability, proj.source);
+            self.run_triggered(&def.on_expire, by, proj.stats, at, None);
             return false;
+        }
+        if proj.def.a_gift() {
+            return self.step_gift(proj, rewind_to);
         }
         let dt = self.rate.dt();
         // A homing bolt (MODES.md 17) turns toward whom it follows, where that one was at
@@ -2347,13 +2424,8 @@ impl Zone {
                     proj.source,
                 );
                 if landed {
-                    self.run_triggered(
-                        &def.on_hit,
-                        (owner, proj.source),
-                        stats,
-                        proj.pos,
-                        Some(target),
-                    );
+                    let by = (owner, proj.ability, proj.source);
+                    self.run_triggered(&def.on_hit, by, stats, proj.pos, Some(target));
                 }
                 if proj.pierce_left == 0 {
                     return false;
@@ -2383,13 +2455,8 @@ impl Zone {
                             normal: world_hit.plane_normal,
                         });
                     }
-                    self.run_triggered(
-                        &def.on_hit,
-                        (proj.owner, proj.source),
-                        proj.stats,
-                        at,
-                        None,
-                    );
+                    let by = (proj.owner, proj.ability, proj.source);
+                    self.run_triggered(&def.on_hit, by, proj.stats, at, None);
                     return false;
                 }
                 proj.pos = end;
@@ -2403,7 +2470,7 @@ impl Zone {
     fn run_triggered(
         &mut self,
         triggers: &[Trigger],
-        (owner, source): (EntityId, u16),
+        (owner, ability, source): (EntityId, u8, u16),
         stats: AttackerStats,
         impact: Vec3,
         hit: Option<EntityId>,
@@ -2423,7 +2490,9 @@ impl Zone {
                         Some(p) => (resolve_origin(p, ae.origin, Some(impact)), p.area_dir()),
                         None => (impact, Vec3::X),
                     };
-                    self.spawn_area((owner, source), 0, ae.clone(), stats, origin, dir);
+                    // (Of the bolt's own ability: what a client draws and sounds it by.)
+                    let by = (owner, source);
+                    self.spawn_area(by, ability, ae.clone(), stats, origin, dir);
                 }
             }
         }
@@ -2542,6 +2611,55 @@ impl Zone {
     /// is on one, of another party; one that nothing hurts is nobody's.
     fn foes(p: &Player, t: &Player) -> bool {
         !t.unhurt && other_side((p.team(), p.party), (t.team(), t.party))
+    }
+
+    /// Whom a gift of `p`'s goes to (`gift::whom`): the one of its side it picked, or, where the
+    /// frame carries a look that aims, is aimed at. (The Classic style's frame carries the
+    /// camera's: nobody picked there is nobody.)
+    fn gift_for(
+        &self,
+        world: &dyn CollisionWorld,
+        p: &Player,
+        target: EntityId,
+        range: f32,
+    ) -> Option<EntityId> {
+        let camera = p.sheet.kit.mode == Mode::Rpg && p.driver == Driver::Client;
+        let look = (!camera).then(|| p.mover.view_dir());
+        let ours = |t: &&Player| {
+            t.id != p.id && t.alive && !other_side((p.team(), p.party), (t.team(), t.party))
+        };
+        let mates = self.players.values().filter(ours);
+        let mates = mates.map(|t| super::gift::Mate {
+            id: t.id,
+            centre: t.capsule().center(),
+        });
+        super::gift::whom(world, p.mover.eye(), look, range, target, mates)
+    }
+
+    /// One tick of a gift on its way: to whom it is for, past everybody and everything else,
+    /// and gone with that one.
+    fn step_gift(&mut self, proj: &mut Projectile, rewind_to: Option<Tick>) -> bool {
+        let to = proj.homing.and_then(|id| self.players.get(&id));
+        let Some(t) = to.filter(|t| t.alive) else {
+            return false;
+        };
+        let (id, cap) = match rewind_to.and_then(|at| self.history.body_at(at, t.id)) {
+            Some((origin, crouched)) => (t.id, t.capsule_then(origin, crouched)),
+            None => (t.id, t.capsule()),
+        };
+        let dt = self.rate.dt();
+        match super::gift::flight(proj.pos, cap.center(), proj.def.speed, dt) {
+            Some(vel) => {
+                (proj.vel, proj.pos) = (vel, proj.pos + vel * dt);
+                true
+            }
+            None => {
+                let def = proj.def.clone();
+                let by = (proj.owner, proj.ability, proj.source);
+                self.run_triggered(&def.on_hit, by, proj.stats, proj.pos, Some(id));
+                false
+            }
+        }
     }
 
     /// The living enemy the look from `eye` first meets before the world, within the range
@@ -2687,6 +2805,19 @@ impl Zone {
         self.areas = keep;
     }
 
+    /// Whether the damage of `area`, and the banes it lays, are for `target` (`Hurts`): the
+    /// sides as a status for `Allies` asks them (`apply_status`), turned round. An area whose
+    /// caster has left the zone has no other side.
+    fn area_hurts(&self, area: &Area, target: EntityId) -> bool {
+        match area.def.hurts {
+            Hurts::Everyone => true,
+            Hurts::Foes => match (self.players.get(&area.owner), self.players.get(&target)) {
+                (Some(o), Some(t)) => other_side((o.team(), o.party), (t.team(), t.party)),
+                _ => false,
+            },
+        }
+    }
+
     fn pulse_area(&mut self, world: &dyn CollisionWorld, area: &Area) {
         // Targets: capsules overlapping the shape, nearest first, bounded by max_targets.
         let mut targets: Vec<(f32, EntityId)> = Vec::new();
@@ -2720,7 +2851,9 @@ impl Zone {
             targets.truncate(area.def.max_targets as usize);
         }
         for (norm, id) in targets {
-            if let Some(packet) = area.def.damage {
+            let hurts = self.area_hurts(area, id);
+            let hurt = area.def.damage.filter(|_| hurts);
+            if let Some(packet) = hurt {
                 let falloff = match area.def.falloff {
                     Falloff::None => 1.0,
                     Falloff::Linear => (1.0 - norm).clamp(0.0, 1.0),
@@ -2748,6 +2881,11 @@ impl Zone {
                 }
             }
             for s in &area.def.effects {
+                // (`hurts = "foes"`: its banes are for whom its damage is for.)
+                let bane = !s.status.is_boon() && s.status != Status::Cleanse;
+                if bane && !hurts && s.target != StatusTarget::Actor {
+                    continue;
+                }
                 match s.target {
                     StatusTarget::Actor => self.apply_status(area.owner, area.owner, s),
                     StatusTarget::Hit | StatusTarget::Area | StatusTarget::Allies => {
@@ -4157,9 +4295,9 @@ mod peace_tests {
         had
     }
 
-    /// Review RV11: Mend (a bolt of amount 0 that carries a Regen) is no harm: it heals a
-    /// mate at peace, and a mate of a healer at peace; with "No friendly fire" on it heals
-    /// none of the own side, as on main (368's answer, not changed here).
+    /// Review RV11: Mend (a gift) is no harm: it heals a mate at peace, and a mate of a healer
+    /// at peace; with "No friendly fire" on too (2026-12-31: it passes over nobody, it goes
+    /// to whom it is for).
     #[test]
     fn mend_heals_a_mate_at_peace() {
         let mended = |peace, spares| helped("mend", false, peace, spares, 1_500);
@@ -4167,11 +4305,10 @@ mod peace_tests {
         assert!(mended([false, true], false), "the mate at peace");
         assert!(mended([true, false], false), "the healer at peace");
         assert!(mended([true, true], false), "two newcomers of one party");
-        assert!(!mended([false, false], true), "368's switch on: as on main");
+        assert!(mended([false, false], true), "368's switch on");
     }
 
-    /// Review RV11: the Briar Patch hurts everyone a little and feeds its own side more; a
-    /// mate at peace in it is fed (its thorn is refused where it lands).
+    /// Review RV11: a mate at peace in the Briar Patch is fed as the rest of the side is.
     #[test]
     fn a_briar_feeds_a_mate_at_peace() {
         let fed = |peace| helped("briar", true, peace, false, 4_000);

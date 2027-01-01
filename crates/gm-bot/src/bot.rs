@@ -1093,7 +1093,8 @@ impl BotRun {
             self.report.send_failures += 1;
         }
         self.client.prune(t);
-        self.next += self.period;
+        // (And the ticks its clock is asked to wait, a fast one's: PROTOCOL.md 7.1.)
+        self.next += self.period * (1 + self.client.take_slip());
         let now = Instant::now();
         if now.saturating_duration_since(self.next) > Duration::from_secs(1) {
             self.next = now;

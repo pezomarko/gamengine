@@ -302,7 +302,7 @@ impl Fighter {
         let me = s.pos();
         let mut out: Option<Vec3> = None;
         for a in s.areas {
-            if !a.harmful || (a.spares_owner && a.owner == s.id) {
+            if !a.harmful || (a.spares_owner && a.owner == s.id) || s.spared_by(a) {
                 continue;
             }
             let since = match self.areas.iter().find(|(id, _)| *id == a.id) {

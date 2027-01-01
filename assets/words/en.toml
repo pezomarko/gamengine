@@ -227,7 +227,7 @@ ahead = "In front of you"
 around = "Around you"
 place = "At a place on the ground"
 own = "On yourself"
-side = "On your allies"
+side = "On a friend, or yourself"
 moves = "Movement"
 
 # ---------- words about skills ----------
@@ -774,7 +774,7 @@ line = "A blast of wind that throws back everything in front of you."
 
 [ability.mend]
 name = "Mend"
-line = "Throw a healing charm. Whoever it hits heals over a few seconds."
+line = "Send a healing light to the friend you picked. With no friend picked it heals you."
 
 [ability.dispel]
 name = "Dispel"
@@ -828,7 +828,7 @@ line = "Spin the blade full circle and cut everyone around you."
 
 [ability.deadeye]
 name = "Deadeye"
-line = "One aimed bolt that hits hard and strips the target's armour."
+line = "One aimed, piercing bolt that hits hard and strips the target's armour."
 
 [ability.entangle]
 name = "Entangle"
@@ -844,23 +844,23 @@ line = "Go unseen until someone comes close."
 
 [ability.poison_cloud]
 name = "Venom Cloud"
-line = "A cloud that lingers where you aim. Whoever stands in it starts to bleed."
+line = "Shoot an arrow of venom gas. The cloud lingers where you aim and makes your foes bleed."
 
 [ability.fireball]
 name = "Fireball"
-line = "Bursts where it lands and sets everything near on fire."
+line = "A ball of fire that bursts where it lands. It hurts foes near it and sets them alight."
 
 [ability.frost_nova]
 name = "Frost Nova"
-line = "A burst of frost around you. Enemies close by freeze in place."
+line = "Ice bursts out of the ground around you. It hurts and chills foes close by."
 
 [ability.thunderclap]
 name = "Thunderclap"
-line = "A clap of thunder around you that hurts and interrupts."
+line = "Lightning strikes you and leaps to every foe close by. It hurts and interrupts them."
 
 [ability.briar]
 name = "Briar Patch"
-line = "Briars grow where you aim. They tear at everyone in them and heal your side."
+line = "Briars grow where you aim. They tear at your foes and heal your side."
 
 [ability.fortify]
 name = "Harden"
@@ -868,12 +868,12 @@ line = "Skin like stone: you take less damage for a while."
 
 [ability.blink]
 name = "Blink"
-line = "Vanish and reappear a few steps ahead. Never through a wall."
+line = "Vanish and reappear a few steps ahead, the way you face. Never through a wall."
 
 # ---------- signatures: the Essence's forms ----------
 [ability.break_armor]
 name = "Break Armor"
-line = "A cut that strips the target's armour and weakens its blows for a long while."
+line = "Shatter the target's armour, so that blows pass it, and weaken its own for a while."
 
 [ability.primal_rage]
 name = "Primal Rage"
@@ -893,7 +893,7 @@ line = "You and every ally near you move much faster for a while."
 
 [ability.shadow_slash]
 name = "Shadow Slash"
-line = "A stab that knocks the target down and leaves a deep, bleeding wound."
+line = "A cut out of the dark that knocks the target down and leaves a deep, bleeding wound."
 
 [ability.arrow_rain]
 name = "Arrow Rain"
@@ -901,7 +901,7 @@ line = "Shoot into the sky. A second later arrows rain where you aim and slow wh
 
 [ability.venom_bolt]
 name = "Venom Bolt"
-line = "A bolt whose wound bleeds and slows for a long while."
+line = "A piercing bolt whose wound bleeds and slows for a long while."
 
 [ability.seal_of_silence]
 name = "Seal of Silence"
@@ -918,7 +918,7 @@ line = "A wide, crushing swing."
 
 [ability.quake]
 name = "Quake"
-line = "The ground bursts under a marked spot a moment later. Move off it."
+line = "Dust and sparks rise in a ring; the ground inside it bursts a moment later. Step out."
 
 [ability.drill]
 name = "Drill Swing"
@@ -930,7 +930,7 @@ line = "A thorn that leaves venom in you. It stays until a shrine or Purify wash
 
 [ability.tremor]
 name = "Tremor"
-line = "The ground bursts under a marked ring a moment later. Step out of it."
+line = "Dust and sparks rise in a ring; the ground inside it bursts a moment later. Step out."
 
 [ability.hurled_stone]
 name = "Hurled Stone"
@@ -1470,7 +1470,7 @@ tip_venom = "The venom killed you, not the thorn. Wash it off at the shrine, and
 name = "The Warden"
 a = "the Warden"
 line = "The dungeon's keeper. Enormous, slow, and the ground shakes where it points."
-tip = "When a ring appears on the ground, leave it. The Quake lands a moment later."
+tip = "When dust and sparks rise in a ring around you, leave it. The Quake lands a moment later."
 
 [creature.sentinel]
 name = "Sentinel"
@@ -2255,10 +2255,10 @@ done = "The Yard is behind you"
 [stage.gate]
 name = "The Gate"
 do = "Kill the Shield-bearer at the Gate."
-teaches = "Leaving a blow that shows on the ground"
+teaches = "Leaving a blow that warns before it lands"
 gives = "{cell}: {unlock}"
 gives_none = "The Hall's key (your weapon has no skill)"
-win = "When a ring shows under you, step out of it. His shield covers only his front."
+win = "When dust rises in a ring around you, step out of it. His shield covers only his front."
 done = "The Gate is open"
 again = "The Shield-bearer is back at the Gate and whole again."
 
@@ -2287,7 +2287,7 @@ name = "The Warden"
 do = "Kill the Warden."
 teaches = "A boss that shows every blow before it lands"
 gives = "The Rite may be performed"
-win = "Every heavy blow shows on the ground before it lands. Step out of it."
+win = "Every heavy blow shows before it lands: his maul glows, dust rises in a ring. Step out."
 done = "The Warden is dead"
 again = "The Warden is back in the chamber and whole again."
 
@@ -2459,7 +2459,8 @@ tap_anywhere = "Then tap the ground."
 round = "It works all round you."
 before = "It goes out in front of you."
 own = "It works on you alone."
-friend = "Aim it at the one to heal."
+friend = "Aim it at a friend, or it heals you."
+friend_else = "It goes to a picked friend, or to you."
 friend_click = "Then click the one to heal."
 friend_tap = "Then tap the one to heal."
 side = "Aim it at your side."
@@ -2487,12 +2488,12 @@ text = "That was {who}. Your blows wound your own side."
 
 # ---------- a fight ----------
 [teach.guard]
-text = "Hold {k.guard} to guard, or step out of the red shape before the blow lands."
-text_touch = "Hold {guard} on the bar, your guard, or step out of the red shape."
+text = "Hold {k.guard} to guard, or step out of reach before the blow lands."
+text_touch = "Hold {guard} on the bar, your guard, or step out of reach."
 
 [teach.parry]
-text = "Tap {k.guard} to guard just before the blow lands, or leave the red shape."
-text_touch = "Tap {guard}, your guard, just before the blow lands, or leave the red shape."
+text = "Tap {k.guard} to guard just before the blow lands, or step out of reach."
+text_touch = "Tap {guard}, your guard, just before the blow lands, or step out of reach."
 
 [teach.dodge]
 text = "You have no guard. Step back when an enemy raises a weapon."
@@ -2776,8 +2777,8 @@ own_cleanse = "Your {ability} washes that off you. Use it as soon as you see it.
 alone = "You were ahead of your squad. Let your vanguard go in first."
 effect = "{effect} did most of it. A shrine or Purify washes it off."
 weak_element = "{element} hits you hard. A second element or a cape changes that."
-stood_in_ring = "You stood in the ring. When the ground is marked, leave it."
-hit_all_round = "That hits all round it with no ring first. Stay back between your own blows."
+stood_in_ring = "You stood in the ring. When dust and sparks rise around you, leave it."
+hit_all_round = "That hits all round it with no warning first. Stay back between your own blows."
 low_health_start = "You went in hurt. Sit and rest before a fight."
 unbound = "Your build is still free. Try another weapon or spread in the Yard."
 dodge_heavy = "That was a heavy blow. When you see the long windup, step out of it."
@@ -2904,7 +2905,7 @@ strike = "Good. Again! Show me a few more like that."
 practice = "With a weapon off the rack? Good practice, but it does not count."
 turn_hold = "You hit hard enough. Now your guard: hold {guard} when I swing."
 turn_tap = "You hit hard enough. Now your guard: tap {guard} just before I hit."
-turn_leave = "You hit hard enough. Now step out of the red shape when I swing."
+turn_leave = "You hit hard enough. Now step out of my reach when my weapon glows."
 skill = "Now your body skill: {body_skill}."
 skill_blocked = "Good. That is a guard. Now your body skill: {body_skill}."
 skill_parried = "Good. That is a parry. Now your body skill: {body_skill}."
@@ -2918,7 +2919,7 @@ round = "Round {n} of {max}"
 task_strike = "Strike the Sparring Master: {done} of {need} blows."
 task_turn_hold = "Turn one of his blows: hold {guard} when he swings."
 task_turn_tap = "Turn one of his blows: tap {guard} just before it lands."
-task_turn_leave = "Turn one of his blows: step out of the red shape when he swings."
+task_turn_leave = "Turn one of his blows: step out of his reach when his weapon glows."
 task_skill = "Use your body skill: {body_skill}."
 # Over the own head, when a guard did not turn his blow.
 early = "Early"
@@ -4012,8 +4013,6 @@ text = "No path leads close enough for {ability}. Walk closer yourself."   # an 
 text = "Not enough stamina for {ability}. Let it fill again."
 [said.cast_no_mana]
 text = "Not enough mana for {ability}. {k.sit} to sit down: it fills only then."
-[said.cast_nobody_hurt]
-text = "Nobody near you is hurt."                                # the keyboard alone: a heal picks the most hurt by itself, and there is none (rpg/alone.rs, MODES.md 13.1)
 [said.fight_no_stamina]
 text = "You are out of stamina. You strike on as soon as it is back."
 [said.fight_no_mana]

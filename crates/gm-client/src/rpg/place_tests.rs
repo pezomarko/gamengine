@@ -147,3 +147,51 @@ fn the_keys_walk_about_the_camera_while_a_placed_cast_runs() {
         assert!(off(to, CAMERA) < 3.0, "{skill}: {to}");
     }
 }
+
+#[test]
+fn what_carries_the_body_goes_at_once_toward_a_far_click() {
+    let floor = BoxWorld::floor();
+    // The click comes with the key, or it is where the body walks to as the key is pressed.
+    for (skill, walks) in ["dash", "leap", "blink"]
+        .into_iter()
+        .flat_map(|s| [(s, false), (s, true)])
+    {
+        let what = format!("{skill}, on its way there {walks}");
+        let mut a = Alone::new(&floor, skill);
+        a.runs(0.2);
+        let from = a.at();
+        let to = from + Vec3::new(500.0, 0.0, 0.0);
+        if walks {
+            a.rpg.only_keys(false);
+            let eye = to + Vec3::new(-300.0, 40.0, 260.0);
+            a.rpg.press_on(&floor, eye, (to - eye).normalize(), None);
+            a.rpg.key(KEY);
+        } else {
+            click(&mut a, &floor, to);
+        }
+        let f = a.step();
+        assert_eq!((f.ability, a.rpg.placed), (1, None), "{what}");
+        assert_eq!(a.rpg.waits(), None, "{what}");
+        a.runs(0.3);
+        let gone = a.at() - from;
+        assert!(gone.x > 90.0 && gone.y.abs() < 6.0, "{what}: {gone}");
+    }
+}
+
+#[test]
+fn a_charge_runs_at_the_one_picked_from_as_far_as_it_carries() {
+    let floor = BoxWorld::floor();
+    let mut a = Alone::new(&floor, "charge");
+    a.runs(0.2);
+    let from = a.at();
+    let foe = a.foe(from.x + 150.0, from.y + 150.0);
+    a.rpg.target = Some(foe);
+    a.rpg.key(KEY);
+    let f = a.step();
+    assert_eq!(f.ability, 1, "it does not walk there first");
+    a.runs(0.5);
+    let to = yaw_toward(from, a.at());
+    assert!(off(to, 45.0) < 6.0, "toward the foe: {to}");
+    let foe = a.zone.player(foe).unwrap();
+    assert!(foe.health < foe.sheet.derived.health, "and strikes them");
+}

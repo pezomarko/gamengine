@@ -372,12 +372,18 @@ pub struct Avatars {
     crowd: Vec<CrowdMember>,
     pinned: Option<ModelId>,
     pub draws: Vec<CharacterDraw>,
+    /// The weapon in the first person's view this frame: its frame in the world, the grip at its
+    /// origin, and how far it reaches along its haft (`view_model`; the frame takes it).
+    pub in_view: Option<(Mat4, f32)>,
     /// How the own body and the others give way to a near eye this frame (MODES.md 14.3):
     /// whole in the first person.
     pub veils: (Veil, Veil),
     /// The other bodies that stand before the own one, by key: the share of each that is
     /// drawn (MODES.md 14.3).
     pub thinned: HashMap<u32, f32>,
+    /// The far end of the weapon in the first person's view as it was drawn this frame, and the
+    /// way the view looks: where its shot leaves it (`fx/shot.rs`).
+    pub view_tip: Option<(Vec3, Vec3)>,
     /// The feet of every body pushed this frame: where the frame lays their shadows
     /// (LOOK.md 14).
     pub shadows: Vec<(Vec3, f32)>,
@@ -607,8 +613,10 @@ impl Avatars {
             crowd,
             pinned: None,
             draws: Vec::new(),
+            in_view: None,
             veils: (Veil::NONE, Veil::NONE),
             thinned: HashMap::new(),
+            view_tip: None,
             shadows: Vec::new(),
             scales: HashMap::new(),
             with_model: 0,
@@ -735,7 +743,10 @@ impl Avatars {
             _ if *of_left => left.transform_point3(*at),
             _ => right.transform_point3(*at),
         });
-        Some(points.collect())
+        // (And the body's own joints after them: a copy of it left behind, `fx::ghost`.)
+        let joints = crate::fx::JOINTS.iter().map(|&(bone, _)| palm(bone));
+        let joints = joints.map(|at| at.transform_point3(Vec3::ZERO));
+        Some(points.chain(joints).collect())
     }
 
     /// What a body's right hand holds, as motion reads it (MODELS.md 9.1): nothing when
@@ -1470,6 +1481,9 @@ fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
         "cast-walking" => (anim::RUN, 174.0, None),
         "dash" if t < 0.4 => (anim::DASH, 0.0, times),
         "use" if t < 1.2 => (anim::USE, 0.0, None),
+        // (`leap`, with `--crowd-act 0,0,0,leap`: the time in the air of one, and its landing.)
+        "leap" if t < 0.76 => (anim::AIR, 0.0, Some(Act::default())),
+        "leap" if t < 1.1 => (anim::RECOVER, 0.0, Some(Act::default())),
         _ => (anim::IDLE, 0.0, None),
     }
 }

@@ -372,6 +372,18 @@ impl Mover {
         Some((f, &self.guns[self.held.min(1) as usize]))
     }
 
+    /// The frame of a tick nobody played (PROTOCOL.md 4): no key, no press, and the body
+    /// looking and holding what it did. The zone lives a client body's tick with it when
+    /// the client brought none, and the client predicts the same of a number it skips.
+    pub fn idle_input(&self) -> Input {
+        Input {
+            yaw: self.yaw,
+            pitch: self.pitch,
+            held: self.held,
+            ..Input::default()
+        }
+    }
+
     pub fn reloading(&self, now: Tick) -> bool {
         self.guns[self.held.min(1) as usize]
             .reload_until
@@ -992,8 +1004,10 @@ pub fn step_mover<W: CollisionWorld + ?Sized>(
             } else {
                 player_move(&world, &DASH_VARS, &mut m.mv, &mi, dt);
             }
-            if dsh.stop_on_hit && m.mv.velocity.truncate().length() < dsh.speed * 0.5 {
+            if dsh.stop_on_hit && m.mv.velocity.truncate().length() < dsh.speed * BLOCKED {
                 m.dash = None;
+                (m.mv.velocity.x, m.mv.velocity.y) = (0.0, 0.0);
+                strikes_where_it_stops(kit, m, now);
             }
         }
         _ => {
@@ -1544,6 +1558,26 @@ enum Mark {
     AsAimed,
     /// Nowhere: the press does not begin.
     Hidden,
+}
+
+/// The part of a charge's speed under which its way is blocked. A body is a box: met at its
+/// middle along the map's diagonal it lets seven tenths of the speed slide by its side, and
+/// at a half (until 2026-12-31) a charge ran past the one it was aimed at.
+const BLOCKED: f32 = 0.75;
+
+/// A charge that is stopped is at its end: what its script does there (the blow of a Bull
+/// Rush) comes on the next tick and not when the whole run would have been over, with the
+/// body running on the spot until then (2026-12-31).
+fn strikes_where_it_stops(kit: &crate::build::Kit, m: &mut Mover, now: Tick) {
+    let Some(s) = &mut m.script else { return };
+    let steps = &kit.abilities[s.ability as usize].steps;
+    let Some(next) = steps.get(s.next_step as usize) else {
+        return;
+    };
+    let elapsed = tick_delta(now, s.started).max(0) as Tick;
+    let early = next.at.saturating_sub(elapsed.wrapping_add(1));
+    s.started = s.started.wrapping_sub(early);
+    s.ends = s.ends.wrapping_sub(early);
 }
 
 /// The way to the target a press names (MODES.md 5.3): the body turns to it for the script,

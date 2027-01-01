@@ -20,6 +20,10 @@ pub(crate) struct Online {
     pub(super) worn: gm_core::build::Worn,
     pub(super) build_name: String,
     pub(super) accumulator: f32,
+    /// Time the own clock still has to wait (PROTOCOL.md 7.1, `ClientState::take_slip`):
+    /// a clock that runs faster than the zone's has frames to spare there. Paid a quarter
+    /// of each frame's time, so that the body drawn never steps back.
+    pub(super) slip: f32,
     /// The own script the prediction ran at its last tick (its slot, its first tick, its
     /// end): what tells the sound a cast began or was stopped (`App::predict`).
     pub(super) own_script: Option<(u8, u32, u32)>,
@@ -770,6 +774,21 @@ fn pressed_slot(
     kit.actives[i]
 }
 
+/// A body in a leap, or just down from one, plays the leap's own clip (`Effects::leaping`): the
+/// clip is told, and the stance it is drawn in returned.
+fn leapt(
+    leap: Option<(u16, u8)>,
+    pack: Option<&ContentPack>,
+    active: Option<&mut Active>,
+    key: u32,
+) -> Option<u8> {
+    let (id, stance) = leap?;
+    let def = pack?.abilities.get((id as usize).checked_sub(1)?)?;
+    let act = gm_model::anim::Act::default();
+    active?.avatars.acting(key, act, Some(&def.key));
+    Some(stance)
+}
+
 /// The own body's stance as the frame draws it (LOOK.md 13): what the zone says of it,
 /// except that its own script is shown from the prediction, a round trip sooner, at the
 /// predicted tick (`own_script_of`): its swing on the tick the blow becomes active.
@@ -942,6 +961,7 @@ fn show_hit(
         absorbed,
         matchup,
         killed,
+        ability,
     } = w.said
     else {
         return None;
@@ -953,8 +973,30 @@ fn show_hit(
         known: true,
         pulse: a_pulse(&w, struck_status(&w, others), rate),
     };
+    let of_hand = |id: u32| if id == me { OWN } else { id };
+    // What a guard took is seen where the guard is held (LOOK.md 13.14), and a parry's answer
+    // on the body that parried: the own one is told of its own (`Said::Parried`).
+    let chest = |id: u32| {
+        let found = others.iter().find(|e| e.id == id);
+        let found =
+            found.map(|e| OwnSpot::of(e.pos + Vec3::Z * Hull::Player.mins().z, false).chest);
+        found.or_else(|| (id == me).then_some(own.chest))
+    };
+    if let (Some(struck), Some(striker)) = (chest(on), chest(w.by)) {
+        if absorbed > 0 {
+            let share = absorbed as f32 / (absorbed + amount) as f32;
+            effects.stopped(on == me, struck, striker, of_hand(w.by), share);
+        }
+        if w.by != me && effects.answers(w.by) {
+            effects.turned_aside(w.by, crate::fx::Side::Foe, striker, struck);
+        }
+    }
     // (Its spark is its striker's ability's: the own body is `OWN` to the effects.)
-    effects.hit_of(if w.by == me { OWN } else { w.by });
+    effects.hit_by(of_hand(w.by), ability);
+    let struck = of_hand(on);
+    if ability == 0 && a_pulse(&w, effects.borne(struck), rate) {
+        effects.hit_by_pulse(struck);
+    }
     if on == me {
         effects.taken(own.chest, own.head, amount);
         return Some(Struck::Own {
@@ -1069,6 +1111,7 @@ pub(super) fn online(
         team: 0,
         build_name: String::new(),
         accumulator: 0.0,
+        slip: 0.0,
         own_script: None,
         own_ability_key: 0,
         prev_origin: sim.curr.origin,
@@ -1427,6 +1470,7 @@ impl App {
         self.own_act(predicted.dt);
         self.own_launches(&predicted, &seen);
         self.own_areas(&predicted, &seen);
+        self.own_carried(&predicted, &seen);
         self.marks(frame_dt, &predicted, &seen);
         self.thin_out(frame_dt, &seen);
         self.draw_doors(seen.at, seen.camera);
@@ -2149,7 +2193,8 @@ impl App {
                 absorbed,
                 at,
                 matchup,
-            } => self.on_hit((attacker, target), (amount, absorbed), at, matchup),
+                ability,
+            } => self.on_hit((attacker, target), (amount, absorbed), at, matchup, ability),
             // (The own body's healing is its own health's to say.)
             FromZone::Healed {
                 source,
@@ -2488,6 +2533,7 @@ impl App {
         self.scene
             .effects
             .know(self.content.manifest.as_ref(), o.pack.as_ref());
+        self.scene.effects.paced(o.rate);
         self.keep_fixtures();
     }
 
@@ -2870,6 +2916,7 @@ impl App {
         (amount, absorbed): (u16, u16),
         at: [f32; 3],
         matchup: Option<bool>,
+        ability: u16,
     ) {
         let me = self
             .online
@@ -2900,6 +2947,7 @@ impl App {
                     absorbed: absorbed as u32,
                     matchup,
                     killed: false,
+                    ability,
                 },
             };
             o.told.push(word);
@@ -3116,7 +3164,16 @@ impl App {
         }
         let c = o.client.as_mut()?;
         let dt = o.rate.dt();
-        o.accumulator += frame_dt.min(0.25);
+        o.slip += c.take_slip() as f32 * dt;
+        let paid = o.slip.min(frame_dt.min(0.25) * 0.25);
+        o.slip -= paid;
+        o.accumulator += frame_dt.min(0.25) - paid;
+        // The time no tick will be made for (a hitch, a tab that was hidden): what is
+        // over the frame's cap and what the frame's steps leave. The zone lived it
+        // without this client, and the frames made now are numbered after it.
+        let most = MAX_STEPS_PER_FRAME as f32 * dt;
+        let lost = (frame_dt - 0.25).max(0.0) + (o.accumulator - most).max(0.0);
+        c.lost((lost / dt) as u32);
         let mut steps = 0;
         let bodies = c.aimed_boxes();
         // What the own body did this frame, for the sound: its predicted actions and
@@ -3390,7 +3447,6 @@ impl App {
             Word::NoMana(_, true) => w(W::SaidFightNoManaText).to_string(),
             Word::NoStamina(act, false) => of(W::SaidCastNoStaminaText, act),
             Word::NoMana(act, false) => of(W::SaidCastNoManaText, act),
-            Word::NobodyHurt => w(W::SaidCastNobodyHurtText).to_string(),
         };
         log::info!("order: {word:?}");
         self.toast_here("order", Tone::Bad, said);
@@ -3757,7 +3813,12 @@ impl App {
                     o.heals
                         .push((on, amount.min(u16::MAX as u32) as u16, w.by == me));
                 }
-                crate::fx::Said::Parried => self.sound.struck(crate::sound::cues::Struck::Parried),
+                crate::fx::Said::Parried => {
+                    if let Some(e) = seen.others.iter().find(|e| e.id == w.by) {
+                        effects.turned_aside(OWN, crate::fx::Side::Own, own.chest, e.pos);
+                    }
+                    self.sound.struck(crate::sound::cues::Struck::Parried);
+                }
             }
         }
         // The striker of a blow on the own body is held at its drawn strike (FEEL.md 3.6): its
@@ -3902,9 +3963,36 @@ impl App {
                 health: e.health,
             };
             self.scene.effects.fighter(&fighter, &mut self.scene.fx);
+            if let Some(track) = o.client.as_ref().and_then(|c| c.tracks().get(&e.id)) {
+                let told = track
+                    .samples
+                    .iter()
+                    .map(|(tick, s)| (*tick, s.anim, s.acting));
+                self.scene.effects.shots_between(&fighter, seen.t, told);
+            }
             self.scene
                 .effects
                 .carries(&fighter, e.status, &mut self.scene.fx);
+            // How it carries itself (LOOK.md 13.14). (A script's first tick says a leap; with a
+            // dash the wire names no ability, and its pace tells which.)
+            let of = crate::fx::Of::acting(e.acting);
+            self.scene.effects.seen_to_leap(e.id, of);
+            let way = crate::fx::Way {
+                carried: e.anim == gm_core::sim::anim::DASH,
+                on_ground: e.flags & gm_net::snapshot::flags::ON_GROUND != 0,
+                vel: e.vel,
+            };
+            self.scene.effects.moves(&fighter, way, &mut self.scene.fx);
+            // (And the clip of it: a charge has one of its own, a dash the stance's.)
+            let by = self.scene.effects.carried_by(e.id).filter(|_| way.carried);
+            let by = by.zip(o.pack.as_ref()).and_then(|(id, pack)| {
+                let i = (id as usize).checked_sub(1)?;
+                pack.abilities.get(i)
+            });
+            if let (Some(d), Some(a)) = (by, self.active.as_mut()) {
+                let act = gm_model::anim::Act::of(&d.ability, predicted.dt);
+                a.avatars.acting(e.id, act, Some(&d.key));
+            }
             // What a Regen gave it, as the zone said: a number over its head, large
             // for the own hand's, small for another's (LOOK.md 13.8, 13.13); a crouched
             // head is lower (MODES.md 3.5).
@@ -3955,6 +4043,8 @@ impl App {
         {
             a.avatars.acting(e.id, SMITHING, Some("smithing"));
         }
+        let leap = self.scene.effects.leaping(e.id, anim);
+        let anim = leapt(leap, o.pack.as_ref(), self.active.as_mut(), e.id).unwrap_or(anim);
         self.scene.bodies.push(Body {
             key: e.id,
             origin: e.pos,
@@ -4034,15 +4124,14 @@ impl App {
             self.scene.effects.ride(input_tick, e.id, e.pos, e.vel);
             return;
         }
-        self.scene.entities.push(EntityDraw {
-            mins: e.pos - Vec3::splat(1.2),
-            maxs: e.pos + Vec3::splat(1.2),
-            color: [1.0, 0.95, 0.6, 1.0],
-        });
         let c = self.online.as_ref().and_then(|o| o.client.as_ref());
         // The own one by its ability (the kit's slot the zone names); another's by what its
         // owner last acted, where that row names a recipe of its own (LOOK.md 13.14).
         let own = crate::fx::Side::Own;
+        let owner = match e.spawn {
+            SpawnInfo::Projectile { owner, .. } => owner,
+            _ => 0,
+        };
         let (radius, ink) = match (e.spawn, c) {
             (SpawnInfo::Projectile { owner, def, .. }, Some(c)) if owner == c.my_id => c
                 .sheet
@@ -4069,15 +4158,29 @@ impl App {
                         ..crate::fx::BOLT
                     },
                 )),
-            (SpawnInfo::Projectile { owner, .. }, _) => {
-                self.scene.effects.bolt_of(owner, crate::fx::Side::Foe)
+            (SpawnInfo::Projectile { owner, ability, .. }, _) => {
+                let side = crate::fx::Side::Foe;
+                let effects = &mut self.scene.effects;
+                let Some(bolt) = effects.bolt_from((e.id, owner), ability, side) else {
+                    return;
+                };
+                bolt
             }
             _ => (3.0, crate::fx::BOLT),
         };
-        self.scene.effects.projectile(
+        // (A bolt whose recipe draws it whole, to where it breaks, has no core in it.)
+        let effects = &self.scene.effects;
+        if !effects.whole(ink.of, e.vel) && !effects.is_ball(ink.of, e.vel) {
+            self.scene.entities.push(EntityDraw {
+                mins: e.pos - Vec3::splat(1.2),
+                maxs: e.pos + Vec3::splat(1.2),
+                color: [1.0, 0.95, 0.6, 1.0],
+            });
+        }
+        self.scene.effects.projectile_of(
+            owner,
             e.id,
-            e.pos,
-            e.vel,
+            (e.pos, e.vel),
             radius,
             ink,
             seen.camera,
@@ -4089,7 +4192,7 @@ impl App {
     /// hurts is orange, what helps is green (PROTOCOL.md 5).
     fn other_area(&mut self, e: gm_net::client::RenderEntity) {
         let me = self.online.as_ref().and_then(|o| o.client.as_ref());
-        // Its ability: the own kit's slot the zone names, or what its owner last acted.
+        // Its ability: the own kit's slot, or the ability, the zone names.
         // And the body that let it go, as the effects know the bodies: one that goes out
         // from that body is released on its pose (LOOK.md 13.14), and the own body's, drawn
         // on the tick its prediction let it go (`own_areas`), is not released again.
@@ -4099,10 +4202,11 @@ impl App {
                 def,
                 radius,
                 harmful,
+                ability,
             } => {
                 let of = match me {
                     Some(c) if owner == c.my_id => (crate::fx::Of::Kit(def as u8), Some(OWN)),
-                    _ => (self.scene.effects.acted(owner), Some(owner)),
+                    _ => (self.scene.effects.area_from(owner, ability), Some(owner)),
                 };
                 (radius as f32, harmful, of)
             }
@@ -4277,6 +4381,12 @@ impl App {
             self.scene
                 .effects
                 .carries(&fighter, mask, &mut self.scene.fx);
+            let way = crate::fx::Way {
+                carried: c.mover.dash.is_some(),
+                on_ground: c.mover.mv.on_ground,
+                vel: c.mover.mv.velocity,
+            };
+            self.scene.effects.moves(&fighter, way, &mut self.scene.fx);
         }
         own_anim
     }
@@ -4370,6 +4480,14 @@ impl App {
             {
                 let homes = self.settings.homing && c.sheet.kit.primary == Some(*ability);
                 let bodies = rpg_bodies_of(c);
+                // A gift goes to one of the own side, or is the caster's own (`online/gift.rs`).
+                let feet = seen.centre + Vec3::Z * Hull::Player.mins().z;
+                let cast = (p, *ability, *target);
+                let gift = gift::own_gift(&mut self.scene.effects, c, world, cast, &bodies, feet);
+                if gift == Some(None) {
+                    continue;
+                }
+                let gift = gift.flatten();
                 let named = bodies
                     .iter()
                     .find(|b| *target != 0 && b.id == *target)
@@ -4425,7 +4543,15 @@ impl App {
                         side: crate::fx::Side::Own,
                     },
                 };
-                if c.sheet.kit.mode == gm_core::vocab::Mode::Fps {
+                if let Some(to) = gift {
+                    self.scene.effects.launch(shot);
+                    self.scene.effects.it_is_for(to);
+                    continue;
+                }
+                let fps = c.sheet.kit.mode == gm_core::vocab::Mode::Fps;
+                let (of, own) = (shot.ink.of, shot.ink.side);
+                self.scene.effects.lets_fly(OWN, of, shot.vel, own, fps);
+                if fps {
                     // The First Person style's flies from the eye (3.3), seen from the weapon.
                     let at = (*ability, *step);
                     let hand = from_hand(o.pack.as_ref(), c, at, p, (world, eye, dir));
@@ -4444,6 +4570,7 @@ impl App {
                     });
                     self.scene.effects.it_homes(follows.map(|b| b.id));
                 }
+                self.scene.effects.it_is_all();
             }
         }
     }
@@ -4476,6 +4603,13 @@ impl App {
         let feet = seen.centre + Vec3::Z * Hull::Player.mins().z;
         // What it puts on itself alone (LOOK.md 13.14) is the cast's own first tick.
         for (_, cast) in &predicted.own_casts {
+            if let crate::sound::cues::OwnCast::Began(slot) = cast {
+                // (Each nothing for a row that does not move the body so: `fx/blink.rs`,
+                // `fx/moves.rs`.)
+                let of = crate::fx::Of::Kit(*slot);
+                self.scene.effects.blinks(OWN, of);
+                self.scene.effects.sets_off(OWN, of);
+            }
             if let crate::sound::cues::OwnCast::Began(slot) = cast
                 && let Some(ab) = kit.abilities.get(*slot as usize)
                 && ab.on_the_caster_alone()
@@ -4525,6 +4659,33 @@ impl App {
         }
         if shakes && let Some(o) = self.online.as_mut() {
             o.impulse.add(JOLT_GIVEN);
+        }
+    }
+
+    /// What carries an area of the own body's to where it aims (LOOK.md 13.14: Venom Cloud's
+    /// arrow) leaves the hands on the tick the prediction lets it go, toward where the look
+    /// meets the ground here; the zone's area says, a round trip later, where it truly lands.
+    fn own_carried(&mut self, predicted: &Predicted, seen: &Seen) {
+        use gm_core::vocab::{Origin, Verb};
+        let Some(c) = self.online.as_ref().and_then(|o| o.client.as_ref()) else {
+            return;
+        };
+        let world = &solid!(self);
+        for action in &predicted.own_actions {
+            if let gm_core::sim::Action::Area { ability, step, .. } = action
+                && let Some(ab) = c.sheet.kit.abilities.get(*ability as usize)
+                && let Some(Verb::AreaEffect(ae)) = ab.steps.get(*step as usize).map(|s| &s.verb)
+                && let Origin::Aim { range } = ae.origin
+                && ae.delay > 0
+            {
+                let met = seen.eye + c.mover.view_dir() * range;
+                let met = world.trace(Hull::Point, seen.eye, met).end;
+                let down = world.trace(Hull::Point, met, met - Vec3::Z * 1024.0);
+                let to = if down.start_solid { met } else { down.end };
+                let of = crate::fx::Of::Kit(*ability);
+                let side = crate::fx::Side::Own;
+                self.scene.effects.carry(OWN, of, to, side);
+            }
         }
     }
 
@@ -4920,6 +5081,8 @@ impl App {
         let stance = facing.stance(own_anim, travel, frame_dt);
         let yaw = facing.turn(look, travel, stance, free, frame_dt);
         crate::trace::told(OWN, || "own".into(), look, c.mover.mv.velocity);
+        let leap = self.scene.effects.leaping(OWN, stance);
+        let stance = leapt(leap, o.pack.as_ref(), self.active.as_mut(), OWN).unwrap_or(stance);
         if let Some(body) = self.own_drawn(stance, yaw, seen.centre) {
             self.scene.bodies.push(body);
         }
@@ -4990,6 +5153,8 @@ fn trace_name(o: &Online, id: u32) -> String {
 fn tone_of(good: bool) -> Tone {
     if good { Tone::Good } else { Tone::Bad }
 }
+
+mod gift;
 
 #[cfg(test)]
 mod strike;

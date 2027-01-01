@@ -491,6 +491,17 @@ impl Projectile {
     pub fn along_the_sight(&mut self) {
         self.spawn = Origin::SelfEyes;
     }
+
+    /// Whether it is a gift (VOCABULARY.md 5.2): all it carries is for the caster's side
+    /// (`target = "allies"`) and it hurts nobody. It goes to the one of the side who is picked
+    /// or aimed at, else the caster has what it carries at once; it never meets another body
+    /// ([`crate::sim::gift`]).
+    pub fn a_gift(&self) -> bool {
+        self.damage.amount == 0
+            && !self.on_hit.is_empty()
+            && (self.on_hit.iter())
+                .all(|t| matches!(t, Trigger::Status(s) if s.target == StatusTarget::Allies))
+    }
 }
 
 /// What a projectile hit or expiry triggers (VOCABULARY.md 5.2): a status on the entity hit
@@ -500,6 +511,19 @@ impl Projectile {
 pub enum Trigger {
     Status(ApplyStatus),
     Area(AreaEffect),
+}
+
+/// Whom an area's damage hits, and whom its banes are laid on (VOCABULARY.md 5.3, `hurts`; the
+/// banes since 2026-12-31). Its boons say for themselves whom they are for (`StatusTarget`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub enum Hurts {
+    /// Everyone in it: the caster and the caster's side as well.
+    #[default]
+    Everyone,
+    /// Those in it who are not of the caster's side: the side `StatusTarget::Allies` gives to,
+    /// turned round.
+    Foes,
 }
 
 /// Verb 3: a volume that pulses.
@@ -513,6 +537,8 @@ pub struct AreaEffect {
     pub duration: Tick,
     pub interval: Tick,
     pub damage: Option<DamagePacket>,
+    /// Whom that damage hits and its banes are laid on, of those a pulse touches.
+    pub hurts: Hurts,
     /// Statuses put on every entity a pulse touches (`target: Area`) or on the caster
     /// (`Actor`).
     pub effects: Vec<ApplyStatus>,
@@ -528,12 +554,19 @@ impl AreaEffect {
     /// It hurts who stands in it: it deals damage, or puts a status on them that is not a
     /// boon. What a circle on the floor shows (PROTOCOL.md 5) and what a mind steps out of.
     pub fn harmful(&self) -> bool {
-        self.damage.is_some_and(|d| d.amount > 0)
-            || self.effects.iter().any(|s| {
-                s.target != StatusTarget::Actor
-                    && !s.status.is_boon()
-                    && s.status != Status::Cleanse
-            })
+        self.damage.is_some_and(|d| d.amount > 0) || self.lays_a_bane()
+    }
+
+    fn lays_a_bane(&self) -> bool {
+        self.effects.iter().any(|s| {
+            s.target != StatusTarget::Actor && !s.status.is_boon() && s.status != Status::Cleanse
+        })
+    }
+
+    /// Nothing it does harms the caster or the caster's side: its damage is for the foes
+    /// alone, and its banes with it, or it does no harm at all.
+    pub fn spares_its_side(&self) -> bool {
+        self.hurts == Hurts::Foes || !self.harmful()
     }
 
     /// Whether it goes out from the body that lets it go (its feet, its eyes, its weapon),
@@ -586,8 +619,8 @@ pub enum StatusTarget {
     Hit,
     Area,
     /// `Area`, but only those on the caster's side (the caster among them): a boon an area
-    /// gives its own side while its packets hurt everyone (MATRIX.md 17's briar). Damage
-    /// never checks sides (VOCABULARY.md 8); a status may.
+    /// gives its own side whoever its packets hurt (`Hurts`: MATRIX.md 17's briar). On a bolt
+    /// that hurts nobody: it goes to one of the side, else to the caster (`Projectile::a_gift`).
     Allies,
 }
 

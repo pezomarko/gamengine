@@ -116,10 +116,34 @@ fn past_strike(p: &Pose) -> bool {
     2.0 * q.w.abs().min(1.0).acos() >= 1.0_f32.to_radians()
 }
 
+/// What the frame draws on its bodies' poses, as `App::marks` does between `fighter` and `draw`:
+/// since 2027-01-01 a blow's strike is a `swath` through where the weapon's head has been
+/// (LOOK.md 13.14), and a body nobody poses leaves none. The weapon of the body `striker` (its
+/// key, feet and yaw) is made up: it reaches nine tenths of the blow's `reach` and goes round
+/// with the clock (`crowd::swing_pose`), so that it has a way behind it whenever a blow begins;
+/// any other body is at rest, as one the models do not reach.
+fn posed(
+    effects: &mut Effects,
+    striker: (u32, Vec3, f32),
+    (now, reach): (f32, f32),
+    mesh: &mut FxMesh,
+) {
+    let (key, feet, yaw) = striker;
+    let mut pose = crate::fx::crowd::swing_pose(&effects.points(), feet, yaw, now * 2.0);
+    let tip = &mut pose[crate::fx::recipes::TIP];
+    let out = (*tip - feet).truncate().normalize_or_zero() * (0.9 * reach);
+    *tip = feet + out.extend(34.0);
+    for body in effects.posing() {
+        let points = (body == key).then_some(&pose[..]);
+        effects.posed(body, points, Vec3::new(0.0, 0.0, 60.0), mesh);
+    }
+}
+
 /// Whether the frame's mesh draws a blade: a vertex at chest height at the reach of the
-/// striker's arc (the slash's band and its light, `Effects::draw`), not only the floor's
-/// wedge. (Review RA1, F5: the test counted the slashes made, `Effects::slashed`, and a
-/// slash made at age 0 drew nothing of its blade in its first frame.)
+/// striker's arc (the swath off its weapon, `Effects::posed`; the slash's band and its light
+/// until 2027-01-01), not only what is at its feet. (Review RA1, F5: the test counted the
+/// slashes made, `Effects::slashed`, and a slash made at age 0 drew nothing of its blade in
+/// its first frame.)
 fn blade_drawn(mesh: &FxMesh, feet: Vec3, reach: f32) -> bool {
     mesh.verts.iter().any(|v| {
         let p = Vec3::from(v.pos);
@@ -394,6 +418,7 @@ fn word_of(c: &ClientState, by: u32, on: u32, at: Vec3) -> Word {
             absorbed: 0,
             matchup: None,
             killed: false,
+            ability: 0,
         },
     }
 }
@@ -731,6 +756,12 @@ fn other_case(o: &Other) -> Found {
             &mut mesh,
         );
         mesh.clear();
+        posed(
+            &mut effects,
+            (id, striker_feet, e.yaw),
+            (now, reach),
+            &mut mesh,
+        );
         effects.draw(Vec3::new(0.0, 0.0, 60.0), &mut mesh);
         mark(
             &mut moments.slash,
@@ -854,6 +885,12 @@ fn own_case(rate: TickRate, fps: f32, phase: f32) -> Moments {
             &mut mesh,
         );
         mesh.clear();
+        posed(
+            &mut effects,
+            (OWN, feet, c.mover.yaw),
+            (now, reach),
+            &mut mesh,
+        );
         effects.draw(Vec3::new(0.0, 0.0, 60.0), &mut mesh);
         mark(&mut moments.slash, frame, blade_drawn(&mesh, feet, reach));
         effects.end();
@@ -1736,6 +1773,7 @@ fn own_bolt_case(rate: TickRate, fps: f32, phase: f32, end: End) -> Bolt {
                         owner: OWN_ID,
                         def: 0,
                         input_tick: SHOT,
+                        ability: 0,
                     },
                     pos: quant::quantize_pos3([x, from.y, from.z]),
                     yaw: quant::yaw_to_wire(0.0),
@@ -1975,11 +2013,14 @@ fn ra1_the_slash_is_drawn_in_the_frame_it_is_made_in() {
         side: Side::Foe,
         health: None,
     };
-    let frame = |fx: &mut Effects, f: &Fighter, dt: f32| {
+    let mut now = 0.0;
+    let mut frame = |fx: &mut Effects, f: &Fighter, dt: f32| {
         let mut mesh = FxMesh::default();
+        now += dt;
         fx.begin(dt);
         fx.fighter(f, &mut mesh);
         mesh.clear();
+        posed(fx, (f.key, f.feet, f.yaw), (now, swing.reach), &mut mesh);
         fx.draw(Vec3::new(0.0, 0.0, 60.0), &mut mesh);
         fx.end();
         mesh
@@ -2248,6 +2289,7 @@ fn a_word_holds_its_striker_and_the_body_struck() {
                 absorbed,
                 matchup: None,
                 killed: false,
+                ability: 0,
             },
         };
         let swinging = [drawn(7, anim::SWING)];
@@ -2342,6 +2384,7 @@ fn a_word_makes_the_body_struck_flinch_by_its_weight() {
             absorbed,
             matchup: None,
             killed,
+            ability: 0,
         },
     };
     // The striker at x 0, the body struck at x 50 facing it (yaw 180) or away (yaw 0).
@@ -2419,6 +2462,7 @@ fn a_word_makes_the_body_struck_flinch_by_its_weight() {
                 absorbed,
                 matchup: None,
                 killed: false,
+                ability: 0,
             },
             ..hit(0, false)
         };
@@ -2495,6 +2539,7 @@ fn the_camera_jolts_for_heavy_blows_given_and_taken() {
             absorbed,
             matchup: None,
             killed: false,
+            ability: 0,
         },
     };
     let striker = |key: &str, y: f32| EntityState {
@@ -2900,7 +2945,7 @@ fn ra2_pulse_scene(
                     absorbed,
                     at,
                     matchup,
-                    ..
+                    ability,
                 } = e
                 else {
                     continue;
@@ -2918,6 +2963,7 @@ fn ra2_pulse_scene(
                         absorbed: absorbed.max(0) as u32,
                         matchup,
                         killed: false,
+                        ability,
                     },
                 };
                 // The striker's own client: a word of its hand within a second of its blow.
@@ -4420,6 +4466,7 @@ fn homing_case(
                     owner: OWN_ID,
                     def: 0,
                     input_tick: SHOT,
+                    ability: 0,
                 },
                 pos: quant::quantize_pos3(at.into()),
                 vel: Some(quant::quantize_vel3([SPEED, 0.0, 0.0])),

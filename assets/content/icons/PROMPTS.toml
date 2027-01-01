@@ -156,6 +156,30 @@ motif = "a plain wooden quarterstaff, large, straight and diagonal across the wh
 seed = 2
 
 [[icon]]
+key = "ab_hammer"
+kind = "attack"
+motif = "a one-handed war hammer with a short wooden shaft and one big square block of a bright steel head, large and diagonal across the square, the head at the upper right, two short pale motion streaks behind the head"
+seed = 1
+
+[[icon]]
+key = "ab_hammer_sweep"
+kind = "attack"
+motif = "a war hammer with a big square bright steel head lying level across the lower half of the square, swung sideways, its head at the right, and one very wide flat pale crescent of moved air sweeping from the left edge over to the head, wide and low like a lying half ring"
+seed = 1
+
+[[icon]]
+key = "ab_mace"
+kind = "attack"
+motif = "a mace with a round ball head of bright steel set with thick short flanges, a short dark leather handle, large and diagonal across the square, the round head at the upper right, a small white four-pointed star of impact beside the head"
+seed = 1
+
+[[icon]]
+key = "ab_warhammer"
+kind = "attack"
+motif = "an enormous two-handed war hammer standing upright on its head, seen from the front: a huge wide double-faced bright steel head filling the lower half of the square, a long thick wooden shaft rising straight up from its middle, a low burst of pale dust to both sides of the head"
+seed = 1
+
+[[icon]]
 key = "ab_wand"
 kind = "attack"
 motif = "a short wooden wand, large and diagonal, its tip at the upper right throwing a bright four-pointed star of white light"
@@ -184,6 +208,12 @@ key = "ab_carbine"
 kind = "attack"
 motif = "a short carbine rifle seen close and large, diagonal across the whole square, three bright muzzle flashes in a row at its end"
 seed = 2
+
+[[icon]]
+key = "ab_pistol"
+kind = "second"
+motif = "an old flintlock pistol with a curved pale wooden grip, a bright brass butt and a thick bright steel barrel, seen from the side, close and large, tilted so that the barrel points up and to the right, one small bright flash at its muzzle"
+seed = 1
 
 [[icon]]
 key = "ab_fists"
@@ -747,3 +777,36 @@ shapes = [
   ["fill", "M6 8.500h12a2 2 0 0 1 2 2V16a5 5 0 0 1-5 5H9.500A3.500 3.500 0 0 1 6 17.500z"],
   ["fill", "M7 4h3v4H7zM11 3h3v5h-3zM15 4h3v4h-3z"],
 ]
+
+# ==== HALF2-K: the long and heavy blades (2027-01-01) ====
+# Told apart by silhouette: the katana is a thin curve, the claymore a cross of slanting arms, the
+# greatsword a slab, the axe one bit on a short haft, the scythe a hook without Whirlwind's circle.
+[[icon]]
+key = "ab_katana"
+kind = "attack"
+motif = "a slender gently curved Japanese katana, one long thin bright steel blade, a small round golden guard and a long crimson wrapped handle, diagonal, its point up and to the right, one hair-thin straight white line of light crossing behind it"
+seed = 1
+
+[[icon]]
+key = "ab_claymore"
+kind = "attack"
+motif = "a Scottish claymore, large, diagonal, its point up and to the right: a long straight steel blade, and a wide crossguard whose two long arms slant forward toward the point and end in rings, a long dark green leather grip with a round pommel, a short pale arc of its swing beside the blade"
+seed = 1
+
+[[icon]]
+key = "ab_greatsword"
+kind = "attack"
+motif = "an enormous two-handed greatsword seen close, standing upright, point up: a very broad heavy slab of bright blue-grey steel as wide as a hand with a deep groove down its middle, a thick golden crossguard and a short brown grip at the bottom of the square, a broad white glow along its right edge"
+seed = 1
+
+[[icon]]
+key = "ab_axe"
+kind = "attack"
+motif = "a one-handed battle axe with a single broad curved steel bit on one side only, on a short straight pale wooden haft, diagonal, its head up and to the right, two short thick white chop marks before its edge"
+seed = 1
+
+[[icon]]
+key = "ab_scythe"
+kind = "attack"
+motif = "a reaper's scythe standing upright, large, filling the whole height of the square, its long thick shaft of pale golden wood slightly to the right of the middle, at the top one huge curved blade of bright steel hooking over to the left and down like a beak, a thin violet gleam along the blade's inner edge, nothing else"
+seed = 1

@@ -10,7 +10,7 @@ use gm_core::trace::CollisionWorld;
 use gm_core::vocab::{Ability, Mode};
 
 use super::{Act, Body, Hands, Rpg, RpgFrame, Word};
-use crate::teach::{Click, How};
+use crate::teach::How;
 
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 pub(super) const CAMERA: f32 = 10.0;
@@ -101,7 +101,7 @@ impl<'w> Alone<'w> {
         self.zone.add_body(sheet, at, 180.0, Driver::Mind)
     }
 
-    fn friend(&mut self, x: f32, y: f32, left: f32) -> u32 {
+    pub fn friend(&mut self, x: f32, y: f32, left: f32) -> u32 {
         let sheet = soldier(&self.pack, "dash", 1);
         let whole = sheet.derived.health;
         let at = Vec3::new(x, y, 24.0);
@@ -218,7 +218,7 @@ pub(super) fn off(a: f32, b: f32) -> f32 {
 fn with_the_keyboard_alone_no_key_of_the_bar_waits() {
     let floor = BoxWorld::floor();
     let keys = [((0.0, 0.0), FACES), ((0.0, -1.0), CAMERA + 90.0)];
-    for (skill, ability) in on_a_bar(&content(TickRate::TOWN)) {
+    for (skill, _) in on_a_bar(&content(TickRate::TOWN)) {
         for (axes, faces) in keys {
             let mut a = Alone::new(&floor, &skill);
             a.runs(0.2);
@@ -227,10 +227,6 @@ fn with_the_keyboard_alone_no_key_of_the_bar_waits() {
             a.rpg.key(KEY);
             let f = a.step();
             assert_eq!((a.rpg.cast, a.rpg.placed), (None, None), "{skill}");
-            if How::of(&ability).click() == Click::Friend {
-                assert_eq!((f.ability, a.words.pop()), (0, Some(Word::NobodyHurt)));
-                continue;
-            }
             assert_eq!((f.ability, a.words.pop()), (1, None), "{skill}");
             assert!(off(a.yaw, faces) < 0.1, "{skill}: {} for {faces}", a.yaw);
             let p = a.zone.player(a.me).unwrap();
@@ -274,9 +270,6 @@ fn what_carries_the_body_goes_where_the_keys_or_the_body_point() {
                 if picked {
                     let at = way(CAMERA + 45.0) * 60.0;
                     a.rpg.target = Some(a.foe(at.x, at.y));
-                }
-                if picked && axes == (0.0, 0.0) {
-                    continue;
                 }
                 a.runs(0.2);
                 let from = a.at();
@@ -349,23 +342,27 @@ fn a_heal_finds_the_most_hurt_and_leaves_the_enemy_picked() {
     assert_eq!(who, [most]);
     assert_eq!(a.rpg.target, Some(foe));
     assert!(!mended(&a, foe));
+    // (Nobody hurt: it is his own.)
     let mut a = Alone::new(&world, "mend");
-    a.friend(200.0, 0.0, 1.0);
-    let purse = a.zone.player(a.me).unwrap().mover.focus;
+    let whole = a.friend(200.0, 0.0, 1.0);
     a.rpg.key(KEY);
-    let f = a.step();
-    assert_eq!((f.ability, a.words.pop()), (0, Some(Word::NobodyHurt)));
-    assert!(!a.begun() && a.zone.player(a.me).unwrap().mover.focus >= purse);
+    a.runs(1.5);
+    assert!(mended(&a, a.me) && !mended(&a, whole));
 }
 
 #[test]
 fn with_a_mouse_a_key_waits_for_its_click_and_an_order_ends_the_wait() {
     let floor = BoxWorld::floor();
     // (But for what goes off all round the body or on it, and what is brought down on the floor
-    // before it, which wait for nobody: run_tests.rs.)
+    // before it, a gift and what takes the body somewhere, which wait for nobody: run_tests.rs.)
     let bar = on_a_bar(&content(TickRate::TOWN)).into_iter();
-    let waits =
-        |(_, ab): &(String, Ability)| !matches!(How::of(ab), How::Round | How::Own | How::Down);
+    let at_once = |how| {
+        matches!(
+            how,
+            How::Round | How::Own | How::Down | How::Alone | How::Friend
+        )
+    };
+    let waits = |(_, ab): &(String, Ability)| !at_once(How::of(ab));
     for (skill, _) in bar.filter(waits) {
         let mut a = Alone::new(&floor, &skill);
         a.rpg.only_keys(false);
