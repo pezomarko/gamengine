@@ -11,7 +11,7 @@ click #login.submit
 wait screen characters
 click #roster.play
 wait screen game
-expect #game.zone says "Town"
+expect #game.zone says "{CITY}"
 sleep 1
 
 step at the Arena's gate

@@ -182,7 +182,8 @@ The Glagolites pray in the people's tongue, from books in the people's letters: 
 the villages, monks in the Vale and on the islands, nuns in Pomer. Theirs is the people's
 church, and the good one (Josip, 2026-12-26; `ENEMY.md`). The bishops and their clergy pray
 in Latin and answer to the pope, who is the enemy of the Croats. A synod of those bishops
-forbade the people's liturgy within living memory, called its teacher a heretic, shut its
+forbade the people's liturgy within living memory, called its teacher, Metod, a heretic
+(he was Sveti Ćiril's brother: STORY.md 2; the name is added on 2026-12-30), shut its
 churches and branded one of its priests. Both stand in Pomer. The bishop has the stone
 church, which the Templars did not touch, and the people's priest has a side chapel of it,
 by leave. It is the quarrel the curse speaks to, a lord "of their own tongue". The Latin
@@ -259,7 +260,7 @@ tidy this (STORY.md 3, law 6).
 
 Being frank cuts the other way too. The traitor is Zvonimir, with the men who swore with
 him. Jelena, his queen and the foreign king's kin, is a person, and so are her people: none
-of them is a monster in this story (HOSTS.md 17). She is not the old queen of Queen's Vale,
+of them is a monster in this story (HOSTS.md 17). She is not the old queen of Monastery Valley,
 who bore the same name a hundred years before her.
 
 ## 10. Rejected

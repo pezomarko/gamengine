@@ -1427,7 +1427,7 @@ an opening in another land is named with its land.
 | PM-B21 Brute: the other end | `reef_keeper` | PM-B6 (Quarry Hills) | PM-B22 (Gvozd) |
 | PM-B16 Thief: guest-right | `jaga` | PM-B15 (Pomer) | PM-B31, US-T1 |
 | PM-B31 Thief: half a stick | `miloslav` | PM-B16 | PM-B32 (Gvozd) |
-| US-H1 A Kacic counted that gold | `vojmir` | PM-C5 (Pomer), QV-H4 (Queen's Vale), SM-H4 (The Saltmarsh), MI-H5 (Mirine); the chamberlain has named Pribigoj | US-H2 |
+| US-H1 A Kacic counted that gold | `vojmir` | PM-C5 (Pomer), QV-H4 (Monastery Valley), SM-H4 (The Saltmarsh), MI-H5 (Mirine); the chamberlain has named Pribigoj | US-H2 |
 | US-H2 He counted his change twice | `jaga` | US-H1 | US-H3 |
 | US-H3 Three binders' wages | `jusuf` | US-H2 | US-H4 |
 | US-H4 The hearing | `jusuf` | US-H3, MI-H5 (Mirine) or PM-L4 (Pomer) | US-H5 |
@@ -1443,7 +1443,7 @@ an opening in another land is named with its land.
 | US-T9 The upper town | `jaga` | nothing | none |
 | US-F1 Three stones | `reef_keeper` | nothing | US-F2, US-T8 |
 | US-F2 A long back | `desa` | US-F1 | US-F3 |
-| US-F3 No head | `reef_keeper` | US-F2 | QV-F4 (Queen's Vale) |
+| US-F3 No head | `reef_keeper` | US-F2 | QV-F4 (Monastery Valley) |
 
 PM-B21 is a Brute's third step, PM-B16 a Thief's second and PM-B31 a Thief's third; all
 three are done here (GRAPH.md 3). US-H1 and US-H5 are given in Pomer.

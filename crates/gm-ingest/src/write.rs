@@ -18,7 +18,7 @@ pub struct GlbBuilder {
     /// Node name per standard bone.
     pub bone_names: Vec<String>,
     /// Standard bones written as joints.
-    pub include: u32,
+    pub include: u64,
     /// Joints that are not standard bones: `(name, parent bone, position in model space)`.
     pub extra_joints: Vec<(String, usize, Vec3)>,
     /// Emit `NORMAL`.

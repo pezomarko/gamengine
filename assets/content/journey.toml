@@ -5,6 +5,10 @@
 #
 # Every `name`, `place`, `task`, `lesson` and `text` is read by players: plain words,
 # printable ASCII (names and places short, a task or a lesson at most 96 characters).
+# (2026-12-30: the words table, read in place of these where it has the row (WORDS.md 5.6),
+# takes Gaj's č ć đ š ž too, by Josip's order for Sveti Ćiril, but in a string the display
+# face draws, a stage's name among them, since that face was not widened (WORDS.md 3.8);
+# these placeholders stay printable ASCII, which gm-content checks.)
 # They are placeholders until the words pass (START.md 6), in its names: the kit's cells
 # are Attack, Second move, Guard, Body skill, Weapon skill and Signature ("the weapon's
 # spell" of the code and of this file's comments is the Weapon skill on a screen).

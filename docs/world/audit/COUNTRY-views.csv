@@ -1,0 +1,97 @@
+id,name,eye_x_u,eye_y_u,eye_z_u,start_z_u,yaw_deg,must_show
+H01,The Standing Stones from the moor road,-82139,98585,8097,8075,139.6,"the ring of twelve pale stones (9 to 11 m) on the skyline of the highest rise, 0.4 km off over the heather; the road running on up to the junction; the mountains to the north with snow above 850 m"
+H02,High Moor's arrival point,-92368,104854,9366,9344,123.2,"the stones on the rise 0.2 km up the slope, whole, against the sky; the signpost at the junction (Quarry Hills, Old Forest, Standing Stones); heather to every side"
+H03,The peat cuts from the forest road north,-86310,71625,7310,7288,1.3,six dark strips cut a metre into the heather beside the road; the moor rising west to the stones
+H04,The tarn and the crags of the gorge,-103680,83840,9295,9273,180,"the tarn's dark water with its pale beach; beyond it the moor running to the rim, the crags on the rim, the gorge's far wall rising over it"
+H05,The Bell Tower from the moor road,-86400,72000,7341,7319,320.2,"the City 3.5 km off below the moor's edge, the Bell Tower 16 px with its red spire; the forest's dark canopy between"
+F01,The Dead Oak over the Charcoal Clearing (Old Forest's arrival point),-113834,-634,3136,3114,82.9,"the clearing open to the north between walls of trees; the Dead Oak at its far end, pale and leafless, 45 m, twice the canopy's height; the two charcoal mounds on their dark hearths at the left"
+F02,The Broken Bridge from the road's end,-134410,-193,3530,3508,-180,"the road running out onto the deck between its parapets; the deck on its piers over the gorge, broken off 432 m out over the dark water; the far wall beyond"
+F03,The Bell Tower from the West Road 500 m out,-64578,-271,1442,1420,0.2,"the road back to the West Gate between the trees, the wall's towers, the Bell Tower 19 px over the wall"
+F04,Under the trees on the West Road,-99178,-1775,2819,2797,180.2,"the road between the trunks of the old wood (12 m apart, crowns 16 to 20 m), the canopy closed over the verges, the light broken"
+L01,The Ferry House and its mast from the East Road,73193,446,1100,1078,332.7,"the house by the water at the road's end, the mast with its yellow flag (24 m), the jetty and the boat; the lake behind, the mountains across it"
+L02,The East Tunnel from its road,131532,-3215,1374,1352,3.7,"the road running into a notch in the mountain face; the portal at its back, its rockfall and the dark; the face rising 90 m over it"
+L03,The Bell Tower from the fork on the East Road,72960,480,1102,1080,180.4,"the East Road back to the City, the wall and the East Gate, the Bell Tower 16 px; the fork's signpost"
+L04,Lake Country's arrival point,81536,-2880,1038,1016,320,"the lake from the Ferry House's pad: its far shore 1 km off, reed beds at its edge, the east mountains with the tunnel's notch; the mast at the right"
+L05,Up the Narrows,82560,28800,2734,2712,82.3,"the road climbing into the gorge between the masses (17%), the stream falling beside it in steps, the walls 300 m high"
+L06,The wooded rise from the Beacon road,71609,-39312,1741,1719,282,the road climbing the low ridge through its belt of trees: where Lake Country ends and the downs begin
+S01,The Salt Works and their chimney from the marsh road,-91200,-79059,135,113,188.4,"the boiling house by the road, its chimney of 25 m, the six pans of brine beyond on the flats, the sea's pale line behind"
+S02,The Old Causeway across the inlet from the road's end,-133449,-78487,95,73,163.3,"the road climbing onto the causeway's deck; the deck on its piers out over the inlet's deep water, broken off 362 m out; the gorge's cliffs closing it to the north"
+S03,Salt Marsh's arrival point,-104320,-79360,125,103,300,"the chimney close, the house, the yard; the pans at the right; the marsh's reeds and the flats running to the sea"
+S04,The marsh from the forest road leaving the trees,-81562,-48957,452,430,239.3,"the wood ending behind; the wet ground ahead, the marsh road crossing it, the chimney 1.1 km off"
+M01,The Lighthouse from the harbour road (River Mouth's arrival point),12400,-106128,127,105,324.2,the white tower (30 m) on the coast's point 0.3 km off; the Sea Bridge going out over the sea at the right; the harbour's buildings behind
+M02,The Sea Bridge from the harbour road,14188,-109986,120,98,277.8,"the road climbing onto the deck; the deck on its piers going 750 m out over the sea and ending, its last span fallen"
+M03,The Bell Tower from the South Road,3555,-86335,214,192,92.4,"the South Road back to the City between the fields, the wall and the South Gate, the Bell Tower 13 px"
+M04,The quay and the bay,6848,-101888,126,104,135,the quay's stone edge on the bay where the river meets the sea; deep water at its foot; the harbour's buildings along it
+C01,The Beacon on the headland from the Beacon road,108276,-101297,4056,4034,304.5,"the stone tower of 21 m and its brazier with the fire, on the headland at 140 m; the downs falling either side to the cliff's edge; the sea beyond"
+C02,Sea Cliffs' arrival point,92048,-87360,3413,3391,314,the open downs; the Beacon on the headland 1 km off; the sea's horizon; the downs road's junction and its signpost behind
+C03,Down the cove's gap,56546,-105696,1144,1122,276.7,"the gap cut down through the downs between chalk walls, its floor falling to a pocket beach and the sea"
+C04,The cliffs from the cove's beach,57248,-111936,67,45,30,"the white chalk faces rising 40 to 90 m from the water, their tops the downs' edge, the sea at their foot"
+C05,The downs' edge from River Mouth,38346,-84888,979,957,355.8,"the fields ending at a bank; the downs rising beyond it, open grass; the road climbing onto them"
+B01,The dry beck: High Moor and Quarry Hills,-57123,89751,5836,5814,165.8,"the moor road crossing the stony bed in its fold; grey-green hills behind, heather ahead; the air changing over 400 m"
+B02,The wood's edge: High Moor and Old Forest,-79283,45929,5130,5108,284.1,the forest road coming out of the trees onto open moor at the wood's edge; heather beyond
+B03,The wet ground: Old Forest and Salt Marsh,-81503,-50975,431,409,92.7,"the forest road leaving the trees; the ground turning to marsh, reeds, the flats' pale line"
+B04,The brook: Salt Marsh and River Mouth,-42548,-75834,184,162,6.2,"the marsh road's bridge over Forest Brook, the brook running south to the sea between its low banks"
+B05,The ditch: Salt Marsh and River Mouth by the corner tower,-42240,-48000,484,462,100,the ditch and its bank running from the corner tower to the brook; the City's south-west corner tower where four zones meet
+K03,The East Gate from outside,53536,-1920,933,911,180,"the gatehouse whole: two towers to 24 m, the arch with the raised portcullis's teeth, the torches and banners; the wall stepping away along its curve; through the passage the Bell Tower's upper third over East Street's roofs"
+K04,The East Gate from inside,44000,-1920,880,858,0,"the inner face from East Street: towers, the block over the passage; through it the East Road rising to the fork, the Ferry House's roof and mast over the rise"
+K05,The South Gate from outside,512,-53152,410,388,90,"the gatehouse whole: two towers to 24 m, the arch with the raised portcullis's teeth, the torches and banners; the wall stepping away along its curve; through the passage South Street and the Bell Tower whole"
+K06,The South Gate from inside,512,-43616,447,425,270,"the inner face from South Street: towers, the block over the passage; through it the South Road running on between the fields and the sea's horizon at the end of the view"
+K07,The West Gate from outside,-53536,0,1001,979,0,"the gatehouse whole: two towers to 24 m, the arch with the raised portcullis's teeth, the torches and banners; the wall stepping away along its curve; the forest's edge behind the eye; through the passage West Street and the Bell Tower whole"
+K08,The West Gate from inside,-44000,0,814,792,180,"the inner face from West Street: towers, the block over the passage; through it the West Road running into the trees, the canopy either side of it"
+Y01,The tavern from the Great Square,-5088,-2496,814,792,180.0,"the tavern's front on the paving's edge, its door 4 m wide and dark inside, the slate gable over it; the Great Square's paving before it"
+Y02,The forge from its south side,-13328,4045,847,825,90.0,"the forge's long slate roof; its open lean-to on two posts, the hearth and its chimney to 13 m under it (the smith, gm_forge and the rack: points, not drawn offline)"
+Y03,The Great Market from the way in,-14772,-10772,654,632,225.0,"the market's open ground, level, 160 m of it to the far side; the grid's east column (the sellers' tiles, empty until a keeper opens a stall) at 40 m; houses round its edge"
+Y04,The Arena's door from the ring lane,23096,9600,1094,1072,0.0,"the Arena's ring, 16 m high, curving away both sides; the door's chained portcullis in its west face; the open ground before it"
+Y05,"The Great Square, its second signpost and the Bell Tower",2259,3027,814,792,225.0,"the post and its five arms (Arena, Castle Hill, Smiths' Quarter, River Quays, Tavern), the Bell Tower behind it"
+Y06,Inside the East Gate,45856,-1280,882,860,0.0,"East Street running to the gate, the gate's towers and arch; the signpost on the street's north side (Great Square, Lake Country); the arrivals stand on the street 75 m in (not drawn)"
+Y07,"South Street at the ring, its signpost",38,-20317,611,589,270.0,"the post and its four arms (Great Square, South Gate, Great Market, River Quays); the ring lane crossing South Street"
+Q01,Quarry Hills' arrival at the fork (W5's spawns),-2720,80640,-20000,-20000,270,the fork and its post; the North Road south to the City
+Q02,The Great Crane from the North Road,-3699,95215,-20000,-20000,97.0,the crane over the Main Quarry
+Q03,The North Tunnel from its road,-914,125020,-20000,-20000,84.0,"the tunnel mouth, closed"
+Q04,The West Pass from Quarry Hills,39019,93745,-20000,-20000,11.2,the road climbing into the pass between two ridges
+Q05,The Bell Tower from the North Road,-509,69831,-20000,-20000,270.4,the Bell Tower over the City wall
+Q06,The fork's signpost,-1694,81157,-20000,-20000,147.9,the post and its four arms
+Q07,The North Gate from outside,0,51200,-20000,-20000,270,the gatehouse whole
+T01,The Bell Tower down North Street,-352,31537,-20000,-20000,270.6,"the tower at the street end, houses either side"
+T02,The South Bridge and the quays,4800,-22400,-20000,-20000,212.8,"the river, its stone banks and quays, the one great bridge"
+T03,Castle Hill from East Street,27101,-38,-20000,-20000,79.8,the castle on its hill
+T04,The Common inside the north-west wall,-28800,28800,-20000,-20000,131.9,"open grass, the wall and the corner tower"
+T05,The North Gate from inside,0,44160,-20000,-20000,90,"the inner face, the road beyond"
+T06,"Houses along a lane (sizes, turned with their street)",-19200,-4800,-20000,-20000,200,"a few large, more middling, most small, turned with the lane"
+T07,The wall from outside at the south-west corner tower,-45440,-45440,-20000,-20000,49.6,"the corner tower, the wall uneven along its line"
+H10,The signpost at the crossing (H),-94275,105149,-20000,-20000,45.0,the post and its arms
+F10,The signpost at the crossing (F),-72163,1034,-20000,-20000,45.0,the post and its arms
+F11,The signpost at the crossing (F),-81933,1987,-20000,-20000,45.0,the post and its arms
+L10,The signpost at the crossing (L),72448,493,-20000,-20000,45.0,the post and its arms
+L11,The signpost at the crossing (L),69571,-26557,-20000,-20000,45.0,the post and its arms
+S10,The signpost at the crossing (S),-81898,-79421,-20000,-20000,45.0,the post and its arms
+M10,The signpost at the crossing (M),1222,-79574,-20000,-20000,45.0,the post and its arms
+M11,The signpost at the crossing (M),7024,-99376,-20000,-20000,45.0,the post and its arms
+C10,The signpost at the crossing (C),91174,-86467,-20000,-20000,45.0,the post and its arms
+H11,High Moor's mountains to the north,-86400,118400,-20000,-20000,90,the mountain wall closing the moor
+S11,The tidal flats and the sea from the marsh road,-121820,-79490,-20000,-20000,250,the flats running into the sea
+C11,The east mountains from the downs,118400,-76800,-20000,-20000,10,the mountain wall closing the downs
+S12,The Bell Tower from Salt Marsh,-81430,-56321,-20000,-20000,34.7,the tower over the forest and the wall
+C12,The Bell Tower from the downs,58814,-87098,-20000,-20000,124.0,the tower over the fields
+V12,The Bell Tower from the valley at the West Pass,51571,95959,-20000,-20000,241.7,the tower over the hills
+V13,The Bell Tower from the Narrows,83766,46707,-20000,-20000,209.1,the tower over the lake country
+W01,The North Tunnel close,0,131520,-20000,-20000,90,"the mouth, its rockfall, closed"
+W02,The East Tunnel close,136384,-2784,-20000,-20000,0,"the mouth, its rockfall, closed"
+W03,The Broken Bridge: the break from the deck,-145920,0,-20000,-20000,180,the deck ending over the dark
+W04,The Sea Bridge: the break from the deck,17504,-134080,-20000,-20000,277.35,"the deck ending, its last span fallen"
+W05,The Old Causeway: the break from the deck,-148576,-73920,-20000,-20000,163.3,the deck ending over deep water
+W06,"The Broken Bridge from the rim, aside",-136000,2560,-20000,-20000,197.7,the deck on its piers going out and breaking off
+W07,"The Sea Bridge from the shore, aside",12160,-113920,-20000,-20000,289.7,the deck on its piers going out and breaking off
+W08,"The Old Causeway from the shore, aside",-140160,-74560,-20000,-20000,177.4,the causeway going out and breaking off
+L20,The Dead Oak close,-112800,5120,-20000,-20000,90.0,the dead giant over the canopy
+L21,The Standing Stones close,-94720,108160,-20000,-20000,119.7,the ring of stones
+L22,The Beacon close,112960,-108800,-20000,-20000,311.2,the tower and its fire
+L23,The Ferry House close,79040,-1920,-20000,-20000,324.6,"the house, its mast and flag, the jetty"
+L24,The Salt Works close,-102400,-78080,-20000,-20000,304.8,"the boiling house and chimney, the pans"
+L25,The Lighthouse close,17920,-109440,-20000,-20000,315.9,the white tower
+L26,The Great Crane close,-3747,103210,-20000,-20000,137.9,the crane over the quarry
+T12,The South Bridge from South Street,160,-22400,-20000,-20000,270,"the bridge over the river, the quays"
+T13,Castle Hill from the Arena Ground,23104,9600,-20000,-20000,66.5,the castle on its hill
+T16,Houses along the ring lane,7062,-20607,-20000,-20000,0,houses of three sizes turned with the lane
+T17,"The west wall from outside, along it",-55040,19200,-20000,-20000,80,"the wall uneven along its line, its towers"
+C13,The east mountains from the Beacon road,110400,-104000,-20000,-20000,40,the mountain wall closing the downs

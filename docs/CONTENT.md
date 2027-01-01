@@ -59,6 +59,9 @@ assets/content/
                               starts in a state, the points a scene aims at; in the pack a zone sends
   raid.toml                   a raid's numbers by map (START.md 5): which encounter ends it, the seconds until
                               it closes and when that is said, how long an empty dungeon waits; in the pack
+  quests.toml                 the questions (START.md 5, "Toma's questions", 2026-12-30): a row a question,
+                              who asks it, its cell, what opens it, its deed, its map, its letter (3.5); in
+                              the pack, each carried among the trials as an act
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   sounds.toml                 the sound sets: which patch each beat of an ability plays, and the
                               verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)
@@ -112,7 +115,8 @@ each the key of a file in 2:
 | | `gun_melee` | `true` on a melee primary a gun build may hold (the knife held as the weapon, MODES.md 2) |
 | | `prop` | the prop drawn in the hand while this ability is the primary and nothing is worn (a sword build with no sword still swings one) |
 | | `sound` | the key of its sound set in `sounds.toml` (SOUND.md 2.1, since 2026-12-24): which patch each of its beats plays, at what pitch and gain; absent: the sets of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's sound. No row names one yet |
-| | `fx` | the key of its effect recipe in `fx.toml` (LOOK.md 13.14, since 2026-12-24): what each of its beats draws, from the row's own reach, arc, radius, times and element; absent: the recipes of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's look. No row names one yet |
+| | `recovery_ms` | how long its script goes on after its last step, the body held in its stance (VOCABULARY.md 6, since 2026-12-28; at most 2000; absent: 0). the staff's six second moves say 500 |
+| | `fx` | the key of its effect recipe in `fx.toml` (LOOK.md 13.14, since 2026-12-24): what each of its beats draws, from the row's own reach, arc, radius, times and element; absent: the recipes of its verbs, `verb/<verb>`, each beat by the verb that makes it, which are today's look. One row names one since 2026-12-27: Frost Breath (`chill_wave`), the first skill the director took in hand |
 | `[[template]]` (items) | `model` | `models/props/<model>.glb`, drawn in the hand of whoever wears an item of this template; for an armour, `models/armour/<model>_<frame>.glb`, its overlay (3.3) |
 | | `icon` | absent: baked from `model` (5.3); absent both: a glyph of the template's kind |
 | | `held` | `right` (default), `left`, `either` (the right, or the left beside another: ITEMS.md 2), `two` (both hands, EQUIPMENT.md 3: content v10), `back`: which `prop_*` bone (MODELS.md 2) |
@@ -172,32 +176,45 @@ A prop is authored like a glTF avatar (MODELS.md 3: metres, +Y up, facing +Z; on
 texture; triangles) with two differences: it has **no skin** (a skin, if present, is
 dropped), and its **grip** is its origin: the hand closes on the origin, the business end
 points along +Z (a blade's tip, a barrel's muzzle, a staff's head), the edge or the sight
-along +Y. The fist holds +Z **across the forearm** (LOOK.md 6.3: a blade, a hammer); what
-is aimed and not swung is turned about Y by its fit to lie along the arm (`turn = [0, 100,
-0]` for the crossbow, 88 for the musket), a staff a little the other way to stand up.
-Models from packs rarely come the right way round either, so a row may carry a `fit`:
+along +X.
+
+**The props' convention** (2026-12-27; LOOK.md 6.3). Every prop of a hold, as built
+(model space: glTF's +Z is +X, its +X is +Y, its +Y is +Z), has **its grip at the origin**
+(the middle of the fist that holds it), **its haft along +X** towards the business end (a
+blade's point, an axe's head, a muzzle, a staff's head, a bow's upper limb), **its edge
+towards +Y** (a blade's edge, an axe's bit, a hammer's face, a gun's sights, a bow's
+string) and **its flat across Z** (a shield's face is +Z, its top +X). How it lies in the
+hand is not the model's business: that is its hold's row of `grips.toml`. Models from
+packs rarely come the right way round, so a **prop's** row of `grips.toml` may carry a
+`fit` (until that day an item's row did, and a turn in it also laid what is aimed along
+the arm: one model, two meanings):
 
 ```toml
-[[template]]
-id = "sword"
-model = "sword"
-fit = { move = [0.0, -0.02, 0.0], turn = [0, 90, 0], scale = 1.0 }   # metres, degrees, after
+[prop.sword]
+fit = { turn = [90, 0, 0], scale = 0.36 }   # metres, degrees about X, then Y, then Z; scaled, turned, moved
+radius = 0.6
 ```
 
-`gm-tools content build` applies the fit before quantising, so the `.gmm` is already in hand
-space and the client does nothing at draw time. `gm-tools content look sword --out x.png`
-(9) shows the result on the mannequin in every stance, to tune a fit by eye.
+`gm-tools content build` applies the fit before quantising, so the `.gmm` is in the
+convention and the client does nothing at draw time, and it **refuses a prop that is off
+the convention or off its row** (`gm_model::grip::off_convention`): a hafted prop whose
+length is not along +X, whose longer end is behind the grip, or whose flat is not across
+Z; a palm's point or a second hand's point that is not on the mesh (nothing of it within
+reach of the point, or the point off the middle of the haft there) or that gives a radius
+the mesh does not have (the mean radius of the cut across the haft there, within a half
+and twice). What is aimed (`shape = "stock"`) may be broader across Z (a crossbow's prod);
+a board (`shape = "plate"`: a shield, a book) is asked only for its points. Every prop a
+hold names has a row, and the build says which has none. **A new weapon is a model in the
+convention, its key in a hold's list of anims.toml, and one row.** `gm-tools content look
+sword --out x.png` (9) shows the result on a body.
 
-A row may carry a `fit_view` as well: a second fit in the same terms (metres, degrees
-about glTF's X, Y, Z, a scale) that the first-person view model applies to the built prop
-and nothing else does (LOOK.md 6.4; the manifest carries it, `gm_model::pose::view_fit`
-turns it into model space). What the fit laid along the arm for the third person is
-turned back to point along the look: `fit_view = { turn = [0, -88, 0] }` for the musket,
-the pistol's also moved 0.3 m nearer the eye. `gm-client --offline --prop KEY` in the
-first person shows it (`R` held: the reload).
+In the first person the same row holds it, in the own body's hands (LOOK.md 6.4); the
+`fit_view` an item's row had for it until 2026-12-27 is gone (manifest format 13, clip format
+8). `gm-client --offline --prop KEY [--avatar FILE.gmm]` in the first person shows it (`R`
+held: the reload).
 
 A prop's vertices are written with `joints = [0, 0, 0, 0]`, `weights = [255, 0, 0, 0]`: the
-character pipeline's uniform block (MODELS.md 9: 24 matrices, the scale, a tint, the light)
+character pipeline's uniform block (MODELS.md 9: 54 matrices, the scale, a tint, the light)
 is uploaded whole for a prop too, with the hand's matrix at index 0 and the other
 twenty-three unused; nothing about the block's layout or the shader changes.
 
@@ -328,6 +345,84 @@ Green's sellers wear the miller's and the farmer's looks 650 m and more from the
 body can be built on the package's machine; a look of each trade's own is an art ask.
 *Not tried:* a hood and a robe on the porter, to read as the monastery's (the overlays are cut
 for the frame, not for the quartermaster's model). The captain is the valley's boss and comes with its encounters.
+
+**The monastery's people** (2026-12-30, board card TB-215; Josip: "I want the head of
+monastery to be Sveti Ćiril", "can we also add Toma Akvinski as one of the questgivers").
+Four looks, `[[look]]` rows of `avatars.toml` and rows `cast = true` of `people.toml`, for a
+later card to post as the valley's creatures (their rows name these models):
+
+| Look | Frame | Who | Wears | Triangles | Bytes BC1 / ETC2 |
+|---|---|---|---|---|---|
+| `saint` | caster | Sveti Ćiril, the head of the house: very old and small (the elder's man's size), bald, a white beard | a closed habit of white wool to the ground, a gold hem and gold cuffs | 5,424 | 181,545 / 163,108 |
+| `scholar` | striker | brother Toma, the house's guest: old, tall and thin, clean-shaven, his face shown | a closed black habit to the ground, its collar up to the ranger's hood, worn up | 5,153 | 163,106 / 136,695 |
+| `monk` | striker | one of the brethren, worn by several: cropped hair, a short beard | a closed habit of undyed brown-grey wool to the ankle, the cowl down | 6,210 | 189,357 / 166,240 |
+| `prior` | striker | Dobrovit the prior, the Builder: broad, a grey-brown beard | the brethren's habit belted, hitched to the knee front and back for work, its two sides hanging to the ankle, over hose and boots; sleeves rolled to the forearm, the cowl down, a mason's apron | 6,600 | 194,985 / 171,684 |
+
+*A habit* (reworked the same day). No free pack has a robe, so a habit is ours: a cape
+marker with `habit = true` (`people.toml`, its keys documented there) is made by
+`blender-body.py`'s `habit_mesh` as one closed cloth from the neck to its hem, fitted to the
+body ring by ring round its convex outline, hanging from the chest (or, with `belt`, drawn
+in at the waist and hanging from the hips) and flaring below the hips; its skirt is weighted
+to each side's thigh and shin and blended across the middle, so that it walks and no leg
+comes through it; sleeves on the upper arm and forearm to the wrist (or rolled short of it),
+widening to a cuff; a cowl lying on the shoulders and down the back; an apron round the
+front. It is made before the skin is cut and counted as clothes, so nothing of the skin is
+left under it, and the pipeline drops the legs as ever: under the three long habits there is
+nothing but shoes, under the prior's hose and boots, which show below his hem. `build.py
+check` lets a habit stand for the legs. A hood worn with it is laid over it below the neck.
+The first build was a cape to the heels over a shirt and trousers of its colour with a
+scapular down the front: from the front a man in a shirt and trousers with a board of cloth
+hung on him (its keys, `lined` and `front`, stay in `blender-body.py`; no row names them).
+Built again on the same machine, the venomer, the veteran, the Warden and the sorceress are
+the same 18 files, byte for byte, as before any of it.
+
+*Told apart*, each as a black outline 64 pixels high in its idle, beside the 25 looks of the
+pack (the outline sheet is kept outside the repository, TB-215): the saint, Toma and the
+monk are the pack's only figures without two legs, a gown to the ground or the ankle; among
+them the saint the smallest (57 pixels to the soldier's 64), Toma the tallest (65) with the
+hood's round head and the hem on the ground, the monk with his feet at the hem; the prior a
+belted tunic to the knee over boots. The ingest's bulk cap (150% of the mannequin's
+coverage, side on) stands where the monk is (144%), so no habit is told by its width.
+
+*The second form* (2026-12-30, board card TB-238), after the tester's look and a red run of
+the whole check:
+- **The saint's habit stands 0.5 cm out of his chest, not 2.5** (`margin`). gm-model's test
+  that a blow on its path keeps the weapon out of its holder gives every body of the cast every
+  weapon; bent over in the idle after the warhammer's slam, the smallest body of the cast took
+  the haft's butt 0.45 units into the habit at its chest (a prop keeps its own length, so it
+  reaches nearest into the smallest). Now no frame of either warhammer blow crosses his trunk;
+  no exemption was added to the test.
+- **The prior's outline is his own.** As a belted tunic to the knee over two legs his black
+  outline at 64 pixels was the veteran's, near the striker's, told by colour and apron alone. His
+  habit is now hitched to the knee front and back and hangs to the ankle at both sides
+  (`side_bottom`, a new key of the habit: below the hips each corner of the gown comes down by its
+  share of the way to that hem, all of it at the sides, nothing in the middle of the front and the
+  back; lined from the hips, since its inside is seen between the legs): a gap from the knees
+  down between two long panels, no other figure's. Hanging long at the back only, the back filled
+  that gap seen from the front and he read as a monk in a robe; that was not kept.
+- **Brother Toma's collar comes up to his hood** (`collar`, the gown's top over the neck's
+  joint: 0.09 m for his, 0.03 for the rest). Under a hood worn up the neck's skin is cut, and a
+  band of the sky showed round his throat between the hood and the habit.
+- **The habit's top ring and the sleeves' first ring keep off the swatch's top edge**, as its seam
+  does (at 1.0 the atlas's neighbour bled in as light points on the shoulders' tops). The points
+  themselves, of the cloth's colour now, stay: the sleeve begins 4 cm inside the shoulder so that
+  no gap opens there, and the arm coming down lifts that end a few centimetres.
+- The prior's file grows to 171,684 bytes on a phone, still lighter than the fourteenth body the
+  phone's share charges (201,630), so the share stays 5,994,866 of 6,291,456.
+
+*Budgets* (2026-12-30, main a478d352): the phone's characters' share charges the fourteen
+heaviest bodies (budgets.toml `first_session_bodies`), the fourteenth `yard_master`'s 201,630
+bytes; each of the four is lighter on a phone (at most 170,221), so the share is 5,994,866
+of 6,291,456 before and after, and the desktop's 7,489,975. The worn bytes
+(`max_wear_bytes`, as `scripts/check-look.sh` counts them): BC1 13,198,966 to 13,926,689 of
+16,777,216, ETC2 10,921,225 to 11,557,713. The icon sheets: 2,325,661 to 2,386,253 bytes on a
+desktop, 717,704 to 738,190 on a phone.
+
+*For the card that posts them:* nobody of them is armed or stands to fight; with no idle row
+of their own (`anims.toml`) they stand in the library's `idle`. Proposed: the saint `idle`
+(still), Toma `talk` (he asks), the prior `arms_folded`, the brethren `idle`; Toma might hold
+the book (`off = "focus"`, the elder's) as the scholar he is. Heights are the frames': the
+saint the elder's man's. The pack has one beard, so the saint's is white, not long.
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
@@ -512,6 +607,65 @@ before it have passed, and its reward is paid once, at the first pass. The fough
 trials carry `own = 250` (trials.toml). `start` is the starter kit's to read (not built
 here).
 
+### 3.5 The questions (2026-12-30, TB-219)
+
+Brother Toma's six questions (START.md 5, "Toma's questions, the contract") are rows of a table
+of their own, `quests.toml`, compiled into `ContentPack::quests` and carried with the pack to the
+hub, the zones and every client. A question is not a stage: the seven stages, their order and
+their numbers are untouched, and nothing waits for an answer. The table is named for quests so
+that the story's (`docs/story/content/SLICE-QUEENS-VALE.md` 8.2) can be rows of it later; of the
+story's fields it has `key`, `giver` and `after`, and builds none that only the story needs.
+
+- **`[[quest]]`**, in the order the one who asks asks them: `key`; `giver` (a person's role,
+  `creatures.toml` `role`); `cell` (`attack`, `second`, `guard`, `skill` the body skill, `spell`
+  the weapon skill, `signature`: `journey.toml`'s and LOOK.md 2.5's names, `gm_core::trial::Cell`);
+  `after` (the trial whose pass opens it, a stage's; none: open from the first second);
+  `against` (whom the deed is done against: a trial whose creature it must be, `yard` for a
+  Sparring Master; none: whoever the cell tells on); `map` (the map its deed is done on);
+  `letter` (1 to 6, the cloister's letter an answer lights). A row has no kind of deed: every
+  answer is the asked cell's own ability, used by the character's own body so that it tells
+  (START.md 5), and what tells is the zone's to judge (TB-220).
+- **An answer is written as a trial's pass.** The loader carries each row among the trials as
+  an act of its map (`ContentPack::carry_quests`: key and map, no encounter, nothing asked, as
+  `arrival` is), so the hub takes a zone's report of it as it takes any trial of the zone's map
+  (`gm-hub` `zones.rs`) and writes one row of `trials`; no stage's trial, so no pay and no turn
+  (`ladder.rs`). No migration, no new hub code. Every reader of the trials treats such an act as
+  it treats the first blow (no encounter matches it).
+- **`map`**: a zone's map name, read against the zone's own as a trial's is. `town` is the
+  Town's map and the land's too: the journey's land stack serves the first build from a
+  directory called `town` (WORLD.md 16, "The journey on land"), and the switch-over keeps that
+  name (`docs/world/switch-over/READY.md` row 7: the Yard's and the first blow's rows stay
+  `town`). So one row is answered in the Town and in the valley alike, and the Dungeon's is
+  `dungeon`.
+- **Refused** (`ContentPack::validate_quests`, with the row and the fault in the sentence): a
+  key that is not lower-case letters, digits and `_`, or another question's, or a trial's of
+  `trials.toml` (a key is carried by its own act alone); a question not carried; a giver who is
+  no person of the pack (`npc` with that role); an opening trial the pack does not have, or, in a
+  pack with a journey, one no stage completes; an `against` that is no trial, is a trial of no
+  creature, or is of another map than the question's; a map no trial of the pack names; a second
+  question of one cell; a letter outside 1 to 6 or lit by two. The reader (`gm-content`
+  `quests.rs`) refuses an unknown cell and a field it does not know.
+- **Brother Toma's six, today** (2026-12-30, the tester's read): one question a cell and a
+  letter each, both required. The table is named and keyed so that the story's quests can be
+  rows of it, and a quest of the story will need `cell` and `letter` to become optional: that
+  is that card's change, not a promise of this one.
+- **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
+  look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
+  words yet: his post, his look and his lines are the card that posts the monastery's people
+  (TB-216). 2026-12-31 (TB-216): he wears his own look, the scholar of the cast, and beside him
+  are three person rows more, each in a look of the cast's: `ciril` (Sveti Ćiril, the saint, a
+  caster's frame as his look has), `prior` (Dobrovit, the prior) and `monk` (the brethren's,
+  worn by each of them). Their posts are the valley's (`docs/WORLD.md` 16), their words
+  `person.ciril`, `person.prior` and `person.monk`.
+- **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
+  words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
+
+Rejected: the questions as rows of `trials.toml` (a question's row says what a trial's cannot:
+who asks, its cell, its letter), and a hub that knows a second table (the act carries the answer
+with no code there). Withdrawn the same day with the contract's first text: a deed of kind
+`round` (a Sparring Master's round by its trial and number), because a round can be done without
+the cell it is named for (START.md 5, "Rejected and withdrawn").
+
 ## 4. Kinds and budgets
 
 **Two files a model** (MODELS.md 5.2, 2026-10-15): `content build` writes the ETC2 variant
@@ -564,10 +718,10 @@ counted twice (the smaller of two caps is the only one that holds).
 
 | Kind | Triangles | Texture | `.gmm` bytes | Extent | Rig |
 |---|---|---|---|---|---|
-| avatar (player upload, official) | ≤ 9,000 | ≤ 1024², BC1 | ≤ 1,572,864 | the frame's envelope | 24 bones, T-pose |
-| creature | ≤ 9,000 | ≤ 1024² | ≤ 1,572,864 | its frame's envelope | 24 bones |
+| avatar (player upload, official) | ≤ 9,000 | ≤ 1024², BC1 | ≤ 1,572,864 | the frame's envelope | 54 bones, T-pose |
+| creature | ≤ 9,000 | ≤ 1024² | ≤ 1,572,864 | its frame's envelope | 54 bones |
 | **prop** | **≤ 1,500** | **≤ 256²** | **≤ 131,072** | **≤ 96 u from the grip** (3 m) | none: every vertex on bone 0, weight 255 (LOOK.md 6) |
-| **overlay** (3.3) | **≤ 2,500** | **≤ 512²** | **≤ 262,144** | the box of a body | 24 bones, T-pose, the frame it was cut for (`FLAG_OVERLAY`) |
+| **overlay** (3.3) | **≤ 2,500** | **≤ 512²** | **≤ 262,144** | the box of a body | 54 bones, T-pose, the frame it was cut for (`FLAG_OVERLAY`) |
 | **patch** (3.3, `.gmp`) | none | the body's atlas, its blocks only | **≤ 393,216** | none | none: the official avatar it was baked for, by key (MODELS.md 5.1) |
 | **scenery** (14) | **≤ 1,500** (hero: 3,000) | **≤ 256²** (hero: 512²) | **≤ 196,608** | the format's cube, ±256 u (8 m) | none: every vertex on bone 0 (`FLAG_SCENERY`) |
 
@@ -589,6 +743,11 @@ body), so twelve of the heaviest fourteen are that heavy: the characters' share 
 to **6 MiB** (6,291,456: 337,251 left), inside a session that did not move (13,448,429 of
 15,728,640). Everything worn, whole (`avatars/` and `armour/`, which `check-look.sh` holds
 to `max_wear_bytes`, 16 MiB): 13,096,470 bytes as BC1, 10,818,180 as ETC2 with the patches.
+
+**The fingers (2026-12-27, MODELS.md 9.2)** moved the characters' share to 7,469,798 bytes on a
+desktop and 5,974,694 on a phone (316,762 left; no cap moved): a body has 364 bytes of finger
+pivots before compression, and the twelve that wear cut-off gloves have fingers out of them.
+The cast is 6,600 triangles, 187 to 229 KB as BC1.
 
 The triangles were raised on **2026-12-23** by the director, for dressed bodies: an avatar and a
 creature from 3,500, an overlay from 1,500 (a robe over a 9,000-triangle body needs its folds), a
@@ -716,9 +875,16 @@ gm-tools content synth sword|hammer|musket --out FILE.glb
 gm-tools content atlas [DIR] [--density 1..4] --out FILE.png
     a built atlas as a picture, to look at
 gm-tools content look KEY [--dir DIR] --out FILE.png
-    the fitting room: the mannequin holding the prop KEY in nine stances (standing,
-    running, the windup, the swing, the recovery, the guard, the parry, the cast, the
-    dash), from the front and from its right
+    the fitting room: a body (`--body KEY`, the soldier without) holding the prop KEY as the
+    game has it held, through the client's own player: standing, the guard, its first blow in
+    three moments, running, at rest, the parry, a cast, a dash, crouched and creeping, from
+    the front and from its right; `--back` on the back, `--clip NAME` twelve moments of a clip
+gm-tools content grips --out DIR [--weapons KEY,..] [--bodies KEY,..] [--close | --back | --rest] [--count-only]
+    every weapon of the built bundle in the hands of every body, in each stance, from three
+    sides, and in counts.tsv the frames in which it goes through its holder or a hand is off
+    it (LOOK.md 6.3, 2026-12-27); `--back`: put away, standing and running; `--rest`: at rest on
+    the ground from four sides and on the way down to it (6.7, 13.15), of one body alone its
+    two hands there too; run `content build` first
 ```
 
 Still to come (Phase 15, the editor, carries them): `new` (a row written for you), `import csv`
@@ -806,7 +972,11 @@ carries its `fx` key, and `Manifest.points` the points a layer may stand on (of 
 holds: its key, the hand, where in the prop's space, where at rest). The seven recipes of
 today's look (23 layers, 14 inks, no point) are 3,295 bytes of the manifest, 19,604 in all;
 they are the interface's part of the bundle, read with the manifest. `content report` prints
-every layer, every ink and every point.
+every layer, every ink and every point. (2026-12-27: Frost Breath's recipe, the first of a
+row's own, is 15 layers and the ink `water`; with it the manifest is 31,306 bytes, from
+28,542. A layer's field may be a yes or no since then, `again = true`, carried as its word.
+2026-12-28: 13 layers, the gathering one mote layer and one glint between the hands; the
+manifest is 30,828 bytes.)
 
 ### 5.3 Baking icons
 
@@ -1057,7 +1227,8 @@ sparring master, the smith, the keeper, the quartermaster, the lent Ironclad, th
 shield-bearer, the cutthroat, the venomer, the Warden. It is made by the same steps and
 differs in four things:
 
-- **It is lighter**, by `[cast]`: 6,000 triangles (every part's ratio times `parts =
+- **It is lighter**, by `[cast]`: 6,600 triangles (6,000 until 2026-12-27: the fingers out of
+  their cut-off gloves, MODELS.md 9.2) (every part's ratio times `parts =
   0.55`, so the clothes give way and the face and the hands do not) and a 512 texel atlas,
   the layout of `[atlas]` at half the scale. They are met at fighting distance and never
   on the creation screen, and the characters' share of `[art]` (4) charges a first session
@@ -1455,6 +1626,253 @@ the nearest point never does); painting the back by the first thing the viewer s
 the same line (a crate's far wall came out as fish); levelling by the least height (it
 lays an amphora down).
 
+### 7.9 The library of generated pieces: `assets/gen3d/library/` (2026-12-24, GEN-2)
+
+The owner saw what 7.8 made of nine pictures and asked for it in volume: chests, weapons,
+goods, furniture, what a forest town needs. The library is 452 pieces in
+22 families, made unattended on his GTX 1060 in a night and a morning. **Nothing of it is in
+the game**: no content table, no map, no budget names a piece of it. It is a shelf to choose
+from, and the page it is judged on is built by `looks.py page`.
+
+The recipe is not 7.8's any more. Its three weak points were the shapes (lumpy, tipped, a
+guessed back), the paint (blotchy, taken from the shape generator) and the price of a
+picture; each has another answer now, and 7.8 stays as the record of what the Ironclad's
+plates and the two weapons were made with.
+
+#### 7.9.1 The chain, and whose it is
+
+| Step | Made by | Licence, as read on 2026-12-24 |
+|---|---|---|
+| the picture | **FLUX.2 [klein] 4B** (Black Forest Labs, `black-forest-labs/FLUX.2-klein-4B`, in unsloth's 6-bit GGUF) with its text encoder **Qwen3-4B** (Alibaba, `Qwen/Qwen3-4B-GGUF`, 6-bit), run by **stable-diffusion.cpp** (leejet, release `master-1300-43c763e`, the prebuilt Vulkan binary) | the model card: "Open weights available for commercial use under the Apache 2.0 license"; Qwen3-4B: Apache-2.0; the runner: MIT |
+| the shape | **TripoSG** (VAST-AI-Research, commit `a2fce335`, weights `VAST-AI/TripoSG`), with DINOv2-large as its eye | the readme: "TripoSG Code & Model Weights: Released under the MIT License (including the released checkpoints ...)"; DINOv2: Apache-2.0 |
+| the finished piece | `scripts/art/gen3d/pc/model.py`: ours, on numpy, scipy, Pillow, fast_simplification (MIT), xatlas (MIT), trimesh (MIT), Embree (Apache-2.0) | ours |
+
+**Kept out, though they lie in the same repositories**: TripoSG's `flashvdm` decoder (Tencent's
+community licence, which "excludes the European Union, United Kingdom, and South Korea", and
+`diso`, CC BY-NC 4.0) and its demo's background remover (BRIA's RMBG-1.4, non-commercial).
+Neither is installed nor called. FLUX.3 Image Klein, the painter's successor, is under a
+licence with a revenue cap: not used. The pieces are this project's (CC-BY-SA 4.0 with the
+content).
+
+**The painter, against the yardstick.** The same ten pieces were painted by klein and by
+Gemini (`gemini-3.1-flash-image`, 7.8's). Gemini's are more painterly; klein's have cleaner
+outlines, flatter colours and fewer liberties, which is what a shape is made from and what the
+kits look like. klein is used for everything: 26 to 32 s a picture on the 1060 and nothing to
+pay, against 9 to 14 s and $0.067. Gemini cost this package $0.68 in all (ten pictures: 2,210
+tokens in, 11,200 of image, 3,106 of text).
+
+#### 7.9.2 What each step does
+
+1. **The picture** (`paint.py`): the row's `motif` in one style sentence, 512 pixels, four
+   steps, one seed. A **variant** (`of` and `change`) is the base's picture repainted by the
+   same model in its editing mode ("the same chest of iron"): outline and camera stay.
+2. **The cut** (`cut.py`): the ground is a plane fitted to the picture's border, so a slow
+   gradient is still ground; what the border reaches is cut away, and enclosed ground (the eye
+   of a key) too. A variant is cut to its base's outline.
+3. **The shape** (`shape.py`): 20 steps, 1,024 tokens, guidance 7. TripoSG's authors ask for
+   8 GB; it runs in **3.0 GB** here because the eye, the transformer and the decoder take turns
+   on the card, and because the decoder is asked only round the surface (a 65-cube whole, then
+   129 and 257 where a surface is near: 2 to 2.5 million points in the place of 17). What
+   comes out is closed, crisp, upright, with its front to the front and a back that is right:
+   7.8's `tilt`, `level` and `turn` have no use here.
+4. **The finish** (`model.py`): crumbs off, Taubin smoothing, quadric decimation to what the
+   piece's size allows (7.9.5), one atlas (xatlas). Then the paint, **which no generator makes**: the camera
+   the picture was painted from is found (`find_eye`: 200 views tried, the best four climbed;
+   the outlines' overlap plus how the shape's creases lie on the picture's edges), and the
+   picture itself is laid on the shape through it. Its light is taken out first (within one
+   paint, what of the lightness goes with the way the surface faces). What the picture did not
+   see is painted by the shape's own sameness: an unseen point is turned and mirrored (left for
+   right, front for back, quarters and twelfths of a turn for a round thing) and takes the paint
+   where it lands on a surface that lies and faces as its own; the neighbours have a say, so a
+   side is of one piece. What no turn explains takes the paint round it. Ambient occlusion last.
+   The atlas is written in 256 colours: BC1 keeps no more, and the file is half as large.
+
+Tried and dropped: **painting a clay model with the painter's editing mode** (four grey views
+on one sheet, the picture as the second reference). It keeps the outlines (0.98 overlap) but
+its colours wander from view to view (gold planks on one side of the chest, grey on the next),
+and a sheet costs 227 s against nothing.
+
+#### 7.9.3 The tables
+
+`assets/gen3d/library/<family>/pieces.toml`: a `[family]` with what its pieces share, and a
+`[[piece]]` each: `key`; `motif` and `height` (metres), or `of` and `change`; and where the
+family's word does not do: `pose` (how the picture shows it), `kind` (`scenery` stands in a
+map, `prop` is held: grip at the origin, length along +Z, the fist at `grip` of its length),
+`triangles` and `texture` (where 7.9.5's class does not do), `seed`, `shape_seed`, `flat` (a blade, a sign: seen from its face), `back` (what
+the unseen back is: a colour, or `"side"`: as at its sides), `girth`, `unlit`, `vivid`, `ao`,
+`smooth`, `beside` (the kit's piece it is pictured with), `shaft`, `neck` and `head` (a staff or
+a spear, which TripoSG breaks when it is as thin as it should be: it is pictured and shaped
+stout, and the finish draws it out to a shaft of that radius below its neck), and **`grade`** with its `note`: the
+builder's judgement, `holds`, `weak` or `failed`. Only what holds or is weak has its files
+beside the table: `<key>.glb` and a small `<key>.jpg` of its picture. `sources.json` has the
+SHA-256 of every picture and raw mesh; they stay outside the repository.
+`scripts/art/build.py check` (CI's art lane) holds the files to the rows and the whole to
+40 MB.
+
+#### 7.9.4 The commands
+
+```sh
+scripts/art/gen3d/setup.sh user@host && scripts/art/gen3d/setup-library.sh user@host    # once
+export GM_GEN3D_HOST=user@host GM_ART_LIBRARY=DIR
+scripts/art/gen3d/library.py check                 # the tables
+scripts/art/gen3d/library.py start [KEY...]        # the queue there; a running one takes the new plan
+scripts/art/gen3d/library.py tend                  # all night: starts it again whenever it can, pulls
+scripts/art/gen3d/library.py status | stop | pull
+gm-tools map build court.map --out ...             # any sunlit map to look at things in
+export GM_CLIENT=.../gm-client GM_TOOLS=.../gm-tools GM_LOOK_MAP=.../court.bsp
+scripts/art/gen3d/looks.py shoot                   # pictures from the game's renderer
+scripts/art/gen3d/looks.py sheet OUT.jpg KEY...    # to grade by
+scripts/art/gen3d/looks.py page DIR                # the catalogue
+scripts/art/gen3d/looks.py file                    # what the grades keep, into the repository
+```
+
+**The queue** (`pc/run.py`) remembers nothing but files: beside each result lies a stamp of
+what it was made from, so it goes on where it stopped and makes again what a changed row
+changes. Every job on the card goes through `gpu-job.sh`, which waits for the card, holds the
+campaign's lock, and since this package also **watches**: when a program that is not the job's
+puts the card to work (a quarter of it, three looks running) or takes a gigabyte of it, the
+job is stopped and asked for again later. The machine is its owner's.
+
+**The fitting room**: `gm-client --headless --pieces FILE` (`pieces.rs`) stands loose `.gmm`
+files in a map, or puts one in a body's hand, and writes a picture a line of the file, all in
+one run: four pictures a piece, half a second a piece on the build machine's iGPU. `gm-tools
+gen3d ingest` makes the `.gmm` files without a row in any table.
+
+#### 7.9.5 What a piece may cost
+
+The first hundred pieces had their triangles by family: a potion of 22 cm had 899, a coin 700,
+a shield of a metre 697. The owner asked whether a thousand was not excessive for a small
+potion, and it was. What a piece may cost goes by **its longest side and how it is seen**,
+never nearer than two metres; a weapon is seen in a hand (`CLASSES` in `model.py`):
+
+| Class | Longest side | Steps of triangles | Atlas | Outline to keep |
+|---|---|---|---|---|
+| tiny | to 0.35 m | 150, 200, 250, 300 | 128² | 0.955 |
+| hand | to 0.60 m, and every weapon | 300, 400, 500, 600 | 128² (shields and signs 256²) | 0.97 |
+| furniture | to 1.40 m | 400, 500, 650, 800 | 256² | 0.98 |
+| large | above | 1,000, 1,250, 1,500 | 256² | 0.98 |
+
+The first step is taken that keeps the outline: from eight sides, the share both the cut and
+the full shape cover of what either covers, the worst side. That test is a second of rays, and
+on the sixteen pieces it was set by it says what the game's renderer says to within 0.025.
+
+**How the numbers were found**: four pieces a class cut in five steps, each in two or three
+atlas sides, 153 models, pictured by the game from two metres and laid side by side.
+
+- **A potion, a pie, a key, a book are the same thing at 200 as at 900** (a potion of 22 cm is
+  2,500 pixels of a 1080p screen, a key 500). At 120 the potion's flask is a polygon (outline
+  0.91) and the pie's rim a zigzag.
+- **What breaks first is what is thin**: a lantern keeps its ring at 500, has a bent one at 300
+  (0.955) and none at 120; a sword of iron is itself at 300 and has steps in its edge at 200.
+  An axe and a shield would do with 200.
+- **A chest's round lid turns to flats at 300** and passes at 500; a barrel would pass at 300.
+- **The lumpy floor of the large ones is at 700**, though their outlines still pass there: a
+  statue's hands melt into the bowl they hold and her elbow turns square. The cart's wheels want
+  1,500, the shrine and the well 1,000.
+- **The atlas**: 64² is blurred on everything (a book's corners are gone). 128² cannot be told
+  from 256² on the tiny ones, a weapon or a stump; a chest's lock and a shield's lion smear in
+  it. 512², which thirty large pieces had, cannot be told from 256² at two metres.
+- **The bytes are mostly the atlas's**: 256² is about 28 KB of a file of 40, 128² about 7 of 14.
+
+A first-person view stands nearer than two metres to the weapon in one's own hand. Nothing of
+the library is a view model; one that becomes one takes its own `triangles` and `texture`.
+
+#### 7.9.6 What was found
+
+398 of the 452 hold, 51 are weak, 3 failed. 372 have a shape of their own, 80 are repaints of one
+(`of`). A finished piece has 489 triangles on the average (the middle one 400) and 49 KB with its
+small picture; the whole is 22.1 MB in the repository.
+
+| Family | Pieces | Hold | Weak | Failed | Triangles | KB in git | Shape, s | Finish, s |
+|---|---|---|---|---|---|---|---|---|
+| axes | 13 | 13 |  |  | 300–599 | 32 | 51 | 9 |
+| books and scrolls | 16 | 12 | 4 |  | 148–400 | 22 | 62 | 17 |
+| chests and coffers | 19 | 19 |  |  | 150–650 | 50 | 69 | 22 |
+| barrels, crates, sacks, baskets | 28 | 26 | 2 |  | 298–792 | 54 | 67 | 24 |
+| daggers and knives | 13 | 12 | 1 |  | 200–600 | 28 | 51 | 8 |
+| food and drink | 29 | 23 | 6 |  | 147–799 | 26 | 62 | 17 |
+| forest | 33 | 27 | 6 |  | 398–1000 | 66 | 62 | 23 |
+| furniture | 28 | 25 | 3 |  | 297–1000 | 67 | 60 | 21 |
+| wells, carts, camps and yards | 26 | 19 | 7 |  | 399–1500 | 76 | 64 | 23 |
+| hammers and maces | 14 | 13 | 1 |  | 300–400 | 30 | 53 | 9 |
+| lanterns, braziers, candles | 18 | 18 |  |  | 197–1496 | 53 | 60 | 20 |
+| the smith's materials | 24 | 22 | 2 |  | 143–648 | 23 | 64 | 18 |
+| spears and polearms | 10 | 9 |  | 1 | 300–572 | 29 | 50 | 6 |
+| potions, bottles and kits | 18 | 15 | 3 |  | 147–799 | 25 | 62 | 16 |
+| bows, crossbows and guns | 16 | 13 | 1 | 2 | 198–999 | 44 | 55 | 14 |
+| shields | 18 | 14 | 4 |  | 292–399 | 38 | 56 | 17 |
+| shrines, altars and statues | 26 | 25 | 1 |  | 400–1445 | 77 | 61 | 24 |
+| signs and banners | 16 | 15 | 1 |  | 396–1000 | 66 | 55 | 17 |
+| staves and wands | 21 | 20 | 1 |  | 299–600 | 36 | 51 | 10 |
+| swords | 19 | 19 |  |  | 300–597 | 27 | 51 | 8 |
+| tools and keys | 23 | 19 | 4 |  | 149–1000 | 39 | 57 | 15 |
+| coins, gems and trophies | 24 | 20 | 4 |  | 150–1248 | 36 | 61 | 19 |
+
+`holds` means: at two metres in the game's renderer it is the thing its row names, from the
+front and from behind. `weak` pieces are in the repository with what is wrong with them; what
+`failed` has its row and its reason and no files.
+
+- **What the chain does well**: anything stout and closed. Chests, barrels, furniture, stones,
+  food, shields, swords, hammers, statues, signs come out right, most the first time, with a back.
+- **What it cannot do: thin things.** The shape model works in a cube that the whole thing must
+  fit; what is a fiftieth of the length across is a stub or a row of crumbs. Staves and spears
+  are got round it (`shaft`: pictured stout, drawn out after); a pitchfork's tines, a crossbow
+  and a bow's string are not. A tent's canvas is thin as well: it was torn until the surface was
+  taken at level 1 of the model's field (`--level` in `shape.py`), which also mended hafts.
+- **Heaps of small things run together** at what they may cost: grapes, scrolls in a pile, a
+  rack of bottles, shot and its horn. One of the thing, or a heap painted on a sack, holds.
+- **The word is not always the thing**: the painter's sickle was a trowel, its first finger ring
+  a bolt, its bandages a cake. A look at the picture before the shape costs nothing: the
+  picture is the cheap half (36 s against 60).
+- **Bright on the ground's grey is lost**: polished steel and white were cut out with the ground
+  until the rows said silver-grey and the cut learnt that a window has an edge all round it.
+- **Backs are the painter's weak half**: the turn that explains a side is a guess. A chest and a
+  barrel get theirs from their own sides, a board one colour (`back`); a thing with a different
+  back (a throne, a pile of logs) is smeared from behind.
+- **The time**: a picture 36 s, a repaint 50 to 60, a shape 45.6 s and 13 to carve, on the
+  GTX 1060; a finish 15 s of one processor core. A shape is dreamt with 3.0 GB of its memory.
+
+#### 7.9.7 Two proposals: icons from the models, and pictures
+
+**An item's icon drawn from its own model** (`icons.py`): the glb, no GPU, a second or two each,
+in the icon sheets' manner (section 8): lit from the upper left, a dark outline with a bright
+edge, a long thing from the lower left to the upper right. Beside ten painted icons at 128, 76
+and 38 pixels they are plainer (no sweep, no glow) and they are the thing itself: what is in the
+bag is what is in the hand. The proposal is to draw the **items** so (weapons, shields, potions,
+materials) once the game's items wear models of their own, and to keep the painted ones for
+**abilities**, where the sweep says what the thing does. Nothing is wired.
+
+**Ten pictures for their own sake** (`pictures.toml`, painted by the same queue): seven medallions
+for the stages on the map, an item, two for a loading screen, in the skin's style (section 8's
+prompts, without its Gemini references). They lie in the library's store, not in the repository.
+
+#### 7.9.8 What a 6 GB card can do, and what a 24 GB one would change (2026-12-25)
+
+**The GTX 1060 does everything in this chapter.** Its memory was a matter of taking turns (3.0 GB
+at most for the shape, the painter in 6 bits), not of doing less; what it lacks is time. At
+1:40 a piece these took a night and a morning, and that is too slow to try three pictures and
+three shapes of each thing and keep the best, which is what most of the `weak` ones want.
+
+**A 24 GB card (an RTX 3090)**, in the order of what it is sure to give:
+
+1. *Speed*, with the same programs. Not measured; the card has about eight times the arithmetic
+   and none of the 1060's slowness in 16-bit attention, so a guess is ten to twenty seconds a
+   piece, and the finish, which is the processor's, becomes the slow half.
+2. *The painter whole* and not in 6 bits (its card says 13 GB), larger pictures, and room to
+   teach it a style from our own pictures. Neither was tried.
+3. *A larger shape model.* TRELLIS.2 (Microsoft, MIT, "at least 24GB") makes the paint of every
+   side with the shape and says it handles open and thin surfaces: our two weak halves, the backs
+   and the thin things. Not tried either, and there is a catch: as it is shipped it bakes its
+   textures with nvdiffrast (and nvdiffrec), whose licence allows "research or evaluation purposes
+   only and not ... any direct or indirect monetary gain". Its shapes would have to go through our
+   own finish, or that step be written anew, before a piece of it may be in the game.
+
+**What it would not change.** A piece at two metres is 150 to 1,500 triangles and 128 to 256
+pixels: most of what a better model adds is cut away again, and what holds today holds already.
+Nothing here makes a body that moves: a character needs limbs that bend, a skeleton and our
+proportions, and no card gives those. And somebody has to look: one picture in twenty was not the
+thing its words asked for.
+
 ## 8. Pictures: icons and the skin
 
 Same indifference: a PNG is a PNG. The baked icons (5.3) are the floor for items and
@@ -1595,17 +2013,17 @@ assets/maps/built/town.bsp --prop sword` (CLIENT.md 2) stands the own body in th
 holding the prop of that key from the bundle, and arms the crowd with it (`--crowd N
 --crowd-dir DIR`): walk, swing, look in third person (`V`). Change the row's `fit`, run
 `gm-tools content build`, run again. Faster, and without a GPU: `gm-tools content look
-sword --out sword.png` draws the mannequin holding the prop in nine stances from the front
-and from its right (the CPU rasteriser that bakes the icons), which is how the grip and
-the fits of LOOK.md 6.3 were chosen. The orbiting camera and the animation cycling are
+sword --out sword.png` draws a body holding the prop from the front and from its right (the
+CPU rasteriser that bakes the icons), by the row, the stance, the seat and the closed hands
+of the game (since 2026-12-27; until then the mannequin, its arms its own poses). The orbiting camera and the animation cycling are
 Phase 15's, with the editor.
 
 **Motion** (2026-12-23, MODELS.md 9.1). `gm-tools content look sword --clip slash --out
-x.png` draws the same mannequin in twelve moments of a clip instead of the stances: how a
+x.png` draws the same body in twelve moments of a clip instead of the stances: how a
 prop sits in a hand that moves as the clip moves it. In the game's renderer, `gm-client
 --offline --headless --crowd 8 --crowd-dir DIR --crowd-state NAME[,LAG]` has the crowd play
-one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `guard`,
-`parry`, `hit`, `dash`, `use`, `dead`, `sit`, `sit-rise`, `kneel`; `--crowd-looks KEY,KEY,..` says which official look each member is, for the
+one motion (`idle`, `walk`, `jog`, `run`, `air`, `blow`, `blow-running`, `cast`, `cast-walking` (2026-12-27: a cast at 174 u/s, the pace a row's `move_scale` of 0.6 leaves a run), `guard`,
+`parry`, `hit`, `dash`, `use`, `dead`, `leap` (2027-01-01: with `--crowd-act 0,0,0,leap`, its air and its landing), `sit`, `sit-rise`, `kneel`; `--crowd-looks KEY,KEY,..` says which official look each member is, for the
 rows that go by the look, and `--crowd-scales S,S,..` how large each is drawn, a boss's 1.3: the row then stands that much
 farther apart), each member `LAG` seconds further into it than the one on its left, so one screenshot
 is a strip of the motion on real bodies, read left to right; `--no-clips` draws the procedural poses for the same
@@ -1852,8 +2270,8 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 
 `gm-tools art check` proves, and CI runs it with `--built`:
 
-- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 128
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 101 since 14.6e, 115 since 14.6f, 121 since 14.6g);
+- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 160
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 128 until 2026-12-30, 14.6h; 101 since 14.6e, 115 since 14.6f, 121 since 14.6g);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -2000,7 +2418,10 @@ and 848,998 as first built, before the mips and the crowns set anew below); no m
 yet, so they move no first session's share (`budget check`, by wear). The pack is **72 models
 of `[art] max_scenery_models` 128**: 64 until 2026-12-25, when the architect raised it for
 these and the valley's inventory, about 113 (a model costs a client bytes only where a map or
-a land places it; rejected: 96, which the valley alone would reach).
+a land places it; rejected: 96, which the valley alone would reach). **2026-12-30 (Josip): the
+cap goes to 160** for the valley's forest and the monastery's Glagolitic stones, with the first
+card that adds a model (the pack has 122; `docs/WORLD.md` 16, "The forest's count", lists the
+35 rows this work may add at most).
 
 **What the pipeline gained** (`blender-scenery.py`, `scenery.py`):
 
@@ -2295,6 +2716,300 @@ end (its trestles stand where the stream's banks are, mostly in them); the bell 
 over the precinct's wall with its bell in the belfry from 110 m. Beyond a prop's reach the
 pictures draw nothing where the tower stood (their boxes are painted unseen everywhere): in
 the land the box is drawn far, so from the court (430 m) the tower is still its box.
+
+### 14.6h The forest's models: old trees, kinds by site, dead trunks (2026-12-30, board card TB-205)
+
+What the valley's forest (`docs/WORLD.md` 16, "The forest's count") is grown from beside the
+trees of 14.6d, short of its giants: two old trees of 25 to 35 m, three more kinds by site,
+two dead trunks and a light bush for the understorey, each living tree with its far crown. 13
+rows; the pack is **135 models of `[art] max_scenery_models` 160** (128 until this card, 14.4).
+
+| Model (kit file) | Class | Model: triangles, bytes | Far crown: triangles, bytes BC1 / ETC2 | Height, crown across at scale 1 | Trunk box at scale 1 (units, placed) | Stored at |
+|---|---|---|---|---|---|---|
+| `oak_old` (TwistedTree_1, grown) | hero | 2,990, 167,554 (14.6k) | 104, 4,350 / 4,413 | 27.9 m, 24.6 m | three stacked as it leans, to 192 (14.6k) | a quarter |
+| `ash_old` (TwistedTree_2, grown) | hero | 2,990, 162,441 | 104, 4,218 / 3,982 | 30.0 m, 15.6 m | 72 × 80, to 192 | a quarter |
+| `birch` (CommonTree_1, 0.45 of its cards) | 1,500 | 1,489, 62,874 | 72, 3,673 / 3,671 | 12.3 m, 7.2 m | 36 × 36, to 160 | half |
+| `edge_tree` (TwistedTree_4, 0.55) | hero | 2,976, 160,498 | 72, 3,677 / 3,476 | 13.2 m, 7.9 m | 40 × 42, to 104 | half |
+| `fir` (Pine_2, all) | 1,500 | 1,488, 47,414 | 56 (cones), 2,537 / 2,390 | 14.8 m, 11.5 m | 28 × 28, to 160 | half |
+| `snag` (DeadTree_5: its trunk and four limbs) | 1,500 | 688, 37,237 (ETC2 35,365) | none | 14.0 m, 7.0 m | 42 × 40, to 192, and a leaning one to its top | half |
+| `log_fallen` (DeadTree_5: the lower 8 m of its trunk, lying) | 1,500 | 272, 24,444 (ETC2 21,862) | none | 7.5 m long, 1.5 m high | two along it, 0.7 and 1.0 m high | half |
+| `bush_light` (Bush_Common, 0.4 of its cards, a third larger) | 1,500 | 360, 15,819 | none | 1.8 m, 2.1 m | none: stops nobody | true size |
+
+The 13 are 694,632 bytes on a desktop and 689,596 on a phone; no map or land wears them yet,
+so no first session's share moves (`budget check`, by wear). The bark at a body's height is a
+texel of 16 cm on `oak_old` and 14 cm on `ash_old` (9 cm on the oak of 14.6d): a 512 atlas
+over the bark of a tree twice the size.
+
+- **An old tree is a kit tree grown** (`grow` on a part, `blender-scenery.py`): `height` and
+  `spread` times the kit file in its own space, but the bole (below `bole` metres, easing back
+  over `ease`) thickened by `trunk` only, about its own line, so trunk and roots stay in
+  proportion (the oak's 2.1 m becomes 2.5 m, not 4); each leaf card is moved whole, its middle
+  where the grown crown puts it, its size times `cards` (1.32 and 1.25: the oak drawn at twice
+  its size had cards twice as large, coarse, not old). All their cards kept. **Stored at a
+  quarter**: a third would put a tree of 30 m at 320 units, past `MAX_EXTENT`; a quarter holds
+  32 m. A land stands them at four times its rule's scale.
+- **Their class is hero**: nine a hectare is a hero's weight nine times, but with 34 ordinary
+  trees and 1 dead trunk a hectare (WORLD.md 16) a hectare of forest draws about 102,000
+  triangles as models where today's wood of 66 trees draws about 145,000 (the trees' mean of
+  2,200, LOOK.md 16.8). An old tree keeps its model to 150 m and an ordinary one to about 100
+  m, so a view draws about 57,000 of old trees and 70,000 of ordinary ones near the eye,
+  against about 137,000 today. At 1,500 a tree of 28 m kept half its cards or had its bark
+  collapsed to shards.
+- **Kinds by site**: the birch for wet ground beside the alder (the kit's small round tree on
+  its clear trunk, its bark graded almost white); the edge tree, whose crown reaches low (the
+  kit's leaning twisted tree; hero for its bark, so placed sparingly among the edge's bushes
+  and young trees); the fir for the foothills' slopes, darker than the three pines.
+- **Dead trunks** (`pieces`, `below`): a dead kit tree's trunk is one piece and each limb
+  another once its corners are welded, so a snag is its trunk and the four largest limbs, and
+  a fallen trunk the trunk's lower 8 m, broken (its end ragged and open), lying turned so that
+  its bent trunk lies flattest (at most 6 cm stored under it). Light because a model with no
+  crown is drawn as itself in the crowns' band too.
+- **The crowns**, set as 14.6d's are: at the distance its land changes it to its crown (seven
+  of its heights, at most 150 m: the old trees at 150 m, where they are 124 to 145 pixels
+  tall), each covers its tree's pixels within 1.1 % and gives its light within 1.1 % on the
+  mean of a front and a back light. Size and gain: `oak_old` 1.03 / 0.777, `ash_old` 1.022 /
+  0.8, `birch` 1.124 / 0.99, `edge_tree` 1.012 / 0.768, `fir` 1.028 / 0.944. The old trees' have
+  six lumps (104 triangles): four read as a hat and a lollipop at 150 m. The fir's are three
+  cones fitted to its needles (14.6e). The 13, built twice from empty work directories, are the
+  same bytes.
+
+Rejected: the oak drawn larger (a trunk of 4 m and shingles for leaves); a third for the old
+trees (too large for the format); a willow from the leaning twisted tree (a scrawny lump: it
+became the edge tree); the slim dead tree laid down for the fallen trunk (a snake); crowns for
+the dead trunks and the bush (13 rows was the card's line).
+
+### 14.6i The valley's giants: a giant oak and the court's lime (2026-12-30, board card TB-206)
+
+The ten trees of 42 to 50 m that a player steers by (the land's table of giants: one in the
+monastery's court, one on the Green, the others on hilltops and in the hearts of the woods),
+from two models and their far crowns. 4 rows; the pack is **139 models of 160** (the
+Glagolitic stones take at most 19 more).
+
+| Model (kit file) | Class | Model: triangles, bytes | Far crown: triangles, bytes BC1 / ETC2 | Height, crown across at scale 1 | Trunk box at scale 1 (units, placed) | Stored at |
+|---|---|---|---|---|---|---|
+| `oak_giant` (TwistedTree_1, mirrored, grown) | hero | 2,983, 164,824 (14.6k) | 168 (10 lumps), 5,635 / 5,587 | 45.6 m, 29 m | two, to 306 (14.6k) | a sixth |
+| `lime_giant` (TwistedTree_3, grown on a short bole) | hero | 2,986, 169,346 (14.6k) | 168 (10 lumps), 5,567 / 5,566 | 41.3 m, 29 m | 156 × 156, to 252 | a sixth |
+
+**The two habits.** The oak is the kit's broad, gnarled, leaning tree (`oak_old`'s), mirrored
+and grown taller than broad (2.75 times in height, 2.22 across; `oak_old` is 1.68 and 1.9), so
+that the two oaks do not read as one tree at two sizes. The lime (a broad, dense, rounded
+crown on a short thick trunk) is the kit's upright tree with the roundest crown: `grow`'s new
+key `low` keeps its bole at 1.6 times (4 m) while the crown above it grows 2.79 times. Tried
+and rejected for the lime: TwistedTree_5 (a narrow crown on a trunk leaning 24°); the
+CommonTrees (7 to 9.4 m and 1,700 to 4,300 triangles: sparse at six times).
+
+**Stored at a sixth**: 45.6 m is 243 units (a fifth would be 292, over 256). A land stands
+them at six times the rule's scale: the oak's 0.92 to 1.1 is 42 to 50 m; the Court Lime's
+42 m is the lime at 1.02.
+
+**The bole**, which a body stands against, has three new bake options, each only where a
+model names it (every other model bakes to the same bytes):
+
+- `bole = {top, keep, texels}`: corners lower than `top` (the model's metres) are collapsed
+  last (`keep`), so the oak keeps 189 triangles below 4 m (a first giant baked without it
+  kept 33) and the lime 240; the
+  faces below `top` are unwrapped apart and given `texels` (3) times the limbs' texels a metre.
+- `island_margin` 0.004 (2 texels at 512, 1 at the second level) for 0.012: the bark's
+  islands fill 34 % of the atlas's bark half, where they filled 14 %.
+- `ao_distance` 0.5 stored metres (3 m), for 1 (6 m of a tree stored at a sixth).
+
+A texel of bark at a body's height is 6.1 cm on the oak and 5.5 cm on the lime (21 cm
+without the options); the limbs' are 18 and 17 cm. At arm's length the trunk reads as a
+rounded, rooted, grained trunk, dark at its foot, not as bark in relief. The cure is a second
+bark texture for the bole, tiling at 1 to 2 cm a texel: 256 × 256 in BC1 with its second
+level is 40,960 bytes, once for both giants, but a scenery model has one material today (a
+client card). A 1024 atlas instead is 655,360 bytes of texture a giant, 3.3 times the file
+cap of 196,608: rejected. (The trees of 14.6d and 14.6h keep the margin of 0.012; 0.004
+would sharpen their bark about 1.6 times at no bytes.)
+
+**The box** (oak's: two since 14.6k): one shadowed box round the trunk to 7.9 m. The roots' tips reach at most
+0.51 m (oak) and 0.45 m (lime) past it, all at the ground: a body against the box stands with
+its feet at most half a metre into a root's flank, where the root is under 0.6 m high.
+
+**The far crowns** have 10 lumps (168 triangles: ten hulls of 16 and a trunk of 8), fitted at
+seven heights (319 m and 289 m): area 1.001 and 1.007 of the tree's, light 1.007 and 1.008.
+With 6 lumps (104 triangles, the old trees') the oak's crown is a cone on two blobs that has
+lost the gap on its left, and the lime's is three blobs in an S. At 1 km (the tree 31 pixels
+tall) the ten lumps keep the spread, the gaps and the lean. The crown's trunk takes the new
+key `line`: its top is on the bark's own line, up to the first lump above it (a crown of ten
+lumps has its lowest corner on a lump at its side, and a trunk drawn to it slanted).
+
+**For the developer.** A giant's near band is its model to seven of its heights, uncapped
+(319 m and 289 m at scale 1, times the instance's scale), then its crown to 2.4 km; the crowns
+are drawn as every other far crown is. The hero rows have no phone build (`oak_old` has none
+either): what a phone draws in a giant's place is the client's rule.
+
+**Bytes**: the 4 rows are 338,858 on a desktop and 10,887 on a phone (the crowns). The pack:
+139 models (29 hero), 132,245 triangles; desktop 7,947,460 bytes, phone 119 models 6,842,286.
+
+### 14.6j The monastery's Glagolitic stones (2026-12-30, board card TB-214)
+
+The letters cut on the monastery (docs/WORLD.md 16, "The Glagolitic stones"): the 32 letters
+of Sveti Ćiril's alphabet round the cloister, one on each arcade pier, and over the church's
+west door *iskoni bě slovo* (John 1,1), both in the round hand; in the church Dobrovit's
+sentence on a slab and the tablet's curse on the altar's front, and over the bell tower's door
+its date, 1097, in the Baška tablet's hand. What each carries, letter by letter, is the
+designer's sheet of 2026-12-30 ("Glagolitic sheet: the monastery's five stones, letter by
+letter", kept outside the repository), held letter by letter against its sources by a tester;
+the altar's *poreče* is cut with six letters, as every edition prints it (the orchestrator's
+decision of the same day). `scripts/art/glagolitic/stones.py --check` holds every text to the
+sheet's check string and the script refuses to draw one that is not. 13 rows; the pack is
+**152 models of 160**.
+
+| Model | Mount; where | Stone (m); letters | Atlas; a texel on the face | Triangles | Bytes BC1 / ETC2 |
+|---|---|---|---|---|---|
+| `glag_az`, `glag_buki`, `glag_vidi`, `glag_glagolje`, `glag_dobro`, `glag_jest` | wall; the east arcade's six northern piers, on the face to the garth | 0.85 × 0.75 × 0.06; the letter 0.45 high | 128; 7.6 mm | 10 each | 5,872 to 6,343 / 3,930 to 4,687 |
+| `glag_plaques_se`, `_sw`, `_nw`, `_ne` (letters 7–12, 13–20, 21–28, 29–32) | ground, the origin in the garth at the plaques' foot; each plaque on its pier's garth face | the same plaques | 256; 11 mm (`_ne` 7.1 mm) | 60, 80, 80, 40 | 23,055 to 24,416 / 15,350 to 17,650 |
+| `glag_lintel` | wall; the church's west front, on the door's head | 5.00 × 0.60 × 0.04; 0.335 from the highest point to the lowest | 256, the face in three strips; 7.4 mm | 14 | 23,513 / 17,383 |
+| `glag_slab_altar` | ground, the origin on the dais between them; hero | slab 2.00 × 1.00 × 0.08, a letter's body 9.6 cm; the altar's front 2.00 × 1.016 × 0.04, 10.5 cm | 512; 4.0 mm | 18 | 83,819 / 58,153 |
+| `glag_year` | wall; the bell tower's west face, a row of the land's dressing | 2.00 × 0.80 × 0.06; 27.3 cm | 256; 8.1 mm | 10 | 21,234 / 11,993 |
+
+**How a stone is made.** No Blender and no kit: `stones.py` writes each `.glb` itself (the
+pipeline's container: one mesh, one material, one-sided, metres in glTF's axes) and paints its
+atlas. The stone is a pale dressed limestone, its clouds, mottling, grain and pits a hash of
+the texel's place, a darker arris round the face. A letter is a groove, painted, since the
+renderer has no relief: its floor at 0.3 of the stone, the wall turned from the light (above)
+in shade and the wall facing it lit, from the slope of the softened letter. The round letters
+are masks rendered once from the font Shafarik (`round.png`, 400 pixels an em; `--round FONT`
+renders them again from the font file, which it holds to its SHA-256; the font is not in the
+repository). The Baška letters are the strokes of `baska.py`, this project's drawing of the
+tablet's forms, its Latin-type O, I, T and M kept where the tablet has them. The same files
+give the same bytes: no clock, no random source, the PNG and the JSON written by the script.
+After it, `gm-tools art build` and `art check --built` as for every model.
+
+**Where the stones and the sheet part** (each measured on the font or the tables):
+
+- **The plaques are 0.85 m wide, not the sheet's 0.60.** At the sheet's letter of 0.45 m
+  (the capitals' common height in Shafarik), Mislite is 0.75 m wide and seven more capitals
+  are 0.61 to 0.68 m: the sheet's plaque holds them only at 0.31 m, as its own drawing does.
+  The letter is kept and the plaque widened; a pier's face is 1.00 m.
+- **A Baška groove is 0.10 of a letter's body, not 0.085**: 9.6 mm on the slab, where one
+  pixel at 1080 lines is 8.5 mm at the sheet's farthest reading distance (6 m). Wider closes
+  the box of Črv (0.16 of the body inside).
+- **The altar's front covers the cloth's drape.** The church's mends turn the altar's cloth to
+  the nave, and its front hangs 0.9 m wide down the altar's west face to 0.72 m under its top,
+  over the curse. The front stands 0.04 m proud of the block, over the drape, its top 1.6 cm
+  over the altar's top so that the drape's fold is behind it: the cloth shows on the altar's
+  top and the curse is whole.
+
+**Rows.** The six letters a newcomer's answers light are a model each, so that a prop's
+condition can light one. The other 26 are four models of neighbouring piers: a model reaches
+at most 256 units on each axis from its origin, which holds four piers in a line or eight
+about a corner; each origin is in the garth, where a prop's light is sampled. The slab and the
+altar's front are one model (one 512 atlas for the two faces, where two models would have two).
+
+**The lit letters.** `stones.py --lit DIR` writes `glag_<letter>_lit.glb`: the same plaque
+with its groove gilded and a warm glow on the stone round it, 3 mm prouder. Props already
+show one of two models in one place by a condition (`open:` and `locked:`, the shut gate and
+the open one); a lit letter is that pair, the plain plaque for a character who has not
+answered and the gilded one for one who has, once a condition `passed:<quest>` exists (a card
+of the developer's). It is 6 rows more (19 for the stones, 158 in the pack) and about 37,000
+bytes on a desktop. A second texture of the same model was rejected: a scenery model has one
+material, so it would need a texture chosen by instance in the client.
+
+**The lit letters in the pack** (2026-12-31, board card TB-222): six rows `glag_az_lit` to
+`glag_jest_lit`, written by `stones.py` with the rest (`--lit DIR` writes the six alone). Each
+is its plain twin to the unit: the same positions, normals, UVs and indices, byte for byte in
+the `.glb`, and the same stone grain (the twin's seed), since the condition draws one or the
+other in the same place and nothing may move when one becomes the other; the first form's 3 mm
+proud, made to be drawn over the plain one, is gone. "Lit" is painted, nothing else: the same
+groove laid with gold leaf and lit as the plain groove is, its floor a deep gold, the wall turned
+from the light brown in shade, the wall facing it bright and at its brightest paler, a leaf's
+faint grain, the stone round it barely warmed. No emissive and nothing of the client that a
+scenery model does not have: a lit letter is an ordinary wall-mounted model of the pack. Tried
+first and not kept: the groove filled with flat gold and the stone warmed round it (a yellow
+sticker at 3 m), rubbed places in the leaf (dirt), the light read over a softer groove (a
+raised letter). In the cloister's light it reads as gold at 12 m and as a cut letter gilded at
+3 m (frames kept outside the repository). The 13 plain stones build to the same bytes.
+**Bytes**: the six rows are 38,335 on a desktop and 26,657 on a phone (128 atlas, 10
+triangles each). The pack: 158 models of 160 (30 hero), 132,667 triangles; desktop 8,264,118
+bytes, phone 138 models 7,066,309. Nothing places them yet, so no first session's share moves
+(`budget check`).
+
+**Colliders.** None but the slab's (a shadowed box 3 units thick, from the dais to its top):
+a body walks past every plaque, the lintel, the altar's front and the date stone as before.
+The church's nav grid loses 6 of its 8,070 nodes to the slab.
+
+**Bytes**: the 13 rows are 260,763 on a desktop and 179,648 on a phone. The pack: 152 models
+(30 hero), 132,607 triangles; desktop 8,208,223 bytes, phone 132 models 7,021,934.
+
+### 14.6k The trees after the tester's check: trunk boxes, the giants' bark, the bark's margin (2026-12-30, board card TB-234)
+
+The World 3 tester's check of 14.6h and 14.6i on main a478d352 found two trunks out of their
+boxes and the giants' boles a smooth dark skirt at arm's length. Measured from each baked
+`.glb`: its bark (the atlas's left half) sampled every 3 cm, in slices of 0.25 m, the trunk the
+bark connected to the slice below.
+
+- **Boxes.** A body is 32 × 32 × 56 units and steps 18; a jump with the Leap tops about 218
+  units over the ground (WORLD.md), so a body reaches 8.56 m at scale 1 (9.5 m at oak_old's
+  smallest scale, 9.3 m at the giant's). An axis-aligned box cannot follow a leaning trunk, so
+  each trunk is boxes stacked as it leans, each the union of its slices; a body standing meets
+  only the lowest, which holds the root flare and the trunk to its top at the smallest scale.
+  - `oak_old`: three shadowed boxes, to 2 m, 4 m and the fork at 6 m (scale 1). On main one box
+    left the flare 0.9 m out at the ground and the trunk 1.9 m out at 6 m. A standing body is
+    held 0.8 m short of the trunk's bark at its chest where the flare reaches that far at its
+    feet; the boxes above hold at most 1.3 m of air beside the leaning trunk.
+  - `oak_giant`: two, the roots and the upright bole to 5 m, the leaning bole to 9.6 m (on main
+    one to 7.9 m, the bole up to 1.1 m out of it above 5 m and the roots 0.5 m out at the
+    ground). At most 1.7 m of air beside the bark, at the Leap's heights.
+  - No bark of either trunk is outside a box in any slice to the fork. The scenery rows take any
+    number of boxes (the snag and the fallen log have two), and so does a prop the land places by
+    its design (`dressing.rs`); **the land's trees by rule do not**: `[trees] models` in the
+    valley's `params.toml` gives each model one box (`trunk_u`, five numbers), copied by hand from
+    its row, and `trees.rs` makes one solid of it. A card that plants these by rule either takes
+    the row's boxes (a list in `trunk_u`, a solid each) or the lowest box only, which stops a
+    standing body as the trunk does and leaves the lean to a jump or the Leap.
+- **The giants' bark in one material.** Three new opt-in bake keys (`blender-scenery.py`; every
+  other model bakes to the same bytes, the snag, the oak and the birch rebuilt to prove it):
+  `relief` on a part, its base colour times the height its kit's normal map gives (a Poisson
+  solve over the tile, a high pass of an eighth of it, the sign that makes the ridges the base
+  colour's lighter parts: the kit lights its bark with that map, the game shades a scenery model
+  by its vertex normals alone); `uv_scale` on a part, the kit's own coordinates scaled (half as
+  many ridges, so that one spans several texels); `aspect` on a model, the islands packed for the
+  rectangle they are laid into (the bark half is twice as tall as wide: packed for a square, a
+  giant's bark had 8.1 cm a texel round the trunk and 4.3 cm up it; now 5.9 by 5.7, and the
+  lime's 5.2 by 5.1). The giants also take their bark a third lighter and their occlusion at 0.4
+  for 0.6. **How far it gets**: from a near-black smooth skirt to a grey trunk with broad ridges,
+  lighter at its foot; not bark in relief at arm's length. Doubling the bole's texels as well (to
+  3.9 cm, the limbs to 23 cm) changed little and was not kept. A 512 atlas over a bole 4 m across
+  cannot hold bark of 1 to 2 cm: at 2 cm the bole alone would need about 210,000 texels, the
+  bark half has 131,072.
+- **What the client's card would need** for the bark at arm's length: a scenery model with a
+  second material, a bark picture that tiles over its bole (256 × 256 BC1 with its second level,
+  40,960 bytes, once for both giants), in its own UV set (the bole's faces at 1 to 2 cm a texel,
+  repeating) or by a world-space projection on the faces below `bole.top`, multiplied over the
+  atlas's colour so that the baked shade and grade stay, faded out by 15 m (beyond it the atlas
+  alone is right). The format (`gm-model`'s scenery mesh) carries one atlas and one UV set today.
+- **The bark's margin**, tried on `oak_old` alone: `island_margin` 0.004 for 0.012. Its islands
+  cover 26.8 % of the bark half (13.7 % on main) and its bark at a body's height is 14.6 cm a
+  texel round the trunk and 8.4 cm up it (20.5 and 11.8): 1.4 times as sharp; the file 167,554
+  bytes (165,417), its crown 4,350 / 4,413 (4,383 / 4,387), rebuilt because it is painted from the
+  tree. At arm's length the trunk is a little more grained and still dark and faceted (12
+  triangles at a body's height). For the other trees of 14.6d and 14.6h the same option changes
+  every one of their `.glb` and `.gmm` files (every bark texel moves) and each file's bytes by
+  about 1 %, the textures' bytes not at all; the seven of 14.6d are placed by the land, so their
+  bytes in the first sessions' shares and anything that hashes them move with them. Not rebuilt.
+  `aspect` would add 1.4 times round the trunk again, at no bytes.
+- **The margin and `aspect` on every tree of 14.6h** (2026-12-30, board card TB-236): decided
+  for the trees no land places yet; the seven of 14.6d keep 0.012 and no `aspect` until the
+  forest's land moves their bytes. `oak_old`, `ash_old`, `birch`, `edge_tree` and `fir` take
+  both; `snag` and `log_fallen` the margin alone (they bake to the whole atlas, so `aspect`
+  would repack them unturned for nothing); `bush_light` is leaf cards only. The bark at a body's
+  height, a texel round the trunk by up it, before and after: `oak_old` 14.6 × 8.4 cm to
+  10.9 × 10.7, `ash_old` 18.2 × 9.7 to 9.6 × 9.1, `birch` 6.0 × 2.8 to 3.5 × 3.3, `edge_tree`
+  7.8 × 3.9 to 3.8 × 3.7, `fir` 5.6 × 2.8 to 2.9 × 2.8; the islands cover 27 to 33 % of the bark
+  half (12 to 27 % before). Their crowns are rebuilt, being painted from them (`fir_crown` is
+  made and did not change), and the oak, rebuilt beside them, came out the same. The 17 built
+  files change by +8,942 bytes on a desktop and -2,047 in the phone's own files.
+
+**Bytes**: the pack is desktop 7,965,020 and phone 6,860,004 (7,947,460 and 6,842,286 on
+main); no placed model changed, so no first session's share moved (`budget check`).
+
+*With the stones of 14.6j (merged beside this part, 2026-12-30):* this part's numbers were taken on
+main before the stones. It adds 17,560 bytes to the desktop's pack and 17,718 to the phone's,
+so beside the stones' 8,208,223 and 7,021,934 the pack is 8,225,783 and 7,039,652 by sum;
+`gm-tools budget check` prints the line as built. (This part was numbered 14.6j on its branch;
+the stones' part has that number.)
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 

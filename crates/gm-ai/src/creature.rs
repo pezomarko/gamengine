@@ -290,8 +290,10 @@ impl Creature {
             return if (me - self.home).truncate().length() > 24.0 {
                 self.fighter.go(s, self.home, 16.0).0
             } else {
+                // At home it stands, up from a seat if it sat (a teacher who knelt on his post
+                // for his rest: TB-259, he stayed seated until a blow reached him).
                 let (f, _) = gm_core::movement::yaw_vectors(self.home_yaw);
-                self.fighter.idle(s, Some(s.eye() + f * 200.0))
+                self.fighter.rise(s, Some(s.eye() + f * 200.0))
             };
         };
         // Far-reaching areas go to the body farthest away that it knows and can see: the

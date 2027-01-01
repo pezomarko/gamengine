@@ -252,7 +252,7 @@ The initial set of VOCABULARY.md 5.4 with resolved semantics. `m` is the magnitu
 | Weaken | damage dealt × (1 − m) | Refresh |
 | Expose | attackers gain bypass ARMOR | Refresh |
 | Regen | heals m health per second, 1 pulse/s; heals enemies too | Refresh |
-| Stealth | included in snapshots only within `m` units (never past PVS) | Refresh |
+| Stealth | included in snapshots only within `m` units (never past PVS); in the one tick of the cast that hides it, once more to a client that had it in its last snapshot, so that the smoke is drawn where it stood (`session::shown`, 2027-01-01) | Refresh |
 | Knockdown | on the ground (MODES.md 4.5): interrupts; no activation, guard or movement; hits land in full | Refresh |
 | Launched | as Knockdown, with a lift of `m` u/s straight up when it lands | Refresh |
 | Taunt | the body is turned to the slot's source (who applied it) and held there, tick by tick, while the source is on its wire; the view turns with the body on the client; a mind under it fights the source (gm-ai, gm-bot). Lands on enemies only (an ally in the roar is untouched). v5, section 16 | Refresh |
@@ -622,7 +622,16 @@ Done:
   are friendly fire like every packet (VOCABULARY.md 8). The director asked for a patch that
   "regens allies and bleeds enemies"; Bleed is physical and would ignore the Grass of the
   matrix, so the patch ticks grass damage instead, and the only side a status may check is
-  the one the Taunt already checks (section 8);
+  the one the Taunt already checks (section 8). 2026-12-29, his word again ("fix briar patch
+  self inflicting damage and ally damage"): the patch's damage is for foes alone
+  (`hurts = "foes"`, VOCABULARY.md 5.3); its caster and the caster's side in it take none and
+  are fed as before. No other row changed, and no number; what is measured below is from
+  before. 2026-12-31: Fireball's burst, Frost Nova and Thunderclap are for foes alone too, their
+  Burn, Chill and Shock with them, and hurt more (3 to 9 and 4 to 7 at the middle of the first
+  and the last, 3 to 6 anywhere in the nova; the nova is held 400 ms after it leaves, the clap
+  350): the frostweaver holds the nova, and no arena figure here has been measured again. Seal of
+  Silence and Venom Cloud say it too: the word keeps an area's banes as well as its damage to foes;
+  the cloud is shot to the aim (700 u, 450 ms on its way) and Venom Bolt hits for 8 (4 before);
 - the Keeper stocks the hammer where it stocked the crossbow (no preset's since section
   15); the bot's counter-pick: against Water the shaman now (Grass 2x in, Water 0.5x back)
   over the frostweaver, and a frostweaver re-specs to it; against Grass the shade.
@@ -1163,7 +1172,9 @@ an area everybody in it. That stays the rule. What is new is a switch of the pla
   as before.
 - **What it does not do.** A bolt still stops at the friend it meets (it is spent on
   him and hurts nobody); what others' blows do to this body is their switch, not this
-  one's; a body's harm to itself (a fireball at its own feet) is not spared.
+  one's; a body's harm to itself is not spared. (Since 2026-12-31 Fireball, Frost Nova and
+  Thunderclap spare the caster and the caster's side by their rows, `hurts = "foes"`,
+  VOCABULARY.md 5.3, whatever this switch says.)
 
 It is each player's choice and costs nothing, so everybody may switch it on: whether
 friendly fire should rather be a zone's rule (off in the dungeon, on in the arena) is the

@@ -351,6 +351,45 @@ async fn a_character_comes_back_to_the_land_where_it_left_facing_as_it_faced() {
         "at r1's first spawn: {at:?}"
     );
     assert!(turn(yaw, 90.0) <= 0.051, "facing as r1 faces: {yaw}");
+    // A place saved on a map now retired, under the id the land is served by (the Town's
+    // coordinates under `town` at the switch-over, HUB.md 3.11): on the land it is ground to
+    // stand on, far from where its owner stood, and the body arrives there; once the zone's
+    // places are retired it arrives where one that has been nowhere does, at the first
+    // spawns, and a second retiring clears nothing.
+    assert!(
+        db.place(after.id, COUNTRY, [640.0, 520.0, 40.0], 90.0)
+            .await
+            .unwrap()
+    );
+    let stale = run_hub_flow(trip(hub_addr, &hub_cert, &land, Behaviour::Hold, 3))
+        .await
+        .expect("an entry on a map's place");
+    let (at, _) = stale.reports[0].arrived.expect("an arrival");
+    println!("a retired map's place, kept: arrived at {at:?}");
+    assert!(
+        (at[0] - 640.0).abs() < 1.0 && (at[1] - 520.0).abs() < 1.0,
+        "{at:?}"
+    );
+    assert!(
+        db.place(after.id, COUNTRY, [640.0, 520.0, 40.0], 90.0)
+            .await
+            .unwrap()
+    );
+    use gm_hub::db::Retired;
+    assert_eq!(
+        db.retire_places(COUNTRY).await.unwrap(),
+        Retired::Cleared(1)
+    );
+    let fresh = run_hub_flow(trip(hub_addr, &hub_cert, &land, Behaviour::Hold, 3))
+        .await
+        .expect("an entry after the places were retired");
+    let (at, _) = fresh.reports[0].arrived.expect("an arrival");
+    println!("a retired map's place, retired: arrived at {at:?}");
+    assert!(
+        (at[0] - 1000.0).abs() < 80.0 && (at[1] - 1000.0).abs() < 180.0,
+        "at the first spawns: {at:?}"
+    );
+    assert_eq!(db.retire_places(COUNTRY).await.unwrap(), Retired::Before);
     let last = offline(&db).await;
     println!("the hub's record at the end: {}", said(&last));
     zone.abort();

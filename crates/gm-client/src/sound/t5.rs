@@ -331,6 +331,7 @@ fn t5_area_an_area_is_heard_on_the_frame_its_ring_is_drawn() {
             def: 1,
             radius: 128,
             harmful: true,
+            ability: 0,
         },
         anim: 0,
         health: None,

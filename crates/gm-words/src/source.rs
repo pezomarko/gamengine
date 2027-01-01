@@ -165,18 +165,24 @@ pub fn lists(text: &str) -> Result<Lists, String> {
             .ok_or(format!("limit {pattern}: a number"))?;
         limits.push((pattern.clone(), n as usize));
     }
+    let chars = |name: &str| -> String {
+        table
+            .get("charset")
+            .and_then(|c| c.get(name))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
     Ok(Lists {
         banned,
         shapes: words("shapes", "on"),
         allow_terms: words("allow", "terms"),
         allow_lower: words("allow", "lower"),
         formats: words("allow", "formats"),
-        also: table
-            .get("charset")
-            .and_then(|c| c.get("also"))
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string(),
+        also: chars("also"),
+        letters: chars("letters"),
+        display: words("charset", "display"),
+        ascii: words("charset", "ascii"),
         limits,
         placeholders: words("placeholders", "names"),
     })
