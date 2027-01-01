@@ -6966,12 +6966,16 @@ fn a_blow_names_the_ability_that_landed_it() {
         actives: vec![pack.find("fireball").expect("fireball")],
         ..phase2_build(&pack)
     };
-    let (world, mut zone, ids) = arena_with(vec![
-        (caster, Vec3::new(0.0, 0.0, REST_Z), 0.0),
-        (phase2_build(&pack), Vec3::new(300.0, 0.0, REST_Z), 180.0),
-        (phase2_build(&pack), Vec3::new(320.0, 25.0, REST_Z), 180.0),
-    ]);
+    // (Its burst is for the foes since the skills pass, VOCABULARY.md 5.3 `hurts`: the two it
+    // is thrown at are of another side.)
+    let (world, mut zone, ids) = arena_with(vec![(caster, Vec3::new(0.0, 0.0, REST_Z), 0.0)]);
     let me = ids[0];
+    for at in [
+        Vec3::new(300.0, 0.0, REST_Z),
+        Vec3::new(320.0, 25.0, REST_Z),
+    ] {
+        zone.add_player_at(phase2_build(&pack), 1, at, 180.0);
+    }
     run(&mut zone, &world, &[(me, input(0.0, 0.0, 0))], 4);
     tick(&mut zone, &world, &[(me, active(0.0, 0.0, 1))], 0);
     run(
