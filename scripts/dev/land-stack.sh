@@ -130,6 +130,38 @@ land_dir() { # the land this stack plays: named now, or the one it was started w
   elif [[ -s "$D/land" ]]; then cat "$D/land"
   else echo "$R/target/land/pair"; fi
 }
+# A land built from other inputs than this tree's is not this tree's (board card TB-260: a gate
+# ran green on another commit's land): as scripts/build-web.sh holds its lands, the manifest's
+# FNV-1a 64 is held to the first line of the build's pin (`land <hash>`), and a land of this
+# checkout's own (not one named with --land) is built again when they differ.
+land_pin_of() { # BUILD: its pin file
+  case "$1" in
+    pair) echo "$R/assets/land/pair/pin.txt" ;;
+    first) echo "$R/assets/land/valley/pin.txt" ;;
+    country) echo "$R/assets/land/six/pin.txt" ;;
+    lake) echo "$R/assets/land/six/pin-lake.txt" ;;
+  esac
+}
+land_hash() { # FILE: its FNV-1a 64
+  python3 -I -c 'import sys
+h = 0xcbf29ce484222325
+for b in open(sys.argv[1], "rb").read():
+    h = ((h ^ b) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+print("0x%016x" % h)' "$1"
+}
+land_want() { # BUILD: the land's hash its pin says
+  local pin; pin="$(land_pin_of "$1")"
+  [[ -n "$pin" && -f "$pin" ]] && sed -n 's/^land \(0x[0-9a-f]*\)$/\1/p' "$pin" | head -1
+}
+fresh_land() { # DIR BUILD: build DIR again when its land is there and not its pin's
+  local dir=$1 build=$2 want have
+  [[ -s "$dir/land.gmlm" ]] || return 0
+  want="$(land_want "$build")"; have="$(land_hash "$dir/land.gmlm")"
+  [[ -z "$want" || "$have" == "$want" ]] && return 0
+  echo "land-stack: the land in $dir is $have, not its pin's $want ($build): building it again"
+  [[ -x "$B/gm-tools" ]] || { echo "land-stack: no $B/gm-tools to build it: cargo build --release -p gm-tools, or --land DIR"; exit 1; }
+  rm -rf "$dir"
+}
 # The journey's land (--journey): a directory called `town`, the name its zone's map goes by;
 # by default target/land/town, a link to the first build beside it, built when missing.
 journey_land() { # LAND-DIR
@@ -137,6 +169,7 @@ journey_land() { # LAND-DIR
   [[ "$(basename "$land")" == town ]] || { echo "land-stack: --journey plays a land whose directory is called town (the map name the Town's trials are read against), not $land"; exit 2; }
   [[ -n "$LAND" ]] && return 0
   local first; first="$(dirname "$land")/first"
+  fresh_land "$first" first
   if [[ ! -s "$first/land.gmlm" ]]; then
     [[ -x "$B/gm-tools" ]] || { echo "no land in $first, and no $B/gm-tools to build one: cargo build --release -p gm-tools"; exit 1; }
     echo "building the first build's land into $first (about 6 s)"
@@ -323,12 +356,23 @@ start() {
   local land; land="$(land_dir)"
   if [[ "$JOURNEY" == 1 ]]; then journey_land "$land"; : >"$D/journey"; else rm -f "$D/journey"; fi
   if [[ "$BESIDE" == 1 ]]; then : >"$D/beside-town"; else rm -f "$D/beside-town"; fi
+  [[ -n "$LAND" || "$JOURNEY" == 1 ]] || fresh_land "$land" "$BUILD"
   if [[ ! -s "$land/land.gmlm" ]]; then
     [[ -x "$B/gm-tools" ]] || { echo "no land in $land, and no $B/gm-tools to build one: cargo build --release -p gm-tools, or --land DIR"; exit 1; }
     echo "building the land $BUILD into $land (8 to 12 s)"
     "$B/gm-tools" land build "$BUILD" --out "$land" >"$D/log/land-build.log" 2>&1 || { tail -5 "$D/log/land-build.log"; exit 1; }
   fi
   echo "$land" >"$D/land"
+  # Which land this stack plays, said before anything is played on it (TB-260).
+  local build=$BUILD; [[ "$JOURNEY" == 1 ]] && build=first
+  local have want; have="$(land_hash "$land/land.gmlm")"; want="$(land_want "$build")"
+  if [[ -n "$LAND" && "$JOURNEY" != 1 ]]; then
+    echo "land-stack: land $land $have (named with --land: not held to a pin)"
+  elif [[ "$have" == "$want" ]]; then
+    echo "land-stack: land $land $have, its pin's ($build)"
+  else
+    echo "land-stack: land $land $have, NOT its pin's $want ($build)"
+  fi
   start_pg
   : >"$D/pids"; : >"$D/bots"; rm -f "$D/hub.der" "$D/hub-web.json" "$D/stopping" "$D/$ZONE.der"
   local wipe=(); [[ "$FRESH" == 1 ]] && wipe=(--wipe)
