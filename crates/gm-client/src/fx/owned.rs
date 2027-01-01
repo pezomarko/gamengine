@@ -18,10 +18,13 @@ const BODY_ROOM: f32 = 40.0;
 /// it acts is a few frames behind the first bolt of a body just come into sight.
 const ASKED_SECS: f32 = 0.1;
 
-/// A bolt of another body: what it was first drawn by, and where it was last seen.
+/// A bolt of another body: what let it go, what it is drawn by, and where it was last seen.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Owned {
     owner: u32,
+    /// The ability its owner acted when it was first seen, whether its row names a recipe or
+    /// none; the bolt of a row with none is drawn as the common one, and stays that.
+    of: Of,
     radius: f32,
     by: By,
     at: Vec3,
@@ -43,13 +46,15 @@ impl Effects {
         side: Side,
         (at, vel): (Vec3, Vec3),
     ) -> Option<(f32, By)> {
-        let known = self.owned.get(&id).filter(|o| o.owner == owner);
-        let (radius, by) = match known.filter(|o| self.book.named(o.by.of)) {
-            Some(o) => (o.radius, By { side, ..o.by }),
-            None => self.bolt_of(owner, side),
+        let old = self.owned.get(&id).filter(|o| o.owner == owner);
+        // (An act that throws nothing did not let it go: asked again for a moment.)
+        let throws = |of: Of| self.book.bolt(of).1 > 0.0;
+        let told = old.filter(|o| o.of != Of::Unknown && (throws(o.of) || o.seen >= ASKED_SECS));
+        let (of, (radius, by)) = match told {
+            Some(o) => (o.of, (o.radius, By { side, ..o.by })),
+            None => (self.acted(owner), self.bolt_of(owner, side)),
         };
         let (speed, frame) = (vel.length(), self.frame);
-        let old = self.owned.get(&id).filter(|o| o.owner == owner);
         let aged = if old.is_some_and(|o| o.frame != frame) {
             self.dt
         } else {
@@ -58,6 +63,7 @@ impl Effects {
         let seen = old.map_or(0.0, |o| o.seen) + aged;
         let bolt = Owned {
             owner,
+            of,
             radius,
             by,
             at,
@@ -67,8 +73,7 @@ impl Effects {
             seen,
         };
         self.owned.insert(id, bolt);
-        let asked = self.acted(owner) == Of::Unknown && by.of == Of::Unknown;
-        (!asked || seen >= ASKED_SECS).then_some((radius, by))
+        (of != Of::Unknown || seen >= ASKED_SECS).then_some((radius, by))
     }
 
     /// What let the bolt go by which the body `by` can have landed a blow at `at`: one of its
@@ -76,14 +81,14 @@ impl Effects {
     pub(super) fn struck_with(&self, by: u32, at: Vec3) -> Option<Of> {
         let near = |of: Of, pos: Vec3, speed: f32| {
             let far = (pos - at).length();
-            let may = far < speed * AHEAD_SECS + BODY_ROOM && self.book.named(of);
+            let may = far < speed * AHEAD_SECS + BODY_ROOM && of != Of::Unknown;
             may.then_some((far, of))
         };
         let own = self.tracers.iter().filter(|_| by == OWN);
         let own = own.filter(|t| t.age < t.end + TOLD_SECS);
         let own = own.filter_map(|t| near(t.shot.ink.of, t.pos, t.shot.vel.length()));
         let his = self.owned.values().filter(|o| o.owner == by);
-        let his = his.filter_map(|o| near(o.by.of, o.at, o.speed));
+        let his = his.filter_map(|o| near(o.of, o.at, o.speed));
         let nearest = own.chain(his).min_by(|a, b| a.0.total_cmp(&b.0));
         nearest.map(|(_, of)| of)
     }
@@ -131,22 +136,34 @@ mod tests {
     }
 
     /// A bolt in the air stays what it was let go as when its owner begins the next thing, and
-    /// its blow is its own; a blow elsewhere, or long after, is of what the owner does now.
+    /// its blow is its own; a blow elsewhere, or long after, is of what the owner does now. So
+    /// too where the row of the first names no recipe: it stays the common bolt, and its blow
+    /// is not the next ability's.
     #[test]
     fn a_bolt_keeps_the_look_it_was_let_go_with() {
+        keeps(true);
+        keeps(false);
+    }
+
+    fn keeps(named: bool) {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
         let pack = gm_content::load_dir(std::path::Path::new(dir), TickRate::TOWN).expect("it");
         let id = |key: &str| Of::acting(pack.find(key).expect(key) + 1);
         let (ball, next) = (id("fireball"), id("venom_bolt"));
+        let mut m = shipped_manifest();
+        if !named {
+            let row = m.abilities.iter_mut().find(|a| a.key == "fireball");
+            row.expect("a row of the content").fx = None;
+        }
         let mut fx = Effects::default();
-        fx.know(Some(&shipped_manifest()), Some(&pack));
+        fx.know(Some(&m), Some(&pack));
+        let drawn_by = if named { ball } else { Of::Unknown };
         let vel = Vec3::X * 700.0;
         let at = |n: usize| Vec3::new(n as f32 * 700.0 * DT, 0.0, 44.0);
         for n in 0..12 {
             frame(&mut fx, if n < 3 { ball } else { next }, |fx| {
                 let bolt = fx.bolt_from((5, THROWER), Side::Foe, (at(n), vel));
-                let (_, by) = bolt.expect("drawn");
-                assert_eq!(by.of, ball, "frame {n}");
+                assert_eq!(bolt.expect("drawn").1.of, drawn_by, "frame {n}");
             });
         }
         assert_eq!(fx.struck_with(THROWER, at(13)), Some(ball));
