@@ -111,3 +111,19 @@ frame = "striker"
 [[look]]
 model = "outfitter"      # the fine goods' seller: a fair woman, long pale hair, wine red, a short dark cape with a gold hem
 frame = "striker"
+# The monastery's people (CONTENT.md 3.2, 2026-12-30, board card TB-215): looks a later card
+# posts as creatures of the valley (its rows name these models); rows `cast = true` of
+# scripts/art/people.toml. A habit is a closed gown of ours, neck to hem with its sleeves, made
+# by blender-body.py and walking with the legs; nothing but shoes under it (the prior: hose and boots).
+[[look]]
+model = "saint"          # Sveti Ćiril, the head of the house: very old and small, bald, a white beard, a closed habit of white wool to the ground, a gold hem and cuffs
+frame = "caster"
+[[look]]
+model = "scholar"        # brother Toma, the house's guest: old, tall and thin, clean-shaven, a closed black habit to the ground, the hood up, his face shown
+frame = "striker"
+[[look]]
+model = "monk"           # one of the brethren, worn by several: cropped hair and a short beard, a closed habit of brown-grey wool to the ankle, the cowl down
+frame = "striker"
+[[look]]
+model = "prior"          # Dobrovit the prior, the Builder: broad, grey-brown beard, the brethren's habit belted and hitched to the knee over hose and boots, sleeves rolled, the cowl down, a mason's apron
+frame = "striker"

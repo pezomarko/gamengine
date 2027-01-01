@@ -378,6 +378,7 @@ kept (`crate::ui::Rect`, `crate::menu::Chat`, `crate::front::frame_name` as befo
 | `app/shrine.rs` | the shrine at work (LOOK.md 3.5): the bowl that shines while there is venom on the own body, and the second in which the venom is seen to go |
 | `cards.rs` | the cards (4.8): who holds the slot and the pieces they share, with `cards/result.rs`, `later.rs`, `pay.rs`, `death.rs`, `rite.rs`, `unlock.rs` (the banner of a new skill, and its block on a card), `tests.rs`; their facts are made in `app/moments.rs` |
 | `app/screens.rs` | also what a frame draws of the screens (`screens_frame` to `menu_screen`), which was in `app/frame.rs` |
+| `quests.rs` | brother Toma's questions (START.md 5, TB-221): where each stands for the character (answered, later, empty, open), what he says at `E` (`Toma`), the line under the objective (`todo`), the mark's rule (`waits`), the lines at an answer (`lit`); the empty cell by `gm-core`'s `Sheet::cell_abilities`, the zone's rule |
 
 ## 4. Screens
 
@@ -485,6 +486,30 @@ client has left itself.
 After a zone, the list is asked for again every second until no character is listed as
 being in one (the zone's last save), behind the screen: buttons stay on meanwhile, the one
 that was shown stays shown, and a click on Play is made as soon as the list has come.
+
+**Where to begin (2026-12-27, HUB.md 3.12; the screen `begin`).** Play, and Begin on a new
+character, ask the hub for its zones before the way in. Where more than one zone that is open
+to all plays the map of the journey's first stage (the valley on the land beside today's Town),
+a card on wood asks "Where do you begin?": a row a place, its name on a button (`begin.place.N`)
+and its line of the words table under it (`place.<zone>`), in the hub's order, and Back
+(`begin.back`, Escape) to the characters. The place the character was last in has the keyboard
+(one that has been nowhere: the first); the arrows go from one to the next, Enter and a click
+begin there, and the entry names that zone. With one such place, with a hub that does not
+answer the list, on a command line that names the character, and for a character last seen in
+a zone that is none of them (a dungeon it lost its line in) no card is shown and the entry
+names no zone, as before. In the game a zone goes by its map's name wherever the journey's
+tables are read (a stage's `zone`), so the journey reads the same in both places; the Travel
+card and the menu's bar know the zone by its id.
+
+*2026-12-27, later.* The card's line under a place is its own (`ui.begin.line.<zone>`), the
+valley's and the Town's written as a pair for one about to begin there; a zone without one
+shows `place.<zone>.line`, and the places' own lines stay for the screens that use them.
+Rejected: the places' own lines on the card ("beyond the West Pass" is written from outside
+the valley, and the two read unevenly). The Dungeon's stairs (the door to `town`) name the place
+the traveller goes home to: the client keeps the id of the last zone it played that plays the
+first stage's map, across travel, and says "Back to {place}" with that place's `the` form
+("Back to Monastery Valley"); without one (a character that came in inside the Dungeon) the
+words are "Back to the Town" as before. No wire or hub change.
 
 Rejected (2026-12-24): the selector's panels of 2026-10-09 (`STR 17  blows x1.28`, the
 kit's rows with `a swing of 72 u`, the ribbon `striker  |  water  |  action mode`): the
@@ -820,6 +845,15 @@ comes from `journey_map::Walk`, which the map reads too. Changed 2026-12-24 with
 the way is shown to the stage the character stands at and to no other (until then it led to
 any later stage, and the objective's line then named what could not be done yet); a done
 one's button says it is done, a later one's which stage opens it.
+
+Brother Toma's questions (2026-12-31, TB-221; START.md 5) are a page of this tab: the button
+`sheet.questions` at the right of the foot ("Toma's questions"; on the page, "Stages") turns
+the list to the six, `sheet.question.<n>` in the table's order, each with its cell's name
+over where it stands (answered with its letter, open with its `do` line, later with the
+stage, empty), as `quests.rs` works it out from the same sheet and journey the HUD reads.
+The tab opens on the stages at every opening of the window (`MyCharacter::questions`). Since
+then the foot has the picked stage's line on a row of its own across the tab and the rule
+line beside the buttons.
 
 Rejected: the mockup's words where the table has others (Toughness, Mind, "Back to her
 beginning", "melee damage": WORDS.md 2); a number on both a row and the totals (WORDS.md
@@ -1334,17 +1368,17 @@ again, what is as true in a minute.
 | Lesson | Kind | Due | The act that ends it | Says (Action, a keyboard) |
 |---|---|---|---|---|
 | `kit` (urgent) | fight | in a fight, under 60% health, a kit on the bar | the kit was used | You are hurt. `F` to use a Bandage. It gives health (HP) back. |
-| `guard` (urgent, the hands') | fight | a creature near swings at the body, or a fight beside one that sees it | a blow taken on the guard; a parry that turned one; read, with no guard | Hold `X` to guard, or step out of the red shape before the blow lands. / Tap `X` to guard just before the blow lands, ... |
+| `guard` (urgent, the hands') | fight | a creature near swings at the body, or a fight beside one that sees it | a blow taken on the guard; a parry that turned one; read, with no guard | Hold `X` to guard, or step out of reach before the blow lands. / Tap `X` to guard just before the blow lands, ... |
 | `look` (the hands') | fight | the first frame | a hand turned the view 8° (the view turns by itself as well: to another style's height, to whoever taunts); in Classic a drag of 24 dots or any turn of the wheel, whatever the camera could do with it | Move the mouse to look around. (Fingers: Drag on the right half of the screen to look around.) |
 | `move` (the hands') | fight | the first frame | walked 3 m | `W A S D` to walk. `Space` to jump. (to dash, for the body with Dash. Fingers: Drag on the left half of the screen to walk.) |
-| `attack` (the hands') | fight | a creature that only stands within 25 m, else the nearest enemy | the own hand landed a blow in this style | Walk up to a training dummy. `LMB` (left mouse button) to attack it. (Aim at it, for what shoots; the scope, for a gun that has one and an aim over 8 m off; after a blow that met only the air: That missed. Go right up to a training dummy, then `LMB` again. Classic: Click a training dummy to pick it. Each click after that is a blow.; with somebody picked: Click it again: you walk up and strike. Every click is one blow.) |
+| `attack` (the hands') | fight | a creature that only stands within 25 m, else the nearest enemy; at the Arrival (on the journey, no blow struck) a dummy alone, since the Sparring Master refuses whoever has not struck one (2026-12-31, TB-240) | the own hand landed a blow in this style | Walk up to a training dummy. `LMB` (left mouse button) to attack it. (Aim at it, for what shoots; the scope, for a gun that has one and an aim over 8 m off; after a blow that met only the air: That missed. Go right up to a training dummy, then `LMB` again. Classic: Click a training dummy to pick it. Each click after that is a blow.; with somebody picked: Click it again: you walk up and strike. Every click is one blow.) |
 | `own_side`, `own_side_again` | fight | a blow of his wounded one of his own; the second, the third such blow of one fight | read | That was Mender. Your blows wound your own side. |
 | `weak` | fight | a blow's number said "Weak!" or "Resisted" | read | "Weak!": your element hurts this enemy more. The icons at the top say which. |
 | `reload` | fight | First Person: the gun reloads | read | The gun reloads itself after its last shot. ... |
 | `cleanse` | fight | a harmful effect with over 3 s to go, a shrine within 30 m | washed there; read | You are Bleeding. Go to the shrine and press `E` to wash it off. |
 | `harm` | fight | the same with no shrine near | read | You are Bleeding. The red plate over the bar says for how long. |
 | `stamina` | fight | under 30% | read | The yellow bar is stamina (ST). It fills again when you pause. |
-| `body_skill`, `second`, `weapon_skill`, `signature` | fight | the cell is open and an enemy (a dummy is one) within 12 m, 25 m for what is aimed; the first after the first blow | it was used | `RMB` to try Shield Bash, your second move. Use it up close. (The second sentence is by what the ability does in the content, `How::of`: up close, at an enemy, at the one to heal, at your side, all round you, on you alone, no aim; in Classic by whom one has picked as well: Then click where your side stands. / It goes to the one you picked. What does the own side good has its moment when one of it is wounded within 25 m.) |
+| `body_skill`, `second`, `weapon_skill`, `signature` | fight | the cell is open and an enemy (a dummy is one) within 12 m, 25 m for what is aimed; the first after the first blow | it was used | `RMB` to try Shield Bash, your second move. Use it up close. (The second sentence is by what the ability does in the content, `How::of`: up close, out in front of you, at an enemy, at the one to heal, at your side, all round you, on you alone, no aim; in Classic by whom one has picked as well: Then click where your side stands. / It goes to the one you picked. What does the own side good has its moment when one of it is wounded within 25 m.) |
 | `next_target` | fight | Classic: two that fight see the body | the key chose one | `Tab` picks the next enemy in sight. |
 | `rest` | peace | health under 85%, nobody near who fights | sat down; a bandage used while it stands | You are hurt. `Z` to sit until it heals, or `F` for a Bandage. |
 | `mana` | peace | under 60% | sat down; read | The blue bar is mana (MP). `Z` to sit down: it fills only then. |

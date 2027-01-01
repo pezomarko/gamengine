@@ -32,6 +32,18 @@ pub use gm_net::bands::{FULL_RATE_DIST, HALF_RATE_DIST, band_scheduled};
 /// its prediction must know about them (PROTOCOL.md 5).
 pub const TOUCH_DIST: f32 = 128.0;
 
+/// Whether a body that may be hiding is shown to a client `dist` away that it stands in sight
+/// of (MATRIX.md 8): within its stealth radius as ever; beyond it only while it casts, and only
+/// to a client that had it a snapshot ago (`last`). That is the cast in which it hid: the client
+/// sees the cast begin, draws the smoke where the body stood, and loses the body with the next
+/// snapshot. Without it the body left in the tick of its cast and a watcher farther off than
+/// the radius saw no smoke, only a body gone.
+pub fn shown(e: &TableEntry, dist: f32, last: Option<&Snapshot>) -> bool {
+    dist <= e.stealth
+        || (e.state.anim == gm_core::sim::anim::CAST
+            && last.is_some_and(|l| l.find(e.id).is_some()))
+}
+
 /// Decompressed PVS rows by leaf, shared by all sessions within a tick loop. Rows are filled
 /// before the parallel snapshot pass (`prepare`) so the pass only reads.
 #[derive(Default)]
@@ -227,9 +239,6 @@ pub const INPUT_IDLE_SECS: u64 = 120;
 /// A client that has joined may take this long to send its first input: a browser fetches
 /// the zone's map after `Welcome` and predicts nothing until it has it.
 pub const FIRST_INPUT_SECS: u64 = 120;
-/// A client that has sent no input for this long has gone quiet: its body lets go of what it
-/// was doing (`Zone::quiet`) and stands, to be hurt like any other.
-pub const QUIET_SECS: u64 = 2;
 /// How long a kicked client has to read its `Kick` before the connection is closed.
 pub const KICK_GRACE: Duration = Duration::from_millis(500);
 
@@ -494,6 +503,7 @@ impl Session {
                 party: me.party,
                 target: me.target,
                 fought: sky.1,
+                last: self.history.back(),
             };
             self.interest.cut += crate::sky::chosen(
                 &viewer,
@@ -543,6 +553,7 @@ impl Session {
         let mut snap = Snapshot::new(tick);
         snap.baseline_tick = baseline_tick;
         snap.last_input_tick = me.last_input_tick;
+        snap.input_spare = spare_to_wire(me.input_margin());
         snap.own = own_state(me);
         // Room for what it is sent: every entry on a map (the PVS of an open map sends nearly
         // all), what the open sky chose on land (some 97 of 600 in a crowd). The history keeps
@@ -604,7 +615,7 @@ impl Session {
                     if e.is_player {
                         // The client's own companions are always sent, wherever they are.
                         let mine = e.owner == self.id;
-                        mine || dist <= TOUCH_DIST || (visible && dist <= e.stealth)
+                        mine || dist <= TOUCH_DIST || (visible && shown(e, dist, last))
                     } else {
                         visible
                     }
@@ -616,8 +627,11 @@ impl Session {
                     let band = crate::sky::band_distance(dist, full_within);
                     self.interest.full += u64::from(dist <= FULL_RATE_DIST);
                     self.interest.halved += u64::from(band != dist);
-                    let scheduled =
-                        base_rec.is_none() || band_scheduled(zone.rate, tick, e.id, band);
+                    // (One that hides and is sent beyond its radius is sent as it is now: its
+                    // cast is this tick's, and the next has it no more.)
+                    let scheduled = base_rec.is_none()
+                        || dist > e.stealth
+                        || band_scheduled(zone.rate, tick, e.id, band);
                     let mut rec = match base_rec {
                         Some(b) if !scheduled => *b,
                         // Health rides along for the client's own party, for creatures,
@@ -847,6 +861,12 @@ pub fn player_state(p: &Player, own: bool) -> EntityState {
     }
 }
 
+/// A body's input margin as the snapshot carries it (PROTOCOL.md 5, v60): the frames to
+/// spare beside the one in reserve, in a byte, the nearest it holds.
+pub fn spare_to_wire(margin: i32) -> i8 {
+    (margin - 1).clamp(i8::MIN as i32, i8::MAX as i32) as i8
+}
+
 /// The own block (PROTOCOL.md 5): resources and statuses relative to the acknowledged frame.
 pub fn own_state(p: &Player) -> OwnState {
     let now = p.last_input_tick;
@@ -886,6 +906,7 @@ pub fn area_state(a: &Area) -> EntityState {
             def: a.ability as u32,
             radius: a.radius().round() as u32,
             harmful: a.def.harmful(),
+            ability: a.source,
         },
         pos: quant::quantize_pos3(a.origin.into()),
         yaw: quant::yaw_to_wire(a.dir.y.atan2(a.dir.x).to_degrees()),
@@ -909,6 +930,7 @@ pub fn projectile_state(pr: &Projectile) -> EntityState {
             owner: pr.owner,
             def: pr.ability as u32,
             input_tick: pr.input_tick,
+            ability: pr.source,
         },
         pos: quant::quantize_pos3(pr.pos.into()),
         yaw: quant::yaw_to_wire(yaw),

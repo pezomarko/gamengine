@@ -10,6 +10,7 @@
 
 [[ability]]
 key = "sword"
+fx = "sword"
 sound = "sword"
 name = "Sword"
 icon = "ab_sword"
@@ -27,7 +28,9 @@ melee_arc = { reach = 72, arc = 90, half_height = 40, windup_ms = 150, active_ms
 
 [[ability]]
 key = "hammer"
+fx = "hammer"
 name = "Hammer"
+icon = "ab_hammer"
 slot = "primary"
 prop = "hammer"
 cooldown_ms = 1000
@@ -39,6 +42,7 @@ melee_arc = { reach = 76, arc = 80, half_height = 40, windup_ms = 300, active_ms
 
 [[ability]]
 key = "staff"
+fx = "staff"
 sound = "staff"
 name = "Staff"
 icon = "ab_staff"
@@ -53,6 +57,7 @@ melee_arc = { reach = 64, arc = 70, half_height = 40, windup_ms = 150, active_ms
 
 [[ability]]
 key = "dagger"
+fx = "dagger"
 name = "Dagger"
 icon = "ab_dagger"
 slot = "primary"
@@ -71,6 +76,7 @@ melee_arc = { reach = 56, arc = 70, half_height = 40, windup_ms = 100, active_ms
 key = "crossbow"
 name = "Crossbow"
 icon = "ab_crossbow"
+fx = "crossbow"
 slot = "primary"
 prop = "crossbow"
 cooldown_ms = 1800
@@ -86,6 +92,7 @@ key = "firebolt"
 sound = "firebolt"
 name = "Firebolt"
 icon = "ab_firebolt"
+fx = "firebolt"
 slot = "primary"
 prop = "staff"
 aspect = "fire"
@@ -108,6 +115,7 @@ on_hit = [ { status = { status = "burn", duration_ms = 6000, magnitude = 1, max_
 key = "ice_shard"
 name = "Ice Shard"
 icon = "ab_ice_shard"
+fx = "ice_shard"
 slot = "primary"
 prop = "staff"
 aspect = "water"
@@ -130,6 +138,7 @@ on_hit = [ { status = { status = "chill", duration_ms = 6000, magnitude = 0, max
 key = "stone_throw"
 name = "Stone Throw"
 icon = "ab_stone_throw"
+fx = "stone_throw"
 slot = "primary"
 prop = "staff"
 aspect = "ground"
@@ -144,6 +153,7 @@ projectile = { speed = 1100, gravity = 0.6, radius = 6, lifetime_ms = 3000, dama
 key = "shadow_dart"
 name = "Shadow Dart"
 icon = "ab_shadow_dart"
+fx = "shadow_dart"
 slot = "primary"
 prop = "staff"
 aspect = "air"
@@ -158,6 +168,7 @@ projectile = { speed = 2000, gravity = 0.05, radius = 2, lifetime_ms = 3000, dam
 key = "spark"
 name = "Spark"
 icon = "ab_spark"
+fx = "spark"
 slot = "primary"
 prop = "staff"
 aspect = "electric"
@@ -183,6 +194,7 @@ key = "shield_wall"
 sound = "shield_wall"
 name = "Shield wall"
 icon = "ab_shield_wall"
+fx = "shield_wall"
 slot = "guard"
 prop = "shield"            # in the off hand (LOOK.md 6.5)
 [[ability.step]]
@@ -193,6 +205,7 @@ key = "parry"
 sound = "parry"
 name = "Parry"
 icon = "ab_parry"
+fx = "parry"
 slot = "guard"
 cooldown_ms = 1000
 stamina = 1
@@ -210,6 +223,7 @@ on_success = [
 key = "brace"
 name = "Block"
 icon = "ab_brace"
+fx = "brace"
 slot = "guard"
 [[ability.step]]
 guard = { block = { arc = 120, mitigation = 0.5, stamina_per_hit = 1, stops_projectiles = false, move_speed_scale = 0.7 } }
@@ -220,6 +234,7 @@ guard = { block = { arc = 120, mitigation = 0.5, stamina_per_hit = 1, stops_proj
 key = "dash"
 name = "Dash"
 icon = "ab_dash"
+fx = "dash"
 slot = "active"
 cooldown_ms = 1000
 stamina = 2
@@ -231,6 +246,7 @@ move_self = { dash = { speed = 900, duration_ms = 150 }, iframes_ms = 150, cance
 key = "leap"
 name = "Leap"
 icon = "ab_leap"
+fx = "leap"
 slot = "active"
 cooldown_ms = 1500
 stamina = 2
@@ -241,15 +257,17 @@ move_self = { leap = { forward = 400, up = 320 }, iframes_ms = 100 }
 key = "charge"
 name = "Bull Rush"
 icon = "ab_charge"
+fx = "charge"
 slot = "active"
 cooldown_ms = 6000
 stamina = 3
 [[ability.step]]
 move_self = { charge = { speed = 700, duration_ms = 400, stop_on_hit = true } }
-# The body it stops on is knocked down: a short arc at the charge's end.
+# The body it stops on is knocked down: a short arc at the charge's end. (Damage 1 -> 6,
+# 2026-12-31: a skill of six seconds is worth a blow.)
 [[ability.step]]
 at_ms = 400
-melee_arc = { reach = 60, arc = 90, half_height = 40, windup_ms = 0, active_ms = 60, recovery_ms = 0, damage = { amount = 1, type = "blunt", knockback = 0, stagger = 0 }, max_targets = 1, cleave_falloff = 1.0, parryable = false, hit_stop_ms = 30 }
+melee_arc = { reach = 60, arc = 90, half_height = 40, windup_ms = 0, active_ms = 60, recovery_ms = 0, damage = { amount = 6, type = "blunt", knockback = 0, stagger = 0 }, max_targets = 1, cleave_falloff = 1.0, parryable = false, hit_stop_ms = 30 }
 [[ability.step]]
 at_ms = 400
 apply_status = { status = "knockdown", duration_ms = 1000, magnitude = 1, target = "hit" }
@@ -258,6 +276,7 @@ apply_status = { status = "knockdown", duration_ms = 1000, magnitude = 1, target
 key = "blink"
 name = "Blink"
 icon = "ab_blink"
+fx = "blink"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "air"
@@ -271,20 +290,23 @@ key = "overhead"
 sound = "overhead"
 name = "Mighty Strike"
 icon = "ab_overhead"
+fx = "overhead"
 slot = "active"
 cooldown_ms = 6000
 stamina = 2
 move_scale = 0.4
 interrupt = "on_stagger"
+# (Damage 8 -> 12, 2026-12-31: 8 was under a greatsword's plain blow of 10.)
 [[ability.step]]
-melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 350, active_ms = 60, recovery_ms = 500, damage = { amount = 8, type = "slash", knockback = 200, stagger = 60 }, max_targets = 3, cleave_falloff = 0.7, parryable = true, hit_stop_ms = 60 }
+melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 350, active_ms = 60, recovery_ms = 500, damage = { amount = 12, type = "slash", knockback = 200, stagger = 60 }, max_targets = 3, cleave_falloff = 0.7, parryable = true, hit_stop_ms = 60 }
 
 # The staff's second move of Ground (BODIES.md 3.6, 2026-10-19): a spell bought with
 # points until then; now what a caster weapon does, coloured by the body's element.
 [[ability]]
 key = "stomp"
-name = "Stomp"
+name = "Earth Pulse"
 icon = "ab_stomp"
+fx = "stomp"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "ground"
@@ -292,12 +314,16 @@ cooldown_ms = 6000
 focus = 2
 move_scale = 0.3
 interrupt = "on_stagger"
+# (The body holds the pose while it is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 250
+# (Finished as the staff's cones were: 400 and 500 as theirs; the stone is 8, and a second move
+# is its element's bolt and 2, no less than 6: 10. The lead's numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cylinder = { radius = 128, height = 96 } }
 origin = "self_feet"
-damage = { amount = 4, type = "ground", knockback = 200, stagger = 40 }
+damage = { amount = 10, type = "ground", knockback = 200, stagger = 40 }
 effects = [ { status = "slow", duration_ms = 6000, magnitude = 0.3, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 8
@@ -308,6 +334,7 @@ exclude_actor = true
 key = "fortify"
 name = "Harden"
 icon = "ab_fortify"
+fx = "fortify"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "ground"
@@ -322,6 +349,7 @@ apply_status = { status = "fortify", duration_ms = 12000, magnitude = 0.3, max_s
 key = "frost_nova"
 name = "Frost Nova"
 icon = "ab_frost_nova"
+fx = "frost_nova"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "water"
@@ -329,12 +357,14 @@ cooldown_ms = 8000
 focus = 3
 move_scale = 0.3
 interrupt = "on_damage"
+recovery_ms = 400
 [[ability.step]]
 at_ms = 300
 [ability.step.area_effect]
 shape = { sphere = { radius = 160 } }
 origin = "self_feet"
-damage = { amount = 3, type = "water", knockback = 60, stagger = 10 }
+damage = { amount = 6, type = "water", knockback = 60, stagger = 10 }
+hurts = "foes"
 effects = [
   { status = "chill", duration_ms = 8000, magnitude = 0, max_stacks = 3, stacking = "extend", target = "area" },
   { status = "chill", duration_ms = 8000, magnitude = 0, max_stacks = 3, stacking = "extend", target = "area" },
@@ -349,6 +379,7 @@ key = "haste"
 sound = "haste"
 name = "Quickening"
 icon = "ab_haste"
+fx = "haste"
 slot = "active"
 cooldown_ms = 20000
 focus = 3
@@ -361,6 +392,7 @@ apply_status = { status = "haste", duration_ms = 10000, magnitude = 0.25, max_st
 key = "thunderclap"
 name = "Thunderclap"
 icon = "ab_thunderclap"
+fx = "thunderclap"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "electric"
@@ -368,12 +400,14 @@ cooldown_ms = 8000
 focus = 4
 move_scale = 0.3
 interrupt = "on_damage"
+recovery_ms = 350
 [[ability.step]]
 at_ms = 250
 [ability.step.area_effect]
 shape = { sphere = { radius = 140 } }
 origin = "self_feet"
-damage = { amount = 4, type = "electric", knockback = 80, stagger = 20 }
+damage = { amount = 7, type = "electric", knockback = 80, stagger = 20 }
+hurts = "foes"
 effects = [ { status = "shock", duration_ms = 16, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "linear"
 max_targets = 8
@@ -384,6 +418,7 @@ exclude_actor = true
 key = "vanish"
 name = "Stealth"
 icon = "ab_vanish"
+fx = "vanish"
 slot = "active"
 spell_of = ["dagger"]
 aspect = "air"
@@ -398,6 +433,7 @@ apply_status = { status = "stealth", duration_ms = 10000, magnitude = 256, max_s
 key = "slip"
 name = "Fade"
 icon = "ab_slip"
+fx = "slip"
 slot = "active"
 cooldown_ms = 12000
 stamina = 2
@@ -408,17 +444,24 @@ apply_status = { status = "stealth", duration_ms = 4000, magnitude = 256, max_st
 key = "poison_cloud"
 name = "Venom Cloud"
 icon = "ab_poison_cloud"
+fx = "poison_cloud"
 slot = "active"
 spell_of = ["bow"]
 aspect = "air"
 cooldown_ms = 12000
 focus = 3
 move_scale = 0.6
+# (The bow is held out while the arrow flies.)
+recovery_ms = 400
 [[ability.step]]
 at_ms = 200
 [ability.step.area_effect]
 shape = { cylinder = { radius = 96, height = 80 } }
-origin = { weapon = [96, 0, -40] }
+# (Shot where the caster aims, 2026-12-31: a bowshot, Arrow Rain's; the delay is the arrow's
+# flight. Its Bleed is for the foes alone.)
+origin = { aim = 700 }
+delay_ms = 450
+hurts = "foes"
 duration_ms = 6000
 interval_ms = 1000
 effects = [ { status = "bleed", duration_ms = 8000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
@@ -432,6 +475,7 @@ key = "fireball"
 sound = "fireball"
 name = "Fireball"
 icon = "ab_fireball"
+fx = "fireball"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "fire"
@@ -453,7 +497,8 @@ spread = 0
 [ability.step.projectile.on_hit.area]
 shape = { sphere = { radius = 96 } }
 origin = "impact"
-damage = { amount = 3, type = "fire", knockback = 120, stagger = 15 }
+damage = { amount = 9, type = "fire", knockback = 120, stagger = 15 }
+hurts = "foes"
 effects = [ { status = "burn", duration_ms = 8000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "linear"
 max_targets = 8
@@ -467,6 +512,7 @@ exclude_actor = false
 key = "mend"
 name = "Mend"
 icon = "ab_mend"
+fx = "mend"
 slot = "secondary"
 cooldown_ms = 2000
 focus = 1
@@ -475,21 +521,23 @@ interrupt = "on_damage"
 [[ability.step]]
 at_ms = 150
 [ability.step.projectile]
-speed = 1600
-gravity = 0.1
+speed = 800
 radius = 6
 lifetime_ms = 3000
-# A packet of amount 0 is not an attack (MATRIX.md 7): the dart only delivers its Regen,
-# to whoever it hits. No homing: a healer aims.
+# A gift (VOCABULARY.md 5.2, 2026-12-31): its Regen is for the caster's side alone
+# (`target = "allies"`), so it hits nobody on its way. It goes to the friend who is picked (or
+# aimed at) when that one is in reach, over an arc, whoever stands between; else the caster
+# has the Regen at once. Another healing row says it the same way.
 damage = { amount = 0, type = "blunt" }
 spawn = { weapon = [16, 4, -2] }
-spread = 0.3
-on_hit = [ { status = { status = "regen", duration_ms = 8000, magnitude = 5, max_stacks = 1, stacking = "refresh", target = "hit" } } ]
+spread = 0
+on_hit = [ { status = { status = "regen", duration_ms = 8000, magnitude = 5, max_stacks = 1, stacking = "refresh", target = "allies" } } ]
 
 [[ability]]
 key = "sanctuary"
 name = "Healing Spring"
 icon = "ab_sanctuary"
+fx = "sanctuary"
 slot = "active"
 essence_of = ["wand"]
 cooldown_ms = 40000
@@ -516,18 +564,21 @@ exclude_actor = false
 key = "war_standard"
 name = "War Standard"
 icon = "ab_war_standard"
+fx = "war_standard"
 slot = "active"
 spell_of = ["spear"]
 squad = 2
 cooldown_ms = 25000
 stamina = 3
 move_scale = 0.8
+# (The body kneels at the spear while the banner rises.)
+recovery_ms = 400
 [[ability.step]]
 at_ms = 200
 [ability.step.area_effect]
 shape = { cylinder = { radius = 256, height = 96 } }
 origin = "self_feet"
-effects = [ { status = "fortify", duration_ms = 12000, magnitude = 0.2, max_stacks = 1, stacking = "refresh", target = "area" } ]
+effects = [ { status = "fortify", duration_ms = 12000, magnitude = 0.2, max_stacks = 1, stacking = "refresh", target = "allies" } ]
 falloff = "none"
 max_targets = 8
 requires_los = true
@@ -537,6 +588,7 @@ exclude_actor = false
 
 [[ability]]
 key = "maul"
+fx = "maul"
 name = "Maul"
 slot = "primary"
 creature = true
@@ -555,6 +607,7 @@ melee_arc = { reach = 125, arc = 120, half_height = 62, windup_ms = 550, active_
 [[ability]]
 key = "quake"
 name = "Quake"
+fx = "quake"
 slot = "active"
 creature = true
 aspect = "ground"
@@ -581,6 +634,7 @@ key = "musket"
 sound = "musket"
 name = "Musket"
 icon = "ab_musket"
+fx = "musket"
 slot = "primary"
 move_scale = 0.5
 interrupt = "never"
@@ -599,6 +653,7 @@ key = "kick"
 sound = "kick"
 name = "Kick"
 icon = "ab_kick"
+fx = "kick"
 slot = "secondary"
 cooldown_ms = 1500
 stamina = 1
@@ -613,6 +668,7 @@ key = "shield_bash"
 sound = "shield_bash"
 name = "Shield Bash"
 icon = "ab_shield_bash"
+fx = "shield_bash"
 slot = "secondary"
 cooldown_ms = 4000
 stamina = 2
@@ -626,6 +682,7 @@ melee_arc = { reach = 60, arc = 60, half_height = 40, windup_ms = 150, active_ms
 key = "throwing_knife"
 name = "Throwing Knife"
 icon = "ab_throwing_knife"
+fx = "throwing_knife"
 slot = "secondary"
 secondary_of = ["dagger"]
 cooldown_ms = 2000
@@ -643,6 +700,7 @@ projectile = { speed = 1200, gravity = 0.2, radius = 2, lifetime_ms = 250, damag
 
 [[ability]]
 key = "sword_2"
+fx = "sword_2"
 sound = "sword_2"
 name = "Sword II"
 icon = "ab_sword"
@@ -659,6 +717,7 @@ melee_arc = { reach = 76, arc = 110, half_height = 40, windup_ms = 120, active_m
 
 [[ability]]
 key = "sword_3"
+fx = "sword_3"
 sound = "sword_3"
 name = "Sword III"
 icon = "ab_sword"
@@ -677,6 +736,7 @@ apply_status = { status = "knockdown", duration_ms = 1500, magnitude = 1, target
 
 [[ability]]
 key = "dagger_2"
+fx = "dagger_2"
 name = "Dagger II"
 icon = "ab_dagger"
 slot = "extra"
@@ -691,6 +751,7 @@ melee_arc = { reach = 58, arc = 80, half_height = 40, windup_ms = 80, active_ms 
 
 [[ability]]
 key = "dagger_3"
+fx = "dagger_3"
 name = "Dagger III"
 icon = "ab_dagger"
 slot = "extra"
@@ -709,6 +770,7 @@ apply_status = { status = "launched", duration_ms = 900, magnitude = 300, target
 # The knife of every gun build (MODES.md 3.7): a dagger's blow at full speed, silent.
 [[ability]]
 key = "knife"
+fx = "knife"
 sound = "knife"
 name = "Knife"
 icon = "ab_dagger"
@@ -726,6 +788,8 @@ melee_arc = { reach = 56, arc = 70, half_height = 40, windup_ms = 100, active_ms
 [[ability]]
 key = "pistol"
 name = "Pistol"
+icon = "ab_pistol"
+fx = "pistol"
 slot = "secondary"
 move_scale = 0.9
 interrupt = "never"
@@ -743,6 +807,7 @@ key = "carbine"
 sound = "carbine"
 name = "Carbine"
 icon = "ab_carbine"
+fx = "carbine"
 slot = "primary"
 move_scale = 0.7
 interrupt = "never"
@@ -763,7 +828,9 @@ projectile = { speed = 20000, gravity = 0.02, radius = 2, lifetime_ms = 400, dam
 # magic shield any more.
 [[ability]]
 key = "greatsword"
+fx = "greatsword"
 name = "Greatsword"
+icon = "ab_greatsword"
 slot = "primary"
 prop = "greatsword"
 heavy = true                 # GEAR.md 7: a blocker pays twice, a stagger does not stop the swing past its windup
@@ -782,11 +849,15 @@ melee_arc = { reach = 96, arc = 120, half_height = 44, windup_ms = 320, active_m
 key = "bellow"
 name = "Bellow"
 icon = "ab_bellow"
+fx = "bellow"
 slot = "active"
 cooldown_ms = 15000
 stamina = 3
 move_scale = 0.5
 interrupt = "on_stagger"
+# (The body stands in the roar for so long after it, 2026-12-31: with none the gesture was
+# over on the tick the roar left it.)
+recovery_ms = 350
 # The roar is the first step: a mind reads an active by its first verb (gm-ai `KitPlan`,
 # gm-bot `classify`), and this one is a burst at the feet, used with an enemy in reach.
 [[ability.step]]
@@ -805,38 +876,47 @@ apply_status = { status = "fortify", duration_ms = 8000, magnitude = 0.3, max_st
 
 # ---------- the shaman (MATRIX.md 17) ----------
 
-# The slam: the hammer brought down on the ground, a kick in every direction. A physical
-# area at the feet (blunt, so friendly fire as VOCABULARY.md 8 has it): the secondary of a
-# build that holds a hammer and fights in a crowd.
+# The slam: the hammer brought down on the ground before the body, a kick in every direction
+# from there. A physical area on the floor where the head lands (blunt): the secondary of a
+# build that holds a hammer and fights in a crowd. Since 2026-12-28 its middle is 44 units
+# ahead (where the head of a warhammer is seen to land), not the feet: so that nobody behind
+# the caster is struck its radius went from 96 to 56, and it reaches as far ahead as it did
+# (100 for 96). Damage 3 -> 10, the base hit of the heaviest weapon that carries it (hammer 9,
+# warhammer 10, mace 6).
 [[ability]]
 key = "slam"
 name = "Ground Slam"
+icon = "ab_slam"
+fx = "slam"
 slot = "secondary"
 secondary_of = ["hammer", "warhammer", "mace"]
 cooldown_ms = 4000
 stamina = 2
 move_scale = 0.4
 interrupt = "on_stagger"
+recovery_ms = 500
 [[ability.step]]
-at_ms = 250
+at_ms = 400
 [ability.step.area_effect]
-shape = { cylinder = { radius = 96, height = 64 } }
-origin = "self_feet"
-damage = { amount = 3, type = "blunt", knockback = 300, stagger = 40 }
+shape = { cylinder = { radius = 56, height = 64 } }
+origin = { ahead = 44 }
+damage = { amount = 10, type = "blunt", knockback = 300, stagger = 40 }
 falloff = "none"
 max_targets = 6
 requires_los = true
 exclude_actor = true
 
-# The briar: a patch of thorns where the shaman aims, for 6 s. Everyone in it takes grass
-# every second (friendly fire, as every packet), and the shaman's own side in it has Regen
-# 30/s besides (`target = "allies"`, VOCABULARY.md 5.4): the thorns hurt everyone a little
-# and feed their own side more. Measured down from 60/s and 15 a pulse (MATRIX.md 17): eight
-# shamans keep a whole team under one Regen the whole fight, and the patch is the build.
+# The briar: a patch of thorns where the caster aims, for 10 s. Whoever in it is not of the
+# caster's side takes grass every second (`hurts = "foes"`, VOCABULARY.md 5.3; until
+# 2026-12-29 the thorns hurt the caster and his side too), and the caster and his side have
+# Regen in it (`target = "allies"`, 5.4). Measured down from 60/s and 15 a pulse of the old
+# scale (MATRIX.md 17): eight shamans keep a whole team under one Regen the whole fight, and
+# the patch is the build.
 [[ability]]
 key = "briar"
 name = "Briar Patch"
 icon = "ab_briar"
+fx = "briar"
 slot = "active"
 spell_of = ["staff", "wand"]
 aspect = "grass"
@@ -852,6 +932,7 @@ origin = { aim = 500 }
 duration_ms = 10000
 interval_ms = 1000
 damage = { amount = 1, type = "grass", knockback = 0, stagger = 0 }
+hurts = "foes"
 effects = [ { status = "regen", duration_ms = 1500, magnitude = 3, max_stacks = 1, stacking = "refresh", target = "allies" } ]
 falloff = "none"
 max_targets = 8
@@ -859,10 +940,14 @@ requires_los = false
 exclude_actor = false
 
 # Entangle: vines out of the ground where the shaman aims. One pulse: grass damage and
-# Root for 1.5 s on everyone caught (the shaman is not).
+# Root for 2.5 s on everyone caught (the shaman is not). Damage 2 -> 10 (2026-12-28): the base
+# hit of the heaviest weapon that carries it (hammer 9, warhammer 10, mace 6), since it costs
+# focus and has a cooldown.
 [[ability]]
 key = "entangle"
 name = "Entangle"
+icon = "ab_entangle"
+fx = "entangle"
 slot = "active"
 spell_of = ["hammer", "warhammer", "mace"]
 aspect = "grass"
@@ -875,7 +960,7 @@ at_ms = 300
 [ability.step.area_effect]
 shape = { cylinder = { radius = 112, height = 96 } }
 origin = { aim = 500 }
-damage = { amount = 2, type = "grass", knockback = 0, stagger = 10 }
+damage = { amount = 10, type = "grass", knockback = 0, stagger = 10 }
 effects = [ { status = "root", duration_ms = 2500, magnitude = 0, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 8
@@ -891,7 +976,9 @@ exclude_actor = true
 # knockback, two targets. Held either hand, like the sword.
 [[ability]]
 key = "axe"
+fx = "axe"
 name = "Axe"
+icon = "ab_axe"
 slot = "primary"
 prop = "axe"
 cooldown_ms = 800
@@ -905,6 +992,7 @@ melee_arc = { reach = 70, arc = 80, half_height = 40, windup_ms = 200, active_ms
 # target, 100 units), a thrust. Both hands.
 [[ability]]
 key = "spear"
+fx = "spear"
 name = "Spear"
 icon = "ab_spear"
 slot = "primary"
@@ -925,6 +1013,7 @@ melee_arc = { reach = 100, arc = 24, half_height = 40, windup_ms = 220, active_m
 key = "bow"
 name = "Bow"
 icon = "ab_bow"
+fx = "bow"
 slot = "primary"
 prop = "bow"
 cooldown_ms = 1100
@@ -942,6 +1031,7 @@ projectile = { speed = 1600, gravity = 0.4, radius = 2, lifetime_ms = 3000, dama
 key = "wand"
 name = "Wand"
 icon = "ab_wand"
+fx = "wand"
 slot = "primary"
 prop = "wand"
 cooldown_ms = 700
@@ -961,7 +1051,9 @@ projectile = { speed = 2000, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 # The mace: a one-hand blow, a little short, that staggers.
 [[ability]]
 key = "mace"
+fx = "mace"
 name = "Mace"
+icon = "ab_mace"
 slot = "primary"
 prop = "mace"
 cooldown_ms = 750
@@ -974,7 +1066,9 @@ melee_arc = { reach = 65, arc = 75, half_height = 40, windup_ms = 180, active_ms
 # The katana: the quickest blade, light.
 [[ability]]
 key = "katana"
+fx = "katana"
 name = "Katana"
+icon = "ab_katana"
 slot = "primary"
 prop = "katana"
 cooldown_ms = 520
@@ -987,7 +1081,9 @@ melee_arc = { reach = 72, arc = 70, half_height = 40, windup_ms = 120, active_ms
 # The claymore: a striker's great sword, both hands, a wide reaching swing.
 [[ability]]
 key = "claymore"
+fx = "claymore"
 name = "Claymore"
+icon = "ab_claymore"
 slot = "primary"
 prop = "claymore"
 heavy = true                 # GEAR.md 7: a blocker pays twice, a stagger does not stop the swing past its windup
@@ -1001,6 +1097,7 @@ melee_arc = { reach = 90, arc = 110, half_height = 40, windup_ms = 280, active_m
 # The greataxe: both hands, the axe's weight twice over.
 [[ability]]
 key = "greataxe"
+fx = "greataxe"
 name = "Greataxe"
 icon = "ab_greataxe"
 slot = "primary"
@@ -1016,7 +1113,9 @@ melee_arc = { reach = 80, arc = 90, half_height = 40, windup_ms = 300, active_ms
 # The warhammer: both hands, the heaviest blow, slow.
 [[ability]]
 key = "warhammer"
+fx = "warhammer"
 name = "Warhammer"
+icon = "ab_warhammer"
 slot = "primary"
 prop = "warhammer"
 heavy = true                 # GEAR.md 7: a blocker pays twice, a stagger does not stop the swing past its windup
@@ -1030,7 +1129,9 @@ melee_arc = { reach = 85, arc = 100, half_height = 40, windup_ms = 320, active_m
 # The scythe: both hands, the widest sweep, three targets, for less each.
 [[ability]]
 key = "scythe"
+fx = "scythe"
 name = "Scythe"
+icon = "ab_scythe"
 slot = "primary"
 prop = "scythe"
 heavy = true                 # GEAR.md 7: a blocker pays twice, a stagger does not stop the swing past its windup
@@ -1050,6 +1151,7 @@ melee_arc = { reach = 85, arc = 150, half_height = 40, windup_ms = 300, active_m
 key = "thorn"
 name = "Thorn"
 icon = "ab_thorn"
+fx = "thorn"
 slot = "primary"
 prop = "staff"
 aspect = "grass"
@@ -1074,6 +1176,7 @@ key = "flame_burst"
 sound = "flame_burst"
 name = "Flame Burst"
 icon = "ab_flame_burst"
+fx = "flame_burst"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "fire"
@@ -1081,13 +1184,18 @@ cooldown_ms = 2500
 focus = 2
 move_scale = 0.5
 interrupt = "on_stagger"
+# (The body holds the pose while the fire is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 200
+# (Finished as Frost Breath was: the pose is seen before the fire leaves; a firebolt is 6 and
+# burns 6 s, and this stands in for two of them every 2.5 s. 400, 500, 8 and 6000 are the
+# lead's numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cone = { length = 220, half_angle = 30 } }
 origin = "self_feet"
-damage = { amount = 6, type = "fire", knockback = 80, stagger = 15 }
-effects = [ { status = "burn", duration_ms = 5000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
+damage = { amount = 8, type = "fire", knockback = 80, stagger = 15 }
+effects = [ { status = "burn", duration_ms = 6000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 6
 requires_los = true
@@ -1098,6 +1206,7 @@ exclude_actor = true
 key = "briar_burst"
 name = "Thorn Ring"
 icon = "ab_briar_burst"
+fx = "briar_burst"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "grass"
@@ -1105,12 +1214,16 @@ cooldown_ms = 6000
 focus = 2
 move_scale = 0.3
 interrupt = "on_stagger"
+# (The body holds the pose while it is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 250
+# (Finished as the staff's cones were: 400 and 500 as theirs; the thorn is 4, and a second move
+# is its element's bolt and 2, no less than 6: 6. The lead's numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cylinder = { radius = 128, height = 96 } }
 origin = "self_feet"
-damage = { amount = 4, type = "grass", knockback = 60, stagger = 20 }
+damage = { amount = 6, type = "grass", knockback = 60, stagger = 20 }
 effects = [ { status = "root", duration_ms = 1000, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 8
@@ -1122,6 +1235,7 @@ exclude_actor = true
 key = "gust"
 name = "Gust"
 icon = "ab_gust"
+fx = "gust"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "air"
@@ -1129,12 +1243,16 @@ cooldown_ms = 3000
 focus = 1
 move_scale = 0.6
 interrupt = "on_stagger"
+# (The body holds the pose while it is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 150
+# (Finished as the staff's other cones were: 400 and 500 as theirs; the dart is 4, and a second
+# move is its element's bolt and 2, no less than 6: 6. The lead's numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cone = { length = 200, half_angle = 35 } }
 origin = "self_feet"
-damage = { amount = 3, type = "air", knockback = 300, stagger = 10 }
+damage = { amount = 6, type = "air", knockback = 300, stagger = 10 }
 falloff = "none"
 max_targets = 6
 requires_los = true
@@ -1145,6 +1263,7 @@ exclude_actor = true
 key = "staff_sweep"
 name = "Sweep"
 icon = "ab_staff_sweep"
+fx = "staff_sweep"
 slot = "secondary"
 secondary_of = ["staff"]
 cooldown_ms = 2000
@@ -1160,6 +1279,7 @@ melee_arc = { reach = 72, arc = 140, half_height = 40, windup_ms = 150, active_m
 key = "pommel"
 name = "Pommel Strike"
 icon = "ab_pommel"
+fx = "pommel"
 slot = "secondary"
 secondary_of = ["sword", "katana", "axe"]
 cooldown_ms = 1500
@@ -1177,6 +1297,7 @@ melee_arc = { reach = 56, arc = 60, half_height = 40, windup_ms = 100, active_ms
 # The thrust: the sword's point, one target, long, for a shield wall.
 [[ability]]
 key = "thrust"
+fx = "thrust"
 sound = "thrust"
 name = "Thrust"
 icon = "ab_thrust"
@@ -1192,7 +1313,9 @@ melee_arc = { reach = 84, arc = 30, half_height = 40, windup_ms = 200, active_ms
 # The hammer's sweep: lighter and wider than the crush, for a crowd.
 [[ability]]
 key = "hammer_sweep"
+fx = "hammer_sweep"
 name = "Hammer Sweep"
+icon = "ab_hammer_sweep"
 slot = "primary"
 prop = "hammer"
 cooldown_ms = 1000
@@ -1207,6 +1330,7 @@ melee_arc = { reach = 76, arc = 140, half_height = 40, windup_ms = 300, active_m
 key = "volley"
 name = "Volley"
 icon = "ab_volley"
+fx = "volley"
 slot = "primary"
 prop = "bow"
 cooldown_ms = 1300
@@ -1239,6 +1363,7 @@ melee_arc = { reach = 56, arc = 40, half_height = 40, windup_ms = 150, active_ms
 # Both cost nothing and are nobody's choice: `bare_hands` finds them by key.
 [[ability]]
 key = "fists"
+fx = "fists"
 sound = "fists"
 name = "Fists"
 icon = "ab_fists"
@@ -1254,6 +1379,7 @@ melee_arc = { reach = 48, arc = 60, half_height = 40, windup_ms = 90, active_ms 
 
 [[ability]]
 key = "fists_2"
+fx = "fists_2"
 sound = "fists_2"
 name = "Fists"
 icon = "ab_fists"
@@ -1267,6 +1393,7 @@ melee_arc = { reach = 48, arc = 60, half_height = 40, windup_ms = 80, active_ms 
 
 [[ability]]
 key = "knife_hands"
+fx = "knife_hands"
 name = "Knife"
 icon = "ab_knife_hands"
 slot = "primary"
@@ -1289,6 +1416,7 @@ melee_arc = { reach = 56, arc = 70, half_height = 40, windup_ms = 100, active_ms
 key = "force_blow"
 name = "Force Bolt"
 icon = "ab_force_blow"
+fx = "force_blow"
 slot = "primary"
 gun_melee = true
 cooldown_ms = 600
@@ -1303,6 +1431,7 @@ key = "fire_blow"
 sound = "fire_blow"
 name = "Fire blow"
 icon = "ab_fire_blow"
+fx = "fire_blow"
 slot = "primary"
 gun_melee = true
 aspect = "fire"
@@ -1317,6 +1446,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 key = "water_blow"
 name = "Water blow"
 icon = "ab_water_blow"
+fx = "water_blow"
 slot = "primary"
 gun_melee = true
 aspect = "water"
@@ -1331,6 +1461,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 key = "grass_blow"
 name = "Grass blow"
 icon = "ab_grass_blow"
+fx = "grass_blow"
 slot = "primary"
 gun_melee = true
 aspect = "grass"
@@ -1345,6 +1476,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 key = "electric_blow"
 name = "Electric blow"
 icon = "ab_electric_blow"
+fx = "electric_blow"
 slot = "primary"
 gun_melee = true
 aspect = "electric"
@@ -1359,6 +1491,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 key = "ground_blow"
 name = "Ground blow"
 icon = "ab_ground_blow"
+fx = "ground_blow"
 slot = "primary"
 gun_melee = true
 aspect = "ground"
@@ -1373,6 +1506,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 key = "air_blow"
 name = "Air blow"
 icon = "ab_air_blow"
+fx = "air_blow"
 slot = "primary"
 gun_melee = true
 aspect = "air"
@@ -1391,6 +1525,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 3, lifetime_ms = 3000, dam
 key = "chill_wave"
 name = "Frost Breath"
 icon = "ab_chill_wave"
+fx = "chill_wave"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "water"
@@ -1398,12 +1533,17 @@ cooldown_ms = 4000
 focus = 2
 move_scale = 0.6
 interrupt = "on_stagger"
+# (The body holds the pose while the breath is out: the lead's decision, 2026-12-27.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 150
+# (The pose is seen before the breath leaves; one shard is 5, and this stands in for a shard
+# every 4 s: the lead's numbers, 2026-12-27. The chill is the shard's: the two stack to a Freeze.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cone = { length = 200, half_angle = 35 } }
 origin = "self_feet"
-damage = { amount = 3, type = "water", knockback = 100, stagger = 10 }
+damage = { amount = 8, type = "water", knockback = 100, stagger = 10 }
+effects = [ { status = "chill", duration_ms = 6000, magnitude = 0, max_stacks = 3, stacking = "extend", target = "area" } ]
 falloff = "none"
 max_targets = 6
 requires_los = true
@@ -1413,6 +1553,7 @@ exclude_actor = true
 key = "static"
 name = "Static Shock"
 icon = "ab_static"
+fx = "static"
 slot = "secondary"
 secondary_of = ["staff"]
 aspect = "electric"
@@ -1420,12 +1561,18 @@ cooldown_ms = 4000
 focus = 2
 move_scale = 0.6
 interrupt = "on_stagger"
+# (The body holds the pose while it is out, as Frost Breath's does.)
+recovery_ms = 500
 [[ability.step]]
-at_ms = 150
+# (Finished as the staff's other cones were: 400 and 500 as theirs; the spark is 5, and a second
+# move is its element's bolt and 2, no less than 6: 7. The Shock is the spark's own. The lead's
+# numbers, 2026-12-28.)
+at_ms = 400
 [ability.step.area_effect]
 shape = { cone = { length = 200, half_angle = 35 } }
 origin = "self_feet"
-damage = { amount = 3, type = "electric", knockback = 100, stagger = 10 }
+damage = { amount = 7, type = "electric", knockback = 100, stagger = 10 }
+effects = [ { status = "shock", duration_ms = 16, magnitude = 1, max_stacks = 1, stacking = "refresh", target = "area" } ]
 falloff = "none"
 max_targets = 6
 requires_los = true
@@ -1433,11 +1580,13 @@ exclude_actor = true
 
 # ---------- the skills rework (SKILLS.md 3, 2026-10-22) ----------
 
+# Damage 6 -> 9 (2026-12-31): 6 is one plain blow of the sword that casts it.
 [[ability]]
 key = "illusion_slash"
 sound = "illusion_slash"
 name = "Illusion Slash"
 icon = "ab_illusion_slash"
+fx = "illusion_slash"
 slot = "active"
 spell_of = ["sword", "katana"]
 cooldown_ms = 6000
@@ -1446,12 +1595,13 @@ move_scale = 0.6
 interrupt = "on_stagger"
 [[ability.step]]
 at_ms = 150
-projectile = { speed = 1200, gravity = 0, radius = 12, lifetime_ms = 375, damage = { amount = 6, type = "slash", knockback = 60, stagger = 15 }, spawn = { weapon = [16, 4, -2] }, spread = 0, count = 1, pierce = 2 }
+projectile = { speed = 1200, gravity = 0, radius = 12, lifetime_ms = 375, damage = { amount = 9, type = "slash", knockback = 60, stagger = 15 }, spawn = { weapon = [16, 4, -2] }, spread = 0, count = 1, pierce = 2 }
 
 [[ability]]
 key = "tiger_roar"
 name = "Tiger Roar"
 icon = "ab_tiger_roar"
+fx = "tiger_roar"
 slot = "active"
 spell_of = ["axe", "greataxe"]
 cooldown_ms = 15000
@@ -1472,9 +1622,15 @@ max_targets = 8
 requires_los = true
 exclude_actor = true
 
+# One turn of the whole body with the weapon held out (2026-12-28): the blade is round once in
+# its active part, 90 -> 240 ms with the recovery that much shorter, so that it is seen to go
+# round; no hold on a contact (40 -> 0), which would stop the turn behind its trail. Damage
+# 8 -> 10, the base hit of the heaviest that carries it (claymore 8, greatsword 10, scythe 8).
 [[ability]]
 key = "whirlwind"
 name = "Whirlwind"
+icon = "ab_whirlwind"
+fx = "whirlwind"
 slot = "active"
 spell_of = ["claymore", "greatsword", "scythe"]
 heavy = true
@@ -1484,12 +1640,13 @@ move_scale = 0.4
 interrupt = "on_stagger"
 [[ability.step]]
 at_ms = 0
-melee_arc = { reach = 96, arc = 360, half_height = 44, windup_ms = 250, active_ms = 90, recovery_ms = 450, damage = { amount = 8, type = "slash", knockback = 200, stagger = 30 }, max_targets = 6, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 40 }
+melee_arc = { reach = 96, arc = 360, half_height = 44, windup_ms = 250, active_ms = 240, recovery_ms = 300, damage = { amount = 10, type = "slash", knockback = 200, stagger = 30 }, max_targets = 6, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 0 }
 
 [[ability]]
 key = "deadeye"
 name = "Deadeye"
 icon = "ab_deadeye"
+fx = "deadeye"
 slot = "active"
 spell_of = ["crossbow"]
 cooldown_ms = 15000
@@ -1513,6 +1670,7 @@ on_hit = [ { status = { status = "expose", duration_ms = 8000, magnitude = 1, ma
 key = "dispel"
 name = "Dispel"
 icon = "ab_dispel"
+fx = "dispel"
 slot = "secondary"
 secondary_of = ["wand"]
 cooldown_ms = 8000
@@ -1527,6 +1685,7 @@ projectile = { speed = 1800, gravity = 0.05, radius = 4, lifetime_ms = 1500, dam
 key = "purify"
 name = "Purify"
 icon = "ab_purify"
+fx = "purify"
 slot = "active"
 cooldown_ms = 10000
 focus = 3
@@ -1548,11 +1707,13 @@ exclude_actor = false
 
 # ---------- the Essence's forms (SKILLS.md 4): a weapon's signature, a share of a pool ----------
 
+# Damage 8 -> 12 (2026-12-31): two plain blows of the sword, for a signature on 30 s.
 [[ability]]
 key = "break_armor"
 sound = "break_armor"
 name = "Break Armor"
 icon = "ab_break_armor"
+fx = "break_armor"
 slot = "active"
 essence_of = ["sword", "katana"]
 cooldown_ms = 30000
@@ -1561,7 +1722,7 @@ move_scale = 0.5
 interrupt = "on_stagger"
 [[ability.step]]
 at_ms = 0
-melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 200, active_ms = 60, recovery_ms = 400, damage = { amount = 8, type = "slash", knockback = 150, stagger = 30 }, max_targets = 1, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 40 }
+melee_arc = { reach = 80, arc = 60, half_height = 40, windup_ms = 200, active_ms = 60, recovery_ms = 400, damage = { amount = 12, type = "slash", knockback = 150, stagger = 30 }, max_targets = 1, cleave_falloff = 1.0, parryable = true, hit_stop_ms = 40 }
 [[ability.step]]
 at_ms = 200
 apply_status = { status = "expose", duration_ms = 12000, magnitude = 1, target = "hit" }
@@ -1569,22 +1730,33 @@ apply_status = { status = "expose", duration_ms = 12000, magnitude = 1, target =
 at_ms = 200
 apply_status = { status = "weaken", duration_ms = 12000, magnitude = 0.2, target = "hit" }
 
+# Timed since 2026-12-28 (the lead's numbers: it was one tick), so that the stance is stood in:
+# the weapon straight up at 300 ms, where both statuses land, and 300 more to come down. No
+# blow and no stagger takes it back.
 [[ability]]
 key = "primal_rage"
 name = "Primal Rage"
 icon = "ab_primal_rage"
+fx = "primal_rage"
 slot = "active"
 essence_of = ["axe", "greataxe"]
 cooldown_ms = 40000
 stamina_share = 600
+move_scale = 0.5
+interrupt = "never"
+recovery_ms = 300
 [[ability.step]]
+at_ms = 300
 apply_status = { status = "fury", duration_ms = 12000, magnitude = 0.3, target = "actor" }
 [[ability.step]]
+at_ms = 300
 apply_status = { status = "expose", duration_ms = 12000, magnitude = 1, target = "actor" }
 
 [[ability]]
 key = "will_of_steel"
 name = "Will of Steel"
+icon = "ab_will_of_steel"
+fx = "will_of_steel"
 slot = "active"
 essence_of = ["claymore", "greatsword", "scythe"]
 cooldown_ms = 35000
@@ -1594,21 +1766,30 @@ apply_status = { status = "fortify", duration_ms = 12000, magnitude = 0.35, targ
 [[ability.step]]
 apply_status = { status = "regen", duration_ms = 12000, magnitude = 1, target = "actor" }
 
+# Earthshaker, the hammers' signature: a leap, the weapon round over the head, and the ground
+# struck. Since 2026-12-28 it lands at 550 ms (was 300: the longest wind-up of the hammers', it
+# is seen coming) and is held 600; its middle is 44 units ahead, where the head comes down (was
+# the feet), its radius the same 200: it still reaches 156 behind the body. Damage 6 -> 10, the
+# base hit of the heaviest weapon that carries it (hammer 9, warhammer 10, mace 6). The leap is
+# the picture's alone: the zone's body stays where it stands.
 [[ability]]
 key = "earthshaker"
 name = "Earthshaker"
+icon = "ab_earthshaker"
+fx = "earthshaker"
 slot = "active"
 essence_of = ["hammer", "warhammer", "mace"]
 cooldown_ms = 35000
 stamina_share = 600
 move_scale = 0.3
 interrupt = "on_stagger"
+recovery_ms = 600
 [[ability.step]]
-at_ms = 300
+at_ms = 550
 [ability.step.area_effect]
 shape = { cylinder = { radius = 200, height = 96 } }
-origin = "self_feet"
-damage = { amount = 6, type = "blunt", knockback = 150, stagger = 0 }
+origin = { ahead = 44 }
+damage = { amount = 10, type = "blunt", knockback = 150, stagger = 0 }
 effects = [
   { status = "knockdown", duration_ms = 1500, magnitude = 1, target = "area" },
   { status = "slow", duration_ms = 10000, magnitude = 0.3, target = "area" },
@@ -1622,10 +1803,13 @@ exclude_actor = true
 key = "tail_wind"
 name = "Tail Wind"
 icon = "ab_tail_wind"
+fx = "tail_wind"
 slot = "active"
 essence_of = ["spear"]
 cooldown_ms = 35000
 stamina_share = 600
+# (The spear is held up while the wind goes out.)
+recovery_ms = 350
 [[ability.step]]
 at_ms = 200
 [ability.step.area_effect]
@@ -1641,6 +1825,7 @@ exclude_actor = false
 key = "shadow_slash"
 name = "Shadow Slash"
 icon = "ab_shadow_slash"
+fx = "shadow_slash"
 slot = "active"
 essence_of = ["dagger"]
 cooldown_ms = 30000
@@ -1657,24 +1842,30 @@ apply_status = { status = "knockdown", duration_ms = 2000, magnitude = 1, target
 at_ms = 150
 apply_status = { status = "bleed", duration_ms = 10000, magnitude = 2, target = "hit" }
 
+# Shot into the sky at 400 ms, it comes down a second later and goes on for 4 s (its recipe
+# keeps these times: a test of gm-content holds the two together). A tick 3 -> 8 (2026-12-28), the
+# bow's own hit.
 [[ability]]
 key = "arrow_rain"
 name = "Arrow Rain"
 icon = "ab_arrow_rain"
+fx = "arrow_rain"
 slot = "active"
 essence_of = ["bow"]
 cooldown_ms = 35000
 stamina_share = 600
 move_scale = 0.5
 interrupt = "on_stagger"
+recovery_ms = 500
 [[ability.step]]
-at_ms = 300
+at_ms = 400
 [ability.step.area_effect]
 shape = { cylinder = { radius = 160, height = 128 } }
 origin = { aim = 700 }
+delay_ms = 1000
 duration_ms = 4000
 interval_ms = 1000
-damage = { amount = 3, type = "pierce", knockback = 0, stagger = 10 }
+damage = { amount = 8, type = "pierce", knockback = 0, stagger = 10 }
 effects = [ { status = "slow", duration_ms = 6000, magnitude = 0.3, target = "area" } ]
 falloff = "none"
 max_targets = 8
@@ -1685,6 +1876,7 @@ exclude_actor = true
 key = "venom_bolt"
 name = "Venom Bolt"
 icon = "ab_venom_bolt"
+fx = "venom_bolt"
 slot = "active"
 essence_of = ["crossbow"]
 cooldown_ms = 30000
@@ -1698,7 +1890,8 @@ speed = 1800
 gravity = 0.3
 radius = 3
 lifetime_ms = 3000
-damage = { amount = 4, type = "pierce", knockback = 60, stagger = 10 }
+# (4 was half a plain crossbow's shot; its base hit now. The lead's number, 2026-12-31.)
+damage = { amount = 8, type = "pierce", knockback = 60, stagger = 10 }
 spawn = { weapon = [16, 4, -2] }
 spread = 0
 on_hit = [
@@ -1711,6 +1904,7 @@ key = "seal_of_silence"
 sound = "seal_of_silence"
 name = "Seal of Silence"
 icon = "ab_seal_of_silence"
+fx = "seal_of_silence"
 slot = "active"
 essence_of = ["staff"]
 cooldown_ms = 35000
@@ -1723,6 +1917,7 @@ at_ms = 400
 shape = { cylinder = { radius = 128, height = 96 } }
 origin = { aim = 500 }
 damage = { amount = 5, type = "blunt", knockback = 0, stagger = 10 }
+hurts = "foes"
 effects = [ { status = "silence", duration_ms = 8000, magnitude = 1, target = "area" } ]
 falloff = "none"
 max_targets = 8
@@ -1735,6 +1930,7 @@ exclude_actor = true
 # (creatures.toml `spares`).
 [[ability]]
 key = "drill"
+fx = "drill"
 name = "Drill"
 slot = "primary"
 creature = true
@@ -1752,6 +1948,7 @@ melee_arc = { reach = 76, arc = 90, half_height = 40, windup_ms = 700, active_ms
 [[ability]]
 key = "venom_thorn"
 name = "Venom Thorn"
+fx = "venom_thorn"
 slot = "primary"
 creature = true
 prop = "thorn_staff"
@@ -1769,6 +1966,7 @@ projectile = { speed = 1300, gravity = 0.15, radius = 4, lifetime_ms = 3000, dam
 [[ability]]
 key = "tremor"
 name = "Tremor"
+fx = "tremor"
 slot = "active"
 creature = true
 aspect = "ground"
@@ -1790,6 +1988,7 @@ exclude_actor = true
 [[ability]]
 key = "hurled_stone"
 name = "Hurled Stone"
+fx = "hurled_stone"
 slot = "active"
 creature = true
 cooldown_ms = 5000

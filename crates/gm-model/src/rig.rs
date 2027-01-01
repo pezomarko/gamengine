@@ -1,10 +1,18 @@
-//! The standard rig (MODELS.md 2): 24 bones with fixed indices and parents. A bone is its pivot
-//! and nothing else; joint axes do not exist here.
+//! The standard rig (MODELS.md 2): 54 bones with fixed indices and parents, the body's 24 and
+//! the fingers' 30. A bone is its pivot and nothing else; joint axes do not exist here.
 
 use glam::Vec3;
 use gm_core::vocab::ArchetypeFrame;
 
-pub const BONES: usize = 24;
+pub const BONES: usize = 54;
+/// The body's own bones, which come first: what a clip moves and an armour may hide. The
+/// fingers' follow (2026-12-27), and take their shape from `hand`.
+pub const BODY_BONES: usize = 24;
+/// The fingers of a hand, thumb first, and the joints of each, knuckle first.
+pub const FINGERS: usize = 5;
+pub const JOINTS: usize = 3;
+/// A hand's finger bones.
+pub const HAND_BONES: usize = FINGERS * JOINTS;
 pub const NO_PARENT: u8 = 0xff;
 
 /// Bone indices by name.
@@ -33,6 +41,9 @@ pub mod bone {
     pub const PROP_R: usize = 21;
     pub const PROP_L: usize = 22;
     pub const PROP_BACK: usize = 23;
+    /// The first of a hand's `HAND_BONES`: thumb, index, middle, ring, pinky, three each.
+    pub const FINGERS_L: usize = 24;
+    pub const FINGERS_R: usize = 39;
 }
 
 pub const NAMES: [&str; BONES] = [
@@ -60,6 +71,36 @@ pub const NAMES: [&str; BONES] = [
     "prop_r",
     "prop_l",
     "prop_back",
+    "thumb_01_l",
+    "thumb_02_l",
+    "thumb_03_l",
+    "index_01_l",
+    "index_02_l",
+    "index_03_l",
+    "middle_01_l",
+    "middle_02_l",
+    "middle_03_l",
+    "ring_01_l",
+    "ring_02_l",
+    "ring_03_l",
+    "pinky_01_l",
+    "pinky_02_l",
+    "pinky_03_l",
+    "thumb_01_r",
+    "thumb_02_r",
+    "thumb_03_r",
+    "index_01_r",
+    "index_02_r",
+    "index_03_r",
+    "middle_01_r",
+    "middle_02_r",
+    "middle_03_r",
+    "ring_01_r",
+    "ring_02_r",
+    "ring_03_r",
+    "pinky_01_r",
+    "pinky_02_r",
+    "pinky_03_r",
 ];
 
 /// Parent of each bone; parents always have the lower index, so one forward pass composes.
@@ -88,10 +129,40 @@ pub const PARENTS: [u8; BONES] = [
     12,        // prop_r
     8,         // prop_l
     2,         // prop_back
+    8,         // thumb_01_l
+    24,        // thumb_02_l
+    25,        // thumb_03_l
+    8,         // index_01_l
+    27,        // index_02_l
+    28,        // index_03_l
+    8,         // middle_01_l
+    30,        // middle_02_l
+    31,        // middle_03_l
+    8,         // ring_01_l
+    33,        // ring_02_l
+    34,        // ring_03_l
+    8,         // pinky_01_l
+    36,        // pinky_02_l
+    37,        // pinky_03_l
+    12,        // thumb_01_r
+    39,        // thumb_02_r
+    40,        // thumb_03_r
+    12,        // index_01_r
+    42,        // index_02_r
+    43,        // index_03_r
+    12,        // middle_01_r
+    45,        // middle_02_r
+    46,        // middle_03_r
+    12,        // ring_01_r
+    48,        // ring_02_r
+    49,        // ring_03_r
+    12,        // pinky_01_r
+    51,        // pinky_02_r
+    52,        // pinky_03_r
 ];
 
 /// Bones every model must have.
-pub const REQUIRED: u32 = (1 << bone::HIPS)
+pub const REQUIRED: u64 = (1 << bone::HIPS)
     | (1 << bone::SPINE)
     | (1 << bone::CHEST)
     | (1 << bone::HEAD)
@@ -104,7 +175,18 @@ pub const REQUIRED: u32 = (1 << bone::HIPS)
     | (1 << bone::THIGH_R)
     | (1 << bone::SHIN_R);
 
-pub const ALL_BONES: u32 = (1 << BONES) - 1;
+pub const ALL_BONES: u64 = (1 << BONES) - 1;
+/// The fingers' bones, both hands'.
+pub const FINGER_BONES: u64 = ALL_BONES & !((1 << BODY_BONES) - 1);
+
+/// The bone of the body a bone belongs to: a finger's is its hand, any other its own.
+pub fn body_bone(b: usize) -> usize {
+    match b {
+        bone::FINGERS_R.. => bone::HAND_R,
+        bone::FINGERS_L.. => bone::HAND_L,
+        _ => b,
+    }
+}
 
 pub fn parent(bone: usize) -> Option<usize> {
     match PARENTS[bone] {
@@ -189,6 +271,26 @@ pub const LIMB_DIRECTIONS: [(usize, usize, Vec3); 8] = [
     (bone::SHIN_R, bone::FOOT_R, Vec3::NEG_Z),
 ];
 
+/// The mannequin's fingers: each joint's place from the wrist (away from it along the arm,
+/// ahead, up), in lengths of the wrist to the middle knuckle, as the packs' man has them.
+const MANNEQUIN_FINGERS: [[f32; 3]; HAND_BONES] = [
+    [0.293, 0.356, -0.238],
+    [0.562, 0.486, -0.405],
+    [0.804, 0.603, -0.554],
+    [1.017, 0.352, -0.062],
+    [1.300, 0.348, -0.073],
+    [1.542, 0.345, -0.082],
+    [1.000, 0.131, -0.041],
+    [1.325, 0.123, -0.053],
+    [1.586, 0.118, -0.063],
+    [0.948, -0.107, -0.042],
+    [1.260, -0.106, -0.053],
+    [1.504, -0.103, -0.062],
+    [0.854, -0.300, -0.052],
+    [1.127, -0.308, -0.062],
+    [1.365, -0.316, -0.072],
+];
+
 /// The mannequin's skeleton for a frame: pivots in model space (feet on the ground at z = 0,
 /// facing +X, +Y left), proportioned from the hitbox capsule `(r, h)`.
 pub fn rest_pivots(frame: ArchetypeFrame) -> [Vec3; BONES] {
@@ -238,6 +340,16 @@ pub fn rest_pivots(frame: ArchetypeFrame) -> [Vec3; BONES] {
         p[shin] = Vec3::new(0.0, leg, 0.275 * h);
         p[foot] = Vec3::new(0.0, leg, 0.05 * h);
         p[toe] = Vec3::new(0.09 * h, leg, 0.015 * h);
+        let first = if hand == bone::HAND_L {
+            bone::FINGERS_L
+        } else {
+            bone::FINGERS_R
+        };
+        // (The palm's pivot is 0.55 of the way to the middle knuckle, as in the bodies.)
+        let long = 0.050 * h / 0.55;
+        for (i, [out, ahead, up]) in MANNEQUIN_FINGERS.into_iter().enumerate() {
+            p[first + i] = p[hand] + Vec3::new(ahead, side * out, up) * long;
+        }
     }
     p
 }
@@ -266,6 +378,7 @@ mod tests {
         assert_eq!(bone_by_name("Upper Arm L"), Some(bone::UPPER_ARM_L));
         assert_eq!(bone_by_name("HIPS"), Some(bone::HIPS));
         assert_eq!(bone_by_name("thigh-r"), Some(bone::THIGH_R));
+        assert_eq!(bone_by_name("index_01.R"), Some(bone::FINGERS_R + 3));
         assert_eq!(bone_by_name("finger_01_l"), None);
         assert_eq!(bone_by_name(""), None);
     }

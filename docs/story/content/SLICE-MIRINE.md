@@ -1431,7 +1431,7 @@ an opening in another land is named with its land.
 | MI-T6 Bread on the tombs | `varjak` | the night the dead are fed | US-T3 (The Unsworn Shore) |
 | MI-F1 Whose wall | `vladislav` | nothing | MI-F2 |
 | MI-F2 In the likeness | `nikifor` | MI-F1, PM-C7 (Pomer); the Latin letters | MI-F3 |
-| MI-F3 It is written | `nikifor` | MI-F2 | QV-F4 (Queen's Vale) |
+| MI-F3 It is written | `nikifor` | MI-F2 | QV-F4 (Monastery Valley) |
 
 PM-B4 is a Veteran's second step and is done here (GRAPH.md 3). MI-H3 and MI-H5 are given in
 Pomer. MI-T2 and MI-T6 are on the night the dead are fed, which is the year's (QUESTS.md 11).

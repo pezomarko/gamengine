@@ -1,0 +1,159 @@
+# Coins, gems, crystals, trophies.
+[family]
+title = "Coins, gems and trophies"
+kind = "scenery"
+beside = "crate"
+
+[[piece]]
+key = "coin_gold"
+shape_seed = 3
+height = 0.12
+pose = "standing upright, its face to the viewer"
+motif = "one very thick big gold coin with a raised rim and a crown on its face."
+grade = "holds"
+
+[[piece]]
+key = "coin_silver"
+of = "coin_gold"
+change = "of bright silver"
+grade = "holds"
+
+[[piece]]
+key = "coins_gold"
+height = 0.14
+motif = "three short stacks of thick gold coins side by side with a few loose coins lying in front."
+grade = "weak"
+note = "behind, the gaps between the coins were painted over the coins"
+
+[[piece]]
+key = "coins_silver"
+of = "coins_gold"
+change = "all coins of bright silver"
+grade = "weak"
+note = "the same dark gaps behind"
+
+[[piece]]
+key = "coin_heap"
+height = 0.35
+motif = "a big smooth heap of gold coins with a golden crown, a red gem and a silver goblet half buried in it."
+grade = "weak"
+note = "the coins melt into a lump at a metre"
+
+[[piece]]
+key = "gem_ruby"
+height = 0.12
+pose = "standing on its point, seen from the front"
+motif = "one big cut red ruby shaped like a classic diamond, with large flat facets."
+grade = "holds"
+
+[[piece]]
+key = "gem_sapphire"
+of = "gem_ruby"
+change = "of deep blue sapphire"
+grade = "holds"
+
+[[piece]]
+key = "gem_emerald"
+height = 0.12
+motif = "one big square-cut green emerald with large flat facets, standing upright."
+grade = "holds"
+
+[[piece]]
+key = "gem_amethyst"
+of = "gem_emerald"
+change = "of violet amethyst"
+grade = "holds"
+
+[[piece]]
+key = "gem_pile"
+height = 0.16
+motif = "a small heap of large cut gems: red, blue, green, yellow and violet, with large flat facets."
+grade = "holds"
+
+[[piece]]
+key = "crystal_blue"
+height = 0.90
+motif = "a cluster of five thick tall pointed light blue crystals growing from a small grey rock."
+grade = "holds"
+
+[[piece]]
+key = "crystal_red"
+of = "crystal_blue"
+change = "the crystals glowing deep red, the rock black"
+grade = "holds"
+
+[[piece]]
+key = "crystal_green"
+of = "crystal_blue"
+change = "the crystals bright green, the rock brown with moss"
+grade = "holds"
+
+[[piece]]
+key = "crystal_violet"
+height = 1.6
+motif = "a giant cluster of thick tall pointed violet crystals, one much taller than the others, growing from a rough dark rock."
+grade = "holds"
+
+[[piece]]
+key = "crown_gold"
+height = 0.20
+motif = "a king's golden crown with five thick points set with red and blue gems, a red velvet cap inside, a white fur rim."
+grade = "holds"
+
+[[piece]]
+key = "ring_ruby"
+height = 0.12
+pose = "standing upright on its band like a wheel, seen flat from the front so that one looks through the round hole"
+motif = "a jeweller's golden wedding-style ring for a finger: a thick round golden hoop with an open round hole in the middle, a very big faceted red ruby set on the top of the hoop."
+grade = "holds"
+
+[[piece]]
+key = "ring_sapphire"
+of = "ring_ruby"
+change = "the ring silver, the gem deep blue"
+grade = "holds"
+
+[[piece]]
+key = "amulet"
+height = 0.20
+pose = "lying flat, seen from above"
+motif = "a round golden amulet with a big green gem in its middle on a thick coiled golden chain."
+grade = "weak"
+note = "the loop of its chain is filled in"
+
+[[piece]]
+key = "chalice"
+height = 0.26
+motif = "a holy golden chalice with two handles, blue enamel bands and white pearls."
+grade = "holds"
+
+[[piece]]
+key = "skull"
+height = 0.22
+motif = "a human skull, yellowed bone, big dark eye holes, a few teeth, a crack in the forehead."
+grade = "holds"
+
+[[piece]]
+key = "skull_horned"
+height = 0.60
+motif = "a big demon skull with two thick curved black horns, yellowed bone, big teeth."
+grade = "holds"
+
+[[piece]]
+key = "trophy_boar"
+height = 0.60
+pose = "seen from the front"
+motif = "a hunting trophy: the head of a brown wild boar with big white tusks on a round dark wooden board."
+grade = "holds"
+
+[[piece]]
+key = "dragon_egg"
+height = 0.45
+motif = "a big dragon egg covered with large overlapping dark red scales, standing in a nest of thick brown twigs."
+grade = "holds"
+
+[[piece]]
+key = "idol_gold"
+height = 0.40
+motif = "a small golden idol: a squat smiling seated figure with big ears and closed eyes, hands on its round belly, on a square foot."
+grade = "holds"

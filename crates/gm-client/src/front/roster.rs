@@ -91,7 +91,7 @@ impl Front {
             if self.picked_elsewhere() {
                 self.play_here(id);
             } else {
-                self.enter(id, String::new());
+                self.play(id);
             }
         }
         Action::None
@@ -206,6 +206,7 @@ impl Front {
         self.left = false;
         self.wait = None;
         self.retry = None;
+        (self.zones_asked, self.begin) = (None, None);
         self.busy = "";
         self.screen = Screen::Login;
         self.notice.clear();

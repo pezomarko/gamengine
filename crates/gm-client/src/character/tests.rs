@@ -797,13 +797,80 @@ fn a_stage_this_raid_cannot_give_is_told_in_the_tab_and_fits() {
             let words = bench.st.seen.iter().find(|s| s.text == said);
             let words = words.unwrap_or_else(|| panic!("{what}: {}", bench.st.dump()));
             let way = bench.st.find_id("sheet.way").expect("the button");
-            assert!(
-                words.rect.x + words.rect.w <= way.rect.x,
-                "{what}: {words:?}"
-            );
+            // (On its own row over the buttons since TB-221: clear of the way's button.)
+            let (a, b) = (words.rect, way.rect);
+            let apart = a.y + a.h <= b.y || a.x + a.w <= b.x;
+            assert!(apart, "{what}: {words:?} {way:?}");
             assert!(!way.off, "{what}");
         }
     }
+}
+
+/// START.md 5, "What a player sees": a button in the tab's foot turns it to brother Toma's
+/// questions, there from the first second; the page names them under their heading, each with
+/// its cell and where it stands (answered with its letter, open with what to do, later with the
+/// stage, empty), whole at every size; the same button brings the stages back as they were, and
+/// a window opened again opens on them.
+#[test]
+fn brother_toma_s_questions_are_a_page_of_the_tab() {
+    let mut scene = Scene::of("soldier");
+    scene.journey = Some(Journey {
+        passed: ["arrival", "yard", "gate", "toma_attack"]
+            .map(String::from)
+            .to_vec(),
+        bound: false,
+    });
+    scene.worn.locked = 0;
+    let mut bench = Bench::new(scene, Tab::Journey);
+    bench.look();
+    assert!(
+        bench.st.shows("#sheet.questions says \"Toma's questions\""),
+        "{}",
+        bench.st.dump()
+    );
+    bench.click("sheet.questions");
+    bench.look();
+    let st = &bench.st;
+    assert!(
+        st.shows("Brother Toma's questions") && !st.shows("3 of 7 done"),
+        "{}",
+        st.dump()
+    );
+    assert!(
+        st.shows("#sheet.question.1 says \"Answered: Az\""),
+        "{}",
+        st.dump()
+    );
+    let guard = st.find_id("sheet.question.2").expect("the guard's row");
+    assert!(
+        guard
+            .text
+            .starts_with("Turn a blow of the Sparring Master's with "),
+        "{guard:?}"
+    );
+    // Nothing worn in the right hand brings no weapon skill: empty, past the Gate.
+    assert!(st.shows("#sheet.question.5 says \"Empty in your hands: not asked\""));
+    assert!(st.shows("#sheet.question.6 says \"Asked after The Rite\""));
+    assert!(st.shows("#sheet.questions says \"Stages\""));
+    for size in SIZES {
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let input = UiInput::default();
+        let mut ui = Ui::begin(&mut canvas, &mut bench.st, &input, "character", WIDE);
+        ui.fit_window(WIDE, HIGH);
+        let view = bench.scene.view(GearFacts::default(), None);
+        bench.sheet.frame(&mut ui, &view, &mut bench.link);
+        ui.end();
+        tidy(&canvas, &bench.st, WIDE);
+        assert!(
+            bench.st.clipped.is_empty(),
+            "{size:?}: {:?}",
+            bench.st.clipped
+        );
+    }
+    bench.click("sheet.questions");
+    bench.look();
+    assert!(bench.st.shows("3 of 7 done") && bench.st.shows("#sheet.stage.3 picked"));
+    assert!(!MyCharacter::on(Tab::Journey).questions);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

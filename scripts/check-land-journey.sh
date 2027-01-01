@@ -15,7 +15,8 @@
 #
 # Environment: PORT (the first of the twenty ports the stack takes, its Postgres on PORT+19;
 # default: drawn), BODY (soldier), SEED (1), LAND_LIMIT (600: the most the valley may take,
-# from the arrival to the door: the walk is 1.3 km where the Town's was 88 m, so the Town's
+# from the arrival to the door: from the Gateway in the monastery's wall the way is 873 m by a
+# bot's grid, 1.3 km from the heart until 2026-12-31, where the Town's was 88 m, so the Town's
 # 300 s of budgets.toml is not this one's), DUNGEON_LIMIT and TRIES (budgets.toml [journey]),
 # KEEP=DIR (the logs kept there), SKIP_BUILD=1.
 set -euo pipefail
@@ -51,6 +52,9 @@ started="$(date +%s)"
 load_before="$(cut -d' ' -f1-3 /proc/loadavg)"
 "$STACK" start --journey --fresh --people 0 >"$LOGS/start.log" 2>&1 \
   || { cat "$LOGS/start.log"; echo "FAIL: the journey's stack did not start"; exit 1; }
+# Which land the gate runs on, in its first lines (TB-260): the stack builds its own land again
+# when it is not its pin's, and says so.
+grep -E '^land-stack: (land |the land in )' "$LOGS/start.log" | sed 's/^land-stack: /land-journey: /' || true
 
 plain() { sed 's/\x1b\[[0-9;]*m//g' "$@"; }
 field() { echo "$1" | sed -n "s/.*[ :]$2=\([^ ]*\).*/\1/p"; }

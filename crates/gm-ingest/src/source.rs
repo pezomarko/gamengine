@@ -340,7 +340,7 @@ struct Rig {
     /// The standard bone each joint's weights go to.
     joint_bone: Vec<usize>,
     joints: usize,
-    mask: u32,
+    mask: u64,
 }
 
 impl Rig {
@@ -453,8 +453,8 @@ fn match_bones(rig: &mut Rig, joint_nodes: &[gltf::Node<'_>], reading: &mut Read
 
 /// The file's hierarchy must be the rig's: every bone descends from its nearest present
 /// ancestor in the standard rig. Returns the mask of the bones present.
-fn check_hierarchy(rig: &Rig, g: &Graph, reading: &mut Reading) -> u32 {
-    let mut mask = 0u32;
+fn check_hierarchy(rig: &Rig, g: &Graph, reading: &mut Reading) -> u64 {
+    let mut mask = 0u64;
     for b in 0..BONES {
         let Some(node) = rig.node_of_bone[b] else {
             continue;
@@ -1056,7 +1056,7 @@ fn pivots(rig: &Rig, g: &Graph, prop_fit: Option<Mat4>) -> [Vec3; BONES] {
 
 /// The mesh without its degenerate triangles and the vertices nothing uses; vertices keep
 /// the order they were uploaded in.
-fn compact(mesh: &MeshData, pivots: [Vec3; BONES], mask: u32) -> MeshData {
+fn compact(mesh: &MeshData, pivots: [Vec3; BONES], mask: u64) -> MeshData {
     let mut kept: Vec<u32> = Vec::with_capacity(mesh.indices.len());
     for t in mesh.indices.chunks_exact(3) {
         let [a, b, c] = [t[0] as usize, t[1] as usize, t[2] as usize];
@@ -1091,7 +1091,25 @@ fn compact(mesh: &MeshData, pivots: [Vec3; BONES], mask: u32) -> MeshData {
         *i = remap[*i as usize];
     }
     out.indices = kept;
+    drop_idle_fingers(&mut out);
     out
+}
+
+/// A hand whose fingers move nothing (a helm's, which carries the whole skeleton of the body it
+/// was cut for) has none: they would be bytes and matrices for nothing.
+fn drop_idle_fingers(mesh: &mut MeshData) {
+    for hand in [bone::HAND_L, bone::HAND_R] {
+        let of_hand = |b: usize| b != hand && rig::body_bone(b) == hand;
+        let moves = mesh.joints.iter().zip(&mesh.weights);
+        let mut moves = moves.flat_map(|(j, w)| j.iter().zip(w));
+        if moves.any(|(j, w)| *w > 0.0 && of_hand(*j as usize)) {
+            continue;
+        }
+        for b in (0..BONES).filter(|b| of_hand(*b)) {
+            mesh.bone_mask &= !(1 << b);
+            mesh.pivots[b] = mesh.pivots[hand];
+        }
+    }
 }
 
 /// Linear light to the sRGB curve, 0..1 (a swatch is stored as the texture is).

@@ -594,6 +594,7 @@ fn stand_in(id: u32, n: usize, (stance, at, yaw): (u8, Vec3, f32), camera: Vec3)
         model: None,
         distance: (at - camera).length(),
         lit: 0.0,
+        tint: [1.0; 3],
         prop: None,
         off: None,
         worn: [None; gm_net::control::BODY_PLACES],

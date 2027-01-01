@@ -44,6 +44,12 @@ scale = [0.8, 1.2]
 key = "mushrooms"
 scale = [0.6, 1.0]
 
+# the woods' floor's ferns at their own size (0.7 to 1.1 m tall, 2.2 to 3.6 m across): a
+# green floor under the eye, not a wall at it (2027-01-01, board card TB-209)
+[[model]]
+key = "fern"
+scale = [0.8, 1.3]
+
 # --------------------------------------------------------------------- the open grass
 
 # meadow, the Green, the terraces' banks; the City's Green and Castle Hill; River Mouth's
@@ -135,12 +141,14 @@ gone_m = 40.0
 # --------------------------------------------------------------------- the woods
 
 # the woods' floors (the valley's, Old Forest, Lake Country's, River Mouth's, Sea Cliffs'):
-# mushrooms and sparse tufts under the trees, not a meadow's
+# mushrooms and sparse tufts under the trees, not a meadow's; since 2027-01-01 (TB-209)
+# ferns among them, 0.07 a square metre (the forest's understorey that stops nobody: the
+# tufts, mushrooms and pebbles keep their 0.15)
 [[ground]]
 kind = "bo_forest"
-grows = [["grass_tuft", 0.55], ["mushrooms", 0.2], ["pebbles", 0.25]]
-feet = 0.15
-at_30 = 0.15
+grows = [["grass_tuft", 0.375], ["fern", 0.32], ["pebbles", 0.17], ["mushrooms", 0.135]]
+feet = 0.22
+at_30 = 0.22
 gone_m = 40.0
 
 # Quarry Hills' pine woods: as bo_forest without mushrooms

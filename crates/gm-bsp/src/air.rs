@@ -8,6 +8,10 @@
 //!   `ambience_band` units of depth inside it (16 m when it says none: the client's).
 //! - The things that sound by themselves are the map's own: every `gm_flame` of size 1.5 or
 //!   more sounds as a fire (`Bsp::flames`), every `gm_forge` as a forge (`Bsp::forge_posts`).
+//! - `gm_sound` (since 2026-12-27): a thing that sounds from its `origin` (`sound`: its name,
+//!   the client's table; `reach` in metres, `gain` 0 to 1, `pitch`, each optional), or along
+//!   an outline when it has a `line` (`x y x y ...`, units, at the origin's height): a land
+//!   writes one for each body of running water.
 
 use glam::Vec3;
 
@@ -21,6 +25,21 @@ pub struct MapAir {
     pub kinds: Option<String>,
     /// Its places with an air of their own, in entity order.
     pub areas: Vec<AirArea>,
+    /// Its things that sound (`gm_sound`), in entity order.
+    pub sounds: Vec<AirSound>,
+}
+
+/// A `gm_sound`: the thing it names, where, and what it says of itself.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AirSound {
+    pub thing: String,
+    pub at: Vec3,
+    /// `reach` (metres), `gain` and `pitch`, when it says them above nothing.
+    pub reach: Option<f32>,
+    pub gain: Option<f32>,
+    pub pitch: Option<f32>,
+    /// The outline it sounds along (units, at `at`'s height); empty for a point.
+    pub line: Vec<[f32; 2]>,
 }
 
 /// A `gm_area` that names its air.
@@ -56,7 +75,33 @@ pub fn air_in(entities: &[Entity]) -> MapAir {
             })
         })
         .collect();
-    MapAir { kinds, areas }
+    let positive = |e: &Entity, key: &str| e.f32(key).filter(|v| *v > 0.0 && v.is_finite());
+    let sounds = entities
+        .iter()
+        .filter(|e| e.classname() == "gm_sound")
+        .filter_map(|e| {
+            let thing = e.get("sound").map(str::trim).filter(|k| !k.is_empty())?;
+            let numbers: Vec<f32> = e
+                .get("line")
+                .unwrap_or("")
+                .split_whitespace()
+                .map_while(|v| v.parse::<f32>().ok().filter(|v| v.is_finite()))
+                .collect();
+            Some(AirSound {
+                thing: thing.to_string(),
+                at: e.origin()?,
+                reach: positive(e, "reach"),
+                gain: e.f32("gain").filter(|g| (0.0..=1.0).contains(g)),
+                pitch: positive(e, "pitch"),
+                line: numbers.chunks_exact(2).map(|p| [p[0], p[1]]).collect(),
+            })
+        })
+        .collect();
+    MapAir {
+        kinds,
+        areas,
+        sounds,
+    }
 }
 
 impl Bsp {
@@ -99,6 +144,39 @@ mod tests {
         );
         let silent = air_in(&parse_entities(r#"{ "classname" "worldspawn" }"#).unwrap());
         assert_eq!(silent, MapAir::default());
+    }
+
+    /// The valley's things that sound, as its places write them (a fall with its reach and
+    /// gain, a bell), and running water along its outline; one with no `sound` or no
+    /// origin is none, and a gain past one is not believed.
+    #[test]
+    fn a_map_names_the_things_that_sound_and_where() {
+        let e = parse_entities(
+            r#"{ "classname" "gm_sound" "origin" "95169 84486 6646" "sound" "falls" "reach" "8" "gain" "0.7" }
+               { "classname" "gm_sound" "origin" "106320 114624 10310" "sound" "bell" "reach" "300" "gain" "3" }
+               { "classname" "gm_sound" "origin" "0 0 6500" "sound" "stream" "line" "0 0 640 0 640 128 0 128" "gain" "0.63" }
+               { "classname" "gm_sound" "origin" "0 0 0" }
+               { "classname" "gm_sound" "sound" "wheel" }"#,
+        )
+        .unwrap();
+        let s = air_in(&e).sounds;
+        assert_eq!(s.len(), 3);
+        assert_eq!(
+            s[0],
+            AirSound {
+                thing: "falls".into(),
+                at: Vec3::new(95169.0, 84486.0, 6646.0),
+                reach: Some(8.0),
+                gain: Some(0.7),
+                pitch: None,
+                line: Vec::new(),
+            }
+        );
+        assert_eq!((s[1].reach, s[1].gain), (Some(300.0), None));
+        assert_eq!(
+            s[2].line,
+            vec![[0.0, 0.0], [640.0, 0.0], [640.0, 128.0], [0.0, 128.0]]
+        );
     }
 
     /// SOUND.md 3.3, as the built maps say it (2026-12-25): today's three places name today's

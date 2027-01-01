@@ -1101,13 +1101,13 @@ an opening in another land is named with its land.
 | FC-W1 The relief | `stana` | nothing | FC-W2 |
 | FC-W2 A hundred breaths | `tvrdoslav` | FC-W1 | FC-W3, FC-D1 |
 | FC-W3 Bread for the Templars | `gilem` | FC-W2 | none |
-| FC-D1 The Seal's church | `tugomir` | FC-W2, QV-H4 (Queen's Vale); the seal | FC-D2 |
+| FC-D1 The Seal's church | `tugomir` | FC-W2, QV-H4 (Monastery Valley); the seal | FC-D2 |
 | FC-D2 The Ford's church | `tugomir` | FC-W2, SM-H4 (The Saltmarsh); the sceptre | FC-D3 |
 | FC-D3 The Pen's church | `tugomir` | FC-W2, MI-H5 (Mirine); the charter; a reader of the people's letters (PM-L1), or Vladislav (MI-T5) | FC-D4 |
 | FC-D4 The Purse's church | `tugomir` | FC-W2, US-H5 (The Unsworn Shore); the banner | FC-D5 |
 | FC-D5 The Witness's church | `tugomir` | FC-W2, PO-H4 (The Ponor); the crown's cross | FC-N1, FC-N3 |
 | FC-N1 Called home | `dobroslava` | FC-D1, FC-D2, FC-D3, FC-D4, FC-D5; many; the Widows' Book (PM-K2) for the word's way | FC-R1 |
-| FC-N2 The margin | `galdot` | FC-W2, PM-B10 (Queen's Vale) or FC-R5; a name to read; an Elder's PM-B12 and a Sorceress's PM-B26 come first | FC-R1, FC-R5 |
+| FC-N2 The margin | `galdot` | FC-W2, PM-B10 (Monastery Valley) or FC-R5; a name to read; an Elder's PM-B12 and a Sorceress's PM-B26 come first | FC-R1, FC-R5 |
 | FC-N3 The knuckles | `tugomir` | FC-D5; one party at the crossbows | FC-N4 |
 | FC-N4 The holes | `tugomir` | FC-W1; by day, once a week | none |
 | FC-R1 The examination | `tugomir` | FC-N1; twelve, sworn, all six elements among them | FC-R2 |

@@ -936,7 +936,11 @@ give`: things in the bag, a weapon worn), `65-rite.ui` (the rite at the town's a
 {BODY} {BODY_NAME}` are filled in; a line that begins `@rpg `, `@fps ` or `@action ` is
 that mode's alone. `journey.conf` holds what an operator does before a part: `NN place
 NAME ZONE X,Y,Z YAW`, `NN before NAME ZONE CLASS KEY=VALUE DIST [UP]` (in front of that thing of
-the map, facing it, wherever the map has it: `scripts/dev/spot.py`), `NN counter NAME KEEPER`, `NN play ARGS`, `NN sleep SECS`. Every part
+the map, facing it, wherever the map has it: `scripts/dev/spot.py`; on a slot whose stack
+plays a land as that zone, `land-stack.sh --journey`, the land's places, read from its
+`land.gmlm`, 2026-12-27; `stage.sh before --slot S ...` does one by hand; spot.py takes the
+first entity that matches, so on the land `gm_rack =` finds the City's rack, and the valley's
+is named by its goal, `gm_goal key=rack`), `NN counter NAME KEEPER`, `NN play ARGS`, `NN sleep SECS`. Every part
 names its steps (`step the inventory`): a widget that is gone fails the run with the line,
 the step and the screen's words, thirty seconds after it was looked for. Pictures are
 named `NN-what`, the part's tens first, so a sheet reads in the order played.
@@ -1386,7 +1390,7 @@ against the committed `.bsp` and `.lit` (above), and `map check` on every built 
 | `gm_camera` | `name` (`title`, `creation`), `angle`, `pitch` (positive down), `zoom` (the game's field of view divided by this; 1), `to` + `secs` (a drift there and back) | client (`Bsp::cameras()`) | the front screens' views |
 | `gm_stage` | `name` (`creation`), `angle` | client (`Bsp::stage(name)`) | where a shown body stands |
 | `gm_flame` | `size` (a torch's is 1) | client (`Bsp::flames()`) | a drawn fire; of size 1.5 and over a fire that sounds (SOUND.md 3.3: keep torches at 1) |
-| `gm_prop` | `model`, `angle`, `scale`, `tier` (`detail`), `when` (`open:<zone>`, `locked:<zone>`) | client (`Bsp::props()`) | static models: "Props" |
+| `gm_prop` | `model`, `angle`, `scale`, `tier` (`detail`), `when` (`open:<zone>`, `locked:<zone>`, `passed:<key>`, `unpassed:<key>`) | client (`Bsp::props()`) | static models: "Props" |
 
 Brush entities: `func_group`, `func_detail`, `func_detail_wall`, `func_detail_fence` and
 `func_detail_illusionary` are merged into the world by the compiler. Nothing else is: the
@@ -1470,7 +1474,13 @@ Dungeon Road and its gate.
 - **The models** are `town/props.rs`: colliders from `scenery.toml`, a core in each solid
   one. The Arena Gate's portcullis is two sets of three bays, `when` `locked:arena` (chained,
   down) and `open:arena` (raised): the client draws the one the character's journey says
-  (LOOK.md 16.1).
+  (LOOK.md 16.1). (2026-12-31, TB-222) `passed:<key>` draws a prop once the character has
+  that trial or question on its journey (`Journey.passed`), `unpassed:<key>` while it has not,
+  and for nobody's journey (offline, or before the zone has said it): a cloister's letter is
+  two props, plain and lit (START.md 5). Each is a word, as `open` and `locked` are. A piece's
+  table gives a model's row a fifth field, `when` (`gm-tools map gen-piece`); a prop with a
+  `when` writes no collider and no shadow there, so nothing of it is in the world or in the
+  baked light (a land's gate leaves make none either: `land/things.rs`).
 - **What was brushes and is a model is both** (LOOK.md 17): the well's roof, the signposts,
   the lanterns, the two hanging signs, the anvil, the smith's tools, the long rack and the
   range's fence are built of the brushes they were, every face `trigger` (`unseen(..)`:
@@ -1566,7 +1576,9 @@ ironclad 1.90 and 2.21, blade against frostweaver 0.55 and 0.52, the mirror 0.95
 Fails, in words, on: a class that is not of the vocabulary; a missing key (`gm_prop` without
 `model`, `gm_goal` without `key`, ...); a goal key, an area key, a camera or a stage name
 twice in one map; a `gm_fixture`'s key twice, or one whose `opens` is no other fixture of the
-map, whose `encounter` no `gm_creature` is of, or whose `room` is no `gm_area`; a `gm_prop` that cannot be read (a `when` that is no condition); a prop
+map, whose `encounter` no `gm_creature` is of, or whose `room` is no `gm_area`; a `gm_prop` that cannot be read (a `when` that is no condition); a prop drawn by a
+`passed:` or `unpassed:` key that is no trial or question of the pack (`--content`, default
+`assets/content`; `open:` and `locked:` are held to nothing but their form); a prop
 model that is not a table of `assets/scenery/scenery.toml` (when that file exists); more than
 one BSP model; no crouched hull; lightmaps that do not fit the client's 2048² atlas; more
 than 32 textures (one array); a texture without pixels in the map that is no tile and no
@@ -1712,7 +1724,8 @@ serves the lands a page is meant to name: `country` by default, or what `LANDS="
 (empty: none), each built into `target/land` first when it is not there or is not its
 pin's (its manifest's hash against the first line of the land's `pin.txt`: review RV9); no
 other land under `target/land` reaches the site (2026-12-27, review RV7). A page
-walks one offline: `?land=country&start=77760,68448,6472,90` (the Gateway), with
+walks one offline: `?land=country&start=94528,109984,9160,48` (the Gateway's first spawn,
+inside the monastery's wall since 2026-12-31), with
 `land-cpu=1` on a software page, `route=X,Y X,Y ...` to run to each place in turn and
 `report=1` for the land's line (`land_held=... land_net_bytes=...`).
 Online through the land stack (2026-12-27): `scripts/dev/land-stack.sh start --slot S --land
@@ -1857,6 +1870,22 @@ scripts/dev/land-stack.sh bot --slot 22 -- --user nova@bots.test --register --ch
 scripts/dev/land-stack.sh stop --slot 22
 ```
 
+**The valley and the Town, to choose from (2026-12-27, HUB.md 3.12).** `start --beside-town` is
+`--journey` with today's Town beside the land under one hub: the land's zone is
+`monastery_valley` (its map's name stays `town`), the Town's map runs as the zone `town` at 20 Hz
+with `play.sh people` in it (its sellers, strollers, Bojan, the avatars for hire, the Arena's
+duelists), and the Green's five sellers are people of their own (`valley-...@bots.test`). Whoever
+presses Play is asked where to begin; the Dungeon takes each home to where it came from. Eleven
+ports: the hub and its page's (P, P+1), the land (P+2, P+3), the Arena, the Dungeon, the Town
+(P+8, P+9).
+
+```sh
+cargo build --release -p gm-hub -p gm-server -p gm-bot -p gm-tools -p gm-client
+scripts/dev/land-stack.sh start --beside-town --fresh         # about 25 s with everybody
+scripts/dev/land-stack.sh play -- client                      # the client on it: a new account, Play
+scripts/dev/land-stack.sh stop
+```
+
 `scripts/check-land-journey.sh` is the journey's gate on land: the journey's stack fresh in a
 directory of the run's own (its own Postgres; `PORT`, drawn unless named, and the nineteen after
 it), one fresh character (`BODY`, the Soldier) from creation to the Rite and back out: the first
@@ -1882,6 +1911,47 @@ land (its directory as an absolute path: a test runs in its crate's directory):
 ```sh
 scripts/check-land-stack.sh
 GM_TEST_LAND=$PWD/target/land/pair cargo test -p gm-server --lib on_the_pair -- --ignored --nocapture
+```
+
+`scripts/check-land-water.sh` is the check of the water rule through the hub (WORLD.md 2.3,
+"Deep water carries a body back"): the country's stack fresh in a directory of the run's own
+(`PORT` as above), a bot set down on River Mouth's strand that walks into the sea, then on
+the lake's shore that walks into the lake. It passes when the bot is told the water's
+sentence, the hub's record after it left is a place that is not deep, and it comes back
+within a unit of that record; about a minute. The rule on the built country by the mover's
+own walk (the sea from three zones, a fall off the Sea Cliffs, the lake, the river; what is
+not carried back; the world walk's loop) is three ignored tests:
+
+```sh
+scripts/check-land-water.sh
+GM_TEST_LAND=$PWD/target/land/country cargo test -p gm-server --lib on_the_country -- --ignored --nocapture
+```
+
+`scripts/check-world-walk.sh` is the world walk, the owner's proof of the country (WORLD.md 11,
+"The world walk", 2026-12-27): the country's stack fresh (`land-stack.sh start --country`; its
+own Postgres, `PORT` 26440 and the nineteen after it), and bots that log in at the hub as players
+do walk the designer's loop through the nine zones (42 km, `assets/land/six/walk-loop.csv`) over
+real UDP, in `LEGS` legs at once (8), each set down where the one before ends
+(`land-stack.sh place`), or in one with `WHOLE=1`. It fails on a second zone process or anything
+the zone hands or asks (a ticket, a scene), a stall (in 5 s or in 1 s under half of what the
+walker's own speed covers; a wait for a snapshot or a tick of the zone's over their lines of
+`budgets.toml`), more than one correction a minute or one over its line, the hub's record off
+where a bot stood, the zones a bot is told not those of the loop in order, the zone's tick over
+`budgets.toml`, a leg not walked to its end or walked short of its metres of loop; it prints a
+row a leg (metres, seconds, corrections, the least ground in 5 s and 1 s, the longest wait for
+a snapshot, each zone crossed with its second).
+
+The same script captures the walk: `CAPTURE=DIR` walks the same legs with the release client
+(offline, headless, muted, `--walk`) on the integrated GPU at 1920x1080, a picture every 250 m
+and three at each crossing, a contact sheet a leg and a table of the frames; `CROSSINGS=1` walks
+the four City gates and two outdoor borders alone, on the integrated and the software GPU, and
+prints the longest frame within 2 s of each line against 50 ms. Both want a quiet machine.
+
+```sh
+scripts/check-world-walk.sh                 # about 12 minutes
+WHOLE=1 scripts/check-world-walk.sh         # about 75 minutes
+CAPTURE=DIR scripts/check-world-walk.sh     # 218 pictures, about 25 minutes
+CROSSINGS=1 scripts/check-world-walk.sh     # about 10 minutes
 ```
 
 Creatures on land (WORLD.md 7, "Minds on land", 2026-12-25) stand at the land's posts, its

@@ -8,7 +8,9 @@ mod content;
 mod crouch;
 mod dungeon;
 mod fixtures;
+mod gen3d;
 mod glb;
+mod grips;
 mod hubcli;
 mod kinds;
 mod land;
@@ -124,6 +126,12 @@ enum Cmd {
     Fixtures {
         #[command(subcommand)]
         cmd: fixtures::FixturesCmd,
+    },
+    /// The library of generated models (docs/CONTENT.md 7.9): its .glb files as the game
+    /// reads them.
+    Gen3d {
+        #[command(subcommand)]
+        cmd: gen3d::Gen3dCmd,
     },
     /// The browser page's share of the game's data (docs/WEB.md 5): its strings as
     /// `page.en.json` and its two faces, cut to the characters the game's own faces draw,
@@ -303,6 +311,10 @@ enum MapCmd {
         /// The tiles' directory (textures.toml): a map's textures go unchecked without it.
         #[arg(long, default_value = "assets/textures")]
         tiles: PathBuf,
+        /// The content (trials.toml, quests.toml): a prop's `passed:`/`unpassed:` key must be
+        /// a trial or question of it; unchecked without it.
+        #[arg(long, default_value = "assets/content")]
+        content: PathBuf,
     },
     /// Fail, saying what differs, unless two compiled maps (and their .lit) are byte for
     /// byte the same: a committed map against its rebuild.
@@ -421,7 +433,8 @@ fn map(cmd: MapCmd) -> Result<()> {
             maps,
             scenery,
             tiles,
-        } => mapcheck::check_cli(&maps, &scenery, &tiles),
+            content,
+        } => mapcheck::check_cli(&maps, &scenery, &tiles, &content),
         MapCmd::Same { a, b, light_drift } => mapcheck::same_cli(&a, &b, light_drift),
     }
 }
@@ -447,6 +460,7 @@ fn main() -> Result<()> {
         Cmd::Content { cmd } => content::run(cmd),
         Cmd::Art { cmd } => scenery::run(cmd),
         Cmd::Fixtures { cmd } => fixtures::run(cmd),
+        Cmd::Gen3d { cmd } => gen3d::run(cmd),
         Cmd::Music { cmd } => music::run(cmd),
         Cmd::Words { cmd } => words::run(cmd),
         Cmd::Web { words, ui, out } => web::run(&words, &ui, &out),

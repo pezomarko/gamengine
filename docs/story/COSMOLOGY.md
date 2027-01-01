@@ -156,10 +156,14 @@ sworn do.
 Where each of the Seven swore, a stone was set, and it is still there (STORY.md 7 says in
 which land). A stone is what the game calls an altar.
 
-- **The first stone**, Hrvat's, stands in the Undercroft below Pomer, behind the Warden. The
-  altar under the Bell Tower stands straight above it and answers to it, so the Rite can be
-  sworn below, at the old stone, or above, under the bell: the same oath (START.md 3.2, "two
-  altars").
+- **The first stone**, Hrvat's, stands in a vault below Pomer, and the altar under the Bell
+  Tower stands straight above it and answers to it. Since 2026-12-30 (STORY.md 2 and 9) the
+  Undercroft, the game's Dungeon, is not that vault: it is under the Old Quarry of
+  Monastery Valley, and the Warden stands there before the block the valley church's altar
+  was cut from, which answers to the first stone too. So the Rite is sworn below, at that
+  block, or above, at the church's altar: the same oath (START.md 3.2, "two altars").
+  Until that day this line had the Undercroft below Pomer and the Warden before the first
+  stone itself.
 - **The six others** went silent in 1089, each in its own way: one is held by an enemy, one
   is drowned, one is forgotten, one is defiled, one has been carried off, one will not speak
   to men any more. To make each speak again is the work of one land (act II).
@@ -216,7 +220,7 @@ keeping, and writing it down is a way of keeping it.
 |---|---|---|
 | **Strokes and notches** | the old faith's | Marks cut on wood and stone before there were letters: for counting and for asking. Short, strong, and nobody is sure they read them right. |
 | **The Latin letters** | the old empire's, now the pope's church's and the charters' | Law, the liturgy of the bishops, the king's grants. What is written in them is binding on kings: the traitor's bargain was written in them. |
-| **The people's letters** | the Glagolites' | The real Croatian letter (Josip, 2026-12-26). Made for the people's own tongue. Every letter has a name that is a word, and said in order the names make a prayer. A word cut in them holds. |
+| **The people's letters** | the Glagolites' | The real Croatian letter (Josip, 2026-12-26). Made for the people's own tongue. Every letter has a name that is a word, and said in order the names make a prayer. A word cut in them holds. Their maker, Sveti Ćiril, is alive and is the head of the monastery in Monastery Valley, where they are cut round the cloister (Josip, 2026-12-30; STORY.md 2): 32 letters, Az to Ju, one on each pier, in the round hand he made them in. What the brethren cut there this winter (the abbot's slab, the curse on the altar's front, the year on the bell tower) is in the hand of their own day, the one the kingdom's stones are cut in about 1100. |
 
 - The Elder's spellbook is a breviary in the people's letters.
 - A ward is an inscription. A curse is one too.

@@ -126,12 +126,14 @@ pub(crate) fn read_tracks(
                     owner,
                     input_tick,
                     def,
+                    ..
                 } => (cues::Kind::Projectile, owner, true, input_tick, def, 0),
                 SpawnInfo::Area {
                     owner,
                     harmful,
                     def,
                     radius,
+                    ..
                 } => (cues::Kind::Area, owner, harmful, 0, def, radius),
             };
             // What its maker acted by its first tick, from the maker's own track.
@@ -1077,7 +1079,7 @@ mod tests {
             "cut" => Ok(Traced::Nothing),
             "quiet" => Ok(Traced::Quiet),
             "stop" => Ok(Traced::Stop(id)),
-            rule @ ("music" | "air" | "air-at") => Ok(Traced::NotACue(rule)),
+            rule @ ("music" | "air" | "air-at" | "air-peal") => Ok(Traced::NotACue(rule)),
             rule => {
                 let cue = Cue::ALL
                     .into_iter()
@@ -1151,6 +1153,9 @@ mod tests {
         let at =
             "12\t1.2\t26460\t1.2\tair-at\tmurmur:1.000,wind:1.000\t0\t-\t-\tair\t5\t1.0\t2.0\t3.0";
         assert_eq!(read(at).unwrap(), "NotACue(\"air-at\")");
+        // A bell's peal begun (since 2026-12-27): its patch is one, its numbers are no gains.
+        let peal = "13\t1.3\t28665\t1.3\tair-peal\tbell\t3\t2.8\tcoming\tbell\t-\t1.0\t2.0\t3.0";
+        assert_eq!(read(peal).unwrap(), "NotACue(\"air-peal\")");
         // A line of a rule nobody knows with a patch nobody has is a sentence, not a panic.
         let odd = "13\t1.3\t28665\t1.3\tnew-rule\tharp_60\t1\t0.2\t0.1";
         assert_eq!(

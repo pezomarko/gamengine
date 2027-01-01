@@ -9,6 +9,12 @@
 //! for the visit, of which nothing is saved. What the hub took is the body's build however
 //! late its answer comes; a change is no reload and resets no cooldown; and a zone whose
 //! hub is gone ends.
+//!
+//! The tests that stand at a place of the Town (a stall of its market, a dummy of its Yard)
+//! have a form on a land beside the Town's (docs/WORLD.md 16, "The journey on land"): the
+//! same body, the zone `town` on the tests' own court (`gm_bot::court`), a land with the
+//! valley's keys, served as the land's journey stack serves the first build. Their names
+//! begin `on_the_land_`.
 
 #[path = "../../gm-hub/tests/bots/mod.rs"]
 mod bots;
@@ -19,7 +25,6 @@ use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use glam::Vec3;
-use gm_bsp::Bsp;
 use gm_core::build::{Build, Sheet};
 use gm_core::matrix::Aspects;
 use gm_core::sim::{Input, buttons};
@@ -50,6 +55,42 @@ const ARENA: &str = concat!(
 );
 const CONTENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
 const SECRET: &str = "items-zone-secret";
+
+/// What the zone `town` runs on: today's Town, a map; or a land, the tests' own court
+/// (`gm_bot::court`: the valley's keys in a few hundred units).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Ground {
+    Town,
+    Land,
+}
+
+/// What a client of these tests predicts its body in: the Town's map, or the land.
+type Map = dyn CollisionWorld + Send + Sync;
+
+/// The court as a zone's world, read from a directory called `town`: a land's map name is
+/// its directory's, and the Town's trials are read against it (docs/WORLD.md 16).
+fn court() -> ZoneWorld {
+    static MADE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!("gm-items-court-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = root.join("town");
+    gm_bot::court::write(&dir).expect("the court");
+    let (world, _) = ZoneWorld::load_land(&dir).expect("the court is a land");
+    let _ = std::fs::remove_dir_all(&root);
+    world
+}
+
+/// A place on the ground as a body is put there. On a land: 40 over the land's ground under
+/// it, as the land's places stand a body (its ground rises and falls: the height of a post
+/// or of a grid's origin is not the ground's a few steps on). On the Town's level floors:
+/// `at` as it is.
+fn on_the_ground(world: &ZoneWorld, at: Vec3) -> Vec3 {
+    match world.land().and_then(|land| land.ground_at(at.x, at.y)) {
+        Some(ground) => Vec3::new(at.x, at.y, ground.height + 40.0),
+        None => at,
+    }
+}
 const PASSWORD: &str = "correct horse battery";
 /// The fight lock of this test's zone: long enough to run into on a machine that is doing
 /// other things, short enough to wait out.
@@ -131,7 +172,7 @@ struct Hand {
 }
 
 impl Hand {
-    async fn join(ticket: &ZoneTicket, name: &str, yaw: f32, world: Arc<Bsp>) -> Hand {
+    async fn join(ticket: &ZoneTicket, name: &str, yaw: f32, world: Arc<Map>) -> Hand {
         let mut endpoint = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
         endpoint.set_default_client_config(
             client_config(&[CertificateDer::from(ticket.cert_der.clone())]).unwrap(),
@@ -517,7 +558,7 @@ struct Town {
     hub_addr: std::net::SocketAddr,
     hub_cert: Vec<u8>,
     world: Arc<ZoneWorld>,
-    map: Arc<Bsp>,
+    map: Arc<Map>,
     grid: gm_bsp::StallGrid,
 }
 
@@ -586,6 +627,16 @@ async fn stand_up_with(
     wild: bool,
     tune: impl FnOnce(&mut ZoneConfig),
 ) -> (Town, Running) {
+    stand_up_on(Ground::Town, url, wild, tune).await
+}
+
+/// `stand_up_with`, the zone `town` on `ground`: the Town's map, or the court.
+async fn stand_up_on(
+    ground: Ground,
+    url: &str,
+    wild: bool,
+    tune: impl FnOnce(&mut ZoneConfig),
+) -> (Town, Running) {
     let db = Db::connect(url).await.expect("database");
     db.migrate().await.expect("migrations");
     db.wipe().await.expect("wipe");
@@ -635,8 +686,14 @@ async fn stand_up_with(
 
     // The town, whose fight lock is short enough to wait out.
     let zone_identity = Identity::generate(&["localhost"]).unwrap();
-    let world = Arc::new(ZoneWorld::load(Path::new(TOWN)).expect("town.bsp is built"));
-    let map = Arc::new(world.bsp().clone());
+    let world = Arc::new(match ground {
+        Ground::Town => ZoneWorld::load(Path::new(TOWN)).expect("town.bsp is built"),
+        Ground::Land => court(),
+    });
+    let map: Arc<Map> = match world.land() {
+        Some(land) => Arc::new(land.clone()),
+        None => Arc::new(world.bsp().clone()),
+    };
     let grid = world.stall_grids[0];
     let zone_endpoint = quinn::Endpoint::server(
         server_config(&zone_identity).unwrap(),
@@ -692,6 +749,15 @@ async fn stand_up_with(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
+    a_weapon_at_a_stall(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
+    a_weapon_at_a_stall(Ground::Land).await;
+}
+
+async fn a_weapon_at_a_stall(ground: Ground) {
     let Some(url) = bots::database_url() else {
         return;
     };
@@ -709,7 +775,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
         world,
         map,
         grid,
-    } = stand_up(&url, false).await;
+    } = stand_up_on(ground, &url, false, |_| {}).await.0;
     // A keeper on a market tile, a buyer in front of the counter and facing it, and
     // somebody across the square. (An operator puts them there: `gm-hub --place`.)
     // (A wall of plate: each blow moves it a hair, and five of them leave it standing.)
@@ -721,7 +787,10 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
         let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
         assert!(passed.is_ok(), "{passed:?}");
     }
-    let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
+    let tile = on_the_ground(
+        &world,
+        grid.centre(grid.base_x, grid.base_y).expect("a tile"),
+    );
     // A hair above standing: a body exactly on the floor is in it, as far as a zone that
     // asks whether a saved place is still a place to stand can tell.
     let up = Vec3::Z * (1.0 - Hull::Player.mins().z);
@@ -734,7 +803,7 @@ async fn a_weapon_is_bought_at_a_stall_worn_and_felt_in_the_zone_s_hits() {
         ) * 52.0,
     ] {
         assert_eq!(
-            world.bsp().point_contents(Hull::Player, at + up),
+            map.point_contents(Hull::Player, at + up),
             gm_core::trace::Contents::Empty,
             "{at:?} is a place to stand"
         );
@@ -1214,7 +1283,7 @@ fn before_the_lone_dummy(town: &Town) -> (Vec3, f32) {
         alone(post)
     );
     let (sin, cos) = post.yaw.to_radians().sin_cos();
-    let at = post.origin + Vec3::new(cos, sin, 0.0) * 96.0;
+    let at = on_the_ground(&town.world, post.origin + Vec3::new(cos, sin, 0.0) * 96.0);
     assert_eq!(
         town.map.point_contents(Hull::Player, at),
         gm_core::trace::Contents::Empty,
@@ -1418,11 +1487,20 @@ async fn a_build_is_changed_in_the_town_out_of_a_fight_and_pools_are_kept() {
 /// the lock and the encounter are over.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_build_is_not_changed_in_a_fight() {
+    no_build_in_a_fight(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_a_build_is_not_changed_in_a_fight() {
+    no_build_in_a_fight(Ground::Land).await;
+}
+
+async fn no_build_in_a_fight(ground: Ground) {
     let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
-    let town = stand_up(&url, true).await;
+    let town = stand_up_on(ground, &url, true, |_| {}).await.0;
     let (mage, choice) = newcomer(&town, "Mage", "sorceress").await;
     let was = mage.stored_build(&town.db).await;
     // In front of a training dummy, where it faces, looking back at it.
@@ -1829,11 +1907,20 @@ async fn a_change_of_build_resets_no_cooldown_and_the_same_build_changes_nothing
 /// the encounter its recruit struck is engaged.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_build_is_not_changed_while_the_squad_fights() {
+    no_build_while_the_squad_fights(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_a_build_is_not_changed_while_the_squad_fights() {
+    no_build_while_the_squad_fights(Ground::Land).await;
+}
+
+async fn no_build_while_the_squad_fights(ground: Ground) {
     let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
-    let (town, _running) = stand_up_with(&url, true, |cfg| {
+    let (town, _running) = stand_up_on(ground, &url, true, |cfg| {
         cfg.squads = true;
         cfg.recruits = vec!["blade".into()];
     })
@@ -1944,11 +2031,20 @@ async fn a_build_is_not_changed_while_the_squad_fights() {
 /// the gun was in the hand).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_musket_fired_is_still_empty_after_a_switch_away_and_back() {
+    a_musket_fired_stays_empty(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_a_musket_fired_is_still_empty_after_a_switch_away_and_back() {
+    a_musket_fired_stays_empty(Ground::Land).await;
+}
+
+async fn a_musket_fired_stays_empty(ground: Ground) {
     let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
-    let town = stand_up(&url, true).await;
+    let town = stand_up_on(ground, &url, true, |_| {}).await.0;
     let (bran, choice) = newcomer(&town, "Bran", "soldier").await;
     let musket = carry_a_musket(&town, &bran).await;
     // Where no creature of the town is in the ball's way.
@@ -2071,11 +2167,20 @@ fn holds(hand: &Hand) -> Option<(u16, u16)> {
 /// storage), the player is told in a line what to do.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_hands_follow_the_style_and_the_musket_keeps_its_rounds() {
+    the_hands_follow_the_style(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_the_hands_follow_the_style_and_the_musket_keeps_its_rounds() {
+    the_hands_follow_the_style(Ground::Land).await;
+}
+
+async fn the_hands_follow_the_style(ground: Ground) {
     let Some(url) = bots::database_url() else {
         return;
     };
     let _one_at_a_time = DATABASE.lock().await;
-    let town = stand_up(&url, true).await;
+    let town = stand_up_on(ground, &url, true, |_| {}).await.0;
     let looks = gm_content::looks::Looks::load_dir(Path::new(CONTENT)).expect("looks");
     let (sword, musket, shield) = (
         looks.prop_index("sword"),
@@ -2303,6 +2408,15 @@ async fn a_zone_whose_hub_is_gone_ends() {
 /// at full health (cleared by the zone the same tick, the kit kept).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
+    a_kit_bought_at_a_stall(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
+    a_kit_bought_at_a_stall(Ground::Land).await;
+}
+
+async fn a_kit_bought_at_a_stall(ground: Ground) {
     let Some(url) = bots::database_url() else {
         return;
     };
@@ -2317,10 +2431,10 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
         db,
         hub_addr,
         hub_cert,
-        world: _,
+        world,
         map,
         grid,
-    } = stand_up(&url, false).await;
+    } = stand_up_on(ground, &url, false, |_| {}).await.0;
     let smith = Someone::new(hub_addr, &hub_cert, "Smith", "ironclad").await;
     let buyer = Someone::new(hub_addr, &hub_cert, "Buyer", "blade").await;
     // (Nothing leaves a character before the Yard, ECONOMY.md 9.2: these are past it.)
@@ -2328,7 +2442,10 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
         let passed = db.trial_pass(id, "yard", &"town".to_string(), 1).await;
         assert!(passed.is_ok(), "{passed:?}");
     }
-    let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
+    let tile = on_the_ground(
+        &world,
+        grid.centre(grid.base_x, grid.base_y).expect("a tile"),
+    );
     let up = Vec3::Z * (1.0 - Hull::Player.mins().z);
     let (sin, cos) = grid.yaw.to_radians().sin_cos();
     let front = tile + Vec3::new(cos, sin, 0.0) * 52.0;
@@ -2522,6 +2639,15 @@ async fn a_kit_bought_at_a_stall_heals_on_a_press_and_is_kept_at_full_health() {
 /// last unit alive: a kit for ever.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_kit_once_offered_is_gone_after_its_use() {
+    a_kit_once_offered(Ground::Town).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn on_the_land_a_kit_once_offered_is_gone_after_its_use() {
+    a_kit_once_offered(Ground::Land).await;
+}
+
+async fn a_kit_once_offered(ground: Ground) {
     let Some(url) = bots::database_url() else {
         return;
     };
@@ -2530,13 +2656,16 @@ async fn a_kit_once_offered_is_gone_after_its_use() {
         db,
         hub_addr,
         hub_cert,
-        world: _,
+        world,
         map,
         grid,
-    } = stand_up(&url, false).await;
+    } = stand_up_on(ground, &url, false, |_| {}).await.0;
     let smith = Someone::new(hub_addr, &hub_cert, "Smith", "ironclad").await;
     let owner = Someone::new(hub_addr, &hub_cert, "Owner", "blade").await;
-    let tile = grid.centre(grid.base_x, grid.base_y).expect("a tile");
+    let tile = on_the_ground(
+        &world,
+        grid.centre(grid.base_x, grid.base_y).expect("a tile"),
+    );
     let up = Vec3::Z * (1.0 - Hull::Player.mins().z);
     let (sin, cos) = grid.yaw.to_radians().sin_cos();
     let front = tile + Vec3::new(cos, sin, 0.0) * 52.0;

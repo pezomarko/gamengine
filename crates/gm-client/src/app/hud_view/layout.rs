@@ -56,7 +56,9 @@ pub(crate) struct HudPlaces {
     /// The squad's plate under it: its place and width; its height is its rows' once it is
     /// drawn, nothing with nobody in it.
     pub squad: Rect,
-    /// The plate of the one fought, top middle (right of the own plate in a narrow frame).
+    /// The plate of the one fought, top middle (right of the own plate in a narrow frame):
+    /// its place and width; its height is its content's once it is drawn, nothing without
+    /// one.
     pub target: Rect,
     /// The tracker, top right: its place and width; its height is its content's
     /// (`tracker_bottom` once it is drawn).
@@ -176,7 +178,8 @@ impl HudPlaces {
     }
 
     /// The lanes of what the game says (`notice.rs`), moved to where this frame's HUD
-    /// leaves them room: the toasts hang under the tracker's foot, the lesson's strip
+    /// leaves them room: the toasts hang under the tracker's foot, the banner under the plate
+    /// of the one fought, the lesson's strip
     /// stands over the statuses' row, the chat's plate keeps left of the bar, and the
     /// corner's plate goes where the bar reaches it.
     pub(crate) fn lanes(&self, at: &mut crate::notice::HudLayout) {
@@ -185,6 +188,14 @@ impl HudPlaces {
             let foot = toasts.y + toasts.h;
             toasts.y = self.toast.1;
             toasts.h = (foot - toasts.y).max(0.0);
+        }
+        // The banner hangs under the plate of the one fought, as high as its statuses make it.
+        let under = self.target.y + self.target.h + 4.0 * s;
+        let beside = at.banner.x >= self.target.x + self.target.w
+            || at.banner.x + at.banner.w <= self.target.x;
+        if self.target.h > 0.0 && !beside && at.banner.y < under {
+            at.banner.h = (at.banner.y + at.banner.h - under).max(0.0);
+            at.banner.y = under;
         }
         let foot = at.teach.y + at.teach.h;
         at.teach.h = (self.teaching.1 - at.teach.y).max(0.0);

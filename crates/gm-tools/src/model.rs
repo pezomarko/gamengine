@@ -83,7 +83,7 @@ pub fn template(frame: &str, out: Option<&Path>) -> Result<()> {
     let glb = synth::template(f).build();
     std::fs::write(&path, &glb).with_context(|| format!("writing {}", path.display()))?;
     println!(
-        "template for a {frame}: {} bytes -> {} (the 24 bones of docs/MODELS.md 2, T-pose, +Y up, facing +Z, metres)",
+        "template for a {frame}: {} bytes -> {} (the bones of docs/MODELS.md 2, T-pose, +Y up, facing +Z, metres)",
         glb.len(),
         path.display()
     );

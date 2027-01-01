@@ -1,36 +1,31 @@
 rule,model,count
-"woods wood.04",oak,495
-"woods wood.04",broadleaf,311
-"woods wood.04",broadleaf_b,290
-"woods wood.04",oak_b,429
-"woods wood.04",pine_c,9
-"wood edge",broadleaf_b,1913
-"edge bushes",bush_flowers,2410
-"edge bushes",bush,2352
-"woods wood.05",oak,660
-"woods wood.05",oak_b,429
-"woods wood.05",broadleaf,348
-"woods wood.05",broadleaf_b,400
-"woods wood.06",broadleaf_b,373
-"woods wood.06",broadleaf,339
-"woods wood.06",oak,597
-"woods wood.06",oak_b,460
-"woods wood.06",pine_c,64
-"woods wood.07",oak_b,590
-"woods wood.07",broadleaf_b,417
-"woods wood.07",oak,831
-"woods wood.07",broadleaf,471
-"woods wood.08",oak,579
-"woods wood.08",oak_b,399
-"woods wood.08",broadleaf_b,362
-"woods wood.08",broadleaf,350
+"forest",alder,111
+"forest",birch,81
+"forest",broadleaf,2787
+"forest",broadleaf_b,3722
+"forest",fir,745
+"forest",oak,7261
+"forest",oak_b,4680
+"forest",pine_c,1149
+"forest dead",log_fallen,133
+"forest dead",snag,262
+"forest edge",birch,3252
+"forest edge",broadleaf_b,1259
+"forest edge",edge_tree,1489
+"forest old",ash_old,1490
+"forest old",oak_old,2064
+"giant",lime_giant,1
+"giant",oak_giant,9
+"meadow",oak,19
+"monastery garden",orchard_tree,1
 "orchard",orchard_tree,920
-"stream",alder,125
-"meadow",oak,166
-"slopes",pine_c,10
-"single",oak,77
-"monastery garden",orchard_tree,2
-"understorey",bush,1331
-"understorey",bush_flowers,1216
-"understorey",fern,885
-"understorey",broadleaf_b,862
+"quarry top",broadleaf,11
+"quarry top",broadleaf_b,18
+"quarry top",oak,13
+"quarry top",oak_b,20
+"quarry top scrub",broadleaf_b,32
+"quarry top scrub",bush,51
+"quarry top scrub",bush_flowers,33
+"single",oak,73
+"stream",alder,118
+"understorey",bush,1823

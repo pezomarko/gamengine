@@ -582,7 +582,8 @@ says what *would* be heard).
 
 `gm-client/src/sound/air.rs`, on the numbers of `gm-model/src/sound/air.rs`. Nothing of it is
 on the wire: the place is the map's, the gust is the client's clock, the things are the map's
-flames and forges.
+flames and forges and, since 2026-12-27, its `gm_sound`s (a land's running water among them),
+and a bell rings by the world's clock.
 
 - **A kind of air** is a row of numbers: for each of the five bed loops (`wind`, `leaves`,
   `murmur`, `drone`, `howl`: 2.2) that it uses, a gain (each ear's), a pitch and how deep the
@@ -597,7 +598,12 @@ flames and forges.
   its `gm_ambience` read as a map's word from the frame the body is in the zone
   (`Sound::air_named`): the valley's `vale` is that kind, `wind` and `murmur,wind` the kinds
   of those names, as on a map. Only the kinds change at a zone's edge (over the voices' 0.1 s
-  line); the land places no things and no boxes yet.
+  line); the land's places are read as a map's (its map of nothing: their boxes, the pieces'
+  flames and, since 2026-12-27, the `gm_sound`s and the running water).
+- **Offline sounds as online does** (2026-12-27): an `--offline` client places the air of its
+  map or land itself (no zone welcomes it): a map's kinds by its word or name, its boxes and
+  things, and on a land the kinds of the zone the body stands in as it walks. Until then an
+  offline run had no air at all. A dump still leaves the air out unless `GM_DUMP_AIR=1` (7).
 - **No air until the body is in** (2026-12-26, review RV3's F4): a frame with no body in
   the zone (a join's, a travel's, the front screens') hands the air no listener
   (`Sound::end_frame_out`), and the air then wants nothing: no bed, no thing, no one-shot,
@@ -631,6 +637,62 @@ flames and forges.
   the ears as a cue does (3.1). The loudest things take air voices while the bed leaves some
   (one that holds voices counts 3 dB louder, so that two do not swap back and forth); a thing
   that loses its voice goes out over the voice's line.
+- **A place's `gm_sound`** (since 2026-12-27; AIR.md 6 and 10): a point that names a thing of
+  the table (`gm_model::sound::air::THINGS`: `falls`, `wheel`, `bell`, and `fire`, `forge` and
+  `stream`) sounds as that thing from its origin, with the `reach` (metres), `gain` (0 to 1) and
+  `pitch` it says in place of the thing's, by the same falloff: half its gain at its reach,
+  nothing beyond eight times it. A name no thing has is silent and logged. `falls` is three
+  loops (the roar, `wind` at 2.3, and `water` at 0.8 and 0.825; -24.9 LUFS at it, reach 16 m);
+  `wheel` is one-shots (a paddle's `slosh` every 0.62 s give or take 4 %, pitched within 6 %, and
+  its axle's `creak` 0.12 s after the first paddle of every turn of eight; -30 LUFS a paddle,
+  reach 12 m); `bell` is a peal of `bell` strokes (-20 LUFS a stroke, reach 300 m) by the rule
+  below. The valley names five: the bell at the tower (heard to 2.4 km), the mill's wheel (to
+  96 m) and its weir (`falls`, reach 8 m at 0.7: to 64 m), the Spring's fall (reach 24 m: to
+  192 m) and the Narrows' fall (8 m at 0.7). No patch is added: the forty-seven and their
+  758,294 bytes stand (2.2 already had the composer's `slosh`, `creak`, `bell` and `water`).
+- **Running water along its banks** (since 2026-12-27; AIR.md 6.1): a `gm_sound` with a `line`
+  (its corners, `x y x y ...` in units, at its origin's height) sounds along that closed outline;
+  all the lines of one thing are one source, heard from their loudest point (each stretch's own
+  gain by its distance) and panned from there. A land writes one for each body of running water
+  (one that flows, LOOK.md 15.9) into the map of nothing that stands for it (WORLD.md 2.5): the
+  `stream` thing (two `water` voices 3 % apart, reach 12 m: heard to 96 m) at the body's level,
+  its gain by how fast it runs, `sqrt(speed / 2 m/s)` held to 0.4 to 1: the Spring's channel
+  (about 2 m/s) in full, -30.1 LUFS at its bank, the reach by the mill (0.8 m/s) 4 dB under.
+  Still water (the ponds, the lake) writes none and is silent. A frame looks only at the
+  stretches in the nine square bins about the listener, each as wide as the thing's hearing,
+  and only once it has moved a quarter of a metre; a test holds that this finds the point a
+  search of every stretch finds. The reach is twice the composer's 6 m (AIR.md 6.1), measured
+  on the Spring's reach in the game's own dumps: with 6 m the water stood 3.0 dB over the
+  valley's bed in its 2 kHz octave 10 m from the bank (5.1 at 5 m, 6.3 at 3 m), with 12 m
+  4.2 (7.1 at 5 m), where W6 asked it heard within about 30 m; the bank's own level is the
+  composer's. Decided by the orchestrator (2026-12-27): 12 m stands; a stream is accepted
+  at 6 dB or more over the plain air's 2 kHz octave 5 m from its bank, 3 dB or more at 10 m,
+  and adds nothing beyond its hearing; rejected 6 m (from a bank path 10 m off it is 3.0 dB
+  over the bed, silent from most of its paths) and 24 m (water over most of the valley's
+  floor). How loud a stream should be is an ear's to say last. Rejected: the
+  nearest point by distance alone (a slow reach
+  nearer than a fast one would win though quieter); a source a body (two reaches side by side
+  would take four voices for one stream); a patch of their own for a fall or a stream (the
+  composer's rows are layers of today's `water` and `wind`).
+- **When a bell rings** (since 2026-12-27; AIR.md 6.7 and one rule added): a peal of three
+  strokes 2.8 s apart, each a cue of the 32 that yields, at the bell's place with the gain of
+  that moment,
+  - at every whole ten minutes of the world's clock (UTC, seconds since 1970: in the frame in
+    which `floor(now / 600)` has grown), wherever the bell is heard: every client whose clock
+    is set hears it at the same moment, to a second, with nothing on the wire (a client whose
+    clock is wrong rings it at its own moment, alone);
+  - and a second after the listener comes within its reach (300 m: the precinct and the ground
+    about it) having been outside it, and the bell silent, for five minutes or more, or for the
+    first time since the place was placed: the client's own, so two players who walk in
+    together each hear their own.
+  A stroke due while the bell is not heard, or while fewer than eight voices are free, is not
+  heard (a fight drowns it). `--sound-trace` says each peal begun (`air-peal`: its patch,
+  strokes, spacing, and `clock` or `coming`). Rejected: the composer's clock alone (a body that
+  crosses the precinct between two peals never hears it: a silent bell is a fault); a peal at
+  every coming in (a body on the edge of its reach would ring it again and again); the
+  client's own clock since it started (no two players would hear one peal); the peal on the
+  wire (principle 3); seven strokes when the own character is bound (W6's wish: the rite's
+  own sound, not this, and left open).
 - **One-shots that yield** (AIR.md 9.5): a thing's one-shot is a cue of the 32, marked as the
   air's: started only while 8 voices are free (the mixer's count after its last block; a
   browser's free chains), at most 2 in a frame and after the game's own cues; one due while
@@ -651,6 +713,7 @@ flames and forges.
 | a `gm_area` | `ambience`, `ambience_band` | the kind inside its box; the units of depth inside it over which it comes in (512, 16 m, when left out) |
 | a `gm_flame` of `size` 1.5 or more | (none) | sounds as a fire (a torch's is 1) |
 | a `gm_forge` | (none) | sounds as a forge |
+| a `gm_sound` (since 2026-12-27) | `sound`, `reach`, `gain`, `pitch`, `line` | a thing of the table (`falls`, `wheel`, `bell`, `fire`, `forge`, `stream`) from its origin; its reach in metres, gain 0 to 1 and pitch in place of the thing's; along a closed outline when it has a `line` (a land writes one for each body of running water) |
 
 **A place's air changes with the place, not at a line** (AIR.md 5): the map's kinds, each
 whole; then each `gm_area` that holds the listener and names an air, the larger box first:
@@ -674,8 +737,8 @@ Rejected (the composer's, AIR.md 13): a filter a voice (a pitch does what was ne
 voice a loop in each ear (each ear would hear one voice alone, 0.95 to 1.00 like itself); a
 gust of three slow sines (its longest wave came round every 11.3 s); the surf, a fire or a
 wheel as loops (a wave wants 8 s of loop; a fire's pops on a loop are a rhythm an ear learns in
-three turns). Not yet (AIR.md 10, the second half): a land's zones and their bands, water
-along an outline, the sea, the bells, the birds, `gm_sound`.
+three turns). Not yet (AIR.md 10, the second half): a land's zones and their bands, still
+water along its outline (a lake's lapping) and the sea, the City's great bell, the birds.
 
 ## 4. The native mixer
 

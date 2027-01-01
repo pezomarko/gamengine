@@ -17,15 +17,10 @@
 # part of the body is hidden under it.
 #
 # Looks (CONTENT.md 3): `model` is the prop drawn in the hand of whoever wears one
-# (models/props/<model>.glb), fitted into hand space by `fit` (metres, degrees about glTF's
-# X, Y, Z in that order, a scale: the grip ends at the origin, the business end along +Z).
-# The fist holds +Z across the forearm (a blade, a hammer); a turn about Y lays it
-# elsewhere: 100 along the arm (what is aimed: the crossbow, the musket), a little the
-# other way to stand it up (the staff). `gm-tools content look KEY --out x.png` shows it;
-# `fit_view` is where the first-person view model sits (LOOK.md 6.4): a second fit, in the
-# same terms, applied to the built prop in the view only, so what the fit laid along the
-# arm is turned back to point along the look (the crossbow, the musket, the pistol). An
-# icon is baked from the model unless icons/<icon>.png is given.
+# (models/props/<model>.glb). How its file is brought into the props' convention, how it
+# lies in the hand and how it is carried are the prop's and its hold's rows of grips.toml
+# (LOOK.md 6.3; until 2026-12-27 a `fit` on these rows). `gm-tools content look KEY --out
+# x.png` shows it. An icon is baked from the model unless icons/<icon>.png is given.
 
 [[template]]
 id = "sword"
@@ -34,7 +29,6 @@ strikes = "slash"
 layers = ["core", "catalyst", "frame", "gem"]
 model = "sword"
 held = "either"                              # one in each hand: the crusader's way (ITEMS.md 2)
-fit = { turn = [90, 0, 0], scale = 0.36 }   # Quaternius' warrior sword (LICENSES.md): 3.2 m along +Y as it comes
 
 # The colossus's greatsword (MATRIX.md 16): KayKit's two-handed sword (LICENSES.md), 2.4 m
 # along +Y as it comes.
@@ -44,7 +38,6 @@ kind = "weapon"
 strikes = "slash"
 layers = ["core", "catalyst", "frame", "gem"]
 model = "greatsword"
-fit = { turn = [90, 0, 0], scale = 0.65 }
 
 [[template]]
 id = "dagger"
@@ -53,7 +46,6 @@ strikes = "slash"
 layers = ["core", "catalyst", "frame", "gem"]
 model = "dagger"
 held = "either"
-fit = { turn = [90, 0, 0], scale = 0.55 }
 
 [[template]]
 id = "hammer"
@@ -71,14 +63,12 @@ strikes = "blunt"
 layers = ["core", "catalyst", "frame", "gem"]
 model = "staff"
 held = "two"
-fit = { move = [-0.07, 0.0, 0.19], turn = [90, -20, 0], scale = 0.6 }   # the fist on the shaft, a hand above its foot
 
 # The weapons of EQUIPMENT.md 5.6 (2026-10-14). The axe and the wand are KayKit's, along
 # +Y as they come (LICENSES.md); the spear and the bow are the LowPoly Medieval Weapons
 # pack's, cut into hand space by scripts/art/blender-obj-prop.py (the grip at the origin,
-# the length along +Z). The spear lies along the arm like the crossbow, down at rest and
-# levelled into a thrust when the arm comes up, and is turned back to the look in the
-# view; the bow takes the plain hold, so it stands upright when the arm is raised to aim.
+# the length along +Z). How each is held is its hold's row of grips.toml (LOOK.md 6.3): the
+# spear's shaft through the fist as every haft, the bow in the left hand.
 [[template]]
 id = "axe"
 kind = "weapon"
@@ -86,7 +76,6 @@ strikes = "slash"
 layers = ["core", "catalyst", "frame", "gem"]
 model = "axe"
 held = "either"
-fit = { turn = [90, 0, 0], scale = 0.6 }
 
 [[template]]
 id = "spear"
@@ -95,8 +84,6 @@ strikes = "pierce"
 layers = ["core", "catalyst", "frame", "gem"]
 model = "spear"
 held = "two"
-fit = { turn = [0, 90, 0] }
-fit_view = { turn = [0, -90, 0] }
 
 [[template]]
 id = "bow"
@@ -112,7 +99,6 @@ kind = "weapon"
 strikes = "blunt"                            # the bolt is a blow of force (abilities.toml: wand)
 layers = ["core", "catalyst", "frame", "gem"]
 model = "wand"
-fit = { turn = [90, 0, 0], scale = 0.5 }
 
 # The second batch (EQUIPMENT.md 10.7, 2026-10-14; the director: "we need more content
 # anyway"), a custom build's like the four above. The mace, the warhammer, the claymore
@@ -151,7 +137,6 @@ strikes = "slash"
 layers = ["core", "catalyst", "frame", "gem"]
 model = "greataxe"
 held = "two"
-fit = { turn = [90, 0, 0], scale = 0.75 }
 
 [[template]]
 id = "warhammer"
@@ -175,8 +160,6 @@ kind = "weapon"
 strikes = "pierce"
 layers = ["core", "frame", "gem"]
 model = "crossbow"
-fit = { turn = [100, 0, 90], scale = 0.7 }   # along the arm, its prod level: rolled a quarter about its bore (2026-12-24: it lay on edge, the prod upright)
-fit_view = { move = [-0.08, -0.05, 0.0], turn = [0, -100, 90] }   # and rolled back level in the view (since 2026-12-25)
 
 [[template]]
 id = "musket"
@@ -184,11 +167,9 @@ kind = "weapon"
 strikes = "pierce"
 layers = ["core", "frame", "gem"]
 model = "musket"
-fit = { turn = [0, 88, 0] }
-fit_view = { turn = [0, -88, 0] }
 
-# The pistol of a gun build (MODES.md 3.7), ours (scripts/art/made-prop.py): aimed
-# like the musket, so laid along the arm and turned back to the look in the view.
+# The pistol of a gun build (MODES.md 3.7), ours (scripts/art/made-prop.py): a hold of
+# its own, one hand's (grips.toml).
 [[template]]
 id = "pistol"
 kind = "weapon"
@@ -196,8 +177,6 @@ strikes = "pierce"
 layers = ["core", "frame", "gem"]
 model = "pistol"
 secondary = "pistol"
-fit = { turn = [0, 88, 0] }
-fit_view = { move = [0.0, -0.02, -0.3], turn = [0, -88, 0] }   # nearer the eye: a short thing
 
 # The body's places (EQUIPMENT.md 10.8, 2026-10-14: the chest, the head and the legs, the
 # six places of the director's simplification): `place` names where an armour goes (the
@@ -330,7 +309,6 @@ held = "left"
 guard = "shield_wall"
 secondary = "shield_bash"
 block = { arc = 90, mitigation = 0.7, stamina_per_hit = 1, stops_projectiles = false, move_speed_scale = 0.8 }   # narrow, cheap, quick
-fit = { turn = [-90, 0, 0], scale = 0.7 }
 
 [[template]]
 id = "tower_shield"
@@ -342,7 +320,6 @@ held = "left"
 guard = "shield_wall"
 secondary = "shield_bash"
 block = { arc = 180, mitigation = 0.9, stamina_per_hit = 2, stops_projectiles = true, move_speed_scale = 0.35 }   # wide, dear, slow
-fit = { turn = [-90, 0, 0], scale = 0.85 }
 
 # A caster's focus (EQUIPMENT.md 5.4 and 5.6): worn in the left hand like a shield and by
 # anyone (a shield fits all hands), guarding against the elements; KayKit's closed
@@ -356,7 +333,6 @@ model = "focus"
 secondary = "mend"
 held = "left"
 guard = "brace"
-fit = { move = [0.09, 0.0, 0.0], turn = [90, 0, 90], scale = 1.0 }   # carried by its spine, a board out; a book of 26 by 20 by 6 cm, ours since 2026-12-24 (the pack's was 0.7 of 57 by 43 by 29, and pink)
 
 # The accessory (EQUIPMENT.md 10.8): one place, numbers only, nothing drawn, built round a
 # catalyst (the element) with gems. A ring raises what its wearer deals of the elements;

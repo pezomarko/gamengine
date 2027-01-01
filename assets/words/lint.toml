@@ -53,6 +53,23 @@ formats = ["stat.*.format", "rules.join"]
 # 4. Characters: printable ASCII and these.
 [charset]
 also = "×·…→−"
+# And Gaj's letters (2026-12-30, Josip, so that Sveti Ćiril is written so; docs/WORDS.md 3.8),
+# in every string but those of `display`.
+letters = "čćđšžČĆĐŠŽ"
+# The strings the display face draws: it has none of the letters and is not widened for
+# them. The game's name (the login, the page's title), a body's name on the creation card,
+# a card's headline (a stage's done or not yet, the Rite, the squad, a death), the journey's
+# and travel's titles, and what a scene names large (a key, the place beyond a door, the
+# Signature, the bound rite's line).
+display = [
+    "game.name", "body.*.name", "stage.*.name", "stage.*.done", "stagecard.title_not",
+    "rite.title", "squadcard.title", "death.title", "ui.map.title", "ui.travel.title",
+    "fixture.*.key", "fixture.*.beyond", "ability.*.name", "rite.done_title",
+]
+# The strings gm-content holds to printable ASCII, so none of the letters either (2026-12-31,
+# the orchestrator's decision on TB-237): a body's blurb, laid out on the creation card with
+# the display face near it (gm-content `checked_blurb`).
+ascii = ["body.*.blurb"]
 
 # 5. Length limits by key pattern, in characters (docs/WORDS.md 3.3). The longest pattern that
 # matches a key is its limit.
@@ -101,6 +118,19 @@ also = "×·…→−"
 "death.*" = 80
 "stagecard.*" = 80
 "trialcard.*" = 80
+# Brother Toma's questions (WORDS.md 4, 2026-12-30): counted with each placeholder at its
+# longest (an ability's name 16, "Weapon skill", "The Antechamber", "Glagolje").
+"quest.*.ask" = 90
+"quest.*.do" = 64
+"quest.*.letter" = 12
+"questsay.*.ask" = 90
+"questions.title" = 28
+"questions.asks" = 28
+"questions.show" = 16
+"questions.stages" = 16
+"questions.lit" = 60
+"questions.state_*" = 64
+"questions.*" = 90
 
 # 6. The placeholders a string may use. {k.NAME} is a key cap and is always allowed.
 [placeholders]

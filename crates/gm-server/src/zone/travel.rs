@@ -33,7 +33,9 @@ impl Run {
             }
             return;
         }
-        let Some(state) = character_state(&self.zone, &link, id, slot, &self.fell_rest) else {
+        let Some(state) =
+            character_state(&self.zone, &link, id, slot, &self.fell_rest, &self.wading)
+        else {
             return;
         };
         // One handoff request per player at the hub, and no more than one a
