@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (80, 633, 57));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (80, 642, 57));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");

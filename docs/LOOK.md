@@ -2625,8 +2625,9 @@ At most 1,800 vertices (Stealth's smoke), by the test `no_blade_s_effect_is_over
 the venomer's `venom_thorn`). Each is a thing seen flying, by its own outline, and quick: nothing of
 one is in the air half a second after it struck. The empty hand's are the same at six tenths, out of
 the right palm.
-- *Shadow Dart*: a thin dark violet needle with a pale edge; what it strikes draws splinters of the
-  dark inward, where every other bolt bursts outward.
+- *Shadow Dart*: a long dark needle with a pale edge, a thin violet line of moved air behind it for
+  0.1 s; on what it strikes a ring of dark motes closes and splinters fall inward on a pale flash, where
+  every other bolt bursts outward.
 - *Spark*: no thing but a line, a jagged one from where it was let go to where it is, bent anew every
   0.045 s and gone 0.1 s after it struck; it forks on in three behind whom it hits.
 - *Thorn*: a green thorn, point first, that sheds two leaves; it goes to splinters.
