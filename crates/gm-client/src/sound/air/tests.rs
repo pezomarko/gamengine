@@ -1323,3 +1323,30 @@ fn a_frame_along_the_stream_costs_microseconds() {
         );
     }
 }
+
+#[test]
+fn every_zone_of_a_land_names_an_air_the_game_has() {
+    let lands = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/land");
+    let mut named = Vec::new();
+    for land in ["valley", "pair", "six"] {
+        let file = std::fs::read_to_string(format!("{lands}/{land}/params.toml")).expect(land);
+        for line in file.lines() {
+            let Some(names) = line.strip_prefix("gm_ambience = ") else {
+                continue;
+            };
+            let names = names.split('"').nth(1).expect("a word in quotes");
+            let mut air = Air::new(false);
+            air.by_name("town");
+            air.named(names);
+            let kinds = air.here(HERE.pos);
+            let said: Vec<&str> = kinds.iter().map(|(k, _)| KIND[*k].name).collect();
+            assert_eq!(said.join(","), names, "{land}");
+            named.push(format!("{land}: {names}"));
+        }
+    }
+    assert_eq!(
+        named[..3],
+        ["valley: vale", "pair: wind", "pair: murmur,wind"]
+    );
+    assert_eq!(named.len(), 9);
+}

@@ -475,6 +475,7 @@ impl Air {
             return;
         }
         self.said = names.to_string();
+        log::info!("sound: the air is {names}");
         self.kinds = names
             .split(',')
             .map(str::trim)
