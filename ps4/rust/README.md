@@ -26,6 +26,7 @@ to use it. Nothing here changes the desktop or browser build.
 | `stubs.py` | lists the ENOSYS stubs of libc.a a link took and the program's code refers to (printed by both links) |
 | `console.sh` | the FTP steps: upload a package (read back and compared) or an eboot (size compared: GoldHEN hands eboots back unsigned), point stage 0's loader at an eboot (`next.txt`), fetch a results folder |
 | `zone.sh` | gm-server on the PC for the console's bot (UDP 4433, certificate in the work folder) |
+| `pc-bot.sh` | gm-bot on the PC as the console bot's opponent in that zone, until a given time |
 | `selftest2/` | the second self-test: std's runtime start, ring, tokio (timers, TCP, UDP), QUIC through gm-net's transport; `--serve` is its PC side; `host.sh`, `serve.sh` |
 | `libc-check/` | the libc crate measured against OpenOrbis' C headers, every difference explained (`spec.py`) |
 | `selftest/` | the self-test of gate 1a: a Rust static library behind a C `main` (`c/main.c`), title JRAK00002; `host.sh` runs it on the PC; `pc-server.py` and `serve.sh` are its PC side |
@@ -55,6 +56,7 @@ For gate 1b:
 ```sh
 ps4/rust/run.sh /src/ps4/rust/build-host.sh -p gm-server -p gm-bot   # the PC side
 ps4/rust/zone.sh start                                               # the zone, UDP 4433
+ps4/rust/pc-bot.sh start [SECS]                                      # an opponent there
 ps4/rust/run.sh /src/ps4/rust/build-game.sh -p gm-bot                # gm-bot for the console
 ps4/rust/run.sh /src/ps4/rust/eboot.sh /work/build/game/x86_64-sony-ps4/release/gm-bot \
     /work/out/gm-bot JRAK00004 GMBOT00000000000 "gm bot" 01.00
