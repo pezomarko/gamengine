@@ -503,3 +503,113 @@ leash = 0
 still = true
 npc = true
 role = "carpenter"
+
+# The house's guests and the host's recruits (TB-292, 2027-01-01; docs/STORY.md 2: the house
+# turns nobody away and the king's host trains whoever comes inside its wall): three pilgrims
+# where a newcomer walks (the outer court, the church's west door, the nave's west end) and
+# three recruits by the Yard's west wall, persons as
+# the porter is, each his own role and words. Their looks are bodies' rows of avatars.toml, in
+# their bodies' frames (a body's look is one frame's): the pilgrims the elder's man, the elder
+# and the veteran, empty-handed; the recruits the brute with a spear, the whelp with a sword and
+# the huntress with a bow. The primary of each is its frame's plain one, never used.
+[[creature]]
+key = "pilgrim"
+name = "Pilgrim"
+model = "elderman"
+holds = ""
+frame = "caster"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "staff"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "pilgrim"
+
+[[creature]]
+key = "pilgrim_widow"
+name = "Pilgrim"
+model = "elder"
+holds = ""
+frame = "caster"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "staff"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "pilgrim_widow"
+
+[[creature]]
+key = "pilgrim_veteran"
+name = "Pilgrim"
+model = "veteran"
+holds = ""
+frame = "colossus"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "greatsword"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "pilgrim_veteran"
+
+[[creature]]
+key = "recruit_spear"
+name = "Recruit"
+model = "brute"
+holds = "spear"
+frame = "colossus"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "greatsword"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "recruit_spear"
+
+[[creature]]
+key = "recruit_sword"
+name = "Recruit"
+model = "whelp"
+holds = "sword"
+frame = "infiltrator"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "dagger"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "recruit_sword"
+
+[[creature]]
+key = "recruit_bow"
+name = "Recruit"
+model = "huntress"
+holds = "bow"
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "recruit_bow"
