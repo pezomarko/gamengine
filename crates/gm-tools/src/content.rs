@@ -3084,7 +3084,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (71, 538, 53));
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (80, 638, 57));
         // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
         let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
         assert_eq!(windup.beat, "windup");
@@ -3104,6 +3104,8 @@ mod tests {
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let finished = [
+            "shadow_dart",
+            "spark",
             "shield_wall",
             "parry",
             "brace",
@@ -3131,11 +3133,17 @@ mod tests {
             "slam",
             "briar",
             "entangle",
+            "wand",
+            "thorn",
             "flame_burst",
             "briar_burst",
             "gust",
             "staff_sweep",
             "pommel",
+            "force_blow",
+            "grass_blow",
+            "electric_blow",
+            "air_blow",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -3153,6 +3161,7 @@ mod tests {
             "arrow_rain",
             "venom_bolt",
             "seal_of_silence",
+            "venom_thorn",
         ];
         assert_eq!(own, finished.map(|key| (key, key)));
         for key in finished {
@@ -3162,7 +3171,10 @@ mod tests {
             let has: &[&str] = match key {
                 "will_of_steel" | "haste" | "fortify" | "blink" | "vanish" | "slip" => &["release"],
                 // (A bolt flies, and bursts where it lands.)
-                "fireball" => &["cast", "travel", "impact", "hit"],
+                "fireball" | "shadow_dart" | "spark" | "thorn" | "wand" | "force_blow"
+                | "air_blow" | "electric_blow" | "grass_blow" | "venom_thorn" => {
+                    &["cast", "travel", "impact", "hit"]
+                }
                 // (Areas that lie a while; the spring strikes nobody.)
                 "briar" => &["cast", "release", "hit", "pulse", "ends", "stands"],
                 "sanctuary" => &["cast", "release", "pulse", "ends", "stands"],

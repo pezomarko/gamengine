@@ -772,6 +772,8 @@ like = "base"
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let seconds = [
+            "shadow_dart",
+            "spark",
             "shield_wall",
             "parry",
             "brace",
@@ -799,11 +801,17 @@ like = "base"
             "slam",
             "briar",
             "entangle",
+            "wand",
+            "thorn",
             "flame_burst",
             "briar_burst",
             "gust",
             "staff_sweep",
             "pommel",
+            "force_blow",
+            "grass_blow",
+            "electric_blow",
+            "air_blow",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -821,6 +829,7 @@ like = "base"
             "arrow_rain",
             "venom_bolt",
             "seal_of_silence",
+            "venom_thorn",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));
         // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).

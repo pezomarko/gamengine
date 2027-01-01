@@ -46,6 +46,11 @@ impl Path {
         Some(a.lerp(b, (age - t0) / (t1 - t0).max(1e-6)))
     }
 
+    /// Where it was let go (or was first seen) and where it was last.
+    fn ends(&self) -> Option<(Vec3, Vec3)> {
+        Some((self.0.first()?.1, self.0.last()?.1))
+    }
+
     /// How long after its end the bolt is at that age (0 while it flies).
     fn over(&self, age: f32) -> f32 {
         self.0.last().map_or(0.0, |(t, _)| (age - t).max(0.0))
@@ -265,7 +270,7 @@ impl Book {
     /// Whether the look leaves anything in the air behind its bolt.
     pub fn leaves(&self, look: u16) -> bool {
         self.layers(look)
-            .any(|d| d.layer.behind || d.layer.stays > 0.0)
+            .any(|d| d.layer.behind || d.layer.stays > 0.0 || d.layer.shape == Shape::Link)
     }
 
     /// What a `travel` leaves behind the bolt that flew `path` and is `age` old: its `behind`
@@ -301,6 +306,23 @@ impl Book {
                     flies: Vec3::ZERO,
                 };
                 super::particles::draw(mesh, l, row, age, &from, rgb);
+            }
+            if l.shape == Shape::Link && over < l.stays.max(1e-3) {
+                let Some((from, to)) = path.ends() else {
+                    continue;
+                };
+                let whole = l.fade.map_or(1.0, |f| f.at(row, age, 0.0));
+                let faded = whole * (1.0 - over / l.stays.max(1e-3));
+                let ink = |i: usize| -> Rgba {
+                    let [r, g, b] = rgb[i];
+                    [r, g, b, l.alpha[i] * faded]
+                };
+                let bent = (age / super::arc::ARC_LAG) as u32;
+                for k in 0..l.n {
+                    let lots = |i: u8| gm_model::fx::lot(l.seed, k, bent, i);
+                    let half = l.half.at(row, age, 0.0);
+                    mesh.arc_line((from, to), half, eye, [ink(0), ink(1)], lots);
+                }
             }
             if l.shape == Shape::Trail && over > 0.0 && over < l.stays {
                 let faded = 1.0 - over / l.stays;

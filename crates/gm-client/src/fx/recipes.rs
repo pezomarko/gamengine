@@ -759,8 +759,8 @@ impl Book {
             if l.sides & side == 0 || d.pose.is_some() != matches!(pass, Pass::Posed(_)) {
                 continue;
             }
-            // (What a bolt leaves behind it is `left_behind`'s.)
-            if l.behind {
+            // (What a bolt leaves behind it is `left_behind`'s, and so is a bolt that is a line.)
+            if l.behind || (l.shape == Shape::Link && l.at == Anchor::Bolt) {
                 continue;
             }
             // (A release is made at a place or by a body: each draws the layers it has.)

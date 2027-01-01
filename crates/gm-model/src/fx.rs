@@ -825,10 +825,14 @@ pub enum Each {
     /// either side at its broadest and thin at both ends, so that one whose way turns
     /// (`swirl`) is bent as it flew. Its tail in the first colour, its head in the second.
     Wisp,
+    /// A rose's thorn from where its way begins, `r` either side at its round foot, to a point at
+    /// `out` less `fall` along it, bent up by `length` (`spin` rolls it about its way); one side
+    /// of it in the shade. The foot in the first colour, the point in the second.
+    Thorn,
 }
 
 impl Each {
-    pub const ALL: [Each; 12] = [
+    pub const ALL: [Each; 13] = [
         Each::Mote,
         Each::Shard,
         Each::Puff,
@@ -841,6 +845,7 @@ impl Each {
         Each::Crystal,
         Each::Slab,
         Each::Wisp,
+        Each::Thorn,
     ];
 
     pub fn name(self) -> &'static str {
@@ -857,6 +862,7 @@ impl Each {
             Each::Crystal => "crystal",
             Each::Slab => "slab",
             Each::Wisp => "wisp",
+            Each::Thorn => "thorn",
         }
     }
 
@@ -882,6 +888,7 @@ impl Each {
             Each::Crystal => 33,
             Each::Slab => 18,
             Each::Wisp => WISP_PARTS as usize * 6,
+            Each::Thorn => THORN_PARTS as usize * 12 + 6,
         }
     }
 }
@@ -1032,7 +1039,12 @@ impl Shape {
             Shape::Swath => &[("life", true), ("half", true), ("from", false)],
             Shape::Tint => &[("thin", false)],
             Shape::Ghost => &[],
-            Shape::Link => &[("n", true), ("half", true), ("seed", false)],
+            Shape::Link => &[
+                ("n", true),
+                ("half", true),
+                ("seed", false),
+                ("stays", false),
+            ],
             Shape::Crescent => &[
                 ("r", true),
                 ("half", true),
@@ -1316,6 +1328,8 @@ pub const VINE_LEAVES: u8 = 4;
 pub const BRIAR_PARTS: u8 = 8;
 pub const BRIAR_LEAVES: u8 = 3;
 pub const BRIAR_THORNS: u8 = 7;
+/// How many pieces a thorn is drawn in from its foot to its point.
+pub const THORN_PARTS: u8 = 4;
 /// How many pieces a wisp is drawn in, and how far back along its own way it reaches, in
 /// seconds.
 pub const WISP_PARTS: u8 = 6;
@@ -1431,7 +1445,8 @@ pub struct Layer {
     /// Of a bolt's flight (`travel`): each particle stays in the air where the bolt was as it
     /// was born, and lives on there when the bolt has ended (drops, smoke).
     pub behind: bool,
-    /// How long a trail stays in the air after its bolt has ended, in seconds, fading.
+    /// How long a trail, or a `link` of a flight, stays in the air after its bolt has ended, in
+    /// seconds, fading.
     pub stays: f32,
 }
 
@@ -1960,7 +1975,8 @@ impl Layer {
             | Each::Flame
             | Each::Crystal
             | Each::Slab
-            | Each::Wisp => length,
+            | Each::Wisp
+            | Each::Thorn => length,
         };
         let base = self.base.at(row, birth, born);
         let base = match self.disc {
@@ -1986,7 +2002,11 @@ impl Layer {
             r: self.r.at(row, age, life) * size,
             length,
             fade: self.fade.map_or(1.0, |f| f.at(row, age, life)),
-            turn: lot(6) + self.spin * age * if lot(7) < 0.5 { -1.0 } else { 1.0 },
+            turn: match self.each {
+                // (Its point is bent up: from behind, as its own thrower sees it, too.)
+                Each::Thorn => self.spin * age,
+                _ => lot(6) + self.spin * age * if lot(7) < 0.5 { -1.0 } else { 1.0 },
+            },
         })
     }
 
@@ -2148,7 +2168,7 @@ impl Flight {
                     "each",
                     text.to_string(),
                     "`mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame`, \
-                     `crystal`, `slab` or `wisp`",
+                     `crystal`, `slab`, `wisp` or `thorn`",
                 )
             })?,
         };
@@ -2962,7 +2982,7 @@ mod tests {
         says(
             &[("each", "star")],
             "each `star` is not `mote`, `shard`, `puff`, `spike`, `bolt`, `arrow`, `vine`, `briar`, `flame`, \
-                 `crystal`, `slab` or `wisp`",
+                 `crystal`, `slab`, `wisp` or `thorn`",
         );
         says(
             &[("pitch", "9 | -6")],

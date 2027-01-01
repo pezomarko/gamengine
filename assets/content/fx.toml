@@ -18,6 +18,8 @@
 #          while has a `pulse` at each of its row's pulses after the first (the first is its
 #          `release`), and when it is over an `ends`, while which what stood there goes on
 #          being drawn, thinner and (spikes, vines, briars) sunk into the ground.
+#          A plain bolt's `impact` is where it met a wall or the ground, in place of the common
+#          dust; its frame looks back the way it came. Of one that lays an area, that area's.
 # A layer: { shape, at, ink, alpha, fade, for, lift, and the shape's own fields }
 #   shape  sector (a flat piece of ring: arc, r, r0 or width, sweep, taper)
 #          band (standing on an arc: arc, r, z = [foot, top], sweep, taper)
@@ -48,6 +50,9 @@
 #                   "slab" (a rough block along its way: length, r; foot and head colour)
 #                   "wisp" (a ribbon through where it was in the last 0.16 s: r; tail and head
 #                   colour: wind)
+#                   "thorn" (a rose's, from a round foot where its way begins to a point at out less
+#                   fall: r half its width at the foot, length how far its point is bent up,
+#                   spin rolls it about its way; foot and point colour)
 #            arc    "row": its way inside the row's arc about the facing; "round": all round;
 #                   each has a part of the arc of its own, so any n fills it evenly
 #            pitch  [least, most] degrees its way rises over the level (over 90: it leans back in)
@@ -79,7 +84,8 @@
 #            r half its height, out how far from its anchor toward the eye, ahead how far the
 #            way the body faces, height how far it has risen, flash [seconds, ...]: the moments it flashes white, four at most)
 #          link (n jagged bolts from the chest of whoever struck to what was struck: n, half,
-#            seed; in hit and caught)
+#            seed; in hit and caught; of a travel, at the bolt: a jagged line from where it was let
+#            go to where it is, bent anew every 0.045 s: n, half, seed, stays as a trail's)
 #          ghost (the outline of the acting body as it stood when the beat was made, facing the
 #            eye: its inside in the first colour, its edge in the second)
 #          tint (no triangles: the body itself is drawn in the ink, alpha and fade as much of
@@ -2321,4 +2327,354 @@ layers = [
   { shape = "particles", at = "chest", off = [24, 0, 11], n = 30, each = "shard", arc = "round", pitch = [-75, 75], life = 0.36, out = "6 -> 52 out", length = "16 -> 6", r = 1.2, fall = "0 -> 12 in", ink = ["spark", "spark.C"], alpha = [0.4, 1], fade = "1 -> 0 in", vary = [0.25, 0.35, 0.1], seed = 249 },
   { shape = "sector", at = "chest", lift = 6, arc = "row", sweep = "0 -> 1 over 0.09 after 0.07", r0 = "0.4 x reach", r = "0.92 x reach", ink = ["chalk.C", "chalk.C"], alpha = [0, 0.95], taper = [0.2, 1], fade = "1 -> 0 over 0.18 after 0.18" },
   { shape = "band", at = "chest", lift = 6, arc = "row", sweep = "0 -> 1 over 0.09 after 0.07", r = "0.92 x reach", z = [-3, 3], ink = ["chalk.C", "chalk.C"], alpha = [0.6, 0.95], taper = [0, 1], fade = "1 -> 0 over 0.18 after 0.18" },
+]
+
+# ================================================================================================
+# HALF2-G (2027-01-01): the plain bolts of air, lightning, grass and of no element, the empty
+# hand's small ones and the venomer's. Each is a thing seen flying, by its own outline: a needle,
+# a line of lightning, a thorn, a mote. Seeds 1100 to 1199.
+# ================================================================================================
+
+[[ink]]
+key = "dart_dusk"
+main = [84, 50, 150]
+core = [218, 204, 255]
+edge = [20, 10, 42]
+
+[[ink]]
+key = "dart_thorn"
+main = [52, 128, 40]
+core = [170, 214, 92]
+edge = [16, 46, 18]
+
+[[ink]]
+key = "dart_plain"
+main = [222, 212, 192]
+core = [255, 253, 246]
+edge = [132, 120, 104]
+
+[[ink]]
+key = "dart_sick"
+main = [168, 184, 24]
+core = [238, 246, 120]
+edge = [74, 78, 8]
+
+# --- Shadow Dart: a thin dark needle with a pale edge, which shows on dark ground and on light;
+# --- motes of the dark close in behind it; what it strikes draws the dark IN, where every other
+# --- bolt bursts outward.
+
+[[fx]]
+key = "shadow_dart"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "tip", n = 9, each = "shard", arc = "round", pitch = [-60, 60], born = "0.6 x cast", life = "0.03 + 0.4 x cast", out = "24 -> 0 in", length = 10, r = 1.5, ink = ["dart_dusk.C", "dart_dusk.E"], alpha = [1, 0.9], seed = 1100 },
+  { shape = "glint", at = "tip", r = "2 -> 7 out", ink = "dart_dusk.C", alpha = 0.5 },
+  { shape = "glint", at = "tip", r = "1 -> 4.5 out", ink = "dart_dusk.E" },
+]
+
+[fx.travel]
+layers = [
+  { shape = "particles", at = "bolt", behind = true, n = 1, each = "puff", life = 0.09, out = 0, r = "6 -> 11 out", ink = ["dart_dusk.C", "dart_dusk"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1190 },
+  { shape = "particles", at = "bolt", off = [-42, 0, 0], n = 1, each = "shard", pitch = [0, 0], toward = [0, 0], after = 0.018, life = 30, out = "24 -> 72 over 0.05", length = 72, r = 4.2, ink = ["dart_dusk", "dart_dusk.C"], alpha = [0, 0.95], seed = 1101 },
+  { shape = "particles", at = "bolt", off = [-42, 0, 0], n = 1, each = "shard", pitch = [0, 0], toward = [0, 0], after = 0.018, life = 30, out = "21 -> 68 over 0.05", length = 64, r = 2.4, ink = ["dart_dusk", "dart_dusk.E"], alpha = [0.9, 1], seed = 1101 },
+  { shape = "particles", at = "bolt", behind = true, n = 12, each = "mote", arc = "round", pitch = [-70, 70], born = 0.1, again = true, life = 0.13, out = "8 -> 0 in", r = "2.2 -> 0.8", ink = ["dart_dusk.E", "dart_dusk"], alpha = [0.9, 0.5], vary = [0.5, 0.3, 0.2], seed = 1102 },
+]
+
+[fx.impact]
+lasts = 0.26
+layers = [
+  { shape = "particles", at = "impact", n = 2, each = "puff", life = 0.22, out = 0, r = "15 -> 2 in", ink = ["dart_dusk.E", "dart_dusk"], alpha = [0.8, 0.15], seed = 1103 },
+  { shape = "particles", at = "impact", n = 14, each = "shard", arc = "round", pitch = [-70, 80], born = 0.04, life = 0.2, out = "30 -> 0 in", length = "15 -> 8", r = 1.7, ink = ["dart_dusk.C", "dart_dusk"], alpha = [0.2, 1], vary = [0.4, 0.3, 0.2], seed = 1104 },
+  { shape = "glint", at = "impact", r = "2 -> 8 out over 0.16", ink = "dart_dusk.C", alpha = 0.9, fade = "1 -> 0 in over 0.24" },
+]
+
+[fx.hit]
+lasts = 0.26
+layers = [
+  { shape = "particles", at = "hit", n = 2, each = "puff", life = 0.22, out = 0, r = "17 -> 2 in", ink = ["dart_dusk.E", "dart_dusk"], alpha = [0.85, 0.2], seed = 1105 },
+  { shape = "particles", at = "hit", n = 18, each = "shard", arc = "round", pitch = [-80, 80], born = 0.04, life = 0.2, out = "34 -> 0 in", length = "18 -> 9", r = 1.9, ink = ["dart_dusk.C", "dart_dusk"], alpha = [0.2, 1], vary = [0.4, 0.3, 0.2], seed = 1106 },
+  { shape = "glint", at = "hit", r = "2 -> 10 out over 0.16", ink = "dart_dusk.C", alpha = 0.9, fade = "1 -> 0 in over 0.24" },
+]
+
+# --- Air blow: the empty hand's, six tenths of it.
+
+[[fx]]
+key = "air_blow"
+like = "shadow_dart"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "palm_r", n = 6, each = "shard", arc = "round", pitch = [-60, 60], born = "0.6 x cast", life = "0.03 + 0.4 x cast", out = "15 -> 0 in", length = 7, r = 1.1, ink = ["dart_dusk.C", "dart_dusk.E"], alpha = [1, 0.9], seed = 1110 },
+  { shape = "glint", at = "palm_r", r = "1.5 -> 4.5 out", ink = "dart_dusk.C", alpha = 0.5 },
+  { shape = "glint", at = "palm_r", r = "1 -> 3 out", ink = "dart_dusk.E" },
+]
+
+[fx.travel]
+layers = [
+  { shape = "particles", at = "bolt", behind = true, n = 1, each = "puff", life = 0.09, out = 0, r = "4 -> 7 out", ink = ["dart_dusk.C", "dart_dusk"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1191 },
+  { shape = "particles", at = "bolt", off = [-25, 0, 0], n = 1, each = "shard", pitch = [0, 0], toward = [0, 0], after = 0.011, life = 30, out = "14 -> 43 over 0.05", length = 43, r = 3, ink = ["dart_dusk", "dart_dusk.C"], alpha = [0, 0.95], seed = 1111 },
+  { shape = "particles", at = "bolt", off = [-25, 0, 0], n = 1, each = "shard", pitch = [0, 0], toward = [0, 0], after = 0.011, life = 30, out = "12 -> 40 over 0.05", length = 38, r = 1.7, ink = ["dart_dusk", "dart_dusk.E"], alpha = [0.9, 1], seed = 1111 },
+  { shape = "particles", at = "bolt", behind = true, n = 7, each = "mote", arc = "round", pitch = [-70, 70], born = 0.1, again = true, life = 0.1, out = "5 -> 0 in", r = "1.6 -> 0.6", ink = ["dart_dusk.E", "dart_dusk"], alpha = [0.9, 0.5], vary = [0.5, 0.3, 0.2], seed = 1112 },
+]
+
+[fx.impact]
+lasts = 0.22
+layers = [
+  { shape = "particles", at = "impact", n = 1, each = "puff", life = 0.18, out = 0, r = "9 -> 1 in", ink = ["dart_dusk.E", "dart_dusk"], alpha = [0.8, 0.15], seed = 1113 },
+  { shape = "particles", at = "impact", n = 8, each = "shard", arc = "round", pitch = [-70, 80], born = 0.03, life = 0.17, out = "18 -> 0 in", length = "9 -> 5", r = 1.3, ink = ["dart_dusk.C", "dart_dusk"], alpha = [0.2, 1], vary = [0.4, 0.3, 0.2], seed = 1114 },
+]
+
+[fx.hit]
+lasts = 0.22
+layers = [
+  { shape = "particles", at = "hit", n = 1, each = "puff", life = 0.18, out = 0, r = "11 -> 1 in", ink = ["dart_dusk.E", "dart_dusk"], alpha = [0.85, 0.2], seed = 1115 },
+  { shape = "particles", at = "hit", n = 10, each = "shard", arc = "round", pitch = [-80, 80], born = 0.03, life = 0.17, out = "21 -> 0 in", length = "11 -> 6", r = 1.4, ink = ["dart_dusk.C", "dart_dusk"], alpha = [0.2, 1], vary = [0.4, 0.3, 0.2], seed = 1116 },
+  { shape = "glint", at = "hit", r = "1 -> 6 out over 0.13", ink = "dart_dusk.C", alpha = 0.9, fade = "1 -> 0 in over 0.2" },
+]
+
+# --- Spark: no thing that flies but a line that is there (`link` of a travel, `fx/arc.rs`), bent
+# --- anew every few hundredths of a second, gone in a blink; it forks on through what it strikes.
+
+[[fx]]
+key = "spark"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "tip", n = 4, each = "bolt", arc = "round", pitch = [-60, 80], born = 0.08, again = true, life = 0.06, out = "6 -> 14", length = 14, r = 1.3, ink = ["lightning.E", "lightning.E"], alpha = [0.7, 0.4], seed = 1120 },
+  { shape = "particles", at = "tip", n = 4, each = "bolt", arc = "round", pitch = [-60, 80], born = 0.08, again = true, life = 0.06, out = "6 -> 14", length = 14, r = 0.5, ink = ["lightning.C", "lightning.C"], alpha = [1, 0.9], seed = 1120 },
+  { shape = "glint", at = "tip", r = "1 -> 8 out", ink = "lightning.C", alpha = 0.9 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "link", at = "bolt", n = 1, half = 5, ink = ["lightning.E", "lightning.E"], alpha = [0.3, 0.5], stays = 0.1, seed = 1121 },
+  { shape = "link", at = "bolt", n = 1, half = 2.4, ink = ["lightning", "lightning"], alpha = [0.8, 0.95], stays = 0.1, seed = 1121 },
+  { shape = "link", at = "bolt", n = 1, half = 1, ink = ["lightning.C", "lightning.C"], alpha = [1, 1], stays = 0.1, seed = 1121 },
+  { shape = "glint", at = "bolt", r = 7, ink = "lightning.C", alpha = 0.9 },
+]
+
+[fx.impact]
+lasts = 0.2
+layers = [
+  { shape = "particles", at = "impact", n = 3, each = "bolt", pitch = [-10, 70], toward = [-80, 80], life = 0.18, out = "10 -> 30 out over 0.05", length = 30, r = 2, ink = ["lightning", "lightning.E"], alpha = [0.8, 0.5], fade = "1 -> 0 in", vary = [0.3, 0.2, 0.2], seed = 1122 },
+  { shape = "particles", at = "impact", n = 3, each = "bolt", pitch = [-10, 70], toward = [-80, 80], life = 0.18, out = "10 -> 30 out over 0.05", length = 30, r = 0.8, ink = ["lightning.C", "lightning.C"], alpha = [1, 1], fade = "1 -> 0 in", vary = [0.3, 0.2, 0.2], seed = 1122 },
+  { shape = "glint", at = "impact", r = "5 + 9 -> 0", ink = "lightning.C", fade = "1 -> 0 over 0.16" },
+]
+
+[fx.hit]
+lasts = 0.24
+layers = [
+  { shape = "particles", at = "hit", n = 3, each = "bolt", pitch = [-35, 45], toward = [-75, 75], life = 0.22, out = "14 -> 44 out over 0.05", length = 44, r = 2.4, ink = ["lightning", "lightning.E"], alpha = [0.85, 0.55], fade = "1 -> 0 in", vary = [0.25, 0.2, 0.2], seed = 1123 },
+  { shape = "particles", at = "hit", n = 3, each = "bolt", pitch = [-35, 45], toward = [-75, 75], life = 0.22, out = "14 -> 44 out over 0.05", length = 44, r = 1, ink = ["lightning.C", "lightning.C"], alpha = [1, 1], fade = "1 -> 0 in", vary = [0.25, 0.2, 0.2], seed = 1123 },
+  { shape = "glint", at = "hit", r = "6 + 12 -> 0", ink = "lightning.C", fade = "1 -> 0 over 0.18" },
+  { shape = "particles", at = "hit", n = 8, each = "shard", arc = "round", pitch = [-20, 70], life = 0.22, out = "4 -> 32 out", length = "11 -> 4", r = 1.1, fall = "0 -> 12 in", ink = ["lightning", "lightning.C"], alpha = [0.3, 1], fade = "1 -> 0 in", vary = [0.5, 0.3, 0.2], seed = 1124 },
+]
+
+# --- Electric blow: the same from the palm, thinner and with two forks.
+
+[[fx]]
+key = "electric_blow"
+like = "spark"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "palm_r", n = 3, each = "bolt", arc = "round", pitch = [-60, 80], born = 0.08, again = true, life = 0.06, out = "4 -> 9", length = 9, r = 0.9, ink = ["lightning.E", "lightning.E"], alpha = [0.7, 0.4], seed = 1130 },
+  { shape = "particles", at = "palm_r", n = 3, each = "bolt", arc = "round", pitch = [-60, 80], born = 0.08, again = true, life = 0.06, out = "4 -> 9", length = 9, r = 0.4, ink = ["lightning.C", "lightning.C"], alpha = [1, 0.9], seed = 1130 },
+  { shape = "glint", at = "palm_r", r = "1 -> 5 out", ink = "lightning.C", alpha = 0.9 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "link", at = "bolt", n = 1, half = 2.3, ink = ["lightning", "lightning.E"], alpha = [0.7, 0.8], stays = 0.07, seed = 1131 },
+  { shape = "link", at = "bolt", n = 1, half = 0.9, ink = ["lightning.C", "lightning.C"], alpha = [1, 1], stays = 0.07, seed = 1131 },
+  { shape = "glint", at = "bolt", r = 4.5, ink = "lightning.C", alpha = 0.9 },
+]
+
+[fx.impact]
+lasts = 0.16
+layers = [
+  { shape = "particles", at = "impact", n = 2, each = "bolt", pitch = [-10, 70], toward = [-80, 80], life = 0.15, out = "8 -> 18 out over 0.05", length = 18, r = 1.3, ink = ["lightning", "lightning.E"], alpha = [0.8, 0.5], fade = "1 -> 0 in", seed = 1132 },
+  { shape = "particles", at = "impact", n = 2, each = "bolt", pitch = [-10, 70], toward = [-80, 80], life = 0.15, out = "8 -> 18 out over 0.05", length = 18, r = 0.5, ink = ["lightning.C", "lightning.C"], alpha = [1, 1], fade = "1 -> 0 in", seed = 1132 },
+  { shape = "glint", at = "impact", r = "3 + 5 -> 0", ink = "lightning.C", fade = "1 -> 0 over 0.14" },
+]
+
+[fx.hit]
+lasts = 0.2
+layers = [
+  { shape = "particles", at = "hit", n = 2, each = "bolt", pitch = [-35, 45], toward = [-75, 75], life = 0.18, out = "10 -> 26 out over 0.05", length = 26, r = 1.5, ink = ["lightning", "lightning.E"], alpha = [0.85, 0.55], fade = "1 -> 0 in", seed = 1133 },
+  { shape = "particles", at = "hit", n = 2, each = "bolt", pitch = [-35, 45], toward = [-75, 75], life = 0.18, out = "10 -> 26 out over 0.05", length = 26, r = 0.6, ink = ["lightning.C", "lightning.C"], alpha = [1, 1], fade = "1 -> 0 in", seed = 1133 },
+  { shape = "glint", at = "hit", r = "4 + 7 -> 0", ink = "lightning.C", fade = "1 -> 0 over 0.15" },
+]
+
+# --- Thorn: a rose's thorn, point first; two leaves come off it in
+# --- flight and flutter down; on the hit it goes to splinters.
+
+[[fx]]
+key = "thorn"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "tip", n = 7, each = "mote", arc = "round", pitch = [-60, 60], born = "0.6 x cast", life = "0.03 + 0.4 x cast", out = "20 -> 1 in", r = 1.4, length = 3.2, spin = 1, ink = ["dart_thorn.C", "dart_thorn"], alpha = [1, 1], seed = 1140 },
+  { shape = "glint", at = "tip", r = "1 -> 6 out", ink = "dart_thorn", alpha = 0.7 },
+  { shape = "glint", at = "tip", r = "0.5 -> 3 out", ink = "dart_thorn.C" },
+]
+
+[fx.travel]
+layers = [
+  { shape = "particles", at = "bolt", behind = true, n = 1, each = "puff", life = 0.09, out = 0, r = "6 -> 11 out", ink = ["dart_thorn.C", "dart_thorn"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1192 },
+  { shape = "particles", at = "bolt", off = [-34, 0, 0], n = 1, each = "thorn", pitch = [0, 0], toward = [0, 0], after = 0.02, life = 30, out = "20 -> 62 over 0.06", r = 5, length = 14, ink = ["dart_thorn", "dart_thorn.C"], alpha = [1, 1], seed = 1141 },
+  { shape = "particles", at = "bolt", behind = true, n = 2, each = "mote", arc = "round", pitch = [0, 40], after = 0.045, born = 0.18, life = 0.4, out = "0 -> 14 out", fall = "0 -> 26 in", sway = [20, 3], r = 2.2, length = 5.2, spin = 1.4, ink = ["dart_thorn.C", "dart_thorn"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.3", seed = 1144 },
+]
+
+[fx.impact]
+lasts = 0.4
+layers = [
+  { shape = "particles", at = "impact", n = 11, each = "shard", pitch = [-10, 75], toward = [-85, 85], life = 0.36, out = "3 -> 30 out", fall = "0 -> 24 in", length = "13 -> 7", r = 1.7, ink = ["dart_thorn.E", "dart_thorn.C"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.26", vary = [0.5, 0.4, 0.2], seed = 1145 },
+  { shape = "glint", at = "impact", r = "4 + 6 -> 0", ink = "dart_thorn.C", fade = "1 -> 0 over 0.12" },
+]
+
+[fx.hit]
+lasts = 0.42
+layers = [
+  { shape = "particles", at = "hit", n = 3, each = "puff", arc = "round", pitch = [0, 60], life = 0.25, out = "0 -> 9 out", r = "4 -> 12 out", ink = ["dart_thorn", "dart_thorn"], alpha = [0.55, 0], fade = "1 -> 0", seed = 1146 },
+  { shape = "particles", at = "hit", n = 16, each = "shard", arc = "round", pitch = [-20, 75], life = 0.38, out = "4 -> 38 out", fall = "0 -> 26 in", length = "17 -> 8", r = 2, ink = ["dart_thorn.E", "dart_thorn.C"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.28", vary = [0.5, 0.4, 0.2], seed = 1147 },
+  { shape = "glint", at = "hit", r = "5 + 9 -> 0", ink = "dart_thorn.C", fade = "1 -> 0 over 0.14" },
+]
+
+# --- Grass blow: the empty hand's: a small thorn, one leaf.
+
+[[fx]]
+key = "grass_blow"
+like = "thorn"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "palm_r", n = 5, each = "mote", arc = "round", pitch = [-60, 60], born = "0.6 x cast", life = "0.03 + 0.4 x cast", out = "13 -> 1 in", r = 1, length = 2.4, spin = 1, ink = ["dart_thorn.C", "dart_thorn"], alpha = [1, 1], seed = 1150 },
+  { shape = "glint", at = "palm_r", r = "1 -> 4 out", ink = "dart_thorn", alpha = 0.8 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "particles", at = "bolt", behind = true, n = 1, each = "puff", life = 0.09, out = 0, r = "4 -> 7 out", ink = ["dart_thorn.C", "dart_thorn"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1193 },
+  { shape = "particles", at = "bolt", off = [-20, 0, 0], n = 1, each = "thorn", pitch = [0, 0], toward = [0, 0], after = 0.01, life = 30, out = "12 -> 37 over 0.06", r = 3.5, length = 9, ink = ["dart_thorn", "dart_thorn.C"], alpha = [1, 1], seed = 1151 },
+  { shape = "particles", at = "bolt", behind = true, n = 1, each = "mote", arc = "round", pitch = [0, 40], after = 0.05, life = 0.38, out = "0 -> 10 out", fall = "0 -> 20 in", sway = [20, 3], r = 1.8, length = 4, spin = 1.4, ink = ["dart_thorn.C", "dart_thorn"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.28", seed = 1152 },
+]
+
+[fx.impact]
+lasts = 0.3
+layers = [
+  { shape = "particles", at = "impact", n = 6, each = "shard", pitch = [-10, 75], toward = [-85, 85], life = 0.28, out = "2 -> 18 out", fall = "0 -> 15 in", length = "9 -> 5", r = 1.3, ink = ["dart_thorn.E", "dart_thorn.C"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.18", vary = [0.5, 0.4, 0.2], seed = 1153 },
+]
+
+[fx.hit]
+lasts = 0.32
+layers = [
+  { shape = "particles", at = "hit", n = 9, each = "shard", arc = "round", pitch = [-20, 75], life = 0.3, out = "3 -> 23 out", fall = "0 -> 16 in", length = "11 -> 6", r = 1.5, ink = ["dart_thorn.E", "dart_thorn.C"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.2", vary = [0.5, 0.4, 0.2], seed = 1154 },
+  { shape = "glint", at = "hit", r = "3 + 5 -> 0", ink = "dart_thorn.C", fade = "1 -> 0 over 0.12" },
+]
+
+# --- Venom Thorn, the venomer's: the thorn in a sick yellow, in a violet smoke, dripping; on the
+# --- hit it splashes.
+
+[[fx]]
+key = "venom_thorn"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "tip", n = 9, each = "puff", arc = "round", pitch = [-70, 40], born = "0.6 x cast", life = "0.05 + 0.3 x cast", out = "22 -> 1 in", r = "3 -> 1.6", ink = ["dart_sick.C", "dart_sick"], alpha = [1, 0.3], seed = 1160 },
+  { shape = "glint", at = "tip", r = "1 -> 9 out", ink = "dart_sick", alpha = 0.7 },
+  { shape = "particles", at = "tip", n = 3, each = "shard", arc = "round", pitch = [-90, -70], born = "0.7 x cast", life = 0.25, out = "0 -> 2", fall = "0 -> 20 in", r = 1.4, length = 5, ink = ["dart_sick.C", "dart_sick"], alpha = [1, 1], seed = 1161 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "particles", at = "bolt", behind = true, n = 1, each = "puff", life = 0.09, out = 0, r = "7 -> 13 out", ink = ["dart_sick.C", "dart_sick"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1194 },
+  { shape = "trail", at = "bolt", length = 90, half = 3.6, ink = ["venom.E", "venom.E"], alpha = [0, 0.6], stays = 0.16 },
+  { shape = "particles", at = "bolt", off = [-34, 0, 0], n = 1, each = "thorn", pitch = [0, 0], toward = [0, 0], after = 0.022, life = 30, out = "20 -> 62 over 0.06", r = 5, length = 14, ink = ["dart_sick", "dart_sick.C"], alpha = [1, 1], seed = 1162 },
+  { shape = "particles", at = "bolt", behind = true, n = 30, each = "shard", arc = "round", pitch = [-80, -20], born = 0.4, again = true, life = 0.4, out = "0 -> 4 out", fall = "0 -> 34 in", r = 1.9, length = "6 -> 10", ink = ["dart_sick.C", "dart_sick"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.3", vary = [0.5, 0.45, 0.2], seed = 1165 },
+]
+
+[fx.impact]
+lasts = 0.42
+layers = [
+  { shape = "particles", at = "impact", n = 4, each = "puff", arc = "round", pitch = [0, 60], life = 0.36, out = "1 -> 12 out", r = "4 -> 12 out", ink = ["dart_sick", "venom.E"], alpha = [0.7, 0], fade = "1 -> 0", seed = 1166 },
+  { shape = "particles", at = "impact", n = 12, each = "puff", pitch = [0, 80], toward = [-90, 90], life = 0.4, out = "2 -> 26 out over 0.3", fall = "0 -> 34 in", r = "2.6 -> 1.5", ink = ["dart_sick.C", "dart_sick"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.3", vary = [0.5, 0.5, 0.15], seed = 1167 },
+]
+
+[fx.hit]
+lasts = 0.48
+layers = [
+  { shape = "glint", at = "hit", r = "4 + 11 -> 0", ink = "dart_sick.C", fade = "1 -> 0 over 0.14" },
+  { shape = "particles", at = "hit", n = 7, each = "puff", arc = "round", pitch = [-20, 70], life = 0.42, out = "2 -> 18 out", r = "5 -> 14 out", ink = ["dart_sick", "venom.E"], alpha = [0.75, 0], fade = "1 -> 0", vary = [0.4, 0.3, 0.2], seed = 1168 },
+  { shape = "particles", at = "hit", n = 18, each = "puff", arc = "round", pitch = [5, 80], life = 0.46, out = "3 -> 32 out over 0.35", fall = "0 -> 44 in", r = "3 -> 1.7", ink = ["dart_sick.C", "dart_sick"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.34", vary = [0.5, 0.5, 0.15], seed = 1169 },
+]
+
+# --- Wand: the least of all, no element: a pale mote, a short tail, a soft pop.
+
+[[fx]]
+key = "wand"
+like = "base"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "tip", n = 5, each = "mote", arc = "round", pitch = [-60, 60], born = "0.6 x cast", life = "0.03 + 0.4 x cast", out = "15 -> 0 in", r = 1.3, ink = ["dart_plain.C", "dart_plain"], alpha = [1, 0.6], seed = 1170 },
+  { shape = "glint", at = "tip", r = "1 -> 5 out", ink = "dart_plain", alpha = 0.6 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "trail", at = "bolt", length = 46, half = 3, ink = ["dart_plain", "dart_plain"], alpha = [0, 0.6] },
+  { shape = "particles", at = "bolt", n = 1, each = "puff", life = 30, out = 0, r = 7.5, ink = ["dart_plain.C", "dart_plain"], alpha = [0.9, 0], seed = 1171 },
+  { shape = "particles", at = "bolt", n = 1, each = "puff", life = 30, out = 0, r = 3.6, ink = ["dart_plain.C", "dart_plain.C"], alpha = [1, 0.9], seed = 1171 },
+]
+
+[fx.impact]
+lasts = 0.24
+layers = [
+  { shape = "particles", at = "impact", n = 1, each = "puff", life = 0.2, out = 0, r = "4 -> 13 out", ink = ["dart_plain.C", "dart_plain"], alpha = [0.8, 0], fade = "1 -> 0", seed = 1172 },
+  { shape = "particles", at = "impact", n = 5, each = "mote", pitch = [0, 75], toward = [-90, 90], life = 0.22, out = "3 -> 18 out", fall = "0 -> 8 in", r = "1.7 -> 0.8", ink = ["dart_plain.C", "dart_plain"], alpha = [1, 0.8], vary = [0.4, 0.3, 0.2], seed = 1173 },
+]
+
+[fx.hit]
+lasts = 0.26
+layers = [
+  { shape = "particles", at = "hit", n = 1, each = "puff", life = 0.22, out = 0, r = "5 -> 17 out", ink = ["dart_plain.C", "dart_plain"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1174 },
+  { shape = "particles", at = "hit", n = 7, each = "mote", arc = "round", pitch = [-30, 75], life = 0.24, out = "4 -> 23 out", fall = "0 -> 8 in", r = "2 -> 0.9", ink = ["dart_plain.C", "dart_plain"], alpha = [1, 0.8], vary = [0.4, 0.3, 0.2], seed = 1175 },
+]
+
+# --- Force Bolt: the empty hand's, the same mote small.
+
+[[fx]]
+key = "force_blow"
+like = "wand"
+
+[fx.cast]
+layers = [
+  { shape = "particles", at = "palm_r", n = 4, each = "mote", arc = "round", pitch = [-60, 60], born = "0.6 x cast", life = "0.03 + 0.4 x cast", out = "10 -> 0 in", r = 1, ink = ["dart_plain.C", "dart_plain"], alpha = [1, 0.6], seed = 1180 },
+  { shape = "glint", at = "palm_r", r = "1 -> 3.5 out", ink = "dart_plain", alpha = 0.6 },
+]
+
+[fx.travel]
+layers = [
+  { shape = "trail", at = "bolt", length = 26, half = 2, ink = ["dart_plain", "dart_plain"], alpha = [0, 0.6] },
+  { shape = "particles", at = "bolt", n = 1, each = "puff", life = 30, out = 0, r = 5, ink = ["dart_plain.C", "dart_plain"], alpha = [0.9, 0], seed = 1181 },
+  { shape = "particles", at = "bolt", n = 1, each = "puff", life = 30, out = 0, r = 2.5, ink = ["dart_plain.C", "dart_plain.C"], alpha = [1, 0.9], seed = 1181 },
+]
+
+[fx.impact]
+lasts = 0.2
+layers = [
+  { shape = "particles", at = "impact", n = 1, each = "puff", life = 0.17, out = 0, r = "3 -> 8 out", ink = ["dart_plain.C", "dart_plain"], alpha = [0.8, 0], fade = "1 -> 0", seed = 1182 },
+]
+
+[fx.hit]
+lasts = 0.22
+layers = [
+  { shape = "particles", at = "hit", n = 1, each = "puff", life = 0.18, out = 0, r = "3 -> 11 out", ink = ["dart_plain.C", "dart_plain"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1183 },
+  { shape = "particles", at = "hit", n = 4, each = "mote", arc = "round", pitch = [-30, 75], life = 0.2, out = "3 -> 15 out", fall = "0 -> 5 in", r = "1.5 -> 0.7", ink = ["dart_plain.C", "dart_plain"], alpha = [1, 0.8], vary = [0.4, 0.3, 0.2], seed = 1184 },
 ]

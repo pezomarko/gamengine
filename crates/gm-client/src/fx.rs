@@ -17,6 +17,7 @@ use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::{DamageType, Status};
 use gm_model::fx::{Beat, Row, Subject};
 
+mod arc;
 mod banner;
 mod blade;
 mod blink;
@@ -30,6 +31,8 @@ mod gifted;
 mod moves;
 mod particles;
 #[cfg(test)]
+mod plain;
+#[cfg(test)]
 mod quake;
 #[cfg(test)]
 mod reach;
@@ -39,6 +42,7 @@ mod solid;
 #[cfg(test)]
 mod stay;
 mod swath;
+mod thorn;
 mod vine;
 mod wake;
 mod wisp;
