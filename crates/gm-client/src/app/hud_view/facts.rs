@@ -23,8 +23,10 @@ pub(crate) struct HudFacts {
     pub goal: Option<GoalFacts>,
     /// What the Yard's teacher says, over his head.
     pub speech: Option<SpeechFacts>,
-    /// Over the head of a giver of questions with one not heard here (START.md 5).
-    pub asks: Option<Vec3>,
+    /// The givers of questions with one not heard here (START.md 5): the entity and the place
+    /// over its head. Each has the mark on his name, or alone over his head where his name is
+    /// not drawn.
+    pub asks: Vec<(u32, Vec3)>,
     pub gun: Option<GunFacts>,
     /// The sight of a style that aims with the middle of the frame.
     pub sight: Option<SightFacts>,
@@ -50,7 +52,7 @@ impl Default for HudFacts {
             tracker: None,
             goal: None,
             speech: None,
-            asks: None,
+            asks: Vec::new(),
             gun: None,
             sight: None,
             commanding: false,
@@ -581,19 +583,29 @@ pub(super) fn does(
     }
 }
 
-/// Where the mark over a giver of questions stands: over the head of one alive who has a
-/// question for this character that it has not heard.
-fn asks_at(o: &Online, c: &ClientState, pack: &ContentPack, seen: &FrameSeen<'_>) -> Option<Vec3> {
-    let passed = &o.hud.journey.as_ref()?.passed;
+/// Who has the mark of a giver of questions, and the place over his head: everybody alive
+/// who has a question for this character that it has not heard (TB-294: one mark over the
+/// first found stood between two names and read as the other's).
+fn asks_at(
+    o: &Online,
+    c: &ClientState,
+    pack: &ContentPack,
+    seen: &FrameSeen<'_>,
+) -> Vec<(u32, Vec3)> {
+    let Some(j) = o.hud.journey.as_ref() else {
+        return Vec::new();
+    };
     let heard = |k: &str| seen.taught.had(seen.who, &crate::quests::heard(k));
     let near = c.others_at(c.render_tick(0.0));
-    near.iter().filter(|e| e.alive()).find_map(|e| {
-        let Some(BodyKind::Creature { def }) = o.kinds.get(&e.id) else {
-            return None;
+    let waits = |id: &u32| {
+        let Some(BodyKind::Creature { def }) = o.kinds.get(id) else {
+            return false;
         };
-        let role = &pack.creatures.get(*def as usize)?.role;
-        crate::quests::waits(pack, &c.sheet, passed, role, heard).then_some(e.pos + Vec3::Z * 40.0)
-    })
+        let role = pack.creatures.get(*def as usize).map(|d| d.role.as_str());
+        role.is_some_and(|role| crate::quests::waits(pack, &c.sheet, &j.passed, role, heard))
+    };
+    let alive = near.iter().filter(|e| e.alive() && waits(&e.id));
+    alive.map(|e| (e.id, e.pos + Vec3::Z * 40.0)).collect()
 }
 
 impl HudFacts {
