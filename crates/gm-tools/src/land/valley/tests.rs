@@ -1241,8 +1241,10 @@ fn the_dressing_stands_where_its_table_says() {
     // arch's and the Green's stay). 324 more since the training ground is dressed in the
     // monastery's wall (TB-201, 2026-12-31): the old site's 311 rows of its own carried there
     // (the arrival's framing of the heart left out), the Gateway's two banners and the
-    // arrival's 11 (a cart and its load, stores, two fires, a shrine).
-    assert_eq!(rows.len(), 606);
+    // arrival's 11 (a cart and its load, stores, two fires, a shrine). 483 more since the herb
+    // garden is planted (TB-286, 2027-01-01): 449 lengths of rows on six beds, 32 reeds in the
+    // fishpond's margins, two hives.
+    assert_eq!(rows.len(), 1089);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {
