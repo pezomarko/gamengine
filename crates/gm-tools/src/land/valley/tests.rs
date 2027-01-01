@@ -612,19 +612,23 @@ fn the_valley_s_strewn_things_are_its_table_s_by_rule() {
 }
 
 #[test]
-fn the_forest_s_trunks_and_bushes_at_eye_height() {
+fn the_forest_at_eye_height_by_its_trunks_bushes_and_ferns() {
     // The designer's test (W13 4.3, canopy13.mjs), restated for the forest (TB-207, docs/WORLD.md
-    // 16): 300 level lines of sight at 1.44 m from points of the forest inside its edge band,
-    // in each of the five woods of before, stopped by the trunks (taller than the eye) and the
-    // bushes (a disc of 0.8 of their crown), or by the ground. Until 2026-12-31 a wood closed
-    // at eye height on the land (150 a hectare of understorey: a tenth of the lines clear at
-    // 60 m, W13's 6 to 11 %); the forest's count places 44 trunks and 6 bushes a hectare, and
-    // what closes it at eye height is the understorey that stops nobody, the client's. So
-    // this holds the land's share: the trunks stop most lines and leave a quarter open, between
-    // `CLEAR_60` at 60 m (measured on the first build of TB-207: 0.25 to 0.31, the median line
-    // 27 to 36 m; since the clumps, TB-208, 61 living trees a hectare in stands: 0.17 to 0.24,
-    // the median line 20.5 to 29 m).
-    const CLEAR_60: [f64; 2] = [0.15, 0.45];
+    // 16): 300 level lines of sight at 1.44 m (a body's eye) from points of the forest inside
+    // its edge band, in each of the five woods of before, stopped by the trunks (taller than the
+    // eye) and the bushes (a disc of 0.8 of their crown), or by the ground. Until 2026-12-31 a
+    // wood closed at eye height on the land (150 a hectare of understorey: a tenth of the lines
+    // clear at 60 m, W13's 6 to 11 %); the forest's count places 44 trunks and 6 bushes a
+    // hectare, and what closes it at eye height is the understorey that stops nobody, the
+    // client's. So the land's share, `LAND_60`: the trunks stop most lines and leave a quarter
+    // open at 60 m (measured on the first build of TB-207: 0.25 to 0.31, the median line 27 to
+    // 36 m; since the clumps, TB-208, 61 living trees a hectare in stands: 0.17 to 0.24, the
+    // median line 20.5 to 29 m). Since 2027-01-01 (TB-209) also with the ferns the client grows
+    // on the woods' floor, `GROWN_60`: at their own size (0.7 to 1.1 m, 0.07 a square metre)
+    // a fern stands over the eye only on ground that rises, and the cover grows to 40 m, so
+    // the land's 0.17 to 0.24 becomes 0.15 to 0.22 (the median line 15 to 23 m).
+    const LAND_60: [f64; 2] = [0.15, 0.45];
+    const GROWN_60: [f64; 2] = [0.12, 0.40];
     let b = first();
     let v = b.valley.as_ref().unwrap();
     let vg = b.vground.as_ref().unwrap();
@@ -690,11 +694,146 @@ fn the_forest_s_trunks_and_bushes_at_eye_height() {
             .at(&b.ground, x, y)
             .is_some_and(|k| raster.wood[k] && raster.to_edge[k] > edge_m)
     };
+    // The client's ferns (TB-209, 2027-01-01): what it grows about the eye from the kind of
+    // ground by the content's table (`land/cover.rs`, CONTENT.md 17), by the same hash of
+    // the cell (`gm_content::cover::cell_hash`), its density at the distance and its rise
+    // over the last 4 m. A fern stops a level line where its dome stands over the eye: its
+    // height at its foot, falling as a paraboloid to its spread's edge. The client's eye is
+    // the camera's, not the body's; on ground steeper than the table's, beside water and in
+    // a solid's box it grows nothing, which the test does not ask (the lines' points are a
+    // wood's floor).
+    use gm_content::cover as cv;
+    let cover = cv::Table::parse(
+        &std::fs::read_to_string(valley_dir().join("../../content").join(cv::FILE)).unwrap(),
+    )
+    .unwrap();
+    // The cover's models that may stand over the eye: those the land's models table knows
+    // (their height and crown at scale 1), each with its shape: a bush stops a line within 0.8
+    // of its crown as the land's bushes do, a fern within its dome.
+    let tall: Vec<Option<(&super::trees::Model, bool)>> = cover
+        .models
+        .iter()
+        .map(|c| {
+            t.models
+                .iter()
+                .find(|m| m.key == c.key)
+                .map(|m| (m, m.key.starts_with("bush")))
+        })
+        .collect();
+    let tiles: std::collections::HashMap<[i32; 2], &[u8]> = b
+        .source
+        .tiles
+        .iter()
+        .map(|(t, d)| (t.at(), d.kinds.as_slice()))
+        .collect();
+    let row_at = |x: f64, y: f64| -> Option<usize> {
+        let (tx, ty) = ((x / 256.0).floor() as i32, (y / 256.0).floor() as i32);
+        let i = ((x - f64::from(tx) * 256.0) / 4.0).floor() as usize;
+        let j = ((y - f64::from(ty) * 256.0) / 4.0).floor() as usize;
+        let k = *tiles.get(&[tx, ty])?.get(j * 64 + i)?;
+        let key = &b.source.palette.get(usize::from(k))?.key;
+        cover.ground.iter().position(|g| &g.kind == key)
+    };
+    let cell = f64::from(cover.cell_m);
+    let area = cover.cell_m * cover.cell_m;
+    // Where along the line from (x, y, eye) toward (dx, dy) the first fern stops it.
+    let fern_stop = |x: f64, y: f64, eye: f64, dx: f64, dy: f64| -> Option<f64> {
+        let reach = cover.ground.iter().map(|g| g.gone_m).fold(0.0, f32::max) as f64;
+        let rmax = tall
+            .iter()
+            .zip(&cover.models)
+            .filter_map(|(m, c)| m.map(|(m, _)| m.crown_m / 2.0 * f64::from(c.scale[1])))
+            .fold(0.0, f64::max);
+        if rmax == 0.0 {
+            return None;
+        }
+        let (ex, ey) = (x + dx * reach, y + dy * reach);
+        let lo = |a: f64, b: f64| ((a.min(b) - rmax) / cell).floor() as i32;
+        let hi = |a: f64, b: f64| ((a.max(b) + rmax) / cell).floor() as i32;
+        let mut best: Option<f64> = None;
+        for i in lo(x, ex)..=hi(x, ex) {
+            for j in lo(y, ey)..=hi(y, ey) {
+                let (cxm, cym) = (
+                    (f64::from(i) + 0.5) * cell - x,
+                    (f64::from(j) + 0.5) * cell - y,
+                );
+                if (cxm * dy - cym * dx).abs() > rmax + cell || cxm * dx + cym * dy < -rmax - cell {
+                    continue;
+                }
+                let share = cv::cell_unit(cv::cell_hash(i, j, cv::SALT_SHARE));
+                let fx = (f64::from(i) + f64::from(cv::cell_unit(cv::cell_hash(i, j, cv::SALT_X))))
+                    * cell;
+                let fy = (f64::from(j) + f64::from(cv::cell_unit(cv::cell_hash(i, j, cv::SALT_Y))))
+                    * cell;
+                let Some(row) = row_at(fx, fy) else { continue };
+                let g = &cover.ground[row];
+                if share >= g.feet * area {
+                    continue;
+                }
+                let off = f64::from(cv::KEEP_OFF_M);
+                if [(off, 0.0), (-off, 0.0), (0.0, off), (0.0, -off)]
+                    .iter()
+                    .any(|(ox, oy)| row_at(fx + ox, fy + oy).is_none())
+                {
+                    continue;
+                }
+                let whole: f32 = g.grows.iter().map(|(_, s)| s).sum();
+                let pick = cv::cell_unit(cv::cell_hash(i, j, cv::SALT_PICK));
+                let mut sum = 0.0;
+                let model = g
+                    .grows
+                    .iter()
+                    .find(|(_, s)| {
+                        sum += s / whole.max(1e-6);
+                        pick < sum
+                    })
+                    .or(g.grows.last())
+                    .and_then(|(k, _)| cover.models.iter().position(|m| &m.key == k));
+                let Some((mi, Some((tm, bush)))) = model.map(|mi| (mi, tall[mi])) else {
+                    continue;
+                };
+                let range = cover.models[mi].scale;
+                let scale = f64::from(
+                    range[0]
+                        + (range[1] - range[0])
+                            * cv::cell_unit(cv::cell_hash(i, j, cv::SALT_SCALE)),
+                );
+                let fz = gz(fx, fy);
+                let d = ((fx - x).powi(2) + (fy - y).powi(2) + (fz - eye).powi(2)).sqrt() as f32;
+                let appears = cover.appears_m(g, share / area);
+                if d >= appears {
+                    continue;
+                }
+                let risen = f64::from(((appears - d) / cv::GROW_M).min(1.0));
+                let hh = tm.height_m * scale * risen;
+                let rr = tm.crown_m / 2.0 * scale * risen;
+                let e = eye - fz;
+                if hh <= e {
+                    continue;
+                }
+                let r_eff = if bush {
+                    rr * 0.8
+                } else {
+                    rr * (1.0 - e / hh).sqrt()
+                };
+                let (rx, ry) = (fx - x, fy - y);
+                let along = rx * dx + ry * dy;
+                let across = (rx * dy - ry * dx).abs();
+                if along <= 0.0 || across >= r_eff {
+                    continue;
+                }
+                let at = (along - (r_eff * r_eff - across * across).sqrt()).max(0.5);
+                best = Some(best.map_or(at, |b2: f64| b2.min(at)));
+            }
+        }
+        best
+    };
     let (mut least, mut most): (f64, f64) = (1.0, 0.0);
+    let (mut least_g, mut most_g): (f64, f64) = (1.0, 0.0);
     for w in ["wood.04", "wood.05", "wood.06", "wood.07", "wood.08"] {
         let pts = b.inputs.pts(w).unwrap();
         let bb = super::lines::bbox(&pts);
-        let mut d = Vec::new();
+        let (mut d, mut dg) = (Vec::new(), Vec::new());
         let mut k = 0;
         while d.len() < 300 && k < 20_000 {
             let [a, bv, c, _] = super::super::surface::draw(0x5743, k, 7);
@@ -733,23 +872,38 @@ fn the_forest_s_trunks_and_bushes_at_eye_height() {
                 r += 0.5;
             }
             d.push(free);
+            dg.push(fern_stop(x, y, eye, dx, dy).map_or(free, |f| f.min(free)));
         }
         d.sort_by(f64::total_cmp);
-        let clear = |m: f64| d.iter().filter(|v| **v >= m).count() as f64 / d.len() as f64;
+        dg.sort_by(f64::total_cmp);
+        let clear =
+            |d: &[f64], m: f64| d.iter().filter(|v| **v >= m).count() as f64 / d.len() as f64;
         println!(
-            "{w}: {} lines, median {} m, clear at 40, 60, 100 m: {:.2}, {:.2}, {:.2}",
+            "{w}: {} lines, median {:.1} m, clear at 40, 60, 100 m: {:.2}, {:.2}, {:.2}; with the \
+             ferns median {:.1} m, {:.2}, {:.2}, {:.2}",
             d.len(),
             d[d.len() / 2],
-            clear(40.0),
-            clear(60.0),
-            clear(100.0)
+            clear(&d, 40.0),
+            clear(&d, 60.0),
+            clear(&d, 100.0),
+            dg[dg.len() / 2],
+            clear(&dg, 40.0),
+            clear(&dg, 60.0),
+            clear(&dg, 100.0)
         );
-        least = least.min(clear(60.0));
-        most = most.max(clear(60.0));
+        least = least.min(clear(&d, 60.0));
+        most = most.max(clear(&d, 60.0));
+        least_g = least_g.min(clear(&dg, 60.0));
+        most_g = most_g.max(clear(&dg, 60.0));
     }
     assert!(
-        least >= CLEAR_60[0] && most <= CLEAR_60[1],
-        "the forest's lines clear at 60 m: {least:.2} to {most:.2}, not within {CLEAR_60:?}"
+        least >= LAND_60[0] && most <= LAND_60[1],
+        "the forest's lines clear at 60 m by the land: {least:.2} to {most:.2}, not within {LAND_60:?}"
+    );
+    assert!(
+        least_g >= GROWN_60[0] && most_g <= GROWN_60[1],
+        "the forest's lines clear at 60 m with the ferns: {least_g:.2} to {most_g:.2}, not within \
+         {GROWN_60:?}"
     );
 }
 

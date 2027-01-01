@@ -4587,6 +4587,25 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     middle gives each top the view down the valley, and the tower has its own kept lines (T01
     to T17). A ride 10 m either side, looked at first, left Lookout, Field and Round Hill a
     slot between firs and oaks; 15 m opens them.
+- **2027-01-01 (board card TB-209): ferns on the woods' floor, grown by the client.** The
+  content's cover table (`assets/content/cover.toml`, CONTENT.md 17) grows `fern` on `bo_forest`,
+  0.07 a square metre at its own size (scale 0.8 to 1.3: 0.7 to 1.1 m tall, 2.2 to 3.6 m
+  across), beside the tufts, mushrooms and pebbles' 0.15, to 40 m and thinning past 30 m, with
+  no collider: nobody is stopped, and the land places nothing new. Seen from inside a wood
+  (the tester's F04 and two eyes 45 to 50 m into the wood ahead of F02 and F03, which stand on
+  grass): a green floor and a low band of fern between the trunks from 15 to 40 m. A fern stands
+  under the eye (1.44 m) but where the ground rises, and the cover ends at 40 m, so the
+  eye-height test's lines clear at 60 m go from the land's 17 to 24% to 15 to 22% (the median
+  line 20.5 to 30 m to 15 to 23 m): the ferns close the floor, not the eye's line. The frame
+  (integrated GPU, p99, the lower of two passes, no other client drawing, load under 1): inside
+  the wood +0.15 ms at F04 (12.97 against 12.82 ms) and +0.09 at F03w; the fourteen
+  eyes 3.6 to 8.2 ms under `main`'s of the morning before the forest (E09 the closest, 11.85
+  against 15.42 ms) and within 0.8 ms of today's (E13 11.85 against 11.05; load 0.7 to 2.7).
+  - Rejected: ferns at 1.2 to 2.2 (1.0 to 1.85 m, 0.03 a square metre; 13 to 20% clear): the
+    near fronds six metres across were out of scale; the flowering bush grown over the ferns
+    (12 to 20%): a gain in the look, but the cover's check and the client's hiding of the land's
+    own instances of a cover model (the gardens' 21 flowering bushes) would change for it: a
+    card of its own, with a new plant of the pack as the other way.
 - **The forest's bounds.** A zone still places at most 65,536 things by rule (the valley places
   38,381 today), and the forest is built to hold one 60 Hz frame at the 99th frame on the
   integrated GPU at 1920x1080 in the measured views. The count is written, by rule, before a tree
@@ -4957,7 +4976,15 @@ wood (W13: 6 to 11%): the woods close. Since 2026-12-31 (board card TB-207) the 
 the forest (above) and the understorey is the forest's bushes that stop a body; the test,
 restated, holds the land's share of the closing: from the forest inside its edge band, in
 each of the five woods of before, 25 to 31% of the lines stay clear at 60 m (the median line
-27 to 36 m), the rest of the closing being the client's understorey.
+27 to 36 m), the rest of the closing being the client's understorey. Since 2027-01-01 (board
+card TB-209) the test also reckons with what the client grows round the eye: the cell's draws
+(whether it grows, where, its model, its scale) by the client's own hash and salts, which moved
+from the client into `gm_content::cover` for it, the row's density at the distance and the rise
+over the last 4 m; a grown fern stops a level line where its dome (its height at the middle,
+falling as a paraboloid to its spread's edge) stands over the eye, a grown bush within 0.8 of its
+crown as the land's bushes. It does not ask what the client also keeps the cover off (steep
+ground, water, a solid's box), nor that the client's eye is the camera's. Rejected: a copy of the
+hash in the test (two truths that can part without a word).
 
 **The far canopy shells** (W13 5, the architect's answer 7 of 2026-12-25: a height grid on
 the land's 8 m lattice; 14 has the section): every wood of the valley's from its placed trees

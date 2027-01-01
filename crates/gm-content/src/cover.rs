@@ -17,6 +17,39 @@ pub const SCALE: (f32, f32) = (0.1, 4.0);
 /// A cell's side, metres: one thing at most stands in a cell.
 pub const CELL_M: (f32, f32) = (0.25, 4.0);
 
+/// How far a thing keeps off a kind of ground that grows nothing (a way, a bank, a bed),
+/// metres.
+pub const KEEP_OFF_M: f32 = 1.5;
+/// Over how many metres nearer than the distance it grows to a thing rises from the ground
+/// to its whole size.
+pub const GROW_M: f32 = 4.0;
+/// The salts of a cell's draws (`cell_hash`): whether it grows, where in the cell, which
+/// model, its scale and its yaw. The client grows by them and the land's tests reckon
+/// with what it grows by them (2027-01-01, board card TB-209).
+pub const SALT_SHARE: u32 = 0x434F_5645;
+pub const SALT_X: u32 = 1;
+pub const SALT_Y: u32 = 2;
+pub const SALT_PICK: u32 = 3;
+pub const SALT_SCALE: u32 = 4;
+pub const SALT_YAW: u32 = 5;
+
+/// A hash of a cell's indices and a salt: the same on every machine.
+pub fn cell_hash(i: i32, j: i32, salt: u32) -> u32 {
+    let mut h = (i as u32).wrapping_mul(0x8DA6_B343)
+        ^ (j as u32).wrapping_mul(0xD816_3841)
+        ^ salt.wrapping_mul(0xCB1A_B31F);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^= h >> 12;
+    h = h.wrapping_mul(0x297A_2D39);
+    h ^ (h >> 15)
+}
+
+/// A hash as a share of one, from 0 to under 1.
+pub fn cell_unit(h: u32) -> f32 {
+    (h >> 8) as f32 / (1u32 << 24) as f32
+}
+
 /// A model the cover grows: the pack's scenery model `key`, at a scale from `scale[0]` to
 /// `scale[1]`.
 #[derive(Clone, Debug, PartialEq, Deserialize, bitcode::Encode, bitcode::Decode)]
@@ -105,6 +138,29 @@ impl Table {
         } else {
             0.0
         }
+    }
+
+    /// How far from the eye a thing of `row` whose share is `of_density` (its share over a
+    /// cell's area) grows, metres: the distance at which the row's density falls to it (the
+    /// density falls with the distance, `density`); 0 where it grows nowhere.
+    pub fn appears_m(&self, row: &Ground, of_density: f32) -> f32 {
+        let grows = |d: f32| of_density < self.density(row, d);
+        if !grows(0.0) {
+            return 0.0;
+        }
+        let (mut near, mut far) = (0.0f32, row.gone_m.max(0.0));
+        if grows(far) {
+            return far;
+        }
+        for _ in 0..24 {
+            let mid = 0.5 * (near + far);
+            if grows(mid) {
+                near = mid;
+            } else {
+                far = mid;
+            }
+        }
+        near
     }
 
     /// What is wrong with the table: a sentence a problem. `paint` says whether some
