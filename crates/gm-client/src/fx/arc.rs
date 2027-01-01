@@ -2,11 +2,16 @@
 //! where the bolt was let go to where it is, there at once and bent anew every few hundredths of
 //! a second, with a short branch or two; when the bolt has ended it `stays` a blink and fades.
 //! Drawn from the way the bolt flew (`wake.rs`), not from where it is alone, so that it stands
-//! at the staff's head whatever the view does with the bolt itself.
+//! at the staff's head whatever the view does with the bolt itself. The own one's foot goes with
+//! that head (or the empty palm) for the blink it is there; another's, and the own in the First
+//! Person style, where no body is posed, stands where the bolt was let go.
 
 use glam::Vec3;
+use gm_model::fx::{Beat, Shape};
 
-use super::{FxMesh, Rgba};
+use super::recipes::{Maker, PROJECTILE, TIP};
+use super::{Effects, FxMesh, Rgba};
+use crate::avatars::OWN;
 
 /// How long one of its shapes lasts, in seconds.
 pub(super) const ARC_LAG: f32 = 0.045;
@@ -18,9 +23,37 @@ const ASIDE: f32 = 8.0;
 const BOWED: f32 = 9.0;
 /// One part in so many throws a branch.
 const BRANCHES: usize = 5;
-/// Nearer to the eye than this it is drawn thinner, by as much as it is nearer: in the First
-/// Person style it begins a hand's width from the eye.
+/// Nearer to the eye than this it is drawn thinner and less bent, by as much as it is nearer: in
+/// the First Person style it begins a hand's width from the eye.
 const NEAR: f32 = 170.0;
+
+impl Effects {
+    /// Whether an own bolt that is a line is in the air: the own body is posed for its foot.
+    pub(super) fn rooted(&self) -> bool {
+        self.tracers.iter().any(|t| {
+            let look = self
+                .book
+                .find(t.shot.ink.of, Beat::Travel, Maker::Verb(PROJECTILE));
+            look.is_some_and(|look| {
+                let mut all = self.book.layers(look);
+                all.any(|d| d.layer.shape == Shape::Link)
+            })
+        })
+    }
+
+    /// The body `key` is posed on `points`: the own one's far end of what it holds is kept.
+    pub(super) fn root_is(&mut self, key: u32, points: Option<&[Vec3]>) {
+        if key == OWN {
+            self.root = points.and_then(|p| Some((self.frame, *p.get(TIP)?)));
+        }
+    }
+
+    /// Where the own lines stand, if a pose of this frame or the one before says so.
+    pub(super) fn root(&self) -> Option<Vec3> {
+        let fresh = |(frame, _): &(u64, Vec3)| frame + 1 >= self.frame;
+        self.root.filter(fresh).map(|(_, at)| at)
+    }
+}
 
 impl FxMesh {
     /// A jagged line from `tail` to `head`, `half` either side, facing `eye`, pointed at both
@@ -45,6 +78,7 @@ impl FxMesh {
         // (Mostly to one side and the other in turn, now and then twice to the same, and at no
         // even steps: lightning, not a spring.)
         let mut turn = if lots(2) < 0.5 { 1.0 } else { -1.0 };
+        let near = |at: Vec3| ((at - eye).length() / NEAR).min(1.0);
         let mut joint = |i: usize| {
             if i == 0 || i == parts {
                 return if i == 0 { tail } else { head };
@@ -53,9 +87,10 @@ impl FxMesh {
             turn = if of(100) < 0.75 { -turn } else { turn };
             let u = share(i) + (of(120) - 0.5) * 0.6 / parts as f32;
             let aside = turn * (0.25 + 0.75 * of(10)) * ASIDE;
-            tail + along * u + side * (aside + bow * (u * std::f32::consts::PI).sin())
+            let on = tail + along * u;
+            on + side * ((aside + bow * (u * std::f32::consts::PI).sin()) * near(on))
         };
-        let thick = |at: Vec3| half * ((at - eye).length() / NEAR).min(1.0);
+        let thick = |at: Vec3| half * near(at);
         let ink = |u: f32| -> Rgba {
             std::array::from_fn(|c| inks[0][c] + (inks[1][c] - inks[0][c]) * u)
         };
@@ -72,7 +107,7 @@ impl FxMesh {
             );
             if i % BRANCHES == 2 {
                 let to = if lots(40 + i as u8) < 0.5 { 1.0 } else { -1.0 };
-                let out = side * (to * (5.0 + 8.0 * lots(60 + i as u8)));
+                let out = side * (to * (5.0 + 8.0 * lots(60 + i as u8)) * near(next));
                 let knee = next + along / long * (8.0 + 8.0 * lots(80 + i as u8)) + out;
                 let end = knee + along / long * 12.0 + out * 0.5;
                 let (root, mid) = (thick(next) * 0.7, thick(knee) * 0.5);
@@ -136,11 +171,13 @@ mod tests {
             harmful: true,
             damage: None,
         };
-        let drawn = |age: f32| {
+        let rooted = |root: Option<Vec3>, age: f32| {
             let mut mesh = FxMesh::default();
-            book.left_behind(look, &path, age, &Row::default(), &ctx, EYE, &mut mesh);
+            let way = (&path, root);
+            book.left_behind(look, way, age, &Row::default(), &ctx, EYE, &mut mesh);
             mesh.verts
         };
+        let drawn = |age: f32| rooted(None, age);
         let line = drawn(0.1);
         assert!((60..=132).contains(&line.len()), "{}", line.len());
         let (lo, hi) = line.iter().fold((f32::MAX, f32::MIN), |(lo, hi), v| {
@@ -153,6 +190,9 @@ mod tests {
         assert_ne!(at(&line[7]), at(&drawn(0.05)[7]), "bent anew");
         let (after, over) = (drawn(0.15), drawn(0.21));
         assert!(after[0].color[3] < 0.5 && over.is_empty());
+        // The own one's foot is at the staff's head, wherever the bolt itself was let go.
+        let head = Vec3::new(4.0, -30.0, 70.0);
+        assert!((at(&rooted(Some(head), 0.1)[0]) - head).length() < 1.5);
         // A hand's width from the eye it is a thread.
         let mut near = FxMesh::default();
         let white = [[1.0; 4]; 2];

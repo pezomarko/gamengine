@@ -2640,7 +2640,9 @@ the right palm.
   frame looks back the way the bolt came, so `toward = [-80, 80]` is off the wall. A bolt that lays an
   area is as before (the area makes the `impact`), and so is a bullet.
 - **`link` in a `travel`** (`fx/arc.rs`): `n` jagged lines from where the bolt was let go to where it is;
-  `stays` as a trail's. Nearer to the eye than 170 units it is drawn thinner by as much.
+  `stays` as a trail's. Nearer to the eye than 170 units it is drawn thinner and less bent by as much. The own
+  one's foot goes with the far end of what the right hand holds (the empty hand's: the palm); another's, and the
+  own in First Person, stands where the bolt was let go.
 
 **Deadeye, Venom Bolt, Venom Cloud, War Standard, Tail Wind, Sweep** (2026-12-31). Nothing of
 them lies on the floor.

@@ -209,8 +209,9 @@ impl Effects {
         for w in self.wakes.values() {
             if let Some(look) = travels(w.by.of) {
                 let ctx = ctx(&w.by);
+                let (way, age) = ((&w.path, None), w.age);
                 self.book
-                    .left_behind(look, &w.path, w.age, &w.row, &ctx, eye, mesh);
+                    .left_behind(look, way, age, &w.row, &ctx, eye, mesh);
             }
         }
         for t in &self.tracers {
@@ -223,8 +224,10 @@ impl Effects {
                 ..Row::default()
             };
             let ctx = ctx(&t.shot.ink);
+            let root = self.root().filter(|_| t.hand.is_none());
+            let way = (&t.path, root);
             self.book
-                .left_behind(look, &t.path, t.age, &row, &ctx, eye, mesh);
+                .left_behind(look, way, t.age, &row, &ctx, eye, mesh);
         }
         for f in &self.flights {
             let Some(look) = travels(f.of) else { continue };
@@ -260,8 +263,9 @@ impl Effects {
                     mesh,
                 );
             }
+            let way = (&f.path, None);
             self.book
-                .left_behind(look, &f.path, f.age, &row, &ctx, eye, mesh);
+                .left_behind(look, way, f.age, &row, &ctx, eye, mesh);
         }
     }
 }
@@ -275,12 +279,13 @@ impl Book {
 
     /// What a `travel` leaves behind the bolt that flew `path` and is `age` old: its `behind`
     /// particles, and, once it has ended, its trails that stay. Drawn apart from the rest of
-    /// the beat (`draw`), as a swath is: it needs more than where the bolt is now.
+    /// the beat (`draw`), as a swath is: it needs more than where the bolt is now. And its
+    /// links: from `root`, or from where the bolt was let go, to where it is.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn left_behind(
         &self,
         look: u16,
-        path: &Path,
+        (path, root): (&Path, Option<Vec3>),
         age: f32,
         row: &Row,
         ctx: &Ctx,
@@ -311,6 +316,7 @@ impl Book {
                 let Some((from, to)) = path.ends() else {
                     continue;
                 };
+                let from = root.unwrap_or(from);
                 let whole = l.fade.map_or(1.0, |f| f.at(row, age, 0.0));
                 let faded = whole * (1.0 - over / l.stays.max(1e-3));
                 let ink = |i: usize| -> Rgba {

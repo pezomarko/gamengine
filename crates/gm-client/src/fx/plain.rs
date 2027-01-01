@@ -56,6 +56,12 @@ fn a_plain_bolt_is_a_light_thing_in_the_air_and_soon_over() {
                 side: Side::Own,
             },
         });
+        let line = ["spark", "electric_blow"].contains(&key);
+        assert_eq!(
+            fx.posing() == [crate::avatars::OWN],
+            line,
+            "{key}: its foot"
+        );
         let (mut ended, mut most, mut last, mut flew) = (None, 0, 0.0_f32, 0);
         for n in 0..180 {
             let now = n as f32 * DT;

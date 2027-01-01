@@ -1172,6 +1172,8 @@ pub struct Effects {
     /// The others' bolts that break by a look of their own where they meet the world
     /// (`broken.rs`).
     aloft: HashMap<u32, broken::Aloft>,
+    /// The far end of what the own right hand holds, and the frame it was there (`fx/arc.rs`).
+    root: Option<(u64, Vec3)>,
     /// What each of the others' bolts was first drawn by (`owned.rs`).
     owned: HashMap<u32, owned::Owned>,
     flights: Vec<wake::Flight>,
@@ -1690,6 +1692,7 @@ impl Effects {
     /// 13.14): the frame poses each and says so (`posed`).
     pub fn posing(&self) -> Vec<u32> {
         let moments = self.moments.iter().flatten().filter_map(|m| m.owner);
+        let moments = moments.chain(self.rooted().then_some(crate::avatars::OWN));
         let mut keys: Vec<u32> = self.pending.iter().map(|p| p.key).chain(moments).collect();
         keys.sort_unstable();
         keys.dedup();
@@ -1707,6 +1710,7 @@ impl Effects {
     /// body in the first person, a body out of the models' reach). A moment keeps the
     /// points it was made on.
     pub fn posed(&mut self, key: u32, points: Option<&[Vec3]>, eye: Vec3, mesh: &mut FxMesh) {
+        self.root_is(key, points);
         let book = &self.book;
         let looks = self.pending.iter().filter(|p| p.key == key).map(|p| p.look);
         let made = self.moments.iter().flatten();

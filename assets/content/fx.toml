@@ -2376,7 +2376,6 @@ layers = [
 
 [fx.travel]
 layers = [
-  { shape = "particles", at = "bolt", behind = true, n = 1, each = "puff", life = 0.09, out = 0, r = "6 -> 11 out", ink = ["dart_dusk.C", "dart_dusk"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1190 },
   { shape = "particles", at = "bolt", off = [-42, 0, 0], n = 1, each = "shard", pitch = [0, 0], toward = [0, 0], after = 0.018, life = 30, out = "24 -> 72 over 0.05", length = 72, r = 4.2, ink = ["dart_dusk", "dart_dusk.C"], alpha = [0, 0.95], seed = 1101 },
   { shape = "particles", at = "bolt", off = [-42, 0, 0], n = 1, each = "shard", pitch = [0, 0], toward = [0, 0], after = 0.018, life = 30, out = "21 -> 68 over 0.05", length = 64, r = 2.4, ink = ["dart_dusk", "dart_dusk.E"], alpha = [0.9, 1], seed = 1101 },
   { shape = "particles", at = "bolt", behind = true, n = 12, each = "mote", arc = "round", pitch = [-70, 70], born = 0.1, again = true, life = 0.13, out = "8 -> 0 in", r = "2.2 -> 0.8", ink = ["dart_dusk.E", "dart_dusk"], alpha = [0.9, 0.5], vary = [0.5, 0.3, 0.2], seed = 1102 },
@@ -2413,7 +2412,6 @@ layers = [
 
 [fx.travel]
 layers = [
-  { shape = "particles", at = "bolt", behind = true, n = 1, each = "puff", life = 0.09, out = 0, r = "4 -> 7 out", ink = ["dart_dusk.C", "dart_dusk"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1191 },
   { shape = "particles", at = "bolt", off = [-25, 0, 0], n = 1, each = "shard", pitch = [0, 0], toward = [0, 0], after = 0.011, life = 30, out = "14 -> 43 over 0.05", length = 43, r = 3, ink = ["dart_dusk", "dart_dusk.C"], alpha = [0, 0.95], seed = 1111 },
   { shape = "particles", at = "bolt", off = [-25, 0, 0], n = 1, each = "shard", pitch = [0, 0], toward = [0, 0], after = 0.011, life = 30, out = "12 -> 40 over 0.05", length = 38, r = 1.7, ink = ["dart_dusk", "dart_dusk.E"], alpha = [0.9, 1], seed = 1111 },
   { shape = "particles", at = "bolt", behind = true, n = 7, each = "mote", arc = "round", pitch = [-70, 70], born = 0.1, again = true, life = 0.1, out = "5 -> 0 in", r = "1.6 -> 0.6", ink = ["dart_dusk.E", "dart_dusk"], alpha = [0.9, 0.5], vary = [0.5, 0.3, 0.2], seed = 1112 },
@@ -2525,7 +2523,6 @@ layers = [
 
 [fx.travel]
 layers = [
-  { shape = "particles", at = "bolt", behind = true, n = 1, each = "puff", life = 0.09, out = 0, r = "6 -> 11 out", ink = ["dart_thorn.C", "dart_thorn"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1192 },
   { shape = "particles", at = "bolt", off = [-34, 0, 0], n = 1, each = "thorn", pitch = [0, 0], toward = [0, 0], after = 0.02, life = 30, out = "20 -> 62 over 0.06", r = 5, length = 14, ink = ["dart_thorn", "dart_thorn.C"], alpha = [1, 1], seed = 1141 },
   { shape = "particles", at = "bolt", behind = true, n = 2, each = "mote", arc = "round", pitch = [0, 40], after = 0.045, born = 0.18, life = 0.4, out = "0 -> 14 out", fall = "0 -> 26 in", sway = [20, 3], r = 2.2, length = 5.2, spin = 1.4, ink = ["dart_thorn.C", "dart_thorn"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.3", seed = 1144 },
 ]
@@ -2559,7 +2556,6 @@ layers = [
 
 [fx.travel]
 layers = [
-  { shape = "particles", at = "bolt", behind = true, n = 1, each = "puff", life = 0.09, out = 0, r = "4 -> 7 out", ink = ["dart_thorn.C", "dart_thorn"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1193 },
   { shape = "particles", at = "bolt", off = [-20, 0, 0], n = 1, each = "thorn", pitch = [0, 0], toward = [0, 0], after = 0.01, life = 30, out = "12 -> 37 over 0.06", r = 3.5, length = 9, ink = ["dart_thorn", "dart_thorn.C"], alpha = [1, 1], seed = 1151 },
   { shape = "particles", at = "bolt", behind = true, n = 1, each = "mote", arc = "round", pitch = [0, 40], after = 0.05, life = 0.38, out = "0 -> 10 out", fall = "0 -> 20 in", sway = [20, 3], r = 1.8, length = 4, spin = 1.4, ink = ["dart_thorn.C", "dart_thorn"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.28", seed = 1152 },
 ]
@@ -2595,7 +2591,7 @@ layers = [
 layers = [
   { shape = "particles", at = "bolt", behind = true, n = 1, each = "puff", life = 0.09, out = 0, r = "7 -> 13 out", ink = ["dart_sick.C", "dart_sick"], alpha = [0.9, 0], fade = "1 -> 0", seed = 1194 },
   { shape = "trail", at = "bolt", length = 90, half = 3.6, ink = ["venom.E", "venom.E"], alpha = [0, 0.6], stays = 0.16 },
-  { shape = "particles", at = "bolt", off = [-34, 0, 0], n = 1, each = "thorn", pitch = [0, 0], toward = [0, 0], after = 0.022, life = 30, out = "20 -> 62 over 0.06", r = 5, length = 14, ink = ["dart_sick", "dart_sick.C"], alpha = [1, 1], seed = 1162 },
+  { shape = "particles", at = "bolt", off = [-34, 0, 0], n = 1, each = "thorn", pitch = [0, 0], toward = [0, 0], after = 0.022, life = 30, out = "46 -> 62 over 0.05", r = 5, length = 14, ink = ["dart_sick", "dart_sick.C"], alpha = [1, 1], seed = 1162 },
   { shape = "particles", at = "bolt", behind = true, n = 30, each = "shard", arc = "round", pitch = [-80, -20], born = 0.4, again = true, life = 0.4, out = "0 -> 4 out", fall = "0 -> 34 in", r = 1.9, length = "6 -> 10", ink = ["dart_sick.C", "dart_sick"], alpha = [1, 1], fade = "1 -> 0 over 0.1 after 0.3", vary = [0.5, 0.45, 0.2], seed = 1165 },
 ]
 
