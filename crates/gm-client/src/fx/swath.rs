@@ -13,6 +13,9 @@ pub struct Swung {
     pub age: f32,
     pub palm: Vec3,
     pub tip: Vec3,
+    /// Remembered for what comes (a wind-up watched for its strike's `lead`, `Effects::watched`)
+    /// and not drawn by a swath that asks for no lead.
+    pub quiet: bool,
 }
 
 /// How long it is remembered, whatever a layer asks.
@@ -20,21 +23,131 @@ pub const KEPT_SECS: f32 = 0.6;
 
 /// How a swath is drawn: for how long each part of it stays, half its width toward the eye,
 /// and from which share of the way from the palm to the head the weapon sweeps it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Swath {
     pub life: f32,
     pub half: f32,
     pub from: f32,
+    /// How far its inner side has drawn up to the head at the end of its life.
+    pub narrows: f32,
+    /// Over which share of its life its band grows from a point at the head to its whole breadth.
+    pub pointed: f32,
+    /// By which share of its life the head's colour is the first of these, and at its end the
+    /// second: none keeps its own.
+    pub cools: Option<(f32, [[f32; 3]; 2])>,
 }
 
-/// The pieces a stretch between two frames is rounded in.
+impl Swath {
+    /// The head's colour where so much of its life is left.
+    fn head_ink(&self, own: Rgba, left: f32) -> Rgba {
+        let Some((by, [main, edge])) = self.cools else {
+            return own;
+        };
+        let gone = 1.0 - left;
+        let own3 = [own[0], own[1], own[2]];
+        let (a, b, u) = if gone < by {
+            (own3, main, gone / by)
+        } else {
+            (main, edge, (gone - by) / (1.0 - by))
+        };
+        let mix = |i: usize| a[i] + (b[i] - a[i]) * u;
+        [mix(0), mix(1), mix(2), own[3]]
+    }
+
+    /// How broad its band is where so much of its life is left, as a share of `half`.
+    fn broad(&self, left: f32) -> f32 {
+        match self.pointed > 0.0 {
+            true => left * ((1.0 - left) / self.pointed).min(1.0),
+            false => left,
+        }
+    }
+
+    /// In how many pieces a stretch is rounded in which the weapon went from lying along `was`
+    /// to lying along `now`: one that cools is a blow's, on the screen from several bodies at
+    /// once, and takes no more of them than its turn needs.
+    fn pieces(&self, was: Vec3, now: Vec3) -> u8 {
+        match self.cools {
+            None => PIECES,
+            Some(_) => ((was.angle_between(now) / PIECE_TURN).ceil() as u8).clamp(1, PIECES),
+        }
+    }
+
+    /// The places it goes through: a blow's only those its head came to some way from the one
+    /// before, and the newest, so that a weapon at rest after its swing costs nothing.
+    fn places(&self, swung: &[Swung]) -> Vec<Swung> {
+        if self.cools.is_none() {
+            return swung.to_vec();
+        }
+        let mut kept: Vec<Swung> = Vec::new();
+        for (i, s) in swung.iter().enumerate() {
+            let far = |k: &Swung| k.tip.distance_squared(s.tip) > STOOD * STOOD;
+            if i + 1 == swung.len() || kept.last().is_none_or(far) {
+                kept.push(*s);
+            }
+        }
+        kept
+    }
+}
+
+/// The pieces a stretch between two frames is rounded in, at most.
 const PIECES: u8 = 4;
+/// How far a weapon turns in one piece of a cooling swath, and under how far its head went
+/// between two places it stood, in units.
+const PIECE_TURN: f32 = 11.0 * std::f32::consts::PI / 180.0;
+const STOOD: f32 = 2.5;
+
+/// Which part of what is remembered a swath draws, `age` into its beat: where the weapon has
+/// been since the beat began, and of its `lead` before that as much as it went the same way (not
+/// the drawing back before it); without a lead, nothing remembered for another's.
+pub fn drawn(swung: &[Swung], age: f32, lead: f32) -> &[Swung] {
+    if lead <= 0.0 {
+        let quiet = swung.iter().rposition(|s| s.quiet);
+        return &swung[quiet.map_or(0, |i| i + 1)..];
+    }
+    let Some(mut from) = swung.iter().position(|s| s.age <= age) else {
+        return &[];
+    };
+    let step = |i: usize| swung[i + 1].tip - swung[i].tip;
+    while from > 0 && from + 1 < swung.len() && swung[from - 1].age <= age + lead {
+        let (before, after) = (step(from - 1), step(from));
+        if before.dot(after) < before.length() * after.length() * SAME_WAY {
+            break;
+        }
+        from -= 1;
+    }
+    &swung[from..]
+}
+
+/// The cosine of the most a weapon's way turns from one frame to the next within one swing.
+const SAME_WAY: f32 = 0.35;
+
+/// How long before now the fastest of a weapon's way is looked for, and under how fast, in
+/// units a second, it was not swung at all.
+const STRUCK_SECS: f32 = 0.22;
+const STRUCK_LEAST: f32 = 120.0;
+
+/// The way the weapon's head was moving as it struck: where it went fastest in the last
+/// `STRUCK_SECS` across the way `to` the eye, for that is the way a player saw it go (most of a
+/// cut seen from behind its striker goes straight away from the eye). None for one that hardly
+/// moved.
+pub fn way_of_the_blade(swung: &[Swung], to: Vec3) -> Option<Vec3> {
+    let pace = |w: &[Swung]| (w[1].tip - w[0].tip) / (w[0].age - w[1].age).max(1e-3);
+    let seen = |v: &Vec3| (*v - to * v.dot(to)).length_squared();
+    swung
+        .windows(2)
+        .filter(|w| w[1].age < STRUCK_SECS)
+        .map(pace)
+        .max_by(|a, b| seen(a).total_cmp(&seen(b)))
+        .filter(|v| v.length() > STRUCK_LEAST)
+        .map(Vec3::normalize)
+}
 
 impl FxMesh {
     /// The ribbon through `swung` (oldest first), facing `eye`: the plane the weapon swept in
     /// the first colour at its inner side and the second at the head, and round the head's way
     /// a soft band in the second.
     pub fn swath(&mut self, swung: &[Swung], how: &Swath, eye: Vec3, inks: [Rgba; 2]) {
+        let swung = how.places(swung);
         let point = |i: usize| -> (f32, Vec3, Vec3) {
             let s = &swung[i];
             (s.age, s.palm + (s.tip - s.palm) * how.from, s.tip)
@@ -44,46 +157,49 @@ impl FxMesh {
             let around = [i.saturating_sub(1), i, i + 1, (i + 2).min(swung.len() - 1)];
             let [a, b, c, d] = around.map(point);
             let last = i + 2 == swung.len();
-            for k in 0..PIECES + u8::from(last) {
-                let u = k as f32 / PIECES as f32;
+            let pieces = how.pieces(b.2 - b.1, c.2 - c.1);
+            for k in 0..pieces + u8::from(last) {
+                let u = k as f32 / pieces as f32;
                 let left = 1.0 - (b.0 + (c.0 - b.0) * u) / how.life;
                 if left <= 0.0 {
                     before = None;
                     continue;
                 }
                 let head = round([a.2, b.2, c.2, d.2], u);
+                let inner = round([a.1, b.1, c.1, d.1], u);
                 let rib = Rib {
-                    inner: round([a.1, b.1, c.1, d.1], u),
+                    inner: inner + (head - inner) * (how.narrows * (1.0 - left)),
                     head,
+                    ink: how.head_ink(inks[1], left),
                     side: way([a.2, b.2, c.2, d.2], u)
                         .cross(eye - head)
                         .normalize_or_zero()
-                        * (how.half * left),
+                        * (how.half * how.broad(left)),
                     left,
                 };
                 if let Some(was) = before {
-                    self.stretch(&was, &rib, inks);
+                    self.stretch(&was, &rib, inks[0]);
                 }
                 before = Some(rib);
             }
         }
     }
 
-    fn stretch(&mut self, was: &Rib, now: &Rib, inks: [Rgba; 2]) {
+    fn stretch(&mut self, was: &Rib, now: &Rib, inner: Rgba) {
         let faded = |c: Rgba, left: f32| [c[0], c[1], c[2], c[3] * left];
+        let (was_ink, now_ink) = (faded(was.ink, was.left), faded(now.ink, now.left));
         self.quad(
-            (was.inner, faded(inks[0], was.left)),
-            (was.head, faded(inks[1], was.left)),
-            (now.head, faded(inks[1], now.left)),
-            (now.inner, faded(inks[0], now.left)),
+            (was.inner, faded(inner, was.left)),
+            (was.head, was_ink),
+            (now.head, now_ink),
+            (now.inner, faded(inner, now.left)),
         );
-        let clear = faded(inks[1], 0.0);
         for to in [1.0, -1.0] {
             self.quad(
-                (was.head, faded(inks[1], was.left)),
-                (was.head + was.side * to, clear),
-                (now.head + now.side * to, clear),
-                (now.head, faded(inks[1], now.left)),
+                (was.head, was_ink),
+                (was.head + was.side * to, faded(was.ink, 0.0)),
+                (now.head + now.side * to, faded(now.ink, 0.0)),
+                (now.head, now_ink),
             );
         }
     }
@@ -98,6 +214,8 @@ struct Rib {
     /// piece, so that two pieces share one edge and leave no slit between them.
     side: Vec3,
     left: f32,
+    /// The head's colour there.
+    ink: Rgba,
 }
 
 /// A point between `b` and `c` on the smooth way through the four (Catmull and Rom's).
@@ -133,6 +251,7 @@ mod tests {
                     age: (10 - i) as f32 * 0.02,
                     palm: Vec3::Z * 40.0,
                     tip: Vec3::new(-a.cos(), 0.0, a.sin()) * 40.0 + Vec3::Z * 40.0,
+                    quiet: i < 4,
                 }
             })
             .collect();
@@ -140,6 +259,7 @@ mod tests {
             life: 0.1,
             half: 6.0,
             from: 0.5,
+            ..Swath::default()
         };
         let mut mesh = FxMesh::default();
         mesh.swath(&swung, &how, eye, [[1.0; 4]; 2]);
@@ -167,5 +287,60 @@ mod tests {
         none.swath(&swung[..1], &how, eye, [[1.0; 4]; 2]);
         none.swath(&[], &how, eye, [[1.0; 4]; 2]);
         assert!(none.verts.is_empty());
+
+        // One without a lead draws nothing of what was remembered for another's; one with it
+        // what is no older than its beat and its lead.
+        assert_eq!(drawn(&swung, 0.05, 0.0).len(), 7);
+        assert_eq!(drawn(&swung, 0.05, 0.061).len(), 6);
+        // (Drawn back before it: that way is not the blow's.)
+        let mut back = swung.clone();
+        back[6].tip.x = 50.0;
+        assert_eq!(drawn(&back, 0.05, 0.061).len(), 4);
+        assert!(drawn(&[], 0.05, 0.1).is_empty());
+        // The head's way as it struck: where it was fastest lately, here level to the right as
+        // it goes over the top or down at the end.
+        let way = way_of_the_blade(&swung, Vec3::NEG_Y).expect("it was swung");
+        assert!(way.x > 0.0 && way.z < 0.0 && (way.length() - 1.0).abs() < 1e-3);
+        let still = [
+            swung[9],
+            Swung {
+                age: 0.0,
+                ..swung[9]
+            },
+        ];
+        assert_eq!(way_of_the_blade(&still, Vec3::NEG_Y), None);
+
+        // It cools from its own tone by the ink's main one to the edge, and draws to a point.
+        let how = Swath {
+            narrows: 1.0,
+            cools: Some((0.4, [[0.5; 3], [0.1; 3]])),
+            ..how
+        };
+        let mut mesh = FxMesh::default();
+        mesh.swath(&swung, &how, eye, [[1.0; 4]; 2]);
+        let reds = |lit: f32| {
+            let most = |v: &&super::super::FxVertex| v.pos[2] >= 40.0;
+            mesh.verts
+                .iter()
+                .filter(most)
+                .map(|v| v.color[0])
+                .fold(lit, f32::min)
+        };
+        assert!(reds(1.0) < 0.2, "the tail is the edge's");
+        assert!(
+            mesh.verts.iter().any(|v| v.color[0] == 1.0),
+            "the head is its own"
+        );
+        assert!(mesh.verts.len() <= 5 * 4 * 18);
+
+        // A thrust's: no breadth at the point, the most of it a share of its life behind.
+        let how = Swath {
+            pointed: 0.5,
+            ..how
+        };
+        assert_eq!(
+            (how.broad(1.0), how.broad(0.5), how.broad(0.25)),
+            (0.0, 0.5, 0.25)
+        );
     }
 }

@@ -745,7 +745,7 @@ like = "base"
             assert!(table.beat(&key, Beat::Hit).is_some(), "{verb}'s hit");
         }
         for (verb, beats) in [
-            ("melee_arc", vec![Beat::Windup, Beat::Strike]),
+            ("melee_arc", vec![Beat::Strike]),
             ("projectile", vec![Beat::Travel]),
             (
                 "area_effect",
@@ -759,8 +759,8 @@ like = "base"
                 );
             }
         }
-        // No verb's recipe draws a cast, and forty-nine rows name a recipe of their
-        // own: the staff's second moves, the axes' two, Will of Steel, the three blows, the
+        // No verb's recipe draws a cast, and fifty-three rows name a recipe of their
+        // own: the sword's three and its thrust (2027-01-01); the staff's second moves, the axes' two, Will of Steel, the three blows, the
         // hammers' leap and vines, Quickening, Briar Patch and Healing Spring, and the first
         // half of the skills that were left (2026-12-31): the staff's five spells; Mend, Purify,
         // Dispel and Seal of Silence (below); the blades' seven; the bows', the spear's and the
@@ -772,6 +772,7 @@ like = "base"
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let seconds = [
+            "sword",
             "shield_wall",
             "parry",
             "brace",
@@ -795,6 +796,8 @@ like = "base"
             "kick",
             "shield_bash",
             "throwing_knife",
+            "sword_2",
+            "sword_3",
             "bellow",
             "slam",
             "briar",
@@ -804,6 +807,7 @@ like = "base"
             "gust",
             "staff_sweep",
             "pommel",
+            "thrust",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -823,14 +827,20 @@ like = "base"
             "seal_of_silence",
         ];
         assert_eq!(own, seconds.map(|key| (key, key)));
-        // A slash stays as long as its sweep and 0.24 s (LOOK.md 13.2).
-        let strike = table.beat("verb/melee_arc", Beat::Strike).unwrap();
+        // A blow's strike stays as long as its sweep and a tenth of a second at most, and its hit
+        // no more than the 0.35 s a blow may be seen (LOOK.md 13.14, the blows).
         let sword = Row {
             active: 0.06,
             ..Row::default()
         };
-        let lasts = strike.lasts.as_ref().unwrap().1.at(&sword, 0.0, 0.0);
-        assert_eq!(lasts, 0.10 + 0.24);
+        for key in ["verb/melee_arc", "blow/slash", "blow/pierce", "blow/blunt"] {
+            let lasts = |beat: Beat| {
+                let beat = table.beat(key, beat).expect(key);
+                beat.lasts.as_ref().expect(key).1.at(&sword, 0.0, 0.0)
+            };
+            assert!(lasts(Beat::Strike) <= 0.1 + 0.1, "{key}");
+            assert!(lasts(Beat::Hit) <= 0.35, "{key}");
+        }
     }
 
     /// LOOK.md 13.14, Frost Breath (the director, 2026-12-27: "real particles and

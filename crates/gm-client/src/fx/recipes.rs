@@ -20,13 +20,14 @@ use gm_model::manifest::Manifest;
 use gm_model::sound::{VERBS, verb_index};
 
 use super::moves::Does;
-use super::swath::{KEPT_SECS, Swath, Swung};
+use super::swath::{KEPT_SECS, Swath, Swung, drawn};
 use super::{FxMesh, Rgba, Side};
 
 /// The verbs, as `gm_model::sound::VERBS` counts them.
 pub const MELEE: u8 = 0;
 pub const PROJECTILE: u8 = 1;
 pub const AREA: u8 = 2;
+pub const STATUS: u8 = 3;
 
 /// Whose a beat is: an ability of the zone's pack (`acting`: its id, from 1), a slot of the
 /// own kit, a recipe by its place in the table (the offline crowd's, a test's), or nobody
@@ -73,9 +74,19 @@ pub(super) struct Drawn {
     colour: [Colour; 2],
     /// The first ink's edge tone: a tongue's dark copy.
     dark: Colour,
+    /// The second ink's main and edge tones: what a swath cools to.
+    cool: [Colour; 2],
     /// The point of the pose it stands on (`Book::points`' place), when it stands on one;
     /// `BETWEEN` for the middle between the two palms.
     pose: Option<u8>,
+}
+
+impl Drawn {
+    /// Whether it waits for the body to be posed: it stands on a point of the pose, or is there
+    /// only where the pose's hand is bare.
+    fn of_the_pose(&self) -> bool {
+        self.pose.is_some() || self.layer.bare
+    }
 }
 
 /// A layer's `pose` that is no point of its own: between the palms (`at = "hands"`).
@@ -96,6 +107,10 @@ pub enum Pass<'a> {
     Unposed,
     Posed(Option<&'a [Vec3]>),
 }
+
+/// From how far on a blow's mark on whom it met is as large as its recipe says, in units: the
+/// Action camera's distance and more.
+const HIT_NEAR: f32 = 150.0;
 
 /// How far apart the streaks of a `link` land on whom they strike, in units.
 const LINK_WIDE: f32 = 26.0;
@@ -119,6 +134,8 @@ struct Known {
     recipe: Option<u16>,
     verb: u8,
     damage: Option<DamageType>,
+    /// The kind of its first blow's damage.
+    blow: Option<DamageType>,
     radius: f32,
     arc_deg: f32,
     /// Its area goes out from the body itself (`self_feet`, `self_eyes`, a weapon's place),
@@ -177,6 +194,10 @@ pub struct Place {
     /// How much of it has gone, 0 to 1: an area that is over goes on being drawn while its
     /// `ends` lasts, thinner and sunk by this.
     pub gone: f32,
+    /// The own body in the first person with a weapon in its view: no pose says what it holds.
+    pub armed: bool,
+    /// Of a hit: the way the head of the weapon that struck was moving (zero: nobody knows).
+    pub blade: Vec3,
     /// The chest of whoever struck the blow that landed here, where the frame knows him: where
     /// a `link` comes from.
     pub whence: Option<Vec3>,
@@ -192,6 +213,27 @@ fn way_of(place: &Place, fwd: Vec3) -> Vec3 {
     }
 }
 
+/// Whether the body a pass draws strikes with nothing in its right hand: its weapon's far end
+/// is its palm. A body drawn without a pose counts as one, but for the own in the first person
+/// with a weapon in its view.
+fn bare_handed(pass: Pass, place: &Place) -> bool {
+    match pass {
+        Pass::Posed(Some(points)) if points.len() > TIP => {
+            points[TIP].distance_squared(points[1]) < BARE_REACH * BARE_REACH
+        }
+        _ => !place.armed,
+    }
+}
+
+/// A right hand that reaches no farther than this past its palm holds nothing, in units.
+const BARE_REACH: f32 = 4.0;
+
+/// The way a cut runs: the blade's, else level across the way the blow came.
+fn cut_of(place: &Place, fwd: Vec3) -> Vec3 {
+    let across = || Vec3::Z.cross(way_of(place, fwd)).normalize_or(Vec3::Y);
+    place.blade.try_normalize().unwrap_or_else(across)
+}
+
 /// The recipes a client knows, and what it knows of the pack and its own kit.
 #[derive(Clone, Debug, Default)]
 pub struct Book {
@@ -202,6 +244,9 @@ pub struct Book {
     keys: Vec<String>,
     /// The recipe of each verb (`verb/<verb>`).
     verbs: [Option<u16>; VERBS.len()],
+    /// The recipe of each kind of blow (`blow/<kind>`), in `DamageType`'s order: what draws a
+    /// blow whose row names none (`common`).
+    blows: [Option<u16>; gm_model::fx::KINDS],
     /// The inks that are chosen, by `Chosen` and its case.
     chosen: [Vec<Tones>; 4],
     /// The zone's pack, by `acting - 1`.
@@ -214,6 +259,9 @@ pub struct Book {
     points: Vec<(bool, Vec3, Vec3)>,
     /// The looks that have a layer standing on the pose.
     posed: Vec<bool>,
+    /// The looks of the blows' families and of what is like them (`blow/<kind>`): what of them
+    /// stands where a blow landed is drawn no larger for an eye a hand's width from it.
+    of_blows: Vec<bool>,
     /// The recipe of each status (`status/<key>`), by its bit: what a body that carries it
     /// looks like.
     statuses: Vec<Option<u16>>,
@@ -272,6 +320,11 @@ impl Book {
                         Some(chosen) => Colour::Chosen(chosen, Tone::Edge),
                         None => Colour::Fixed(tones(&layer.ink[0].key)?[Tone::Edge as usize]),
                     };
+                    let cool = |tone: Tone| match layer.ink[1].chosen {
+                        Some(chosen) => Some(Colour::Chosen(chosen, tone)),
+                        None => Some(Colour::Fixed(tones(&layer.ink[1].key)?[tone as usize])),
+                    };
+                    let cool = [cool(Tone::Main)?, cool(Tone::Edge)?];
                     let pose = match &layer.at {
                         _ if layer.shape == Shape::Ghost => Some(BETWEEN),
                         Anchor::PalmL => Some(0),
@@ -288,6 +341,7 @@ impl Book {
                         layer,
                         colour,
                         dark,
+                        cool,
                         pose,
                     })
                 });
@@ -295,8 +349,7 @@ impl Book {
                     layers: layers.collect(),
                     lasts,
                 };
-                book.posed
-                    .push(look.layers.iter().any(|d| d.pose.is_some()));
+                book.posed.push(look.layers.iter().any(|d| d.of_the_pose()));
                 if book.looks.len() < u16::MAX as usize {
                     beats[beat as usize] = Some(book.looks.len() as u16);
                     book.looks.push(look);
@@ -319,8 +372,28 @@ impl Book {
                 at = like;
             }
         }
+        book.of_blows = vec![false; book.looks.len()];
+        for (i, beats) in book.recipes.iter().enumerate() {
+            // (By the whole chain of what it is like, which is four long at most.)
+            let like = |at: &usize| m.fx[*at].like.as_deref().and_then(index);
+            let chain = std::iter::successors(Some(i), like).take(5);
+            if chain
+                .into_iter()
+                .any(|at| m.fx[at].key.starts_with("blow/"))
+            {
+                for look in beats.iter().flatten() {
+                    book.of_blows[*look as usize] = true;
+                }
+            }
+        }
         for (v, name) in VERBS.iter().enumerate() {
             book.verbs[v] = index(&format!("verb/{name}")).map(|i| i as u16);
+        }
+        for (kind, name) in gm_model::fx::DAMAGES[..gm_model::fx::KINDS]
+            .iter()
+            .enumerate()
+        {
+            book.blows[kind] = index(&format!("blow/{name}")).map(|i| i as u16);
         }
         book.statuses = Status::ALL
             .iter()
@@ -359,6 +432,10 @@ impl Book {
                                 Verb::AreaEffect(area) => area.damage.map(|d| d.dtype),
                                 _ => None,
                             })
+                        }),
+                        blow: verbs().find_map(|v| match v {
+                            Verb::MeleeArc(arc) => Some(arc.damage.dtype),
+                            _ => None,
                         }),
                         radius: bolt.map_or(0.0, |p| p.radius),
                         arc_deg: verbs()
@@ -629,10 +706,20 @@ impl Book {
                     Maker::Verb(v) => v,
                     Maker::First(otherwise) => known.map_or(otherwise, |k| k.verb),
                 };
-                (*self.verbs.get(verb as usize)?)?
+                self.common(verb, known)?
             }
         };
         *self.recipes.get(recipe as usize)?.get(beat as usize)?
+    }
+
+    /// The recipe of a beat of a verb whose row names none: `verb/<verb>`; but a blow's is its
+    /// kind's, `blow/<kind>` by the damage of the row's first blow (one of an element, and one
+    /// of a row nobody knows, falls dully: `blow/blunt`, which `verb/melee_arc` is like).
+    fn common(&self, verb: u8, known: Option<&Known>) -> Option<u16> {
+        let kind = known.filter(|_| verb == MELEE).and_then(|k| k.blow);
+        let blow = kind.map(|d| (d as usize).min(DamageType::Blunt as usize));
+        blow.and_then(|k| self.blows[k])
+            .or(*self.verbs.get(verb as usize)?)
     }
 
     /// Whether the look has a layer that stands on the pose.
@@ -649,10 +736,33 @@ impl Book {
             .collect()
     }
 
+    /// How large a hit of the look is drawn so far from the eye: the blows' own shrink as they
+    /// come near it, so that a blow struck in the first person does not fill the frame.
+    pub fn near(&self, look: u16, far: f32) -> f32 {
+        let of_a_blow = self.of_blows.get(look as usize).copied().unwrap_or(false);
+        if of_a_blow {
+            (far / HIT_NEAR).clamp(0.2, 1.0)
+        } else {
+            1.0
+        }
+    }
+
     /// Whether the look has a swath: the frame remembers where the weapon was.
     pub fn sweeps(&self, look: u16) -> bool {
         let look = self.looks.get(look as usize);
         look.is_some_and(|l| l.layers.iter().any(|d| d.layer.shape == Shape::Swath))
+    }
+
+    /// Whether the strike of `of` has a swath that shows some of the way before it began
+    /// (`lead`): the frame remembers the weapon from the wind-up on.
+    pub fn leads(&self, of: Of) -> bool {
+        let look = self.find(of, Beat::Strike, Maker::Verb(MELEE));
+        look.is_some_and(|l| self.led(l))
+    }
+
+    /// Whether the look has a swath with a `lead`.
+    pub fn led(&self, look: u16) -> bool {
+        self.layers(look).any(|d| d.layer.lead > 0.0)
     }
 
     /// How long a moment of the look stays, for the row's times.
@@ -691,14 +801,15 @@ impl Book {
     }
 
     /// The swaths of a beat, through where the weapon has been (`swung`, oldest first): what
-    /// `draw` leaves to this, for it alone needs more than the frame's pose.
+    /// `draw` leaves to this, for it alone needs more than the frame's pose. Its band is
+    /// `slender` of its breadth.
     pub fn swaths(
         &self,
         look: u16,
         (row, t, own): (&Row, f32, f32),
         ctx: &Ctx,
         eye: Vec3,
-        swung: &[Swung],
+        (swung, slender): (&[Swung], f32),
         mesh: &mut FxMesh,
     ) {
         let layers = self.looks.get(look as usize).map(|l| &l.layers);
@@ -708,19 +819,23 @@ impl Book {
             if l.shape != Shape::Swath || whole <= 0.0 {
                 continue;
             }
+            let rgb = |colour: Colour| match colour {
+                Colour::Fixed(rgb) => rgb,
+                Colour::Chosen(chosen, tone) => self.tones(chosen, ctx)[tone as usize],
+            };
             let ink = |i: usize| -> Rgba {
-                let c = match d.colour[i] {
-                    Colour::Fixed(rgb) => rgb,
-                    Colour::Chosen(chosen, tone) => self.tones(chosen, ctx)[tone as usize],
-                };
+                let c = rgb(d.colour[i]);
                 [c[0], c[1], c[2], (whole * l.alpha[i]).clamp(0.0, 1.0)]
             };
             let how = Swath {
                 life: l.life.at(row, 0.0, 0.0).clamp(1e-3, KEPT_SECS),
-                half: l.half.at(row, t, own),
-                from: l.from,
+                half: l.half.at(row, t, own) * slender,
+                from: 1.0 - (1.0 - l.from) * slender,
+                narrows: l.narrows,
+                pointed: l.pointed,
+                cools: (l.cools > 0.0).then(|| (l.cools, d.cool.map(rgb))),
             };
-            mesh.swath(swung, &how, eye, [ink(0), ink(1)]);
+            mesh.swath(drawn(swung, t, l.lead), &how, eye, [ink(0), ink(1)]);
         }
     }
 
@@ -745,7 +860,10 @@ impl Book {
         };
         for d in &look.layers {
             let l = &d.layer;
-            if l.sides & side == 0 || d.pose.is_some() != matches!(pass, Pass::Posed(_)) {
+            if l.sides & side == 0 || d.of_the_pose() != matches!(pass, Pass::Posed(_)) {
+                continue;
+            }
+            if l.bare && !bare_handed(pass, place) {
                 continue;
             }
             // (What a bolt leaves behind it is `left_behind`'s.)
@@ -1016,6 +1134,13 @@ impl Book {
                     }
                 }
                 Shape::Particles => {
+                    let (fwd, left) = match l.blade {
+                        true => {
+                            let way = cut_of(place, fwd);
+                            (way, Vec3::Z.cross(way).normalize_or(left))
+                        }
+                        false => (fwd, left),
+                    };
                     let from = super::particles::From {
                         at: centre,
                         fwd,
@@ -1073,6 +1198,17 @@ impl Book {
                     let turn = (l.spin != 0.0).then_some(l.spin * tau * t);
                     let inks = [ink(0, whole), ink(1, whole)];
                     mesh.knife(centre, way_of(place, fwd), (long, half), turn, eye, inks);
+                }
+                Shape::Cut => {
+                    let cut = super::cut::Cut {
+                        at: centre + (eye - centre).normalize_or(Vec3::X) * value(&l.out),
+                        way: cut_of(place, fwd),
+                        long: value(&l.length),
+                        half: value(&l.half),
+                        turn: l.turn,
+                        swept: l.sweep.as_ref().map_or(1.0, &value),
+                    };
+                    mesh.cut(&cut, eye, [ink(0, whole), ink(1, whole)]);
                 }
                 Shape::Ghost => {
                     if let Pass::Posed(Some(points)) = pass
@@ -1138,6 +1274,14 @@ pub fn shipped_manifest() -> Manifest {
     );
     let bytes = std::fs::read(path).expect("the committed bundle's manifest");
     Manifest::decode(&bytes).expect("a manifest this client reads")
+}
+
+/// The repository's content, for tests: the rows the committed bundle was built of.
+#[cfg(test)]
+pub fn shipped_pack() -> ContentPack {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+    let rate = gm_core::tick::TickRate::COMBAT;
+    gm_content::load_dir(std::path::Path::new(dir), rate).expect("the content")
 }
 
 #[cfg(test)]
@@ -1275,6 +1419,43 @@ pub(crate) mod tests {
         far.fold(0.0, f32::max)
     }
 
+    /// LOOK.md 13.14, the blows (2027-01-01): a blow whose row names no recipe is drawn by its
+    /// first blow's kind, `blow/<kind>`, dully where that is an element or not known; the sword's
+    /// own are its own; and every one of them shrinks as it comes near the eye, no other hit.
+    #[test]
+    fn a_blow_without_a_recipe_is_drawn_by_its_kind() {
+        let pack = shipped_pack();
+        let (m, book) = (shipped_manifest(), Book::shipped(Some(&pack)));
+        let of = |key: &str| Of::Pack(pack.find(key).expect(key) + 1);
+        let look = |of: Of, beat: Beat| book.find(of, beat, Maker::First(MELEE));
+        let named = |key: &str, beat: Beat| {
+            let i = m.fx.iter().position(|r| r.key == key).expect(key);
+            look(Of::Recipe(i as u16), beat)
+        };
+        for (key, recipe) in [
+            ("staff", "blow/blunt"),
+            ("knife_hands", "blow/slash"),
+            ("sword", "blow/slash"),
+            ("thrust", "blow/pierce"),
+            ("sword_3", "sword_3"),
+        ] {
+            for beat in [Beat::Strike, Beat::Hit] {
+                let drawn = look(of(key), beat).expect(key);
+                assert_eq!(Some(drawn), named(recipe, beat), "{key} {beat:?}");
+                assert!(beat == Beat::Strike || book.near(drawn, 30.0) < 0.5);
+                assert_eq!(book.near(drawn, 400.0), 1.0);
+            }
+            assert_eq!(look(of(key), Beat::Windup), None, "{key}");
+        }
+        for beat in [Beat::Strike, Beat::Hit] {
+            assert_eq!(look(Of::Unknown, beat), named("blow/blunt", beat));
+        }
+        // Of a word nobody's blow is known for, a pulse of a harm: the plain spark.
+        let plain = book.find(Of::Unknown, Beat::Hit, Maker::First(STATUS));
+        assert_eq!(plain, named("base", Beat::Hit));
+        assert_eq!(book.near(plain.expect("a spark"), 30.0), 1.0);
+    }
+
     /// FEEL.md 4, LOOK.md 13.14 (AP8's proof): a row that names a recipe of its own is drawn
     /// by it, beat by beat, from the row's own numbers and in its damage's ink: another
     /// body's blow and the own body's, a cast, the bolt of whoever last cast it (in its
@@ -1324,15 +1505,16 @@ pub(crate) mod tests {
             frames, 30,
             "0.5 s at 64 frames a second, after the strike's own, which is a frame old"
         );
-        // The Hammer names none: its wind-up is the melee arc's wedge on the floor.
-        let wedge = frame(
+        // The Hammer names none: its kind's shows no wind-up (`blow/blunt`, LOOK.md 13.14).
+        let windup = frame(
             &mut fx,
             &body(3, anim::WINDUP, Some(SWORD)),
             id("hammer"),
             0.0,
         );
-        assert!(wedge.len() > 100 && wedge.iter().all(|v| v.pos[2] < 2.0));
-        // The word of the Sword's hit: the recipe's small glint; of the Hammer's, the spark.
+        assert!(windup.is_empty());
+        // The word of the Sword's hit: the recipe's small glint; of the Hammer's, its
+        // kind's thud, about where it landed.
         let hit = |fx: &mut Effects, by: u32| {
             let mut mesh = FxMesh::default();
             fx.begin(DT);
@@ -1356,11 +1538,8 @@ pub(crate) mod tests {
         let mut plain = Effects::default();
         plain.know(Some(&own_recipes()), Some(&pack));
         frame(&mut plain, &body(3, anim::IDLE, None), id("hammer"), 0.0);
-        assert_eq!(
-            hit(&mut plain, 3).len(),
-            12 + 6 * 6,
-            "the spark and its six rays"
-        );
+        let thud = hit(&mut plain, 3);
+        assert!(thud.len() > 100 && reach_of(&thud, chest) < 20.0);
         // A caster's Firebolt: the cast's glint at the chest, growing over the cast.
         let cast = 0.2;
         let mut caster = Effects::default();

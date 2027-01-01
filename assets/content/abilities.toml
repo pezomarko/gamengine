@@ -10,6 +10,7 @@
 
 [[ability]]
 key = "sword"
+fx = "sword"
 sound = "sword"
 name = "Sword"
 icon = "ab_sword"
@@ -686,6 +687,7 @@ projectile = { speed = 1200, gravity = 0.2, radius = 2, lifetime_ms = 250, damag
 
 [[ability]]
 key = "sword_2"
+fx = "sword_2"
 sound = "sword_2"
 name = "Sword II"
 icon = "ab_sword"
@@ -702,6 +704,7 @@ melee_arc = { reach = 76, arc = 110, half_height = 40, windup_ms = 120, active_m
 
 [[ability]]
 key = "sword_3"
+fx = "sword_3"
 sound = "sword_3"
 name = "Sword III"
 icon = "ab_sword"
@@ -1256,6 +1259,7 @@ melee_arc = { reach = 56, arc = 60, half_height = 40, windup_ms = 100, active_ms
 # The thrust: the sword's point, one target, long, for a shield wall.
 [[ability]]
 key = "thrust"
+fx = "thrust"
 sound = "thrust"
 name = "Thrust"
 icon = "ab_thrust"

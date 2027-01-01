@@ -82,6 +82,9 @@ shield and skills are not held there.
 mark on its bearer (LOOK.md 13.14, "The blades' skills"); Illusion Slash does 9 (it did 6), Break
 Armor 12 (8).
 
+2027-01-01: the sword's three and the Thrust have effects of their own, and every blow without one
+is drawn by its kind, in the air (LOOK.md 13.14, "The blows"); no wind-up draws on the floor.
+
 ### Elder: wand and focus, Grass, Classic first
 
 | Cell | Ability | Timing (ms) | Clip today | Needs |

@@ -722,6 +722,10 @@ pub enum Shape {
     /// The outline of the acting body as it stood when the beat was made, facing the eye, its
     /// inside in the first colour and its edge in the second: what a quick body leaves behind.
     Ghost,
+    /// A cut: a thin line across the anchor, pointed at both ends and facing the eye, along the
+    /// way the weapon that struck there was moving (across the blow's own way where nobody
+    /// knows), its glow in the first colour and its heart in the second.
+    Cut,
 }
 
 /// What an emblem shows: each a flat mesh of the client's (`fx/emblem.rs`).
@@ -887,7 +891,7 @@ impl Each {
 }
 
 impl Shape {
-    pub const ALL: [Shape; 17] = [
+    pub const ALL: [Shape; 18] = [
         Shape::Sector,
         Shape::Band,
         Shape::Edges,
@@ -905,6 +909,7 @@ impl Shape {
         Shape::Crescent,
         Shape::Knife,
         Shape::Ghost,
+        Shape::Cut,
     ];
 
     pub fn name(self) -> &'static str {
@@ -926,6 +931,7 @@ impl Shape {
             Shape::Crescent => "crescent",
             Shape::Knife => "knife",
             Shape::Ghost => "ghost",
+            Shape::Cut => "cut",
         }
     }
 
@@ -1019,6 +1025,7 @@ impl Shape {
                 ("sway", false),
                 ("swirl", false),
                 ("behind", false),
+                ("way", false),
             ],
             Shape::Emblem => &[
                 ("picture", true),
@@ -1029,7 +1036,22 @@ impl Shape {
                 ("flash", false),
                 ("apart", false),
             ],
-            Shape::Swath => &[("life", true), ("half", true), ("from", false)],
+            Shape::Swath => &[
+                ("life", true),
+                ("half", true),
+                ("from", false),
+                ("lead", false),
+                ("narrows", false),
+                ("cools", false),
+                ("pointed", false),
+            ],
+            Shape::Cut => &[
+                ("length", true),
+                ("half", true),
+                ("out", false),
+                ("turn", false),
+                ("sweep", false),
+            ],
             Shape::Tint => &[("thin", false)],
             Shape::Ghost => &[],
             Shape::Link => &[("n", true), ("half", true), ("seed", false)],
@@ -1433,6 +1455,23 @@ pub struct Layer {
     pub behind: bool,
     /// How long a trail stays in the air after its bolt has ended, in seconds, fading.
     pub stays: f32,
+    /// How much of the weapon's way before the beat began a swath shows too, in seconds: a
+    /// blow is fastest as its wind-up runs out. 0: none of it.
+    pub lead: f32,
+    /// How far a swath's inner side has drawn up to the head by the end of its life, as a
+    /// share: 0 a ribbon as broad at its tail, 1 a crescent that ends in a point.
+    pub narrows: f32,
+    /// By which share of a swath's life the second colour has gone from its own tone to the
+    /// ink's main one; from there it goes to the edge tone at the end. 0: it keeps its tone.
+    pub cools: f32,
+    /// Over which share of a swath's life its band grows from a point at the head to its whole
+    /// breadth: what a thrust's point leaves. 0: whole from the head on.
+    pub pointed: f32,
+    /// Drawn only where the body's right hand holds nothing (`hand = "bare"`): what a beast's
+    /// or a fist's blow shows where a weapon's would show its `swath`.
+    pub bare: bool,
+    /// The particles' forward is the way the weapon that struck was moving (`way = "blade"`).
+    pub blade: bool,
 }
 
 impl Layer {
@@ -1451,7 +1490,9 @@ impl Layer {
         let shape = get("shape").ok_or(Problem::Missing("shape"))?;
         let shape = Shape::named(shape)
             .ok_or_else(|| Problem::Value("shape", shape.to_string(), "a shape of the effects"))?;
-        const EVERY: [&str; 8] = ["shape", "at", "ink", "alpha", "fade", "for", "lift", "off"];
+        const EVERY: [&str; 9] = [
+            "shape", "at", "ink", "alpha", "fade", "for", "lift", "off", "hand",
+        ];
         for (name, _) in fields {
             if !EVERY.contains(name) && !shape.fields().iter().any(|(f, _)| f == name) {
                 return Err(Problem::Field(name.to_string()));
@@ -1583,7 +1624,7 @@ impl Layer {
             ));
         }
         let sweep = share("sweep")?;
-        if sweep.is_some() && arc != Arc::Row && shape != Shape::Crescent {
+        if sweep.is_some() && arc != Arc::Row && !matches!(shape, Shape::Crescent | Shape::Cut) {
             return Err(Problem::Value(
                 "sweep",
                 get("sweep").unwrap_or_default().to_string(),
@@ -1839,6 +1880,32 @@ impl Layer {
                 }
             },
             stays: within("stays", (0.0, 2.0), "from 0 to 2 seconds")?,
+            lead: within("lead", (0.0, 0.3), "from 0 to 0.3 seconds")?,
+            narrows: within("narrows", (0.0, 1.0), "from 0 to 1")?,
+            cools: within("cools", (0.0, 0.9), "from 0 to 0.9")?,
+            pointed: within("pointed", (0.0, 0.9), "from 0 to 0.9")?,
+            bare: match get("hand") {
+                None => false,
+                Some("bare") if beat.of_a_blow() && beat.subject() == Subject::Body => true,
+                Some(other) => {
+                    return Err(Problem::Value(
+                        "hand",
+                        other.to_string(),
+                        "`bare`, of a blow's `windup` or `strike`",
+                    ));
+                }
+            },
+            blade: match get("way") {
+                None => false,
+                Some("blade") if beat.subject() == Subject::Hit => true,
+                Some(other) => {
+                    return Err(Problem::Value(
+                        "way",
+                        other.to_string(),
+                        "`blade` (the way the weapon that struck was moving), of a hit",
+                    ));
+                }
+            },
         })
     }
 
@@ -2877,6 +2944,56 @@ mod tests {
         for gone in ["life", "half"] {
             let less: Vec<_> = swath.into_iter().filter(|f| f.0 != gone).collect();
             assert!(layer(&less, Beat::Cast).is_err(), "no {gone}");
+        }
+    }
+
+    /// The blows' own words (LOOK.md 13.14, 2027-01-01): a swath that leads, narrows and
+    /// cools, a cut, what a bare hand's blow shows, and particles thrown on along the blade.
+    #[test]
+    fn a_blow_s_words_read() {
+        let swath = [
+            ("shape", "swath"),
+            ("at", "tip"),
+            ("ink", "a"),
+            ("life", "0.15"),
+            ("half", "3"),
+            ("lead", "0.06"),
+            ("narrows", "0.9"),
+            ("cools", "0.3"),
+            ("pointed", "0.4"),
+        ];
+        let read = layer(&swath, Beat::Strike).expect("a swath");
+        assert_eq!((read.lead, read.narrows), (0.06, 0.9));
+        assert_eq!((read.cools, read.pointed), (0.3, 0.4));
+        let cut = [
+            ("shape", "cut"),
+            ("at", "hit"),
+            ("ink", "a | b"),
+            ("length", "40"),
+            ("half", "2"),
+            ("sweep", "0 -> 1 over 0.05"),
+        ];
+        assert_eq!(layer(&cut, Beat::Hit).expect("a cut").shape, Shape::Cut);
+        let shards = |more: &[(&'static str, &'static str)], beat| {
+            let own = [
+                ("shape", "particles"),
+                ("ink", "a"),
+                ("n", "4"),
+                ("out", "9"),
+                ("r", "1"),
+                ("life", "0.2"),
+            ];
+            layer(&[&own[..], more].concat(), beat)
+        };
+        assert!(shards(&[("at", "hit"), ("way", "blade")], Beat::Hit).is_ok_and(|l| l.blade));
+        assert!(shards(&[("at", "chest"), ("hand", "bare")], Beat::Strike).is_ok_and(|l| l.bare));
+        for (more, beat) in [
+            (("way", "blade"), Beat::Strike),
+            (("hand", "bare"), Beat::Hit),
+            (("hand", "full"), Beat::Strike),
+        ] {
+            let at = ("at", if beat == Beat::Hit { "hit" } else { "chest" });
+            assert!(shards(&[at, more], beat).is_err(), "{more:?}");
         }
     }
 

@@ -372,6 +372,9 @@ pub struct Avatars {
     crowd: Vec<CrowdMember>,
     pinned: Option<ModelId>,
     pub draws: Vec<CharacterDraw>,
+    /// The weapon in the first person's view this frame: where it is gripped and its far end,
+    /// in the world (`view_model`; the frame takes it).
+    pub in_view: Option<[Vec3; 2]>,
     /// How the own body and the others give way to a near eye this frame (MODES.md 14.3):
     /// whole in the first person.
     pub veils: (Veil, Veil),
@@ -607,6 +610,7 @@ impl Avatars {
             crowd,
             pinned: None,
             draws: Vec::new(),
+            in_view: None,
             veils: (Veil::NONE, Veil::NONE),
             thinned: HashMap::new(),
             shadows: Vec::new(),

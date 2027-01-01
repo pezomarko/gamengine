@@ -1532,6 +1532,9 @@ instant the windup ends, VOCABULARY.md 5.1) and never drawn. This section draws 
 
 ### 13.2 What is drawn (`fx::Effects`)
 
+(Since 2027-01-01 a wind-up draws nothing and a blow's slash is a swath behind the weapon itself, by
+the blow's kind: 13.14, "The blows". The table's first two rows are of before.)
+
 (Since 2026-12-24 the rows of this table that are an ability's, the wedge, the slash, the
 bolt, the area with its burst and the spark, are drawn by the recipes of the verbs, 13.14:
 the table is what those recipes draw, unchanged to the bit. The light on a struck body, the
@@ -2224,6 +2227,7 @@ by `verb/<verb>`, the recipe of the verb that makes each beat (a blow's wind-up 
 melee arc's, a bolt's flight the projectile's, an area's the area's; a hit the first verb's of
 what its striker last acted, the melee arc's where that is not known). Those recipes are what
 13.2 drew before the table, to the bit: 13.2's effects are data and no special case in code.
+(Since 2027-01-01 a blow is the exception: "The blows" below.)
 A beat a recipe has no layers for draws nothing; `like` names the recipe whose beats it has
 where it names none of its own (at most four, one after another).
 
@@ -2650,6 +2654,38 @@ them lies on the floor.
 - **`swirl`** (degrees over a particle's life, up to 1,440 either way): its place turns about its
   anchor as it goes. **`each = "wisp"`**: a ribbon along the way it came in the last 0.16 s, thin at
   its tail (36 vertices): wind.
+
+**The blows** (2027-01-01; rows `sword`, `sword_2`, `sword_3`, `thrust`, and every blow whose row
+names no recipe, a creature's too). Nothing of them lies on the floor and nothing is drawn at the
+wind-up: the body's clip is the wind-up. The wedge, its lit strike and the arc at the chest (13.2)
+are gone.
+- **By its kind.** A blow without a recipe of its own is drawn by `blow/<kind>`, the kind of its
+  row's first blow (`Book::common`): `blow/slash`, `blow/pierce`, `blow/blunt`; one of an element,
+  and one of a row the client does not know, falls dully (`verb/melee_arc` is `like = "blow/blunt"`).
+  A word of harm nobody's blow is known for (a pulse) is the plain spark, as before.
+- *Slash*: a crescent behind the blade for 0.15 s, white where the blade is, steel behind it, dark
+  at its point; on whom it meets a thin bright cut along the blade's way, shards on that way, a flash
+  the size of a hand. *Pierce*: a narrow leaf of light along the blade, sharp at its point; a hard
+  star where it went in and shards out of the far side. *Blunt*: pushed air, broad and pale; a dull
+  burst, dust and a few chunks that do not fly far.
+- *The sword's three*: the slash as it is; the back cut, broader and its cut longer; the last stays
+  longer, broader and hotter, a cut half as long again, twice the shards, sparks, a white flash.
+  *Thrust*: the pierce as it is.
+- **An empty hand** has no head for a `swath` to follow: a layer with `hand = "bare"` is drawn then
+  and only then, in the air before the body, and the swath is not.
+- **`shape = "cut"`** (`fx/cut.rs`; `hit` only): a line lying across whom a blow met, along the way
+  the blade went as the eye saw it (`swath::way_of_the_blade`: the fastest of it in the last 0.22 s),
+  two tones, 12 vertices; `turn` its own angle about the eye instead. Particles with `way = "blade"`
+  fly that way.
+- **A `swath`'s**: `lead` (seconds before the strike its tail begins, as far back as the weapon went
+  the same way), `narrows` (its inner side draws up to the head as it ages), `cools` (the share of
+  its life in which its head colour goes from white to the main tone, then to the edge), `pointed` (it
+  grows from a point at the head).
+- **Near the eye** a blow's hit is drawn smaller and before the body it is on (`Book::near`: whole
+  from 150 units on), and in the first person the swath goes along the weapon in view, thinner and
+  fainter (`Effects::in_view`).
+At most 800 vertices a blow, its hit too, at 60, 120 and 144 frames a second, and each half gone
+within 0.35 s, by the test `a_blow_lies_on_no_floor_and_is_soon_gone`.
 
 **Tiger Roar and Primal Rage** (2026-12-28; the director: "just need that tiger head emerge the
 same way shield does for will of steel"; "some red color on caster, like caster is raging, fire

@@ -887,11 +887,15 @@ impl App {
         // What a beat draws on a body's pose (LOOK.md 13.14: a glow at a staff's head, at a
         // palm), now that the bodies are posed; at rest for a body that was not.
         let posing = self.scene.effects.posing();
+        let in_view = a.avatars.in_view.take();
         if !posing.is_empty() {
             let defs = self.scene.effects.points();
             for key in posing {
                 let points = a.avatars.points(key, &a.renderer.characters, &defs);
                 let fx = &mut self.scene.fx;
+                if let Some(held) = in_view.filter(|_| key == OWN) {
+                    self.scene.effects.in_view(key, held, camera, fx);
+                }
                 self.scene.effects.posed(key, points.as_deref(), camera, fx);
             }
         }

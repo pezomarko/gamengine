@@ -3084,15 +3084,17 @@ mod tests {
                 }
             }
         }
-        assert_eq!((m.fx.len(), layers, m.inks.len()), (71, 538, 53));
-        // A wind-up's wedge fills to the row's reach; a spark's rays run out in 0.22 s.
-        let windup = &m.recipe("verb/melee_arc").unwrap().beats[0];
-        assert_eq!(windup.beat, "windup");
-        assert!(
-            windup.layers[1]
-                .iter()
-                .any(|f| f.name == "r" && f.value == "0 -> reach")
-        );
+        assert_eq!((m.fx.len(), layers, m.inks.len()), (78, 553, 56));
+        // A blow with no recipe of its own is drawn by its kind's, which shows no wind-up; one of
+        // nobody knows what falls dully; a spark's rays run out in 0.22 s.
+        for kind in ["slash", "pierce", "blunt"] {
+            let recipe = m.recipe(&format!("blow/{kind}")).expect(kind);
+            let beats: Vec<&str> = recipe.beats.iter().map(|b| b.beat.as_str()).collect();
+            assert_eq!(beats, ["strike", "hit"], "{kind}");
+        }
+        let melee = m.recipe("verb/melee_arc").unwrap();
+        assert_eq!(melee.like.as_deref(), Some("blow/blunt"));
+        assert!(melee.beats.is_empty());
         let hit = &m.recipe("base").unwrap().beats[0];
         assert_eq!(
             (hit.beat.as_str(), hit.lasts.as_deref()),
@@ -3104,6 +3106,7 @@ mod tests {
             .filter_map(|a| Some((a.key.as_str(), a.fx.as_deref()?)))
             .collect();
         let finished = [
+            "sword",
             "shield_wall",
             "parry",
             "brace",
@@ -3127,6 +3130,8 @@ mod tests {
             "kick",
             "shield_bash",
             "throwing_knife",
+            "sword_2",
+            "sword_3",
             "bellow",
             "slam",
             "briar",
@@ -3136,6 +3141,7 @@ mod tests {
             "gust",
             "staff_sweep",
             "pommel",
+            "thrust",
             "chill_wave",
             "static",
             "illusion_slash",
@@ -3182,6 +3188,9 @@ mod tests {
                 "purify" => &["cast", "release"],
                 "dispel" => &["cast", "travel", "impact_body", "hit", "caught"],
                 "pommel" => &["hit"],
+                // (As its kind's: `blow/slash`, `blow/pierce`.)
+                "sword" | "thrust" => &[],
+                "sword_2" | "sword_3" => &["strike", "hit"],
                 "break_armor" | "shadow_slash" => &["windup", "strike", "hit"],
                 "throwing_knife" | "illusion_slash" => &["cast", "travel", "hit"],
                 // (The body's own moves; a guard speaks when it is struck.)
