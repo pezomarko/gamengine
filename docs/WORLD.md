@@ -4662,9 +4662,9 @@ counted like this, each number a mean that the rule clumps round:
   35 m would be 175 to 245 m), and how their change at 150 m reads is judged at the first
   rough cut. The giants alone are to be drawn as models to seven of their heights with no cap,
   about 315 m for a tree of 45 m, with a crown of more than 72 triangles beyond; that band is
-  not built yet. Which number the forest is held to on those views is Josip's and is asked of
-  him: one 60 Hz period, which three views miss before any forest, or no view worse than it is
-  today.
+  built since 2026-12-31 (board card TB-261, `docs/LOOK.md` 16.8). Which number the forest is
+  held to on those views is Josip's and is asked of him: one 60 Hz period, which three views
+  miss before any forest, or no view worse than it is today.
 - **The scenery pack's cap goes from 128 to 160 models** (Josip, 2026-12-30), with the first
   card that adds a model, in `budgets.toml` and in the tool's own constant together. 122 are
   in it. What this work adds, at most: two old trees, three more kinds by site, two giants, a
@@ -5760,6 +5760,12 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
     - **S13**, where path.lower leaves path.bridge 140 m east of S8: Lower Farm, Upper Farm,
       Orchard, The Green.
     Each arm follows its way's 30 m (W8's rule).
+  - 2026-12-31 (board card TB-262): on a newcomer's first walk, from the training ground to
+    the Dungeon's door, no post named the Dungeon its tracker names, and from about 250 to
+    650 m the way ran in the forest with no post or landmark. S6 outside the gate and S7 in
+    the court have an arm "Dungeon" (S6's down the cart track, S7's back along the church
+    road to the gate), and **S14** stands halfway along the cart track in the wood, 4 m north
+    of its line (1 m beyond the formation; the way has no fork there): Dungeon, Monastery.
   - Two rest places for the parts of the valley that had none. Each is a campfire with two log
     seats and nine spawns, in W6 5.1's form:
     - **r12**, at the south wood's south edge. The south-east floor lay 1.0 to 1.4 km from any

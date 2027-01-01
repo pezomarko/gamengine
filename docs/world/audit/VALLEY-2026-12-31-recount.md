@@ -236,3 +236,26 @@ start, 0.4 at its end.
 - `land check` and the frame times were not taken by this recount; both are the forest's second
   card's, on the same tree.
 - The camps' fights and the sellers were seen once each, in one sitting (Z4, Z6).
+
+## Held again on the coder's next tip (691403b0e, 2026-12-31 23:35)
+
+The tip 691403b0e holds d12e6c0e and pull request 561. What it changes:
+- a view from every hill's top: no forest tree within 35 m of a hill's middle, and a ride from
+  each top toward the valley's middle;
+- a ring round each giant;
+- the Dungeon's portcullis drawn up, and the door's top boxed to the model's crown.
+
+Its land is 0xbfbbfbb52b3f06da, equal to its pin. The land journey gate passes: 42 steps ok; the
+bot leaves the valley 11 u from the door's middle. New eyes:
+- DR1, the door from 25 m: 2257.5, 3425, 90 (metres, yaw)
+- DR2, the door turned 25 degrees: 2249.9, 3433.7, 65
+- DR3, the door close: 2257.5, 3446, 90
+
+| Row | Was | Now | Frame |
+|---|---|---|---|
+| New: a view from each hilltop | partly | yes | H1..H9: toward the valley's middle the valley is seen from all nine tops. Within 35 m of each hill's middle stand only rocks and the top's giant, 10 to 18 m off |
+| B. The Dungeon's door | yes, as of d12e6c0e | yes | DR1..DR3: the rod down the arch is gone, and the portcullis's teeth show under the arch's head. A body set on the door's top stands on the drawn paving (its feet at 8402 u) |
+| New: really big trees; three sizes; the Court Lime from afar | partly | partly | F11, F17, F12: from far nothing changed, because past 150 m a giant is still drawn as its far crown (the client's; the coder's next change, TB-261) |
+
+Counts on 691403b0e: **the 147 rows 126 yes, 21 partly, 0 no** (no change); **the new rows 22
+yes, 5 partly, 0 no**.
