@@ -206,14 +206,20 @@ fn place_of(nav: &dyn Nav, c: &Body, i: u8) -> Option<Vec3> {
 fn straight_to(s: &Senses<'_>, c: &Body, at: Vec3) -> bool {
     s.nav.walkable_line(s.world, c.pos, at)
         || ((at.z - c.pos.z).abs() > 16.0
-            && s.world
-                .trace(Hull::Point, c.pos + Vec3::Z * 24.0, at + Vec3::Z * 24.0)
-                .fraction
-                >= 1.0
+            && in_sight(s.world, c, at)
             && s.nav.path_between(at, c.pos).is_some_and(|way| {
                 let length: f32 = way.windows(2).map(|w| (w[1] - w[0]).length()).sum();
                 length < (c.pos - at).length() * 1.3
             }))
+}
+
+/// Whether a body at `at` is in the sight of `c`: nothing solid on the line from his eye to
+/// its. (A wall between them is; a commander in the air, or a ledge, is not.)
+fn in_sight(world: &dyn CollisionWorld, c: &Body, at: Vec3) -> bool {
+    world
+        .trace(Hull::Point, c.pos + Vec3::Z * 24.0, at + Vec3::Z * 24.0)
+        .fraction
+        >= 1.0
 }
 
 /// How far ahead and to the right of `c` a point is.
@@ -321,6 +327,9 @@ pub struct Companion {
     /// Where it stood when it last asked whether it shuts a way, and whether it does and
     /// there is a spot to go to: a squad at rest asks once, and looks for a spot once.
     shuts: Option<(Vec3, bool)>,
+    /// It has no place by him, he cannot see it, and the grid has a way to him: it comes to
+    /// him, instead of standing within reach of him through a wall (TB-342).
+    walled: bool,
     next_place: Tick,
     /// It looked for its place in the last frame ([`Companion::looked`]).
     looked: bool,
@@ -362,6 +371,7 @@ impl Companion {
             place: None,
             aside: None,
             shuts: None,
+            walled: false,
             next_place: 0,
             looked: false,
             ways: Ways::default(),
@@ -532,8 +542,11 @@ impl Companion {
             .filter_map(|i| Some((cost(i)?, i)))
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, i)| i)
-            // Nowhere (he is in the air, or on a ledge): on to where it was going.
-            .or(place)
+            // Nowhere (he is in the air, or on a ledge): on to where it was going, while he
+            // can see it there. Not beyond a wall: in a room too small for any place the one
+            // it had fell outside, once beyond the precinct wall, and it walked out round by
+            // the gate to it (TB-342).
+            .or(place.filter(|&i| place_of(s.nav, c, i).is_some_and(|at| in_sight(s.world, c, at))))
     }
 
     /// Where to rest when it would shut a narrow way where it is and no place by its
@@ -621,6 +634,10 @@ impl Companion {
             self.looked = true;
             self.next_place = s.tick.wrapping_add(PICK_EVERY);
             self.place = self.choose_place(s, c, squad.taken);
+            // (One trace, and a search only out of his sight: in the open it stands in it.)
+            self.walled = self.place.is_none()
+                && !in_sight(s.world, c, s.pos())
+                && s.nav.reachable(s.pos(), c.pos);
             let rests = c.vel.truncate().length() < 10.0 && self.place.is_none();
             self.aside = rests.then(|| self.step_aside(s)).flatten();
             self.clear = self
@@ -638,7 +655,9 @@ impl Companion {
             Some(at) if self.aside == Some(at) => (at, 12.0, 6.0),
             Some(at) if marches => (at, SETS_OUT, 24.0),
             Some(at) => (at, 40.0, 24.0),
-            // It stands well, or there is no place at all and it keeps within reach.
+            // It stands well, or there is no place at all and it keeps within reach; out of
+            // his sight (he went into a small room), as near as one who comes to him.
+            None if self.walled => (c.pos, 100.0, 100.0),
             None => (c.pos, STAY, 100.0),
         };
         let off = (goal - me).truncate();
@@ -1511,6 +1530,200 @@ mod tests {
     /// LOOK.md 3.1: what a companion says it does is what it does: it fights whom it goes
     /// for, holds back from whom its commander is to open the fight on, heals a wounded
     /// one, keeps a post; it is with its commander only when none of these is so.
+    /// A room as small as the porter's lodge (216 by 120 inside, walls 20 thick, x 0..216, y
+    /// 0..120) with one door in its north wall one cell of the grid wide (x 152..200: a body
+    /// fits there only on the cell centre at 176), the court north of it and open ground
+    /// south of it too, round either end (TB-342).
+    fn small_room() -> BoxWorld {
+        let mut world = BoxWorld::floor();
+        let wall = |world: &mut BoxWorld, x: (f32, f32), y: (f32, f32)| {
+            world.push(Vec3::new(x.0, y.0, 0.0), Vec3::new(x.1, y.1, 160.0));
+        };
+        wall(&mut world, (-20.0, 236.0), (-20.0, 0.0));
+        wall(&mut world, (-20.0, 0.0), (0.0, 120.0));
+        wall(&mut world, (216.0, 236.0), (0.0, 120.0));
+        wall(&mut world, (-20.0, 152.0), (120.0, 140.0));
+        wall(&mut world, (200.0, 236.0), (120.0, 140.0));
+        world
+    }
+
+    /// Three followers, begun behind a commander who walks `route` (turned to each point in
+    /// turn) and then stands facing `faces` for `stands` ticks: where each is then, and where
+    /// each was while he stood.
+    fn walked_after(
+        world: &BoxWorld,
+        route: &[Vec3],
+        faces: f32,
+        starts: [Vec3; 3],
+        stands: u32,
+    ) -> Vec<Vec<Vec3>> {
+        let rate = TickRate::COMBAT;
+        let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+        let build = zone.content.build("blade").unwrap().clone();
+        let leader = zone.add_player_at(build.clone(), 0, route[0], faces);
+        let sheet = zone.player(leader).unwrap().sheet.clone();
+        let nav = NavGrid::build(world, &[route[0]]);
+        let mut squad: Vec<_> = (0..3)
+            .map(|i| {
+                let id = zone.add_player_at(build.clone(), 0, starts[i], faces);
+                zone.set_commander(id, leader);
+                (id, Companion::new(i as u64, &sheet, faces), Vec::new())
+            })
+            .collect();
+        let (mut next, mut stood) = (1, 0);
+        for t in 1..=64 * 60 {
+            let me = zone.player(leader).unwrap().mover.mv.origin;
+            while next < route.len() && (route[next] - me).truncate().length() < 12.0 {
+                next += 1;
+            }
+            let input = match route.get(next) {
+                Some(to) => Input {
+                    yaw: (to.y - me.y).atan2(to.x - me.x).to_degrees(),
+                    forward: 1.0,
+                    ..Input::default()
+                },
+                None => Input {
+                    yaw: faces,
+                    ..Input::default()
+                },
+            };
+            zone.queue_input(leader, t, input, 0);
+            let view = ZoneView::of(&zone, &|_| None);
+            for i in 0..squad.len() {
+                let taken: Vec<u8> = (0..squad.len())
+                    .filter(|j| *j != i)
+                    .filter_map(|j| squad[j].1.place())
+                    .collect();
+                let (id, mind, _) = &mut squad[i];
+                let s = view.senses(&zone, *id, world, &nav).unwrap();
+                let commander = s.body(leader).copied();
+                let input = mind.think(
+                    &s,
+                    &Squad {
+                        commander: commander.as_ref(),
+                        foes: &[],
+                        held: &[],
+                        on_him: &[],
+                        taken: &taken,
+                        may_look: true,
+                    },
+                );
+                zone.queue_input(*id, t, input, 0);
+            }
+            zone.step(world);
+            if next >= route.len() {
+                for (id, _, were) in &mut squad {
+                    were.push(zone.player(*id).unwrap().mover.mv.origin);
+                }
+                stood += 1;
+                if stood == stands {
+                    break;
+                }
+            }
+        }
+        assert_eq!(stood, stands, "he never got to the end of his way");
+        squad.into_iter().map(|s| s.2).collect()
+    }
+
+    #[test]
+    fn by_a_small_room_the_squad_waits_in_his_sight_and_leaves_with_him() {
+        // The porter's lodge (TB-342): from the court in at the door and to the room's back,
+        // facing the back wall. The room is a narrow way (120 across, under NARROW): nobody
+        // rests in it, and the squad waits by its door. They kept places of his beyond its
+        // walls, up to 380 off in the court, and once one walked round to a place beyond the
+        // back wall.
+        let world = small_room();
+        let route = [
+            Vec3::new(176.0, 420.0, 24.0),
+            Vec3::new(176.0, 170.0, 24.0),
+            Vec3::new(176.0, 80.0, 24.0),
+            Vec3::new(110.0, 40.0, 24.0),
+        ];
+        let starts = [
+            Vec3::new(176.0, 520.0, 24.0),
+            Vec3::new(100.0, 520.0, 24.0),
+            Vec3::new(250.0, 520.0, 24.0),
+        ];
+        let eye = |p: Vec3| p + Vec3::Z * 24.0;
+        let seen = |p: Vec3| world.trace(Hull::Point, eye(route[3]), eye(p)).fraction >= 1.0;
+        let were = walked_after(&world, &route, 270.0, starts, 64 * 8);
+        for (i, at) in were.iter().enumerate() {
+            let last = *at.last().unwrap();
+            // In his sight by the door, or where the rule sends one with no place at rest:
+            // out of every narrow way, as near as it can walk to.
+            assert!(
+                (seen(last) || !shuts_a_way(&world, last)) && (last - route[3]).length() < STAY,
+                "follower {i} ended at {last}, not by the door"
+            );
+            let out = at.iter().find(|p| p.y < -20.0);
+            assert!(
+                out.is_none(),
+                "follower {i} went beyond the back wall: {out:?}"
+            );
+        }
+        // And out again with him, back to the court: nobody stays behind in the room.
+        let back = [
+            route[3],
+            Vec3::new(176.0, 80.0, 24.0),
+            Vec3::new(176.0, 380.0, 24.0),
+        ];
+        let starts = [0, 1, 2].map(|i| *were[i].last().unwrap());
+        for (i, at) in walked_after(&world, &back, 90.0, starts, 64 * 6)
+            .iter()
+            .enumerate()
+        {
+            let last = *at.last().unwrap();
+            assert!(last.y > 160.0, "follower {i} stayed in the room: {last}");
+        }
+    }
+
+    /// The place a follower at `me` that held `had` chooses by a commander at `at` facing
+    /// `yaw`, the rest of its squad holding `taken`.
+    fn place_chosen(
+        world: &BoxWorld,
+        at: Vec3,
+        yaw: f32,
+        me: Vec3,
+        had: u8,
+        taken: &[u8],
+    ) -> Option<u8> {
+        let rate = TickRate::COMBAT;
+        let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+        let build = zone.content.build("blade").unwrap().clone();
+        let leader = zone.add_player_at(build.clone(), 0, at, yaw);
+        let sheet = zone.player(leader).unwrap().sheet.clone();
+        let id = zone.add_player_at(build, 0, me, 0.0);
+        zone.set_commander(id, leader);
+        let nav = NavGrid::build(world, &[me]);
+        let view = ZoneView::of(&zone, &|_| None);
+        let s = view.senses(&zone, id, world, &nav).unwrap();
+        let c = *s.body(leader).unwrap();
+        let mut mind = Companion::new(0, &sheet, 0.0);
+        mind.place = Some(had);
+        mind.choose_place(&s, &c, taken)
+    }
+
+    #[test]
+    fn a_place_beyond_a_wall_is_not_kept() {
+        // He stands in the small room by its back wall, facing it, and the rest of the squad
+        // holds the places in the room: the tank's place ahead of him lies beyond the wall, on
+        // open ground a long way round. The tank held it in the court; it does not keep it
+        // (it walked round by the gate to it, TB-342).
+        let world = small_room();
+        let at = Vec3::new(60.0, 30.0, 24.0);
+        let me = Vec3::new(176.0, 300.0, 24.0);
+        let beyond = beside(at, 270.0, PLACES[0]);
+        assert!(beyond.y < -20.0, "{beyond}");
+        let all: Vec<u8> = (1..PLACES.len() as u8).collect();
+        assert_eq!(place_chosen(&world, at, 270.0, me, 0, &all), None);
+        // In the open, in the air (a jump), no place can be stood on by him and the one it
+        // had is kept, as before.
+        let open = BoxWorld::floor();
+        let jump = Vec3::new(0.0, 0.0, 24.0 + 60.0);
+        let kept = place_chosen(&open, jump, 0.0, Vec3::new(-200.0, 0.0, 24.0), 0, &all);
+        assert_eq!(kept, Some(0));
+    }
+
     #[test]
     fn a_companion_says_what_it_does() {
         let world = BoxWorld::floor();
