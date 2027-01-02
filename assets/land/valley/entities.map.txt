@@ -79,8 +79,8 @@
 {
 "classname" "gm_area"
 "key" "library"
-"origin" "96696 116512 9824"
-"size" "464 256 1280"
+"origin" "96688 116512 9824"
+"size" "480 256 1280"
 "ambience" "hall"
 "ambience_band" "96"
 "music" "holy"
