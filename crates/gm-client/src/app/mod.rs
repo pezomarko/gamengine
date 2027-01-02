@@ -676,6 +676,15 @@ impl ApplicationHandler for App {
                     } else {
                         wgpu::Backends::BROWSER_WEBGPU
                     };
+                    // WebGL2 signals a sync object only between tasks, and wgpu keeps every
+                    // upload's staging copy in the module's memory until the submit's fence
+                    // reads as signalled: a whole start's uploads were held at once. Nothing
+                    // here reads back from the GPU, and WebGL takes the bytes at the submit,
+                    // so a submission counts as done there (WEB.md 3.2).
+                    #[cfg(feature = "webgl")]
+                    {
+                        desc.backend_options.gl.fence_behavior = wgpu::GlFenceBehavior::AutoFinish;
+                    }
                     let instance = wgpu::Instance::new(desc);
                     let surface = instance
                         .create_surface(window.clone())
