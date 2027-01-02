@@ -444,8 +444,9 @@
 "classname" "gm_creature"
 "creature" "pilgrim"
 "encounter" "pilgrim"
-"origin" "93952 108608 9000"
-"angle" "45"
+"origin" "94352 108208 9000"
+"angle" "82.5"
+"pose" "sit"
 }
 {
 "classname" "gm_creature"
@@ -458,8 +459,9 @@
 "classname" "gm_creature"
 "creature" "pilgrim_veteran"
 "encounter" "pilgrim_veteran"
-"origin" "103360 115112 9448"
+"origin" "103296 115104 9448"
 "angle" "0"
+"pose" "sit"
 }
 {
 "classname" "gm_creature"

@@ -4621,6 +4621,16 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     its west gable off the court's firewood); the lodge 1.3 m north so that the bounds miss the
     precinct wall (its north wall would stand on the court's bench and barrel); the back wall
     against the bounds' edge (a slot of 1.4 m behind it a body walks into and out of).
+- **Built 2027-01-02 (with board card TB-298): two guests seated**, now that a post may sit
+  (`"pose" "sit"`, TB-339): each block's origin over a bench's seat, the zone sets him on it.
+  - The pilgrim (the elder's man) on the bench south of the court's well (TB-290's; land 2948.5,
+    3381.5 m), facing the Gateway (82.5 degrees): a newcomer coming out of it sees a man sitting
+    by the well, where the testers twice found the view neat but empty. He stood 14 m west of
+    the well. The well's rest spawns (r6) are 6 m off, the nearest speaker 63 m.
+  - The old soldier on the nave's first north pew (church.csv local 384, 96; land 3228, 3597
+    m), facing the altar; he stood in the row behind it. The widow is 14.5 m from him.
+  - Rejected: the carter at the refectory's table and a writer at a desk seated (the pose reads
+    as a man on a bench with open ground before him, not at a table).
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`
