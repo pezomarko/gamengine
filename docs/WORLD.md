@@ -4811,6 +4811,13 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     bed" and "brother kneeling" became a guest and a servant. The seated pose is the bench's (a
     knee up, the feet on the seat): on a bed it reads as a man sitting up on it, not on its
     edge.
+  - **A cross on the north apex (the same day, its tester: the outside plainer than the model,
+    both gables blank, the windows frameless holes).** A stone cross stands on the ridge's
+    north end where the model had one (its shaft and arms, the walls' `stone_wall`: no layer
+    more): 5,268 bytes (`infirmary.bsp` 147,612, `.lit` 66,152). Left out for the phone's
+    world budget, with what they cost: frames round the court's face's fifteen windows (a sill
+    and a lintel of the door's dark wood each) 40,424 bytes, more than the line leaves after
+    the cross (about 31,000); a window in each gable, after them, not tried.
 - **Built 2027-01-02 (board card TB-300): the monastery's barn a room, the valley's seventh
   piece.** The barn north-west of the court (W10 5.9's 36 by 12 m, a closed model on a solid box
   with its great doors painted on) is a piece of its own, `monastery_barn.csv`, written from the

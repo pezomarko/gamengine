@@ -1361,8 +1361,9 @@ mod tests {
         // Its floors and sill, the long walls in bands round two rows of windows and the door,
         // the gables, the door's frame and hood, six buttresses, the roof and its eaves boards,
         // two hearths with their cheeks, hoods and chimneys, sixteen beds and their mattresses,
-        // six clips; its things, the bedrolls, six fires' flames and lights, and the spawn.
-        assert_eq!((t.brushes.len(), t.things.len()), (109, 41));
+        // six clips, and the cross on the north apex (its shaft and arms); its things, the
+        // bedrolls, six fires' flames and lights, and the spawn.
+        assert_eq!((t.brushes.len(), t.things.len()), (111, 41));
         // The monastery's barn (2027-01-02, TB-300): the model's footprint on the 4 m grid round
         // it, 3 m of the ground west of it, 4 m at its gables and 1 m before its great doors.
         let t = table("monastery_barn");

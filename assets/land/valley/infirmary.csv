@@ -52,6 +52,8 @@ name,kind,geometry,tex,note
 "door jamb, north","box","x 456..484 y 736..742 z 0..96","wood_dark",""
 "door lintel","box","x 456..484 y 666..742 z 96..104","wood_dark",""
 "the door's hood","prism-xz","x,z 480,120 480,128 504,112 504,108 y 656..752","roof_slate x2","the model's little roof over the door"
+"the cross on the north apex, its shaft","box","x 252..260 y 1338..1346 z 316..372","stone_wall","a stone cross on the ridge's north end, where the model had one; its foot in the roof"
+"the cross on the north apex, its arms","box","x 240..272 y 1338..1346 z 350..358","stone_wall",""
 "east buttress 1","box","x 480..496 y 236..260 z -64..80","stone_wall","the model's buttresses"
 "east buttress 2","box","x 480..496 y 380..404 z -64..80","stone_wall",""
 "east buttress 3","box","x 480..496 y 524..548 z -64..80","stone_wall",""
