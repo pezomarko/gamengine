@@ -8,9 +8,9 @@
 //! players make a handful of distances a tick.
 //!
 //! One who walks does not come to a stand where his body shuts a way to one more body
-//! (TB-346): the companions' question of a way under his own width (`body_shuts_a_way`), asked
-//! only while a player is within his reach, of the cell of the grid he is in, and kept a cell
-//! (`Narrows`).
+//! (TB-346): two walls facing each other across him under 120 units apart, or the mouth of such
+//! a way (`body_shuts_a_way`), asked only while a player is within his reach, of the cell of the
+//! grid he is in, and kept a cell (`Narrows`).
 
 use glam::Vec3;
 use gm_core::collide::Aabb;
@@ -20,7 +20,6 @@ use gm_core::tick::Tick;
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::EntityId;
 
-use crate::companion::{between_walls, shuts_a_way_of};
 use crate::nav::CELL;
 use crate::sense::Body;
 
@@ -92,40 +91,73 @@ const FREE: f32 = 128.0;
 /// Half the width of a person's body (`Hull::Player`).
 const HALF_BODY: f32 = 16.0;
 
-/// Walls nearer than this to each other, on opposite sides of a person who walks, make a way
-/// that he shuts to one more body when he stands in it (TB-346): his 32 units anywhere between
-/// walls 120 apart leave at least 44 on one side, and a body of 32 gets by there. So a door of
-/// 2 m (64) or 3 m (96) is shut by him, and the cloister's screens passage (4 m, 128) is not.
-/// It is not the companions' `NARROW` (132, a way three at rest shut, in which a walker would
-/// never stop for anybody in a 4 m passage); their answer keeps their number.
+/// Walls facing each other across a person who walks, nearer than this, make a way that he
+/// shuts to one more body when he stands in it (TB-346): his 32 units anywhere between walls 120
+/// apart leave at least 44 on one side, and a body of 32 gets by there. So a door of 2 m (64)
+/// or 3 m (96) is shut by him, and the cloister's screens passage (4 m, 128) is not.
 const ONE_SHUTS: f32 = 120.0;
 
-/// Whether a person's body standing at `at` shuts a way to one more body (TB-346): the
-/// companions' question (`companion::shuts_a_way_of`) of a way under [`ONE_SHUTS`], asked of
-/// the middle of his body; and whether one of its four sides that is not against a wall stands
-/// between walls so near. Of the middle alone it misses a body half in a door of a thin wall:
-/// beyond the 2 m door of the cloister's kitchen, whose wall is 16 units thick, the question's
-/// steps (24, 48 and 72 units, straight and aslant) pass over the door from a spot less than a
-/// unit outside it, and a body there stands 15 units in the doorway. It is where a walker
-/// coming out of the door first stands in the next cell of the grid (and asks, [`Narrows`])
-/// when the wall's face lies on a cell's edge, as the kitchen's does (x 95360, a multiple of
-/// 32). (The sides are asked whether they are in a way, not
-/// whether they are before its mouth: that would make a mouth 16 units deeper for him than for
-/// anybody.)
-fn body_shuts_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
-    let sides = [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y].map(|d| at + d * HALF_BODY);
-    shuts_a_way_of(world, at, ONE_SHUTS)
-        || sides.into_iter().any(|side| {
-            world.trace(Hull::Point, at, side).fraction >= 1.0
-                && between_walls(world, side, ONE_SHUTS)
+/// How far before the mouth of such a way his middle shuts it, in units: with his middle 48
+/// units before it, his body's edge is 32 before it, less than another body needs to come out
+/// beside him.
+const BEFORE_THE_MOUTH: [f32; 2] = [24.0, 48.0];
+
+/// Whether `at` is in a way a person who walks shuts (TB-346): two walls FACING each other across
+/// it (along one of four axes, each trace ends on a wall and their planes face each other) less
+/// than [`ONE_SHUTS`] apart. An inside corner is no way: its two walls meet at a right angle,
+/// though the axis aslant through it ends on both (the cloister kitchen's hearth stands 22 units
+/// from its wall, and the cook's stop before it is in that corner).
+fn in_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
+    (0..4).any(|i| {
+        let dir = yaw_vectors(i as f32 * 45.0).0;
+        let there = world.trace(Hull::Point, at, at + dir * ONE_SHUTS);
+        let back = world.trace(Hull::Point, at, at - dir * ONE_SHUTS);
+        there.fraction + back.fraction < 1.0 && there.plane_normal.dot(back.plane_normal) < -0.5
+    })
+}
+
+/// Whether his middle at `at` is in such a way or before its mouth ([`BEFORE_THE_MOUTH`], in
+/// eight ways, where nothing stands between).
+fn in_or_before_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
+    in_a_way(world, at)
+        || (0..8).any(|i| {
+            let dir = yaw_vectors(i as f32 * 45.0).0;
+            BEFORE_THE_MOUTH.iter().any(|off| {
+                let by = at + dir * *off;
+                world.trace(Hull::Point, at, by).fraction >= 1.0 && in_a_way(world, by)
+            })
         })
 }
 
+/// Whether the body of a person who walks, standing at `at`, shuts a way to one more body
+/// (TB-346): his middle is in a way or before its mouth ([`in_or_before_a_way`]), or one of his
+/// body's four sides that is not against a wall is in a way. Of the middle alone it misses a
+/// body half in a door of a thin wall: beyond the 2 m door of the cloister's kitchen, whose wall
+/// is 16 units thick, the steps before the mouth (straight and aslant) pass over the door from a
+/// spot less than a unit outside it, and a body there stands 15 units in the doorway. It is where
+/// a walker coming out of the door first stands in the next cell of the grid (and asks,
+/// [`Narrows`]) when the wall's face lies on a cell's edge, as the kitchen's does (x 95360, a
+/// multiple of 32).
+///
+/// It is not the companions' question (`companion::shuts_a_way`, docs/COMPANIONS.md "At rest
+/// nobody shuts a narrow way"), which is a squad's: a way under 132 (what three at rest shut),
+/// before its mouth up to 72, and any two walls on an axis, a corner's too. Asked of the cook, it
+/// made the 4 m screens passage a way, and his post, his hearth and his stop in the passage
+/// (56 units before the 3 m south door) places that shut one: he would have stopped for nobody
+/// in most of his kitchen.
+fn body_shuts_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
+    let sides = [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y].map(|d| at + d * HALF_BODY);
+    in_or_before_a_way(world, at)
+        || sides
+            .into_iter()
+            .any(|side| world.trace(Hull::Point, at, side).fraction >= 1.0 && in_a_way(world, side))
+}
+
 /// What a walker has found out about the ground of his round (TB-346): whether his body
-/// standing in a cell of the grid shuts a way ([`body_shuts_a_way`]: the companions' question
-/// of up to 224 sweeps beside a wall, and 36 more). He asks it only while a player is within
-/// his reach, of the cell he is in (where he first is in it), and the answer hangs on the walls
-/// alone: so it is kept a cell, for as long as no door has opened or shut.
+/// standing in a cell of the grid shuts a way ([`body_shuts_a_way`]: up to 188 sweeps beside a
+/// wall). He asks it only while a player is within his reach, of the cell he is in (where he
+/// first is in it), and the answer hangs on the walls alone: so it is kept a cell, for as long as
+/// no door has opened or shut.
 #[derive(Default)]
 struct Narrows {
     fixtures: Vec<Aabb>,
@@ -501,37 +533,67 @@ mod tests {
         world
     }
 
-    /// TB-346: a body in a door of a thin wall, or just outside it, shuts the way; the
-    /// companions' question asked of the middle of the body alone misses one that stands half
-    /// a unit outside the door with a side of it 15.5 units in; in the open, nothing shuts.
+    /// TB-346: a door in a 16 unit wall is a way: a body in it, or just before either mouth,
+    /// shuts it; so does a body half in it, standing half a unit outside the door with a side of
+    /// it 15.5 units in, which his middle alone misses. 4 m beyond it and 6 m before it nothing
+    /// shuts, nor beside the wall away from the door.
     #[test]
-    fn a_body_in_or_at_a_door_shuts_the_way() {
+    fn a_door_in_a_16_u_wall_is_a_way_also_for_a_body_half_in_it() {
         let world = door(false);
         let at = |x: f32, y: f32| Vec3::new(x, y, 24.0);
         assert!(body_shuts_a_way(&world, at(408.0, 10.0)), "in the door");
-        let middle = |p: Vec3| shuts_a_way_of(&world, p, ONE_SHUTS);
-        assert!(!middle(at(416.5, 10.0)), "the middle alone: out of it");
+        assert!(
+            body_shuts_a_way(&world, at(383.0, -10.0)),
+            "before its mouth"
+        );
+        assert!(
+            !in_or_before_a_way(&world, at(416.5, 10.0)),
+            "the middle alone: out of it"
+        );
         assert!(
             body_shuts_a_way(&world, at(416.5, 10.0)),
             "but his side is in it"
         );
-        assert!(
-            body_shuts_a_way(&world, at(383.0, -10.0)),
-            "and on the other side"
-        );
         assert!(!body_shuts_a_way(&world, at(600.0, 0.0)), "4 m beyond it");
         assert!(!body_shuts_a_way(&world, at(200.0, 0.0)), "6 m before it");
-        // Beside the wall, away from the door: a wall alone is no narrow way.
-        assert!(!body_shuts_a_way(&world, at(384.0, 300.0)));
-        assert!(!body_shuts_a_way(&world, at(432.0, -300.0)));
+        assert!(
+            !body_shuts_a_way(&world, at(384.0, 300.0)),
+            "beside the wall"
+        );
+        assert!(
+            !body_shuts_a_way(&world, at(432.0, -300.0)),
+            "beside the wall"
+        );
     }
 
-    /// TB-346: the walker's width is his own. A passage of 4 m (128 units, the cloister's
-    /// screens passage) is no way he shuts, though it is one a squad at rest shuts
-    /// (`companion::NARROW`, 132); a door of 3 m (96, its south door) is, and so is a way of
-    /// 112. He stands anywhere in the passage, at its middle too.
+    /// TB-346: an inside corner is no way. The cloister kitchen's hearth: a solid 22 units west
+    /// of the cook's stop before it, the kitchen's south wall 16 units south of it (the aslant
+    /// axis through the corner ends on both, 54 units apart). And a body at the corner, in it
+    /// or a little out of it, shuts nothing.
     #[test]
-    fn a_walker_shuts_a_3_m_door_and_not_a_4_m_passage() {
+    fn an_inside_corner_is_not_a_way() {
+        let mut world = gm_core::collide::BoxWorld::floor();
+        // The hearth (x under 128) and the south wall (y under 784), as the kitchen's, local.
+        world.push(Vec3::new(0.0, 784.0, 0.0), Vec3::new(128.0, 1040.0, 256.0));
+        world.push(Vec3::new(0.0, 700.0, 0.0), Vec3::new(500.0, 784.0, 256.0));
+        for (x, y) in [
+            (150.0, 800.0),
+            (145.0, 801.0),
+            (170.0, 820.0),
+            (200.0, 830.0),
+        ] {
+            assert!(
+                !body_shuts_a_way(&world, Vec3::new(x, y, 24.0)),
+                "at {x} {y}"
+            );
+        }
+    }
+
+    /// TB-346: the walker's width is his own (120). A passage of 4 m (128 units, the cloister's
+    /// screens passage) is no way he shuts: he stands anywhere in it, at its middle too. A door
+    /// of 3 m (96, its south door) is, and so is a way of 112.
+    #[test]
+    fn a_128_u_passage_is_not_a_way_and_a_96_u_door_is() {
         let between = |width: f32| {
             let mut world = gm_core::collide::BoxWorld::floor();
             world.push(Vec3::new(-800.0, -400.0, 0.0), Vec3::new(0.0, 400.0, 256.0));
@@ -545,20 +607,11 @@ mod tests {
         for x in [17.0, 40.0, 64.0, 88.0, 111.0] {
             let at = Vec3::new(x, 0.0, 24.0);
             assert!(!body_shuts_a_way(&passage, at), "the passage at {x}");
-            assert!(
-                crate::companion::shuts_a_way_of(&passage, at, 132.0),
-                "a squad's"
-            );
         }
         for x in [17.0, 48.0, 79.0] {
-            assert!(
-                body_shuts_a_way(&door, Vec3::new(x, 0.0, 24.0)),
-                "the door at {x}"
-            );
-            assert!(
-                body_shuts_a_way(&narrower, Vec3::new(x, 0.0, 24.0)),
-                "112 at {x}"
-            );
+            let at = Vec3::new(x, 0.0, 24.0);
+            assert!(body_shuts_a_way(&door, at), "the door at {x}");
+            assert!(body_shuts_a_way(&narrower, at), "112 at {x}");
         }
     }
 
@@ -630,6 +683,60 @@ mod tests {
         };
         let round = Round::new(vec![stop(100.0), stop(408.0), stop(800.0)], 1, 1);
         assert_eq!(round.stops_in_a_way(&world), [1]);
+    }
+
+    /// TB-346, a look at a built land (`GM_LAND=DIR`, `gm-tools land build first --out DIR`):
+    /// for every person with `stops`, which of his stops his body shuts a way at, and where on
+    /// the straight lines between them (a step of 16 units; his real way bends round things).
+    #[test]
+    #[ignore = "a look: needs a built land in GM_LAND"]
+    fn where_the_land_s_walkers_would_shut_a_way() {
+        let dir = std::env::var("GM_LAND").expect("GM_LAND names a built land");
+        let found = gm_land::LandDir::open(std::path::Path::new(&dir)).expect("the land");
+        let world = found.world().expect("its world");
+        let num = |t: &str| -> Vec<f32> {
+            t.split_whitespace()
+                .filter_map(|w| w.parse().ok())
+                .collect()
+        };
+        for e in world
+            .places()
+            .iter()
+            .filter(|e| e.classname() == "gm_creature")
+        {
+            let (Some(stops), Some(post)) = (e.get("stops"), e.origin()) else {
+                continue;
+            };
+            let mut round = vec![post];
+            round.extend(
+                stops
+                    .split(';')
+                    .map(num)
+                    .filter(|n| n.len() >= 3)
+                    .map(|n| Vec3::new(n[0], n[1], n[2])),
+            );
+            let shut: Vec<usize> = (0..round.len())
+                .filter(|&i| body_shuts_a_way(&world, round[i]))
+                .collect();
+            let (mut steps, mut shuts, mut runs) = (0, 0, Vec::new());
+            for i in 0..round.len() {
+                let (a, b) = (round[i], round[(i + 1) % round.len()]);
+                let n = ((b - a).truncate().length() / 16.0).ceil().max(1.0) as usize;
+                for k in 0..n {
+                    let p = a + (b - a) * (k as f32 / n as f32);
+                    steps += 1;
+                    if body_shuts_a_way(&world, p) {
+                        shuts += 1;
+                        runs.push(format!("{:.0} {:.0}", p.x, p.y));
+                    }
+                }
+            }
+            println!(
+                "{}: stops {round:?}; at which he shuts a way: {shut:?}; on the lines between \
+                 them {shuts} of {steps} steps of 16 u: {runs:?}",
+                e.get("creature").unwrap_or("?")
+            );
+        }
     }
 
     /// Only a living player is one to turn to: not a creature, not a companion, not the dead.
