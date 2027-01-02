@@ -2177,6 +2177,11 @@ name = "Storeroom"
 the = "the storeroom"
 line = "Grain, salt and flour for the kitchen next door."
 
+[place.chapter_house]
+name = "Chapter House"
+the = "the chapter house"
+line = "The brethren meet here each morning before the prior's seat."
+
 [place.mill]
 name = "Mill"
 the = "the mill"

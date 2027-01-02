@@ -432,6 +432,7 @@ list = [
   { key = "refectory",    box = [2984.5, 3029, 3587, 3595], ambience = "hall", band_u = 96, music = "holy", fog = { density = 0.00015, color = "70 66 70" }, note = "TB-297 (2027-01-02): the refectory inside the cloister's south range (cloister.csv x -496..928, y -928..-672), as the kitchen" },
   { key = "cellar",       box = [2971, 2979, 3619, 3635], ambience = "hall", band_u = 96, music = "holy", fog = { density = 0.00015, color = "70 66 70" }, note = "TB-297 (2027-01-02): the cloister's cellar inside its west range north of the slype (cloister.csv x -928..-672, y 96..608), as the kitchen" },
   { key = "storeroom",    box = [2971, 2979, 3596, 3613], ambience = "hall", band_u = 96, music = "holy", fog = { density = 0.00015, color = "70 66 70" }, note = "TB-297 (2027-01-02): the storeroom inside the west range south of the slype (cloister.csv x -928..-672, y -640..-96), as the kitchen" },
+  { key = "chapter_house", box = [3021, 3029, 3611, 3625], ambience = "hall", band_u = 96, music = "holy", fog = { density = 0.00015, color = "70 66 70" }, note = "TB-297 (2027-01-02): the chapter house in the cloister's east range (cloister.csv x 672..928, y -160..288), as the kitchen" },
   { key = "cloister",     box = [2968, 3032, 3584, 3648], ambience = "court", music = "holy" },
   { key = "gateway",      box_training = [-14, 14, -16, 0], ambience = "court", band_u = 960, music = "holy" },
   { key = "yard",         box_training = [-53, 26, 0, 84], practice = 1, ambience = "court", band_u = 960, music = "holy" },

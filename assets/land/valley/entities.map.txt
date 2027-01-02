@@ -56,6 +56,17 @@
 }
 {
 "classname" "gm_area"
+"key" "chapter_house"
+"origin" "96800 115776 9824"
+"size" "256 448 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
 "key" "cloister"
 "origin" "96000 115712 9824"
 "size" "2048 2048 1280"

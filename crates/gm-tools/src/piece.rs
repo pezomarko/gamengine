@@ -1225,7 +1225,10 @@ mod tests {
         // and the refectory's things, their lamps and the two at the south door. The west
         // range opened (the same day): the cellar's and the storeroom's walls with two windows
         // each and a door from the slype, the kitchen's back door, two clips; their things.
-        assert_eq!((t.brushes.len(), t.things.len()), (137, 227));
+        // The chapter house (the same day): its walls with a door and two openings on the walk
+        // and two windows east, the door's frame, the prior's seat and cloth, a clip; its
+        // benches and lamps.
+        assert_eq!((t.brushes.len(), t.things.len()), (164, 249));
         let lit = t.things.iter().filter(|e| e.when.is_some()).count();
         assert_eq!(lit, 12, "six letters, plain and lit, each by its question");
         let t = table("church");
@@ -1376,16 +1379,17 @@ mod tests {
         // 2027-01-02, TB-297: the south range's kitchen, screens passage and refectory; the
         // west range's cellar and storeroom.
         let text = generate(&table("cloister")).unwrap();
-        // The kitchen's fire and nineteen wall lamps (the kitchen's, the passage's, two at
-        // the south door, ten in the refectory, three in the cellar, two in the storeroom),
-        // each a flame and its light.
-        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 20);
-        assert_eq!(text.matches("\"classname\" \"light\"").count(), 20);
-        assert_eq!(text.matches("\"model\" \"lantern\"").count(), 19);
+        // The kitchen's fire and 23 wall lamps (the kitchen's, the passage's, two at the
+        // south door, ten in the refectory, three in the cellar, two in the storeroom, four in
+        // the chapter house), each a flame and its light.
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 24);
+        assert_eq!(text.matches("\"classname\" \"light\"").count(), 24);
+        assert_eq!(text.matches("\"model\" \"lantern\"").count(), 23);
         // The refectory's two rows along the walls and its high table, the kitchen's, the
-        // cellar's two and the storeroom's one: 27 tables; the refectory's 23 benches.
+        // cellar's two and the storeroom's one: 27 tables; the refectory's 23 benches and
+        // the chapter house's ten round its walls.
         assert_eq!(text.matches("\"model\" \"table\"").count(), 27);
-        assert_eq!(text.matches("\"model\" \"bench\"").count(), 23);
+        assert_eq!(text.matches("\"model\" \"bench\"").count(), 33);
         // The cellar's casks in three stacks of nine, the storeroom's six, the kitchen's two.
         assert_eq!(text.matches("\"model\" \"barrel\"").count(), 35);
         for want in [
@@ -1613,6 +1617,21 @@ mod tests {
             [-1150.0, 0.0],
         ];
         println!("{}", walk("cloister", &stores, 2.0));
+        // The chapter house (the same day): from the garth across the east walk between the
+        // piers at y 0 and 128, in at its door, round its floor before the benches and the
+        // prior's seat, and back onto the garth.
+        let chapter = [
+            [300.0, 64.0],
+            [576.0, 64.0],
+            [780.0, 64.0],
+            [800.0, 220.0],
+            [800.0, -90.0],
+            [840.0, 64.0],
+            [780.0, 64.0],
+            [576.0, 64.0],
+            [300.0, 64.0],
+        ];
+        println!("{}", walk("cloister", &chapter, 2.0));
         // The church: in at the west door, up the nave and through the crossing and the
         // choir, up the dais's three steps to the altar's foot (the Rite's goal is at x
         // 2,464), back to the crossing, out at the north door; in at it again and out at the

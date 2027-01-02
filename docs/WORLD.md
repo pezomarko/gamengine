@@ -4491,6 +4491,25 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     wall, the camera had no room and the frame was the body's own back.)
   - No two people who speak stand within 6.5 m: the cook and the carter are 17 m apart,
     Stjepan 36 m from the cook.
+- **Built 2027-01-02 (board card TB-297, its fourth room): the chapter house.** The east range
+  ("chapter house, dormitory over") stood as one closed box. Its middle is the chapter house now,
+  one storey (the dormitory over it is not built), in the cloister's piece as the other rooms
+  (`cloister.csv`; the roof's flat underside the ceiling at 7 m):
+  - x 672..928, y -160..288 (8 by 14 m): its door from the east walk (3 by 4 m, a dressed frame)
+    in the bay between the piers at y 0 and 128, whose garth faces carry Dobro and Glagolje, and
+    an opening each side of it onto the walk (2 by 2 m, sills 2 m up: the walk hears the
+    chapter, a way between two insides, left open). Two windows east (clip-filled).
+  - Ten benches round its walls; the prior's seat against the east wall facing the door: a
+    stone seat on a step with its back and arms and a red cloth hung behind it (brushes of the
+    table, as the church's dais); four lamps.
+  - The range's ends north and south of it stay closed masonry (the parlour, the warming room
+    and the day stair are not built); the card names the chapter house alone.
+  - A named place, `chapter_house`, as the kitchen's. The walk: from the garth across the east
+    walk, in at the door, round the floor before the benches and the seat, and out.
+  - Bytes: the cloister's `.bsp` and `.lit` from 710,696 to 765,216 (446,164 and 319,052); no model new to the valley.
+    `areas` +1; the pins of the first build, the lake and the country move.
+  - Rejected: the chapter house the range's whole length (38 m of benches read as a hall, not a
+    chapter); its door on the axis of the pier at y 0 (the pier hid it from the garth).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
