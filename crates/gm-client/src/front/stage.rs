@@ -435,12 +435,15 @@ impl Looks<'_> {
             .0
             .and_then(|m| m.template(hand))
             .is_some_and(|t| t.held == HELD_TWO);
-        let long_gun = |pack: &ContentPack| {
-            self.holds(pack, hand, |a| {
-                a.slot == Slot::Primary && a.ability.firearm.is_some()
-            })
+        let gun = |pack: &ContentPack| {
+            let of = |template, slot| {
+                self.holds(pack, template, |a| {
+                    a.slot == slot && a.ability.firearm.is_some()
+                })
+            };
+            of(hand, Slot::Primary) || (!hand.is_empty() && of(off, Slot::Secondary))
         };
-        if mode == Mode::Fps && (two || pack.is_none_or(long_gun)) {
+        if mode == Mode::Fps && (two || pack.is_none_or(gun)) {
             ""
         } else {
             off

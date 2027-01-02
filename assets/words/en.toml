@@ -1577,6 +1577,9 @@ name = "Brother Toma"
 a = "brother Toma"
 line = "A guest of the monastery. He asks questions."
 prompt = "Talk to brother Toma"
+# What a giver of quests says when every one of his is answered (TB-306; until then
+# `questions.all`, which was his alone).
+done = "Az, Buki, Vidi, Glagolje, Dobro, Jest. I, who know the letters, say that it is good."
 
 # The monastery's people (TB-216, 2026-12-31; docs/story/content/PEOPLE.md 6): the head of the
 # house at the church's altar, the prior where a newcomer arrives.
@@ -2448,11 +2451,12 @@ arena_do = "Fight other bound characters."
 # a step is on the map alone). `_here`: the objective in the place itself; `_first`, `_rules`
 # and `_leave`: the banner of the first time there.
 arena_step = "The Arena is open to you. Bound characters fight each other there."
-arena_away = "The Arena is open to you. Its gate is in the Town, and Travel goes there."
+arena_away = "The Arena is open to you. Travel goes there."
 arena_here = "Strike whoever has a red name. Blue names are on your side."
 arena_first = "Blue names fight beside you. Strike whoever has a red one."
 arena_rules = "No rounds and no prize. Who falls is up again in a moment."
 arena_leave = "To leave: Escape, then Travel."
+foot = "{place} is open to you. Its door is in {the}: go there on foot."   # on land, of a place behind a door of it (WORLD.md 16)
 tally = "Kills since you came: {a}. Deaths: {b}."   # {a} by the own hand, {b} oneself
 smith = "Better weapons to forge."
 smith_at = "Smith"
@@ -3132,15 +3136,17 @@ title = "Brother Toma's questions"
 # The journey's tab's foot: the button to the six (on the stages' page) and back (TB-221).
 show = "Toma's questions"
 stages = "Stages"
-# Over the question's line on the objective's paper, set apart under its own rule (TB-221).
-asks = "Brother Toma asks"
+# The button to the other givers' quests, on his page, and that page's head (TB-306).
+more = "Other tasks"
+# Over the question's line on the objective's paper, set apart under its own rule (TB-221):
+# {who} is the name of the one who asks (`person.<role>.name`, TB-306).
+asks = "{who} asks"
 state_answered = "Answered: {name}"
 state_later = "Asked after {stage}"
 state_empty = "Empty in your hands: not asked"
 lit = "{name} is lit in the cloister."
 empty = "{cell}: nothing sits there in these hands. I will not ask."
 later = "No more for now. I ask again after {stage}."
-all = "Az, Buki, Vidi, Glagolje, Dobro, Jest. I, who know the letters, say that it is good."
 
 # ---------- moments: said to the two bodies involved, the first time each happens ----------
 [moment]
@@ -3437,6 +3443,7 @@ show = "Show me the way"
 in_place = "{place}, in {the}"
 way_there = "The way there starts {dist} from here."
 by_travel = "Travel, in the menu, takes you there."
+on_foot = "Its door is in {the}. Go there on foot."               # a place behind a door of the land (WORLD.md 16)
 no_mark = "No marker leads there yet."
 also = "There too"                                                 # beside what else a stage's place is for
 follow = "Follow the gold marker to {the}."

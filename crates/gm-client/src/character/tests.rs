@@ -870,7 +870,88 @@ fn brother_toma_s_questions_are_a_page_of_the_tab() {
     bench.click("sheet.questions");
     bench.look();
     assert!(bench.st.shows("3 of 7 done") && bench.st.shows("#sheet.stage.3 picked"));
-    assert!(!MyCharacter::on(Tab::Journey).questions);
+    assert_eq!(MyCharacter::on(Tab::Journey).page, 0);
+}
+
+/// START.md 5, "Any giver's quests" (TB-306): quests of another giver (the prior's, with no
+/// letter, of cells brother Toma asks of too) are not on Toma's page; the button on his page
+/// turns to a page of the other givers' quests, a row a quest with the giver's name over where
+/// it stands (done with no letter to name; later with the stage), whole at every size; the
+/// button there brings the stages back.
+#[test]
+fn other_givers_quests_are_a_page_of_their_own() {
+    use gm_core::trial::{Cell, Deed, QuestDef};
+    let mut scene = Scene::of("soldier");
+    let prior = |key: &str, cell: Cell, after: &str| QuestDef {
+        key: key.into(),
+        giver: "prior".into(),
+        deed: Deed::Cell {
+            cell,
+            against: String::new(),
+        },
+        after: after.into(),
+        map: "town".into(),
+        letter: None,
+    };
+    for q in [
+        prior("prior_attack", Cell::Attack, ""),
+        prior("prior_second", Cell::Second, "yard"),
+    ] {
+        scene.pack.trials.push(q.act());
+        scene.pack.quests.push(q);
+    }
+    scene.journey = Some(Journey {
+        passed: ["arrival", "prior_attack"].map(String::from).to_vec(),
+        bound: false,
+    });
+    let mut bench = Bench::new(scene, Tab::Journey);
+    bench.click("sheet.questions");
+    bench.look();
+    let st = &bench.st;
+    assert!(st.shows("Brother Toma's questions"), "{}", st.dump());
+    assert!(st.find_id("sheet.question.6").is_some() && st.find_id("sheet.question.7").is_none());
+    assert!(!st.shows("Prior Dobrovit"), "{}", st.dump());
+    assert!(
+        st.shows("#sheet.questions says \"Other tasks\""),
+        "{}",
+        st.dump()
+    );
+    bench.click("sheet.questions");
+    bench.look();
+    let st = &bench.st;
+    assert!(
+        st.shows("Other tasks") && st.shows("Prior Dobrovit"),
+        "{}",
+        st.dump()
+    );
+    assert!(st.shows("#sheet.question.1 says \"Done\""), "{}", st.dump());
+    assert!(
+        st.shows("#sheet.question.2 says \"Asked after The Yard\""),
+        "{}",
+        st.dump()
+    );
+    assert!(st.find_id("sheet.question.3").is_none());
+    assert!(
+        st.shows("#sheet.questions says \"Stages\""),
+        "{}",
+        st.dump()
+    );
+    for size in SIZES {
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let input = UiInput::default();
+        let mut ui = Ui::begin(&mut canvas, &mut bench.st, &input, "character", WIDE);
+        ui.fit_window(WIDE, HIGH);
+        let view = bench.scene.view(GearFacts::default(), None);
+        bench.sheet.frame(&mut ui, &view, &mut bench.link);
+        ui.end();
+        tidy(&canvas, &bench.st, WIDE);
+        let clipped = &bench.st.clipped;
+        assert!(clipped.is_empty(), "{size:?}: {clipped:?}");
+    }
+    bench.click("sheet.questions");
+    bench.look();
+    assert!(bench.st.shows("#sheet.questions says \"Toma's questions\""));
+    assert!(bench.st.shows("1 of 7 done"), "{}", bench.st.dump());
 }
 
 #[cfg(not(target_arch = "wasm32"))]

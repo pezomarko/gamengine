@@ -5,7 +5,7 @@
 
 use glam::Vec3;
 use gm_core::build::Sheet;
-use gm_core::sim::{Input, buttons, tick_delta};
+use gm_core::sim::{Input, anim, buttons, tick_delta};
 use gm_core::tick::Tick;
 use gm_core::vocab::{EntityId, Status};
 
@@ -53,6 +53,7 @@ const DRINK_MS: u32 = 600;
 /// than `REST_MAX_MS`.
 const REST_MIN_MS: u32 = 15_000;
 const REST_MAX_MS: u32 = 60_000;
+const MATE_GOES: f32 = 256.0;
 /// One that was put somewhere else between two frames, this far off, fell and rose again.
 const RISEN: f32 = 512.0;
 /// After a lost try it goes in again when its squad stands within this of it, all of it, and
@@ -636,7 +637,17 @@ impl Raider {
                     .bodies
                     .iter()
                     .any(|b| b.alive && hostile(b) && exposed_to(b));
+                let ahead = (me - objective).length() - MATE_GOES;
+                let mate_goes = s.bodies.iter().any(|b| {
+                    b.alive
+                        && ally(b)
+                        && b.commander == 0
+                        && b.creature.is_none()
+                        && b.anim != anim::SIT
+                        && (b.pos - objective).length() < ahead
+                });
                 if threat
+                    || mate_goes
                     || rested >= s.ticks(REST_MAX_MS) as i32
                     || (rested >= s.ticks(REST_MIN_MS) as i32 && !wounded)
                 {

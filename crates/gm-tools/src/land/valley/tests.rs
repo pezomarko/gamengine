@@ -533,6 +533,58 @@ fn the_valley_s_trees_are_its_table_s_by_rule() {
 }
 
 #[test]
+fn the_precinct_orchard_keeps_its_way_and_its_sights() {
+    // Board card TB-287 (2027-01-01): the orchard along the way from the court to the church,
+    // `[scatter] precinct_orchard`: every tree an orchard tree, more than 9 m from the way's
+    // centre line (its formation's 3 m and the trees' keep of 6 m), outside every sight it
+    // keeps open (the court's to the church's west front, V12's to the front and the tower),
+    // and most of them on the way's north-west side.
+    let b = first();
+    let v = b.valley.as_ref().unwrap();
+    let (t, _) = valley_trees();
+    let way = v.pts(&["roads", "precinct_church", "points_m"]).unwrap();
+    let sights = super::trees::orchard_sights(v).unwrap();
+    let orchard: Vec<&super::trees::Tree> = t
+        .trees
+        .iter()
+        .filter(|r| r.rule == "precinct orchard")
+        .collect();
+    let (mut left, mut near) = (0, f64::MAX);
+    for r in &orchard {
+        assert_eq!(t.models[r.model].key, "orchard_tree");
+        let (d, w) = way
+            .windows(2)
+            .map(|w| (super::trees::to_segment(r.at, w[0], w[1]), w))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .unwrap();
+        near = near.min(d);
+        assert!(
+            d > 9.0,
+            "an orchard tree {d:.1} m from the way at {:?}",
+            r.at
+        );
+        for [e, a, c] in &sights {
+            assert!(
+                !super::trees::in_sight(r.at, *e, *a, *c, 2.0),
+                "an orchard tree in the sight from {e:?} at {:?}",
+                r.at
+            );
+        }
+        // On the way's left (the north-west): by the side of its nearest stretch.
+        let (a, c) = (w[0], w[1]);
+        if (c[0] - a[0]) * (r.at[1] - a[1]) - (c[1] - a[1]) * (r.at[0] - a[0]) > 0.0 {
+            left += 1;
+        }
+    }
+    println!(
+        "the precinct's orchard: {} trees, {left} north-west of the way, the nearest {near:.1} m from it",
+        orchard.len()
+    );
+    assert!(orchard.len() >= 60, "{} trees", orchard.len());
+    assert!(left * 4 >= orchard.len() * 3);
+}
+
+#[test]
 fn the_valley_s_strewn_things_are_its_table_s_by_rule() {
     // W14's rules (`dressing14.mjs`): every rule's count by model, the rules' own draws (before
     // the land's own facts: the sills, the water as the land holds it, a thing met by another)
@@ -1243,8 +1295,11 @@ fn the_dressing_stands_where_its_table_says() {
     // (the arrival's framing of the heart left out), the Gateway's two banners and the
     // arrival's 11 (a cart and its load, stores, two fires, a shrine). 483 more since the herb
     // garden is planted (TB-286, 2027-01-01): 449 lengths of rows on six beds, 32 reeds in the
-    // fishpond's margins, two hives.
-    assert_eq!(rows.len(), 1089);
+    // fishpond's margins, two hives; 704 lengths since the beds are stepped, a row runs its
+    // bed's whole length and all eight beds are planted (TB-285); 629 lengths and things
+    // since beds 7 and 8 have beans and grain, the grain's stooks and scarecrow, and the walks a
+    // barrow and two baskets (TB-285).
+    assert_eq!(rows.len(), 1273);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {

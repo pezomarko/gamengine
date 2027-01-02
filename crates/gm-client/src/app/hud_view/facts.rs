@@ -250,8 +250,9 @@ pub(crate) struct TrackerFacts {
     pub notes: Vec<String>,
     /// The keys the raid holds and has not used (START.md 5, "Doors").
     pub keys: Vec<KeyFacts>,
-    /// What the question heard last asks, while it is open (START.md 5), under the task.
-    pub question: Option<String>,
+    /// Who asks the quest heard last and what it asks, while it is open (START.md 5), under
+    /// the task.
+    pub question: Option<(String, String)>,
     /// The own part in the fight that is on, in words; `None` between fights.
     pub share: Option<ShareFacts>,
     /// What the pass gives: the picture's key, its kind, and the line.
@@ -346,6 +347,7 @@ pub(crate) struct HudMarks {
     pub travels: Vec<gm_bsp::Travel>,
     /// The map's places by their keys (`yard`, `square`), as boxes.
     pub areas: Vec<gm_bsp::Area>,
+    pub foot: Vec<(String, &'static str)>,
 }
 
 impl HudMarks {
@@ -360,7 +362,17 @@ impl HudMarks {
             doors: bsp.doors(),
             travels: bsp.travels(),
             areas: bsp.areas(),
+            foot: Vec::new(),
         }
+    }
+
+    pub(crate) fn on_land(&mut self, zones: &[gm_land::regions::Zone]) {
+        let stands = |t: &gm_bsp::Travel| {
+            let at = gm_land::regions::zone_at(zones, t.origin.x, t.origin.y)?;
+            let the = gm_words::find("place", &zones[at.zone].key, "the")?;
+            Some((t.to.clone(), the))
+        };
+        self.foot = self.travels.iter().filter_map(stands).collect();
     }
 
     pub(super) fn is_here(&self, key: &str, goal: Vec3, me: Vec3) -> bool {
@@ -676,7 +688,7 @@ impl HudFacts {
             tip,
             target: seen.target.map(|t| target_facts(o, pack, seen.manifest, t)),
             tracker: match on {
-                Some(on) => after::tracker(o, pack, on, goal.as_ref()),
+                Some(on) => after::tracker(o, pack, on, goal.as_ref(), &seen.marks.foot),
                 None => tracker_facts(o, pack, stage, goal.as_ref(), platform),
             }
             .map(|mut t| {
@@ -695,7 +707,8 @@ impl HudFacts {
                 t.question = o.hud.journey.as_ref().and_then(|j| {
                     let last = crate::quests::last_heard(seen.taught.of(seen.who));
                     let key = o.hud.asked.as_deref().or(last)?;
-                    crate::quests::todo(pack, &c.sheet, &j.passed, key, seen.teaching)
+                    let todo = crate::quests::todo(pack, &c.sheet, &j.passed, key, seen.teaching);
+                    Some((crate::quests::asker(pack, key), todo?))
                 });
                 t.notes.extend(o.hud.closes.map(doors::closes_in));
                 // A land's gate shut to the character, within reach (`keep_gates`).

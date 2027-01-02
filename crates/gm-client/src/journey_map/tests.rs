@@ -54,6 +54,7 @@ struct Bench {
     ways: Vec<Option<Way>>,
     lost: Vec<Option<Lost>>,
     washing: Option<&'static str>,
+    foot: Vec<(String, &'static str)>,
     zone: &'static str,
     manifest: Manifest,
     st: UiState,
@@ -101,6 +102,7 @@ impl Bench {
             ways,
             lost: Vec::new(),
             washing: None,
+            foot: Vec::new(),
             zone: "town",
             manifest: manifest(),
             st: UiState::default(),
@@ -130,6 +132,7 @@ impl Bench {
             ways: &self.ways,
             lost: &self.lost,
             washing: self.washing,
+            foot: &self.foot,
             manifest: Some(&self.manifest),
         };
         let action = self.map.frame(&mut ui, &view);
@@ -643,6 +646,17 @@ fn what_it_gives_and_what_comes_after() {
         b.st.dump()
     );
     assert_eq!(b.click("journey.way"), MapAction::Travel("arena".into()));
+}
+
+#[test]
+fn a_place_behind_a_door_of_the_land_has_no_travel() {
+    let mut b = Bench::new("elder", 7);
+    b.foot = vec![("arena".into(), "the City")];
+    b.look();
+    let on_foot = "Its door is in the City. Go there on foot.";
+    assert!(b.st.shows(on_foot), "{}", b.st.dump());
+    assert!(b.st.shows(&format!("#journey.way says \"{on_foot}\"")));
+    assert_eq!(b.press(Key::Enter), MapAction::None);
 }
 
 /// Every stage of the start has a face in the bundle: the creature's the table names.

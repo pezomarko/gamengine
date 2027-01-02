@@ -463,6 +463,9 @@ it does not know goes on to the next: one stream, one notice.
   2026-12-29 (joined onto main 2027-01-01, after the questions): an area of the pack says whom it
   hurts (VOCABULARY.md 5.3), and the three moved again: `PLAYER_VERSION` 26, `HUB_VERSION` 43,
   `PROTOCOL_VERSION` 61 (PROTOCOL.md 67).
+  2027-01-01 (TB-306): a quest of the pack names a kind of deed and may light no letter (START.md
+  5, "Any giver's quests"; CONTENT.md 3.5), and the three moved again: `PLAYER_VERSION` 27,
+  `HUB_VERSION` 44, `PROTOCOL_VERSION` 63 (PROTOCOL.md 69).
 - `CharacterSummary.last_zone` is the zone the saved position belongs to (3.2).
 - `Enter` with an empty zone name tries, in order: the zone the character was last in; its
   home (3.12, since 2026-12-27); the hub's `--start-zone ID`; the zone called `town`; every other

@@ -151,7 +151,7 @@ impl Online {
         let others = c.others_at(c.render_tick(0.0));
         let him = others.iter().find(|e| e.id == by)?;
         Some(SpeechFacts {
-            at: him.pos + Vec3::Z * 40.0,
+            at: him.pos + Vec3::Z * (40.0 - crouch_drop_of(him)),
             words,
         })
     }

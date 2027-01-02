@@ -180,11 +180,11 @@ impl Cell {
 }
 
 /// A row of the table of quests (`assets/content/quests.toml`, CONTENT.md 3.5): brother
-/// Toma's six questions today, shaped as the story's quests will be. Every answer is the
-/// asked cell's own ability, used by the character's own body so that it tells (START.md 5,
-/// "Toma's questions, the contract"); a row says only where and against whom. Its pass is
-/// carried as an act of the pack's trials (no encounter, its own map: [`QuestDef::act`]),
-/// so that the hub writes it as it writes any trial's and pays nothing for it.
+/// Toma's six questions today, and any giver's quest beside them (TB-306). A row says who
+/// asks, what opens it, the deed that answers it and where, and what its answer lights. Its
+/// pass is carried as an act of the pack's trials (no encounter, its own map:
+/// [`QuestDef::act`]), so that the hub writes it as it writes any trial's and pays nothing
+/// for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
 pub struct QuestDef {
@@ -192,19 +192,28 @@ pub struct QuestDef {
     pub key: String,
     /// Who asks: a person's role (`CreatureDef::role`).
     pub giver: String,
-    /// The cell it asks about.
-    pub cell: Cell,
+    /// What answers it, and what that deed names.
+    pub deed: Deed,
     /// The trial whose pass opens it: a stage's, whose name says what it waits for
     /// (`ContentPack::stage_of`); empty: open from the first second.
     pub after: String,
-    /// Whom the deed is done against: a trial whose creature it must be (`yard`: a Sparring
-    /// Master, START.md 5); empty: whoever the cell tells on.
-    pub against: String,
     /// The map its deed is done on, a zone's map name (`town`: the Town, and the land the
     /// journey's stack serves from a directory of that name; `dungeon`).
     pub map: String,
-    /// The letter an answer lights (START.md 5), 1 to 6.
-    pub letter: u8,
+    /// The letter an answer lights (START.md 5), 1 to 6; `None`: it lights none.
+    pub letter: Option<u8>,
+}
+
+/// The kind of deed that answers a quest (CONTENT.md 3.5, TB-306), with what that kind
+/// names. The zone judges each kind by its own arm (`gm-server` `zone/questions.rs`) and
+/// the client says each by its own (`gm-client` `quests.rs`). One kind today.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "bitcode", derive(bitcode::Encode, bitcode::Decode))]
+pub enum Deed {
+    /// The asked cell's own ability, used by the character's own body so that it tells
+    /// (START.md 5, "Toma's questions, the contract"), done against a creature of the trial
+    /// `against` (`yard`: a Sparring Master); `against` empty: whoever the cell tells on.
+    Cell { cell: Cell, against: String },
 }
 
 impl QuestDef {
@@ -215,6 +224,13 @@ impl QuestDef {
             key: self.key.clone(),
             map: self.map.clone(),
             ..TrialDef::default()
+        }
+    }
+
+    /// The cell it asks about, where its deed is a cell's.
+    pub fn cell(&self) -> Option<Cell> {
+        match self.deed {
+            Deed::Cell { cell, .. } => Some(cell),
         }
     }
 }

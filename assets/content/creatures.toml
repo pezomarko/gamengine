@@ -3,7 +3,8 @@
 # here. Abilities marked `creature = true` in abilities.toml are theirs alone. A creature may
 # hold a ranged primary in its secondary slot (the range rule of MATRIX.md 10 is for players).
 # `still = true` stands and does nothing (the dummy); `npc = true` cannot be hurt and is spoken
-# to with `E` (the smith). `might` multiplies a creature's damage (1 = a player's numbers).
+# to with `E` (the smith); such a person turns to the player before him, and `kneels = true`
+# holds one on his knees instead (WORLD.md 16). `might` multiplies a creature's damage (1 = a player's numbers).
 # Who it is drawn as (CONTENT.md 3.2, 2026-12-23): `model` names an official look (a row of
 # avatars.toml, or models/creatures/<model>.glb; without it its frame's), `holds` and `off`
 # the templates in its hands (without `holds` the prop of its primary, with "" nothing),
@@ -450,6 +451,7 @@ secondary = "kick"
 sight = 0
 leash = 0
 still = true
+kneels = true   # he prays before the altar (TB-293): on his knees, turned to nobody
 npc = true
 role = "sacristan"
 

@@ -61,6 +61,7 @@ pub struct Creature {
     /// Its shapes on the ground go under the people it fights (a boss's go to whoever stands
     /// farthest): the stairs to the Warden have his moves in small, for people to learn.
     pub(crate) teaches: bool,
+    pub(crate) spars: bool,
     next_pick: Tick,
 }
 
@@ -91,6 +92,7 @@ impl Creature {
             overlooks: Vec::new(),
             shut_out: Vec::new(),
             teaches: false,
+            spars: false,
             next_pick: 0,
         }
     }
@@ -332,7 +334,8 @@ impl Creature {
             0.0
         };
         let my_id = s.id;
-        let ally = move |b: &Body| b.creature.is_some() && b.id != my_id;
+        let spars = self.spars;
+        let ally = move |b: &Body| !spars && b.creature.is_some() && b.id != my_id;
         let shut_out = &self.shut_out;
         let hostile = |b: &Body| b.creature.is_none() && !shut_out.contains(&b.id);
         self.fighter.fight(
@@ -435,5 +438,42 @@ mod tests {
         assert_eq!(target, Some(near), "what is in its face holds its eye");
         let (target, _, far) = pick(true);
         assert_eq!(target, Some(far), "a sitter does not");
+    }
+
+    #[test]
+    fn a_creature_s_blow_waits_for_another_in_its_wedge_and_a_sparring_partner_s_does_not() {
+        use gm_core::sim::buttons;
+        let world = BoxWorld::floor();
+        let at = |x: f32, y: f32| Vec3::new(x, y, 24.0);
+        let strikes = |beside: Option<Vec3>, spars: bool| {
+            let rate = TickRate::COMBAT;
+            let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
+            let build = zone.content.build("blade").unwrap().clone();
+            let me = zone.add_player_at(build.clone(), 1, at(0.0, 0.0), 0.0);
+            let foe = zone.add_player_at(build.clone(), 0, at(50.0, 0.0), 180.0);
+            let other = beside.map(|p| zone.add_player_at(build, 1, p, 0.0));
+            let sheet = zone.player(me).unwrap().sheet.clone();
+            let mut mind = Creature::new(1, &sheet, at(0.0, 0.0), 0.0, 800.0, 2000.0);
+            mind.spars = spars;
+            mind.fighter.plan.actives = Default::default();
+            mind.hurt_by(foe, 10.0);
+            let nav = NavGrid::build(&world, &[at(0.0, 0.0)]);
+            (0..64).any(|_| {
+                let view = ZoneView::of(&zone, &|id| (id == me || Some(id) == other).then_some(0));
+                let input = mind.think(&view.senses(&zone, me, &world, &nav).unwrap());
+                zone.step(&world);
+                input.buttons & buttons::PRIMARY != 0
+            })
+        };
+        for spars in [false, true] {
+            assert!(strikes(None, spars), "nobody beside its foe");
+        }
+        for beside in [at(50.0, 34.0), at(84.0, 0.0), at(40.0, -40.0)] {
+            assert!(!strikes(Some(beside), false), "it cuts who is at {beside}");
+            assert!(
+                strikes(Some(beside), true),
+                "it waits for who is at {beside}"
+            );
+        }
     }
 }
