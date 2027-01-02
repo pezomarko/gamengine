@@ -50,7 +50,15 @@ pub fn essence_of(
 }
 
 pub fn left_beside(looks: &Looks, pack: &ContentPack, in_hand: Option<u16>, left: &str) -> u16 {
-    let taken = in_hand.is_some_and(|i| {
+    let of_its_own = |key: &String| {
+        let mut abilities = looks.abilities.iter();
+        abilities.any(|a| &a.key == key && a.prop.is_some())
+    };
+    let fights_alone = looks
+        .templates
+        .iter()
+        .any(|t| t.key == left && t.secondary.as_ref().is_some_and(of_its_own));
+    let both_hands = in_hand.is_some_and(|i| {
         let (Some(look), Some(def)) = (
             looks.abilities.get(i as usize),
             pack.abilities.get(i as usize),
@@ -62,13 +70,9 @@ pub fn left_beside(looks: &Looks, pack: &ContentPack, in_hand: Option<u16>, left
             .templates
             .iter()
             .any(|t| t.held == "two" && t.model.is_some() && t.model == look.prop);
-        let from_the_left = looks
-            .templates
-            .iter()
-            .any(|t| t.key == left && t.secondary.as_ref() == Some(&look.key));
-        long_gun || of_two_hands || (from_the_left && look.prop.is_some())
+        long_gun || of_two_hands
     });
-    if taken {
+    if fights_alone || both_hands {
         crate::looks::NONE
     } else {
         looks.off(Some(left))
