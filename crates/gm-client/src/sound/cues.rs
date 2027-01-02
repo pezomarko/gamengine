@@ -30,6 +30,10 @@ const TELEPORT: f32 = 200.0;
 /// A landing is heard after a fall of this much, or this long in the air.
 const FALL_UNITS: f32 = 48.0;
 const AIR_SECS: f32 = 0.15;
+/// A body the zone put down stands once it was on the ground this long: two ticks of the
+/// town's. (The frames before its first predicted tick have the zone's word of it, which may
+/// say the ground though it is about to drop.)
+const PUT_SECS: f32 = 0.1;
 /// A parry that ended within this time landed (the zone closes a window that met a blow
 /// at once); one that ran its course was an attempt, and is silent.
 const PARRY_LANDED_SECS: f32 = 0.25;
@@ -510,6 +514,8 @@ struct OwnSeen {
     parry_since: Option<u32>,
     whiffed: bool,
     air_since: Option<f32>,
+    /// When it was last in the air or put down (`Scene::placed`).
+    stood_since: f32,
     peak_z: f32,
     travel: f32,
     last_step: f32,
@@ -612,6 +618,8 @@ pub struct Scene {
     own_swings: Vec<(u8, u32, bool)>,
     /// The own guard raised and the own reload running, as the prediction had them last frame.
     own_guarding: bool,
+    /// The zone put the own body down and it has not stood since (`placed`).
+    own_placed: bool,
     own_reloading: bool,
     /// What each ability's beats play (SOUND.md 2.1).
     pub(crate) book: Book,
@@ -704,6 +712,7 @@ impl Scene {
             swinging: HashMap::new(),
             own_swings: Vec::new(),
             own_guarding: false,
+            own_placed: false,
             own_reloading: false,
             book: Book::default(),
         }
@@ -748,6 +757,18 @@ impl Scene {
         self.swinging.clear();
         self.own_swings.clear();
         (self.own_guarding, self.own_reloading) = (false, false);
+        self.own_placed = false;
+    }
+
+    /// The zone put the own body somewhere (an entry, a travel, a respawn): it is put half a
+    /// metre over the ground, and that drop is no fall of its own (SOUND.md 3). Until it has
+    /// come down, only a fall of `FALL_UNITS` lands.
+    pub fn placed(&mut self) {
+        self.own_placed = true;
+        if let Some(own) = &mut self.own {
+            // (From the next frame's time, which `own` brings.)
+            own.stood_since = f32::INFINITY;
+        }
     }
 
     /// A body's own sound or a screen's: the patch named, its pitch spread as SOUND.md 3.1
@@ -1498,6 +1519,7 @@ impl Scene {
                 parry_since: None,
                 whiffed: false,
                 air_since: (!o.on_ground).then_some(now),
+                stood_since: now,
                 peak_z: o.pos.z,
                 travel: 0.0,
                 last_step: now - STEP_GAP_SECS,
@@ -1600,17 +1622,24 @@ impl Scene {
             }
         }
         // Landing: by the fall, or the time in the air.
+        own.stood_since = own.stood_since.min(now);
         if !o.on_ground {
             if own.air_since.is_none() {
                 own.air_since = Some(now);
                 own.peak_z = o.pos.z;
             }
             own.peak_z = own.peak_z.max(o.pos.z);
-        } else if let Some(since) = own.air_since.take()
-            && o.alive
-            && (own.peak_z - o.pos.z >= FALL_UNITS || now - since >= AIR_SECS)
-        {
-            self.cue(Rule::OwnLanding, Cue::Land, None, o.id);
+        } else if let Some(since) = own.air_since.take() {
+            let put = std::mem::take(&mut self.own_placed);
+            let fell = own.peak_z - o.pos.z >= FALL_UNITS;
+            if o.alive && (fell || (!put && now - since >= AIR_SECS)) {
+                self.cue(Rule::OwnLanding, Cue::Land, None, o.id);
+            }
+        } else if self.own_placed && now - own.stood_since >= PUT_SECS {
+            self.own_placed = false;
+        }
+        if !o.on_ground {
+            own.stood_since = now;
         }
         // Steps, from its own ticks' travel.
         if o.on_ground && o.alive && o.travel < TELEPORT {
@@ -2789,6 +2818,71 @@ mod tests {
             s.struck(word(base + 39));
             assert_eq!(cues(&s.take(o)), [Cue::Hit], "base {base}: 0.3125 s on");
         }
+    }
+
+    /// The director, 2027-01-02: "when I first enter town I hear weird sounds, especially
+    /// when I travel to town". The zone puts a body 16 units over the ground; at the town's 20
+    /// Hz that drop took over 0.15 s, so every travel there ended in the own landing at the
+    /// listener, at full gain in both ears. The places and times are a travel's as the client
+    /// traced it (quiet + 0.05 s: 62 units up; + 0.23 s: down).
+    #[test]
+    fn a_body_the_zone_puts_down_does_not_land_and_its_own_jump_does() {
+        let o = Vec3::ZERO;
+        let me = |z: f32, on_ground: bool| OwnNow {
+            id: 1,
+            pos: Vec3::new(0.0, 0.0, z),
+            on_ground,
+            travel: 0.0,
+            health: 100,
+            alive: true,
+        };
+        let drop = |s: &mut Scene, t: f32, from: f32| {
+            s.placed();
+            for (after, z, ground) in [
+                (0.05, from, false),
+                (0.15, 30.0, false),
+                (0.24, 24.0, true),
+                (0.30, 24.0, true),
+            ] {
+                s.own(t + after, me(z, ground), &[], &[]);
+            }
+            cues(&s.take(o))
+        };
+        let mut s = scene();
+        assert_eq!(drop(&mut s, 0.0, 40.0), [], "a travel");
+        // A jump of its own, half a second long, lands as ever.
+        for (t, z, ground) in [(1.0, 50.0, false), (1.3, 60.0, false), (1.5, 24.0, true)] {
+            s.own(t, me(z, ground), &[], &[]);
+        }
+        assert_eq!(cues(&s.take(o)), [Cue::Land]);
+        assert_eq!(drop(&mut s, 5.0, 40.0), [], "a respawn");
+        // Said to stand for the frames before its first tick, on a travel and on a respawn.
+        for fresh in [true, false] {
+            if fresh {
+                s.clear();
+            }
+            let t = if fresh { 6.0 } else { 7.0 };
+            s.placed();
+            for (after, z, ground) in [
+                (0.00, 40.0, true),
+                (0.02, 40.0, true),
+                (0.04, 40.0, true),
+                (0.06, 39.0, false),
+                (0.25, 24.0, true),
+            ] {
+                s.own(t + after, me(z, ground), &[], &[]);
+            }
+            assert_eq!(cues(&s.take(o)), [], "fresh: {fresh}");
+        }
+        // Put down on the ground itself, then a jump.
+        s.placed();
+        s.own(7.8, me(24.0, true), &[], &[]);
+        s.own(8.0, me(24.0, true), &[], &[]);
+        s.own(8.1, me(50.0, false), &[], &[]);
+        s.own(8.5, me(24.0, true), &[], &[]);
+        assert_eq!(cues(&s.take(o)), [Cue::Land]);
+        // Put down high over the ground: a fall.
+        assert_eq!(drop(&mut s, 10.0, 24.0 + FALL_UNITS), [Cue::Land]);
     }
 
     #[test]

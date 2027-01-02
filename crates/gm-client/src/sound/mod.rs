@@ -486,6 +486,11 @@ impl Sound {
         self.scene.own(now, o, anims, actions);
     }
 
+    /// The zone put the own body somewhere (`Scene::placed`).
+    pub fn placed(&mut self) {
+        self.scene.placed();
+    }
+
     /// The own body's scripts begun and stopped this frame, each with its predicted tick
     /// (`App::predict`): a cast's first tick, a cast cut (`Scene::own_casts`).
     pub fn own_casts(&mut self, events: &[(u32, cues::OwnCast)]) {
