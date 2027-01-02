@@ -706,7 +706,13 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   newcomer of one of those bodies wears the same look: nothing else is there to wear
   without a new cast row. 2027-01-02 (TB-297): `carter`, a guest at table in the cloister's
   refectory, in the thiefman's look (the man in charcoal with two belts, an infiltrator),
-  empty-handed; a body's look no person wore before.
+  empty-handed; a body's look no person wore before. 2027-01-02 (TB-301's tester: sixteen
+  beds in the infirmary and nobody in them): `pilgrim_sick`, a guest of the house with a
+  fever, in the elder's look as the pilgrim; `hurt_recruit`, a recruit of the Yard with a
+  cracked head, in the swordsman's body (`whelp`); `infirmary_servant`, a servant of the house
+  who keeps its fires, in the working man's look (`weaponsmith`, a striker); all empty-handed,
+  none of the house's eight brethren. Nobody lies, as no lying pose is drawn: the land seats
+  the two sick on their beds and kneels the servant at a hearth (WORLD.md 16).
 - **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
   words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
 

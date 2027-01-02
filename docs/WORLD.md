@@ -4798,6 +4798,19 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     1 m north of the door's lane, the wall hid him from the court and from 2 m before the door:
     not seen, not named, E did nothing. He stands on the door's axis 3 m in (local 360, 712;
     land 2875.25, 3390.25 m), facing the door: what a player sees through it from the court.
+  - **The sick (the same day, its tester's look: sixteen beds and nobody in them, so the hall
+    read empty after the first look).** Nobody lies, as no lying pose is drawn (another card's);
+    with the stances there are: a pilgrim sick with a fever seated on west bed 7 (local 88,
+    1136, the mattress's top 22 units his seat) and a recruit of the Yard with a cracked head,
+    whom the infirmarian's line speaks of, seated on east bed 2 (local 424, 272), both facing
+    the aisle; a servant of the house kneeling before hearth 1 (local 132, 392), facing the
+    fire he keeps. Each speaks (`pilgrim_sick`, `hurt_recruit`, `infirmary_servant`: persons as
+    the carter, CONTENT.md 3.5); the nearest two speakers are 9.9 m apart (the recruit and the
+    servant), the infirmarian 12.3 to 15.8 m from each. None is a brother: the house's
+    brethren are eight and the ninth is missing (the story's), so the tester's "brother on his
+    bed" and "brother kneeling" became a guest and a servant. The seated pose is the bench's (a
+    knee up, the feet on the seat): on a bed it reads as a man sitting up on it, not on its
+    edge.
 - **Built 2027-01-02 (board card TB-300): the monastery's barn a room, the valley's seventh
   piece.** The barn north-west of the court (W10 5.9's 36 by 12 m, a closed model on a solid box
   with its great doors painted on) is a piece of its own, `monastery_barn.csv`, written from the

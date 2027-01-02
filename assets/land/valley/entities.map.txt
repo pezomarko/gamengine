@@ -460,6 +460,30 @@
 }
 {
 "classname" "gm_creature"
+"creature" "pilgrim_sick"
+"encounter" "pilgrim_sick"
+"origin" "91736 108912 9020"
+"angle" "0"
+"pose" "sit"
+}
+{
+"classname" "gm_creature"
+"creature" "hurt_recruit"
+"encounter" "hurt_recruit"
+"origin" "92072 108048 9020"
+"angle" "180"
+"pose" "sit"
+}
+{
+"classname" "gm_creature"
+"creature" "infirmary_servant"
+"encounter" "infirmary_servant"
+"origin" "91780 108168 9000"
+"angle" "180"
+"pose" "kneel"
+}
+{
+"classname" "gm_creature"
 "creature" "mason"
 "encounter" "mason"
 "origin" "102496 114560 9448"

@@ -1713,6 +1713,27 @@ line = "A guest of the house. He brought its salt and waits for his flour."
 prompt = "Talk to the carter"
 hello = "Salt up from the marsh, flour back down. The brothers feed whoever brings the salt."
 
+[person.pilgrim_sick]
+name = "Sick Pilgrim"
+a = "a sick pilgrim"
+line = "A guest of the house. A fever caught him on the road and keeps him here."
+prompt = "Talk to the sick pilgrim"
+hello = "The fever broke last night. The brothers say I may walk on by Sunday."
+
+[person.hurt_recruit]
+name = "Hurt Recruit"
+a = "a hurt recruit"
+line = "New to the king's host. The Yard cracked his head."
+prompt = "Talk to the hurt recruit"
+hello = "I looked away from the Sparring Master once. Only once."
+
+[person.infirmary_servant]
+name = "Servant"
+a = "a servant"
+line = "A servant of the house. He keeps the infirmary's fires."
+prompt = "Talk to the servant"
+hello = "The sick must not be cold. I have not let these fires go out all winter."
+
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
 campfire = "Sit and rest"
