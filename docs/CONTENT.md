@@ -429,7 +429,8 @@ true`, for a still `npc` alone (the pack refuses it on any other): the zone hold
 kneel, `anim::KNEEL`, as a scene holds its cast, and he turns to nobody, where every other
 person turns to the player before him (WORLD.md 16, "A person who stands at his post").
 Rejected: seating him as the Sparring Master sits, which every client has drawn as the rest
-pose since 2026-12-26, LOOK.md 13.15, not as a kneel.)*
+pose since 2026-12-26, LOOK.md 13.15, not as a kneel.)* *(2027-01-02, TB-339: the land's block says the same for one post,
+`"pose" "kneel"` or `"pose" "sit"`, WORLD.md 16, "A person who sits".)*
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
@@ -663,7 +664,20 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   the table. The words: `ask` and `do` for every row, `letter` for a row that lights one (the
   words check: `Missing` where it lights one, `Orphan` where it lights none). Rejected: an
   "optional" flag (START.md 5: every quest is optional), and `cell` and `letter` kept required
-  with stand-in values for a quest that has neither.
+  with stand-in values for a quest that has neither. *(2027-01-01, TB-307: the kind `speak`.)*
+  `speak = ["krsevan", ...]` in place of `cell` (`Deed::Speak`): the persons to greet, each a
+  person of the pack (`npc` with that role), none twice and never the giver, at least one.
+  Each is a part carried as an act of its own, `<key>_<role>` (`QuestDef::acts`,
+  `ContentPack::carry_quests`; `is_quest_act` says a quest's act or a part's), held as a
+  quest's key is: carried once, as its act, a key nobody else's. `against` is a cell's
+  deed's, and a row that names both `cell` and `speak` is refused. The words of a quest that
+  lights no letter add `done` (the line at its answer), and a quest of parts `back` and
+  `thanks`; a giver of quests has `person.<role>.done`. *(2027-01-02, TB-308: the kind
+  `carry`.)* `carry = "infirmarian"` (`Deed::Carry`): the person a thing goes to, a person of
+  the pack and not the giver. Its one part is the thing taken, the act `<key>_taken`
+  (`gm_core::trial::TAKEN`, `QuestDef::parts`); `QuestDef::back_to` names whom the quest
+  waits for once its parts are in (the giver, or this receiver). One of `cell`, `speak` and
+  `carry` a row.
 - **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
   look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
   words yet: his post, his look and his lines are the card that posts the monastery's people
@@ -3121,7 +3135,55 @@ Made as 14.6l's, opaque and one-sided in flat colours; the pack is 166 of 176 (1
 
 **Bytes**: the pack is 166 models, desktop 8,331,960 and phone 144 models 7,125,641.
 
-### 14.6o The writing room's models: a lectern, a writing desk, a bookcase, books (2027-01-02, board card TB-297)
+### 14.6o The builders' yard at the church (2027-01-02, board card TB-290)
+
+The story has the Templars burn the church's roof this winter and the prior set the brethren
+building; the mason and the carpenter stand before the west front. Two models by `scenery.py`
+for their yard, of the kits' sheets (timber, bark, planks, stone) rather than flat colours: a
+yard's timber reads by its grain. The crane and the cut stone are the Old Quarry's (14.6e).
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `timber_stack`: squared beams 5 m long along the model's Y, five, four and three in three layers on three dark bearers, two boards on top, fresh sawn (paler than old wood), their sawn ends darker; 0.96 m high | 492, 128 | 18,453 / 18,180 | its box (shadowed) |
+| `scaffold`: a mason's scaffold against a wall, two rows of pole standards 1.4 m apart along 6 m of it (the model's Y), ledgers, putlogs into the wall and a deck of three planks at 2, 4 and 6 m, a rail over each deck, braces zigzag across its face (+X), a ladder to the first deck at its +Y end, two dressed blocks on that deck, a mortar tub with a hoe before its middle bay; the wall 0.9 m behind the origin; 7 m high | 808, 256 | 49,065 / 48,854 | one clip over its poles and decks to its top, the monastery's cap over that (WORLD.md 16) |
+
+- Not detail: both show on a phone.
+- Rejected: a new model for the cut stone (the quarry's `cut_blocks` is the same stone, and
+  the yard's stone comes from there); a flat-coloured scaffold (poles of one colour on a 64
+  atlas read as pipes).
+
+- Seen end on, beams of one tone read as a pile of ashlar (the first bake, orange, as bricks):
+  each sawn end is its own thin face a shade darker.
+
+**Bytes**: the pack is 168 models of 176, desktop 8,399,478 and phone 146 models 7,192,675.
+
+### 14.6p The court's firewood (2027-01-02, board card TB-290)
+
+The outer court's buildings read as used from outside by what stands at their doors: the
+kits' barrels, sacks, crates and benches, and firewood, which no model was.
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `woodpile`: split logs stacked against a wall, 2.3 m along the model's Y and 1.25 m high on two log rails, seven courses of log ends to the front (+X) and the back, each a hexagon of the timber sheet in one of four tones, a post at each corner, a cover of two boards sloping to the front; its back 0.45 m behind the origin | 828, 128 | 23,982 / 23,397 | its box to the cover (shadowed) |
+
+- The log ends are faces proud of a dark core, not logs: a stack of 88 round logs was over
+  the 1,500 triangles.
+- Rejected: stacks of `log_seat` (a campfire's seat on two stones reads as a seat).
+
+**Bytes**: the pack is 169 models of 176, desktop 8,423,460 and phone 147 models 7,216,072.
+
+### 14.6q The wayside cross (2027-01-02, board card TB-290)
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `wayside_cross`: a cross of pale dressed stone on two square steps (1.3 and 0.9 m) and a socket stone, its shaft 0.24 m square to 3.3 m, its arms 1.2 m across at 2.45 m along the model's Y, so that it faces +X | 60, 128 | 9,287 / 8,505 | its steps and its shaft (shadowed); the monastery's cap over the shaft (WORLD.md 16) |
+
+- Rejected: the `shrine` (the valley's rest places' sign: a cross on the way is not a rest
+  place) and a wooden crucifix under a small roof (a roof is a top a body stands on).
+
+**Bytes**: the pack is 170 models of 176, desktop 8,432,747 and phone 148 models 7,224,577.
+
+### 14.6r The writing room's models: a lectern, a writing desk, a bookcase, books (2027-01-02, board card TB-297)
 
 Made as 14.6l's, opaque and one-sided in flat colours (dark and warm wood, parchment, six
 leathers); the pack is 170 of 176 (14.6m). Placed in the cloister's piece only (its writing room
@@ -3141,7 +3203,8 @@ and library), so the land's instances do not change.
   books is hundreds of brushes, and the bake pays for every face); one model of a shelf's row of
   books set into brush presses (more rows to place, and the same triangles).
 
-**Bytes**: the pack is 170 models, desktop 8,376,363 and phone 147 models 7,165,816.
+**Bytes**: the pack is 170 models, desktop 8,376,363 and phone 147 models 7,165,816. With 14.6o to 14.6q merged beside them (2027-01-02), 174 of 176, desktop 8,477,150 and
+phone 151 models 7,264,752.
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 

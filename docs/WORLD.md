@@ -4544,7 +4544,7 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
 - **Built 2027-01-02 (board card TB-297, its third room): the writing room and the library.**
   The north range ("scriptorium and library") stood as one closed box. Two rooms now, in the
   cloister's piece as the others (`cloister.csv`; the roof's flat underside the ceiling at 7 m),
-  furnished with four models made for them (docs/CONTENT.md 14.6o):
+  furnished with four models made for them (docs/CONTENT.md 14.6r):
   - **The writing room** (x -320..448, 24 by 8 m): its door from the north walk (3 by 4 m, a
     dressed frame) in the bay between the piers at x 0 and 128, behind brother Krševan's post:
     he stays at it in the walk, where a body entering the garth sees and names him (and, with
@@ -4658,6 +4658,84 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: both sides in full (the west front's lower half hidden from the court); a fourth
     row north-west for the church-to-cloister stretch (the court's dressing's, TB-290); rows by
     hand in `dressing.csv` (no keep, and they would not follow the way if it moved).
+- **Built 2027-01-02 (board card TB-290): the builders' yard at the church.** The story has the
+  Templars burn the church's roof this winter and the prior set the brethren building, and the
+  mason and the carpenter stand on the church's pad before the south part of its west front
+  (TB-292: (3203, 3580) facing the front, (3199, 3572) facing the roof). `dressing.csv` (12 rows,
+  "the church's works") dresses their yard on the pad west of x 3212 and south of y 3584: a
+  scaffold against the south aisle's west front (y 3583 to 3589; its north end 2.6 m south of the
+  door's jamb), the Old Quarry's crane with its mast in the yard and its boom over the aisle's
+  south-west corner, three of the quarry's cut blocks, two stacks of squared timber and the
+  carpenter's bench along the pad's west edge behind and beside him, the cart that brought the
+  timber, lime in sacks and a bucket by the scaffold (the two new models: CONTENT.md 14.6o).
+  - Kept clear: the road's end and the apron before the door; each builder's front within 6.5 m
+    (the player's place to speak: the nearest thing 6.9 m before the mason, the crane's mast
+    9.6 m to the carpenter's right); the court's sight of the door and V12's (the things stand
+    south of the lines from the court's eye, from where the way leaves the court and from V12 to
+    the door's jambs; the scaffold's north end 1.4 m south of the court's and 0.3 m of V12's). A
+    body walks between the mason and the stone, past the crane's foot, and along the pad's
+    west edge north of the timber.
+  - Against the Leap (the monastery's rule, TB-242): the scaffold's poles and decks are one clip
+    to its top (7 m), and `boxes.csv` caps it and the crane's mast (12 m) with clips to 704
+    units over the pad, the height of the church's own roof clips.
+  - Rejected: the yard on the church's north side (the hand-over's first thought; the builders
+    stand at the west front); a crane inside the church's piece (the piece's bounds begin at
+    x 3212); a new model for the cut stone.
+- **Built 2027-01-02 (board card TB-290): the outer court dressed.** A newcomer comes down the
+  Yard's street into the court and looks round: the court had a well, a signpost and its lime.
+  `dressing.csv` (24 rows) makes each building read as used from outside, with the kits' things
+  and the court's firewood (`woodpile`, CONTENT.md 14.6p), each against its building's wall:
+  - By the well: two benches 9 m from it (south-east and south) and a wash trough with a bucket
+    8 m east, all off its rest place's spawns (within 5.5 m of it) and 7 m or more off the church
+    road, which bends 6 m north-west of the well and runs past its west side to the gate; a bench
+    under the court's lime.
+  - The porter's lodge: a bench against its front west of its door, a barrel at its corner, firewood
+    on its west gable. The guest hall: firewood on its west gable north of its door, barrels, a
+    sack and a crate south of it; sacks and a cart by its north door. The infirmary: firewood in
+    the two bays between the buttresses south of its east door, a bench in the bay north of it
+    behind the infirmarian. The barn: sacks and barrels at its two great doors, a cart along its
+    wall between them on the lane to the Yard.
+  - Nothing on a way's formation (the dressing's check), in a door's gap, on the pilgrim's front
+    or on the line from the Yard's Gateway to the gate; nothing stands on another (the monastery's
+    rule: the benches, barrels, crates, carts and woodpiles are low wide tops; no cap is needed).
+  - Rejected: the wash trough and a bench on the well's west side (on the church road's
+    formation); a haystack at the barn (the Yard has three; the barn's things stand at its doors).
+  - Held against the people on `main` (the same day, after 1a5e4053 brought them: TB-291,
+    TB-292): nothing of the card within 6.5 m before a person or within his body. The lodge's
+    barrel stood 5.5 m before the porter (east of its door; now at the lodge's north-west
+    corner), the carpenter's bench 3.4 m at his left hand and the cart 6.4 m at his right (the
+    bench now behind his left hand, the cart 0.8 m east): the nearest thing before the mason is
+    6.9 m off, before the carpenter none, the widow's and the recruits' 8.5 m and more.
+- **Built 2027-01-02 (board card TB-290): the church road and the way to the cloister marked.**
+  `dressing.csv` (21 rows) and `boxes.csv` (20 caps):
+  - **The church road**: a `lantern_post` every 30 to 35 m on its south-east side from the
+    court to the church's pad, nine, 3.8 m off its centre line (its formation is 3 m), the lamp
+    over the way. The centre line is the way's spline (`lines.rs` `catmull`), not its points'
+    chords: at the court's two bends it bows 3.5 m off them, and two posts set off the chords
+    stood on the formation. A wayside cross (`wayside_cross`, CONTENT.md 14.6q) on the outer
+    side of the bend where the road turns east for the church, facing the bend; a bench on the
+    road's south-east side 48 m on, the herb garden before it.
+  - **The way to the cloister**, which has no road (a road reshapes the ground 60 m out): four
+    posts from the church's apron west through the orchard's outer rows, a second wayside cross
+    where the way turns along the cloister's south side, two posts on the cloister's pad along
+    that side to its south door (TB-297's, in the south range's south wall at x 2980.5 to
+    2983.5, a lantern each side of it, the piece's), two from the Yard's street to that door
+    (the first beside the street where it leaves the rings, 5 m off its line) and one at the
+    slype's mouth on the street. From the church's door the posts lead west; from the street the
+    two lead east to the door's hood.
+  - Every post and cross stands 9 m or more from the orchard's trees: the trees' keep is a
+    solid's footprint and its margin, and at 2.7 to 6.6 m five trees gave way to posts. The
+    orchard keeps its 81.
+  - Against the Leap (TB-242): a clip box over each post from its top (100 units) and over each
+    cross's shaft from its top (106) to 704 units over its foot.
+  - The round inside the wall (TB-284's `empty.py`): 0.0% of its 928 m with nothing placed and
+    nobody within 30 m (3.7% and 34 m between the church and the cloister before).
+  - Kept: the court's and V12's sight of the church's door (the last post by the pad stands
+    north of their lines); the road's formation (the dressing's check); the journey bot's way
+    (the church road from the court to the gate has no post on it).
+  - Rejected: a new way or a trodden line for the cloister (the ground's rules: a road
+    reshapes it; a kind line is code); posts on the road's north-west side (the orchard's rows);
+    lighting the lanterns (they stand unlit by day, as the Green's).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
@@ -6118,6 +6196,61 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the switch-over's case 56 asked for that, and it keeps the last region outside every one.
   Rejected: the area in the arrival's banner beside the zone (two names at once for one who
   has just come).
+- **A person who sits** (2027-01-02, TB-339). A `gm_creature` block may say `"pose" "sit"`
+  (or `"pose" "kneel"`, which a creature's row says with `kneels = true` for every post of
+  its kind): a word of the post, so that one pilgrim sits on a bench and another stands at
+  the door (gm-server's `world.rs`, `poses_of`, read beside the posts; `Director::pose_posts`).
+  The zone holds him in that stance from the first tick as a scene holds its cast
+  (`anim::SIT`, the rest pose of LOOK.md 13.15), on whatever is under his post: his origin
+  stands over the seat and the stance's drop sets him on it, so on a bench (its top 17 to 18
+  units, solid) he sits on its top, neither floating nor sunk, and with no seat under him he
+  sits on the floor. He turns to nobody and walks nowhere (a posed person's `stops` are left
+  out); `E`, his name and his line are as for any person, at a seated head. Seen on the
+  Training Yard's watchers' bench with a pilgrim posted for one run: one knee up and a hand
+  on it, leaning back, his feet on the bench: a man sitting on a bench, beside a standing
+  one. It is not a guest at a table, whose legs hang under it: that pose is no stance of
+  ours and would need one drawn (a chair's sit). Rejected: turning him to a player (the
+  whole seated pose would spin on its seat); standing him up (no one has drawn the rise from
+  a seat); a word of the row alone (the same kind sits in one place and stands in another).
+- **A person who walks** (2027-01-02, TB-295). A still `npc` may be given a round of stops
+  (`Director::walk_rounds`, by his spawn's place; the first stop is his post). On the land
+  they are the key `stops` of his `gm_creature` block: the stops after his post, apart by
+  `;`, each `x y z`, `x y z yaw` or `x y z yaw secs` as the land's other keys are written
+  (`"stops" "98620 110300 9040 180 30; 98700 110150 9040"`); his post, its origin and
+  angle, is always the first and is not written again; a stop that reads as none of these is
+  left out (gm-server's `world.rs`, `rounds_of`, read beside the posts, and handed to the
+  director when the zone's minds are made). Three of the house's eight walk, each near his
+  office so that a newcomer sent to him finds him: the gardener along his own gap between
+  the planted rows, to the west walk and 15 m east, so that his post looks along the whole
+  round (on the garden's north walk, his first round, the tall rows hid him 60% of it); the
+  cook in the cloister's kitchen, its passage, 4 m outside the passage's south door and
+  back to his hearth (within 11 m; the fishpond, 240 m off, is left out); the carpenter
+  inside his dressed yard, between the scaffold, the timber, the cart and his bench, 7 m
+  north and 8 m west of his post. The land's places are all that moves (the pins of the
+  first build, the lake and the country; no tile and no count). He stands his
+  time at a stop facing its way (his post's where it gives none), walks to the next at a
+  man's walk, about 1.5 m/s (the mind's `amble` along the grid, round bodies in his way),
+  and so round again. A stop's time is its own or drawn from the zone's seed, 20 to 40 s,
+  counted in ticks; a stop he does not reach is given up after a minute of walking. A
+  player before him stops him as he stops a person at his post (the same `people::faces`
+  and pace of turn), and he walks on when she has gone; his walking time stands still while
+  she keeps him. He stays a still `npc`: his encounter is quiet, nobody is told of him, no
+  mind fights or chases him, no room's order counts him. On land the ground of his round is
+  held for the minds, a circle round his post out to his farthest stop and 8 m more, and his
+  stops are places of the grid. Measured with `land_minds_cost`'s valley (sixteen lent
+  squads, 30 s a run, load 22 to 37, the same binary by turns), three brethren each given a
+  square of stops 12 m a side: the held tiles 6 (7.2 MB) without them, 8 (9.7 MB) with them;
+  the director's tick mean 692 and 645 us without, 651 and 693 with, the same within noise.
+  *Found on the way:* on land the mover's friction is always the doubled one of a leading
+  edge over a drop, because its probe starts in the ground and gm-land's trace answers a
+  start in the ground with a fraction of 1 (the map's trace with 0). A walk's wish alone (48
+  of a speed of 290) then never gets a body past 7 units a second; the walker wishes for
+  twice a walk's speed while he is slower than a walk (`people::pace`). Whether the probe or
+  the land's trace should change is not this package's (it touches every body's feel on
+  land): it is card TB-335, and whoever mends it takes `people::pace`'s doubled wish out
+  again (a walk's wish is then enough, and the doubled one overshoots a little). Rejected: a walker as a new kind of creature with a mind (his encounter would be a
+  fight somebody is told of); the stops on the spawn itself (every post of every test and
+  map would change for three people).
 - **A person who stands at his post** (2027-01-01, TB-293). A still `npc` has no mind; the
   director gives him a yaw a tick (`director/people.rs`). He turns to the nearest living
   player within the reach `E` speaks at (160 units, `NPC_REACH`), at half a turn a second

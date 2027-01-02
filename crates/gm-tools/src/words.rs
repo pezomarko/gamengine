@@ -116,7 +116,14 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
     let creatures = pack.creatures.iter().filter(|c| !c.npc);
     // A step of the journey is named as its stage; the other trials are named as trials,
     // but a question's act, which is named as its question (`quest`).
-    let question = |key: &str| pack.quests.iter().any(|q| q.key == key);
+    let question = |key: &str| pack.is_quest_act(key);
+    let quests = |of: &dyn Fn(&gm_core::trial::QuestDef) -> bool| -> Vec<String> {
+        pack.quests
+            .iter()
+            .filter(|q| of(q))
+            .map(|q| q.key.clone())
+            .collect()
+    };
     let mut givers: Vec<String> = pack.quests.iter().map(|q| q.giver.clone()).collect();
     givers.sort();
     givers.dedup();
@@ -194,6 +201,27 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
                     .map(|q| q.key.clone())
                     .collect(),
                 LETTER,
+            )
+        },
+        // (TB-307) One that lights none has the line at its answer; one with no cell a name of
+        // its own, which heads its row on the journey's page; one of parts the line that sends
+        // the player back to the giver and the giver's thanks.
+        Rows {
+            unique_names: false,
+            closed: false,
+            ..family("quest", quests(&|q| q.letter.is_none()), &["done"])
+        },
+        Rows {
+            closed: false,
+            ..family("quest", quests(&|q| q.cell().is_none()), &["name"])
+        },
+        Rows {
+            unique_names: false,
+            closed: false,
+            ..family(
+                "quest",
+                quests(&|q| !q.parts().is_empty()),
+                &["back", "thanks"],
             )
         },
         // A giver of quests has his own line for when every one of his is answered (TB-306).
@@ -278,8 +306,8 @@ fn check(words: &Path, lint_path: &Path, content: &Path) -> Result<()> {
         .with_context(|| format!("reading {}", lint_path.display()))?;
     let lists = source::lists(&lint_text).map_err(|e| anyhow!("{}: {e}", lint_path.display()))?;
     let rows = rows(content)?;
-    // (The quests' second rows are rows counted already.)
-    let rows_of = |r: &&Rows<'_>| r.fields != LETTER;
+    // (The quests' further rows are rows counted already.)
+    let rows_of = |r: &&Rows<'_>| r.family != "quest" || r.fields == ["ask", "do"];
     let covered: usize = rows.iter().filter(rows_of).map(|r| r.keys.len()).sum();
     let found = findings(&entries, &lists, &rows);
     let blob = source::blob(&entries, "en");

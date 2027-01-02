@@ -394,6 +394,7 @@
 "encounter" "gardener"
 "origin" "98496 110208 9033"
 "angle" "250"
+"stops" "98016 110208 9033 0; 98976 110208 9033 180"
 }
 {
 "classname" "gm_creature"
@@ -401,6 +402,7 @@
 "encounter" "cook"
 "origin" "95230 114840 9480"
 "angle" "30"
+"stops" "95424 114840 9480 270; 95424 114560 9480 270; 95150 114800 9480 180"
 }
 {
 "classname" "gm_creature"
@@ -436,6 +438,7 @@
 "encounter" "carpenter"
 "origin" "102368 114304 9448"
 "angle" "35"
+"stops" "102380 114520 9448 0; 102150 114460 9448 270"
 }
 {
 "classname" "gm_creature"

@@ -215,12 +215,19 @@ impl App {
         // An answer to one of brother Toma's questions, as it comes (not at a login): a toast,
         // not a banner (the master may be speaking).
         let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
+        let mut advanced = None;
         if let (Some(pack), Some(before)) = (pack, self.journey()) {
+            advanced = crate::quests::advanced(pack, &before.passed, &now.passed);
             for (key, line) in crate::quests::lit(pack, &before.passed, &now.passed) {
                 self.screens
                     .notices
                     .toast(&format!("quest.{key}"), Tone::Good, line);
             }
+        }
+        // A quest a part of which was just written is the one under the objective now, as one
+        // just heard is (TB-308): the block follows the quest being worked on.
+        if let (Some(key), Some(o)) = (advanced, self.online.as_mut()) {
+            o.hud.asked = Some(key);
         }
     }
 

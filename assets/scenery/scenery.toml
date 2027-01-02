@@ -1597,6 +1597,71 @@ boxes = [
   { solid = "shadowed", mins = [-40, -38, 0], maxs = [40, 37, 40] },
 ]
 
+[timber_stack]
+source = ["fp:T_Trim_Furniture_BaseColor", "mv:T_WoodTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "squared timber for the church's roof (TB-290): beams 5 m long along the model's Y in three layers on three bearers, two boards on top; 0.96 m high; any yaw; it stops a body"
+triangles = 492
+texture = 128
+bytes = 18453
+etc_bytes = 18180
+cutout = false
+mins = [-24, -84, 0]
+maxs = [24, 84, 31]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-22, -82, 0], maxs = [22, 82, 30] },
+]
+
+[scaffold]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_RockTrim_BaseColor", "mv:T_WoodTrim_BaseColor", "sn:Bark_NormalTree"]
+licence = "CC0-1.0"
+place = "a mason's scaffold against a wall (TB-290: the church's west front after the fire): two rows of poles 1.4 m apart along 6 m of it (the model's Y), plank decks at 2, 4 and 6 m, braces and a ladder on its face (+X), a mortar tub at its foot; the wall 0.9 m behind the origin (-X); 7 m high; its poles and decks stop a body to the top (clip), the monastery's cap over it"
+triangles = 808
+texture = 256
+bytes = 49065
+etc_bytes = 48854
+cutout = false
+mins = [-31, -101, 0]
+maxs = [62, 101, 225]
+blocks = true
+boxes = [
+  { solid = "clip", mins = [-25, -100, 0], maxs = [25, 100, 224] },
+]
+
+[woodpile]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Furniture_BaseColor", "mv:T_WoodTrim_BaseColor", "sn:Bark_NormalTree"]
+licence = "CC0-1.0"
+place = "firewood stacked against a wall (TB-290: the court's buildings): split logs 2.3 m along the model's Y, 1.25 m high on two rails, their ends to the front (+X) and the back, a post at each corner, a cover of two boards; the back 0.45 m behind the origin (-X); any wall; it stops a body"
+triangles = 828
+texture = 128
+bytes = 23982
+etc_bytes = 23397
+cutout = false
+mins = [-18, -44, 0]
+maxs = [18, 44, 51]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-14, -39, 0], maxs = [14, 39, 48] },
+]
+
+[wayside_cross]
+source = ["mv:T_RockTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a wayside cross of stone (TB-290: the church road's bend and the way to the cloister): two square steps, a socket stone, a shaft to 3.3 m, its arms along the model's Y so that it faces +X; its steps and shaft stop a body, the monastery's cap over the shaft"
+triangles = 60
+texture = 128
+bytes = 9287
+etc_bytes = 8505
+cutout = false
+mins = [-21, -21, 0]
+maxs = [21, 21, 106]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-20, -20, 0], maxs = [20, 20, 16] },
+  { solid = "shadowed", mins = [-4, -4, 0], maxs = [4, 4, 106] },
+]
+
 [beacon]
 source = ["fp:T_Trim_Metal_BaseColor", "sn:Bark_NormalTree"]
 licence = "CC0-1.0"
