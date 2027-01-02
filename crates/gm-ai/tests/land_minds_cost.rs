@@ -401,6 +401,35 @@ fn lent_squads(label: &str, fights: [(&str, usize); 3]) {
     }
     let started = Instant::now();
     let mut director = Director::on_land(&mut zone, world, "valley", grid, &posts, 7);
+    // TB-295: `GM_WALKERS=1` sends three of the brethren (the gardener, the cook, the
+    // carpenter) round a square of stops of their own, 12 m a side from the post: a walker's
+    // cost, beside the same run without them.
+    if std::env::var("GM_WALKERS").is_ok_and(|v| v == "1") {
+        let before = director.land().unwrap().held();
+        let on = |p: Vec2| p.extend(world.ground_at(p.x, p.y).map_or(0.0, |g| g.height) + 40.0);
+        let square = |post: Vec3| {
+            let corners = [(0.0, 0.0), (384.0, 0.0), (384.0, 384.0), (0.0, 384.0)];
+            let stop = |(x, y)| gm_ai::director::Stop {
+                at: on(post.truncate() + Vec2::new(x, y)),
+                yaw: None,
+                secs: Some(10),
+            };
+            corners.map(stop).to_vec()
+        };
+        let walkers = ["gardener", "cook", "carpenter"];
+        let rounds: Vec<(usize, Vec<gm_ai::director::Stop>)> = posts
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| walkers.contains(&p.creature.as_str()))
+            .map(|(i, p)| (i, square(p.origin)))
+            .collect();
+        let n = rounds.len();
+        director.walk_rounds(&zone, world, rounds);
+        let after = director.land().unwrap().held();
+        println!(
+            "walkers: {n} rounds; tiles held {before:?} before, {after:?} after (tiles, bytes)"
+        );
+    }
     let posts_s = started.elapsed().as_secs_f64();
     let (post_tiles, post_bytes) = director.land().unwrap().held();
     let post_built = director.land().unwrap().tiles().stats().built;

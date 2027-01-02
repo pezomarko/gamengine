@@ -166,6 +166,19 @@ impl Creature {
         self.fighter.sit(s)
     }
 
+    /// A person going round his stops (`director/people.rs`, docs/WORLD.md 16): to `goal`
+    /// as somebody who does not fight, at `pace` of its speed, round whoever is in the way.
+    pub fn amble(&mut self, s: &Senses<'_>, goal: Vec3, arrive: f32, pace: f32) -> Input {
+        self.fighter.amble(s, goal, arrive, pace)
+    }
+
+    /// The same standing, turned to `yaw` as the director turns him (a person's pace): the
+    /// walk on begins from there.
+    pub fn stand_at(&mut self, s: &Senses<'_>, yaw: f32) -> Input {
+        self.fighter.yaw = yaw;
+        self.fighter.stand(s, yaw)
+    }
+
     /// Stand and look at `body`, following it nowhere.
     pub fn watch(&mut self, s: &Senses<'_>, body: EntityId) -> Input {
         let at = s.body(body).map(Body::centre);

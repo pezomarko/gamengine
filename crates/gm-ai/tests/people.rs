@@ -1,13 +1,15 @@
 //! The people at their posts (docs/WORLD.md 16, "A person who stands at his post", TB-293):
 //! a still person turns to the player before him at a man's pace and back to his post's way
-//! when the player has gone; a dummy, still and no person, faces its post whoever comes.
+//! when the player has gone; a dummy, still and no person, faces its post whoever comes. And
+//! one who walks round his stops (TB-295, "A person who walks").
 
 mod common;
 
 use common::rooms::{CAMP, Scene, at};
-use gm_ai::director::{CreatureSpawn, Director};
+use glam::{Vec2, Vec3};
+use gm_ai::director::{CreatureSpawn, Director, DirectorEvent, LandGrid, Stop};
 use gm_core::collide::BoxWorld;
-use gm_core::sim::{Input, Spawn, Zone, anim};
+use gm_core::sim::{Input, Spawn, Zone, ZoneEvent, anim};
 use gm_core::tick::TickRate;
 use gm_core::vocab::EntityId;
 
@@ -141,4 +143,138 @@ fn a_person_who_kneels_is_held_on_his_knees() {
     let p = scene.zone.player(person).unwrap();
     assert_eq!(p.staged, Some(anim::KNEEL));
     assert_eq!((p.mover.mv.origin, p.mover.yaw), (origin, 180.0));
+}
+
+fn stop(at: Vec3, yaw: f32, secs: u16) -> Stop {
+    Stop {
+        at,
+        yaw: Some(yaw),
+        secs: Some(secs),
+    }
+}
+
+/// TB-295: the porter given a round of two stops walks it as a man walks. He stands his time
+/// at his post, walks to the next stop at a walk, stands his time there facing its way, and
+/// walks back; a player before him on his way stops him, and he turns to her; gone, she
+/// leaves him to walk on. Nobody is told of a fight.
+#[test]
+fn a_person_walks_round_his_stops() {
+    let hz = RATE.hz();
+    let mut scene = Scene::new(
+        RATE,
+        &[("porter", "porter", 100.0), ("dummy", "dummies", -300.0)],
+    );
+    let person = scene.director.creatures_of(&scene.zone, "porter")[0].0;
+    let round = vec![stop(at(100.0), 270.0, 1), stop(at(600.0), 90.0, 2)];
+    let (zone, world) = (&scene.zone, &scene.world);
+    scene.director.walk_rounds(zone, world, vec![(0, round)]);
+    let x = |scene: &Scene| scene.x(person);
+    scene.run(0.5, &[]);
+    assert!(
+        (x(&scene) - 100.0).abs() < 2.0,
+        "at his post: {}",
+        x(&scene)
+    );
+    // His second is up: he walks east, at a walk.
+    scene.run(1.0, &[]);
+    let (mut last, mut most) = (x(&scene), 0.0_f32);
+    for _ in 0..5 * hz {
+        scene.step(&[]);
+        most = most.max((x(&scene) - last) * hz as f32);
+        last = x(&scene);
+    }
+    assert!((250.0..500.0).contains(&last), "on his way: {last}");
+    assert!(most < 60.0, "at a walk: {most} units a second");
+    // At the second stop he stands his two seconds, turned to its way.
+    let mut t = 0;
+    while x(&scene) < 600.0 - 24.0 && t < 20 * hz {
+        scene.step(&[]);
+        t += 1;
+    }
+    // (What carries him on as he stops, a few units, is over in half a second.)
+    scene.run(0.5, &[]);
+    let there = x(&scene);
+    scene.run(1.0, &[]);
+    assert!(
+        (x(&scene) - there).abs() < 2.0,
+        "standing: {} from {there}",
+        x(&scene)
+    );
+    assert!(
+        apart(yaw(&scene, person), 90.0) < 1.0,
+        "facing the stop's way"
+    );
+    // On his way back a player steps up beside him: he stops and turns to her.
+    scene.run(1.5, &[]);
+    assert!(x(&scene) < there - 20.0, "walking back: {}", x(&scene));
+    let player = scene.human(2500.0, 0, 0);
+    let p = scene.zone.player(person).unwrap().mover.mv.origin;
+    scene.zone.player_mut(player).unwrap().mover.mv.origin = p + Vec3::new(-60.0, 100.0, 0.0);
+    scene.run(0.25, &[]);
+    let stopped = x(&scene);
+    scene.run(1.0, &[]);
+    assert!(
+        (x(&scene) - stopped).abs() < 3.0,
+        "stopped: {} from {stopped}",
+        x(&scene)
+    );
+    let to_her = 100.0_f32.atan2(-60.0).to_degrees();
+    assert!(apart(yaw(&scene, person), to_her) < 2.0, "turned to her");
+    // She goes: he walks on.
+    scene.stand(player, 2500.0);
+    scene.run(2.0, &[]);
+    assert!(x(&scene) < stopped - 40.0, "walking on: {}", x(&scene));
+    let told = |e: &DirectorEvent| matches!(e, DirectorEvent::Encounter { .. });
+    assert!(!scene.news.iter().any(told), "nobody is told of a fight");
+}
+
+/// TB-295: on land a round's ground is held for the minds (a circle round the post out to the
+/// farthest stop and a margin), and he walks it to his second stop.
+#[test]
+fn a_round_on_land_has_its_ground_held() {
+    use gm_land::{Ground, LandWorld, Tile};
+    // Two by two level tiles of 4,096 units.
+    let tiles = (0..4)
+        .map(|i| Tile::from_fn([i % 2, i / 2], 4096, 64, |_, _| 256).unwrap())
+        .collect();
+    let world = LandWorld::new(Ground::new(tiles).unwrap(), Vec::new()).unwrap();
+    let world: &'static LandWorld = Box::leak(Box::new(world));
+    let ground = |p: Vec2| world.ground_at(p.x, p.y).unwrap().height;
+    let post = Vec2::new(2048.0, 2048.0);
+    let far = post + Vec2::new(600.0, 0.0);
+    let on = |p: Vec2| p.extend(ground(p) + 40.0);
+    let mut zone = Zone::new(RATE, 1, vec![], common::content());
+    let height = |x: f32, y: f32| world.ground_at(x, y).map(|g| g.height);
+    let grid = LandGrid::new(4096, Vec::new(), Box::new(height)).unwrap();
+    let spawn = CreatureSpawn {
+        creature: "porter".into(),
+        encounter: "porter".into(),
+        origin: on(post),
+        yaw: 0.0,
+    };
+    let mut director = Director::on_land(&mut zone, world, "people", grid, &[spawn], 7);
+    let before = director.land().unwrap().held().0;
+    let round = vec![stop(on(post), 0.0, 1), stop(on(far), 0.0, 60)];
+    director.walk_rounds(&zone, world, vec![(0, round)]);
+    let held = director.land().unwrap().held().0;
+    assert!(
+        held > before,
+        "the round's ground: {before} tiles, then {held}"
+    );
+    let person = director.creatures_of(&zone, "porter")[0].0;
+    let hz = RATE.hz();
+    let mut t = 0;
+    let at = |zone: &Zone| zone.player(person).unwrap().mover.mv.origin.truncate();
+    while (at(&zone) - far).length() > 24.0 && t < 30 * hz {
+        director.pre_step(&mut zone, world);
+        zone.step(world);
+        let events: Vec<ZoneEvent> = zone.events.drain(..).collect();
+        director.post_step(&mut zone, world, &events);
+        t += 1;
+    }
+    assert!(
+        (at(&zone) - far).length() <= 24.0,
+        "at his second stop: {}",
+        at(&zone)
+    );
 }

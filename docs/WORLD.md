@@ -5821,6 +5821,30 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the switch-over's case 56 asked for that, and it keeps the last region outside every one.
   Rejected: the area in the arrival's banner beside the zone (two names at once for one who
   has just come).
+- **A person who walks** (2027-01-02, TB-295). A still `npc` may be given a round of stops
+  (`Director::walk_rounds`, by his spawn's place; the first stop is his post): he stands his
+  time at a stop facing its way (his post's where it gives none), walks to the next at a
+  man's walk, about 1.5 m/s (the mind's `amble` along the grid, round bodies in his way),
+  and so round again. A stop's time is its own or drawn from the zone's seed, 20 to 40 s,
+  counted in ticks; a stop he does not reach is given up after a minute of walking. A
+  player before him stops him as he stops a person at his post (the same `people::faces`
+  and pace of turn), and he walks on when she has gone; his walking time stands still while
+  she keeps him. He stays a still `npc`: his encounter is quiet, nobody is told of him, no
+  mind fights or chases him, no room's order counts him. On land the ground of his round is
+  held for the minds, a circle round his post out to his farthest stop and 8 m more, and his
+  stops are places of the grid. Measured with `land_minds_cost`'s valley (sixteen lent
+  squads, 30 s a run, load 22 to 37, the same binary by turns), three brethren each given a
+  square of stops 12 m a side: the held tiles 6 (7.2 MB) without them, 8 (9.7 MB) with them;
+  the director's tick mean 692 and 645 us without, 651 and 693 with, the same within noise.
+  *Found on the way:* on land the mover's friction is always the doubled one of a leading
+  edge over a drop, because its probe starts in the ground and gm-land's trace answers a
+  start in the ground with a fraction of 1 (the map's trace with 0). A walk's wish alone (48
+  of a speed of 290) then never gets a body past 7 units a second; the walker wishes for
+  twice a walk's speed while he is slower than a walk (`people::pace`). Whether the probe or
+  the land's trace should change is not this package's (it touches every body's feel on
+  land). Rejected: a walker as a new kind of creature with a mind (his encounter would be a
+  fight somebody is told of); the stops on the spawn itself (every post of every test and
+  map would change for three people).
 - **A person who stands at his post** (2027-01-01, TB-293). A still `npc` has no mind; the
   director gives him a yaw a tick (`director/people.rs`). He turns to the nearest living
   player within the reach `E` speaks at (160 units, `NPC_REACH`), at half a turn a second
