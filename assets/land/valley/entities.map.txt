@@ -745,6 +745,11 @@
 "origin" "83448 48612 5787"
 }
 {
+"classname" "gm_goal"
+"key" "ringed_stone"
+"origin" "72491 108562 8104"
+}
+{
 "classname" "gm_spawn"
 "team" "0"
 "first" "1"
