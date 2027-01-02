@@ -30,7 +30,7 @@ pub use spar::Sparring;
 pub use zone::{
     Area, DOT_INTERVAL_TICKS, Driver, HEAD_BAND, History, HitKind, INSTANT_AREA_ECHO_MS,
     MAX_CLAIMED_VIEW_LAG, MAX_ENTITY_ID, Player, Projectile, Shot, Spawn, Swing, Zone, ZoneEvent,
-    script_anim,
+    script_anim, script_stances,
 };
 
 /// Diminishing returns on controls (MODES.md 4.5): the window within which the second of a

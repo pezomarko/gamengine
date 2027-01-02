@@ -587,7 +587,6 @@ fn stand_in(id: u32, n: usize, (stance, at, yaw): (u8, Vec3, f32), camera: Vec3)
         anim: stance,
         crouched: false,
         frame: (n % 4) as u8,
-        aspects: 1 << (n % 6),
         body: None,
         named: None,
         status: 0,

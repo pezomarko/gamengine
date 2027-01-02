@@ -577,6 +577,20 @@ pub fn carry_led(pose: &mut Pose, rig: &Rig, grip: &Grip, stance: &Stance, left:
     placed(pose, rig, grip, stance, left, (1.0, slid, true));
 }
 
+/// The same with the weapon left where its numbers have it, in its holder too: what the pose
+/// bench measures against ([`crate::blow::keep_clear`] says of it what a blow is moved by;
+/// the game draws none of this).
+pub fn carry_unkept(
+    pose: &mut Pose,
+    rig: &Rig,
+    grip: &Grip,
+    stance: &Stance,
+    left: bool,
+    slid: f32,
+) {
+    placed(pose, rig, grip, stance, left, (1.0, slid, false));
+}
+
 fn placed(
     pose: &mut Pose,
     rig: &Rig,
@@ -1124,37 +1138,63 @@ pub fn off_convention(key: &str, model: &Model, grip: &Grip, shape: Shape) -> Ve
             ));
         }
     }
-    let mut on_mesh = |what: &str, x: f32, y: f32, fist: bool, radius: f32| {
-        match cut_at(model, grip, x, y, fist, radius * 2.5 + 1.0) {
-            None => wrong.push(format!(
+    for (second, off) in off_mesh(model, grip, shape) {
+        let (what, x, y, radius) = match (second, grip.second) {
+            (true, Some(s)) => ("the second hand's point", grip.palm + s.at, s.off, s.radius),
+            _ => ("the palm's point", grip.palm, grip.drop, grip.radius),
+        };
+        wrong.push(match off {
+            OffMesh::Nothing => format!(
                 "prop `{key}`: {what} ({x:.1}, {y:.1}) is not on the mesh: nothing of it within {:.1} units",
-                radius * 2.5 + 1.0
-            )),
-            Some((off, measured)) => {
-                if off > radius.max(measured) + 0.3 {
-                    wrong.push(format!(
-                        "prop `{key}`: {what} lies {off:.1} units off the middle of the haft there"
-                    ));
-                }
-                if measured < radius * 0.5 || measured > radius * 2.0 {
-                    wrong.push(format!(
-                        "prop `{key}`: {what} gives a radius of {radius:.2} units and the mesh there is {measured:.2}"
-                    ));
-                }
-            }
+                near(radius)
+            ),
+            OffMesh::Aside(off) => format!(
+                "prop `{key}`: {what} lies {off:.1} units off the middle of the haft there"
+            ),
+            OffMesh::Thick(measured) => format!(
+                "prop `{key}`: {what} gives a radius of {radius:.2} units and the mesh there is {measured:.2}"
+            ),
+        });
+    }
+    wrong
+}
+
+/// What is wrong with the point a hand holds a prop at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum OffMesh {
+    /// Nothing of the prop is there.
+    Nothing,
+    /// The haft's middle is so many units away from it.
+    Aside(f32),
+    /// The haft there has this radius, more than twice or less than half its row's.
+    Thick(f32),
+}
+
+/// How far about a point a haft of that radius is looked for.
+fn near(radius: f32) -> f32 {
+    radius * 2.5 + 1.0
+}
+
+/// The points of a row that the prop's own mesh does not bear out: of the first hand
+/// (`false`) or the second.
+pub fn off_mesh(model: &Model, grip: &Grip, shape: Shape) -> Vec<(bool, OffMesh)> {
+    let mut wrong = Vec::new();
+    let mut on_mesh = |second: bool, x: f32, y: f32, radius: f32| {
+        let Some((off, measured)) = cut_at(model, grip, x, y, !second, near(radius)) else {
+            return wrong.push((second, OffMesh::Nothing));
+        };
+        if off > radius.max(measured) + 0.3 {
+            wrong.push((second, OffMesh::Aside(off)));
+        }
+        if measured < radius * 0.5 || measured > radius * 2.0 {
+            wrong.push((second, OffMesh::Thick(measured)));
         }
     };
-    if hafted {
-        on_mesh("the palm's point", grip.palm, grip.drop, true, grip.radius);
+    if shape != Shape::Plate {
+        on_mesh(false, grip.palm, grip.drop, grip.radius);
     }
     if let Some(s) = grip.second {
-        on_mesh(
-            "the second hand's point",
-            grip.palm + s.at,
-            s.off,
-            false,
-            s.radius,
-        );
+        on_mesh(true, grip.palm + s.at, s.off, s.radius);
     }
     wrong
 }

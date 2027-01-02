@@ -174,8 +174,12 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
             })
         });
         let element = tag.element.is_some() && !few;
-        let marked = element || tag.side == TagSide::Seller || arrow.is_some();
-        let icon = if marked { 15.0 * s } else { 0.0 };
+        let marked = tag.side == TagSide::Seller || arrow.is_some();
+        let icon = match (element, marked) {
+            (true, _) => element_side(ui) + ELEMENT_GAP * s,
+            (_, true) => 15.0 * s,
+            _ => 0.0,
+        };
         // A giver's mark is as tall as his plate, at its left end.
         let mark = asks_of(tag, asks);
         let w = ui.measure(Style::Small, &words) + icon + if mark { h } else { 0.0 } + 10.0 * s;
@@ -241,6 +245,16 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
 /// How far over its head, in dots, a name may be lifted in a phone's frame.
 const LIFTED: f32 = 40.0;
 
+/// Between an element and the name after it, in dots.
+const ELEMENT_GAP: f32 = 3.0;
+
+/// How large an element is beside a name over a head: a dot more than the name's capitals,
+/// so that it stands on the name's line inside the plate's rim. (12 dots until 2027-01-01,
+/// which in a plate of the capitals and six dots lay over the rim.)
+pub(super) fn element_side<C: ui::Canvas>(ui: &Ui<'_, C>) -> f32 {
+    (ascent(ui, Style::Small) + ui.scale).round()
+}
+
 fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>, few: bool) {
     let s = ui.scale;
     let r = p.plate;
@@ -263,16 +277,11 @@ fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>, few: bool) {
         x += r.h;
     }
     if let Some(e) = p.tag.element.filter(|_| !few) {
-        let side = 12.0 * s;
+        let side = element_side(ui);
         let key = format!("elem_{}", e.name());
-        ui.canvas.icon(
-            x - s,
-            (r.y + (r.h - side) * 0.5).round(),
-            side,
-            &key,
-            [1.0; 4],
-        );
-        x += 14.0 * s;
+        let y = (r.y + (r.h - side) * 0.5).round();
+        ui.canvas.icon(x, y, side, &key, [1.0; 4]);
+        x += side + ELEMENT_GAP * s;
     }
     if let Some(piece) = p.arrow {
         // The skin's chevron is 16 dots: at 12, as the coin and an element are.

@@ -691,6 +691,8 @@ impl Rpg {
         }
         out.word = f.purse(act, slot, false);
         Self::press(out, act);
+        // (At the point and at nobody: an aimed area that names a target is laid under it.)
+        out.target = 0;
         self.aim = Some(at);
         self.placed = None;
         out.look = self.aim_from(eye);

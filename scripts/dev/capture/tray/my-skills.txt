@@ -1,0 +1,11 @@
+# Your own lines for the tray's menu. An install never touches this file. It is read after
+# skills.txt beside it (the list made from the game's tables), and adds to it.
+#
+#   weapon | skill
+#
+# The words are the game's keys, those in brackets in skills.txt, or a skill of your own that the
+# game has not yet; "every weapon" stands for all of them. Save the file: the menu reads it each
+# time it opens. A line with # before it does nothing; take the # away from one of these to try it:
+# shield       | shield_bash
+# greataxe     | Long Swing (long_swing)
+# every weapon | taunt

@@ -15,6 +15,13 @@ impl<'a, C: Canvas> Ui<'a, C> {
             .insert(id.as_str().to_string(), usize::MAX);
     }
 
+    /// All of a field's text picked, as a double click does it: what is typed next takes its
+    /// place. (For a field that a click enters to write another number.)
+    #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "pose")))]
+    pub fn pick_all(&mut self, id: &Id) {
+        self.state.all_of = Some(id.as_str().to_string());
+    }
+
     /// One line of text to edit, with its label above it. Returns whether it changed.
     pub fn text_field(
         &mut self,

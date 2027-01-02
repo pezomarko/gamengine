@@ -7,7 +7,8 @@ use gm_model::rest::Ground;
 use gm_model::rig::bone;
 use gm_model::smallfont::GLYPHS;
 
-use super::{Asked, Body, DT, Frame, Stance, Weapon, World, count};
+use super::Asked;
+use gm_content::held::{Body, DT, Frame, Prop, Stance, Weapon, World, count};
 
 pub const WIDTH: usize = 1920;
 pub const HEIGHT: usize = 1080;
@@ -202,7 +203,7 @@ fn draw(out: &mut Picture, cell: &Cell, axes: [Vec3; 3], window: Window, things:
 }
 
 /// A soup's points and normals moved by one matrix.
-fn placed(prop: &super::Prop, m: Mat4) -> (Vec<Vec3>, Vec<Vec3>) {
+fn placed(prop: &Prop, m: Mat4) -> (Vec<Vec3>, Vec<Vec3>) {
     let at = |p: &Vec3| m.transform_point3(*p);
     let to = |n: &Vec3| m.transform_vector3(*n);
     (
