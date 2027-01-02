@@ -670,7 +670,9 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   and `pilgrim_veteran` (the veteran, a colossus), all empty-handed; `recruit_spear` (the brute, a colossus, a spear), `recruit_sword` (the
   whelp, an infiltrator, a sword) and `recruit_bow` (the huntress, a striker, a bow). A
   newcomer of one of those bodies wears the same look: nothing else is there to wear
-  without a new cast row.
+  without a new cast row. 2027-01-02 (TB-297): `carter`, a guest at table in the cloister's
+  refectory, in the thiefman's look (the man in charcoal with two belts, an infiltrator),
+  empty-handed; a body's look no person wore before.
 - **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
   words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
 

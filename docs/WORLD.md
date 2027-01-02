@@ -4322,7 +4322,7 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     slype, facing the way up from the rings. Moved into his cellar by TB-297 (below).
   - The gardener on the herb garden's walk between beds 5 and 6, 9 m north of its gate, seen over
     its wall from the church road; the cook at the fishpond's north-west corner, seen past the
-    garden's south-west corner.
+    garden's south-west corner (moved into the cloister's kitchen by TB-297, below).
   - The sacristan in the choir, 1.5 m before the dais's steps and 3.5 m north of the axis, facing
     the altar: off the Rite's place, 4.5 m from its witnesses' nearest mark, north of every line
     from the nave to Sveti Ćiril. He stands; kneeling is TB-293's.
@@ -4473,6 +4473,24 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: one cellar of both parts (the slype between them is the way in from the west and
     stays open); a door from the cellar onto the west walk (the cellar would be a way round the
     slype).
+- **Built 2027-01-02 (board card TB-297): the cook in his kitchen, a carter at table.** The
+  tester of the first room: "both rooms are empty. Nobody eats, nobody cooks, so the finest room
+  of the house is the emptiest."
+  - The cook stands in the kitchen, 1 m south of its work table (the piece's local -770, -872;
+    land 2976.94, 3588.75), facing the door from the screens passage with the floor clear
+    between them: 4 m from a body that comes in by it. TB-291 stood him at the fishpond. His
+    hello is a kitchen's now ("The fire is never let out. No meat in Lent: ...").
+  - A guest at table: `carter` (a person as the pilgrims are, docs/CONTENT.md 3.5), at the aisle's
+    side of the south row's table nearest the refectory's door from the walk (local -218, -844;
+    land 2993.19, 3589.63), facing that door, 5.4 m from a body coming in by it; he brought the
+    house its salt (the storeroom's). He stands: a person who sits at a table is the minds'
+    (only a sparring master and a companion sit), not the land's.
+  - The kitchen's corners beside the hearth are closed: the fireplace's cheeks and its breast
+    run to the south and north walls, and the two barrels that stood in those corners stand by
+    the back door. (The tester: walked into the corner between the barrel, the cheek and the
+    wall, the camera had no room and the frame was the body's own back.)
+  - No two people who speak stand within 6.5 m: the cook and the carter are 17 m apart,
+    Stjepan 36 m from the cook.
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.

@@ -355,8 +355,15 @@
 "classname" "gm_creature"
 "creature" "cook"
 "encounter" "cook"
-"origin" "98240 107752 8792"
-"angle" "300"
+"origin" "95230 114840 9480"
+"angle" "30"
+}
+{
+"classname" "gm_creature"
+"creature" "carter"
+"encounter" "carter"
+"origin" "95782 114868 9480"
+"angle" "80"
 }
 {
 "classname" "gm_creature"

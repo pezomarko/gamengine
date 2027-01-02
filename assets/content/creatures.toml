@@ -613,3 +613,24 @@ leash = 0
 still = true
 npc = true
 role = "recruit_bow"
+
+# A guest at table in the refectory (TB-297, 2027-01-02): the tester found the finest room of
+# the house the emptiest, nobody eating. A carter who brought the house its salt, a person as
+# the pilgrims are; his look the thiefman's body (the man in charcoal with two belts), in its
+# frame, empty-handed; the primary his frame's plain one, never used.
+[[creature]]
+key = "carter"
+name = "Carter"
+model = "thiefman"
+holds = ""
+frame = "infiltrator"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "dagger"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "carter"

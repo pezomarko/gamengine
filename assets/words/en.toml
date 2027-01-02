@@ -1624,7 +1624,7 @@ name = "Cook"
 a = "the cook"
 line = "One of the brethren. He cooks for the house and keeps its fishpond."
 prompt = "Talk to the cook"
-hello = "No meat in Lent. The pond feeds the house until Easter."
+hello = "The fire is never let out. No meat in Lent: the pond feeds the house until Easter."
 
 [person.sacristan]
 name = "Sacristan"
@@ -1699,6 +1699,13 @@ a = "an archer"
 line = "New to the king's host. She is learning the bow."
 prompt = "Talk to the archer"
 hello = "The Templars passed my village. I am here to learn what to do next time."
+
+[person.carter]
+name = "Carter"
+a = "a carter"
+line = "A guest of the house. He brought its salt and waits for his flour."
+prompt = "Talk to the carter"
+hello = "Salt up from the marsh, flour back down. The brothers feed whoever brings the salt."
 
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
