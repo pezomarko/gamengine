@@ -4641,6 +4641,39 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     6.5 m before him. Rejected: a second guest (a person row, its words and the content's
     bundle, for the same view); a bench east of the street (45 degrees off the mouth's line, at
     the frame's edge).
+- **Built 2027-01-02 (board card TB-300): the monastery's barn a room, the valley's fifth
+  piece.** The barn north-west of the court (W10 5.9's 36 by 12 m, a closed model on a solid box
+  with its great doors painted on) is a piece of its own, `monastery_barn.csv`, written from the
+  porter's lodge's table and placed as the others (2.2):
+  - **Its place.** The model's footprint to the unit (land 2879 to 2891 by 3452 to 3488 m: the
+    court's dressing stands at its great doors), its bounds the land's 4 m grid round that, x
+    2876..2892, y 3448..3492 m (origin 92032, 110336, 9112; local x 0..512, y 0..1408, z
+    -128..512): 3 m of grass west of it, 4 m at each gable and 1 m before the doors, the piece's
+    `meadow` at its floor's 284.75 m (the model's floor stood at 284.8).
+  - **Its room** (10.5 by 34.5 m inside, one storey, the roof's flat underside the ceiling at
+    7 m): walls of boards over a plinth of field stone 1.5 m high (`wood_plank` over
+    `stone_rough`), a thatched gable roof with a ridge of 11.25 m. The two great doors on the
+    court's side where the model has them (4 by 5 m each, land y 3459 to 3463 and 3477 to 3481
+    m), timber frames and a board sill, each pair of leaves standing open flat against the
+    wall; the model's two smaller doors on the west side shut. A frame of posts in both walls
+    at every bay of 6 m with tie beams under the ceiling, flush with it. Between the great
+    doors a threshing floor of boards with three stooks on it and a cart by the west wall, its
+    shafts to the north; north of the second door the haymow against the north gable (4.5 m,
+    a lower step of 2.25 m before it) and fallen hay; in the south bay sacks of grain in two
+    rows, three barrels, three crates and a basket; the house's tools on a rack and a barrow by
+    the hay. Four wall lamps (a flame of 0.5 and a light of 210 each): opposite each great door,
+    on the south gable and between the doors.
+  - The walk: from the court in at the first great door, past the cart along the threshing
+    floor's west edge, out at the second and back along the front (64 and 20 ticks a second,
+    never held); 415 of 423 drops on it stand and go off. The roof is clip-capped from its
+    eaves (TB-242); the tie beams meet the ceiling, so nothing stands on them. The threshing
+    floor and the fallen hay are flush (2 u), the haymow's lower step 72 u: no step a body
+    climbs by walking.
+  - Nothing new to fetch but the piece (`monastery_barn.bsp` 124,500 and `.lit` 78,560 bytes):
+    every model in it is placed in the valley already.
+  - Rejected: the leaves swung in (the wall posts stand there); the threshing floor 2 u over
+    the earth (the walk's body rose onto it); the model's slit windows (the doors and four
+    lamps light it).
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`
