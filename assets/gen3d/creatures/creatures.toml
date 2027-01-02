@@ -1,0 +1,94 @@
+# The generated creatures (docs/CONTENT.md 7.10): humanoids no kit has, each a picture painted over
+# a grey figure, the picture made a painted shape, the shape bound to the game's rig. One command a
+# row: scripts/art/gen3d/creature.sh KEY. A row's file is assets/content/models/creatures/KEY.glb,
+# worn by the rows of assets/content/creatures.toml whose `model` is KEY.
+#
+#   motif      what it is, in words (between [words] `over` and `pose`)
+#   build      the figure's proportions against a man's (figure.py): the picture takes them over
+#   seeds      the pictures painted to choose from; `picture` the one chosen, `sculpt` the shape's seed
+#   frame      the archetype whose envelope it must fill (MODELS.md 4): its clips, hull and hitbox
+#   triangles  at most, its hands included (budgets.toml [character]: 9,000)
+#   hands      the body of the game whose hands it is given; `fist` how much thicker they are
+#   tall, deep the head's joint against the frame's; its depth front to back (the envelope's side view)
+#   raw        the chosen shape's SHA-256: kept outside the repository (60 to 120 MB each)
+#   licence    what made it, each with its terms, read on the makers' own pages on the day named
+
+[words]
+look = """A 3D model of a single character from a stylised fantasy role-playing video game, rendered plainly: smooth
+solid sculpted shapes, hand-painted matte textures with soft painted shading, rich but natural colours, no black outlines,
+not a drawing."""
+over = """Use the exact pose, the exact camera and the exact framing of the grey figure in image 1, arms straight out to
+both sides and legs apart, but make it a wholly different body:"""
+pose = """The whole figure from head to toe, seen exactly from the front, standing upright in a strict T-pose: both arms
+stretched straight out sideways at shoulder height and perfectly horizontal, elbows straight, palms facing down, fingers
+straight, legs straight, a little apart with empty space between them, feet pointing at the viewer. Empty hands, no weapon,
+no shield, no cape. Plain flat light grey background (#c8c8c8), soft even light from all around, no shadow on the ground,
+nothing else in the picture."""
+
+[made]
+date = "2027-01-02"
+picture = "FLUX.2 [klein] 4B (Black Forest Labs; Apache-2.0, weights and code)"
+shape = "TRELLIS.2-4B (Microsoft; MIT, weights and code)"
+eye = "DINOv3 ViT-L (Meta; DINOv3 License: royalty-free, no bar on commercial use, nothing of it ships)"
+hands = "the hands of a body of ours, from Quaternius' CC0 packs"
+
+[[creature]]
+key = "ogre"
+frame = "colossus"
+motif = """a hulking ogre, twice as broad as the grey figure, with a huge round belly, a thick neck, massive heavy arms and
+thick short legs; a small bald head with a heavy underbite, two blunt tusks standing up from the lower lip, small pointed ears
+and a flat nose; grey-green skin with a few warts, paler on the belly; a ragged brown hide loincloth that ends above the knees
+under a wide leather belt with an iron buckle, hide wrappings with leather straps on his forearms and on his shins; bare feet
+with thick toes."""
+build = { wide = 1.55, thick = 1.65, legs = 0.72, arms = 0.95, head = 1.12, belly = 0.16 }
+picture = 3
+sculpt = 2
+triangles = 8000
+hands = "brute"
+fist = 1.45
+tall = 0.925
+deep = 0.93
+raw = "dcfbfba6729e1b58c9c7057bc6d76d27889bd8f0d90aaf39ec177ddf65d61409"
+
+[[creature]]
+key = "skeleton"
+frame = "striker"
+motif = """an undead skeleton warrior: a yellowed bone skull with dark empty eye sockets and bare teeth, a rib cage of thick
+bones, a spine, bone arms, pelvis and thigh bones; a battered dark iron shoulder plate strapped on each shoulder, a short torn
+dark red cloth skirt under a brown leather belt, worn brown leather gloves with wide cuffs to the middle of the forearms, and
+tall worn leather boots to the knees."""
+build = { head = 1.12 }
+picture = 2
+sculpt = 1
+triangles = 8000
+hands = "hunter"
+raw = "3d68ed513299c75e79aa7fbabc7b7a677dda0b0001a10288170df0cadeee3963"
+
+[[creature]]
+key = "goblin"
+frame = "infiltrator"
+motif = """a small wiry goblin raider with a big head, very long pointed ears standing out sideways, a long hooked nose, a
+wide grin with small sharp teeth and yellow eyes; bright olive green skin; a patched brown leather jerkin with a belt and a
+brass buckle, ragged dark brown trousers to the knees, leather wristbands, bare green shins and simple pointed leather shoes."""
+build = { thick = 0.95, legs = 0.74, arms = 0.86, head = 1.75 }
+picture = 2
+sculpt = 1
+triangles = 8000
+hands = "whelp"
+tall = 0.925
+raw = "51f5957ae1f63545a357539793a90f36ad502c4689120cd4913dc1919d581d90"
+
+[[creature]]
+key = "ghoul"
+frame = "striker"
+motif = """a ghoul, a dead man risen from his grave: lean and sinewy, grey-blue rotten skin with dark blotches, a bald head with
+a few strands of hair, sunken white eyes, a slack open jaw with brown teeth, two ribs showing through a wound in his side; a
+torn and filthy linen shirt without sleeves, a rope for a belt, ragged grey trousers to the shins, grave wrappings round his
+wrists, bare grey feet."""
+build = { thick = 0.9, head = 1.05 }
+seeds = [1, 2]
+picture = 1
+sculpt = 1
+triangles = 8000
+hands = "thiefman"
+raw = "03fcfa2361540228d67e2ac5427aec4bbfc5cb4e5622913ce9ea17dcf4669fb1"

@@ -123,6 +123,12 @@ class Credits:
                   f'the {t["key"]}: {t["credit"]}; bound to the {t["base"]}\'s skeleton in bands of its height '
                   f'({", ".join(f"`{b}` to {top:g}" for b, top in t["bands"])}) by `blender-thing.py`; a {t["frame"]}',
                   artspec.LICENCES[t['licence']]) for t in self.pp.things]
+        made, creatures = artspec.creatures()
+        rows += [(f'creatures/{r["key"]}.glb',
+                  f'ours, generated {made["date"]} (`assets/gen3d/creatures/creatures.toml`): a picture painted by '
+                  f'{made["picture"]}, made a shape by {made["shape"]}, which sees through {made["eye"]}; its hands the '
+                  f'{r["hands"]}\'s ({made["hands"]}); cut, bound and painted by `gen3d/creature.py`; a {r["frame"]}', OURS)
+                 for r in creatures]
         rows += [self.prop(p) for p in artspec.props()]
         out += [f'| `{path}` | {what} | {licence} |' for path, what, licence in rows]
         out += ['', END]

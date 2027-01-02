@@ -22,6 +22,15 @@ fn set() -> ClipSet {
     ClipSet::decode(&bundle("clips.gmk")).expect("the set")
 }
 
+/// The generated creatures (CONTENT.md 7.10) hold what their rows give them, which is
+/// nothing of a cast's in both hands.
+fn generated(file: &str) -> bool {
+    let home = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/gen3d/creatures");
+    std::path::Path::new(home)
+        .join(file.replace(".gmm", ".jpg"))
+        .exists()
+}
+
 /// Every body of the bundle that has two arms (the straw dummy has none).
 fn bodies() -> Vec<(String, Model)> {
     let built = concat!(
@@ -32,6 +41,7 @@ fn bodies() -> Vec<(String, Model)> {
         .expect("avatars")
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
         .filter(|n| n.ends_with(".gmm") && !n.ends_with(".etc.gmm"))
+        .filter(|n| !generated(n))
         .collect();
     keys.sort();
     let arms = 1u64 << bone::HAND_L | 1 << bone::HAND_R | 1 << bone::PROP_L | 1 << bone::PROP_R;

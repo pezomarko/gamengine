@@ -1521,7 +1521,7 @@ on 2026-12-24 from each repository's licence file and model card:
 | InstantMesh | Apache-2.0 / Apache-2.0, but it needs Zero123++, whose weights are CC-BY-NC 4.0 | 16 GB and more reported | out: non-commercial weights |
 | Stable Fast 3D, SPAR3D | Stability AI Community License | 6 to 10 GB | out: free only under a revenue of one million dollars |
 | Hunyuan3D 2, 2mini, 2.1 | Tencent Hunyuan 3D Community License | 6 GB and more | out: "does not apply in the European Union, United Kingdom and South Korea" |
-| TRELLIS, TRELLIS.2 | MIT / MIT, but their export goes through `nvdiffrast` and `diffoctreerast`, both non-commercial | 16 and 24 GB | out twice |
+| TRELLIS, TRELLIS.2 | MIT / MIT, but their export goes through `nvdiffrast` and `diffoctreerast`, both non-commercial | 16 and 24 GB | out twice; *2027-01-02: TRELLIS.2 is in, without its export (7.10.1)* |
 
 Two of TripoSR's own dependencies are left out on purpose: `rembg` (its default model since
 August 2026 is BRIA's, which is not free for commercial use: `concept.py` cuts the picture
@@ -1920,8 +1920,118 @@ three shapes of each thing and keep the best, which is what most of the `weak` o
 **What it would not change.** A piece at two metres is 150 to 1,500 triangles and 128 to 256
 pixels: most of what a better model adds is cut away again, and what holds today holds already.
 Nothing here makes a body that moves: a character needs limbs that bend, a skeleton and our
-proportions, and no card gives those. And somebody has to look: one picture in twenty was not the
+proportions, and no card gives those (since 2027-01-02 a humanoid does move, and TRELLIS.2 was
+tried: 7.10). And somebody has to look: one picture in twenty was not the
 thing its words asked for.
+
+### 7.10 Generated creatures: bodies that move (2027-01-02)
+
+**What it is.** A humanoid no kit has, from its words to a body that plays every clip of the game:
+`scripts/art/gen3d/creature.sh KEY` for a row of `assets/gen3d/creatures/creatures.toml`. The
+director: "do a few test creatures as proof of concept, that it can be done and used in game".
+The first are an ogre (colossus), a skeleton (striker) and a goblin (infiltrator); a ghoul (striker)
+was then made by the one command, from his words to the game, with no number of his set by hand.
+
+#### 7.10.1 The chain, and whose it is (each licence read on the maker's own page that day)
+
+| Step | Made by | Licence |
+|---|---|---|
+| the picture (`pod/paint.py`) | FLUX.2 [klein] 4B, whole and not in 6 bits, four steps, 1024 pixels | Apache-2.0, weights and code |
+| the shape and its colours (`pod/sculpt.py`) | **TRELLIS.2-4B** (Microsoft, commit `75fbf018`), with CuMesh, FlexGEMM and o-voxel | MIT, weights and code |
+| its eye | DINOv3 ViT-L (Meta), from timm's copy, which carries the licence | DINOv3 License: royalty-free; no bar on commercial use, one on military use; whoever passes the weights or something that holds them on passes the licence on. Nothing of it is in a shape |
+| the hands | of a body of ours (the brute's, the hunter's, the whelp's) | CC0, Quaternius |
+| the finish (`creature.py`) | ours, on numpy, scipy, Pillow, fast_simplification, xatlas, Embree | ours |
+
+**7.8.1's "out twice" for TRELLIS.2 is corrected**: nvdiffrast and nvdiffrec are still NVIDIA's
+"research or evaluation purposes only", and its own `.glb` export and its viewers need them, but
+the model does not. `pod/setup.sh` installs neither (a stand-in refuses whoever asks for them),
+`sculpt.py` reads the colours straight from the model's voxels, and `creature.py` bakes them. Its
+repository's background remover (BRIA's RMBG-2.0, non-commercial) is not loaded either: the
+pictures come cut (`pc/cut.py`). The memory: "at least 24GB" is its readme's; with its models taking
+turns (its own `low_vram`) the card held 5.7 GB at the most.
+
+#### 7.10.2 What each step does, and why so
+
+1. **The figure** (`figure.py`): a body of ours in its T-pose, warped into the row's proportions
+   (`build`: trunk, limbs, legs, arms, head, belly), drawn grey from the front. The painter is given it
+   as "image 1". *Why:* told in words alone to hold the arms out, it let them hang in five
+   pictures of six, and gave men's proportions when the grey figure was a man's. And the figure's own
+   joints are known, so they are the first word on where the creature's are.
+2. **The solid** (`filled`): the shape as voxels, 1/420 of its height. TRELLIS.2's surface is no body:
+   its faces look either way at random, walls lie within walls, and it is open where nobody looks
+   (under a loincloth). Inside is what an odd number of walls lies before, by the word of two axes
+   of three. *Tried and dropped:* a flood from outside (it runs in at the first open rim); the
+   normals' word (Poisson's equation: they have none).
+3. **The joints** (`joints_of`): the figure's, drawn to this shape's arm line and crown; each limb's
+   middle from its slices; the wrist where the arm falls off to the hand. `KEY/joints.png` shows
+   them. A row may overrule any (`joints`).
+4. **The hands**: the generator's are cut off at the wrist and a body of the game's put on, as long
+   as its own were. *Why:* the game closes five jointed fingers round every haft, measured on
+   the mesh (MODELS.md 9.2), and a painter's fingers are four, or six, or one lump.
+5. **The weights** (`heat`): what Blender calls automatic weights (Baran and Popovic 2007), solved in
+   scipy. *Why not in Blender, as the brief had it:* its solver refuses a mesh in which a part sees no
+   bone, and the whole finish is now one program without Docker.
+6. **The pose and the size**: the limbs turned straight into the T-pose, the head's joint set at the
+   frame's (`tall` down to 0.92 of it: MODELS.md 4's 8%), the depth pressed where the side view is over
+   the envelope (`deep`: the ogre's belly, 0.93).
+7. **The atlas**: every texel takes what one who looks at that place would see of the raw shape
+   (`outermost`), darkened where little sky reaches; the head has 1.7 times its share.
+
+#### 7.10.3 What the first four are
+
+| Creature | Triangles (9,000 at most; the cast 6,600) | `.gmm`, BC1 / ETC2 | Envelope, front / side (50 to 150%) | On the card |
+|---|---|---|---|---|
+| ogre | 7,999 (1,072 the hands) | 260,440 / 248,249 | 123 / 143% | 29 s the shape |
+| skeleton | 7,999 (1,538) | 265,515 / 268,802 | 74 / 78% | 17 s |
+| goblin | 7,999 (1,152) | 260,713 / 250,555 | 108 / 131% | 18 s |
+| ghoul | 7,999 (1,570) | 288,770 / 289,001 | 85 / 96% | 130 s (the first after a start builds the card's kernels) |
+
+A picture takes 4 s, the finish 45 to 100 s of this machine, no card. One 512 atlas, as the cast's: at
+1,024 a face at 1.5 m looked the same and the file was twice as large, which put the phone's characters
+over their budget (three of them: 6,654,056 of 6,291,456 bytes; the four at 512: 6,160,320). **Money**: $0.55 for the first session (31 minutes of
+an RTX 6000 Ada at $1.09 an hour: the setting up, 34 pictures, 16 shapes), $0.14 for the ghoul by the one
+command (9 and a half minutes of an RTX 4090 at $0.89, nearly all of it the setting up).
+
+**What the rig did to them** (judged on 1920 x 1080 pictures of the game's renderer, standing, walking,
+striking, and fighting a player in a zone; one pair of eyes): shoulders, elbows, hips and knees bend as
+the kits' bodies do, in every clip looked at, and a haft lies in the hand. **What is wrong**:
+
+- *Every weapon but their own.* The game holds every body to every weapon (LOOK.md 6.3: none through a
+  head or a trunk). Given all of them, these four had 86 faults of carrying, nearly all the ogre's (his
+  belly, his low head) and the goblin's (his big head). A creature holds what its row gives it, so that
+  alone is asked of it now: four tests leave the generated out and
+  `a_generated_creature_carries_its_own_weapon` holds each to its own. One fault is left: the maul's
+  haft goes through the ogre's head at two of his paces.
+- *The ogre*: a thigh comes through the loincloth when he strides, and a hole in it shows at the back,
+  under the belt; the brute's fingers, made 1.45 times as thick, are still thin on him; his belly is
+  pressed by 7% for the envelope, which was written for players' silhouettes.
+- *The goblin* is 1.66 m with his ears: no smaller one can be made. A head's joint may be 8% under its
+  frame's and the pack gives a `scale` to a boss alone. A true small creature wants that rule widened
+  (the director's call, 3.2).
+- *The skeleton's* hands are a man's in the colour of bone; his teeth are a blur.
+- *The ghoul's* few strands of hair became two little horns: no word that means a thin thing.
+- *All*: the faces are soft nearer than about 1.5 m; they walk as the men do, for they play the men's
+  clips; 19 to 58% of the skin sees no bone and has its weights from its neighbours (nothing of it was
+  seen, and it is the first place to look when a part does not follow).
+
+#### 7.10.4 What is not a humanoid
+
+A wolf and a spider were painted and sculpted in the same run (38 and 29 seconds): the shape is not
+what is missing. What is: the rig has one skeleton of 54 bones and every clip, the animator's
+stances, the hull, the eye's height and the hand that holds a weapon are a person's. A beast needs a
+skeleton of its own in `gm-model` (the wire names none: a creature's look is its model), some ten clips
+(stand, walk, run, bite, be hit, fall), an animator that plays them by the same states, and a hull that
+is long and low. A licence-clean start for the clips is there: Quaternius' *Ultimate Animated Animals*
+(twelve four-legged animals with more than twelve clips each; its maker's page says CC0), whose skeleton
+a generated skin could be bound to as these are to ours; which animals they are was not looked up, and
+no such source was looked for for a spider. Not built, not priced.
+
+#### 7.10.5 To see them
+
+They are rows of `creatures.toml` and stand on no map. `scripts/dev/creature-yard.sh up`, then `client`:
+the dungeon in a scratch copy whose posts are theirs (the ogre at the gate), in a zone of one's own.
+`crates/gm-ai/tests/generated.rs`: each comes for a soldier and strikes him. Their numbers are set by
+eye and balanced against nobody.
 
 ## 8. Pictures: icons and the skin
 

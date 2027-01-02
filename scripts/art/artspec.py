@@ -362,6 +362,8 @@ def check_files(pp, bad):
         named[path] = 'props.toml'
     for t in pp.things:
         named[f'creatures/{t["key"]}.glb'] = t['key']
+    for r in creatures()[1]:
+        named[f'creatures/{r["key"]}.glb'] = 'gen3d/creatures'
     for path in sorted(named):
         if not os.path.isfile(os.path.join(MODELS, path)):
             bad.append(f'assets/content/models/{path} is named by a row ({named[path]}) and is not in the repository')
@@ -394,6 +396,38 @@ def gen3d_pieces(kind):
     """The keys of scripts/art/gen3d/pieces.toml's rows of a kind (CONTENT.md 7.8)."""
     with open(os.path.join(ART, 'gen3d', 'pieces.toml'), 'rb') as f:
         return [r['key'] for r in tomllib.load(f)['piece'] if r['kind'] == kind]
+
+
+def creatures():
+    """assets/gen3d/creatures/creatures.toml: what made the generated creatures, and their rows
+    (CONTENT.md 7.10)."""
+    with open(os.path.join(ROOT, 'assets', 'gen3d', 'creatures', 'creatures.toml'), 'rb') as f:
+        doc = tomllib.load(f)
+    return doc['made'], doc['creature']
+
+
+def check_creatures(pp, bad):
+    """Every generated creature: a key of its own, a frame, hands of a body of the game, its
+    triangles under the ceiling, the picture it was made from beside the table."""
+    _, rows = creatures()
+    taken = {p['model'] for p in pp.rows} | {t['key'] for t in pp.things}
+    for r in rows:
+        w = f'gen3d/creatures/creatures.toml {r.get("key")!r}'
+        lost = [k for k in ('key', 'frame', 'motif', 'picture', 'sculpt', 'triangles', 'hands', 'raw') if k not in r]
+        if lost:
+            bad.append(f'{w}: no {", ".join(lost)}')
+            continue
+        if r['key'] in taken:
+            bad.append(f'{w}: another row makes a model of this name')
+        taken.add(r['key'])
+        if r['frame'] not in ('colossus', 'striker', 'caster', 'infiltrator'):
+            bad.append(f'{w}: {r["frame"]!r} is no frame')
+        if r['hands'] not in {p['model'] for p in pp.rows}:
+            bad.append(f'{w}: {r["hands"]!r}, whose hands it is given, is no body of people.toml')
+        if r['triangles'] > ceiling():
+            bad.append(f'{w}: {r["triangles"]} triangles, over {ceiling()}')
+        if not os.path.isfile(os.path.join(ROOT, 'assets', 'gen3d', 'creatures', r['key'] + '.jpg')):
+            bad.append(f'assets/gen3d/creatures/{r["key"]}.jpg, the picture it was made from, is not there')
 
 
 def check_props(src, bad):
@@ -479,6 +513,7 @@ def problems():
                        f'max_triangles = {ceiling()}')
     check_props(src, bad)
     check_library(bad)
+    check_creatures(pp, bad)
     check_files(pp, bad)
     check_avatars(pp, bad)
     with open(os.path.join(ART, 'blender.sh')) as f:

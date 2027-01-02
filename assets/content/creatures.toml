@@ -257,6 +257,81 @@ sight = 420
 leash = 640
 respawn_s = 0
 
+# The generated four (CONTENT.md 7.10, 2027-01-02: a proof that a humanoid made by a generator
+# plays on the game's rig and clips). Posted on no map: `scripts/dev/creature-yard.sh` stands them in
+# a test room to be walked up to and fought. Their numbers are the dungeon's own, moved a little,
+# and no measured fight: whoever posts them for play balances them.
+
+[[creature]]
+key = "ogre"
+name = "Ogre"
+model = "ogre"
+# His model keeps the colossus's envelope with the lowest head it allows (his belly is as deep as
+# it lets him be) and he fights bent: two fifths larger he is 2.56 m upright, and a head over a
+# man as he comes. Only a boss is larger than his frame (3.2).
+scale = 1.4
+boss = true
+frame = "colossus"
+aspects = ["ground"]
+attributes = { str = 20, agi = 6, con = 18, int = 4, spr = 6 }
+health = 240
+might = 1.2
+primary = "maul"
+secondary = "kick"
+actives = ["stomp"]
+sight = 420
+leash = 700
+respawn_s = 30
+
+[[creature]]
+key = "skeleton"
+name = "Skeleton"
+model = "skeleton"
+off = "shield"
+frame = "striker"
+aspects = ["air"]
+attributes = { str = 12, agi = 12, con = 10, int = 6, spr = 6 }
+health = 90
+primary = "sword"
+secondary = "kick"
+guard = "parry"
+actives = ["overhead"]
+sight = 420
+leash = 700
+respawn_s = 30
+
+[[creature]]
+key = "goblin"
+name = "Goblin"
+model = "goblin"
+# As short as the infiltrator's envelope lets him be, 1.67 m with his ears: a smaller one would
+# want a `scale` under 1, which the pack gives nobody but a boss.
+frame = "infiltrator"
+aspects = ["air"]
+attributes = { str = 10, agi = 16, con = 8, int = 6, spr = 6 }
+health = 50
+primary = "dagger"
+secondary = "throwing_knife"
+actives = ["dash"]
+sight = 520
+leash = 700
+respawn_s = 30
+
+[[creature]]
+key = "ghoul"
+name = "Ghoul"
+model = "ghoul"
+frame = "striker"
+aspects = ["grass"]
+attributes = { str = 12, agi = 8, con = 14, int = 4, spr = 6 }
+health = 110
+primary = "fists"
+secondary = "kick"
+actives = ["dash"]
+sight = 420
+leash = 700
+respawn_s = 30
+
 # Monastery Valley's one boss (W6 4.3; package K11, 2026-12-27): the Captain at the Spring,
 # the encounter `spring`, alone. A row of existing parts; his health, might and stagger
 # threshold are what the valley's measure set for a newcomer with the squad the valley lends
