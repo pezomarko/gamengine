@@ -25,13 +25,16 @@ pub struct Entry {
     pub after: Vec<String>,
     /// What changed, in words: "moved barrel (dressing.csv) from 2954.0, 3431.0 m to ...".
     pub words: String,
+    /// Where an added item of `params.toml` belongs (`section/array`), for a replay on
+    /// another tree; empty otherwise.
+    pub place: String,
 }
 
 impl Entry {
     fn to_json(&self) -> Value {
         json!({
             "when": self.when, "file": self.file, "action": self.action, "line": self.line,
-            "before": self.before, "after": self.after, "words": self.words,
+            "before": self.before, "after": self.after, "words": self.words, "place": self.place,
         })
     }
 
@@ -52,6 +55,7 @@ impl Entry {
             before: lines("before")?,
             after: lines("after")?,
             words: s("words")?,
+            place: s("place").unwrap_or_default(),
         })
     }
 }
@@ -279,6 +283,7 @@ mod tests {
             before: before.iter().map(|s| s.to_string()).collect(),
             after: after.iter().map(|s| s.to_string()).collect(),
             words: String::new(),
+            place: String::new(),
         };
         j.push(e("set", &["a,1"], &["a,2"])).unwrap();
         j.push(e("set", &["a,2"], &["a,3"])).unwrap();

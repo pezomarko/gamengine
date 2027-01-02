@@ -16,10 +16,12 @@
 //! and serves until it is ended.
 
 mod edit;
+mod handover;
 mod http;
 mod jobs;
 mod journal;
 mod land;
+mod params;
 mod tables;
 mod things;
 
@@ -57,12 +59,15 @@ struct State {
 
 fn usage() -> ! {
     eprintln!(
-        "gm-editor [--root DIR] [--zone NAME] [--zone-key KEY] [--build LAND] [--slot S] [--port N] [--display :N] [--sound]"
+        "gm-editor [--root DIR] [--zone NAME] [--zone-key KEY] [--build LAND] [--slot S] [--port N] [--display :N] [--sound] [--handover DIR]\n\
+         gm-editor replay JOURNAL.json [--root DIR] [--zone NAME]   the journal's changes placed by content on the checkout's tables"
     );
     std::process::exit(2);
 }
 
-fn args() -> Result<(Setup, String, u16)> {
+/// The arguments: the setup, the zone's key, the page's port, and the journal to replay when
+/// the first word is `replay`.
+fn args() -> Result<(Setup, String, u16, Option<PathBuf>)> {
     let mut root = std::env::current_dir()?;
     let mut zone = "valley".to_string();
     let mut key = "monastery_valley".to_string();
@@ -71,7 +76,13 @@ fn args() -> Result<(Setup, String, u16)> {
     let mut port: Option<u16> = None;
     let mut display = None;
     let mut sound = false;
-    let mut it = std::env::args().skip(1);
+    let mut handover: Option<PathBuf> = None;
+    let mut replay: Option<PathBuf> = None;
+    let mut it = std::env::args().skip(1).peekable();
+    if it.peek().is_some_and(|a| a == "replay") {
+        it.next();
+        replay = Some(PathBuf::from(it.next().unwrap_or_else(|| usage())));
+    }
     while let Some(a) = it.next() {
         let mut value = || it.next().unwrap_or_else(|| usage());
         match a.as_str() {
@@ -83,6 +94,7 @@ fn args() -> Result<(Setup, String, u16)> {
             "--port" => port = Some(value().parse().context("--port")?),
             "--display" => display = Some(value()),
             "--sound" => sound = true,
+            "--handover" => handover = Some(PathBuf::from(value())),
             _ => usage(),
         }
     }
@@ -97,6 +109,7 @@ fn args() -> Result<(Setup, String, u16)> {
         bail!("no zone {zone}: {} is not a directory", inputs.display());
     }
     let port = port.unwrap_or(28000 + slot as u16);
+    let handover = handover.unwrap_or_else(|| root.join("target/editor/handover"));
     Ok((
         Setup {
             root,
@@ -105,9 +118,11 @@ fn args() -> Result<(Setup, String, u16)> {
             slot,
             display,
             sound,
+            handover,
         },
         key,
         port,
+        replay,
     ))
 }
 
@@ -120,7 +135,10 @@ fn token() -> Result<String> {
 }
 
 fn main() -> Result<()> {
-    let (setup, zone_key, port) = args()?;
+    let (setup, zone_key, port, replay) = args()?;
+    if let Some(journal_path) = replay {
+        return handover::replay_command(&journal_path, &setup.inputs);
+    }
     let token = token()?;
     let address = format!("127.0.0.1:{port}");
     for b in ["gm-tools", "gm-hub", "gm-server", "gm-client"] {
@@ -294,8 +312,9 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
                 })
                 .collect();
             let mut zone = s.zone.lock().unwrap();
+            check_was(&zone, id, &v)?;
             let mut j = s.journal.lock().unwrap();
-            let id = edit::set(&mut zone, &mut j, id, &changes)?;
+            let id = edit::set(&mut zone, &mut j, &s.lists, id, &changes)?;
             Ok(Response::json(&json!({"id": id})))
         }
         ("POST", "/api/move") => {
@@ -308,11 +327,20 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
                 f(&v, "x").ok_or_else(|| anyhow!("x missing"))?,
                 f(&v, "y").ok_or_else(|| anyhow!("y missing"))?,
             );
+            // A yaw that is there but no number (a word in the box) is refused, not taken as none.
+            let yaw = match v.get("yaw") {
+                None | Some(Value::Null) => None,
+                Some(y) => Some(y.as_f64().ok_or_else(|| {
+                    anyhow!("a yaw is a number of degrees (0 east, 90 north), not {y}")
+                })?),
+            };
             let mut zone = s.zone.lock().unwrap();
+            check_was(&zone, id, &v)?;
             let mut j = s.journal.lock().unwrap();
             let built = s.built.lock().unwrap();
-            let id = edit::move_to(&mut zone, &mut j, built.as_ref(), id, x, y, f(&v, "yaw"))?;
-            Ok(Response::json(&json!({"id": id})))
+            let id = edit::move_to(&mut zone, &mut j, &s.lists, built.as_ref(), id, x, y, yaw)?;
+            let warnings = warnings_at(s, &zone, built.as_ref(), &id);
+            Ok(Response::json(&json!({"id": id, "warnings": warnings})))
         }
         ("POST", "/api/add") => {
             let v = body_json(req)?;
@@ -339,7 +367,8 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
                 yaw: f(&v, "yaw").unwrap_or(0.0),
             };
             let id = edit::add(&mut zone, &mut j, built.as_ref(), &s.lists, &new)?;
-            Ok(Response::json(&json!({"id": id})))
+            let warnings = warnings_at(s, &zone, built.as_ref(), &id);
+            Ok(Response::json(&json!({"id": id, "warnings": warnings})))
         }
         ("POST", "/api/delete") => {
             let v = body_json(req)?;
@@ -348,8 +377,9 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
                 .and_then(Value::as_str)
                 .ok_or_else(|| anyhow!("id missing"))?;
             let mut zone = s.zone.lock().unwrap();
+            check_was(&zone, id, &v)?;
             let mut j = s.journal.lock().unwrap();
-            edit::delete(&mut zone, &mut j, id)?;
+            edit::delete(&mut zone, &mut j, &s.lists, id)?;
             Ok(Response::json(&json!({"ok": true})))
         }
         ("POST", "/api/discard") => {
@@ -359,8 +389,9 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
                 .and_then(Value::as_str)
                 .ok_or_else(|| anyhow!("id missing"))?;
             let mut zone = s.zone.lock().unwrap();
+            check_was(&zone, id, &v)?;
             let mut j = s.journal.lock().unwrap();
-            let words = edit::discard_thing(&mut zone, &mut j, id)?;
+            let words = edit::discard_thing(&mut zone, &mut j, &s.lists, id)?;
             Ok(Response::json(&json!({"words": words})))
         }
         ("POST", "/api/restore") => {
@@ -372,6 +403,31 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
             let mut zone = s.zone.lock().unwrap();
             let mut j = s.journal.lock().unwrap();
             let words = edit::restore(&mut zone, &mut j, index)?;
+            Ok(Response::json(&json!({"words": words})))
+        }
+        ("POST", "/api/handover") => {
+            let j = s.journal.lock().unwrap();
+            if j.entries.is_empty() {
+                bail!("nothing to hand over: the journal holds no change");
+            }
+            let dir = handover::write(&s.setup.root, &s.setup.inputs, &j, &s.setup.handover)?;
+            Ok(Response::json(&json!({"dir": dir.display().to_string()})))
+        }
+        ("POST", "/api/update") => {
+            // The page asked first.
+            if s.jobs
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|j| j.exit.is_none())
+            {
+                bail!("a job runs: wait for it");
+            }
+            let mut zone = s.zone.lock().unwrap();
+            let mut j = s.journal.lock().unwrap();
+            let words =
+                handover::update(&s.setup.root, &s.setup.inputs, &mut j, &s.setup.handover)?;
+            *zone = Zone::read(&s.setup.inputs)?;
             Ok(Response::json(&json!({"words": words})))
         }
         ("POST", "/api/discard-all") => {
@@ -542,6 +598,48 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
         }
         _ => Ok(Response::error(404, "no such page")),
     }
+}
+
+/// A request's `was` (the thing's name and place as the page had them) held against the
+/// thing at that id now: a line number shifts when a row above it goes (a second tab, a
+/// reload not yet made), and the change would land on another thing.
+fn check_was(zone: &Zone, id: &str, v: &Value) -> Result<()> {
+    let Some(was) = v.get("was").filter(|w| w.is_object()) else {
+        return Ok(());
+    };
+    let t = edit::thing(zone, id)?;
+    let name = was.get("name").and_then(Value::as_str).unwrap_or("");
+    let (x, y) = (
+        f(was, "x").unwrap_or(t.at[0]),
+        f(was, "y").unwrap_or(t.at[1]),
+    );
+    if name != t.name || (x - t.at[0]).abs() > 0.5 || (y - t.at[1]).abs() > 0.5 {
+        bail!(
+            "the thing at {id} is {} at {:.0}, {:.0} now, not {name} at {x:.0}, {y:.0}: the tables changed (another tab, or a change outside the editor): press Reload and pick it again",
+            t.name,
+            t.at[0],
+            t.at[1]
+        );
+    }
+    Ok(())
+}
+
+/// Warnings on where a thing stands now, from the built land (a wall, the water, the zone's
+/// edge, another thing): said at the change, not minutes later by the check.
+fn warnings_at(s: &State, zone: &Zone, built: Option<&Built>, id: &str) -> Vec<String> {
+    let (Some(b), Ok(t)) = (built, edit::thing(zone, id)) else {
+        return Vec::new();
+    };
+    if !matches!(t.shape, things::Shape::Point) {
+        return Vec::new();
+    }
+    let name = edit::plain_name(&t, &s.lists);
+    let z = if t.at[2] == 0.0 {
+        b.height(t.at[0], t.at[1]).unwrap_or(0.0)
+    } else {
+        t.at[2]
+    };
+    b.trouble(t.at[0], t.at[1], z, &s.zone_key, &name)
 }
 
 fn open_client(st: &State, j: &Jobs) -> Result<()> {

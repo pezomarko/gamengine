@@ -35,8 +35,50 @@ pub struct Built {
     pub instances: Vec<Inst>,
     /// The instances by cell of `GRID` units, for the nearest one to a point.
     grid: HashMap<[i32; 2], Vec<usize>>,
+    /// The solids (each once) by the cells their footprints' bounds touch.
+    solid_grid: HashMap<[i32; 2], Vec<usize>>,
     world: LandWorld,
     palette: Vec<String>,
+}
+
+/// A solid's footprint in units: its corners and its bottom and top heights.
+struct Footprint {
+    corners: Vec<[f64; 2]>,
+    base: f64,
+    top: f64,
+}
+
+fn footprint(s: &gm_land::Solid) -> Footprint {
+    let (x, y, z) = (f64::from(s.at[0]), f64::from(s.at[1]), f64::from(s.at[2]));
+    let rise = match s.roof {
+        gm_land::solid::Roof::Flat => 0.0,
+        gm_land::solid::Roof::Gable { rise, .. } | gm_land::solid::Roof::Apex { rise, .. } => {
+            f64::from(rise) / 4.0
+        }
+    };
+    Footprint {
+        corners: s
+            .corners
+            .iter()
+            .map(|c| [x + f64::from(c[0]) / 4.0, y + f64::from(c[1]) / 4.0])
+            .collect(),
+        base: z + f64::from(s.base) / 4.0,
+        top: z + f64::from(s.top) / 4.0 + rise,
+    }
+}
+
+fn inside(poly: &[[f64; 2]], x: f64, y: f64) -> bool {
+    let n = poly.len();
+    let mut c = false;
+    let mut j = n.saturating_sub(1);
+    for i in 0..n {
+        let (p, q) = (poly[i], poly[j]);
+        if (p[1] > y) != (q[1] > y) && x < (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) + p[0] {
+            c = !c;
+        }
+        j = i;
+    }
+    c
 }
 
 const GRID: f64 = 512.0;
@@ -89,6 +131,25 @@ impl Built {
             })
             .collect();
         let world = land.world()?;
+        let mut solid_grid: HashMap<[i32; 2], Vec<usize>> = HashMap::new();
+        for (k, s) in world.solids().iter().enumerate() {
+            let f = footprint(s);
+            let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+            for c in &f.corners {
+                for a in 0..2 {
+                    lo[a] = lo[a].min(c[a]);
+                    hi[a] = hi[a].max(c[a]);
+                }
+            }
+            if f.corners.is_empty() {
+                continue;
+            }
+            for cx in (lo[0] / GRID).floor() as i32..=(hi[0] / GRID).floor() as i32 {
+                for cy in (lo[1] / GRID).floor() as i32..=(hi[1] / GRID).floor() as i32 {
+                    solid_grid.entry([cx, cy]).or_default().push(k);
+                }
+            }
+        }
         Ok(Built {
             dir: dir.to_path_buf(),
             hash: land.hash,
@@ -103,9 +164,89 @@ impl Built {
             places,
             instances,
             grid,
+            solid_grid,
             world,
             palette: m.palette.iter().map(|p| p.key.clone()).collect(),
         })
+    }
+
+    /// The piece whose bounds hold `(x, y)`, by name (`church`), or none.
+    pub fn piece_at(&self, x: f64, y: f64) -> Option<String> {
+        self.world.pieces().iter().find_map(|p| {
+            let (x0, y0) = (
+                f64::from(p.offset[0] + p.mins[0]),
+                f64::from(p.offset[1] + p.mins[1]),
+            );
+            let (x1, y1) = (
+                f64::from(p.offset[0] + p.maxs[0]),
+                f64::from(p.offset[1] + p.maxs[1]),
+            );
+            (x >= x0 && x <= x1 && y >= y0 && y <= y1).then(|| p.name.clone())
+        })
+    }
+
+    /// Why a thing should not stand at `(x, y)` with its foot at `z` (units), each a warning
+    /// in words, or none: off every zone or in another one than `zone`; in the water; inside a
+    /// solid that is drawn (a wall, a house); inside a piece; on another thing.
+    pub fn trouble(&self, x: f64, y: f64, z: f64, zone: &str, name: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        match self.world.zone_at(x as f32, y as f32) {
+            None => out.push(format!("{name} stands outside every zone of the land")),
+            Some(z) => {
+                if let Some((key, _)) = self.zones.get(z.zone)
+                    && key != zone
+                {
+                    out.push(format!("{name} stands in {key}, not in this zone"));
+                }
+            }
+        }
+        if let (Some(w), Some(g)) = (
+            self.world.water_at(x as f32, y as f32),
+            self.world.ground_at(x as f32, y as f32),
+        ) && f64::from(w.level) > f64::from(g.height) + 2.0
+        {
+            out.push(format!(
+                "{name} stands in the water ({}, {:.1} m deep)",
+                self.world
+                    .waters()
+                    .get(w.water)
+                    .map(|b| b.key.as_str())
+                    .unwrap_or("?"),
+                (f64::from(w.level) - f64::from(g.height)) / 32.0
+            ));
+        }
+        if let Some(p) = self.piece_at(x, y) {
+            out.push(format!(
+                "{name} stands inside the piece {p} (its rooms are in the piece's own table)"
+            ));
+        }
+        let cell = [(x / GRID).floor() as i32, (y / GRID).floor() as i32];
+        if let Some(list) = self.solid_grid.get(&cell) {
+            let solids = self.world.solids();
+            for &k in list {
+                let s = &solids[k];
+                let f = footprint(s);
+                if inside(&f.corners, x, y) && z + 8.0 >= f.base && z + 8.0 <= f.top {
+                    out.push(format!(
+                        "{name} stands inside a solid ({} high over {:.1} m of ground{})",
+                        format_args!("{:.1} m", (f.top - f.base) / 32.0),
+                        f.base / 32.0,
+                        if s.clip { ", a clip" } else { "" }
+                    ));
+                    break;
+                }
+            }
+        }
+        if let Some((i, d)) = self.nearest(x, y, 16.0)
+            && d < 16.0
+        {
+            out.push(format!(
+                "{name} stands on another thing ({}, {:.1} m off)",
+                i.model,
+                d / 32.0
+            ));
+        }
+        out
     }
 
     /// The ground under a point: its height in units, its kind's paint, its zone.
@@ -272,9 +413,11 @@ pub fn picture(
         return Ok(out);
     }
     let tmp = out.with_extension("part.png");
+    // `land plan` reads the window's tiles alone (`land picture` read every tile of the land
+    // for each window: 2.4 s a window of the first build on this machine).
     let o = Command::new(gm_tools)
         .current_dir(root)
-        .args(["land", "picture"])
+        .args(["land", "plan"])
         .arg(&built.dir)
         .arg("--out")
         .arg(&tmp)
@@ -284,10 +427,10 @@ pub fn picture(
             tiles[0], tiles[1], tiles[2], tiles[3]
         ))
         .output()
-        .context("starting gm-tools land picture")?;
+        .context("starting gm-tools land plan")?;
     if !o.status.success() {
         bail!(
-            "land picture failed: {}{}",
+            "land plan failed: {}{}",
             String::from_utf8_lossy(&o.stdout),
             String::from_utf8_lossy(&o.stderr)
         );

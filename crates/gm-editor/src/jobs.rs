@@ -34,6 +34,8 @@ pub struct Setup {
     pub display: Option<String>,
     /// Whether the client may sound.
     pub sound: bool,
+    /// Where "Hand over" writes its folders.
+    pub handover: PathBuf,
 }
 
 impl Setup {

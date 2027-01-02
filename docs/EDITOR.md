@@ -26,12 +26,17 @@ scripts/dev/land-editor.sh --slot 53 --zone valley --sound --no-browser
 
 ## 2. What the page shows, and where it comes from
 
-The plan is `gm-tools land picture` of the built land (the ground's kinds shaded by the sun,
-the water, the solids in their paints, the trees' crowns, the pieces, the places): the zone
-whole at 2 m a pixel, and windows of two tiles by two at 0.5 and 0.25 m a pixel as the view
-closes in, each drawn once (about 2.5 s) and kept under `target/editor/plans/` by the land's
-hash. Its frame is the tiles' (`x0 = column * side`, `y0 = row * side`), so the page registers
-it without a word from the drawer.
+The plan is `gm-tools land plan` of the built land, a window of tiles drawn as `land picture`
+draws the whole (the ground's kinds shaded by the sun, the water, the solids in their paints,
+the trees' crowns, the pieces, the places) from the window's tiles and one tile round them
+alone (`crates/gm-tools/src/land/plan.rs`): the zone whole at 2 m a pixel, and windows of two
+tiles by two at 0.5 and 0.25 m a pixel as the view closes in, each drawn once and kept under
+`target/editor/plans/` by the land's hash. Its frame is the tiles' (`x0 = column * side`, `y0 =
+row * side`), so the page registers it without a word from the drawer. Measured on this
+machine: a window of two tiles by two at 0.25 m a pixel (2,048 by 2,048) in 0.4 s where `land
+picture`, reading all 1,482 tiles of the first build for it, took 2.6 s; the pixels are the
+whole land's but for a scattered dither of single pixels (1,095 of 4.2 million on that window)
+whose seed follows the tiles' order.
 
 Over it, from the built land through `gm-land`: the zones' lines, the pieces' bounds, the
 ground under any point (height, kind, zone) and every instance the generator placed. From the
@@ -78,22 +83,25 @@ The page's port is 28000 plus the slot, outside the slot's own twenty (26000 + 2
   once); the character set down at the chosen spot with `land-stack.sh place` (the hub's
   `--place`: the character must be out of the game, so the client is closed first); the
   client opened on the slot's settings (`gm-client --settings SLOT/settings.toml --lands-dir
-  target/editor/lands`), muted unless the wrapper was started with `--sound`. The first time
-  there is no character: the client shows the login, the owner makes an account and a
-  character and arrives at the Gateway; the client writes the character's name into the
-  slot's settings, and the next Play sets it down where he pointed.
+  target/editor/lands`), muted unless the wrapper was started with `--sound`, signed in as
+  the editor's own account and character (section 4's last paragraph).
 
 What the first tester found, cured 2027-01-02 (the same day): a picture request is capped
 in the server (at most 16 tiles at a fine scale, 400 at 2 m and coarser, 4,096 by 4,096
 pixels; a whole land at 0.0625 m a pixel had eaten 2.6 GB), and the land's lock is not held
 while a picture is drawn; the first start builds the land by itself (about 12 s) and says so;
 a second start on a taken port says the editor runs already; a bad spot request is refused and
-the spot stays; the hub's colour codes are stripped from the job's log. Play's client signs in
-by itself when the page was given the password (kept in memory for this start only, never
-written) and the slot's settings remember the account and the character (the client's own
-`--user`, `--password`, `--character`); "Close client" asks the client to end first, and Play
-waits, saying so, while the hub still holds a just-closed character as playing (up to a
-minute). The wrapper stops the slot's stack whole when it ends (Ctrl+C, a closed terminal),
+the spot stays; the hub's colour codes are stripped from the job's log. Nobody types a
+password: the editor makes an account of its own on the slot's hub the first time Play runs
+(gm-bot's `--register`, as the stack makes its people's accounts, the password through the
+environment), `editor-SLOT@editor.local` with a random password it draws, kept in
+`editor-account` in the slot's directory (mode 600, beside the stack's own secrets), never
+shown on the page, in the job's log or in a terminal; its character is "Editor", a player's
+soldier in the action style. Play places that character and signs the client in as it (the
+client's own `--user`, `--password`, `--character`; the throwaway passes as an argument, which
+is acceptable for a value that exists only for a stack on this machine). An account he made
+by hand on a slot is left alone. "Close client" asks the client to end first, and Play waits,
+saying so, while the hub still holds a just-closed character as playing (up to a minute). The wrapper stops the slot's stack whole when it ends (Ctrl+C, a closed terminal),
 and a start that finds a half stack (its Postgres up, its hub down) stops it and says so.
 On the page: a thing or a built instance under the click wins over the area that holds it (an
 area answers at its edge, or when nothing else is there); a job's result comes first in plain
@@ -101,6 +109,23 @@ words with the whole log folded under it, a running job shows its elapsed time a
 takes; a north arrow, a scale bar, the pieces' names at every scale, the newcomers' arrival
 marked; the picked panel says in a sentence what a thing is, whose, where in metres and which
 way it faces, the row's cells folded under it; every time shown is the machine's local time.
+
+What the tester found on slice 2, cured the same day: a second start of the wrapper while
+the first runs stopped the first one's stack (its stop was armed before the editor had its
+page): the stop is armed only once the editor has bound its port, and a refused start prints
+the words and stops nothing. A table changed outside the editor while it runs (a hand edit,
+a `git checkout`) was written over: every save first compares the file's bytes with what the
+editor last read or wrote and refuses otherwise ("changed outside the editor: press Reload"),
+and a write goes to a file beside the table and is renamed over it, so that a crash never
+leaves a cut table. A thing's id is its line, which shifts when a row above it goes (a second
+tab): every change carries the thing's name and place as the page had them, and the server
+refuses the change when the line holds another thing now. A move or an add answers with
+warnings from the built land where the thing now stands (outside every zone or in another,
+in the water, inside a solid that is drawn, inside a piece, on another thing): said at the
+change as a warning he may overrule, since no check covers a person's place; a thing put on
+a piece (the church) is told the piece stands there and to put it beside it. A yaw is brought
+into 0 to 360, and a word in the yaw box is refused. A thing has one name everywhere (the
+content's name for a person), and a turn is logged as a turn.
 
 ## 5. Changing things (slice 2, 2027-01-02)
 
@@ -134,26 +159,70 @@ holds and whether the land was built since the last one, and git's count of chan
 The people's copies (`params.toml [people]`, `people.csv`) are not updated: the hand-over
 lists every person moved, added or deleted so that the land teams can bring them up.
 
-## 6. What is not done yet (the slices after the second)
+## 6. The ground (slice 3, 2027-01-02)
 
-- The ground: fields and crops, ways, level pads, trees and clearings, as the tables allow
-  (`params.toml [fields]`, `[levels]`, `[roads]`, `clearings.csv`).
-- The hand-over: the patch (`git diff -- assets/land/ZONE`) with a list in plain words of what
-  changed (which thing, where), and "bring in the newest main" that keeps the edits (the patch
-  out, the checkout moved, the patch applied again; a conflict said in words with the thing's
-  name, never a half-applied table).
+The valley keeps its fields, its level pads and its ways in `params.toml` as arrays of inline
+tables, one item a line (`  { key = "grain", rect_m = [2956, 3677, 3027, 3786], kind =
+"bo_field", why = "..." },`), and a road's own line as one `points_m = [[...]]` line of its
+section. The editor reads that file line for line (`params.rs`: only items written one a
+line, the rest left as it is) and writes one value of one item anew, the line's other text
+and comment kept, so that no TOML writer moves the file's comments. On the plan: the fields'
+plots (rectangles, filled), their rows of crops, their things (a scarecrow, a cart, a
+haystack: points with a yaw) and their ways, the level pads of the monastery and the farms
+(and the heart's, put in the land's frame by `[frame] heart`), the roads of W10's own
+(`[roads.X] points_m`), and the clearings of `clearings.csv` (outlines and circles). A ground
+item is dragged as a whole (every geometry it has shifted by the same metres), its values
+(`rect_m`, `at_m`, `yaw`, `line_m`, `points_m`, `kind`, `model`, `key`, `level_m`, ...)
+written by hand in the panel and applied, deleted, and added: a plot (20 by 20 m about the
+click, `bo_field` or the kind named), a thing of the fields (a model of the pack, in the plot
+under the click), a short way of the fields, a level pad (16 by 16 m at the ground's height to
+half a metre), a clearing (a glade of 20 m). The journal and the way back are the same as for
+the rows. Numbers are written whole when they are, else to two decimals.
+
+Not a thing of the plan: the trees (by rule: `[forest]`, `[scatter]`, `trees.csv` counts), the
+strewn things (`dressing-rules.toml`), the things of `[things.*]` (the walls, the gates, the
+yards: boxes the land teams shape), the people's copies. A road that is not W10's own
+(`road.qhE`, `road.eastN`: the plan's drawn curves) is read from `world-curves.json`, not from
+these tables, and is not changed here.
+
+## 7. The hand-over (slice 4, 2027-01-02)
+
+"Hand over" writes a folder (`--handover DIR`, default `target/editor/handover/`, a dated
+folder a hand-over) with three forms of his changes: `CHANGES.md`, the journal's lines in
+plain words (which thing, where, when), the commit they were made on, and the notes the land
+teams need (the people's copies not updated; the pinned counts moving); `land.patch`, git's
+diff of the zone's folder; and `journal.json`, the journal itself, which `gm-editor replay
+JOURNAL --root CHECKOUT` applies by content on a newer tree whose tables the land teams
+changed meanwhile: a changed line is found by its old text and written anew, an added row is
+appended (an added item of `params.toml` to its array), a deleted row is found and taken out.
+Every change is found first and only then are the files written, each read through its own
+reader before it is written; a line not found any more is said by the thing's name and
+nothing is written: never a half-applied table. The editor commits nothing, pushes nothing,
+makes no pin and changes no count: proving a hand-over is the land teams' work.
+
+"Newest main" brings the checkout to `origin/main` with the changes kept: the hand-over
+folder is written first (nothing of his is lost), the zone's folder put back, the checkout
+moved (`git fetch origin main`, `git checkout --detach origin/main`), the journal replayed on
+the new tables; when a change cannot be placed, the checkout goes back to where it was and
+the journal is replayed there, and the words name the things that met the land teams'
+changes. The programs are then of the old commit: the wrapper, started again, builds the six
+anew when the checkout is at another commit than its last build (`target/editor/built-at`).
+
+## 8. What is not done yet
 - Heights sculpted by hand: the ground comes from the generator; it would need a hand-made
   layer the generator adds after `relief.rs` (the land teams' code). The insides of rooms: the
   pieces' tables (`church.csv`, `cloister.csv`, ...) in each piece's own frame.
-- A `gm-tools land plan` that reads only the window's tiles: today a window's picture costs
-  about 2.5 s, nearly all of it the reading of every tile of the land.
 
-## 7. The writer's proof
+## 9. The writer's proof
 
 `cargo test -p gm-editor`: every table and every places file of every land under
-`assets/land/`, read and written back, is the same bytes; one cell changed changes one line
-and no other; rows and blocks added and removed leave the rest standing; a thing set, deleted
-and put back leaves its file the original bytes and the journal empty; the lists name the
+`assets/land/`, read and written back, is the same bytes, and the valley's `params.toml` too;
+one cell changed changes one line and no other, and one value of one item of `params.toml`
+likewise, its comment kept; rows, blocks and items added and removed leave the rest standing;
+a thing set, deleted and put back leaves its file the original bytes and the journal empty; a
+plot shifted and a clearing shifted change one line each and are put back; the lists name the
 pack's models with their bounds, the content's creatures with their names and the words'
-places; the server refuses a request without the token, with another host or from another
-origin.
+places; a journal of three changes is replayed by content on tables the land teams changed
+meanwhile (a row added at their end, a block added), and on tables where one changed line is
+gone it writes nothing and names the thing; the server refuses a request without the token,
+with another host or from another origin.

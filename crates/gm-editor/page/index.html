@@ -49,8 +49,10 @@
     <span class="gap"></span>
     <button id="bAdd" title="Add a thing of the pack or a person, then click where it goes">Add…</button>
     <span id="addForm">
-      <select id="addKind"><option value="scenery">scenery</option><option value="person">person</option></select>
-      <input id="addWhat" list="addList" placeholder="model or creature" size="18">
+      <select id="addKind" title="scenery: a model of the pack, a row of dressing.csv; person: a creature of the content; plot: a field of the fields' table, 20 by 20 m; field thing: a model in the plot under the click (a haystack, a cart); field way: a short way of the fields; level pad: a level 16 by 16 m; clearing: a glade of 20 m in the forest">
+        <option value="scenery">scenery</option><option value="person">person</option><option value="plot">plot</option><option value="field thing">field thing</option>
+        <option value="field way">field way</option><option value="level pad">level pad</option><option value="clearing">clearing</option></select>
+      <input id="addWhat" list="addList" placeholder="model, creature or kind" size="18">
       <datalist id="addList"></datalist>
       <input id="addYaw" type="number" value="0" step="15" title="yaw, degrees counter-clockwise from east">
       <span class="muted">then click on the plan</span>
@@ -63,6 +65,8 @@
     <button id="bClose" title="Close the client the editor opened">Close client</button>
     <button id="bStop" title="Stop the stack on the editor's slot">Stop stack</button>
     <button id="bReload" title="Read the tables and the built land again">Reload</button>
+    <button id="bHandover" title="Write the changes for the land teams: the list in words, the patch, the journal">Hand over</button>
+    <button id="bUpdate" title="Bring the checkout to the newest main and place the changes on it again">Newest main</button>
   </header>
   <div id="map">
     <canvas id="cv"></canvas>
@@ -107,8 +111,11 @@ const KINDS = {
   sign: '#b8e986', goal: '#ffffff', area: '#59c3c3', light: '#ffd27f', box: '#9aa0a8',
   clearing: '#7bc96f', hill: '#c8b08a', 'giant tree': '#3fa34d', 'fixed point': '#dddddd',
   place: '#cccccc', landmark: '#ffffff', house: '#ff8c42', row: '#888888',
+  plot: '#d8c85a', 'crop rows': '#bfae4a', 'field thing': '#e8d27a', 'field way': '#c9b27e', 'level pad': '#e0b04a', way: '#d9c39c',
 };
-const POINT_KINDS = new Set(['scenery', 'building', 'person', 'spawn', 'prop', 'sign', 'goal', 'light', 'hill', 'giant tree', 'fixed point', 'place', 'landmark', 'house', 'row']);
+// The keys of a ground item (params.toml, clearings.csv) that the panel lets one write by hand.
+const GROUND_KEYS = ['rect_m', 'at_m', 'yaw', 'line_m', 'points_m', 'centre_m', 'size_m', 'box', 'kind', 'model', 'key', 'level_m', 'plot', 'along', 'across_m', 'along_m', 'name', 'shape'];
+const POINT_KINDS = new Set(['scenery', 'building', 'person', 'spawn', 'prop', 'sign', 'goal', 'light', 'hill', 'giant tree', 'fixed point', 'place', 'landmark', 'house', 'row', 'field thing']);
 // Layers off at the start: what clutters a plan of the things he moves.
 const OFF_AT_START = new Set(['box', 'light', 'fixed point', 'spawn']);
 
@@ -282,17 +289,21 @@ function draw() {
     const moving = S.drag && S.drag.thing === t;
     const tx = moving ? S.drag.wx : t.x, ty = moving ? S.drag.wy : t.y;
     if (t.shape.type === 'rect') {
-      const [sx0, sy0] = toScreen(t.shape.x0, t.shape.y1), [sx1, sy1] = toScreen(t.shape.x1, t.shape.y0);
+      const ox = moving ? tx - t.x : 0, oy = moving ? ty - t.y : 0;
+      const [sx0, sy0] = toScreen(t.shape.x0 + ox, t.shape.y1 + oy), [sx1, sy1] = toScreen(t.shape.x1 + ox, t.shape.y0 + oy);
       if (sx1 < -10 || sy1 < -10 || sx0 > w + 10 || sy0 > h + 10) continue;
-      ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = col; ctx.lineWidth = t.editable ? 1.5 : 1; ctx.setLineDash(t.editable ? [] : [4, 3]);
+      if (t.editable) { ctx.fillStyle = col + '22'; ctx.fillRect(sx0, sy0, sx1 - sx0, sy1 - sy0); }
       ctx.strokeRect(sx0, sy0, sx1 - sx0, sy1 - sy0); ctx.setLineDash([]);
       if (S.view.ppu > 0.02) label(plainName(t), sx0 + 3, sy1 - 3, col);
-    } else if (t.shape.type === 'poly') {
-      ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([6, 4]);
+    } else if (t.shape.type === 'poly' || t.shape.type === 'line') {
+      const line = t.shape.type === 'line';
+      ctx.strokeStyle = col; ctx.lineWidth = line ? 2 : 1; ctx.setLineDash(line ? [] : [6, 4]);
       ctx.beginPath();
-      t.shape.points.forEach((p, i) => { const [sx, sy] = toScreen(p[0], p[1]); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
-      ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
-      if (S.view.ppu > 0.01) { const [sx, sy] = toScreen(t.x, t.y); label(t.name, sx, sy, col); }
+      t.shape.points.forEach((p, i) => { const [sx, sy] = toScreen(p[0] + (moving ? tx - t.x : 0), p[1] + (moving ? ty - t.y : 0)); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+      if (!line) ctx.closePath();
+      ctx.stroke(); ctx.setLineDash([]);
+      if (S.view.ppu > (line ? 0.04 : 0.01)) { const [sx, sy] = toScreen(tx, ty); label(plainName(t), sx, sy, col); }
     } else if (t.shape.type === 'box') {
       if (S.view.ppu < 0.02) continue;
       const [sx, sy] = toScreen(t.x, t.y);
@@ -486,20 +497,34 @@ async function showPicked(t, wx, wy) {
   if (t) {
     S.selected = t;
     const rows = t.cells.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+    const ground = t.file === 'params.toml' || t.file === 'clearings.csv';
+    const turns = POINT_KINDS.has(t.kind);
     const tools = t.editable ? `<div class="row">
         <button id="pMove" title="Or drag the thing on the plan">Move (click where)</button>
-        <label>yaw <input id="pYaw" type="number" step="15" value="${t.yaw}"></label><button id="pTurn">Turn</button>
+        ${turns ? `<label>yaw <input id="pYaw" type="number" step="15" value="${t.yaw}"></label><button id="pTurn">Turn</button>` : ''}
         <button id="pDelete" class="danger">Delete</button>
         <button id="pDiscard" title="This thing as it was before the editor touched it">Discard its changes</button>
       </div>` : '<div class="muted">Shown, not changed by the editor.</div>';
+    // A ground item's values (a rectangle in metres, a line's points, a kind) written by hand.
+    const fields = t.editable && ground ? `<div class="row">${t.cells.filter(([k]) => GROUND_KEYS.includes(k)).map(([k, v]) =>
+      `<label>${esc(k)} <input class="gv" data-k="${esc(k)}" value="${esc(v)}" size="${Math.min(40, Math.max(6, v.length))}"></label>`).join('')}<button id="pApply">Apply</button></div>` : '';
     el.innerHTML = `<div><b>${esc(plainName(t))}</b> <span class="muted">${esc(t.kind)}${plainName(t) !== t.name ? ' · ' + esc(t.name) : ''}</span></div>
       <div>${sentence(t)}</div>
-      ${tools}<details><summary class="muted">the row: ${esc(t.file)} line ${t.line}</summary><table class="cells">${rows}</table></details>`;
+      ${tools}${fields}<details><summary class="muted">the row: ${esc(t.file)} line ${t.line}</summary><table class="cells">${rows}</table></details>`;
     if (t.editable) {
       $('pMove').onclick = () => setMode('move', 'Click on the plan where ' + plainName(t) + ' should stand.');
-      $('pTurn').onclick = () => act('/api/move', { id: t.id, x: t.x, y: t.y, yaw: +$('pYaw').value });
-      $('pDelete').onclick = () => { if (confirm('Delete ' + plainName(t) + ' (' + t.file + ' line ' + t.line + ')?')) act('/api/delete', { id: t.id }, true); };
-      $('pDiscard').onclick = () => act('/api/discard', { id: t.id }, true);
+      if (turns) $('pTurn').onclick = () => {
+        const yaw = Number($('pYaw').value);
+        if ($('pYaw').value.trim() === '' || !Number.isFinite(yaw)) { alert('The yaw is a number of degrees (0 east, 90 north).'); return; }
+        act('/api/move', { id: t.id, x: t.x, y: t.y, yaw, was: { name: t.name, x: t.x, y: t.y } });
+      };
+      $('pDelete').onclick = () => { if (confirm('Delete ' + plainName(t) + ' (' + t.file + ' line ' + t.line + ')?')) act('/api/delete', { id: t.id, was: was(t) }, true); };
+      $('pDiscard').onclick = () => act('/api/discard', { id: t.id, was: was(t) }, true);
+      if (ground) $('pApply').onclick = () => {
+        const changes = {};
+        for (const i of el.querySelectorAll('input.gv')) { const before = (t.cells.find(([k]) => k === i.dataset.k) || [])[1]; if (i.value !== before) changes[i.dataset.k] = i.value; }
+        if (Object.keys(changes).length) act('/api/set', { id: t.id, changes, was: was(t) });
+      };
     }
     draw();
     return;
@@ -520,7 +545,8 @@ async function showPicked(t, wx, wy) {
     const rules = n.rules && n.rules.length ? n.rules.map(esc).join('<br>') : 'a rule the editor cannot name (the generator\'s code)';
     el.innerHTML = `<div><b>${esc(n.model.replace(/_/g, ' '))}</b> <span class="muted">made by a rule, not a row</span></div>
       <div>At ${m(n.x)}, ${m(n.y)} m, ${(n.distance / U).toFixed(1)} m from the click, facing ${facing(n.yaw)}, scale ${n.scale}. It has no row of its own: the rule that placed it is in
-      <span class="muted">${rules}</span>. To change it, change that rule (the land teams' work) or add a thing of your own here.</div><div class="muted">${ground}${holder ? '; inside ' + esc(plainName(holder)) + ' (' + esc(holder.kind) + ')' : ''}</div>`;
+      <span class="muted">${rules}</span>. To change it, change that rule (the land teams' work) or add a thing of your own here.</div><div class="muted">${ground}${holder ? `; inside ${esc(plainName(holder))} (${esc(holder.kind)}): <button id="pHolder">pick it</button>` : ''}</div>`;
+    if (holder) $('pHolder').onclick = () => showPicked(holder, wx, wy);
   } else if (holder) {
     await showPicked(holder, wx, wy);
     $('picked').insertAdjacentHTML('beforeend', `<div class="muted">Nothing stands at the click itself; ${ground}.</div>`);
@@ -531,15 +557,21 @@ async function showPicked(t, wx, wy) {
   draw();
 }
 
+// What a thing is now, sent with a change so that the server refuses it when the thing at
+// that line is another one meanwhile (a second tab, a reload not yet made).
+function was(t) { return t ? { name: t.name, x: t.x, y: t.y } : undefined; }
 // An edit sent to the server; then the state read again and the thing picked again by its id.
+// A warning the server gives with the change (a thing in a wall, in the water, off the zone)
+// is shown over the picked panel: the change stands, and "Discard its changes" takes it back.
 async function act(path, body, dropSelection) {
   const r = await post(path, body);
   if (r.error) { alert(r.error); return; }
-  if (r.words) $('picked').innerHTML = `<span class="ok">${esc(r.words)}</span>`;
   const keep = dropSelection ? null : (r.id || (S.selected && S.selected.id));
   await load(true);
   if (keep) { const t = S.data.things.find(t => t.id === keep); if (t) showPicked(t); }
   else if (dropSelection) { S.selected = null; draw(); }
+  if (r.words) $('picked').insertAdjacentHTML('afterbegin', `<div class="ok">${esc(r.words)}</div>`);
+  if (r.warnings && r.warnings.length) $('picked').insertAdjacentHTML('afterbegin', `<div class="warn">${r.warnings.map(w => esc(w)).join('<br>')}<br><span class="muted">The change stands; "Discard its changes" takes it back.</span></div>`);
 }
 
 function setMode(mode, hint) {
@@ -581,7 +613,7 @@ window.addEventListener('mouseup', e => {
   if (!S.drag) return;
   const d = S.drag; S.drag = null;
   if (d.moved && d.thing) {
-    act('/api/move', { id: d.thing.id, x: Math.round(d.wx), y: Math.round(d.wy) });
+    act('/api/move', { id: d.thing.id, x: Math.round(d.wx), y: Math.round(d.wy), was: was(d.thing) });
     return;
   }
   if (d.moved) { writeHash(); return; }
@@ -592,14 +624,15 @@ window.addEventListener('mouseup', e => {
   if (S.mode === 'spot') { setSpot(wx, wy); return; }
   if (S.mode === 'add') {
     const what = $('addWhat').value.trim();
-    if (!what) { alert('Name the model or the creature first.'); return; }
+    const kind = $('addKind').value;
+    if (!what && (kind === 'scenery' || kind === 'person' || kind === 'field thing')) { alert('Name the model or the creature first.'); return; }
     setMode(null);
     act('/api/add', { kind: $('addKind').value, what, x: Math.round(wx), y: Math.round(wy), yaw: +$('addYaw').value });
     return;
   }
   if (S.mode === 'move' && S.selected) {
-    const id = S.selected.id; setMode(null);
-    act('/api/move', { id, x: Math.round(wx), y: Math.round(wy) });
+    const t = S.selected; setMode(null);
+    act('/api/move', { id: t.id, x: Math.round(wx), y: Math.round(wy), was: was(t) });
     return;
   }
   showPicked(pick(px, py), wx, wy);
@@ -663,7 +696,7 @@ function status() {
     `<div>Land: ${L ? `<span class="ok">built</span> ${esc(L.hash)}${c.built_at ? ' at ' + esc(c.built_at) : ''}` : '<span class="bad">not built</span>'}</div>
      <div>Stack on slot ${p.slot}: ${p.stack ? '<span class="ok">up</span>' : 'down'}; Play signs in as the editor's own character ${esc(p.character)}${p.own ? ' (your own, ' + esc(p.own) + ', stays as it is)' : ''}; client: ${p.client ? '<span class="ok">open</span>' : 'closed'}${p.sound ? '' : ' (muted)'}</div>
      <div>Spot: ${S.spot ? `${S.spot[0].toFixed(0)}, ${S.spot[1].toFixed(0)}, ${S.spot[2].toFixed(0)} u, yaw ${S.spot[3]}` : '<span class="muted">none (Play here, then click)</span>'}</div>
-     <div class="muted">${esc(d.inputs)} at ${esc(c.head.slice(0, 10))}</div>`;
+     <div class="muted">the tables of ${esc(d.zone)} at the commit ${esc(c.head.slice(0, 10))}</div>`;
   changesUi();
 }
 
@@ -764,13 +797,27 @@ $('bPlay').onclick = () => run('/api/play');
 $('bStop').onclick = () => run('/api/play/stop');
 $('bClose').onclick = async () => { await post('/api/play/close'); const r = await api('/api/job'); S.job = r; status(); };
 $('bReload').onclick = async () => { await post('/api/reload'); load(true); };
+$('bHandover').onclick = async () => {
+  const r = await post('/api/handover');
+  if (r.error) { alert(r.error); return; }
+  $('picked').innerHTML = `<div class="ok">The changes are written for the land teams:</div><div>${esc(r.dir)}</div><div class="muted">CHANGES.md (the list in words), land.patch, journal.json (what gm-editor replay applies by content). Tell the orchestrator the folder; the land teams prove and merge it.</div>`;
+};
+$('bUpdate').onclick = async () => {
+  if (!confirm('Bring the checkout to the newest main? Your changes are written to the hand-over folder first, the checkout moves, and the changes are placed on the new tables again (a change whose line the land teams changed meanwhile is named, and then the checkout comes back as it was). Build afterwards; the programs may need the wrapper started again.')) return;
+  $('picked').innerHTML = '<span class="muted">Bringing in the newest main (fetching, moving, placing the changes again)…</span>';
+  const r = await post('/api/update');
+  if (r.error) { alert(r.error); return; }
+  $('picked').innerHTML = `<div class="ok">Done.</div>` + r.words.map(w => `<div>${esc(w).replace(/\n/g, '<br>')}</div>`).join('') + `<div class="muted">Press Build for the new land; if the programs changed on main, end the editor and start the wrapper again (it builds what changed).</div>`;
+  load(true);
+};
 $('bSpot').onclick = () => S.mode === 'spot' ? setMode(null) : setMode('spot', 'Click on the plan where the character should stand.');
 $('bAdd').onclick = () => { setMode('add', 'Name what to add, then click on the plan where it goes.'); fillAddList(); $('addWhat').focus(); };
 $('bAddCancel').onclick = () => setMode(null);
 $('addKind').onchange = fillAddList;
 function fillAddList() {
   const kind = $('addKind').value, l = S.data.lists;
-  $('addList').innerHTML = (kind === 'person' ? l.creatures : l.models).map(v => `<option value="${esc(v)}">`).join('');
+  const list = kind === 'person' ? l.creatures : kind === 'plot' ? ['bo_field', 'bo_soil', 'bo_rough', 'bo_grass'] : kind === 'clearing' ? ['glade', 'green', 'field', 'camp', 'pass'] : (kind === 'level pad' || kind === 'field way') ? [] : l.models;
+  $('addList').innerHTML = list.map(v => `<option value="${esc(v)}">`).join('');
 }
 
 async function load(keepView) {

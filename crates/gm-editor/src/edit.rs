@@ -1,7 +1,9 @@
-//! Changing things (docs/EDITOR.md 5): a row of `dressing.csv` or `buildings.csv`, or a
-//! `gm_creature` block of `entities.map.txt`, moved, turned, set, added or deleted, written to
-//! its own line and noted in the journal; a thing's changes taken back from the journal.
-//! Every write goes through `tables.rs`, so the file's other bytes stay where they were.
+//! Changing things (docs/EDITOR.md 5 and 6): a row of `dressing.csv`, `buildings.csv` or
+//! `clearings.csv`, a `gm_creature` block of `entities.map.txt`, or an item of `params.toml`
+//! (a plot, a row of crops, a thing of the fields, a way, a level pad, a road's line), moved,
+//! turned, set, added or deleted, written to its own line and noted in the journal; a thing's
+//! changes taken back from the journal. Every write goes through `tables.rs` or `params.rs`,
+//! so the file's other bytes stay where they were.
 
 use std::path::Path;
 
@@ -9,7 +11,8 @@ use anyhow::{Result, anyhow, bail};
 
 use crate::journal::{Entry, Journal, now};
 use crate::land::Built;
-use crate::things::{Thing, U, Zone};
+use crate::params;
+use crate::things::{Shape, Thing, U, Zone};
 
 /// What may be added and how things are named: the pack's models with their bounds, the
 /// content's creatures with their shown names, the places' names of the words table.
@@ -122,13 +125,19 @@ pub fn lists(root: &Path) -> Lists {
     out
 }
 
-/// The columns of a table the editor may set.
+/// The columns (or keys) of a table the editor may set.
 fn allowed(file: &str) -> &'static [&'static str] {
     match file {
         "dressing.csv" | "buildings.csv" => &[
             "x_u", "y_u", "z_u", "yaw_deg", "scale", "model", "thing", "place", "note",
         ],
+        "clearings.csv" => &["key", "name", "kind", "shape", "points_m", "why"],
         "entities.map.txt" => &["origin", "angle", "creature", "encounter"],
+        "params.toml" => &[
+            "rect_m", "at_m", "yaw", "line_m", "points_m", "centre_m", "size_m", "box", "kind",
+            "model", "key", "level_m", "plot", "along", "across_m", "along_m", "stagger",
+            "jitter_m", "gaps_m", "why", "note",
+        ],
         _ => &[],
     }
 }
@@ -147,8 +156,9 @@ fn parse_id(id: &str) -> Result<(String, usize)> {
     Ok((file.to_string(), line - 1))
 }
 
-/// What to add, where: `scenery` (a model of the pack) or `person` (a creature of the
-/// content), at `(x, y)` units, facing `yaw`.
+/// What to add, where: `scenery` (a model of the pack), `person` (a creature of the
+/// content), `plot`, `field thing` (a model in the plot under the click), `field way`,
+/// `level pad` or `clearing`, at `(x, y)` units, facing `yaw`.
 pub struct New {
     pub kind: String,
     pub what: String,
@@ -170,6 +180,44 @@ fn metres(at: [f64; 3]) -> String {
     format!("{:.1}, {:.1} m", at[0] / U, at[1] / U)
 }
 
+/// A thing's one name, as the plan and the faults call it: a person by the content's name,
+/// a thing of the dressing by its `thing` (or its model), an item of the ground by its key.
+pub fn plain_name(t: &Thing, lists: &Lists) -> String {
+    if t.kind == "person" {
+        let key = t
+            .cells
+            .iter()
+            .find(|(k, _)| k == "creature")
+            .map(|(_, v)| v.as_str())
+            .unwrap_or("");
+        if let Some((_, n)) = lists.names.iter().find(|(k, _)| k == key) {
+            return n.clone();
+        }
+    }
+    if t.name.is_empty() {
+        t.model.clone()
+    } else {
+        t.name.clone()
+    }
+}
+
+/// Why a point has no ground to stand on: a piece there (the church: its floor is the
+/// piece's own), or nothing (off the land).
+fn no_ground(b: &Built, x: f64, y: f64) -> anyhow::Error {
+    match b.piece_at(x, y) {
+        Some(p) => anyhow!(
+            "no ground under {:.0}, {:.0}: the piece {p} stands there (its rooms are in its own table): put it on the ground beside it",
+            x,
+            y
+        ),
+        None => anyhow!(
+            "no ground under {:.0}, {:.0} (off the land, or a hole)",
+            x,
+            y
+        ),
+    }
+}
+
 /// The thing at `id`, as the tables have it now.
 pub fn thing(zone: &Zone, id: &str) -> Result<Thing> {
     zone.things()
@@ -178,29 +226,168 @@ pub fn thing(zone: &Zone, id: &str) -> Result<Thing> {
         .ok_or_else(|| anyhow!("no thing {id} (the tables may have changed: reload)"))
 }
 
+// The files, each written its own way: one function a step, so that every operation above
+// them reads the same whatever the file.
+
 /// The lines a thing is written on.
 fn lines_of(zone: &Zone, file: &str, line: usize) -> Result<Vec<String>> {
-    if file == "entities.map.txt" {
-        let e = zone
-            .entities
-            .as_ref()
-            .ok_or_else(|| anyhow!("no entities.map.txt"))?;
-        let b = e
-            .block(line)
-            .ok_or_else(|| anyhow!("no block at line {}", line + 1))?;
-        Ok((b.start..=b.end)
-            .filter_map(|k| e.line(k).map(str::to_string))
-            .collect())
-    } else {
-        let t = zone
-            .csvs
-            .get(file)
-            .ok_or_else(|| anyhow!("no table {file}"))?;
-        Ok(vec![
-            t.line(line)
-                .ok_or_else(|| anyhow!("no line {}", line + 1))?
-                .to_string(),
-        ])
+    match file {
+        "entities.map.txt" => {
+            let e = zone
+                .entities
+                .as_ref()
+                .ok_or_else(|| anyhow!("no entities.map.txt"))?;
+            let b = e
+                .block(line)
+                .ok_or_else(|| anyhow!("no block at line {}", line + 1))?;
+            Ok((b.start..=b.end)
+                .filter_map(|k| e.line(k).map(str::to_string))
+                .collect())
+        }
+        "params.toml" => {
+            let p = zone
+                .params
+                .as_ref()
+                .ok_or_else(|| anyhow!("no params.toml"))?;
+            Ok(vec![
+                p.line(line)
+                    .ok_or_else(|| anyhow!("no line {}", line + 1))?
+                    .to_string(),
+            ])
+        }
+        _ => {
+            let t = zone
+                .csvs
+                .get(file)
+                .ok_or_else(|| anyhow!("no table {file}"))?;
+            Ok(vec![
+                t.line(line)
+                    .ok_or_else(|| anyhow!("no line {}", line + 1))?
+                    .to_string(),
+            ])
+        }
+    }
+}
+
+/// Values of the thing at `line` set and the file saved.
+fn write_set(zone: &mut Zone, file: &str, line: usize, cs: &[(&str, String)]) -> Result<()> {
+    match file {
+        "entities.map.txt" => {
+            let e = zone
+                .entities
+                .as_mut()
+                .ok_or_else(|| anyhow!("no entities.map.txt"))?;
+            e.set(line, cs)?;
+            e.save()
+        }
+        "params.toml" => {
+            let p = zone
+                .params
+                .as_mut()
+                .ok_or_else(|| anyhow!("no params.toml"))?;
+            for (k, v) in cs {
+                p.set(line, k, v)?;
+            }
+            p.save()
+        }
+        _ => {
+            let t = zone
+                .csvs
+                .get_mut(file)
+                .ok_or_else(|| anyhow!("no table {file}"))?;
+            t.set(line, cs)?;
+            t.save()
+        }
+    }
+}
+
+/// The thing at `line` taken out and the file saved.
+fn write_remove(zone: &mut Zone, file: &str, line: usize) -> Result<()> {
+    match file {
+        "entities.map.txt" => {
+            let e = zone
+                .entities
+                .as_mut()
+                .ok_or_else(|| anyhow!("no entities.map.txt"))?;
+            e.remove(line)?;
+            e.save()
+        }
+        "params.toml" => {
+            let p = zone
+                .params
+                .as_mut()
+                .ok_or_else(|| anyhow!("no params.toml"))?;
+            p.remove(line)?;
+            p.save()
+        }
+        _ => {
+            let t = zone
+                .csvs
+                .get_mut(file)
+                .ok_or_else(|| anyhow!("no table {file}"))?;
+            t.remove(line)?;
+            t.save()
+        }
+    }
+}
+
+/// The thing at `line` written anew from `lines` (ones the editor took from this file).
+fn write_replace(zone: &mut Zone, file: &str, line: usize, lines: &[String]) -> Result<()> {
+    match file {
+        "entities.map.txt" => {
+            let e = zone
+                .entities
+                .as_mut()
+                .ok_or_else(|| anyhow!("no entities.map.txt"))?;
+            e.replace_block_lines(line, lines)?;
+            e.save()
+        }
+        "params.toml" => {
+            let p = zone
+                .params
+                .as_mut()
+                .ok_or_else(|| anyhow!("no params.toml"))?;
+            p.replace_line(line, &lines[0])?;
+            p.save()
+        }
+        _ => {
+            let t = zone
+                .csvs
+                .get_mut(file)
+                .ok_or_else(|| anyhow!("no table {file}"))?;
+            t.replace_line(line, &lines[0])?;
+            t.save()
+        }
+    }
+}
+
+/// `lines` put in at `line` (or at the end).
+fn write_insert(zone: &mut Zone, file: &str, line: usize, lines: &[String]) -> Result<()> {
+    match file {
+        "entities.map.txt" => {
+            let e = zone
+                .entities
+                .as_mut()
+                .ok_or_else(|| anyhow!("no entities.map.txt"))?;
+            e.insert_block_lines(line, lines)?;
+            e.save()
+        }
+        "params.toml" => {
+            let p = zone
+                .params
+                .as_mut()
+                .ok_or_else(|| anyhow!("no params.toml"))?;
+            p.insert_line(line, &lines[0])?;
+            p.save()
+        }
+        _ => {
+            let t = zone
+                .csvs
+                .get_mut(file)
+                .ok_or_else(|| anyhow!("no table {file}"))?;
+            t.insert_line(line, &lines[0])?;
+            t.save()
+        }
     }
 }
 
@@ -220,7 +407,19 @@ fn entry(
         before,
         after,
         words,
+        place: String::new(),
     }
+}
+
+fn editable(t: &Thing) -> Result<()> {
+    if !t.editable {
+        bail!(
+            "{} ({}) is shown, not changed by the editor",
+            t.name,
+            t.kind
+        );
+    }
+    Ok(())
 }
 
 /// Cells of a thing set to values (only the columns the editor may set); the thing's id
@@ -228,6 +427,7 @@ fn entry(
 pub fn set(
     zone: &mut Zone,
     journal: &mut Journal,
+    lists: &Lists,
     id: &str,
     changes: &[(String, String)],
 ) -> Result<String> {
@@ -249,26 +449,12 @@ pub fn set(
     }
     let before = lines_of(zone, &file, line)?;
     let t = thing(zone, id)?;
-    if !t.editable {
-        bail!(
-            "{} ({}) is shown, not changed by the editor",
-            t.name,
-            t.kind
-        );
-    }
+    editable(&t)?;
     let cs: Vec<(&str, String)> = changes
         .iter()
         .map(|(c, v)| (c.as_str(), v.clone()))
         .collect();
-    if file == "entities.map.txt" {
-        let e = zone.entities.as_mut().unwrap();
-        e.set(line, &cs)?;
-        e.save()?;
-    } else {
-        let tb = zone.csvs.get_mut(&file).unwrap();
-        tb.set(line, &cs)?;
-        tb.save()?;
-    }
+    write_set(zone, &file, line, &cs)?;
     let after = lines_of(zone, &file, line)?;
     let words = format!(
         "set {} of {} ({file} line {}) to {}",
@@ -277,7 +463,7 @@ pub fn set(
             .map(|(c, _)| c.as_str())
             .collect::<Vec<_>>()
             .join(", "),
-        t.name,
+        plain_name(&t, lists),
         line + 1,
         changes
             .iter()
@@ -289,11 +475,98 @@ pub fn set(
     Ok(id.to_string())
 }
 
-/// A thing moved to `(x, y)` and, when given, turned to `yaw`: its foot follows the ground
-/// (its old height over the ground kept where the built land gives it).
+/// Metres shifted by `(dx, dy)`, two at a time.
+fn shifted(v: &[f64], dx: f64, dy: f64) -> Vec<f64> {
+    v.iter()
+        .enumerate()
+        .map(|(k, x)| if k % 2 == 0 { x + dx } else { x + dy })
+        .collect()
+}
+
+/// A `points_m` cell of `clearings.csv` ("x y; x y" or a circle's "x y r") shifted.
+fn shifted_cell(text: &str, dx: f64, dy: f64) -> String {
+    let parts: Vec<String> = text
+        .split(';')
+        .map(|p| {
+            let n: Vec<f64> = p
+                .split_whitespace()
+                .filter_map(|s| s.parse().ok())
+                .collect();
+            let mut out: Vec<String> = Vec::new();
+            for (k, v) in n.iter().enumerate() {
+                out.push(params::num(match k {
+                    0 => v + dx,
+                    1 => v + dy,
+                    _ => *v,
+                }));
+            }
+            out.join(" ")
+        })
+        .collect();
+    parts.join("; ")
+}
+
+/// The values that move a `params.toml` item or a clearing by `(dx, dy)` metres: every
+/// geometry it has, shifted.
+fn shifted_values(zone: &Zone, t: &Thing, dx: f64, dy: f64) -> Result<Vec<(&'static str, String)>> {
+    let mut cs: Vec<(&'static str, String)> = Vec::new();
+    if t.file == "clearings.csv" {
+        let v = t
+            .cells
+            .iter()
+            .find(|(k, _)| k == "points_m")
+            .map(|(_, v)| v.as_str())
+            .unwrap_or("");
+        cs.push(("points_m", shifted_cell(v, dx, dy)));
+        return Ok(cs);
+    }
+    let p = zone
+        .params
+        .as_ref()
+        .ok_or_else(|| anyhow!("no params.toml"))?;
+    let item = p
+        .item(t.line)
+        .ok_or_else(|| anyhow!("no item at line {}", t.line + 1))?;
+    for key in ["rect_m", "at_m", "centre_m", "line_m", "points_m"] {
+        if item.get(key).is_some() {
+            let n = item.numbers(key);
+            let s = shifted(&n, dx, dy);
+            cs.push((
+                key,
+                if key == "line_m" || key == "points_m" {
+                    let pts: Vec<[f64; 2]> = s.chunks(2).map(|c| [c[0], c[1]]).collect();
+                    params::point_list(&pts)
+                } else {
+                    params::list(&s)
+                },
+            ));
+        }
+    }
+    if item.get("box").is_some() {
+        // A box of the heart's frame: its numbers are local metres at the frame's scale.
+        let (_, s) = zone.frame("heart").unwrap_or(([0.0, 0.0], 1.0));
+        cs.push((
+            "box",
+            params::list(&shifted(&item.numbers("box"), dx / s, dy / s)),
+        ));
+    }
+    if cs.is_empty() {
+        bail!("{} has nothing the editor can move", t.name);
+    }
+    Ok(cs)
+}
+
+/// A thing moved to `(x, y)` and, when given, turned to `yaw`: a row's foot follows the
+/// ground (its old height over the ground kept where the built land gives it); a shape of
+/// the ground (a plot, a pad, a way, a clearing) is shifted so that its middle lands there.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the thing, where it goes, how it turns, and the lists that name it"
+)]
 pub fn move_to(
     zone: &mut Zone,
     journal: &mut Journal,
+    lists: &Lists,
     built: Option<&Built>,
     id: &str,
     x: f64,
@@ -301,68 +574,112 @@ pub fn move_to(
     yaw: Option<f64>,
 ) -> Result<String> {
     let (file, line) = parse_id(id)?;
-    let t = thing(zone, id)?;
-    if !t.editable {
-        bail!(
-            "{} ({}) is shown, not changed by the editor",
-            t.name,
-            t.kind
-        );
+    if !(x.is_finite() && y.is_finite()) {
+        bail!("a place is two numbers");
     }
-    let b = built.ok_or_else(|| {
-        anyhow!("no built land to take the ground's height from: press Build first")
-    })?;
-    let new_ground = b.height(x, y).ok_or_else(|| {
-        anyhow!(
-            "no ground under {:.0}, {:.0} (off the land, or a hole)",
-            x,
-            y
-        )
-    })?;
-    let over = b.height(t.at[0], t.at[1]).map_or(0.0, |g| t.at[2] - g);
-    let z = new_ground + over;
+    if let Some(v) = yaw
+        && !v.is_finite()
+    {
+        bail!("a yaw is a number of degrees (0 east, 90 north)");
+    }
+    let t = thing(zone, id)?;
+    editable(&t)?;
     let before = lines_of(zone, &file, line)?;
+    // A yaw brought into 0 to 360 (720 is 0, -90 is 270).
+    let yaw = yaw.map(|v| v.rem_euclid(360.0));
     let yaw_v = yaw.unwrap_or(t.yaw);
-    if file == "entities.map.txt" {
-        let e = zone.entities.as_mut().unwrap();
-        let mut cs = vec![("origin", format!("{} {} {}", num(x), num(y), num(z)))];
-        if yaw.is_some() {
-            cs.push(("angle", num(yaw_v)));
+    // Nothing moved and nothing turned: nothing written, nothing in the journal.
+    if (x - t.at[0]).abs() <= 0.05
+        && (y - t.at[1]).abs() <= 0.05
+        && !yaw.is_some_and(|v| (v - t.yaw).abs() > 0.05)
+    {
+        return Ok(id.to_string());
+    }
+    let mut z = t.at[2];
+    match file.as_str() {
+        "entities.map.txt" | "dressing.csv" | "buildings.csv" => {
+            let b = built.ok_or_else(|| {
+                anyhow!("no built land to take the ground's height from: press Build first")
+            })?;
+            let new_ground = b.height(x, y).ok_or_else(|| no_ground(b, x, y))?;
+            let over = b.height(t.at[0], t.at[1]).map_or(0.0, |g| t.at[2] - g);
+            z = new_ground + over;
+            if file == "entities.map.txt" {
+                let mut cs = vec![("origin", format!("{} {} {}", num(x), num(y), num(z)))];
+                if yaw.is_some() {
+                    cs.push(("angle", num(yaw_v)));
+                }
+                write_set(zone, &file, line, &cs)?;
+            } else {
+                let mut cs = vec![("x_u", num(x)), ("y_u", num(y)), ("z_u", num(z))];
+                if yaw.is_some() {
+                    cs.push(("yaw_deg", num(yaw_v)));
+                }
+                write_set(zone, &file, line, &cs)?;
+            }
         }
-        e.set(line, &cs)?;
-        e.save()?;
-    } else {
-        let tb = zone
-            .csvs
-            .get_mut(&file)
-            .ok_or_else(|| anyhow!("no table {file}"))?;
-        let mut cs = vec![("x_u", num(x)), ("y_u", num(y)), ("z_u", num(z))];
-        if yaw.is_some() {
-            cs.push(("yaw_deg", num(yaw_v)));
+        _ => {
+            let (dx, dy) = ((x - t.at[0]) / U, (y - t.at[1]) / U);
+            let mut cs = if matches!(t.shape, Shape::Point) && file == "params.toml" {
+                vec![("at_m", params::list(&[x / U, y / U]))]
+            } else {
+                shifted_values(zone, &t, dx, dy)?
+            };
+            if yaw.is_some() && file == "params.toml" {
+                cs.push(("yaw", params::num(yaw_v)));
+            }
+            write_set(zone, &file, line, &cs)?;
         }
-        tb.set(line, &cs)?;
-        tb.save()?;
     }
     let after = lines_of(zone, &file, line)?;
-    let mut words = format!(
-        "moved {} ({file} line {}) from {} to {}",
-        t.name,
-        line + 1,
-        metres(t.at),
-        metres([x, y, z])
-    );
-    if let Some(v) = yaw
-        && (v - t.yaw).abs() > 0.05
-    {
-        words.push_str(&format!(", turned from {} to {}", num(t.yaw), num(v)));
-    }
+    let name = plain_name(&t, lists);
+    let moved = (x - t.at[0]).abs() > 0.05 || (y - t.at[1]).abs() > 0.05;
+    let turned = yaw.is_some_and(|v| (v - t.yaw).abs() > 0.05);
+    let words = match (moved, turned) {
+        (true, true) => format!(
+            "moved {name} ({file} line {}) from {} to {}, turned from {} to {}",
+            line + 1,
+            metres(t.at),
+            metres([x, y, z]),
+            num(t.yaw),
+            num(yaw_v)
+        ),
+        (true, false) => format!(
+            "moved {name} ({file} line {}) from {} to {}",
+            line + 1,
+            metres(t.at),
+            metres([x, y, z])
+        ),
+        (false, true) => format!(
+            "turned {name} ({file} line {}) from {} to {} at {}",
+            line + 1,
+            num(t.yaw),
+            num(yaw_v),
+            metres(t.at)
+        ),
+        (false, false) => unreachable!("a move that moves nothing returns before it writes"),
+    };
     journal.push(entry(&file, "set", line, before, after, words))?;
     Ok(id.to_string())
 }
 
-/// A new thing: a model of the pack as a row of `dressing.csv` (its foot on the ground), or a
-/// creature of the content as a `gm_creature` block (16 units over the ground, as the valley
-/// posts its people). The new thing's id.
+/// A name nobody of the file has yet: `stem`, `stem 2`, ...
+fn fresh_name(taken: &[String], stem: &str) -> String {
+    let mut n = 1;
+    loop {
+        let name = if n == 1 {
+            stem.to_string()
+        } else {
+            format!("{stem} {n}")
+        };
+        if !taken.contains(&name) {
+            return name;
+        }
+        n += 1;
+    }
+}
+
+/// A new thing (the kinds of [`New`]). The new thing's id.
 pub fn add(
     zone: &mut Zone,
     journal: &mut Journal,
@@ -381,13 +698,20 @@ pub fn add(
     let b = built.ok_or_else(|| {
         anyhow!("no built land to take the ground's height from: press Build first")
     })?;
-    let ground = b.height(x, y).ok_or_else(|| {
-        anyhow!(
-            "no ground under {:.0}, {:.0} (off the land, or a hole)",
-            x,
-            y
-        )
-    })?;
+    let ground = b.height(x, y).ok_or_else(|| no_ground(b, x, y))?;
+    let (xm, ym) = (x / U, y / U);
+    let things = zone.things();
+    let taken = |kind: &str| -> Vec<String> {
+        things
+            .iter()
+            .filter(|t| t.kind == kind)
+            .map(|t| t.name.clone())
+            .collect()
+    };
+    let q = |s: &str| format!("\"{}\"", s.replace('"', ""));
+    let added = |file: &str, line: usize, what: &str, at: [f64; 3]| {
+        format!("added {what} ({file} line {}) at {}", line + 1, metres(at))
+    };
     match kind {
         "scenery" => {
             if !lists.models.iter().any(|m| m == what) {
@@ -410,11 +734,7 @@ pub fn add(
             ])?;
             tb.save()?;
             let after = vec![tb.line(line).unwrap_or("").to_string()];
-            let words = format!(
-                "added {what} (dressing.csv line {}) at {}",
-                line + 1,
-                metres([x, y, ground])
-            );
+            let words = added("dressing.csv", line, what, [x, y, ground]);
             journal.push(entry("dressing.csv", "add", line, Vec::new(), after, words))?;
             Ok(format!("dressing.csv:{}", line + 1))
         }
@@ -462,37 +782,167 @@ pub fn add(
             ))?;
             Ok(format!("entities.map.txt:{}", start + 1))
         }
-        other => bail!("nothing of the kind {other} is added: scenery or person"),
+        "plot" | "level pad" | "field way" | "field thing" => {
+            let (section, array, pairs, name): (&str, &str, Vec<(&str, String)>, String) =
+                match kind {
+                    "plot" => {
+                        let key = fresh_name(&taken("plot"), "new plot");
+                        let kind_v = if lists.models.iter().any(|m| m == what) || what.is_empty() {
+                            "bo_field".to_string()
+                        } else {
+                            what.to_string()
+                        };
+                        (
+                            "fields",
+                            "plots",
+                            vec![
+                                ("key", q(&key)),
+                                (
+                                    "rect_m",
+                                    params::list(&[xm - 10.0, ym - 10.0, xm + 10.0, ym + 10.0]),
+                                ),
+                                ("kind", q(&kind_v)),
+                                ("why", q("placed in the editor")),
+                            ],
+                            key,
+                        )
+                    }
+                    "level pad" => {
+                        let key = fresh_name(&taken("level pad"), "new pad");
+                        let level = (ground / U * 2.0).round() / 2.0;
+                        (
+                            "levels",
+                            "monastery",
+                            vec![
+                                ("key", q(&key)),
+                                (
+                                    "rect_m",
+                                    params::list(&[xm - 8.0, ym - 8.0, xm + 8.0, ym + 8.0]),
+                                ),
+                                ("level_m", params::num(level)),
+                                ("note", q("placed in the editor")),
+                            ],
+                            key,
+                        )
+                    }
+                    "field way" => {
+                        let key = fresh_name(&taken("field way"), "new way");
+                        (
+                            "fields",
+                            "ways",
+                            vec![
+                                ("key", q(&key)),
+                                ("line_m", params::point_list(&[[xm, ym], [xm, ym + 20.0]])),
+                                ("why", q("placed in the editor")),
+                            ],
+                            key,
+                        )
+                    }
+                    _ => {
+                        if !lists.models.iter().any(|m| m == what) {
+                            bail!("{what} is not a model of the pack");
+                        }
+                        let plot = things
+                        .iter()
+                        .find(|t| {
+                            t.kind == "plot"
+                                && matches!(&t.shape, Shape::Rect { x0, y0, x1, y1 } if x >= *x0 && x <= *x1 && y >= *y0 && y <= *y1)
+                        })
+                        .map(|t| t.name.clone())
+                        .ok_or_else(|| anyhow!("a thing of the fields stands in a plot: click inside one"))?;
+                        (
+                            "fields",
+                            "things",
+                            vec![
+                                ("plot", q(&plot)),
+                                ("model", q(what)),
+                                ("at_m", params::list(&[xm, ym])),
+                                ("yaw", params::num(yaw)),
+                                ("why", q("placed in the editor")),
+                            ],
+                            format!("{what} ({plot})"),
+                        )
+                    }
+                };
+            let p = zone
+                .params
+                .as_mut()
+                .ok_or_else(|| anyhow!("this zone has no params.toml"))?;
+            let line = p.append(section, array, &pairs)?;
+            p.save()?;
+            let after = vec![p.line(line).unwrap_or("").to_string()];
+            let words = added("params.toml", line, &name, [x, y, 0.0]);
+            let mut e = entry("params.toml", "add", line, Vec::new(), after, words);
+            e.place = format!("{section}/{array}");
+            journal.push(e)?;
+            Ok(format!("params.toml:{}", line + 1))
+        }
+        "clearing" => {
+            let tb = zone
+                .csvs
+                .get_mut("clearings.csv")
+                .ok_or_else(|| anyhow!("this zone has no clearings.csv"))?;
+            let keys: Vec<String> = tb
+                .rows
+                .iter()
+                .map(|r| tb.get(r, "key").to_string())
+                .collect();
+            let mut n = keys.len() + 1;
+            let key = loop {
+                let k = format!("E{n:02}");
+                if !keys.contains(&k) {
+                    break k;
+                }
+                n += 1;
+            };
+            let name = fresh_name(&taken("clearing"), "new clearing");
+            let line = tb.append(&[
+                ("key", key),
+                ("name", name.clone()),
+                (
+                    "kind",
+                    if what.is_empty() {
+                        "glade".into()
+                    } else {
+                        what.to_string()
+                    },
+                ),
+                ("shape", "circle".into()),
+                (
+                    "points_m",
+                    format!("{} {} 20", params::num(xm), params::num(ym)),
+                ),
+                ("why", "placed in the editor".into()),
+            ])?;
+            tb.save()?;
+            let after = vec![tb.line(line).unwrap_or("").to_string()];
+            let words = added("clearings.csv", line, &name, [x, y, 0.0]);
+            journal.push(entry(
+                "clearings.csv",
+                "add",
+                line,
+                Vec::new(),
+                after,
+                words,
+            ))?;
+            Ok(format!("clearings.csv:{}", line + 1))
+        }
+        other => bail!(
+            "nothing of the kind {other} is added: scenery, person, plot, field thing, field way, level pad or clearing"
+        ),
     }
 }
 
 /// A thing taken out of its table.
-pub fn delete(zone: &mut Zone, journal: &mut Journal, id: &str) -> Result<()> {
+pub fn delete(zone: &mut Zone, journal: &mut Journal, lists: &Lists, id: &str) -> Result<()> {
     let (file, line) = parse_id(id)?;
     let t = thing(zone, id)?;
-    if !t.editable {
-        bail!(
-            "{} ({}) is shown, not changed by the editor",
-            t.name,
-            t.kind
-        );
-    }
+    editable(&t)?;
     let before = lines_of(zone, &file, line)?;
-    if file == "entities.map.txt" {
-        let e = zone.entities.as_mut().unwrap();
-        e.remove(line)?;
-        e.save()?;
-    } else {
-        let tb = zone
-            .csvs
-            .get_mut(&file)
-            .ok_or_else(|| anyhow!("no table {file}"))?;
-        tb.remove(line)?;
-        tb.save()?;
-    }
+    write_remove(zone, &file, line)?;
     let words = format!(
         "deleted {} ({file} line {}) at {}",
-        t.name,
+        plain_name(&t, lists),
         line + 1,
         metres(t.at)
     );
@@ -501,35 +951,25 @@ pub fn delete(zone: &mut Zone, journal: &mut Journal, id: &str) -> Result<()> {
 
 /// A thing's changes taken back: its lines as they were before the editor touched them, or
 /// gone when the editor added it. What was done, in words.
-pub fn discard_thing(zone: &mut Zone, journal: &mut Journal, id: &str) -> Result<String> {
+pub fn discard_thing(
+    zone: &mut Zone,
+    journal: &mut Journal,
+    lists: &Lists,
+    id: &str,
+) -> Result<String> {
     let (file, line) = parse_id(id)?;
     let now_lines = lines_of(zone, &file, line)?;
     let (origin, walked) = journal.origin_of(&file, &now_lines)?;
     let t = thing(zone, id)?;
+    let name = plain_name(&t, lists);
     let words = match origin {
         None => {
-            if file == "entities.map.txt" {
-                let e = zone.entities.as_mut().unwrap();
-                e.remove(line)?;
-                e.save()?;
-            } else {
-                let tb = zone.csvs.get_mut(&file).unwrap();
-                tb.remove(line)?;
-                tb.save()?;
-            }
-            format!("{} taken out again (the editor had added it)", t.name)
+            write_remove(zone, &file, line)?;
+            format!("{name} taken out again (the editor had added it)")
         }
         Some(orig) => {
-            if file == "entities.map.txt" {
-                let e = zone.entities.as_mut().unwrap();
-                e.replace_block_lines(line, &orig)?;
-                e.save()?;
-            } else {
-                let tb = zone.csvs.get_mut(&file).unwrap();
-                tb.replace_line(line, &orig[0])?;
-                tb.save()?;
-            }
-            format!("{} put back as it was", t.name)
+            write_replace(zone, &file, line, &orig)?;
+            format!("{name} put back as it was")
         }
     };
     journal.drop(&walked)?;
@@ -546,21 +986,7 @@ pub fn restore(zone: &mut Zone, journal: &mut Journal, index: usize) -> Result<S
     if e.action != "delete" {
         bail!("that change is not a deletion");
     }
-    if e.file == "entities.map.txt" {
-        let en = zone
-            .entities
-            .as_mut()
-            .ok_or_else(|| anyhow!("no entities.map.txt"))?;
-        en.insert_block_lines(e.line, &e.before)?;
-        en.save()?;
-    } else {
-        let tb = zone
-            .csvs
-            .get_mut(&e.file)
-            .ok_or_else(|| anyhow!("no table {}", e.file))?;
-        tb.insert_line(e.line, &e.before[0])?;
-        tb.save()?;
-    }
+    write_insert(zone, &e.file, e.line, &e.before)?;
     journal.drop(&[index])?;
     Ok(format!("put back: {}", e.words))
 }
@@ -571,14 +997,15 @@ mod tests {
     use std::path::PathBuf;
 
     /// A copy of the valley's tables in a directory of the test's own.
-    fn copy_of_the_valley() -> PathBuf {
+    fn copy_of_the_valley(tag: &str) -> PathBuf {
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/land/valley");
-        let dir = std::env::temp_dir().join(format!("gm-editor-edit-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gm-editor-edit-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         for n in [
             "dressing.csv",
             "buildings.csv",
+            "clearings.csv",
             "entities.map.txt",
             "params.toml",
         ] {
@@ -589,9 +1016,10 @@ mod tests {
 
     #[test]
     fn things_are_set_deleted_and_put_back_and_only_their_lines_move() {
-        let dir = copy_of_the_valley();
+        let dir = copy_of_the_valley("rows");
         let mut zone = Zone::read(&dir).unwrap();
         let mut journal = Journal::load(&dir.join("journal.json"));
+        let lists = lists(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
         let original = std::fs::read_to_string(dir.join("dressing.csv")).unwrap();
         let t = zone
             .things()
@@ -602,6 +1030,7 @@ mod tests {
         set(
             &mut zone,
             &mut journal,
+            &lists,
             &t.id,
             &[("yaw_deg".into(), "33".into())],
         )
@@ -619,6 +1048,7 @@ mod tests {
             set(
                 &mut zone,
                 &mut journal,
+                &lists,
                 &t.id,
                 &[("replaces".into(), "x".into())]
             )
@@ -633,13 +1063,14 @@ mod tests {
             set(
                 &mut zone,
                 &mut journal,
+                &lists,
                 &area.id,
                 &[("key".into(), "x".into())]
             )
             .is_err()
         );
         // Discard the thing: the file is the original again, the journal empty.
-        let words = discard_thing(&mut zone, &mut journal, &t.id).unwrap();
+        let words = discard_thing(&mut zone, &mut journal, &lists, &t.id).unwrap();
         assert!(words.contains("put back"), "{words}");
         assert_eq!(
             std::fs::read_to_string(dir.join("dressing.csv")).unwrap(),
@@ -653,7 +1084,7 @@ mod tests {
             .into_iter()
             .find(|t| t.kind == "person")
             .unwrap();
-        delete(&mut zone, &mut journal, &p.id).unwrap();
+        delete(&mut zone, &mut journal, &lists, &p.id).unwrap();
         assert!(
             zone.things()
                 .iter()
@@ -666,6 +1097,189 @@ mod tests {
             original_e
         );
         assert!(journal.entries.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A plot of the fields shifted, a thing of the fields added in it, a clearing shifted, a
+    /// level pad added: one line each, and everything the original again after the discards.
+    #[test]
+    fn the_ground_s_items_are_moved_added_and_put_back() {
+        let dir = copy_of_the_valley("ground");
+        let mut zone = Zone::read(&dir).unwrap();
+        let mut journal = Journal::load(&dir.join("journal.json"));
+        let lists = lists(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        let original = std::fs::read_to_string(dir.join("params.toml")).unwrap();
+        let original_c = std::fs::read_to_string(dir.join("clearings.csv")).unwrap();
+        let grain = zone
+            .things()
+            .into_iter()
+            .find(|t| t.kind == "plot" && t.name == "grain")
+            .unwrap();
+        let Shape::Rect { x0, y0, x1, y1 } = grain.shape.clone() else {
+            panic!()
+        };
+        // Moved 3 m east: its rectangle shifts, nothing else of the line.
+        move_to(
+            &mut zone,
+            &mut journal,
+            &lists,
+            None,
+            &grain.id,
+            grain.at[0] + 3.0 * U,
+            grain.at[1],
+            None,
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(dir.join("params.toml")).unwrap();
+        let differ: Vec<usize> = original
+            .lines()
+            .zip(text.lines())
+            .enumerate()
+            .filter(|(_, (a, b))| a != b)
+            .map(|(k, _)| k)
+            .collect();
+        assert_eq!(differ, vec![grain.line]);
+        let moved = thing(&zone, &grain.id).unwrap();
+        assert_eq!(
+            moved.shape,
+            Shape::Rect {
+                x0: x0 + 96.0,
+                y0,
+                x1: x1 + 96.0,
+                y1
+            }
+        );
+        assert!(
+            text.lines()
+                .nth(grain.line)
+                .unwrap()
+                .contains("why = \"north of the cloister")
+        );
+        // A haystack added in the (moved) grain plot needs the built land for the ground: refused
+        // without it, with a clear sentence.
+        let new = New {
+            kind: "field thing".into(),
+            what: "haystack".into(),
+            x: moved.at[0],
+            y: moved.at[1],
+            yaw: 30.0,
+        };
+        let e = add(&mut zone, &mut journal, None, &lists, &new).unwrap_err();
+        assert!(e.to_string().contains("Build first"), "{e}");
+        // A clearing shifted 10 m north: its points_m cell alone.
+        let glade = zone
+            .things()
+            .into_iter()
+            .find(|t| t.kind == "clearing" && t.name == "the west glade")
+            .unwrap();
+        move_to(
+            &mut zone,
+            &mut journal,
+            &lists,
+            None,
+            &glade.id,
+            glade.at[0],
+            glade.at[1] + 10.0 * U,
+            None,
+        )
+        .unwrap();
+        let text_c = std::fs::read_to_string(dir.join("clearings.csv")).unwrap();
+        let differ: Vec<usize> = original_c
+            .lines()
+            .zip(text_c.lines())
+            .enumerate()
+            .filter(|(_, (a, b))| a != b)
+            .map(|(k, _)| k)
+            .collect();
+        assert_eq!(differ, vec![glade.line]);
+        let again = thing(&zone, &glade.id).unwrap();
+        assert!(
+            (again.at[1] - glade.at[1] - 320.0).abs() < 1.0,
+            "{} {}",
+            again.at[1],
+            glade.at[1]
+        );
+        // Put back, one by one: both files the originals, the journal empty.
+        discard_thing(&mut zone, &mut journal, &lists, &glade.id).unwrap();
+        discard_thing(&mut zone, &mut journal, &lists, &grain.id).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.join("params.toml")).unwrap(),
+            original
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("clearings.csv")).unwrap(),
+            original_c
+        );
+        assert!(journal.entries.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A turn is logged as a turn, its yaw brought into 0 to 360; a word for a yaw, or a place
+    /// that is no number, is refused; a thing has one name in the words (the content's for a
+    /// person).
+    #[test]
+    fn a_turn_is_a_turn_and_a_yaw_is_brought_into_the_circle() {
+        let dir = copy_of_the_valley("turn");
+        let mut zone = Zone::read(&dir).unwrap();
+        let mut journal = Journal::load(&dir.join("journal.json"));
+        let lists = lists(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        let p = zone
+            .things()
+            .into_iter()
+            .find(|t| t.kind == "person" && t.name.starts_with("prior"))
+            .unwrap();
+        // A person turns without the built land (no ground needed): refused today, since a
+        // row's move asks the ground; so the turn is tried on a plot, which needs none.
+        assert!(
+            move_to(
+                &mut zone,
+                &mut journal,
+                &lists,
+                None,
+                &p.id,
+                p.at[0],
+                p.at[1],
+                Some(f64::NAN)
+            )
+            .is_err()
+        );
+        let grain = zone
+            .things()
+            .into_iter()
+            .find(|t| t.kind == "plot" && t.name == "grain")
+            .unwrap();
+        move_to(
+            &mut zone,
+            &mut journal,
+            &lists,
+            None,
+            &grain.id,
+            grain.at[0],
+            grain.at[1],
+            Some(450.0),
+        )
+        .unwrap();
+        let words = &journal.entries.last().unwrap().words;
+        assert!(
+            words.starts_with("turned grain (params.toml line"),
+            "{words}"
+        );
+        assert!(words.contains("from 0 to 90 at"), "{words}");
+        move_to(
+            &mut zone,
+            &mut journal,
+            &lists,
+            None,
+            &grain.id,
+            grain.at[0],
+            grain.at[1],
+            Some(-90.0),
+        )
+        .unwrap();
+        assert_eq!(thing(&zone, &grain.id).unwrap().yaw, 270.0);
+        assert_eq!(plain_name(&p, &lists), "Prior Dobrovit");
+        let words = &journal.entries.last().unwrap().words;
+        assert!(words.contains("from 90 to 270"), "{words}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -710,5 +1324,14 @@ mod tests {
         assert!(parse_id("dressing.csv:0").is_err());
         assert_eq!(num(7752.0), "7752");
         assert_eq!(num(6485.4), "6485.4");
+        assert_eq!(
+            shifted_cell("2290 2050; 2590 2050", 1.0, -0.5),
+            "2291 2049.5; 2591 2049.5"
+        );
+        assert_eq!(shifted_cell("3960 2520 45", 2.0, 2.0), "3962 2522 45");
+        assert_eq!(
+            fresh_name(&["new plot".into(), "new plot 2".into()], "new plot"),
+            "new plot 3"
+        );
     }
 }

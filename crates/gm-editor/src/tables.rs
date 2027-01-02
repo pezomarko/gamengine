@@ -36,6 +36,33 @@ pub struct Csv {
     /// The header's columns.
     pub header: Vec<String>,
     pub rows: Vec<Row>,
+    /// The file's text as it was last read or written: a save refuses a file that changed
+    /// meanwhile (a hand edit, a `git checkout` under the editor).
+    on_disk: String,
+}
+
+/// `text` written to `path` in place of `on_disk`: refused when the file's bytes are not
+/// `on_disk` any more (changed outside the editor); written to a file beside it and renamed
+/// over it, so that a crash never leaves a cut table.
+pub fn save_text(path: &Path, on_disk: &str, text: &str) -> Result<()> {
+    if let Ok(now) = std::fs::read_to_string(path)
+        && now != on_disk
+    {
+        bail!(
+            "{} changed outside the editor since it was read: press Reload, then make the change again",
+            path.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        );
+    }
+    let tmp = path.with_extension(format!(
+        "{}.editing",
+        path.extension()
+            .map(|e| e.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    ));
+    std::fs::write(&tmp, text).with_context(|| format!("writing {}", tmp.display()))?;
+    std::fs::rename(&tmp, path).with_context(|| format!("writing {}", path.display()))
 }
 
 /// A line of a table split into cells: a quoted cell may hold commas and doubled quotes.
@@ -152,6 +179,7 @@ impl Csv {
             ends,
             header,
             rows,
+            on_disk: text.to_string(),
         })
     }
 
@@ -322,10 +350,12 @@ impl Csv {
         Ok(())
     }
 
-    /// Written to its file.
-    pub fn save(&self) -> Result<()> {
-        std::fs::write(&self.path, self.text())
-            .with_context(|| format!("writing {}", self.path.display()))
+    /// Written to its file (refused when the file changed outside the editor).
+    pub fn save(&mut self) -> Result<()> {
+        let text = self.text();
+        save_text(&self.path, &self.on_disk, &text)?;
+        self.on_disk = text;
+        Ok(())
     }
 }
 
@@ -370,6 +400,7 @@ pub struct Entities {
     lines: Vec<String>,
     ends: Vec<&'static str>,
     pub blocks: Vec<Block>,
+    on_disk: String,
 }
 
 /// A `"key" "value"` line, or none.
@@ -449,6 +480,7 @@ impl Entities {
             lines,
             ends,
             blocks,
+            on_disk: text.to_string(),
         })
     }
 
@@ -600,9 +632,11 @@ impl Entities {
         Ok(())
     }
 
-    pub fn save(&self) -> Result<()> {
-        std::fs::write(&self.path, self.text())
-            .with_context(|| format!("writing {}", self.path.display()))
+    pub fn save(&mut self) -> Result<()> {
+        let text = self.text();
+        save_text(&self.path, &self.on_disk, &text)?;
+        self.on_disk = text;
+        Ok(())
     }
 }
 
@@ -692,6 +726,37 @@ mod tests {
         assert_eq!(differ.len(), 1);
         assert_eq!(c[differ[0]], "\"origin\" \"1 2 3\"");
         assert_eq!(e.block(b.start).unwrap().origin(), Some([1.0, 2.0, 3.0]));
+    }
+
+    /// A save refuses a file that changed outside the editor since it was read, and writes
+    /// through a file beside the table (nothing of the table is ever cut).
+    #[test]
+    fn a_save_refuses_a_file_changed_outside_the_editor() {
+        let dir = std::env::temp_dir().join(format!("gm-editor-save-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("t.csv");
+        std::fs::write(&p, "a,b\n1,2\n3,4\n").unwrap();
+        let mut t = Csv::read(&p).unwrap();
+        t.set(1, &[("b", "9".into())]).unwrap();
+        t.save().unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "a,b\n1,9\n3,4\n");
+        assert!(
+            !dir.join("t.csv.editing").exists(),
+            "the file beside the table is gone"
+        );
+        // A hand change meanwhile: the next save is refused and the hand change stays.
+        std::fs::write(&p, "a,b\n1,9\n3,5\n").unwrap();
+        t.set(2, &[("a", "7".into())]).unwrap();
+        let e = t.save().unwrap_err().to_string();
+        assert!(e.contains("changed outside the editor"), "{e}");
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "a,b\n1,9\n3,5\n");
+        // Read anew, the change goes through.
+        let mut t = Csv::read(&p).unwrap();
+        t.set(2, &[("a", "7".into())]).unwrap();
+        t.save().unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "a,b\n1,9\n7,5\n");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

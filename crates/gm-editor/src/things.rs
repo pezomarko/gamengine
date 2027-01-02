@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 
+use crate::params::{Params, pairs_of};
 use crate::tables::{Csv, Entities};
 
 /// Units a metre.
@@ -25,6 +26,8 @@ pub enum Shape {
     Box { len: f64, wid: f64 },
     /// An outline (units).
     Poly(Vec<[f64; 2]>),
+    /// A line of points (units): a way.
+    Line(Vec<[f64; 2]>),
 }
 
 /// A row of a table that stands somewhere.
@@ -58,6 +61,7 @@ impl Thing {
             }
             Shape::Box { len, wid } => json!({"type": "box", "len": len, "wid": wid}),
             Shape::Poly(p) => json!({"type": "poly", "points": p}),
+            Shape::Line(p) => json!({"type": "line", "points": p}),
         };
         json!({
             "id": self.id, "kind": self.kind, "file": self.file, "line": self.line + 1,
@@ -108,6 +112,8 @@ pub struct Zone {
     pub dir: PathBuf,
     pub csvs: BTreeMap<String, Csv>,
     pub entities: Option<Entities>,
+    /// `params.toml`: the fields, the level pads, the ways, read line for line.
+    pub params: Option<Params>,
 }
 
 impl Zone {
@@ -131,10 +137,17 @@ impl Zone {
         } else {
             None
         };
+        let pp = dir.join("params.toml");
+        let params = if pp.is_file() {
+            Some(Params::read(&pp)?)
+        } else {
+            None
+        };
         Ok(Zone {
             dir: dir.to_path_buf(),
             csvs,
             entities,
+            params,
         })
     }
 
@@ -143,6 +156,9 @@ impl Zone {
         let mut v: Vec<String> = self.csvs.keys().cloned().collect();
         if self.entities.is_some() {
             v.push("entities.map.txt".into());
+        }
+        if self.params.is_some() {
+            v.push("params.toml".into());
         }
         v
     }
@@ -156,7 +172,28 @@ impl Zone {
         if let Some(e) = &self.entities {
             things_of_entities(e, &mut out);
         }
+        if let Some(p) = &self.params {
+            things_of_params(p, &mut out);
+        }
         out
+    }
+
+    /// A frame of `[frame]` (`heart`, `training`): its origin in metres and its scale, so
+    /// that a local box is put in the land's frame: `x = ox + s * lx`.
+    pub fn frame(&self, name: &str) -> Option<([f64; 2], f64)> {
+        let p = self.params.as_ref()?;
+        let item = p
+            .items
+            .iter()
+            .find(|i| i.section == "frame" && i.get(name).is_some())?;
+        let pairs = pairs_of(item.get(name)?)?;
+        let o = crate::params::numbers(pairs.iter().find(|(k, _)| k == "origin_m")?.1.as_str());
+        let s = pairs
+            .iter()
+            .find(|(k, _)| k == "scale")
+            .and_then(|(_, v)| v.parse().ok())
+            .unwrap_or(1.0);
+        (o.len() == 2).then(|| ([o[0], o[1]], s))
     }
 
     /// The rules of the zone that name a model, for a thing the built land has and no row does
@@ -310,7 +347,165 @@ fn things_of_csv(file: &str, t: &Csv, out: &mut Vec<Thing>) {
             scale,
             shape,
             cells,
-            editable: matches!(file, "dressing.csv" | "buildings.csv"),
+            editable: matches!(file, "dressing.csv" | "buildings.csv" | "clearings.csv"),
+        });
+    }
+}
+
+/// A rectangle of metres (west, south, east, north) as a shape in units, with its middle.
+fn rect_m(r: &[f64]) -> Option<([f64; 3], Shape)> {
+    if r.len() != 4 {
+        return None;
+    }
+    let (x0, y0, x1, y1) = (r[0] * U, r[1] * U, r[2] * U, r[3] * U);
+    Some((
+        [(x0 + x1) / 2.0, (y0 + y1) / 2.0, 0.0],
+        Shape::Rect { x0, y0, x1, y1 },
+    ))
+}
+
+fn line_m(p: &[[f64; 2]]) -> Option<([f64; 3], Shape)> {
+    if p.len() < 2 {
+        return None;
+    }
+    let pts: Vec<[f64; 2]> = p.iter().map(|q| [q[0] * U, q[1] * U]).collect();
+    let n = pts.len() as f64;
+    let cx = pts.iter().map(|q| q[0]).sum::<f64>() / n;
+    let cy = pts.iter().map(|q| q[1]).sum::<f64>() / n;
+    Some(([cx, cy, 0.0], Shape::Line(pts)))
+}
+
+/// The items of `params.toml` that stand somewhere (docs/EDITOR.md 6): the fields' plots,
+/// rows, things and ways; the level pads (the monastery's and the farms' in the land's
+/// frame, the heart's in its own frame); the roads' lines of W10's own.
+fn things_of_params(p: &Params, out: &mut Vec<Thing>) {
+    // The heart's frame for `heart_local` boxes.
+    let heart = p
+        .items
+        .iter()
+        .find(|i| i.section == "frame" && i.get("heart").is_some())
+        .and_then(|i| pairs_of(i.get("heart")?))
+        .and_then(|pairs| {
+            let o = crate::params::numbers(pairs.iter().find(|(k, _)| k == "origin_m")?.1.as_str());
+            let s: f64 = pairs
+                .iter()
+                .find(|(k, _)| k == "scale")
+                .and_then(|(_, v)| v.parse().ok())
+                .unwrap_or(1.0);
+            (o.len() == 2).then_some(([o[0], o[1]], s))
+        });
+    /// An item's kind, name, model and, when it stands somewhere, its place and shape.
+    type Read<'a> = (&'a str, String, String, Option<([f64; 3], Shape)>);
+    for i in &p.items {
+        let (kind, name, model, placed): Read = match (i.section.as_str(), i.array.as_str()) {
+            ("fields", "plots") => (
+                "plot",
+                i.text("key").unwrap_or("").to_string(),
+                i.text("kind").unwrap_or("").to_string(),
+                rect_m(&i.numbers("rect_m")),
+            ),
+            ("fields", "rows") => (
+                "crop rows",
+                format!(
+                    "{}: {}",
+                    i.text("plot").unwrap_or(""),
+                    i.text("model").unwrap_or("")
+                ),
+                String::new(),
+                if i.get("rect_m").is_some() {
+                    rect_m(&i.numbers("rect_m"))
+                } else {
+                    line_m(&i.points("line_m"))
+                },
+            ),
+            ("fields", "things") => {
+                let at = i.numbers("at_m");
+                (
+                    "field thing",
+                    format!(
+                        "{} ({})",
+                        i.text("model").unwrap_or(""),
+                        i.text("plot").unwrap_or("")
+                    ),
+                    i.text("model").unwrap_or("").to_string(),
+                    (at.len() == 2).then(|| ([at[0] * U, at[1] * U, 0.0], Shape::Point)),
+                )
+            }
+            ("fields", "ways") => (
+                "field way",
+                i.text("key").unwrap_or("").to_string(),
+                String::new(),
+                line_m(&i.points("line_m")),
+            ),
+            ("levels", "monastery") => (
+                "level pad",
+                i.text("key").unwrap_or("").to_string(),
+                String::new(),
+                rect_m(&i.numbers("rect_m")),
+            ),
+            ("levels", "farms") => {
+                let c = i.numbers("centre_m");
+                let s = i.numbers("size_m");
+                (
+                    "level pad",
+                    i.text("key").unwrap_or("").to_string(),
+                    String::new(),
+                    (c.len() == 2 && s.len() == 2)
+                        .then(|| {
+                            rect_m(&[
+                                c[0] - s[0] / 2.0,
+                                c[1] - s[1] / 2.0,
+                                c[0] + s[0] / 2.0,
+                                c[1] + s[1] / 2.0,
+                            ])
+                        })
+                        .flatten(),
+                )
+            }
+            ("levels", "heart_local") => {
+                let b = i.numbers("box");
+                (
+                    "level pad",
+                    i.text("key").unwrap_or("").to_string(),
+                    String::new(),
+                    heart.and_then(|(o, s)| {
+                        (b.len() == 4)
+                            .then(|| {
+                                rect_m(&[
+                                    o[0] + s * b[0],
+                                    o[1] + s * b[1],
+                                    o[0] + s * b[2],
+                                    o[1] + s * b[3],
+                                ])
+                            })
+                            .flatten()
+                    }),
+                )
+            }
+            (s, "") if s.starts_with("roads.") && i.get("points_m").is_some() => (
+                "way",
+                s.trim_start_matches("roads.").to_string(),
+                String::new(),
+                line_m(&i.points("points_m")),
+            ),
+            _ => continue,
+        };
+        let Some((at, shape)) = placed else {
+            continue;
+        };
+        out.push(Thing {
+            id: format!("params.toml:{}", i.line + 1),
+            kind: kind.to_string(),
+            file: "params.toml".into(),
+            line: i.line,
+            name,
+            model,
+            at,
+            yaw: i.numbers("yaw").first().copied().unwrap_or(0.0),
+            scale: 1.0,
+            shape,
+            cells: i.pairs.clone(),
+            editable: true,
         });
     }
 }
