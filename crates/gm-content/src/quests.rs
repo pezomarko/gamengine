@@ -105,12 +105,14 @@ mod tests {
 
     /// The shipped table: brother Toma's six, in the order he asks them, each carried as the
     /// act of its map at the end of the trials; the first three are done against the Yard's
-    /// Sparring Masters, the other three wait for the Yard, the Gate and the Rite.
+    /// Sparring Masters, the other three wait for the Yard, the Gate and the Rite. Beside them
+    /// (TB-307) prior Dobrovit's count of the eight brethren, after the Yard, with no letter,
+    /// each brother a part carried as an act of its own.
     #[test]
-    fn the_shipped_questions_are_toma_s_six() {
+    fn the_shipped_questions_are_toma_s_six_and_the_prior_s_count() {
         let pack = crate::load_dir(Path::new(DIR), TickRate::COMBAT).expect("content loads");
-        let rows: Vec<(&str, &str, &str, &str, Option<u8>)> = pack
-            .quests
+        let toma: Vec<&QuestDef> = pack.quests.iter().filter(|q| q.giver == "toma").collect();
+        let rows: Vec<(&str, &str, &str, &str, Option<u8>)> = toma
             .iter()
             .map(|q| {
                 let against = match &q.deed {
@@ -137,7 +139,7 @@ mod tests {
                 ("toma_signature", "rite", "", "town", Some(6)),
             ]
         );
-        let cells: Vec<Cell> = pack.quests.iter().filter_map(QuestDef::cell).collect();
+        let cells: Vec<Cell> = toma.iter().filter_map(|q| q.cell()).collect();
         assert_eq!(
             cells,
             [
@@ -149,15 +151,34 @@ mod tests {
                 Cell::Signature
             ]
         );
-        assert!(pack.quests.iter().all(|q| q.giver == "toma"));
+        let count = &pack.quests[6];
+        assert_eq!(pack.quests.len(), 7);
+        let brethren = [
+            "krsevan",
+            "stjepan",
+            "gardener",
+            "cook",
+            "sacristan",
+            "infirmarian",
+            "mason",
+            "carpenter",
+        ];
+        assert_eq!(
+            (
+                count.key.as_str(),
+                count.giver.as_str(),
+                count.after.as_str()
+            ),
+            ("count_brethren", "prior", "yard")
+        );
+        assert_eq!(count.parts(), brethren);
+        assert_eq!((count.map.as_str(), count.letter), ("town", None));
         // `yard` is the Sparring Masters' trial.
         let yard = pack.trials.iter().find(|t| t.key == "yard").unwrap();
         assert_eq!(yard.creature, "yard_master");
-        let acts = &pack.trials[pack.trials.len() - pack.quests.len()..];
-        assert_eq!(
-            acts.to_vec(),
-            pack.quests.iter().map(QuestDef::act).collect::<Vec<_>>()
-        );
+        let acts: Vec<_> = pack.quests.iter().flat_map(QuestDef::acts).collect();
+        assert_eq!(acts.len(), 6 + 1 + 8);
+        assert_eq!(pack.trials[pack.trials.len() - acts.len()..].to_vec(), acts);
         // The seven stages are what they were: a question completes none.
         assert_eq!(pack.stages.len(), 7);
         assert!(pack.quests.iter().all(|q| pack.stage_of(&q.key).is_none()));

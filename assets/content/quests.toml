@@ -90,3 +90,12 @@ cell = "signature"
 after = "rite"
 map = "town"
 letter = 6
+
+# Prior Dobrovit's count of his brethren (TB-307, 2027-01-01): greet the house's eight, each at
+# his office, then speak to him again. Open after the Yard, as every quest of the house.
+[[quest]]
+key = "count_brethren"
+giver = "prior"
+speak = ["krsevan", "stjepan", "gardener", "cook", "sacristan", "infirmarian", "mason", "carpenter"]
+after = "yard"
+map = "town"

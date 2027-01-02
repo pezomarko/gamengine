@@ -851,7 +851,8 @@ fn brother_toma_s_questions_are_a_page_of_the_tab() {
     // Nothing worn in the right hand brings no weapon skill: empty, past the Gate.
     assert!(st.shows("#sheet.question.5 says \"Empty in your hands: not asked\""));
     assert!(st.shows("#sheet.question.6 says \"Asked after The Rite\""));
-    assert!(st.shows("#sheet.questions says \"Stages\""));
+    // (The fixture's prior gives a quest too: the button turns to his page next.)
+    assert!(st.shows("#sheet.questions says \"Other tasks\""));
     for size in SIZES {
         let mut canvas = Recorder::with_bundle(size.0, size.1);
         let input = UiInput::default();
@@ -867,6 +868,7 @@ fn brother_toma_s_questions_are_a_page_of_the_tab() {
             bench.st.clipped
         );
     }
+    bench.click("sheet.questions");
     bench.click("sheet.questions");
     bench.look();
     assert!(bench.st.shows("3 of 7 done") && bench.st.shows("#sheet.stage.3 picked"));
@@ -924,13 +926,13 @@ fn other_givers_quests_are_a_page_of_their_own() {
         "{}",
         st.dump()
     );
-    assert!(st.shows("#sheet.question.1 says \"Done\""), "{}", st.dump());
-    assert!(
-        st.shows("#sheet.question.2 says \"Asked after The Yard\""),
-        "{}",
-        st.dump()
-    );
-    assert!(st.find_id("sheet.question.3").is_none());
+    // (The fixture's own count of the brethren first, headed by its name, TB-307.)
+    assert!(st.shows("Count My Brethren"), "{}", st.dump());
+    let later = "Asked after The Yard";
+    assert!(st.shows(&format!("#sheet.question.1 says \"{later}\"")));
+    assert!(st.shows("#sheet.question.2 says \"Done\""), "{}", st.dump());
+    assert!(st.shows(&format!("#sheet.question.3 says \"{later}\"")));
+    assert!(st.find_id("sheet.question.4").is_none());
     assert!(
         st.shows("#sheet.questions says \"Stages\""),
         "{}",
