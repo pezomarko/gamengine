@@ -404,7 +404,8 @@ fn lent_squads(label: &str, fights: [(&str, usize); 3]) {
     // TB-295: `GM_WALKERS=1` sends three of the brethren (the gardener, the cook, the
     // carpenter) round a square of stops of their own, 12 m a side from the post: a walker's
     // cost, beside the same run without them.
-    if std::env::var("GM_WALKERS").is_ok_and(|v| v == "1") {
+    let walk = std::env::var("GM_WALKERS").unwrap_or_default();
+    if walk == "1" || walk == "land" {
         let before = director.land().unwrap().held();
         let on = |p: Vec2| p.extend(world.ground_at(p.x, p.y).map_or(0.0, |g| g.height) + 40.0);
         let square = |post: Vec3| {
@@ -417,11 +418,41 @@ fn lent_squads(label: &str, fights: [(&str, usize); 3]) {
             corners.map(stop).to_vec()
         };
         let walkers = ["gardener", "cook", "carpenter"];
+        // (`GM_WALKERS=land`: the rounds the land's own `stops` give, read as the zone reads
+        // them, gm-server's `rounds_of`.)
+        let land_stops = |p: &CreatureSpawn| -> Option<Vec<gm_ai::director::Stop>> {
+            let e = places.iter().find(|e| {
+                e.classname() == "gm_creature"
+                    && e.get("creature") == Some(p.creature.as_str())
+                    && e.origin() == Some(p.origin)
+            })?;
+            let post = gm_ai::director::Stop {
+                at: p.origin,
+                yaw: Some(p.yaw),
+                secs: None,
+            };
+            let more = e.get("stops")?.split(';').filter_map(|t| {
+                let n: Vec<f32> = t
+                    .split_whitespace()
+                    .filter_map(|w| w.parse().ok())
+                    .collect();
+                (n.len() >= 3).then(|| gm_ai::director::Stop {
+                    at: Vec3::new(n[0], n[1], n[2]),
+                    yaw: n.get(3).copied(),
+                    secs: n.get(4).map(|s| *s as u16),
+                })
+            });
+            Some(std::iter::once(post).chain(more).collect())
+        };
         let rounds: Vec<(usize, Vec<gm_ai::director::Stop>)> = posts
             .iter()
             .enumerate()
-            .filter(|(_, p)| walkers.contains(&p.creature.as_str()))
-            .map(|(i, p)| (i, square(p.origin)))
+            .filter_map(|(i, p)| match walk.as_str() {
+                "land" => Some((i, land_stops(p)?)),
+                _ => walkers
+                    .contains(&p.creature.as_str())
+                    .then(|| (i, square(p.origin))),
+            })
             .collect();
         let n = rounds.len();
         director.walk_rounds(&zone, world, rounds);
