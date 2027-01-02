@@ -180,6 +180,14 @@ fn after_said(v: &MapView<'_>) -> Said {
     let rite = gm_words::in_sentence(rite);
     let shut = say(W::UiTravelLockStage, &[("stage", rite.as_str().into())]);
     let after = &v.walk.pack.after;
+    let zone = after
+        .iter()
+        .map(|a| &a.zone)
+        .find(|zone| *zone != v.zone)
+        .cloned();
+    let foot =
+        |zone: &str| on_foot(v.foot, zone).map(|the| say(W::UiMapOnFoot, &[("the", the.into())]));
+    let walk = zone.as_deref().and_then(foot);
     let rows = after
         .iter()
         .map(|a| Fact {
@@ -187,15 +195,13 @@ fn after_said(v: &MapView<'_>) -> Said {
             words: find("stage", "after", &format!("{}_do", a.key))
                 .unwrap_or(&a.text)
                 .to_string(),
-            small: Vec::new(),
+            small: foot(&a.zone)
+                .filter(|_| a.zone != v.zone)
+                .into_iter()
+                .collect(),
             icon: None,
         })
         .collect();
-    let zone = after
-        .iter()
-        .map(|a| &a.zone)
-        .find(|zone| *zone != v.zone)
-        .cloned();
     Said {
         over: match bound {
             true => (w(W::BindingBound).to_string(), Ink::Good),
@@ -206,7 +212,7 @@ fn after_said(v: &MapView<'_>) -> Said {
         rows,
         button: (
             w(W::UiMenuTravel),
-            (!bound).then_some(shut),
+            (!bound).then_some(shut).or(walk),
             zone.map_or(MapAction::Close, MapAction::Travel),
         ),
     }

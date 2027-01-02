@@ -962,46 +962,247 @@ def cabbage_row():
     return p
 
 
-# The herbs of a monastery's garden, each a flat colour: lavender's grey-green under its
-# purple spikes, sage's pale grey-green, marigold's green dotted orange, parsley's bright green.
-LAVENDER, LAVENDER_FLOWER = flat(112, 130, 108), flat(122, 92, 170)
-SAGE = flat(138, 156, 126)
-MARIGOLD, MARIGOLD_FLOWER = flat(70, 112, 50), flat(236, 138, 34)
+# The herbs of a monastery's garden, each a flat colour and a shape of its own, so that a clump
+# reads as a plant from 3 m (the tester's look at the first form, faceted mounds, 2027-01-01:
+# "mossy rocks"): lavender's grey-green tuft under upright purple spikes, sage's rosette of pale
+# leaves, marigold's green bush with its orange flowers carried over it, chives' upright blades
+# with lilac heads. PARSLEY stays the basket's heap.
+LAVENDER, LAVENDER_FLOWER = flat(112, 130, 108), flat(128, 94, 188)
+SAGE = flat(146, 162, 132)
+MARIGOLD, MARIGOLD_FLOWER = flat(70, 118, 52), flat(240, 140, 30)
 PARSLEY = flat(64, 124, 42)
+CHIVES, CHIVE_FLOWER = flat(78, 138, 56), flat(196, 134, 196)
+
+
+def _spike(x, y, z0, z1, r, lean, tint, turn=0.0):
+    """A thin upright cone of three faces from z0 to its point at z1, leaning `lean` (dx, dy)."""
+    return hull([ring(r, z0, 3, at=(x, y), turn=turn)], WHITE, apex=(x + lean[0], y + lean[1], z1),
+                open_foot=True, tint=tint)
+
+
+def _tuft(x, y, r, h, tint, i, n=6):
+    """A low rounded tuft of leaves: two rings and a low point, no face under it."""
+    o = ROW_OUTS[i % 3][:n]
+    return hull([ring(r, 0.0, n, at=(x, y), turn=17 * i, out=o),
+                 ring(r * 1.06, h * 0.55, n, at=(x, y), turn=17 * i + 180.0 / n, out=o[::-1])], WHITE,
+                apex=(x, y, h), open_foot=True, tint=tint)
 
 
 def herb_row():
-    """Four metres of a herb bed's row: seven clumps 4/7 m apart along the model's Y, the herbs
-    by turns lavender, sage, marigold, parsley, lavender, sage, marigold (a row placed turned
-    about runs the other way, so that rows side by side differ): a faceted mound 0.45 to 0.6 m
-    across and 0.25 to 0.4 m high, the lavender's spikes to 0.55 m, the marigolds' flowers
-    orange over their green."""
-    kinds = ('lavender', 'sage', 'marigold', 'parsley', 'lavender', 'sage', 'marigold')
-    leaf = {'lavender': LAVENDER, 'sage': SAGE, 'marigold': MARIGOLD, 'parsley': PARSLEY}
-    size = {'lavender': (0.26, 0.34), 'sage': (0.3, 0.3), 'marigold': (0.23, 0.26), 'parsley': (0.22, 0.24)}
+    """Four metres of a herb bed's row: seven clumps 4/7 m apart along the model's Y, soil between
+    them, the herbs by turns lavender, sage, marigold, chives, lavender, sage, marigold (a row
+    placed turned about runs the other way, so that rows side by side differ). Lavender: a tuft
+    0.36 m across under five upright spikes to 0.55 m, purple over their top third. Sage: a
+    rosette of seven pale leaves to 0.3 m. Marigold: a bush 0.4 m across and 0.22 m high, three
+    orange flowers on stalks over it at 0.32 m. Chives: seven upright blades to 0.38 m, two lilac
+    heads on them."""
+    kinds = ('lavender', 'sage', 'marigold', 'chives', 'lavender', 'sage', 'marigold')
     p = []
     for i, (kind, s, dy) in enumerate(zip(kinds, ROW_SIZES, ROW_OFFS)):
-        x, o = -12.0 / 7.0 + 4.0 * i / 7.0, ROW_OUTS[i % 3]
-        r, h = size[kind][0] * s, size[kind][1] * s
-        p.append(hull([ring(r, 0.0, 7, at=(x, dy), turn=17 * i, out=o),
-                       ring(r * 1.08, h * 0.45, 7, at=(x, dy), turn=17 * i + 25, out=o[::-1])], WHITE,
-                      apex=(x + 0.02, dy - 0.02, h), open_foot=True, tint=leaf[kind]))
+        x = -12.0 / 7.0 + 4.0 * i / 7.0
+        rot = 17.0 * i
+        around = [(math.cos(math.radians(rot + a)), math.sin(math.radians(rot + a))) for a in range(0, 360, 72)]
         if kind == 'lavender':
-            # Four flower spikes, thin cones leaning out a little, from under the mound's face
-            # (0.62 of its height at 0.75 of its radius, 0.8 nearer its middle).
-            for a in (0, 90, 180, 270):
-                ca, sa = math.cos(math.radians(a + 17 * i)), math.sin(math.radians(a + 17 * i))
-                fx, fy = x + 0.32 * r * ca, dy + 0.32 * r * sa
-                p.append(hull([ring(0.06, h * 0.7, 3, at=(fx, fy), turn=a)], WHITE,
-                              apex=(fx + 0.06 * ca, fy + 0.06 * sa, h + 0.2 * s), open_foot=True,
-                              tint=LAVENDER_FLOWER))
+            p.append(_tuft(x, dy, 0.18 * s, 0.2 * s, LAVENDER, i))
+            for k, (c, sn) in enumerate(around):
+                sx, sy = x + 0.08 * s * c, dy + 0.08 * s * sn
+                top = (0.5 + 0.05 * ((k * 3 + i) % 3)) * s
+                lean = (0.06 * c, 0.06 * sn)
+                p.append(_spike(sx, sy, 0.12 * s, top * 0.7, 0.014, (lean[0] * 0.7, lean[1] * 0.7), LAVENDER, 40 * k))
+                p.append(_spike(sx + lean[0] * 0.66, sy + lean[1] * 0.66, top * 0.64, top, 0.03, (lean[0] * 0.34, lean[1] * 0.34),
+                                LAVENDER_FLOWER, 40 * k))
+        elif kind == 'sage':
+            for k in range(7):
+                a = math.radians(rot + 360.0 * k / 7)
+                c, sn = math.cos(a), math.sin(a)
+                # A leaf: a flat lozenge from the middle out and up to its tip.
+                base = (x + 0.03 * c, dy + 0.03 * sn)
+                p.append(hull([oval(0.05, 0.025, 0.02, n=4, at=base, turn=math.degrees(a))], WHITE,
+                              apex=(x + 0.2 * s * c, dy + 0.2 * s * sn, (0.22 + 0.04 * (k % 3)) * s),
+                              open_foot=True, tint=SAGE))
         elif kind == 'marigold':
-            # Three flowers through the mound's face (0.69 of its height at 0.6 of its radius).
-            for a in (20, 140, 260):
-                fx = x + 0.6 * r * math.cos(math.radians(a + 17 * i))
-                fy = dy + 0.6 * r * math.sin(math.radians(a + 17 * i))
-                p.append(hull([ring(0.08, h * 0.62, 3, at=(fx, fy), turn=a)], WHITE,
-                              apex=(fx, fy, h * 0.62 + 0.1), open_foot=True, tint=MARIGOLD_FLOWER))
+            p.append(_tuft(x, dy, 0.2 * s, 0.22 * s, MARIGOLD, i))
+            for k, a in enumerate((20, 140, 260)):
+                c, sn = math.cos(math.radians(a + rot)), math.sin(math.radians(a + rot))
+                fx, fy = x + 0.1 * s * c, dy + 0.1 * s * sn
+                p.append(_spike(fx, fy, 0.16 * s, 0.3 * s, 0.012, (0.0, 0.0), MARIGOLD, a))
+                # The flower: a wide low cone facing up, over the leaves.
+                p.append(hull([ring(0.065, 0.29 * s, 5, at=(fx, fy), turn=a)], WHITE, apex=(fx, fy, 0.34 * s),
+                              open_foot=True, tint=MARIGOLD_FLOWER))
+        else:
+            for k in range(7):
+                a = math.radians(rot + 360.0 * k / 7)
+                c, sn = math.cos(a), math.sin(a)
+                p.append(_spike(x + 0.05 * c, dy + 0.05 * sn, 0.0, (0.32 + 0.03 * (k % 3)) * s, 0.016,
+                                (0.05 * c, 0.05 * sn), CHIVES, 30 * k))
+            for k in (1, 4):
+                a = math.radians(rot + 360.0 * k / 7)
+                hx, hy = x + 0.1 * math.cos(a), dy + 0.1 * math.sin(a)
+                z = (0.32 + 0.03 * (k % 3)) * s
+                p.append(hull([ring(0.04, z - 0.03, 4, at=(hx, hy))], WHITE, apex=(hx, hy, z + 0.05),
+                              open_foot=True, tint=CHIVE_FLOWER))
+    return p
+
+
+# The rest of the kitchen garden and the house's fields (2027-01-01, board card TB-285), in the
+# same flat colours on a 64 atlas.
+POLE, BEAN_LEAF, BEAN_FLOWER = flat(104, 82, 58), flat(58, 104, 46), flat(196, 52, 38)
+BEAN_LEAF_LIGHT = flat(76, 124, 56)
+GRAIN, GRAIN_EAR, GRAIN_STALK = flat(214, 180, 96), flat(184, 146, 70), flat(150, 140, 74)
+HABIT, SACKCLOTH, STRAW_HAT = flat(92, 70, 54), flat(172, 152, 114), flat(198, 166, 98)
+BARROW_WOOD, BARROW_DARK, WICKER = flat(132, 100, 68), flat(84, 64, 46), flat(168, 126, 74)
+
+
+def bean_row():
+    """Four metres of a row of runner beans on poles: five A-frames of two poles 0.8 m apart
+    along the model's Y, crossed at 1.9 m, each grown over by two rounded lumps of leaves, one to
+    0.9 m and a lighter one over it to 1.7 m, scarlet flowers on them; the poles' crossed tips
+    show over the leaves."""
+    p = []
+    for i, x in enumerate((-1.6, -0.8, 0.0, 0.8, 1.6)):
+        for side in (1, -1):
+            p.append(rod((x, 0.32 * side, 0.0), (x, -0.1 * side, 2.15), 0.03, WHITE, n=4, tint=POLE))
+        o = ROW_OUTS[i % 3]
+        off = 0.05 if i % 2 else -0.05
+        p.append(hull([oval(0.26, 0.3, 0.04, n=7, at=(x, off), turn=11 * i, out=o),
+                       oval(0.37, 0.38, 0.45, n=7, at=(x, off), turn=11 * i + 25, out=o[::-1]),
+                       oval(0.25, 0.26, 0.8, n=7, at=(x, off), turn=11 * i, out=o)], WHITE,
+                      apex=(x + 0.03, off, 0.9), open_foot=True, tint=BEAN_LEAF))
+        p.append(hull([oval(0.24, 0.24, 0.75, n=7, at=(x + 0.05, -off), turn=11 * i + 12, out=o[::-1]),
+                       oval(0.33, 0.29, 1.2, n=7, at=(x + 0.03, -off), turn=11 * i + 37, out=o),
+                       oval(0.2, 0.18, 1.56, n=7, at=(x, -off), turn=11 * i + 12, out=o[::-1])], WHITE,
+                      apex=(x - 0.02, -off * 0.5, 1.69), open_foot=True, tint=BEAN_LEAF_LIGHT))
+        for k, (dx, fz) in enumerate(((-0.18, 0.62), (0.16, 1.22), (0.02, 1.45))):
+            fy = (0.37 if (i + k) % 2 else -0.37) * (1.0 - 0.25 * (fz - 0.6))
+            p.append(hull([ring(0.06, fz, 3, at=(x + dx, fy * 0.88), turn=40 * k)], WHITE,
+                          apex=(x + dx, fy * 1.1, fz + 0.07), open_foot=True, tint=BEAN_FLOWER))
+    return p
+
+
+def _quad(a, b, c, d, tint):
+    """One flat face through four corners (counter-clockwise seen from outside) in a flat colour."""
+    pts = [a, b, c, d]
+    xs, ys, zs = [q[0] for q in pts], [q[1] for q in pts], [q[2] for q in pts]
+    spans = [max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs)]
+    flat_axis = spans.index(min(spans))
+    across, up = [k for k in range(3) if k != flat_axis]
+    return panel(pts, WHITE, across, up, tint=tint)
+
+
+def grain_strip():
+    """Eight metres of a strip of standing grain, 2 m across (the model's X) and 0.9 to 1.05 m
+    high: its sides faceted a metre at a time (each a little in or out and leaning in) in two
+    bands, the stalks darker under the gold of the ears; its top rising and falling, its edges
+    lower; ears standing out along and over it. The strips of a field lie side by side."""
+    xs = [-4.0 + k for k in range(9)]
+    ys = (-1.0, 0.0, 1.0)
+    bumps = (0.0, 0.06, -0.04, 0.05, -0.03, 0.04, 0.0, -0.05, 0.06, 0.01, -0.04, 0.03, 0.05, -0.02, 0.02, -0.06, 0.03)
+    wob = (0.0, 0.03, -0.02, 0.04, -0.03, 0.02, -0.04, 0.03, 0.0)
+
+    def h(i, j):
+        edge = (i in (0, len(xs) - 1)) or (j in (0, len(ys) - 1))
+        return (0.9 if edge else 1.0) + bumps[(i * 3 + j) % len(bumps)]
+
+    def y_at(i, j, z):
+        # A side a little in or out by the metre, leaning in 4 cm over its height.
+        if j == 0:
+            return ys[0] - wob[i] + 0.04 * z
+        if j == len(ys) - 1:
+            return ys[-1] + wob[(i + 4) % len(wob)] - 0.04 * z
+        return ys[j]
+    p = []
+    band = 0.38
+    for i in range(len(xs) - 1):
+        for j in range(len(ys) - 1):
+            p.append(_quad((xs[i], y_at(i, j, h(i, j)), h(i, j)), (xs[i + 1], y_at(i + 1, j, h(i + 1, j)), h(i + 1, j)),
+                           (xs[i + 1], y_at(i + 1, j + 1, h(i + 1, j + 1)), h(i + 1, j + 1)),
+                           (xs[i], y_at(i, j + 1, h(i, j + 1)), h(i, j + 1)), GRAIN))
+    n = len(ys) - 1
+    for i in range(len(xs) - 1):
+        a, b = xs[i], xs[i + 1]
+        for (z0a, z0b, z1a, z1b, tint) in ((0.0, 0.0, band, band, GRAIN_STALK), (band, band, h(i, 0), h(i + 1, 0), GRAIN)):
+            p.append(_quad((a, y_at(i, 0, z0a), z0a), (b, y_at(i + 1, 0, z0b), z0b), (b, y_at(i + 1, 0, z1b), z1b),
+                           (a, y_at(i, 0, z1a), z1a), tint))
+        for (z0a, z0b, z1a, z1b, tint) in ((0.0, 0.0, band, band, GRAIN_STALK), (band, band, h(i, n), h(i + 1, n), GRAIN)):
+            p.append(_quad((b, y_at(i + 1, n, z0b), z0b), (a, y_at(i, n, z0a), z0a), (a, y_at(i, n, z1a), z1a),
+                           (b, y_at(i + 1, n, z1b), z1b), tint))
+    m = len(xs) - 1
+    for j in range(len(ys) - 1):
+        for (i, sign) in ((0, -1), (m, 1)):
+            ya, yb = (j + 1, j) if sign < 0 else (j, j + 1)
+            for (lo, hi, tint) in ((0.0, band, GRAIN_STALK), (band, None, GRAIN)):
+                za, zb = (hi if hi is not None else h(i, ya)), (hi if hi is not None else h(i, yb))
+                p.append(_quad((xs[i], y_at(i, ya, lo), lo), (xs[i], y_at(i, yb, lo), lo),
+                               (xs[i], y_at(i, yb, zb), zb), (xs[i], y_at(i, ya, za), za), tint))
+    # Ears over the top, so that its edge against the sky is ragged: leaning cones close along
+    # both long edges, fewer down the middle.
+    for k in range(56):
+        x = -3.9 + 7.8 * k / 55.0
+        y = (-0.9, 0.9, -0.55, 0.9, -0.9, 0.0, 0.55)[k % 7]
+        z = 0.88 + bumps[k % len(bumps)] + (0.1 if abs(y) < 0.6 else 0.0)
+        lean = 0.06 if y > 0 else -0.06
+        p.append(hull([ring(0.075, z - 0.06, 3, at=(x, y), turn=30 * k)], WHITE,
+                      apex=(x + 0.03 * ((k % 3) - 1), y + lean, z + 0.17 + 0.04 * (k % 2)),
+                      open_foot=True, tint=GRAIN_EAR))
+    return p
+
+
+def sheaf():
+    """A stook of the harvest: six sheaves of grain, each tied at its waist, stood leaning together,
+    1 m high and 0.8 m across at the foot."""
+    p = []
+    for k in range(6):
+        a = 60.0 * k + 15.0
+        rings = [ring(0.12, 0.0, 5, turn=7 * k), ring(0.07, 0.42, 5, turn=7 * k + 36), ring(0.15, 0.84, 5, turn=7 * k)]
+        p.append(hull(rings, WHITE, apex=(0.0, 0.0, 1.0), open_foot=True, tint=GRAIN,
+                      turn=(0, 14, a + 180.0), move=(0.27 * math.cos(math.radians(a)), 0.27 * math.sin(math.radians(a)), 0.0)))
+    return p
+
+
+def scarecrow():
+    """A field's scarecrow: a post 1.9 m high, a crossbar for its arms, an old habit on it with
+    straw at its cuffs, a sackcloth head and a straw hat; arms along the model's Y."""
+    p = [box((-0.05, -0.05, 0.0), (0.05, 0.05, 1.9), WHITE, tint=POLE),
+         box((-0.72, -0.04, 1.44), (0.72, 0.04, 1.52), WHITE, tint=POLE),
+         hull([oval(0.3, 0.17, 0.8, n=6), oval(0.21, 0.13, 1.12, n=6, turn=30), oval(0.26, 0.14, 1.52, n=6)],
+              WHITE, tint=HABIT)]
+    for s in (1, -1):
+        p.append(box((min(0.18 * s, 0.62 * s), -0.085, 1.37), (max(0.18 * s, 0.62 * s), 0.085, 1.57), WHITE, tint=HABIT))
+        p.append(hull([ring(0.07, 0.0, 5)], WHITE, apex=(0.0, 0.0, 0.16), turn=(0, 90 * s, 0), move=(0.6 * s, 0.0, 1.47),
+                      tint=STRAW_HAT))
+    p.append(hull([ring(0.1, 1.53, 6), ring(0.14, 1.65, 6, turn=30), ring(0.12, 1.79, 6)], WHITE,
+                  apex=(0.0, 0.0, 1.85), tint=SACKCLOTH))
+    p.append(cylinder(0.27, 1.81, 1.84, WHITE, n=8, tint=STRAW_HAT))
+    p.append(hull([ring(0.13, 1.84, 6)], WHITE, apex=(0.02, 0.0, 2.04), tint=STRAW_HAT))
+    return p
+
+
+def barrow():
+    """A wheelbarrow of planks: a tray 0.6 m wide over one wheel at its front (the model's +X),
+    two handles to its back, two legs; three cabbages in it from the beds."""
+    p = [box((-0.3, -0.42, 0.32), (0.3, 0.38, 0.36), WHITE, tint=BARROW_WOOD),
+         box((-0.3, -0.42, 0.36), (-0.26, 0.38, 0.62), WHITE, tint=BARROW_WOOD),
+         box((0.26, -0.42, 0.36), (0.3, 0.38, 0.62), WHITE, tint=BARROW_WOOD),
+         box((-0.26, -0.42, 0.36), (0.26, -0.38, 0.6), WHITE, tint=BARROW_WOOD),
+         box((-0.26, 0.34, 0.36), (0.26, 0.38, 0.62), WHITE, tint=BARROW_WOOD),
+         cylinder(0.22, -0.04, 0.04, WHITE, n=8, turn=(0, 90, 0), move=(0.0, -0.6, 0.22), tint=BARROW_DARK)]
+    for s in (1, -1):
+        p.append(beam((0.22 * s, -0.62, 0.24), (0.3 * s, 0.95, 0.56), 0.05, WHITE, tint=BARROW_DARK))
+        p.append(box((0.22 * s - 0.03, 0.22, 0.0), (0.22 * s + 0.03, 0.28, 0.33), WHITE, tint=BARROW_DARK))
+    for k, (x, y) in enumerate(((-0.12, -0.18), (0.12, 0.0), (-0.08, 0.18))):
+        p.append(hull([ring(0.15, 0.42, 6, at=(x, y), turn=20 * k), ring(0.16, 0.54, 6, at=(x, y), turn=20 * k + 30)],
+                      WHITE, apex=(x, y, 0.64), open_foot=True, tint=CABBAGE_HEAD))
+    return p
+
+
+def basket():
+    """A round wicker basket 0.5 m across and 0.3 m high, heaped with herbs, a few marigolds."""
+    p = [hull([ring(0.2, 0.0, 8), ring(0.25, 0.3, 8, turn=22.5)], WHITE, open_foot=True, tint=WICKER),
+         hull([ring(0.24, 0.29, 7)], WHITE, apex=(0.02, 0.0, 0.43), open_foot=True, tint=PARSLEY)]
+    for a in (30, 150, 270):
+        x, y = 0.12 * math.cos(math.radians(a)), 0.12 * math.sin(math.radians(a))
+        p.append(hull([ring(0.05, 0.34, 3, at=(x, y), turn=a)], WHITE, apex=(x, y, 0.42), open_foot=True,
+                      tint=MARIGOLD_FLOWER))
     return p
 
 
@@ -1223,8 +1424,18 @@ def valley_things(model):
     # The kitchen garden's rows (TB-285), as vine_row.
     model('cabbage_row', cabbage_row(), foot=(0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False,
           island_margin=0.16)
-    model('herb_row', herb_row(), foot=(0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False,
-          island_margin=0.16)
+    # The herbs' small faces of five colours: a 128 atlas and a small margin (on 64 and 0.16
+    # a marigold's flowers baked grey and the spikes half green).
+    model('herb_row', herb_row(), foot=(0.0, 0.0), texture=128, ao=0.0, fill='near', two_sided=False,
+          island_margin=0.02)
+    flat_kw = dict(foot=(0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False, island_margin=0.16)
+    many = dict(flat_kw, texture=128, island_margin=0.02)
+    model('bean_row', bean_row(), **many)
+    model('grain_strip', grain_strip(), **flat_kw)
+    model('sheaf', sheaf(), **flat_kw)
+    model('scarecrow', scarecrow(), **flat_kw)
+    model('barrow', barrow(), **flat_kw)
+    model('basket', basket(), **flat_kw)
     # The monastery's outside.
     model('gate_leaf', gate_leaf(), foot=(0.0, 0.0), **near)
     model('well_ring', well_ring(), foot=(0.0, 0.0), texture=128, **near)

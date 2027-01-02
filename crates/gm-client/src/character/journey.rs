@@ -49,9 +49,15 @@ impl MyCharacter {
         let top = col.take(ui.line_of(Style::Text) + 5.0 * s);
         let foot = col.take_bottom(ui.button_height() + ui.line_of(Style::Small) + 10.0 * s);
         let list = col.rest();
-        if self.questions {
-            ui.text(Style::Text, Ink::Gold, top.x, top.y, w(W::QuestionsTitle));
-            questions(ui, list, v);
+        if self.page > 0 {
+            let first = self.page == 1;
+            let title = if first {
+                W::QuestionsTitle
+            } else {
+                W::QuestionsMore
+            };
+            ui.text(Style::Text, Ink::Gold, top.x, top.y, w(title));
+            questions(ui, list, v, first);
             ui.rule(Rect::new(foot.x, foot.y, foot.w, s));
             self.page_button(ui, &mut Row::new(buttons_row(ui, foot), 6.0 * s), v);
             return SheetAction::None;
@@ -77,7 +83,7 @@ impl MyCharacter {
 
     /// Under the list: what the picked stage asks, across the tab; under it how it is won,
     /// where its trial asks for an own part of the fight (the pack's number), and the ways from
-    /// here: to brother Toma's questions, to the map, to the stage. (Until TB-221 the two lines
+    /// here: to the givers' quests, to the map, to the stage. (Until TB-221 the two lines
     /// stood beside the buttons; beside three the longest line had no room.)
     fn foot<C: Canvas>(
         &mut self,
@@ -155,42 +161,59 @@ fn buttons_row<C: Canvas>(ui: &Ui<'_, C>, foot: Rect) -> Rect {
 }
 
 impl MyCharacter {
-    /// The button at the right of the foot that turns the tab to brother Toma's questions and
-    /// back to the stages (START.md 5, "What a player sees").
+    /// The button at the right of the foot that turns the tab's pages (START.md 5, "What a
+    /// player sees", "Any giver's quests"): the stages, the first giver's quests, the other
+    /// givers' where the pack has any, the stages again. It names the page it turns to.
     fn page_button<C: Canvas>(&mut self, ui: &mut Ui<'_, C>, row: &mut Row, v: &SheetView<'_>) {
         let s = ui.scale;
-        let words = w(if self.questions {
-            W::QuestionsStages
-        } else {
-            W::QuestionsShow
+        let first = v.pack.quests.first().map(|q| &q.giver);
+        let others = v.pack.quests.iter().any(|q| Some(&q.giver) != first);
+        let next = match self.page {
+            0 => 1,
+            1 if others => 2,
+            _ => 0,
+        };
+        let words = w(match next {
+            0 => W::QuestionsStages,
+            1 => W::QuestionsShow,
+            _ => W::QuestionsMore,
         });
         let r = row.take_right(ui.measure(Style::Text, words) + 20.0 * s);
         let r = r.centre_in(r.w, ui.button_height());
         let cut = v.dock.is_some_and(|x| r.x < x && r.x + r.w > x);
         if !cut && ui.button(id!("sheet.questions"), r, words) {
-            self.questions = !self.questions;
+            self.page = next;
         }
     }
 }
 
-/// Brother Toma's six, in the table's order (START.md 5): each with its cell's name over where
-/// it stands for this character, as the HUD works it out from the same sheet and journey.
-fn questions<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>) {
+/// The table's first giver's quests (`first`: brother Toma's six), or the other givers', in
+/// the table's order (START.md 5): each with its cell's name (the first giver's) or its giver's
+/// name (the others') over where it stands for this character, as the HUD works it out from the
+/// same sheet and journey.
+fn questions<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>, first: bool) {
     use crate::quests::{Stands, cell_name, stage_name, stands, todo};
     let s = ui.scale;
     let sheet = gm_core::build::Sheet::wearing(v.build.clone(), v.worn.clone(), v.pack, 0);
     let passed = v.journey.map_or(&[][..], |j| j.passed.as_slice());
     let mut col = Column::new(at, 0.0);
-    for (i, q) in v.pack.quests.iter().enumerate() {
+    let giver = v.pack.quests.first().map(|q| &q.giver);
+    let page = v
+        .pack
+        .quests
+        .iter()
+        .filter(|q| (Some(&q.giver) == giver) == first);
+    for (i, q) in page.enumerate() {
         let r = col.take(ROW * s);
         let (said, ink) = match stands(v.pack, &sheet, passed, q) {
-            Stands::Answered => {
-                let name = find("quest", &q.key, "letter").unwrap_or_default();
-                (
+            // With the letter it lit, where it lights one.
+            Stands::Answered => match find("quest", &q.key, "letter") {
+                Some(name) => (
                     say(W::QuestionsStateAnswered, &[("name", name.into())]),
                     Ink::Good,
-                )
-            }
+                ),
+                None => (w(W::JourneyStateDone).to_string(), Ink::Good),
+            },
             Stands::Open(_) => (
                 todo(v.pack, &sheet, passed, &q.key, None).unwrap_or_default(),
                 Ink::Bone,
@@ -221,7 +244,11 @@ fn questions<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>) {
         }
         let x = r.x + 32.0 * s;
         let name_ink = if ink == Ink::Off { Ink::Off } else { Ink::Bone };
-        ui.text(Style::Head, name_ink, x, r.y, cell_name(q.cell));
+        let head = match first {
+            true => q.cell().map_or("", cell_name),
+            false => find("person", &q.giver, "name").unwrap_or_default(),
+        };
+        ui.text(Style::Head, name_ink, x, r.y, head);
         ui.text(Style::Small, ink, x, r.y + ui.line_of(Style::Head), &said);
         ui.saw(ui::Seen {
             id: Some(ui::Id::n("sheet.question", i + 1)),

@@ -1277,9 +1277,10 @@ impl ContentPack {
     /// The questions (START.md 5, "Toma's questions, the contract"; CONTENT.md 3.5): a key is
     /// unique among the questions and carried by exactly one trial, its own act; the one who
     /// asks is a person of the pack; the trial that opens it is one, and completes a stage of
-    /// the journey where the pack has one; whom it is done against is a trial of a creature,
-    /// of the question's map; the map is one the trials name; one question asks of a cell; a
-    /// letter is 1 to 6 and lights for one question.
+    /// the journey where the pack has one; the map is one the trials name. A cell's deed:
+    /// whom it is done against is a trial of a creature, of the question's map, and one giver
+    /// asks one question a cell (TB-306: a giver's rule, not the table's). A letter, where a
+    /// row gives one, is 1 to 6 and lights for one question of the table.
     pub fn validate_quests(&self) -> Result<(), ContentError> {
         for (i, q) in self.quests.iter().enumerate() {
             let err = |reason: String| ContentError {
@@ -1327,10 +1328,13 @@ impl ContentPack {
                     q.map
                 )));
             }
-            if let Some(o) = self.quests[..i].iter().find(|o| o.cell == q.cell) {
+            // (One giver's: two givers may ask of one cell, and one deed answers both.)
+            let same_cell =
+                |o: &&crate::trial::QuestDef| o.giver == q.giver && o.cell() == q.cell();
+            if let (Some(cell), Some(o)) = (q.cell(), self.quests[..i].iter().find(same_cell)) {
                 return Err(err(format!(
-                    "it asks of the cell {}, as {} does: one question a cell",
-                    q.cell.name(),
+                    "it asks of the cell {}, as {} does: one question a cell of a giver",
+                    cell.name(),
                     o.key
                 )));
             }
@@ -1357,8 +1361,8 @@ impl ContentPack {
                     )));
                 }
             }
-            if !q.against.is_empty() {
-                let against = &q.against;
+            let crate::trial::Deed::Cell { against, .. } = &q.deed;
+            if !against.is_empty() {
                 let Some(t) = self.trials.iter().find(|t| &t.key == against) else {
                     return Err(err(format!(
                         "it is done against {against:?}, which is no trial"
@@ -1376,11 +1380,13 @@ impl ContentPack {
                     )));
                 }
             }
-            if !(1..=6).contains(&q.letter) {
-                return Err(err(format!("its letter is 1 to 6, not {}", q.letter)));
-            }
-            if let Some(o) = self.quests[..i].iter().find(|o| o.letter == q.letter) {
-                return Err(err(format!("its letter {} is {}'s too", q.letter, o.key)));
+            if let Some(letter) = q.letter {
+                if !(1..=6).contains(&letter) {
+                    return Err(err(format!("its letter is 1 to 6, not {letter}")));
+                }
+                if let Some(o) = self.quests[..i].iter().find(|o| o.letter == q.letter) {
+                    return Err(err(format!("its letter {letter} is {}'s too", o.key)));
+                }
             }
         }
         Ok(())
@@ -2223,13 +2229,19 @@ mod tests {
                 "toma_signature"
             ]
         );
-        let mut cells: Vec<Cell> = pack.quests.iter().map(|q| q.cell).collect();
+        let mut cells: Vec<Cell> = pack.quests.iter().filter_map(|q| q.cell()).collect();
         cells.sort_by_key(|c| Cell::ALL.iter().position(|o| o == c));
         assert_eq!(cells, Cell::ALL);
-        let letters: Vec<u8> = pack.quests.iter().map(|q| q.letter).collect();
-        assert_eq!(letters, [1, 2, 3, 4, 5, 6]);
+        let letters: Vec<Option<u8>> = pack.quests.iter().map(|q| q.letter).collect();
+        assert_eq!(letters, [1, 2, 3, 4, 5, 6].map(Some));
         // The first three against a Sparring Master, the others against whoever it tells on.
-        let against: Vec<&str> = pack.quests.iter().map(|q| q.against.as_str()).collect();
+        let against: Vec<&str> = pack
+            .quests
+            .iter()
+            .map(|q| match &q.deed {
+                crate::trial::Deed::Cell { against, .. } => against.as_str(),
+            })
+            .collect();
         assert_eq!(against, ["yard", "yard", "yard", "", "", ""]);
         for q in &pack.quests {
             let carried: Vec<_> = pack.trials.iter().filter(|t| t.key == q.key).collect();
@@ -2284,13 +2296,17 @@ mod tests {
             "which is no trial",
         );
         // Whom it is done against: a trial of the pack, of a creature, on the question's map.
+        let against = |p: &mut ContentPack, i: usize, to: &str| {
+            let crate::trial::Deed::Cell { against, .. } = &mut p.quests[i].deed;
+            *against = to.into();
+        };
         says(
-            refused(&|p| p.quests[attack].against = "no_such".into()),
+            refused(&|p| against(p, attack, "no_such")),
             "toma_attack",
             "done against \"no_such\", which is no trial",
         );
         says(
-            refused(&|p| p.quests[attack].against = "gate".into()),
+            refused(&|p| against(p, attack, "gate")),
             "toma_attack",
             "done against \"gate\", a trial of no creature",
         );
@@ -2301,7 +2317,11 @@ mod tests {
         );
         // The Weapon skill's question is done against whoever it tells on, in the Dungeon.
         let weapon = at("toma_weapon");
-        assert!(pack.quests[weapon].against.is_empty());
+        let open = crate::trial::Deed::Cell {
+            cell: crate::trial::Cell::Spell,
+            against: String::new(),
+        };
+        assert_eq!(pack.quests[weapon].deed, open);
         says(
             refused(&|p| p.quests[second].map = String::new()),
             "toma_second",
@@ -2312,23 +2332,27 @@ mod tests {
             "toma_second",
             "its map \"twon\" is no map the pack's trials name",
         );
+        let on_attack = crate::trial::Deed::Cell {
+            cell: crate::trial::Cell::Attack,
+            against: String::new(),
+        };
         says(
-            refused(&|p| p.quests[second].cell = crate::trial::Cell::Attack),
+            refused(&|p| p.quests[second].deed = on_attack.clone()),
             "toma_second",
             "it asks of the cell attack, as toma_attack does",
         );
         says(
-            refused(&|p| p.quests[second].letter = 0),
+            refused(&|p| p.quests[second].letter = Some(0)),
             "toma_second",
             "1 to 6, not 0",
         );
         says(
-            refused(&|p| p.quests[second].letter = 7),
+            refused(&|p| p.quests[second].letter = Some(7)),
             "toma_second",
             "1 to 6, not 7",
         );
         says(
-            refused(&|p| p.quests[second].letter = 1),
+            refused(&|p| p.quests[second].letter = Some(1)),
             "toma_second",
             "its letter 1 is toma_attack's too",
         );
@@ -2411,5 +2435,51 @@ mod tests {
         named
             .validate(rate)
             .expect("a named act is still its question's");
+    }
+
+    /// TB-306: the table's rules are a giver's. A second giver (the prior) may ask of a cell
+    /// brother Toma asks of too, and a quest may light no letter; one giver still asks one
+    /// question a cell, and a letter, where given, is lit by one quest of the whole table.
+    #[test]
+    fn a_second_giver_asks_by_his_own_rules() {
+        use crate::trial::{Cell, Deed, QuestDef};
+        let rate = TickRate::COMBAT;
+        let pack = test_content::pack(rate);
+        let with = |extra: &[QuestDef]| {
+            let mut p = pack.clone();
+            p.quests.extend_from_slice(extra);
+            p.trials.extend(extra.iter().map(QuestDef::act));
+            p.validate(rate)
+        };
+        let prior = |key: &str, cell: Cell, letter: Option<u8>| QuestDef {
+            key: key.into(),
+            giver: "prior".into(),
+            deed: Deed::Cell {
+                cell,
+                against: "yard".into(),
+            },
+            after: String::new(),
+            map: "town".into(),
+            letter,
+        };
+        let attack = prior("prior_attack", Cell::Attack, None);
+        with(std::slice::from_ref(&attack)).expect("the prior asks of Toma's cell, with no letter");
+        let twice = with(&[attack.clone(), prior("prior_again", Cell::Attack, None)]);
+        let found = twice.expect_err("one giver, one question a cell");
+        assert_eq!(found.key, "quest prior_again");
+        assert!(found.reason.contains("as prior_attack does"), "{found}");
+        let lit = with(&[prior("prior_lit", Cell::Guard, Some(2))]);
+        let found = lit.expect_err("a letter is lit by one quest of the table");
+        assert!(
+            found.reason.contains("its letter 2 is toma_guard's too"),
+            "{found}"
+        );
+        // A giver who is no person of the pack asks nothing, his letter or none.
+        let stranger = QuestDef {
+            giver: "abbot".into(),
+            ..attack
+        };
+        let found = with(&[stranger]).expect_err("no such person");
+        assert!(found.reason.contains("the role of no person"), "{found}");
     }
 }

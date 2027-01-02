@@ -1179,6 +1179,9 @@ pub fn trees(
                 );
             }
         }
+        for (at, scale, yaw) in precinct_orchard(v, &|x, y| keep.ok(x, y, false, true))? {
+            put("precinct orchard", fruit, at, scale, yaw);
+        }
     }
     // The understorey: clumps of five in each wood's interior, 1.2 m off any trunk.
     {
@@ -1509,6 +1512,126 @@ pub fn spots(t: &Trees) -> Vec<P> {
         }
     }
     out
+}
+
+/// The distance from `p` to the segment a..b (metres).
+pub fn to_segment(p: P, a: P, b: P) -> f64 {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let l2 = dx * dx + dy * dy;
+    let t = if l2 > 0.0 {
+        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    dist(p, [a[0] + t * dx, a[1] + t * dy])
+}
+
+/// Whether `p` stands in the sight from `eye` to the target's two ends `a` and `b`: inside
+/// the triangle they make, or within `margin` metres of its two sides from the eye.
+pub fn in_sight(p: P, eye: P, a: P, b: P, margin: f64) -> bool {
+    let side = |u: P, w: P| (w[0] - u[0]) * (p[1] - u[1]) - (w[1] - u[1]) * (p[0] - u[0]);
+    let (s1, s2, s3) = (side(eye, a), side(a, b), side(b, eye));
+    let inside = (s1 >= 0.0 && s2 >= 0.0 && s3 >= 0.0) || (s1 <= 0.0 && s2 <= 0.0 && s3 <= 0.0);
+    inside || to_segment(p, eye, a) <= margin || to_segment(p, eye, b) <= margin
+}
+
+/// The sights the precinct's orchard leaves open (`[scatter] precinct_orchard` `sights`: each an
+/// eye and a target's two ends, metres).
+pub fn orchard_sights(v: &Valley) -> Result<Vec<[P; 3]>> {
+    v.list(&["scatter", "precinct_orchard", "sights"])?
+        .iter()
+        .map(|s| {
+            let n: Vec<f64> = s
+                .as_array()
+                .map(|a| a.iter().filter_map(super::num).collect())
+                .unwrap_or_default();
+            if n.len() != 6 {
+                return Err(anyhow!(
+                    "[scatter] precinct_orchard: a sight is six numbers"
+                ));
+            }
+            Ok([[n[0], n[1]], [n[2], n[3]], [n[4], n[5]]])
+        })
+        .collect()
+}
+
+/// The precinct's orchard (board card TB-287, 2027-01-01; `[scatter] precinct_orchard`): rows
+/// parallel to the way from the court to the church, between two of its points, at the rule's
+/// offsets (+ to the way's left, the north-west), a place every `every_m` along from half that
+/// in; a place is kept where the trees' keep (`ok`) lets it stand, outside the keep-outs (the
+/// training ground's terraces) and outside every sight the rule keeps open. Each: its place,
+/// its scale (1 + 0.2 d0 of the rule's draw at the place), its yaw (360 d1).
+pub fn precinct_orchard(v: &Valley, ok: &dyn Fn(f64, f64) -> bool) -> Result<Vec<(P, f64, f64)>> {
+    fn key(k: &str) -> [&str; 3] {
+        ["scatter", "precinct_orchard", k]
+    }
+    let seed = v
+        .param(&key("seed"))?
+        .as_integer()
+        .ok_or_else(|| anyhow!("[scatter] precinct_orchard's seed"))? as u64;
+    let way = v.str(&key("way"))?;
+    let pts = v.pts(&["roads", way, "points_m"])?;
+    let (from, to) = (v.pt(&key("from_m"))?, v.pt(&key("to_m"))?);
+    let at = |q: P| pts.iter().position(|p| dist(*p, q) < 1e-6);
+    let (i0, i1) = match (at(from), at(to)) {
+        (Some(a), Some(b)) if a < b => (a, b),
+        _ => {
+            return Err(anyhow!(
+                "[scatter] precinct_orchard: from_m and to_m are not points of {way}, in order"
+            ));
+        }
+    };
+    let line = &pts[i0..=i1];
+    let offsets = v.f64s(&key("offsets_m"))?;
+    let every = v.f64(&key("every_m"))?;
+    let margin = v.f64(&key("sight_margin_m"))?;
+    let sights = orchard_sights(v)?;
+    let outs: Vec<Vec<f64>> = v
+        .list(&key("keep_out"))?
+        .iter()
+        .map(|k| {
+            k.as_array()
+                .map(|a| a.iter().filter_map(super::num).collect())
+                .unwrap_or_default()
+        })
+        .collect();
+    let lengths: Vec<f64> = line.windows(2).map(|w| dist(w[0], w[1])).collect();
+    let total: f64 = lengths.iter().sum();
+    let mut out = Vec::new();
+    let steps = (total / every).floor() as usize;
+    for k in 0..steps {
+        let s = every * (k as f64 + 0.5);
+        let (mut acc, mut seg) = (0.0, 0);
+        while seg + 1 < lengths.len() && s > acc + lengths[seg] {
+            acc += lengths[seg];
+            seg += 1;
+        }
+        let (a, b, l) = (line[seg], line[seg + 1], lengths[seg]);
+        let t = (s - acc) / l;
+        let (ux, uy) = ((b[0] - a[0]) / l, (b[1] - a[1]) / l);
+        let c = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+        for o in &offsets {
+            let p = [c[0] - o * uy, c[1] + o * ux];
+            let out_of = outs.iter().any(|k| {
+                k.len() == 5
+                    && p[0] >= k[0] - k[4]
+                    && p[0] <= k[2] + k[4]
+                    && p[1] >= k[1] - k[4]
+                    && p[1] <= k[3] + k[4]
+            });
+            if out_of
+                || sights
+                    .iter()
+                    .any(|[e, a, b]| in_sight(p, *e, *a, *b, margin))
+                || !ok(p[0], p[1])
+            {
+                continue;
+            }
+            let [d0, d1, ..] = draw(seed, p[0].round() as i64, p[1].round() as i64);
+            out.push((p, 1.0 + 0.2 * d0, 360.0 * d1));
+        }
+    }
+    Ok(out)
 }
 
 /// The count of the valley's trees by rule and model, as `trees.csv` has them.

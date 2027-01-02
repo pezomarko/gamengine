@@ -1,28 +1,36 @@
-# The questions (START.md 5, "Toma's questions" and "Toma's questions, the contract";
-# CONTENT.md 3.5): a `[[quest]]` a row, in the order the one who asks asks them. The pack
-# carries them to the hub, the zones and every client. A question is not a stage: no stage,
-# room, gate, cell or coin waits for an answer, and an answer pays nothing. Today the table
-# holds brother Toma's six, one a cell, each lighting its own letter; a quest of the story
-# will need `cell` and `letter` to become optional, which is that card's change.
+# The quests (START.md 5, "Toma's questions" and "Toma's questions, the contract"; CONTENT.md
+# 3.5): a `[[quest]]` a row, each giver's in the order he asks them. The pack carries them to
+# the hub, the zones and every client. A quest is not a stage: no stage, room, gate, cell or
+# coin waits for an answer, and an answer pays nothing. Today the table holds brother Toma's
+# six, one a cell, each lighting its own letter; any person of the pack may give quests beside
+# them (TB-306, 2027-01-01).
 #
 #   key      what the hub writes on the character at an answer: the pack carries each row as
 #            an act of its map among the trials (no encounter, as the first blow is), so the
 #            answer is a row of the hub's table of trials under this key. Unique among the
-#            questions and the trials.
+#            quests and the trials.
 #   giver    who asks: a person's role (`creatures.toml` `role`)
-#   cell     the cell asked about: attack, second, guard, skill (the body skill), spell (the
-#            weapon skill), signature
 #   after    the trial whose pass opens it, a stage's (none: open from the first second)
-#   against  whom the deed is done against: a trial whose creature it must be (`yard`: a
-#            Sparring Master; none: whoever the cell tells on). Every answer is the asked
-#            cell's own ability, used by the character's own body so that it tells (START.md 5)
 #   map      the map its deed is done on, one the trials name, a zone's map name: `town` is
-#            the Town and the land
-#            the journey's stack serves from a directory called `town` (WORLD.md 16); the
-#            map of the trial it is done against
+#            the Town and the land the journey's stack serves from a directory called `town`
+#            (WORLD.md 16); the map of the trial it is done against
 #   letter   which of the cloister's six letters an answer lights (1 Az to 6 Jest), each once
+#            in the table; none: it lights none
 #
-# Their words are the family `quest` of `assets/words/en.toml` (WORDS.md 4).
+# The deed that answers it is named by the field of its kind, one a row. One kind today:
+#
+#   cell     the cell's own ability, used by the character's own body so that it tells
+#            (START.md 5): attack, second, guard, skill (the body skill), spell (the weapon
+#            skill), signature. One giver asks one quest a cell; two givers may ask of one.
+#   against  with `cell`: whom the deed is done against, a trial whose creature it must be
+#            (`yard`: a Sparring Master; none: whoever the cell tells on)
+#
+# A later kind of deed is a field of its own in place of `cell`, with what it names beside it
+# (to speak to people, a list of roles; to carry a thing, the person it goes to; to take a
+# thing, the place), and one arm in the zone's judging and one in the client's lines.
+#
+# Their words are the family `quest` of `assets/words/en.toml` (WORDS.md 4): `ask` and `do`
+# for every row, `letter` for a row that lights one.
 
 # Brother Toma's six, one for each cell of the bar (2026-12-30).
 [[quest]]

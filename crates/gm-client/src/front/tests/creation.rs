@@ -370,9 +370,17 @@ fn the_stage_draws_nothing_beside_a_weapon_that_needs_both_hands() {
 
     let mut gunner = character(1, "Aldric", None);
     gunner.build.mode = Mode::Fps;
-    gunner.worn[0] = "musket".into();
-    let run = Run::logged_in(vec![gunner, character(2, "Berta", None)], vec![]);
-    assert_eq!(hands(&run), ["musket", ""]);
+    for (right, left, seen) in [
+        ("musket", "shield", ["musket", ""]),
+        ("musket", "pistol", ["musket", ""]),
+        ("wand", "pistol", ["wand", ""]),
+        ("wand", "shield", ["wand", "shield"]),
+        ("", "pistol", ["", "pistol"]),
+    ] {
+        (gunner.worn[0], gunner.worn[1]) = (right.into(), left.into());
+        let run = Run::logged_in(vec![gunner.clone(), character(2, "Berta", None)], vec![]);
+        assert_eq!(hands(&run), seen, "{right}, {left}");
+    }
     let run = Run::logged_in(vec![character(2, "Berta", None)], vec![]);
     assert_eq!(hands(&run), ["sword", "shield"]);
 }

@@ -1577,6 +1577,9 @@ name = "Brother Toma"
 a = "brother Toma"
 line = "A guest of the monastery. He asks questions."
 prompt = "Talk to brother Toma"
+# What a giver of quests says when every one of his is answered (TB-306; until then
+# `questions.all`, which was his alone).
+done = "Az, Buki, Vidi, Glagolje, Dobro, Jest. I, who know the letters, say that it is good."
 
 # The monastery's people (TB-216, 2026-12-31; docs/story/content/PEOPLE.md 6): the head of the
 # house at the church's altar, the prior where a newcomer arrives.
@@ -1653,6 +1656,52 @@ a = "the carpenter"
 line = "One of the brethren. He cuts the beams for the church's new roof."
 prompt = "Talk to the carpenter"
 hello = "The Templars burnt our roof this winter. The prior wants it back before Lent."
+
+# The house's guests and the host's recruits (TB-292, 2027-01-01; docs/STORY.md 2: the house
+# turns nobody away, and the king's host trains whoever comes). Working text, listed for the
+# story: three pilgrims where a newcomer walks, three of the host's new men in the Yard, named by
+# what they are (the recruits by their weapon: "recruit" is never a word for the squad, WORDS.md 2.10).
+[person.pilgrim]
+name = "Pilgrim"
+a = "a pilgrim"
+line = "A guest of the house. He came to see Sveti Ćiril."
+prompt = "Talk to the pilgrim"
+hello = "I walked a month to see the man who made our letters. He is smaller than I thought."
+
+[person.pilgrim_widow]
+name = "Pilgrim"
+a = "a pilgrim"
+line = "A guest of the house. She came to pray in the old queen's church."
+prompt = "Talk to the pilgrim"
+hello = "The old queen kept widows. I am one, so I came to pray in her church."
+
+[person.pilgrim_veteran]
+name = "Pilgrim"
+a = "a pilgrim"
+line = "A guest of the house. He prays for the dead of Gvozd."
+prompt = "Talk to the pilgrim"
+hello = "I was at Gvozd with the king. I pray for the ones who stayed there."
+
+[person.recruit_spear]
+name = "Spearman"
+a = "a spearman"
+line = "New to the king's host. He is learning the spear."
+prompt = "Talk to the spearman"
+hello = "The foreign king comes again in the spring. We will be ready, or we will be dead."
+
+[person.recruit_sword]
+name = "Swordsman"
+a = "a swordsman"
+line = "New to the king's host, and the youngest in the Yard."
+prompt = "Talk to the swordsman"
+hello = "The Sparring Master says I am too young. He lets me hold the sword anyway."
+
+[person.recruit_bow]
+name = "Archer"
+a = "an archer"
+line = "New to the king's host. She is learning the bow."
+prompt = "Talk to the archer"
+hello = "The Templars passed my village. I am here to learn what to do next time."
 
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
@@ -2370,11 +2419,12 @@ arena_do = "Fight other bound characters."
 # a step is on the map alone). `_here`: the objective in the place itself; `_first`, `_rules`
 # and `_leave`: the banner of the first time there.
 arena_step = "The Arena is open to you. Bound characters fight each other there."
-arena_away = "The Arena is open to you. Its gate is in the Town, and Travel goes there."
+arena_away = "The Arena is open to you. Travel goes there."
 arena_here = "Strike whoever has a red name. Blue names are on your side."
 arena_first = "Blue names fight beside you. Strike whoever has a red one."
 arena_rules = "No rounds and no prize. Who falls is up again in a moment."
 arena_leave = "To leave: Escape, then Travel."
+foot = "{place} is open to you. Its door is in {the}: go there on foot."   # on land, of a place behind a door of it (WORLD.md 16)
 tally = "Kills since you came: {a}. Deaths: {b}."   # {a} by the own hand, {b} oneself
 smith = "Better weapons to forge."
 smith_at = "Smith"
@@ -3054,15 +3104,17 @@ title = "Brother Toma's questions"
 # The journey's tab's foot: the button to the six (on the stages' page) and back (TB-221).
 show = "Toma's questions"
 stages = "Stages"
-# Over the question's line on the objective's paper, set apart under its own rule (TB-221).
-asks = "Brother Toma asks"
+# The button to the other givers' quests, on his page, and that page's head (TB-306).
+more = "Other tasks"
+# Over the question's line on the objective's paper, set apart under its own rule (TB-221):
+# {who} is the name of the one who asks (`person.<role>.name`, TB-306).
+asks = "{who} asks"
 state_answered = "Answered: {name}"
 state_later = "Asked after {stage}"
 state_empty = "Empty in your hands: not asked"
 lit = "{name} is lit in the cloister."
 empty = "{cell}: nothing sits there in these hands. I will not ask."
 later = "No more for now. I ask again after {stage}."
-all = "Az, Buki, Vidi, Glagolje, Dobro, Jest. I, who know the letters, say that it is good."
 
 # ---------- moments: said to the two bodies involved, the first time each happens ----------
 [moment]
@@ -3359,6 +3411,7 @@ show = "Show me the way"
 in_place = "{place}, in {the}"
 way_there = "The way there starts {dist} from here."
 by_travel = "Travel, in the menu, takes you there."
+on_foot = "Its door is in {the}. Go there on foot."               # a place behind a door of the land (WORLD.md 16)
 no_mark = "No marker leads there yet."
 also = "There too"                                                 # beside what else a stage's place is for
 follow = "Follow the gold marker to {the}."

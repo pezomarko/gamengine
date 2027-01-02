@@ -9,7 +9,7 @@ use crate::build::{
 };
 use crate::matrix::{Aspects, Attributes, Element};
 use crate::tick::TickRate;
-use crate::trial::{Cell, Lens, QuestDef, Round, TrialDef};
+use crate::trial::{Cell, Deed, Lens, QuestDef, Round, TrialDef};
 use crate::vocab::{
     Ability, AbilityId, ApplyStatus, ArchetypeFrame, AreaEffect, Block, Bounce, Bypass, Chain,
     Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Hurts, Interrupt,
@@ -4550,19 +4550,21 @@ pub fn pack(rate: TickRate) -> ContentPack {
             spares: 0.0,
         },
     ];
-    // The house's eight brethren (TB-291, 2027-01-01): persons as the porter is, each his own
-    // role (and so his own words), in the brethren's one look.
-    let (hammer, kick) = (id(&pack, "hammer"), id(&pack, "kick"));
-    let brother = |key: &str, name: &str| CreatureDef {
+    // The house's eight brethren (TB-291, 2027-01-01) and its guests and the host's recruits
+    // (TB-292): persons as the porter is, each his own role (and so his own words), the
+    // brethren strikers in their one look, the others in their bodies' frames.
+    let [hammer, staff, dagger, greatsword, kick] =
+        ["hammer", "staff", "dagger", "greatsword", "kick"].map(|k| id(&pack, k));
+    let person = |key: &str, name: &str, frame: ArchetypeFrame, primary| CreatureDef {
         key: key.into(),
         name: name.into(),
         build: Build {
             mode: Mode::Action,
             body: None,
-            frame: ArchetypeFrame::Striker,
+            frame,
             attributes: Attributes::flat(5),
             aspects: Aspects::NONE,
-            primary: hammer,
+            primary,
             secondary: kick,
             guard: None,
             actives: vec![],
@@ -4583,7 +4585,8 @@ pub fn pack(rate: TickRate) -> ContentPack {
         might: 1.0,
         spares: 0.0,
     };
-    let brethren = [
+    let brother = |key: &str, name: &str| person(key, name, ArchetypeFrame::Striker, hammer);
+    let people = [
         brother("krsevan", "Brother Krševan"),
         brother("stjepan", "Brother Stjepan"),
         brother("gardener", "Gardener"),
@@ -4596,8 +4599,29 @@ pub fn pack(rate: TickRate) -> ContentPack {
         brother("infirmarian", "Infirmarian"),
         brother("mason", "Mason"),
         brother("carpenter", "Carpenter"),
+        person("pilgrim", "Pilgrim", ArchetypeFrame::Caster, staff),
+        person("pilgrim_widow", "Pilgrim", ArchetypeFrame::Caster, staff),
+        person(
+            "pilgrim_veteran",
+            "Pilgrim",
+            ArchetypeFrame::Colossus,
+            greatsword,
+        ),
+        person(
+            "recruit_spear",
+            "Recruit",
+            ArchetypeFrame::Colossus,
+            greatsword,
+        ),
+        person(
+            "recruit_sword",
+            "Recruit",
+            ArchetypeFrame::Infiltrator,
+            dagger,
+        ),
+        person("recruit_bow", "Recruit", ArchetypeFrame::Striker, hammer),
     ];
-    pack.creatures.extend(brethren);
+    pack.creatures.extend(people);
     let trial = |key: &str, role: &str, deaths: u8, lens: Lens| TrialDef {
         key: key.into(),
         name: format!("Trial of the Warden: the {role}"),
@@ -4731,11 +4755,13 @@ pub fn pack(rate: TickRate) -> ContentPack {
         |key: &str, cell: Cell, after: &str, against: &str, map: &str, letter: u8| QuestDef {
             key: key.into(),
             giver: "toma".into(),
-            cell,
+            deed: Deed::Cell {
+                cell,
+                against: against.into(),
+            },
             after: after.into(),
-            against: against.into(),
             map: map.into(),
-            letter,
+            letter: Some(letter),
         };
     pack.quests = vec![
         quest("toma_attack", Cell::Attack, "", "yard", "town", 1),

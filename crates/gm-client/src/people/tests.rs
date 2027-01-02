@@ -1003,6 +1003,23 @@ fn whoever_accepted_first_reads_why_a_trade_did_not_go_through_as_well() {
 }
 
 #[test]
+fn its_own_key_puts_the_page_and_the_tavern_away_and_never_a_trade() {
+    let hub = Hub(RefCell::new(Desk {
+        together: true,
+        ..Desk::default()
+    }));
+    let mut run = Run::new();
+    let keys = [Key::People, Key::Inventory, Key::Journey, Key::Escape];
+    let mut p = People::here(S, ME, run.t);
+    assert_eq!(keys.map(|key| p.hears(key)), [true, false, false, false]);
+    run.click(&mut p, "people.tavern", Some(&hub));
+    assert_eq!(p.page, Page::Tavern);
+    assert!(p.hears(Key::People));
+    let trade = People::trade(&hub, S, ME, 7, "Bojan".into(), run.t);
+    assert_eq!(keys.map(|key| trade.hears(key)), [false; 4]);
+}
+
+#[test]
 fn the_line_of_a_request_lasts_no_longer_than_the_request() {
     let mut run = Run::new();
     let mut notices = crate::notice::Notices::default();

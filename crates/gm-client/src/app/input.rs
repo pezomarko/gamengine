@@ -1047,9 +1047,9 @@ impl App {
         self.screens.chat.open || self.screens.ui.typing_in().is_some()
     }
 
-    /// The key pressed with the inventory, my character's window or the journey's map up
-    /// (CLIENT.md 4.5): the windows' own keys turn from one to another and put them away
-    /// there. Not under the menu or a card: those have the keyboard to themselves.
+    /// The key pressed with the inventory, my character's window, the journey's map or the
+    /// people up (CLIENT.md 4.5): the windows' own keys turn from one to another and put them
+    /// away there. Not under the menu or a card: those have the keyboard to themselves.
     fn window_key(&self, cap: &str) -> Option<Key> {
         let up = &self.screens;
         let inventory = up
@@ -1057,17 +1057,27 @@ impl App {
             .as_ref()
             .is_some_and(|bag| bag.page == crate::bag::Page::Inventory);
         let windows = inventory || up.character_page.is_some() || up.journey.is_some();
-        let bag = up.bag.as_ref();
-        if !windows && bag.is_none() || up.menu.is_some() || self.card_up() {
+        let (bag, people) = (up.bag.as_ref(), up.people.as_ref());
+        if !windows && bag.is_none() && people.is_none() || up.menu.is_some() || self.card_up() {
             return None;
         }
         let (style, platform) = (self.style(), self.input.platform());
-        use keys::Action::{OpenBag, OpenCharacter, OpenGear, OpenJourney, OpenSkills};
-        [OpenBag, OpenGear, OpenCharacter, OpenSkills, OpenJourney]
-            .into_iter()
-            .find(|a| cap == keys::cap(*a, style, platform))
-            .and_then(keys::screen_key)
-            .filter(|key| windows || bag.is_some_and(|b| b.hears(*key)))
+        use keys::Action::{OpenBag, OpenCharacter, OpenGear, OpenJourney, OpenPeople, OpenSkills};
+        [
+            OpenBag,
+            OpenGear,
+            OpenCharacter,
+            OpenSkills,
+            OpenJourney,
+            OpenPeople,
+        ]
+        .into_iter()
+        .find(|a| cap == keys::cap(*a, style, platform))
+        .and_then(keys::screen_key)
+        .filter(|key| match key {
+            Key::People => people.is_some_and(|p| p.hears(*key)),
+            _ => windows || bag.is_some_and(|b| b.hears(*key)),
+        })
     }
 
     /// A key pressed in the game: held for the input, and the keys that open things (the

@@ -433,6 +433,9 @@ fn toast_rows<C: Canvas>(
     let rows: Vec<Vec<(Ink, String)>> = if width(&parts) <= most {
         vec![parts]
     } else {
+        if !t.lead.is_empty() && !t.rest.is_empty() {
+            parts[0].1.push_str(w(W::RulesJoin));
+        }
         let whole: Vec<&str> = parts.iter().map(|(_, text)| text.as_str()).collect();
         ui::wrap_measured(&whole.join(" "), most, |t| ui.measure(Style::Small, t))
             .into_iter()

@@ -797,6 +797,37 @@ no shadow, so nothing of a gilded letter is in the bake or the world: the cloist
 the same bytes. `gm-tools map check` refuses a `passed:`/`unpassed:` key that is no trial or
 question of the pack (`open:` and `locked:` are held to their form only).
 
+*Any giver's quests (2027-01-01, card TB-306; Josip's "more quest npcs inside").* The table is
+no longer brother Toma's alone: any person of the pack may give quests beside his six, by rows
+of `quests.toml`, with one arm a kind of deed in the zone and one in the client. It ships no new
+quest; his six behave as above, to the letter. What holds now:
+
+- **A row names its kind of deed** by that kind's field, one a row (`QuestDef::deed`,
+  `gm_core::trial::Deed`). One kind today: `cell`, with `against`, judged as this contract says.
+  A later kind (to speak to people, to carry a thing to a person, to take a thing at a place:
+  TB-307 to TB-309) is a field of its own, an arm in `zone/questions.rs` and one in the client's
+  `quests.rs`. A quest of several parts will keep each part as an act of the pack's trials with
+  a key of its own, as an answer is one, so that the hub keeps progress with no new table.
+- **`letter` is optional**: a quest may light none. Where given it is 1 to 6 and lit by one
+  quest of the table. **One question a cell is a giver's rule**: two givers may ask of one cell,
+  and one deed answers both, each reported.
+- Every quest is optional, as the six are, so no flag says so; `after` is the one rule of opening.
+- **The client keeps a turn for each giver**: `E` at one does not move another's. The block
+  under the objective is the quest heard last, whoever gave it, under `questions.asks` with his
+  name ("Brother Toma asks"); what a giver says when all his are answered is his own
+  (`person.<role>.done`; Toma's is the letters' sentence, as before). The mark over a giver is
+  card TB-294's.
+- **The journey's tab**: the table's first giver (brother Toma) keeps his page as it is; the
+  quests of other givers stand on a page of their own (`questions.more`), reached by the same
+  button (the stages, his questions, the others, the stages again), a row a quest: the giver's
+  name over where it stands (done, with a letter's name where it lights one; open, with its
+  `do`; later, with the stage; a cell's deed empty). While the pack has no such quest the button
+  and the pages are as before.
+
+Rejected: an "optional" flag (every quest is optional by this contract); a page for each giver
+(the three quests to come have a giver each: three pages of one row); one question a cell for the
+whole table (the prior could never ask of a cell Toma asks of).
+
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that
 every table and test of the seven reads as before). The pack carries it to the hub, the zones and

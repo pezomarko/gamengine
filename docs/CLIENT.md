@@ -721,8 +721,9 @@ The HUD as before, and:
 - **J** opens the journey's map (4.5.2).
 - **P** opens the people (PARTY.md 8): the party, who asks something, who else is here;
   from it the trade window (which also comes up by itself when the zone opens a trade)
-  and the tavern. Under the squad the HUD shows the party's other members, with the
-  health the wire carries for those who are here.
+  and the tavern. P again puts the page or the tavern away; a trade is left by its own
+  window's buttons, which tell the other side. Under the squad the HUD shows the party's
+  other members, with the health the wire carries for those who are here.
 - Bottom right while nothing else is there, in a frame wide enough for it: where this is
   and the two keys nothing else tells of, each drawn as a key (`Town [Esc] Menu [Enter]
   Chat`). What stands in reach is the prompt lane's (4.7); until 2026-12-24 both were two
@@ -854,9 +855,13 @@ Brother Toma's questions (2026-12-31, TB-221; START.md 5) are a page of this tab
 the list to the six, `sheet.question.<n>` in the table's order, each with its cell's name
 over where it stands (answered with its letter, open with its `do` line, later with the
 stage, empty), as `quests.rs` works it out from the same sheet and journey the HUD reads.
-The tab opens on the stages at every opening of the window (`MyCharacter::questions`). Since
+The tab opens on the stages at every opening of the window (`MyCharacter::page`). Since
 then the foot has the picked stage's line on a row of its own across the tab and the rule
-line beside the buttons.
+line beside the buttons. *(2027-01-01, TB-306, START.md 5 "Any giver's quests": the pages are
+the table's first giver's (brother Toma's, as above) and, where the pack has quests of other
+givers, a third of theirs, `questions.more`, a row a quest with the giver's name over where it
+stands; the same button turns them in that order and names the page it turns to. With no other
+giver the button and the pages are as before.)*
 
 Rejected: the mockup's words where the table has others (Toughness, Mind, "Back to her
 beginning", "melee damage": WORDS.md 2); a number on both a row and the totals (WORDS.md
@@ -889,7 +894,9 @@ stands in a box, narrow round the medallion on the descent, where the name of th
 before reaches in. Where the way passes from one place of the world into another a dotted line says so ("Town", "Dungeon":
 the stages' `zone`). A plate says "You are here" over the present stage, or "Your next stage"
 when that is in another place than the character. *After the Rite* (`journey.after`) is a box
-at the end, dim until the build is bound: the pack's `after` rows, in the table's words.
+at the end, dim until the build is bound: the pack's `after` rows, in the table's words. On a land
+with a door to the row's place (WORLD.md 16) the row says in which zone it stands and that one goes
+there on foot, and the Travel button is off for that reason.
 
 **The picked one** (as it opens: the stage asked for, else the one the character stands at,
 else, with all done, what comes after): "Stage 3 of 7 · Now", "· Done" or "· Opens after the
@@ -1151,7 +1158,10 @@ what `FromZone::Hit` says the own hand took off somebody's health; healed is wha
 fight ends, and as the zone is left, the sums are said in a toast and so in the chat's log:
 "Fight over: 1240 damage dealt, 310 healed.", "Dungeon, in all: 58700 damage dealt, 11200
 healed." (`app/tally.rs`). The count is kept whether or not it is shown, so switching it on
-in a fight shows the fight. Open: the squad's part and the party's are not counted; nothing
+in a fight shows the fight. It is one character's (2027-01-02, TB-320): who leaves for the
+characters' screen and comes in again, as itself or as another, begins at nothing, and
+nothing is said, for the chat's log is emptied there too; who was cut off and comes back into
+the same zone goes on. Open: the squad's part and the party's are not counted; nothing
 is written to a file.
 
 Where the lanes stand is a `HudLayout`, in pixels: `HudLayout::of(size, scale, touch)`
