@@ -4804,8 +4804,10 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     (its collider 33 over the boards) and the barn (no hearth; its haymow's foot 70) clear it.
   - **The infirmarian on the door's axis (the same day, its tester's look).** At local 376, 768,
     1 m north of the door's lane, the wall hid him from the court and from 2 m before the door:
-    not seen, not named, E did nothing. He stands on the door's axis 3 m in (local 360, 712;
-    land 2875.25, 3390.25 m), facing the door: what a player sees through it from the court.
+    not seen, not named, E did nothing. He stood on the door's axis 3 m in, and a body walking
+    straight in stopped against him; he stands 3 m in and 40 units south of the axis now (local
+    360, 664; land 2875.25, 3388.75 m), facing the door (20 degrees): in its view from the court
+    (the door's 64 units show 630 to 780 at his depth from 4 m out) and out of the straight lane.
   - **The sick (the same day, its tester's look: sixteen beds and nobody in them, so the hall
     read empty after the first look).** Nobody lies, as no lying pose is drawn (another card's);
     with the stances there are: a pilgrim sick with a fever seated on west bed 7 (local 88,
