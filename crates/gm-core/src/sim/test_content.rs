@@ -9,7 +9,7 @@ use crate::build::{
 };
 use crate::matrix::{Aspects, Attributes, Element};
 use crate::tick::TickRate;
-use crate::trial::{Cell, Lens, QuestDef, Round, TrialDef};
+use crate::trial::{Cell, Deed, Lens, QuestDef, Round, TrialDef};
 use crate::vocab::{
     Ability, AbilityId, ApplyStatus, ArchetypeFrame, AreaEffect, Block, Bounce, Bypass, Chain,
     Cone, Cooldown, Cost, DamagePacket, DamageType, Falloff, FireMode, Firearm, Hurts, Interrupt,
@@ -4710,11 +4710,13 @@ pub fn pack(rate: TickRate) -> ContentPack {
         |key: &str, cell: Cell, after: &str, against: &str, map: &str, letter: u8| QuestDef {
             key: key.into(),
             giver: "toma".into(),
-            cell,
+            deed: Deed::Cell {
+                cell,
+                against: against.into(),
+            },
             after: after.into(),
-            against: against.into(),
             map: map.into(),
-            letter,
+            letter: Some(letter),
         };
     pack.quests = vec![
         quest("toma_attack", Cell::Attack, "", "yard", "town", 1),

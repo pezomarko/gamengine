@@ -117,6 +117,9 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
     // A step of the journey is named as its stage; the other trials are named as trials,
     // but a question's act, which is named as its question (`quest`).
     let question = |key: &str| pack.quests.iter().any(|q| q.key == key);
+    let mut givers: Vec<String> = pack.quests.iter().map(|q| q.giver.clone()).collect();
+    givers.sort();
+    givers.dedup();
     let (stages, trials): (Vec<_>, Vec<_>) = pack
         .trials
         .iter()
@@ -167,16 +170,37 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
             &["name", "line"],
         ),
         family("trial", trials, &["name", "line"]),
-        // Brother Toma's questions (WORDS.md 4 and 6): a row of quests.toml has its three
-        // words, and a word of the family is a row's. (`questsay`, his own sentence by an
-        // ability's key, is held to nothing: a row there may outlive its ability.)
+        // The quests (WORDS.md 4 and 6): a row of quests.toml has its `ask` and `do`, and a
+        // word of the family is a row's. A row that lights a letter has its `letter` too (the
+        // second rows, TB-306); one that lights none has none ([`stray_letters`]).
+        // (`questsay`, brother Toma's own sentence by an ability's key, is held to nothing: a
+        // row there may outlive its ability.)
         Rows {
             unique_names: false,
             ..family(
                 "quest",
                 pack.quests.iter().map(|q| q.key.clone()).collect(),
-                &["ask", "do", "letter"],
+                &["ask", "do"],
             )
+        },
+        Rows {
+            unique_names: false,
+            closed: false,
+            ..family(
+                "quest",
+                pack.quests
+                    .iter()
+                    .filter(|q| q.letter.is_some())
+                    .map(|q| q.key.clone())
+                    .collect(),
+                LETTER,
+            )
+        },
+        // A giver of quests has his own line for when every one of his is answered (TB-306).
+        Rows {
+            unique_names: false,
+            closed: false,
+            ..family("person", givers, &["done"])
         },
         Rows {
             family: "stage",
@@ -210,14 +234,54 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
     ])
 }
 
+/// The field of the quests' second rows: those that light a letter.
+const LETTER: &[&str] = &["letter"];
+
+/// A letter's word for a quest that lights none (TB-306): the client would light a letter the
+/// table does not. The quests that light one are the family's rows asked for [`LETTER`]; a
+/// `letter` of any other row of the family is an `Orphan`.
+fn stray_letters(entries: &[(String, String)], rows: &[Rows<'_>]) -> Vec<lint::Finding> {
+    let quest = |r: &&Rows<'_>| r.family == "quest";
+    let lit: Vec<&String> = (rows.iter().filter(quest))
+        .filter(|r| r.fields == LETTER)
+        .flat_map(|r| &r.keys)
+        .collect();
+    let rows: Vec<&String> = rows.iter().filter(quest).flat_map(|r| &r.keys).collect();
+    (entries.iter().map(|(key, _)| key))
+        .filter_map(|key| {
+            let row = key.strip_prefix("quest.")?.strip_suffix(".letter")?;
+            let stray = rows.iter().any(|r| *r == row) && !lit.iter().any(|r| *r == row);
+            stray.then(|| lint::Finding {
+                key: key.clone(),
+                rule: lint::Rule::Orphan,
+                what: format!("the quest {row:?} lights no letter"),
+            })
+        })
+        .collect()
+}
+
+/// What is wrong with a words table against the content's rows: the lint's table, and a
+/// letter for a quest that lights none.
+fn findings(
+    entries: &[(String, String)],
+    lists: &lint::Lists,
+    rows: &[Rows<'_>],
+) -> Vec<lint::Finding> {
+    let mut found = lint::table(entries, lists, rows);
+    found.extend(stray_letters(entries, rows));
+    found
+}
+
 fn check(words: &Path, lint_path: &Path, content: &Path) -> Result<()> {
     let entries = entries(words)?;
     let lint_text = std::fs::read_to_string(lint_path)
         .with_context(|| format!("reading {}", lint_path.display()))?;
     let lists = source::lists(&lint_text).map_err(|e| anyhow!("{}: {e}", lint_path.display()))?;
     let rows = rows(content)?;
-    let covered: usize = rows.iter().map(|r| r.keys.len()).sum();
-    let found = lint::table(&entries, &lists, &rows);
+    // (The quests' second rows are rows counted already.)
+    let rows_of = |r: &&Rows<'_>| r.fields != LETTER;
+    let covered: usize = rows.iter().filter(rows_of).map(|r| r.keys.len()).sum();
+    let found = findings(&entries, &lists, &rows);
     let blob = source::blob(&entries, "en");
     if blob != gm_words::ENGLISH {
         bail!(
@@ -631,18 +695,20 @@ mod tests {
         let lists =
             source::lists(&std::fs::read_to_string(dir.join("lint.toml")).unwrap()).unwrap();
         let rows = rows(Path::new(CONTENT)).unwrap();
+        let pack = gm_content::load_dir(Path::new(CONTENT), TickRate::COMBAT).unwrap();
         let quests = rows.iter().find(|r| r.family == "quest").unwrap();
-        assert_eq!(quests.keys.len(), 6);
+        let keys: Vec<&str> = pack.quests.iter().map(|q| q.key.as_str()).collect();
+        assert_eq!(quests.keys, keys);
         assert!(quests.closed);
-        // The questions' acts are no trials of the words: no `trial.toma_*` is asked for.
+        // The questions' acts are no trials of the words: no `trial.<a quest's key>` is asked.
         let trials = rows.iter().find(|r| r.family == "trial").unwrap();
         assert!(
-            trials.keys.iter().all(|k| !k.starts_with("toma_")),
+            trials.keys.iter().all(|k| !keys.contains(&k.as_str())),
             "{:?}",
             trials.keys
         );
         let found = |text: &str| {
-            lint::table(&source::flatten(text).unwrap(), &lists, &rows)
+            findings(&source::flatten(text).unwrap(), &lists, &rows)
                 .iter()
                 .map(|f| (f.rule, f.key.clone()))
                 .collect::<Vec<_>>()
@@ -690,6 +756,34 @@ mod tests {
             }
         }
         assert!(gm_words::find("questsay", "charge", "ask").is_some());
+    }
+
+    /// TB-306: `letter` is asked of the quests that light one, and is an `Orphan` for one
+    /// that lights none (as brother Toma's Az would be if his first question lit nothing).
+    #[test]
+    fn a_letter_is_held_to_the_quests_that_light_one() {
+        let dir = Path::new(WORDS);
+        let text = std::fs::read_to_string(dir.join("en.toml")).unwrap();
+        let entries = source::flatten(&text).unwrap();
+        let lists =
+            source::lists(&std::fs::read_to_string(dir.join("lint.toml")).unwrap()).unwrap();
+        let mut rows = rows(Path::new(CONTENT)).unwrap();
+        let found = |rows: &[Rows<'_>], entries: &[(String, String)]| {
+            findings(entries, &lists, rows)
+                .iter()
+                .map(|f| (f.rule, f.key.clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(found(&rows, &entries), Vec::new());
+        let lit = rows.iter_mut().find(|r| r.fields == LETTER).unwrap();
+        lit.keys.retain(|k| k != "toma_attack");
+        let az = "quest.toma_attack.letter".to_string();
+        assert_eq!(found(&rows, &entries), [(lint::Rule::Orphan, az.clone())]);
+        let without: Vec<_> = entries.iter().filter(|(k, _)| *k != az).cloned().collect();
+        assert_eq!(found(&rows, &without), Vec::new());
+        // Lit again, and its word gone: `Missing`.
+        let rows = super::rows(Path::new(CONTENT)).unwrap();
+        assert_eq!(found(&rows, &without), [(lint::Rule::Missing, az)]);
     }
 
     #[test]
