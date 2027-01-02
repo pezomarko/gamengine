@@ -664,7 +664,13 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   `person.monk` are gone with the three posts that wore them (the look `monk` stays).
   Rejected: one row for all eight (one role is one line), and looks of their own here (a look
   is a cast row of `people.toml` built and held to the budgets: an art card of its own; this
-  one is data).
+  one is data). 2027-01-01 (TB-292): the house's guests and the host's recruits, six person
+  rows more in looks that are bodies' rows of `avatars.toml`, each in its body's frame (a look
+  is one frame's): `pilgrim` (the elder's man) and `pilgrim_widow` (the elder), caster frames,
+  and `pilgrim_veteran` (the veteran, a colossus), all empty-handed; `recruit_spear` (the brute, a colossus, a spear), `recruit_sword` (the
+  whelp, an infiltrator, a sword) and `recruit_bow` (the huntress, a striker, a bow). A
+  newcomer of one of those bodies wears the same look: nothing else is there to wear
+  without a new cast row.
 - **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
   words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
 

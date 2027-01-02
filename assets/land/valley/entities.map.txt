@@ -290,8 +290,8 @@
 "classname" "gm_creature"
 "creature" "krsevan"
 "encounter" "krsevan"
-"origin" "95808 116312 9480"
-"angle" "270"
+"origin" "96080 116264 9480"
+"angle" "255"
 }
 {
 "classname" "gm_creature"
@@ -332,15 +332,57 @@
 "classname" "gm_creature"
 "creature" "mason"
 "encounter" "mason"
-"origin" "103296 114496 9448"
-"angle" "90"
+"origin" "102496 114560 9448"
+"angle" "20"
 }
 {
 "classname" "gm_creature"
 "creature" "carpenter"
 "encounter" "carpenter"
-"origin" "103680 114400 9448"
-"angle" "120"
+"origin" "102368 114304 9448"
+"angle" "35"
+}
+{
+"classname" "gm_creature"
+"creature" "pilgrim"
+"encounter" "pilgrim"
+"origin" "93952 108608 9000"
+"angle" "45"
+}
+{
+"classname" "gm_creature"
+"creature" "pilgrim_widow"
+"encounter" "pilgrim_widow"
+"origin" "102832 115128 9448"
+"angle" "180"
+}
+{
+"classname" "gm_creature"
+"creature" "pilgrim_veteran"
+"encounter" "pilgrim_veteran"
+"origin" "103360 115112 9448"
+"angle" "0"
+}
+{
+"classname" "gm_creature"
+"creature" "recruit_spear"
+"encounter" "recruit_spear"
+"origin" "92992 111456 9160"
+"angle" "45"
+}
+{
+"classname" "gm_creature"
+"creature" "recruit_sword"
+"encounter" "recruit_sword"
+"origin" "93024 111200 9160"
+"angle" "63"
+}
+{
+"classname" "gm_creature"
+"creature" "recruit_bow"
+"encounter" "recruit_bow"
+"origin" "92992 110944 9160"
+"angle" "69"
 }
 {
 "classname" "gm_creature"
