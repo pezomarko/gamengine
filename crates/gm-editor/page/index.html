@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Land editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg: #1d1f22; --panel: #26292e; --line: #3a3e45; --text: #e6e6e6; --dim: #9aa0a8; --accent: #e0b04a; --ok: #7bc96f; --bad: #e06c6c; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
+  #app { display: grid; grid-template-columns: 1fr 380px; grid-template-rows: 40px 1fr; height: 100%; }
+  header { grid-column: 1 / 3; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; }
+  header h1 { font-size: 14px; margin: 0 8px 0 0; font-weight: 600; }
+  header .gap { flex: 1; }
+  button { background: #33373e; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); color: #111; }
+  button.danger:hover { border-color: var(--bad); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  input, select { background: #1a1c1f; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; }
+  input[type=number] { width: 70px; }
+  #map { position: relative; overflow: hidden; background: #111; }
+  canvas { display: block; position: absolute; left: 0; top: 0; }
+  #where { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,0.6); padding: 3px 8px; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; pointer-events: none; }
+  #hint { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,0.7); padding: 4px 10px; border-radius: 4px; pointer-events: none; color: var(--accent); display: none; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; display: flex; flex-direction: column; }
+  section { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  section h2 { font-size: 12px; margin: 0 0 6px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; }
+  table.cells { width: 100%; border-collapse: collapse; }
+  table.cells td { padding: 1px 4px; vertical-align: top; border-bottom: 1px solid #2f3338; word-break: break-word; }
+  table.cells td:first-child { color: var(--dim); white-space: nowrap; width: 30%; }
+  #log { font-family: ui-monospace, monospace; font-size: 11px; white-space: pre-wrap; max-height: 200px; overflow: auto; background: #1a1c1f; padding: 6px; border-radius: 4px; }
+  .fault { color: var(--bad); cursor: pointer; }
+  .fault:hover { text-decoration: underline; }
+  .layers label { display: inline-block; margin: 0 8px 4px 0; white-space: nowrap; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .muted { color: var(--dim); }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--accent); }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+  .change { padding: 2px 0; border-bottom: 1px solid #2f3338; }
+  #addForm { display: none; gap: 6px; align-items: center; }
+  #addForm.on { display: flex; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 id="zoneName">Land editor</h1>
+    <span id="state" class="muted"></span>
+    <span class="gap"></span>
+    <button id="bAdd" title="Add a thing of the pack or a person, then click where it goes">Add…</button>
+    <span id="addForm">
+      <select id="addKind" title="scenery: a model of the pack, a row of dressing.csv; person: a creature of the content; plot: a field of the fields' table, 20 by 20 m; field thing: a model in the plot under the click (a haystack, a cart); field way: a short way of the fields; level pad: a level 16 by 16 m; clearing: a glade of 20 m in the forest">
+        <option value="scenery">scenery</option><option value="person">person</option><option value="plot">plot</option><option value="field thing">field thing</option>
+        <option value="field way">field way</option><option value="level pad">level pad</option><option value="clearing">clearing</option></select>
+      <input id="addWhat" list="addList" placeholder="model, creature or kind" size="18">
+      <datalist id="addList"></datalist>
+      <input id="addYaw" type="number" value="0" step="15" title="yaw, degrees counter-clockwise from east">
+      <span class="muted">then click on the plan</span>
+      <button id="bAddCancel">Cancel</button>
+    </span>
+    <button id="bBuild" title="Build the whole land from the tables (about 12 s)">Build</button>
+    <button id="bCheck" title="Run the land's check on the built land (about two minutes)">Check</button>
+    <button id="bSpot" title="Then click on the plan where the character should stand">Play here</button>
+    <button id="bPlay" title="The stack on the built land, the character at the spot, the client">Play</button>
+    <button id="bClose" title="Close the client the editor opened">Close client</button>
+    <button id="bStop" title="Stop the stack on the editor's slot">Stop stack</button>
+    <button id="bReload" title="Read the tables and the built land again">Reload</button>
+    <button id="bHandover" title="Write the changes for the land teams: the list in words, the patch, the journal">Hand over</button>
+    <button id="bUpdate" title="Bring the checkout to the newest main and place the changes on it again">Newest main</button>
+  </header>
+  <div id="map">
+    <canvas id="cv"></canvas>
+    <div id="hint"></div>
+    <div id="where"></div>
+  </div>
+  <aside>
+    <section id="status"></section>
+    <section>
+      <h2>Picked</h2>
+      <div id="picked" class="muted">Click a thing on the plan. Drag the plan to pan, wheel to zoom; drag a picked thing to move it.</div>
+    </section>
+    <section>
+      <h2>Changes</h2>
+      <div id="changes" class="muted">None.</div>
+    </section>
+    <section>
+      <h2>Layers</h2>
+      <div id="layers" class="layers"></div>
+    </section>
+    <section>
+      <h2>Faults</h2>
+      <div id="faults" class="muted">None listed. Press Check.</div>
+    </section>
+    <section>
+      <h2>Job</h2>
+      <div id="jobname" class="muted">Nothing runs.</div>
+      <details id="logBox"><summary class="muted">the whole log</summary><div id="log"></div></details>
+    </section>
+  </aside>
+</div>
+<script>
+'use strict';
+const U = 32; // units a metre
+const token = new URLSearchParams(location.search).get('token') || '';
+const api = (path, opts) => fetch(path + (path.includes('?') ? '&' : '?') + 'token=' + token,
+  Object.assign({ headers: { 'X-Token': token } }, opts || {})).then(r => r.json());
+const post = (path, body) => api(path, { method: 'POST', body: body ? JSON.stringify(body) : '' });
+
+const KINDS = {
+  scenery: '#f0c040', building: '#ff8c42', person: '#ff5fa2', spawn: '#6fd3ff', prop: '#c9a0ff',
+  sign: '#b8e986', goal: '#ffffff', area: '#59c3c3', light: '#ffd27f', box: '#9aa0a8',
+  clearing: '#7bc96f', hill: '#c8b08a', 'giant tree': '#3fa34d', 'fixed point': '#dddddd',
+  place: '#cccccc', landmark: '#ffffff', house: '#ff8c42', row: '#888888',
+  plot: '#d8c85a', 'crop rows': '#bfae4a', 'field thing': '#e8d27a', 'field way': '#c9b27e', 'level pad': '#e0b04a', way: '#d9c39c',
+};
+// The keys of a ground item (params.toml, clearings.csv) that the panel lets one write by hand.
+const GROUND_KEYS = ['rect_m', 'at_m', 'yaw', 'line_m', 'points_m', 'centre_m', 'size_m', 'box', 'kind', 'model', 'key', 'level_m', 'plot', 'along', 'across_m', 'along_m', 'name', 'shape'];
+const POINT_KINDS = new Set(['scenery', 'building', 'person', 'spawn', 'prop', 'sign', 'goal', 'light', 'hill', 'giant tree', 'fixed point', 'place', 'landmark', 'house', 'row', 'field thing']);
+// Layers off at the start: what clutters a plan of the things he moves.
+const OFF_AT_START = new Set(['box', 'light', 'fixed point', 'spawn']);
+
+const S = {
+  data: null,
+  view: { cx: 0, cy: 0, ppu: 1 / 64 }, // centre in units; pixels a unit
+  images: new Map(),
+  layers: {},
+  selected: null,
+  near: null,
+  mode: null, // null | 'spot' | 'add' | 'move'
+  spot: null,
+  faults: [],
+  drag: null,
+  job: null,
+  bounds: new Map(), names: new Map(), places: new Map(),
+};
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const mapEl = document.getElementById('map');
+const $ = id => document.getElementById(id);
+
+function resize() {
+  const r = mapEl.getBoundingClientRect();
+  cv.width = Math.max(1, Math.floor(r.width * devicePixelRatio));
+  cv.height = Math.max(1, Math.floor(r.height * devicePixelRatio));
+  cv.style.width = r.width + 'px';
+  cv.style.height = r.height + 'px';
+  draw();
+}
+window.addEventListener('resize', resize);
+
+// World (units) to screen (CSS pixels) and back. y up in the world, down on the screen.
+function toScreen(x, y) {
+  const w = cv.width / devicePixelRatio, h = cv.height / devicePixelRatio;
+  return [w / 2 + (x - S.view.cx) * S.view.ppu, h / 2 - (y - S.view.cy) * S.view.ppu];
+}
+function toWorld(px, py) {
+  const w = cv.width / devicePixelRatio, h = cv.height / devicePixelRatio;
+  return [S.view.cx + (px - w / 2) / S.view.ppu, S.view.cy - (py - h / 2) / S.view.ppu];
+}
+
+// The plan's pictures: the zone whole at 2 m a pixel, and finer windows of two tiles by two
+// under the screen when zoomed in (0.5 and 0.25 m a pixel), each drawn once by the server
+// and kept.
+function pictureKey(c0, c1, r0, r1, scale) { return `${c0},${c1},${r0},${r1},${scale}`; }
+function wantPicture(c0, c1, r0, r1, scale) {
+  const key = pictureKey(c0, c1, r0, r1, scale);
+  if (S.images.has(key)) return S.images.get(key);
+  const side = S.data.land.side;
+  const e = { img: new Image(), x0: c0 * side, y0: r0 * side, x1: (c1 + 1) * side, y1: (r1 + 1) * side, ready: false, failed: false, scale };
+  e.img.onload = () => { e.ready = true; draw(); };
+  e.img.onerror = () => { e.failed = true; };
+  e.img.src = `/plan.png?c0=${c0}&c1=${c1}&r0=${r0}&r1=${r1}&scale=${scale}&token=${token}`;
+  S.images.set(key, e);
+  return e;
+}
+function visiblePictures() {
+  const L = S.data.land;
+  if (!L) return [];
+  const out = [];
+  const [c0, c1, r0, r1] = L.tiles;
+  out.push(wantPicture(c0, c1, r0, r1, 2));
+  const imgPpu = s => 1 / (U * s);
+  const w = cv.width / devicePixelRatio, h = cv.height / devicePixelRatio;
+  const [wx0, wy1] = toWorld(0, 0), [wx1, wy0] = toWorld(w, h);
+  const side = L.side;
+  for (const scale of [0.5, 0.25]) {
+    if (S.view.ppu <= imgPpu(scale === 0.5 ? 2 : 0.5) * 1.5) continue;
+    const tc0 = Math.max(c0, Math.floor(wx0 / side)), tc1 = Math.min(c1, Math.floor(wx1 / side));
+    const tr0 = Math.max(r0, Math.floor(wy0 / side)), tr1 = Math.min(r1, Math.floor(wy1 / side));
+    if ((tc1 - tc0 + 1) * (tr1 - tr0 + 1) > 16) continue;
+    const even = v => Math.floor(v / 2) * 2;
+    for (let c = even(tc0); c <= tc1; c += 2) for (let r = even(tr0); r <= tr1; r += 2) {
+      out.push(wantPicture(Math.max(c, c0), Math.min(c + 1, c1), Math.max(r, r0), Math.min(r + 1, r1), scale));
+    }
+  }
+  return out;
+}
+
+function layerOn(kind) { return S.layers[kind] !== false; }
+
+// A thing's plain name: the game's words where the words table has them, the table's own
+// words otherwise; the key stays for the picked panel.
+function plainName(t) {
+  if (t.kind === 'person') {
+    const c = (t.cells.find(([k]) => k === 'creature') || [])[1];
+    return S.names.get(c) || t.name;
+  }
+  if (t.kind === 'sign' || t.kind === 'goal' || t.kind === 'area' || t.kind === 'place') {
+    const key = t.kind === 'sign' ? t.name.replace(/^place\./, '').replace(/\.name$/, '') : t.name;
+    return S.places.get(key) || t.name;
+  }
+  if (t.kind === 'prop') return t.model;
+  return t.name || t.model || t.kind;
+}
+// A thing's footprint from its model's bounds (units, before its yaw and scale), or none.
+function footprint(t) {
+  const b = S.bounds.get(t.model);
+  if (!b) return null;
+  const s = t.scale || 1;
+  return { x0: b[0][0] * s, y0: b[0][1] * s, x1: b[1][0] * s, y1: b[1][1] * s };
+}
+// Whether a screen point lies in a thing's footprint (turned), with a margin in pixels.
+function inFootprint(t, px, py, margin) {
+  const f = footprint(t);
+  if (!f) return false;
+  const [wx, wy] = toWorld(px, py);
+  const a = -t.yaw * Math.PI / 180, dx = wx - t.x, dy = wy - t.y;
+  const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+  const m = margin / S.view.ppu;
+  return lx >= f.x0 - m && lx <= f.x1 + m && ly >= f.y0 - m && ly <= f.y1 + m;
+}
+
+function draw() {
+  if (!S.data) return;
+  const dpr = devicePixelRatio;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const w = cv.width / dpr, h = cv.height / dpr;
+  ctx.fillStyle = '#111';
+  ctx.fillRect(0, 0, w, h);
+  const L = S.data.land;
+  if (L) {
+    ctx.imageSmoothingEnabled = S.view.ppu < 1 / 32;
+    for (const e of visiblePictures()) {
+      if (!e.ready) continue;
+      const [sx0, sy0] = toScreen(e.x0, e.y1), [sx1, sy1] = toScreen(e.x1, e.y0);
+      if (sx1 < 0 || sy1 < 0 || sx0 > w || sy0 > h) continue;
+      ctx.drawImage(e.img, sx0, sy0, sx1 - sx0, sy1 - sy0);
+    }
+    ctx.lineWidth = 1.5;
+    for (const z of L.zones) {
+      ctx.strokeStyle = z.key === S.data.zone ? 'rgba(224,176,74,0.9)' : 'rgba(255,255,255,0.35)';
+      ctx.beginPath();
+      z.outline.forEach((p, i) => { const [sx, sy] = toScreen(p[0], p[1]); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+      ctx.closePath(); ctx.stroke();
+    }
+    if (layerOn('piece')) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1;
+      for (const p of L.pieces) {
+        const [sx0, sy0] = toScreen(p.offset[0] + p.mins[0], p.offset[1] + p.maxs[1]);
+        const [sx1, sy1] = toScreen(p.offset[0] + p.maxs[0], p.offset[1] + p.mins[1]);
+        if (sx1 < 0 || sy1 < 0 || sx0 > w || sy0 > h) continue;
+        ctx.strokeRect(sx0, sy0, sx1 - sx0, sy1 - sy0);
+        // The piece's plain name at every scale (the church is the landmark he looks for).
+        label(S.places.get(p.name) || p.name.replace(/_/g, ' '), sx0 + 3, sy0 + 12, 'rgba(255,255,255,0.9)');
+      }
+    }
+    // Where a newcomer arrives: the places' first spawns, marked whatever the scale.
+    const first = S.data.things.filter(t => t.kind === 'spawn' && t.name === 'first spawn');
+    if (first.length) {
+      const ax = first.reduce((a, t) => a + t.x, 0) / first.length, ay = first.reduce((a, t) => a + t.y, 0) / first.length;
+      const [sx, sy] = toScreen(ax, ay);
+      ctx.strokeStyle = '#6fd3ff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, sy, 7, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx, sy - 11); ctx.lineTo(sx, sy + 11); ctx.moveTo(sx - 11, sy); ctx.lineTo(sx + 11, sy); ctx.stroke();
+      label('you arrive here', sx + 10, sy - 8, '#6fd3ff');
+    }
+  } else {
+    ctx.fillStyle = '#aaa'; ctx.font = '16px system-ui';
+    const j = S.job && S.job.job;
+    ctx.fillText(j && j.exit == null ? 'The land is being built for the first time (about 12 s): the plan comes when it is done.' : 'No built land yet: press Build (about 12 s). The tables are drawn as points meanwhile.', 20, 40);
+  }
+  const things = S.data.things;
+  const close = S.view.ppu > 0.06, named = S.view.ppu > 0.2;
+  const r = S.view.ppu > 0.15 ? 5 : S.view.ppu > 0.04 ? 4 : 3;
+  for (const t of things) {
+    if (!layerOn(t.kind)) continue;
+    const col = KINDS[t.kind] || '#fff';
+    const moving = S.drag && S.drag.thing === t;
+    const tx = moving ? S.drag.wx : t.x, ty = moving ? S.drag.wy : t.y;
+    if (t.shape.type === 'rect') {
+      const ox = moving ? tx - t.x : 0, oy = moving ? ty - t.y : 0;
+      const [sx0, sy0] = toScreen(t.shape.x0 + ox, t.shape.y1 + oy), [sx1, sy1] = toScreen(t.shape.x1 + ox, t.shape.y0 + oy);
+      if (sx1 < -10 || sy1 < -10 || sx0 > w + 10 || sy0 > h + 10) continue;
+      ctx.strokeStyle = col; ctx.lineWidth = t.editable ? 1.5 : 1; ctx.setLineDash(t.editable ? [] : [4, 3]);
+      if (t.editable) { ctx.fillStyle = col + '22'; ctx.fillRect(sx0, sy0, sx1 - sx0, sy1 - sy0); }
+      ctx.strokeRect(sx0, sy0, sx1 - sx0, sy1 - sy0); ctx.setLineDash([]);
+      if (S.view.ppu > 0.02) label(plainName(t), sx0 + 3, sy1 - 3, col);
+    } else if (t.shape.type === 'poly' || t.shape.type === 'line') {
+      const line = t.shape.type === 'line';
+      ctx.strokeStyle = col; ctx.lineWidth = line ? 2 : 1; ctx.setLineDash(line ? [] : [6, 4]);
+      ctx.beginPath();
+      t.shape.points.forEach((p, i) => { const [sx, sy] = toScreen(p[0] + (moving ? tx - t.x : 0), p[1] + (moving ? ty - t.y : 0)); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+      if (!line) ctx.closePath();
+      ctx.stroke(); ctx.setLineDash([]);
+      if (S.view.ppu > (line ? 0.04 : 0.01)) { const [sx, sy] = toScreen(tx, ty); label(plainName(t), sx, sy, col); }
+    } else if (t.shape.type === 'box') {
+      if (S.view.ppu < 0.02) continue;
+      const [sx, sy] = toScreen(t.x, t.y);
+      if (sx < -200 || sy < -200 || sx > w + 200 || sy > h + 200) continue;
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(-t.yaw * Math.PI / 180);
+      ctx.strokeStyle = col; ctx.lineWidth = 1;
+      ctx.strokeRect(-t.shape.len / 2 * S.view.ppu, -t.shape.wid / 2 * S.view.ppu, t.shape.len * S.view.ppu, t.shape.wid * S.view.ppu);
+      ctx.restore();
+    } else {
+      const [sx, sy] = toScreen(tx, ty);
+      if (sx < -100 || sy < -100 || sx > w + 100 || sy > h + 100) continue;
+      const f = close ? footprint(t) : null;
+      if (f) {
+        // The footprint from the model's bounds, turned by the yaw, scaled.
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(-t.yaw * Math.PI / 180);
+        const p = S.view.ppu;
+        ctx.fillStyle = col + '55'; ctx.strokeStyle = col; ctx.lineWidth = moving ? 2 : 1;
+        ctx.fillRect(f.x0 * p, -f.y1 * p, (f.x1 - f.x0) * p, (f.y1 - f.y0) * p);
+        ctx.strokeRect(f.x0 * p, -f.y1 * p, (f.x1 - f.x0) * p, (f.y1 - f.y0) * p);
+        // The front: a tick along the yaw from the origin.
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.max(f.x1, 8) * p, 0); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, sy, 2.5, 0, 7); ctx.fill();
+      } else {
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 1; ctx.stroke();
+        if (t.yaw !== undefined && S.view.ppu > 0.1) {
+          const a = t.yaw * Math.PI / 180;
+          ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a) * 14, sy - Math.sin(a) * 14); ctx.stroke();
+        }
+      }
+      if (named || (S.view.ppu > 0.08 && (t.kind === 'person' || t.kind === 'building'))) label(plainName(t), sx + 7, sy + 4, col);
+    }
+  }
+  for (const f of S.faults) if (f.at) {
+    const [sx, sy] = toScreen(f.at[0], f.at[1]);
+    ctx.strokeStyle = '#e06c6c'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(sx - 8, sy - 8); ctx.lineTo(sx + 8, sy + 8); ctx.moveTo(sx + 8, sy - 8); ctx.lineTo(sx - 8, sy + 8); ctx.stroke();
+  }
+  if (S.spot) {
+    const [sx, sy] = toScreen(S.spot[0], S.spot[1]);
+    ctx.strokeStyle = '#7bc96f'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 7); ctx.stroke();
+    const a = S.spot[3] * Math.PI / 180;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a) * 18, sy - Math.sin(a) * 18); ctx.stroke();
+    label('Play here', sx + 12, sy - 8, '#7bc96f');
+  }
+  if (S.near) {
+    const [sx, sy] = toScreen(S.near.x, S.near.y);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(sx, sy, 8, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (S.selected) {
+    const t = S.selected;
+    const moving = S.drag && S.drag.thing === t;
+    const [sx, sy] = toScreen(moving ? S.drag.wx : t.x, moving ? S.drag.wy : t.y);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx, sy, r + 6, 0, 7); ctx.stroke();
+  }
+  // The north arrow and the scale bar (a round length in metres about 120 px long).
+  ctx.save();
+  ctx.translate(w - 34, 58);
+  ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, 18); ctx.lineTo(0, -18); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(-7, -10); ctx.lineTo(7, -10); ctx.closePath(); ctx.fill();
+  ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('N', 0, 36);
+  ctx.restore();
+  const metresWanted = 120 / (S.view.ppu * U);
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].reduce((a, b) => Math.abs(b - metresWanted) < Math.abs(a - metresWanted) ? b : a);
+  const barPx = step * U * S.view.ppu;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(w - barPx - 24, h - 34, barPx + 16, 26);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(w - barPx - 16, h - 14); ctx.lineTo(w - 16, h - 14); ctx.moveTo(w - barPx - 16, h - 20); ctx.lineTo(w - barPx - 16, h - 8); ctx.moveTo(w - 16, h - 20); ctx.lineTo(w - 16, h - 8); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = '11px system-ui'; ctx.textAlign = 'right'; ctx.fillText(step + ' m', w - 18, h - 20); ctx.textAlign = 'left';
+}
+function label(text, x, y, col) {
+  ctx.font = '11px system-ui'; ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  const wdt = ctx.measureText(text).width;
+  ctx.fillRect(x - 2, y - 10, wdt + 4, 13);
+  ctx.fillStyle = col; ctx.fillText(text, x, y);
+}
+
+// Picking, in this order: the nearest point within 12 px, or a footprint under the pointer;
+// a box (a solid) under it; an area's or an outline's edge within 6 px; else nothing here
+// (the caller then asks the built land for the nearest instance, and only when that gives
+// nothing, the smallest area or outline that holds the click: an area like "the monastery"
+// holds the whole precinct and must not hide a crown or a haystack).
+function pick(px, py) {
+  const [wx, wy] = toWorld(px, py);
+  let best = null, bestD = 12;
+  for (const t of S.data.things) {
+    if (!layerOn(t.kind) || !POINT_KINDS.has(t.kind)) continue;
+    const [sx, sy] = toScreen(t.x, t.y);
+    const d = Math.hypot(sx - px, sy - py);
+    if (d < bestD) { bestD = d; best = t; }
+  }
+  if (best) return best;
+  if (S.view.ppu > 0.06) {
+    let bestA = Infinity;
+    for (const t of S.data.things) {
+      if (!layerOn(t.kind) || !POINT_KINDS.has(t.kind) || !inFootprint(t, px, py, 0)) continue;
+      const f = footprint(t), a = (f.x1 - f.x0) * (f.y1 - f.y0);
+      if (a < bestA) { bestA = a; best = t; }
+    }
+    if (best) return best;
+  }
+  let bestA = Infinity;
+  for (const t of S.data.things) {
+    if (!layerOn(t.kind) || t.shape.type !== 'box') continue;
+    const a = -t.yaw * Math.PI / 180, dx = wx - t.x, dy = wy - t.y;
+    const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+    const inside = Math.abs(lx) <= t.shape.len / 2 + 4 && Math.abs(ly) <= t.shape.wid / 2 + 4;
+    const area = t.shape.len * t.shape.wid;
+    if (inside && area < bestA) { bestA = area; best = t; }
+  }
+  if (best) return best;
+  const edge = 6 / S.view.ppu;
+  for (const t of S.data.things) {
+    if (!layerOn(t.kind)) continue;
+    if (t.shape.type === 'rect') {
+      const r = t.shape, nearX = Math.abs(wx - r.x0) < edge || Math.abs(wx - r.x1) < edge, nearY = Math.abs(wy - r.y0) < edge || Math.abs(wy - r.y1) < edge;
+      const inX = wx >= r.x0 - edge && wx <= r.x1 + edge, inY = wy >= r.y0 - edge && wy <= r.y1 + edge;
+      if ((nearX && inY) || (nearY && inX)) return t;
+    } else if (t.shape.type === 'poly' && nearPolyEdge(t.shape.points, wx, wy, edge)) return t;
+  }
+  return null;
+}
+// The smallest area or outline that holds the point: the answer when nothing else is there.
+function pickContaining(wx, wy) {
+  let best = null, bestA = Infinity;
+  for (const t of S.data.things) {
+    if (!layerOn(t.kind)) continue;
+    let inside = false, area = Infinity;
+    if (t.shape.type === 'rect') {
+      inside = wx >= t.shape.x0 && wx <= t.shape.x1 && wy >= t.shape.y0 && wy <= t.shape.y1;
+      area = (t.shape.x1 - t.shape.x0) * (t.shape.y1 - t.shape.y0);
+    } else if (t.shape.type === 'poly') {
+      inside = inPoly(t.shape.points, wx, wy);
+      area = polyArea(t.shape.points);
+    }
+    if (inside && area < bestA) { bestA = area; best = t; }
+  }
+  return best;
+}
+function nearPolyEdge(p, x, y, d) {
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [ax, ay] = p[j], [bx, by] = p[i];
+    const l2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2));
+    if (Math.hypot(x - (ax + t * (bx - ax)), y - (ay + t * (by - ay))) < d) return true;
+  }
+  return false;
+}
+function inPoly(p, x, y) {
+  let c = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c;
+  }
+  return c;
+}
+function polyArea(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return Math.abs(a / 2); }
+
+const m = v => (v / U).toFixed(2);
+// A table's word without its quotes (`"bo_field"` is shown and typed as bo_field).
+function unq(v) { const s = String(v).trim(); return s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"' ? s.slice(1, -1) : s; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+// A yaw in words: 0 is east, 90 north (counter-clockwise).
+function facing(yaw) {
+  const names = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
+  return names[Math.round((((yaw % 360) + 360) % 360) / 45) % 8];
+}
+// What a thing is, in a sentence: what, whose, where in metres, which way it faces.
+function sentence(t) {
+  const c = Object.fromEntries(t.cells);
+  const what = {
+    scenery: `a thing of the dressing (model ${t.model})`, building: `a building (model ${t.model})`,
+    person: `a person (${c.creature || ''}${c.encounter && c.encounter !== c.creature ? ', post ' + c.encounter : ''})`,
+    spawn: t.name === 'first spawn' ? 'where a newcomer first arrives' : 'a spawn (where a body gets up)',
+    prop: 'a prop of the places', sign: 'a signpost', goal: 'a goal of the journey', area: 'an area (its air and its name)',
+    light: 'a light', box: 'a solid (a box of the land, drawn or unseen)', clearing: 'a clearing of the forest',
+    hill: 'a hill', 'giant tree': 'a giant tree', 'fixed point': 'a fixed point the tables measure from',
+  }[t.kind] || t.kind;
+  const where = t.shape.type === 'rect' ? `from ${m(t.shape.x0)}, ${m(t.shape.y0)} to ${m(t.shape.x1)}, ${m(t.shape.y1)} m` : `at ${m(t.x)}, ${m(t.y)} m`;
+  const place = c.place ? `, ${esc(c.place)}` : '';
+  const turned = POINT_KINDS.has(t.kind) && t.kind !== 'spawn' && t.kind !== 'light' ? `, facing ${facing(t.yaw)} (yaw ${t.yaw})` : '';
+  const on = c.stands_on ? `, on the ${esc(c.stands_on)}` : '';
+  return `${what}${place}, ${where}${turned}${on}.`;
+}
+
+async function showPicked(t, wx, wy) {
+  const el = $('picked');
+  S.near = null;
+  if (t) {
+    S.selected = t;
+    const rows = t.cells.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+    const ground = t.file === 'params.toml' || t.file === 'clearings.csv';
+    const turns = POINT_KINDS.has(t.kind);
+    const tools = t.editable ? `<div class="row">
+        <button id="pMove" title="Or drag the thing on the plan">Move (click where)</button>
+        ${turns ? `<label>yaw <input id="pYaw" type="number" step="15" value="${t.yaw}"></label><button id="pTurn">Turn</button>` : ''}
+        <button id="pDelete" class="danger">Delete</button>
+        <button id="pDiscard" title="This thing as it was before the editor touched it">Discard its changes</button>
+      </div>` : '<div class="muted">Shown, not changed by the editor.</div>';
+    // A ground item's values (a rectangle in metres, a line's points, a kind) written by hand.
+    // A word is shown without its quotes and typed without them: the server quotes what is a
+    // word and refuses what is not a number where a number stands.
+    const fields = t.editable && ground ? `<div class="row">${t.cells.filter(([k]) => GROUND_KEYS.includes(k)).map(([k, v]) =>
+      `<label>${esc(k)} <input class="gv" data-k="${esc(k)}" value="${esc(unq(v))}" size="${Math.min(40, Math.max(6, unq(v).length))}"></label>`).join('')}<button id="pApply">Apply</button><span class="muted">words without quotes; metres; a rectangle is west, south, east, north</span></div>` : '';
+    el.innerHTML = `<div><b>${esc(plainName(t))}</b> <span class="muted">${esc(t.kind)}${plainName(t) !== t.name ? ' · ' + esc(t.name) : ''}</span></div>
+      <div>${sentence(t)}</div>
+      ${tools}${fields}<details><summary class="muted">the row: ${esc(t.file)} line ${t.line}</summary><table class="cells">${rows}</table></details>`;
+    if (t.editable) {
+      $('pMove').onclick = () => setMode('move', 'Click on the plan where ' + plainName(t) + ' should stand.');
+      if (turns) $('pTurn').onclick = () => {
+        const yaw = Number($('pYaw').value);
+        if ($('pYaw').value.trim() === '' || !Number.isFinite(yaw)) { alert('The yaw is a number of degrees (0 east, 90 north).'); return; }
+        act('/api/move', { id: t.id, x: t.x, y: t.y, yaw, was: { name: t.name, x: t.x, y: t.y } });
+      };
+      $('pDelete').onclick = () => { if (confirm('Delete ' + plainName(t) + ' (' + t.file + ' line ' + t.line + ')?')) act('/api/delete', { id: t.id, was: was(t) }, true); };
+      $('pDiscard').onclick = () => act('/api/discard', { id: t.id, was: was(t) }, true);
+      if (ground) $('pApply').onclick = () => {
+        const changes = {};
+        for (const i of el.querySelectorAll('input.gv')) { const before = unq((t.cells.find(([k]) => k === i.dataset.k) || [])[1] || ''); if (i.value.trim() !== before) changes[i.dataset.k] = i.value; }
+        if (Object.keys(changes).length) act('/api/set', { id: t.id, changes, was: was(t) });
+      };
+    }
+    draw();
+    return;
+  }
+  S.selected = null;
+  el.innerHTML = `<span class="muted">No row here. Asking the built land…</span>`;
+  draw();
+  const holder = pickContaining(wx, wy);
+  if (!S.data.land) {
+    if (holder) return showPicked(holder, wx, wy);
+    el.innerHTML = '<span class="muted">No row here, and no built land to ask.</span>'; return;
+  }
+  const n = await api(`/api/near?x=${wx}&y=${wy}&within=${Math.max(64, 14 / S.view.ppu)}`);
+  const g = n.ground || {};
+  const ground = g.height == null ? 'no ground (a hole or off the land)' : `the ground here is ${(g.height / U).toFixed(2)} m high, ${esc(g.kind || '?')}${g.zone ? ', in ' + esc(S.places.get(g.zone) || g.zone) : ''}`;
+  if (n.model) {
+    S.near = n;
+    const rules = n.rules && n.rules.length ? n.rules.map(esc).join('<br>') : 'a rule the editor cannot name (the generator\'s code)';
+    el.innerHTML = `<div><b>${esc(n.model.replace(/_/g, ' '))}</b> <span class="muted">made by a rule, not a row</span></div>
+      <div>At ${m(n.x)}, ${m(n.y)} m, ${(n.distance / U).toFixed(1)} m from the click, facing ${facing(n.yaw)}, scale ${n.scale}. It has no row of its own: the rule that placed it is in
+      <span class="muted">${rules}</span>. To change it, change that rule (the land teams' work) or add a thing of your own here.</div><div class="muted">${ground}${holder ? `; inside ${esc(plainName(holder))} (${esc(holder.kind)}): <button id="pHolder">pick it</button>` : ''}</div>`;
+    if (holder) $('pHolder').onclick = () => showPicked(holder, wx, wy);
+  } else if (holder) {
+    await showPicked(holder, wx, wy);
+    $('picked').insertAdjacentHTML('beforeend', `<div class="muted">Nothing stands at the click itself; ${ground}.</div>`);
+    return;
+  } else {
+    el.innerHTML = `<div class="muted">Nothing placed within reach of the click.</div><div>${ground}</div>`;
+  }
+  draw();
+}
+
+// What a thing is now, sent with a change so that the server refuses it when the thing at
+// that line is another one meanwhile (a second tab, a reload not yet made).
+function was(t) { return t ? { name: t.name, x: t.x, y: t.y } : undefined; }
+// An edit sent to the server; then the state read again and the thing picked again by its id.
+// A warning the server gives with the change (a thing in a wall, in the water, off the zone)
+// is shown over the picked panel: the change stands, and "Discard its changes" takes it back.
+async function act(path, body, dropSelection) {
+  const r = await post(path, body);
+  if (r.error) { alert(r.error); return; }
+  const keep = dropSelection ? null : (r.id || (S.selected && S.selected.id));
+  await load(true);
+  if (keep) { const t = S.data.things.find(t => t.id === keep); if (t) showPicked(t); }
+  else if (dropSelection) { S.selected = null; draw(); }
+  if (r.words) $('picked').insertAdjacentHTML('afterbegin', `<div class="ok">${esc(r.words)}</div>`);
+  if (r.warnings && r.warnings.length) $('picked').insertAdjacentHTML('afterbegin', `<div class="warn">${r.warnings.map(w => esc(w)).join('<br>')}<br><span class="muted">The change stands; "Discard its changes" takes it back.</span></div>`);
+}
+
+function setMode(mode, hint) {
+  S.mode = mode;
+  $('bSpot').classList.toggle('on', mode === 'spot');
+  $('addForm').classList.toggle('on', mode === 'add');
+  const h = $('hint');
+  h.style.display = mode ? 'block' : 'none';
+  h.textContent = hint || '';
+}
+
+// Mouse: drag pans (or moves the picked thing when the press is on it), wheel zooms about
+// the pointer, a click picks, or places what a mode asks for.
+cv.addEventListener('mousedown', e => {
+  const r = cv.getBoundingClientRect();
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  const t = S.selected;
+  let thing = null;
+  if (t && t.editable && !S.mode) {
+    const [sx, sy] = toScreen(t.x, t.y);
+    if (Math.hypot(sx - px, sy - py) < 10 || (S.view.ppu > 0.06 && inFootprint(t, px, py, 2))) thing = t;
+  }
+  S.drag = { x: e.clientX, y: e.clientY, cx: S.view.cx, cy: S.view.cy, moved: false, thing, wx: t ? t.x : 0, wy: t ? t.y : 0 };
+});
+window.addEventListener('mousemove', e => {
+  const r = cv.getBoundingClientRect();
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  if (S.drag) {
+    const dx = e.clientX - S.drag.x, dy = e.clientY - S.drag.y;
+    if (Math.hypot(dx, dy) > 3) S.drag.moved = true;
+    if (S.drag.thing) { [S.drag.wx, S.drag.wy] = toWorld(px, py); }
+    else { S.view.cx = S.drag.cx - dx / S.view.ppu; S.view.cy = S.drag.cy + dy / S.view.ppu; }
+    draw();
+  }
+  const [wx, wy] = toWorld(px, py);
+  $('where').textContent = `${wx.toFixed(0)}, ${wy.toFixed(0)} u   ${m(wx)}, ${m(wy)} m   ${(S.view.ppu * U).toFixed(2)} px/m`;
+});
+window.addEventListener('mouseup', e => {
+  if (!S.drag) return;
+  const d = S.drag; S.drag = null;
+  if (d.moved && d.thing) {
+    act('/api/move', { id: d.thing.id, x: Math.round(d.wx), y: Math.round(d.wy), was: was(d.thing) });
+    return;
+  }
+  if (d.moved) { writeHash(); return; }
+  const r = cv.getBoundingClientRect();
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  if (px < 0 || py < 0 || px > r.width || py > r.height) return;
+  const [wx, wy] = toWorld(px, py);
+  if (S.mode === 'spot') { setSpot(wx, wy); return; }
+  if (S.mode === 'add') {
+    const what = $('addWhat').value.trim();
+    const kind = $('addKind').value;
+    if (!what && (kind === 'scenery' || kind === 'person' || kind === 'field thing')) { alert('Name the model or the creature first.'); return; }
+    setMode(null);
+    act('/api/add', { kind: $('addKind').value, what, x: Math.round(wx), y: Math.round(wy), yaw: +$('addYaw').value });
+    return;
+  }
+  if (S.mode === 'move' && S.selected) {
+    const t = S.selected; setMode(null);
+    act('/api/move', { id: t.id, x: Math.round(wx), y: Math.round(wy), was: was(t) });
+    return;
+  }
+  showPicked(pick(px, py), wx, wy);
+});
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = cv.getBoundingClientRect();
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  const [wx, wy] = toWorld(px, py);
+  const f = Math.exp(-e.deltaY * 0.0015);
+  S.view.ppu = Math.min(8, Math.max(1 / 512, S.view.ppu * f));
+  const [nx, ny] = toWorld(px, py);
+  S.view.cx += wx - nx; S.view.cy += wy - ny;
+  draw(); writeHash();
+}, { passive: false });
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'Escape') { setMode(null); }
+  if (e.key === 'Delete' && S.selected && S.selected.editable) $('pDelete').click();
+});
+
+async function setSpot(wx, wy) {
+  setMode(null);
+  const yaw = S.spot ? S.spot[3] : 0;
+  const r = await post('/api/spot', { x: wx, y: wy, yaw });
+  if (r.error) { alert(r.error); return; }
+  S.spot = r.spot; draw(); status();
+}
+
+// The view in the URL's hash: #x=..&y=..&ppu=..&pick=X,Y
+function writeHash() {
+  history.replaceState(null, '', `#x=${S.view.cx.toFixed(0)}&y=${S.view.cy.toFixed(0)}&ppu=${S.view.ppu.toPrecision(3)}`);
+}
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('x')) S.view.cx = +h.get('x');
+  if (h.get('y')) S.view.cy = +h.get('y');
+  if (h.get('ppu')) S.view.ppu = +h.get('ppu');
+  return h;
+}
+
+function layersUi() {
+  const kinds = [...new Set(S.data.things.map(t => t.kind))].sort();
+  kinds.push('piece');
+  for (const k of kinds) if (S.layers[k] === undefined && OFF_AT_START.has(k)) S.layers[k] = false;
+  const el = $('layers');
+  el.innerHTML = kinds.map(k => `<label><input type="checkbox" data-k="${esc(k)}" ${layerOn(k) ? 'checked' : ''}><span class="sw" style="background:${KINDS[k] || '#fff'}"></span>${esc(k)}</label>`).join('');
+  el.querySelectorAll('input').forEach(i => i.addEventListener('change', () => { S.layers[i.dataset.k] = i.checked; draw(); }));
+}
+
+function status() {
+  const d = S.data, p = S.job ? S.job.play : d.play;
+  const L = d.land, c = d.changes;
+  $('zoneName').textContent = d.zone_name || d.zone;
+  const lines = (c.stat.trim().split('\n').pop() || '').trim();
+  const n = c.journal.length;
+  const dirty = lines && /changed|insertion|deletion/.test(lines);
+  $('state').innerHTML = (n ? `${n} change${n > 1 ? 's' : ''} ${c.unbuilt ? '<span class="warn">not built yet</span>' : 'built'}` : dirty ? 'the tables differ from the commit (not by the editor)' : 'nothing changed') +
+    (lines && /changed|insertion|deletion/.test(lines) ? ` · <span title="${esc(c.stat)}">${esc(lines)}</span>` : '') +
+    ` · slot ${d.slot}`;
+  $('status').innerHTML =
+    `<div>Land: ${L ? `<span class="ok">built</span> ${esc(L.hash)}${c.built_at ? ' at ' + esc(c.built_at) : ''}` : '<span class="bad">not built</span>'}</div>
+     <div>Stack on slot ${p.slot}: ${p.stack ? '<span class="ok">up</span>' : 'down'}; Play signs in as the editor's own character ${esc(p.character)}${p.own ? ' (your own, ' + esc(p.own) + ', stays as it is)' : ''}; client: ${p.client ? '<span class="ok">open</span>' : 'closed'}${p.sound ? '' : ' (muted)'}</div>
+     <div>Spot: ${S.spot ? `${S.spot[0].toFixed(0)}, ${S.spot[1].toFixed(0)}, ${S.spot[2].toFixed(0)} u, yaw ${S.spot[3]}` : '<span class="muted">none (Play here, then click)</span>'}</div>
+     <div class="muted">the tables of ${esc(d.zone)} at the commit ${esc(c.head.slice(0, 10))}</div>`;
+  changesUi();
+}
+
+function changesUi() {
+  const c = S.data.changes, el = $('changes');
+  if (!c.journal.length && !c.stat.trim()) { el.innerHTML = '<span class="muted">None.</span>'; return; }
+  const rows = c.journal.map((e, i) => `<div class="change">${esc(e.when)} ${esc(e.words)}${e.action === 'delete' ? ` <button data-i="${i}" class="restore">Restore</button>` : ''}</div>`).reverse().join('');
+  el.innerHTML = `${rows}<div class="row"><button id="bDiscardAll" class="danger" title="Every change of the zone's tables taken back; the patch of what goes is written first">Discard all</button><span class="muted">${esc((c.stat.trim().split('\n').pop() || '').trim())}</span></div>`;
+  el.querySelectorAll('.restore').forEach(b => b.onclick = () => act('/api/restore', { index: +b.dataset.i }, true));
+  $('bDiscardAll').onclick = async () => {
+    if (!confirm('Take back every change of the zone\'s tables? The patch of what goes is written under target/editor/ first.')) return;
+    const r = await post('/api/discard-all');
+    if (r.error) { alert(r.error); return; }
+    $('picked').innerHTML = `<span class="ok">Everything put back. The patch of what went: ${esc(r.patch)}</span>`;
+    S.selected = null; await load(true);
+  };
+}
+
+// How long a job takes, said before it ends, so that nobody reloads or restarts meanwhile.
+const TAKES = { Build: 'about 12 s', Check: 'about 2 to 3 minutes', Play: 'some seconds to open the client, then up to a minute until the game says where you stand', 'Stack start': 'about 5 s', 'Stack stop': 'some seconds' };
+// What a job's log says, in one line: the result first, the whole log folded under it.
+function jobWords(j) {
+  const lines = j.log.split('\n').filter(l => l.trim());
+  if (j.exit == null) return null;
+  if (j.exit !== 0) {
+    const why = [...lines].reverse().find(l => /^FAILED|^Error|^error|did not|^gm-|cannot/.test(l)) || lines[lines.length - 1] || 'no word why';
+    if (j.name === 'Check') { const n = lines.filter(l => /\bFAULT\b/.test(l) && !/NOT A FAULT/.test(l)).length; return `The check found ${n} fault${n === 1 ? '' : 's'} in ${j.seconds.toFixed(0)} s (listed above).`; }
+    return `${j.name} failed: ${why.replace(/^FAILED: /, '')}`;
+  }
+  if (j.name === 'Build') {
+    const l = lines.find(l => /^land build \S+: \d+ solids/.test(l)) || '';
+    const mm = /(\d+) solids.*?(\d+) instances, (\d+) places/.exec(l);
+    return mm ? `Built in ${j.seconds.toFixed(1)} s: ${(+mm[1]).toLocaleString()} solids, ${(+mm[2]).toLocaleString()} instances, ${mm[3]} places. The plan is drawn anew.` : `Built in ${j.seconds.toFixed(1)} s.`;
+  }
+  if (j.name === 'Check') return `The check found no fault (${j.seconds.toFixed(0)} s).`;
+  if (j.name === 'Play') {
+    // Where the game set him down (the zone's own word), and what the built land doubted of
+    // the spot before: said first, so that he knows why he stands where he stands.
+    const arrival = j.words ? 'ARRIVAL: ' + j.words : lines.find(l => /^ARRIVAL: /.test(l)), doubt = lines.find(l => /^DOUBT: /.test(l));
+    const open = lines.some(l => /gm-client started/.test(l)) ? `The client is open (${j.seconds.toFixed(0)} s).` : `Done in ${j.seconds.toFixed(1)} s.`;
+    return (arrival ? arrival.replace(/^ARRIVAL: /, '') + ' ' : '') + open + (doubt && !/you stand where you pointed/.test(arrival || '') ? ' (' + doubt.replace(/^DOUBT: /, '') + ')' : '');
+  }
+  return `Done in ${j.seconds.toFixed(1)} s.`;
+}
+let jobStarted = null, jobTick = null;
+function showJob(j) {
+  const name = $('jobname'), log = $('log');
+  if (!j) { name.textContent = 'Nothing runs.'; log.textContent = ''; return; }
+  if (j.exit == null) {
+    if (!jobStarted) jobStarted = Date.now() - 500;
+    const secs = Math.floor((Date.now() - jobStarted) / 1000);
+    name.innerHTML = `${esc(j.name)}: running, ${secs} s so far (${TAKES[j.name] || 'a while'})…`;
+    if (!jobTick) jobTick = setInterval(() => { const jj = S.job && S.job.job; if (jj && jj.exit == null) showJob(jj); else { clearInterval(jobTick); jobTick = null; } }, 1000);
+  } else {
+    jobStarted = null;
+    name.innerHTML = `<span class="${j.exit === 0 ? 'ok' : 'bad'}">${esc(jobWords(j))}</span>`;
+  }
+  const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+  log.textContent = j.log;
+  if (atBottom) log.scrollTop = log.scrollHeight;
+  $('logBox').open = j.exit == null || j.exit !== 0;
+  if (j.name === 'Check') faultsFrom(j.log);
+  for (const b of ['bBuild', 'bCheck', 'bPlay', 'bStop']) $(b).disabled = j.exit == null;
+}
+function faultsFrom(log) {
+  const out = [];
+  for (const line of log.split('\n')) {
+    // The check prints "land check: FAULT: ..."; the job's own end "FAILED: ...".
+    if ((!/\bFAULT\b/.test(line) && !line.startsWith('FAILED')) || /NOT A FAULT/.test(line)) continue;
+    let at = null, mm;
+    if ((mm = /\((-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?) m\)/.exec(line))) at = [+mm[1] * U, +mm[2] * U];
+    else if ((mm = /\((-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)\) u/.exec(line))) at = [+mm[1], +mm[2]];
+    else if ((mm = / at (-?\d{4,}) (-?\d{4,})/.exec(line))) at = [+mm[1], +mm[2]];
+    else if ((mm = /\((-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)\)/.exec(line))) at = [+mm[1] * U, +mm[2] * U];
+    out.push({ text: line, at });
+  }
+  S.faults = out;
+  const el = $('faults');
+  // A "counts:" fault is the land teams' pinned count of what the land holds (check.rs): every
+  // thing added or taken away moves it, and they set it again when they take the change.
+  const counts = out.filter(f => /FAULT: counts:/.test(f.text)).length;
+  const note = counts ? `<div class="muted">${counts} of these are the pinned counts of what the land holds (a thing added or taken away moves them): the land teams set them again when they take the change, so they are not yours to fix.</div>` : '';
+  el.innerHTML = out.length ? out.map((f, i) => `<div class="${/FAULT: counts:/.test(f.text) ? 'muted' : 'fault'}" data-i="${i}">${esc(f.text.replace(/^land check: /, ''))}</div>`).join('') + note : '<span class="ok">The check found no fault.</span>';
+  el.querySelectorAll('.fault').forEach(d => d.addEventListener('click', () => { const f = out[+d.dataset.i]; if (f.at) { S.view.cx = f.at[0]; S.view.cy = f.at[1]; S.view.ppu = Math.max(S.view.ppu, 0.2); draw(); writeHash(); } }));
+  draw();
+}
+
+let polling = null;
+async function pollJob() {
+  const r = await api('/api/job');
+  S.job = r; showJob(r.job); status();
+  if (r.job && r.job.exit == null) { polling = setTimeout(pollJob, 1000); }
+  else { polling = null; if (r.job && r.job.name === 'Build') load(true); }
+}
+async function run(path, body) {
+  const r = await post(path, body);
+  if (r.error) { alert(r.error); return; }
+  if (!polling) pollJob();
+}
+
+$('bBuild').onclick = () => run('/api/build');
+$('bCheck').onclick = () => run('/api/check');
+$('bPlay').onclick = () => run('/api/play');
+$('bStop').onclick = () => run('/api/play/stop');
+$('bClose').onclick = async () => { await post('/api/play/close'); const r = await api('/api/job'); S.job = r; status(); };
+$('bReload').onclick = async () => { await post('/api/reload'); load(true); };
+$('bHandover').onclick = async () => {
+  const r = await post('/api/handover');
+  if (r.error) { alert(r.error); return; }
+  $('picked').innerHTML = `<div class="ok">The changes are written for the land teams:</div><div>${esc(r.dir)}</div><div class="muted">CHANGES.md (the list in words), land.patch, journal.json (what gm-editor replay applies by content). Tell the orchestrator the folder; the land teams prove and merge it.</div>`;
+};
+$('bUpdate').onclick = async () => {
+  if (!confirm('Bring the checkout to the newest main? Your changes are written to the hand-over folder first, the checkout moves, and the changes are placed on the new tables again (a change whose line the land teams changed meanwhile is named, and then the checkout comes back as it was). Build afterwards; the programs may need the wrapper started again.')) return;
+  $('picked').innerHTML = '<span class="muted">Bringing in the newest main (fetching, moving, placing the changes again)…</span>';
+  const r = await post('/api/update');
+  if (r.error) { alert(r.error); return; }
+  $('picked').innerHTML = `<div class="ok">Done.</div>` + r.words.map(w => `<div>${esc(w).replace(/\n/g, '<br>')}</div>`).join('') + `<div class="muted">Press Build for the new land; if the programs changed on main, end the editor and start the wrapper again (it builds what changed).</div>`;
+  load(true);
+};
+$('bSpot').onclick = () => S.mode === 'spot' ? setMode(null) : setMode('spot', 'Click on the plan where the character should stand.');
+$('bAdd').onclick = () => { setMode('add', 'Name what to add, then click on the plan where it goes.'); fillAddList(); $('addWhat').focus(); };
+$('bAddCancel').onclick = () => setMode(null);
+$('addKind').onchange = fillAddList;
+function fillAddList() {
+  const kind = $('addKind').value, l = S.data.lists;
+  const list = kind === 'person' ? l.creatures : kind === 'plot' ? ['bo_field', 'bo_soil', 'bo_rough', 'bo_grass'] : kind === 'clearing' ? ['glade', 'green', 'field', 'camp', 'pass'] : (kind === 'level pad' || kind === 'field way') ? [] : l.models;
+  $('addList').innerHTML = list.map(v => `<option value="${esc(v)}">`).join('');
+}
+
+async function load(keepView) {
+  const d = await api('/api/state');
+  if (d.error) { $('picked').textContent = d.error; return; }
+  S.data = d; S.spot = d.spot;
+  const hash = d.land ? d.land.hash : null;
+  if (hash !== S.imagesHash) { S.images.clear(); S.imagesHash = hash; }
+  S.bounds = new Map(d.lists.bounds.map(([m, a, b]) => [m, [a, b]]));
+  S.names = new Map(d.lists.names); S.places = new Map(d.lists.places);
+  if (!keepView) {
+    const h = readHash();
+    if (!h.get('x')) {
+      if (d.land) {
+        const b = d.land.bounds;
+        S.view.cx = (b[0] + b[2]) / 2; S.view.cy = (b[1] + b[3]) / 2;
+        const w = cv.width / devicePixelRatio, hh = cv.height / devicePixelRatio;
+        S.view.ppu = Math.min(w / (b[2] - b[0]), hh / (b[3] - b[1])) * 0.95;
+      } else if (d.things.length) {
+        const xs = d.things.map(t => t.x), ys = d.things.map(t => t.y);
+        S.view.cx = (Math.min(...xs) + Math.max(...xs)) / 2; S.view.cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        S.view.ppu = 1 / 64;
+      }
+    }
+    if (h.get('pick')) {
+      const [x, y] = h.get('pick').split(',').map(Number);
+      const [px, py] = toScreen(x, y);
+      setTimeout(() => showPicked(pick(px, py), x, y), 50);
+    }
+  }
+  layersUi(); status(); showJob(d.job); draw();
+  if (d.job && d.job.exit == null && !polling) pollJob();
+}
+resize();
+load(false);
+</script>
+</body>
+</html>

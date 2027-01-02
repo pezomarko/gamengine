@@ -14,6 +14,7 @@ mod kits;
 mod nav;
 mod picture;
 mod pin;
+mod plan;
 mod probe;
 mod six;
 mod surface;
@@ -117,6 +118,18 @@ pub enum LandCmd {
         /// touch the land's zones).
         #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
         tiles: Option<Vec<i32>>,
+    },
+    /// Draw the plan of a window of tiles from those tiles alone (as `picture` draws it; for
+    /// the land editor, docs/EDITOR.md 2): first and last column, first and last row.
+    Plan {
+        dir: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        /// Metres a pixel.
+        #[arg(long, default_value_t = 0.5)]
+        scale: f64,
+        #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+        tiles: Vec<i32>,
     },
     /// The land's navigation grid in tiles (docs/WORLD.md 7): what a tile costs, the long way
     /// and a mind walking it.
@@ -337,6 +350,15 @@ pub fn run(cmd: LandCmd) -> Result<()> {
             };
             picture::run(&dir, &out, scale, window)
         }
+        LandCmd::Plan {
+            dir,
+            out,
+            scale,
+            tiles,
+        } => match tiles.as_slice() {
+            &[c0, c1, r0, r1] => plan::run(&dir, &out, scale, [c0, c1, r0, r1]),
+            _ => anyhow::bail!("--tiles takes four numbers: C0,C1,R0,R1"),
+        },
     }
 }
 
