@@ -763,6 +763,7 @@ impl App {
     pub(super) fn apply_settings(&mut self) {
         self.sound
             .set_volume(self.settings.volume, self.settings.mute);
+        self.sound.set_ambience(self.settings.ambience);
         self.sound
             .music
             .set_volume(self.settings.music, self.settings.no_music);

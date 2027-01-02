@@ -1002,7 +1002,8 @@ beside his body and the altar "The Warden still lives".
 
 A window (2026-12-24). *Volume*: 0 to 100% in steps of ten between a minus and a plus,
 said as "70%" (a volume written by hand lands on the steps), and a box, *No sound*
-(SOUND.md 3.2). *Mouse speed*: 1 to 10 between a minus and a plus, the ten steps of
+(SOUND.md 3.2). *Ambience*, beside it, the same for the air of a place alone (60% to begin
+with; since 2027-01-02). *Mouse speed*: 1 to 10 between a minus and a plus, the ten steps of
 `SENSITIVITY_RANGE` (0.01 to 0.20 degrees per count; a sensitivity written by hand is said
 as the nearest step and stays what it was until a step is taken), and a box, *Invert mouse
 up and down*, and a box, *Camera jolt on heavy blows* (on to begin with: FEEL.md 3.6); for who
@@ -1705,7 +1706,8 @@ client itself:
 | `email`, `character` | the last successful login and the character played last: remembered only when a person went through the screens |
 | `sensitivity`, `invert`, `fullscreen`, `ui_scale`, `world_detail` | 4.6 (`third_person` is read and dropped since 2026-10-07: the camera is the character's mode's, MODES.md 2) |
 | `volume`, `mute` | the sound (4.6, SOUND.md 3.2): 0 to 100 (70 to begin with), and off altogether |
-| `music`, `no_music` | the music's own volume (MUSIC.md 10.2): 0 to 100 (70 to begin with, its gain `(music / 100)^2` under the master), and the "No music" box (nothing read, the bank not fetched); on the page beside the sound's: the two volumes on one row, the two boxes on the row below (since 2026-12-26, so that the music adds no height to the page, which under fingers is as high as it may be with the Classic style's box; rejected: a row of its own, 2026-12-25, which that box left no room for) |
+| `ambience` | the air's own volume (the wind, the people, the fires of a place: SOUND.md 3.2): 0 to 100 (60 to begin with, its gain `(ambience / 100)^2` under the master), 0 is no air (since 2027-01-02) |
+| `music`, `no_music` | the music's own volume (MUSIC.md 10.2): 0 to 100 (70 to begin with, its gain `(music / 100)^2` under the master), and the "No music" box (nothing read, the bank not fetched); on the page below the sound's: the volume and the ambience on one row, the music and the two boxes on the next (since 2027-01-02; the two rows are from 2026-12-26, so that the music adds no height to the page, which under fingers is as high as it may be with the Classic style's box; rejected: a row of its own, 2026-12-25, which that box left no room for) |
 | `jolt` | the camera's jolt for heavy blows given and taken (4.6, FEEL.md 3.6): `true` to begin with, `false` turns it off |
 | `keep_striking` | the Classic style: one click on an enemy has the character go on striking it (4.6, MODES.md 5.7): `false` to begin with |
 | `keyboard_only` | the keyboard alone, for who has no mouse: the arrows turn the view and `1` and `2` are the mouse's buttons (4.6, MODES.md 13.1): `false` to begin with |

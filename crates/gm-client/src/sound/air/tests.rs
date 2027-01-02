@@ -192,13 +192,14 @@ fn tolds(air: &Air) -> Vec<Told> {
         .collect()
 }
 
-/// AIR.md 9.2 and 9.3: the bed of today's town map (`murmur,wind`, each whole), of a crossing
+/// AIR.md 9.2 and 9.3: the bed of a town, of two kinds each whole (`murmur,wind`), of a crossing
 /// halfway between a valley and a wood, and of the dungeon, voice by voice, as the model: what
 /// the frame wants of each voice is the model's, and what the voice was last told is that as
 /// near as the telling's rule holds it (a hair, or a word younger than `TELL_SECS`).
 #[test]
 fn the_bed_is_the_composer_s_model_of_it() {
     for (said, here) in [
+        ("town", vec![("town", 1.0)]),
         ("murmur,wind", vec![("murmur", 1.0), ("wind", 1.0)]),
         ("drone", vec![("drone", 1.0)]),
         ("vale", vec![("vale", 1.0)]),
@@ -277,7 +278,7 @@ fn today_s_names_are_kinds_and_a_map_s_name_says_its_kind() {
     let kinds = |air: &Air| -> Vec<&str> { air.kinds.iter().map(|k| KIND[k.0].name).collect() };
     let mut air = Air::new(false);
     for (map, want) in [
-        ("town", vec!["murmur", "wind"]),
+        ("town", vec!["town"]),
         ("assets/maps/built/dungeon.bsp", vec!["drone"]),
         ("arena", vec!["wind"]),
         ("test_room", vec!["wind"]),
@@ -297,6 +298,50 @@ fn today_s_names_are_kinds_and_a_map_s_name_says_its_kind() {
     off.named("murmur,wind");
     off.frame(0.016, HERE, 32);
     assert!(off.out.is_empty());
+}
+
+/// SOUND.md 3.2: the air's own volume is a gain of `(ambience / 100)^2` over the bed, the
+/// things' loops and their one-shots alike, the same in every voice, and moves no pitch; at 0
+/// nothing sounds: what was held goes out and nothing is told after it; turned up again the
+/// air comes back. The built town, beside its fire.
+#[test]
+fn the_air_s_own_volume_is_over_all_of_it_and_nothing_at_zero() {
+    let at = |fire| Listener {
+        pos: fire,
+        yaw: 0.0,
+    };
+    let (mut full, fire) = town();
+    let (mut less, _) = town();
+    less.set_volume(60);
+    let (mut shots, mut loops) = (0, 0);
+    for _ in 0..600 {
+        full.frame(1.0 / 60.0, at(fire), 32);
+        less.frame(1.0 / 60.0, at(fire), 32);
+        assert_eq!(full.wants.len(), less.wants.len());
+        for ((a, x), (b, y)) in full.wants.iter().zip(&less.wants) {
+            assert_eq!((a, x.pitch), (b, y.pitch));
+            assert!(
+                (x.left * 0.36 - y.left).abs() < 1e-6 && (x.right * 0.36 - y.right).abs() < 1e-6
+            );
+            loops += 1;
+        }
+        for ((c, x, _), (d, y, _)) in shots_of(&full).into_iter().zip(shots_of(&less)) {
+            assert_eq!(c, d);
+            assert!((x * 0.36 - y).abs() < 1e-6, "{c:?}: {x} and {y}");
+            shots += 1;
+        }
+    }
+    assert!(loops > 0 && shots > 0, "{loops} loops, {shots} one-shots");
+    less.set_volume(0);
+    less.frame(1.0 / 60.0, at(fire), 32);
+    assert!(!less.out.is_empty() && tolds(&less).iter().all(|t| t.patch.is_none()));
+    for _ in 0..600 {
+        less.frame(1.0 / 60.0, at(fire), 32);
+        assert!(less.out.is_empty(), "{:?}", less.out);
+    }
+    less.set_volume(100);
+    less.frame(1.0 / 60.0, at(fire), 32);
+    assert!(tolds(&less).iter().any(|t| t.patch.is_some()));
 }
 
 /// AIR.md 9.4: a voice let go goes out over its line and is not taken again until it is quiet;
@@ -757,6 +802,63 @@ fn the_fires_of_a_piece_that_comes_later_join_the_maps() {
     let has: Vec<Vec3> = air.things.iter().map(|t| t.at).collect();
     assert_eq!(has[..had.len()], had);
     assert_eq!(has[had.len()..], [Vec3::new(0.0, 0.0, 32.0)]);
+}
+
+/// The director, 2027-01-02: "all sounds play at the same time first, but later then is ok",
+/// on a travel to the town. Every forge in hearing began its bout 0.2 to 1.5 s after the
+/// arrival, every time. Arrived beside (a travel, a respawn: nobody listened the frame
+/// before, or somewhere far), a forge's next bout is anywhere in its pause; walked up to, it
+/// strikes soon, as it did.
+#[test]
+fn a_forge_does_not_begin_its_bout_because_somebody_arrived() {
+    let at = |x: f32| Listener {
+        pos: Vec3::new(x, 0.0, 0.0),
+        yaw: 0.0,
+    };
+    let forge = Vec3::new(0.0, 160.0, 0.0);
+    let first = |air: &mut Air, x: f32| {
+        (1..60 * 20)
+            .find(|_| {
+                air.frame(1.0 / 60.0, at(x), 32);
+                air.out.iter().any(|c| {
+                    matches!(
+                        c,
+                        Command::AirCue {
+                            cue: Cue::Anvil,
+                            ..
+                        }
+                    )
+                })
+            })
+            .map(|f| f as f32 / 60.0)
+            .expect("it strikes within its longest pause")
+    };
+    let mut air = Air::new(false);
+    let (mut travels, mut respawns, mut walks) = (Vec::new(), Vec::new(), Vec::new());
+    for _ in 0..200 {
+        air.quiet();
+        air.named("town");
+        air.place(&[], &[forge], Vec::new());
+        air.frame_out(0.05);
+        travels.push(first(&mut air, 0.0));
+        air.frame(1.0 / 60.0, at(9_000.0), 32);
+        respawns.push(first(&mut air, 0.0));
+        // Out of hearing (80 m) and in again over its edge, a step a frame.
+        air.frame(1.0 / 60.0, at(2_700.0), 32);
+        air.frame(1.0 / 60.0, at(2_560.0), 32);
+        walks.push(first(&mut air, 2_500.0));
+    }
+    let soon = |t: &[f32]| t.iter().filter(|&&s| s <= 1.6).count();
+    assert_eq!(soon(&walks), 200, "walked up to");
+    // A tenth of 0.2 to 14 s is within 1.6 s.
+    for (how, t) in [("travel", &travels), ("respawn", &respawns)] {
+        assert!(
+            soon(t) <= 40,
+            "{how}: {} of 200 struck at the arrival",
+            soon(t)
+        );
+        assert!(t.iter().any(|&s| s > 10.0), "{how}: anywhere in the pause");
+    }
 }
 
 /// SOUND.md 3.3: the things of a place sound "from where they stand" to the listener, and

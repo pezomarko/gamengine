@@ -1627,6 +1627,7 @@ impl App {
         o.curr_origin = c.mover.mv.origin;
         (self.sim.yaw, self.sim.pitch) = first_look(c.sheet.kit.mode, yaw, self.sim.pitch);
         self.view.facings.insert(OWN, Facing::placed(yaw));
+        self.sound.placed();
         log::info!("placed facing {yaw:.0}");
         #[cfg(target_arch = "wasm32")]
         {

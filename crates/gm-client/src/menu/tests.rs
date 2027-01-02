@@ -450,6 +450,15 @@ fn the_settings_say_their_numbers_in_words_and_change_at_once() {
     b.set.volume = 3;
     b.click("settings.volume.minus", None);
     assert_eq!(b.set.volume, 0);
+    // The air's own volume (SOUND.md 3.2), by the same steps, and the others stay.
+    assert_eq!(b.set.ambience, 60);
+    b.idle(None);
+    assert_eq!(b.st.find_id("settings.ambience").unwrap().text, "60%");
+    assert_eq!(
+        b.click("settings.ambience.minus", None),
+        MenuAction::Changed
+    );
+    assert_eq!((b.set.ambience, b.set.volume, b.set.music), (50, 0, 70));
     // The mouse's speed is 1 to 10, never 0.07: a step is a ninth of the range.
     b.set.sensitivity = SENSITIVITY_RANGE.0;
     b.idle(None);

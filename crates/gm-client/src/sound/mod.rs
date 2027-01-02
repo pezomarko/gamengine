@@ -388,6 +388,12 @@ impl Sound {
         self.send_master();
     }
 
+    /// The air's own volume, 0 to 100, under the master (SOUND.md 3.2's `ambience`). A dump
+    /// that keeps the air has it at this volume, as it has the music at the music's.
+    pub fn set_ambience(&mut self, ambience: u8) {
+        self.air.set_volume(ambience);
+    }
+
     fn send(&mut self, c: Command) {
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -478,6 +484,11 @@ impl Sound {
     /// predicted tick it was done on).
     pub fn own(&mut self, now: f32, o: OwnNow, anims: &[(u32, u8)], actions: &[(u32, Action)]) {
         self.scene.own(now, o, anims, actions);
+    }
+
+    /// The zone put the own body somewhere (`Scene::placed`).
+    pub fn placed(&mut self) {
+        self.scene.placed();
     }
 
     /// The own body's scripts begun and stopped this frame, each with its predicted tick

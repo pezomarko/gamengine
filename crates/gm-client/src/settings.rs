@@ -12,6 +12,9 @@ pub const DEFAULT_MUSIC: u8 = 70;
 
 /// The sound's volume to begin with (SOUND.md 3.2).
 pub const DEFAULT_VOLUME: u8 = 70;
+/// The air's own volume to begin with (SOUND.md 3.2): a gain of 0.36, 8.9 dB under the
+/// composer's levels.
+pub const DEFAULT_AMBIENCE: u8 = 60;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -34,6 +37,8 @@ pub struct Settings {
     /// Sound (SOUND.md 3.2): 0 to 100, and whether it is off altogether.
     pub volume: u8,
     pub mute: bool,
+    /// The air's own volume (wind, people, fires: SOUND.md 3.2), 0 to 100, under `volume`.
+    pub ambience: u8,
     /// The music's own volume, 0 to 100 (MUSIC.md 10.2), and the "no music" box.
     pub music: u8,
     pub no_music: bool,
@@ -140,6 +145,7 @@ impl Default for Settings {
             world_detail: 0,
             volume: DEFAULT_VOLUME,
             mute: false,
+            ambience: DEFAULT_AMBIENCE,
             music: DEFAULT_MUSIC,
             no_music: false,
             jolt: true,
@@ -239,6 +245,7 @@ impl Settings {
                 "world_detail" => s.world_detail = text.parse::<u8>().map_err(|_| bad())?.min(2),
                 "volume" => s.volume = text.parse::<u8>().map_err(|_| bad())?.min(100),
                 "mute" => s.mute = flag()?,
+                "ambience" => s.ambience = text.parse::<u8>().map_err(|_| bad())?.min(100),
                 "music" => s.music = text.parse::<u8>().map_err(|_| bad())?.min(100),
                 "no_music" => s.no_music = flag()?,
                 "jolt" => s.jolt = flag()?,
@@ -269,7 +276,7 @@ impl Settings {
             "# gamengine client settings (docs/CLIENT.md 8)\n\
              hub = {}\nhub_cert = {}\nemail = {}\ncharacter = {}\nsensitivity = {}\n\
              invert = {}\nfullscreen = {}\nui_scale = {}\nworld_detail = {}\nvolume = {}\nmute = {}\n\
-             music = {}\nno_music = {}\njolt = {}\nkeep_striking = {}\nkeyboard_only = {}\ntarget_lock = {}\n\
+             ambience = {}\nmusic = {}\nno_music = {}\njolt = {}\nkeep_striking = {}\nkeyboard_only = {}\ntarget_lock = {}\n\
              meter = {}\nhoming = {}\nspare = {}\nignored = {}\ntaught = {}\n",
             quoted(&self.hub),
             quoted(&self.hub_cert),
@@ -282,6 +289,7 @@ impl Settings {
             self.world_detail,
             self.volume,
             self.mute,
+            self.ambience,
             self.music,
             self.no_music,
             self.jolt,
@@ -436,6 +444,7 @@ mod tests {
             invert: true,
             volume: 35,
             mute: true,
+            ambience: 25,
             music: 40,
             no_music: true,
             jolt: false,
@@ -620,6 +629,9 @@ mod tests {
             Settings::parse("# a comment\n\nchorus = 0.5\ninvert = true\nvolume = 250\n").unwrap();
         assert!(s.invert);
         assert_eq!(s.volume, 100, "a volume past the top is the top");
+        assert_eq!(s.ambience, DEFAULT_AMBIENCE, "a file of before it");
+        let loud = Settings::parse("ambience = 250\n").unwrap();
+        assert_eq!(loud.ambience, 100);
         assert_eq!((s.music, s.no_music), (70, false), "the music by default");
         // What this build does not know is written back as it stood.
         assert!(s.to_text().ends_with("chorus = 0.5\n"), "{}", s.to_text());
