@@ -4535,7 +4535,9 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     hearth (135 degrees), the way by the door and round the table open. His stop in the screens
     passage is 1 m west of its middle line (land 95392, 114840 u), where a player walking up
     the middle was held by him; the middle and 80 u on the east side stay free. The points are
-    the other session's, by its rule; the carter is 14.7 m from him.
+    the other session's, by its rule; the carter is 14.7 m from him. The kitchen's two sacks
+    (which stop nobody) stood on that corner and by his way to the door: they lie 1.5 m west
+    along the south wall (local -736, -906 and -762, -900), 48 u from his post.
 - **Built 2027-01-02 (board card TB-297, its fourth room): the chapter house.** The east range
   ("chapter house, dormitory over") stood as one closed box. Its middle is the chapter house now,
   one storey (the dormitory over it is not built), in the cloister's piece as the other rooms
