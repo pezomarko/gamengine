@@ -619,6 +619,34 @@ fn the_longest_toast_ends_where_the_banners_room_does() {
 }
 
 #[test]
+fn a_notice_that_wraps_keeps_a_sign_between_its_title_and_its_sentence() {
+    let line = "Welcome. Now strike the Sparring Master. Nobody in the Yard strikes first.";
+    let twice = say(W::UnitTimes, &[("n", 2.into())]);
+    let whole = format!("Your first blow{}{line}", w(W::RulesJoin));
+    for size in SIZES {
+        let said = |n: &mut Notices| {
+            let mut canvas = Recorder::with_bundle(size.0, size.1);
+            lanes_on(&mut canvas, n, &open(0.0), false);
+            let rows: Vec<&str> = canvas.texts.iter().map(|(_, _, t)| t.as_str()).collect();
+            rows.join(" ")
+        };
+        let mut news = Notices::default();
+        news.banner("first", Banner::line("Your first blow", line));
+        let news = said(&mut news);
+        assert!(news.contains(&whole), "{size:?}: {news}");
+        let mut toast = Notices::default();
+        for _ in 0..2 {
+            toast.toast_from("first", Tone::Good, "Your first blow", line);
+        }
+        let toast = said(&mut toast);
+        assert!(
+            toast.contains(&format!("{whole} {twice}")),
+            "{size:?}: {toast}"
+        );
+    }
+}
+
+#[test]
 fn a_prompt_says_the_key_the_name_and_what_it_does() {
     let mut n = Notices::default();
     n.prompt(Some(Prompt {

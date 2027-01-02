@@ -62,7 +62,8 @@ waits for the acting director's word, because it changes the dungeon's balance.
 - **Bodies**: every living body within its sight radius (companions 1,400 u; creatures per
   definition) whose capsule centre has a clear point trace from the mind's eyes, and that is
   not stealthed beyond its Stealth radius (MATRIX.md 8). A body that damaged one of a party is
-  that party's foe for 10 s wherever it stands (it was felt, not seen). The trace is run lazily: candidates are
+  that party's foe for 10 s wherever it stands (it was felt, not seen), unless the two parties
+  are in one fight in the Dungeon (section 9). The trace is run lazily: candidates are
   ranked by what the mind wants (nearest, most hurt, highest threat) and tested in that order
   until one is seen, so a decision costs a few traces, not one per body in range.
 - Per body: position, velocity, facing, animation state, frame, aspects (the armour class until 2026-10-17), the
@@ -82,7 +83,7 @@ waits for the acting director's word, because it changes the dungeon's balance.
 | Turn rate | 720°/s | no instant snap-aim |
 | Aim error | 1.5° standard deviation on every projectile, on top of the weapon's spread | leading a target is the hard part (PLAN.md 4.2) |
 | Decision rate | targets re-chosen every 8 ticks, a follower's place too (six companions of a zone a tick, section 14); line of sight to one body looked at every 4; a path planned again when its goal has moved 64 u or the body is stuck; steering every tick | the budget of section 14 |
-| Friendly fire | a mind does not release a projectile or a swing while an ally's capsule is in the line or the arc; a companion asks that of the moment the blow lands (2026-12-27, section 9) | friendly fire is always on; a companion that shoots its tank is worse than none |
+| Friendly fire | a mind does not release a projectile or a swing while an ally's capsule is in the line or the arc; a companion asks that of the moment the blow lands (2026-12-27, section 9); a sparring partner does not ask it: his blow touches nobody but his pupil, and a dummy beside the pupil held it back for good (2027-01-02, TB-337) | friendly fire is always on; a companion that shoots its tank is worse than none |
 
 The limits are the same for companions and creatures. Content tunes creatures by their stat
 block and kit, never by cheating minds.
@@ -619,6 +620,22 @@ idle ──(a creature gets a target or is hurt)──▶ engaged ──(every c
   dead are released to respawn. This is PLAN.md 5.2's stasis, per party: nobody finishes a
   boss another party softened, and a party that throws itself away undoes only its own work,
   never anyone else's. A released party that comes back starts from nothing.
+- **In the Dungeon strangers at one foe are one side** (2026-12-27; START.md 5: "strangers
+  inside are one raid"). Between two parties that are both on the ledger of the same engaged
+  encounter no blow makes a foe, whoever struck it, a person or a companion, and whomever it
+  met; what the one had against the other from before ends there, and nothing of it is
+  remembered after. One stray blow made the two squads fight each other beside the boss, and
+  every answer was a new grievance: 180 raids of two strangers cost 1,877 deaths, the same two
+  as one party 80, and with this rule 101 (104 with other seeds). About 10 meant blows a raid
+  are left, and are no fault: a stray one as a fight opens, before both are on its ledger, or
+  between two rooms, is a grievance as in 2.2, for 10 s or until the next common fight. A
+  party that only walks by is on no ledger, a fight with dummies is none, and out of a common
+  fight all is as in 2.2. The director asks it on a map, and **not on the open land**, where
+  2.2 holds beside a creature as anywhere: bound players may be at war there (WORLD.md 16),
+  and one blow at a creature must not buy a fight in which the other's squad looks on. A
+  commander's own `Attack` order on a stranger is still obeyed, and in a common fight the
+  stranger's squad does not answer it: it fights on against the creature, and he has his own
+  weapons and his own order.
 - **A boss is opened by a commander** (9.1, 2026-12-24). On the owner's stack the Warden was already
   fighting the squad in the Antechamber when the player got there. A boss does not notice a
   companion by sight, and the companion does not go for the boss, until its party faces him: its
@@ -1384,7 +1401,10 @@ at the Warden are not taken in the back.
   Venom Thorn: a bleed of 1 a second for 12 s, three deep; 50 health). The shrine below them
   (`E`) washes it off, out of their sight.
 - **Resting.** After a post falls the raider sits until the wounds it is shown close, for 15
-  to 60 s; a companion sits whenever its commander does and nothing is to be fought. HP and
+  to 60 s. It gets up at once when another leader of its party has gone on (is not sitting, and
+  is 256 u nearer to the next post; 2027-01-01, TB-250): with doors that open when one person
+  asks, it sat in the Hall, mostly whole, while its mate went down and won the Antechamber in 8
+  to 14 s. A companion sits whenever its commander does and nothing is to be fought. HP and
   MP come back only while sitting (SKILLS.md 2). A raider that fights leaves a fight at 45%
   of its health, sits out of sight and comes back at 80%; and once it has washed it sits at
   the post it won, not at the shrine, where its squad would keep the next one from it.

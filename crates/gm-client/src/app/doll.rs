@@ -160,17 +160,17 @@ impl App {
         let Some(a) = self.active.as_mut() else {
             return Vec::new();
         };
-        let Some((build, model, worn)) = self.screens.front.as_ref().and_then(|f| f.shown()) else {
+        let Some(front) = self.screens.front.as_ref() else {
+            return Vec::new();
+        };
+        let Some((build, model, worn)) = front.shown() else {
             return Vec::new();
         };
         let frame = gm_model::rig::frame_index(build.frame);
-        let place = |i: usize| worn.map(|w| w[i].as_str());
-        let prop = template_prop(&mut self.content, Some(a), place(0));
-        let off = template_prop(&mut self.content, Some(a), place(1));
-        let key = body_key(
-            self.screens.front.as_ref().and_then(|f| f.pack()),
-            build.body,
-        );
+        let hands = front.hands(crate::front::Looks(self.content.manifest.as_ref()));
+        let prop = template_prop(&mut self.content, Some(a), Some(hands[0]));
+        let off = template_prop(&mut self.content, Some(a), Some(hands[1]));
+        let key = body_key(front.pack(), build.body);
         // Nobody for the moment in which only another's model is here (a browser fetches them).
         if model.is_none() && self.content.look_to_come(key, frame) {
             return Vec::new();

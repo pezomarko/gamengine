@@ -1909,6 +1909,10 @@ nothing of gm-land changed).** What the first walk met and did not see.
   in the map of nothing where they stand on the land (its spawns and lights do not: the
   land's places are the land's), the props lit by the piece's own lightmap about their feet
   as a map's are; a body within a piece's bounds is lit by the lightmap under its feet.
+  They join it with the piece (`App::stand_pieces`), one that is there when the land opens
+  and one that comes later by the same way: until 2026-12-27 a piece that came later, as
+  they do in a browser, stood without them, and the workbench of the smithy stopped a body
+  that did not see it.
   No leaf's sight is used: a piece is drawn whole when its bounds are in view.
 - **Water** (2.3): a body's outline is cut into triangles once, by ears, in whole numbers
   (the lake has 843 corners; its areas in i128 since 2026-12-26, the review: an outline at
@@ -4305,6 +4309,60 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     its stone (the candles and the chalice hid his small figure from the nave) and on its north
     side (the slab before the dais did, and the witnesses stand there); a brother at the court's
     well (its rest place's spawns are round it).
+- **Built 2027-01-01 (board card TB-291): the house's eight brethren, each at his office.** Josip
+  found the starting zone empty ("can we add ... some monks"): eleven people stood inside 23 ha and
+  the three monks shared one line. The story's eight brethren (`docs/story/content/PEOPLE.md` 6)
+  are posted as eight persons of their own (`docs/CONTENT.md` 3.5), the three monks of TB-216
+  among them, moved to an office: in `entities.map.txt`, with their reasons in `[people]` and the
+  people's table. Each z is where a body let down on the built land comes to rest, 16 u over it.
+  - Brother Krševan at the writing room's door: the cloister's north walk, 1.25 m before the
+    north range, between two piers (seen from the slype through the arcade); the garth's monk
+    moved there. Moved 8.5 m east along the walk by TB-292 (below).
+  - Brother Stjepan the cellarer at the stores: 4 m outside the west range, 10 m north of the
+    slype, facing the way up from the rings.
+  - The gardener on the herb garden's walk between beds 5 and 6, 9 m north of its gate, seen over
+    its wall from the church road; the cook at the fishpond's north-west corner, seen past the
+    garden's south-west corner.
+  - The sacristan in the choir, 1.5 m before the dais's steps and 3.5 m north of the axis, facing
+    the altar: off the Rite's place, 4.5 m from its witnesses' nearest mark, north of every line
+    from the nave to Sveti Ćiril. He stands; kneeling is TB-293's.
+  - The infirmarian by the infirmary's porch, 4 m north of its door, facing the court and the
+    gate (the court's monk moved there); the mason and the carpenter at the church's works, 5 and
+    8 m south of the south aisle (the west door's monk moved there), where TB-290's builders' yard
+    is to stand round them. Moved before the west front by TB-292 (below).
+  - Kept clear: the journey's way (the Gateway to the gate, the church road, the nave's axis),
+    every way's formation, the doors' gaps, the dummies. Only `land.gmlm` moves (the places, +163
+    bytes); no tile, tree or count.
+  - Rejected: a brother left in the court and at the west door beside the eight (the story has
+    eight; the court keeps the porter and the infirmarian, and the guest hall's pilgrims are
+    TB-292's); the sacristan south of the axis or on the dais.
+- **Built 2027-01-01 (board card TB-292): people where a newcomer walks.** The tester of TB-291
+  stood a newcomer at the walk's six eyes (the first spawn, the court, inside the gate, the
+  church's door, the nave, the garth): the people named in those frames went from 3 to 1, since
+  a name shows only within 28 m with the head in sight and the three monks had left the court,
+  the church's door and the garth for offices outside those frames. Six persons of their own
+  (`docs/CONTENT.md` 3.5) and three moves:
+  - Three pilgrims: one in the outer court, 14 m west of its well and 15 m south-west of the
+    signpost (out of the rest place's spawns), 21 m before the court's eye and 11 m off the way
+    from the Gateway to the gate; one before the church's west door where TB-216's monk stood;
+    one in the nave's first pew north of the axis (the church's local 448, 104), 6 m from a body
+    just come in.
+  - Three recruits of the king's host by the Yard's west wall beside its benches (training local
+    -48, 52; -47, 44; -48, 36), watching the Sparring Master's bouts from behind him and off his
+    front: 50 m from the Yard's street, the dummies and the way to them, the range's line and the
+    rack, and out of the first frame. They stand 8 m apart: the client speaks to the first person
+    within 5 m of the body, not the nearest (a client fault, told to its session), so no two
+    people who speak stand within 6.5 m of each other.
+  - The mason and the carpenter before the west front's south part (3203, 3580 and 3199, 3572),
+    in sight from the church road's last 80 m and from the church's door, 12 and 18 m off the
+    road's end and 14 m or more south of the apron's axis; south of the aisle the pad's bank hid
+    them from the road.
+  - Brother Krševan 8.5 m east along the north walk (3002.5, 3633.25), between the piers at x
+    3000 and 3004: seen whole through the arcade, 24.4 m from a body entering the garth, inside
+    that frame.
+  - Only `land.gmlm` moves (the places); no tile, tree or count.
+  - Rejected: the pilgrims at the guest hall's doors (outside every eye of the walk); the
+    recruits on the rings' terrace (the masters' bouts) or by the rack (the journey's way).
 - **Built 2027-01-01 (board cards TB-285, TB-286): the herb garden planted.** The owner, having
   played the start: the zone "feels empty, can we add some crops there". `dressing.csv` (483 rows
   more, at its end) plants six of the garden's eight beds with the first two crop models
@@ -5800,7 +5858,11 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   `said.travel_at_the_door`). On a map, and into a zone the land has no door to (the Arena, until
   the City's door stands), from anywhere, as before; the way home out of the Dungeon is the
   Dungeon's and stays as it is. Rejected: the refusal in the client's travel card alone (a
-  client is not the rule).
+  client is not the rule). 2027-01-01 (TB-63): the City's door stands, so the Arena is gone to
+  on foot (decision 10 of monastery/DECISIONS-2026-12-30.md), and the words say so wherever the
+  land has a door to a place: the objective ("Its door is in the City: go there on foot.") and the
+  Journey page, whose Travel button is off with that reason. The client reads the land's zone the
+  `gm_travel` stands in (`HudMarks::foot`); on a map nothing changes.
 - **Peace for the unbound, in the wild, on land** (W6's D4 and E15, the architect's yes of
   2026-12-27). Until it has performed the Rite, a character's body neither hurts nor is hurt by
   another player's body: no blow, bolt, area's pulse or harmful status lands between them, either
@@ -5936,6 +5998,42 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the switch-over's case 56 asked for that, and it keeps the last region outside every one.
   Rejected: the area in the arrival's banner beside the zone (two names at once for one who
   has just come).
+- **A person who stands at his post** (2027-01-01, TB-293). A still `npc` has no mind; the
+  director gives him a yaw a tick (`director/people.rs`). He turns to the nearest living
+  player within the reach `E` speaks at (160 units, `NPC_REACH`), at half a turn a second
+  (the simulation takes a body's yaw from its frame as it is, so the pace is the director's;
+  a mind turns at 720), and keeps the one he faces while that one stays within reach, so
+  that a second player as near does not turn him to and fro; with nobody near he turns back
+  to his post's way. Companions and creatures are nobody to turn to; a dummy, still and no
+  person, faces its post. The turn is the zone's: every player sees the same, no message
+  says it and the client pays nothing. Its cost: the players are collected once a tick and
+  each person looks at those alone. Measured with `land_minds_cost`'s valley (sixteen lent
+  squads, the valley's 29 posts, 93 bodies, 30 s a run, release, the build before and the
+  build after run by turns at a load of 23 to 28, Ryzen 9 9950X): the director's tick mean
+  790 and 801 us before, 761 and 852 after (medians 623, 652; 633, 675), the same within
+  the machine's noise. Rejected: a turn each client draws for itself (bytes in the browser
+  build, and two players would see a man face two ways); the mind's pace (720 a second
+  reads as a needle).
+  A person whose row says `kneels = true` (the sacristan, TB-291) turns to nobody: from the
+  first tick the director holds him in the kneel as a scene holds its cast (`Zone::stage`
+  with `anim::KNEEL`, once; the stance every client is sent), on the floor under his post
+  and facing its way. Held so, he is still solid to every body, his name and `E` are as any
+  person's (the client's), minds do not see him, and a scene takes only its own cast and
+  lets go of its own alone; where one of its marks falls on him, that mark is taken for not
+  free, as with anybody standing there. Rejected: seating him as the Sparring Master sits
+  (SKILLS.md 2), which every client draws as the rest since 2026-12-26 (LOOK.md 13.15); the
+  kneel at an altar drawn by each client, gone since that day. *(2027-01-02)* The name over a
+  seated or kneeling body, the words said over it and the numbers over its head stand 28
+  units lower than a standing man's, as a crouched one's stand 22 lower (`crouch_drop_of`):
+  the sacristan's hung a head over him. Seen so, a kneeling man's name is drawn only where
+  his head can be seen, as anybody's: from before the sacristan the pew before him hides it.
+  The sacristan kneels in the church at his post (TB-291's, 385 units from the altar's
+  point); the Rite's scene played at that altar takes its own cast and leaves him on his
+  knees, through it and after.
+  The brethren's look (`monk`) has an idle of its own: empty-handed, arms folded into the
+  sleeves (`anims.toml`, a row of the look for `hold = "empty"`); one who holds a tool
+  stands in the tool's stance as anybody does. A look's row cannot tell one brother from
+  another who holds the same: the empty-handed stand alike.
 - **A person who speaks** (2026-12-27, K12; W6 3, its E7). `E` at a creature of `npc` whose
   role has a line (`person.<role>.hello`, or a watchman's two) and keeps no shop (the smith
   stays his shop), within the smith's reach, shows its line over its head for as long as the
@@ -5945,7 +6043,15 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   Seen on the test land at the Narrows: bound, "The road is open. Mind yourself out there.";
   unbound, "Nobody goes through until the gate opens for them." The miller, the farmer and the
   porter say their `hello`. Rejected: the line in the toast lane (it is the person's, and
-  stands over the person as the teacher's does).
+  stands over the person as the teacher's does). *(2027-01-01, TB-294)* Beside an altar that
+  would refuse the Rite (a stage before it not passed) the person comes first, so Sveti Ćiril
+  greets a newcomer at the church's altar; the altar is offered once the Rite can be begun
+  (START.md 3.2). *(2027-01-02, TB-326)* Of two or more in reach, the one the body faces
+  (within 45 degrees of its way, the most faced of them), else the nearest, where the first
+  in the list was taken before: with two in reach `E` often spoke to the one behind. The
+  prompt, `E` and a click on a person go through the one choice (`speaker_in_reach`,
+  `one_faced`), so they agree; a click asks for the one clicked. Rejected: the nearest alone
+  (a player turned to a man 4 m off would hear the one at his elbow behind him).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the

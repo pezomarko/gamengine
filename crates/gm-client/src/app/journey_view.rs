@@ -112,6 +112,7 @@ impl App {
             ways: &ways,
             lost: &lost,
             washing: washing(o),
+            foot: &self.hud_kept.marks.foot,
             manifest: self.content.manifest.as_ref(),
         };
         actions.journey = map.frame(ui, &view);

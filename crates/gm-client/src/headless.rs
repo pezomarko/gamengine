@@ -41,7 +41,7 @@ pub fn run(opts: &Options) -> Result<(), Error> {
         None => None,
     };
     crate::marks::mark("land");
-    let bsp = match &land {
+    let mut bsp = match &land {
         Some(land) => land.bare_map(),
         None => Bsp::load(&opts.map).map_err(|e| format!("loading {}: {e}", opts.map.display()))?,
     };
@@ -69,7 +69,8 @@ pub fn run(opts: &Options) -> Result<(), Error> {
             .set_map(&gpu, &bsp, &bundle.to_string_lossy());
         // A piece's props stand in its own baked light (WORLD.md 8).
         for piece in land.iter().flat_map(|land| land.world.pieces()) {
-            renderer.scenery.light_from(piece);
+            let came = crate::land::stand(&mut bsp, piece);
+            renderer.scenery.stand_piece(&gpu, &bsp, &came, piece);
         }
     }
     let ground = land

@@ -178,9 +178,10 @@ pub struct MyCharacter {
     pub(super) skill: usize,
     pub(super) place: usize,
     pub(super) stage: Option<usize>,
-    /// The journey's tab shows brother Toma's questions in place of the stages (START.md 5):
-    /// a button's, and the stages again at every opening of the window.
-    pub(super) questions: bool,
+    /// The journey tab's page (START.md 5, "Any giver's quests"): 0 the stages, 1 the table's
+    /// first giver's quests (brother Toma's), 2 the other givers'. A button's, and the stages
+    /// again at every opening of the window.
+    pub(super) page: u8,
     /// Whether the inventory's window was up in the last frame; `None` before the first.
     beside: Option<bool>,
 }

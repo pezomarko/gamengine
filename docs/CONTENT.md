@@ -423,6 +423,13 @@ of their own (`anims.toml`) they stand in the library's `idle`. Proposed: the sa
 (still), Toma `talk` (he asks), the prior `arms_folded`, the brethren `idle`; Toma might hold
 the book (`off = "focus"`, the elder's) as the scholar he is. Heights are the frames': the
 saint the elder's man's. The pack has one beard, so the saint's is white, not long.
+*(2027-01-01, TB-293: the brethren's look folds its arms when the hand is empty, a row of
+`anims.toml` for `model = "monk"`, `hold = "empty"`. And a creature's row may say `kneels =
+true`, for a still `npc` alone (the pack refuses it on any other): the zone holds him in the
+kneel, `anim::KNEEL`, as a scene holds its cast, and he turns to nobody, where every other
+person turns to the player before him (WORLD.md 16, "A person who stands at his post").
+Rejected: seating him as the Sparring Master sits, which every client has drawn as the rest
+pose since 2026-12-26, LOOK.md 13.15, not as a kneel.)*
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
@@ -622,9 +629,10 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   `after` (the trial whose pass opens it, a stage's; none: open from the first second);
   `against` (whom the deed is done against: a trial whose creature it must be, `yard` for a
   Sparring Master; none: whoever the cell tells on); `map` (the map its deed is done on);
-  `letter` (1 to 6, the cloister's letter an answer lights). A row has no kind of deed: every
-  answer is the asked cell's own ability, used by the character's own body so that it tells
-  (START.md 5), and what tells is the zone's to judge (TB-220).
+  `letter` (1 to 6, the cloister's letter an answer lights). Every answer is the asked cell's
+  own ability, used by the character's own body so that it tells (START.md 5), and what tells
+  is the zone's to judge (TB-220). *(2027-01-01, TB-306: `cell` and `against` are the fields of
+  one kind of deed, `letter` is optional; below, under "Brother Toma's six, today".)*
 - **An answer is written as a trial's pass.** The loader carries each row among the trials as
   an act of its map (`ContentPack::carry_quests`: key and map, no encounter, nothing asked, as
   `arrival` is), so the hub takes a zone's report of it as it takes any trial of the zone's map
@@ -643,12 +651,19 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   no person of the pack (`npc` with that role); an opening trial the pack does not have, or, in a
   pack with a journey, one no stage completes; an `against` that is no trial, is a trial of no
   creature, or is of another map than the question's; a map no trial of the pack names; a second
-  question of one cell; a letter outside 1 to 6 or lit by two. The reader (`gm-content`
-  `quests.rs`) refuses an unknown cell and a field it does not know.
+  question of one cell of one giver; a letter outside 1 to 6 or lit by two. The reader
+  (`gm-content` `quests.rs`) refuses an unknown cell, a row that names no deed and a field it
+  does not know.
 - **Brother Toma's six, today** (2026-12-30, the tester's read): one question a cell and a
-  letter each, both required. The table is named and keyed so that the story's quests can be
-  rows of it, and a quest of the story will need `cell` and `letter` to become optional: that
-  is that card's change, not a promise of this one.
+  letter each. *(2027-01-01, TB-306: the table is any giver's.)* A row names its **kind of
+  deed** by that kind's field (`QuestDef::deed`, `gm_core::trial::Deed`): one kind today,
+  `cell` with `against` (`Deed::Cell`), so Toma's rows are as they were; a later kind is a field
+  of its own in place of `cell` (the table's header says how). `letter` is optional (`None`:
+  it lights none). One question a cell is a giver's rule, not the table's; a letter is once in
+  the table. The words: `ask` and `do` for every row, `letter` for a row that lights one (the
+  words check: `Missing` where it lights one, `Orphan` where it lights none). Rejected: an
+  "optional" flag (START.md 5: every quest is optional), and `cell` and `letter` kept required
+  with stand-in values for a quest that has neither.
 - **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
   look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
   words yet: his post, his look and his lines are the card that posts the monastery's people
@@ -656,7 +671,21 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   are three person rows more, each in a look of the cast's: `ciril` (Sveti Ćiril, the saint, a
   caster's frame as his look has), `prior` (Dobrovit, the prior) and `monk` (the brethren's,
   worn by each of them). Their posts are the valley's (`docs/WORLD.md` 16), their words
-  `person.ciril`, `person.prior` and `person.monk`.
+  `person.ciril`, `person.prior` and `person.monk`. 2027-01-01 (TB-291): the house's eight
+  brethren are eight person rows, each his own role and so his own words (`krsevan`, `stjepan`,
+  `gardener`, `cook`, `sacristan`, `infirmarian`, `mason`, `carpenter`), all in the `monk` look
+  and told apart by their places and by what they hold: Krševan the book (`off = "focus"`),
+  the gardener a scythe, the mason a hammer, the carpenter an axe. The row `monk` and its words
+  `person.monk` are gone with the three posts that wore them (the look `monk` stays).
+  Rejected: one row for all eight (one role is one line), and looks of their own here (a look
+  is a cast row of `people.toml` built and held to the budgets: an art card of its own; this
+  one is data). 2027-01-01 (TB-292): the house's guests and the host's recruits, six person
+  rows more in looks that are bodies' rows of `avatars.toml`, each in its body's frame (a look
+  is one frame's): `pilgrim` (the elder's man) and `pilgrim_widow` (the elder), caster frames,
+  and `pilgrim_veteran` (the veteran, a colossus), all empty-handed; `recruit_spear` (the brute, a colossus, a spear), `recruit_sword` (the
+  whelp, an infiltrator, a sword) and `recruit_bow` (the huntress, a striker, a bow). A
+  newcomer of one of those bodies wears the same look: nothing else is there to wear
+  without a new cast row.
 - **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
   words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
 

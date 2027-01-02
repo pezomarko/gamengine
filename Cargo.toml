@@ -84,9 +84,10 @@ strip = true
 debug = false
 
 # The browser build (docs/WEB.md 3.1): the release profile tuned for the size of the download.
+# `z` since 2027-01-01: it holds all four size lines at no frame lost on a real GPU (WEB.md 9).
 [profile.web]
 inherits = "release"
-opt-level = "s"
+opt-level = "z"
 
 [profile.dev.package."*"]
 opt-level = 2

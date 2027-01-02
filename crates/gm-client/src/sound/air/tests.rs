@@ -743,6 +743,22 @@ fn town() -> (Air, Vec3) {
     (air, fire)
 }
 
+#[test]
+fn the_fires_of_a_piece_that_comes_later_join_the_maps() {
+    let entities = |text: &str| gm_bsp::entity::parse_entities(text).unwrap();
+    let came = entities(
+        r#"{ "classname" "gm_flame" "origin" "0 0 32" "size" "2" }
+        { "classname" "gm_flame" "origin" "9 0 32" }
+        { "classname" "gm_prop" "origin" "5 0 0" "model" "barrel" }"#,
+    );
+    let (mut air, _) = town();
+    let had: Vec<Vec3> = air.things.iter().map(|t| t.at).collect();
+    air.join(&came);
+    let has: Vec<Vec3> = air.things.iter().map(|t| t.at).collect();
+    assert_eq!(has[..had.len()], had);
+    assert_eq!(has[had.len()..], [Vec3::new(0.0, 0.0, 32.0)]);
+}
+
 /// SOUND.md 3.3: the things of a place sound "from where they stand" to the listener, and
 /// while the own body is not in the zone (a join's frames, a travel's) nobody listens. Such
 /// a frame handed the air a listener at the map's origin, and what stands about the origin
@@ -1306,4 +1322,31 @@ fn a_frame_along_the_stream_costs_microseconds() {
             air.lines.iter().map(|l| l.segs.len()).sum::<usize>()
         );
     }
+}
+
+#[test]
+fn every_zone_of_a_land_names_an_air_the_game_has() {
+    let lands = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/land");
+    let mut named = Vec::new();
+    for land in ["valley", "pair", "six"] {
+        let file = std::fs::read_to_string(format!("{lands}/{land}/params.toml")).expect(land);
+        for line in file.lines() {
+            let Some(names) = line.strip_prefix("gm_ambience = ") else {
+                continue;
+            };
+            let names = names.split('"').nth(1).expect("a word in quotes");
+            let mut air = Air::new(false);
+            air.by_name("town");
+            air.named(names);
+            let kinds = air.here(HERE.pos);
+            let said: Vec<&str> = kinds.iter().map(|(k, _)| KIND[*k].name).collect();
+            assert_eq!(said.join(","), names, "{land}");
+            named.push(format!("{land}: {names}"));
+        }
+    }
+    assert_eq!(
+        named[..3],
+        ["valley: vale", "pair: wind", "pair: murmur,wind"]
+    );
+    assert_eq!(named.len(), 9);
 }

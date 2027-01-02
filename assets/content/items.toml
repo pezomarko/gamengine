@@ -176,6 +176,7 @@ kind = "weapon"
 strikes = "pierce"
 layers = ["core", "frame", "gem"]
 model = "pistol"
+held = "left"
 secondary = "pistol"
 
 # The body's places (EQUIPMENT.md 10.8, 2026-10-14: the chest, the head and the legs, the

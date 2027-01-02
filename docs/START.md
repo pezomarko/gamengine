@@ -124,6 +124,9 @@ and their order stay; where they happen changes:
 - **10** is at the altar of the monastery's church, where Sveti Ćiril, the head of the house,
   stands. 2026-12-31 (TB-216): he stands on the dais beside the altar, on the side away from the
   Rite's witnesses, facing the one who kneels; the scene plays with him there (`docs/WORLD.md` 16).
+  2027-01-01 (TB-291): a brother of the house, the sacristan, stands in the choir before the
+  dais's steps, north of the axis: off the Rite's place and its marks, out of the line from the
+  nave to Sveti Ćiril.
 
 Goal 3 holds as it is: the first blow inside 60 seconds and the first unlock inside 5 minutes, on
 the land as in the Town. Rejected: the arrival alone moved and the Yard left in the valley's heart
@@ -222,6 +225,17 @@ CLIENT.md 4.8 the card).**
   shut until he is dead, so "too early" is said in the town alone: "The Rite is the end of the
   journey. Finish the Hall first.", by the client in place of a card and by the hub to a bind,
   from one place (`gm_words::order::rite_waits`).
+  *(2027-01-01, TB-294: beside a person who speaks the Rite is offered only when it can be
+  begun.* Sveti Ćiril stands at the church's altar, and a newcomer's `E` there asked the altar,
+  was refused ("Finish Arrival first.") and never heard him. Now while a stage of the journey's
+  own before the Rite is not passed and a person who speaks stands in reach, the prompt and `E`
+  are the person's (`person.ciril.hello`); once the Rite can be begun, or a bound character's
+  Essence can wake, the altar is offered as before, and an altar with nobody in reach refuses as
+  before. The client works it out from the journey it holds and the pack's stages by the hub's
+  rule (`rite::first_missing`; the client's `rite_open`, `App::altar_first`); the zone and the
+  hub are unchanged. Rejected: the refusal and the greeting at one key (two lines at once); the
+  person always first (the Rite would never be offered beside him); Ćiril moved out of the
+  altar's reach (the land, and he belongs at it).)
 - **One transaction**: the trial `rite`, the Essence's form and the item it sits in. Then
   the zone tells the client `Bound`, and what the reading after it brings: the journey, the
   kit with the Signature when the weapon in hand holds the Essence, and what opened.
@@ -626,7 +640,19 @@ six answered he says the letters' names and what they mean together.
 *What a player sees.*
 
 - **A mark over brother Toma** while he has a question that is open, not answered, not empty and
-  not yet heard on this client.
+  not yet heard on this client. *(2027-01-01, TB-294.)* Drawn over his head and kept clear of by
+  the names, it had a Sparring Master's name, 13 m behind him, lifted over it: seen from the
+  court the star hung directly under "Sparring Master" and read as his. Now:
+  - where the giver's name is drawn (within 28 m and in sight), the mark is on his name's plate,
+    at its left end, and goes wherever the name is set;
+  - where it is not (too far for a name: the court sees Toma from 96 m, the gate from 160 m; in
+    a phone's frame, beyond the few that are named), the mark stands alone over his head as
+    before, the star one walks to, but only where no name or plate stands within a plate's
+    height of it, so that it is never read as another's;
+  - every giver who waits has his mark, not only the first found (`HudFacts::asks`).
+  Rejected: the mark on the plate only (the star from the court and the gate was lost); the
+  mark directly over the plate (a name lifted over his stands on it); Toma moved away from the
+  master (the land, and a second giver can stand anywhere).
 - **A second line under the objective line**, smaller: what to do for the question last heard.
   It never stands before he was heard, and it goes when the question is answered. It names no
   key: the client's own lesson for a cell (section 6, `teach.*`) names the key at the moment the
@@ -740,11 +766,14 @@ an empty cell once a run of the client, then on). Heard: a mark `heard.<key>` am
 settings' lessons of the character (`settings.toml` natively, the browser's storage on the
 web): on another device, or after a fresh settings file, he is marked again and nothing is
 lost. The mark is the skin's `mark_new` where his words would stand, and none while he speaks
-(`#hud.asks`); the block is the objective's paper's last, after the stage's own lines, under
+(`#hud.asks`; since 2027-01-01, TB-294, `#hud.asks.<entity>`, on his name's plate by
+`draw_tag`, or alone by `hud_tags` where his name is not drawn); the block is the objective's
+paper's last, after the stage's own lines, under
 its rule and label (`#hud.question`), and waits while the lesson of its cell is up
 (`quests::lesson_of`, the teaching lane's id): the question asked last on this run, else the
 last `heard.` mark. Nothing is drawn over a head, words or mark, while a window is up (under
-the window the words ran down across the bar). The toast is the toasts'
+the window the words ran down across the bar; since TB-294 the mark, on a name or alone, keeps
+off a window as the names do). The toast is the toasts'
 lane's (`quest.<key>`), raised by a journey that brings a question's key and not at a login.
 The foot of the tab's stages' page has the picked stage's line across the tab and the rule
 line beside the buttons: beside three buttons the longest line had no room. Decided on the
@@ -767,6 +796,37 @@ where he stands. A letter has no box, and a piece's prop with a `when` writes no
 no shadow, so nothing of a gilded letter is in the bake or the world: the cloister's light is
 the same bytes. `gm-tools map check` refuses a `passed:`/`unpassed:` key that is no trial or
 question of the pack (`open:` and `locked:` are held to their form only).
+
+*Any giver's quests (2027-01-01, card TB-306; Josip's "more quest npcs inside").* The table is
+no longer brother Toma's alone: any person of the pack may give quests beside his six, by rows
+of `quests.toml`, with one arm a kind of deed in the zone and one in the client. It ships no new
+quest; his six behave as above, to the letter. What holds now:
+
+- **A row names its kind of deed** by that kind's field, one a row (`QuestDef::deed`,
+  `gm_core::trial::Deed`). One kind today: `cell`, with `against`, judged as this contract says.
+  A later kind (to speak to people, to carry a thing to a person, to take a thing at a place:
+  TB-307 to TB-309) is a field of its own, an arm in `zone/questions.rs` and one in the client's
+  `quests.rs`. A quest of several parts will keep each part as an act of the pack's trials with
+  a key of its own, as an answer is one, so that the hub keeps progress with no new table.
+- **`letter` is optional**: a quest may light none. Where given it is 1 to 6 and lit by one
+  quest of the table. **One question a cell is a giver's rule**: two givers may ask of one cell,
+  and one deed answers both, each reported.
+- Every quest is optional, as the six are, so no flag says so; `after` is the one rule of opening.
+- **The client keeps a turn for each giver**: `E` at one does not move another's. The block
+  under the objective is the quest heard last, whoever gave it, under `questions.asks` with his
+  name ("Brother Toma asks"); what a giver says when all his are answered is his own
+  (`person.<role>.done`; Toma's is the letters' sentence, as before). The mark over a giver is
+  card TB-294's.
+- **The journey's tab**: the table's first giver (brother Toma) keeps his page as it is; the
+  quests of other givers stand on a page of their own (`questions.more`), reached by the same
+  button (the stages, his questions, the others, the stages again), a row a quest: the giver's
+  name over where it stands (done, with a letter's name where it lights one; open, with its
+  `do`; later, with the stage; a cell's deed empty). While the pack has no such quest the button
+  and the pages are as before.
+
+Rejected: an "optional" flag (every quest is optional by this contract); a page for each giver
+(the three quests to come have a giver each: three pages of one row); one question a cell for the
+whole table (the prior could never ask of a cell Toma asks of).
 
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that

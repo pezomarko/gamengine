@@ -112,7 +112,7 @@ impl App {
             return Some(prompt);
         }
         self.session.hub.as_ref()?;
-        if let Some(does) = self.altar_does() {
+        if let Some(does) = self.altar_first() {
             return Some(at("", w(does).to_string()));
         }
         if self.rack_in_reach() {
@@ -126,7 +126,7 @@ impl App {
             let does = w(W::PersonSmithPrompt).to_string();
             return Some(at(w(W::PersonSmithName), does));
         }
-        if let Some((_, role)) = self.speaker_in_reach() {
+        if let Some((_, role)) = self.speaker_in_reach(None) {
             let word = |field| find("person", &role, field).unwrap_or_default();
             return Some(at(word("name"), word("prompt").to_string()));
         }
@@ -137,6 +137,14 @@ impl App {
         // (A stall's sentence names whose it is: it needs no name before it.)
         Self::stall_in_reach(self.online.as_ref())
             .map(|s| at("", say(W::UseStall, &[("name", s.owner.as_str().into())])))
+    }
+
+    /// What `E` does at an altar in reach, where the altar comes before a person: always, but
+    /// while it would refuse the Rite for a stage before it and a person who speaks stands in
+    /// reach (Sveti Ćiril at the church's), who is asked instead (START.md 3.2, TB-294).
+    fn altar_first(&self) -> Option<W> {
+        let does = self.altar_does()?;
+        (!self.rite_early() || self.speaker_in_reach(None).is_none()).then_some(does)
     }
 
     /// A way out of the zone within the body's reach (CLIENT.md 4.7): a door of the map
@@ -211,7 +219,7 @@ impl App {
             self.screens.lessons.washed();
         } else if let Some((fixture, _)) = self.fixture_prompt() {
             self.use_fixture(fixture);
-        } else if self.altar_does().is_some() {
+        } else if self.altar_first().is_some() {
             self.ask_altar();
         } else if self.rack_in_reach() && self.owner().is_some() {
             self.look_at_rack();
@@ -219,7 +227,7 @@ impl App {
             self.open_forge();
         } else if let Some(smith) = Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) {
             self.open_smithy(smith);
-        } else if let Some((who, role)) = self.speaker_in_reach() {
+        } else if let Some((who, role)) = self.speaker_in_reach(None) {
             self.speak(who, &role);
         } else if let Some(way) = self.way_in_reach() {
             match way {
@@ -234,14 +242,16 @@ impl App {
     pub(super) fn speak_to(&mut self, who: u32) {
         if Self::npc_in_reach(self.online.as_ref(), "smith", NPC_REACH) == Some(who) {
             self.open_smithy(who);
-        } else if let Some((id, role)) = self.speaker_in_reach().filter(|s| s.0 == who) {
+        } else if let Some((id, role)) = self.speaker_in_reach(Some(who)) {
             self.speak(id, &role);
         }
     }
 
     /// Somebody of the place who speaks and keeps no shop (W6 3: a role with a `hello`
-    /// line) within the smith's reach of the own body, alive: its id and its role.
-    fn speaker_in_reach(&self) -> Option<(u32, String)> {
+    /// line) within the smith's reach of the own body, alive: its id and its role. Of
+    /// several, the one the body faces, else the nearest (`one_faced`); `who` asks for that
+    /// one alone (a click on him). The prompt, `E` and a click go through here, and agree.
+    fn speaker_in_reach(&self, who: Option<u32>) -> Option<(u32, String)> {
         let o = self.online.as_ref()?;
         let (c, pack) = (o.client.as_ref()?, o.pack.as_ref()?);
         let me = c.mover.mv.origin;
@@ -251,15 +261,18 @@ impl App {
             line("hello") || line("hello_shut") || crate::quests::gives(pack, role)
         };
         let near = c.others_at(c.render_tick(0.0));
-        near.iter()
+        let speakers = near
+            .iter()
             .filter(|e| e.alive() && (e.pos - me).length() <= NPC_REACH)
-            .find_map(|e| {
+            .filter(|e| who.is_none_or(|w| w == e.id))
+            .filter_map(|e| {
                 let Some(BodyKind::Creature { def }) = o.kinds.get(&e.id) else {
                     return None;
                 };
                 let d = pack.creatures.get(*def as usize)?;
-                (d.npc && speaks(&d.role)).then(|| (e.id, d.role.clone()))
-            })
+                (d.npc && speaks(&d.role)).then(|| (e.pos, (e.id, d.role.clone())))
+            });
+        one_faced(me, c.mover.yaw, speakers)
     }
 
     /// `E` at a person who speaks (WORLD.md 16, "A person who speaks"): its `hello` over its
@@ -276,7 +289,8 @@ impl App {
             return;
         };
         if let Some(pack) = o.pack.as_ref().filter(|p| crate::quests::gives(p, role)) {
-            let (line, asked) = o.hud.toma.speak(pack, &c.sheet, &j.passed, role);
+            let talk = crate::quests::talk(&mut o.hud.talks, role);
+            let (line, asked) = talk.speak(pack, &c.sheet, &j.passed, role);
             if let Some(key) = asked {
                 let mark = crate::quests::heard(&key);
                 self.settings.taught.learn(&self.opts.name, &mark);
@@ -580,6 +594,9 @@ impl App {
                 Some(_) => {}
                 None => self.open_journey_map(None),
             }
+            return;
+        }
+        if self.screens.menu.is_none() && self.screens.people.take_if(|p| p.hears(key)).is_some() {
             return;
         }
         if self.capturing() {
@@ -1218,6 +1235,27 @@ impl App {
     }
 }
 
+/// The cosine of how far off the body's way a person may stand and still be the one it faces:
+/// 45 degrees to either side.
+const FACED: f32 = 0.707;
+
+/// Of the people in reach (where each stands, and what is said of him), the one the body at
+/// `me` turned to `yaw` faces (within 45 degrees of its way: the most faced of them), else the
+/// nearest (TB-326: the first in the list spoke, and with two in reach that was often the one
+/// behind).
+fn one_faced<T>(me: Vec3, yaw: f32, near: impl Iterator<Item = (Vec3, T)>) -> Option<T> {
+    let way = gm_core::movement::yaw_vectors(yaw).0.truncate();
+    let key = |at: Vec3| {
+        let to = (at - me).truncate();
+        let cos = to.normalize_or_zero().dot(way);
+        if cos >= FACED { -cos } else { to.length() }
+    };
+    let keyed = near.map(|(at, said)| (key(at), said));
+    keyed
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, said)| said)
+}
+
 /// What a frame draws of the screens (moved from `frame.rs`).
 impl App {
     /// The screens, the menu and the chat, over the HUD (CLIENT.md 4 to 6): drawn, and
@@ -1474,7 +1512,6 @@ impl App {
         let here = on_land.as_deref().unwrap_or(here);
         // The air's sound is the zone's too, as a map's is its worldspawn's (SOUND.md 3):
         // heard from the frame the body is in the zone.
-        #[cfg(not(target_arch = "wasm32"))]
         if playing
             && here != self.screens.notices.here()
             && let Some(land) = self.land.as_ref()
@@ -1866,5 +1903,34 @@ mod tests {
         assert_eq!(other(Some("dungeon")), w(W::UseDoorDungeon));
         assert_eq!(other(Some("arena")), w(W::UseDoorArena));
         assert_eq!(other(None), w(W::UseSignpost));
+    }
+
+    /// TB-326: with two who speak in reach, the one the body faces is spoken to, though the
+    /// other is first in the list; of two within the cone the more faced; facing neither,
+    /// the nearest. (A2's case: the bow recruit 1.5 m ahead, the sword recruit 4.6 m off.)
+    #[test]
+    fn the_one_faced_is_spoken_to() {
+        let me = Vec3::ZERO;
+        let bow = (Vec3::new(48.0, 0.0, 0.0), "bow");
+        let sword = (Vec3::new(-100.0, 110.0, 0.0), "sword");
+        let pick =
+            |yaw: f32, near: &[(Vec3, &'static str)]| one_faced(me, yaw, near.iter().copied());
+        assert_eq!(
+            pick(0.0, &[sword, bow]),
+            Some("bow"),
+            "faced, and second in the list"
+        );
+        assert_eq!(
+            pick(132.0, &[bow, sword]),
+            Some("sword"),
+            "turned to the other"
+        );
+        // Both in the cone: the more faced, though farther.
+        let near = (Vec3::new(40.0, 30.0, 0.0), "near");
+        let ahead = (Vec3::new(140.0, 5.0, 0.0), "ahead");
+        assert_eq!(pick(0.0, &[near, ahead]), Some("ahead"));
+        // Facing neither: the nearest.
+        assert_eq!(pick(270.0, &[sword, bow]), Some("bow"));
+        assert_eq!(pick(0.0, &[]), None);
     }
 }

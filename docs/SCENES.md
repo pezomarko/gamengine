@@ -418,8 +418,11 @@ draws, for a player of the cast who watches:
   The hint is the cap `Space` and "Look away" at the lower bar's right end (the boards'
   words: it says what happens, his eyes are his and the others' scene goes on; the key the
   hint teaches is the one that does one thing everywhere). His eye, his HUD and his
-  windows are his at once, `SceneLeave` is sent, his body is held until the scene ends and
-  a line of the toast lane says so ("Your party is still watching.", `scene.held`). The
+  windows are his at once, `SceneLeave` is sent, and his body is held until the scene ends.
+  **Only who is held is told so**: the zone answers a leave with `SceneEnd` at its next tick
+  when nobody watches any more (alone, or the last of a party), so the line of the toast lane
+  ("Your party is still watching.", `scene.held`) comes, once, when a second has gone by
+  without it: time enough for a ping of some 900 ms. The
   word is one row of the words table (`scene.leave`).
 - **Bodies**: others' places and stances are the snapshot's; the own body's are the
   row's. A body of the cast that kept its own place (`NO_MARK`) is not drawn for a watcher

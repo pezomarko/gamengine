@@ -1632,6 +1632,61 @@ async fn the_smith_sells_and_the_forge_charges() {
     assert_eq!(econ.audit().await.unwrap(), 0, "the ledger balances");
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_pistol_goes_beside_the_long_gun_and_never_takes_its_place() {
+    let Some(econ) = setup().await else { return };
+    let me = player(&econ, 0).await;
+    sqlx::query(
+        "update characters set location_kind = 'zone', location_zone = 'range' where id = $1",
+    )
+    .bind(me)
+    .execute(econ_pool(&econ))
+    .await
+    .unwrap();
+    let (items, _) = tables();
+    let guns = ["musket".to_string(), "pistol".to_string()];
+    let holding = gm_hub::economy::Holding {
+        mode: gm_core::vocab::Mode::Fps,
+        firearms: &guns,
+        shooters: &guns,
+    };
+    let parts = ["core/iron".to_string(), "frame/oak".to_string()];
+    let mut made = Vec::new();
+    for template in ["musket", "shield", "pistol"] {
+        made.push(econ.grant_item(me, template, &parts, None).await.unwrap());
+    }
+    let [musket, shield, pistol] = made[..] else {
+        panic!("three things")
+    };
+    let wear = async |item| {
+        let reading = econ.wear(me, "range", item, &items, holding, None).await;
+        let hands = reading.expect("worn").templates;
+        (hands[0].clone(), hands[1].clone())
+    };
+    let both = |right: &str, left: &str| (right.to_string(), left.to_string());
+    wear(musket).await;
+    assert_eq!(wear(shield).await, both("musket", "shield"));
+    assert_eq!(wear(pistol).await, both("musket", "pistol"));
+    assert!(has(&econ, me, shield).await, "the shield is in the bag");
+    let right = Some(gm_content::items::Place::Weapon);
+    let refused = econ.wear(me, "range", pistol, &items, holding, right).await;
+    assert!(matches!(refused, Err(EconError::Invalid(_))), "{refused:?}");
+
+    econ.take_off(me, "range", pistol, &items).await.unwrap();
+    hold(&econ, me, pistol).await;
+    let old = econ.gear(me, &items).await.unwrap();
+    assert_eq!(
+        (old.templates[0].as_str(), old.gear.dealt),
+        ("pistol", [0; 9])
+    );
+    assert_eq!(wear(pistol).await, both("", "pistol"));
+    econ.take_off(me, "range", pistol, &items).await.unwrap();
+    hold(&econ, me, pistol).await;
+    assert_eq!(wear(musket).await, both("musket", ""));
+    assert_eq!(wear(pistol).await, both("musket", "pistol"));
+    sound(&econ).await;
+}
+
 /// Put `item` in the right hand, as a wear through a zone would.
 async fn hold(econ: &Economy, character: i64, item: i64) {
     let pool = econ_pool(econ);

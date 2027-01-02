@@ -8,7 +8,7 @@
 use gm_core::build::{AbilityDef, BodyDef, ContentPack, Slot};
 use gm_core::vocab::{ArchetypeFrame, Mode};
 use gm_hub_proto::protocol::PLACES;
-use gm_model::manifest::Manifest;
+use gm_model::manifest::{HELD_TWO, Manifest};
 use gm_words::{W, find, say, w};
 
 use super::CreateStep;
@@ -422,6 +422,32 @@ impl Looks<'_> {
         self.holds(pack, template, |a| {
             a.ability.firearm.as_ref().is_some_and(|f| f.scope > 1)
         })
+    }
+
+    pub fn left_beside<'t>(
+        &self,
+        pack: Option<&ContentPack>,
+        mode: Mode,
+        hand: &str,
+        off: &'t str,
+    ) -> &'t str {
+        let two = self
+            .0
+            .and_then(|m| m.template(hand))
+            .is_some_and(|t| t.held == HELD_TWO);
+        let gun = |pack: &ContentPack| {
+            let of = |template, slot| {
+                self.holds(pack, template, |a| {
+                    a.slot == slot && a.ability.firearm.is_some()
+                })
+            };
+            of(hand, Slot::Primary) || (!hand.is_empty() && of(off, Slot::Secondary))
+        };
+        if mode == Mode::Fps && (two || pack.is_none_or(gun)) {
+            ""
+        } else {
+            off
+        }
     }
 
     /// Whether a weapon's model holds an ability that `is`. Without the bundle, whether the

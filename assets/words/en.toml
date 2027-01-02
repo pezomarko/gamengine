@@ -594,7 +594,7 @@ line = "Long two-handed thrusts that keep enemies at a distance."
 
 [ability.greatsword]
 name = "Greatsword"
-line = "Wide, heavy cuts with both hands."
+line = "Wide, heavy cuts."
 
 [ability.claymore]
 name = "Claymore"
@@ -988,7 +988,7 @@ line = "Both hands and the longest reach of any weapon."
 
 [item.greatsword]
 name = "Greatsword"
-line = "Both hands. Wide cuts, slow to start and hard to stop."
+line = "One hand, so a shield fits beside it. Wide cuts, slow to start and hard to stop."
 
 [item.claymore]
 name = "Claymore"
@@ -1020,7 +1020,7 @@ line = "One heavy shot at long range, then a long reload. Fires musket balls."
 
 [item.pistol]
 name = "Pistol"
-line = "A quick sidearm. Fires pistol rounds."
+line = "A sidearm for the off hand: your second move, earned at the Yard. Fires pistol rounds."
 
 # ---------- armour ----------
 [item.cuirass]
@@ -1577,9 +1577,12 @@ name = "Brother Toma"
 a = "brother Toma"
 line = "A guest of the monastery. He asks questions."
 prompt = "Talk to brother Toma"
+# What a giver of quests says when every one of his is answered (TB-306; until then
+# `questions.all`, which was his alone).
+done = "Az, Buki, Vidi, Glagolje, Dobro, Jest. I, who know the letters, say that it is good."
 
 # The monastery's people (TB-216, 2026-12-31; docs/story/content/PEOPLE.md 6): the head of the
-# house at the church's altar, the prior where a newcomer arrives, the brethren on its way.
+# house at the church's altar, the prior where a newcomer arrives.
 [person.ciril]
 name = "Sveti Ćiril"
 a = "Sveti Ćiril"
@@ -1594,12 +1597,111 @@ line = "The prior of the house. He built its church."
 prompt = "Talk to prior Dobrovit"
 hello = "Welcome to the monastery. Newcomers begin at those dummies."
 
-[person.monk]
-name = "Monk"
-a = "a monk"
-line = "One of the brethren of the house."
-prompt = "Talk to the monk"
-hello = "The Templars burnt our roof this winter. The prior has us building again."
+# The house's eight brethren (TB-291, 2027-01-01; docs/story/content/PEOPLE.md 6), each at his
+# office's place: Krševan and Stjepan are the story's, with lines of their own from it; the others
+# are named by their office until the story names them (working text, listed for the story). They
+# take the place of `person.monk`, the one line the three monks of TB-216 shared.
+[person.krsevan]
+name = "Brother Krševan"
+a = "brother Krševan"
+line = "One of the brethren. He counts the years of the world."
+prompt = "Talk to brother Krševan"
+hello = "The Greeks' books say 6,605 years. The stones say ten thousand. I have counted twice."
+
+[person.stjepan]
+name = "Brother Stjepan"
+a = "brother Stjepan"
+line = "The cellarer of the house. He keeps its stores and its wine."
+prompt = "Talk to brother Stjepan"
+hello = "A boar is a sin against vines. I absolve whoever kills one."
+
+[person.gardener]
+name = "Gardener"
+a = "the gardener"
+line = "One of the brethren. He keeps the herb garden."
+prompt = "Talk to the gardener"
+hello = "Sage for the throat, rue for the eyes. Walk on the paths, not the beds."
+
+[person.cook]
+name = "Cook"
+a = "the cook"
+line = "One of the brethren. He cooks for the house and keeps its fishpond."
+prompt = "Talk to the cook"
+hello = "No meat in Lent. The pond feeds the house until Easter."
+
+[person.sacristan]
+name = "Sacristan"
+a = "the sacristan"
+line = "One of the brethren. He keeps the church, its candles and its altar."
+prompt = "Talk to the sacristan"
+hello = "Quietly. I pray for our ninth brother, missing on the mill road."
+
+[person.infirmarian]
+name = "Infirmarian"
+a = "the infirmarian"
+line = "One of the brethren. He keeps the infirmary and tends the sick."
+prompt = "Talk to the infirmarian"
+hello = "The Yard sends me its cracked heads. Try not to be one of them."
+
+[person.mason]
+name = "Mason"
+a = "the mason"
+line = "One of the brethren. He builds the church again with the prior."
+prompt = "Talk to the mason"
+hello = "Stone does not burn. The walls held, and the prior says that is a sign."
+
+[person.carpenter]
+name = "Carpenter"
+a = "the carpenter"
+line = "One of the brethren. He cuts the beams for the church's new roof."
+prompt = "Talk to the carpenter"
+hello = "The Templars burnt our roof this winter. The prior wants it back before Lent."
+
+# The house's guests and the host's recruits (TB-292, 2027-01-01; docs/STORY.md 2: the house
+# turns nobody away, and the king's host trains whoever comes). Working text, listed for the
+# story: three pilgrims where a newcomer walks, three of the host's new men in the Yard, named by
+# what they are (the recruits by their weapon: "recruit" is never a word for the squad, WORDS.md 2.10).
+[person.pilgrim]
+name = "Pilgrim"
+a = "a pilgrim"
+line = "A guest of the house. He came to see Sveti Ćiril."
+prompt = "Talk to the pilgrim"
+hello = "I walked a month to see the man who made our letters. He is smaller than I thought."
+
+[person.pilgrim_widow]
+name = "Pilgrim"
+a = "a pilgrim"
+line = "A guest of the house. She came to pray in the old queen's church."
+prompt = "Talk to the pilgrim"
+hello = "The old queen kept widows. I am one, so I came to pray in her church."
+
+[person.pilgrim_veteran]
+name = "Pilgrim"
+a = "a pilgrim"
+line = "A guest of the house. He prays for the dead of Gvozd."
+prompt = "Talk to the pilgrim"
+hello = "I was at Gvozd with the king. I pray for the ones who stayed there."
+
+[person.recruit_spear]
+name = "Spearman"
+a = "a spearman"
+line = "New to the king's host. He is learning the spear."
+prompt = "Talk to the spearman"
+hello = "The foreign king comes again in the spring. We will be ready, or we will be dead."
+
+[person.recruit_sword]
+name = "Swordsman"
+a = "a swordsman"
+line = "New to the king's host, and the youngest in the Yard."
+prompt = "Talk to the swordsman"
+hello = "The Sparring Master says I am too young. He lets me hold the sword anyway."
+
+[person.recruit_bow]
+name = "Archer"
+a = "an archer"
+line = "New to the king's host. She is learning the bow."
+prompt = "Talk to the archer"
+hello = "The Templars passed my village. I am here to learn what to do next time."
 
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
@@ -2317,11 +2419,12 @@ arena_do = "Fight other bound characters."
 # a step is on the map alone). `_here`: the objective in the place itself; `_first`, `_rules`
 # and `_leave`: the banner of the first time there.
 arena_step = "The Arena is open to you. Bound characters fight each other there."
-arena_away = "The Arena is open to you. Its gate is in the Town, and Travel goes there."
+arena_away = "The Arena is open to you. Travel goes there."
 arena_here = "Strike whoever has a red name. Blue names are on your side."
 arena_first = "Blue names fight beside you. Strike whoever has a red one."
 arena_rules = "No rounds and no prize. Who falls is up again in a moment."
 arena_leave = "To leave: Escape, then Travel."
+foot = "{place} is open to you. Its door is in {the}: go there on foot."   # on land, of a place behind a door of it (WORLD.md 16)
 tally = "Kills since you came: {a}. Deaths: {b}."   # {a} by the own hand, {b} oneself
 smith = "Better weapons to forge."
 smith_at = "Smith"
@@ -3001,15 +3104,17 @@ title = "Brother Toma's questions"
 # The journey's tab's foot: the button to the six (on the stages' page) and back (TB-221).
 show = "Toma's questions"
 stages = "Stages"
-# Over the question's line on the objective's paper, set apart under its own rule (TB-221).
-asks = "Brother Toma asks"
+# The button to the other givers' quests, on his page, and that page's head (TB-306).
+more = "Other tasks"
+# Over the question's line on the objective's paper, set apart under its own rule (TB-221):
+# {who} is the name of the one who asks (`person.<role>.name`, TB-306).
+asks = "{who} asks"
 state_answered = "Answered: {name}"
 state_later = "Asked after {stage}"
 state_empty = "Empty in your hands: not asked"
 lit = "{name} is lit in the cloister."
 empty = "{cell}: nothing sits there in these hands. I will not ask."
 later = "No more for now. I ask again after {stage}."
-all = "Az, Buki, Vidi, Glagolje, Dobro, Jest. I, who know the letters, say that it is good."
 
 # ---------- moments: said to the two bodies involved, the first time each happens ----------
 [moment]
@@ -3306,6 +3411,7 @@ show = "Show me the way"
 in_place = "{place}, in {the}"
 way_there = "The way there starts {dist} from here."
 by_travel = "Travel, in the menu, takes you there."
+on_foot = "Its door is in {the}. Go there on foot."               # a place behind a door of the land (WORLD.md 16)
 no_mark = "No marker leads there yet."
 also = "There too"                                                 # beside what else a stage's place is for
 follow = "Follow the gold marker to {the}."
