@@ -1401,7 +1401,10 @@ at the Warden are not taken in the back.
   Venom Thorn: a bleed of 1 a second for 12 s, three deep; 50 health). The shrine below them
   (`E`) washes it off, out of their sight.
 - **Resting.** After a post falls the raider sits until the wounds it is shown close, for 15
-  to 60 s; a companion sits whenever its commander does and nothing is to be fought. HP and
+  to 60 s. It gets up at once when another leader of its party has gone on (is not sitting, and
+  is 256 u nearer to the next post; 2027-01-01, TB-250): with doors that open when one person
+  asks, it sat in the Hall, mostly whole, while its mate went down and won the Antechamber in 8
+  to 14 s. A companion sits whenever its commander does and nothing is to be fought. HP and
   MP come back only while sitting (SKILLS.md 2). A raider that fights leaves a fight at 45%
   of its health, sits out of sight and comes back at 80%; and once it has washed it sits at
   the post it won, not at the shrine, where its squad would keep the next one from it.

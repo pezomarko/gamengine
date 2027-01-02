@@ -942,13 +942,15 @@ python3 scripts/art/build.py check ; python3 scripts/art/build.py check --self-t
 - GitHub ran none of this on 2026-12-27 (the project's first owner turned its checks off
   for speed), so a green pull request there says nothing.
 
-### 7.5 The known red of main
+### 7.5 The known red of main (cured 2027-01-01, TB-250)
 
 `cargo test -p gm-ai --test dungeon`, `two_people_who_fight_stay_until_the_warden_falls`:
-red on `main` alone since pull request 431 of another session (2026-12-27 about 12:50;
-"both had all four rooms in 2 of 4 raids", the test asks 3 of 4), shown in a clean
-checkout of `main` at 275e0028 and the same in the team's last two runs. It is not the
-world's. Not checked again on a4d26e88.
+red on `main` from pull request 431 (2026-12-27 about 12:50; "both had all four rooms in 2
+of 4 raids", the test asks 3 of 4) and green again later with no cure: four seeds are too
+few to tell. On 200 seeds it was pull request 285 (2026-12-26, the doors that one person
+opens) that took it from 191 raids to 163; 431 changed nothing (172 before, 170 after). The
+raid bot that stands for a person rested while its mate won the next room. It gets up with
+its mate now (COMPANIONS.md 14, "Resting"): 191 of 200, from 166 on `main` at 21abc2a9.
 
 ### 7.6 Sizes as they stood
 
